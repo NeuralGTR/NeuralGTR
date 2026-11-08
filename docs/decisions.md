@@ -1,0 +1,34 @@
+# Decisions
+
+Record the *why* behind notable choices here. Newest first.
+
+## 2026-11-09: Initial design
+
+- **PyTorch.** Industry standard; runs on Apple Silicon (MPS) now and on NVIDIA GPUs
+  (CUDA, DDP) for 100M+ without a rewrite.
+- **Python 3.12 pin** (`.python-version`). Newer Python releases may lack PyTorch wheels.
+  Revisit when PyTorch supports the latest Python. All other dependencies float to the
+  latest stable release.
+- **Llama-style dense decoder.** Best-understood architecture at these sizes; every
+  component (RMSNorm, RoPE, GQA, SwiGLU) is standard in current open models.
+- **Own byte-level BPE tokenizer** via the `tokenizers` library (Rust). Writing a BPE
+  trainer by hand adds risk without changing the model; the vocabulary itself is ours.
+- **FineWeb-Edu for pretraining.** Filtered web text, the kind of data modern open
+  models pretrain on. Streamed, so only the token budget is downloaded.
+- **No preference/refusal tuning.** Large labs' refusal behavior mostly comes from
+  RLHF/DPO and refusal-heavy SFT data. NeuralGTR does pretraining + SFT only, and SFT
+  data is filtered for canned refusals and other models' identities.
+- **ChatML chat template.** Simple, widely supported by tooling, explicit role tokens.
+- **Proprietary license.** All rights reserved to Cemal Shabinas. To be reviewed before
+  any public release, along with dataset license obligations (FineWeb-Edu ODC-By,
+  SmolTalk Apache-2.0).
+
+## Known issue: hang on exit after data prep
+
+After `prepare` / `prepare-sft` finish writing (and closing) every output file, the
+Python process can hang forever during interpreter shutdown. It reproduces when
+streaming ~2M+ tokens from FineWeb-Edu; Python-level stack dumps never fire, so the
+block is in native-library finalization of the Hugging Face streaming stack.
+Workaround: `neuralgtr/cli.py` calls `os._exit(0)` after those two commands complete.
+Revisit after upgrading `datasets` / `pyarrow`; remove the workaround once a plain
+exit works.

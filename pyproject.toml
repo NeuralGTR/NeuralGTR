@@ -1,0 +1,34 @@
+[project]
+name = "neuralgtr"
+version = "0.1.0"
+description = "NeuralGTR: a decoder-only language model built from scratch."
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+license = { file = "LICENSE" }
+authors = [{ name = "Cemal Shabinas" }]
+dependencies = [
+    "torch>=2.5",
+    "numpy>=1.26",
+    "tokenizers>=0.20",
+    "datasets>=3.0",
+    "pyyaml>=6.0",
+    "tqdm>=4.66",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0", "httpx>=0.27"]
+
+[project.scripts]
+neuralgtr = "neuralgtr.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["neuralgtr"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

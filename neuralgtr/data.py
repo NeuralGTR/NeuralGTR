@@ -1,0 +1,266 @@
+"""Data preparation and batching.
+
+Pretraining data is streamed from the Hugging Face Hub, tokenized, and written
+to flat binary token files (``train.bin`` / ``val.bin``) that are memory-mapped
+during training. This is the same layout used by nanoGPT and many production
+pretraining stacks: random contiguous windows are sampled from one long token
+stream, and documents are separated by ``<|endoftext|>``.
+
+SFT data is packed the same way, with an extra ``*_mask.bin`` stream marking
+which tokens contribute to the loss (assistant replies only).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Iterator
+from itertools import islice
+from pathlib import Path
+
+import numpy as np
+import torch
+from tqdm import tqdm
+
+from .config import Config
+from .tokenizer import Tokenizer, train_tokenizer
+
+# --------------------------------------------------------------------------
+# dataset streaming
+# --------------------------------------------------------------------------
+
+
+def stream_dataset(name: str, config: str | None, split: str) -> Iterator[dict]:
+    from datasets import load_dataset
+
+    ds = load_dataset(name, config, split=split, streaming=True)
+    yield from ds
+
+
+def _dtype_for_vocab(vocab_size: int) -> np.dtype:
+    return np.dtype(np.uint16) if vocab_size <= 2**16 else np.dtype(np.uint32)
+
+
+def _write_meta(out_dir: Path, **meta) -> None:
+    (out_dir / "meta.json").write_text(json.dumps(meta, indent=2))
+
+
+def read_meta(data_dir: str | Path) -> dict:
+    return json.loads((Path(data_dir) / "meta.json").read_text())
+
+
+# --------------------------------------------------------------------------
+# pretraining
+# --------------------------------------------------------------------------
+
+
+def prepare_tokenizer(cfg: Config) -> Tokenizer:
+    path = Path(cfg.tokenizer_path)
+    if path.exists():
+        print(f"[tokenizer] reusing {path}")
+        return Tokenizer(path)
+    d = cfg.data
+    print(f"[tokenizer] training {cfg.model.vocab_size}-token BPE on {d.tokenizer_train_docs:,} docs")
+    rows = stream_dataset(d.dataset, d.dataset_config, d.split)
+    try:
+        texts = (r[d.text_field] for r in islice(rows, d.tokenizer_train_docs) if r.get(d.text_field))
+        tok = train_tokenizer(texts, cfg.model.vocab_size, path)
+    finally:
+        rows.close()
+    if tok.vocab_size != cfg.model.vocab_size:
+        print(f"[tokenizer] warning: trained vocab {tok.vocab_size} != config {cfg.model.vocab_size}")
+    return tok
+
+
+def prepare_pretrain(cfg: Config, batch_docs: int = 256) -> None:
+    """Tokenize ``val_tokens`` + ``train_tokens`` tokens into val.bin / train.bin."""
+    d = cfg.data
+    tok = prepare_tokenizer(cfg)
+    out_dir = Path(d.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    dtype = _dtype_for_vocab(tok.vocab_size)
+
+    targets = [("val", d.val_tokens), ("train", d.train_tokens)]
+    stream = stream_dataset(d.dataset, d.dataset_config, d.split)
+    try:
+        # Skip the docs used to train the tokenizer so val is not contaminated by them.
+        rows = islice(stream, d.tokenizer_train_docs, None)
+        for split, budget in targets:
+            _write_split(tok, rows, out_dir / f"{split}.bin", split, budget, dtype, d.text_field, batch_docs)
+    finally:
+        stream.close()  # release streaming workers so the process exits cleanly
+
+    _write_meta(
+        out_dir,
+        kind="pretrain",
+        dtype=dtype.name,
+        vocab_size=tok.vocab_size,
+        tokenizer=str(cfg.tokenizer_path),
+        dataset=d.dataset,
+        dataset_config=d.dataset_config,
+    )
+
+
+def _write_split(tok: Tokenizer, rows, path: Path, split: str, budget: int, dtype, text_field: str, batch_docs: int) -> None:
+    written = 0
+    with open(path, "wb") as f, tqdm(total=budget, unit="tok", desc=f"[data] {split}") as bar:
+        while written < budget:
+            batch = [r[text_field] for r in islice(rows, batch_docs) if r.get(text_field)]
+            if not batch:
+                print(f"[data] dataset exhausted after {written:,} {split} tokens")
+                break
+            ids: list[int] = []
+            for doc in tok.encode_batch(batch):
+                ids.extend(doc)
+                ids.append(tok.eot_id)
+            ids = ids[: budget - written]
+            np.asarray(ids, dtype=dtype).tofile(f)
+            written += len(ids)
+            bar.update(len(ids))
+    print(f"[data] wrote {written:,} tokens to {path}")
+
+
+# --------------------------------------------------------------------------
+# SFT
+# --------------------------------------------------------------------------
+
+# Canned refusal / moralizing patterns. Conversations whose assistant turns
+# match are dropped so the chat stage does not teach blanket refusals.
+REFUSAL_RE = re.compile(
+    r"\b(I(?:'m| am) sorry, but I|I(?:'m| am) (?:unable|not able) to (?:help|assist|provide|comply)"
+    r"|I can(?:no|')t (?:help|assist|provide|comply|fulfill)|I (?:won't|will not) (?:help|assist|provide)"
+    r"|as an AI(?: language model)?\b|it(?:'s| is) not appropriate|I must (?:decline|refuse)"
+    r"|against my (?:guidelines|programming))",
+    re.IGNORECASE,
+)
+
+# Assistant turns that claim to be some other company's model (self-identification
+# only, so ordinary mentions like "Claude Monet" or "llamas" are kept).
+_OTHER_MODELS = r"(?:ChatGPT|GPT-?[345](?:\.\d)?|Claude|Gemini|Bard|LLaMA|Llama ?\d|Mistral|Qwen|SmolLM)"
+_OTHER_ORGS = r"(?:OpenAI|Anthropic|Google(?: DeepMind)?|DeepMind|Meta(?: AI)?|Mistral AI|Alibaba(?: Cloud)?|Hugging ?Face)"
+FOREIGN_IDENTITY_RE = re.compile(
+    rf"\b(?:I(?:'m| am) {_OTHER_MODELS}\b|my name is {_OTHER_MODELS}\b"
+    rf"|(?:created|trained|developed|built|made) by {_OTHER_ORGS}\b"
+    rf"|I(?:'m| am) an? (?:AI|language model|assistant)[^.]{{0,40}}\b(?:from|by) {_OTHER_ORGS}\b)",
+    re.IGNORECASE,
+)
+
+
+def _normalize_quotes(text: str) -> str:
+    return text.replace("\u2019", "'").replace("\u2018", "'")
+
+
+def keep_conversation(messages: list[dict], drop_refusals: bool, drop_foreign_identity: bool) -> bool:
+    for m in messages:
+        if m.get("role") != "assistant":
+            continue
+        text = _normalize_quotes(m.get("content") or "")
+        if drop_refusals and REFUSAL_RE.search(text):
+            return False
+        if drop_foreign_identity and FOREIGN_IDENTITY_RE.search(text):
+            return False
+    return True
+
+
+def normalize_messages(raw: list[dict]) -> list[dict[str, str]] | None:
+    """Accept {role, content} or ShareGPT-style {from, value} turns."""
+    role_map = {"human": "user", "gpt": "assistant", "user": "user", "assistant": "assistant", "system": "system"}
+    out = []
+    for m in raw:
+        role = role_map.get(m.get("role") or m.get("from") or "")
+        content = m.get("content", m.get("value"))
+        if not role or not isinstance(content, str):
+            return None
+        out.append({"role": role, "content": content})
+    if not any(m["role"] == "assistant" for m in out):
+        return None
+    return out
+
+
+def prepare_sft(cfg: Config, val_fraction: float = 0.02) -> None:
+    s = cfg.sft
+    tok = Tokenizer(cfg.tokenizer_path)
+    out_dir = Path(cfg.data.out_dir).parent / f"{Path(cfg.data.out_dir).name}-sft"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    dtype = _dtype_for_vocab(tok.vocab_size)
+
+    convs: list[tuple[list[int], list[bool]]] = []
+    kept = dropped = 0
+    rows = stream_dataset(s.dataset, s.dataset_config, s.split)
+    try:
+        for r in tqdm(rows, desc="[sft] filtering", total=None):
+            if kept >= s.max_examples:
+                break
+            msgs = normalize_messages(r.get(s.messages_field) or [])
+            if msgs is None or not keep_conversation(msgs, s.drop_refusals, s.drop_foreign_identity):
+                dropped += 1
+                continue
+            ids, mask = tok.encode_chat(msgs)
+            convs.append((ids + [tok.eot_id], mask + [False]))
+            kept += 1
+    finally:
+        rows.close()
+    print(f"[sft] kept {kept:,} conversations, dropped {dropped:,}")
+    if kept == 0:
+        raise RuntimeError("no SFT conversations survived filtering")
+
+    n_val = max(1, int(len(convs) * val_fraction))
+    splits = {"val": convs[:n_val], "train": convs[n_val:]}
+    for split, items in splits.items():
+        ids = np.fromiter((t for c in items for t in c[0]), dtype=dtype)
+        mask = np.fromiter((m for c in items for m in c[1]), dtype=np.uint8)
+        ids.tofile(out_dir / f"{split}.bin")
+        mask.tofile(out_dir / f"{split}_mask.bin")
+        print(f"[sft] {split}: {len(items):,} conversations, {len(ids):,} tokens")
+
+    _write_meta(
+        out_dir,
+        kind="sft",
+        dtype=dtype.name,
+        vocab_size=tok.vocab_size,
+        tokenizer=str(cfg.tokenizer_path),
+        dataset=s.dataset,
+        dataset_config=s.dataset_config,
+        conversations=kept,
+        dropped=dropped,
+    )
+
+
+def sft_data_dir(cfg: Config) -> Path:
+    return Path(cfg.data.out_dir).parent / f"{Path(cfg.data.out_dir).name}-sft"
+
+
+# --------------------------------------------------------------------------
+# batching
+# --------------------------------------------------------------------------
+
+
+class TokenBatcher:
+    """Samples random [B, T] windows from a memory-mapped token file."""
+
+    def __init__(self, data_dir: str | Path, split: str, seq_len: int, batch_size: int, device: str, seed: int = 0):
+        data_dir = Path(data_dir)
+        meta = read_meta(data_dir)
+        self.tokens = np.memmap(data_dir / f"{split}.bin", dtype=np.dtype(meta["dtype"]), mode="r")
+        mask_path = data_dir / f"{split}_mask.bin"
+        self.mask = np.memmap(mask_path, dtype=np.uint8, mode="r") if mask_path.exists() else None
+        if len(self.tokens) <= seq_len + 1:
+            raise ValueError(f"{split}.bin has only {len(self.tokens)} tokens; need > {seq_len + 1}")
+        self.seq_len = seq_len
+        self.batch_size = batch_size
+        self.device = device
+        self.rng = np.random.default_rng(seed)
+
+    def next(self) -> tuple[torch.Tensor, torch.Tensor]:
+        T = self.seq_len
+        starts = self.rng.integers(0, len(self.tokens) - T - 1, size=self.batch_size)
+        x = np.stack([self.tokens[s : s + T].astype(np.int64) for s in starts])
+        y = np.stack([self.tokens[s + 1 : s + 1 + T].astype(np.int64) for s in starts])
+        if self.mask is not None:
+            m = np.stack([self.mask[s + 1 : s + 1 + T] for s in starts]).astype(bool)
+            y[~m] = -100
+        xt = torch.from_numpy(x)
+        yt = torch.from_numpy(y)
+        if self.device.startswith("cuda"):
+            return xt.pin_memory().to(self.device, non_blocking=True), yt.pin_memory().to(self.device, non_blocking=True)
+        return xt.to(self.device), yt.to(self.device)

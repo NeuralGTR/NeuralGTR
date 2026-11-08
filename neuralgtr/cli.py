@@ -1,0 +1,225 @@
+"""Command-line entry point: ``neuralgtr <command>`` (or ``python -m neuralgtr``)."""
+
+from __future__ import annotations
+
+import argparse
+import math
+import sys
+from pathlib import Path
+
+from .config import load_config
+
+
+def _cmd_info(a):
+    from .model import NeuralGTR
+
+    cfg = load_config(a.config)
+    m = NeuralGTR(cfg.model)
+    print(f"{cfg.name}: {m.num_params() / 1e6:.2f}M params ({m.num_params(True) / 1e6:.2f}M non-embedding)")
+    for k, v in vars(cfg.model).items():
+        print(f"  {k}: {v}")
+
+
+def _cmd_prepare(a):
+    from .data import prepare_pretrain
+
+    prepare_pretrain(load_config(a.config))
+
+
+def _cmd_prepare_sft(a):
+    from .data import prepare_sft
+
+    prepare_sft(load_config(a.config))
+
+
+def _cmd_train(a):
+    from .train import run
+
+    run(load_config(a.config), stage="pretrain", init_from=a.init_from, resume=a.resume)
+
+
+def _cmd_sft(a):
+    from .train import run
+
+    run(load_config(a.config), stage="sft", init_from=a.init_from, resume=a.resume)
+
+
+def _load(a):
+    from .runtime import load_model
+    from .tokenizer import Tokenizer
+
+    model, cfg = load_model(a.checkpoint, a.device)
+    tok = Tokenizer(a.tokenizer or cfg.tokenizer_path)
+    return model, cfg, tok
+
+
+def _params(a):
+    from .generate import SamplingParams
+
+    return SamplingParams(
+        max_new_tokens=a.max_tokens,
+        temperature=a.temperature,
+        top_k=a.top_k,
+        top_p=a.top_p,
+        repetition_penalty=a.repetition_penalty,
+        seed=a.seed,
+    )
+
+
+def _cmd_generate(a):
+    from .generate import stream_text
+
+    model, _, tok = _load(a)
+    ids = tok.encode(a.prompt) or [tok.eot_id]
+    sys.stdout.write(a.prompt)
+    for delta in stream_text(tok, model, ids, _params(a), {tok.eot_id}):
+        sys.stdout.write(delta)
+        sys.stdout.flush()
+    sys.stdout.write("\n")
+
+
+def _cmd_chat(a):
+    from .generate import stream_text
+
+    model, _, tok = _load(a)
+    history: list[dict[str, str]] = []
+    if a.system:
+        history.append({"role": "system", "content": a.system})
+    print("NeuralGTR chat. Commands: /reset, /exit")
+    while True:
+        try:
+            user = input("\nyou> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return
+        if not user:
+            continue
+        if user in {"/exit", "/quit"}:
+            return
+        if user == "/reset":
+            history = history[:1] if a.system else []
+            print("(history cleared)")
+            continue
+        history.append({"role": "user", "content": user})
+        ids, _ = tok.encode_chat(history, add_generation_prompt=True)
+        sys.stdout.write("gtr> ")
+        reply = []
+        for delta in stream_text(tok, model, ids, _params(a), {tok.im_end_id, tok.eot_id}):
+            reply.append(delta)
+            sys.stdout.write(delta)
+            sys.stdout.flush()
+        print()
+        history.append({"role": "assistant", "content": "".join(reply)})
+
+
+def _cmd_serve(a):
+    import uvicorn
+
+    from .server import create_app
+
+    model, cfg, tok = _load(a)
+    app = create_app(model, tok, model_name=a.name or cfg.name, defaults=_params(a))
+    uvicorn.run(app, host=a.host, port=a.port)
+
+
+def _cmd_eval(a):
+    import torch
+
+    from .data import TokenBatcher, sft_data_dir
+    from .runtime import pick_dtype
+    from .train import evaluate
+
+    model, cfg, _ = _load(a)
+    data_dir = Path(a.data_dir) if a.data_dir else (sft_data_dir(cfg) if a.sft else Path(cfg.data.out_dir))
+    device = str(next(model.parameters()).device)
+    batcher = TokenBatcher(data_dir, a.split, cfg.model.max_seq_len, a.batch_size, device, seed=0)
+    torch.manual_seed(0)
+    loss = evaluate(model, batcher, a.steps, device, pick_dtype("auto", device))
+    print(f"{a.split} loss {loss:.4f} | perplexity {math.exp(min(loss, 20)):.2f} | bits/token {loss / math.log(2):.3f}")
+
+
+def _add_sampling(p):
+    p.add_argument("--checkpoint", required=True)
+    p.add_argument("--tokenizer", default=None, help="override tokenizer path stored in the checkpoint")
+    p.add_argument("--device", default="auto")
+    p.add_argument("--max-tokens", type=int, default=256)
+    p.add_argument("--temperature", type=float, default=0.8)
+    p.add_argument("--top-k", type=int, default=50)
+    p.add_argument("--top-p", type=float, default=0.95)
+    p.add_argument("--repetition-penalty", type=float, default=1.1)
+    p.add_argument("--seed", type=int, default=None)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="neuralgtr", description="NeuralGTR language model toolkit")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p = sub.add_parser("info", help="print parameter count for a config")
+    p.add_argument("--config", required=True)
+    p.set_defaults(fn=_cmd_info)
+
+    p = sub.add_parser("prepare", help="train tokenizer and tokenize pretraining data")
+    p.add_argument("--config", required=True)
+    p.set_defaults(fn=_cmd_prepare)
+
+    p = sub.add_parser("prepare-sft", help="download, filter and tokenize chat data")
+    p.add_argument("--config", required=True)
+    p.set_defaults(fn=_cmd_prepare_sft)
+
+    for name, fn, help_ in [("train", _cmd_train, "pretrain the base model"), ("sft", _cmd_sft, "chat fine-tune")]:
+        p = sub.add_parser(name, help=help_)
+        p.add_argument("--config", required=True)
+        p.add_argument("--init-from", default=None, help="checkpoint to initialize weights from")
+        p.add_argument("--resume", action="store_true", help="resume from latest.pt in the output dir")
+        p.set_defaults(fn=fn)
+
+    p = sub.add_parser("generate", help="continue a text prompt")
+    _add_sampling(p)
+    p.add_argument("--prompt", required=True)
+    p.set_defaults(fn=_cmd_generate)
+
+    p = sub.add_parser("chat", help="interactive chat in the terminal")
+    _add_sampling(p)
+    p.add_argument("--system", default=None, help="optional system prompt")
+    p.set_defaults(fn=_cmd_chat)
+
+    p = sub.add_parser("serve", help="OpenAI-compatible HTTP API")
+    _add_sampling(p)
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--name", default=None, help="model id reported by the API")
+    p.set_defaults(fn=_cmd_serve)
+
+    p = sub.add_parser("eval", help="validation loss and perplexity")
+    p.add_argument("--checkpoint", required=True)
+    p.add_argument("--tokenizer", default=None)
+    p.add_argument("--device", default="auto")
+    p.add_argument("--data-dir", default=None)
+    p.add_argument("--sft", action="store_true", help="evaluate on the SFT split instead of pretraining data")
+    p.add_argument("--split", default="val")
+    p.add_argument("--steps", type=int, default=50)
+    p.add_argument("--batch-size", type=int, default=16)
+    p.set_defaults(fn=_cmd_eval)
+    return ap
+
+
+# Commands that stream from the Hugging Face Hub. After they finish, native
+# threads in the streaming stack can block interpreter shutdown indefinitely,
+# so these exit immediately once all output files are written and closed.
+# See docs/decisions.md ("Known issue: hang on exit after data prep").
+_HARD_EXIT_COMMANDS = {"prepare", "prepare-sft"}
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = build_parser().parse_args(argv)
+    args.fn(args)
+    if args.cmd in _HARD_EXIT_COMMANDS and argv is None:
+        import os
+
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(0)
+
+
+if __name__ == "__main__":
+    main()

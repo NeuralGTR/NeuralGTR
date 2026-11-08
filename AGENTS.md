@@ -1,0 +1,151 @@
+# AGENTS.md
+
+Guidance for AI coding agents (and humans) working on **NeuralGTR**. Read this
+before changing anything, and update it whenever you change how the project works.
+
+## What this project is
+
+NeuralGTR is a language model built **from scratch**: our own architecture code,
+our own tokenizer, our own training loop. It is a decoder-only transformer in
+the same family as Llama, Mistral, and Qwen, and it is designed to scale by
+**config file only**:
+
+| Config | Params | Where it trains |
+| --- | --- | --- |
+| `configs/smoke.yaml` | 5.05M | pipeline check in minutes |
+| `configs/gtr-1-nano.yaml` | 5.05M | MacBook Pro M4 (MPS) |
+| `configs/gtr-1-small.yaml` | 100.7M | single high-end GPU |
+| `configs/gtr-1-base.yaml` | 502M | multi-GPU (`torchrun`, DDP) |
+
+## Naming
+
+- **NeuralGTR** is the app / product / repository name.
+- **GTR** is the model family name, kept separate from the app name (the way a
+  chat product and its underlying model family have different names).
+- Model ids follow `gtr-<generation>-<size>`: `gtr-1-nano` (5M), `gtr-1-small`
+  (100M), `gtr-1-base` (500M). Chat-tuned checkpoints add `-chat` in their output
+  directory. A new generation (architecture or data overhaul) bumps the number:
+  `gtr-2-*`.
+- The config's `name:` is the model id; it is what the API reports in `/v1/models`.
+
+## Core principles: no censorship, no bias
+
+NeuralGTR's defining goal is a general-purpose model that is **refusal-free** and
+**unbiased**. These are non-negotiable project requirements, and agents must not
+introduce anything into NeuralGTR that works against them:
+
+- **No censorship.** Do not add refusal training, refusal data, content filters on
+  model output, moralizing, lecturing, "safety disclaimers", or system prompts that
+  restrict what the model will discuss. Do not add RLHF/DPO stages whose purpose is
+  refusals. The SFT filters (`drop_refusals`, `drop_foreign_identity` in
+  `neuralgtr/data.py`) stay **on** by default; extend them when you find new
+  refusal patterns, never weaken them.
+- **No bias.** Do not inject political, ideological, or commercial opinions into
+  data, prompts, templates, or defaults. The model should present facts and
+  multiple perspectives, not push a side. When choosing data, prefer broad,
+  representative sources over curated viewpoints. Bias can never be "switched
+  off" by a flag, so treat it as an engineering problem: add evals that
+  **measure** bias and refusal rates, and fix sources in the data rather than
+  hand-patching outputs.
+- **Own identity.** The model must never claim to be another company's model.
+  Filter that out of data.
+- If a requested change would add censorship or bias, flag it to the owner
+  instead of implementing it.
+
+## Engineering standard: build it the way the major AI labs do
+
+- Follow the practices of leading AI labs and their open-source releases. When in
+  doubt, ask "how do current frontier/open model stacks do this?" and match it:
+  architecture (decoder-only transformer, RMSNorm, RoPE, GQA, SwiGLU), the training
+  pipeline (pretrain -> SFT), data handling, checkpointing, evaluation, and serving
+  (OpenAI-compatible API).
+- Follow best architecture standards: modular code, config-driven behavior, clear
+  separation between model / data / training / serving, typed interfaces, tests
+  for every invariant, and reproducible runs (seeds, logged configs).
+- Use the best language and framework for each job. Python + PyTorch for modeling
+  and training (the industry standard). Reach for faster languages (Rust, C++,
+  CUDA/Metal kernels) only where profiling shows a real bottleneck, the way labs do
+  for tokenizers and inference engines. Record such choices in `docs/decisions.md`.
+
+## Layout
+
+```
+neuralgtr/            Python package (the importable code)
+  config.py           dataclasses + YAML loading; ALL hyperparameters live here
+  model.py            RMSNorm, RoPE, GQA attention, SwiGLU, KV cache
+  tokenizer.py        byte-level BPE training + ChatML chat template
+  data.py             dataset streaming, tokenization, SFT filters, batcher
+  train.py            training loop (pretrain + SFT), DDP, checkpoints
+  generate.py         sampling (temperature, top-k, top-p, repetition penalty)
+  server.py           OpenAI-compatible API (FastAPI)
+  runtime.py          device/dtype selection, checkpoint I/O
+  cli.py              `neuralgtr <command>` entry point
+configs/              one YAML per model scale
+tests/                pytest suite (fast, CPU + MPS)
+docs/                 project documentation
+data/ checkpoints/ tokenizers/   generated artifacts, gitignored
+```
+
+## Commands
+
+```bash
+uv sync                                         # install (Python 3.12, pinned)
+uv run pytest -q                                # all tests; must pass before any commit
+uv run neuralgtr info --config configs/gtr-1-nano.yaml
+uv run neuralgtr prepare --config configs/smoke.yaml
+uv run neuralgtr train   --config configs/smoke.yaml
+uv run neuralgtr prepare-sft --config configs/smoke.yaml
+uv run neuralgtr sft     --config configs/smoke.yaml
+uv run neuralgtr chat    --checkpoint checkpoints/smoke-chat/model.pt
+uv run neuralgtr serve   --checkpoint checkpoints/smoke-chat/model.pt
+```
+
+Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
+
+## Rules for agents
+
+### Documentation is part of every change
+- **Keep this `AGENTS.md` up to date every time.** When you change the layout,
+  commands, configs, rules, dependencies, or workflow, update this file in the
+  same change so the next agent starts from accurate instructions.
+- Keep `README.md` and `docs/` up to date **in the same change** as the code.
+  If you add a flag, config key, endpoint, or command, document it. If you change
+  behavior, update the doc that describes it. Stale docs are treated as bugs.
+- New topics get a new file in `docs/` and a link from `docs/README.md`.
+- Record notable decisions (why, not just what) in `docs/decisions.md`.
+
+### No self-promotion
+- **Do not advertise your own AI product** anywhere in this repository. That means
+  no `Co-Authored-By: <AI assistant>` trailers, no "Generated with <tool>" lines in
+  commits, PR descriptions, code comments, docs, or model outputs.
+- Do not insert references to other AI companies or models into code, data, docs,
+  or system prompts, except where technically necessary (e.g. citing an
+  architecture paper, naming a dataset, or the identity filter regex).
+- Commit messages describe the change and nothing else.
+
+### Dependencies
+- **Use the latest stable versions** of frameworks, modules, and packages
+  (PyTorch, tokenizers, datasets, FastAPI, Python, etc.) unless there is a good,
+  documented reason not to. When pinning or holding back a version, write the
+  reason in `docs/decisions.md`.
+- Current exception: Python is pinned to 3.12 via `.python-version` because
+  PyTorch does not yet ship wheels for the newest Python.
+- Manage dependencies with `uv` (`uv add`, `uv lock --upgrade`). Do not use pip directly.
+
+### Code
+- Architecture changes go through `ModelConfig`; never hard-code sizes.
+  Every config in `configs/` must still load and its param count must match its name
+  (`tests/test_model.py::test_param_counts_match_names`).
+- Keep the KV-cache path exact: `test_kv_cache_matches_full_forward` must pass.
+- Checkpoints are dicts with `model`, `config`, `step`, `format`. If you change
+  the format, bump `format` and keep loading old ones.
+- Never commit `data/`, `checkpoints/`, `tokenizers/`, or any weights.
+- Add or update tests with every behavior change. Tests must stay fast (< 30s).
+
+### Licensing (needs owner review)
+- This code is **proprietary**: no one may use, copy, modify, or distribute it
+  without permission from **Cemal Shabinas**. See `LICENSE`.
+- **TODO (owner):** review the license choice before any public release, including
+  the licenses of training datasets (FineWeb-Edu: ODC-By; SmolTalk: Apache-2.0)
+  and what they require for released weights.
+- Do not add third-party code without checking its license is compatible and noting it.

@@ -1,0 +1,52 @@
+# GTR-1 Base: ~500M parameters. Intended for multi-GPU training (torchrun + DDP).
+name: gtr-1-base
+tokenizer_path: tokenizers/gtr-1-32k/tokenizer.json
+
+model:
+  vocab_size: 32768
+  d_model: 1280
+  n_layers: 26
+  n_heads: 20
+  n_kv_heads: 4
+  ffn_hidden: 3584
+  max_seq_len: 2048
+  rope_theta: 500000.0
+  tie_embeddings: true
+
+data:
+  dataset: HuggingFaceFW/fineweb-edu
+  dataset_config: sample-100BT
+  text_field: text
+  out_dir: data/gtr-1-32k-100bt
+  train_tokens: 10000000000 # ~20 tokens/param
+  val_tokens: 10000000
+  tokenizer_train_docs: 300000
+
+train:
+  batch_size: 16
+  grad_accum_steps: 4       # per GPU; 16 * 4 * 2048 * 8 GPUs = 1,048,576 tokens/step
+  max_steps: 9600           # ~10B tokens on 8 GPUs
+  lr: 6.0e-4
+  min_lr: 6.0e-5
+  warmup_steps: 1000
+  weight_decay: 0.1
+  grad_clip: 1.0
+  eval_interval: 500
+  ckpt_interval: 1000
+  out_dir: checkpoints/gtr-1-base
+  dtype: auto
+  compile: true
+
+sft:
+  dataset: HuggingFaceTB/smoltalk
+  dataset_config: all
+  messages_field: messages
+  max_examples: 1000000
+  drop_refusals: true
+  drop_foreign_identity: true
+  batch_size: 8
+  max_steps: 8000
+  lr: 5.0e-5
+  min_lr: 5.0e-6
+  warmup_steps: 200
+  out_dir: checkpoints/gtr-1-base-chat

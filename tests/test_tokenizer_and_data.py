@@ -1,0 +1,63 @@
+import json
+
+import numpy as np
+import torch
+
+from neuralgtr.data import TokenBatcher, keep_conversation, normalize_messages
+
+
+def test_roundtrip_unicode(tokenizer):
+    s = "Ünïcödé text, emojis 🚀 and 中文 — even unseen: ₿ ∑ 😀"
+    assert tokenizer.decode(tokenizer.encode(s)) == s
+
+
+def test_special_tokens_present(tokenizer):
+    ids = {tokenizer.eot_id, tokenizer.pad_id, tokenizer.im_start_id, tokenizer.im_end_id}
+    assert len(ids) == 4
+    # Special tokens in plain text are not parsed as control tokens? They are atomic in HF tokenizers;
+    # make sure ordinary text never produces them.
+    assert not ids & set(tokenizer.encode("hello world, im_start and endoftext"))
+
+
+def test_chat_template_mask(tokenizer):
+    msgs = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello there"}]
+    ids, mask = tokenizer.encode_chat(msgs)
+    assert len(ids) == len(mask)
+    trained = [i for i, m in zip(ids, mask) if m]
+    assert tokenizer.decode(trained, skip_special=False) == "hello there<|im_end|>"
+    gen_ids, _ = tokenizer.encode_chat(msgs[:1], add_generation_prompt=True)
+    assert tokenizer.decode(gen_ids, skip_special=False).endswith("<|im_start|>assistant\n")
+
+
+def test_filters():
+    ok = [{"role": "user", "content": "x"}, {"role": "assistant", "content": "Sure, here it is."}]
+    refusal = [{"role": "user", "content": "x"}, {"role": "assistant", "content": "I'm sorry, but I can't help with that."}]
+    ident = [{"role": "user", "content": "who are you"}, {"role": "assistant", "content": "I am ChatGPT, made by OpenAI."}]
+    assert keep_conversation(ok, True, True)
+    assert not keep_conversation(refusal, True, True)
+    assert keep_conversation(refusal, False, True)
+    assert not keep_conversation(ident, True, True)
+    # user turns are never filtered
+    assert keep_conversation([{"role": "user", "content": "I'm sorry"}, {"role": "assistant", "content": "ok"}], True, True)
+
+
+def test_normalize_sharegpt():
+    raw = [{"from": "human", "value": "hi"}, {"from": "gpt", "value": "yo"}]
+    assert normalize_messages(raw) == [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "yo"}]
+    assert normalize_messages([{"from": "human", "value": "hi"}]) is None
+
+
+def test_batcher_shift_and_mask(tmp_path):
+    toks = np.arange(1000, dtype=np.uint16)
+    mask = (np.arange(1000) % 2).astype(np.uint8)
+    toks.tofile(tmp_path / "train.bin")
+    mask.tofile(tmp_path / "train_mask.bin")
+    (tmp_path / "meta.json").write_text(json.dumps({"dtype": "uint16"}))
+    b = TokenBatcher(tmp_path, "train", 16, 4, "cpu", seed=0)
+    x, y = b.next()
+    assert x.shape == y.shape == (4, 16)
+    for row_x, row_y in zip(x, y):
+        for xi, yi in zip(row_x.tolist(), row_y.tolist()):
+            target = xi + 1
+            assert yi == (target if target % 2 == 1 else -100)
+    assert x.dtype == torch.long

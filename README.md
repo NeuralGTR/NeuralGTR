@@ -1,0 +1,70 @@
+# NeuralGTR
+
+A general-purpose language model built from scratch: our own architecture,
+tokenizer, training loop, chat fine-tuning, and OpenAI-compatible API.
+
+The model is a decoder-only transformer in the same design family as Llama,
+Mistral, and Qwen (RMSNorm, RoPE, grouped-query attention, SwiGLU, KV cache).
+Every model size is the same code with a different config:
+
+**NeuralGTR** is the app; **GTR** is the model family (`gtr-<generation>-<size>`).
+
+| Model | Params | Layers | d_model | Heads (q/kv) | Context | Hardware |
+| --- | --- | --- | --- | --- | --- | --- |
+| `gtr-1-nano` | 5.05M | 4 | 256 | 8 / 4 | 512 | MacBook (Apple Silicon) |
+| `gtr-1-small` | 100.7M | 12 | 768 | 12 / 4 | 1024 | 1 GPU |
+| `gtr-1-base` | 502M | 26 | 1280 | 20 / 4 | 2048 | 8 GPUs |
+
+## Principles
+
+- **From scratch.** No pretrained weights; the tokenizer is trained on our own data.
+- **No refusal training.** The chat stage filters canned refusals and moralizing out of
+  its data. See [docs/data.md](docs/data.md).
+- **Own identity.** Conversations where the assistant claims to be another company's
+  model are filtered out.
+
+## Quickstart (MacBook, ~5M model)
+
+Requires [uv](https://docs.astral.sh/uv/). Python 3.12 is installed automatically.
+
+```bash
+uv sync
+uv run pytest -q
+```
+
+End-to-end smoke test (a few minutes):
+
+```bash
+uv run neuralgtr prepare --config configs/smoke.yaml
+uv run neuralgtr train --config configs/smoke.yaml
+uv run neuralgtr prepare-sft --config configs/smoke.yaml
+uv run neuralgtr sft --config configs/smoke.yaml
+uv run neuralgtr chat --checkpoint checkpoints/smoke-chat/model.pt
+```
+
+Full 5M model: the same commands with `configs/gtr-1-nano.yaml` (checkpoints land in
+`checkpoints/gtr-1-nano/` and `checkpoints/gtr-1-nano-chat/`).
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `neuralgtr info --config C` | print the parameter count and architecture |
+| `neuralgtr prepare --config C` | train the tokenizer, tokenize pretraining data |
+| `neuralgtr train --config C [--resume]` | pretrain the base model |
+| `neuralgtr prepare-sft --config C` | download, filter, tokenize chat data |
+| `neuralgtr sft --config C [--resume]` | chat fine-tune from the pretrained model |
+| `neuralgtr generate --checkpoint P --prompt "..."` | continue text |
+| `neuralgtr chat --checkpoint P` | interactive terminal chat |
+| `neuralgtr serve --checkpoint P [--port 8000]` | OpenAI-compatible API on 127.0.0.1 |
+| `neuralgtr eval --checkpoint P [--sft]` | validation loss and perplexity |
+
+## Documentation
+
+See [docs/](docs/README.md): architecture, data, training, scaling, API, decisions, roadmap.
+Contributor and agent rules are in [AGENTS.md](AGENTS.md).
+
+## License
+
+Proprietary. Copyright (c) 2026 Cemal Shabinas. All rights reserved. No use without
+permission. See [LICENSE](LICENSE).

@@ -1,0 +1,145 @@
+"""Configuration dataclasses and YAML loading.
+
+Every scale of NeuralGTR (5M, 100M, 500M, ...) is the same code driven by a
+different YAML file in ``configs/``. Nothing about the architecture should be
+hard-coded outside :class:`ModelConfig`.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+
+@dataclass
+class ModelConfig:
+    """Decoder-only transformer hyperparameters (Llama-style)."""
+
+    vocab_size: int = 8192
+    d_model: int = 256
+    n_layers: int = 4
+    n_heads: int = 8
+    n_kv_heads: int = 4  # grouped-query attention; == n_heads means plain MHA
+    ffn_hidden: int = 704  # SwiGLU inner width
+    max_seq_len: int = 512
+    rope_theta: float = 10000.0
+    norm_eps: float = 1e-5
+    dropout: float = 0.0
+    tie_embeddings: bool = True
+
+    def __post_init__(self) -> None:
+        if self.d_model % self.n_heads != 0:
+            raise ValueError("d_model must be divisible by n_heads")
+        if self.n_heads % self.n_kv_heads != 0:
+            raise ValueError("n_heads must be divisible by n_kv_heads")
+        if (self.d_model // self.n_heads) % 2 != 0:
+            raise ValueError("head_dim must be even for RoPE")
+
+    @property
+    def head_dim(self) -> int:
+        return self.d_model // self.n_heads
+
+
+@dataclass
+class DataConfig:
+    """Where training data comes from and where tokenized shards are written."""
+
+    dataset: str = "HuggingFaceFW/fineweb-edu"
+    dataset_config: str | None = "sample-10BT"
+    split: str = "train"
+    text_field: str = "text"
+    out_dir: str = "data/fineweb-edu"
+    train_tokens: int = 100_000_000
+    val_tokens: int = 1_000_000
+    tokenizer_train_docs: int = 50_000
+
+
+@dataclass
+class TrainConfig:
+    """Optimizer, schedule and loop settings."""
+
+    batch_size: int = 32  # sequences per micro-batch, per device
+    grad_accum_steps: int = 1
+    max_steps: int = 3000
+    lr: float = 3e-3
+    min_lr: float = 3e-4
+    warmup_steps: int = 100
+    weight_decay: float = 0.1
+    beta1: float = 0.9
+    beta2: float = 0.95
+    grad_clip: float = 1.0
+    eval_interval: int = 250
+    eval_steps: int = 20
+    log_interval: int = 10
+    ckpt_interval: int = 500
+    out_dir: str = "checkpoints/gtr-1-nano"
+    dtype: str = "auto"  # auto | float32 | bfloat16 | float16
+    compile: bool = False
+    seed: int = 1337
+    device: str = "auto"  # auto | cuda | mps | cpu
+
+
+@dataclass
+class SFTConfig:
+    """Chat fine-tuning stage."""
+
+    dataset: str = "HuggingFaceTB/smoltalk"
+    dataset_config: str | None = "everyday-conversations"
+    split: str = "train"
+    messages_field: str = "messages"
+    max_examples: int = 20_000
+    drop_refusals: bool = True
+    drop_foreign_identity: bool = True
+    batch_size: int = 16
+    max_steps: int = 1000
+    lr: float = 3e-4
+    min_lr: float = 3e-5
+    warmup_steps: int = 50
+    out_dir: str = "checkpoints/gtr-1-nano-chat"
+
+
+@dataclass
+class Config:
+    name: str = "gtr-1-nano"
+    tokenizer_path: str = "tokenizers/gtr-1-nano/tokenizer.json"
+    model: ModelConfig = field(default_factory=ModelConfig)
+    data: DataConfig = field(default_factory=DataConfig)
+    train: TrainConfig = field(default_factory=TrainConfig)
+    sft: SFTConfig = field(default_factory=SFTConfig)
+
+    def to_dict(self) -> dict[str, Any]:
+        return dataclasses.asdict(self)
+
+
+def _build(cls: type, values: dict[str, Any] | None) -> Any:
+    values = values or {}
+    known = {f.name for f in dataclasses.fields(cls)}
+    unknown = set(values) - known
+    if unknown:
+        raise ValueError(f"Unknown {cls.__name__} keys: {sorted(unknown)}")
+    return cls(**values)
+
+
+def config_from_dict(d: dict[str, Any]) -> Config:
+    d = dict(d)
+    sections = {
+        "model": ModelConfig,
+        "data": DataConfig,
+        "train": TrainConfig,
+        "sft": SFTConfig,
+    }
+    kwargs: dict[str, Any] = {k: _build(cls, d.pop(k, None)) for k, cls in sections.items()}
+    top_known = {"name", "tokenizer_path"}
+    unknown = set(d) - top_known
+    if unknown:
+        raise ValueError(f"Unknown top-level config keys: {sorted(unknown)}")
+    return Config(**d, **kwargs)
+
+
+def load_config(path: str | Path) -> Config:
+    with open(path) as f:
+        return config_from_dict(yaml.safe_load(f) or {})
