@@ -74,9 +74,15 @@ platform terms win for that distribution channel; flag the conflict to the owner
 - **Google Play:** follow the Google Play Developer Program Policies (including
   the AI-generated content policy and user reporting requirements) for any
   Android app.
-- **Others:** the same applies to any other store, cloud provider, GPU rental,
-  payment processor, or API used (their acceptable-use policies apply to what we
-  run and host there).
+- **Cloud and GPU providers:** follow the terms of service and acceptable-use
+  policies of every cloud, hosting, and GPU provider we train or serve on (e.g. AWS,
+  Google Cloud, Azure, Lambda, RunPod, Vast.ai). Their rules apply to the data we
+  store, the models we train, and what we serve from their machines.
+- **Payment processors:** follow the terms and acceptable-use / restricted-business
+  policies of any payment processor or billing platform we use (e.g. Stripe, PayPal,
+  Apple In-App Purchase, Google Play Billing). Violations can freeze payouts or close
+  the account.
+- **Others:** the same applies to any other store, platform, or API we use.
 - **Data:** only use training data we are allowed to use; record the source and
   license of every dataset in `docs/data.md`.
 - When adding a new platform or dataset, read its current terms first and note
