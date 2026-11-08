@@ -2,6 +2,19 @@
 
 Record the *why* behind notable choices here. Newest first.
 
+## 2026-11-09: Content policy and platform terms
+
+- **CSAM is the one hard-blocked category.** The model is otherwise refusal-free, but
+  child sexual abuse material and sexual content involving minors is excluded from
+  all data and must be blocked at serving time. Owner decision; only the owner can
+  add further blocked categories.
+- **Platform terms win per channel.** Hugging Face, Apple App Store, Google Play and
+  any other platform we use or ship on have terms we must follow. Where they require
+  more moderation than the core model has (e.g. reporting tools in a mobile app),
+  that moderation lives in the app for that channel.
+- **Status:** the rule is documented; dedicated CSAM data filtering and a serving-time
+  block are not implemented yet (see roadmap).
+
 ## 2026-11-09: Initial design
 
 - **PyTorch.** Industry standard; runs on Apple Silicon (MPS) now and on NVIDIA GPUs

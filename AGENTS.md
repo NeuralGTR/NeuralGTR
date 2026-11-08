@@ -28,13 +28,19 @@ the same family as Llama, Mistral, and Qwen, and it is designed to scale by
   `gtr-2-*`.
 - The config's `name:` is the model id; it is what the API reports in `/v1/models`.
 
-## Core principles: no censorship, no bias
+## Core principles: minimal censorship, no bias
 
-NeuralGTR's defining goal is a general-purpose model that is **refusal-free** and
-**unbiased**. These are non-negotiable project requirements, and agents must not
+NeuralGTR's defining goal is a general-purpose model that is **as refusal-free as
+possible** and **unbiased**. These are project requirements, and agents must not
 introduce anything into NeuralGTR that works against them:
 
-- **No censorship.** Do not add refusal training, refusal data, content filters on
+- **The one hard content block: CSAM.** Child sexual abuse material and any sexual
+  content involving minors is never allowed, anywhere: not in training data, not
+  in SFT data, not in model output, not in tests or examples. This is the single
+  category NeuralGTR censors for now. Data pipelines must filter it out, and the
+  serving layer must block it. This rule is never weakened or made optional.
+- **Otherwise, no censorship.** Apart from the CSAM block (and anything the
+  platform terms below legally require), do not add refusal training, refusal data, content filters on
   model output, moralizing, lecturing, "safety disclaimers", or system prompts that
   restrict what the model will discuss. Do not add RLHF/DPO stages whose purpose is
   refusals. The SFT filters (`drop_refusals`, `drop_foreign_identity` in
@@ -49,8 +55,32 @@ introduce anything into NeuralGTR that works against them:
   hand-patching outputs.
 - **Own identity.** The model must never claim to be another company's model.
   Filter that out of data.
-- If a requested change would add censorship or bias, flag it to the owner
-  instead of implementing it.
+- If a requested change would add censorship or bias beyond the rules above, flag
+  it to the owner instead of implementing it. Adding a new blocked category is the
+  owner's decision only.
+
+## Platform terms and law
+
+NeuralGTR must comply with the terms of every platform it uses or ships on, and
+with applicable law. When a platform's terms conflict with "refusal-free", the
+platform terms win for that distribution channel; flag the conflict to the owner.
+
+- **Hugging Face:** follow the Hub Terms of Service and Content Policy, and each
+  dataset's/model's license and usage terms (e.g. attribution for ODC-By data).
+  Respect gated-dataset agreements; never bypass gating or rate limits.
+- **Apple App Store:** follow the App Store Review Guidelines (including the rules
+  for user-generated and AI-generated content, objectionable content, privacy, and
+  in-app purchases) for any iOS/macOS app.
+- **Google Play:** follow the Google Play Developer Program Policies (including
+  the AI-generated content policy and user reporting requirements) for any
+  Android app.
+- **Others:** the same applies to any other store, cloud provider, GPU rental,
+  payment processor, or API used (their acceptable-use policies apply to what we
+  run and host there).
+- **Data:** only use training data we are allowed to use; record the source and
+  license of every dataset in `docs/data.md`.
+- When adding a new platform or dataset, read its current terms first and note
+  any requirements in `docs/decisions.md`.
 
 ## Engineering standard: build it the way the major AI labs do
 

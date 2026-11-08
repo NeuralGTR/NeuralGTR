@@ -3,6 +3,8 @@
 ## Now: gtr-1-nano
 - [x] Architecture, tokenizer, data pipeline, training loop, SFT, CLI, API, tests
 - [x] Smoke run end to end on the M4 (prepare -> train -> SFT -> chat/API)
+- [ ] CSAM filtering in pretraining/SFT data and a serving-time block (required; see AGENTS.md)
+- [ ] Unbuffered training logs so `*-run.log` updates live
 - [ ] MPS throughput: profile attention/LM-head on MPS (currently ~24K tok/s)
 - [ ] Full 5M pretraining run on the M4; record loss curve and tokens/sec in `decisions.md`
 - [ ] SFT run; spot-check chat quality

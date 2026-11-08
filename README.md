@@ -20,6 +20,9 @@ Every model size is the same code with a different config:
 - **From scratch.** No pretrained weights; the tokenizer is trained on our own data.
 - **No refusal training.** The chat stage filters canned refusals and moralizing out of
   its data. See [docs/data.md](docs/data.md).
+- **One hard block: CSAM.** Sexual content involving minors is never allowed in data or output.
+- **Platform terms.** We follow the terms of Hugging Face, the App Store, Google Play, and any
+  other platform we use or ship on.
 - **Own identity.** Conversations where the assistant claims to be another company's
   model are filtered out.
 
