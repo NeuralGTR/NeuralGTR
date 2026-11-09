@@ -48,6 +48,7 @@ sft:
   max_examples: 1000000
   drop_refusals: true
   drop_foreign_identity: true
+  identity_examples: 2000  # synthetic "who are you?" chats; see neuralgtr/identity.py
   batch_size: 8
   max_steps: 8000
   lr: 5.0e-5

@@ -13,6 +13,7 @@ which tokens contribute to the loss (assistant replies only).
 from __future__ import annotations
 
 import json
+import random
 import re
 from collections.abc import Iterator
 from itertools import islice
@@ -208,6 +209,17 @@ def prepare_sft(cfg: Config, val_fraction: float = 0.02) -> None:
     if kept == 0:
         raise RuntimeError("no SFT conversations survived filtering")
 
+    if s.identity_examples > 0:
+        from .identity import identity_conversations
+
+        model_id = cfg.name if cfg.name.endswith("-chat") else f"{cfg.name}-chat"
+        for msgs in identity_conversations(s.identity_examples, model_id, seed=cfg.train.seed):
+            ids, mask = tok.encode_chat(msgs)
+            convs.append((ids + [tok.eot_id], mask + [False]))
+        print(f"[sft] added {s.identity_examples:,} identity conversations ({model_id})")
+    # Shuffle so identity examples land in both splits and val is a fair sample.
+    random.Random(cfg.train.seed).shuffle(convs)
+
     n_val = max(1, int(len(convs) * val_fraction))
     splits = {"val": convs[:n_val], "train": convs[n_val:]}
     for split, items in splits.items():
@@ -227,6 +239,7 @@ def prepare_sft(cfg: Config, val_fraction: float = 0.02) -> None:
         dataset_config=s.dataset_config,
         conversations=kept,
         dropped=dropped,
+        identity_conversations=s.identity_examples,
     )
 
 

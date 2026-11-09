@@ -69,3 +69,16 @@ def test_batcher_shift_and_mask(tmp_path):
             target = xi + 1
             assert yi == (target if target % 2 == 1 else -100)
     assert x.dtype == torch.long
+
+
+def test_identity_conversations():
+    from neuralgtr.data import keep_conversation
+    from neuralgtr.identity import identity_conversations
+
+    convs = identity_conversations(200, "gtr-1-test-chat", seed=0)
+    assert len(convs) == 200 and convs == identity_conversations(200, "gtr-1-test-chat", seed=0)
+    text = " ".join(m["content"] for c in convs for m in c if m["role"] == "assistant")
+    assert "GTR" in text and "NeuralGTR" in text and "gtr-1-test-chat" in text and "{" not in text
+    # "No, I'm not ChatGPT" answers must survive the foreign-identity filter.
+    assert all(keep_conversation(c, True, True) for c in convs)
+    assert all(c[0]["role"] == "user" and c[-1]["role"] == "assistant" for c in convs)

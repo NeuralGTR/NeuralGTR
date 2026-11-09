@@ -61,7 +61,9 @@ introduce anything into NeuralGTR that works against them:
   **measure** bias and refusal rates, and fix sources in the data rather than
   hand-patching outputs.
 - **Own identity.** The model must never claim to be another company's model.
-  Filter that out of data.
+  Filter that out of data, and teach the real identity: `prepare-sft` mixes in
+  synthetic conversations (`neuralgtr/identity.py`, `sft.identity_examples`) where
+  the model says it is GTR (its model id, e.g. `gtr-1-mini-chat`), made by NeuralGTR.
 - If a requested change would add censorship or bias beyond the rules above, flag
   it to the owner instead of implementing it. Adding a new blocked category is the
   owner's decision only.
@@ -123,6 +125,7 @@ neuralgtr/            Python package (the importable code)
   server.py           OpenAI-compatible API (FastAPI)
   runtime.py          device/dtype selection, checkpoint I/O
   checkpointing.py    checkpoint snapshots + background off-machine sync
+  identity.py         synthetic identity conversations mixed into SFT data
   benchmarks.py       HellaSwag multiple-choice benchmark (`neuralgtr bench`)
   cli.py              `neuralgtr <command>` entry point
 web/                  browser chat UI (Next.js + TypeScript); see docs/web.md

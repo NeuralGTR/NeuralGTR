@@ -44,6 +44,7 @@ sft:
   max_examples: 20000
   drop_refusals: true
   drop_foreign_identity: true
+  identity_examples: 200  # synthetic "who are you?" chats; see neuralgtr/identity.py
   batch_size: 16
   max_steps: 250            # dataset is ~2.2K convs (~0.5M tokens); val loss rises after ~250 steps
   lr: 3.0e-4

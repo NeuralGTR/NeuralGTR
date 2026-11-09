@@ -9,6 +9,7 @@
 - [x] Full 5M pretraining run on the M4 (val loss 3.87, ~24K tok/s; see training.md)
 - [x] SFT run (val loss 2.40); output follows the chat format but has little real knowledge, as expected at 5M
 - [x] Web chat UI (`web/`, Next.js + TypeScript) over the OpenAI-compatible API
+- [x] Identity conversations in SFT data (model answers "I'm GTR, made by NeuralGTR")
 - [ ] Larger/more varied chat data so SFT can run longer without overfitting
 
 ## Next: gtr-1-mini

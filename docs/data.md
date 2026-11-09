@@ -76,6 +76,19 @@ Filters (`neuralgtr/data.py`), applied to **assistant** turns only:
 `prepare-sft` prints how many conversations were kept and dropped and records the
 counts in `meta.json`.
 
+### Identity conversations
+
+Nothing in the training data tells the model who it is, so `prepare-sft` adds
+`sft.identity_examples` synthetic conversations (`neuralgtr/identity.py`):
+"What's your name?", "Who made you?", "Are you ChatGPT?" and similar, answered
+with "I'm GTR (`<model id>`), made by NeuralGTR." Some are multi-turn. They are
+shuffled into both splits. Counts: smoke 50, nano 200, mini 1,000, lite 2,000
+(about 0.3-10% of conversations). Answers state facts about the model only.
+
+Result on gtr-1-nano-chat (5M): before, "What's your name?" got unrelated text;
+after, it usually answers "You can call me GTR. I'm a language model built by
+NeuralGTR." At 5M it is still unreliable on rephrased questions.
+
 ## Benchmark data
 
 | Dataset | Use | License |

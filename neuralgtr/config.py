@@ -98,6 +98,7 @@ class SFTConfig:
     max_examples: int = 20_000
     drop_refusals: bool = True
     drop_foreign_identity: bool = True
+    identity_examples: int = 300  # synthetic "who are you?" conversations (neuralgtr/identity.py)
     batch_size: int = 16
     max_steps: int = 1000
     lr: float = 3e-4

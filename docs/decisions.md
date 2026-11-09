@@ -2,6 +2,13 @@
 
 Record the *why* behind notable choices here. Newest first.
 
+## 2026-11-09: Teaching the model its identity
+
+- **Synthetic identity SFT data**, the standard approach: a few hundred to a few
+  thousand templated conversations, generated deterministically from a seed. No
+  system prompt is needed for the model to know its name.
+- Maker is stated as "NeuralGTR" (the product), not a person's name.
+
 ## 2026-11-09: Safetensors, CI, and serving at scale
 
 - **Safetensors for sharing, `weights_only=True` for `.pt`.** Pickled `.pt`
