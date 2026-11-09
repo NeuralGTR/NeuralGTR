@@ -32,7 +32,10 @@ train:
   weight_decay: 0.1
   grad_clip: 1.0
   eval_interval: 500
-  ckpt_interval: 1000
+  ckpt_interval: 250
+  keep_ckpts: 3
+  # sync_cmd: "rclone copy {out_dir} r2:neuralgtr/{name}"
+  sync_cmd: null
   out_dir: checkpoints/gtr-1-lite
   dtype: auto
   compile: true

@@ -76,6 +76,12 @@ Filters (`neuralgtr/data.py`), applied to **assistant** turns only:
 `prepare-sft` prints how many conversations were kept and dropped and records the
 counts in `meta.json`.
 
+## Benchmark data
+
+| Dataset | Use | License |
+| --- | --- | --- |
+| [HellaSwag](https://huggingface.co/datasets/Rowan/hellaswag) (`Rowan/hellaswag`, validation split) | `neuralgtr bench`; evaluation only, never trained on | MIT |
+
 ## On-disk format
 
 ```

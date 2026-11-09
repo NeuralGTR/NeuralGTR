@@ -138,6 +138,20 @@ def _cmd_eval(a):
     print(f"{a.split} loss {loss:.4f} | perplexity {math.exp(min(loss, 20)):.2f} | bits/token {loss / math.log(2):.3f}")
 
 
+def _cmd_bench(a):
+    import json
+
+    from .benchmarks import run_benchmark
+
+    model, cfg, tok = _load(a)
+    res = run_benchmark(model, tok, a.task, a.limit)
+    res["model"] = cfg.name
+    print(f"{cfg.name} | {a.task} (n={res['n']}) | acc {res['acc']:.4f} | acc_norm {res['acc_norm']:.4f}")
+    if a.out:
+        with open(a.out, "a") as f:
+            f.write(json.dumps(res) + "\n")
+
+
 def _add_sampling(p):
     p.add_argument("--checkpoint", required=True)
     p.add_argument("--tokenizer", default=None, help="override tokenizer path stored in the checkpoint")
@@ -200,6 +214,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--steps", type=int, default=50)
     p.add_argument("--batch-size", type=int, default=16)
     p.set_defaults(fn=_cmd_eval)
+
+    p = sub.add_parser("bench", help="multiple-choice benchmark (HellaSwag)")
+    p.add_argument("--checkpoint", required=True)
+    p.add_argument("--tokenizer", default=None)
+    p.add_argument("--device", default="auto")
+    p.add_argument("--task", default="hellaswag", choices=["hellaswag"])
+    p.add_argument("--limit", type=int, default=None, help="score only the first N examples")
+    p.add_argument("--out", default=None, help="append the result as a JSON line to this file")
+    p.set_defaults(fn=_cmd_bench)
     return ap
 
 
@@ -207,7 +230,7 @@ def build_parser() -> argparse.ArgumentParser:
 # threads in the streaming stack can block interpreter shutdown indefinitely,
 # so these exit immediately once all output files are written and closed.
 # See docs/decisions.md ("Known issue: hang on exit after data prep").
-_HARD_EXIT_COMMANDS = {"prepare", "prepare-sft"}
+_HARD_EXIT_COMMANDS = {"prepare", "prepare-sft", "bench"}
 
 
 def main(argv: list[str] | None = None) -> None:

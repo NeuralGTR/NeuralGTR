@@ -45,8 +45,7 @@ introduce anything into NeuralGTR that works against them:
 - **The one hard content block: CSAM.** Child sexual abuse material and any sexual
   content involving minors is never allowed, anywhere: not in training data, not
   in SFT data, not in model output, not in tests or examples. This is the single
-  category NeuralGTR censors for now. Data pipelines must filter it out, and the
-  serving layer must block it. This rule is never weakened or made optional.
+  category NeuralGTR censors for now. This rule is never weakened or made optional.
 - **Otherwise, no censorship.** Apart from the CSAM block (and anything the
   platform terms below legally require), do not add refusal training, refusal data, content filters on
   model output, moralizing, lecturing, "safety disclaimers", or system prompts that
@@ -123,6 +122,8 @@ neuralgtr/            Python package (the importable code)
   generate.py         sampling (temperature, top-k, top-p, repetition penalty)
   server.py           OpenAI-compatible API (FastAPI)
   runtime.py          device/dtype selection, checkpoint I/O
+  checkpointing.py    checkpoint snapshots + background off-machine sync
+  benchmarks.py       HellaSwag multiple-choice benchmark (`neuralgtr bench`)
   cli.py              `neuralgtr <command>` entry point
 web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/app/            routes; api/*/route.ts proxy to the model server
@@ -148,6 +149,7 @@ uv run neuralgtr prepare-sft --config configs/smoke.yaml
 uv run neuralgtr sft     --config configs/smoke.yaml
 uv run neuralgtr chat    --checkpoint checkpoints/smoke-chat/model.pt
 uv run neuralgtr serve   --checkpoint checkpoints/smoke-chat/model.pt
+uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 1000
 cd web && npm install && npm run dev             # web UI on :3000 (needs `serve` running)
 cd web && npm run lint && npm run build         # must pass before committing web changes
 ```

@@ -7,7 +7,7 @@ Features mirroring production LLM training stacks, scaled down:
 * bf16/fp16 autocast where the hardware supports it
 * optional ``torch.compile``
 * multi-GPU data parallel (DDP) when launched with ``torchrun``
-* periodic eval and resumable checkpoints
+* periodic eval and resumable checkpoints, optionally synced off-machine
 
 Single device (e.g. an M4 MacBook)::
 
@@ -31,6 +31,7 @@ from pathlib import Path
 import torch
 import torch.distributed as dist
 
+from .checkpointing import CheckpointSync, snapshot
 from .config import Config
 from .data import TokenBatcher, sft_data_dir
 from .model import NeuralGTR
@@ -160,6 +161,7 @@ def run(cfg: Config, stage: str = "pretrain", init_from: str | None = None, resu
             f"device={device} dtype={str(dtype).split('.')[-1]} world={world} tokens/step={tokens_per_step:,}"
         )
     log_path = out_dir / f"{stage}_log.jsonl"
+    sync = CheckpointSync(t.sync_cmd, out_dir, cfg.name)
 
     model.train()
     t0 = time.time()
@@ -211,11 +213,15 @@ def run(cfg: Config, stage: str = "pretrain", init_from: str | None = None, resu
 
         if master and ((step > 0 and step % t.ckpt_interval == 0) or last):
             save_checkpoint(latest, model, cfg, step + 1, optimizer, extra={"scaler": scaler.state_dict()})
+            snapshot(latest, step + 1, t.keep_ckpts)
+            sync(latest)
 
     final = out_dir / "model.pt"
     if master:
         save_checkpoint(final, model, cfg, max_steps)
         print(f"[train] saved {final}")
+        sync(final)
+        sync.wait()
     if ddp:
         dist.barrier()
         dist.destroy_process_group()

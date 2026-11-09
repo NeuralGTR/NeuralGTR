@@ -32,7 +32,11 @@ train:
   weight_decay: 0.1
   grad_clip: 1.0
   eval_interval: 250
-  ckpt_interval: 500
+  ckpt_interval: 200         # rented machines can vanish; lose at most ~200 steps
+  keep_ckpts: 3
+  # Copy checkpoints to durable storage after each save (pick one; see docs/training.md):
+  # sync_cmd: "rclone copy {out_dir} r2:neuralgtr/{name}"
+  sync_cmd: null
   out_dir: checkpoints/gtr-1-mini
   dtype: auto
   compile: true

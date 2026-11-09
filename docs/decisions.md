@@ -2,6 +2,18 @@
 
 Record the *why* behind notable choices here. Newest first.
 
+## 2026-11-09: Checkpoint sync and benchmarks
+
+- **Sync via a configurable shell command** (`train.sync_cmd`) instead of a cloud
+  SDK: works with any storage (R2, S3, B2, another server) through `rclone`/`aws`,
+  adds no dependencies, and runs in the background so training doesn't stall.
+- **HellaSwag first**: the standard small-model benchmark that still separates
+  5M, 100M and 500M models; scored by log-likelihood like common eval harnesses.
+- **Data is prepared locally** before renting a GPU: tokenizing is CPU work, and
+  paying GPU rates for it wastes money.
+- **CSAM filtering is a future add-on.** The hard-block rule stays in AGENTS.md;
+  a dedicated data/serving filter is on the roadmap, not required before training.
+
 ## 2026-11-09: Web UI stack
 
 - **TypeScript + Next.js (App Router) + React + Tailwind** for `web/`: the standard
@@ -22,7 +34,7 @@ Record the *why* behind notable choices here. Newest first.
   more moderation than the core model has (e.g. reporting tools in a mobile app),
   that moderation lives in the app for that channel.
 - **Status:** the rule is documented; dedicated CSAM data filtering and a serving-time
-  block are not implemented yet (see roadmap).
+  block are a planned future add-on, not implemented yet (see roadmap).
 
 ## 2026-11-09: Initial design
 

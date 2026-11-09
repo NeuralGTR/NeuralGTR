@@ -76,6 +76,8 @@ class TrainConfig:
     eval_steps: int = 20
     log_interval: int = 10
     ckpt_interval: int = 500
+    keep_ckpts: int = 0  # extra step_XXXXXXX.pt snapshots to keep besides latest.pt
+    sync_cmd: str | None = None  # shell command run after each save; see neuralgtr/checkpointing.py
     out_dir: str = "checkpoints/gtr-1-nano"
     dtype: str = "auto"  # auto | float32 | bfloat16 | float16
     compile: bool = False

@@ -68,6 +68,7 @@ cd web && npm install && npm run dev      # open http://localhost:3000
 | `neuralgtr chat --checkpoint P` | interactive terminal chat |
 | `neuralgtr serve --checkpoint P [--port 8000]` | OpenAI-compatible API on 127.0.0.1 |
 | `neuralgtr eval --checkpoint P [--sft]` | validation loss and perplexity |
+| `neuralgtr bench --checkpoint P [--limit N]` | HellaSwag benchmark (acc / acc_norm) |
 
 ## Documentation
 

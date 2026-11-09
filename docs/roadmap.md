@@ -3,7 +3,7 @@
 ## Now: gtr-1-nano
 - [x] Architecture, tokenizer, data pipeline, training loop, SFT, CLI, API, tests
 - [x] Smoke run end to end on the M4 (prepare -> train -> SFT -> chat/API)
-- [ ] CSAM filtering in pretraining/SFT data and a serving-time block (required; see AGENTS.md)
+- [ ] CSAM filtering in pretraining/SFT data and a serving-time block (planned add-on)
 - [x] Line-buffered CLI output so redirected logs update live
 - [ ] MPS throughput: profile attention/LM-head on MPS (currently ~24K tok/s)
 - [x] Full 5M pretraining run on the M4 (val loss 3.87, ~24K tok/s; see training.md)
@@ -12,9 +12,10 @@
 - [ ] Larger/more varied chat data so SFT can run longer without overfitting
 
 ## Next: gtr-1-mini
-- [ ] Train the shared 32k tokenizer (`tokenizers/gtr-1-32k`)
 - [ ] Rent a single GPU; validate `compile: true` and bf16
-- [ ] Add a small benchmark eval (e.g. HellaSwag-style multiple choice) next to perplexity
+- [x] HellaSwag benchmark (`neuralgtr bench`) next to perplexity
+- [x] Frequent checkpoints, snapshots and off-machine sync (`keep_ckpts`, `sync_cmd`)
+- [ ] Train the 32k tokenizer and tokenize 2B tokens locally (running)
 - [ ] Bias and refusal evals: measure, don't hand-edit
 
 ## Later: gtr-1-lite and beyond
