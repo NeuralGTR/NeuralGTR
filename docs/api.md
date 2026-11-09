@@ -50,7 +50,7 @@ Messages may use the `developer` role (treated as `system`) and either string or
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/health` | status and parameter count |
-| GET | `/v1/models` | lists the loaded model |
+| GET | `/v1/models` | lists the loaded model, with `context_length` (max tokens per request) |
 | POST | `/v1/chat/completions` | `messages`, `max_tokens`, `temperature`, `top_p`, `top_k`, `repetition_penalty`, `seed`, `stream` |
 | POST | `/v1/completions` | raw text continuation with `prompt` |
 

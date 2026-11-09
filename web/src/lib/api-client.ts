@@ -2,6 +2,8 @@ import type { ChatMessage, ChatSettings, FinishReason } from "@/types/chat";
 
 export interface ModelInfo {
   id: string;
+  /** Max tokens the model sees at once (prompt + reply), when the server reports it. */
+  context_length?: number;
 }
 
 export async function fetchModels(): Promise<ModelInfo[]> {

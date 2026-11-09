@@ -82,3 +82,23 @@ def test_identity_conversations():
     # "No, I'm not ChatGPT" answers must survive the foreign-identity filter.
     assert all(keep_conversation(c, True, True) for c in convs)
     assert all(c[0]["role"] == "user" and c[-1]["role"] == "assistant" for c in convs)
+
+
+def test_export_sft_filters_and_adds_identity(tmp_path, monkeypatch):
+    from neuralgtr import data
+    from neuralgtr.config import Config, SFTConfig
+
+    rows = [
+        {"messages": [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "Hello!"}]},
+        {"messages": [{"role": "user", "content": "x"}, {"role": "assistant", "content": "I'm sorry, but I can't."}]},
+        {"messages": [{"role": "user", "content": "who?"}, {"role": "assistant", "content": "I am ChatGPT."}]},
+    ] * 5
+    monkeypatch.setattr(data, "stream_dataset", lambda *a: iter(rows))
+    cfg = Config(name="gtr-test", sft=SFTConfig(identity_examples=4, max_examples=100))
+    out = data.export_sft(cfg, tmp_path, val_fraction=0.2)
+    lines = [json.loads(x) for f in ("train.jsonl", "val.jsonl") for x in (out / f).read_text().splitlines()]
+    assert len(lines) == 5 + 4  # 5 clean conversations kept, 10 dropped, 4 identity added
+    texts = [m["content"] for c in lines for m in c["messages"]]
+    assert not any("sorry" in t or "ChatGPT" in t for t in texts)
+    assert any("gtr-test-chat" in t or "GTR" in t for t in texts)
+    assert json.loads((out / "meta.json").read_text())["dropped"] == 10

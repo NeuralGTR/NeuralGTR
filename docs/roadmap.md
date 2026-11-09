@@ -19,11 +19,12 @@
 - [x] HellaSwag benchmark (`neuralgtr bench`) next to perplexity
 - [x] Frequent checkpoints, snapshots and off-machine sync (`keep_ckpts`, `sync_cmd`)
 - [x] Train the 32k tokenizer and tokenize 2B tokens + 294K chat conversations locally (4.5 GB)
-- [ ] Bias and refusal evals: measure, don't hand-edit
+- [x] Bias and refusal evals: measure, don't hand-edit (`eval-chat`; extend the prompt sets)
+- [x] Web UI file attachments (text, code, PDF); images wait for a vision model
 
 ## Parallel: open-weight fine-tune (see plan-2026-q4.md)
 - [ ] Owner: pick an Apache-2.0 base model and the fine-tune model id
-- [ ] `neuralgtr export-sft` (filtered chat data as JSONL)
+- [x] `neuralgtr export-sft` (filtered chat data as JSONL) and `neuralgtr eval-chat`
 - [ ] Free QLoRA fine-tune on Kaggle, refusal/bias/identity evals, GGUF, local serving
 
 ## Later: gtr-1-lite and beyond

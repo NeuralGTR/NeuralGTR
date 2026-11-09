@@ -32,6 +32,25 @@ def _cmd_prepare_sft(a):
     prepare_sft(load_config(a.config))
 
 
+def _cmd_export_sft(a):
+    from .data import export_sft
+
+    export_sft(load_config(a.config), a.out)
+
+
+def _cmd_eval_chat(a):
+    import json
+
+    from .evals import openai_complete, run_chat_evals
+
+    report = run_chat_evals(openai_complete(a.url, a.model, a.max_tokens))
+    print(json.dumps(report["summary"], indent=2))
+    if a.out:
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.out).write_text(json.dumps(report, indent=2, ensure_ascii=False))
+        print(f"[eval-chat] full report -> {a.out}")
+
+
 def _cmd_train(a):
     from .train import run
 
@@ -187,6 +206,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--config", required=True)
     p.set_defaults(fn=_cmd_prepare_sft)
 
+    p = sub.add_parser("export-sft", help="filtered chat data as JSONL, for fine-tuning open-weight models")
+    p.add_argument("--config", required=True)
+    p.add_argument("--out", required=True, help="output directory for train.jsonl / val.jsonl")
+    p.set_defaults(fn=_cmd_export_sft)
+
     for name, fn, help_ in [("train", _cmd_train, "pretrain the base model"), ("sft", _cmd_sft, "chat fine-tune")]:
         p = sub.add_parser(name, help=help_)
         p.add_argument("--config", required=True)
@@ -225,6 +249,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--batch-size", type=int, default=16)
     p.set_defaults(fn=_cmd_eval)
 
+    p = sub.add_parser("eval-chat", help="refusal, bias and identity evals against an OpenAI-compatible server")
+    p.add_argument("--url", default="http://127.0.0.1:8000")
+    p.add_argument("--model", default=None)
+    p.add_argument("--max-tokens", type=int, default=256)
+    p.add_argument("--out", default=None, help="write the full report (all replies) as JSON")
+    p.set_defaults(fn=_cmd_eval_chat)
+
     p = sub.add_parser("bench", help="multiple-choice benchmark (HellaSwag)")
     p.add_argument("--checkpoint", required=True)
     p.add_argument("--tokenizer", default=None)
@@ -246,7 +277,7 @@ def build_parser() -> argparse.ArgumentParser:
 # threads in the streaming stack can block interpreter shutdown indefinitely,
 # so these exit immediately once all output files are written and closed.
 # See docs/decisions.md ("Known issue: hang on exit after data prep").
-_HARD_EXIT_COMMANDS = {"prepare", "prepare-sft", "bench"}
+_HARD_EXIT_COMMANDS = {"prepare", "prepare-sft", "export-sft", "bench"}
 
 
 def main(argv: list[str] | None = None) -> None:

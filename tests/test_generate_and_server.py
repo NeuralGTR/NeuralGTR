@@ -44,7 +44,8 @@ def test_openai_endpoints(model, tokenizer):
 
     client = TestClient(create_app(model, tokenizer, "test-model"))
     assert client.get("/health").json()["status"] == "ok"
-    assert client.get("/v1/models").json()["data"][0]["id"] == "test-model"
+    model_info = client.get("/v1/models").json()["data"][0]
+    assert model_info["id"] == "test-model" and model_info["context_length"] > 0
 
     body = {"messages": [{"role": "user", "content": "hi"}], "max_tokens": 8, "temperature": 0, "seed": 0}
     r = client.post("/v1/chat/completions", json=body)

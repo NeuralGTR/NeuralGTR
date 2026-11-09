@@ -105,7 +105,15 @@ def create_app(
     def models():
         return {
             "object": "list",
-            "data": [{"id": model_name, "object": "model", "created": created, "owned_by": "neuralgtr"}],
+            "data": [
+                {
+                    "id": model_name,
+                    "object": "model",
+                    "created": created,
+                    "owned_by": "neuralgtr",
+                    "context_length": model.cfg.max_seq_len,
+                }
+            ],
         }
 
     @app.post("/v1/chat/completions")

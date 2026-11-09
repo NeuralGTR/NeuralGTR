@@ -74,7 +74,8 @@ Filters (`neuralgtr/data.py`), applied to **assistant** turns only:
 | `sft.drop_foreign_identity` | identifies itself as another AI model or as made by another AI company ("I am ChatGPT", "trained by ..."); ordinary mentions are kept |
 
 `prepare-sft` prints how many conversations were kept and dropped and records the
-counts in `meta.json`.
+counts in `meta.json`. `export-sft --out DIR` writes the same filtered
+conversations as JSONL for fine-tuning open-weight models ([fine-tuning.md](fine-tuning.md)).
 
 ### Identity conversations
 

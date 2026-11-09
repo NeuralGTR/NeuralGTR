@@ -32,6 +32,13 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 - Replies stream token by token (Server-Sent Events). **Stop** aborts the request.
 - Conversations and settings (model, temperature, max tokens, optional system
   prompt) are saved in the browser's `localStorage`; nothing is stored server-side.
+- **Attachments:** the paperclip, drag and drop, or paste adds text, code and
+  PDF files (up to 20 MB, first 100K characters each). Files are converted to
+  text in the browser (PDFs with `pdfjs-dist`; scanned PDFs have no text) and sent
+  inside the user message as `<attachment name="...">...</attachment>` blocks
+  before the typed text. Images are rejected until a vision model exists. If the
+  model reports `context_length`, the composer warns when attachments exceed it
+  (the server keeps the end of an over-long prompt).
 - No system prompt is added by default (see AGENTS.md: no restrictive prompts).
 
 ## Layout and naming

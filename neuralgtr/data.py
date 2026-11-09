@@ -182,14 +182,14 @@ def normalize_messages(raw: list[dict]) -> list[dict[str, str]] | None:
     return out
 
 
-def prepare_sft(cfg: Config, val_fraction: float = 0.02) -> None:
-    s = cfg.sft
-    tok = Tokenizer(cfg.tokenizer_path)
-    out_dir = Path(cfg.data.out_dir).parent / f"{Path(cfg.data.out_dir).name}-sft"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    dtype = _dtype_for_vocab(tok.vocab_size)
+def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
+    """Download, filter and shuffle the SFT conversations, plus identity examples.
 
-    convs: list[tuple[list[int], list[bool]]] = []
+    Shared by ``prepare-sft`` (our tokenizer, packed .bin files) and ``export-sft``
+    (JSONL for fine-tuning other models with their own tokenizer).
+    """
+    s = cfg.sft
+    convs: list[list[dict[str, str]]] = []
     kept = dropped = 0
     rows = stream_dataset(s.dataset, s.dataset_config, s.split)
     try:
@@ -200,11 +200,12 @@ def prepare_sft(cfg: Config, val_fraction: float = 0.02) -> None:
             if msgs is None or not keep_conversation(msgs, s.drop_refusals, s.drop_foreign_identity):
                 dropped += 1
                 continue
-            ids, mask = tok.encode_chat(msgs)
-            convs.append((ids + [tok.eot_id], mask + [False]))
+            convs.append(msgs)
             kept += 1
     finally:
-        rows.close()
+        close = getattr(rows, "close", None)
+        if close:
+            close()
     print(f"[sft] kept {kept:,} conversations, dropped {dropped:,}")
     if kept == 0:
         raise RuntimeError("no SFT conversations survived filtering")
@@ -213,34 +214,61 @@ def prepare_sft(cfg: Config, val_fraction: float = 0.02) -> None:
         from .identity import identity_conversations
 
         model_id = cfg.name if cfg.name.endswith("-chat") else f"{cfg.name}-chat"
-        for msgs in identity_conversations(s.identity_examples, model_id, seed=cfg.train.seed):
-            ids, mask = tok.encode_chat(msgs)
-            convs.append((ids + [tok.eot_id], mask + [False]))
+        convs.extend(identity_conversations(s.identity_examples, model_id, seed=cfg.train.seed))
         print(f"[sft] added {s.identity_examples:,} identity conversations ({model_id})")
     # Shuffle so identity examples land in both splits and val is a fair sample.
     random.Random(cfg.train.seed).shuffle(convs)
+    stats = {
+        "dataset": s.dataset,
+        "dataset_config": s.dataset_config,
+        "conversations": kept,
+        "dropped": dropped,
+        "identity_conversations": s.identity_examples,
+    }
+    return convs, stats
 
+
+def _split(convs: list, val_fraction: float) -> dict[str, list]:
     n_val = max(1, int(len(convs) * val_fraction))
-    splits = {"val": convs[:n_val], "train": convs[n_val:]}
-    for split, items in splits.items():
-        ids = np.fromiter((t for c in items for t in c[0]), dtype=dtype)
-        mask = np.fromiter((m for c in items for m in c[1]), dtype=np.uint8)
+    return {"val": convs[:n_val], "train": convs[n_val:]}
+
+
+def prepare_sft(cfg: Config, val_fraction: float = 0.02) -> None:
+    tok = Tokenizer(cfg.tokenizer_path)
+    out_dir = sft_data_dir(cfg)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    dtype = _dtype_for_vocab(tok.vocab_size)
+
+    convs, stats = sft_conversations(cfg)
+    for split, items in _split(convs, val_fraction).items():
+        encoded = [tok.encode_chat(msgs) for msgs in items]
+        ids = np.fromiter((t for i, _ in encoded for t in (*i, tok.eot_id)), dtype=dtype)
+        mask = np.fromiter((m for _, k in encoded for m in (*k, False)), dtype=np.uint8)
         ids.tofile(out_dir / f"{split}.bin")
         mask.tofile(out_dir / f"{split}_mask.bin")
         print(f"[sft] {split}: {len(items):,} conversations, {len(ids):,} tokens")
 
     _write_meta(
-        out_dir,
-        kind="sft",
-        dtype=dtype.name,
-        vocab_size=tok.vocab_size,
-        tokenizer=str(cfg.tokenizer_path),
-        dataset=s.dataset,
-        dataset_config=s.dataset_config,
-        conversations=kept,
-        dropped=dropped,
-        identity_conversations=s.identity_examples,
+        out_dir, kind="sft", dtype=dtype.name, vocab_size=tok.vocab_size, tokenizer=str(cfg.tokenizer_path), **stats
     )
+
+
+def export_sft(cfg: Config, out_dir: str | Path, val_fraction: float = 0.02) -> Path:
+    """Write the filtered SFT conversations as ``train.jsonl`` / ``val.jsonl``.
+
+    One ``{"messages": [{"role", "content"}, ...]}`` object per line: the format
+    standard fine-tuning tools (TRL, Unsloth, Axolotl) read directly.
+    """
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    convs, stats = sft_conversations(cfg)
+    for split, items in _split(convs, val_fraction).items():
+        with open(out_dir / f"{split}.jsonl", "w") as f:
+            for msgs in items:
+                f.write(json.dumps({"messages": msgs}, ensure_ascii=False) + "\n")
+        print(f"[sft] {split}: {len(items):,} conversations -> {out_dir / f'{split}.jsonl'}")
+    _write_meta(out_dir, kind="sft-jsonl", **stats)
+    return out_dir
 
 
 def sft_data_dir(cfg: Config) -> Path:

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { fetchModels, streamChat, type ModelInfo } from "@/lib/api-client";
+import { messageText } from "@/lib/attachments";
 import {
   createId,
   loadConversations,
@@ -11,7 +12,7 @@ import {
   saveSettings,
   titleFrom,
 } from "@/lib/conversation-store";
-import type { ChatMessage, ChatSettings, Conversation, FinishReason } from "@/types/chat";
+import type { Attachment, ChatMessage, ChatSettings, Conversation, FinishReason } from "@/types/chat";
 
 function newConversation(): Conversation {
   return { id: createId(), title: "New chat", messages: [], updatedAt: Date.now() };
@@ -87,23 +88,28 @@ export function useChat() {
   const stop = useCallback(() => abortRef.current?.abort(), []);
 
   const send = useCallback(
-    async (text: string) => {
-      if (!active || isStreaming || !text.trim()) return;
+    async (text: string, attachments: Attachment[] = []) => {
+      if (!active || isStreaming || (!text.trim() && !attachments.length)) return;
       const convId = active.id;
-      const userMsg: ChatMessage = { id: createId(), role: "user", content: text.trim() };
+      const userMsg: ChatMessage = {
+        id: createId(),
+        role: "user",
+        content: text.trim(),
+        ...(attachments.length ? { attachments } : {}),
+      };
       const assistantMsg: ChatMessage = { id: createId(), role: "assistant", content: "" };
       const history = [...active.messages, userMsg];
 
       updateConversation(convId, (c) => ({
         ...c,
-        title: c.messages.length ? c.title : titleFrom(text),
+        title: c.messages.length ? c.title : titleFrom(text.trim() || attachments.map((a) => a.name).join(", ")),
         messages: [...history, assistantMsg],
         updatedAt: Date.now(),
       }));
 
       const payload = [
         ...(settings.systemPrompt.trim() ? [{ role: "system" as const, content: settings.systemPrompt.trim() }] : []),
-        ...history.map(({ role, content }) => ({ role, content })),
+        ...history.map((m) => ({ role: m.role, content: messageText(m) })),
       ];
 
       const controller = new AbortController();

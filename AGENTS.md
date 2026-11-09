@@ -128,6 +128,7 @@ neuralgtr/            Python package (the importable code)
   checkpointing.py    checkpoint snapshots + background off-machine sync
   identity.py         synthetic identity conversations mixed into SFT data
   benchmarks.py       HellaSwag multiple-choice benchmark (`neuralgtr bench`)
+  evals.py            refusal / bias / identity evals (`neuralgtr eval-chat`)
   cli.py              `neuralgtr <command>` entry point
 web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/app/            routes; api/*/route.ts proxy to the model server
@@ -137,10 +138,11 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/types/          shared types
 .github/workflows/    CI: Python lint/format/tests, web lint/build
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
-scripts/kaggle/       stage data for Kaggle + notebook cells (docs/kaggle.md)
+scripts/kaggle/       Kaggle staging, pretrain and fine-tune notebook cells (docs/kaggle.md, docs/fine-tuning.md)
+scripts/rent/         push / train / pull on a rented GPU machine (docs/rent-gpu.md)
 tests/                pytest suite (fast, CPU + MPS)
 docs/                 project documentation
-data/ checkpoints/ tokenizers/ exports/   generated artifacts, gitignored
+data/ checkpoints/ tokenizers/ exports/ reports/   generated artifacts, gitignored
 ```
 
 ## Commands
@@ -157,6 +159,8 @@ uv run neuralgtr prepare-sft --config configs/smoke.yaml
 uv run neuralgtr sft     --config configs/smoke.yaml
 uv run neuralgtr chat    --checkpoint checkpoints/smoke-chat/model.pt
 uv run neuralgtr serve   --checkpoint checkpoints/smoke-chat/model.pt
+uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --out data/sft-jsonl   # JSONL for fine-tuning
+uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json      # refusal/bias/identity
 uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 1000
 uv run neuralgtr export  --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out exports/gtr-1-nano-chat
 cd web && npm install && npm run dev             # web UI on :3000 (needs `serve` running)

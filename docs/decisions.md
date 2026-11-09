@@ -114,3 +114,14 @@ serving it locally with llama.cpp. Apache-2.0 because other licenses' use
 policies conflict with the refusal-free goal. The fine-tune gets its own id and
 credits its base; it is not presented as built from scratch. Plan:
 `docs/plan-2026-q4.md`.
+
+## Attachments are converted to text in the browser (2026-11-09)
+
+GTR models are text-only, so attachments become text before they reach the
+model: plain/code files are read directly and PDFs are parsed with `pdfjs-dist`
+(Apache-2.0, Mozilla's PDF.js, the standard browser PDF library) in the browser.
+The text goes inside the user message as `<attachment name="...">` blocks, the
+common convention for chat UIs, so any OpenAI-compatible server (ours,
+llama.cpp, vLLM) works unchanged. No server-side file storage, nothing new to
+secure. Images are rejected until a vision model exists. `/v1/models` reports
+`context_length` so the UI can warn when a file is too long for the model.

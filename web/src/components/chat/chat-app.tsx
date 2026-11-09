@@ -65,6 +65,7 @@ function ChatView() {
         <Composer
           disabled={!!chat.serverError && chat.models.length === 0}
           isStreaming={chat.isStreaming}
+          contextLength={chat.models.find((m) => m.id === chat.settings.model)?.context_length}
           onSend={chat.send}
           onStop={chat.stop}
         />
