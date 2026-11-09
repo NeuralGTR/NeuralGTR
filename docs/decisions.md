@@ -2,6 +2,15 @@
 
 Record the *why* behind notable choices here. Newest first.
 
+## 2026-11-09: Web UI stack
+
+- **TypeScript + Next.js (App Router) + React + Tailwind** for `web/`: the standard
+  stack for production AI chat front ends, one typed language for UI and server code.
+- **Proxy through Next.js route handlers** instead of calling the model server from
+  the browser: keeps the model server on localhost, its URL server-only, and gives
+  one place for auth and rate limits later.
+- **Conversations in `localStorage`** for now (no accounts, no server database).
+
 ## 2026-11-09: Content policy and platform terms
 
 - **CSAM is the one hard-blocked category.** The model is otherwise refusal-free, but

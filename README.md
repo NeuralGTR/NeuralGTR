@@ -48,6 +48,13 @@ uv run neuralgtr chat --checkpoint checkpoints/smoke-chat/model.pt
 Full 5M model: the same commands with `configs/gtr-1-nano.yaml` (checkpoints land in
 `checkpoints/gtr-1-nano/` and `checkpoints/gtr-1-nano-chat/`).
 
+Chat in the browser (needs Node.js; see [docs/web.md](docs/web.md)):
+
+```bash
+uv run neuralgtr serve --checkpoint checkpoints/gtr-1-nano-chat/model.pt
+cd web && npm install && npm run dev      # open http://localhost:3000
+```
+
 ## Commands
 
 | Command | What it does |
@@ -64,7 +71,7 @@ Full 5M model: the same commands with `configs/gtr-1-nano.yaml` (checkpoints lan
 
 ## Documentation
 
-See [docs/](docs/README.md): architecture, data, training, scaling, API, decisions, roadmap.
+See [docs/](docs/README.md): architecture, data, training, scaling, API, web UI, decisions, roadmap.
 Contributor and agent rules are in [AGENTS.md](AGENTS.md).
 
 ## License

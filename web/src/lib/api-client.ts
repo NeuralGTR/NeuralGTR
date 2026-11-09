@@ -1,0 +1,66 @@
+import type { ChatMessage, ChatSettings, FinishReason } from "@/types/chat";
+
+export interface ModelInfo {
+  id: string;
+}
+
+export async function fetchModels(): Promise<ModelInfo[]> {
+  const res = await fetch("/api/models", { cache: "no-store" });
+  const json = (await res.json()) as { data?: ModelInfo[]; error?: string };
+  if (!res.ok) throw new Error(json.error ?? "Failed to load models");
+  return json.data ?? [];
+}
+
+interface StreamHandlers {
+  onDelta: (text: string) => void;
+  onFinish: (reason: FinishReason) => void;
+}
+
+/** Streams a chat completion from the proxy, parsing OpenAI-style SSE chunks. */
+export async function streamChat(
+  messages: Pick<ChatMessage, "role" | "content">[],
+  settings: ChatSettings,
+  handlers: StreamHandlers,
+  signal: AbortSignal,
+): Promise<void> {
+  const res = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal,
+    body: JSON.stringify({
+      model: settings.model,
+      messages,
+      temperature: settings.temperature,
+      max_tokens: settings.maxTokens,
+      stream: true,
+    }),
+  });
+  if (!res.ok || !res.body) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error ?? `Request failed (${res.status})`);
+  }
+
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  let finish: FinishReason = null;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    const events = buffer.split("\n\n");
+    buffer = events.pop() ?? "";
+    for (const event of events) {
+      const line = event.trim();
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (data === "[DONE]") continue;
+      const chunk = JSON.parse(data) as {
+        choices: { delta: { content?: string }; finish_reason: FinishReason }[];
+      };
+      const choice = chunk.choices[0];
+      if (choice?.delta.content) handlers.onDelta(choice.delta.content);
+      if (choice?.finish_reason) finish = choice.finish_reason;
+    }
+  }
+  handlers.onFinish(finish);
+}

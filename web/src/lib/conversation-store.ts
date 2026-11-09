@@ -1,0 +1,42 @@
+import type { ChatSettings, Conversation } from "@/types/chat";
+
+const CONVERSATIONS_KEY = "neuralgtr.conversations.v1";
+const SETTINGS_KEY = "neuralgtr.settings.v1";
+
+export const DEFAULT_SETTINGS: ChatSettings = {
+  model: "",
+  temperature: 0.7,
+  maxTokens: 256,
+  systemPrompt: "",
+};
+
+function read<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function write(key: string, value: unknown): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage full or blocked: the app keeps working without persistence.
+  }
+}
+
+export const loadConversations = () => read<Conversation[]>(CONVERSATIONS_KEY, []);
+export const saveConversations = (c: Conversation[]) => write(CONVERSATIONS_KEY, c);
+export const loadSettings = () => ({ ...DEFAULT_SETTINGS, ...read<Partial<ChatSettings>>(SETTINGS_KEY, {}) });
+export const saveSettings = (s: ChatSettings) => write(SETTINGS_KEY, s);
+
+export function createId(): string {
+  return crypto.randomUUID();
+}
+
+export function titleFrom(text: string): string {
+  const t = text.trim().replace(/\s+/g, " ");
+  return t.length > 40 ? `${t.slice(0, 40)}…` : t || "New chat";
+}

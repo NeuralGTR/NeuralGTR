@@ -124,6 +124,12 @@ neuralgtr/            Python package (the importable code)
   server.py           OpenAI-compatible API (FastAPI)
   runtime.py          device/dtype selection, checkpoint I/O
   cli.py              `neuralgtr <command>` entry point
+web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
+  src/app/            routes; api/*/route.ts proxy to the model server
+  src/components/     React components, grouped by feature (chat/)
+  src/hooks/          use-*.ts React hooks
+  src/lib/            helpers; lib/server/ is server-only
+  src/types/          shared types
 configs/              one YAML per model scale
 tests/                pytest suite (fast, CPU + MPS)
 docs/                 project documentation
@@ -142,6 +148,8 @@ uv run neuralgtr prepare-sft --config configs/smoke.yaml
 uv run neuralgtr sft     --config configs/smoke.yaml
 uv run neuralgtr chat    --checkpoint checkpoints/smoke-chat/model.pt
 uv run neuralgtr serve   --checkpoint checkpoints/smoke-chat/model.pt
+cd web && npm install && npm run dev             # web UI on :3000 (needs `serve` running)
+cd web && npm run lint && npm run build         # must pass before committing web changes
 ```
 
 Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
@@ -185,6 +193,16 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   the format, bump `format` and keep loading old ones.
 - Never commit `data/`, `checkpoints/`, `tokenizers/`, or any weights.
 - Add or update tests with every behavior change. Tests must stay fast (< 30s).
+
+### Web (`web/`)
+- TypeScript only, strict mode. Next.js App Router conventions; read the
+  version-specific docs in `web/node_modules/next/dist/docs/` before using Next APIs.
+- File and folder names are kebab-case; components are PascalCase named exports;
+  hooks are `use-*.ts` exporting `useX`. Import via the `@/` alias.
+- `src/app/` holds routes only; UI goes in `src/components/<feature>/`, logic in
+  `src/hooks/` and `src/lib/`. Server-only code imports `"server-only"`.
+- The browser talks only to our route handlers, never directly to the model server.
+- Manage packages with `npm` in `web/` (latest stable versions, same rule as above).
 
 ### Licensing (needs owner review)
 - This code is **proprietary**: no one may use, copy, modify, or distribute it
