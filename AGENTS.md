@@ -132,7 +132,7 @@ neuralgtr/            Python package (the importable code)
   cli.py              `neuralgtr <command>` entry point
 web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/app/            routes; api/*/route.ts proxy to the model server
-  src/components/     React components, grouped by feature (chat/)
+  src/components/     React components by feature (chat/), shared pieces in ui/
   src/hooks/          use-*.ts React hooks
   src/lib/            helpers; lib/server/ is server-only
   src/types/          shared types

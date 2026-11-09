@@ -67,11 +67,17 @@ export function useChat() {
 
   const newChat = useCallback(() => {
     abortRef.current?.abort();
+    setLastFinish(null);
+    // Reuse an existing empty chat instead of piling up blank ones.
+    const empty = conversations.find((c) => c.messages.length === 0);
+    if (empty) {
+      setActiveId(empty.id);
+      return;
+    }
     const conv = newConversation();
     setConversations((list) => [conv, ...list]);
     setActiveId(conv.id);
-    setLastFinish(null);
-  }, []);
+  }, [conversations]);
 
   const deleteChat = useCallback(
     (id: string) => {
@@ -85,24 +91,23 @@ export function useChat() {
     [activeId],
   );
 
+  const clearAll = useCallback(() => {
+    abortRef.current?.abort();
+    const conv = newConversation();
+    setConversations([conv]);
+    setActiveId(conv.id);
+    setLastFinish(null);
+  }, []);
+
   const stop = useCallback(() => abortRef.current?.abort(), []);
 
-  const send = useCallback(
-    async (text: string, attachments: Attachment[] = []) => {
-      if (!active || isStreaming || (!text.trim() && !attachments.length)) return;
-      const convId = active.id;
-      const userMsg: ChatMessage = {
-        id: createId(),
-        role: "user",
-        content: text.trim(),
-        ...(attachments.length ? { attachments } : {}),
-      };
+  /** Streams a reply to `history` (which ends with a user message) into conversation `convId`. */
+  const complete = useCallback(
+    async (convId: string, history: ChatMessage[], title?: string) => {
       const assistantMsg: ChatMessage = { id: createId(), role: "assistant", content: "" };
-      const history = [...active.messages, userMsg];
-
       updateConversation(convId, (c) => ({
         ...c,
-        title: c.messages.length ? c.title : titleFrom(text.trim() || attachments.map((a) => a.name).join(", ")),
+        ...(title ? { title } : {}),
         messages: [...history, assistantMsg],
         updatedAt: Date.now(),
       }));
@@ -144,7 +149,44 @@ export function useChat() {
         abortRef.current = null;
       }
     },
-    [active, settings, isStreaming, updateConversation],
+    [settings, updateConversation],
+  );
+
+  const send = useCallback(
+    async (text: string, attachments: Attachment[] = []) => {
+      if (!active || isStreaming || (!text.trim() && !attachments.length)) return;
+      const userMsg: ChatMessage = {
+        id: createId(),
+        role: "user",
+        content: text.trim(),
+        ...(attachments.length ? { attachments } : {}),
+      };
+      const title = active.messages.length
+        ? undefined
+        : titleFrom(text.trim() || attachments.map((a) => a.name).join(", "));
+      await complete(active.id, [...active.messages, userMsg], title);
+    },
+    [active, isStreaming, complete],
+  );
+
+  /** Drops the last assistant reply and asks for a new one. */
+  const regenerate = useCallback(async () => {
+    if (!active || isStreaming) return;
+    const lastUser = active.messages.findLastIndex((m) => m.role === "user");
+    if (lastUser < 0) return;
+    await complete(active.id, active.messages.slice(0, lastUser + 1));
+  }, [active, isStreaming, complete]);
+
+  /** Replaces a user message with new text, drops everything after it, and asks again. */
+  const editMessage = useCallback(
+    async (id: string, text: string) => {
+      if (!active || isStreaming || !text.trim()) return;
+      const i = active.messages.findIndex((m) => m.id === id && m.role === "user");
+      if (i < 0) return;
+      const edited = { ...active.messages[i], content: text.trim() };
+      await complete(active.id, [...active.messages.slice(0, i), edited]);
+    },
+    [active, isStreaming, complete],
   );
 
   return {
@@ -160,8 +202,11 @@ export function useChat() {
     isStreaming,
     lastFinish,
     send,
+    regenerate,
+    editMessage,
     stop,
     newChat,
     deleteChat,
+    clearAll,
   };
 }

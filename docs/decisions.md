@@ -125,3 +125,17 @@ common convention for chat UIs, so any OpenAI-compatible server (ours,
 llama.cpp, vLLM) works unchanged. No server-side file storage, nothing new to
 secure. Images are rejected until a vision model exists. `/v1/models` reports
 `context_length` so the UI can warn when a file is too long for the model.
+
+## Web UI redesign (2026-11-09)
+
+The chat UI now follows the layout people already know from mainstream chat
+apps: a collapsible history sidebar grouped by date, a centered start screen
+with the composer in the middle, borderless assistant replies with user
+messages in bubbles, a model picker in the header, and settings in a dialog.
+Assistant replies render as GitHub-flavored markdown with `react-markdown` +
+`remark-gfm` (both MIT, the most widely used React markdown stack); raw HTML in
+replies is not rendered, so model output cannot inject markup. Light, dark, and
+system themes use CSS variables; an inline script in the root layout applies a
+saved theme before first paint (the approach in the Next.js "preventing flash"
+guide). No new UI framework: Tailwind plus a few small components and inline
+SVG icons keep the bundle small.

@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
 
+import { ArrowUpIcon, PlusIcon, StopIcon } from "@/components/ui/icons";
 import { estimateTokens, messageText, readAttachment } from "@/lib/attachments";
 import type { Attachment } from "@/types/chat";
 
@@ -14,15 +15,34 @@ interface ComposerProps {
   contextLength?: number;
   onSend: (text: string, attachments: Attachment[]) => void;
   onStop: () => void;
+  placeholder?: string;
+  autoFocus?: boolean;
+  /** Changes when the active chat changes; refocuses the input. */
+  focusKey?: string;
 }
 
-export function Composer({ disabled, isStreaming, contextLength, onSend, onStop }: ComposerProps) {
+export function Composer({
+  disabled,
+  isStreaming,
+  contextLength,
+  onSend,
+  onStop,
+  placeholder = "Message GTR",
+  autoFocus = false,
+  focusKey,
+}: ComposerProps) {
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [reading, setReading] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    // Skip on touch screens, where focusing pops up the keyboard.
+    if (window.matchMedia("(pointer: fine)").matches) textRef.current?.focus();
+  }, [focusKey]);
 
   const canSend = !disabled && !isStreaming && reading === 0 && (!!text.trim() || attachments.length > 0);
   const tokens = estimateTokens(messageText({ content: text, attachments }));
@@ -83,31 +103,48 @@ export function Composer({ disabled, isStreaming, contextLength, onSend, onStop 
       }}
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
-      className="mx-auto w-full max-w-3xl px-4 pb-4"
+      className="w-full"
     >
       <div
-        className={`rounded-2xl border bg-surface p-2 focus-within:border-muted ${dragging ? "border-accent" : "border-border"}`}
+        className={`rounded-[26px] border bg-background shadow-[var(--shadow)] transition-colors focus-within:border-muted/50 ${
+          dragging ? "border-accent border-dashed" : "border-border"
+        }`}
       >
         {(attachments.length > 0 || reading > 0) && (
-          <div className="flex flex-wrap gap-2 px-1 pb-2">
+          <div className="flex flex-wrap gap-2 px-3 pt-3">
             {attachments.map((a) => (
               <AttachmentChip key={a.id} attachment={a} onRemove={() => setAttachments((l) => l.filter((x) => x.id !== a.id))} />
             ))}
-            {reading > 0 && <span className="px-1 py-1 text-xs text-muted">Reading file…</span>}
+            {reading > 0 && (
+              <span className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-xs text-muted">
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-muted border-t-transparent" />
+                Reading file…
+              </span>
+            )}
           </div>
         )}
-        <div className="flex items-end gap-2">
+        <textarea
+          ref={textRef}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={onKeyDown}
+          onPaste={onPaste}
+          rows={1}
+          autoFocus={autoFocus}
+          placeholder={dragging ? "Drop files to attach" : placeholder}
+          aria-label="Message"
+          className="field-sizing-content block max-h-60 min-h-14 w-full resize-none bg-transparent px-5 pt-4 pb-1 text-[16px] leading-6 outline-none placeholder:text-muted"
+        />
+        <div className="flex items-center justify-between px-2.5 pb-2.5">
           <button
             type="button"
             onClick={() => fileInput.current?.click()}
             disabled={disabled}
             aria-label="Attach files"
             title="Attach text, code or PDF files"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-background hover:text-foreground disabled:opacity-40"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
           >
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
-            </svg>
+            <PlusIcon size={20} />
           </button>
           <input
             ref={fileInput}
@@ -120,39 +157,40 @@ export function Composer({ disabled, isStreaming, contextLength, onSend, onStop 
               e.target.value = "";
             }}
           />
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={onKeyDown}
-            onPaste={onPaste}
-            rows={1}
-            placeholder={dragging ? "Drop files to attach" : "Message NeuralGTR"}
-            aria-label="Message"
-            className="max-h-48 min-h-10 flex-1 resize-none bg-transparent px-2 py-2 text-[15px] outline-none placeholder:text-muted field-sizing-content"
-          />
           {isStreaming ? (
-            <button type="button" onClick={onStop} className="h-10 rounded-xl bg-foreground px-4 text-sm font-medium text-background">
-              Stop
+            <button
+              type="button"
+              onClick={onStop}
+              aria-label="Stop generating"
+              title="Stop"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-85"
+            >
+              <StopIcon size={16} />
             </button>
           ) : (
             <button
               type="submit"
               disabled={!canSend}
-              className="h-10 rounded-xl bg-accent px-4 text-sm font-medium text-accent-foreground disabled:opacity-40"
+              aria-label="Send message"
+              title="Send"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-85 disabled:bg-hover disabled:text-muted disabled:opacity-100"
             >
-              Send
+              <ArrowUpIcon size={18} />
             </button>
           )}
         </div>
       </div>
-      {error && <p role="alert" className="mt-2 text-center text-xs text-red-500">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-2 px-2 text-center text-xs text-red-600">
+          {error}
+        </p>
+      )}
       {tooLong && (
-        <p className="mt-2 text-center text-xs text-amber-600">
+        <p className="mt-2 px-2 text-center text-xs text-amber-700">
           Attachments are about {tokens.toLocaleString()} tokens; this model reads {contextLength?.toLocaleString()} at once,
           so only the end will be seen.
         </p>
       )}
-      <p className="mt-2 text-center text-xs text-muted">Small experimental model. Answers can be wrong.</p>
     </form>
   );
 }

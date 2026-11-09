@@ -1,46 +1,96 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { ArrowDownIcon } from "@/components/ui/icons";
 import type { ChatMessage, FinishReason } from "@/types/chat";
 
 import { MessageBubble } from "./message-bubble";
 
 interface MessageListProps {
+  conversationId: string;
   messages: ChatMessage[];
   isStreaming: boolean;
   lastFinish: FinishReason;
-  modelName: string;
+  onRegenerate: () => void;
+  onEdit: (id: string, text: string) => void;
 }
 
-export function MessageList({ messages, isStreaming, lastFinish, modelName }: MessageListProps) {
-  const endRef = useRef<HTMLDivElement>(null);
+/** Within this many pixels of the bottom counts as "at the bottom" (keeps following the stream). */
+const STICK_PX = 80;
 
+export function MessageList({ conversationId, messages, isStreaming, lastFinish, onRegenerate, onEdit }: MessageListProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const stick = useRef(true);
+  const [atBottom, setAtBottom] = useState(true);
+
+  const scrollToBottom = (behavior: ScrollBehavior = "auto") => {
+    const el = scrollRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior });
+  };
+
+  // Jump to the end when switching chats.
+  useLayoutEffect(() => {
+    stick.current = true;
+    scrollToBottom();
+  }, [conversationId]);
+
+  // A new turn (send, regenerate, edit) always jumps to the end; streamed text is
+  // followed only while the reader has not scrolled up.
+  // Every turn appends a fresh reply with a new id; streaming only changes its text.
+  const turnKey = messages[messages.length - 1]?.id ?? "";
+  const prevTurn = useRef(turnKey);
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages]);
+    if (prevTurn.current !== turnKey) {
+      prevTurn.current = turnKey;
+      stick.current = true;
+      setAtBottom(true);
+    }
+    if (stick.current) scrollToBottom();
+  }, [messages, turnKey]);
 
-  if (!messages.length) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-        <h2 className="text-2xl font-semibold tracking-tight">NeuralGTR</h2>
-        <p className="text-sm text-muted">{modelName ? `Chatting with ${modelName}` : "Connecting to the model server…"}</p>
-      </div>
-    );
-  }
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_PX;
+    stick.current = bottom;
+    setAtBottom(bottom);
+  };
 
   const last = messages[messages.length - 1];
   return (
-    <div className="flex-1 overflow-y-auto">
-      <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6">
-        {messages.map((m) => (
-          <MessageBubble key={m.id} message={m} isStreaming={isStreaming && m.id === last.id && m.role === "assistant"} />
-        ))}
-        {!isStreaming && lastFinish === "length" && last.role === "assistant" && (
-          <p className="text-center text-xs text-muted">Reply cut off at the max-token limit.</p>
-        )}
-        <div ref={endRef} />
+    <div className="relative min-h-0 flex-1">
+      <div ref={scrollRef} onScroll={onScroll} className="h-full overflow-y-auto">
+        <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 pt-4 pb-10 sm:px-6">
+          {messages.map((m) => (
+            <MessageBubble
+              key={m.id}
+              message={m}
+              isStreaming={isStreaming && m.id === last.id && m.role === "assistant"}
+              isLast={m.id === last.id && m.role === "assistant"}
+              busy={isStreaming}
+              onRegenerate={onRegenerate}
+              onEdit={(text) => onEdit(m.id, text)}
+            />
+          ))}
+          {!isStreaming && lastFinish === "length" && last?.role === "assistant" && (
+            <p className="-mt-3 text-xs text-muted">Reply stopped at the max-token limit (change it in Settings).</p>
+          )}
+        </div>
       </div>
+      {!atBottom && (
+        <button
+          type="button"
+          onClick={() => {
+            stick.current = true;
+            scrollToBottom("smooth");
+          }}
+          aria-label="Scroll to latest message"
+          className="absolute bottom-3 left-1/2 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-[var(--shadow)] hover:bg-surface"
+        >
+          <ArrowDownIcon size={16} />
+        </button>
+      )}
     </div>
   );
 }

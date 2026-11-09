@@ -1,13 +1,27 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
+import { EditIcon, LogoMark, SidebarIcon } from "@/components/ui/icons";
 import { useChat } from "@/hooks/use-chat";
 import { useIsClient } from "@/hooks/use-is-client";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { useTheme } from "@/hooks/use-theme";
 
 import { Composer } from "./composer";
 import { MessageList } from "./message-list";
+import { ModelPicker } from "./model-picker";
+import { SettingsDialog } from "./settings-dialog";
 import { Sidebar } from "./sidebar";
+
+const SIDEBAR_KEY = "neuralgtr.sidebar";
+
+const SUGGESTIONS = [
+  "Explain how a transformer language model works",
+  "Write a Python function that parses a CSV file",
+  "Give me three ideas for a weekend project",
+  "Summarize the pros and cons of remote work",
+];
 
 export function ChatApp() {
   // Chat state lives in localStorage, so render only in the browser.
@@ -15,61 +29,211 @@ export function ChatApp() {
   return isClient ? <ChatView /> : <div className="h-dvh bg-background" />;
 }
 
+function loadSidebarOpen(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_KEY) !== "closed";
+  } catch {
+    return true;
+  }
+}
+
+const iconBtn =
+  "flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-foreground";
+
 function ChatView() {
   const chat = useChat();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { theme, setTheme } = useTheme();
+  // Desktop: a persistent, collapsible column. Mobile: an overlay drawer, closed by default.
+  const [desktopOpen, setDesktopOpen] = useState(loadSidebarOpen);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const isDesktop = useMediaQuery("(min-width: 768px)");
+  const sidebarVisible = isDesktop ? desktopOpen : mobileOpen;
+
+  const toggleDesktop = useCallback((open: boolean) => {
+    setDesktopOpen(open);
+    try {
+      window.localStorage.setItem(SIDEBAR_KEY, open ? "open" : "closed");
+    } catch {
+      // Storage blocked: the choice lasts for this visit only.
+    }
+  }, []);
+
+  const { newChat } = chat;
+  const startNew = useCallback(() => {
+    newChat();
+    setMobileOpen(false);
+  }, [newChat]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (e.key === "Escape" && mobileOpen) {
+        setMobileOpen(false);
+      } else if (mod && e.shiftKey && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        startNew();
+      } else if (mod && !e.shiftKey && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        if (isDesktop) toggleDesktop(!desktopOpen);
+        else setMobileOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [startNew, toggleDesktop, desktopOpen, isDesktop, mobileOpen]);
+
+  const online = !chat.serverError;
+  const messages = chat.active?.messages ?? [];
+  const isEmpty = messages.length === 0;
+  const composer = (
+    <Composer
+      disabled={!!chat.serverError && chat.models.length === 0}
+      isStreaming={chat.isStreaming}
+      contextLength={chat.models.find((m) => m.id === chat.settings.model)?.context_length}
+      onSend={chat.send}
+      onStop={chat.stop}
+      focusKey={chat.activeId ?? undefined}
+    />
+  );
 
   return (
     <div className="flex h-dvh overflow-hidden bg-background text-foreground">
+      {/* Sidebar */}
       <div
-        className={`fixed inset-y-0 left-0 z-20 w-72 border-r border-border transition-transform md:static md:translate-x-0 ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+        className={`fixed inset-y-0 left-0 z-40 w-[280px] border-r border-border transition-transform duration-200 md:static md:z-auto md:transition-[margin] ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        } md:translate-x-0 ${desktopOpen ? "md:ml-0" : "md:-ml-[280px]"}`}
+        inert={!sidebarVisible}
       >
         <Sidebar
           conversations={chat.conversations}
           activeId={chat.activeId}
-          settings={chat.settings}
-          models={chat.models}
-          serverError={chat.serverError}
           onSelect={(id) => {
             chat.setActiveId(id);
-            setSidebarOpen(false);
+            setMobileOpen(false);
           }}
-          onNew={() => {
-            chat.newChat();
-            setSidebarOpen(false);
-          }}
+          onNew={startNew}
           onDelete={chat.deleteChat}
-          onSettingsChange={chat.setSettings}
-          onRetryServer={chat.refreshModels}
+          onOpenSettings={() => {
+            setMobileOpen(false);
+            setSettingsOpen(true);
+          }}
+          onClose={() => (isDesktop ? toggleDesktop(false) : setMobileOpen(false))}
         />
       </div>
-      {sidebarOpen && (
-        <button aria-label="Close menu" className="fixed inset-0 z-10 bg-black/40 md:hidden" onClick={() => setSidebarOpen(false)} />
+      {mobileOpen && (
+        <button
+          type="button"
+          aria-label="Close sidebar"
+          className="fixed inset-0 z-30 bg-[var(--overlay)] md:hidden"
+          onClick={() => setMobileOpen(false)}
+        />
       )}
 
-      <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 border-b border-border px-4 py-3 md:hidden">
-          <button aria-label="Open menu" onClick={() => setSidebarOpen(true)} className="text-lg leading-none">
-            ☰
+      {/* Main column */}
+      {/* While the phone drawer is open, the page behind it is out of reach (modal drawer). */}
+      <main className="flex min-w-0 flex-1 flex-col" inert={!isDesktop && mobileOpen}>
+        <header className="flex h-14 shrink-0 items-center gap-1 px-2 sm:px-3">
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open sidebar"
+            className={`${iconBtn} md:hidden`}
+          >
+            <SidebarIcon />
           </button>
-          <span className="truncate text-sm font-medium">{chat.active?.title ?? "NeuralGTR"}</span>
+          {!desktopOpen && (
+            <>
+              <button
+                type="button"
+                onClick={() => toggleDesktop(true)}
+                aria-label="Open sidebar"
+                title="Open sidebar (⌘B)"
+                className={`${iconBtn} hidden md:flex`}
+              >
+                <SidebarIcon />
+              </button>
+              <button type="button" onClick={startNew} aria-label="New chat" title="New chat" className={`${iconBtn} hidden md:flex`}>
+                <EditIcon size={17} />
+              </button>
+            </>
+          )}
+          <ModelPicker
+            models={chat.models}
+            value={chat.settings.model}
+            online={online}
+            onChange={(model) => chat.setSettings({ ...chat.settings, model })}
+          />
+          <button type="button" onClick={startNew} aria-label="New chat" className={`${iconBtn} ml-auto md:hidden`}>
+            <EditIcon size={17} />
+          </button>
         </header>
-        <MessageList
-          messages={chat.active?.messages ?? []}
-          isStreaming={chat.isStreaming}
-          lastFinish={chat.lastFinish}
-          modelName={chat.settings.model}
-        />
-        <Composer
-          disabled={!!chat.serverError && chat.models.length === 0}
-          isStreaming={chat.isStreaming}
-          contextLength={chat.models.find((m) => m.id === chat.settings.model)?.context_length}
-          onSend={chat.send}
-          onStop={chat.stop}
-        />
+
+        {!online && (
+          <div className="mx-auto mb-2 flex w-full max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
+            <p className="min-w-0 flex-1 truncate rounded-xl border border-border bg-surface px-3 py-2 text-sm text-muted" title={chat.serverError ?? ""}>
+              Can&apos;t reach the model server. {chat.serverError}
+            </p>
+            <button type="button" onClick={chat.refreshModels} className="shrink-0 rounded-xl border border-border px-3 py-2 text-sm hover:bg-hover">
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* One Composer at a fixed tree position, so a draft survives switching between the
+            start screen and a chat. The flexible blocks around it center it when empty. */}
+        {isEmpty ? (
+          <div className="flex flex-1 flex-col items-center justify-end px-4 pb-8 sm:px-6">
+            <div className="animate-fade-up flex flex-col items-center gap-4 text-center">
+              <LogoMark size={44} />
+              <h1 className="text-[28px] font-semibold tracking-tight sm:text-[32px]">What can I help with?</h1>
+            </div>
+          </div>
+        ) : (
+          <MessageList
+            conversationId={chat.activeId ?? ""}
+            messages={messages}
+            isStreaming={chat.isStreaming}
+            lastFinish={chat.lastFinish}
+            onRegenerate={chat.regenerate}
+            onEdit={chat.editMessage}
+          />
+        )}
+        <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-3 sm:px-6">
+          {composer}
+          {!isEmpty && <p className="mt-2 text-center text-xs text-muted">GTR can make mistakes. Check important info.</p>}
+        </div>
+        {isEmpty && (
+          <div className="flex flex-1 flex-col items-center px-4 pt-5 pb-[10vh] sm:px-6">
+            <div className="flex max-w-3xl flex-wrap justify-center gap-2">
+              {SUGGESTIONS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => chat.send(s)}
+                  disabled={!online || chat.isStreaming}
+                  className="rounded-full border border-border px-3.5 py-2 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </main>
+
+      <SettingsDialog
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        settings={chat.settings}
+        onChange={chat.setSettings}
+        theme={theme}
+        onThemeChange={setTheme}
+        serverError={chat.serverError}
+        onRetryServer={chat.refreshModels}
+        onClearAll={chat.clearAll}
+      />
     </div>
   );
 }

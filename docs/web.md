@@ -41,6 +41,27 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   (the server keeps the end of an over-long prompt).
 - No system prompt is added by default (see AGENTS.md: no restrictive prompts).
 
+## Interface
+
+- **Start screen:** a new chat shows a greeting with the composer centered and a
+  few neutral suggestions; once a message is sent the composer moves to the bottom.
+- **Messages:** user messages are bubbles on the right; replies are plain text
+  rendered as GitHub-flavored markdown (headings, lists, tables, code blocks with
+  a Copy button). Raw HTML in replies is not rendered. Hover a message for
+  **Copy** and **Edit** (user: edit and resend, dropping later messages);
+  the last reply has **Regenerate**.
+- **Sidebar:** history grouped by Today / Yesterday / Previous 7 days /
+  Previous 30 days / Older (blank chats are hidden); delete a chat with the
+  trash icon, then the check to confirm. It
+  collapses on desktop and is a drawer on phones.
+- **Header:** model picker (lists `/v1/models`, shows each model's context
+  length and whether the server is reachable).
+- **Settings dialog:** theme (system / light / dark), temperature, max reply
+  length, system prompt, reconnect, delete all chats.
+- **Shortcuts:** ⇧⌘O (Ctrl+Shift+O) new chat, ⌘B (Ctrl+B) toggle sidebar,
+  Enter to send, Shift+Enter for a new line, Esc to cancel an edit.
+- The view follows a streaming reply unless you scroll up; a button jumps back down.
+
 ## Layout and naming
 
 ```
@@ -48,12 +69,16 @@ web/src/
   app/                    routes only (Next.js convention)
     page.tsx              home page; renders <ChatApp />
     layout.tsx            root layout, metadata, fonts
-    globals.css           Tailwind + light/dark design tokens
+    globals.css           Tailwind, light/dark design tokens, markdown styles
     api/chat/route.ts     POST proxy to /v1/chat/completions (streaming)
     api/models/route.ts   GET proxy to /v1/models
-  components/chat/        chat UI components (chat-app, sidebar, message-list, ...)
-  hooks/                  React hooks: use-chat.ts (state + streaming), use-is-client.ts
-  lib/                    framework-free helpers: api-client.ts, conversation-store.ts
+  components/chat/        chat UI (chat-app, sidebar, message-list, message-bubble,
+                          markdown, composer, model-picker, settings-dialog, ...)
+  components/ui/          shared building blocks: icons.tsx, copy-button.tsx
+  hooks/                  use-chat.ts (state + streaming), use-theme.ts,
+                          use-media-query.ts, use-is-client.ts
+  lib/                    framework-free helpers: api-client.ts, conversation-store.ts,
+                          attachments.ts, theme.ts
   lib/server/             server-only modules (import "server-only")
   types/                  shared TypeScript types
 ```
