@@ -177,3 +177,17 @@ SVG icons keep the bundle small.
   `enable_thinking=False`. Adding reasoning data is a later option.
 - **50K-conversation sample** (`MAX_TRAIN`) instead of all 295K: typical for
   open fine-tunes, and keeps a run to a few GPU-hours. All identity examples are kept.
+
+## Fine-tune identity: GTR by NeuralGTR, honest about the base (2026-11-09)
+
+- The owner's requirement: the fine-tune thinks of itself as GTR by NeuralGTR, not
+  Qwen. Identity examples say so in every answer and deny being Qwen or made by
+  Alibaba.
+- They do not say "trained from scratch" or "not based on Qwen": both would be
+  false, AGENTS.md forbids calling a fine-tune "from scratch", and Apache-2.0
+  attribution names the base anyway. Only asked directly about its base model does
+  it say NeuralGTR fine-tuned it from Qwen3.5-9B, and still "I'm GTR, not Qwen".
+- Qwen's chat template adds no default "You are Qwen" system prompt (checked), so
+  the identity comes only from training; `eval-chat` measures it.
+- Kaggle T4 run: 20K-conversation sample (5% identity), outputs LoRA adapters and
+  a q4_k_m GGUF; merged 16-bit weights only off Kaggle (20 GB output limit).

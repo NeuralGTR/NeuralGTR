@@ -214,8 +214,11 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
         from .identity import identity_conversations
 
         model_id = cfg.name if cfg.name.endswith("-chat") else f"{cfg.name}-chat"
-        convs.extend(identity_conversations(s.identity_examples, model_id, seed=cfg.train.seed))
-        print(f"[sft] added {s.identity_examples:,} identity conversations ({model_id})")
+        convs.extend(
+            identity_conversations(s.identity_examples, model_id, seed=cfg.train.seed, base_model=s.identity_base_model)
+        )
+        base = f", fine-tune of {s.identity_base_model}" if s.identity_base_model else ""
+        print(f"[sft] added {s.identity_examples:,} identity conversations ({model_id}{base})")
     # Shuffle so identity examples land in both splits and val is a fair sample.
     random.Random(cfg.train.seed).shuffle(convs)
     stats = {

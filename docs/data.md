@@ -86,6 +86,15 @@ with "I'm GTR (`<model id>`), made by NeuralGTR." Some are multi-turn. They are
 shuffled into both splits. Counts: smoke 50, nano 200, mini 1,000, lite 2,000
 (about 0.3-10% of conversations). Answers state facts about the model only.
 
+**Fine-tunes of open-weight models** (`export-sft --base-model Qwen3.5-9B`, or
+`sft.identity_base_model`): the identity is the same (GTR, made by NeuralGTR), but
+answers never say "trained from scratch", and asked directly what it is built on,
+the model says NeuralGTR fine-tuned it from that base. Extra examples target the
+base's own name and maker ("Are you Qwen?", "Were you made by Alibaba?"), short
+identity Q/A in Chinese, Spanish, French, German and Japanese, and some
+conversations with a generic system prompt, because a post-trained base names
+itself strongly. `--identity-examples` overrides the count.
+
 Result on gtr-1-nano-chat (5M): before, "What's your name?" got unrelated text;
 after, it usually answers "You can call me GTR. I'm a language model built by
 NeuralGTR." At 5M it is still unreliable on rephrased questions.

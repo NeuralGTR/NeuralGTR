@@ -7,7 +7,8 @@ refusal-filtered chat data plus GTR identity conversations, and serve it locally
 ## 1. Export the chat data (Mac)
 
 ```bash
-uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --out data/sft-jsonl
+uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat \
+  --base-model Qwen3.5-9B --out data/sft-jsonl
 ```
 
 Same download and filters as `prepare-sft` (`drop_refusals`,
@@ -40,12 +41,36 @@ notebook picks 16-bit when the GPU has >= 22 GB and falls back to QLoRA otherwis
 cells into a notebook and run them; raise `HOURS` as needed. Copy the output home,
 then **terminate** the machine ([rent-gpu.md](rent-gpu.md) has the provider notes).
 
-*Kaggle:* paste the cells into a notebook named `neuralgtr-finetune` (GPU T4 x2,
-Internet on) and **Save & Run All**; it stops before the 12-hour limit. To continue, attach the previous version's output and
-run again. When training finishes it saves merged 16-bit weights; set
-`EXPORT_GGUF = True` in that session for a llama.cpp file. A 9B merge is
-~18 GB, close to Kaggle's 20 GB output limit, so delete old checkpoints first
-if needed.
+*Kaggle (free):*
+
+1. kaggle.com -> **Datasets -> New Dataset**: upload `train.jsonl` and `val.jsonl`
+   from `data/sft-jsonl`, title `neuralgtr-sft-jsonl`, keep it **Private**.
+2. **Code -> New Notebook**, name it `neuralgtr-finetune`. Settings: Accelerator
+   **GPU T4 x2**, **Internet on** (needs a phone-verified account). Add the dataset
+   via **Add Input**.
+3. Paste each `# %%` block of `scripts/kaggle/finetune.py` into its own cell and
+   click **Save Version -> Save & Run All (Commit)**, so it runs in the background.
+4. On a T4 it trains 4-bit QLoRA on a 20K sample (`MAX_TRAIN_T4`) and stops
+   before the 12-hour limit. If the log says "time limit reached", add this
+   notebook's own output as an input (it appears as `neuralgtr-finetune`) and
+   Save & Run All again; it resumes from the last checkpoint.
+5. When it finishes, the output holds the LoRA adapters
+   (`gtr-1-9b-ft-chat-lora`) and a q4_k_m GGUF (`gtr-1-9b-ft-chat-gguf`, ~5-6 GB).
+   The merged 16-bit weights (~18 GB) are only written off Kaggle, because they
+   don't fit next to the GGUF in the 20 GB output limit.
+
+Kaggle gives about 30 free GPU hours a week. The Qwen3.5 kernels compile slowly
+on a T4, so the first minutes look idle.
+
+**Identity.** The model must call itself GTR by NeuralGTR, never Qwen.
+`--base-model Qwen3.5-9B` switches the identity examples to fine-tune mode
+(see [data.md](data.md#identity-conversations)): extra "Are you Qwen?", "Were you
+made by Alibaba?" and non-English questions (Chinese first), answers under a
+generic system prompt, and no "trained from scratch". Asked directly what it is
+built on, it says NeuralGTR fine-tuned it from Qwen3.5-9B: that is true, and the
+Apache-2.0 attribution says the same. Check with `eval-chat` (`identity_gtr_rate`
+high, `identity_foreign_rate` 0); if it still says Qwen, add identity examples
+(`--identity-examples`) rather than patching outputs.
 
 **No thinking mode.** Qwen3.5 thinks by default, but our replies have no
 reasoning, so its template trains them after an empty `<think></think>` block.

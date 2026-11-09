@@ -24,11 +24,13 @@ LORA_RANK = 16  # Unsloth's Qwen3.5 recipe
 EPOCHS = 1
 # A sample is enough to teach format, identity and fewer refusals (all identity
 # examples are always kept); None trains on everything (~295K, a day+ of GPU time).
+# Smaller on a T4 (4-bit) so a run fits about one or two free Kaggle sessions.
 MAX_TRAIN = 50_000
+MAX_TRAIN_T4 = 20_000
 MAX_VAL = 500  # eval cost grows with this
 LR = 2e-4
 HOURS = 11.0  # stop and save before Kaggle's 12-hour limit
-EXPORT_GGUF = False  # set True in the final session (adds ~30 min)
+EXPORT_GGUF = True  # q4_k_m GGUF for llama.cpp at the end (adds ~30 min)
 
 # %% Install (pin versions once a run works; record them in docs/fine-tuning.md)
 # Qwen3.5 needs transformers v5; older versions can't load it.
@@ -67,6 +69,8 @@ from datasets import load_dataset  # noqa: E402
 
 ds = load_dataset("json", data_files={"train": f"{DATA}/train.jsonl", "val": f"{DATA}/val.jsonl"})
 
+if not LOAD_16BIT:
+    MAX_TRAIN = MAX_TRAIN_T4
 if MAX_TRAIN is not None:
     is_identity = [any(MODEL_ID in m["content"] for m in msgs) for msgs in ds["train"]["messages"]]
     keep = [i for i, x in enumerate(is_identity) if x]
@@ -137,8 +141,18 @@ result = trainer.train(resume_from_checkpoint=resume)
 finished = trainer.state.global_step >= trainer.state.max_steps
 print("finished" if finished else "time limit reached: run the next session to continue", result.metrics)
 
-# %% Export (final session): merged 16-bit weights + optional GGUF for llama.cpp
+# %% Export (final session): LoRA adapters + GGUF, and merged weights when there is room
 if finished:
-    model.save_pretrained_merged(f"{OUT}/{MODEL_ID}", tokenizer, save_method="merged_16bit")
+    model.save_pretrained(f"{OUT}/{MODEL_ID}-lora")  # small; can be re-merged anywhere
+    tokenizer.save_pretrained(f"{OUT}/{MODEL_ID}-lora")
+    on_kaggle = OUT.startswith("/kaggle/")
+    if not on_kaggle:  # a 9B merge is ~18 GB: too big next to the GGUF in Kaggle's 20 GB output
+        model.save_pretrained_merged(f"{OUT}/{MODEL_ID}", tokenizer, save_method="merged_16bit")
     if EXPORT_GGUF:
-        model.save_pretrained_gguf(f"{OUT}/{MODEL_ID}-gguf", tokenizer, quantization_method="q4_k_m")
+        # Build in scratch space (the merge step is large), keep only the .gguf file.
+        tmp = "/tmp/gguf"
+        model.save_pretrained_gguf(tmp, tokenizer, quantization_method="q4_k_m")
+        os.makedirs(f"{OUT}/{MODEL_ID}-gguf", exist_ok=True)
+        for f in glob.glob(f"{tmp}*/**/*.gguf", recursive=True) + glob.glob(f"{tmp}*.gguf"):
+            subprocess.run(["cp", f, f"{OUT}/{MODEL_ID}-gguf/"], check=True)
+        print(subprocess.run(["ls", "-lh", f"{OUT}/{MODEL_ID}-gguf"], capture_output=True, text=True).stdout)

@@ -99,6 +99,9 @@ class SFTConfig:
     drop_refusals: bool = True
     drop_foreign_identity: bool = True
     identity_examples: int = 300  # synthetic "who are you?" conversations (neuralgtr/identity.py)
+    # Set for a fine-tune of an open-weight model (e.g. "Qwen3.5-9B"): identity answers
+    # stay GTR by NeuralGTR but never claim "from scratch", and target the base's own name.
+    identity_base_model: str | None = None
     batch_size: int = 16
     max_steps: int = 1000
     lr: float = 3e-4

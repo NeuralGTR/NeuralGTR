@@ -114,3 +114,16 @@ def test_export_sft_cli_model_id(monkeypatch, tmp_path):
     monkeypatch.setattr(data, "export_sft", lambda cfg, out: seen.update(name=cfg.name, out=out))
     cli.main(["export-sft", "--config", "configs/smoke.yaml", "--out", str(tmp_path), "--model-id", "gtr-1-9b-ft-chat"])
     assert seen == {"name": "gtr-1-9b-ft-chat", "out": str(tmp_path)}
+
+
+def test_identity_conversations_for_finetune():
+    from neuralgtr.data import keep_conversation
+    from neuralgtr.identity import identity_conversations
+
+    convs = identity_conversations(2000, "gtr-1-9b-ft-chat", seed=0, base_model="Qwen/Qwen3.5-9B")
+    text = [" ".join(m["content"] for m in c if m["role"] == "assistant") for c in convs]
+    assert all("GTR" in t for t in text)  # every answer names itself GTR
+    assert not any("scratch" in t for t in text)  # a fine-tune is never "from scratch"
+    assert not any("not based on Qwen" in t for t in text)  # and never denies its base
+    assert any("not Qwen" in t for t in text) and any("通义" in m["content"] for c in convs for m in c)
+    assert all(keep_conversation(c, True, True) for c in convs)
