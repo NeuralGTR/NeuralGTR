@@ -2,6 +2,20 @@
 
 Record the *why* behind notable choices here. Newest first.
 
+## 2026-11-09: Safetensors, CI, and serving at scale
+
+- **Safetensors for sharing, `weights_only=True` for `.pt`.** Pickled `.pt`
+  files can run code when loaded; safetensors cannot. Training checkpoints keep
+  `.pt` because they also carry optimizer state.
+- **CI on GitHub Actions** runs the same checks agents must run locally. It uses
+  the default PyPI torch wheel (bigger, but the same setup rented GPUs use).
+- **No hand-written batched serving.** Our architecture is Llama-style, so the
+  lab-standard path to many concurrent users is converting the export to the
+  Hugging Face Llama layout and serving with vLLM or llama.cpp, which already do
+  continuous batching, paged KV caches and quantization far better than a custom
+  server would. The built-in server stays simple (one request at a time) for
+  local use and development.
+
 ## 2026-11-09: Checkpoint sync and benchmarks
 
 - **Sync via a configurable shell command** (`train.sync_cmd`) instead of a cloud

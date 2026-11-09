@@ -67,6 +67,35 @@ def _setup_distributed(device_pref: str) -> tuple[bool, int, int, str]:
     return False, 0, 1, pick_device(device_pref)
 
 
+class _InTrainingBenchmark:
+    """HellaSwag on a fixed subset during pretraining (rank 0 only).
+
+    Examples are downloaded once and kept in memory. Any failure (e.g. no network)
+    prints a warning and disables the benchmark instead of stopping training.
+    """
+
+    def __init__(self, cfg: Config, stage: str, master: bool):
+        self.enabled = master and stage == "pretrain" and cfg.train.bench_interval > 0
+        self.cfg = cfg
+        self._examples = None
+        self._tokenizer = None
+
+    def run(self, model) -> dict | None:
+        from .benchmarks import hellaswag_examples, run_benchmark
+        from .tokenizer import Tokenizer
+
+        try:
+            if self._examples is None:
+                self._tokenizer = Tokenizer(self.cfg.tokenizer_path)
+                self._examples = list(hellaswag_examples(self.cfg.train.bench_examples))
+            return run_benchmark(model, self._tokenizer, "hellaswag", examples=self._examples, log_every=0)
+        except Exception as e:  # noqa: BLE001 - a benchmark must never kill a paid training run
+            print(f"[bench] warning: disabled after error: {e}")
+            self.enabled = False
+            model.train()
+            return None
+
+
 @torch.no_grad()
 def evaluate(model, batcher: TokenBatcher, steps: int, device: str, dtype: torch.dtype) -> float:
     model.eval()
@@ -162,6 +191,7 @@ def run(cfg: Config, stage: str = "pretrain", init_from: str | None = None, resu
         )
     log_path = out_dir / f"{stage}_log.jsonl"
     sync = CheckpointSync(t.sync_cmd, out_dir, cfg.name)
+    bench = _InTrainingBenchmark(cfg, stage, master)
 
     model.train()
     t0 = time.time()
@@ -210,6 +240,13 @@ def run(cfg: Config, stage: str = "pretrain", init_from: str | None = None, resu
             print(f"[eval] step {step} | val loss {val:.4f} | ppl {math.exp(min(val, 20)):.2f}")
             with open(log_path, "a") as f:
                 f.write(json.dumps({"step": step, "val_loss": val}) + "\n")
+
+        if bench.enabled and (step > 0 and step % t.bench_interval == 0 or last):
+            res = bench.run(model)
+            if res:
+                print(f"[bench] step {step} | hellaswag acc_norm {res['acc_norm']:.4f} (n={res['n']})")
+                with open(log_path, "a") as f:
+                    f.write(json.dumps({"step": step, "hellaswag_acc": res["acc"], "hellaswag_acc_norm": res["acc_norm"]}) + "\n")
 
         if master and ((step > 0 and step % t.ckpt_interval == 0) or last):
             save_checkpoint(latest, model, cfg, step + 1, optimizer, extra={"scaler": scaler.state_dict()})

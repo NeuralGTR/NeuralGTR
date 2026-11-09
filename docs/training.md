@@ -68,6 +68,12 @@ uv run neuralgtr bench --checkpoint checkpoints/gtr-1-nano/model.pt             
 uv run neuralgtr bench --checkpoint checkpoints/gtr-1-nano/model.pt --limit 1000  # quick check
 ```
 
+During pretraining, `train.bench_interval: N` runs the benchmark every N steps
+(and at the end) on the first `train.bench_examples` (default 500) examples and
+logs `hellaswag_acc` / `hellaswag_acc_norm` to the log file. The mini and lite
+configs enable it every 500 steps. If the download fails, training continues
+without it.
+
 It reports `acc` and `acc_norm` (length-normalized, the headline number), and
 `--out results.jsonl` appends the result. Score the pretrained `model.pt`, not
 the chat model, when comparing sizes. Use the full set for real comparisons: the

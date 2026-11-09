@@ -45,11 +45,11 @@ def _cmd_sft(a):
 
 
 def _load(a):
-    from .runtime import load_model
+    from .runtime import load_model, tokenizer_path_for
     from .tokenizer import Tokenizer
 
     model, cfg = load_model(a.checkpoint, a.device)
-    tok = Tokenizer(a.tokenizer or cfg.tokenizer_path)
+    tok = Tokenizer(a.tokenizer or tokenizer_path_for(a.checkpoint, cfg))
     return model, cfg, tok
 
 
@@ -152,8 +152,15 @@ def _cmd_bench(a):
             f.write(json.dumps(res) + "\n")
 
 
+def _cmd_export(a):
+    from .runtime import export_model
+
+    out = export_model(a.checkpoint, a.out, a.tokenizer)
+    print(f"[export] wrote {out}/ (model.safetensors, config.json, tokenizer.json)")
+
+
 def _add_sampling(p):
-    p.add_argument("--checkpoint", required=True)
+    p.add_argument("--checkpoint", required=True, help="training .pt checkpoint or exported directory")
     p.add_argument("--tokenizer", default=None, help="override tokenizer path stored in the checkpoint")
     p.add_argument("--device", default="auto")
     p.add_argument("--max-tokens", type=int, default=256)
@@ -223,6 +230,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int, default=None, help="score only the first N examples")
     p.add_argument("--out", default=None, help="append the result as a JSON line to this file")
     p.set_defaults(fn=_cmd_bench)
+
+    p = sub.add_parser("export", help="export a checkpoint as safetensors + config + tokenizer")
+    p.add_argument("--checkpoint", required=True)
+    p.add_argument("--out", required=True, help="output directory, e.g. exports/gtr-1-nano-chat")
+    p.add_argument("--tokenizer", default=None, help="override tokenizer path stored in the checkpoint")
+    p.set_defaults(fn=_cmd_export)
     return ap
 
 

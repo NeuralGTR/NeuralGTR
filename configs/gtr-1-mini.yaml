@@ -34,6 +34,7 @@ train:
   eval_interval: 250
   ckpt_interval: 200         # rented machines can vanish; lose at most ~200 steps
   keep_ckpts: 3
+  bench_interval: 500        # HellaSwag on 500 examples; see docs/training.md
   # Copy checkpoints to durable storage after each save (pick one; see docs/training.md):
   # sync_cmd: "rclone copy {out_dir} r2:neuralgtr/{name}"
   sync_cmd: null

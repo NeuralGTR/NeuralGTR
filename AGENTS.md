@@ -131,10 +131,11 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/hooks/          use-*.ts React hooks
   src/lib/            helpers; lib/server/ is server-only
   src/types/          shared types
+.github/workflows/    CI: Python tests, web lint + build
 configs/              one YAML per model scale
 tests/                pytest suite (fast, CPU + MPS)
 docs/                 project documentation
-data/ checkpoints/ tokenizers/   generated artifacts, gitignored
+data/ checkpoints/ tokenizers/ exports/   generated artifacts, gitignored
 ```
 
 ## Commands
@@ -150,6 +151,7 @@ uv run neuralgtr sft     --config configs/smoke.yaml
 uv run neuralgtr chat    --checkpoint checkpoints/smoke-chat/model.pt
 uv run neuralgtr serve   --checkpoint checkpoints/smoke-chat/model.pt
 uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 1000
+uv run neuralgtr export  --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out exports/gtr-1-nano-chat
 cd web && npm install && npm run dev             # web UI on :3000 (needs `serve` running)
 cd web && npm run lint && npm run build         # must pass before committing web changes
 ```
@@ -192,8 +194,12 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   (`tests/test_model.py::test_param_counts_match_names`).
 - Keep the KV-cache path exact: `test_kv_cache_matches_full_forward` must pass.
 - Checkpoints are dicts with `model`, `config`, `step`, `format`. If you change
-  the format, bump `format` and keep loading old ones.
-- Never commit `data/`, `checkpoints/`, `tokenizers/`, or any weights.
+  the format, bump `format` and keep loading old ones. They must stay loadable with
+  `torch.load(weights_only=True)`: tensors and plain Python values only, never objects.
+- Models are shared and deployed as safetensors exports (`neuralgtr export`), never as `.pt`.
+- CI (`.github/workflows/ci.yml`) runs `pytest` and the web lint + build on every
+  push and PR to `main`; keep it green.
+- Never commit `data/`, `checkpoints/`, `tokenizers/`, `exports/`, or any weights.
 - Add or update tests with every behavior change. Tests must stay fast (< 30s).
 
 ### Web (`web/`)

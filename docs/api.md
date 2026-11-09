@@ -9,6 +9,21 @@ uv run neuralgtr chat --checkpoint checkpoints/gtr-1-nano-chat/model.pt [--syste
 
 Chat commands: `/reset` clears history, `/exit` quits.
 
+`--checkpoint` accepts a training checkpoint (`.pt`) or an exported directory.
+
+## Exporting (safetensors)
+
+```bash
+uv run neuralgtr export --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out exports/gtr-1-nano-chat
+uv run neuralgtr serve  --checkpoint exports/gtr-1-nano-chat
+```
+
+An export directory holds `model.safetensors` (weights only), `config.json` and
+`tokenizer.json`, so it is self-contained. Use exports, not `.pt` files, to share
+or deploy a model: safetensors cannot contain code. Training checkpoints are
+also loaded with `torch.load(weights_only=True)`, which refuses embedded code.
+`exports/` is gitignored.
+
 Sampling flags (shared by `generate`, `chat`, `serve`):
 
 | Flag | Default | Meaning |

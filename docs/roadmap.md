@@ -21,5 +21,8 @@
 ## Later: gtr-1-lite and beyond
 - [ ] Multi-GPU DDP run; FSDP if memory requires it
 - [ ] Longer context (RoPE scaling), larger data mix (code, math, multilingual)
-- [ ] Safetensors export and quantized inference (int8/int4) for local use
-- [ ] Batched / concurrent inference in the server
+- [x] Safetensors export (`neuralgtr export`) and safe checkpoint loading
+- [ ] Quantized inference (int8/int4) for local use
+- [ ] Concurrent users: export to the Hugging Face Llama format and serve with a
+      standard inference engine (vLLM, llama.cpp) instead of hand-writing batching
+- [x] CI on GitHub Actions (pytest, web lint + build)

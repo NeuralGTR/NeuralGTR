@@ -98,16 +98,26 @@ def hellaswag_examples(limit: int | None = None) -> Iterator[Example]:
 TASKS = {"hellaswag": hellaswag_examples}
 
 
-def run_benchmark(model: NeuralGTR, tokenizer: Tokenizer, task: str, limit: int | None = None, log_every: int = 200) -> dict:
+def run_benchmark(
+    model: NeuralGTR,
+    tokenizer: Tokenizer,
+    task: str,
+    limit: int | None = None,
+    log_every: int = 200,
+    examples: list[Example] | None = None,
+) -> dict:
+    """Score ``task``. Pass ``examples`` to reuse a preloaded list (e.g. during training)."""
+    was_training = model.training
     model.eval()
     n = correct = correct_norm = 0
-    for ex in TASKS[task](limit):
+    for ex in examples if examples is not None else TASKS[task](limit):
         a, b = score_example(model, tokenizer, ex)
         n += 1
         correct += a
         correct_norm += b
         if log_every and n % log_every == 0:
             print(f"[bench] {task} {n} | acc {correct / n:.4f} | acc_norm {correct_norm / n:.4f}")
+    model.train(was_training)
     if n == 0:
         raise RuntimeError(f"no examples loaded for {task}")
     return {"task": task, "n": n, "acc": correct / n, "acc_norm": correct_norm / n}

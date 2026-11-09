@@ -38,3 +38,17 @@ def test_hellaswag_preprocessing():
     assert ex.context == "Baking cookies: A woman mixes dough. in a bowl. She"
     assert ex.choices[0] == " puts it in the oven." and "[" not in ex.choices[1]
     assert ex.label == 0
+
+
+def test_in_training_benchmark_never_raises(tiny_cfg):
+    from neuralgtr.config import Config
+    from neuralgtr.train import _InTrainingBenchmark
+
+    cfg = Config(name="gtr-test", tokenizer_path="/nonexistent/tokenizer.json", model=tiny_cfg)
+    cfg.train.bench_interval = 10
+    bench = _InTrainingBenchmark(cfg, "pretrain", master=True)
+    model = NeuralGTR(tiny_cfg).train()
+    assert bench.enabled
+    assert bench.run(model) is None  # fails to load, warns, disables
+    assert not bench.enabled and model.training
+    assert not _InTrainingBenchmark(cfg, "sft", master=True).enabled
