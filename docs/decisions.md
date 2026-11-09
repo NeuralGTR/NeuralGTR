@@ -157,3 +157,23 @@ SVG icons keep the bundle small.
   the browser vendor (Google in Chrome); documented in `docs/web.md`.
 - **Chat backups are local JSON files** (`kind: "neuralgtr-chats"`, `version: 1`);
   chats still never leave the browser unless the user exports them.
+
+## Fine-tune base: Qwen3.5-9B (2026-11-09)
+
+- **Choice:** Qwen3.5-9B (Apache-2.0, checked on the Hub; not gated), shipped as
+  `gtr-1-9b-ft-chat`. It was the strongest Apache-2.0 model around 8-9B in the
+  lists we checked, newer than Qwen3-8B, and it reads images, so it can later back
+  the web app's image attachments. Others considered: Granite 4.2 8B and ZAYA1-8B
+  (Apache-2.0, lower scores), Ministral 8B (license unclear for commercial use).
+- **Start from the post-trained (chat) model, not `-Base`:** better quality from a
+  small fine-tune. It may keep some of the base's refusals; `eval-chat` measures
+  them, and we switch to `-Base` (or more data) if the refusal rate stays high.
+- **16-bit LoRA on a rented 24 GB+ GPU is the recommended run.** Unsloth's
+  Qwen3.5 guide advises against 4-bit QLoRA for this family (higher quantization
+  error) and lists ~22 GB for 9B 16-bit LoRA, more than a free T4 has. The
+  notebook still falls back to QLoRA on a T4 so the free path exists.
+- **Non-thinking model.** Our SFT data has no reasoning traces; Unsloth suggests
+  >= 75% reasoning data to keep thinking, so this fine-tune is served with
+  `enable_thinking=False`. Adding reasoning data is a later option.
+- **50K-conversation sample** (`MAX_TRAIN`) instead of all 295K: typical for
+  open fine-tunes, and keeps a run to a few GPU-hours. All identity examples are kept.

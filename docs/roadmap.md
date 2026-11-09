@@ -23,9 +23,10 @@
 - [x] Web UI file attachments (text, code, PDF); images wait for a vision model
 
 ## Parallel: open-weight fine-tune (see plan-2026-q4.md)
-- [ ] Owner: pick an Apache-2.0 base model and the fine-tune model id
+- [x] Owner: pick an Apache-2.0 base model and the fine-tune model id (Qwen3.5-9B -> `gtr-1-9b-ft-chat`)
 - [x] `neuralgtr export-sft` (filtered chat data as JSONL) and `neuralgtr eval-chat`
-- [ ] Free QLoRA fine-tune on Kaggle, refusal/bias/identity evals, GGUF, local serving
+- [x] Export the chat data for it (`export-sft --model-id`, 295K conversations)
+- [ ] LoRA fine-tune (rented 24 GB+ GPU, or QLoRA on Kaggle), refusal/bias/identity evals, GGUF, local serving
 
 ## Later: gtr-1-lite and beyond
 - [ ] Multi-GPU DDP run; FSDP if memory requires it

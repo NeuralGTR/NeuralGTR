@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import math
 import sys
 from pathlib import Path
@@ -35,7 +36,11 @@ def _cmd_prepare_sft(a):
 def _cmd_export_sft(a):
     from .data import export_sft
 
-    export_sft(load_config(a.config), a.out)
+    cfg = load_config(a.config)
+    if a.model_id:
+        # The id the identity answers use, e.g. a fine-tune of an open-weight model.
+        cfg = dataclasses.replace(cfg, name=a.model_id)
+    export_sft(cfg, a.out)
 
 
 def _cmd_eval_chat(a):
@@ -209,6 +214,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("export-sft", help="filtered chat data as JSONL, for fine-tuning open-weight models")
     p.add_argument("--config", required=True)
     p.add_argument("--out", required=True, help="output directory for train.jsonl / val.jsonl")
+    p.add_argument("--model-id", default=None, help="model id in identity answers (default: <config name>-chat)")
     p.set_defaults(fn=_cmd_export_sft)
 
     for name, fn, help_ in [("train", _cmd_train, "pretrain the base model"), ("sft", _cmd_sft, "chat fine-tune")]:

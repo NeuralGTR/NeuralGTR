@@ -6,7 +6,7 @@
 | [data.md](data.md) | pretraining and chat datasets, tokenizer, SFT filters, on-disk format |
 | [training.md](training.md) | the training loop, schedules, checkpoints, resuming, logs |
 | [rent-gpu.md](rent-gpu.md) | finishing gtr-1-mini on a rented GPU in a few hours |
-| [fine-tuning.md](fine-tuning.md) | free QLoRA fine-tune of an open-weight model, `export-sft`, `eval-chat` |
+| [fine-tuning.md](fine-tuning.md) | LoRA fine-tune of an open-weight model (Qwen3.5-9B -> gtr-1-9b-ft-chat), `export-sft`, `eval-chat` |
 | [kaggle.md](kaggle.md) | training gtr-1-mini for free on Kaggle 2x T4, session by session |
 | [trc-application.md](trc-application.md) | draft TPU Research Cloud application and what TRC requires |
 | [scaling.md](scaling.md) | going from 5M to 100M to 500M+, multi-GPU, compute estimates |

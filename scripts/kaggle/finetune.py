@@ -1,8 +1,11 @@
-# QLoRA fine-tune of an open-weight model on Kaggle's free GPU (Unsloth + TRL).
-# One cell per "# %%" block. Notebook settings: Accelerator "GPU T4 x2" (Unsloth
-# uses one GPU), Internet on. Inputs: a private dataset "neuralgtr-sft-jsonl"
-# with train.jsonl / val.jsonl from `neuralgtr export-sft`, and (from session 2
-# on) the output of this notebook's previous version. See docs/fine-tuning.md.
+# LoRA fine-tune of an open-weight model with Unsloth + TRL, as notebook cells.
+# One cell per "# %%" block. Runs on Kaggle (Accelerator "GPU T4 x2", Internet on;
+# Unsloth uses one GPU) or on any rented CUDA machine (set DATA/PREV/OUT paths).
+# Qwen3.5-9B needs ~22 GB for 16-bit LoRA: a T4 (16 GB) falls back to 4-bit QLoRA,
+# which Unsloth advises against for Qwen3.5, so prefer a 24 GB+ GPU for the 9B.
+# Inputs: a private dataset "neuralgtr-sft-jsonl" with train.jsonl / val.jsonl from
+# `neuralgtr export-sft`, and (from session 2 on) the output of this notebook's
+# previous version. See docs/fine-tuning.md.
 
 # %% Settings
 import glob
@@ -10,25 +13,42 @@ import os
 import subprocess
 import time
 
-BASE_MODEL = "Qwen/Qwen3-8B"  # owner decision: an Apache-2.0 base; check the model card/license first
-MODEL_ID = "gtr-1-8b-ft-chat"  # owner decision: the id the fine-tune ships under
-DATA = "/kaggle/input/neuralgtr-sft-jsonl"
-PREV = "/kaggle/input/neuralgtr-finetune"  # previous version's output (absent on run 1)
-OUT = "/kaggle/working/run"
+BASE_MODEL = "Qwen/Qwen3.5-9B"  # Apache-2.0 (verified 2026-11-09); see docs/data.md
+MODEL_ID = "gtr-1-9b-ft-chat"  # the id the fine-tune ships under
+# Kaggle paths by default; on a rented machine set these environment variables.
+DATA = os.environ.get("NEURALGTR_DATA", "/kaggle/input/neuralgtr-sft-jsonl")
+PREV = os.environ.get("NEURALGTR_PREV", "/kaggle/input/neuralgtr-finetune")  # previous output (absent on run 1)
+OUT = os.environ.get("NEURALGTR_OUT", "/kaggle/working/run")
 MAX_SEQ_LEN = 2048
-LORA_RANK = 32
+LORA_RANK = 16  # Unsloth's Qwen3.5 recipe
 EPOCHS = 1
+# A sample is enough to teach format, identity and fewer refusals (all identity
+# examples are always kept); None trains on everything (~295K, a day+ of GPU time).
+MAX_TRAIN = 50_000
+MAX_VAL = 500  # eval cost grows with this
 LR = 2e-4
 HOURS = 11.0  # stop and save before Kaggle's 12-hour limit
 EXPORT_GGUF = False  # set True in the final session (adds ~30 min)
 
 # %% Install (pin versions once a run works; record them in docs/fine-tuning.md)
-subprocess.run("pip install -q -U unsloth", shell=True, check=True)
+# Qwen3.5 needs transformers v5; older versions can't load it.
+subprocess.run("pip install -q -U unsloth unsloth_zoo 'transformers>=5'", shell=True, check=True)
 
-# %% Load the base model in 4-bit and attach LoRA adapters
+# %% Load the base model (16-bit, or 4-bit on small GPUs) and attach LoRA adapters
+import torch  # noqa: E402
 from unsloth import FastLanguageModel  # noqa: E402 - must be imported after installing, before transformers
 
-model, tokenizer = FastLanguageModel.from_pretrained(BASE_MODEL, max_seq_length=MAX_SEQ_LEN, load_in_4bit=True)
+# 16-bit LoRA when the GPU has room (Unsloth's advice for Qwen3.5); 4-bit QLoRA otherwise.
+GPU_GB = torch.cuda.get_device_properties(0).total_memory / 1e9
+LOAD_16BIT = GPU_GB >= 22
+BF16 = torch.cuda.is_bf16_supported()  # T4: no bf16, so fp16
+print(f"GPU {GPU_GB:.0f} GB -> {'16-bit LoRA' if LOAD_16BIT else '4-bit QLoRA (lower quality for Qwen3.5)'}")
+model, tokenizer = FastLanguageModel.from_pretrained(
+    BASE_MODEL,
+    max_seq_length=MAX_SEQ_LEN,
+    load_in_4bit=not LOAD_16BIT,
+    load_in_16bit=LOAD_16BIT,
+)
 model = FastLanguageModel.get_peft_model(
     model,
     r=LORA_RANK,
@@ -39,10 +59,25 @@ model = FastLanguageModel.get_peft_model(
     random_state=1337,
 )
 
-# %% Data: render each conversation with the base model's own chat template
+# %% Data: render each conversation with the base model's own chat template.
+# Our replies have no reasoning, so Qwen3.5's template puts an empty
+# "<think>\n\n</think>" before the final reply: the fine-tune is a non-thinking
+# model and must be served with enable_thinking=False (same template as training).
 from datasets import load_dataset  # noqa: E402
 
 ds = load_dataset("json", data_files={"train": f"{DATA}/train.jsonl", "val": f"{DATA}/val.jsonl"})
+
+if MAX_TRAIN is not None:
+    is_identity = [any(MODEL_ID in m["content"] for m in msgs) for msgs in ds["train"]["messages"]]
+    keep = [i for i, x in enumerate(is_identity) if x]
+    rest = [i for i, x in enumerate(is_identity) if not x]
+    rest = ds["train"].select(rest).shuffle(seed=1337).select(range(max(0, MAX_TRAIN - len(keep))))
+    ds["train"] = ds["train"].select(keep).flatten_indices()
+    from datasets import concatenate_datasets  # noqa: E402
+
+    ds["train"] = concatenate_datasets([ds["train"], rest]).shuffle(seed=1337)
+    print(f"training on {len(ds['train']):,} conversations ({len(keep):,} identity)")
+ds["val"] = ds["val"].select(range(min(MAX_VAL, len(ds["val"]))))
 ds = ds.map(lambda r: {"text": tokenizer.apply_chat_template(r["messages"], tokenize=False)}, num_proc=2)
 
 # %% Train with a time limit; resume from the previous session's checkpoints
@@ -80,7 +115,8 @@ trainer = SFTTrainer(
         lr_scheduler_type="cosine",
         warmup_ratio=0.03,
         optim="adamw_8bit",
-        fp16=True,  # T4 has no bf16
+        bf16=BF16,
+        fp16=not BF16,
         logging_steps=10,
         eval_strategy="steps",
         eval_steps=200,

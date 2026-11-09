@@ -90,6 +90,14 @@ Result on gtr-1-nano-chat (5M): before, "What's your name?" got unrelated text;
 after, it usually answers "You can call me GTR. I'm a language model built by
 NeuralGTR." At 5M it is still unreliable on rephrased questions.
 
+## Base model for the fine-tune track
+
+| Model | Use | License |
+| --- | --- | --- |
+| [Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) | base of `gtr-1-9b-ft-chat` (LoRA fine-tune, see [fine-tuning.md](fine-tuning.md)) | Apache-2.0 (LICENSE file checked 2026-11-09; not gated) |
+
+Distributed weights must keep the base's LICENSE and say "fine-tuned from Qwen3.5-9B".
+
 ## Benchmark data
 
 | Dataset | Use | License |

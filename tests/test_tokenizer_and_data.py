@@ -105,3 +105,12 @@ def test_export_sft_filters_and_adds_identity(tmp_path, monkeypatch):
     assert not any("sorry" in t or "ChatGPT" in t for t in texts)
     assert any("gtr-test-chat" in t or "GTR" in t for t in texts)
     assert json.loads((out / "meta.json").read_text())["dropped"] == 10
+
+
+def test_export_sft_cli_model_id(monkeypatch, tmp_path):
+    from neuralgtr import cli, data
+
+    seen = {}
+    monkeypatch.setattr(data, "export_sft", lambda cfg, out: seen.update(name=cfg.name, out=out))
+    cli.main(["export-sft", "--config", "configs/smoke.yaml", "--out", str(tmp_path), "--model-id", "gtr-1-9b-ft-chat"])
+    assert seen == {"name": "gtr-1-9b-ft-chat", "out": str(tmp_path)}
