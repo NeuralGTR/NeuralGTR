@@ -36,9 +36,11 @@ LORA_RANK = 16  # Unsloth's Qwen3.5 recipe
 EPOCHS = 1
 # A sample is enough to teach format, identity and fewer refusals (all identity
 # examples are always kept); None trains on everything (~295K, a day+ of GPU time).
-# Smaller on a T4 (4-bit) so a run fits about one or two free Kaggle sessions.
+# Much smaller on a T4: Qwen3.5 trains there in float32 with slow fallback kernels
+# (~4+ min per 16-conversation step), so 20K would need ~80 GPU hours. 2.5K fits
+# about one free Kaggle session and still keeps every identity example.
 MAX_TRAIN = 50_000
-MAX_TRAIN_T4 = 20_000
+MAX_TRAIN_T4 = 2_500
 MAX_VAL = 500  # eval cost grows with this
 LR = 2e-4
 HOURS = 11.0  # stop and save before Kaggle's 12-hour limit
@@ -133,7 +135,7 @@ trainer = SFTTrainer(
         num_train_epochs=EPOCHS,
         learning_rate=LR,
         lr_scheduler_type="cosine",
-        warmup_ratio=0.03,
+        warmup_steps=0.03,  # a float < 1 is a ratio of total steps (transformers v5)
         optim="adamw_8bit",
         bf16=BF16,
         fp16=not BF16,

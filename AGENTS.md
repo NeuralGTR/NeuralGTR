@@ -138,7 +138,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/types/          shared types
 .github/workflows/    CI: Python lint/format/tests, web lint/build
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
-scripts/kaggle/       Kaggle staging, pretrain and fine-tune notebook cells (docs/kaggle.md, docs/fine-tuning.md)
+scripts/kaggle/       Kaggle staging, pretrain and fine-tune notebook cells (docs/kaggle.md, docs/fine-tuning.md, run log in docs/fine-tune-log.md)
 scripts/rent/         push / train / pull on a rented GPU machine (docs/rent-gpu.md)
 tests/                pytest suite (fast, CPU + MPS)
 docs/                 project documentation

@@ -189,5 +189,5 @@ SVG icons keep the bundle small.
   it say NeuralGTR fine-tuned it from Qwen3.5-9B, and still "I'm GTR, not Qwen".
 - Qwen's chat template adds no default "You are Qwen" system prompt (checked), so
   the identity comes only from training; `eval-chat` measures it.
-- Kaggle T4 run: 20K-conversation sample (5% identity), outputs LoRA adapters and
+- Kaggle T4 run: a 2,500-conversation sample (all 979 identity examples; 20K proved ~80 GPU hours on a T4, see fine-tune-log.md), outputs LoRA adapters and
   a q4_k_m GGUF; merged 16-bit weights only off Kaggle (20 GB output limit).

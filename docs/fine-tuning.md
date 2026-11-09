@@ -54,8 +54,10 @@ then **terminate** the machine ([rent-gpu.md](rent-gpu.md) has the provider note
    via **Add Input**.
 3. Paste each `# %%` block of `scripts/kaggle/finetune.py` into its own cell and
    click **Save Version -> Save & Run All (Commit)**, so it runs in the background.
-4. On a T4 it trains 4-bit QLoRA on a 20K sample (`MAX_TRAIN_T4`) and stops
-   before the 12-hour limit. If the log says "time limit reached", add this
+4. On a T4 it trains 4-bit QLoRA on a 2,500-conversation sample (`MAX_TRAIN_T4`,
+   every identity example kept) and stops before the 12-hour limit. Qwen3.5 runs
+   in float32 with slow fallback kernels on a T4 (4+ minutes per step), so Kaggle
+   is for checking the pipeline; train the real model on a rented GPU. If the log says "time limit reached", add this
    notebook's own output as an input (it appears as `neuralgtr-finetune`) and
    Save & Run All again; it resumes from the last checkpoint.
 5. When it finishes, the output holds the LoRA adapters
@@ -83,9 +85,9 @@ Serve the result in non-thinking mode (`enable_thinking=False`, e.g.
 model's own chat template; the wrong template is the usual cause of a worse
 model after export.
 
-Status: the notebook follows Unsloth/TRL's documented APIs but has **not been
-run yet**; expect small fixes on the first run, then pin the versions that work
-here.
+Status: the notebook loads the model and data and trains on Kaggle; the first
+full run (2.5K sample) started 2026-11-09. Every run so far is recorded in
+[fine-tune-log.md](fine-tune-log.md). Pin the package versions once a run finishes.
 
 ## 3. Evaluate
 
