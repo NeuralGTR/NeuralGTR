@@ -14,18 +14,26 @@ the same family as Llama, Mistral, and Qwen, and it is designed to scale by
 | --- | --- | --- |
 | `configs/smoke.yaml` | 5.05M | pipeline check in minutes |
 | `configs/gtr-1-nano.yaml` | 5.05M | MacBook Pro M4 (MPS) |
-| `configs/gtr-1-small.yaml` | 100.7M | single high-end GPU |
-| `configs/gtr-1-base.yaml` | 502M | multi-GPU (`torchrun`, DDP) |
+| `configs/gtr-1-mini.yaml` | 100.7M | single high-end GPU |
+| `configs/gtr-1-lite.yaml` | 502M | multi-GPU (`torchrun`, DDP) |
 
 ## Naming
 
 - **NeuralGTR** is the app / product / repository name.
 - **GTR** is the model family name, kept separate from the app name (the way a
   chat product and its underlying model family have different names).
-- Model ids follow `gtr-<generation>-<size>`: `gtr-1-nano` (5M), `gtr-1-small`
-  (100M), `gtr-1-base` (500M). Chat-tuned checkpoints add `-chat` in their output
-  directory. A new generation (architecture or data overhaul) bumps the number:
-  `gtr-2-*`.
+- Model ids follow `gtr-<generation>-<size>`:
+
+  | Id | Params |
+  | --- | --- |
+  | `gtr-1-nano` | 5M |
+  | `gtr-1-mini` | 100M |
+  | `gtr-1-lite` | 500M |
+  | `pro`, `max` | reserved for future flagship sizes (billions), e.g. `gtr-2-pro` |
+
+- Chat-tuned models add `-chat` (`gtr-1-nano-chat`); SFT sets this automatically.
+  Never use "base" as a size name: in AI it means "pretrained, not chat-tuned".
+- A new generation (architecture or data overhaul) bumps the number: `gtr-2-*`.
 - The config's `name:` is the model id; it is what the API reports in `/v1/models`.
 
 ## Core principles: minimal censorship, no bias

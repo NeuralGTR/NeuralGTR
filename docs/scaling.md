@@ -2,7 +2,7 @@
 
 The code does not change between sizes; the config does.
 
-| | gtr-1-nano | gtr-1-small | gtr-1-base |
+| | gtr-1-nano | gtr-1-mini | gtr-1-lite |
 | --- | --- | --- | --- |
 | d_model / layers | 256 / 4 | 768 / 12 | 1280 / 26 |
 | heads (q / kv) | 8 / 4 | 12 / 4 | 20 / 4 |
@@ -29,7 +29,7 @@ These are estimates; measure tokens/sec on the smoke config and update this tabl
 ## Multi-GPU
 
 ```bash
-torchrun --nproc_per_node 8 -m neuralgtr.cli train --config configs/gtr-1-base.yaml
+torchrun --nproc_per_node 8 -m neuralgtr.cli train --config configs/gtr-1-lite.yaml
 ```
 
 Under `torchrun`, `train.py` initializes NCCL, wraps the model in DDP, and gives each
@@ -37,7 +37,7 @@ rank its own data sampling seed. `batch_size` and `grad_accum_steps` are **per G
 
 ## Tokenizer for 100M+
 
-`gtr-1-small` and `gtr-1-base` share `tokenizers/gtr-1-32k`. Train it once (the first
+`gtr-1-mini` and `gtr-1-lite` share `tokenizers/gtr-1-32k`. Train it once (the first
 `prepare` that runs creates it) and keep it fixed so checkpoints stay comparable and
 the 100M model can be grown into the 500M one.
 

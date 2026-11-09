@@ -41,7 +41,7 @@ chunked prefill on top of an existing cache (causal mask with an offset). The te
 | **Total** | **5.05M** |
 
 At this size the embedding is ~40% of the model; at 500M it is ~8%. That is why
-`gtr-1-small`/`gtr-1-base` move to a 32k vocabulary.
+`gtr-1-mini`/`gtr-1-lite` move to a 32k vocabulary.
 
 ## Not (yet) included
 

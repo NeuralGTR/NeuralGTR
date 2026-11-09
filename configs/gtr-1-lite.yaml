@@ -1,5 +1,5 @@
-# GTR-1 Base: ~500M parameters. Intended for multi-GPU training (torchrun + DDP).
-name: gtr-1-base
+# GTR-1 Lite: ~500M parameters. Intended for multi-GPU training (torchrun + DDP).
+name: gtr-1-lite
 tokenizer_path: tokenizers/gtr-1-32k/tokenizer.json
 
 model:
@@ -33,7 +33,7 @@ train:
   grad_clip: 1.0
   eval_interval: 500
   ckpt_interval: 1000
-  out_dir: checkpoints/gtr-1-base
+  out_dir: checkpoints/gtr-1-lite
   dtype: auto
   compile: true
 
@@ -49,4 +49,4 @@ sft:
   lr: 5.0e-5
   min_lr: 5.0e-6
   warmup_steps: 200
-  out_dir: checkpoints/gtr-1-base-chat
+  out_dir: checkpoints/gtr-1-lite-chat

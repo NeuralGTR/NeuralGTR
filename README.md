@@ -12,8 +12,8 @@ Every model size is the same code with a different config:
 | Model | Params | Layers | d_model | Heads (q/kv) | Context | Hardware |
 | --- | --- | --- | --- | --- | --- | --- |
 | `gtr-1-nano` | 5.05M | 4 | 256 | 8 / 4 | 512 | MacBook (Apple Silicon) |
-| `gtr-1-small` | 100.7M | 12 | 768 | 12 / 4 | 1024 | 1 GPU |
-| `gtr-1-base` | 502M | 26 | 1280 | 20 / 4 | 2048 | 8 GPUs |
+| `gtr-1-mini` | 100.7M | 12 | 768 | 12 / 4 | 1024 | 1 GPU |
+| `gtr-1-lite` | 502M | 26 | 1280 | 20 / 4 | 2048 | 8 GPUs |
 
 ## Principles
 

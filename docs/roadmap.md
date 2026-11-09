@@ -10,13 +10,13 @@
 - [x] SFT run (val loss 2.40); output follows the chat format but has little real knowledge, as expected at 5M
 - [ ] Larger/more varied chat data so SFT can run longer without overfitting
 
-## Next: gtr-1-small
+## Next: gtr-1-mini
 - [ ] Train the shared 32k tokenizer (`tokenizers/gtr-1-32k`)
 - [ ] Rent a single GPU; validate `compile: true` and bf16
 - [ ] Add a small benchmark eval (e.g. HellaSwag-style multiple choice) next to perplexity
 - [ ] Bias and refusal evals: measure, don't hand-edit
 
-## Later: gtr-1-base and beyond
+## Later: gtr-1-lite and beyond
 - [ ] Multi-GPU DDP run; FSDP if memory requires it
 - [ ] Longer context (RoPE scaling), larger data mix (code, math, multilingual)
 - [ ] Safetensors export and quantized inference (int8/int4) for local use

@@ -15,11 +15,12 @@ Single device (e.g. an M4 MacBook)::
 
 Multi-GPU::
 
-    torchrun --nproc_per_node 8 -m neuralgtr.cli train --config configs/gtr-1-small.yaml
+    torchrun --nproc_per_node 8 -m neuralgtr.cli train --config configs/gtr-1-mini.yaml
 """
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import math
 import os
@@ -96,6 +97,9 @@ def run(cfg: Config, stage: str = "pretrain", init_from: str | None = None, resu
         max_steps = s.max_steps
         if init_from is None:
             init_from = str(Path(t.out_dir) / "model.pt")
+        # Chat-tuned checkpoints carry the "-chat" model id (e.g. gtr-1-nano-chat).
+        if not cfg.name.endswith("-chat"):
+            cfg = dataclasses.replace(cfg, name=f"{cfg.name}-chat")
     else:
         raise ValueError(f"unknown stage {stage!r}")
 
