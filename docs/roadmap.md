@@ -26,4 +26,4 @@
 - [ ] Concurrent users: export to the Hugging Face Llama format and serve with a
       standard inference engine (vLLM, llama.cpp) instead of hand-writing batching
 - [x] CI on GitHub Actions (ruff lint/format, pytest, web lint + build)
-- [ ] Require CI to pass before merging to `main` (branch protection; owner setting)
+- [x] Branch protection on `main` (required CI checks, no force-push or deletion)

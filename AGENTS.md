@@ -207,6 +207,9 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   - **Python:** `uv sync --locked` (lockfile must match `pyproject.toml`),
     `ruff check`, `ruff format --check`, `pytest`.
   - **Web:** `npm ci`, `npm run lint`, `npm run build` (includes the TypeScript typecheck).
+- `main` is branch-protected: both CI jobs are required checks for pull requests,
+  and force-pushes and branch deletion are blocked. The owner (admin) can still
+  push directly, so that path relies on running the checks locally first.
 - **CI must stay green.** Run the same checks locally before every commit (see
   Commands). Never push a change you know fails CI, and never disable, skip, or
   weaken a check (e.g. `continue-on-error`, deleting tests, `# noqa` without a
