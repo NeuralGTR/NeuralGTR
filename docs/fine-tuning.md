@@ -45,6 +45,10 @@ then **terminate** the machine ([rent-gpu.md](rent-gpu.md) has the provider note
 
 1. kaggle.com -> **Datasets -> New Dataset**: upload `train.jsonl` and `val.jsonl`
    from `data/sft-jsonl`, title `neuralgtr-sft-jsonl`, keep it **Private**.
+   Uploaded so far (2026-11-09): `neuralgtr/neuralgtr-sft-jsonl`, a 20K-conversation
+   sample with every identity example, split into parts under 10 MB
+   (`train-00.jsonl` ... `val-00.jsonl`); the notebook reads any `train*` / `val*`
+   JSONL (optionally gzipped) under `DATA`.
 2. **Code -> New Notebook**, name it `neuralgtr-finetune`. Settings: Accelerator
    **GPU T4 x2**, **Internet on** (needs a phone-verified account). Add the dataset
    via **Add Input**.

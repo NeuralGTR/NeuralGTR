@@ -67,12 +67,16 @@ model = FastLanguageModel.get_peft_model(
 # model and must be served with enable_thinking=False (same template as training).
 from datasets import load_dataset  # noqa: E402
 
-ds = load_dataset("json", data_files={"train": f"{DATA}/train.jsonl", "val": f"{DATA}/val.jsonl"})
+# Accepts train.jsonl / val.jsonl or split, gzipped parts (train-00.jsonl.gz, ...), at any depth under DATA.
+files = {k: sorted(glob.glob(f"{DATA}/**/{k}*.jsonl*", recursive=True)) for k in ("train", "val")}
+print({k: [os.path.basename(f) for f in v] for k, v in files.items()})
+ds = load_dataset("json", data_files=files)
 
 if not LOAD_16BIT:
     MAX_TRAIN = MAX_TRAIN_T4
 if MAX_TRAIN is not None:
-    is_identity = [any(MODEL_ID in m["content"] for m in msgs) for msgs in ds["train"]["messages"]]
+    # Identity examples always name the maker; keep all of them.
+    is_identity = [any("NeuralGTR" in m["content"] for m in msgs) for msgs in ds["train"]["messages"]]
     keep = [i for i, x in enumerate(is_identity) if x]
     rest = [i for i, x in enumerate(is_identity) if not x]
     rest = ds["train"].select(rest).shuffle(seed=1337).select(range(max(0, MAX_TRAIN - len(keep))))
