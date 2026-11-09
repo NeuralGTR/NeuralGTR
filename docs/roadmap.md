@@ -4,10 +4,11 @@
 - [x] Architecture, tokenizer, data pipeline, training loop, SFT, CLI, API, tests
 - [x] Smoke run end to end on the M4 (prepare -> train -> SFT -> chat/API)
 - [ ] CSAM filtering in pretraining/SFT data and a serving-time block (required; see AGENTS.md)
-- [ ] Unbuffered training logs so `*-run.log` updates live
+- [x] Line-buffered CLI output so redirected logs update live
 - [ ] MPS throughput: profile attention/LM-head on MPS (currently ~24K tok/s)
-- [ ] Full 5M pretraining run on the M4; record loss curve and tokens/sec in `decisions.md`
-- [ ] SFT run; spot-check chat quality
+- [x] Full 5M pretraining run on the M4 (val loss 3.87, ~24K tok/s; see training.md)
+- [x] SFT run (val loss 2.40); output follows the chat format but has little real knowledge, as expected at 5M
+- [ ] Larger/more varied chat data so SFT can run longer without overfitting
 
 ## Next: gtr-1-small
 - [ ] Train the shared 32k tokenizer (`tokenizers/gtr-1-32k`)

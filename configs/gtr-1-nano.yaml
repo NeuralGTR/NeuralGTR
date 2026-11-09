@@ -45,7 +45,7 @@ sft:
   drop_refusals: true
   drop_foreign_identity: true
   batch_size: 16
-  max_steps: 1000
+  max_steps: 250            # dataset is ~2.2K convs (~0.5M tokens); val loss rises after ~250 steps
   lr: 3.0e-4
   min_lr: 3.0e-5
   warmup_steps: 50

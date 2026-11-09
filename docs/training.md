@@ -58,6 +58,12 @@ Treat these as rough targets; record real numbers in `docs/decisions.md` as runs
 | --- | --- | --- |
 | smoke pretrain, 150 steps / 4.9M tokens | ~24K tok/s | val loss 9.0 -> 6.11 in ~3.5 min |
 | smoke SFT, 60 steps | ~16-20K tok/s | chat val loss 4.85 in ~1 min |
+| **gtr-1-nano** pretrain, 3000 steps / 98M tokens | ~24K tok/s | val loss 9.0 -> **3.87** in ~70 min |
+| **gtr-1-nano** SFT, 250 steps | ~24K tok/s | chat val loss **2.40** in ~3 min |
+
+SFT note: the `everyday-conversations` subset has only ~2.2K conversations (~0.5M tokens).
+A 1000-step SFT cycled it ~32 times and overfit (val loss best 2.39 at step 250, 2.72 at
+step 1000), so `gtr-1-nano` uses 250 steps. More SFT steps need more chat data.
 
 bf16/fp16 autocast gave no speedup on MPS for this model size, so `dtype: auto` keeps fp32 there.
 

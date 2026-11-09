@@ -211,6 +211,8 @@ _HARD_EXIT_COMMANDS = {"prepare", "prepare-sft"}
 
 
 def main(argv: list[str] | None = None) -> None:
+    # Line-buffer output so logs redirected to a file update live.
+    sys.stdout.reconfigure(line_buffering=True)
     args = build_parser().parse_args(argv)
     args.fn(args)
     if args.cmd in _HARD_EXIT_COMMANDS and argv is None:
