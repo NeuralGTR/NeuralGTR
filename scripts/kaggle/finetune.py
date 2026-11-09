@@ -19,6 +19,18 @@ MODEL_ID = "gtr-1-9b-ft-chat"  # the id the fine-tune ships under
 DATA = os.environ.get("NEURALGTR_DATA", "/kaggle/input/neuralgtr-sft-jsonl")
 PREV = os.environ.get("NEURALGTR_PREV", "/kaggle/input/neuralgtr-finetune")  # previous output (absent on run 1)
 OUT = os.environ.get("NEURALGTR_OUT", "/kaggle/working/run")
+
+
+def _find_input(path):
+    """Kaggle may mount inputs deeper (e.g. /kaggle/input/datasets/<owner>/<slug>); search by name."""
+    if os.path.isdir(path) or not path.startswith("/kaggle/input/"):
+        return path
+    hits = glob.glob(f"/kaggle/input/**/{os.path.basename(path)}", recursive=True)
+    return next((h for h in hits if os.path.isdir(h)), path)
+
+
+DATA, PREV = _find_input(DATA), _find_input(PREV)
+print("data:", DATA, "| previous output:", PREV if os.path.isdir(PREV) else "none")
 MAX_SEQ_LEN = 2048
 LORA_RANK = 16  # Unsloth's Qwen3.5 recipe
 EPOCHS = 1
