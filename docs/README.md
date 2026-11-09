@@ -12,5 +12,6 @@
 | [web.md](web.md) | the browser chat UI (Next.js + TypeScript) and how it talks to the API |
 | [decisions.md](decisions.md) | why things are the way they are; version pins |
 | [roadmap.md](roadmap.md) | what comes next |
+| [plan-2026-q4.md](plan-2026-q4.md) | zero-budget plan: free open-weight fine-tune, rented gtr-1-mini run, TRC |
 
 Keep these in sync with the code: every change that alters behavior updates the relevant doc.

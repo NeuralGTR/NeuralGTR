@@ -103,3 +103,14 @@ TPU Research Cloud expects participants to share research publicly and to follow
 Google's AI Principles; that conflicts with the proprietary license and possibly
 the refusal-free goal, and TPUs need a torch_xla/JAX port. Draft in
 `docs/trc-application.md`; applying is the owner's call.
+
+## Open-weight fine-tune track (2026-11-09)
+
+A from-scratch 100M model cannot answer questions well, and bigger from-scratch
+runs cost more than the owner can spend. So NeuralGTR adds a second track:
+QLoRA fine-tuning of an Apache-2.0 open-weight model (7-14B) on free Kaggle GPUs,
+using our refusal and foreign-identity filters plus identity conversations, and
+serving it locally with llama.cpp. Apache-2.0 because other licenses' use
+policies conflict with the refusal-free goal. The fine-tune gets its own id and
+credits its base; it is not presented as built from scratch. Plan:
+`docs/plan-2026-q4.md`.

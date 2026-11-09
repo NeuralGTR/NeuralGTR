@@ -21,6 +21,11 @@
 - [x] Train the 32k tokenizer and tokenize 2B tokens + 294K chat conversations locally (4.5 GB)
 - [ ] Bias and refusal evals: measure, don't hand-edit
 
+## Parallel: open-weight fine-tune (see plan-2026-q4.md)
+- [ ] Owner: pick an Apache-2.0 base model and the fine-tune model id
+- [ ] `neuralgtr export-sft` (filtered chat data as JSONL)
+- [ ] Free QLoRA fine-tune on Kaggle, refusal/bias/identity evals, GGUF, local serving
+
 ## Later: gtr-1-lite and beyond
 - [ ] Multi-GPU DDP run; FSDP if memory requires it
 - [ ] Longer context (RoPE scaling), larger data mix (code, math, multilingual)
