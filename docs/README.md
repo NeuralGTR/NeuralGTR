@@ -5,6 +5,8 @@
 | [architecture.md](architecture.md) | the transformer, layer by layer, and why each piece is there |
 | [data.md](data.md) | pretraining and chat datasets, tokenizer, SFT filters, on-disk format |
 | [training.md](training.md) | the training loop, schedules, checkpoints, resuming, logs |
+| [kaggle.md](kaggle.md) | training gtr-1-mini for free on Kaggle 2x T4, session by session |
+| [trc-application.md](trc-application.md) | draft TPU Research Cloud application and what TRC requires |
 | [scaling.md](scaling.md) | going from 5M to 100M to 500M+, multi-GPU, compute estimates |
 | [api.md](api.md) | CLI generation/chat and the OpenAI-compatible HTTP server |
 | [web.md](web.md) | the browser chat UI (Next.js + TypeScript) and how it talks to the API |

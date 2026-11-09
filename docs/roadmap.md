@@ -13,7 +13,9 @@
 - [ ] Larger/more varied chat data so SFT can run longer without overfitting
 
 ## Next: gtr-1-mini
-- [ ] Rent a single GPU; validate `compile: true` and bf16
+- [x] Kaggle 2x T4 config + time-limited runs (`--max-hours`, docs/kaggle.md)
+- [ ] Pretrain + SFT gtr-1-mini on Kaggle (free quota)
+- [ ] Owner: decide on TPU Research Cloud (docs/trc-application.md)
 - [x] HellaSwag benchmark (`neuralgtr bench`) next to perplexity
 - [x] Frequent checkpoints, snapshots and off-machine sync (`keep_ckpts`, `sync_cmd`)
 - [x] Train the 32k tokenizer and tokenize 2B tokens + 294K chat conversations locally (4.5 GB)

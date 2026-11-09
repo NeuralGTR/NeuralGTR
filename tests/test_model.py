@@ -10,6 +10,7 @@ from neuralgtr.model import KVCache, NeuralGTR
     [
         ("configs/gtr-1-nano.yaml", 5e6, 0.1),
         ("configs/gtr-1-mini.yaml", 100e6, 0.05),
+        ("configs/gtr-1-mini-kaggle.yaml", 100e6, 0.05),
         ("configs/gtr-1-lite.yaml", 500e6, 0.05),
     ],
 )

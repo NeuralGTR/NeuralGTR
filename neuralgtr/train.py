@@ -109,7 +109,13 @@ def evaluate(model, batcher: TokenBatcher, steps: int, device: str, dtype: torch
     return sum(losses) / len(losses)
 
 
-def run(cfg: Config, stage: str = "pretrain", init_from: str | None = None, resume: bool = False) -> Path:
+def run(
+    cfg: Config,
+    stage: str = "pretrain",
+    init_from: str | None = None,
+    resume: bool = False,
+    max_hours: float | None = None,
+) -> Path:
     """Run a training stage. Returns the path to the final checkpoint."""
     t = cfg.train
     if stage == "pretrain":
@@ -196,7 +202,8 @@ def run(cfg: Config, stage: str = "pretrain", init_from: str | None = None, resu
     bench = _InTrainingBenchmark(cfg, stage, master)
 
     model.train()
-    t0 = time.time()
+    t0 = run_start = time.time()
+    stopped_early = False
     tokens_since = 0
     step = start_step
     for step in range(start_step, max_steps):
@@ -253,12 +260,35 @@ def run(cfg: Config, stage: str = "pretrain", init_from: str | None = None, resu
                         + "\n"
                     )
 
-        if master and ((step > 0 and step % t.ckpt_interval == 0) or last):
+        # Time budget (e.g. a 12-hour Kaggle session): every rank must agree to stop.
+        out_of_time = max_hours is not None and time.time() - run_start > max_hours * 3600
+        if ddp and max_hours is not None:
+            flag = torch.tensor([float(out_of_time)], device=device)
+            dist.all_reduce(flag, op=dist.ReduceOp.MAX)
+            out_of_time = bool(flag.item())
+        if out_of_time and not last:
+            stopped_early = True
+
+        if master and ((step > 0 and step % t.ckpt_interval == 0) or last or stopped_early):
             save_checkpoint(latest, model, cfg, step + 1, optimizer, extra={"scaler": scaler.state_dict()})
             snapshot(latest, step + 1, t.keep_ckpts)
             sync(latest)
+        if stopped_early:
+            if master:
+                print(
+                    f"[train] time limit of {max_hours}h reached at step {step + 1}/{max_steps}; "
+                    f"saved {latest}. Continue with --resume."
+                )
+            break
 
     final = out_dir / "model.pt"
+    if stopped_early:
+        if master:
+            sync.wait()
+        if ddp:
+            dist.barrier()
+            dist.destroy_process_group()
+        return latest
     if master:
         save_checkpoint(final, model, cfg, max_steps)
         print(f"[train] saved {final}")

@@ -35,13 +35,13 @@ def _cmd_prepare_sft(a):
 def _cmd_train(a):
     from .train import run
 
-    run(load_config(a.config), stage="pretrain", init_from=a.init_from, resume=a.resume)
+    run(load_config(a.config), stage="pretrain", init_from=a.init_from, resume=a.resume, max_hours=a.max_hours)
 
 
 def _cmd_sft(a):
     from .train import run
 
-    run(load_config(a.config), stage="sft", init_from=a.init_from, resume=a.resume)
+    run(load_config(a.config), stage="sft", init_from=a.init_from, resume=a.resume, max_hours=a.max_hours)
 
 
 def _load(a):
@@ -192,6 +192,9 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--config", required=True)
         p.add_argument("--init-from", default=None, help="checkpoint to initialize weights from")
         p.add_argument("--resume", action="store_true", help="resume from latest.pt in the output dir")
+        p.add_argument(
+            "--max-hours", type=float, default=None, help="save latest.pt and stop after this many hours (resume later)"
+        )
         p.set_defaults(fn=fn)
 
     p = sub.add_parser("generate", help="continue a text prompt")

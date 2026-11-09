@@ -63,9 +63,9 @@ cd web && npm install && npm run dev      # open http://localhost:3000
 | --- | --- |
 | `neuralgtr info --config C` | print the parameter count and architecture |
 | `neuralgtr prepare --config C` | train the tokenizer, tokenize pretraining data |
-| `neuralgtr train --config C [--resume]` | pretrain the base model |
+| `neuralgtr train --config C [--resume] [--max-hours H]` | pretrain the base model (`--max-hours`: save and stop after H hours) |
 | `neuralgtr prepare-sft --config C` | download, filter, tokenize chat data |
-| `neuralgtr sft --config C [--resume]` | chat fine-tune from the pretrained model |
+| `neuralgtr sft --config C [--resume] [--max-hours H]` | chat fine-tune from the pretrained model |
 | `neuralgtr generate --checkpoint P --prompt "..."` | continue text |
 | `neuralgtr chat --checkpoint P` | interactive terminal chat |
 | `neuralgtr serve --checkpoint P [--port 8000]` | OpenAI-compatible API on 127.0.0.1 |

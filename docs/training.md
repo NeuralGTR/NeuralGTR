@@ -56,6 +56,13 @@ sync runs in the background; training only waits for it at the very end. A faile
 sync prints a warning and training continues. To recover on a new machine, copy
 the directory back and run with `--resume`.
 
+## Time-limited runs
+
+`--max-hours H` (train and sft) saves `latest.pt` and exits cleanly once the run
+has used H hours, so a session with a hard limit (Kaggle: 12 h) never loses
+work. Continue in the next session with `--resume`. Under DDP all ranks agree
+on stopping. See [kaggle.md](kaggle.md).
+
 ## Benchmarks
 
 Loss shows whether training works; a benchmark shows whether the model got

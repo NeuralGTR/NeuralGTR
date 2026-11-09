@@ -1,0 +1,61 @@
+# GTR-1 Mini on Kaggle's free 2x T4 GPUs. Same model and data as gtr-1-mini.yaml;
+# only the training settings differ (T4 has no bf16 and 16 GB per GPU).
+# Run with: torchrun --nproc_per_node 2 -m neuralgtr.cli train --config configs/gtr-1-mini-kaggle.yaml --max-hours 11
+# Guide: docs/kaggle.md
+name: gtr-1-mini
+tokenizer_path: tokenizers/gtr-1-32k/tokenizer.json
+
+model:
+  vocab_size: 32768
+  d_model: 768
+  n_layers: 12
+  n_heads: 12
+  n_kv_heads: 4
+  ffn_hidden: 2048
+  max_seq_len: 1024
+  rope_theta: 10000.0
+  tie_embeddings: true
+
+data:
+  dataset: HuggingFaceFW/fineweb-edu
+  dataset_config: sample-10BT
+  text_field: text
+  out_dir: data/gtr-1-32k
+  train_tokens: 2000000000  # ~20 tokens/param
+  val_tokens: 5000000
+  tokenizer_train_docs: 300000
+
+train:
+  batch_size: 8                # per GPU; fits a 16 GB T4 in fp16
+  grad_accum_steps: 32         # 8 * 32 * 1024 * 2 GPUs = 524,288 tokens/step, same as gtr-1-mini
+  max_steps: 3800           # ~2B tokens
+  lr: 1.5e-3
+  min_lr: 1.5e-4
+  warmup_steps: 300
+  weight_decay: 0.1
+  grad_clip: 1.0
+  eval_interval: 250
+  ckpt_interval: 200         # rented machines can vanish; lose at most ~200 steps
+  keep_ckpts: 1                # Kaggle output space is limited
+  bench_interval: 500        # HellaSwag on 500 examples; see docs/training.md
+  # Copy checkpoints to durable storage after each save (pick one; see docs/training.md):
+  # sync_cmd: "rclone copy {out_dir} r2:neuralgtr/{name}"
+  sync_cmd: null
+  out_dir: checkpoints/gtr-1-mini
+  dtype: float16                  # T4 has no bf16; fp16 + loss scaling
+  compile: false
+
+sft:
+  dataset: HuggingFaceTB/smoltalk
+  dataset_config: all
+  messages_field: messages
+  max_examples: 300000
+  drop_refusals: true
+  drop_foreign_identity: true
+  identity_examples: 1000  # synthetic "who are you?" chats; see neuralgtr/identity.py
+  batch_size: 16
+  max_steps: 4000
+  lr: 1.0e-4
+  min_lr: 1.0e-5
+  warmup_steps: 100
+  out_dir: checkpoints/gtr-1-mini-chat

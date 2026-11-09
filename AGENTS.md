@@ -15,6 +15,7 @@ the same family as Llama, Mistral, and Qwen, and it is designed to scale by
 | `configs/smoke.yaml` | 5.05M | pipeline check in minutes |
 | `configs/gtr-1-nano.yaml` | 5.05M | MacBook Pro M4 (MPS) |
 | `configs/gtr-1-mini.yaml` | 100.7M | single high-end GPU |
+| `configs/gtr-1-mini-kaggle.yaml` | 100.7M | Kaggle free 2x T4 (fp16), see `docs/kaggle.md` |
 | `configs/gtr-1-lite.yaml` | 502M | multi-GPU (`torchrun`, DDP) |
 
 ## Naming
@@ -135,7 +136,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/lib/            helpers; lib/server/ is server-only
   src/types/          shared types
 .github/workflows/    CI: Python lint/format/tests, web lint/build
-configs/              one YAML per model scale
+configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
+scripts/kaggle/       stage data for Kaggle + notebook cells (docs/kaggle.md)
 tests/                pytest suite (fast, CPU + MPS)
 docs/                 project documentation
 data/ checkpoints/ tokenizers/ exports/   generated artifacts, gitignored
@@ -150,6 +152,7 @@ uv run ruff check . && uv run ruff format .     # lint + auto-format Python (CI 
 uv run neuralgtr info --config configs/gtr-1-nano.yaml
 uv run neuralgtr prepare --config configs/smoke.yaml
 uv run neuralgtr train   --config configs/smoke.yaml
+uv run neuralgtr train   --config C --resume --max-hours 11   # stop cleanly before a session limit
 uv run neuralgtr prepare-sft --config configs/smoke.yaml
 uv run neuralgtr sft     --config configs/smoke.yaml
 uv run neuralgtr chat    --checkpoint checkpoints/smoke-chat/model.pt

@@ -89,3 +89,17 @@ block is in native-library finalization of the Hugging Face streaming stack.
 Workaround: `neuralgtr/cli.py` calls `os._exit(0)` after those two commands complete.
 Revisit after upgrading `datasets` / `pyarrow`; remove the workaround once a plain
 exit works.
+
+## Kaggle for free training; TRC pending owner decision (2026-11-09)
+
+The owner cannot pay for GPUs, so gtr-1-mini trains on Kaggle's free 2x T4
+quota (`configs/gtr-1-mini-kaggle.yaml`, `docs/kaggle.md`). T4 has no bf16, so
+the config uses fp16 with loss scaling, and per-GPU batch 8 with 32 accumulation
+steps keeps the 524,288 tokens/step of gtr-1-mini. `--max-hours` exists because
+Kaggle sessions stop at 12 h. Kaggle terms: one account per person, no mining,
+quotas change; data and notebook stay private.
+
+TPU Research Cloud expects participants to share research publicly and to follow
+Google's AI Principles; that conflicts with the proprietary license and possibly
+the refusal-free goal, and TPUs need a torch_xla/JAX port. Draft in
+`docs/trc-application.md`; applying is the owner's call.
