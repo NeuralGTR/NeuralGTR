@@ -15,7 +15,7 @@
 - [ ] Rent a single GPU; validate `compile: true` and bf16
 - [x] HellaSwag benchmark (`neuralgtr bench`) next to perplexity
 - [x] Frequent checkpoints, snapshots and off-machine sync (`keep_ckpts`, `sync_cmd`)
-- [ ] Train the 32k tokenizer and tokenize 2B tokens locally (running)
+- [x] Train the 32k tokenizer and tokenize 2B tokens + 294K chat conversations locally (4.5 GB)
 - [ ] Bias and refusal evals: measure, don't hand-edit
 
 ## Later: gtr-1-lite and beyond
