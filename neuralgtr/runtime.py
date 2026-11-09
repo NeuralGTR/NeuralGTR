@@ -36,7 +36,9 @@ def autocast_ctx(device: str, dtype: torch.dtype):
     return torch.autocast(device_type=device.split(":")[0], dtype=dtype)
 
 
-def save_checkpoint(path: str | Path, model: NeuralGTR, cfg: Config, step: int, optimizer=None, extra: dict | None = None) -> None:
+def save_checkpoint(
+    path: str | Path, model: NeuralGTR, cfg: Config, step: int, optimizer=None, extra: dict | None = None
+) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     raw = getattr(model, "_orig_mod", model)

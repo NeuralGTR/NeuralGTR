@@ -156,7 +156,9 @@ def run(cfg: Config, stage: str = "pretrain", init_from: str | None = None, resu
             print(f"[train] resumed from {latest} at step {start_step}")
     elif init_from:
         if not Path(init_from).exists():
-            raise FileNotFoundError(f"init checkpoint {init_from} not found (run pretraining first or pass --init-from)")
+            raise FileNotFoundError(
+                f"init checkpoint {init_from} not found (run pretraining first or pass --init-from)"
+            )
         init = load_checkpoint(init_from, device)
         model.load_state_dict(init["model"])
         if master:
@@ -246,7 +248,10 @@ def run(cfg: Config, stage: str = "pretrain", init_from: str | None = None, resu
             if res:
                 print(f"[bench] step {step} | hellaswag acc_norm {res['acc_norm']:.4f} (n={res['n']})")
                 with open(log_path, "a") as f:
-                    f.write(json.dumps({"step": step, "hellaswag_acc": res["acc"], "hellaswag_acc_norm": res["acc_norm"]}) + "\n")
+                    f.write(
+                        json.dumps({"step": step, "hellaswag_acc": res["acc"], "hellaswag_acc_norm": res["acc_norm"]})
+                        + "\n"
+                    )
 
         if master and ((step > 0 and step % t.ckpt_interval == 0) or last):
             save_checkpoint(latest, model, cfg, step + 1, optimizer, extra={"scaler": scaler.state_dict()})

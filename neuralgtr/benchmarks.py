@@ -60,7 +60,7 @@ def choice_logprobs(model: NeuralGTR, tokenizer: Tokenizer, context: str, choice
 
 def score_example(model: NeuralGTR, tokenizer: Tokenizer, ex: Example) -> tuple[bool, bool]:
     scores = choice_logprobs(model, tokenizer, ex.context, ex.choices)
-    norm = [s / max(1, len(c.encode("utf-8"))) for s, c in zip(scores, ex.choices)]
+    norm = [s / max(1, len(c.encode("utf-8"))) for s, c in zip(scores, ex.choices, strict=True)]
     best = max(range(len(scores)), key=scores.__getitem__)
     best_norm = max(range(len(norm)), key=norm.__getitem__)
     return best == ex.label, best_norm == ex.label

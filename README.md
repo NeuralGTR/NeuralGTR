@@ -1,5 +1,7 @@
 # NeuralGTR
 
+[![CI](https://github.com/yourscemal/NeuralGTR/actions/workflows/ci.yml/badge.svg)](https://github.com/yourscemal/NeuralGTR/actions/workflows/ci.yml)
+
 A general-purpose language model built from scratch: our own architecture,
 tokenizer, training loop, chat fine-tuning, and OpenAI-compatible API.
 

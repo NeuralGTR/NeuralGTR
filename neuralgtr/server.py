@@ -103,7 +103,10 @@ def create_app(
 
     @app.get("/v1/models")
     def models():
-        return {"object": "list", "data": [{"id": model_name, "object": "model", "created": created, "owned_by": "neuralgtr"}]}
+        return {
+            "object": "list",
+            "data": [{"id": model_name, "object": "model", "created": created, "owned_by": "neuralgtr"}],
+        }
 
     @app.post("/v1/chat/completions")
     def chat(req: ChatRequest):
@@ -118,11 +121,17 @@ def create_app(
         gen = stream_text(tokenizer, model, ids, _params(req, defaults), stop, stats)
 
         def chunk(delta: dict, finish: str | None) -> str:
-            body = {"id": rid, "object": "chat.completion.chunk", "created": now, "model": model_name,
-                    "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
+            body = {
+                "id": rid,
+                "object": "chat.completion.chunk",
+                "created": now,
+                "model": model_name,
+                "choices": [{"index": 0, "delta": delta, "finish_reason": finish}],
+            }
             return f"data: {json.dumps(body)}\n\n"
 
         if req.stream:
+
             def sse():
                 yield chunk({"role": "assistant"}, None)
                 for delta in _locked(gen):
@@ -138,8 +147,13 @@ def create_app(
             "object": "chat.completion",
             "created": now,
             "model": model_name,
-            "choices": [{"index": 0, "message": {"role": "assistant", "content": text},
-                         "finish_reason": stats.get("finish_reason", "stop")}],
+            "choices": [
+                {
+                    "index": 0,
+                    "message": {"role": "assistant", "content": text},
+                    "finish_reason": stats.get("finish_reason", "stop"),
+                }
+            ],
             "usage": _usage(stats),
         }
 
@@ -152,11 +166,17 @@ def create_app(
         gen = stream_text(tokenizer, model, ids, _params(req, defaults), {tokenizer.eot_id}, stats)
 
         def chunk(text: str, finish: str | None) -> str:
-            body = {"id": rid, "object": "text_completion", "created": now, "model": model_name,
-                    "choices": [{"index": 0, "text": text, "finish_reason": finish}]}
+            body = {
+                "id": rid,
+                "object": "text_completion",
+                "created": now,
+                "model": model_name,
+                "choices": [{"index": 0, "text": text, "finish_reason": finish}],
+            }
             return f"data: {json.dumps(body)}\n\n"
 
         if req.stream:
+
             def sse():
                 for delta in _locked(gen):
                     yield chunk(delta, None)

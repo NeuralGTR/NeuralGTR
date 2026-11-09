@@ -1,9 +1,15 @@
+# Required checks for every push and pull request to main. Keep green.
+# Mirrors the local checks in AGENTS.md ("Continuous integration").
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -11,29 +17,39 @@ concurrency:
 
 jobs:
   python:
-    name: Python tests
+    name: Python (lint, format, tests)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
         with:
           enable-cache: true
-      - run: uv sync --locked
-      - run: uv run pytest -q
+      - name: Install (lockfile must be up to date)
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check --output-format github .
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Tests
+        run: uv run pytest -q
 
   web:
-    name: Web lint and build
+    name: Web (lint, typecheck, build)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: lts/*
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - run: npm run lint
-      - run: npm run build
+      - name: Lint
+        run: npm run lint
+      - name: Build (includes typecheck)
+        run: npm run build

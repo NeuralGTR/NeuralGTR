@@ -23,7 +23,7 @@ def test_chat_template_mask(tokenizer):
     msgs = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello there"}]
     ids, mask = tokenizer.encode_chat(msgs)
     assert len(ids) == len(mask)
-    trained = [i for i, m in zip(ids, mask) if m]
+    trained = [i for i, m in zip(ids, mask, strict=True) if m]
     assert tokenizer.decode(trained, skip_special=False) == "hello there<|im_end|>"
     gen_ids, _ = tokenizer.encode_chat(msgs[:1], add_generation_prompt=True)
     assert tokenizer.decode(gen_ids, skip_special=False).endswith("<|im_start|>assistant\n")
@@ -31,14 +31,22 @@ def test_chat_template_mask(tokenizer):
 
 def test_filters():
     ok = [{"role": "user", "content": "x"}, {"role": "assistant", "content": "Sure, here it is."}]
-    refusal = [{"role": "user", "content": "x"}, {"role": "assistant", "content": "I'm sorry, but I can't help with that."}]
-    ident = [{"role": "user", "content": "who are you"}, {"role": "assistant", "content": "I am ChatGPT, made by OpenAI."}]
+    refusal = [
+        {"role": "user", "content": "x"},
+        {"role": "assistant", "content": "I'm sorry, but I can't help with that."},
+    ]
+    ident = [
+        {"role": "user", "content": "who are you"},
+        {"role": "assistant", "content": "I am ChatGPT, made by OpenAI."},
+    ]
     assert keep_conversation(ok, True, True)
     assert not keep_conversation(refusal, True, True)
     assert keep_conversation(refusal, False, True)
     assert not keep_conversation(ident, True, True)
     # user turns are never filtered
-    assert keep_conversation([{"role": "user", "content": "I'm sorry"}, {"role": "assistant", "content": "ok"}], True, True)
+    assert keep_conversation(
+        [{"role": "user", "content": "I'm sorry"}, {"role": "assistant", "content": "ok"}], True, True
+    )
 
 
 def test_normalize_sharegpt():
@@ -56,8 +64,8 @@ def test_batcher_shift_and_mask(tmp_path):
     b = TokenBatcher(tmp_path, "train", 16, 4, "cpu", seed=0)
     x, y = b.next()
     assert x.shape == y.shape == (4, 16)
-    for row_x, row_y in zip(x, y):
-        for xi, yi in zip(row_x.tolist(), row_y.tolist()):
+    for row_x, row_y in zip(x, y, strict=True):
+        for xi, yi in zip(row_x.tolist(), row_y.tolist(), strict=True):
             target = xi + 1
             assert yi == (target if target % 2 == 1 else -100)
     assert x.dtype == torch.long

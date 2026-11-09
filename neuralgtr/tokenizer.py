@@ -26,7 +26,7 @@ IM_END = "<|im_end|>"
 SPECIAL_TOKENS = [EOT, PAD, IM_START, IM_END]
 
 
-def train_tokenizer(texts: Iterable[str], vocab_size: int, out_path: str | Path) -> "Tokenizer":
+def train_tokenizer(texts: Iterable[str], vocab_size: int, out_path: str | Path) -> Tokenizer:
     tok = HFTokenizer(models.BPE())
     tok.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
     tok.decoder = decoders.ByteLevel()

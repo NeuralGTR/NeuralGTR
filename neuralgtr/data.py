@@ -101,7 +101,9 @@ def prepare_pretrain(cfg: Config, batch_docs: int = 256) -> None:
     )
 
 
-def _write_split(tok: Tokenizer, rows, path: Path, split: str, budget: int, dtype, text_field: str, batch_docs: int) -> None:
+def _write_split(
+    tok: Tokenizer, rows, path: Path, split: str, budget: int, dtype, text_field: str, batch_docs: int
+) -> None:
     written = 0
     with open(path, "wb") as f, tqdm(total=budget, unit="tok", desc=f"[data] {split}") as bar:
         while written < budget:
@@ -137,7 +139,9 @@ REFUSAL_RE = re.compile(
 # Assistant turns that claim to be some other company's model (self-identification
 # only, so ordinary mentions like "Claude Monet" or "llamas" are kept).
 _OTHER_MODELS = r"(?:ChatGPT|GPT-?[345](?:\.\d)?|Claude|Gemini|Bard|LLaMA|Llama ?\d|Mistral|Qwen|SmolLM)"
-_OTHER_ORGS = r"(?:OpenAI|Anthropic|Google(?: DeepMind)?|DeepMind|Meta(?: AI)?|Mistral AI|Alibaba(?: Cloud)?|Hugging ?Face)"
+_OTHER_ORGS = (
+    r"(?:OpenAI|Anthropic|Google(?: DeepMind)?|DeepMind|Meta(?: AI)?|Mistral AI|Alibaba(?: Cloud)?|Hugging ?Face)"
+)
 FOREIGN_IDENTITY_RE = re.compile(
     rf"\b(?:I(?:'m| am) {_OTHER_MODELS}\b|my name is {_OTHER_MODELS}\b"
     rf"|(?:created|trained|developed|built|made) by {_OTHER_ORGS}\b"
@@ -262,5 +266,7 @@ class TokenBatcher:
         xt = torch.from_numpy(x)
         yt = torch.from_numpy(y)
         if self.device.startswith("cuda"):
-            return xt.pin_memory().to(self.device, non_blocking=True), yt.pin_memory().to(self.device, non_blocking=True)
+            return xt.pin_memory().to(self.device, non_blocking=True), yt.pin_memory().to(
+                self.device, non_blocking=True
+            )
         return xt.to(self.device), yt.to(self.device)

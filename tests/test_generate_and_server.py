@@ -54,7 +54,7 @@ def test_openai_endpoints(model, tokenizer):
     assert data["choices"][0]["message"]["role"] == "assistant"
 
     r = client.post("/v1/chat/completions", json={**body, "stream": True})
-    lines = [l for l in r.text.splitlines() if l.startswith("data: ")]
+    lines = [line for line in r.text.splitlines() if line.startswith("data: ")]
     assert lines[-1] == "data: [DONE]"
 
     r = client.post("/v1/completions", json={"prompt": "The", "max_tokens": 5, "temperature": 0})
@@ -66,6 +66,7 @@ def test_openai_endpoints(model, tokenizer):
 def test_large_max_tokens_keeps_prompt(model, tiny_cfg):
     stats = {}
     from neuralgtr.generate import stream_tokens
+
     list(stream_tokens(model, list(range(1, 21)), SamplingParams(max_new_tokens=10_000, temperature=0.0), stats=stats))
     assert stats["prompt_tokens"] == 20
     assert stats["finish_reason"] == "length"
@@ -79,8 +80,17 @@ def test_finish_reason_and_usage(model, tokenizer):
     assert r["usage"]["completion_tokens"] <= 3
     if r["usage"]["completion_tokens"] == 3:
         assert r["choices"][0]["finish_reason"] == "length"
-    body = {"messages": [{"role": "developer", "content": [{"type": "text", "text": "be brief"}]},
-                         {"role": "user", "content": "hi"}], "max_tokens": 2, "stream": True}
-    lines = [l for l in client.post("/v1/chat/completions", json=body).text.splitlines() if l.startswith("data: {")]
+    body = {
+        "messages": [
+            {"role": "developer", "content": [{"type": "text", "text": "be brief"}]},
+            {"role": "user", "content": "hi"},
+        ],
+        "max_tokens": 2,
+        "stream": True,
+    }
+    lines = [
+        line for line in client.post("/v1/chat/completions", json=body).text.splitlines() if line.startswith("data: {")
+    ]
     import json as _j
+
     assert _j.loads(lines[-1][6:])["choices"][0]["finish_reason"] in {"stop", "length"}

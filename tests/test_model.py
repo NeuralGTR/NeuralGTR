@@ -7,7 +7,11 @@ from neuralgtr.model import KVCache, NeuralGTR
 
 @pytest.mark.parametrize(
     "path,target,tol",
-    [("configs/gtr-1-nano.yaml", 5e6, 0.1), ("configs/gtr-1-mini.yaml", 100e6, 0.05), ("configs/gtr-1-lite.yaml", 500e6, 0.05)],
+    [
+        ("configs/gtr-1-nano.yaml", 5e6, 0.1),
+        ("configs/gtr-1-mini.yaml", 100e6, 0.05),
+        ("configs/gtr-1-lite.yaml", 500e6, 0.05),
+    ],
 )
 def test_param_counts_match_names(path, target, tol):
     cfg = load_config(path)

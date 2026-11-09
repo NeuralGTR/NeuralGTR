@@ -131,7 +131,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/hooks/          use-*.ts React hooks
   src/lib/            helpers; lib/server/ is server-only
   src/types/          shared types
-.github/workflows/    CI: Python tests, web lint + build
+.github/workflows/    CI: Python lint/format/tests, web lint/build
 configs/              one YAML per model scale
 tests/                pytest suite (fast, CPU + MPS)
 docs/                 project documentation
@@ -143,6 +143,7 @@ data/ checkpoints/ tokenizers/ exports/   generated artifacts, gitignored
 ```bash
 uv sync                                         # install (Python 3.12, pinned)
 uv run pytest -q                                # all tests; must pass before any commit
+uv run ruff check . && uv run ruff format .     # lint + auto-format Python (CI enforces both)
 uv run neuralgtr info --config configs/gtr-1-nano.yaml
 uv run neuralgtr prepare --config configs/smoke.yaml
 uv run neuralgtr train   --config configs/smoke.yaml
@@ -197,10 +198,27 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   the format, bump `format` and keep loading old ones. They must stay loadable with
   `torch.load(weights_only=True)`: tensors and plain Python values only, never objects.
 - Models are shared and deployed as safetensors exports (`neuralgtr export`), never as `.pt`.
-- CI (`.github/workflows/ci.yml`) runs `pytest` and the web lint + build on every
-  push and PR to `main`; keep it green.
 - Never commit `data/`, `checkpoints/`, `tokenizers/`, `exports/`, or any weights.
 - Add or update tests with every behavior change. Tests must stay fast (< 30s).
+
+### Continuous integration
+- GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request
+  to `main`:
+  - **Python:** `uv sync --locked` (lockfile must match `pyproject.toml`),
+    `ruff check`, `ruff format --check`, `pytest`.
+  - **Web:** `npm ci`, `npm run lint`, `npm run build` (includes the TypeScript typecheck).
+- **CI must stay green.** Run the same checks locally before every commit (see
+  Commands). Never push a change you know fails CI, and never disable, skip, or
+  weaken a check (e.g. `continue-on-error`, deleting tests, `# noqa` without a
+  reason) to make it pass; fix the cause.
+- After pushing, check the run (`gh run list --limit 1`, `gh run watch`) and fix
+  failures right away.
+- New tooling gets a CI step in the same change: a new test suite, linter, or
+  app folder is not done until CI runs it.
+- Keep CI fast (under ~5 minutes) and free of network-dependent tests (no
+  dataset downloads, no GPU); keep GitHub Action versions current.
+- Python style is ruff's defaults with a 120-character line length
+  (`[tool.ruff]` in `pyproject.toml`).
 
 ### Web (`web/`)
 - TypeScript only, strict mode. Next.js App Router conventions; read the

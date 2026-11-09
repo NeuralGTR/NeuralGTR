@@ -10,7 +10,7 @@ def test_choice_logprobs_match_full_forward(tiny_cfg, tokenizer):
     ctx, choices = "The quick brown fox", [" jumps over the lazy dog.", " sleeps."]
     scores = choice_logprobs(model, tokenizer, ctx, choices)
     # Reference: score each choice alone, without batching or padding.
-    for choice, score in zip(choices, scores):
+    for choice, score in zip(choices, scores, strict=True):
         c, e = tokenizer.encode(ctx), tokenizer.encode(choice)
         ids = torch.tensor([c + e])
         with torch.no_grad():

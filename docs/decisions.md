@@ -9,6 +9,8 @@ Record the *why* behind notable choices here. Newest first.
   `.pt` because they also carry optimizer state.
 - **CI on GitHub Actions** runs the same checks agents must run locally. It uses
   the default PyPI torch wheel (bigger, but the same setup rented GPUs use).
+- **ruff** for Python lint and formatting: the current standard (fast, one tool
+  replacing flake8/isort/black). Line length 120 to fit model code.
 - **No hand-written batched serving.** Our architecture is Llama-style, so the
   lab-standard path to many concurrent users is converting the export to the
   Hugging Face Llama layout and serving with vLLM or llama.cpp, which already do

@@ -20,7 +20,9 @@ class SamplingParams:
     seed: int | None = None
 
 
-def sample_next(logits: torch.Tensor, params: SamplingParams, history: torch.Tensor | None, generator=None) -> torch.Tensor:
+def sample_next(
+    logits: torch.Tensor, params: SamplingParams, history: torch.Tensor | None, generator=None
+) -> torch.Tensor:
     """logits: [B, V] -> next ids [B, 1]."""
     logits = logits.float()
     if history is not None and params.repetition_penalty != 1.0 and history.numel() > 0:
@@ -100,7 +102,9 @@ def stream_tokens(
         logits, _ = model(nxt, cache=cache)
 
 
-def generate(model: NeuralGTR, prompt_ids: list[int], params: SamplingParams, stop_ids: set[int] | None = None) -> list[int]:
+def generate(
+    model: NeuralGTR, prompt_ids: list[int], params: SamplingParams, stop_ids: set[int] | None = None
+) -> list[int]:
     return list(stream_tokens(model, prompt_ids, params, stop_ids))
 
 
@@ -121,8 +125,8 @@ def stream_text(
         if text.endswith("�"):
             continue  # incomplete UTF-8 sequence; wait for more bytes
         if len(text) > len(emitted):
-            yield text[len(emitted):]
+            yield text[len(emitted) :]
             emitted = text
     text = tokenizer.decode(ids)
     if len(text) > len(emitted):
-        yield text[len(emitted):]
+        yield text[len(emitted) :]

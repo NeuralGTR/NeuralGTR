@@ -78,7 +78,7 @@ class KVCache:
         device: torch.device | str,
         dtype: torch.dtype,
         max_seq_len: int | None = None,
-    ) -> "KVCache":
+    ) -> KVCache:
         length = max_seq_len or cfg.max_seq_len
         shape = (batch_size, cfg.n_kv_heads, length, cfg.head_dim)
         k = [torch.zeros(shape, device=device, dtype=dtype) for _ in range(cfg.n_layers)]
@@ -227,9 +227,7 @@ class NeuralGTR(nn.Module):
         start = cache.pos if cache is not None else 0
         limit = cache.capacity if cache is not None else self.cfg.max_seq_len
         if start + T > min(limit, self.cfg.max_seq_len):
-            raise ValueError(
-                f"sequence length {start + T} exceeds max_seq_len {min(limit, self.cfg.max_seq_len)}"
-            )
+            raise ValueError(f"sequence length {start + T} exceeds max_seq_len {min(limit, self.cfg.max_seq_len)}")
 
         cos = self.rope_cos[start : start + T]
         sin = self.rope_sin[start : start + T]

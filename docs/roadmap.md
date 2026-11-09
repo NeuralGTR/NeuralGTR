@@ -25,4 +25,5 @@
 - [ ] Quantized inference (int8/int4) for local use
 - [ ] Concurrent users: export to the Hugging Face Llama format and serve with a
       standard inference engine (vLLM, llama.cpp) instead of hand-writing batching
-- [x] CI on GitHub Actions (pytest, web lint + build)
+- [x] CI on GitHub Actions (ruff lint/format, pytest, web lint + build)
+- [ ] Require CI to pass before merging to `main` (branch protection; owner setting)
