@@ -49,6 +49,15 @@ def sample_next(
 
 
 @torch.inference_mode()
+def prompt_budget(max_seq_len: int, max_new_tokens: int) -> int:
+    """Most prompt tokens that fit while leaving room to generate.
+
+    The reserve is never more than half the window, so a large ``max_new_tokens``
+    can't wipe out the prompt; generation stops at the context limit anyway.
+    """
+    return max_seq_len - max(1, min(max_new_tokens, max_seq_len // 2))
+
+
 def stream_tokens(
     model: NeuralGTR,
     prompt_ids: list[int],
@@ -69,10 +78,9 @@ def stream_tokens(
 
     if not prompt_ids:
         raise ValueError("prompt must contain at least one token")
-    # Only truncate (from the front) when the prompt doesn't fit. Reserve room for
-    # generation, but never more than half the window, so a large max_new_tokens
-    # can't wipe out the prompt. Generation stops at the context limit anyway.
-    max_prompt = cfg.max_seq_len - max(1, min(params.max_new_tokens, cfg.max_seq_len // 2))
+    # Only truncate (from the front) when the prompt doesn't fit. Chat callers trim
+    # whole messages first (see server.fit_chat_prompt); this is the last resort.
+    max_prompt = prompt_budget(cfg.max_seq_len, params.max_new_tokens)
     if len(prompt_ids) > max_prompt:
         prompt_ids = prompt_ids[-max_prompt:]
     if stats is not None:

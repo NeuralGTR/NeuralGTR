@@ -60,5 +60,25 @@ curl http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/jso
 ```
 
 `"stream": true` returns server-sent events in the OpenAI chunk format, ending with
-`data: [DONE]`. Any OpenAI-compatible client works by pointing its base URL at
+`data: [DONE]`. With `"stream_options": {"include_usage": true}` the stream sends one
+more chunk before `[DONE]` with `"choices": []` and the `usage` token counts, as OpenAI does.
+
+**Continuing a reply (prefill).** If the last message has role `assistant`, the server
+does not start a new turn: it leaves that message open and generates its continuation
+(the same idea as `continue_final_message` in Hugging Face chat templates). The web UI's
+**Continue** button uses this to extend a reply that hit `max_tokens`.
+
+When a chat doesn't fit the context window (minus room for the reply), the server drops the
+oldest non-system messages first, keeping the system prompt and the latest turn; a reply
+being continued keeps its question, its header and its most recent tokens. Raw tokens are
+only cut from the front as a last resort, so the chat format is never broken.
+
+
+
+```bash
+curl http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/json' \
+  -d '{"messages":[{"role":"user","content":"Hi"},{"role":"assistant","content":"Hello! I am"}],"max_tokens":32}'
+```
+
+Any OpenAI-compatible client works by pointing its base URL at
 `http://127.0.0.1:8000/v1`.

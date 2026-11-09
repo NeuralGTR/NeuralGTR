@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { ArrowDownIcon } from "@/components/ui/icons";
-import type { ChatMessage, FinishReason } from "@/types/chat";
+import { useSpeech } from "@/hooks/use-speech";
+import type { ChatMessage } from "@/types/chat";
 
 import { MessageBubble } from "./message-bubble";
 
@@ -11,15 +12,23 @@ interface MessageListProps {
   conversationId: string;
   messages: ChatMessage[];
   isStreaming: boolean;
-  lastFinish: FinishReason;
   onRegenerate: () => void;
+  onContinue: () => void;
   onEdit: (id: string, text: string) => void;
 }
 
 /** Within this many pixels of the bottom counts as "at the bottom" (keeps following the stream). */
 const STICK_PX = 80;
 
-export function MessageList({ conversationId, messages, isStreaming, lastFinish, onRegenerate, onEdit }: MessageListProps) {
+export function MessageList({
+  conversationId,
+  messages,
+  isStreaming,
+  onRegenerate,
+  onContinue,
+  onEdit,
+}: MessageListProps) {
+  const speech = useSpeech();
   const scrollRef = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const [atBottom, setAtBottom] = useState(true);
@@ -30,10 +39,12 @@ export function MessageList({ conversationId, messages, isStreaming, lastFinish,
   };
 
   // Jump to the end when switching chats.
+  const { stop: stopSpeech } = speech;
   useLayoutEffect(() => {
     stick.current = true;
     scrollToBottom();
-  }, [conversationId]);
+    stopSpeech();
+  }, [conversationId, stopSpeech]);
 
   // A new turn (send, regenerate, edit) always jumps to the end; streamed text is
   // followed only while the reader has not scrolled up.
@@ -70,12 +81,18 @@ export function MessageList({ conversationId, messages, isStreaming, lastFinish,
               isLast={m.id === last.id && m.role === "assistant"}
               busy={isStreaming}
               onRegenerate={onRegenerate}
+              onContinue={onContinue}
               onEdit={(text) => onEdit(m.id, text)}
+              speech={
+                speech.supported
+                  ? {
+                      speaking: speech.speakingId === m.id,
+                      toggle: () => (speech.speakingId === m.id ? speech.stop() : speech.speak(m.id, m.content)),
+                    }
+                  : undefined
+              }
             />
           ))}
-          {!isStreaming && lastFinish === "length" && last?.role === "assistant" && (
-            <p className="-mt-3 text-xs text-muted">Reply stopped at the max-token limit (change it in Settings).</p>
-          )}
         </div>
       </div>
       {!atBottom && (

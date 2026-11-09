@@ -78,19 +78,26 @@ class Tokenizer:
         messages: list[dict[str, str]],
         add_generation_prompt: bool = False,
         train_on: str = "assistant",
+        continue_final_message: bool = False,
     ) -> tuple[list[int], list[bool]]:
         """Encode a conversation.
 
         Returns (ids, loss_mask). ``loss_mask[i]`` is True when token ``i``
         should be predicted during SFT (assistant content and its closing
         ``<|im_end|>``). With ``add_generation_prompt`` the sequence ends with
-        an open assistant turn ready for generation.
+        an open assistant turn ready for generation. With
+        ``continue_final_message`` the last message (an assistant reply) is left
+        open, without ``<|im_end|>``, so generation continues it.
         """
         ids: list[int] = []
         mask: list[bool] = []
-        for m in messages:
+        for i, m in enumerate(messages):
             role, content = m["role"], m["content"]
             header = [self.im_start_id] + self.encode(f"{role}\n")
+            if continue_final_message and i == len(messages) - 1:
+                ids += header + self.encode(content)
+                mask += [False] * (len(ids) - len(mask))
+                return ids, mask
             body = self.encode(content) + [self.im_end_id]
             newline = self.encode("\n")
             trainable = role == train_on

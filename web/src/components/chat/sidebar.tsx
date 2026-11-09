@@ -1,8 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
-import { CheckIcon, EditIcon, LogoMark, SettingsIcon, SidebarIcon, TrashIcon } from "@/components/ui/icons";
+import {
+  DownloadIcon,
+  EditIcon,
+  LogoMark,
+  MoreIcon,
+  PinIcon,
+  SearchIcon,
+  SettingsIcon,
+  SidebarIcon,
+  TrashIcon,
+} from "@/components/ui/icons";
 import type { Conversation } from "@/types/chat";
 
 interface SidebarProps {
@@ -10,47 +20,47 @@ interface SidebarProps {
   activeId: string | null;
   onSelect: (id: string) => void;
   onNew: () => void;
+  onSearch: () => void;
   onDelete: (id: string) => void;
+  onRename: (id: string, title: string) => void;
+  onTogglePin: (id: string) => void;
+  onExport: (id: string) => void;
   onOpenSettings: () => void;
   onClose: () => void;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Buckets chats the way people scan history: Today, Yesterday, Previous 7 / 30 days, Older. */
-function groupByDate(conversations: Conversation[]): [string, Conversation[]][] {
+/** Buckets chats the way people scan history: Pinned, Today, Yesterday, Previous 7 / 30 days, Older. */
+function groupChats(conversations: Conversation[]): [string, Conversation[]][] {
   const startOfToday = new Date().setHours(0, 0, 0, 0);
-  const label = (t: number) =>
-    t >= startOfToday
-      ? "Today"
-      : t >= startOfToday - DAY
-        ? "Yesterday"
-        : t >= startOfToday - 7 * DAY
-          ? "Previous 7 days"
-          : t >= startOfToday - 30 * DAY
-            ? "Previous 30 days"
-            : "Older";
-  const groups = new Map<string, Conversation[]>();
-  for (const c of conversations) {
-    const key = label(c.updatedAt);
-    groups.set(key, [...(groups.get(key) ?? []), c]);
-  }
-  return [...groups];
+  const label = (c: Conversation) =>
+    c.pinned
+      ? "Pinned"
+      : c.updatedAt >= startOfToday
+        ? "Today"
+        : c.updatedAt >= startOfToday - DAY
+          ? "Yesterday"
+          : c.updatedAt >= startOfToday - 7 * DAY
+            ? "Previous 7 days"
+            : c.updatedAt >= startOfToday - 30 * DAY
+              ? "Previous 30 days"
+              : "Older";
+  const order = ["Pinned", "Today", "Yesterday", "Previous 7 days", "Previous 30 days", "Older"];
+  const groups = new Map<string, Conversation[]>(order.map((k) => [k, []]));
+  for (const c of conversations) groups.get(label(c))!.push(c);
+  return [...groups].filter(([, items]) => items.length > 0);
 }
 
 const iconBtn =
   "flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-foreground";
+const rowBtn = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors hover:bg-hover";
 
-export function Sidebar({ conversations, activeId, onSelect, onNew, onDelete, onOpenSettings, onClose }: SidebarProps) {
+export function Sidebar(props: SidebarProps) {
   // Blank chats are not history; they only show up once something was sent.
-  const groups = groupByDate(conversations.filter((c) => c.messages.length > 0));
-  // Delete takes two clicks: the trash icon arms it, a second click on the check confirms.
-  const [armed, setArmed] = useState<string | null>(null);
-  useEffect(() => {
-    if (!armed) return;
-    const t = setTimeout(() => setArmed(null), 3000);
-    return () => clearTimeout(t);
-  }, [armed]);
+  const groups = groupChats(props.conversations.filter((c) => c.messages.length > 0));
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
 
   return (
     <aside className="flex h-full w-full flex-col bg-sidebar">
@@ -59,20 +69,21 @@ export function Sidebar({ conversations, activeId, onSelect, onNew, onDelete, on
           <LogoMark size={24} />
           <span className="text-[15px] font-semibold tracking-tight">NeuralGTR</span>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close sidebar" title="Close sidebar" className={iconBtn}>
+        <button type="button" onClick={props.onClose} aria-label="Close sidebar" title="Close sidebar" className={iconBtn}>
           <SidebarIcon />
         </button>
       </div>
 
       <div className="px-3 pb-2">
-        <button
-          type="button"
-          onClick={onNew}
-          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors hover:bg-hover"
-        >
+        <button type="button" onClick={props.onNew} className={`${rowBtn} font-medium`}>
           <EditIcon size={17} />
           New chat
           <kbd className="ml-auto hidden font-sans text-xs font-normal text-muted md:inline">⇧⌘O</kbd>
+        </button>
+        <button type="button" onClick={props.onSearch} className={rowBtn}>
+          <SearchIcon size={17} />
+          Search chats
+          <kbd className="ml-auto hidden font-sans text-xs text-muted md:inline">⌘K</kbd>
         </button>
       </div>
 
@@ -82,64 +93,185 @@ export function Sidebar({ conversations, activeId, onSelect, onNew, onDelete, on
           <section key={label} className="mt-3 first:mt-1">
             <h3 className="px-2.5 pb-1 text-xs font-medium text-muted">{label}</h3>
             <ul>
-              {items.map((c) => {
-                const active = c.id === activeId;
-                return (
-                  <li key={c.id} className="group relative">
-                    <button
-                      type="button"
-                      onClick={() => onSelect(c.id)}
-                      aria-current={active ? "page" : undefined}
-                      className={`w-full truncate rounded-lg py-2 pr-9 pl-2.5 text-left text-sm transition-colors ${
-                        active ? "bg-hover font-medium" : "hover:bg-hover/70"
-                      }`}
-                    >
-                      {c.title}
-                    </button>
-                    {armed === c.id ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setArmed(null);
-                          onDelete(c.id);
-                        }}
-                        onBlur={() => setArmed(null)}
-                        autoFocus
-                        aria-label={`Confirm delete: ${c.title}`}
-                        title="Click again to delete"
-                        className="absolute top-1/2 right-1 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md bg-red-600 text-white"
-                      >
-                        <CheckIcon size={14} />
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setArmed(c.id)}
-                        aria-label={`Delete chat: ${c.title}`}
-                        title="Delete"
-                        className="absolute top-1/2 right-1 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted opacity-0 transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 max-md:opacity-100"
-                      >
-                        <TrashIcon size={15} />
-                      </button>
-                    )}
+              {items.map((c) =>
+                renaming === c.id ? (
+                  <li key={c.id}>
+                    <RenameInput
+                      initial={c.title}
+                      onDone={(title) => {
+                        if (title !== null) props.onRename(c.id, title);
+                        setRenaming(null);
+                      }}
+                    />
                   </li>
-                );
-              })}
+                ) : (
+                  <ChatRow
+                    key={c.id}
+                    chat={c}
+                    active={c.id === props.activeId}
+                    menuOpen={menuFor === c.id}
+                    onSelect={() => props.onSelect(c.id)}
+                    onMenu={(open) => setMenuFor(open ? c.id : null)}
+                    onRename={() => setRenaming(c.id)}
+                    onTogglePin={() => props.onTogglePin(c.id)}
+                    onExport={() => props.onExport(c.id)}
+                    onDelete={() => props.onDelete(c.id)}
+                  />
+                ),
+              )}
             </ul>
           </section>
         ))}
       </nav>
 
       <div className="border-t border-border p-3">
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors hover:bg-hover"
-        >
+        <button type="button" onClick={props.onOpenSettings} className={rowBtn}>
           <SettingsIcon size={17} />
           Settings
         </button>
       </div>
     </aside>
+  );
+}
+
+function RenameInput({ initial, onDone }: { initial: string; onDone: (title: string | null) => void }) {
+  const [value, setValue] = useState(initial);
+  const done = useRef(false);
+  const finish = (title: string | null) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(title);
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") finish(value);
+    else if (e.key === "Escape") {
+      e.stopPropagation();
+      finish(null);
+    }
+  };
+  return (
+    <input
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onKeyDown={onKeyDown}
+      onBlur={() => finish(value)}
+      onFocus={(e) => e.target.select()}
+      autoFocus
+      maxLength={120}
+      aria-label="Chat name"
+      className="w-full rounded-lg border border-muted/60 bg-background px-2.5 py-1.5 text-sm outline-none"
+    />
+  );
+}
+
+interface ChatRowProps {
+  chat: Conversation;
+  active: boolean;
+  menuOpen: boolean;
+  onSelect: () => void;
+  onMenu: (open: boolean) => void;
+  onRename: () => void;
+  onTogglePin: () => void;
+  onExport: () => void;
+  onDelete: () => void;
+}
+
+function ChatRow({ chat, active, menuOpen, onSelect, onMenu, onRename, onTogglePin, onExport, onDelete }: ChatRowProps) {
+  const ref = useRef<HTMLLIElement>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) onMenu(false);
+    };
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onMenu(false);
+      }
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey, true);
+    };
+  }, [menuOpen, onMenu]);
+
+  const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-hover";
+  const run = (fn: () => void) => () => {
+    onMenu(false);
+    setConfirmDelete(false);
+    fn();
+  };
+
+  return (
+    <li ref={ref} className="group relative">
+      <button
+        type="button"
+        onClick={onSelect}
+        onDoubleClick={onRename}
+        aria-current={active ? "page" : undefined}
+        className={`w-full truncate rounded-lg py-2 pr-9 pl-2.5 text-left text-sm transition-colors ${
+          active ? "bg-hover font-medium" : "hover:bg-hover/70"
+        }`}
+      >
+        {chat.title}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setConfirmDelete(false);
+          onMenu(!menuOpen);
+        }}
+        aria-label={`Options for ${chat.title}`}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        title="Options"
+        className={`absolute top-1/2 right-1 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-opacity hover:text-foreground focus-visible:opacity-100 max-md:opacity-100 ${
+          menuOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+        }`}
+      >
+        <MoreIcon size={16} />
+      </button>
+      {menuOpen && (
+        <div
+          role="menu"
+          aria-label={`Options for ${chat.title}`}
+          className="animate-fade-up absolute top-full right-0 z-30 mt-1 w-48 rounded-xl border border-border bg-background p-1 shadow-[var(--shadow)]"
+        >
+          <button type="button" role="menuitem" onClick={run(onTogglePin)} className={item}>
+            <PinIcon size={15} />
+            {chat.pinned ? "Unpin" : "Pin"}
+          </button>
+          <button type="button" role="menuitem" onClick={run(onRename)} className={item}>
+            <EditIcon size={15} />
+            Rename
+          </button>
+          <button type="button" role="menuitem" onClick={run(onExport)} className={item}>
+            <DownloadIcon size={15} />
+            Export as Markdown
+          </button>
+          {confirmDelete ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={run(onDelete)}
+              autoFocus
+              className={`${item} bg-red-600 font-medium text-white hover:bg-red-700`}
+            >
+              <TrashIcon size={15} />
+              Click to confirm
+            </button>
+          ) : (
+            <button type="button" role="menuitem" onClick={() => setConfirmDelete(true)} className={`${item} text-red-600`}>
+              <TrashIcon size={15} />
+              Delete
+            </button>
+          )}
+        </div>
+      )}
+    </li>
   );
 }

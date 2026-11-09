@@ -27,6 +27,9 @@ def test_chat_template_mask(tokenizer):
     assert tokenizer.decode(trained, skip_special=False) == "hello there<|im_end|>"
     gen_ids, _ = tokenizer.encode_chat(msgs[:1], add_generation_prompt=True)
     assert tokenizer.decode(gen_ids, skip_special=False).endswith("<|im_start|>assistant\n")
+    cont_ids, cont_mask = tokenizer.encode_chat(msgs, continue_final_message=True)
+    assert len(cont_ids) == len(cont_mask)
+    assert tokenizer.decode(cont_ids, skip_special=False).endswith("<|im_start|>assistant\nhello there")
 
 
 def test_filters():

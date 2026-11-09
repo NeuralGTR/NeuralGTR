@@ -13,9 +13,15 @@ export async function fetchModels(): Promise<ModelInfo[]> {
   return json.data ?? [];
 }
 
+export interface Usage {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+}
+
 interface StreamHandlers {
   onDelta: (text: string) => void;
-  onFinish: (reason: FinishReason) => void;
+  onFinish: (reason: FinishReason, usage: Usage | null) => void;
 }
 
 /** Streams a chat completion from the proxy, parsing OpenAI-style SSE chunks. */
@@ -35,6 +41,8 @@ export async function streamChat(
       temperature: settings.temperature,
       max_tokens: settings.maxTokens,
       stream: true,
+      // Ask for exact token counts in a final chunk (OpenAI convention; ignored by servers without it).
+      stream_options: { include_usage: true },
     }),
   });
   if (!res.ok || !res.body) {
@@ -45,6 +53,7 @@ export async function streamChat(
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   let finish: FinishReason = null;
+  let usage: Usage | null = null;
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
@@ -57,12 +66,14 @@ export async function streamChat(
       const data = line.slice(5).trim();
       if (data === "[DONE]") continue;
       const chunk = JSON.parse(data) as {
-        choices: { delta: { content?: string }; finish_reason: FinishReason }[];
+        choices?: { delta: { content?: string }; finish_reason: FinishReason }[];
+        usage?: Usage | null;
       };
-      const choice = chunk.choices[0];
+      if (chunk.usage) usage = chunk.usage;
+      const choice = chunk.choices?.[0];
       if (choice?.delta.content) handlers.onDelta(choice.delta.content);
       if (choice?.finish_reason) finish = choice.finish_reason;
     }
   }
-  handlers.onFinish(finish);
+  handlers.onFinish(finish, usage);
 }

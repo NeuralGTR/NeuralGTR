@@ -45,22 +45,39 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 
 - **Start screen:** a new chat shows a greeting with the composer centered and a
   few neutral suggestions; once a message is sent the composer moves to the bottom.
-- **Messages:** user messages are bubbles on the right; replies are plain text
-  rendered as GitHub-flavored markdown (headings, lists, tables, code blocks with
-  a Copy button). Raw HTML in replies is not rendered. Hover a message for
-  **Copy** and **Edit** (user: edit and resend, dropping later messages);
-  the last reply has **Regenerate**.
-- **Sidebar:** history grouped by Today / Yesterday / Previous 7 days /
-  Previous 30 days / Older (blank chats are hidden); delete a chat with the
-  trash icon, then the check to confirm. It
-  collapses on desktop and is a drawer on phones.
+- **Messages:** user messages are bubbles on the right (hover for the time sent);
+  replies are rendered as GitHub-flavored markdown with syntax-highlighted code
+  blocks (Copy button) and LaTeX math via KaTeX (`$$…$$`, `\(…\)`, `\[…\]`;
+  single `$` is left alone so prices don't turn into math). Raw HTML in replies
+  is not rendered. Hover a message for **Copy** and **Edit** (user: edit and
+  resend, dropping later messages); replies also have **Read aloud** and the last
+  one has **Regenerate**. Each reply shows its token count and speed (tok/s).
+- **Continue:** a reply that stopped at the max reply length shows **Continue**,
+  which asks the server to extend that same reply (see `docs/api.md`).
+- **Sidebar:** **Search chats** (⌘K, searches titles and message text), a
+  **Pinned** group, then history grouped by Today / Yesterday / Previous 7 days /
+  Previous 30 days / Older (blank chats are hidden). Each chat's ⋯ menu has Pin,
+  Rename (or double-click the title), Export as Markdown, and Delete (click again
+  to confirm). It collapses on desktop and is a drawer on phones.
 - **Header:** model picker (lists `/v1/models`, shows each model's context
   length and whether the server is reachable).
+- **Composer:** attach text files, and a mic button for **voice dictation** where
+  the browser supports it (typing or sending ends dictation).
 - **Settings dialog:** theme (system / light / dark), temperature, max reply
-  length, system prompt, reconnect, delete all chats.
-- **Shortcuts:** ⇧⌘O (Ctrl+Shift+O) new chat, ⌘B (Ctrl+B) toggle sidebar,
-  Enter to send, Shift+Enter for a new line, Esc to cancel an edit.
+  length, system prompt, reconnect, keyboard shortcuts, **export all chats** to a
+  JSON backup, **import** a backup (only chats not already present are added),
+  delete all chats.
+- **Shortcuts** (⌘/ lists them; Ctrl on Windows/Linux): ⇧⌘O new chat, ⌘K search,
+  ⌘B toggle sidebar, ⌘/ shortcuts, Enter to send, Shift+Enter for a new line,
+  Esc to stop a reply or close a dialog.
 - The view follows a streaming reply unless you scroll up; a button jumps back down.
+
+### Privacy of speech features
+
+- **Read aloud** uses the browser's `speechSynthesis`, which runs on the device.
+- **Dictation** uses the browser's `SpeechRecognition`. In Chrome this sends the
+  audio to Google's speech service; Safari uses Apple's. The mic button only
+  appears when the browser supports it, and nothing is recorded until you press it.
 
 ## Layout and naming
 
@@ -73,12 +90,13 @@ web/src/
     api/chat/route.ts     POST proxy to /v1/chat/completions (streaming)
     api/models/route.ts   GET proxy to /v1/models
   components/chat/        chat UI (chat-app, sidebar, message-list, message-bubble,
-                          markdown, composer, model-picker, settings-dialog, ...)
-  components/ui/          shared building blocks: icons.tsx, copy-button.tsx
-  hooks/                  use-chat.ts (state + streaming), use-theme.ts,
-                          use-media-query.ts, use-is-client.ts
+                          markdown, composer, model-picker, settings-dialog,
+                          search-dialog, shortcuts-dialog, ...)
+  components/ui/          shared building blocks: icons.tsx, copy-button.tsx, modal.tsx
+  hooks/                  use-chat.ts (state + streaming), use-theme.ts, use-speech.ts,
+                          use-dictation.ts, use-media-query.ts, use-is-client.ts
   lib/                    framework-free helpers: api-client.ts, conversation-store.ts,
-                          attachments.ts, theme.ts
+                          attachments.ts, chat-export.ts, theme.ts
   lib/server/             server-only modules (import "server-only")
   types/                  shared TypeScript types
 ```

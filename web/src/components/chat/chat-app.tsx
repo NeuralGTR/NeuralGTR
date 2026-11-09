@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { EditIcon, LogoMark, SidebarIcon } from "@/components/ui/icons";
+import { conversationToMarkdown, downloadFile, fileSlug } from "@/lib/chat-export";
 import { useChat } from "@/hooks/use-chat";
 import { useIsClient } from "@/hooks/use-is-client";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -11,7 +12,9 @@ import { useTheme } from "@/hooks/use-theme";
 import { Composer } from "./composer";
 import { MessageList } from "./message-list";
 import { ModelPicker } from "./model-picker";
+import { SearchDialog } from "./search-dialog";
 import { SettingsDialog } from "./settings-dialog";
+import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
 
 const SIDEBAR_KEY = "neuralgtr.sidebar";
@@ -47,6 +50,8 @@ function ChatView() {
   const [desktopOpen, setDesktopOpen] = useState(loadSidebarOpen);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const sidebarVisible = isDesktop ? desktopOpen : mobileOpen;
 
@@ -65,14 +70,29 @@ function ChatView() {
     setMobileOpen(false);
   }, [newChat]);
 
+  const { stop, isStreaming } = chat;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       if (e.key === "Escape" && mobileOpen) {
         setMobileOpen(false);
+      } else if (e.key === "Escape" && isStreaming && !e.defaultPrevented && !document.querySelector("dialog[open]")) {
+        // Esc stops the reply, unless it is closing a dialog, menu or edit box first.
+        stop();
       } else if (mod && e.shiftKey && e.key.toLowerCase() === "o") {
         e.preventDefault();
         startNew();
+      } else if (mod && !e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setMobileOpen(false);
+        setSettingsOpen(false);
+        setShortcutsOpen(false);
+        setSearchOpen((v) => !v);
+      } else if (mod && (e.key === "/" || e.key === "?")) {
+        e.preventDefault();
+        setSearchOpen(false);
+        setSettingsOpen(false);
+        setShortcutsOpen((v) => !v);
       } else if (mod && !e.shiftKey && e.key.toLowerCase() === "b") {
         e.preventDefault();
         if (isDesktop) toggleDesktop(!desktopOpen);
@@ -81,7 +101,7 @@ function ChatView() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [startNew, toggleDesktop, desktopOpen, isDesktop, mobileOpen]);
+  }, [startNew, toggleDesktop, desktopOpen, isDesktop, mobileOpen, stop, isStreaming]);
 
   const online = !chat.serverError;
   const messages = chat.active?.messages ?? [];
@@ -114,7 +134,17 @@ function ChatView() {
             setMobileOpen(false);
           }}
           onNew={startNew}
+          onSearch={() => {
+            setMobileOpen(false);
+            setSearchOpen(true);
+          }}
           onDelete={chat.deleteChat}
+          onRename={chat.renameChat}
+          onTogglePin={chat.togglePin}
+          onExport={(id) => {
+            const c = chat.conversations.find((x) => x.id === id);
+            if (c) downloadFile(`${fileSlug(c.title)}.md`, conversationToMarkdown(c), "text/markdown");
+          }}
           onOpenSettings={() => {
             setMobileOpen(false);
             setSettingsOpen(true);
@@ -195,8 +225,8 @@ function ChatView() {
             conversationId={chat.activeId ?? ""}
             messages={messages}
             isStreaming={chat.isStreaming}
-            lastFinish={chat.lastFinish}
             onRegenerate={chat.regenerate}
+            onContinue={chat.continueReply}
             onEdit={chat.editMessage}
           />
         )}
@@ -233,7 +263,20 @@ function ChatView() {
         serverError={chat.serverError}
         onRetryServer={chat.refreshModels}
         onClearAll={chat.clearAll}
+        conversations={chat.conversations}
+        onImport={chat.importChats}
+        onShowShortcuts={() => {
+          setSettingsOpen(false);
+          setShortcutsOpen(true);
+        }}
       />
+      <SearchDialog
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        conversations={chat.conversations}
+        onSelect={(id) => chat.setActiveId(id)}
+      />
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>
   );
 }

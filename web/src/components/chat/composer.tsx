@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
 
-import { ArrowUpIcon, PlusIcon, StopIcon } from "@/components/ui/icons";
+import { ArrowUpIcon, MicIcon, PlusIcon, StopIcon } from "@/components/ui/icons";
+import { useDictation } from "@/hooks/use-dictation";
 import { estimateTokens, messageText, readAttachment } from "@/lib/attachments";
 import type { Attachment } from "@/types/chat";
 
@@ -38,6 +39,18 @@ export function Composer({
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
+  // Voice typing appends to whatever was in the box when the mic was turned on.
+  const dictationBase = useRef("");
+  const dictation = useDictation((finalText, interim) => {
+    const base = dictationBase.current;
+    const spoken = (finalText + interim).trim();
+    setText(base && spoken ? `${base} ${spoken}` : base + spoken);
+  });
+  const toggleMic = () => {
+    if (dictation.listening) return dictation.stop();
+    dictationBase.current = text.trimEnd();
+    dictation.start();
+  };
 
   useEffect(() => {
     // Skip on touch screens, where focusing pops up the keyboard.
@@ -66,6 +79,8 @@ export function Composer({
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
     if (!canSend) return;
+    // Drop any words still in flight, so they can't land in the cleared box.
+    if (dictation.listening) dictation.cancel();
     onSend(text, attachments);
     setText("");
     setAttachments([]);
@@ -126,12 +141,16 @@ export function Composer({
         <textarea
           ref={textRef}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            // Typing takes over from voice input; otherwise the next result would overwrite it.
+            if (dictation.listening) dictation.cancel();
+            setText(e.target.value);
+          }}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
           rows={1}
           autoFocus={autoFocus}
-          placeholder={dragging ? "Drop files to attach" : placeholder}
+          placeholder={dragging ? "Drop files to attach" : dictation.listening ? "Listening…" : placeholder}
           aria-label="Message"
           className="field-sizing-content block max-h-60 min-h-14 w-full resize-none bg-transparent px-5 pt-4 pb-1 text-[16px] leading-6 outline-none placeholder:text-muted"
         />
@@ -157,6 +176,22 @@ export function Composer({
               e.target.value = "";
             }}
           />
+          <div className="flex items-center gap-1.5">
+          {dictation.supported && (
+            <button
+              type="button"
+              onClick={toggleMic}
+              disabled={disabled}
+              aria-label={dictation.listening ? "Stop voice input" : "Voice input"}
+              aria-pressed={dictation.listening}
+              title={dictation.listening ? "Stop voice input" : "Voice input"}
+              className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors disabled:opacity-40 ${
+                dictation.listening ? "animate-pulse bg-accent text-accent-foreground" : "text-muted hover:bg-hover hover:text-foreground"
+              }`}
+            >
+              <MicIcon size={18} />
+            </button>
+          )}
           {isStreaming ? (
             <button
               type="button"
@@ -178,8 +213,14 @@ export function Composer({
               <ArrowUpIcon size={18} />
             </button>
           )}
+          </div>
         </div>
       </div>
+      {dictation.error && (
+        <p role="alert" className="mt-2 px-2 text-center text-xs text-red-600">
+          {dictation.error}
+        </p>
+      )}
       {error && (
         <p role="alert" className="mt-2 px-2 text-center text-xs text-red-600">
           {error}

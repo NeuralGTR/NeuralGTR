@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { fetchModels, streamChat, type ModelInfo } from "@/lib/api-client";
+import { fetchModels, streamChat, type ModelInfo, type Usage } from "@/lib/api-client";
 import { messageText } from "@/lib/attachments";
 import {
   createId,
@@ -12,7 +12,7 @@ import {
   saveSettings,
   titleFrom,
 } from "@/lib/conversation-store";
-import type { Attachment, ChatMessage, ChatSettings, Conversation, FinishReason } from "@/types/chat";
+import type { Attachment, ChatMessage, ChatSettings, Conversation } from "@/types/chat";
 
 function newConversation(): Conversation {
   return { id: createId(), title: "New chat", messages: [], updatedAt: Date.now() };
@@ -31,7 +31,6 @@ export function useChat() {
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
-  const [lastFinish, setLastFinish] = useState<FinishReason>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -67,7 +66,6 @@ export function useChat() {
 
   const newChat = useCallback(() => {
     abortRef.current?.abort();
-    setLastFinish(null);
     // Reuse an existing empty chat instead of piling up blank ones.
     const empty = conversations.find((c) => c.messages.length === 0);
     if (empty) {
@@ -96,19 +94,22 @@ export function useChat() {
     const conv = newConversation();
     setConversations([conv]);
     setActiveId(conv.id);
-    setLastFinish(null);
   }, []);
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
 
-  /** Streams a reply to `history` (which ends with a user message) into conversation `convId`. */
+  /**
+   * Streams a reply into conversation `convId`. `history` ends with a user message
+   * (a new reply is appended), or with an assistant message to continue (`resume`).
+   */
   const complete = useCallback(
-    async (convId: string, history: ChatMessage[], title?: string) => {
-      const assistantMsg: ChatMessage = { id: createId(), role: "assistant", content: "" };
+    async (convId: string, history: ChatMessage[], opts: { title?: string; resume?: boolean } = {}) => {
+      const prev = opts.resume ? history[history.length - 1] : null;
+      const target: ChatMessage = prev ?? { id: createId(), role: "assistant", content: "", createdAt: Date.now() };
       updateConversation(convId, (c) => ({
         ...c,
-        ...(title ? { title } : {}),
-        messages: [...history, assistantMsg],
+        ...(opts.title ? { title: opts.title } : {}),
+        messages: prev ? history : [...history, target],
         updatedAt: Date.now(),
       }));
 
@@ -120,29 +121,50 @@ export function useChat() {
       const controller = new AbortController();
       abortRef.current = controller;
       setIsStreaming(true);
-      setLastFinish(null);
-      const appendToAssistant = (fn: (content: string) => string) =>
+      const patch = (fn: (m: ChatMessage) => ChatMessage) =>
         updateConversation(convId, (c) => ({
           ...c,
-          messages: c.messages.map((m) => (m.id === assistantMsg.id ? { ...m, content: fn(m.content) } : m)),
+          messages: c.messages.map((m) => (m.id === target.id ? fn(m) : m)),
         }));
+      patch((m) => ({ ...m, finish: null }));
+
+      let first = 0;
+      let chunks = 0;
+      const finishStats = (usage: Usage | null) => {
+        const tokens = usage?.completion_tokens ?? chunks;
+        const ms = first ? performance.now() - first : 0;
+        // A continued reply adds to the stats of the part before it.
+        patch((m) => ({
+          ...m,
+          stats: tokens ? { tokens: tokens + (prev?.stats?.tokens ?? 0), ms: ms + (prev?.stats?.ms ?? 0) } : m.stats,
+        }));
+      };
 
       try {
         await streamChat(
           payload,
           settings,
           {
-            onDelta: (delta) => appendToAssistant((content) => content + delta),
-            onFinish: setLastFinish,
+            onDelta: (delta) => {
+              if (!first) first = performance.now();
+              chunks += 1;
+              patch((m) => ({ ...m, content: m.content + delta }));
+            },
+            onFinish: (reason, usage) => {
+              patch((m) => ({ ...m, finish: reason }));
+              finishStats(usage);
+            },
           },
           controller.signal,
         );
         setServerError(null);
       } catch (e) {
-        if (!controller.signal.aborted) {
+        if (controller.signal.aborted) {
+          finishStats(null);
+        } else {
           const message = e instanceof Error ? e.message : String(e);
           setServerError(message);
-          appendToAssistant((content) => content || `⚠️ ${message}`);
+          patch((m) => ({ ...m, content: m.content || `⚠️ ${message}` }));
         }
       } finally {
         setIsStreaming(false);
@@ -164,7 +186,7 @@ export function useChat() {
       const title = active.messages.length
         ? undefined
         : titleFrom(text.trim() || attachments.map((a) => a.name).join(", "));
-      await complete(active.id, [...active.messages, userMsg], title);
+      await complete(active.id, [...active.messages, { ...userMsg, createdAt: Date.now() }], { title });
     },
     [active, isStreaming, complete],
   );
@@ -176,6 +198,40 @@ export function useChat() {
     if (lastUser < 0) return;
     await complete(active.id, active.messages.slice(0, lastUser + 1));
   }, [active, isStreaming, complete]);
+
+  /** Asks the model to keep writing the last reply (after it hit the max-token limit). */
+  const continueReply = useCallback(async () => {
+    const last = active?.messages[active.messages.length - 1];
+    if (!active || isStreaming || last?.role !== "assistant" || !last.content) return;
+    await complete(active.id, active.messages, { resume: true });
+  }, [active, isStreaming, complete]);
+
+  const renameChat = useCallback(
+    (id: string, title: string) => {
+      const t = title.trim().replace(/\s+/g, " ");
+      if (t) updateConversation(id, (c) => ({ ...c, title: t.slice(0, 120) }));
+    },
+    [updateConversation],
+  );
+
+  const togglePin = useCallback(
+    (id: string) => updateConversation(id, (c) => ({ ...c, pinned: !c.pinned })),
+    [updateConversation],
+  );
+
+  /** Adds chats from a backup, skipping ones already here (same id). Returns how many were added. */
+  const importChats = useCallback(
+    (incoming: Conversation[]) => {
+      const known = new Set(conversations.map((c) => c.id));
+      const fresh = incoming.filter((c) => !known.has(c.id));
+      setConversations((list) => {
+        const ids = new Set(list.map((c) => c.id));
+        return [...list, ...fresh.filter((c) => !ids.has(c.id))];
+      });
+      return fresh.length;
+    },
+    [conversations],
+  );
 
   /** Replaces a user message with new text, drops everything after it, and asks again. */
   const editMessage = useCallback(
@@ -200,10 +256,13 @@ export function useChat() {
     serverError,
     refreshModels,
     isStreaming,
-    lastFinish,
     send,
     regenerate,
     editMessage,
+    continueReply,
+    renameChat,
+    togglePin,
+    importChats,
     stop,
     newChat,
     deleteChat,

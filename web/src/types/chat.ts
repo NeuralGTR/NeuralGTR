@@ -10,11 +10,24 @@ export interface Attachment {
   truncated: boolean;
 }
 
+/** How a reply was generated; shown under assistant messages. */
+export interface ReplyStats {
+  /** Completion tokens (exact when the server reports usage, else streamed chunks). */
+  tokens: number;
+  /** Milliseconds from the first token to the last. */
+  ms: number;
+}
+
 export interface ChatMessage {
   id: string;
   role: Role;
   content: string;
   attachments?: Attachment[];
+  /** Assistant only: why generation ended ("length" = hit max tokens, can continue). */
+  finish?: FinishReason;
+  stats?: ReplyStats;
+  /** Unix ms when the message was created. */
+  createdAt?: number;
 }
 
 export interface Conversation {
@@ -22,6 +35,7 @@ export interface Conversation {
   title: string;
   messages: ChatMessage[];
   updatedAt: number;
+  pinned?: boolean;
 }
 
 export interface ChatSettings {

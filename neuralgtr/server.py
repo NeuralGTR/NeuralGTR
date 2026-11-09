@@ -29,7 +29,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from .generate import SamplingParams, stream_text
+from .generate import SamplingParams, prompt_budget, stream_text
 from .model import NeuralGTR
 from .tokenizer import Tokenizer
 
@@ -57,8 +57,13 @@ class _SamplingFields(BaseModel):
     stream: bool = False
 
 
+class StreamOptions(BaseModel):
+    include_usage: bool = False
+
+
 class ChatRequest(_SamplingFields):
     messages: list[ChatMessage]
+    stream_options: StreamOptions | None = None
 
 
 class CompletionRequest(_SamplingFields):
@@ -80,6 +85,35 @@ def _params(req: _SamplingFields, defaults: SamplingParams) -> SamplingParams:
 def _usage(stats: dict) -> dict:
     p, c = stats.get("prompt_tokens", 0), stats.get("completion_tokens", 0)
     return {"prompt_tokens": p, "completion_tokens": c, "total_tokens": p + c}
+
+
+def fit_chat_prompt(tokenizer: Tokenizer, msgs: list[dict[str, str]], budget: int, prefill: bool) -> list[int]:
+    """Encode a chat so it fits ``budget`` tokens without breaking the chat format.
+
+    Cutting raw tokens from the front would drop the system prompt, the question and
+    the turn headers. Instead the oldest non-system messages go first, keeping the
+    final turn (and, when continuing a reply, the user message it answers). A reply
+    being continued that is still too long keeps its header and only its latest tokens.
+    """
+
+    def encode(ms: list[dict[str, str]]) -> list[int]:
+        return tokenizer.encode_chat(ms, add_generation_prompt=not prefill, continue_final_message=prefill)[0]
+
+    msgs = list(msgs)
+    ids = encode(msgs)
+    keep = 2 if prefill and len(msgs) >= 2 and msgs[-2]["role"] == "user" else 1
+    while len(ids) > budget:
+        drop = next((i for i, m in enumerate(msgs[: len(msgs) - keep]) if m["role"] != "system"), None)
+        if drop is None:
+            break
+        del msgs[drop]
+        ids = encode(msgs)
+    if len(ids) > budget and prefill:
+        head = encode(msgs[:-1] + [{"role": "assistant", "content": ""}])
+        room = budget - len(head)
+        if room > 0:
+            ids = head + tokenizer.encode(msgs[-1]["content"])[-room:]
+    return ids  # stream_tokens still front-truncates if even this doesn't fit
 
 
 def create_app(
@@ -121,12 +155,16 @@ def create_app(
         if not req.messages:
             raise HTTPException(400, "messages must not be empty")
         msgs = [{"role": "system" if m.role == "developer" else m.role, "content": m.text()} for m in req.messages]
-        ids, _ = tokenizer.encode_chat(msgs, add_generation_prompt=True)
+        # A trailing assistant message is a prefix to continue (like llama.cpp's server
+        # and Hugging Face's continue_final_message), e.g. a reply cut off by max_tokens.
+        prefill = msgs[-1]["role"] == "assistant"
+        params = _params(req, defaults)
+        ids = fit_chat_prompt(tokenizer, msgs, prompt_budget(model.cfg.max_seq_len, params.max_new_tokens), prefill)
         stop = {tokenizer.im_end_id, tokenizer.eot_id}
         rid = f"chatcmpl-{uuid.uuid4().hex[:24]}"
         now = int(time.time())
         stats: dict = {}
-        gen = stream_text(tokenizer, model, ids, _params(req, defaults), stop, stats)
+        gen = stream_text(tokenizer, model, ids, params, stop, stats)
 
         def chunk(delta: dict, finish: str | None) -> str:
             body = {
@@ -145,6 +183,10 @@ def create_app(
                 for delta in _locked(gen):
                     yield chunk({"content": delta}, None)
                 yield chunk({}, stats.get("finish_reason", "stop"))
+                if req.stream_options and req.stream_options.include_usage:
+                    # OpenAI's format: a last chunk with empty choices and the usage totals.
+                    body = {"id": rid, "object": "chat.completion.chunk", "created": now, "model": model_name}
+                    yield f"data: {json.dumps(body | {'choices': [], 'usage': _usage(stats)})}\n\n"
                 yield "data: [DONE]\n\n"
 
             return StreamingResponse(sse(), media_type="text/event-stream")

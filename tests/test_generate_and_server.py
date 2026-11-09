@@ -95,3 +95,50 @@ def test_finish_reason_and_usage(model, tokenizer):
     import json as _j
 
     assert _j.loads(lines[-1][6:])["choices"][0]["finish_reason"] in {"stop", "length"}
+
+
+def test_chat_continue_and_stream_usage(model, tokenizer):
+    import json as _j
+
+    from neuralgtr.server import create_app
+
+    client = TestClient(create_app(model, tokenizer, "m"))
+    # A trailing assistant message is continued instead of starting a new turn.
+    body = {
+        "messages": [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "Hello"}],
+        "max_tokens": 3,
+        "temperature": 0,
+        "stream": True,
+        "stream_options": {"include_usage": True},
+    }
+    text = client.post("/v1/chat/completions", json=body).text
+    lines = [line[6:] for line in text.splitlines() if line.startswith("data: ")]
+    events = [_j.loads(x) for x in lines if x.startswith("{")]
+    assert lines[-1] == "[DONE]"
+    usage = events[-1]["usage"]
+    assert events[-1]["choices"] == [] and 1 <= usage["completion_tokens"] <= 3
+    assert usage["total_tokens"] == usage["prompt_tokens"] + usage["completion_tokens"]
+
+
+def test_fit_chat_prompt_keeps_chat_format(tokenizer):
+    from neuralgtr.server import fit_chat_prompt
+
+    long_reply = "word " * 200
+    msgs = [
+        {"role": "system", "content": "be brief"},
+        {"role": "user", "content": "old question " * 30},
+        {"role": "assistant", "content": "old answer " * 30},
+        {"role": "user", "content": "new question"},
+        {"role": "assistant", "content": long_reply},
+    ]
+    budget = 64
+    ids = fit_chat_prompt(tokenizer, msgs, budget, prefill=True)
+    text = tokenizer.decode(ids, skip_special=False)
+    assert len(ids) <= budget
+    # System prompt, the question being answered and the open assistant header survive;
+    # older turns are dropped and the reply keeps its latest tokens.
+    assert "be brief" in text and "new question" in text and "old question" not in text
+    assert "<|im_start|>assistant\n" in text and text.endswith("word ")
+    # A normal (non-prefill) chat that fits is left untouched.
+    short = [{"role": "user", "content": "hi"}]
+    assert fit_chat_prompt(tokenizer, short, budget, prefill=False) == tokenizer.encode_chat(short, True)[0]

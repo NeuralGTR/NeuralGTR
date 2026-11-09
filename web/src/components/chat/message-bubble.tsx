@@ -3,7 +3,7 @@
 import { useState, type KeyboardEvent } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
-import { EditIcon, RefreshIcon } from "@/components/ui/icons";
+import { EditIcon, ForwardIcon, RefreshIcon, SpeakerIcon, StopIcon } from "@/components/ui/icons";
 import type { ChatMessage } from "@/types/chat";
 
 import { AttachmentChip } from "./attachment-chip";
@@ -16,21 +16,23 @@ interface MessageBubbleProps {
   isLast: boolean;
   busy: boolean;
   onRegenerate: () => void;
+  onContinue: () => void;
   onEdit: (text: string) => void;
+  /** Read-aloud; omitted when the browser has no speech synthesis. */
+  speech?: { speaking: boolean; toggle: () => void };
 }
+
+const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const when = (t?: number) => (t ? timeFormat.format(t) : undefined);
 
 const actionBtn =
   "flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40";
 
-export function MessageBubble({ message, isStreaming, isLast, busy, onRegenerate, onEdit }: MessageBubbleProps) {
-  return message.role === "user" ? (
-    <UserMessage message={message} busy={busy} onEdit={onEdit} />
-  ) : (
-    <AssistantMessage message={message} isStreaming={isStreaming} isLast={isLast} busy={busy} onRegenerate={onRegenerate} />
-  );
+export function MessageBubble(props: MessageBubbleProps) {
+  return props.message.role === "user" ? <UserMessage {...props} /> : <AssistantMessage {...props} />;
 }
 
-function UserMessage({ message, busy, onEdit }: Pick<MessageBubbleProps, "message" | "busy" | "onEdit">) {
+function UserMessage({ message, busy, onEdit }: MessageBubbleProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
 
@@ -44,6 +46,7 @@ function UserMessage({ message, busy, onEdit }: Pick<MessageBubbleProps, "messag
       e.preventDefault();
       save();
     } else if (e.key === "Escape") {
+      e.preventDefault(); // only cancels the edit, doesn't also stop a reply
       setEditing(false);
     }
   };
@@ -92,7 +95,10 @@ function UserMessage({ message, busy, onEdit }: Pick<MessageBubbleProps, "messag
         </div>
       )}
       {message.content && (
-        <div className="max-w-[85%] rounded-3xl bg-surface px-4.5 py-2.5 text-[16px] leading-7 break-words whitespace-pre-wrap">
+        <div
+          title={when(message.createdAt)}
+          className="max-w-[85%] rounded-3xl bg-surface px-4.5 py-2.5 text-[16px] leading-7 break-words whitespace-pre-wrap"
+        >
           {message.content}
         </div>
       )}
@@ -116,14 +122,10 @@ function UserMessage({ message, busy, onEdit }: Pick<MessageBubbleProps, "messag
   );
 }
 
-function AssistantMessage({
-  message,
-  isStreaming,
-  isLast,
-  busy,
-  onRegenerate,
-}: Pick<MessageBubbleProps, "message" | "isStreaming" | "isLast" | "busy" | "onRegenerate">) {
+function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, onContinue, speech }: MessageBubbleProps) {
   const waiting = isStreaming && !message.content;
+  const stats = message.stats;
+  const perSecond = stats && stats.ms > 0 ? (stats.tokens / stats.ms) * 1000 : 0;
   return (
     <div className="group flex flex-col gap-1">
       {waiting ? (
@@ -137,17 +139,47 @@ function AssistantMessage({
       ) : (
         <p className="text-muted italic">(empty reply)</p>
       )}
+      {!isStreaming && isLast && message.finish === "length" && message.content && (
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
+          <span>Stopped at the max reply length.</span>
+          <button
+            type="button"
+            onClick={onContinue}
+            disabled={busy}
+            className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 font-medium text-foreground hover:bg-hover disabled:opacity-40"
+          >
+            Continue <ForwardIcon size={13} />
+          </button>
+        </div>
+      )}
       {!isStreaming && (
         <div
-          className={`-ml-1.5 flex gap-0.5 transition-opacity ${
+          className={`-ml-1.5 flex items-center gap-0.5 transition-opacity ${
             isLast ? "" : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100"
           }`}
         >
           {message.content && <CopyButton text={message.content} className={actionBtn} />}
+          {speech && message.content && (
+            <button
+              type="button"
+              onClick={speech.toggle}
+              aria-label={speech.speaking ? "Stop reading" : "Read aloud"}
+              aria-pressed={speech.speaking}
+              title={speech.speaking ? "Stop reading" : "Read aloud"}
+              className={actionBtn}
+            >
+              {speech.speaking ? <StopIcon size={14} /> : <SpeakerIcon size={15} />}
+            </button>
+          )}
           {isLast && (
             <button type="button" onClick={onRegenerate} disabled={busy} aria-label="Regenerate reply" title="Regenerate" className={actionBtn}>
               <RefreshIcon size={15} />
             </button>
+          )}
+          {stats && stats.tokens > 0 && (
+            <span className="ml-1.5 text-xs text-muted tabular-nums" title={when(message.createdAt)}>
+              {stats.tokens.toLocaleString()} tokens{perSecond ? ` · ${perSecond.toFixed(1)} tok/s` : ""}
+            </span>
           )}
         </div>
       )}

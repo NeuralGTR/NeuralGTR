@@ -139,3 +139,21 @@ system themes use CSS variables; an inline script in the root layout applies a
 saved theme before first paint (the approach in the Next.js "preventing flash"
 guide). No new UI framework: Tailwind plus a few small components and inline
 SVG icons keep the bundle small.
+
+## Chat features: continue, highlighting, math, speech (2026-11-09)
+
+- **Continue = assistant prefill.** A trailing `assistant` message in
+  `/v1/chat/completions` is continued instead of answered (no `<|im_end|>` is
+  added). This matches Hugging Face's `continue_final_message` and llama.cpp's
+  server, so existing OpenAI-style clients keep working and the UI needs no extra
+  endpoint. `stream_options.include_usage` follows the OpenAI format so the UI
+  can show exact token counts.
+- **New web dependencies:** `rehype-highlight` (highlight.js, BSD-3-Clause) for
+  code, `remark-math` + `rehype-katex` + `katex` (MIT) for math. Highlighting runs
+  only on fenced blocks with a language (`detect: false`) to keep rendering cheap
+  while streaming. Single-`$` math is off so currency is not mangled.
+- **Speech uses browser APIs** (no new service or key): `speechSynthesis` for
+  read aloud and `SpeechRecognition` for dictation. Dictation may send audio to
+  the browser vendor (Google in Chrome); documented in `docs/web.md`.
+- **Chat backups are local JSON files** (`kind: "neuralgtr-chats"`, `version: 1`);
+  chats still never leave the browser unless the user exports them.
