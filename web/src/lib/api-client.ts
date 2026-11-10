@@ -1,4 +1,5 @@
 import type { ContentPart } from "@/lib/attachments";
+import { errorText } from "@/lib/api-errors";
 import { RUN_PYTHON_TOOL } from "@/lib/code-tool";
 import type { ChatSettings, FinishReason, Role, SearchInfo, ToolCall } from "@/types/chat";
 
@@ -26,7 +27,7 @@ export interface OutgoingMessage {
 export async function fetchModels(): Promise<ModelInfo[]> {
   const res = await fetch("/api/models", { cache: "no-store" });
   const json = (await res.json()) as { data?: ModelInfo[]; error?: string };
-  if (!res.ok) throw new Error(json.error ?? "Failed to load models");
+  if (!res.ok) throw new Error(errorText(json.error, "Failed to load models"));
   return json.data ?? [];
 }
 
@@ -106,8 +107,8 @@ export async function streamChat(
     }),
   });
   if (!res.ok || !res.body) {
-    const err = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(err.error ?? `Request failed (${res.status})`);
+    const err = (await res.json().catch(() => ({}))) as { error?: unknown };
+    throw new Error(errorText(err.error, `Request failed (${res.status})`));
   }
 
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -138,9 +139,9 @@ export async function streamChat(
         }[];
         usage?: Usage | null;
         neuralgtr?: { search?: SearchInfo };
-        error?: string;
+        error?: unknown;
       };
-      if (chunk.error) throw new Error(chunk.error);
+      if (chunk.error) throw new Error(errorText(chunk.error));
       if (chunk.neuralgtr?.search) handlers.onSearch?.(chunk.neuralgtr.search);
       if (chunk.usage) usage = chunk.usage;
       const choice = chunk.choices?.[0];
