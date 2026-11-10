@@ -172,13 +172,13 @@ A familiar chat layout that is light, soft and simple, so anyone can use it with
   browser (it does, in `localStorage`); it does not say "encrypted", because nothing is
   encrypted at rest yet. Add that word only together with the feature.
 
-- **Brand:** the sidebar shows the NeuralGTR lockup (`public/brand/lockup-blue-light.png` /
-  `lockup-blue-dark.png`: the brand lockup cropped, with its background removed and the mark recoloured
-  to the blue accent, picked by theme). `LogoMark` in `components/ui/icons.tsx` is the "N" mark as an SVG traced from the
+- **Brand:** the sidebar shows the NeuralGTR lockup (`public/brand/lockup-light-v3.png` /
+  `lockup-dark-v3.png`: the brand lockup cropped, with its background removed and the mark and "NEURAL"
+  recoloured to the blue accent while "GTR" stays black or white, picked by theme). `LogoMark` in `components/ui/icons.tsx` is the "N" mark as an SVG traced from the
   app icon; it follows the text colour. The favicon, home-screen icon and link-preview banner
   are `app/favicon.ico`, `icon.png`, `apple-icon.png` and `opengraph-image.png` /
   `twitter-image.png` (Next.js file conventions), all made from the brand files with the same
-  blue: a white N on a blue tile, and the on-black lockup with a blue mark. A new lockup file gets a new file name, so cached images do not show the old one.
+  blue: a white N on a blue tile, and the on-black lockup with the mark and "NEURAL" in blue. A new lockup file gets a new file name (bump the `-v3`), so cached images do not show the old one.
 - **Start screen:** a new chat shows a greeting by time of day in a tinted pill ("Good
   morning") over a grey second line, the composer under it, and four suggestion cards (two on
   phones); once a message is sent the composer moves to the bottom.
