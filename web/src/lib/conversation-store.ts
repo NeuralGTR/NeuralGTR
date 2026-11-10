@@ -36,7 +36,23 @@ function write(key: string, value: unknown): void {
   }
 }
 
-export const loadConversations = () => read<Conversation[]>(CONVERSATIONS_KEY, []);
+/**
+ * Saved chats. Nothing is streaming on load, so a search still marked as running (the
+ * page was closed or the reply stopped mid-search) is shown as stopped.
+ */
+export const loadConversations = () =>
+  read<Conversation[]>(CONVERSATIONS_KEY, []).map((c) =>
+    c.messages.some((m) => m.search?.status === "searching" || m.search?.status === "reading")
+      ? {
+          ...c,
+          messages: c.messages.map((m) =>
+            m.search?.status === "searching" || m.search?.status === "reading"
+              ? { ...m, search: { ...m.search, status: "stopped" as const } }
+              : m,
+          ),
+        }
+      : c,
+  );
 export const saveConversations = (c: Conversation[]) => write(CONVERSATIONS_KEY, c);
 export const loadSettings = () => ({ ...DEFAULT_SETTINGS, ...read<Partial<ChatSettings>>(SETTINGS_KEY, {}) });
 export const saveSettings = (s: ChatSettings) => write(SETTINGS_KEY, s);

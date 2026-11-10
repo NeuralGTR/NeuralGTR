@@ -217,7 +217,7 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
       ) : message.content ? (
         <Markdown text={linkCitations(message.content, message.search?.sources ?? [])} />
       ) : isStreaming || message.toolCalls?.length ? null : (
-        <p className="text-muted italic">(empty reply)</p>
+        <p className="text-muted italic">{message.search?.status === "stopped" ? "(stopped)" : "(empty reply)"}</p>
       )}
       {!isStreaming && isLast && message.finish === "length" && message.content && (
         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">

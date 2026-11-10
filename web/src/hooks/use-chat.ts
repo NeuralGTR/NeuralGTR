@@ -259,6 +259,12 @@ export function useChat() {
       } catch (e) {
         if (controller.signal.aborted) {
           finishStats(null);
+          // Stopped mid-search: don't leave "Searching…" / "reading pages…" behind.
+          patch((m) =>
+            m.search && (m.search.status === "searching" || m.search.status === "reading")
+              ? { ...m, search: { ...m.search, status: "stopped" } }
+              : m,
+          );
         } else {
           const message = e instanceof Error ? e.message : String(e);
           setServerError(message);

@@ -58,7 +58,7 @@ export interface SearchSource {
 
 /** Web search progress and results for one assistant reply. */
 export interface SearchInfo {
-  status: "searching" | "reading" | "done" | "failed";
+  status: "searching" | "reading" | "done" | "failed" | "stopped";
   /** Deep research (several search rounds); `round` is the current one. */
   research?: boolean;
   round?: number;

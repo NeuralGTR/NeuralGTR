@@ -23,6 +23,8 @@ export function SearchSources({ search }: { search: SearchInfo }) {
   const label =
     search.status === "failed"
       ? `Web search failed: ${search.error ?? "unknown error"}`
+      : search.status === "stopped"
+        ? `${what} stopped${sources.length ? ` · ${sources.length} sources found` : ""}`
       : search.status === "searching"
         ? search.queries?.length
           ? `${what}${round}: ${search.queries.join(" · ")}`
