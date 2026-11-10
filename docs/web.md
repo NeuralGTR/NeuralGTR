@@ -15,8 +15,11 @@ The UI talks to several model servers at once: `NEURALGTR_API_URLS` (see
 `http://127.0.0.1:8000,http://127.0.0.1:8090,http://127.0.0.1:8092` (our own server, the GGUF
 fine-tune from `scripts/serve/gguf.sh`, and a third-party open model on :8092, see
 [Open models](#open-models)). The model picker lists every model they serve; each
-request goes to the server of the chosen model (`lib/server/models.ts`). A server
-that is down is skipped. For web search, also start
+request goes to the first server of the chosen model (`lib/server/models.ts`); when
+several serve the same id, the next takes over if one is unreachable or answers 5xx, 429 or
+402. A server that is down is skipped. `NEURALGTR_API_KEY` is sent to every server as a
+bearer token, and `url#model-id` declares a server's model instead of asking it; both are
+for hosting ([hosting.md](hosting.md)), as is `NEURALGTR_CONTENT_POLICY`. For web search, also start
 SearXNG: `docker compose -f searxng/docker-compose.yml up -d` ([search.md](search.md)).
 
 ## Open models

@@ -1,4 +1,5 @@
-import { MODEL_API_URLS } from "@/lib/server/config";
+import { applyPolicy } from "@/lib/content-policy";
+import { CONTENT_POLICY, MODEL_API_URLS } from "@/lib/server/config";
 import { chatCompletions, modelContext } from "@/lib/server/models";
 import { extractLinks } from "@/lib/search/links";
 import { deepResearch, planSearch, readLinks, webSearch, type SearchMode } from "@/lib/server/web-search";
@@ -40,6 +41,8 @@ const callModel = (body: Omit<ChatBody, "web_search">, signal: AbortSignal) => c
  */
 export async function POST(request: Request) {
   const { web_search, read_links, ...body } = (await request.json()) as ChatBody;
+  // Hosting channels whose terms require it set NEURALGTR_CONTENT_POLICY (docs/hosting.md); unset locally.
+  body.messages = applyPolicy(body.messages, CONTENT_POLICY);
   const last = body.messages.at(-1);
   const mode: SearchMode | null =
     web_search === true || web_search === "on" ? "on" : web_search === "auto" || web_search === "research" ? web_search : null;

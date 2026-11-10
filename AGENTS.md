@@ -61,6 +61,8 @@ introduce anything into NeuralGTR that works against them:
   filter only drops a conversation that mentions both sexual terms and minors;
   never widen it into a general sexual-content filter. Where a store's terms limit
   explicit content (e.g. App Store), handle it for that channel only and flag it.
+  The free hosting (Modal + Oracle, docs/hosting.md) does this with the deployment setting
+  `NEURALGTR_CONTENT_POLICY=no-explicit`; keep it a per-channel setting, never a model or data change.
 - **No bias.** Do not inject political, ideological, or commercial opinions into
   data, prompts, templates, or defaults. The model should present facts and
   multiple perspectives, not push a side. When choosing data, prefer broad,
@@ -149,9 +151,12 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       code-tool.ts + python-runner.ts (in-browser Python), memory.ts, wav.ts,
                       canvas.ts (side editor GTR edits), retrieval.ts (hybrid BM25 + embedding document search),
                       branches.ts (message versions), preview.ts (HTML/SVG/Mermaid), voice.ts + tts.ts
-                      (voice mode); lib/server/models.ts routes each model id to its server (NEURALGTR_API_URLS)
+                      (voice mode); lib/server/models.ts routes each model id to its servers with fallback
+                      (NEURALGTR_API_URLS, rules in lib/model-servers.ts); lib/content-policy.ts (hosted-channel setting)
   src/types/          shared types
 searxng/              self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
+deploy/               free hosting (docs/hosting.md): oracle/ (Docker Compose for web + CPU model + embed + SearXNG + Caddy, setup.sh),
+                      modal/gtr_gpu.py (llama-server on a scale-to-zero L4); web/Dockerfile builds the web image
 .github/workflows/    CI: Python lint/format/tests, web lint/build
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
 scripts/kaggle/       Kaggle staging, pretrain and fine-tune notebook cells (docs/kaggle.md, docs/fine-tuning.md, run log in docs/fine-tune-log.md)
@@ -183,6 +188,8 @@ uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json     
 uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 1000
 uv run neuralgtr export  --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out exports/gtr-1-nano-chat
 docker compose -f searxng/docker-compose.yml up -d   # SearXNG on 127.0.0.1:8888 for web search
+deploy/oracle/setup.sh [DOMAIN]                 # on the Oracle VM: host everything (docs/hosting.md)
+uvx modal deploy deploy/modal/gtr_gpu.py        # the GPU model on Modal (secret + volume first, docs/hosting.md)
 scripts/serve/gguf.sh exports/gtr-1-9b-ft-chat-gguf 8090   # serve the fine-tune GGUF (CTX=32768, SPEC=draft-mtp, MMPROJ=none for text only)
 scripts/serve/whisper.sh                        # local Whisper on :8178 for the mic button
 scripts/serve/embed.sh                          # Qwen3-Embedding-0.6B on :8091 for document search (BM25 without it)

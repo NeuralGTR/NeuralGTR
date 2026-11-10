@@ -1,0 +1,9 @@
+# HTTPS for the web app. DOMAIN is your own domain, or <public-ip>.sslip.io for a free name
+# that points at the VM; Caddy gets and renews the Let's Encrypt certificate itself.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000 {
+		# Chat replies stream as server-sent events: pass each chunk on at once.
+		flush_interval -1
+	}
+}

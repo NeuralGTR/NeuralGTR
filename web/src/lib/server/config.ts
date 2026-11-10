@@ -1,18 +1,35 @@
 import "server-only";
 
+import { parsePolicy } from "@/lib/content-policy";
+import { parseServers } from "@/lib/model-servers";
+
 /**
- * Model servers, comma-separated (`NEURALGTR_API_URLS`): `neuralgtr serve` on :8000, a
- * GGUF export via `scripts/serve/gguf.sh` on :8090 and a third-party open model on :8092 by default. The model picker lists the
- * models of every reachable server and each request goes to the server of its model.
+ * Model servers, comma-separated, in order of preference (`NEURALGTR_API_URLS`):
+ * `neuralgtr serve` on :8000, a GGUF export via `scripts/serve/gguf.sh` on :8090 and a
+ * third-party open model on :8092 by default. The model picker lists the models of every
+ * reachable server; each request goes to the first server of its model and falls back to
+ * the next one that serves the same id. `url#model-id` declares a server's model so it is
+ * not asked (a scale-to-zero GPU stays asleep until a chat needs it; docs/hosting.md).
  * `NEURALGTR_API_URL` (one server) still works.
  */
-export const MODEL_API_URLS = (process.env.NEURALGTR_API_URLS ?? process.env.NEURALGTR_API_URL ?? "http://127.0.0.1:8000,http://127.0.0.1:8090,http://127.0.0.1:8092")
-  .split(",")
-  .map((u) => u.trim().replace(/\/$/, ""))
-  .filter(Boolean);
+export const MODEL_SERVERS = parseServers(
+  process.env.NEURALGTR_API_URLS ?? process.env.NEURALGTR_API_URL ?? "http://127.0.0.1:8000,http://127.0.0.1:8090,http://127.0.0.1:8092",
+);
+
+/** Server URLs (without declared models), for messages. */
+export const MODEL_API_URLS = MODEL_SERVERS.map((s) => s.url);
 
 /** The first model server (used when a model id is unknown). */
 export const MODEL_API_URL = MODEL_API_URLS[0];
+
+/**
+ * Bearer token sent to every model server (`NEURALGTR_API_KEY`), for servers started with
+ * `llama-server --api-key` (the hosted GPU, docs/hosting.md). Servers without a key ignore it.
+ */
+export const MODEL_API_KEY = process.env.NEURALGTR_API_KEY?.trim() || undefined;
+
+/** `NEURALGTR_CONTENT_POLICY`: `no-explicit` on a hosting channel that requires it, unset locally. */
+export const CONTENT_POLICY = parsePolicy(process.env.NEURALGTR_CONTENT_POLICY);
 
 /** SearXNG instance the web search layer queries (`searxng/docker-compose.yml`). */
 export const SEARXNG_URL = (process.env.NEURALGTR_SEARXNG_URL ?? "http://127.0.0.1:8888").replace(/\/$/, "");

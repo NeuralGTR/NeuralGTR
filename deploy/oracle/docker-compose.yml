@@ -1,0 +1,62 @@
+# NeuralGTR on one Oracle Cloud Always Free ARM VM (4 OCPU, 24 GB): web app, a CPU copy of
+# the model, document-search embeddings, SearXNG and HTTPS. docs/hosting.md has the steps;
+# setup.sh downloads the models, writes .env and starts this.
+#
+#   docker compose up -d --build      (from deploy/oracle/)
+#
+# Only Caddy is reachable from outside (80/443); everything else talks on the compose network.
+services:
+  caddy:
+    image: docker.io/library/caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      - DOMAIN=${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [web]
+
+  web:
+    build: ../../web
+    restart: unless-stopped
+    environment:
+      # GPU first (Modal, declared with #id so listing models does not wake it), CPU model second.
+      - NEURALGTR_API_URLS=${NEURALGTR_API_URLS:-http://model:8080}
+      - NEURALGTR_API_KEY=${NEURALGTR_API_KEY:-}
+      - NEURALGTR_CONTENT_POLICY=${NEURALGTR_CONTENT_POLICY:-no-explicit}
+      - NEURALGTR_SEARXNG_URL=http://searxng:8080
+      - NEURALGTR_EMBED_URL=http://embed:8080
+      # No Whisper on the VM: the mic button falls back to the browser's own speech recognition.
+    depends_on: [model, embed, searxng]
+
+  model:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    restart: unless-stopped
+    volumes: ["./models:/models:ro"]
+    # Same sampling and template settings as scripts/serve/gguf.sh; 16K context keeps CPU prompt reading bearable.
+    command: >-
+      -m /models/${MODEL_FILE:?set MODEL_FILE in .env} --alias ${MODEL_ID:?set MODEL_ID in .env}
+      --host 0.0.0.0 --port 8080 -c ${CTX:-16384} -t ${THREADS:-4} --jinja
+      --chat-template-kwargs '{"enable_thinking":false}' --reasoning-format deepseek
+      --dry-multiplier 0.8 --dry-base 1.75 --dry-allowed-length 2 --dry-penalty-last-n 4096
+      --top-k 20 --top-p 0.8 --min-p 0 --parallel 2
+
+  embed:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    restart: unless-stopped
+    volumes: ["./models:/models:ro"]
+    command: >-
+      -m /models/${EMBED_FILE:-Qwen3-Embedding-0.6B-Q8_0.gguf} --alias embed --host 0.0.0.0 --port 8080
+      --embedding --pooling last -c 8192 -ub 8192 -t 2
+
+  searxng:
+    image: docker.io/searxng/searxng:latest
+    restart: unless-stopped
+    volumes: ["../../searxng/settings.yml:/etc/searxng/settings.yml:ro"]
+    environment:
+      - SEARXNG_BASE_URL=http://searxng:8080/
+      - SEARXNG_SECRET=${SEARXNG_SECRET:?set SEARXNG_SECRET in .env}
+
+volumes:
+  caddy-data:

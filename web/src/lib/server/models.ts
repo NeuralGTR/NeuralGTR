@@ -1,6 +1,8 @@
 import "server-only";
 
-import { MODEL_API_URL, MODEL_API_URLS } from "./config";
+import { routeTable, shouldFallback } from "@/lib/model-servers";
+
+import { MODEL_API_KEY, MODEL_API_URL, MODEL_SERVERS } from "./config";
 
 interface UpstreamModel {
   id: string;
@@ -15,20 +17,28 @@ export interface ServedModel {
   vision: boolean;
 }
 
-/** Which server serves each model id, and its context (refreshed by every `listModels`). */
-const routes = new Map<string, string>();
+/** Servers of each model id in order of preference, and its context (refreshed by every `listModels`). */
+let routes = new Map<string, string[]>();
 const contexts = new Map<string, number>();
+
+const authHeaders = (): Record<string, string> => (MODEL_API_KEY ? { Authorization: `Bearer ${MODEL_API_KEY}` } : {});
 
 /**
  * The models of every reachable model server, normalized: `neuralgtr serve` reports
  * `context_length`, llama.cpp reports `meta.n_ctx` and `architecture.input_modalities`.
- * The first server wins when two serve the same id.
+ * Servers with declared models (`url#id`) are not asked. An id served by several servers
+ * is listed once; its context and vision come from the servers that report them.
  */
 export async function listModels(): Promise<{ models: ServedModel[]; down: string[] }> {
   const results = await Promise.all(
-    MODEL_API_URLS.map(async (url) => {
+    MODEL_SERVERS.map(async ({ url, models }) => {
+      if (models) return { url, data: models.map((id): UpstreamModel => ({ id })) };
       try {
-        const res = await fetch(`${url}/v1/models`, { cache: "no-store", signal: AbortSignal.timeout(3000) });
+        const res = await fetch(`${url}/v1/models`, {
+          cache: "no-store",
+          headers: authHeaders(),
+          signal: AbortSignal.timeout(3000),
+        });
         if (!res.ok) throw new Error(String(res.status));
         return { url, data: ((await res.json()) as { data?: UpstreamModel[] }).data ?? [] };
       } catch {
@@ -36,30 +46,29 @@ export async function listModels(): Promise<{ models: ServedModel[]; down: strin
       }
     }),
   );
-  const models: ServedModel[] = [];
-  routes.clear();
+  const byId = new Map<string, ServedModel>();
   contexts.clear();
-  for (const { url, data } of results) {
+  for (const { data } of results) {
     for (const m of data ?? []) {
-      if (routes.has(m.id)) continue;
-      routes.set(m.id, url);
+      const seen = byId.get(m.id) ?? { id: m.id, vision: false };
       const context_length = m.context_length ?? m.meta?.n_ctx ?? m.meta?.n_ctx_train;
-      if (context_length) contexts.set(m.id, context_length);
-      models.push({
-        id: m.id,
-        context_length,
-        vision: m.architecture?.input_modalities?.includes("image") ?? false,
-      });
+      if (context_length && !seen.context_length) {
+        seen.context_length = context_length;
+        contexts.set(m.id, context_length);
+      }
+      seen.vision ||= m.architecture?.input_modalities?.includes("image") ?? false;
+      byId.set(m.id, seen);
     }
   }
-  return { models, down: results.filter((r) => !r.data).map((r) => r.url) };
+  routes = routeTable(results.map(({ url, data }) => ({ url, ids: data?.map((m) => m.id) ?? null })));
+  return { models: [...byId.values()], down: results.filter((r) => !r.data).map((r) => r.url) };
 }
 
-/** Base URL of the server that serves `model`. */
-export async function modelServer(model: string | undefined): Promise<string> {
-  if (!model) return MODEL_API_URL;
+/** Base URLs of the servers that serve `model`, first choice first. */
+export async function modelServers(model: string | undefined): Promise<string[]> {
+  if (!model) return [MODEL_API_URL];
   if (!routes.has(model)) await listModels();
-  return routes.get(model) ?? MODEL_API_URL;
+  return routes.get(model) ?? [MODEL_API_URL];
 }
 
 /** The context window of `model` in tokens, if its server reports one. */
@@ -68,14 +77,31 @@ export async function modelContext(model: string): Promise<number | undefined> {
   return contexts.get(model);
 }
 
-/** POST /v1/chat/completions on the server of `body.model`. */
+/**
+ * POST /v1/chat/completions for `body.model`: its first server, then the next one serving
+ * the same id when a server is unreachable, overloaded or out of credits (`shouldFallback`).
+ */
 export async function chatCompletions(body: { model?: string; [key: string]: unknown }, signal: AbortSignal): Promise<Response> {
-  return fetch(`${await modelServer(body.model)}/v1/chat/completions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  });
+  const servers = await modelServers(body.model);
+  const payload = JSON.stringify(body);
+  let failure: unknown;
+  for (const [i, url] of servers.entries()) {
+    const last = i === servers.length - 1;
+    try {
+      const res = await fetch(`${url}/v1/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders() },
+        body: payload,
+        signal,
+      });
+      if (last || !shouldFallback(res.status)) return res;
+      await res.body?.cancel();
+    } catch (e) {
+      if (signal.aborted || last) throw e;
+      failure = e;
+    }
+  }
+  throw failure;
 }
 
 /** One short, non-streamed model call; returns the reply text ("" on an empty reply). */

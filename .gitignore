@@ -22,3 +22,8 @@ wandb/
 .idea/
 .vscode/
 reports/
+
+# Hosting secrets and model files (deploy/oracle/setup.sh)
+deploy/oracle/.env
+deploy/oracle/models/
+*.gguf

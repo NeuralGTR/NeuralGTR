@@ -409,3 +409,23 @@ SVG icons keep the bundle small.
   entry stay as they are.
 - **License:** HauhauCS's build is Apache-2.0 like Qwen3.5-9B; released weights keep the
   license and say "fine-tuned from Qwen3.5-9B (build by HauhauCS)".
+
+## Free hosting: Oracle VM + Modal GPU, explicit content off for that channel (2026-11-10)
+
+- **Why:** the owner wants NeuralGTR reachable without the Mac and without paying. No single
+  free tier fits: free GPUs (Kaggle, Colab) forbid serving, and free CPU VMs are slow for a 9B
+  model. Oracle Always Free (4 ARM cores, 24 GB, no time limit) runs everything but the fast
+  model; Modal's monthly free credits pay for an L4 that only runs while someone chats.
+- **Fallback instead of one server:** the web app tries the GPU first and the VM's CPU copy
+  next (network error, 5xx, 429, 402), so the site still answers while the GPU wakes or once
+  the credits are spent. Servers can declare their model (`url#id`) so listing models never
+  wakes the GPU. A bearer key (`NEURALGTR_API_KEY`, `llama-server --api-key`) keeps strangers
+  off the GPU endpoint; Modal's terms also forbid giving third parties direct access to it.
+- **Content:** Modal's terms forbid "indecent or obscene material" and Oracle's AUP forbids
+  obscene material, which conflicts with "adult sexual content is not censored". Per AGENTS.md
+  the platform terms win for that channel only; the owner chose (2026-11-10) to turn explicit
+  sexual content off there with `NEURALGTR_CONTENT_POLICY=no-explicit`, one system instruction
+  asking for non-graphic replies (sex education, health, relationships and romance stay
+  allowed). It is a deployment setting, off by default: local use, the model and the training
+  data are unchanged, and no refusal training is added. The CSAM block is unchanged.
+- **Not yet:** no login (owner's call for now); anyone with the URL can use the credits.

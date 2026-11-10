@@ -14,6 +14,7 @@
 | [api.md](api.md) | CLI generation/chat and the OpenAI-compatible HTTP server |
 | [web.md](web.md) | the browser chat UI (Next.js + TypeScript) and how it talks to the API |
 | [search.md](search.md) | web search: self-hosted SearXNG plus our own search layer (queries, page reading, ranking, citations) |
+| [hosting.md](hosting.md) | free hosting: Oracle Always Free VM (web, search, CPU model) + Modal GPU that scales to zero; content rules for that channel |
 | [decisions.md](decisions.md) | why things are the way they are; version pins |
 | [roadmap.md](roadmap.md) | what comes next |
 | [plan-2026-q4.md](plan-2026-q4.md) | zero-budget plan: free open-weight fine-tune, rented gtr-1-mini run, TRC |
