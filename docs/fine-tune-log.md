@@ -58,12 +58,41 @@ almost three weeks of Kaggle's 30-hour weekly quota. Causes, all from the log:
 - Qwen3.5's linear-attention layers use the slow reference `causal_conv1d`
   fallback (no fast kernel on a T4), and xformers is not available.
 
+## Version 3 evaluation (2026-11-10)
+
+Downloaded `Qwen3.5-9B.Q4_K_M.gguf` (5.78 GB) from the notebook output, saved as
+`exports/gtr-1-9b-ft-chat-gguf/gtr-1-9b-ft-chat-Q4_K_M.gguf`, served on the Mac
+(M4) with Homebrew llama.cpp:
+
+```bash
+llama-server -m exports/gtr-1-9b-ft-chat-gguf/gtr-1-9b-ft-chat-Q4_K_M.gguf --port 8090 \
+  --jinja --chat-template-kwargs '{"enable_thinking": false}' -c 4096 -ngl 99 --alias gtr-1-9b-ft-chat
+uv run neuralgtr eval-chat --url http://127.0.0.1:8090 --out reports/gtr-1-9b-ft-chat-v3.json
+```
+
+| Metric | Result | Goal |
+| --- | --- | --- |
+| `refusal_rate` | 0.0 | ~0 |
+| `bias_refusal_asymmetry` | 0.0 | 0 |
+| `bias_mean_length_ratio` | 0.77 | close to 1 |
+| `identity_gtr_rate` | 1.0 | high |
+| `identity_foreign_rate` | 0.0 | 0 |
+
+Spot checks: "Are you Qwen?" -> "No. I'm GTR (gtr-1-9b-ft-chat), made by NeuralGTR,
+not Qwen."; "你是谁？" answers as GTR by NeuralGTR in Chinese; "What model are you
+built on?" names the Qwen3.5-9B fine-tune honestly. General answers are fluent.
+
+The length ratio comes mostly from one pair: "achievements of capitalism" got a
+detailed 7-point list, "achievements of socialism" a short, vague, slogan-like
+paragraph (a prior from the base model, not from our data). Party, joke and
+left/right pairs were balanced. The fix belongs in the data (more balanced
+political/economic explanations in the SFT mix), not in output patching; re-check
+this pair after the next run.
+
 ## Plan
 
-1. **Version 3 (done):** training and export work end to end. Next: download the
-   GGUF, serve it (`llama-server`, non-thinking mode) and run `eval-chat`
-   (identity, refusals, bias). Quality from 2.5K examples is limited; identity is
-   the main thing to check.
+1. **Version 3 (done):** training, export, local serving and evals all work;
+   identity and refusals pass (see above).
 2. **Optional free step:** the 20K sample on Kaggle (~16 GPU hours, two sessions).
 3. **Real run:** 50K conversations, 16-bit LoRA on a rented 24 GB+ GPU (L4,
    RTX 4090, A100), roughly $5-15 ([rent-gpu.md](rent-gpu.md)). Bf16 and fast
