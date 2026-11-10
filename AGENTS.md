@@ -144,7 +144,8 @@ neuralgtr/            Python package (the importable code)
   evals.py            refusal / bias / identity, tool-use and citation evals (`neuralgtr eval-chat --suite`)
   cli.py              `neuralgtr <command>` entry point
 web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
-  src/app/            routes; api/*/route.ts proxy to the model server
+  src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/web.md#interface)
+  public/brand/       NeuralGTR lockups (light/dark)
   src/components/     React components by feature (chat/), shared pieces in ui/
   src/hooks/          use-*.ts React hooks
   src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md);

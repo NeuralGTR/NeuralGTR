@@ -6,7 +6,7 @@ import {
   DownloadIcon,
   EditIcon,
   FolderIcon,
-  LogoMark,
+  LogoLockup,
   MoreIcon,
   PinIcon,
   SearchIcon,
@@ -75,9 +75,8 @@ export function Sidebar(props: SidebarProps) {
   return (
     <aside className="flex h-full w-full flex-col bg-sidebar">
       <div className="flex items-center justify-between px-3 pt-3 pb-2">
-        <div className="flex items-center gap-2 px-1.5">
-          <LogoMark size={24} />
-          <span className="text-[15px] font-semibold tracking-tight">NeuralGTR</span>
+        <div className="flex items-center px-1.5">
+          <LogoLockup height={22} />
         </div>
         <button type="button" onClick={props.onClose} aria-label="Close sidebar" title="Close sidebar" className={iconBtn}>
           <SidebarIcon />

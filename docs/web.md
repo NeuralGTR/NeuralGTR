@@ -145,6 +145,12 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 
 ## Interface
 
+- **Brand:** the sidebar shows the NeuralGTR lockup (`public/brand/lockup-light.png` /
+  `lockup-dark.png`, the brand artwork with its background removed, picked by theme) and the
+  start screen the mark (`LogoMark` in `components/ui/icons.tsx`, an SVG redrawn from the app
+  icon: the ring follows the text color, the dot is `--brand-dot`, lime in dark mode). The
+  favicon, home-screen icon and link-preview banner are `app/favicon.ico`, `icon.png`,
+  `apple-icon.png` and `opengraph-image.png` / `twitter-image.png` (Next.js file conventions).
 - **Start screen:** a new chat shows a greeting with the composer centered and a
   few neutral suggestions; once a message is sent the composer moves to the bottom.
 - **Messages:** user messages are bubbles on the right (hover for the time sent);

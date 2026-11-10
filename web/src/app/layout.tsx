@@ -18,6 +18,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "NeuralGTR",
   description: "Chat with GTR models.",
+  // Icons and the share banner come from app/icon.png, apple-icon.png, favicon.ico and opengraph-image.png.
+  openGraph: { title: "NeuralGTR", description: "Chat with GTR models.", siteName: "NeuralGTR" },
+  twitter: { card: "summary_large_image", title: "NeuralGTR", description: "Chat with GTR models." },
 };
 
 export const viewport: Viewport = {

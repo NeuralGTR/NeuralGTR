@@ -13,6 +13,7 @@
   --muted: #6e6d68;
   --accent: #e5484d;
   --accent-foreground: #ffffff;
+  --brand-dot: currentColor;
   --code: #f6f6f3;
   --overlay: rgb(0 0 0 / 0.35);
   --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.06);
@@ -31,6 +32,7 @@
     --muted: #9d9c97;
     --accent: #ec5d5e;
     --accent-foreground: #ffffff;
+    --brand-dot: #c6f432;
     --code: #141415;
     --overlay: rgb(0 0 0 / 0.6);
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.35);
@@ -48,6 +50,7 @@
   --muted: #9d9c97;
   --accent: #ec5d5e;
   --accent-foreground: #ffffff;
+  --brand-dot: #c6f432;
   --code: #141415;
   --overlay: rgb(0 0 0 / 0.6);
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.35);
@@ -325,4 +328,23 @@
   overflow-x: auto;
   overflow-y: hidden;
   padding: 0.25em 0;
+}
+
+/* Brand lockup: the artwork for the light or dark theme (components/ui/icons.tsx). */
+.brand-dark {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .brand-light {
+    display: none;
+  }
+  :root:not([data-theme="light"]) .brand-dark {
+    display: block;
+  }
+}
+:root[data-theme="dark"] .brand-light {
+  display: none;
+}
+:root[data-theme="dark"] .brand-dark {
+  display: block;
 }
