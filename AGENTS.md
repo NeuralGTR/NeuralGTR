@@ -134,6 +134,7 @@ neuralgtr/            Python package (the importable code)
   runtime.py          device/dtype selection, checkpoint I/O
   checkpointing.py    checkpoint snapshots + background off-machine sync
   identity.py         synthetic identity conversations mixed into SFT data
+  gguf_base.py        rebuild safetensors from a GGUF derivative (fine-tune base, docs/fine-tuning.md)
   tools.py            tool (function) calling: Hermes-format rendering and parsing
   tooluse.py          synthetic run_python tool-use conversations for SFT
   grounded.py         synthetic search-grounded conversations (answers cite [n])

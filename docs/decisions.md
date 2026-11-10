@@ -387,3 +387,25 @@ SVG icons keep the bundle small.
   instructions) at ~190 tokens/s; turning speculative decoding off did not change that and made
   writing slower, so `draft-simple` stays on for the open model. Search set to automatic (not
   always on) skips search entirely for questions that don't need it.
+
+## GTR v5: fine-tune the HauhauCS base (2026-11-10)
+
+- **Why:** the eval above showed the unmodified HauhauCS Qwen3.5-9B beats fine-tune v3 on
+  refusals, tools and bias and ties on citations; it only lacks GTR's identity. Fine-tuning
+  it gives a model that is ours (GTR by NeuralGTR) without the base's refusals.
+- **Rebuilding trainable weights:** it is published only as GGUF, so `neuralgtr/gguf_base.py`
+  undoes llama.cpp's conversion into a copy of the official Qwen3.5-9B checkpoint. We checked
+  the conversion against llama.cpp's converter and the real files before writing it: the large
+  tensors are copied or have their linear-attention value heads reordered (exactly invertible);
+  only small norm and `A_log` tensors go through float math, and those are unchanged by the
+  refusal removal (equal up to rounding), so the official ones are kept. Probing showed the
+  modification changed output projections (`ssm_out`, `ffn_down`, `attn_output`) and some
+  `ffn_up` / `ffn_gate`. Reading the GGUF over HTTP range requests keeps Kaggle's disk free.
+- **Training:** short and identity-first (`RUN = "v5"`, 4,000 conversations: every identity
+  row, 600 each of tool / offered / grounded, the rest general chat), since the base already
+  chats and uses tools well; a long run risks training back what the base does better.
+- **Gate:** it replaces v3 as `gtr-1-9b-ft-chat` only if `eval-chat` shows refusal rate 0,
+  identity >= 0.9, tool answer >= 0.75 and citation >= 0.83. Otherwise v3 and the third-party
+  entry stay as they are.
+- **License:** HauhauCS's build is Apache-2.0 like Qwen3.5-9B; released weights keep the
+  license and say "fine-tuned from Qwen3.5-9B (build by HauhauCS)".

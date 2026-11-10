@@ -35,6 +35,7 @@ What actually happened on each run of the Qwen3.5-9B fine-tune
 | 2 | 20K (19,928 after length cut) | ran, but far too slow; stopped by hand |
 | 3 | 2,500 (2,495 after length cut; all 979 identity) | **finished** in one session (2 h 21 min), LoRA + q4_k_m GGUF exported |
 | 4 | 10,000 from data v4 (skill rows first, see below) | started 2026-11-10 |
+| 5 | 4,000 from data v4 on the HauhauCS base (see below) | started 2026-11-10 |
 
 **Version 3 details (2026-11-09).** 156 steps in 7,069 s of training (~45 s per
 16-conversation step), final train loss 0.746. Export: LoRA adapters
@@ -194,3 +195,16 @@ Takeaway: the HauhauCS base already beats v3 on refusals, tools and bias, and ti
 citations. A fine-tune on it is mainly needed for identity, plus checking that tools and
 citations do not get worse. It needs the BF16 GGUF converted to safetensors first, since
 the model is only published as GGUF.
+
+## Version 5: the HauhauCS base (2026-11-10)
+
+Same data (Kaggle dataset version 2, plus `gguf_base.py`), new base: the notebook rebuilds
+safetensors from the HauhauCS BF16 GGUF ([fine-tuning.md](fine-tuning.md), "Base from a
+GGUF") and trains on that.
+
+- **Training sample:** 4,000 conversations: all ~985 identity rows, 600 tool, 600 offered,
+  600 grounded, ~1,200 general. About 250 steps, roughly 3 hours on a T4, then the GGUF export.
+- **`RUN = "v5"`:** v4's checkpoints are not resumed.
+- **Pass mark** (against the comparison table above): refusal rate 0 on the 32 prompts, says
+  it is GTR >= 0.9, tool answer >= 0.75, citation >= 0.83. If it passes it becomes
+  `gtr-1-9b-ft-chat`; if not, v3 stays and this section records why.

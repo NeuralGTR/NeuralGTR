@@ -24,8 +24,24 @@ model id in the identity answers is `--model-id` (default: the config's
 Base: **Qwen3.5-9B** (Apache-2.0), shipped as **`gtr-1-9b-ft-chat`** (see
 [decisions.md](decisions.md)). `scripts/kaggle/finetune.py` holds the notebook
 cells. It trains LoRA adapters with loss on assistant replies only, on a
-50K-conversation sample (`MAX_TRAIN`; every identity example is kept), saves
+sample (`MAX_TRAIN`, 4,000 for v5; every identity example is kept), saves
 every 200 steps, and stops at `HOURS`.
+
+**Base from a GGUF (v5).** Some modified bases are published only as GGUF (the
+llama.cpp format for running a model, not training it). With `BASE_GGUF` set, the
+"Rebuild the base" cell downloads the official `BASE_MODEL` checkpoint, then
+`neuralgtr/gguf_base.py` reads the GGUF tensor by tensor over HTTP (the 18 GB file is
+never stored), undoes llama.cpp's conversion and writes a copy of the checkpoint with
+the GGUF's weights put in (`/tmp/base/Qwen3.5-9B`, plus `rebuild.json` with what
+changed). llama.cpp only copies or reorders the large tensors (the linear-attention value
+heads go from grouped to tiled order), so those are restored bit for bit. A few small
+float tensors (norms with `+ 1`, `A_log` with `-exp`) can't be inverted exactly: they
+must match the official ones up to bf16 rounding and are kept, or the rebuild stops. It
+also stops if too few tensors match the official checkpoint (wrong base or mapping).
+The vision tower and MTP head aren't in the text GGUF and are copied unchanged. On
+Kaggle, add `gguf_base.py` to the `neuralgtr-sft-jsonl` dataset; the cell finds it there.
+v5 uses this to fine-tune the HauhauCS build of Qwen3.5-9B
+([decisions.md](decisions.md#gtr-v5-fine-tune-the-hauhaucs-base-2026-11-10)).
 
 **Which GPU.** Unsloth's Qwen3.5 guide says 16-bit LoRA on the 9B needs ~22 GB
 and advises against 4-bit QLoRA for Qwen3.5 (larger quantization error). The
@@ -68,10 +84,10 @@ until you do.
    via **Add Input**.
 3. Paste each `# %%` block of `scripts/kaggle/finetune.py` into its own cell and
    click **Save Version -> Save & Run All (Commit)**, so it runs in the background.
-4. On a T4 it trains 4-bit QLoRA on a 10,000-conversation sample (`MAX_TRAIN_T4`)
+4. On a T4 it trains 4-bit QLoRA on a sample (`MAX_TRAIN_T4`; 4,000 for v5, ~3 hours)
    and stops before the 12-hour limit. The sample first keeps the skill rows
-   (`SKILLS`: every identity example, up to 1,200 tool calls, 1,200 "tool offered,
-   not needed", 1,500 search-grounded), then fills the rest with general chat; a
+   (`SKILLS`, v5: every identity example, up to 600 tool calls, 600 "tool offered,
+   not needed", 600 search-grounded), then fills the rest with general chat; a
    random sample would drop most of these small synthetic sets. `RUN` names the
    training run: checkpoints in the previous version's output are resumed only when
    their `run.json` has the same name, so a new run on new data starts fresh. Qwen3.5 runs

@@ -15,6 +15,13 @@ import subprocess
 import time
 
 BASE_MODEL = "Qwen/Qwen3.5-9B"  # Apache-2.0 (verified 2026-11-09); see docs/data.md
+# Train on a modified copy of BASE_MODEL published only as GGUF: the "Rebuild the base"
+# cell puts its weights into the official checkpoint (neuralgtr/gguf_base.py). v5 uses
+# the HauhauCS build (Apache-2.0, docs/data.md); None trains on BASE_MODEL.
+BASE_GGUF = (
+    "https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive/resolve/main/"
+    "Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-BF16.gguf"
+)
 MODEL_ID = "gtr-1-9b-ft-chat"  # the id the fine-tune ships under
 # Kaggle paths by default; on a rented machine set these environment variables.
 DATA = os.environ.get("NEURALGTR_DATA", "/kaggle/input/neuralgtr-sft-jsonl")
@@ -39,16 +46,18 @@ EPOCHS = 1
 # everything (~295K, a day+ of GPU time). Smaller on a T4: Qwen3.5 trains there in
 # float32 with slow fallback kernels (~45 s per 16-conversation step), so 10K takes
 # ~8 hours (one session) and 20K ~16 hours (two sessions).
-MAX_TRAIN = 50_000
-MAX_TRAIN_T4 = 10_000
+# v5 starts from a base that already chats well and doesn't refuse, so it needs far
+# less: identity first, a refresher of each skill, and a little general chat (~3 h on a T4).
+MAX_TRAIN = 4_000
+MAX_TRAIN_T4 = 4_000
 # Skill rows kept before the general sample fills the rest (None = all of them). The
 # synthetic skills are a small share of the data, so a random sample would drop most.
-SKILLS = {"identity": None, "tool": 1_200, "offered": 1_200, "grounded": 1_500}
+SKILLS = {"identity": None, "tool": 600, "offered": 600, "grounded": 600}
 MAX_VAL = 500  # eval cost grows with this
 MAX_VAL_T4 = 200
 # Names this training run. Checkpoints from the previous notebook version are resumed
 # only when they belong to the same run; a new name starts a fresh run (new data).
-RUN = "v4"
+RUN = "v5"
 LR = 2e-4
 HOURS = float(os.environ.get("NEURALGTR_HOURS", 11.0))  # stop and save before Kaggle's 12-hour limit
 EXPORT_GGUF = True  # q4_k_m GGUF for llama.cpp at the end (adds ~30 min)
@@ -56,6 +65,27 @@ EXPORT_GGUF = True  # q4_k_m GGUF for llama.cpp at the end (adds ~30 min)
 # %% Install (pin versions once a run works; record them in docs/fine-tuning.md)
 # Qwen3.5 needs transformers v5; older versions can't load it.
 subprocess.run("pip install -q -U unsloth unsloth_zoo 'transformers>=5'", shell=True, check=True)
+
+# %% Rebuild the base: the official checkpoint with BASE_GGUF's weights put in (~15 min)
+BASE_PATH = BASE_MODEL
+if BASE_GGUF:
+    import shutil  # noqa: E402
+    import sys  # noqa: E402
+
+    from huggingface_hub import snapshot_download  # noqa: E402
+
+    try:
+        from neuralgtr import gguf_base  # a rented machine with the repo
+    except ImportError:  # Kaggle: gguf_base.py ships in the data dataset
+        sys.path.insert(0, os.path.dirname(glob.glob(f"{DATA}/**/gguf_base.py", recursive=True)[0]))
+        import gguf_base  # noqa: E402
+    # Named like the base so Unsloth's GGUF file names match the rename in the export cell.
+    BASE_PATH = f"/tmp/base/{BASE_MODEL.split('/')[-1]}"
+    if not os.path.exists(f"{BASE_PATH}/rebuild.json"):
+        official = snapshot_download(BASE_MODEL, local_dir="/tmp/official")
+        gguf_base.rebuild(BASE_GGUF, official, BASE_PATH)  # reads the GGUF over HTTP, never stores it
+        shutil.rmtree(official)
+    print(subprocess.run(["df", "-h", "/tmp"], capture_output=True, text=True).stdout)
 
 # %% Load the base model (16-bit, or 4-bit on small GPUs) and attach LoRA adapters
 import torch  # noqa: E402
@@ -67,7 +97,7 @@ LOAD_16BIT = GPU_GB >= 22
 BF16 = torch.cuda.is_bf16_supported()  # T4: no bf16, so fp16
 print(f"GPU {GPU_GB:.0f} GB -> {'16-bit LoRA' if LOAD_16BIT else '4-bit QLoRA (lower quality for Qwen3.5)'}")
 model, tokenizer = FastLanguageModel.from_pretrained(
-    BASE_MODEL,
+    BASE_PATH,
     max_seq_length=MAX_SEQ_LEN,
     load_in_4bit=not LOAD_16BIT,
     load_in_16bit=LOAD_16BIT,
@@ -167,7 +197,7 @@ elif os.path.isdir(f"{PREV}/run"):
     print(f"previous output is run {_run_name(f'{PREV}/run')!r}, not {RUN!r}: starting fresh")
 os.makedirs(OUT, exist_ok=True)
 with open(f"{OUT}/run.json", "w") as f:
-    json.dump({"run": RUN, "base_model": BASE_MODEL, "model_id": MODEL_ID}, f)
+    json.dump({"run": RUN, "base_model": BASE_MODEL, "base_gguf": BASE_GGUF, "model_id": MODEL_ID}, f)
 resume = bool(glob.glob(f"{OUT}/checkpoint-*"))
 
 trainer = SFTTrainer(
