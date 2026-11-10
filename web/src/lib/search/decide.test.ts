@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { autoDecision, parsePlan } from "./decide";
+import { autoDecision, DIRECT_QUERY_CHARS, parsePlan, searchAsTyped } from "./decide";
 
 const today = "2026-11-10";
 
@@ -43,5 +43,15 @@ describe("auto search decision", () => {
       "wagner group 2026",
       "wagner group africa",
     ]);
+  });
+});
+
+describe("searching as typed", () => {
+  it("searches a short first message as typed", () => {
+    expect(searchAsTyped("How do vaccines train the immune system?", "")).toBe(true);
+  });
+  it("writes queries for follow-ups and long messages", () => {
+    expect(searchAsTyped("What did he say about it?", "user: Tell me about the CEO of Nvidia")).toBe(false);
+    expect(searchAsTyped("x".repeat(DIRECT_QUERY_CHARS + 1), "")).toBe(false);
   });
 });

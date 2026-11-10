@@ -45,3 +45,14 @@ export function parsePlan(output: string, question: string): string[] | null {
   if (/NO[_ ]?SEARCH/i.test(output) || !output.trim()) return null;
   return parseQueries(output, question);
 }
+
+/** Longest first message searched as typed, without the query-writing model call. */
+export const DIRECT_QUERY_CHARS = 160;
+
+/**
+ * Whether the question can be searched as typed. A short first message already is a good
+ * query; rewriting it costs a model call (about 3 s on a laptop) before the search starts.
+ * Earlier turns ("he", "that one") or a long message still get queries written by the model.
+ */
+export const searchAsTyped = (question: string, context: string) =>
+  !context.trim() && question.trim().length <= DIRECT_QUERY_CHARS && !question.includes("<attachment name=");

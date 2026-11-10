@@ -3,7 +3,7 @@ import "server-only";
 import { lookup } from "node:dns/promises";
 
 import { htmlToText } from "@/lib/search/html";
-import { autoDecision, parsePlan, planPrompt } from "@/lib/search/decide";
+import { autoDecision, parsePlan, planPrompt, searchAsTyped } from "@/lib/search/decide";
 import { pageExcerpt } from "@/lib/search/links";
 import { followUpPrompt, groundedMessage, linksMessage, parseQueries, queryPrompt, researchMessage } from "@/lib/search/prompt";
 import { selectExcerpts } from "@/lib/search/rank";
@@ -13,7 +13,8 @@ import type { SearchInfo, SearchSource } from "@/types/chat";
 import { SEARCH_CHARS, SEARCH_PAGES, SEARXNG_URL } from "./config";
 import { askModel } from "./models";
 
-const PAGE_TIMEOUT_MS = 6000;
+/** Pages slower than this fall back to their search snippet; the reply waits on the slowest page. */
+const PAGE_TIMEOUT_MS = 3500;
 const PAGE_MAX_BYTES = 1_500_000;
 const MAX_REDIRECTS = 3;
 const USER_AGENT = "Mozilla/5.0 (compatible; NeuralGTR-search/1.0)";
@@ -57,6 +58,7 @@ export async function planSearch(
   const input = (context ? `${context}\n\n${question}` : question).slice(-1500);
   const decision = mode === "auto" ? autoDecision(question, today) : "search";
   if (decision === "skip") return null;
+  if (decision === "search" && searchAsTyped(question, context)) return parseQueries("", question);
   try {
     if (decision === "ask") return parsePlan(await ask(planPrompt(input, today), model, signal), question);
     return parseQueries(await ask(queryPrompt(input, today), model, signal), question);

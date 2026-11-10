@@ -17,8 +17,11 @@ export const MODEL_API_URL = MODEL_API_URLS[0];
 /** SearXNG instance the web search layer queries (`searxng/docker-compose.yml`). */
 export const SEARXNG_URL = (process.env.NEURALGTR_SEARXNG_URL ?? "http://127.0.0.1:8888").replace(/\/$/, "");
 
-/** Characters of page excerpts given to the model per search (keep well under its context window). */
-export const SEARCH_CHARS = Number(process.env.NEURALGTR_SEARCH_CHARS) || 6000;
+/**
+ * Characters of page excerpts given to the model per search. The model reads them before its
+ * first word (a 9B model on a laptop reads about 170 tokens/s, so 4,000 characters cost about 6 s).
+ */
+export const SEARCH_CHARS = Number(process.env.NEURALGTR_SEARCH_CHARS) || 4000;
 
 /** How many result pages are fetched and read per search. */
 export const SEARCH_PAGES = Number(process.env.NEURALGTR_SEARCH_PAGES) || 5;

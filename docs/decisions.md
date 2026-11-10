@@ -370,3 +370,20 @@ SVG icons keep the bundle small.
   content rules applied for that channel (AGENTS.md, platform terms).
 - **Memory:** a 16 GB Mac runs one 9B server at a time, so it gets its own port (8092) and
   the picker lists whichever servers are up.
+
+## Faster search replies (2026-11-10)
+
+- **Measured** (9B on an M4, Search always on): first word after 18.6 s vs 1.3 s without
+  search. 3.3 s went to the query-writing model call, 2.6 s to SearXNG, 2.4 s to fetching pages
+  and 9 s to the model reading 6,000 characters of excerpts (prompt processing ~170 tokens/s,
+  hardware-bound: `-ub 1024/2048` gained ~5%).
+- **Changed:** a short first message (<= 160 characters, no earlier turns) is searched as typed,
+  without the query-writing call; the user's message was always query 1 anyway, and follow-ups
+  that need pronouns resolved still get model-written queries. Excerpt budget 6,000 -> 4,000
+  characters (`NEURALGTR_SEARCH_CHARS`) and page timeout 6 s -> 3.5 s (slow pages fall back to
+  their search snippet).
+- **Result:** search done after 2-3.5 s instead of 9.2 s; first word after ~10 s instead of
+  18.6 s. What is left is the model reading ~1,300-1,500 prompt tokens (excerpts, source list,
+  instructions) at ~190 tokens/s; turning speculative decoding off did not change that and made
+  writing slower, so `draft-simple` stays on for the open model. Search set to automatic (not
+  always on) skips search entirely for questions that don't need it.

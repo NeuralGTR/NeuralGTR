@@ -30,10 +30,11 @@ searches the message itself.
 browser ──> /api/chat {web_search: "auto" | "on"}
               │ 0. "auto": decide whether to search (rules, then the model when unsure)
               │ 1. the model writes 1-2 search queries; the user's own message is always query 1
+              │    (a first message of up to 160 characters is searched as typed: no model call)
               │ 2. SearXNG /search?format=json for each query, merged and deduped by URL
-              │ 3. fetch the top 5 pages in parallel (SSRF-guarded, 6 s timeout, 1.5 MB cap)
+              │ 3. fetch the top 5 pages in parallel (SSRF-guarded, 3.5 s timeout, 1.5 MB cap)
               │ 4. HTML -> text, split into passages, BM25-rank against the question
-              │ 5. the best passages (6,000-character budget) + numbered sources are
+              │ 5. the best passages (4,000-character budget) + numbered sources are
               │    put in front of the user's message, with "cite as [n]" instructions
               └──> model server /v1/chat/completions (streamed back as usual)
 ```
@@ -75,11 +76,18 @@ Then run the model server and the web UI as usual ([web.md](web.md)).
 | Variable (web server) | Default | Meaning |
 | --- | --- | --- |
 | `NEURALGTR_SEARXNG_URL` | `http://127.0.0.1:8888` | SearXNG instance |
-| `NEURALGTR_SEARCH_CHARS` | `6000` | characters of page excerpts given to the model (~1,500 tokens) |
+| `NEURALGTR_SEARCH_CHARS` | `4000` | characters of page excerpts given to the model (~1,000 tokens) |
 | `NEURALGTR_SEARCH_PAGES` | `5` | result pages fetched and read per message |
 
 Keep `NEURALGTR_SEARCH_CHARS` well under the model's context window: with
-`llama-server -c 4096`, 6,000 characters plus the chat history and the reply fit.
+`llama-server -c 4096`, 4,000 characters plus the chat history and the reply fit.
+
+**Speed.** The model reads the excerpts before its first word. A 9B model on an M4 Mac reads
+about 170 tokens/s (a larger `-ub` batch gains only ~5%), so every 1,000 characters add
+about 1.5 s. With Search always on, the first word took 18.6 s (3.3 s writing queries, 2.6 s
+SearXNG, 2.4 s reading pages, 9 s reading 6,000 characters of excerpts); the defaults above
+(short first messages searched as typed, 4,000 characters, 3.5 s page timeout) cut that
+roughly in half. Raise the budget on faster hardware.
 
 `searxng/settings.yml` starts from SearXNG's defaults and changes only: JSON
 output on, `safe_search: 0` (no extra result filtering), the bot limiter off and
