@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { EditIcon, FolderIcon, LogoMark, SidebarIcon } from "@/components/ui/icons";
+import { EditIcon, FolderIcon, IncognitoIcon, LogoMark, SidebarIcon } from "@/components/ui/icons";
 import { conversationToMarkdown, downloadFile, fileSlug } from "@/lib/chat-export";
 import { useChat } from "@/hooks/use-chat";
 import { useIsClient } from "@/hooks/use-is-client";
@@ -77,7 +77,11 @@ function ChatView() {
     setMobileOpen(false);
   }, [newChat]);
 
-  const { stop, isStreaming } = chat;
+  const { stop, isStreaming, isPrivate, setPrivate } = chat;
+  const togglePrivate = useCallback(() => {
+    setPrivate(!isPrivate);
+    setMobileOpen(false);
+  }, [setPrivate, isPrivate]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
@@ -89,6 +93,9 @@ function ChatView() {
       } else if (mod && e.shiftKey && e.key.toLowerCase() === "o") {
         e.preventDefault();
         startNew();
+      } else if (mod && e.shiftKey && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        togglePrivate();
       } else if (mod && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setMobileOpen(false);
@@ -108,7 +115,7 @@ function ChatView() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [startNew, toggleDesktop, desktopOpen, isDesktop, mobileOpen, stop, isStreaming]);
+  }, [startNew, togglePrivate, toggleDesktop, desktopOpen, isDesktop, mobileOpen, stop, isStreaming]);
 
   const voice = useVoiceMode(chat.send, chat.settings.naturalVoice);
   const online = !chat.serverError;
@@ -235,7 +242,20 @@ function ChatView() {
               <span className="max-w-40 truncate">{activeProject.name}</span>
             </button>
           )}
-          <button type="button" onClick={startNew} aria-label="New chat" className={`${iconBtn} ml-auto md:hidden`}>
+          <button
+            type="button"
+            onClick={togglePrivate}
+            aria-pressed={isPrivate}
+            aria-label={isPrivate ? "Turn off private chat" : "Private chat"}
+            title={isPrivate ? "Leave private chat (⌘⇧P)" : "Private chat: not saved, no memory (⌘⇧P)"}
+            className={`ml-auto flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm transition-colors ${
+              isPrivate ? "bg-foreground text-background hover:opacity-90" : "text-muted hover:bg-hover hover:text-foreground"
+            }`}
+          >
+            <IncognitoIcon size={18} />
+            {isPrivate && <span className="hidden sm:inline">Private</span>}
+          </button>
+          <button type="button" onClick={startNew} aria-label="New chat" className={`${iconBtn} md:hidden`}>
             <EditIcon size={17} />
           </button>
         </header>
@@ -255,10 +275,21 @@ function ChatView() {
             start screen and a chat. The flexible blocks around it center it when empty. */}
         {isEmpty ? (
           <div className="flex flex-1 flex-col items-center justify-end px-4 pb-8 sm:px-6">
-            <div className="animate-fade-up flex flex-col items-center gap-4 text-center">
-              <LogoMark size={44} />
-              <h1 className="text-[28px] font-semibold tracking-tight sm:text-[32px]">What can I help with?</h1>
-            </div>
+            {isPrivate ? (
+              <div className="animate-fade-up flex max-w-md flex-col items-center gap-3 text-center">
+                <IncognitoIcon size={44} strokeWidth={1.5} />
+                <h1 className="text-[28px] font-semibold tracking-tight sm:text-[32px]">Private chat</h1>
+                <p className="text-sm text-muted">
+                  This chat isn&apos;t saved or shown in your history, and it doesn&apos;t use or add to memory. It&apos;s
+                  gone when you leave it or close the page.
+                </p>
+              </div>
+            ) : (
+              <div className="animate-fade-up flex flex-col items-center gap-4 text-center">
+                <LogoMark size={44} />
+                <h1 className="text-[28px] font-semibold tracking-tight sm:text-[32px]">What can I help with?</h1>
+              </div>
+            )}
           </div>
         ) : (
           <MessageList
@@ -273,7 +304,11 @@ function ChatView() {
         )}
         <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-3 sm:px-6">
           {composer}
-          {!isEmpty && <p className="mt-2 text-center text-xs text-muted">GTR can make mistakes. Check important info.</p>}
+          {!isEmpty && (
+            <p className="mt-2 text-center text-xs text-muted">
+              {isPrivate ? "Private chat: not saved, no memory. " : ""}GTR can make mistakes. Check important info.
+            </p>
+          )}
         </div>
         {isEmpty && (
           <div className="flex flex-1 flex-col items-center px-4 pt-5 pb-[10vh] sm:px-6">

@@ -105,6 +105,11 @@ export interface Conversation {
   named?: boolean;
   /** The project this chat belongs to (its instructions and files apply). */
   projectId?: string;
+  /**
+   * Private (incognito) chat: never saved, not in the history, doesn't use or add to
+   * memory, and gone once you leave it.
+   */
+  private?: boolean;
 }
 
 /** A workspace: instructions and files every chat in it starts with. */

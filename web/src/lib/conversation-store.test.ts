@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { loadConversations } from "./conversation-store";
+import { loadConversations, saveConversations } from "./conversation-store";
 
 describe("loadConversations", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -22,5 +22,21 @@ describe("loadConversations", () => {
     vi.stubGlobal("window", { localStorage: { getItem: (k: string) => store.get(k) ?? null } });
     const [chat] = loadConversations();
     expect(chat.messages.map((m) => m.search?.status)).toEqual(["stopped", "done"]);
+  });
+});
+
+describe("saveConversations", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("never stores private chats", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("window", { localStorage: { setItem: (k: string, v: string) => store.set(k, v) } });
+    saveConversations([
+      { id: "a", title: "kept", messages: [], updatedAt: 0 },
+      { id: "b", title: "secret", messages: [{ id: "m", role: "user", content: "secret" }], updatedAt: 0, private: true },
+    ]);
+    const saved = store.get("neuralgtr.conversations.v1") ?? "";
+    expect(JSON.parse(saved).map((c: { id: string }) => c.id)).toEqual(["a"]);
+    expect(saved).not.toContain("secret");
   });
 });

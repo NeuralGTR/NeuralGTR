@@ -119,8 +119,16 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   Rename (or double-click the title), Export as Markdown, and Delete (click again
   to confirm). It collapses on desktop and is a drawer on phones.
 - **Header:** model picker (lists the models of every configured server, with
-  each model's context length and whether it reads images), and the active
-  project.
+  each model's context length and whether it reads images), the active
+  project, and the **Private chat** toggle (incognito icon, ⇧⌘P).
+- **Private chat:** a chat that is never written to `localStorage`, never listed in
+  the history (or search, or a backup export), doesn't use memory and doesn't add
+  to it, and isn't named by the model (no `/api/title` call). It is dropped as soon
+  as another chat opens, and a reload or closed tab ends it (a reply still
+  streaming is stopped). The start screen and the line under the composer say it
+  is private. Messages still go through our route handlers to the model server,
+  which doesn't store them. With search on, search queries go to SearXNG and on to
+  the search engines it uses, the same as in a normal chat.
 - **Composer:** attach files or a folder, Search, Research and Think toggles,
   voice mode, and a mic
   button for **voice input**: local Whisper when its server runs
@@ -130,7 +138,7 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   length (up to 8192 tokens), code tool, memory, natural voice, system prompt, reconnect, keyboard shortcuts, **export all chats** to a
   JSON backup, **import** a backup (only chats not already present are added),
   delete all chats.
-- **Shortcuts** (⌘/ lists them; Ctrl on Windows/Linux): ⇧⌘O new chat, ⌘K search,
+- **Shortcuts** (⌘/ lists them; Ctrl on Windows/Linux): ⇧⌘O new chat, ⇧⌘P private chat on or off, ⌘K search,
   ⌘B toggle sidebar, ⌘/ shortcuts, Enter to send, Shift+Enter for a new line,
   Esc to stop a reply or close a dialog.
 - The view follows a streaming reply unless you scroll up; a button jumps back down.

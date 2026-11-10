@@ -49,6 +49,10 @@ function newConversation(projectId?: string): Conversation {
   return { id: createId(), title: "New chat", messages: [], updatedAt: Date.now(), ...(projectId ? { projectId } : {}) };
 }
 
+function newPrivateConversation(): Conversation {
+  return { id: createId(), title: "Private chat", messages: [], updatedAt: Date.now(), private: true };
+}
+
 export function useChat() {
   // Persisted state is read from localStorage in lazy initializers. ChatApp only
   // mounts this hook on the client (see use-is-client.ts), so there is no
@@ -69,6 +73,16 @@ export function useChat() {
   useEffect(() => {
     if (conversations.length) saveConversations(conversations);
   }, [conversations]);
+
+  // A private chat lasts until you leave it: once another chat is open, it is dropped
+  // (and a reply still streaming into it is stopped).
+  useEffect(() => {
+    setConversations((list) => {
+      if (!list.some((c) => c.private && c.id !== activeId)) return list;
+      abortRef.current?.abort();
+      return list.filter((c) => !c.private || c.id === activeId);
+    });
+  }, [activeId]);
 
   useEffect(() => {
     saveSettings(settings);
@@ -113,7 +127,7 @@ export function useChat() {
     (projectId?: string) => {
       abortRef.current?.abort();
       // Reuse an existing empty chat instead of piling up blank ones.
-      const empty = conversations.find((c) => c.messages.length === 0);
+      const empty = conversations.find((c) => c.messages.length === 0 && !c.private);
       if (empty) {
         if (empty.projectId !== projectId) updateConversation(empty.id, (c) => ({ ...c, projectId }));
         setActiveId(empty.id);
@@ -124,6 +138,24 @@ export function useChat() {
       setActiveId(conv.id);
     },
     [conversations, updateConversation],
+  );
+
+  /**
+   * Turns private mode on (opens a new private chat) or off (back to a normal new chat;
+   * the private chat is discarded).
+   */
+  const setPrivate = useCallback(
+    (on: boolean) => {
+      if (on) {
+        abortRef.current?.abort();
+        const conv = newPrivateConversation();
+        setConversations((list) => [conv, ...list]);
+        setActiveId(conv.id);
+      } else {
+        newChat();
+      }
+    },
+    [newChat],
   );
 
   /** Creates or updates a project. */
@@ -198,7 +230,8 @@ export function useChat() {
         settings.systemPrompt.trim(),
         project?.instructions.trim() ? `Project "${project.name}" instructions:\n${project.instructions.trim()}` : "",
         files.attachments?.length ? `Project files:\n\n${messageText(files)}` : "",
-        settings.memory ? memoryBlock(memories) : "",
+        // Private chats neither use nor add to memory.
+        settings.memory && !conversations.find((c) => c.id === convId)?.private ? memoryBlock(memories) : "",
       ]
         .filter(Boolean)
         .join("\n\n");
@@ -334,7 +367,7 @@ export function useChat() {
         : titleFrom(text.trim() || attachments.map((a) => a.name).join(", "));
       const reply = await respond(active.id, [...active.messages, { ...userMsg, createdAt: Date.now() }], { title });
       const said = messageText({ content: userMsg.content });
-      if (settings.memory && reply.trim() && MEMORY_HINT.test(said)) {
+      if (settings.memory && !active.private && reply.trim() && MEMORY_HINT.test(said)) {
         void fetchMemories(settings.model, said, memories.map((m) => m.text)).then((facts) => {
           if (!facts.length) return;
           const now = Date.now();
@@ -345,7 +378,7 @@ export function useChat() {
       // later one when the chat opened with small talk (up to the third message).
       // The first words of the first message stay the title until then.
       const turn = active.messages.filter((m) => m.role === "user" && !m.codeRun).length;
-      if (!active.named && turn < 3 && reply.trim()) {
+      if (!active.named && !active.private && turn < 3 && reply.trim()) {
         const before = title ?? active.title;
         void fetchTitle(settings.model, messageText(userMsg), reply).then((named) => {
           if (named) updateConversation(active.id, (c) => (c.title === before && !c.named ? { ...c, title: named, named: true } : c));
@@ -422,7 +455,10 @@ export function useChat() {
   );
 
   return {
-    conversations: [...conversations].sort((a, b) => b.updatedAt - a.updatedAt),
+    // The history: private chats are never listed (or searched, or exported in a backup).
+    conversations: conversations.filter((c) => !c.private).sort((a, b) => b.updatedAt - a.updatedAt),
+    isPrivate: !!active?.private,
+    setPrivate,
     active,
     activeId,
     setActiveId,

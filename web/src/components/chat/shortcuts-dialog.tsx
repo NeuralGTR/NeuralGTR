@@ -8,6 +8,7 @@ const shift = isMac ? "⇧" : "Shift";
 
 export const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: [mod, shift, "O"], label: "New chat" },
+  { keys: [mod, shift, "P"], label: "Private chat on or off" },
   { keys: [mod, "K"], label: "Search chats" },
   { keys: [mod, "B"], label: "Show or hide the sidebar" },
   { keys: [mod, "/"], label: "Keyboard shortcuts" },

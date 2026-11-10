@@ -53,7 +53,8 @@ export const loadConversations = () =>
         }
       : c,
   );
-export const saveConversations = (c: Conversation[]) => write(CONVERSATIONS_KEY, c);
+/** Saves the chats, leaving out private ones: they never reach storage. */
+export const saveConversations = (c: Conversation[]) => write(CONVERSATIONS_KEY, c.filter((x) => !x.private));
 export const loadSettings = () => ({ ...DEFAULT_SETTINGS, ...read<Partial<ChatSettings>>(SETTINGS_KEY, {}) });
 export const saveSettings = (s: ChatSettings) => write(SETTINGS_KEY, s);
 

@@ -194,6 +194,14 @@ export function LogoMark({ size = 22, className }: { size?: number; className?: 
     </svg>
   );
 }
+export const IncognitoIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M2.5 11h19M5 11l1.8-5.2a1 1 0 0 1 1.3-.6L12 6.5l3.9-1.3a1 1 0 0 1 1.3.6L19 11" />
+    <circle cx="7.5" cy="16.5" r="2.5" />
+    <circle cx="16.5" cy="16.5" r="2.5" />
+    <path d="M10 16.5c1.2-.8 2.8-.8 4 0" />
+  </Icon>
+);
 export const FolderIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
