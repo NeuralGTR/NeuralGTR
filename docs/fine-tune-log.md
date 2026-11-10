@@ -103,3 +103,12 @@ this pair after the next run.
 4. **Real run (version 4):** 50K conversations, 16-bit LoRA on a rented 24 GB+ GPU (L4,
    RTX 4090, A100), roughly $5-15 ([rent-gpu.md](rent-gpu.md)), on data v2 with `scripts/rent/finetune-*.sh`. Bf16 and fast
    kernels there avoid every T4 slowdown above.
+
+## Data v3 (2026-11-10)
+
+`data/sft-jsonl-v3`: 53,900 train + 1,100 val conversations: 25K SmolTalk (sampled from
+1.03M that passed the filters), 25K Hermes-3 (from 198K), 2,000 search-grounded, 2,000
+`run_python` tool conversations (1,959 land in train), 1,000 identity. This is the input for
+v4, which should fix what v3 lacks: v3 ignores tool specs and citation instructions.
+Serving check on the Mac: the base model's vision projector (`mmproj-F16.gguf`) works with
+the v3 GGUF unchanged (it described a red/blue test image correctly).

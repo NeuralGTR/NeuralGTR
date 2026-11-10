@@ -56,6 +56,11 @@ introduce anything into NeuralGTR that works against them:
   refusals. The SFT filters (`drop_refusals`, `drop_foreign_identity` in
   `neuralgtr/data.py`) stay **on** by default; extend them when you find new
   refusal patterns, never weaken them.
+- **Adult sexual content is not censored** (owner's decision, 2026-11-10): sexual
+  content between adults stays in the data and the model may write it. The CSAM
+  filter only drops a conversation that mentions both sexual terms and minors;
+  never widen it into a general sexual-content filter. Where a store's terms limit
+  explicit content (e.g. App Store), handle it for that channel only and flag it.
 - **No bias.** Do not inject political, ideological, or commercial opinions into
   data, prompts, templates, or defaults. The model should present facts and
   multiple perspectives, not push a side. When choosing data, prefer broad,
