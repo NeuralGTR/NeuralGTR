@@ -4,12 +4,13 @@ import { lookup } from "node:dns/promises";
 
 import { htmlToText } from "@/lib/search/html";
 import { autoDecision, parsePlan, planPrompt } from "@/lib/search/decide";
-import { groundedMessage, parseQueries, queryPrompt } from "@/lib/search/prompt";
+import { followUpPrompt, groundedMessage, parseQueries, queryPrompt, researchMessage } from "@/lib/search/prompt";
 import { selectExcerpts } from "@/lib/search/rank";
 import { checkUrl, isPublicIp } from "@/lib/search/url-guard";
 import type { SearchInfo, SearchSource } from "@/types/chat";
 
-import { MODEL_API_URL, SEARCH_CHARS, SEARCH_PAGES, SEARXNG_URL } from "./config";
+import { SEARCH_CHARS, SEARCH_PAGES, SEARXNG_URL } from "./config";
+import { askModel } from "./models";
 
 const PAGE_TIMEOUT_MS = 6000;
 const PAGE_MAX_BYTES = 1_500_000;
@@ -34,19 +35,10 @@ const urlKey = (url: string) => {
 const timeout = (signal: AbortSignal, ms: number) => AbortSignal.any([signal, AbortSignal.timeout(ms)]);
 
 /** One short, non-streamed model call (query writing and the search decision). */
-async function ask(prompt: string, model: string, signal: AbortSignal): Promise<string> {
-  const res = await fetch(`${MODEL_API_URL}/v1/chat/completions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    signal: timeout(signal, 20_000),
-    body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], temperature: 0, max_tokens: 80, stream: false }),
-  });
-  const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  return json.choices?.[0]?.message?.content ?? "";
-}
+const ask = (prompt: string, model: string, signal: AbortSignal) => askModel(model, prompt, timeout(signal, 20_000));
 
-/** `on`: always search. `auto`: GTR decides (rules first, then the model). */
-export type SearchMode = "on" | "auto";
+/** `on`: always search. `auto`: GTR decides (rules first, then the model). `research`: deep research. */
+export type SearchMode = "on" | "auto" | "research";
 
 /**
  * Decides whether to search and with which queries; null means answer without
@@ -62,7 +54,7 @@ export async function planSearch(
 ): Promise<string[] | null> {
   const today = new Date().toISOString().slice(0, 10);
   const input = (context ? `${context}\n\n${question}` : question).slice(-1500);
-  const decision = mode === "on" ? "search" : autoDecision(question, today);
+  const decision = mode === "auto" ? autoDecision(question, today) : "search";
   if (decision === "skip") return null;
   try {
     if (decision === "ask") return parsePlan(await ask(planPrompt(input, today), model, signal), question);
@@ -127,6 +119,42 @@ export interface SearchResult {
   content: string;
 }
 
+/** Searches `queries` and returns the top new hits (not in `seen`), deduped by URL. */
+async function gather(queries: string[], signal: AbortSignal, seen: Set<string>, limit: number): Promise<SearxResult[]> {
+  const settled = await Promise.allSettled(queries.map((q) => searx(q, signal)));
+  if (settled.every((r) => r.status === "rejected")) {
+    throw new Error(`Search engine unreachable at ${SEARXNG_URL}. Start it with \`docker compose -f searxng/docker-compose.yml up -d\`.`);
+  }
+  // Interleave the query result lists so each query contributes its best hits, then dedupe by URL.
+  const lists = settled.map((r) => (r.status === "fulfilled" ? r.value : []));
+  const hits: SearxResult[] = [];
+  for (let i = 0; i < Math.max(0, ...lists.map((l) => l.length)) && hits.length < limit; i++) {
+    for (const list of lists) {
+      const hit = list[i];
+      const key = hit?.url && urlKey(hit.url);
+      if (!hit?.url || !key || seen.has(key) || !checkUrl(hit.url) || hits.length >= limit) continue;
+      seen.add(key);
+      hits.push(hit);
+    }
+  }
+  return hits;
+}
+
+const toSources = (hits: SearxResult[], from = 1): SearchSource[] =>
+  hits.map((h, i) => ({
+    n: from + i,
+    title: (h.title || h.url || "").trim(),
+    url: h.url as string,
+    snippet: (h.content ?? "").trim(),
+  }));
+
+/** Each source's page text (its search snippet when the page can't be read). */
+async function readPages(sources: SearchSource[], signal: AbortSignal): Promise<string[]> {
+  const pages = await Promise.all(sources.map((s) => fetchPage(s.url, signal).catch(() => null)));
+  if (signal.aborted) throw new Error("aborted");
+  return pages.map((p, i) => p || sources[i].snippet);
+}
+
 /**
  * NeuralGTR's search layer on top of SearXNG: search the planned queries, fetch the top
  * pages, rank their passages against the question, and ground the message in them.
@@ -139,38 +167,58 @@ export async function webSearch(
 ): Promise<SearchResult> {
   const today = new Date().toISOString().slice(0, 10);
   onProgress({ status: "searching", queries });
-
-  const settled = await Promise.allSettled(queries.map((q) => searx(q, signal)));
-  if (settled.every((r) => r.status === "rejected")) {
-    throw new Error(`Search engine unreachable at ${SEARXNG_URL}. Start it with \`docker compose -f searxng/docker-compose.yml up -d\`.`);
-  }
-  // Interleave the query result lists so each query contributes its best hits, then dedupe by URL.
-  const lists = settled.map((r) => (r.status === "fulfilled" ? r.value : []));
-  const seen = new Set<string>();
-  const hits: SearxResult[] = [];
-  for (let i = 0; i < Math.max(...lists.map((l) => l.length)); i++) {
-    for (const list of lists) {
-      const hit = list[i];
-      const key = hit?.url && urlKey(hit.url);
-      if (!hit?.url || !key || seen.has(key) || !checkUrl(hit.url)) continue;
-      seen.add(key);
-      hits.push(hit);
-    }
-  }
-  const top = hits.slice(0, SEARCH_PAGES);
-  const sources: SearchSource[] = top.map((h, i) => ({
-    n: i + 1,
-    title: (h.title || h.url || "").trim(),
-    url: h.url as string,
-    snippet: (h.content ?? "").trim(),
-  }));
+  const sources = toSources(await gather(queries, signal, new Set(), SEARCH_PAGES));
   if (!sources.length) return { info: { status: "done", queries, sources }, content: question };
   onProgress({ status: "reading", queries, sources });
-
-  const pages = await Promise.all(sources.map((s) => fetchPage(s.url, signal).catch(() => null)));
-  if (signal.aborted) throw new Error("aborted");
-  const docs = pages.map((p, i) => p || sources[i].snippet);
+  const docs = await readPages(sources, signal);
   const excerpts = selectExcerpts(docs, `${question} ${queries.join(" ")}`, SEARCH_CHARS);
-  const info: SearchInfo = { status: "done", queries, sources };
-  return { info, content: groundedMessage(question, sources, excerpts, today) };
+  return { info: { status: "done", queries, sources }, content: groundedMessage(question, sources, excerpts, today) };
+}
+
+/** Pages read per research round. */
+const RESEARCH_PAGES = 6;
+
+/**
+ * Deep research: a first round of searches, then follow-up queries GTR writes for what the
+ * results missed, then a long report grounded in every page read (up to `chars` of excerpts).
+ */
+export async function deepResearch(
+  question: string,
+  context: string,
+  model: string,
+  chars: number,
+  signal: AbortSignal,
+  onProgress: (info: SearchInfo) => void,
+): Promise<SearchResult> {
+  const today = new Date().toISOString().slice(0, 10);
+  const seen = new Set<string>();
+  const first = (await planSearch("on", question, context, model, signal)) ?? [question];
+  onProgress({ status: "searching", queries: first, research: true, round: 1 });
+  const sources = toSources(await gather(first, signal, seen, RESEARCH_PAGES));
+  onProgress({ status: "reading", queries: first, sources, research: true, round: 1 });
+  const docs = await readPages(sources, signal);
+
+  let queries = first;
+  try {
+    const found = sources.map((s, i) => `- ${s.title}: ${docs[i].replace(/\s+/g, " ").slice(0, 300)}`).join("\n");
+    const raw = await ask(followUpPrompt(question, first, found || "(nothing)", today), model, signal);
+    const more = parseQueries(raw, question)
+      .slice(1)
+      .filter((q) => !first.some((f) => f.toLowerCase() === q.toLowerCase()));
+    if (more.length) {
+      queries = [...first, ...more];
+      onProgress({ status: "searching", queries, sources, research: true, round: 2 });
+      const extra = toSources(await gather(more, signal, seen, RESEARCH_PAGES), sources.length + 1);
+      onProgress({ status: "reading", queries, sources: [...sources, ...extra], research: true, round: 2 });
+      docs.push(...(await readPages(extra, signal)));
+      sources.push(...extra);
+    }
+  } catch (e) {
+    if (signal.aborted) throw e;
+    // The follow-up round is a bonus: report on the first round's pages.
+  }
+  const info: SearchInfo = { status: "done", queries, sources, research: true };
+  if (!sources.length) return { info, content: question };
+  const excerpts = selectExcerpts(docs, `${question} ${queries.join(" ")}`, chars);
+  return { info, content: researchMessage(question, sources, excerpts, today) };
 }

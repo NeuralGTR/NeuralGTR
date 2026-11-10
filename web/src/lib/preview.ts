@@ -1,0 +1,67 @@
+/**
+ * Live preview of code GTR wrote (HTML, SVG, Mermaid): a tiny store the code blocks write
+ * to and the preview panel reads, plus the sandboxed document the panel renders.
+ */
+import { useSyncExternalStore } from "react";
+
+export type PreviewLang = "html" | "svg" | "mermaid";
+
+export interface Preview {
+  lang: PreviewLang;
+  code: string;
+}
+
+/** Mermaid loaded inside the preview frame (sandboxed, from the jsDelivr CDN). */
+export const MERMAID_URL = "https://cdn.jsdelivr.net/npm/mermaid@12.2.0/dist/mermaid.esm.min.mjs";
+
+/** The previewable kind of a fenced block, if any. */
+export function previewLang(lang: string | undefined, code: string): PreviewLang | null {
+  const l = (lang ?? "").toLowerCase();
+  if (l === "html" || l === "htm") return "html";
+  if (l === "svg" || ((l === "xml" || l === "") && /^\s*<svg[\s>]/i.test(code))) return "svg";
+  if (l === "mermaid" || l === "mmd") return "mermaid";
+  return null;
+}
+
+const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** The `srcdoc` of the preview frame. */
+export function previewDocument({ lang, code }: Preview, dark: boolean): string {
+  const base = `<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`;
+  const center = `<style>html,body{margin:0;min-height:100vh}body{display:grid;place-items:center;background:${
+    dark ? "#1b1b1b" : "#fff"
+  };color:${dark ? "#eee" : "#111"};font-family:system-ui,sans-serif}svg{max-width:100%;height:auto}</style>`;
+  if (lang === "html") return /<html[\s>]|<!doctype/i.test(code) ? code : `<!doctype html>${base}${code}`;
+  if (lang === "svg") return `<!doctype html>${base}${center}${code}`;
+  return `<!doctype html>${base}${center}<pre class="mermaid">${escapeHtml(code)}</pre>
+<script type="module">import mermaid from "${MERMAID_URL}";
+mermaid.initialize({ startOnLoad: false, theme: "${dark ? "dark" : "default"}" });
+try { await mermaid.run(); } catch (e) { document.body.textContent = "Diagram error: " + (e?.message ?? e); }</script>`;
+}
+
+let current: Preview | null = null;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+
+export function openPreview(p: Preview) {
+  current = p;
+  emit();
+}
+
+export function closePreview() {
+  current = null;
+  emit();
+}
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+/** The open preview (null when the panel is closed). */
+export const usePreview = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => current,
+    () => null,
+  );

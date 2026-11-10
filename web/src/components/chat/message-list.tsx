@@ -15,6 +15,7 @@ interface MessageListProps {
   onRegenerate: () => void;
   onContinue: () => void;
   onEdit: (id: string, text: string) => void;
+  onBranch: (id: string, to: number) => void;
 }
 
 /** Within this many pixels of the bottom counts as "at the bottom" (keeps following the stream). */
@@ -27,6 +28,7 @@ export function MessageList({
   onRegenerate,
   onContinue,
   onEdit,
+  onBranch,
 }: MessageListProps) {
   const speech = useSpeech();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -83,6 +85,7 @@ export function MessageList({
               onRegenerate={onRegenerate}
               onContinue={onContinue}
               onEdit={(text) => onEdit(m.id, text)}
+              onBranch={(to) => onBranch(m.id, to)}
               speech={
                 speech.supported
                   ? {

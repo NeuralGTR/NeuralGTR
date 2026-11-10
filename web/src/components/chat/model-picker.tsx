@@ -66,8 +66,12 @@ export function ModelPicker({ models, value, online, onChange }: ModelPickerProp
                 >
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-medium">{m.id}</span>
-                    {m.context_length && (
-                      <span className="text-xs text-muted">{m.context_length.toLocaleString()}-token context</span>
+                    {(m.context_length || m.vision) && (
+                      <span className="text-xs text-muted">
+                        {[m.context_length && `${m.context_length.toLocaleString()}-token context`, m.vision && "reads images"]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
                     )}
                   </span>
                   {m.id === value && <CheckIcon size={16} />}

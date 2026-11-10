@@ -275,3 +275,35 @@ SVG icons keep the bundle small.
   per-question lookup.
 - **Voice** prefers local whisper.cpp (audio never leaves the machine; the browser makes
   16 kHz WAV so ffmpeg isn't needed) and falls back to the browser's recognizer.
+
+## Multi-server picker, versions, projects, research, voice, API versioning (2026-11-10)
+
+- **Several model servers.** Our own server and llama-server (for GGUF fine-tunes) run
+  side by side, so the web app takes a list (`NEURALGTR_API_URLS`) and routes each model
+  id to the server that serves it, the way multi-provider chat apps do. A server that is
+  down is skipped instead of failing the picker.
+- **Versions instead of overwriting.** Edit and regenerate keep the old branch (‹ 1/2 ›),
+  as current chat products do; losing a good earlier reply to a regenerate is worse than
+  a little extra storage.
+- **Live preview in a sandboxed iframe** (`allow-scripts`, no `allow-same-origin`): model
+  output is untrusted code, so it must not reach the app's storage or cookies.
+- **Deep research** is built from the existing search layer (two rounds, follow-up
+  queries written by the model) rather than a separate agent framework: fewer moving
+  parts, the same citation format the SFT data teaches.
+- **Voice mode runs locally.** Speech in: local Whisper (browser recognizer only as a
+  fallback). Speech out: Kokoro-82M (Apache-2.0) in the browser with WebGPU (about 5x
+  faster than real time on the M4; 90 MB WebAssembly fallback), so neither the user's
+  voice nor the replies go to a third-party speech service. Turn ends are detected from
+  loudness with an adaptive noise floor; a neural VAD can replace it if needed.
+- **Speculative decoding with the MTP head.** Qwen3.5 ships a multi-token-prediction head;
+  using it as the drafter gives the same speedup as a separate 0.8B draft model with no
+  extra download or memory. Output is unchanged (the full model verifies every token).
+- **API versioning.** The OpenAI convention: the major version in the path (`/v1`),
+  additions only within it, breaking changes as `/v2` next to `/v1`. A response header
+  (`X-NeuralGTR-API-Version`) and `/health` report the exact major.minor, so clients and
+  monitoring can tell which server they talk to. The web app's internal `/api/*` routes
+  are not versioned: they deploy together with the page that calls them.
+- **Tool and citation evals.** Tool use and citations are measured, not assumed: the
+  tool suite runs the model's code in an isolated subprocess (`python -I`, temp dir, 15 s
+  limit) and checks numbers against the real answer; the citation suite uses invented
+  facts, so only a model that reads the sources can answer.

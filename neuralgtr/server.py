@@ -7,6 +7,11 @@ Endpoints:
 * ``POST /v1/completions``      (raw text continuation)
 * ``GET  /health``
 
+Versioning: the URL carries the major version (``/v1``). Within a major version the
+API only grows (new endpoints, new optional fields); anything that would break a
+client goes to ``/v2`` while ``/v1`` keeps working. Every response carries
+``X-NeuralGTR-API-Version: <API_VERSION>``, and ``/health`` reports it too.
+
 Run::
 
     neuralgtr serve --checkpoint checkpoints/gtr-1-nano-chat/model.pt --port 8000
@@ -23,9 +28,11 @@ import json
 import threading
 import time
 import uuid
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as package_version
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -125,13 +132,31 @@ def fit_chat_prompt(tokenizer: Tokenizer, msgs: list[dict[str, str]], budget: in
     return ids  # stream_tokens still front-truncates if even this doesn't fit
 
 
+# Major.minor of the HTTP API: the major is the URL prefix (/v1); the minor goes up
+# with each backwards-compatible addition. See docs/api.md#versioning.
+API_VERSION = "1.1"
+API_VERSION_HEADER = "X-NeuralGTR-API-Version"
+
+try:
+    SERVER_VERSION = package_version("neuralgtr")
+except PackageNotFoundError:  # running from a source tree without an install
+    SERVER_VERSION = "0.0.0"
+
+
 def create_app(
     model: NeuralGTR,
     tokenizer: Tokenizer,
     model_name: str = "neuralgtr",
     defaults: SamplingParams | None = None,
 ) -> FastAPI:
-    app = FastAPI(title="NeuralGTR API", version="0.1.0")
+    app = FastAPI(title="NeuralGTR API", version=API_VERSION)
+
+    @app.middleware("http")
+    async def api_version_header(request: Request, call_next):
+        response = await call_next(request)
+        response.headers[API_VERSION_HEADER] = API_VERSION
+        return response
+
     lock = threading.Lock()
     created = int(time.time())
     defaults = defaults or SamplingParams()
@@ -142,7 +167,13 @@ def create_app(
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "model": model_name, "params": model.num_params()}
+        return {
+            "status": "ok",
+            "model": model_name,
+            "params": model.num_params(),
+            "api_version": API_VERSION,
+            "server_version": SERVER_VERSION,
+        }
 
     @app.get("/v1/models")
     def models():

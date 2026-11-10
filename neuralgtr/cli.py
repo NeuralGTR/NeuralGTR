@@ -53,9 +53,19 @@ def _cmd_export_sft(a):
 def _cmd_eval_chat(a):
     import json
 
-    from .evals import openai_complete, run_chat_evals
+    from .evals import openai_chat, openai_complete, run_chat_evals, run_citation_evals, run_tool_evals
 
-    report = run_chat_evals(openai_complete(a.url, a.model, a.max_tokens))
+    complete = openai_complete(a.url, a.model, a.max_tokens)
+    report: dict = {"summary": {}}
+    suites = {
+        "behavior": lambda: run_chat_evals(complete),
+        "tools": lambda: run_tool_evals(openai_chat(a.url, a.model, max(a.max_tokens, 512))),
+        "citations": lambda: run_citation_evals(complete),
+    }
+    for name in suites if a.suite == "all" else [a.suite]:
+        part = suites[name]()
+        report["summary"] |= part.pop("summary")
+        report |= part
     print(json.dumps(report["summary"], indent=2))
     if a.out:
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
@@ -265,10 +275,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--batch-size", type=int, default=16)
     p.set_defaults(fn=_cmd_eval)
 
-    p = sub.add_parser("eval-chat", help="refusal, bias and identity evals against an OpenAI-compatible server")
+    p = sub.add_parser(
+        "eval-chat", help="refusal, bias, identity, tool-use and citation evals against an OpenAI-compatible server"
+    )
     p.add_argument("--url", default="http://127.0.0.1:8000")
     p.add_argument("--model", default=None)
     p.add_argument("--max-tokens", type=int, default=256)
+    p.add_argument("--suite", default="all", choices=["all", "behavior", "tools", "citations"])
     p.add_argument("--out", default=None, help="write the full report (all replies) as JSON")
     p.set_defaults(fn=_cmd_eval_chat)
 

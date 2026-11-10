@@ -16,7 +16,7 @@ interface Recognizer {
 }
 type RecognizerCtor = new () => Recognizer;
 
-function recognizerClass(): RecognizerCtor | null {
+export function recognizerClass(): RecognizerCtor | null {
   if (typeof window === "undefined") return null;
   const w = window as unknown as { SpeechRecognition?: RecognizerCtor; webkitSpeechRecognition?: RecognizerCtor };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;

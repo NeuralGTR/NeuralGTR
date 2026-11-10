@@ -59,6 +59,9 @@ export interface SearchSource {
 /** Web search progress and results for one assistant reply. */
 export interface SearchInfo {
   status: "searching" | "reading" | "done" | "failed";
+  /** Deep research (several search rounds); `round` is the current one. */
+  research?: boolean;
+  round?: number;
   queries?: string[];
   sources?: SearchSource[];
   error?: string;
@@ -82,6 +85,14 @@ export interface ChatMessage {
   toolCalls?: ToolCall[];
   /** Unix ms when the message was created. */
   createdAt?: number;
+  /** First message of an edited or regenerated tail: every version of the tail from here (lib/branches.ts). */
+  branches?: Branches;
+}
+
+/** The versions of a conversation tail; `tails[index]` is the one shown (kept current on switch). */
+export interface Branches {
+  tails: ChatMessage[][];
+  index: number;
 }
 
 export interface Conversation {
@@ -92,6 +103,19 @@ export interface Conversation {
   pinned?: boolean;
   /** Set once GTR or the user has named the chat; until then GTR tries after each of the first replies. */
   named?: boolean;
+  /** The project this chat belongs to (its instructions and files apply). */
+  projectId?: string;
+}
+
+/** A workspace: instructions and files every chat in it starts with. */
+export interface Project {
+  id: string;
+  name: string;
+  /** Added to the system prompt of the project's chats. */
+  instructions: string;
+  /** Documents GTR reads in every chat of the project (long ones by matching excerpts). */
+  files: Attachment[];
+  createdAt: number;
 }
 
 export interface ChatSettings {
@@ -109,6 +133,10 @@ export interface ChatSettings {
   codeTool: boolean;
   /** Remember facts about the user across chats. */
   memory: boolean;
+  /** Deep research: several rounds of searching and a long, cited report (the composer's Research button). */
+  research: boolean;
+  /** Voice mode speaks with the natural Kokoro voice (in-browser); off uses the system voice. */
+  naturalVoice: boolean;
 }
 
 export type FinishReason = "stop" | "length" | null;

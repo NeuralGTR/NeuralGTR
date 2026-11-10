@@ -18,17 +18,19 @@ export function SearchSources({ search }: { search: SearchInfo }) {
   const [open, setOpen] = useState(false);
   const sources = search.sources ?? [];
   const busy = search.status === "searching" || search.status === "reading";
+  const what = search.research ? "Researching" : "Searching";
+  const round = search.research && search.round ? ` (round ${search.round})` : "";
   const label =
     search.status === "failed"
       ? `Web search failed: ${search.error ?? "unknown error"}`
       : search.status === "searching"
         ? search.queries?.length
-          ? `Searching: ${search.queries.join(" · ")}`
-          : "Searching the web…"
+          ? `${what}${round}: ${search.queries.join(" · ")}`
+          : `${what} the web…`
         : search.status === "reading"
-          ? `Reading ${sources.length} pages…`
+          ? `${what}${round}: reading ${sources.length} pages…`
           : sources.length
-            ? `Searched ${search.queries?.length ?? 1} ${search.queries?.length === 1 ? "query" : "queries"} · ${sources.length} sources`
+            ? `${search.research ? "Researched" : "Searched"} ${search.queries?.length ?? 1} ${search.queries?.length === 1 ? "query" : "queries"} · ${sources.length} sources`
             : "Searched the web: no results";
 
   return (

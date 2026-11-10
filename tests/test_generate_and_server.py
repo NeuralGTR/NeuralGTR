@@ -142,3 +142,17 @@ def test_fit_chat_prompt_keeps_chat_format(tokenizer):
     # A normal (non-prefill) chat that fits is left untouched.
     short = [{"role": "user", "content": "hi"}]
     assert fit_chat_prompt(tokenizer, short, budget, prefill=False) == tokenizer.encode_chat(short, True)[0]
+
+
+def test_api_version_header_and_health(model, tokenizer):
+    from neuralgtr.server import API_VERSION, API_VERSION_HEADER, create_app
+
+    client = TestClient(create_app(model, tokenizer, "m"))
+    health = client.get("/health")
+    assert health.headers[API_VERSION_HEADER] == API_VERSION
+    assert health.json()["api_version"] == API_VERSION
+    assert API_VERSION.split(".")[0] == "1"  # the major version is the /v1 URL prefix
+    # Errors carry the header too.
+    missing = client.get("/v1/nope")
+    assert missing.status_code == 404 and missing.headers[API_VERSION_HEADER] == API_VERSION
+    assert client.get("/v1/models").headers[API_VERSION_HEADER] == API_VERSION

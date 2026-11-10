@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   DownloadIcon,
   EditIcon,
+  FolderIcon,
   LogoMark,
   MoreIcon,
   PinIcon,
@@ -13,11 +14,16 @@ import {
   SidebarIcon,
   TrashIcon,
 } from "@/components/ui/icons";
-import type { Conversation } from "@/types/chat";
+import type { Conversation, Project } from "@/types/chat";
 
 interface SidebarProps {
   conversations: Conversation[];
+  projects: Project[];
   activeId: string | null;
+  /** New chat inside a project. */
+  onNewInProject: (projectId: string) => void;
+  /** Opens the project dialog (`"new"` creates one). */
+  onEditProject: (project: Project | "new") => void;
   onSelect: (id: string) => void;
   onNew: () => void;
   onSearch: () => void;
@@ -57,8 +63,12 @@ const iconBtn =
 const rowBtn = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors hover:bg-hover";
 
 export function Sidebar(props: SidebarProps) {
-  // Blank chats are not history; they only show up once something was sent.
-  const groups = groupChats(props.conversations.filter((c) => c.messages.length > 0));
+  // Blank chats are not history; they only show up once something was sent. Project chats
+  // are listed under their project.
+  const projectIds = new Set(props.projects.map((p) => p.id));
+  const started = props.conversations.filter((c) => c.messages.length > 0);
+  const groups = groupChats(started.filter((c) => !c.projectId || !projectIds.has(c.projectId)));
+  const activeProject = props.conversations.find((c) => c.id === props.activeId)?.projectId;
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
 
@@ -88,6 +98,65 @@ export function Sidebar(props: SidebarProps) {
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 pb-3" aria-label="Chat history">
+        <section className="mt-1">
+          <h3 className="flex items-center justify-between px-2.5 pb-1 text-xs font-medium text-muted">
+            Projects
+            <button type="button" onClick={() => props.onEditProject("new")} className="rounded px-1 hover:text-foreground" title="New project">
+              + New
+            </button>
+          </h3>
+          {props.projects.length === 0 && (
+            <p className="px-2.5 pb-1 text-xs text-muted">Instructions and files shared by a set of chats.</p>
+          )}
+          <ul>
+            {props.projects.map((p) => {
+              const chats = started.filter((c) => c.projectId === p.id);
+              const open = activeProject === p.id;
+              return (
+                <li key={p.id}>
+                  <div className="group flex items-center">
+                    <button
+                      type="button"
+                      onClick={() => props.onNewInProject(p.id)}
+                      title={`New chat in ${p.name}`}
+                      className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-hover ${open ? "font-medium" : ""}`}
+                    >
+                      <FolderIcon size={16} />
+                      <span className="truncate">{p.name}</span>
+                      {chats.length > 0 && <span className="ml-auto text-xs text-muted">{chats.length}</span>}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => props.onEditProject(p)}
+                      aria-label={`Edit project ${p.name}`}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted opacity-0 group-hover:opacity-100 hover:bg-hover hover:text-foreground focus:opacity-100 max-md:opacity-100"
+                    >
+                      <MoreIcon size={16} />
+                    </button>
+                  </div>
+                  {open && chats.length > 0 && (
+                    <ul className="ml-4 border-l border-border pl-1">
+                      {chats.map((c) => (
+                        <li key={c.id}>
+                          <button
+                            type="button"
+                            onClick={() => props.onSelect(c.id)}
+                            aria-current={c.id === props.activeId ? "page" : undefined}
+                            className={`w-full truncate rounded-lg px-2.5 py-1.5 text-left text-sm ${
+                              c.id === props.activeId ? "bg-hover font-medium" : "hover:bg-hover/70"
+                            }`}
+                          >
+                            {c.title}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
         {groups.length === 0 && <p className="px-2.5 py-2 text-sm text-muted">Your chats will show up here.</p>}
         {groups.map(([label, items]) => (
           <section key={label} className="mt-3 first:mt-1">

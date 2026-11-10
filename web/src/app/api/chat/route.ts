@@ -1,5 +1,6 @@
-import { MODEL_API_URL } from "@/lib/server/config";
-import { planSearch, webSearch, type SearchMode } from "@/lib/server/web-search";
+import { MODEL_API_URLS } from "@/lib/server/config";
+import { chatCompletions, modelContext } from "@/lib/server/models";
+import { deepResearch, planSearch, webSearch, type SearchMode } from "@/lib/server/web-search";
 
 type Part = { type: string; text?: string; [key: string]: unknown };
 type Content = string | Part[];
@@ -9,7 +10,8 @@ interface ChatBody {
   messages: { role: string; content: Content }[];
   /**
    * NeuralGTR extension, not sent to the model server: "on" always searches the
-   * web before answering, "auto" lets GTR decide per message (`true` = "on").
+   * web before answering, "auto" lets GTR decide per message (`true` = "on"), "research"
+   * runs deep research (several search rounds, a long cited report).
    */
   web_search?: SearchMode | boolean;
   [key: string]: unknown;
@@ -22,16 +24,9 @@ const withText = (c: Content, text: string): Content =>
   typeof c === "string" ? text : [...c.filter((p) => p.type !== "text"), { type: "text", text }];
 
 const unreachable = () =>
-  `Model server unreachable at ${MODEL_API_URL}. Start it with \`uv run neuralgtr serve\`.`;
+  `Model server unreachable at ${MODEL_API_URLS.join(", ")}. Start it with \`uv run neuralgtr serve\` or \`scripts/serve/gguf.sh\`.`;
 
-function callModel(body: Omit<ChatBody, "web_search">, signal: AbortSignal) {
-  return fetch(`${MODEL_API_URL}/v1/chat/completions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  });
-}
+const callModel = (body: Omit<ChatBody, "web_search">, signal: AbortSignal) => chatCompletions(body, signal);
 
 /**
  * Proxies chat requests to the model server's OpenAI-compatible endpoint and
@@ -42,7 +37,8 @@ function callModel(body: Omit<ChatBody, "web_search">, signal: AbortSignal) {
 export async function POST(request: Request) {
   const { web_search, ...body } = (await request.json()) as ChatBody;
   const last = body.messages.at(-1);
-  const mode: SearchMode | null = web_search === true || web_search === "on" ? "on" : web_search === "auto" ? "auto" : null;
+  const mode: SearchMode | null =
+    web_search === true || web_search === "on" ? "on" : web_search === "auto" || web_search === "research" ? web_search : null;
 
   if (!mode || last?.role !== "user") {
     let upstream: Response;
@@ -76,12 +72,20 @@ export async function POST(request: Request) {
           .map((m) => `${m.role}: ${textOf(m.content).slice(0, 300)}`)
           .join("\n");
         try {
-          if (mode === "on") send({ neuralgtr: { search: { status: "searching" } } });
+          const progress = (info: unknown) => send({ neuralgtr: { search: info } });
+          if (mode !== "auto") progress({ status: "searching", research: mode === "research" });
           const question = textOf(last.content);
-          const queries = await planSearch(mode, question, context, body.model, signal);
-          if (queries) {
-            const result = await webSearch(question, queries, signal, (info) => send({ neuralgtr: { search: info } }));
-            send({ neuralgtr: { search: result.info } });
+          let result = null;
+          if (mode === "research") {
+            // Excerpts get about half the context (16K characters at most).
+            const ctx = (await modelContext(body.model)) ?? 8192;
+            result = await deepResearch(question, context, body.model, Math.min(16_000, ctx * 2), signal, progress);
+          } else {
+            const queries = await planSearch(mode, question, context, body.model, signal);
+            if (queries) result = await webSearch(question, queries, signal, progress);
+          }
+          if (result) {
+            progress(result.info);
             body.messages = [...body.messages.slice(0, -1), { ...last, content: withText(last.content, result.content) }];
           }
         } catch (e) {

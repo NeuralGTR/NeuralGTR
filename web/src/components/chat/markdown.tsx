@@ -10,6 +10,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
 import { CopyButton } from "@/components/ui/copy-button";
+import { openPreview, previewLang } from "@/lib/preview";
 
 /** Minimal shape of a hast node (what react-markdown passes as `node`). */
 interface HastNode {
@@ -32,11 +33,23 @@ function CodeBlock({ children, node, ...props }: ComponentProps<"pre"> & { node?
     .find((c) => c.startsWith("language-"))
     ?.slice("language-".length);
   const text = code ? hastText(code).replace(/\n$/, "") : "";
+  const preview = previewLang(lang, text);
   return (
     <div className="my-4 overflow-hidden rounded-xl border border-border bg-code">
       <div className="flex items-center justify-between border-b border-border px-3 py-1.5 text-xs text-muted">
         <span className="font-mono">{lang ?? "code"}</span>
-        <CopyButton text={text} showText className="rounded-md px-1.5 py-0.5 hover:bg-hover hover:text-foreground" />
+        <span className="flex items-center gap-1">
+          {preview && (
+            <button
+              type="button"
+              onClick={() => openPreview({ lang: preview, code: text })}
+              className="rounded-md px-1.5 py-0.5 hover:bg-hover hover:text-foreground"
+            >
+              Preview
+            </button>
+          )}
+          <CopyButton text={text} showText className="rounded-md px-1.5 py-0.5 hover:bg-hover hover:text-foreground" />
+        </span>
       </div>
       <pre {...props} className="m-0! overflow-x-auto px-4 py-3">
         {children}

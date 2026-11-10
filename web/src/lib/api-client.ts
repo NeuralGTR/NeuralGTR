@@ -5,6 +5,9 @@ import type { ChatSettings, FinishReason, Role, SearchInfo, ToolCall } from "@/t
 /** Extra tokens a reply may use for reasoning when Think is on. */
 export const THINK_TOKENS = 4096;
 
+/** A research report's minimum reply length. */
+export const RESEARCH_TOKENS = 3072;
+
 export interface ModelInfo {
   id: string;
   /** Max tokens the model sees at once (prompt + reply), when the server reports it. */
@@ -86,9 +89,11 @@ export async function streamChat(
       messages,
       temperature: settings.temperature,
       // Reasoning counts toward max_tokens, so Think mode gets its own budget on top of the reply's.
-      max_tokens: settings.think ? settings.maxTokens + THINK_TOKENS : settings.maxTokens,
+      max_tokens:
+        (settings.research ? Math.max(settings.maxTokens, RESEARCH_TOKENS) : settings.maxTokens) +
+        (settings.think ? THINK_TOKENS : 0),
       stream: true,
-      web_search: settings.webSearch ? "on" : settings.autoSearch ? "auto" : false,
+      web_search: settings.research ? "research" : settings.webSearch ? "on" : settings.autoSearch ? "auto" : false,
       // Qwen-style reasoning switch (llama.cpp's server; other servers ignore it).
       chat_template_kwargs: { enable_thinking: settings.think },
       ...(settings.codeTool ? { tools: [RUN_PYTHON_TOOL] } : {}),

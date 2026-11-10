@@ -49,10 +49,24 @@ Messages may use the `developer` role (treated as `system`) and either string or
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/health` | status and parameter count |
+| GET | `/health` | status, parameter count, `api_version`, `server_version` |
 | GET | `/v1/models` | lists the loaded model, with `context_length` (max tokens per request) |
 | POST | `/v1/chat/completions` | `messages`, `max_tokens`, `temperature`, `top_p`, `top_k`, `repetition_penalty`, `seed`, `stream`, `tools`, `tool_choice` |
 | POST | `/v1/completions` | raw text continuation with `prompt` |
+
+### Versioning
+
+The major API version is in the URL: `/v1`. Within `/v1` the API only grows: new
+endpoints, new optional request fields, new response fields. Nothing a client relies
+on is renamed, removed or changes meaning; a change that would break clients ships
+as `/v2`, and `/v1` keeps working alongside it until clients have moved. Every
+response carries `X-NeuralGTR-API-Version: <major>.<minor>` (now `1.1`; the minor
+goes up with each addition), and `/health` reports `api_version` and the package
+`server_version`. This is how OpenAI-compatible servers version (`/v1` in the
+path), so existing clients and SDKs keep working.
+
+The web app's own routes (`web/src/app/api/*`) are not versioned: they are internal
+to the app and ship together with the page that calls them.
 
 ```bash
 curl http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/json' \
@@ -95,7 +109,13 @@ the format from the synthetic `run_python` examples in SFT data (`sft.tool_examp
 with llama.cpp's `llama-server` on the same API: 32K context (`CTX=16384` etc. to change),
 thinking off by default (`chat_template_kwargs: {"enable_thinking": true}` per request
 turns it on; reasoning streams as `delta.reasoning_content`), native tool calling
-(`--jinja`), and image input when a `*mmproj*.gguf` vision projector sits next to the model.
+(`--jinja`), and image input when a `*mmproj*.gguf` vision projector sits next to the model
+(`MMPROJ=none` for text only). Speculative decoding is on by default: the Qwen3.5-based
+fine-tune drafts tokens with its own multi-token-prediction head (`SPEC=draft-mtp`, 3 per
+step) and the full model verifies them, so output is unchanged and generation is about
+1.6x faster (M4: 17.3 -> 28.4 tok/s on the 9B Q4_K_M, with vision on).
+`SPEC=draft-simple` uses a small same-family draft model from `exports/draft/` instead
+(Qwen3.5-0.8B: 27.5 tok/s); `SPEC=none` turns it off.
 
 Any OpenAI-compatible client works by pointing its base URL at
 `http://127.0.0.1:8000/v1`.

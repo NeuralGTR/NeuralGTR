@@ -25,6 +25,10 @@
 - [x] Automatic search (GTR decides when to search) and model-written chat names
 - [x] Think toggle, in-browser Python code tool, memory across chats, local Whisper voice input
 - [x] Tool calling in the API (`tools`, `tool_calls`); synthetic tool-use and search-grounded SFT data
+- [x] Tool-use and citation evals (`eval-chat --suite tools|citations`)
+- [x] Several model servers in one picker; projects; message versions; live HTML/SVG/Mermaid preview
+- [x] Deep research mode; hands-free voice mode (local Whisper + in-browser Kokoro voice)
+- [x] Speculative decoding for GGUF serving (MTP head, ~1.6x); API versioning policy
 - [ ] Fine-tune v4 on data v3 so the model calls tools and cites [n] reliably
 
 ## Parallel: open-weight fine-tune (see plan-2026-q4.md)

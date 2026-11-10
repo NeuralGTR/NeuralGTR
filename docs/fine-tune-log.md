@@ -112,3 +112,26 @@ this pair after the next run.
 v4, which should fix what v3 lacks: v3 ignores tool specs and citation instructions.
 Serving check on the Mac: the base model's vision projector (`mmproj-F16.gguf`) works with
 the v3 GGUF unchanged (it described a red/blue test image correctly).
+
+## Tool and citation evals, and faster serving (2026-11-10)
+
+`eval-chat` gained `--suite tools|citations` (see fine-tuning.md). Baseline for v3 (the
+9B GGUF on llama-server):
+
+| Suite | Metric | v3 |
+| --- | --- | --- |
+| tools (12 calculations, `run_python` offered) | tool_call_rate | 0.00 |
+| | tool_answer_correct_rate | 0.17 |
+| citations (6 fictional-fact cases) | citation_correct_rate | 0.83 |
+| | citation_answer_rate | 1.00 |
+| | citation_invalid_rate | 0.00 |
+
+v3 never calls the tool, so it answers exact calculations from memory (2 of 12 right);
+it does cite numbered sources mostly correctly. v4 (on data v3) should move tool_call_rate
+close to 1.
+
+Serving speed on the M4 with speculative decoding (`scripts/serve/gguf.sh`, 3 prompts,
+300 tokens max, greedy): none 17.3 tok/s; Qwen3.5-0.8B draft model 27.5; the model's own
+MTP head 28.6 (3 drafted tokens; 5 was slower at 26.5), 28.4 with the vision projector
+loaded. MTP is the default. Note: this llama-server build defaults to `--spec-type none`,
+so `-md` alone loads a draft model but never uses it.

@@ -42,6 +42,37 @@ export function parseQueries(output: string, question: string): string[] {
   return queries;
 }
 
+/** Deep research: queries for what the first round of results did not cover. */
+export function followUpPrompt(question: string, searched: string[], found: string, today: string): string {
+  return [
+    `Today is ${today}. You are researching the question below. These searches were done: ${searched.join(" · ")}.`,
+    "Here is what they found:",
+    found,
+    "",
+    `Write up to ${MAX_QUERIES - 1} more web search queries for important parts of the question these results do not cover yet (other angles, primary sources, numbers, recent developments, opposing views).`,
+    "One query per line, at most 10 words each, no numbering, no quotes, no explanation.",
+    "",
+    `Question: ${question}`,
+  ].join("\n");
+}
+
+/** Deep research: the sources plus instructions for a structured, cited report. */
+export function researchMessage(question: string, sources: SearchSource[], excerpts: string[], today: string): string {
+  const blocks = sources.map((s, i) => `[${s.n}] ${s.title}\nURL: ${s.url}\n${excerpts[i] || s.snippet}`);
+  return [
+    `Research results (retrieved ${today}):`,
+    "",
+    blocks.join("\n\n"),
+    "",
+    "Write a thorough research report that answers the question below, based on these results and your own knowledge.",
+    "Start with a short summary of the answer, then sections with headings covering the main points, the evidence, and where sources disagree or evidence is weak. Present every significant perspective fairly.",
+    "Your own knowledge may be out of date: for recent or current facts, trust the results over memory.",
+    "Cite sources inline as [1], [2] after the sentences they support. Do not list the sources again at the end.",
+    "",
+    `Question: ${question}`,
+  ].join("\n");
+}
+
 /** The user's message with numbered sources and citation instructions attached. */
 export function groundedMessage(question: string, sources: SearchSource[], excerpts: string[], today: string): string {
   const blocks = sources.map((s, i) => `[${s.n}] ${s.title}\nURL: ${s.url}\n${excerpts[i] || s.snippet}`);

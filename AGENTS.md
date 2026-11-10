@@ -138,20 +138,22 @@ neuralgtr/            Python package (the importable code)
   tooluse.py          synthetic run_python tool-use conversations for SFT
   grounded.py         synthetic search-grounded conversations (answers cite [n])
   benchmarks.py       HellaSwag multiple-choice benchmark (`neuralgtr bench`)
-  evals.py            refusal / bias / identity evals (`neuralgtr eval-chat`)
+  evals.py            refusal / bias / identity, tool-use and citation evals (`neuralgtr eval-chat --suite`)
   cli.py              `neuralgtr <command>` entry point
 web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/app/            routes; api/*/route.ts proxy to the model server
   src/components/     React components by feature (chat/), shared pieces in ui/
   src/hooks/          use-*.ts React hooks
   src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md);
-                      code-tool.ts + python-runner.ts (in-browser Python), memory.ts, wav.ts
+                      code-tool.ts + python-runner.ts (in-browser Python), memory.ts, wav.ts,
+                      branches.ts (message versions), preview.ts (HTML/SVG/Mermaid), voice.ts + tts.ts
+                      (voice mode); lib/server/models.ts routes each model id to its server (NEURALGTR_API_URLS)
   src/types/          shared types
 searxng/              self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
 .github/workflows/    CI: Python lint/format/tests, web lint/build
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
 scripts/kaggle/       Kaggle staging, pretrain and fine-tune notebook cells (docs/kaggle.md, docs/fine-tuning.md, run log in docs/fine-tune-log.md)
-scripts/serve/       gguf.sh (llama-server for GGUF exports: 32K context, thinking, tools, vision), whisper.sh (local speech-to-text)
+scripts/serve/       gguf.sh (llama-server for GGUF exports: 32K context, thinking, tools, vision, MTP speculative decoding), whisper.sh (local speech-to-text)
 scripts/rent/         push / train / pull on a rented GPU machine (docs/rent-gpu.md); finetune-*.sh for the open-weight fine-tune
 tests/                pytest suite (fast, CPU + MPS)
 docs/                 project documentation
@@ -175,11 +177,11 @@ uv run neuralgtr serve   --checkpoint checkpoints/smoke-chat/model.pt
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --out data/sft-jsonl
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --max-examples 25000 --out data/sft-jsonl-v3   # 25K SmolTalk + 25K Hermes-3 + tool/grounded examples
 scripts/rent/finetune-push.sh root@HOST PORT    # then finetune.sh on the machine, finetune-pull.sh back (docs/fine-tuning.md)
-uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json      # refusal/bias/identity
+uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json      # refusal/bias/identity + tools + citations (--suite to pick one)
 uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 1000
 uv run neuralgtr export  --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out exports/gtr-1-nano-chat
 docker compose -f searxng/docker-compose.yml up -d   # SearXNG on 127.0.0.1:8888 for web search
-scripts/serve/gguf.sh exports/gtr-1-9b-ft-chat-gguf 8000   # serve the fine-tune GGUF (CTX=32768 default)
+scripts/serve/gguf.sh exports/gtr-1-9b-ft-chat-gguf 8090   # serve the fine-tune GGUF (CTX=32768, SPEC=draft-mtp, MMPROJ=none for text only)
 scripts/serve/whisper.sh                        # local Whisper on :8178 for the mic button
 cd web && npm install && npm run dev             # web UI on :3000 (needs `serve` running)
 cd web && npm run lint && npm test && npm run build   # must pass before committing web changes
@@ -225,6 +227,10 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
 - Checkpoints are dicts with `model`, `config`, `step`, `format`. If you change
   the format, bump `format` and keep loading old ones. They must stay loadable with
   `torch.load(weights_only=True)`: tensors and plain Python values only, never objects.
+- The HTTP API is versioned the OpenAI way: `/v1` in the path; within it, additions only
+  (new endpoints or optional fields), and bump `API_VERSION` in `server.py` (major.minor)
+  with each one. Anything that would break a client goes to `/v2` next to `/v1`
+  (docs/api.md#versioning).
 - Models are shared and deployed as safetensors exports (`neuralgtr export`), never as `.pt`.
 - Never commit `data/`, `checkpoints/`, `tokenizers/`, `exports/`, or any weights.
 - Add or update tests with every behavior change. Tests must stay fast (< 30s).

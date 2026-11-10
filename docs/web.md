@@ -10,8 +10,12 @@ uv run neuralgtr serve --checkpoint checkpoints/gtr-1-nano-chat/model.pt   # ter
 cd web && npm install && npm run dev                                       # terminal 2, http://localhost:3000
 ```
 
-Set `NEURALGTR_API_URL` (see `web/.env.example`, copy to `web/.env.local`) if the
-model server is not on `http://127.0.0.1:8000`. For web search, also start
+The UI talks to several model servers at once: `NEURALGTR_API_URLS` (see
+`web/.env.example`, copy to `web/.env.local`) is a comma-separated list, by default
+`http://127.0.0.1:8000,http://127.0.0.1:8090` (our own server and the GGUF fine-tune
+from `scripts/serve/gguf.sh`). The model picker lists every model they serve; each
+request goes to the server of the chosen model (`lib/server/models.ts`). A server
+that is down is skipped. For web search, also start
 SearXNG: `docker compose -f searxng/docker-compose.yml up -d` ([search.md](search.md)).
 
 ## Stack
@@ -65,6 +69,30 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   button forces a search for every message. The route handler searches
   (SearXNG + our search layer) and grounds the reply in numbered sources, shown
   above the reply with `[n]` citations linked. See [search.md](search.md).
+- **Deep research:** the **Research** button runs several rounds of search: GTR
+  plans queries, reads the top pages, then writes follow-up queries for what the
+  first round missed and reads those pages too (up to 12 sources). The reply is a
+  long report (summary, sections, where sources disagree) with `[n]` citations;
+  excerpts get up to half the model's context (16K characters at most), and the
+  reply at least 3072 tokens. Progress shows as "Researching (round n)".
+- **Projects:** a project groups chats with shared instructions and files
+  (sidebar -> Projects -> New). Its instructions and files go into the system
+  prompt of every chat in it; large files are cut to the excerpts that best match
+  the question, like attachments. Projects live in `localStorage`.
+- **Versions (branching):** editing a message or regenerating a reply keeps the
+  old version: ‹ 1/2 › arrows on the message switch between versions, each with
+  its own following messages (`lib/branches.ts`).
+- **Live preview:** HTML, SVG and Mermaid code blocks have a **Preview** button
+  that renders them in a side panel (full screen on phones), in a sandboxed iframe
+  with scripts allowed but no access to the app (no same-origin). Mermaid loads
+  from jsDelivr (`lib/preview.ts`).
+- **Voice mode:** the waveform button (shown when the message box is empty)
+  starts a hands-free conversation: GTR listens, notices when you stop talking
+  (loudness endpointer, about 1.2 s of silence, `lib/voice.ts`), transcribes with
+  local Whisper (or the browser's recognizer), answers, reads the reply aloud and
+  listens again. Tap the circle to interrupt, End to stop. The voice is Kokoro-82M
+  running in the browser (`lib/tts.ts`, WebGPU or WebAssembly in a worker; Settings
+  -> Voice mode -> Natural voice, off uses the system voice).
 - **Chat names:** a new chat is titled with the first words of its first
   message, then GTR names it from what it is about (`/api/title`, a short model
   call after the reply, e.g. "Gold Price Today"). A chat that opens with small
@@ -90,14 +118,16 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   Previous 30 days / Older (blank chats are hidden). Each chat's ⋯ menu has Pin,
   Rename (or double-click the title), Export as Markdown, and Delete (click again
   to confirm). It collapses on desktop and is a drawer on phones.
-- **Header:** model picker (lists `/v1/models`, shows each model's context
-  length and whether the server is reachable).
-- **Composer:** attach files or a folder, Search and Think toggles, and a mic
+- **Header:** model picker (lists the models of every configured server, with
+  each model's context length and whether it reads images), and the active
+  project.
+- **Composer:** attach files or a folder, Search, Research and Think toggles,
+  voice mode, and a mic
   button for **voice input**: local Whisper when its server runs
   (`scripts/serve/whisper.sh`, `/api/transcribe`), otherwise the browser's
   dictation where supported (typing or sending ends it).
 - **Settings dialog:** theme (system / light / dark), temperature, max reply
-  length (up to 8192 tokens), code tool, memory, system prompt, reconnect, keyboard shortcuts, **export all chats** to a
+  length (up to 8192 tokens), code tool, memory, natural voice, system prompt, reconnect, keyboard shortcuts, **export all chats** to a
   JSON backup, **import** a backup (only chats not already present are added),
   delete all chats.
 - **Shortcuts** (⌘/ lists them; Ctrl on Windows/Linux): ⇧⌘O new chat, ⌘K search,
@@ -108,6 +138,10 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 ### Privacy of speech features
 
 - **Read aloud** uses the browser's `speechSynthesis`, which runs on the device.
+- **Voice mode's natural voice** (Kokoro-82M, Apache-2.0) runs in the browser:
+  the `kokoro-js` library comes from jsDelivr and the model weights from Hugging
+  Face (`onnx-community/Kokoro-82M-v1.0-ONNX`; 330 MB fp32 for WebGPU, 90 MB q8
+  otherwise, downloaded once and cached). Text never leaves the browser.
 - **Local Whisper** (preferred when running): the browser records, converts the
   audio to 16 kHz WAV, and `/api/transcribe` forwards it to whisper.cpp's server
   on this machine (`NEURALGTR_WHISPER_URL`, default `http://127.0.0.1:8178`).
@@ -131,14 +165,18 @@ web/src/
     api/transcribe/route.ts  GET: is local Whisper up; POST: WAV -> text
   components/chat/        chat UI (chat-app, sidebar, message-list, message-bubble,
                           markdown, composer, model-picker, settings-dialog,
-                          search-dialog, shortcuts-dialog, ...)
+                          search-dialog, shortcuts-dialog, project-dialog,
+                          preview-panel, voice-mode, ...)
   components/ui/          shared building blocks: icons.tsx, copy-button.tsx, modal.tsx
   hooks/                  use-chat.ts (state + streaming), use-theme.ts, use-speech.ts,
-                          use-dictation.ts, use-recorder.ts, use-media-query.ts, use-is-client.ts
+                          use-dictation.ts, use-recorder.ts, use-voice-mode.ts,
+                          use-media-query.ts, use-is-client.ts
   lib/                    framework-free helpers: api-client.ts, conversation-store.ts,
                           attachments.ts, chat-export.ts, theme.ts,
-                          code-tool.ts, python-runner.ts, memory.ts, wav.ts
-  lib/server/             server-only modules (import "server-only")
+                          code-tool.ts, python-runner.ts, memory.ts, wav.ts,
+                          branches.ts (versions), preview.ts, voice.ts, tts.ts
+  lib/server/             server-only modules (import "server-only"); models.ts
+                          routes each model id to its server
   types/                  shared TypeScript types
 ```
 

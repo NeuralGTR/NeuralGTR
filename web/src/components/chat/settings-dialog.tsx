@@ -203,6 +203,21 @@ function SettingsBody(props: SettingsDialogProps) {
         )}
       </Row>
 
+      <Row
+        title="Voice mode"
+        hint="The natural voice (Kokoro) runs in this browser; the first use downloads its model once (330 MB with WebGPU, 90 MB without). Off uses your system's voice."
+      >
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={settings.naturalVoice}
+            onChange={(e) => set("naturalVoice", e.target.checked)}
+            className="h-4 w-4 accent-[var(--foreground)]"
+          />
+          Natural voice
+        </label>
+      </Row>
+
       <Row title="System prompt" hint="Optional instructions sent at the start of every chat.">
         <textarea
           value={settings.systemPrompt}

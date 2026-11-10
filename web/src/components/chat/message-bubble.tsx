@@ -3,7 +3,7 @@
 import { useState, type KeyboardEvent } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
-import { BulbIcon, EditIcon, ForwardIcon, RefreshIcon, SpeakerIcon, StopIcon, TerminalIcon } from "@/components/ui/icons";
+import { BulbIcon, ChevronDownIcon, EditIcon, ForwardIcon, RefreshIcon, SpeakerIcon, StopIcon, TerminalIcon } from "@/components/ui/icons";
 import { linkCitations } from "@/lib/search/citations";
 import type { ChatMessage } from "@/types/chat";
 
@@ -20,6 +20,8 @@ interface MessageBubbleProps {
   onRegenerate: () => void;
   onContinue: () => void;
   onEdit: (text: string) => void;
+  /** Show version `to` of this message (edited / regenerated versions). */
+  onBranch: (to: number) => void;
   /** Read-aloud; omitted when the browser has no speech synthesis. */
   speech?: { speaking: boolean; toggle: () => void };
 }
@@ -64,6 +66,30 @@ function CodeRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
   );
 }
 
+/** ‹ 2/3 ›: flips between the versions of an edited or regenerated message. */
+function BranchSwitch({ message, busy, onBranch }: Pick<MessageBubbleProps, "message" | "busy" | "onBranch">) {
+  const b = message.branches;
+  if (!b || b.tails.length < 2) return null;
+  const btn = "flex h-7 w-6 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-foreground disabled:opacity-30";
+  return (
+    <span className="flex items-center text-xs text-muted tabular-nums" aria-label="Versions">
+      <button type="button" className={btn} disabled={busy || b.index === 0} onClick={() => onBranch(b.index - 1)} aria-label="Previous version">
+        <ChevronDownIcon size={14} className="rotate-90" />
+      </button>
+      {b.index + 1}/{b.tails.length}
+      <button
+        type="button"
+        className={btn}
+        disabled={busy || b.index === b.tails.length - 1}
+        onClick={() => onBranch(b.index + 1)}
+        aria-label="Next version"
+      >
+        <ChevronDownIcon size={14} className="-rotate-90" />
+      </button>
+    </span>
+  );
+}
+
 /** The model's reasoning (Think mode): open while it streams, folded once the answer starts. */
 function Reasoning({ text, active }: { text: string; active: boolean }) {
   return (
@@ -77,7 +103,7 @@ function Reasoning({ text, active }: { text: string; active: boolean }) {
   );
 }
 
-function UserMessage({ message, busy, onEdit }: MessageBubbleProps) {
+function UserMessage({ message, busy, onEdit, onBranch }: MessageBubbleProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
 
@@ -147,7 +173,14 @@ function UserMessage({ message, busy, onEdit }: MessageBubbleProps) {
           {message.content}
         </div>
       )}
-      <div className="flex gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100">
+      <div
+        className={`flex items-center gap-0.5 transition-opacity ${
+          message.branches && message.branches.tails.length > 1
+            ? ""
+            : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100"
+        }`}
+      >
+        <BranchSwitch message={message} busy={busy} onBranch={onBranch} />
         {message.content && <CopyButton text={message.content} className={actionBtn} />}
         <button
           type="button"
@@ -167,7 +200,7 @@ function UserMessage({ message, busy, onEdit }: MessageBubbleProps) {
   );
 }
 
-function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, onContinue, speech }: MessageBubbleProps) {
+function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, onContinue, onBranch, speech }: MessageBubbleProps) {
   const waiting = isStreaming && !message.content && !message.reasoning;
   const stats = message.stats;
   const perSecond = stats && stats.ms > 0 ? (stats.tokens / stats.ms) * 1000 : 0;
@@ -202,9 +235,12 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
       {!isStreaming && (
         <div
           className={`-ml-1.5 flex items-center gap-0.5 transition-opacity ${
-            isLast ? "" : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100"
+            isLast || (message.branches && message.branches.tails.length > 1)
+              ? ""
+              : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100"
           }`}
         >
+          <BranchSwitch message={message} busy={busy} onBranch={onBranch} />
           {message.content && <CopyButton text={message.content} className={actionBtn} />}
           {speech && message.content && (
             <button

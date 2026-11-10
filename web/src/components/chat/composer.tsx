@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
 
-import { ArrowUpIcon, BulbIcon, FolderIcon, GlobeIcon, MicIcon, PlusIcon, StopIcon } from "@/components/ui/icons";
+import { ArrowUpIcon, BulbIcon, FolderIcon, GlobeIcon, MicIcon, PlusIcon, SearchIcon, StopIcon, WaveIcon } from "@/components/ui/icons";
 import { useDictation } from "@/hooks/use-dictation";
 import { useRecorder } from "@/hooks/use-recorder";
 import { MAX_FOLDER_FILES, estimateTokens, folderFiles, messageText, readAttachment } from "@/lib/attachments";
@@ -21,8 +21,12 @@ interface ComposerProps {
   autoFocus?: boolean;
   /** Changes when the active chat changes; refocuses the input. */
   focusKey?: string;
+  /** Starts hands-free voice mode; omitted hides the button. */
+  onVoiceMode?: () => void;
   /** Web search toggle; omitted hides the button. */
   webSearch?: { on: boolean; toggle: () => void };
+  /** Deep research toggle; omitted hides the button. */
+  research?: { on: boolean; toggle: () => void };
   /** Think (reasoning) toggle; omitted hides the button. */
   think?: { on: boolean; toggle: () => void };
   /** The model can read images. */
@@ -35,10 +39,12 @@ export function Composer({
   contextLength,
   onSend,
   onStop,
+  onVoiceMode,
   placeholder = "Message GTR",
   autoFocus = false,
   focusKey,
   webSearch,
+  research,
   think,
   vision = false,
 }: ComposerProps) {
@@ -217,6 +223,21 @@ export function Composer({
               <span className={webSearch.on ? "" : "max-sm:hidden"}>Search</span>
             </button>
           )}
+          {research && (
+            <button
+              type="button"
+              onClick={research.toggle}
+              aria-pressed={research.on}
+              aria-label="Deep research"
+              title={research.on ? "Deep research is on (several searches, a long cited report)" : "Deep research: several searches and a long, cited report"}
+              className={`flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm transition-colors ${
+                research.on ? "border border-border bg-hover text-foreground" : "text-muted hover:bg-hover hover:text-foreground"
+              }`}
+            >
+              <SearchIcon size={17} />
+              <span className={research.on ? "" : "max-sm:hidden"}>Research</span>
+            </button>
+          )}
           {think && (
             <button
               type="button"
@@ -271,6 +292,18 @@ export function Composer({
               }`}
             >
               <MicIcon size={18} />
+            </button>
+          )}
+          {onVoiceMode && !isStreaming && !canSend && (
+            <button
+              type="button"
+              onClick={onVoiceMode}
+              disabled={disabled}
+              aria-label="Voice mode"
+              title="Voice mode: talk with GTR hands-free"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-85 disabled:opacity-40"
+            >
+              <WaveIcon size={18} />
             </button>
           )}
           {isStreaming ? (

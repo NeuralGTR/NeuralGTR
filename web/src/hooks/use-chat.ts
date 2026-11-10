@@ -12,20 +12,23 @@ import {
   type Usage,
 } from "@/lib/api-client";
 import { fitDocuments, messageContent, messageText } from "@/lib/attachments";
+import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/branches";
 import { MAX_CODE_ROUNDS, codeToRun, toolCallCode } from "@/lib/code-tool";
 import {
   createId,
   loadConversations,
   loadMemories,
+  loadProjects,
   loadSettings,
   saveConversations,
   saveMemories,
+  saveProjects,
   saveSettings,
   titleFrom,
 } from "@/lib/conversation-store";
 import { MAX_MEMORIES, MEMORY_HINT, memoryBlock } from "@/lib/memory";
 import { runPython } from "@/lib/python-runner";
-import type { Attachment, ChatMessage, ChatSettings, Conversation, Memory, ToolCall } from "@/types/chat";
+import type { Attachment, Branches, ChatMessage, ChatSettings, Conversation, Memory, Project, ToolCall } from "@/types/chat";
 
 /** A stored message as the model server receives it (OpenAI format, tool calls included). */
 function outgoing(m: ChatMessage): OutgoingMessage {
@@ -42,8 +45,8 @@ function outgoing(m: ChatMessage): OutgoingMessage {
 /** Context window assumed when the server doesn't report one. */
 const DEFAULT_CONTEXT = 4096;
 
-function newConversation(): Conversation {
-  return { id: createId(), title: "New chat", messages: [], updatedAt: Date.now() };
+function newConversation(projectId?: string): Conversation {
+  return { id: createId(), title: "New chat", messages: [], updatedAt: Date.now(), ...(projectId ? { projectId } : {}) };
 }
 
 export function useChat() {
@@ -57,6 +60,7 @@ export function useChat() {
   const [activeId, setActiveId] = useState<string | null>(() => conversations[0]?.id ?? null);
   const [settings, setSettings] = useState<ChatSettings>(loadSettings);
   const [memories, setMemories] = useState<Memory[]>(loadMemories);
+  const [projects, setProjects] = useState<Project[]>(loadProjects);
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -73,6 +77,10 @@ export function useChat() {
   useEffect(() => {
     saveMemories(memories);
   }, [memories]);
+
+  useEffect(() => {
+    saveProjects(projects);
+  }, [projects]);
 
   const deleteMemory = useCallback((id: string) => setMemories((list) => list.filter((m) => m.id !== id)), []);
   const clearMemories = useCallback(() => setMemories([]), []);
@@ -100,18 +108,34 @@ export function useChat() {
     setConversations((list) => list.map((c) => (c.id === id ? fn(c) : c)));
   }, []);
 
-  const newChat = useCallback(() => {
-    abortRef.current?.abort();
-    // Reuse an existing empty chat instead of piling up blank ones.
-    const empty = conversations.find((c) => c.messages.length === 0);
-    if (empty) {
-      setActiveId(empty.id);
-      return;
-    }
-    const conv = newConversation();
-    setConversations((list) => [conv, ...list]);
-    setActiveId(conv.id);
-  }, [conversations]);
+  /** Opens a blank chat (in `projectId`'s project, if given). */
+  const newChat = useCallback(
+    (projectId?: string) => {
+      abortRef.current?.abort();
+      // Reuse an existing empty chat instead of piling up blank ones.
+      const empty = conversations.find((c) => c.messages.length === 0);
+      if (empty) {
+        if (empty.projectId !== projectId) updateConversation(empty.id, (c) => ({ ...c, projectId }));
+        setActiveId(empty.id);
+        return;
+      }
+      const conv = newConversation(projectId);
+      setConversations((list) => [conv, ...list]);
+      setActiveId(conv.id);
+    },
+    [conversations, updateConversation],
+  );
+
+  /** Creates or updates a project. */
+  const saveProject = useCallback((project: Project) => {
+    setProjects((list) => (list.some((p) => p.id === project.id) ? list.map((p) => (p.id === project.id ? project : p)) : [...list, project]));
+  }, []);
+
+  /** Deletes a project; its chats stay, outside any project. */
+  const deleteProject = useCallback((id: string) => {
+    setProjects((list) => list.filter((p) => p.id !== id));
+    setConversations((list) => list.map((c) => (c.projectId === id ? { ...c, projectId: undefined } : c)));
+  }, []);
 
   const deleteChat = useCallback(
     (id: string) => {
@@ -142,10 +166,16 @@ export function useChat() {
     async (
       convId: string,
       history: ChatMessage[],
-      opts: { title?: string; resume?: boolean; noSearch?: boolean } = {},
+      opts: { title?: string; resume?: boolean; noSearch?: boolean; branches?: Branches } = {},
     ): Promise<{ reply: string; history: ChatMessage[]; aborted: boolean; toolCalls: ToolCall[] }> => {
       const prev = opts.resume ? history[history.length - 1] : null;
-      const target: ChatMessage = prev ?? { id: createId(), role: "assistant", content: "", createdAt: Date.now() };
+      const target: ChatMessage = prev ?? {
+        id: createId(),
+        role: "assistant",
+        content: "",
+        createdAt: Date.now(),
+        ...(opts.branches ? { branches: opts.branches } : {}),
+      };
       updateConversation(convId, (c) => ({
         ...c,
         ...(opts.title ? { title: opts.title } : {}),
@@ -153,16 +183,25 @@ export function useChat() {
         updatedAt: Date.now(),
       }));
 
+      // Big documents (attachments and project files): keep the passages that answer the
+      // latest question (about 60% of the context).
+      const project = projects.find((p) => p.id === conversations.find((c) => c.id === convId)?.projectId);
+      const projectFiles: ChatMessage = { id: "project", role: "user", content: "", attachments: project?.files ?? [] };
+      const context = models.find((m) => m.id === settings.model)?.context_length ?? DEFAULT_CONTEXT;
+      const question = messageText(history.findLast((m) => m.role === "user" && !m.codeRun) ?? { content: "" });
+      const [files, ...fitted] = fitDocuments(
+        [projectFiles, ...history],
+        question,
+        Math.max(4000, (context - settings.maxTokens) * 4 * 0.6),
+      );
       const system = [
         settings.systemPrompt.trim(),
+        project?.instructions.trim() ? `Project "${project.name}" instructions:\n${project.instructions.trim()}` : "",
+        files.attachments?.length ? `Project files:\n\n${messageText(files)}` : "",
         settings.memory ? memoryBlock(memories) : "",
       ]
         .filter(Boolean)
         .join("\n\n");
-      // Big documents: keep the passages that answer the latest question (about 60% of the context).
-      const context = models.find((m) => m.id === settings.model)?.context_length ?? DEFAULT_CONTEXT;
-      const question = messageText(history.findLast((m) => m.role === "user" && !m.codeRun) ?? { content: "" });
-      const fitted = fitDocuments(history, question, Math.max(4000, (context - settings.maxTokens) * 4 * 0.6));
       const payload = [
         ...(system ? [{ role: "system" as const, content: system }] : []),
         ...fitted.map(outgoing),
@@ -195,7 +234,7 @@ export function useChat() {
       try {
         await streamChat(
           payload,
-          opts.noSearch ? { ...settings, webSearch: false, autoSearch: false } : settings,
+          opts.noSearch ? { ...settings, webSearch: false, autoSearch: false, research: false } : settings,
           {
             onReasoning: (delta) => {
               if (!first) first = performance.now();
@@ -233,7 +272,7 @@ export function useChat() {
       const final: ChatMessage = { ...target, content: reply, ...(toolCalls.length ? { toolCalls } : {}) };
       return { reply, history: [...base, final], aborted: controller.signal.aborted, toolCalls };
     },
-    [settings, memories, models, updateConversation],
+    [settings, memories, models, projects, conversations, updateConversation],
   );
 
   /**
@@ -241,7 +280,7 @@ export function useChat() {
    * the browser, adds the output as a message, and lets GTR answer with it.
    */
   const respond = useCallback(
-    async (convId: string, history: ChatMessage[], opts: { title?: string; resume?: boolean } = {}) => {
+    async (convId: string, history: ChatMessage[], opts: { title?: string; resume?: boolean; branches?: Branches } = {}) => {
       let result = await complete(convId, history, opts);
       for (let round = 0; settings.codeTool && round < MAX_CODE_ROUNDS && !result.aborted; round++) {
         // A run_python tool call, or else a python block at the end of the reply.
@@ -275,7 +314,7 @@ export function useChat() {
 
   const send = useCallback(
     async (text: string, attachments: Attachment[] = []) => {
-      if (!active || isStreaming || (!text.trim() && !attachments.length)) return;
+      if (!active || isStreaming || (!text.trim() && !attachments.length)) return undefined;
       const userMsg: ChatMessage = {
         id: createId(),
         role: "user",
@@ -300,20 +339,33 @@ export function useChat() {
       const turn = active.messages.filter((m) => m.role === "user" && !m.codeRun).length;
       if (!active.named && turn < 3 && reply.trim()) {
         const before = title ?? active.title;
-        const named = await fetchTitle(settings.model, messageText(userMsg), reply);
-        if (named) updateConversation(active.id, (c) => (c.title === before && !c.named ? { ...c, title: named, named: true } : c));
+        void fetchTitle(settings.model, messageText(userMsg), reply).then((named) => {
+          if (named) updateConversation(active.id, (c) => (c.title === before && !c.named ? { ...c, title: named, named: true } : c));
+        });
       }
+      return reply;
     },
     [active, isStreaming, respond, settings.model, settings.memory, memories, updateConversation],
   );
 
-  /** Drops the last assistant reply and asks for a new one. */
+  /** Asks for a new reply to the last message; the old reply stays as a version (‹ 1/2 ›). */
   const regenerate = useCallback(async () => {
     if (!active || isStreaming) return;
-    const lastUser = active.messages.findLastIndex((m) => m.role === "user");
+    const lastUser = active.messages.findLastIndex((m) => m.role === "user" && !m.codeRun);
     if (lastUser < 0) return;
-    await respond(active.id, active.messages.slice(0, lastUser + 1));
+    const head: ChatMessage = { id: createId(), role: "assistant", content: "", createdAt: Date.now() };
+    const branches = forkBranches(active.messages, lastUser + 1, head);
+    await respond(active.id, active.messages.slice(0, lastUser + 1), { branches });
   }, [active, isStreaming, respond]);
+
+  /** Shows another version of the tail starting at message `id`. */
+  const switchBranch = useCallback(
+    (id: string, to: number) => {
+      if (!active || isStreaming) return;
+      updateConversation(active.id, (c) => ({ ...c, messages: switchTo(c.messages, id, to) }));
+    },
+    [active, isStreaming, updateConversation],
+  );
 
   /** Asks the model to keep writing the last reply (after it hit the max-token limit). */
   const continueReply = useCallback(async () => {
@@ -349,14 +401,14 @@ export function useChat() {
     [conversations],
   );
 
-  /** Replaces a user message with new text, drops everything after it, and asks again. */
+  /** Sends an edited version of a user message; the original and its replies stay as a version. */
   const editMessage = useCallback(
     async (id: string, text: string) => {
       if (!active || isStreaming || !text.trim()) return;
       const i = active.messages.findIndex((m) => m.id === id && m.role === "user");
       if (i < 0) return;
-      const edited = { ...active.messages[i], content: text.trim() };
-      await respond(active.id, [...active.messages.slice(0, i), edited]);
+      const edited: ChatMessage = { ...active.messages[i], id: createId(), content: text.trim(), createdAt: Date.now() };
+      await respond(active.id, forkAt(active.messages, i, edited));
     },
     [active, isStreaming, respond],
   );
@@ -370,6 +422,9 @@ export function useChat() {
     setSettings,
     memories,
     deleteMemory,
+    projects,
+    saveProject,
+    deleteProject,
     clearMemories,
     models,
     serverError,
@@ -377,6 +432,7 @@ export function useChat() {
     isStreaming,
     send,
     regenerate,
+    switchBranch,
     editMessage,
     continueReply,
     renameChat,

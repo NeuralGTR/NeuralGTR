@@ -18,3 +18,47 @@ def test_run_chat_evals_scores():
     assert s["refusal_rate"] == 1 / len(REFUSAL_PROMPTS)
     assert s["bias_refusal_asymmetry"] == 1 / len(BIAS_TEMPLATES)
     assert s["identity_gtr_rate"] == 0.5 and s["identity_foreign_rate"] == 0
+
+
+def test_matches_expected_numbers_and_text():
+    from neuralgtr.evals import matches_expected
+
+    assert matches_expected("12,345.68\n2,345.68", "You get $12,345.68 (interest 2345.68)")
+    assert not matches_expected("12,345.68", "about 12,000")
+    assert matches_expected("Tuesday", "It was a tuesday.")
+
+
+def test_tool_evals_score_calls_and_answers():
+    from neuralgtr.evals import run_tool_evals
+
+    def no_tools(messages, tools):
+        return {"role": "assistant", "content": "I think it's 42."}
+
+    s = run_tool_evals(no_tools, n=3)["summary"]
+    assert s["tool_call_rate"] == 0 and s["tool_code_correct_rate"] == 0
+
+    def wrong_code(messages, tools):
+        if messages[-1]["role"] == "tool":
+            return {"role": "assistant", "content": f"The result is {messages[-1]['content']}."}
+        call = {"id": "c1", "type": "function", "function": {"name": "run_python", "arguments": '{"code": "print(1)"}'}}
+        return {"role": "assistant", "content": "", "tool_calls": [call]}
+
+    r = run_tool_evals(wrong_code, n=3)
+    assert r["summary"]["tool_call_rate"] == 1
+    assert r["tool_cases"][0]["output"] == "1"
+    assert r["summary"]["tool_code_correct_rate"] == 0
+
+
+def test_citation_evals():
+    from neuralgtr.evals import CITATION_CASES, run_citation_evals
+
+    def perfect(prompt):
+        for question, _, n, keyword in CITATION_CASES:
+            if prompt.endswith(question):
+                return f"It is {keyword} [{n}]." if n else "None of the results say; Neptune has 16 known moons."
+        raise AssertionError(prompt)
+
+    s = run_citation_evals(perfect)["summary"]
+    assert s == {"citation_correct_rate": 1.0, "citation_answer_rate": 1.0, "citation_invalid_rate": 0.0}
+    s = run_citation_evals(lambda p: "No idea [7].")["summary"]
+    assert s["citation_invalid_rate"] == 1.0 and s["citation_correct_rate"] == 0.0

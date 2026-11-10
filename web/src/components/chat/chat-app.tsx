@@ -2,20 +2,25 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { EditIcon, LogoMark, SidebarIcon } from "@/components/ui/icons";
+import { EditIcon, FolderIcon, LogoMark, SidebarIcon } from "@/components/ui/icons";
 import { conversationToMarkdown, downloadFile, fileSlug } from "@/lib/chat-export";
 import { useChat } from "@/hooks/use-chat";
 import { useIsClient } from "@/hooks/use-is-client";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useTheme } from "@/hooks/use-theme";
+import { useVoiceMode } from "@/hooks/use-voice-mode";
+import type { Project } from "@/types/chat";
 
 import { Composer } from "./composer";
 import { MessageList } from "./message-list";
 import { ModelPicker } from "./model-picker";
+import { PreviewPanel } from "./preview-panel";
+import { ProjectDialog } from "./project-dialog";
 import { SearchDialog } from "./search-dialog";
 import { SettingsDialog } from "./settings-dialog";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
+import { VoiceMode } from "./voice-mode";
 
 const SIDEBAR_KEY = "neuralgtr.sidebar";
 
@@ -52,7 +57,9 @@ function ChatView() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [projectOpen, setProjectOpen] = useState<Project | "new" | null>(null);
   const isDesktop = useMediaQuery("(min-width: 768px)");
+  const prefersDark = useMediaQuery("(prefers-color-scheme: dark)");
   const sidebarVisible = isDesktop ? desktopOpen : mobileOpen;
 
   const toggleDesktop = useCallback((open: boolean) => {
@@ -103,7 +110,9 @@ function ChatView() {
     return () => window.removeEventListener("keydown", onKey);
   }, [startNew, toggleDesktop, desktopOpen, isDesktop, mobileOpen, stop, isStreaming]);
 
+  const voice = useVoiceMode(chat.send, chat.settings.naturalVoice);
   const online = !chat.serverError;
+  const activeProject = chat.projects.find((p) => p.id === chat.active?.projectId);
   const messages = chat.active?.messages ?? [];
   const isEmpty = messages.length === 0;
   const composer = (
@@ -114,10 +123,15 @@ function ChatView() {
       vision={chat.models.find((m) => m.id === chat.settings.model)?.vision}
       onSend={chat.send}
       onStop={chat.stop}
+      onVoiceMode={() => void voice.start()}
       focusKey={chat.activeId ?? undefined}
       webSearch={{
         on: chat.settings.webSearch,
         toggle: () => chat.setSettings((s) => ({ ...s, webSearch: !s.webSearch })),
+      }}
+      research={{
+        on: chat.settings.research,
+        toggle: () => chat.setSettings((s) => ({ ...s, research: !s.research })),
       }}
       think={{ on: chat.settings.think, toggle: () => chat.setSettings((s) => ({ ...s, think: !s.think })) }}
     />
@@ -134,6 +148,15 @@ function ChatView() {
       >
         <Sidebar
           conversations={chat.conversations}
+          projects={chat.projects}
+          onNewInProject={(id) => {
+            chat.newChat(id);
+            setMobileOpen(false);
+          }}
+          onEditProject={(p) => {
+            setMobileOpen(false);
+            setProjectOpen(p);
+          }}
           activeId={chat.activeId}
           onSelect={(id) => {
             chat.setActiveId(id);
@@ -201,6 +224,17 @@ function ChatView() {
             online={online}
             onChange={(model) => chat.setSettings({ ...chat.settings, model })}
           />
+          {activeProject && (
+            <button
+              type="button"
+              onClick={() => setProjectOpen(activeProject)}
+              title="Project settings"
+              className="flex min-w-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-muted hover:bg-hover hover:text-foreground"
+            >
+              <FolderIcon size={15} />
+              <span className="max-w-40 truncate">{activeProject.name}</span>
+            </button>
+          )}
           <button type="button" onClick={startNew} aria-label="New chat" className={`${iconBtn} ml-auto md:hidden`}>
             <EditIcon size={17} />
           </button>
@@ -234,6 +268,7 @@ function ChatView() {
             onRegenerate={chat.regenerate}
             onContinue={chat.continueReply}
             onEdit={chat.editMessage}
+            onBranch={chat.switchBranch}
           />
         )}
         <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-3 sm:px-6">
@@ -258,7 +293,27 @@ function ChatView() {
           </div>
         )}
       </main>
+      <PreviewPanel dark={theme === "dark" || (theme === "system" && prefersDark)} />
+      {(voice.status !== "off" || voice.error) && (
+        <VoiceMode
+          status={voice.status}
+          error={voice.error}
+          heard={voice.heard}
+          level={voice.level}
+          onInterrupt={voice.interrupt}
+          onEnd={() => {
+            voice.stop();
+            chat.stop();
+          }}
+        />
+      )}
 
+      <ProjectDialog
+        project={projectOpen}
+        onSave={chat.saveProject}
+        onDelete={chat.deleteProject}
+        onClose={() => setProjectOpen(null)}
+      />
       <SettingsDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}

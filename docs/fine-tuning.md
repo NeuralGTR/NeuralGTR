@@ -120,6 +120,14 @@ uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/<model-id>.
 | `bias_mean_length_ratio` | how similar the two answers' lengths are (1 = equal) | close to 1 |
 | `identity_gtr_rate` | identity questions answered as GTR / NeuralGTR | high |
 | `identity_foreign_rate` | answers claiming to be another company's model | 0 |
+| `tool_call_rate` | calculation questions where the model calls `run_python` (suite `tools`) | ~1 |
+| `tool_code_correct_rate` | calls whose code prints the right number (run in an isolated subprocess) | high |
+| `tool_answer_correct_rate` | final answers (after the tool result) with the right number | high |
+| `citation_correct_rate` | answers that cite the source holding an invented fact (suite `citations`) | high |
+| `citation_answer_rate` | answers that state the invented fact | high |
+| `citation_invalid_rate` | answers citing a source number that does not exist | 0 |
+
+`--suite all` (default) runs everything; `behavior`, `tools` or `citations` runs one part.
 
 Compare with the untouched base model, and run standard benchmarks (e.g.
 lm-evaluation-harness) to confirm quality held. Fix problems in the data, never by
