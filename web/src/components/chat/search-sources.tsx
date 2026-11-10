@@ -20,8 +20,16 @@ export function SearchSources({ search }: { search: SearchInfo }) {
   const busy = search.status === "searching" || search.status === "reading";
   const what = search.research ? "Researching" : "Searching";
   const round = search.research && search.round ? ` (round ${search.round})` : "";
-  const label =
-    search.status === "failed"
+  const pages = `${sources.length} linked ${sources.length === 1 ? "page" : "pages"}`;
+  const label = search.links
+    ? search.status === "failed"
+      ? `Couldn't read the links: ${search.error ?? "unknown error"}`
+      : search.status === "reading"
+        ? `Reading ${pages}…`
+        : search.status === "stopped"
+          ? "Reading the links stopped"
+          : `Read ${pages}`
+    : search.status === "failed"
       ? `Web search failed: ${search.error ?? "unknown error"}`
       : search.status === "stopped"
         ? `${what} stopped${sources.length ? ` · ${sources.length} sources found` : ""}`

@@ -157,6 +157,7 @@ NeuralGTR." At 5M it is still unreliable on rephrased questions.
 | Model | Use | License |
 | --- | --- | --- |
 | [Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) | base of `gtr-1-9b-ft-chat` (LoRA fine-tune, see [fine-tuning.md](fine-tuning.md)) | Apache-2.0 (LICENSE file checked 2026-11-09; not gated) |
+| [Qwen/Qwen3-Embedding-0.6B-GGUF](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF) (Q8_0) | document search in the web app (`scripts/serve/embed.sh`), not trained on | Apache-2.0 (model card, checked 2026-11-10; not gated) |
 
 Distributed weights must keep the base's LICENSE and say "fine-tuned from Qwen3.5-9B".
 

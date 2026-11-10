@@ -14,6 +14,8 @@ const NEEDS_WEB =
 /** Small talk and tasks the model does on its own. */
 const NO_WEB =
   /^(hi|hey|hello|yo|thanks|thank you|ok(ay)?|cool|nice|great|lol|good (morning|night|evening)|bye|how are you|who are you|what('?s| is) your name)\b/i;
+/** About the user's own material (the canvas, their document or code), which the web can't answer. */
+const OWN = /\b(canvas|(my|this|the attached) (document|doc|draft|essay|text|code|script|file|notes))\b/i;
 const TASK = /^(write|rewrite|translate|summari[sz]e|fix|debug|refactor|explain this|implement|code|convert|format|proofread|calculate|solve)\b/i;
 
 export function autoDecision(message: string, today: string): Decision {
@@ -23,7 +25,7 @@ export function autoDecision(message: string, today: string): Decision {
   const year = Number(today.slice(0, 4));
   const years = (text.match(/\b(19|20)\d{2}\b/g) ?? []).map(Number);
   if (NEEDS_WEB.test(text) || years.some((y) => y >= year - 1)) return "search";
-  if (TASK.test(text) || /```/.test(text)) return "skip";
+  if (OWN.test(text) || TASK.test(text) || /```/.test(text)) return "skip";
   return "ask";
 }
 

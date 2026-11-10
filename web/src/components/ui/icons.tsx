@@ -218,3 +218,15 @@ export const TerminalIcon = (p: IconProps) => (
     <path d="m7 9 3 3-3 3M13 15h4" />
   </Icon>
 );
+export const CanvasIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M13 4v16M16 9h2M16 13h2" />
+  </Icon>
+);
+export const UndoIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M9 14 4 9l5-5" />
+    <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+  </Icon>
+);

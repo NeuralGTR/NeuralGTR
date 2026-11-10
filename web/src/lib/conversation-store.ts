@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS: ChatSettings = {
   autoSearch: true,
   think: false,
   codeTool: true,
+  readLinks: true,
   memory: true,
   research: false,
   naturalVoice: true,

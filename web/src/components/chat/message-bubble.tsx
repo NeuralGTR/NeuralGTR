@@ -3,7 +3,8 @@
 import { useState, type KeyboardEvent } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
-import { BulbIcon, ChevronDownIcon, EditIcon, ForwardIcon, RefreshIcon, SpeakerIcon, StopIcon, TerminalIcon } from "@/components/ui/icons";
+import { BulbIcon, CanvasIcon, ChevronDownIcon, EditIcon, ForwardIcon, RefreshIcon, SpeakerIcon, StopIcon, TerminalIcon } from "@/components/ui/icons";
+import { canvasTitle, openCanvas } from "@/lib/canvas";
 import { linkCitations } from "@/lib/search/citations";
 import type { ChatMessage } from "@/types/chat";
 
@@ -242,6 +243,17 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
         >
           <BranchSwitch message={message} busy={busy} onBranch={onBranch} />
           {message.content && <CopyButton text={message.content} className={actionBtn} />}
+          {message.content && (
+            <button
+              type="button"
+              onClick={() => openCanvas({ title: canvasTitle(message.content, "markdown"), language: "markdown", content: message.content })}
+              aria-label="Edit in canvas"
+              title="Edit in canvas"
+              className={actionBtn}
+            >
+              <CanvasIcon size={15} />
+            </button>
+          )}
           {speech && message.content && (
             <button
               type="button"

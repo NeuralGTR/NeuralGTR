@@ -154,3 +154,9 @@ context (it fits a 16 GB Mac at Q4_K_M), thinking available per request, native 
 calling, and image input when `mmproj-F16.gguf` (Qwen3.5-9B's vision projector, Apache-2.0,
 from the base model's GGUF repo) is in the same folder. The fine-tune does not change the
 vision tower, so the base model's projector works unchanged.
+
+Loop protection is on by default: DRY sampling (multiplier 0.8, base 1.75, allowed length 2,
+last 4096 tokens) stops the model from repeating sentences or paragraphs, with Qwen3.5's
+recommended top-k 20 / top-p 0.8 / min-p 0. `DRY=0` turns DRY off; `DRY_BASE`,
+`DRY_ALLOWED`, `DRY_LAST_N`, `TOP_K`, `TOP_P` and `MIN_P` override the rest. A request's own
+sampling fields win (the web app's canvas edits send `dry_multiplier: 0`).

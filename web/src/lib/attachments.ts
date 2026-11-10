@@ -124,21 +124,12 @@ export function messageContent(m: Pick<ChatMessage, "content" | "attachments" | 
   return [...images.map((a) => ({ type: "image_url" as const, image_url: { url: a.dataUrl! } })), { type: "text" as const, text }];
 }
 
-/**
- * Chat with documents: when attached documents are too big for the model's context,
- * keeps only the passages that answer `question` (BM25, the same ranking as web
- * search), at most `budget` characters across all documents in the chat.
- */
-export function fitDocuments(history: ChatMessage[], question: string, budget: number): ChatMessage[] {
-  const docs = history.flatMap((m) => m.attachments?.filter((a) => a.kind !== "image") ?? []);
-  const total = docs.reduce((n, a) => n + a.text.length, 0);
-  if (total <= budget) return history;
-  const excerpts = selectExcerpts(
-    docs.map((a) => a.text),
-    question,
-    budget,
-  );
-  const byId = new Map(docs.map((a, i) => [a.id, excerpts[i]]));
+/** The documents (non-image attachments) of a chat, in order. */
+export const documentsOf = (history: ChatMessage[]) => history.flatMap((m) => m.attachments?.filter((a) => a.kind !== "image") ?? []);
+
+/** The history with each document's text replaced by its excerpt (`excerpts[i]` for `documentsOf(history)[i]`). */
+export function withExcerpts(history: ChatMessage[], excerpts: string[]): ChatMessage[] {
+  const byId = new Map(documentsOf(history).map((a, i) => [a.id, excerpts[i]]));
   return history.map((m) =>
     m.attachments?.length
       ? {
@@ -148,6 +139,25 @@ export function fitDocuments(history: ChatMessage[], question: string, budget: n
           ),
         }
       : m,
+  );
+}
+
+/**
+ * Chat with documents: when attached documents are too big for the model's context,
+ * keeps only the passages that answer `question` (BM25, the same ranking as web
+ * search), at most `budget` characters across all documents in the chat.
+ * `lib/retrieval.ts` adds embeddings on top of this when an embedding server runs.
+ */
+export function fitDocuments(history: ChatMessage[], question: string, budget: number): ChatMessage[] {
+  const docs = documentsOf(history);
+  if (docs.reduce((n, a) => n + a.text.length, 0) <= budget) return history;
+  return withExcerpts(
+    history,
+    selectExcerpts(
+      docs.map((a) => a.text),
+      question,
+      budget,
+    ),
   );
 }
 

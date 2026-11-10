@@ -79,6 +79,8 @@ export async function streamChat(
   settings: ChatSettings,
   handlers: StreamHandlers,
   signal: AbortSignal,
+  /** Extra request fields (e.g. sampler settings) for the model server. */
+  extra: Record<string, unknown> = {},
 ): Promise<void> {
   const res = await fetch("/api/chat", {
     method: "POST",
@@ -93,12 +95,14 @@ export async function streamChat(
         (settings.research ? Math.max(settings.maxTokens, RESEARCH_TOKENS) : settings.maxTokens) +
         (settings.think ? THINK_TOKENS : 0),
       stream: true,
+      read_links: settings.readLinks,
       web_search: settings.research ? "research" : settings.webSearch ? "on" : settings.autoSearch ? "auto" : false,
       // Qwen-style reasoning switch (llama.cpp's server; other servers ignore it).
       chat_template_kwargs: { enable_thinking: settings.think },
       ...(settings.codeTool ? { tools: [RUN_PYTHON_TOOL] } : {}),
       // Ask for exact token counts in a final chunk (OpenAI convention; ignored by servers without it).
       stream_options: { include_usage: true },
+      ...extra,
     }),
   });
   if (!res.ok || !res.body) {

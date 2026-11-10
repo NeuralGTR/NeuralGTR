@@ -11,8 +11,9 @@ import {
   type OutgoingMessage,
   type Usage,
 } from "@/lib/api-client";
-import { fitDocuments, messageContent, messageText } from "@/lib/attachments";
+import { messageContent, messageText } from "@/lib/attachments";
 import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/branches";
+import { applyEdit, canvasContext, editPrompt, extractEdit, withVersion } from "@/lib/canvas";
 import { MAX_CODE_ROUNDS, codeToRun, toolArguments, toolCallCode } from "@/lib/code-tool";
 import {
   createId,
@@ -28,7 +29,8 @@ import {
 } from "@/lib/conversation-store";
 import { MAX_MEMORIES, MEMORY_HINT, memoryBlock } from "@/lib/memory";
 import { runPython } from "@/lib/python-runner";
-import type { Attachment, Branches, ChatMessage, ChatSettings, Conversation, Memory, Project, ToolCall } from "@/types/chat";
+import { fitDocumentsHybrid } from "@/lib/retrieval";
+import type { Attachment, Branches, Canvas, ChatMessage, ChatSettings, Conversation, Memory, Project, ToolCall } from "@/types/chat";
 
 /** A stored message as the model server receives it (OpenAI format, tool calls included). */
 function outgoing(m: ChatMessage): OutgoingMessage {
@@ -216,12 +218,14 @@ export function useChat() {
       }));
 
       // Big documents (attachments and project files): keep the passages that answer the
-      // latest question (about 60% of the context).
-      const project = projects.find((p) => p.id === conversations.find((c) => c.id === convId)?.projectId);
+      // latest question (about 60% of the context), by keywords and, with an embedding
+      // server running, by meaning (lib/retrieval.ts).
+      const conv = conversations.find((c) => c.id === convId);
+      const project = projects.find((p) => p.id === conv?.projectId);
       const projectFiles: ChatMessage = { id: "project", role: "user", content: "", attachments: project?.files ?? [] };
       const context = models.find((m) => m.id === settings.model)?.context_length ?? DEFAULT_CONTEXT;
       const question = messageText(history.findLast((m) => m.role === "user" && !m.codeRun) ?? { content: "" });
-      const [files, ...fitted] = fitDocuments(
+      const [files, ...fitted] = await fitDocumentsHybrid(
         [projectFiles, ...history],
         question,
         Math.max(4000, (context - settings.maxTokens) * 4 * 0.6),
@@ -230,8 +234,9 @@ export function useChat() {
         settings.systemPrompt.trim(),
         project?.instructions.trim() ? `Project "${project.name}" instructions:\n${project.instructions.trim()}` : "",
         files.attachments?.length ? `Project files:\n\n${messageText(files)}` : "",
+        conv?.canvas?.open ? canvasContext(conv.canvas) : "",
         // Private chats neither use nor add to memory.
-        settings.memory && !conversations.find((c) => c.id === convId)?.private ? memoryBlock(memories) : "",
+        settings.memory && !conv?.private ? memoryBlock(memories) : "",
       ]
         .filter(Boolean)
         .join("\n\n");
@@ -454,7 +459,80 @@ export function useChat() {
     [active, isStreaming, respond],
   );
 
+  /** Sets (or with `null`, removes) the active chat's canvas. */
+  const setCanvas = useCallback(
+    (fn: (c: Canvas | undefined) => Canvas | undefined) => {
+      if (!active) return;
+      updateConversation(active.id, (c) => ({ ...c, canvas: fn(c.canvas) }));
+    },
+    [active, updateConversation],
+  );
+
+  /**
+   * GTR edits the canvas: all of it (streamed in live) or only `range` (replaced when
+   * done). The previous content stays as a version. Returns an error message, if any.
+   */
+  const editCanvas = useCallback(
+    async (instruction: string, range?: { start: number; end: number }): Promise<string | null> => {
+      const canvas = active?.canvas;
+      if (!active || !canvas || isStreaming || !instruction.trim()) return null;
+      const convId = active.id;
+      const original = canvas.content;
+      const setContent = (content: string) =>
+        updateConversation(convId, (c) => (c.canvas ? { ...c, canvas: { ...c.canvas, content } } : c));
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setIsStreaming(true);
+      let out = "";
+      let error: string | null = null;
+      try {
+        await streamChat(
+          [{ role: "user", content: editPrompt(canvas, instruction.trim(), range) }],
+          {
+            ...settings,
+            webSearch: false,
+            autoSearch: false,
+            research: false,
+            codeTool: false,
+            readLinks: false,
+            think: false,
+            // Room for the whole document plus some growth.
+            maxTokens: Math.min(16_384, Math.max(settings.maxTokens, Math.ceil(((range ? range.end - range.start : original.length) / 4) * 2) + 512)),
+          },
+          {
+            onDelta: (d) => {
+              out += d;
+              if (!range) setContent(extractEdit(out));
+            },
+            onFinish: () => {},
+          },
+          controller.signal,
+          // An edit copies most of the text unchanged: no DRY repeat penalty (llama.cpp), low temperature.
+          { dry_multiplier: 0, temperature: Math.min(settings.temperature, 0.3) },
+        );
+      } catch (e) {
+        if (!controller.signal.aborted) error = e instanceof Error ? e.message : String(e);
+      } finally {
+        setIsStreaming(false);
+        abortRef.current = null;
+      }
+      const edit = extractEdit(out);
+      if (error || controller.signal.aborted || !edit.trim()) {
+        setContent(original);
+        return error ?? (controller.signal.aborted ? null : "GTR returned no edit. Try rephrasing the instruction.");
+      }
+      updateConversation(convId, (c) =>
+        c.canvas ? { ...c, canvas: withVersion({ ...c.canvas, content: original }, range ? applyEdit(original, range, edit) : edit) } : c,
+      );
+      return null;
+    },
+    [active, isStreaming, settings, updateConversation],
+  );
+
   return {
+    canvas: active?.canvas,
+    setCanvas,
+    editCanvas,
     // The history: private chats are never listed (or searched, or exported in a backup).
     conversations: conversations.filter((c) => !c.private).sort((a, b) => b.updatedAt - a.updatedAt),
     isPrivate: !!active?.private,

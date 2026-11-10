@@ -10,6 +10,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
 import { CopyButton } from "@/components/ui/copy-button";
+import { canvasTitle, openCanvas } from "@/lib/canvas";
 import { openPreview, previewLang } from "@/lib/preview";
 
 /** Minimal shape of a hast node (what react-markdown passes as `node`). */
@@ -48,6 +49,14 @@ function CodeBlock({ children, node, ...props }: ComponentProps<"pre"> & { node?
               Preview
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => openCanvas({ title: canvasTitle(text, lang ?? "text"), language: lang ?? "text", content: text })}
+            title="Open in canvas to edit it with GTR"
+            className="rounded-md px-1.5 py-0.5 hover:bg-hover hover:text-foreground"
+          >
+            Canvas
+          </button>
           <CopyButton text={text} showText className="rounded-md px-1.5 py-0.5 hover:bg-hover hover:text-foreground" />
         </span>
       </div>

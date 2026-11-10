@@ -146,6 +146,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/hooks/          use-*.ts React hooks
   src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md);
                       code-tool.ts + python-runner.ts (in-browser Python), memory.ts, wav.ts,
+                      canvas.ts (side editor GTR edits), retrieval.ts (hybrid BM25 + embedding document search),
                       branches.ts (message versions), preview.ts (HTML/SVG/Mermaid), voice.ts + tts.ts
                       (voice mode); lib/server/models.ts routes each model id to its server (NEURALGTR_API_URLS)
   src/types/          shared types
@@ -153,7 +154,7 @@ searxng/              self-hosted SearXNG for web search (docker-compose.yml, se
 .github/workflows/    CI: Python lint/format/tests, web lint/build
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
 scripts/kaggle/       Kaggle staging, pretrain and fine-tune notebook cells (docs/kaggle.md, docs/fine-tuning.md, run log in docs/fine-tune-log.md)
-scripts/serve/       gguf.sh (llama-server for GGUF exports: 32K context, thinking, tools, vision, MTP speculative decoding), whisper.sh (local speech-to-text)
+scripts/serve/       gguf.sh (llama-server for GGUF exports: 32K context, thinking, tools, vision, MTP speculative decoding, DRY loop protection), whisper.sh (local speech-to-text), embed.sh (embedding model for document search)
 scripts/rent/         push / train / pull on a rented GPU machine (docs/rent-gpu.md); finetune-*.sh for the open-weight fine-tune
 tests/                pytest suite (fast, CPU + MPS)
 docs/                 project documentation
@@ -183,6 +184,7 @@ uv run neuralgtr export  --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out
 docker compose -f searxng/docker-compose.yml up -d   # SearXNG on 127.0.0.1:8888 for web search
 scripts/serve/gguf.sh exports/gtr-1-9b-ft-chat-gguf 8090   # serve the fine-tune GGUF (CTX=32768, SPEC=draft-mtp, MMPROJ=none for text only)
 scripts/serve/whisper.sh                        # local Whisper on :8178 for the mic button
+scripts/serve/embed.sh                          # Qwen3-Embedding-0.6B on :8091 for document search (BM25 without it)
 cd web && npm install && npm run dev             # web UI on :3000 (needs `serve` running)
 cd web && npm run lint && npm test && npm run build   # must pass before committing web changes
 ```

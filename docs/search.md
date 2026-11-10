@@ -14,7 +14,7 @@ GTR can search the web before it answers, in two ways:
 | Rule result | Examples |
 | --- | --- |
 | search | "latest", "today", "current", news, prices, weather, scores, "who won", CEO / president / leader of, net worth, a year from last year on, "look it up" |
-| skip | greetings and small talk, "who are you", tasks the model does itself (write, translate, summarize, fix, code), messages with attachments |
+| skip | greetings and small talk, "who are you", tasks the model does itself (write, translate, summarize, fix, code), messages with attachments, questions about the user's own material ("my canvas", "this code", "my document") |
 | ask the model | everything else |
 
 When unsure, one short model call (`planPrompt`) either writes the search
@@ -51,6 +51,17 @@ browser ──> /api/chat {web_search: "auto" | "on"}
   the sources under that line. `[n]` citations in the reply become links.
 - If search fails (SearXNG down, no results), the reply says so above the
   answer and the model answers from its own knowledge.
+
+## Links in a message
+
+A message with http(s) links (up to 3, `lib/search/links.ts`) skips search: the
+route reads those pages with the same fetcher (`readLinks` in `web-search.ts`) and
+grounds the reply in them (`linksMessage`), numbered `[1]`, `[2]`. Each page gets an
+equal share of up to half the model's context (16K characters at most): short pages
+whole, long ones as their opening (what the page is about, for "summarize this") plus
+the passages that best match the message. Progress events carry `links: true`
+("Reading 2 linked pages…"). Deep research still searches. The request field
+`read_links: false` (Settings -> Links) turns this off.
 
 ## Run it
 

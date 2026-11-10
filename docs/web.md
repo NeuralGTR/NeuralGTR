@@ -44,9 +44,14 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   before the typed text. The **folder** button attaches a whole folder (its text,
   code and PDF files, up to 200, skipping `node_modules`, `.git` and build output;
   each file is named by its path). When attachments are bigger than about 60% of
-  the model's context, GTR sends only the excerpts that best match the question
-  (BM25 over chunks, `fitDocuments` in `lib/attachments.ts`), so long PDFs and
-  folders can be chatted with.
+  the model's context, GTR sends only the excerpts that best match the question,
+  so long PDFs and folders can be chatted with. Excerpts are found by **hybrid
+  search** (`lib/retrieval.ts`): BM25 keyword scores fused with embedding
+  similarity by reciprocal rank fusion, so a passage that answers the question in
+  other words is found too. Embeddings come from `scripts/serve/embed.sh`
+  (Qwen3-Embedding-0.6B, Apache-2.0, ~640 MB, on :8091, `NEURALGTR_EMBED_URL`) via
+  `/api/embed`; each passage is embedded once per page load. Without that server it
+  is BM25 alone (`fitDocuments` in `lib/attachments.ts`).
 - **Images:** when the model server reports image input (llama-server with a
   vision projector, `scripts/serve/gguf.sh`), images can be attached too. They
   are scaled to at most 1024 px, sent as OpenAI `image_url` parts, and shown as
@@ -69,6 +74,11 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   button forces a search for every message. The route handler searches
   (SearXNG + our search layer) and grounds the reply in numbered sources, shown
   above the reply with `[n]` citations linked. See [search.md](search.md).
+- **Links:** when a message contains links (up to 3), GTR reads those pages before
+  answering, instead of searching, and cites them as `[1]`, `[2]` ("Read 2 linked
+  pages" above the reply). The pages are fetched by the route handler with the same
+  SSRF-guarded fetcher as search; a page that can't be read (login, bot block, not
+  HTML) is reported as such. Settings -> Links -> **Read linked pages** (on by default).
 - **Deep research:** the **Research** button runs several rounds of search: GTR
   plans queries, reads the top pages, then writes follow-up queries for what the
   first round missed and reads those pages too (up to 12 sources). The reply is a
@@ -86,6 +96,19 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   that renders them in a side panel (full screen on phones), in a sandboxed iframe
   with scripts allowed but no access to the app (no same-origin). Mermaid loads
   from jsDelivr (`lib/preview.ts`).
+- **Canvas:** a document or code file beside the chat that you and GTR edit
+  together (`lib/canvas.ts`, `components/chat/canvas-panel.tsx`). Open it with the
+  canvas button in the header (a blank document), **Canvas** on a code block, or
+  **Edit in canvas** under a reply. Type in it directly, or ask GTR in its edit box:
+  with text selected, GTR rewrites only the selection (shown the text around it as
+  context); otherwise it rewrites the whole canvas, streamed in live. Quick edits:
+  Fix grammar / Shorter / Longer / Simpler for documents, Fix bugs / Add comments /
+  Add logs / Clean up for code. Every GTR edit keeps the previous version (**Undo**,
+  up to 30); Preview renders a document as markdown, **Run** opens HTML/SVG/Mermaid in
+  the preview panel; Copy and Download (with the language's file extension). While the
+  canvas is open, its content is in GTR's system prompt, so chat questions can refer to
+  it. Edits run with the DRY repeat penalty off and a low temperature, since an edit
+  copies most of the text. The canvas is saved with the chat (not for private chats).
 - **Voice mode:** the waveform button (shown when the message box is empty)
   starts a hands-free conversation: GTR listens, notices when you stop talking
   (loudness endpointer, about 1.2 s of silence, `lib/voice.ts`), transcribes with

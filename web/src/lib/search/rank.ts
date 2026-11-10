@@ -65,7 +65,12 @@ export function rankPassages(docs: string[], query: string, size = 500): Passage
  * that has any match, and returns them per document in reading order.
  */
 export function selectExcerpts(docs: string[], query: string, budget: number, size = 500): string[] {
-  const ranked = rankPassages(docs, query, size).sort((a, b) => b.score - a.score);
+  return pickExcerpts(docs.length, rankPassages(docs, query, size), budget);
+}
+
+/** `selectExcerpts` for passages already scored (e.g. by `fuseRanks`); only scores > 0 count as matches. */
+export function pickExcerpts(docCount: number, passages: Passage[], budget: number): string[] {
+  const ranked = [...passages].sort((a, b) => b.score - a.score);
   const chosen: Passage[] = [];
   let used = 0;
   const take = (p: Passage) => {
@@ -81,11 +86,31 @@ export function selectExcerpts(docs: string[], query: string, budget: number, si
     take(p);
   }
   for (const p of ranked) if (p.score > 0) take(p);
-  return docs.map((_, d) =>
+  return Array.from({ length: docCount }, (_, d) =>
     chosen
       .filter((p) => p.doc === d)
       .sort((a, b) => a.index - b.index)
       .map((p) => p.text)
       .join(" … "),
   );
+}
+
+/**
+ * Hybrid search: reciprocal rank fusion (k = 60) of the BM25 scores already on `passages`
+ * and `dense` similarity scores (one per passage). A passage high in either list ranks high.
+ */
+export function fuseRanks(passages: Passage[], dense: number[], k = 60): Passage[] {
+  const rankOf = (scores: number[]) => {
+    const order = scores.map((_, i) => i).sort((a, b) => scores[b] - scores[a]);
+    const rank = new Array<number>(scores.length);
+    order.forEach((i, r) => (rank[i] = r));
+    return rank;
+  };
+  const bm25 = rankOf(passages.map((p) => p.score));
+  const vec = rankOf(dense);
+  return passages.map((p, i) => ({
+    ...p,
+    // A passage with no keyword match only gets the dense half.
+    score: (p.score > 0 ? 1 / (k + bm25[i] + 1) : 0) + 1 / (k + vec[i] + 1),
+  }));
 }

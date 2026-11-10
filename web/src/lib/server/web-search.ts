@@ -4,7 +4,8 @@ import { lookup } from "node:dns/promises";
 
 import { htmlToText } from "@/lib/search/html";
 import { autoDecision, parsePlan, planPrompt } from "@/lib/search/decide";
-import { followUpPrompt, groundedMessage, parseQueries, queryPrompt, researchMessage } from "@/lib/search/prompt";
+import { pageExcerpt } from "@/lib/search/links";
+import { followUpPrompt, groundedMessage, linksMessage, parseQueries, queryPrompt, researchMessage } from "@/lib/search/prompt";
 import { selectExcerpts } from "@/lib/search/rank";
 import { checkUrl, isPublicIp } from "@/lib/search/url-guard";
 import type { SearchInfo, SearchSource } from "@/types/chat";
@@ -72,8 +73,8 @@ async function searx(query: string, signal: AbortSignal): Promise<SearxResult[]>
   return ((await res.json()) as { results?: SearxResult[] }).results ?? [];
 }
 
-/** Fetches a public web page as text, re-checking every redirect hop against the SSRF guard. */
-async function fetchPage(raw: string, signal: AbortSignal): Promise<string | null> {
+/** Fetches a public web page as text (and its title), re-checking every redirect hop against the SSRF guard. */
+async function fetchPage(raw: string, signal: AbortSignal): Promise<{ title: string; text: string } | null> {
   let target = raw;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const url = checkUrl(target);
@@ -108,7 +109,7 @@ async function fetchPage(raw: string, signal: AbortSignal): Promise<string | nul
     }
     await reader.cancel().catch(() => {});
     const body = new TextDecoder().decode(Buffer.concat(chunks));
-    return type.includes("text/plain") ? body : htmlToText(body).text;
+    return type.includes("text/plain") ? { title: "", text: body } : htmlToText(body);
   }
   return null;
 }
@@ -152,7 +153,7 @@ const toSources = (hits: SearxResult[], from = 1): SearchSource[] =>
 async function readPages(sources: SearchSource[], signal: AbortSignal): Promise<string[]> {
   const pages = await Promise.all(sources.map((s) => fetchPage(s.url, signal).catch(() => null)));
   if (signal.aborted) throw new Error("aborted");
-  return pages.map((p, i) => p || sources[i].snippet);
+  return pages.map((p, i) => p?.text || sources[i].snippet);
 }
 
 /**
@@ -221,4 +222,28 @@ export async function deepResearch(
   if (!sources.length) return { info, content: question };
   const excerpts = selectExcerpts(docs, `${question} ${queries.join(" ")}`, chars);
   return { info, content: researchMessage(question, sources, excerpts, today) };
+}
+
+/**
+ * Reads the pages the user linked (the SSRF-guarded fetcher, as for search results) and
+ * grounds the message in them: up to `chars` characters, split evenly between the pages.
+ */
+export async function readLinks(
+  question: string,
+  urls: string[],
+  chars: number,
+  signal: AbortSignal,
+  onProgress: (info: SearchInfo) => void,
+): Promise<SearchResult> {
+  const today = new Date().toISOString().slice(0, 10);
+  const pending: SearchSource[] = urls.map((url, i) => ({ n: i + 1, title: url, url, snippet: "" }));
+  onProgress({ status: "reading", links: true, sources: pending });
+  const pages = await Promise.all(urls.map((u) => fetchPage(u, signal).catch(() => null)));
+  if (signal.aborted) throw new Error("aborted");
+  const sources = pending.map((s, i) => ({ ...s, title: pages[i]?.title || s.url, snippet: pages[i]?.text.slice(0, 200) ?? "" }));
+  const per = Math.floor(chars / urls.length);
+  const excerpts = pages.map((p) =>
+    p?.text.trim() ? pageExcerpt(p.text, per, (rest, budget) => selectExcerpts([rest], question, budget)[0]) : "",
+  );
+  return { info: { status: "done", links: true, sources }, content: linksMessage(question, sources, excerpts, today) };
 }

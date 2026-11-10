@@ -324,3 +324,31 @@ SVG icons keep the bundle small.
 - **Named runs (`RUN`, `run.json`).** Resuming blindly from the previous notebook output
   would have continued the finished v3 run on new data; a run name makes a new run start
   fresh and a timed-out run resume.
+
+## Links, loop protection, canvas, hybrid document search (2026-11-10)
+
+- **Reading links in the route, not as a model tool.** ChatGPT and Claude read a page the
+  user pastes. Our fine-tune is trained on `run_python` only, so a `fetch_url` tool would
+  be called unreliably; detecting links and reading them before the model runs works with
+  every model, reuses the SSRF-guarded fetcher, and grounds the answer in the citation
+  format the SFT data teaches. A pasted link means "this source", so it replaces search.
+- **DRY instead of repetition penalties.** Classic repeat/presence penalties punish
+  reusing any token, which hurts normal prose and code; DRY (llama.cpp, `gguf.sh`)
+  penalizes only extending a sequence that already occurred, growing with its length, so
+  it stops loops without touching word choice. Defaults are the DRY author's (0.8 / 1.75 /
+  2) over the last 4096 tokens (this llama-server build rejects -1, the whole context),
+  plus Qwen3.5's recommended top-k 20 / top-p 0.8 / min-p 0. Trade-off: DRY also counts
+  the prompt, so it discourages copying long passages verbatim; canvas edits (which must
+  copy) send `dry_multiplier: 0`.
+- **Canvas edits as full rewrites (or a selection), not diffs.** Products with a canvas
+  have the model emit targeted edits with tool calls; a 9B model untrained on such a
+  format gets them wrong. Rewriting the whole document (or only the selected text, shown
+  with its surroundings as context) is what the model does reliably, and every edit keeps
+  a version for Undo. A plain textarea instead of a code-editor library keeps the bundle
+  small; CodeMirror can replace it if syntax highlighting while editing is wanted.
+- **Hybrid retrieval with a small local embedding model.** The standard RAG setup is
+  dense embeddings plus BM25, fused with reciprocal rank fusion (k = 60): embeddings find
+  paraphrases, BM25 finds exact names and numbers. Qwen3-Embedding-0.6B (Apache-2.0) is
+  among the strongest small multilingual embedding models and runs in llama-server like
+  our other models; the web app falls back to BM25 when it is not running, so nothing
+  depends on it. Embeddings stay on the machine.

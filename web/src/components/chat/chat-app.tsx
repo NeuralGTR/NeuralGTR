@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { EditIcon, FolderIcon, IncognitoIcon, LogoMark, SidebarIcon } from "@/components/ui/icons";
+import { CanvasIcon, EditIcon, FolderIcon, IncognitoIcon, LogoMark, SidebarIcon } from "@/components/ui/icons";
+import { canvasTitle, takeCanvasRequest, useCanvasRequest, withVersion } from "@/lib/canvas";
 import { conversationToMarkdown, downloadFile, fileSlug } from "@/lib/chat-export";
+import { closePreview, usePreview } from "@/lib/preview";
 import { useChat } from "@/hooks/use-chat";
 import { useIsClient } from "@/hooks/use-is-client";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -11,6 +13,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { useVoiceMode } from "@/hooks/use-voice-mode";
 import type { Project } from "@/types/chat";
 
+import { CanvasPanel } from "./canvas-panel";
 import { Composer } from "./composer";
 import { MessageList } from "./message-list";
 import { ModelPicker } from "./model-picker";
@@ -116,6 +119,24 @@ function ChatView() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [startNew, togglePrivate, toggleDesktop, desktopOpen, isDesktop, mobileOpen, stop, isStreaming]);
+
+  // "Open in canvas" from a code block or reply: the canvas takes the new content and
+  // keeps what it had as a version (Undo brings it back).
+  const canvasRequest = useCanvasRequest();
+  const { setCanvas } = chat;
+  useEffect(() => {
+    const r = canvasRequest && takeCanvasRequest();
+    if (!r) return;
+    closePreview();
+    setCanvas((c) =>
+      c ? { ...withVersion(c, r.content), title: r.title, language: r.language, open: true } : { ...r, versions: [], open: true },
+    );
+  }, [canvasRequest, setCanvas]);
+  const preview = usePreview();
+  const toggleCanvas = () => {
+    closePreview();
+    setCanvas((c) => (c ? { ...c, open: !c.open || !!preview } : { title: "Untitled", language: "markdown", content: "", versions: [], open: true }));
+  };
 
   const voice = useVoiceMode(chat.send, chat.settings.naturalVoice);
   const online = !chat.serverError;
@@ -244,11 +265,21 @@ function ChatView() {
           )}
           <button
             type="button"
+            onClick={toggleCanvas}
+            aria-pressed={!!chat.canvas?.open && !preview}
+            aria-label={chat.canvas ? (chat.canvas.open ? "Close canvas" : "Open canvas") : "New canvas"}
+            title={chat.canvas ? `Canvas: ${chat.canvas.title || canvasTitle(chat.canvas.content, chat.canvas.language)}` : "New canvas: a document GTR edits with you"}
+            className={`ml-auto ${iconBtn} ${chat.canvas?.open && !preview ? "bg-hover text-foreground" : ""}`}
+          >
+            <CanvasIcon size={18} />
+          </button>
+          <button
+            type="button"
             onClick={togglePrivate}
             aria-pressed={isPrivate}
             aria-label={isPrivate ? "Turn off private chat" : "Private chat"}
             title={isPrivate ? "Leave private chat (⌘⇧P)" : "Private chat: not saved, no memory (⌘⇧P)"}
-            className={`ml-auto flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm transition-colors ${
+            className={`flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm transition-colors ${
               isPrivate ? "bg-foreground text-background hover:opacity-90" : "text-muted hover:bg-hover hover:text-foreground"
             }`}
           >
@@ -328,6 +359,9 @@ function ChatView() {
           </div>
         )}
       </main>
+      {chat.canvas?.open && !preview && (
+        <CanvasPanel canvas={chat.canvas} busy={chat.isStreaming} onChange={setCanvas} onEdit={chat.editCanvas} onStop={chat.stop} />
+      )}
       <PreviewPanel dark={theme === "dark" || (theme === "system" && prefersDark)} />
       {(voice.status !== "off" || voice.error) && (
         <VoiceMode

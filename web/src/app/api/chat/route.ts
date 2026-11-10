@@ -1,6 +1,7 @@
 import { MODEL_API_URLS } from "@/lib/server/config";
 import { chatCompletions, modelContext } from "@/lib/server/models";
-import { deepResearch, planSearch, webSearch, type SearchMode } from "@/lib/server/web-search";
+import { extractLinks } from "@/lib/search/links";
+import { deepResearch, planSearch, readLinks, webSearch, type SearchMode } from "@/lib/server/web-search";
 
 type Part = { type: string; text?: string; [key: string]: unknown };
 type Content = string | Part[];
@@ -14,6 +15,8 @@ interface ChatBody {
    * runs deep research (several search rounds, a long cited report).
    */
   web_search?: SearchMode | boolean;
+  /** NeuralGTR extension: read the pages linked in the last user message first (default true). */
+  read_links?: boolean;
   [key: string]: unknown;
 }
 
@@ -32,15 +35,18 @@ const callModel = (body: Omit<ChatBody, "web_search">, signal: AbortSignal) => c
  * Proxies chat requests to the model server's OpenAI-compatible endpoint and
  * streams the server-sent events straight back to the browser. With `web_search`,
  * the search layer runs first and its progress is sent as extra SSE events
- * (`data: {"neuralgtr": {"search": ...}}`) ahead of the model's stream.
+ * (`data: {"neuralgtr": {"search": ...}}`) ahead of the model's stream. Links in the
+ * message are read the same way (`links: true` in the progress events).
  */
 export async function POST(request: Request) {
-  const { web_search, ...body } = (await request.json()) as ChatBody;
+  const { web_search, read_links, ...body } = (await request.json()) as ChatBody;
   const last = body.messages.at(-1);
   const mode: SearchMode | null =
     web_search === true || web_search === "on" ? "on" : web_search === "auto" || web_search === "research" ? web_search : null;
+  // Links the user pasted are read instead of searching (they named the source); deep research still searches.
+  const links = last?.role === "user" && read_links !== false && mode !== "research" ? extractLinks(textOf(last.content)) : [];
 
-  if (!mode || last?.role !== "user") {
+  if ((!mode && !links.length) || last?.role !== "user") {
     let upstream: Response;
     try {
       upstream = await callModel(body, request.signal);
@@ -73,14 +79,18 @@ export async function POST(request: Request) {
           .join("\n");
         try {
           const progress = (info: unknown) => send({ neuralgtr: { search: info } });
-          if (mode !== "auto") progress({ status: "searching", research: mode === "research" });
           const question = textOf(last.content);
+          if (mode !== "auto" && !links.length) progress({ status: "searching", research: mode === "research" });
           let result = null;
-          if (mode === "research") {
+          if (links.length) {
+            // Pages get about half the context (16K characters at most).
+            const ctx = (await modelContext(body.model)) ?? 8192;
+            result = await readLinks(question, links, Math.min(16_000, ctx * 2), signal, progress);
+          } else if (mode === "research") {
             // Excerpts get about half the context (16K characters at most).
             const ctx = (await modelContext(body.model)) ?? 8192;
             result = await deepResearch(question, context, body.model, Math.min(16_000, ctx * 2), signal, progress);
-          } else {
+          } else if (mode) {
             const queries = await planSearch(mode, question, context, body.model, signal);
             if (queries) result = await webSearch(question, queries, signal, progress);
           }
@@ -90,8 +100,8 @@ export async function POST(request: Request) {
           }
         } catch (e) {
           if (signal.aborted) return controller.close();
-          // Search failed: say so, then answer without it.
-          send({ neuralgtr: { search: { status: "failed", error: e instanceof Error ? e.message : String(e) } } });
+          // Search (or reading the links) failed: say so, then answer without it.
+          send({ neuralgtr: { search: { status: "failed", ...(links.length ? { links: true } : {}), error: e instanceof Error ? e.message : String(e) } } });
         }
         let upstream: Response;
         try {

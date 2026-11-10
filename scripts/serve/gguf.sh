@@ -19,6 +19,14 @@
 #                   or the first *.gguf in exports/draft/ (Qwen3.5-0.8B). DRAFT_MAX
 #                   default 8. About as fast as MTP here.
 #     none          off.
+# - Loops: DRY ("don't repeat yourself") sampling penalizes a token that would extend a
+#   sequence already in the context, more the longer the repeat, so the model can't fall
+#   into repeating a sentence or paragraph. Unlike repeat/presence penalties it leaves
+#   single words alone. Defaults are the DRY author's recommended values (multiplier 0.8,
+#   base 1.75, allowed length 2) over the last 4096 tokens (DRY_LAST_N); DRY=0 turns it off. The default
+#   sequence breakers (newline, colon, quote, asterisk) end a match, so repeated code
+#   lines and JSON keys are not penalized. Plus Qwen3.5's recommended top-k 20, top-p 0.8
+#   and min-p 0 for non-thinking chat (a request's own values win).
 set -euo pipefail
 DIR="${1:-exports/gtr-1-9b-ft-chat-gguf}"
 PORT="${2:-8090}"
@@ -26,7 +34,9 @@ CTX="${CTX:-32768}"
 MODEL=$(ls "$DIR"/*.gguf | grep -v mmproj | head -1)
 ID=$(basename "$MODEL" .gguf | sed -E 's/-(Q[0-9]_K(_[A-Z])?|F16|BF16|Q8_0)$//')
 ARGS=(-m "$MODEL" --port "$PORT" --alias "$ID" -c "$CTX" -ngl 99 --jinja
-  --chat-template-kwargs '{"enable_thinking": false}' --reasoning-format deepseek)
+  --chat-template-kwargs '{"enable_thinking": false}' --reasoning-format deepseek
+  --dry-multiplier "${DRY:-0.8}" --dry-base "${DRY_BASE:-1.75}" --dry-allowed-length "${DRY_ALLOWED:-2}"
+  --dry-penalty-last-n "${DRY_LAST_N:-4096}" --top-k "${TOP_K:-20}" --top-p "${TOP_P:-0.8}" --min-p "${MIN_P:-0}")
 MMPROJ="${MMPROJ:-$(ls "$DIR"/*mmproj*.gguf 2>/dev/null | head -1 || true)}"
 if [[ "$MMPROJ" == none ]]; then MMPROJ=""; fi
 if [[ -n "$MMPROJ" ]]; then ARGS+=(--mmproj "$MMPROJ"); else echo "no mmproj in $DIR: text only" >&2; fi

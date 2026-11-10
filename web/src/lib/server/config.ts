@@ -25,3 +25,6 @@ export const SEARCH_PAGES = Number(process.env.NEURALGTR_SEARCH_PAGES) || 5;
 
 /** Local whisper.cpp server for voice input (`scripts/serve/whisper.sh`); the browser's recognizer is the fallback. */
 export const WHISPER_URL = (process.env.NEURALGTR_WHISPER_URL ?? "http://127.0.0.1:8178").replace(/\/$/, "");
+
+/** Embedding server for document search (`scripts/serve/embed.sh`); keyword search is the fallback. */
+export const EMBED_URL = (process.env.NEURALGTR_EMBED_URL ?? "http://127.0.0.1:8091").replace(/\/$/, "");

@@ -23,6 +23,8 @@ describe("auto search decision", () => {
       "Thanks!",
       "Who are you?",
       "Write a poem about the sea",
+      "What is the title of my canvas, and which language is its last sentence in?",
+      "Is this code correct?",
       "Translate this to French: good morning",
       'Summarize <attachment name="a.txt">text</attachment>',
     ]) {

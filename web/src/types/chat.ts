@@ -62,6 +62,8 @@ export interface SearchInfo {
   /** Deep research (several search rounds); `round` is the current one. */
   research?: boolean;
   round?: number;
+  /** The pages the user linked in the message were read (no search). */
+  links?: boolean;
   queries?: string[];
   sources?: SearchSource[];
   error?: string;
@@ -95,12 +97,26 @@ export interface Branches {
   index: number;
 }
 
+/** A document or code file beside the chat that the user and GTR edit in place (lib/canvas.ts). */
+export interface Canvas {
+  title: string;
+  /** "markdown" for documents, else the code's language (python, html, ...). */
+  language: string;
+  content: string;
+  /** Earlier contents, oldest first (Undo goes back one). */
+  versions: string[];
+  /** Shown beside the chat; GTR sees the canvas only while it is open. */
+  open: boolean;
+}
+
 export interface Conversation {
   id: string;
   title: string;
   messages: ChatMessage[];
   updatedAt: number;
   pinned?: boolean;
+  /** The chat's canvas, if one was opened. */
+  canvas?: Canvas;
   /** Set once GTR or the user has named the chat; until then GTR tries after each of the first replies. */
   named?: boolean;
   /** The project this chat belongs to (its instructions and files apply). */
@@ -136,6 +152,8 @@ export interface ChatSettings {
   think: boolean;
   /** Let GTR run Python in the browser (Pyodide) for exact math and data work. */
   codeTool: boolean;
+  /** Read the pages of links pasted into a message before answering. */
+  readLinks: boolean;
   /** Remember facts about the user across chats. */
   memory: boolean;
   /** Deep research: several rounds of searching and a long, cited report (the composer's Research button). */

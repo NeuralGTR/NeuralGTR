@@ -151,6 +151,18 @@ function SettingsBody(props: SettingsDialogProps) {
         </label>
       </Row>
 
+      <Row title="Links" hint="When a message has links, GTR reads those pages first (up to 3) and cites them. Pages are fetched by this app's server.">
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={settings.readLinks}
+            onChange={(e) => set("readLinks", e.target.checked)}
+            className="h-4 w-4 accent-[var(--foreground)]"
+          />
+          Read linked pages
+        </label>
+      </Row>
+
       <Row title="Code" hint="GTR writes Python and runs it in this browser (Pyodide, sandboxed) for exact math and data work, then answers with the result.">
         <label className="flex items-center gap-2 text-sm">
           <input

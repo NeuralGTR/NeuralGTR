@@ -88,3 +88,20 @@ export function groundedMessage(question: string, sources: SearchSource[], excer
     `Question: ${question}`,
   ].join("\n");
 }
+
+/** The user's message with the pages they linked, numbered for citations. */
+export function linksMessage(question: string, sources: SearchSource[], excerpts: string[], today: string): string {
+  const blocks = sources.map(
+    (s, i) => `[${s.n}] ${s.title}\nURL: ${s.url}\n${excerpts[i] || "(This page could not be read: it may need a login, block bots, or not be a web page.)"}`,
+  );
+  return [
+    `Pages linked in the message below (fetched ${today}):`,
+    "",
+    blocks.join("\n\n"),
+    "",
+    "Answer the message below using these pages. If a page could not be read, say so instead of guessing what it says.",
+    "Cite the pages you use inline as [1], [2] after the sentence they support. Do not list them again at the end.",
+    "",
+    `Message: ${question}`,
+  ].join("\n");
+}
