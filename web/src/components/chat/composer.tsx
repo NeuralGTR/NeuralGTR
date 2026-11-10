@@ -148,7 +148,7 @@ export function Composer({
       }}
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
-      className="w-full"
+      className="@container w-full"
     >
       <div
         className={`rounded-[26px] border bg-background shadow-[var(--shadow)] transition-colors focus-within:border-muted/50 ${
@@ -220,7 +220,7 @@ export function Composer({
               }`}
             >
               <GlobeIcon size={18} />
-              <span className={webSearch.on ? "" : "max-sm:hidden"}>Search</span>
+              <span className={webSearch.on ? "" : "@max-lg:hidden"}>Search</span>
             </button>
           )}
           {research && (
@@ -235,7 +235,7 @@ export function Composer({
               }`}
             >
               <SearchIcon size={17} />
-              <span className={research.on ? "" : "max-sm:hidden"}>Research</span>
+              <span className={research.on ? "" : "@max-lg:hidden"}>Research</span>
             </button>
           )}
           {think && (
@@ -250,7 +250,7 @@ export function Composer({
               }`}
             >
               <BulbIcon size={18} />
-              <span className={think.on ? "" : "max-sm:hidden"}>Think</span>
+              <span className={think.on ? "" : "@max-lg:hidden"}>Think</span>
             </button>
           )}
           </div>

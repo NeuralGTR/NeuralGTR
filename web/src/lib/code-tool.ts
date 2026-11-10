@@ -34,6 +34,21 @@ export function toolCallCode(args: string): string | null {
   }
 }
 
+/**
+ * Tool-call arguments safe to send back to the server. A model can stop mid-call (a
+ * runaway loop cut off at max tokens), leaving arguments that are not JSON; servers
+ * such as llama-server then reject every later request in that chat. Broken
+ * arguments are re-encoded as valid JSON.
+ */
+export function toolArguments(name: string, args: string): string {
+  try {
+    JSON.parse(args);
+    return args;
+  } catch {
+    return name === "run_python" ? JSON.stringify({ code: toolCallCode(args) ?? "" }) : "{}";
+  }
+}
+
 const BLOCK = /```(?:python|py)[^\n]*\n([\s\S]*?)```/g;
 
 /**

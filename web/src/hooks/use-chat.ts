@@ -13,7 +13,7 @@ import {
 } from "@/lib/api-client";
 import { fitDocuments, messageContent, messageText } from "@/lib/attachments";
 import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/branches";
-import { MAX_CODE_ROUNDS, codeToRun, toolCallCode } from "@/lib/code-tool";
+import { MAX_CODE_ROUNDS, codeToRun, toolArguments, toolCallCode } from "@/lib/code-tool";
 import {
   createId,
   loadConversations,
@@ -37,7 +37,7 @@ function outgoing(m: ChatMessage): OutgoingMessage {
     return {
       role: "assistant",
       content: m.content || null,
-      tool_calls: m.toolCalls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.arguments } })),
+      tool_calls: m.toolCalls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: toolArguments(c.name, c.arguments) } })),
     };
   return { role: m.role, content: messageContent(m) };
 }
@@ -267,7 +267,9 @@ export function useChat() {
           );
         } else {
           const message = e instanceof Error ? e.message : String(e);
-          setServerError(message);
+          // The error shows in the reply. Whether the server is offline is decided by
+          // asking it again: a failed request (e.g. a 500 for a bad prompt) is not an outage.
+          void refreshModels();
           patch((m) => ({ ...m, content: m.content || `⚠️ ${message}` }));
         }
       } finally {
@@ -278,7 +280,7 @@ export function useChat() {
       const final: ChatMessage = { ...target, content: reply, ...(toolCalls.length ? { toolCalls } : {}) };
       return { reply, history: [...base, final], aborted: controller.signal.aborted, toolCalls };
     },
-    [settings, memories, models, projects, conversations, updateConversation],
+    [settings, memories, models, projects, conversations, updateConversation, refreshModels],
   );
 
   /**
