@@ -9,6 +9,7 @@
 
 # %% Settings
 import glob
+import json
 import os
 import subprocess
 import time
@@ -100,7 +101,17 @@ if MAX_TRAIN is not None:
     ds["train"] = concatenate_datasets([ds["train"], rest]).shuffle(seed=1337)
     print(f"training on {len(ds['train']):,} conversations ({len(keep):,} identity)")
 ds["val"] = ds["val"].select(range(min(MAX_VAL, len(ds["val"]))))
-ds = ds.map(lambda r: {"text": tokenizer.apply_chat_template(r["messages"], tokenize=False)}, num_proc=2)
+
+
+def _render(r):
+    # Tool-use rows (data v3+): render with the base model's own tool-call syntax.
+    if r.get("tool_messages"):
+        msgs, tools = json.loads(r["tool_messages"]), json.loads(r["tools"])
+        return {"text": tokenizer.apply_chat_template(msgs, tools=tools, tokenize=False)}
+    return {"text": tokenizer.apply_chat_template(r["messages"], tokenize=False)}
+
+
+ds = ds.map(_render, num_proc=2)
 
 # %% Train with a time limit; resume from the previous session's checkpoints
 from transformers import TrainerCallback  # noqa: E402

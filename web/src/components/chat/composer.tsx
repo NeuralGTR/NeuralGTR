@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
 
-import { ArrowUpIcon, GlobeIcon, MicIcon, PlusIcon, StopIcon } from "@/components/ui/icons";
+import { ArrowUpIcon, BulbIcon, FolderIcon, GlobeIcon, MicIcon, PlusIcon, StopIcon } from "@/components/ui/icons";
 import { useDictation } from "@/hooks/use-dictation";
-import { estimateTokens, messageText, readAttachment } from "@/lib/attachments";
+import { useRecorder } from "@/hooks/use-recorder";
+import { MAX_FOLDER_FILES, estimateTokens, folderFiles, messageText, readAttachment } from "@/lib/attachments";
 import type { Attachment } from "@/types/chat";
 
 import { AttachmentChip } from "./attachment-chip";
@@ -22,6 +23,10 @@ interface ComposerProps {
   focusKey?: string;
   /** Web search toggle; omitted hides the button. */
   webSearch?: { on: boolean; toggle: () => void };
+  /** Think (reasoning) toggle; omitted hides the button. */
+  think?: { on: boolean; toggle: () => void };
+  /** The model can read images. */
+  vision?: boolean;
 }
 
 export function Composer({
@@ -34,6 +39,8 @@ export function Composer({
   autoFocus = false,
   focusKey,
   webSearch,
+  think,
+  vision = false,
 }: ComposerProps) {
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -41,6 +48,7 @@ export function Composer({
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   // Voice typing appends to whatever was in the box when the mic was turned on.
   const dictationBase = useRef("");
@@ -49,7 +57,11 @@ export function Composer({
     const spoken = (finalText + interim).trim();
     setText(base && spoken ? `${base} ${spoken}` : base + spoken);
   });
+  // Local Whisper (nothing leaves this machine) when its server runs; else the browser's recognizer.
+  const recorder = useRecorder((spoken) => setText((t) => (t.trim() ? `${t.trimEnd()} ${spoken}` : spoken)));
+  const micOn = recorder.available ? recorder.recording : dictation.listening;
   const toggleMic = () => {
+    if (recorder.available) return recorder.recording ? recorder.stop() : void recorder.start();
     if (dictation.listening) return dictation.stop();
     dictationBase.current = text.trimEnd();
     dictation.start();
@@ -60,7 +72,7 @@ export function Composer({
     if (window.matchMedia("(pointer: fine)").matches) textRef.current?.focus();
   }, [focusKey]);
 
-  const canSend = !disabled && !isStreaming && reading === 0 && (!!text.trim() || attachments.length > 0);
+  const canSend = !disabled && !isStreaming && reading === 0 && !recorder.transcribing && (!!text.trim() || attachments.length > 0);
   const tokens = estimateTokens(messageText({ content: text, attachments }));
   const tooLong = !!contextLength && attachments.length > 0 && tokens > contextLength;
 
@@ -69,7 +81,7 @@ export function Composer({
     for (const file of files) {
       setReading((n) => n + 1);
       try {
-        const a = await readAttachment(file);
+        const a = await readAttachment(file, { images: vision });
         setAttachments((list) => [...list, a]);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
@@ -79,11 +91,20 @@ export function Composer({
     }
   };
 
+  /** A picked folder: reads its text, code and PDF files (skipping dependency and build folders). */
+  const addFolder = async (all: File[]) => {
+    const files = folderFiles(all);
+    if (!files.length) return setError("No text, code or PDF files in that folder.");
+    await addFiles(files);
+    if (files.length === MAX_FOLDER_FILES) setError(`Read the first ${MAX_FOLDER_FILES} files of the folder.`);
+  };
+
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
     if (!canSend) return;
     // Drop any words still in flight, so they can't land in the cleared box.
     if (dictation.listening) dictation.cancel();
+    if (recorder.recording) recorder.cancel();
     onSend(text, attachments);
     setText("");
     setAttachments([]);
@@ -153,7 +174,9 @@ export function Composer({
           onPaste={onPaste}
           rows={1}
           autoFocus={autoFocus}
-          placeholder={dragging ? "Drop files to attach" : dictation.listening ? "Listening…" : placeholder}
+          placeholder={
+            dragging ? "Drop files to attach" : micOn ? "Listening…" : recorder.transcribing ? "Transcribing…" : placeholder
+          }
           aria-label="Message"
           className="field-sizing-content block max-h-60 min-h-14 w-full resize-none bg-transparent px-5 pt-4 pb-1 text-[16px] leading-6 outline-none placeholder:text-muted"
         />
@@ -164,10 +187,20 @@ export function Composer({
             onClick={() => fileInput.current?.click()}
             disabled={disabled}
             aria-label="Attach files"
-            title="Attach text, code or PDF files"
+            title={vision ? "Attach images, text, code or PDF files" : "Attach text, code or PDF files"}
             className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
           >
             <PlusIcon size={20} />
+          </button>
+          <button
+            type="button"
+            onClick={() => folderInput.current?.click()}
+            disabled={disabled}
+            aria-label="Attach a folder"
+            title="Attach a folder (its text, code and PDF files)"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40 max-sm:hidden"
+          >
+            <FolderIcon size={18} />
           </button>
           {webSearch && (
             <button
@@ -184,29 +217,57 @@ export function Composer({
               <span className={webSearch.on ? "" : "max-sm:hidden"}>Search</span>
             </button>
           )}
+          {think && (
+            <button
+              type="button"
+              onClick={think.toggle}
+              aria-pressed={think.on}
+              aria-label="Think before answering"
+              title={think.on ? "Thinking before answering (slower, better for hard questions)" : "Think before answering"}
+              className={`flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm transition-colors ${
+                think.on ? "border border-border bg-hover text-foreground" : "text-muted hover:bg-hover hover:text-foreground"
+              }`}
+            >
+              <BulbIcon size={18} />
+              <span className={think.on ? "" : "max-sm:hidden"}>Think</span>
+            </button>
+          )}
           </div>
           <input
             ref={fileInput}
             type="file"
             multiple
             hidden
-            accept=".pdf,.txt,.md,.csv,.json,.jsonl,.yaml,.yml,.xml,.html,.py,.js,.ts,.tsx,.jsx,.java,.go,.rs,.c,.cpp,.h,.cs,.rb,.php,.sh,.sql,.swift,.kt,text/*,application/pdf,application/json"
+            accept="image/*,.pdf,.txt,.md,.csv,.json,.jsonl,.yaml,.yml,.xml,.html,.py,.js,.ts,.tsx,.jsx,.java,.go,.rs,.c,.cpp,.h,.cs,.rb,.php,.sh,.sql,.swift,.kt,text/*,application/pdf,application/json"
             onChange={(e) => {
               void addFiles(Array.from(e.target.files ?? []));
               e.target.value = "";
             }}
           />
+          <input
+            ref={(el) => {
+              folderInput.current = el;
+              // Folder picking is not in React's input props.
+              el?.setAttribute("webkitdirectory", "");
+            }}
+            type="file"
+            hidden
+            onChange={(e) => {
+              void addFolder(Array.from(e.target.files ?? []));
+              e.target.value = "";
+            }}
+          />
           <div className="flex items-center gap-1.5">
-          {dictation.supported && (
+          {(recorder.available || dictation.supported) && (
             <button
               type="button"
               onClick={toggleMic}
-              disabled={disabled}
-              aria-label={dictation.listening ? "Stop voice input" : "Voice input"}
-              aria-pressed={dictation.listening}
-              title={dictation.listening ? "Stop voice input" : "Voice input"}
+              disabled={disabled || recorder.transcribing}
+              aria-label={micOn ? "Stop voice input" : "Voice input"}
+              aria-pressed={micOn}
+              title={micOn ? "Stop voice input" : recorder.available ? "Voice input (local Whisper)" : "Voice input"}
               className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors disabled:opacity-40 ${
-                dictation.listening ? "animate-pulse bg-accent text-accent-foreground" : "text-muted hover:bg-hover hover:text-foreground"
+                micOn ? "animate-pulse bg-accent text-accent-foreground" : "text-muted hover:bg-hover hover:text-foreground"
               }`}
             >
               <MicIcon size={18} />
@@ -236,9 +297,9 @@ export function Composer({
           </div>
         </div>
       </div>
-      {dictation.error && (
+      {(recorder.error || dictation.error) && (
         <p role="alert" className="mt-2 px-2 text-center text-xs text-red-600">
-          {dictation.error}
+          {recorder.error || dictation.error}
         </p>
       )}
       {error && (
@@ -247,9 +308,9 @@ export function Composer({
         </p>
       )}
       {tooLong && (
-        <p className="mt-2 px-2 text-center text-xs text-amber-700">
-          Attachments are about {tokens.toLocaleString()} tokens; this model reads {contextLength?.toLocaleString()} at once,
-          so only the end will be seen.
+        <p className="mt-2 px-2 text-center text-xs text-muted">
+          Attachments are about {tokens.toLocaleString()} tokens, more than this model reads at once (
+          {contextLength?.toLocaleString()}), so GTR reads the parts that match each question.
         </p>
       )}
     </form>

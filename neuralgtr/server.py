@@ -3,7 +3,7 @@
 Endpoints:
 
 * ``GET  /v1/models``
-* ``POST /v1/chat/completions`` (supports ``stream: true`` via SSE)
+* ``POST /v1/chat/completions`` (supports ``stream: true`` via SSE, and ``tools``)
 * ``POST /v1/completions``      (raw text continuation)
 * ``GET  /health``
 
@@ -32,15 +32,21 @@ from pydantic import BaseModel, Field
 from .generate import SamplingParams, prompt_budget, stream_text
 from .model import NeuralGTR
 from .tokenizer import Tokenizer
+from .tools import parse_tool_calls, render_messages
 
 
 class ChatMessage(BaseModel):
     # "developer" is OpenAI's newer name for the system role.
-    role: Literal["system", "developer", "user", "assistant"]
+    role: Literal["system", "developer", "user", "assistant", "tool"]
     # Plain string, or OpenAI's array of content parts ({"type": "text", "text": ...}).
-    content: str | list[dict[str, Any]]
+    content: str | list[dict[str, Any]] | None = None
+    # Assistant turns that called tools, and the id a tool result answers (OpenAI format).
+    tool_calls: list[dict[str, Any]] | None = None
+    tool_call_id: str | None = None
 
     def text(self) -> str:
+        if self.content is None:
+            return ""
         if isinstance(self.content, str):
             return self.content
         return "".join(p.get("text", "") for p in self.content if p.get("type") == "text")
@@ -64,6 +70,9 @@ class StreamOptions(BaseModel):
 class ChatRequest(_SamplingFields):
     messages: list[ChatMessage]
     stream_options: StreamOptions | None = None
+    # OpenAI function calling: [{"type": "function", "function": {name, description, parameters}}].
+    tools: list[dict[str, Any]] | None = None
+    tool_choice: str | dict[str, Any] | None = None
 
 
 class CompletionRequest(_SamplingFields):
@@ -154,7 +163,12 @@ def create_app(
     def chat(req: ChatRequest):
         if not req.messages:
             raise HTTPException(400, "messages must not be empty")
-        msgs = [{"role": "system" if m.role == "developer" else m.role, "content": m.text()} for m in req.messages]
+        raw = [
+            {"role": "system" if m.role == "developer" else m.role, "content": m.text(), "tool_calls": m.tool_calls}
+            for m in req.messages
+        ]
+        tools = req.tools if req.tools and req.tool_choice != "none" else None
+        msgs = render_messages(raw, tools)
         # A trailing assistant message is a prefix to continue (like llama.cpp's server
         # and Hugging Face's continue_final_message), e.g. a reply cut off by max_tokens.
         prefill = msgs[-1]["role"] == "assistant"
@@ -176,13 +190,26 @@ def create_app(
             }
             return f"data: {json.dumps(body)}\n\n"
 
+        def finish_reason(calls: list) -> str:
+            return "tool_calls" if calls else stats.get("finish_reason", "stop")
+
         if req.stream:
 
             def sse():
                 yield chunk({"role": "assistant"}, None)
-                for delta in _locked(gen):
-                    yield chunk({"content": delta}, None)
-                yield chunk({}, stats.get("finish_reason", "stop"))
+                calls: list = []
+                if tools:
+                    # A tool call is only known once it is complete, so with tools the
+                    # reply is generated first and then sent as content plus tool_calls.
+                    text, calls = parse_tool_calls("".join(_locked(gen)))
+                    if text:
+                        yield chunk({"content": text}, None)
+                    if calls:
+                        yield chunk({"tool_calls": [c | {"index": i} for i, c in enumerate(calls)]}, None)
+                else:
+                    for delta in _locked(gen):
+                        yield chunk({"content": delta}, None)
+                yield chunk({}, finish_reason(calls))
                 if req.stream_options and req.stream_options.include_usage:
                     # OpenAI's format: a last chunk with empty choices and the usage totals.
                     body = {"id": rid, "object": "chat.completion.chunk", "created": now, "model": model_name}
@@ -192,18 +219,18 @@ def create_app(
             return StreamingResponse(sse(), media_type="text/event-stream")
 
         text = "".join(_locked(gen))
+        calls: list = []
+        if tools:
+            text, calls = parse_tool_calls(text)
+        message: dict[str, Any] = {"role": "assistant", "content": text or (None if calls else "")}
+        if calls:
+            message["tool_calls"] = calls
         return {
             "id": rid,
             "object": "chat.completion",
             "created": now,
             "model": model_name,
-            "choices": [
-                {
-                    "index": 0,
-                    "message": {"role": "assistant", "content": text},
-                    "finish_reason": stats.get("finish_reason", "stop"),
-                }
-            ],
+            "choices": [{"index": 0, "message": message, "finish_reason": finish_reason(calls)}],
             "usage": _usage(stats),
         }
 

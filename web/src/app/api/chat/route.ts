@@ -1,9 +1,12 @@
 import { MODEL_API_URL } from "@/lib/server/config";
 import { planSearch, webSearch, type SearchMode } from "@/lib/server/web-search";
 
+type Part = { type: string; text?: string; [key: string]: unknown };
+type Content = string | Part[];
+
 interface ChatBody {
   model: string;
-  messages: { role: string; content: string }[];
+  messages: { role: string; content: Content }[];
   /**
    * NeuralGTR extension, not sent to the model server: "on" always searches the
    * web before answering, "auto" lets GTR decide per message (`true` = "on").
@@ -11,6 +14,12 @@ interface ChatBody {
   web_search?: SearchMode | boolean;
   [key: string]: unknown;
 }
+
+/** The text of a message (image parts dropped). */
+const textOf = (c: Content) => (typeof c === "string" ? c : c.map((p) => (p.type === "text" ? (p.text ?? "") : "")).join(""));
+/** The same content with its text replaced (image parts kept). */
+const withText = (c: Content, text: string): Content =>
+  typeof c === "string" ? text : [...c.filter((p) => p.type !== "text"), { type: "text", text }];
 
 const unreachable = () =>
   `Model server unreachable at ${MODEL_API_URL}. Start it with \`uv run neuralgtr serve\`.`;
@@ -64,15 +73,16 @@ export async function POST(request: Request) {
           .slice(0, -1)
           .filter((m) => m.role !== "system")
           .slice(-2)
-          .map((m) => `${m.role}: ${m.content.slice(0, 300)}`)
+          .map((m) => `${m.role}: ${textOf(m.content).slice(0, 300)}`)
           .join("\n");
         try {
           if (mode === "on") send({ neuralgtr: { search: { status: "searching" } } });
-          const queries = await planSearch(mode, last.content, context, body.model, signal);
+          const question = textOf(last.content);
+          const queries = await planSearch(mode, question, context, body.model, signal);
           if (queries) {
-            const result = await webSearch(last.content, queries, signal, (info) => send({ neuralgtr: { search: info } }));
+            const result = await webSearch(question, queries, signal, (info) => send({ neuralgtr: { search: info } }));
             send({ neuralgtr: { search: result.info } });
-            body.messages = [...body.messages.slice(0, -1), { ...last, content: result.content }];
+            body.messages = [...body.messages.slice(0, -1), { ...last, content: withText(last.content, result.content) }];
           }
         } catch (e) {
           if (signal.aborted) return controller.close();

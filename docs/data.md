@@ -102,6 +102,27 @@ same refusal and identity filters as everything else.
 counts in `meta.json`. `export-sft --out DIR` writes the same filtered
 conversations as JSONL for fine-tuning open-weight models ([fine-tuning.md](fine-tuning.md)).
 
+### Tool-use and search-grounded conversations
+
+Two more synthetic sets are mixed in, built without any extra model or network:
+
+- `sft.tool_examples` (`neuralgtr/tooluse.py`): calculation questions (compound
+  interest, loans, dates, primes, statistics, Fibonacci, ...) where the assistant
+  calls `run_python` with code, the tool returns the code's real output (it is
+  executed while building the data, so every number is right), and the answer uses
+  it. They use OpenAI messages (`tool_calls`, `role: "tool"`).
+- `sft.grounded_examples` (`neuralgtr/grounded.py`): real single-turn SFT replies
+  turned into search-grounded examples. The reply's paragraphs become numbered
+  "pages" (mixed with distractor pages from other conversations, `.example` URLs),
+  the user turn is the exact prompt the web app's search layer sends, and the
+  target is the reply with `[n]` after each paragraph from source `n`. 15% have only
+  distractors and no citations, so the model also learns to ignore useless results.
+
+Counts (tool / grounded): smoke 20/20, nano 200/200, mini 2,000/2,000, lite 4,000/4,000.
+`export-sft` rows have `messages` plus two string columns: `tools` and
+`tool_messages` (JSON, empty for normal rows), so the fine-tune can render tool rows
+with the base model's own template (`apply_chat_template(..., tools=...)`).
+
 ### Identity conversations
 
 Nothing in the training data tells the model who it is, so `prepare-sft` adds

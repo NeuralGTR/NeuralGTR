@@ -1,13 +1,43 @@
 export type Role = "system" | "user" | "assistant";
 
-/** A file the user attached, already converted to text in the browser. */
+/** A file the user attached, converted in the browser: text for documents, a small JPEG for images. */
 export interface Attachment {
   id: string;
   name: string;
   size: number;
-  kind: "text" | "pdf";
+  kind: "text" | "pdf" | "image";
+  /** Document text ("" for images). */
   text: string;
   truncated: boolean;
+  /** Images only: the picture as a `data:image/jpeg` URL, scaled down to at most 1024 px. */
+  dataUrl?: string;
+  /** Folder uploads: the path inside the folder. */
+  path?: string;
+}
+
+/** Python that GTR wrote and the browser ran (the code tool). */
+export interface CodeRun {
+  code: string;
+  output: string;
+  ok: boolean;
+  /** Still running in the browser. */
+  running?: boolean;
+  /** Set when the model called the tool (sent back as a `tool` message); unset for the plain-code fallback. */
+  toolCallId?: string;
+}
+
+/** A function call the model made (OpenAI format, arguments as a JSON string). */
+export interface ToolCall {
+  id: string;
+  name: string;
+  arguments: string;
+}
+
+/** A fact GTR remembers about the user across chats (stored in this browser only). */
+export interface Memory {
+  id: string;
+  text: string;
+  createdAt: number;
 }
 
 /** How a reply was generated; shown under assistant messages. */
@@ -44,6 +74,12 @@ export interface ChatMessage {
   stats?: ReplyStats;
   /** Assistant only: the web search behind this reply, if search was on. */
   search?: SearchInfo;
+  /** Assistant only: the model's reasoning when Think was on. */
+  reasoning?: string;
+  /** User role, sent by the app: the result of running the code in the reply before it. */
+  codeRun?: CodeRun;
+  /** Assistant only: tools the model called in this turn. */
+  toolCalls?: ToolCall[];
   /** Unix ms when the message was created. */
   createdAt?: number;
 }
@@ -67,6 +103,12 @@ export interface ChatSettings {
   webSearch: boolean;
   /** When `webSearch` is off, let GTR decide per message whether to search. */
   autoSearch: boolean;
+  /** Let the model reason before answering (the composer's Think button; Qwen3.5-based models). */
+  think: boolean;
+  /** Let GTR run Python in the browser (Pyodide) for exact math and data work. */
+  codeTool: boolean;
+  /** Remember facts about the user across chats. */
+  memory: boolean;
 }
 
 export type FinishReason = "stop" | "length" | null;

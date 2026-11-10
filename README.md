@@ -77,6 +77,8 @@ SearXNG: `docker compose -f searxng/docker-compose.yml up -d` ([docs/search.md](
 | `neuralgtr eval --checkpoint P [--sft]` | validation loss and perplexity |
 | `neuralgtr bench --checkpoint P [--limit N]` | HellaSwag benchmark (acc / acc_norm) |
 | `neuralgtr export --checkpoint P --out DIR` | export as safetensors + config + tokenizer |
+| `scripts/serve/gguf.sh [DIR] [PORT]` | serve a GGUF export with llama-server (32K context, Think, tools, images) |
+| `scripts/serve/whisper.sh [MODEL] [PORT]` | local Whisper speech-to-text for the web UI's mic |
 
 ## Documentation
 

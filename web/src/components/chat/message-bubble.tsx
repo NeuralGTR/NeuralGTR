@@ -3,7 +3,7 @@
 import { useState, type KeyboardEvent } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
-import { EditIcon, ForwardIcon, RefreshIcon, SpeakerIcon, StopIcon } from "@/components/ui/icons";
+import { BulbIcon, EditIcon, ForwardIcon, RefreshIcon, SpeakerIcon, StopIcon, TerminalIcon } from "@/components/ui/icons";
 import { linkCitations } from "@/lib/search/citations";
 import type { ChatMessage } from "@/types/chat";
 
@@ -31,7 +31,50 @@ const actionBtn =
   "flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40";
 
 export function MessageBubble(props: MessageBubbleProps) {
+  if (props.message.codeRun) return <CodeRunCard run={props.message.codeRun} />;
   return props.message.role === "user" ? <UserMessage {...props} /> : <AssistantMessage {...props} />;
+}
+
+/** Python GTR wrote and the browser ran; the output went back to GTR. */
+function CodeRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
+  return (
+    <details className="group/run rounded-xl border border-border text-sm" open={!run.ok}>
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-muted select-none hover:text-foreground">
+        <TerminalIcon size={15} />
+        {run.running ? (
+          <span className="animate-pulse">Running Python…</span>
+        ) : (
+          <span>{run.ok ? "Ran Python" : "Python failed"}</span>
+        )}
+        <span className="ml-auto text-xs group-open/run:hidden">Show</span>
+      </summary>
+      <div className="border-t border-border px-3 py-2">
+        <pre className="overflow-x-auto font-mono text-xs leading-5 whitespace-pre-wrap">{run.code}</pre>
+        {!run.running && (
+          <pre
+            className={`mt-2 overflow-x-auto border-t border-border pt-2 font-mono text-xs leading-5 whitespace-pre-wrap ${
+              run.ok ? "" : "text-red-600"
+            }`}
+          >
+            {run.output || "(no output)"}
+          </pre>
+        )}
+      </div>
+    </details>
+  );
+}
+
+/** The model's reasoning (Think mode): open while it streams, folded once the answer starts. */
+function Reasoning({ text, active }: { text: string; active: boolean }) {
+  return (
+    <details className="group/think mb-1" open={active}>
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm text-muted select-none hover:text-foreground">
+        <BulbIcon size={15} />
+        <span className={active ? "animate-pulse" : ""}>{active ? "Thinking…" : "Thought it through"}</span>
+      </summary>
+      <div className="mt-2 border-l-2 border-border pl-3 text-sm leading-6 whitespace-pre-wrap text-muted">{text.trim()}</div>
+    </details>
+  );
 }
 
 function UserMessage({ message, busy, onEdit }: MessageBubbleProps) {
@@ -125,12 +168,13 @@ function UserMessage({ message, busy, onEdit }: MessageBubbleProps) {
 }
 
 function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, onContinue, speech }: MessageBubbleProps) {
-  const waiting = isStreaming && !message.content;
+  const waiting = isStreaming && !message.content && !message.reasoning;
   const stats = message.stats;
   const perSecond = stats && stats.ms > 0 ? (stats.tokens / stats.ms) * 1000 : 0;
   return (
     <div className="group flex flex-col gap-1">
       {message.search && <SearchSources search={message.search} />}
+      {message.reasoning && <Reasoning text={message.reasoning} active={isStreaming && !message.content} />}
       {waiting ? (
         <div className="flex h-7 items-center gap-1" aria-label="GTR is thinking" role="status">
           {[0, 1, 2].map((i) => (
@@ -139,7 +183,7 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
         </div>
       ) : message.content ? (
         <Markdown text={linkCitations(message.content, message.search?.sources ?? [])} />
-      ) : (
+      ) : isStreaming || message.toolCalls?.length ? null : (
         <p className="text-muted italic">(empty reply)</p>
       )}
       {!isStreaming && isLast && message.finish === "length" && message.content && (

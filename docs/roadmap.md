@@ -20,9 +20,12 @@
 - [x] Frequent checkpoints, snapshots and off-machine sync (`keep_ckpts`, `sync_cmd`)
 - [x] Train the 32k tokenizer and tokenize 2B tokens + 294K chat conversations locally (4.5 GB)
 - [x] Bias and refusal evals: measure, don't hand-edit (`eval-chat`; extend the prompt sets)
-- [x] Web UI file attachments (text, code, PDF); images wait for a vision model
+- [x] Web UI file attachments (text, code, PDF, folders; long ones by matching excerpts) and images (vision projector)
 - [x] Web search: self-hosted SearXNG + our own search layer with cited sources (docs/search.md)
 - [x] Automatic search (GTR decides when to search) and model-written chat names
+- [x] Think toggle, in-browser Python code tool, memory across chats, local Whisper voice input
+- [x] Tool calling in the API (`tools`, `tool_calls`); synthetic tool-use and search-grounded SFT data
+- [ ] Fine-tune v4 on data v3 so the model calls tools and cites [n] reliably
 
 ## Parallel: open-weight fine-tune (see plan-2026-q4.md)
 - [x] Owner: pick an Apache-2.0 base model and the fine-tune model id (Qwen3.5-9B -> `gtr-1-9b-ft-chat`)

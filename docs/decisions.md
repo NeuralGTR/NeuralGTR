@@ -251,3 +251,27 @@ SVG icons keep the bundle small.
   second on the 9B), the way major chat apps title conversations. The output is
   validated (length, small talk, the model continuing the chat instead of
   naming it) and the first words of the message stay the title when it fails.
+
+## Chat features: tools, Think, memory, documents, voice (2026-11-10)
+
+- **Tool format.** Our own models use the Hermes `<tool_call>{json}</tool_call>` format
+  inside ChatML, the de-facto standard among open tool-using models, so the same data
+  and clients work everywhere. Open-weight fine-tunes render the same OpenAI-format
+  training rows with the base model's own chat template, so they learn its native
+  syntax (Qwen3.5 uses XML-style calls) and llama-server's parser keeps working.
+- **Synthetic tool and grounded data** instead of distilling from another model: the
+  tool outputs are computed by actually running the code, and grounded answers are
+  real replies with citations added, so neither imports another model's style or
+  opinions. The v3 fine-tune (no such data) ignores tool specs and citation
+  instructions; v4 trains on them.
+- **Python runs in the browser** (Pyodide 314.0.7 from the jsDelivr CDN, in a module
+  worker), not on the server: user code never touches the machine serving the model,
+  and the worker is killed after 60 s. A classic worker with `importScripts` was blocked
+  in Chrome, so the worker is a module that imports `pyodide.mjs`.
+- **Memory** is per-browser `localStorage`, extracted only when a message looks like it
+  states a lasting fact (a regex gate), so most messages cost no extra model call.
+- **Long documents** are fit to the context with BM25 excerpt selection in the browser
+  rather than a vector index: no embedding model, no server state, good enough for
+  per-question lookup.
+- **Voice** prefers local whisper.cpp (audio never leaves the machine; the browser makes
+  16 kHz WAV so ffmpeg isn't needed) and falls back to the browser's recognizer.

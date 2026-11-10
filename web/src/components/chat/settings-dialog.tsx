@@ -7,7 +7,7 @@ import { Modal } from "@/components/ui/modal";
 import { backupJson, downloadFile, parseBackup } from "@/lib/chat-export";
 import { DEFAULT_SETTINGS } from "@/lib/conversation-store";
 import type { Theme } from "@/lib/theme";
-import type { ChatSettings, Conversation } from "@/types/chat";
+import type { ChatSettings, Conversation, Memory } from "@/types/chat";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -23,6 +23,9 @@ interface SettingsDialogProps {
   onImport: (chats: Conversation[]) => number;
   onClearAll: () => void;
   onShowShortcuts: () => void;
+  memories: Memory[];
+  onDeleteMemory: (id: string) => void;
+  onClearMemories: () => void;
 }
 
 const THEMES: { value: Theme; label: string; icon: ReactNode }[] = [
@@ -61,14 +64,14 @@ function SettingsBody(props: SettingsDialogProps) {
   const [confirmClear, setConfirmClear] = useState(false);
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  // Free-form text while typing; clamped to 1-2048 when the field loses focus.
+  // Free-form text while typing; clamped to 1-8192 when the field loses focus.
   const [maxTokensDraft, setMaxTokensDraft] = useState<string | null>(null);
 
   const set = <K extends keyof ChatSettings>(key: K, value: ChatSettings[K]) => onChange({ ...settings, [key]: value });
   const commitMaxTokens = () => {
     if (maxTokensDraft === null) return;
     const n = Math.round(Number(maxTokensDraft));
-    if (maxTokensDraft.trim() && Number.isFinite(n)) set("maxTokens", Math.max(1, Math.min(2048, n)));
+    if (maxTokensDraft.trim() && Number.isFinite(n)) set("maxTokens", Math.max(1, Math.min(8192, n)));
     setMaxTokensDraft(null);
   };
 
@@ -126,7 +129,7 @@ function SettingsBody(props: SettingsDialogProps) {
         <input
           type="number"
           min={1}
-          max={2048}
+          max={8192}
           value={maxTokensDraft ?? settings.maxTokens}
           onChange={(e) => setMaxTokensDraft(e.target.value)}
           onBlur={commitMaxTokens}
@@ -146,6 +149,58 @@ function SettingsBody(props: SettingsDialogProps) {
           />
           Let GTR decide when to search
         </label>
+      </Row>
+
+      <Row title="Code" hint="GTR writes Python and runs it in this browser (Pyodide, sandboxed) for exact math and data work, then answers with the result.">
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={settings.codeTool}
+            onChange={(e) => set("codeTool", e.target.checked)}
+            className="h-4 w-4 accent-[var(--foreground)]"
+          />
+          Let GTR run Python
+        </label>
+      </Row>
+
+      <Row
+        title="Memory"
+        hint="GTR remembers facts you tell it about yourself and uses them in every chat. Stored only in this browser."
+      >
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={settings.memory}
+            onChange={(e) => set("memory", e.target.checked)}
+            className="h-4 w-4 accent-[var(--foreground)]"
+          />
+          Remember things about me
+        </label>
+        {props.memories.length > 0 ? (
+          <>
+            <ul className="flex flex-col gap-1">
+              {props.memories.map((m) => (
+                <li key={m.id} className="flex items-start justify-between gap-2 rounded-lg bg-surface px-3 py-1.5 text-sm">
+                  <span>{m.text}</span>
+                  <button
+                    type="button"
+                    onClick={() => props.onDeleteMemory(m.id)}
+                    aria-label={`Forget: ${m.text}`}
+                    title="Forget"
+                    className="shrink-0 text-xs text-muted hover:text-foreground"
+                  >
+                    Forget
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" onClick={props.onClearMemories} className={`${secondaryBtn} self-start`}>
+              Forget everything
+            </button>
+          </>
+        ) : (
+          <p className="text-xs text-muted">Nothing remembered yet.</p>
+        )}
       </Row>
 
       <Row title="System prompt" hint="Optional instructions sent at the start of every chat.">

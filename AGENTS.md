@@ -129,6 +129,9 @@ neuralgtr/            Python package (the importable code)
   runtime.py          device/dtype selection, checkpoint I/O
   checkpointing.py    checkpoint snapshots + background off-machine sync
   identity.py         synthetic identity conversations mixed into SFT data
+  tools.py            tool (function) calling: Hermes-format rendering and parsing
+  tooluse.py          synthetic run_python tool-use conversations for SFT
+  grounded.py         synthetic search-grounded conversations (answers cite [n])
   benchmarks.py       HellaSwag multiple-choice benchmark (`neuralgtr bench`)
   evals.py            refusal / bias / identity evals (`neuralgtr eval-chat`)
   cli.py              `neuralgtr <command>` entry point
@@ -136,12 +139,14 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/app/            routes; api/*/route.ts proxy to the model server
   src/components/     React components by feature (chat/), shared pieces in ui/
   src/hooks/          use-*.ts React hooks
-  src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md)
+  src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md);
+                      code-tool.ts + python-runner.ts (in-browser Python), memory.ts, wav.ts
   src/types/          shared types
 searxng/              self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
 .github/workflows/    CI: Python lint/format/tests, web lint/build
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
 scripts/kaggle/       Kaggle staging, pretrain and fine-tune notebook cells (docs/kaggle.md, docs/fine-tuning.md, run log in docs/fine-tune-log.md)
+scripts/serve/       gguf.sh (llama-server for GGUF exports: 32K context, thinking, tools, vision), whisper.sh (local speech-to-text)
 scripts/rent/         push / train / pull on a rented GPU machine (docs/rent-gpu.md); finetune-*.sh for the open-weight fine-tune
 tests/                pytest suite (fast, CPU + MPS)
 docs/                 project documentation
@@ -163,12 +168,14 @@ uv run neuralgtr sft     --config configs/smoke.yaml
 uv run neuralgtr chat    --checkpoint checkpoints/smoke-chat/model.pt
 uv run neuralgtr serve   --checkpoint checkpoints/smoke-chat/model.pt
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --out data/sft-jsonl
-uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --max-examples 25000 --out data/sft-jsonl-v2   # 25K SmolTalk + 25K Hermes-3
+uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --max-examples 25000 --out data/sft-jsonl-v3   # 25K SmolTalk + 25K Hermes-3 + tool/grounded examples
 scripts/rent/finetune-push.sh root@HOST PORT    # then finetune.sh on the machine, finetune-pull.sh back (docs/fine-tuning.md)
 uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json      # refusal/bias/identity
 uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 1000
 uv run neuralgtr export  --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out exports/gtr-1-nano-chat
 docker compose -f searxng/docker-compose.yml up -d   # SearXNG on 127.0.0.1:8888 for web search
+scripts/serve/gguf.sh exports/gtr-1-9b-ft-chat-gguf 8000   # serve the fine-tune GGUF (CTX=32768 default)
+scripts/serve/whisper.sh                        # local Whisper on :8178 for the mic button
 cd web && npm install && npm run dev             # web UI on :3000 (needs `serve` running)
 cd web && npm run lint && npm test && npm run build   # must pass before committing web changes
 ```

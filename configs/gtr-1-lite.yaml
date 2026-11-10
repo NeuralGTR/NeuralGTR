@@ -49,6 +49,8 @@ sft:
   drop_refusals: true
   drop_foreign_identity: true
   identity_examples: 2000  # synthetic "who are you?" chats; see neuralgtr/identity.py
+  tool_examples: 4000  # Python tool calls for exact math; see neuralgtr/tooluse.py
+  grounded_examples: 4000  # answer from search results with [n] citations; see neuralgtr/grounded.py
   batch_size: 8
   max_steps: 8000
   lr: 5.0e-5

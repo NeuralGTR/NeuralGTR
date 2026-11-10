@@ -285,6 +285,17 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
         convs.extend(more)
         extra_stats.append({"dataset": src.dataset, "conversations": len(more), "dropped": more_dropped})
 
+    if s.grounded_examples > 0:
+        from .grounded import grounded_conversations
+
+        grounded = grounded_conversations(convs, s.grounded_examples, seed=cfg.train.seed)
+        convs.extend(grounded)
+        print(f"[sft] added {len(grounded):,} search-grounded conversations")
+    if s.tool_examples > 0:
+        from .tooluse import tool_conversations
+
+        convs.extend(tool_conversations(s.tool_examples, seed=cfg.train.seed))
+        print(f"[sft] added {s.tool_examples:,} Python tool conversations")
     if s.identity_examples > 0:
         from .identity import identity_conversations
 
@@ -302,6 +313,8 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
         "conversations": kept,
         "dropped": dropped,
         "identity_conversations": s.identity_examples,
+        "tool_conversations": s.tool_examples,
+        "grounded_conversations": s.grounded_examples,
         "extra": extra_stats,
     }
     return convs, stats
@@ -312,6 +325,17 @@ def _split(convs: list, val_fraction: float) -> dict[str, list]:
     return {"val": convs[:n_val], "train": convs[n_val:]}
 
 
+def _plain(msgs: list[dict]) -> list[dict[str, str]]:
+    """Tool conversations as plain ChatML in the Hermes tool format (our own models)."""
+    from .tooluse import RUN_PYTHON, is_tool_conversation
+
+    if not is_tool_conversation(msgs):
+        return msgs
+    from .tools import render_messages
+
+    return render_messages(msgs, [RUN_PYTHON])
+
+
 def prepare_sft(cfg: Config, val_fraction: float = 0.02) -> None:
     tok = Tokenizer(cfg.tokenizer_path)
     out_dir = sft_data_dir(cfg)
@@ -320,7 +344,7 @@ def prepare_sft(cfg: Config, val_fraction: float = 0.02) -> None:
 
     convs, stats = sft_conversations(cfg)
     for split, items in _split(convs, val_fraction).items():
-        encoded = [tok.encode_chat(msgs) for msgs in items]
+        encoded = [tok.encode_chat(_plain(msgs)) for msgs in items]
         ids = np.fromiter((t for i, _ in encoded for t in (*i, tok.eot_id)), dtype=dtype)
         mask = np.fromiter((m for _, k in encoded for m in (*k, False)), dtype=np.uint8)
         ids.tofile(out_dir / f"{split}.bin")
@@ -332,11 +356,28 @@ def prepare_sft(cfg: Config, val_fraction: float = 0.02) -> None:
     )
 
 
+def _export_row(msgs: list[dict]) -> dict:
+    from .tooluse import RUN_PYTHON, is_tool_conversation
+
+    if not is_tool_conversation(msgs):
+        return {"messages": msgs, "tools": "", "tool_messages": ""}
+    return {
+        "messages": _plain(msgs),
+        "tools": json.dumps([RUN_PYTHON], ensure_ascii=False),
+        "tool_messages": json.dumps(msgs, ensure_ascii=False),
+    }
+
+
 def export_sft(cfg: Config, out_dir: str | Path, val_fraction: float = 0.02) -> Path:
     """Write the filtered SFT conversations as ``train.jsonl`` / ``val.jsonl``.
 
     One ``{"messages": [{"role", "content"}, ...]}`` object per line: the format
-    standard fine-tuning tools (TRL, Unsloth, Axolotl) read directly.
+    standard fine-tuning tools (TRL, Unsloth, Axolotl) read directly. Every row also
+    has ``tools`` and ``tool_messages`` (JSON strings, empty except for tool-use
+    conversations): the fine-tune renders those with the base model's own template,
+    ``apply_chat_template(json.loads(tool_messages), tools=json.loads(tools))``.
+    ``messages`` then holds the same conversation in the Hermes text format, for
+    tools that don't read the extra columns. Strings keep the columns' schema fixed.
     """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -344,7 +385,7 @@ def export_sft(cfg: Config, out_dir: str | Path, val_fraction: float = 0.02) -> 
     for split, items in _split(convs, val_fraction).items():
         with open(out_dir / f"{split}.jsonl", "w") as f:
             for msgs in items:
-                f.write(json.dumps({"messages": msgs}, ensure_ascii=False) + "\n")
+                f.write(json.dumps(_export_row(msgs), ensure_ascii=False) + "\n")
         print(f"[sft] {split}: {len(items):,} conversations -> {out_dir / f'{split}.jsonl'}")
     _write_meta(out_dir, kind="sft-jsonl", **stats)
     return out_dir

@@ -1,7 +1,8 @@
-import type { ChatSettings, Conversation } from "@/types/chat";
+import type { ChatSettings, Conversation, Memory } from "@/types/chat";
 
 const CONVERSATIONS_KEY = "neuralgtr.conversations.v1";
 const SETTINGS_KEY = "neuralgtr.settings.v1";
+const MEMORY_KEY = "neuralgtr.memory.v1";
 
 export const DEFAULT_SETTINGS: ChatSettings = {
   model: "",
@@ -10,6 +11,9 @@ export const DEFAULT_SETTINGS: ChatSettings = {
   systemPrompt: "",
   webSearch: false,
   autoSearch: true,
+  think: false,
+  codeTool: true,
+  memory: true,
 };
 
 function read<T>(key: string, fallback: T): T {
@@ -33,6 +37,9 @@ export const loadConversations = () => read<Conversation[]>(CONVERSATIONS_KEY, [
 export const saveConversations = (c: Conversation[]) => write(CONVERSATIONS_KEY, c);
 export const loadSettings = () => ({ ...DEFAULT_SETTINGS, ...read<Partial<ChatSettings>>(SETTINGS_KEY, {}) });
 export const saveSettings = (s: ChatSettings) => write(SETTINGS_KEY, s);
+
+export const loadMemories = () => read<Memory[]>(MEMORY_KEY, []);
+export const saveMemories = (m: Memory[]) => write(MEMORY_KEY, m);
 
 export function createId(): string {
   return crypto.randomUUID();

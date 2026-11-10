@@ -1,9 +1,23 @@
-import type { ChatMessage, ChatSettings, FinishReason, SearchInfo } from "@/types/chat";
+import type { ContentPart } from "@/lib/attachments";
+import { RUN_PYTHON_TOOL } from "@/lib/code-tool";
+import type { ChatSettings, FinishReason, Role, SearchInfo, ToolCall } from "@/types/chat";
+
+/** Extra tokens a reply may use for reasoning when Think is on. */
+export const THINK_TOKENS = 4096;
 
 export interface ModelInfo {
   id: string;
   /** Max tokens the model sees at once (prompt + reply), when the server reports it. */
   context_length?: number;
+  /** The server can read images with this model (llama.cpp with a vision projector). */
+  vision?: boolean;
+}
+
+export interface OutgoingMessage {
+  role: Role | "tool";
+  content: string | ContentPart[] | null;
+  tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[];
+  tool_call_id?: string;
 }
 
 export async function fetchModels(): Promise<ModelInfo[]> {
@@ -27,6 +41,20 @@ export async function fetchTitle(model: string, user: string, reply: string): Pr
   }
 }
 
+/** Asks GTR which facts in a message are worth remembering. Empty on any error. */
+export async function fetchMemories(model: string, message: string, known: string[]): Promise<string[]> {
+  try {
+    const res = await fetch("/api/memory", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, message, known }),
+    });
+    return ((await res.json()) as { facts?: string[] }).facts ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export interface Usage {
   prompt_tokens: number;
   completion_tokens: number;
@@ -35,14 +63,16 @@ export interface Usage {
 
 interface StreamHandlers {
   onDelta: (text: string) => void;
-  onFinish: (reason: FinishReason, usage: Usage | null) => void;
+  /** Reasoning text (Think mode), streamed before the answer. */
+  onReasoning?: (text: string) => void;
+  onFinish: (reason: FinishReason, usage: Usage | null, toolCalls: ToolCall[]) => void;
   /** Web search progress, sent before the reply when `settings.webSearch` is on. */
   onSearch?: (info: SearchInfo) => void;
 }
 
 /** Streams a chat completion from the proxy, parsing OpenAI-style SSE chunks. */
 export async function streamChat(
-  messages: Pick<ChatMessage, "role" | "content">[],
+  messages: OutgoingMessage[],
   settings: ChatSettings,
   handlers: StreamHandlers,
   signal: AbortSignal,
@@ -55,9 +85,13 @@ export async function streamChat(
       model: settings.model,
       messages,
       temperature: settings.temperature,
-      max_tokens: settings.maxTokens,
+      // Reasoning counts toward max_tokens, so Think mode gets its own budget on top of the reply's.
+      max_tokens: settings.think ? settings.maxTokens + THINK_TOKENS : settings.maxTokens,
       stream: true,
       web_search: settings.webSearch ? "on" : settings.autoSearch ? "auto" : false,
+      // Qwen-style reasoning switch (llama.cpp's server; other servers ignore it).
+      chat_template_kwargs: { enable_thinking: settings.think },
+      ...(settings.codeTool ? { tools: [RUN_PYTHON_TOOL] } : {}),
       // Ask for exact token counts in a final chunk (OpenAI convention; ignored by servers without it).
       stream_options: { include_usage: true },
     }),
@@ -71,6 +105,8 @@ export async function streamChat(
   let buffer = "";
   let finish: FinishReason = null;
   let usage: Usage | null = null;
+  // Streamed tool calls arrive in pieces, keyed by index.
+  const calls: ToolCall[] = [];
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
@@ -83,7 +119,14 @@ export async function streamChat(
       const data = line.slice(5).trim();
       if (data === "[DONE]") continue;
       const chunk = JSON.parse(data) as {
-        choices?: { delta: { content?: string }; finish_reason: FinishReason }[];
+        choices?: {
+          delta: {
+            content?: string;
+            reasoning_content?: string;
+            tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[];
+          };
+          finish_reason: FinishReason | "tool_calls";
+        }[];
         usage?: Usage | null;
         neuralgtr?: { search?: SearchInfo };
         error?: string;
@@ -92,9 +135,20 @@ export async function streamChat(
       if (chunk.neuralgtr?.search) handlers.onSearch?.(chunk.neuralgtr.search);
       if (chunk.usage) usage = chunk.usage;
       const choice = chunk.choices?.[0];
+      if (choice?.delta.reasoning_content) handlers.onReasoning?.(choice.delta.reasoning_content);
       if (choice?.delta.content) handlers.onDelta(choice.delta.content);
-      if (choice?.finish_reason) finish = choice.finish_reason;
+      for (const t of choice?.delta.tool_calls ?? []) {
+        const c = (calls[t.index ?? 0] ??= { id: "", name: "", arguments: "" });
+        if (t.id) c.id = t.id;
+        if (t.function?.name) c.name += t.function.name;
+        if (t.function?.arguments) c.arguments += t.function.arguments;
+      }
+      if (choice?.finish_reason) finish = choice.finish_reason === "tool_calls" ? "stop" : choice.finish_reason;
     }
   }
-  handlers.onFinish(finish, usage);
+  handlers.onFinish(
+    finish,
+    usage,
+    calls.filter((c) => c?.name).map((c, i) => ({ ...c, id: c.id || `call_${i}` })),
+  );
 }

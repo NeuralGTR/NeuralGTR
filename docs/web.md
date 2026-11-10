@@ -37,9 +37,29 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   PDF files (up to 20 MB, first 100K characters each). Files are converted to
   text in the browser (PDFs with `pdfjs-dist`; scanned PDFs have no text) and sent
   inside the user message as `<attachment name="...">...</attachment>` blocks
-  before the typed text. Images are rejected until a vision model exists. If the
-  model reports `context_length`, the composer warns when attachments exceed it
-  (the server keeps the end of an over-long prompt).
+  before the typed text. The **folder** button attaches a whole folder (its text,
+  code and PDF files, up to 200, skipping `node_modules`, `.git` and build output;
+  each file is named by its path). When attachments are bigger than about 60% of
+  the model's context, GTR sends only the excerpts that best match the question
+  (BM25 over chunks, `fitDocuments` in `lib/attachments.ts`), so long PDFs and
+  folders can be chatted with.
+- **Images:** when the model server reports image input (llama-server with a
+  vision projector, `scripts/serve/gguf.sh`), images can be attached too. They
+  are scaled to at most 1024 px, sent as OpenAI `image_url` parts, and shown as
+  thumbnails.
+- **Think:** the **Think** (bulb) button asks the model to reason before
+  answering (`chat_template_kwargs.enable_thinking`, with 4096 extra reply
+  tokens). The reasoning streams into a collapsible "Thinking…" box above the reply.
+- **Code tool:** with Settings -> Code on (default), requests carry a
+  `run_python` tool. When GTR calls it (or ends a reply with a runnable
+  ```python block), the code runs **in the browser** with Pyodide (CPython in
+  WebAssembly, loaded from the jsDelivr CDN in a module worker; numpy, pandas and
+  sympy load on import; 60 s limit), shown as a "Ran Python" card, and the output
+  goes back to GTR to finish the answer (up to 3 rounds).
+- **Memory:** with Settings -> Memory on (default), when a message says something
+  lasting about you ("I'm a nurse", "call me Sam", "I prefer metric"), GTR
+  extracts short facts (`/api/memory`) and adds them to the system prompt of every
+  chat. Memories live in `localStorage`; Settings lists them with Forget buttons.
 - **Web search:** GTR decides on its own when a message needs the web
   (Settings -> Automatic web search, on by default); the **Search** (globe)
   button forces a search for every message. The route handler searches
@@ -72,10 +92,12 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   to confirm). It collapses on desktop and is a drawer on phones.
 - **Header:** model picker (lists `/v1/models`, shows each model's context
   length and whether the server is reachable).
-- **Composer:** attach text files, and a mic button for **voice dictation** where
-  the browser supports it (typing or sending ends dictation).
+- **Composer:** attach files or a folder, Search and Think toggles, and a mic
+  button for **voice input**: local Whisper when its server runs
+  (`scripts/serve/whisper.sh`, `/api/transcribe`), otherwise the browser's
+  dictation where supported (typing or sending ends it).
 - **Settings dialog:** theme (system / light / dark), temperature, max reply
-  length, system prompt, reconnect, keyboard shortcuts, **export all chats** to a
+  length (up to 8192 tokens), code tool, memory, system prompt, reconnect, keyboard shortcuts, **export all chats** to a
   JSON backup, **import** a backup (only chats not already present are added),
   delete all chats.
 - **Shortcuts** (⌘/ lists them; Ctrl on Windows/Linux): ⇧⌘O new chat, ⌘K search,
@@ -86,7 +108,11 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 ### Privacy of speech features
 
 - **Read aloud** uses the browser's `speechSynthesis`, which runs on the device.
-- **Dictation** uses the browser's `SpeechRecognition`. In Chrome this sends the
+- **Local Whisper** (preferred when running): the browser records, converts the
+  audio to 16 kHz WAV, and `/api/transcribe` forwards it to whisper.cpp's server
+  on this machine (`NEURALGTR_WHISPER_URL`, default `http://127.0.0.1:8178`).
+  Nothing leaves the machine.
+- **Dictation** (fallback) uses the browser's `SpeechRecognition`. In Chrome this sends the
   audio to Google's speech service; Safari uses Apple's. The mic button only
   appears when the browser supports it, and nothing is recorded until you press it.
 
@@ -99,15 +125,19 @@ web/src/
     layout.tsx            root layout, metadata, fonts
     globals.css           Tailwind, light/dark design tokens, markdown styles
     api/chat/route.ts     POST proxy to /v1/chat/completions (streaming)
-    api/models/route.ts   GET proxy to /v1/models
+    api/models/route.ts   GET proxy to /v1/models (context length, vision)
+    api/title/route.ts    POST: names a chat from what it is about
+    api/memory/route.ts   POST: extracts lasting facts about the user
+    api/transcribe/route.ts  GET: is local Whisper up; POST: WAV -> text
   components/chat/        chat UI (chat-app, sidebar, message-list, message-bubble,
                           markdown, composer, model-picker, settings-dialog,
                           search-dialog, shortcuts-dialog, ...)
   components/ui/          shared building blocks: icons.tsx, copy-button.tsx, modal.tsx
   hooks/                  use-chat.ts (state + streaming), use-theme.ts, use-speech.ts,
-                          use-dictation.ts, use-media-query.ts, use-is-client.ts
+                          use-dictation.ts, use-recorder.ts, use-media-query.ts, use-is-client.ts
   lib/                    framework-free helpers: api-client.ts, conversation-store.ts,
-                          attachments.ts, chat-export.ts, theme.ts
+                          attachments.ts, chat-export.ts, theme.ts,
+                          code-tool.ts, python-runner.ts, memory.ts, wav.ts
   lib/server/             server-only modules (import "server-only")
   types/                  shared TypeScript types
 ```

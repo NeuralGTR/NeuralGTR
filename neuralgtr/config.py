@@ -128,6 +128,9 @@ class SFTConfig:
     # Set for a fine-tune of an open-weight model (e.g. "Qwen3.5-9B"): identity answers
     # stay GTR by NeuralGTR but never claim "from scratch", and target the base's own name.
     identity_base_model: str | None = None
+    # Synthetic skill examples (see neuralgtr/tooluse.py and neuralgtr/grounded.py):
+    tool_examples: int = 0  # call a Python tool for exact calculations
+    grounded_examples: int = 0  # answer from web search results and cite them as [n]
     extra: list[SFTSource] = field(default_factory=list)  # more datasets in the mix; see SFTSource
     batch_size: int = 16
     max_steps: int = 1000

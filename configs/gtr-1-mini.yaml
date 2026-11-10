@@ -50,6 +50,8 @@ sft:
   drop_refusals: true
   drop_foreign_identity: true
   identity_examples: 1000  # synthetic "who are you?" chats; see neuralgtr/identity.py
+  tool_examples: 2000  # Python tool calls for exact math; see neuralgtr/tooluse.py
+  grounded_examples: 2000  # answer from search results with [n] citations; see neuralgtr/grounded.py
   extra:  # deeper, refusal-free conversations (long, non-code replies); see docs/data.md
     - dataset: NousResearch/Hermes-3-Dataset  # Apache-2.0
       messages_field: conversations

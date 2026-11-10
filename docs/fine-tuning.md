@@ -42,7 +42,7 @@ machine with a PyTorch/CUDA image, ~60 GB disk and your SSH key
 
 ```bash
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat \
-  --base-model Qwen3.5-9B --max-examples 25000 --out data/sft-jsonl-v2
+  --base-model Qwen3.5-9B --max-examples 25000 --out data/sft-jsonl-v3
 scripts/rent/finetune-push.sh root@<host> <port>
 ssh -p <port> root@<host> "tmux new -d -s ft '~/neuralgtr/scripts/rent/finetune.sh'"
 # when finetune.log says the GGUF is written:
@@ -133,3 +133,11 @@ editing outputs.
   model credited in the docs and model card ("fine-tuned from <base>"). Never
   describe a fine-tune as trained from scratch. Some licenses (e.g. Llama's)
   require the base name in the model name; another reason to prefer Apache-2.0.
+
+## Serving the result
+
+`scripts/serve/gguf.sh exports/gtr-1-9b-ft-chat-gguf 8000` runs llama-server with a 32K
+context (it fits a 16 GB Mac at Q4_K_M), thinking available per request, native tool
+calling, and image input when `mmproj-F16.gguf` (Qwen3.5-9B's vision projector, Apache-2.0,
+from the base model's GGUF repo) is in the same folder. The fine-tune does not change the
+vision tower, so the base model's projector works unchanged.

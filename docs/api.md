@@ -51,7 +51,7 @@ Messages may use the `developer` role (treated as `system`) and either string or
 | --- | --- | --- |
 | GET | `/health` | status and parameter count |
 | GET | `/v1/models` | lists the loaded model, with `context_length` (max tokens per request) |
-| POST | `/v1/chat/completions` | `messages`, `max_tokens`, `temperature`, `top_p`, `top_k`, `repetition_penalty`, `seed`, `stream` |
+| POST | `/v1/chat/completions` | `messages`, `max_tokens`, `temperature`, `top_p`, `top_k`, `repetition_penalty`, `seed`, `stream`, `tools`, `tool_choice` |
 | POST | `/v1/completions` | raw text continuation with `prompt` |
 
 ```bash
@@ -79,6 +79,23 @@ only cut from the front as a last resort, so the chat format is never broken.
 curl http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/json' \
   -d '{"messages":[{"role":"user","content":"Hi"},{"role":"assistant","content":"Hello! I am"}],"max_tokens":32}'
 ```
+
+**Tool (function) calling.** Send OpenAI `tools` (and optionally `tool_choice: "none"` to
+turn them off for one request). The server renders them in the Hermes/Qwen format
+(`neuralgtr/tools.py`): the specs go into the system prompt inside `<tools>` tags, the
+model calls one with `<tool_call>{"name": ..., "arguments": {...}}</tool_call>`, and
+results come back as `role: "tool"` messages (rendered as `<tool_response>` user turns).
+A reply that calls tools has `finish_reason: "tool_calls"` and `message.tool_calls`
+(OpenAI format, `arguments` a JSON string); when streaming, the reply is generated in
+full first and then sent as one content chunk plus one `tool_calls` chunk. Models learn
+the format from the synthetic `run_python` examples in SFT data (`sft.tool_examples`,
+[data.md](data.md)).
+
+**GGUF exports (llama-server).** `scripts/serve/gguf.sh [DIR] [PORT]` serves a GGUF export
+with llama.cpp's `llama-server` on the same API: 32K context (`CTX=16384` etc. to change),
+thinking off by default (`chat_template_kwargs: {"enable_thinking": true}` per request
+turns it on; reasoning streams as `delta.reasoning_content`), native tool calling
+(`--jinja`), and image input when a `*mmproj*.gguf` vision projector sits next to the model.
 
 Any OpenAI-compatible client works by pointing its base URL at
 `http://127.0.0.1:8000/v1`.

@@ -111,6 +111,7 @@ function ChatView() {
       disabled={!!chat.serverError && chat.models.length === 0}
       isStreaming={chat.isStreaming}
       contextLength={chat.models.find((m) => m.id === chat.settings.model)?.context_length}
+      vision={chat.models.find((m) => m.id === chat.settings.model)?.vision}
       onSend={chat.send}
       onStop={chat.stop}
       focusKey={chat.activeId ?? undefined}
@@ -118,6 +119,7 @@ function ChatView() {
         on: chat.settings.webSearch,
         toggle: () => chat.setSettings((s) => ({ ...s, webSearch: !s.webSearch })),
       }}
+      think={{ on: chat.settings.think, toggle: () => chat.setSettings((s) => ({ ...s, think: !s.think })) }}
     />
   );
 
@@ -269,6 +271,9 @@ function ChatView() {
         onClearAll={chat.clearAll}
         conversations={chat.conversations}
         onImport={chat.importChats}
+        memories={chat.memories}
+        onDeleteMemory={chat.deleteMemory}
+        onClearMemories={chat.clearMemories}
         onShowShortcuts={() => {
           setSettingsOpen(false);
           setShortcutsOpen(true);

@@ -11,3 +11,6 @@ export const SEARCH_CHARS = Number(process.env.NEURALGTR_SEARCH_CHARS) || 6000;
 
 /** How many result pages are fetched and read per search. */
 export const SEARCH_PAGES = Number(process.env.NEURALGTR_SEARCH_PAGES) || 5;
+
+/** Local whisper.cpp server for voice input (`scripts/serve/whisper.sh`); the browser's recognizer is the fallback. */
+export const WHISPER_URL = (process.env.NEURALGTR_WHISPER_URL ?? "http://127.0.0.1:8178").replace(/\/$/, "");
