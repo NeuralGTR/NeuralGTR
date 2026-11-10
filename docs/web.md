@@ -24,10 +24,11 @@ SearXNG: `docker compose -f searxng/docker-compose.yml up -d` ([search.md](searc
 Any GGUF chat model from Hugging Face can sit in the picker next to GTR. The default third
 slot is [Qwen3.5-9B-Uncensored-HauhauCS-Aggressive](https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive)
 (Apache-2.0), a refusal-free build of the same Qwen3.5-9B base GTR is fine-tuned from, so it
-gets the same 32K context, tools, vision and MTP speed-up:
+gets the same 32K context, tools and vision. Its GGUF has no MTP layers, so speculative decoding
+uses the small draft model in `exports/draft/` instead (about 18 tok/s on an M4):
 
 ```bash
-ALIAS=qwen3.5-9b-hauhau scripts/serve/gguf.sh exports/qwen3.5-9b-hauhau-gguf 8092
+SPEC=draft-simple ALIAS=qwen3.5-9b-hauhau scripts/serve/gguf.sh exports/qwen3.5-9b-hauhau-gguf 8092
 ```
 
 The files (Q4_K_M + the `mmproj` vision encoder) go in `exports/qwen3.5-9b-hauhau-gguf/`.

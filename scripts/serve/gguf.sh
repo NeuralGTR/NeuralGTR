@@ -4,7 +4,7 @@
 #   scripts/serve/gguf.sh [MODEL_DIR] [PORT]
 #
 # - Model id: the GGUF's file name without the quant suffix; ALIAS=id overrides it (e.g. a
-#   third-party model: ALIAS=qwen3.5-9b-hauhau scripts/serve/gguf.sh exports/qwen3.5-9b-hauhau-gguf 8092).
+#   third-party model: SPEC=draft-simple ALIAS=qwen3.5-9b-hauhau scripts/serve/gguf.sh exports/qwen3.5-9b-hauhau-gguf 8092).
 #   A 16 GB Mac holds one 9B model at a time: stop one server before starting another.
 # - Context: CTX tokens (default 32768). Qwen3.5 mixes linear-attention layers with
 #   full attention, so the KV cache stays small enough for a 16 GB Mac.

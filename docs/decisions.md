@@ -361,7 +361,8 @@ SVG icons keep the bundle small.
   rather than wait for another fine-tune.
 - **What:** [HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive](https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive),
   Apache-2.0, not gated; the most-liked refusal-free 9B GGUF on the Hub and the same base as
-  GTR, so `gguf.sh` serves it unchanged (new `ALIAS` variable for a clean model id). Q4_K_M
+  GTR, so `gguf.sh` serves it (new `ALIAS` variable for a clean model id; `SPEC=draft-simple`
+  because this GGUF ships without the MTP layers). Q4_K_M
   to match GTR's speed and memory.
 - **Identity:** it is listed as `qwen3.5-9b-hauhau`, not as a GTR model; GTR models stay
   ours. It is not part of any training data.
