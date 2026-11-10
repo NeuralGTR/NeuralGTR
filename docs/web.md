@@ -11,7 +11,8 @@ cd web && npm install && npm run dev                                       # ter
 ```
 
 Set `NEURALGTR_API_URL` (see `web/.env.example`, copy to `web/.env.local`) if the
-model server is not on `http://127.0.0.1:8000`.
+model server is not on `http://127.0.0.1:8000`. For web search, also start
+SearXNG: `docker compose -f searxng/docker-compose.yml up -d` ([search.md](search.md)).
 
 ## Stack
 
@@ -39,6 +40,9 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   before the typed text. Images are rejected until a vision model exists. If the
   model reports `context_length`, the composer warns when attachments exceed it
   (the server keeps the end of an over-long prompt).
+- **Web search:** the **Search** (globe) button makes the route handler search the
+  web first (SearXNG + our search layer) and ground the reply in numbered
+  sources, shown above the reply with `[n]` citations linked. See [search.md](search.md).
 - No system prompt is added by default (see AGENTS.md: no restrictive prompts).
 
 ## Interface
@@ -108,5 +112,7 @@ web/src/
 ## Checks
 
 ```bash
-cd web && npm run lint && npm run build
+cd web && npm run lint && npm test && npm run build
 ```
+
+`npm test` runs vitest on `src/**/*.test.ts` (pure logic, no network).

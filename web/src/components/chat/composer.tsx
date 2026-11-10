@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
 
-import { ArrowUpIcon, MicIcon, PlusIcon, StopIcon } from "@/components/ui/icons";
+import { ArrowUpIcon, GlobeIcon, MicIcon, PlusIcon, StopIcon } from "@/components/ui/icons";
 import { useDictation } from "@/hooks/use-dictation";
 import { estimateTokens, messageText, readAttachment } from "@/lib/attachments";
 import type { Attachment } from "@/types/chat";
@@ -20,6 +20,8 @@ interface ComposerProps {
   autoFocus?: boolean;
   /** Changes when the active chat changes; refocuses the input. */
   focusKey?: string;
+  /** Web search toggle; omitted hides the button. */
+  webSearch?: { on: boolean; toggle: () => void };
 }
 
 export function Composer({
@@ -31,6 +33,7 @@ export function Composer({
   placeholder = "Message GTR",
   autoFocus = false,
   focusKey,
+  webSearch,
 }: ComposerProps) {
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -155,6 +158,7 @@ export function Composer({
           className="field-sizing-content block max-h-60 min-h-14 w-full resize-none bg-transparent px-5 pt-4 pb-1 text-[16px] leading-6 outline-none placeholder:text-muted"
         />
         <div className="flex items-center justify-between px-2.5 pb-2.5">
+          <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => fileInput.current?.click()}
@@ -165,6 +169,22 @@ export function Composer({
           >
             <PlusIcon size={20} />
           </button>
+          {webSearch && (
+            <button
+              type="button"
+              onClick={webSearch.toggle}
+              aria-pressed={webSearch.on}
+              aria-label="Search the web"
+              title={webSearch.on ? "Web search on" : "Search the web before answering"}
+              className={`flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm transition-colors ${
+                webSearch.on ? "border border-border bg-hover text-foreground" : "text-muted hover:bg-hover hover:text-foreground"
+              }`}
+            >
+              <GlobeIcon size={18} />
+              <span className={webSearch.on ? "" : "max-sm:hidden"}>Search</span>
+            </button>
+          )}
+          </div>
           <input
             ref={fileInput}
             type="file"

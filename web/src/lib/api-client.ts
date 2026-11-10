@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatSettings, FinishReason } from "@/types/chat";
+import type { ChatMessage, ChatSettings, FinishReason, SearchInfo } from "@/types/chat";
 
 export interface ModelInfo {
   id: string;
@@ -22,6 +22,8 @@ export interface Usage {
 interface StreamHandlers {
   onDelta: (text: string) => void;
   onFinish: (reason: FinishReason, usage: Usage | null) => void;
+  /** Web search progress, sent before the reply when `settings.webSearch` is on. */
+  onSearch?: (info: SearchInfo) => void;
 }
 
 /** Streams a chat completion from the proxy, parsing OpenAI-style SSE chunks. */
@@ -41,6 +43,7 @@ export async function streamChat(
       temperature: settings.temperature,
       max_tokens: settings.maxTokens,
       stream: true,
+      web_search: settings.webSearch,
       // Ask for exact token counts in a final chunk (OpenAI convention; ignored by servers without it).
       stream_options: { include_usage: true },
     }),
@@ -68,7 +71,11 @@ export async function streamChat(
       const chunk = JSON.parse(data) as {
         choices?: { delta: { content?: string }; finish_reason: FinishReason }[];
         usage?: Usage | null;
+        neuralgtr?: { search?: SearchInfo };
+        error?: string;
       };
+      if (chunk.error) throw new Error(chunk.error);
+      if (chunk.neuralgtr?.search) handlers.onSearch?.(chunk.neuralgtr.search);
       if (chunk.usage) usage = chunk.usage;
       const choice = chunk.choices?.[0];
       if (choice?.delta.content) handlers.onDelta(choice.delta.content);

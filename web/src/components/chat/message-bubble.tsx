@@ -4,10 +4,12 @@ import { useState, type KeyboardEvent } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
 import { EditIcon, ForwardIcon, RefreshIcon, SpeakerIcon, StopIcon } from "@/components/ui/icons";
+import { linkCitations } from "@/lib/search/citations";
 import type { ChatMessage } from "@/types/chat";
 
 import { AttachmentChip } from "./attachment-chip";
 import { Markdown } from "./markdown";
+import { SearchSources } from "./search-sources";
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -128,6 +130,7 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
   const perSecond = stats && stats.ms > 0 ? (stats.tokens / stats.ms) * 1000 : 0;
   return (
     <div className="group flex flex-col gap-1">
+      {message.search && <SearchSources search={message.search} />}
       {waiting ? (
         <div className="flex h-7 items-center gap-1" aria-label="GTR is thinking" role="status">
           {[0, 1, 2].map((i) => (
@@ -135,7 +138,7 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
           ))}
         </div>
       ) : message.content ? (
-        <Markdown text={message.content} />
+        <Markdown text={linkCitations(message.content, message.search?.sources ?? [])} />
       ) : (
         <p className="text-muted italic">(empty reply)</p>
       )}

@@ -13,6 +13,7 @@
 | [scaling.md](scaling.md) | going from 5M to 100M to 500M+, multi-GPU, compute estimates |
 | [api.md](api.md) | CLI generation/chat and the OpenAI-compatible HTTP server |
 | [web.md](web.md) | the browser chat UI (Next.js + TypeScript) and how it talks to the API |
+| [search.md](search.md) | web search: self-hosted SearXNG plus our own search layer (queries, page reading, ranking, citations) |
 | [decisions.md](decisions.md) | why things are the way they are; version pins |
 | [roadmap.md](roadmap.md) | what comes next |
 | [plan-2026-q4.md](plan-2026-q4.md) | zero-budget plan: free open-weight fine-tune, rented gtr-1-mini run, TRC |

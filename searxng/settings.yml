@@ -1,0 +1,19 @@
+# SearXNG settings for NeuralGTR's web search (see docs/search.md).
+# Starts from SearXNG's defaults and only changes what the search layer needs.
+use_default_settings: true
+
+general:
+  instance_name: "NeuralGTR search"
+
+search:
+  safe_search: 0          # no result filtering beyond what the engines do (NeuralGTR is refusal-free)
+  formats: [html, json]   # json is what web/src/lib/server/web-search.ts reads
+
+server:
+  # Overridden by the SEARXNG_SECRET environment variable (docker-compose.yml).
+  secret_key: "change-me"
+  limiter: false          # local, single-user instance; enable it for a public one
+  image_proxy: false
+
+outgoing:
+  request_timeout: 4.0

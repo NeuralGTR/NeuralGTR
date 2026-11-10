@@ -114,6 +114,10 @@ function ChatView() {
       onSend={chat.send}
       onStop={chat.stop}
       focusKey={chat.activeId ?? undefined}
+      webSearch={{
+        on: chat.settings.webSearch,
+        toggle: () => chat.setSettings((s) => ({ ...s, webSearch: !s.webSearch })),
+      }}
     />
   );
 

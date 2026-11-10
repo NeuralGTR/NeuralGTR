@@ -18,6 +18,22 @@ export interface ReplyStats {
   ms: number;
 }
 
+/** A web page the search layer found and gave the model; cited as [n]. */
+export interface SearchSource {
+  n: number;
+  title: string;
+  url: string;
+  snippet: string;
+}
+
+/** Web search progress and results for one assistant reply. */
+export interface SearchInfo {
+  status: "searching" | "reading" | "done" | "failed";
+  queries?: string[];
+  sources?: SearchSource[];
+  error?: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: Role;
@@ -26,6 +42,8 @@ export interface ChatMessage {
   /** Assistant only: why generation ended ("length" = hit max tokens, can continue). */
   finish?: FinishReason;
   stats?: ReplyStats;
+  /** Assistant only: the web search behind this reply, if search was on. */
+  search?: SearchInfo;
   /** Unix ms when the message was created. */
   createdAt?: number;
 }
@@ -43,6 +61,8 @@ export interface ChatSettings {
   temperature: number;
   maxTokens: number;
   systemPrompt: string;
+  /** Search the web (SearXNG + our search layer) before answering. */
+  webSearch: boolean;
 }
 
 export type FinishReason = "stop" | "length" | null;

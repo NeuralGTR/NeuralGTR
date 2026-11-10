@@ -57,6 +57,9 @@ uv run neuralgtr serve --checkpoint checkpoints/gtr-1-nano-chat/model.pt
 cd web && npm install && npm run dev      # open http://localhost:3000
 ```
 
+Web search (the **Search** button in the chat) needs Docker for the self-hosted
+SearXNG: `docker compose -f searxng/docker-compose.yml up -d` ([docs/search.md](docs/search.md)).
+
 ## Commands
 
 | Command | What it does |
@@ -77,7 +80,7 @@ cd web && npm install && npm run dev      # open http://localhost:3000
 
 ## Documentation
 
-See [docs/](docs/README.md): architecture, data, training, scaling, API, web UI, decisions, roadmap.
+See [docs/](docs/README.md): architecture, data, training, scaling, API, web UI, web search, decisions, roadmap.
 Contributor and agent rules are in [AGENTS.md](AGENTS.md).
 
 ## License

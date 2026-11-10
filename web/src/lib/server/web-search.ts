@@ -1,0 +1,161 @@
+import "server-only";
+
+import { lookup } from "node:dns/promises";
+
+import { htmlToText } from "@/lib/search/html";
+import { groundedMessage, parseQueries, queryPrompt } from "@/lib/search/prompt";
+import { selectExcerpts } from "@/lib/search/rank";
+import { checkUrl, isPublicIp } from "@/lib/search/url-guard";
+import type { SearchInfo, SearchSource } from "@/types/chat";
+
+import { MODEL_API_URL, SEARCH_CHARS, SEARCH_PAGES, SEARXNG_URL } from "./config";
+
+const PAGE_TIMEOUT_MS = 6000;
+const PAGE_MAX_BYTES = 1_500_000;
+const MAX_REDIRECTS = 3;
+const USER_AGENT = "Mozilla/5.0 (compatible; NeuralGTR-search/1.0)";
+
+interface SearxResult {
+  title?: string;
+  url?: string;
+  content?: string;
+}
+
+/** Dedupe key: same page whatever the encoding, fragment, "www." or trailing slash. */
+const urlKey = (url: string) => {
+  let u = url.replace(/#.*$/, "").replace(/\/$/, "").replace(/^https?:\/\/(www\.)?/, "").toLowerCase();
+  try {
+    u = decodeURI(u);
+  } catch {}
+  return u;
+};
+
+const timeout = (signal: AbortSignal, ms: number) => AbortSignal.any([signal, AbortSignal.timeout(ms)]);
+
+/** Asks the model for search queries; any failure falls back to the question itself. */
+async function writeQueries(question: string, context: string, model: string, signal: AbortSignal, today: string) {
+  try {
+    const res = await fetch(`${MODEL_API_URL}/v1/chat/completions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: timeout(signal, 20_000),
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "user", content: queryPrompt((context ? `${context}\n\n${question}` : question).slice(-1500), today) }],
+        temperature: 0,
+        max_tokens: 80,
+        stream: false,
+      }),
+    });
+    const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    return parseQueries(json.choices?.[0]?.message?.content ?? "", question);
+  } catch (e) {
+    if (signal.aborted) throw e;
+    return parseQueries("", question);
+  }
+}
+
+async function searx(query: string, signal: AbortSignal): Promise<SearxResult[]> {
+  const url = `${SEARXNG_URL}/search?${new URLSearchParams({ q: query, format: "json" })}`;
+  const res = await fetch(url, { signal: timeout(signal, 10_000), headers: { Accept: "application/json" } });
+  if (!res.ok) throw new Error(`SearXNG returned ${res.status}`);
+  return ((await res.json()) as { results?: SearxResult[] }).results ?? [];
+}
+
+/** Fetches a public web page as text, re-checking every redirect hop against the SSRF guard. */
+async function fetchPage(raw: string, signal: AbortSignal): Promise<string | null> {
+  let target = raw;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const url = checkUrl(target);
+    if (!url) return null;
+    const addrs = await lookup(url.hostname, { all: true }).catch(() => []);
+    if (!addrs.length || !addrs.every((a) => isPublicIp(a.address))) return null;
+    const res = await fetch(url, {
+      redirect: "manual",
+      signal: timeout(signal, PAGE_TIMEOUT_MS),
+      headers: { "User-Agent": USER_AGENT, Accept: "text/html,text/plain;q=0.9" },
+    });
+    if (res.status >= 300 && res.status < 400) {
+      const next = res.headers.get("location");
+      await res.body?.cancel();
+      if (!next) return null;
+      target = new URL(next, url).toString();
+      continue;
+    }
+    const type = res.headers.get("content-type") ?? "";
+    if (!res.ok || !res.body || !/text\/html|text\/plain|xhtml/.test(type)) {
+      await res.body?.cancel();
+      return null;
+    }
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    while (size < PAGE_MAX_BYTES) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      size += value.length;
+    }
+    await reader.cancel().catch(() => {});
+    const body = new TextDecoder().decode(Buffer.concat(chunks));
+    return type.includes("text/plain") ? body : htmlToText(body).text;
+  }
+  return null;
+}
+
+export interface SearchResult {
+  info: SearchInfo;
+  /** The user's message rewritten with numbered sources and citation instructions. */
+  content: string;
+}
+
+/**
+ * NeuralGTR's search layer on top of SearXNG: write queries, search, fetch the top
+ * pages, rank their passages against the question, and ground the message in them.
+ */
+export async function webSearch(
+  question: string,
+  context: string,
+  model: string,
+  signal: AbortSignal,
+  onProgress: (info: SearchInfo) => void,
+): Promise<SearchResult> {
+  const today = new Date().toISOString().slice(0, 10);
+  onProgress({ status: "searching" });
+  const queries = await writeQueries(question, context, model, signal, today);
+  onProgress({ status: "searching", queries });
+
+  const settled = await Promise.allSettled(queries.map((q) => searx(q, signal)));
+  if (settled.every((r) => r.status === "rejected")) {
+    throw new Error(`Search engine unreachable at ${SEARXNG_URL}. Start it with \`docker compose -f searxng/docker-compose.yml up -d\`.`);
+  }
+  // Interleave the query result lists so each query contributes its best hits, then dedupe by URL.
+  const lists = settled.map((r) => (r.status === "fulfilled" ? r.value : []));
+  const seen = new Set<string>();
+  const hits: SearxResult[] = [];
+  for (let i = 0; i < Math.max(...lists.map((l) => l.length)); i++) {
+    for (const list of lists) {
+      const hit = list[i];
+      const key = hit?.url && urlKey(hit.url);
+      if (!hit?.url || !key || seen.has(key) || !checkUrl(hit.url)) continue;
+      seen.add(key);
+      hits.push(hit);
+    }
+  }
+  const top = hits.slice(0, SEARCH_PAGES);
+  const sources: SearchSource[] = top.map((h, i) => ({
+    n: i + 1,
+    title: (h.title || h.url || "").trim(),
+    url: h.url as string,
+    snippet: (h.content ?? "").trim(),
+  }));
+  if (!sources.length) return { info: { status: "done", queries, sources }, content: question };
+  onProgress({ status: "reading", queries, sources });
+
+  const pages = await Promise.all(sources.map((s) => fetchPage(s.url, signal).catch(() => null)));
+  if (signal.aborted) throw new Error("aborted");
+  const docs = pages.map((p, i) => p || sources[i].snippet);
+  const excerpts = selectExcerpts(docs, `${question} ${queries.join(" ")}`, SEARCH_CHARS);
+  const info: SearchInfo = { status: "done", queries, sources };
+  return { info, content: groundedMessage(question, sources, excerpts, today) };
+}

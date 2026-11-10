@@ -212,3 +212,28 @@ SVG icons keep the bundle small.
   because AGENTS.md makes this the one block that is never optional.
 - Next run: 25K SmolTalk (sampled across all subsets) + 25K Hermes-3 + identity,
   16-bit LoRA on a rented 24 GB+ GPU (`scripts/rent/finetune-*.sh`).
+
+## Web search: SearXNG plus our own layer (2026-11-10)
+
+- **Why not build a search engine:** a web index (crawling billions of pages)
+  is a company-sized project. SearXNG is an open-source (AGPL-3.0) metasearch
+  engine that queries existing engines and returns JSON, self-hosted in Docker,
+  no API keys or per-query fees. We run it unmodified as a separate service, so
+  its license does not touch our code.
+- **Our layer on top** (the part that decides answer quality) is ours: query
+  writing by the model, with the user's words always searched first so the
+  model's out-of-date priors (it guessed "2023") cannot steer the search;
+  page fetching; HTML-to-text; BM25 passage ranking with one passage per source
+  first for diversity; a character budget sized for a 4K context; and grounding
+  with `[n]` citations. It lives in the Next.js route handler so it works with
+  any OpenAI-compatible model server.
+- **Grounding goes into the user message,** not a second system message:
+  Qwen's chat template expects a single system message at the start.
+- **No censorship added:** `safe_search: 0`; results are not filtered by topic.
+  The engines SearXNG queries apply their own rules.
+- **Terms:** SearXNG scrapes public engines; some (e.g. DuckDuckGo) answer with
+  CAPTCHAs under load and are skipped for that query. This is fine for a local,
+  personal instance. Before offering search to the public, use engines with
+  official APIs and terms that allow it (e.g. Brave Search API) and record them here.
+- **Privacy:** searches go from this machine to the engines SearXNG uses; pages
+  are fetched by the web server, not the browser. Nothing is stored.

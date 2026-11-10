@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS: ChatSettings = {
   temperature: 0.7,
   maxTokens: 256,
   systemPrompt: "",
+  webSearch: false,
 };
 
 function read<T>(key: string, fallback: T): T {

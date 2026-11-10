@@ -1,0 +1,79 @@
+# Web search
+
+GTR can search the web before it answers. Turn it on with the **Search** (globe)
+button in the composer. It is saved with your settings and applies to every
+new message until you turn it off.
+
+## Pieces
+
+```
+browser ──> /api/chat {web_search: true}
+              │ 1. the model writes 1-2 search queries; the user's own message is always query 1
+              │ 2. SearXNG /search?format=json for each query, merged and deduped by URL
+              │ 3. fetch the top 5 pages in parallel (SSRF-guarded, 6 s timeout, 1.5 MB cap)
+              │ 4. HTML -> text, split into passages, BM25-rank against the question
+              │ 5. the best passages (6,000-character budget) + numbered sources are
+              │    put in front of the user's message, with "cite as [n]" instructions
+              └──> model server /v1/chat/completions (streamed back as usual)
+```
+
+- **SearXNG** (self-hosted, `searxng/`) is the metasearch engine: it queries
+  Google, Brave, DuckDuckGo, Wikipedia and others and returns JSON. No API keys.
+- **Our search layer** (`web/src/lib/search/`, `web/src/lib/server/web-search.ts`)
+  does everything on top: query writing, page fetching, text extraction,
+  passage ranking, context budgeting, grounding and citations. It runs in the
+  Next.js route handler, so it works with any OpenAI-compatible model server
+  (`neuralgtr serve`, llama.cpp `llama-server`).
+- The browser gets the search progress as extra SSE events ahead of the reply
+  (`data: {"neuralgtr": {"search": {status, queries, sources}}}`), shows
+  "Searching… / Reading 5 pages… / Searched 3 queries · 5 sources", and lists
+  the sources under that line. `[n]` citations in the reply become links.
+- If search fails (SearXNG down, no results), the reply says so above the
+  answer and the model answers from its own knowledge.
+
+## Run it
+
+```bash
+docker compose -f searxng/docker-compose.yml up -d     # SearXNG on 127.0.0.1:8888
+curl 'http://127.0.0.1:8888/search?q=test&format=json' # check: JSON results
+```
+
+Then run the model server and the web UI as usual ([web.md](web.md)).
+
+| Variable (web server) | Default | Meaning |
+| --- | --- | --- |
+| `NEURALGTR_SEARXNG_URL` | `http://127.0.0.1:8888` | SearXNG instance |
+| `NEURALGTR_SEARCH_CHARS` | `6000` | characters of page excerpts given to the model (~1,500 tokens) |
+| `NEURALGTR_SEARCH_PAGES` | `5` | result pages fetched and read per message |
+
+Keep `NEURALGTR_SEARCH_CHARS` well under the model's context window: with
+`llama-server -c 4096`, 6,000 characters plus the chat history and the reply fit.
+
+`searxng/settings.yml` starts from SearXNG's defaults and changes only: JSON
+output on, `safe_search: 0` (no extra result filtering), the bot limiter off and
+the image proxy off (local single-user instance). The container listens on
+127.0.0.1 only; set a real `SEARXNG_SECRET` and turn the limiter on before
+exposing it anywhere.
+
+## Safety of the fetcher
+
+The page fetcher only fetches public `http(s)` URLs: localhost, private
+networks, link-local, cloud metadata (169.254.169.254) and credentials-in-URL
+are refused, the host's DNS answers are checked before every request, and each
+redirect hop is checked again (`url-guard.ts`). Only HTML and plain text are
+read. A DNS answer can still change between the check and the fetch (DNS
+rebinding); pin the resolved address before running this as a public service.
+
+## Results so far (gtr-1-9b-ft-chat v3, 2026-11-10)
+
+- "Who won the most recent Ballon d'Or?" -> Harry Kane, 2026 (the model's own
+  knowledge said Messi 2023; the pages fixed it).
+- "What is the current price of Bitcoin?" -> a live price from CoinMarketCap,
+  Yahoo Finance, CoinDesk, Coinbase and Binance.
+- The v3 model does not always write `[n]` citations and can repeat itself on
+  long answers. Both are model quality, expected to improve with version 4.
+
+## Tests
+
+`cd web && npm test` (vitest) covers HTML-to-text, passage ranking and the
+budget, query parsing, the grounded prompt, citation links, and the URL guard.

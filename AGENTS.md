@@ -136,8 +136,9 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/app/            routes; api/*/route.ts proxy to the model server
   src/components/     React components by feature (chat/), shared pieces in ui/
   src/hooks/          use-*.ts React hooks
-  src/lib/            helpers; lib/server/ is server-only
+  src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md)
   src/types/          shared types
+searxng/              self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
 .github/workflows/    CI: Python lint/format/tests, web lint/build
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
 scripts/kaggle/       Kaggle staging, pretrain and fine-tune notebook cells (docs/kaggle.md, docs/fine-tuning.md, run log in docs/fine-tune-log.md)
@@ -167,8 +168,9 @@ scripts/rent/finetune-push.sh root@HOST PORT    # then finetune.sh on the machin
 uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json      # refusal/bias/identity
 uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 1000
 uv run neuralgtr export  --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out exports/gtr-1-nano-chat
+docker compose -f searxng/docker-compose.yml up -d   # SearXNG on 127.0.0.1:8888 for web search
 cd web && npm install && npm run dev             # web UI on :3000 (needs `serve` running)
-cd web && npm run lint && npm run build         # must pass before committing web changes
+cd web && npm run lint && npm test && npm run build   # must pass before committing web changes
 ```
 
 Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
@@ -220,7 +222,7 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   to `main`:
   - **Python:** `uv sync --locked` (lockfile must match `pyproject.toml`),
     `ruff check`, `ruff format --check`, `pytest`.
-  - **Web:** `npm ci`, `npm run lint`, `npm run build` (includes the TypeScript typecheck).
+  - **Web:** `npm ci`, `npm run lint`, `npm test` (vitest), `npm run build` (includes the TypeScript typecheck).
 - `main` is branch-protected: both CI jobs are required checks for pull requests,
   and force-pushes and branch deletion are blocked. The owner (admin) can still
   push directly, so that path relies on running the checks locally first.

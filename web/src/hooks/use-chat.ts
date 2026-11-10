@@ -126,7 +126,7 @@ export function useChat() {
           ...c,
           messages: c.messages.map((m) => (m.id === target.id ? fn(m) : m)),
         }));
-      patch((m) => ({ ...m, finish: null }));
+      patch((m) => ({ ...m, finish: null, ...(prev ? {} : { search: undefined }) }));
 
       let first = 0;
       let chunks = 0;
@@ -150,6 +150,7 @@ export function useChat() {
               chunks += 1;
               patch((m) => ({ ...m, content: m.content + delta }));
             },
+            onSearch: (search) => patch((m) => ({ ...m, search })),
             onFinish: (reason, usage) => {
               patch((m) => ({ ...m, finish: reason }));
               finishStats(usage);
