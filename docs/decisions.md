@@ -445,6 +445,9 @@ SVG icons keep the bundle small.
   (mono app icon, lockup on white, lockup on black). The lockups are cropped and their
   background turned into transparency, so they sit on any surface. `LogoMark` is traced from the
   app icon.
+- **Blue logo** (owner's request, same day): the mark is recoloured to the accent blue in the
+  lockups and the share banner, and the app icon is a white N on a blue tile, so the logo
+  matches the interface. The wordmark stays black or white.
 - **No "saved in this browser" card in the sidebar** (owner's call); the start screen still
   says the history stays in this browser.
 - **No false claims:** the UI says the history stays in this browser, which is true. It does

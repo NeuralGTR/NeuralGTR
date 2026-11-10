@@ -195,13 +195,13 @@ export function LogoMark({ size = 22, className }: { size?: number; className?: 
   );
 }
 
-/** The NeuralGTR lockup (mark + "NEURALGTR"), the brand artwork for the current theme. */
+/** The NeuralGTR lockup (blue mark + "NEURALGTR"), the artwork for the current theme. */
 export function LogoLockup({ height = 22 }: { height?: number }) {
   const width = Math.round((height * 696) / 140);
   return (
     <>
-      <Image src="/brand/lockup-mono-light.png" alt="NeuralGTR" width={width} height={height} className="brand-light" priority />
-      <Image src="/brand/lockup-mono-dark.png" alt="NeuralGTR" width={width} height={height} className="brand-dark" priority />
+      <Image src="/brand/lockup-blue-light.png" alt="NeuralGTR" width={width} height={height} className="brand-light" priority />
+      <Image src="/brand/lockup-blue-dark.png" alt="NeuralGTR" width={width} height={height} className="brand-dark" priority />
     </>
   );
 }
