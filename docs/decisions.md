@@ -352,3 +352,20 @@ SVG icons keep the bundle small.
   among the strongest small multilingual embedding models and runs in llama-server like
   our other models; the web app falls back to BM25 when it is not running, so nothing
   depends on it. Embeddings stay on the machine.
+
+## Third-party refusal-free model in the picker (2026-11-10)
+
+- **Why:** the 9B fine-tune still refuses plain adult topics ("how to have sex", explicit adult
+  fiction) because Qwen3.5-9B's refusal training survives a LoRA on filtered data; the filter only
+  stops new refusals from being learned. The owner chose to add an refusal-free open model
+  rather than wait for another fine-tune.
+- **What:** [HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive](https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive),
+  Apache-2.0, not gated; the most-liked refusal-free 9B GGUF on the Hub and the same base as
+  GTR, so `gguf.sh` serves it unchanged (new `ALIAS` variable for a clean model id). Q4_K_M
+  to match GTR's speed and memory.
+- **Identity:** it is listed as `qwen3.5-9b-hauhau`, not as a GTR model; GTR models stay
+  ours. It is not part of any training data.
+- **Platforms:** fine for local use. Any app-store or hosted release needs the store's
+  content rules applied for that channel (AGENTS.md, platform terms).
+- **Memory:** a 16 GB Mac runs one 9B server at a time, so it gets its own port (8092) and
+  the picker lists whichever servers are up.

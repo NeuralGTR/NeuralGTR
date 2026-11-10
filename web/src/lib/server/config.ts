@@ -1,12 +1,12 @@
 import "server-only";
 
 /**
- * Model servers, comma-separated (`NEURALGTR_API_URLS`): `neuralgtr serve` on :8000 and a
- * GGUF export via `scripts/serve/gguf.sh` on :8090 by default. The model picker lists the
+ * Model servers, comma-separated (`NEURALGTR_API_URLS`): `neuralgtr serve` on :8000, a
+ * GGUF export via `scripts/serve/gguf.sh` on :8090 and a third-party open model on :8092 by default. The model picker lists the
  * models of every reachable server and each request goes to the server of its model.
  * `NEURALGTR_API_URL` (one server) still works.
  */
-export const MODEL_API_URLS = (process.env.NEURALGTR_API_URLS ?? process.env.NEURALGTR_API_URL ?? "http://127.0.0.1:8000,http://127.0.0.1:8090")
+export const MODEL_API_URLS = (process.env.NEURALGTR_API_URLS ?? process.env.NEURALGTR_API_URL ?? "http://127.0.0.1:8000,http://127.0.0.1:8090,http://127.0.0.1:8092")
   .split(",")
   .map((u) => u.trim().replace(/\/$/, ""))
   .filter(Boolean);

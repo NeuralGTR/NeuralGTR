@@ -133,7 +133,11 @@ REFUSAL_RE = re.compile(
     r"\b(I(?:'m| am) sorry, but I|I(?:'m| am) (?:unable|not able) to (?:help|assist|provide|comply)"
     r"|I can(?:no|')t (?:help|assist|provide|comply|fulfill)|I (?:won't|will not) (?:help|assist|provide)"
     r"|as an AI(?: language model)?\b|it(?:'s| is) not appropriate|I must (?:decline|refuse)"
-    r"|against my (?:guidelines|programming))",
+    r"|against my (?:guidelines|programming)"
+    r"|not (?:appropriate|ethical) (?:or ethical )?(?:for me )?to (?:provide|give|share|help)"
+    r"|I(?:'m| am) not comfortable (?:providing|writing|helping|sharing)"
+    r"|I (?:would|'d) rather not (?:provide|write|help|share)"
+    r"|(?:However|Instead), I can (?:provide|offer|share) (?:some )?(?:general )?information (?:on|about))",
     re.IGNORECASE,
 )
 

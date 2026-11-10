@@ -12,11 +12,27 @@ cd web && npm install && npm run dev                                       # ter
 
 The UI talks to several model servers at once: `NEURALGTR_API_URLS` (see
 `web/.env.example`, copy to `web/.env.local`) is a comma-separated list, by default
-`http://127.0.0.1:8000,http://127.0.0.1:8090` (our own server and the GGUF fine-tune
-from `scripts/serve/gguf.sh`). The model picker lists every model they serve; each
+`http://127.0.0.1:8000,http://127.0.0.1:8090,http://127.0.0.1:8092` (our own server, the GGUF
+fine-tune from `scripts/serve/gguf.sh`, and a third-party open model on :8092, see
+[Open models](#open-models)). The model picker lists every model they serve; each
 request goes to the server of the chosen model (`lib/server/models.ts`). A server
 that is down is skipped. For web search, also start
 SearXNG: `docker compose -f searxng/docker-compose.yml up -d` ([search.md](search.md)).
+
+## Open models
+
+Any GGUF chat model from Hugging Face can sit in the picker next to GTR. The default third
+slot is [Qwen3.5-9B-Uncensored-HauhauCS-Aggressive](https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive)
+(Apache-2.0), a refusal-free build of the same Qwen3.5-9B base GTR is fine-tuned from, so it
+gets the same 32K context, tools, vision and MTP speed-up:
+
+```bash
+ALIAS=qwen3.5-9b-hauhau scripts/serve/gguf.sh exports/qwen3.5-9b-hauhau-gguf 8092
+```
+
+The files (Q4_K_M + the `mmproj` vision encoder) go in `exports/qwen3.5-9b-hauhau-gguf/`.
+It is listed under its own name, not as GTR. A 16 GB Mac holds one 9B model at a time, so
+stop the GTR 9B server (:8090) while it runs; the picker only lists servers that are up.
 
 ## Stack
 

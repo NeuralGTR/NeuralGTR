@@ -3,6 +3,9 @@
 #
 #   scripts/serve/gguf.sh [MODEL_DIR] [PORT]
 #
+# - Model id: the GGUF's file name without the quant suffix; ALIAS=id overrides it (e.g. a
+#   third-party model: ALIAS=qwen3.5-9b-hauhau scripts/serve/gguf.sh exports/qwen3.5-9b-hauhau-gguf 8092).
+#   A 16 GB Mac holds one 9B model at a time: stop one server before starting another.
 # - Context: CTX tokens (default 32768). Qwen3.5 mixes linear-attention layers with
 #   full attention, so the KV cache stays small enough for a 16 GB Mac.
 # - Vision: if MODEL_DIR has a *mmproj*.gguf (the image encoder), images work too.
@@ -32,7 +35,7 @@ DIR="${1:-exports/gtr-1-9b-ft-chat-gguf}"
 PORT="${2:-8090}"
 CTX="${CTX:-32768}"
 MODEL=$(ls "$DIR"/*.gguf | grep -v mmproj | head -1)
-ID=$(basename "$MODEL" .gguf | sed -E 's/-(Q[0-9]_K(_[A-Z])?|F16|BF16|Q8_0)$//')
+ID="${ALIAS:-$(basename "$MODEL" .gguf | sed -E 's/-(Q[0-9]_K(_[A-Z])?|F16|BF16|Q8_0)$//')}"
 ARGS=(-m "$MODEL" --port "$PORT" --alias "$ID" -c "$CTX" -ngl 99 --jinja
   --chat-template-kwargs '{"enable_thinking": false}' --reasoning-format deepseek
   --dry-multiplier "${DRY:-0.8}" --dry-base "${DRY_BASE:-1.75}" --dry-allowed-length "${DRY_ALLOWED:-2}"
