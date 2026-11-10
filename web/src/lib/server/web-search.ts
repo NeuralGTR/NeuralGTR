@@ -3,6 +3,7 @@ import "server-only";
 import { lookup } from "node:dns/promises";
 
 import { htmlToText } from "@/lib/search/html";
+import { autoDecision, parsePlan, planPrompt } from "@/lib/search/decide";
 import { groundedMessage, parseQueries, queryPrompt } from "@/lib/search/prompt";
 import { selectExcerpts } from "@/lib/search/rank";
 import { checkUrl, isPublicIp } from "@/lib/search/url-guard";
@@ -32,26 +33,43 @@ const urlKey = (url: string) => {
 
 const timeout = (signal: AbortSignal, ms: number) => AbortSignal.any([signal, AbortSignal.timeout(ms)]);
 
-/** Asks the model for search queries; any failure falls back to the question itself. */
-async function writeQueries(question: string, context: string, model: string, signal: AbortSignal, today: string) {
+/** One short, non-streamed model call (query writing and the search decision). */
+async function ask(prompt: string, model: string, signal: AbortSignal): Promise<string> {
+  const res = await fetch(`${MODEL_API_URL}/v1/chat/completions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal: timeout(signal, 20_000),
+    body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], temperature: 0, max_tokens: 80, stream: false }),
+  });
+  const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+  return json.choices?.[0]?.message?.content ?? "";
+}
+
+/** `on`: always search. `auto`: GTR decides (rules first, then the model). */
+export type SearchMode = "on" | "auto";
+
+/**
+ * Decides whether to search and with which queries; null means answer without
+ * searching. A failed model call falls back to searching the question itself
+ * (`on`, or rules said search) or to not searching (`auto` when unsure).
+ */
+export async function planSearch(
+  mode: SearchMode,
+  question: string,
+  context: string,
+  model: string,
+  signal: AbortSignal,
+): Promise<string[] | null> {
+  const today = new Date().toISOString().slice(0, 10);
+  const input = (context ? `${context}\n\n${question}` : question).slice(-1500);
+  const decision = mode === "on" ? "search" : autoDecision(question, today);
+  if (decision === "skip") return null;
   try {
-    const res = await fetch(`${MODEL_API_URL}/v1/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: timeout(signal, 20_000),
-      body: JSON.stringify({
-        model,
-        messages: [{ role: "user", content: queryPrompt((context ? `${context}\n\n${question}` : question).slice(-1500), today) }],
-        temperature: 0,
-        max_tokens: 80,
-        stream: false,
-      }),
-    });
-    const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-    return parseQueries(json.choices?.[0]?.message?.content ?? "", question);
+    if (decision === "ask") return parsePlan(await ask(planPrompt(input, today), model, signal), question);
+    return parseQueries(await ask(queryPrompt(input, today), model, signal), question);
   } catch (e) {
     if (signal.aborted) throw e;
-    return parseQueries("", question);
+    return decision === "ask" ? null : parseQueries("", question);
   }
 }
 
@@ -110,19 +128,16 @@ export interface SearchResult {
 }
 
 /**
- * NeuralGTR's search layer on top of SearXNG: write queries, search, fetch the top
+ * NeuralGTR's search layer on top of SearXNG: search the planned queries, fetch the top
  * pages, rank their passages against the question, and ground the message in them.
  */
 export async function webSearch(
   question: string,
-  context: string,
-  model: string,
+  queries: string[],
   signal: AbortSignal,
   onProgress: (info: SearchInfo) => void,
 ): Promise<SearchResult> {
   const today = new Date().toISOString().slice(0, 10);
-  onProgress({ status: "searching" });
-  const queries = await writeQueries(question, context, model, signal, today);
   onProgress({ status: "searching", queries });
 
   const settled = await Promise.allSettled(queries.map((q) => searx(q, signal)));

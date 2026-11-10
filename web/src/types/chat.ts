@@ -54,6 +54,8 @@ export interface Conversation {
   messages: ChatMessage[];
   updatedAt: number;
   pinned?: boolean;
+  /** Set once GTR or the user has named the chat; until then GTR tries after each of the first replies. */
+  named?: boolean;
 }
 
 export interface ChatSettings {
@@ -61,8 +63,10 @@ export interface ChatSettings {
   temperature: number;
   maxTokens: number;
   systemPrompt: string;
-  /** Search the web (SearXNG + our search layer) before answering. */
+  /** Always search the web (SearXNG + our search layer) before answering (the composer's Search button). */
   webSearch: boolean;
+  /** When `webSearch` is off, let GTR decide per message whether to search. */
+  autoSearch: boolean;
 }
 
 export type FinishReason = "stop" | "length" | null;

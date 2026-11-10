@@ -136,6 +136,18 @@ function SettingsBody(props: SettingsDialogProps) {
         />
       </Row>
 
+      <Row title="Automatic web search" hint="GTR searches the web on its own when a question needs current information. The Search button in the message box always searches.">
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={settings.autoSearch}
+            onChange={(e) => set("autoSearch", e.target.checked)}
+            className="h-4 w-4 accent-[var(--foreground)]"
+          />
+          Let GTR decide when to search
+        </label>
+      </Row>
+
       <Row title="System prompt" hint="Optional instructions sent at the start of every chat.">
         <textarea
           value={settings.systemPrompt}

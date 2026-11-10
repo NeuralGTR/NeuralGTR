@@ -1,11 +1,14 @@
 import { MODEL_API_URL } from "@/lib/server/config";
-import { webSearch } from "@/lib/server/web-search";
+import { planSearch, webSearch, type SearchMode } from "@/lib/server/web-search";
 
 interface ChatBody {
   model: string;
   messages: { role: string; content: string }[];
-  /** NeuralGTR extension: search the web before answering (not sent to the model server). */
-  web_search?: boolean;
+  /**
+   * NeuralGTR extension, not sent to the model server: "on" always searches the
+   * web before answering, "auto" lets GTR decide per message (`true` = "on").
+   */
+  web_search?: SearchMode | boolean;
   [key: string]: unknown;
 }
 
@@ -30,8 +33,9 @@ function callModel(body: Omit<ChatBody, "web_search">, signal: AbortSignal) {
 export async function POST(request: Request) {
   const { web_search, ...body } = (await request.json()) as ChatBody;
   const last = body.messages.at(-1);
+  const mode: SearchMode | null = web_search === true || web_search === "on" ? "on" : web_search === "auto" ? "auto" : null;
 
-  if (!web_search || last?.role !== "user") {
+  if (!mode || last?.role !== "user") {
     let upstream: Response;
     try {
       upstream = await callModel(body, request.signal);
@@ -63,9 +67,13 @@ export async function POST(request: Request) {
           .map((m) => `${m.role}: ${m.content.slice(0, 300)}`)
           .join("\n");
         try {
-          const result = await webSearch(last.content, context, body.model, signal, (info) => send({ neuralgtr: { search: info } }));
-          send({ neuralgtr: { search: result.info } });
-          body.messages = [...body.messages.slice(0, -1), { ...last, content: result.content }];
+          if (mode === "on") send({ neuralgtr: { search: { status: "searching" } } });
+          const queries = await planSearch(mode, last.content, context, body.model, signal);
+          if (queries) {
+            const result = await webSearch(last.content, queries, signal, (info) => send({ neuralgtr: { search: info } }));
+            send({ neuralgtr: { search: result.info } });
+            body.messages = [...body.messages.slice(0, -1), { ...last, content: result.content }];
+          }
         } catch (e) {
           if (signal.aborted) return controller.close();
           // Search failed: say so, then answer without it.

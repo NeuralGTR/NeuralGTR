@@ -40,9 +40,16 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   before the typed text. Images are rejected until a vision model exists. If the
   model reports `context_length`, the composer warns when attachments exceed it
   (the server keeps the end of an over-long prompt).
-- **Web search:** the **Search** (globe) button makes the route handler search the
-  web first (SearXNG + our search layer) and ground the reply in numbered
-  sources, shown above the reply with `[n]` citations linked. See [search.md](search.md).
+- **Web search:** GTR decides on its own when a message needs the web
+  (Settings -> Automatic web search, on by default); the **Search** (globe)
+  button forces a search for every message. The route handler searches
+  (SearXNG + our search layer) and grounds the reply in numbered sources, shown
+  above the reply with `[n]` citations linked. See [search.md](search.md).
+- **Chat names:** a new chat is titled with the first words of its first
+  message, then GTR names it from what it is about (`/api/title`, a short model
+  call after the reply, e.g. "Gold Price Today"). A chat that opens with small
+  talk ("hi") is named on a later message, up to the third. Renaming a chat by
+  hand stops automatic naming.
 - No system prompt is added by default (see AGENTS.md: no restrictive prompts).
 
 ## Interface

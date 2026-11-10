@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS: ChatSettings = {
   maxTokens: 256,
   systemPrompt: "",
   webSearch: false,
+  autoSearch: true,
 };
 
 function read<T>(key: string, fallback: T): T {

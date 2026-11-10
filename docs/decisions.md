@@ -237,3 +237,17 @@ SVG icons keep the bundle small.
   official APIs and terms that allow it (e.g. Brave Search API) and record them here.
 - **Privacy:** searches go from this machine to the engines SearXNG uses; pages
   are fetched by the web server, not the browser. Nothing is stored.
+
+## Automatic search and chat naming (2026-11-10)
+
+- **Search decides itself by default,** because most people never press a
+  search button. Rules settle the clear cases at no cost (time-sensitive words
+  and roles search; small talk, tasks and attachments don't); only unclear
+  messages cost one short model call, which also writes the queries. The rules
+  are a keyword list on purpose: cheap, testable, and easy to extend when the
+  evals show misses. When the model call fails we skip search rather than delay
+  every answer.
+- **Chat names come from the model** (one call after the first reply, about a
+  second on the 9B), the way major chat apps title conversations. The output is
+  validated (length, small talk, the model continuing the chat instead of
+  naming it) and the first words of the message stay the title when it fails.

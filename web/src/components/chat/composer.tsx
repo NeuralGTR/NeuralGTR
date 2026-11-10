@@ -175,7 +175,7 @@ export function Composer({
               onClick={webSearch.toggle}
               aria-pressed={webSearch.on}
               aria-label="Search the web"
-              title={webSearch.on ? "Web search on" : "Search the web before answering"}
+              title={webSearch.on ? "Always searching the web (click for automatic)" : "Always search the web before answering"}
               className={`flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm transition-colors ${
                 webSearch.on ? "border border-border bg-hover text-foreground" : "text-muted hover:bg-hover hover:text-foreground"
               }`}

@@ -13,6 +13,20 @@ export async function fetchModels(): Promise<ModelInfo[]> {
   return json.data ?? [];
 }
 
+/** Asks GTR to name a chat from its first exchange; null keeps the current title. */
+export async function fetchTitle(model: string, user: string, reply: string): Promise<string | null> {
+  try {
+    const res = await fetch("/api/title", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, user, reply }),
+    });
+    return ((await res.json()) as { title?: string | null }).title ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export interface Usage {
   prompt_tokens: number;
   completion_tokens: number;
@@ -43,7 +57,7 @@ export async function streamChat(
       temperature: settings.temperature,
       max_tokens: settings.maxTokens,
       stream: true,
-      web_search: settings.webSearch,
+      web_search: settings.webSearch ? "on" : settings.autoSearch ? "auto" : false,
       // Ask for exact token counts in a final chunk (OpenAI convention; ignored by servers without it).
       stream_options: { include_usage: true },
     }),

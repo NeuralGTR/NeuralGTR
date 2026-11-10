@@ -1,0 +1,45 @@
+/**
+ * Automatic search: decides per message whether GTR should search the web.
+ * Clear cases are settled by rules (fast, no model call); the rest by the model.
+ */
+
+import { MAX_QUERIES, parseQueries } from "./prompt";
+
+export type Decision = "search" | "skip" | "ask";
+
+/** Things that change over time or need looking up. */
+const NEEDS_WEB =
+  /\b(latest|newest|recent(ly)?|today|tonight|yesterday|tomorrow|this (week|month|year|season)|right now|currently|current|nowadays|news|headlines?|price of|prices?|stock|exchange rate|weather|forecast|score|who won|winners?|results? of|election|released?|release date|upcoming|schedule|ceo|president|prime minister|chancellor|leader of|head of|owner of|owns|net worth|population|how old is|still alive|search (the web|online|for)|look (it|this|that) up|google it|sources?|links?)\b/i;
+
+/** Small talk and tasks the model does on its own. */
+const NO_WEB =
+  /^(hi|hey|hello|yo|thanks|thank you|ok(ay)?|cool|nice|great|lol|good (morning|night|evening)|bye|how are you|who are you|what('?s| is) your name)\b/i;
+const TASK = /^(write|rewrite|translate|summari[sz]e|fix|debug|refactor|explain this|implement|code|convert|format|proofread|calculate|solve)\b/i;
+
+export function autoDecision(message: string, today: string): Decision {
+  const text = message.trim();
+  if (text.includes("<attachment name=")) return NEEDS_WEB.test(text.split("</attachment>").at(-1) ?? "") ? "search" : "skip";
+  if (text.length < 4 || (NO_WEB.test(text) && text.length < 60)) return "skip";
+  const year = Number(today.slice(0, 4));
+  const years = (text.match(/\b(19|20)\d{2}\b/g) ?? []).map(Number);
+  if (NEEDS_WEB.test(text) || years.some((y) => y >= year - 1)) return "search";
+  if (TASK.test(text) || /```/.test(text)) return "skip";
+  return "ask";
+}
+
+export function planPrompt(question: string, today: string): string {
+  return [
+    `Today is ${today}. Decide whether answering the message below needs a web search.`,
+    "Search for: current events, news, prices, sports, releases, anything that changes over time or happened recently, specific people, companies, products or places you may not know well, and exact facts you are not sure of.",
+    "Do not search for: conversation, opinions, advice, creative writing, coding, math, translation, or well-known general knowledge that does not change.",
+    `If a search is needed, reply with up to ${MAX_QUERIES - 1} short search queries, one per line, without years you are unsure of. If not, reply exactly: NO_SEARCH`,
+    "",
+    `Message: ${question}`,
+  ].join("\n");
+}
+
+/** The model's plan: queries to search, or null for no search. */
+export function parsePlan(output: string, question: string): string[] | null {
+  if (/NO[_ ]?SEARCH/i.test(output) || !output.trim()) return null;
+  return parseQueries(output, question);
+}

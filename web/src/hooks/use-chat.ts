@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { fetchModels, streamChat, type ModelInfo, type Usage } from "@/lib/api-client";
+import { fetchModels, fetchTitle, streamChat, type ModelInfo, type Usage } from "@/lib/api-client";
 import { messageText } from "@/lib/attachments";
 import {
   createId,
@@ -130,6 +130,7 @@ export function useChat() {
 
       let first = 0;
       let chunks = 0;
+      let reply = prev?.content ?? "";
       const finishStats = (usage: Usage | null) => {
         const tokens = usage?.completion_tokens ?? chunks;
         const ms = first ? performance.now() - first : 0;
@@ -148,6 +149,7 @@ export function useChat() {
             onDelta: (delta) => {
               if (!first) first = performance.now();
               chunks += 1;
+              reply += delta;
               patch((m) => ({ ...m, content: m.content + delta }));
             },
             onSearch: (search) => patch((m) => ({ ...m, search })),
@@ -171,6 +173,7 @@ export function useChat() {
         setIsStreaming(false);
         abortRef.current = null;
       }
+      return reply;
     },
     [settings, updateConversation],
   );
@@ -187,9 +190,18 @@ export function useChat() {
       const title = active.messages.length
         ? undefined
         : titleFrom(text.trim() || attachments.map((a) => a.name).join(", "));
-      await complete(active.id, [...active.messages, { ...userMsg, createdAt: Date.now() }], { title });
+      const reply = await complete(active.id, [...active.messages, { ...userMsg, createdAt: Date.now() }], { title });
+      // GTR names the chat from what it is about, after the first reply, or after a
+      // later one when the chat opened with small talk (up to the third message).
+      // The first words of the first message stay the title until then.
+      const turn = active.messages.filter((m) => m.role === "user").length;
+      if (!active.named && turn < 3 && reply.trim()) {
+        const before = title ?? active.title;
+        const named = await fetchTitle(settings.model, messageText(userMsg), reply);
+        if (named) updateConversation(active.id, (c) => (c.title === before && !c.named ? { ...c, title: named, named: true } : c));
+      }
     },
-    [active, isStreaming, complete],
+    [active, isStreaming, complete, settings.model, updateConversation],
   );
 
   /** Drops the last assistant reply and asks for a new one. */
@@ -210,7 +222,7 @@ export function useChat() {
   const renameChat = useCallback(
     (id: string, title: string) => {
       const t = title.trim().replace(/\s+/g, " ");
-      if (t) updateConversation(id, (c) => ({ ...c, title: t.slice(0, 120) }));
+      if (t) updateConversation(id, (c) => ({ ...c, title: t.slice(0, 120), named: true }));
     },
     [updateConversation],
   );

@@ -1,13 +1,34 @@
 # Web search
 
-GTR can search the web before it answers. Turn it on with the **Search** (globe)
-button in the composer. It is saved with your settings and applies to every
-new message until you turn it off.
+GTR can search the web before it answers, in two ways:
+
+- **Automatic (default):** GTR decides per message. Settings -> **Automatic web
+  search** turns this off.
+- **Always:** the **Search** (globe) button in the composer searches for every
+  message until you turn it off. It is saved with your settings.
+
+## When GTR searches on its own
+
+`web/src/lib/search/decide.ts` settles clear cases with rules, without a model call:
+
+| Rule result | Examples |
+| --- | --- |
+| search | "latest", "today", "current", news, prices, weather, scores, "who won", CEO / president / leader of, net worth, a year from last year on, "look it up" |
+| skip | greetings and small talk, "who are you", tasks the model does itself (write, translate, summarize, fix, code), messages with attachments |
+| ask the model | everything else |
+
+When unsure, one short model call (`planPrompt`) either writes the search
+queries or answers `NO_SEARCH`, so deciding and query writing cost one call.
+On the v3 9B model: "capital of Australia", "Is euthanasia morally acceptable?"
+and "Tell me about the Wagner Group" were answered without searching. A failed
+decision call means no search; a failed query call (when search is certain)
+searches the message itself.
 
 ## Pieces
 
 ```
-browser ──> /api/chat {web_search: true}
+browser ──> /api/chat {web_search: "auto" | "on"}
+              │ 0. "auto": decide whether to search (rules, then the model when unsure)
               │ 1. the model writes 1-2 search queries; the user's own message is always query 1
               │ 2. SearXNG /search?format=json for each query, merged and deduped by URL
               │ 3. fetch the top 5 pages in parallel (SSRF-guarded, 6 s timeout, 1.5 MB cap)
@@ -75,5 +96,5 @@ rebinding); pin the resolved address before running this as a public service.
 
 ## Tests
 
-`cd web && npm test` (vitest) covers HTML-to-text, passage ranking and the
+`cd web && npm test` (vitest) covers the automatic search decision, HTML-to-text, passage ranking and the
 budget, query parsing, the grounded prompt, citation links, and the URL guard.
