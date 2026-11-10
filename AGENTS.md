@@ -175,7 +175,7 @@ uv run neuralgtr sft     --config configs/smoke.yaml
 uv run neuralgtr chat    --checkpoint checkpoints/smoke-chat/model.pt
 uv run neuralgtr serve   --checkpoint checkpoints/smoke-chat/model.pt
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --out data/sft-jsonl
-uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --max-examples 25000 --out data/sft-jsonl-v3   # 25K SmolTalk + 25K Hermes-3 + tool/grounded examples
+uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --max-examples 25000 --out data/sft-jsonl-v4   # 25K SmolTalk + 25K Hermes-3 + tool/offered/grounded examples
 scripts/rent/finetune-push.sh root@HOST PORT    # then finetune.sh on the machine, finetune-pull.sh back (docs/fine-tuning.md)
 uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json      # refusal/bias/identity + tools + citations (--suite to pick one)
 uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 1000

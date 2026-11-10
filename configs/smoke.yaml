@@ -46,6 +46,7 @@ sft:
   drop_foreign_identity: true
   identity_examples: 50  # synthetic "who are you?" chats; see neuralgtr/identity.py
   tool_examples: 20  # Python tool calls for exact math; see neuralgtr/tooluse.py
+  tool_offered_examples: 15  # run_python offered but not needed (code requests, chat); see tooluse.py
   grounded_examples: 20  # answer from search results with [n] citations; see neuralgtr/grounded.py
   batch_size: 16
   max_steps: 60

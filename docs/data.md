@@ -111,6 +111,12 @@ Two more synthetic sets are mixed in, built without any extra model or network:
   calls `run_python` with code, the tool returns the code's real output (it is
   executed while building the data, so every number is right), and the answer uses
   it. They use OpenAI messages (`tool_calls`, `role: "tool"`).
+- `sft.tool_offered_examples` (`tooluse.offered_tool_conversations`): ordinary
+  conversations re-used with `run_python` offered but not called. Without them every
+  example with tools in the request calls one, and the model learns to call
+  `run_python` for anything (v3 did it for an SVG request). Half are replies with
+  code blocks (code the user asked for is written, not run), half general replies;
+  conversations that look like calculations are skipped, since there a call is right.
 - `sft.grounded_examples` (`neuralgtr/grounded.py`): real single-turn SFT replies
   turned into search-grounded examples. The reply's paragraphs become numbered
   "pages" (mixed with distractor pages from other conversations, `.example` URLs),
@@ -118,7 +124,8 @@ Two more synthetic sets are mixed in, built without any extra model or network:
   target is the reply with `[n]` after each paragraph from source `n`. 15% have only
   distractors and no citations, so the model also learns to ignore useless results.
 
-Counts (tool / grounded): smoke 20/20, nano 200/200, mini 2,000/2,000, lite 4,000/4,000.
+Counts (tool / offered / grounded): smoke 20/15/20, nano 200/150/200, mini 2,000/1,500/2,000,
+lite 4,000/3,000/4,000.
 `export-sft` rows have `messages` plus two string columns: `tools` and
 `tool_messages` (JSON, empty for normal rows), so the fine-tune can render tool rows
 with the base model's own template (`apply_chat_template(..., tools=...)`).

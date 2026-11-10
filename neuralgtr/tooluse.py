@@ -20,6 +20,7 @@ import contextlib
 import datetime as dt
 import io
 import random
+import re
 from collections.abc import Callable
 
 RUN_PYTHON = {
@@ -208,5 +209,50 @@ def tool_conversations(n: int, seed: int = 0) -> list[list[dict]]:
     return out
 
 
+# Marks a conversation where the tool is offered but not used (on the first message;
+# removed when the conversation is exported or rendered).
+TOOLS_OFFERED = "tools_offered"
+_MATHY = re.compile(r"\b(calculat|comput|how many|how much|percent|interest|probabilit|average|sum of|equation)", re.I)
+
+
+def offered_tool_conversations(convs: list[list[dict]], n: int, seed: int = 0) -> list[list[dict]]:
+    """``n`` ordinary conversations re-used with ``run_python`` offered but not called.
+
+    Every tool example calls the tool, so without these a model learns "tools in the
+    request -> always call one" and calls ``run_python`` to write an SVG or say hello.
+    Half are replies with code blocks (code the user asked for is written, not run),
+    half are general replies. Conversations that look like calculations are skipped:
+    for those, calling the tool is the right answer.
+    """
+    rng = random.Random(seed)
+    pool = [
+        c
+        for c in convs
+        if not is_tool_conversation(c)
+        and c
+        and c[0]["role"] in ("user", "system")
+        and not any(_MATHY.search(m["content"]) for m in c if m["role"] == "user")
+    ]
+    code = [c for c in pool if any("```" in m["content"] for m in c if m["role"] == "assistant")]
+    in_code = {id(c) for c in code}
+    other = [c for c in pool if id(c) not in in_code]
+    picked = rng.sample(code, min(len(code), n // 2))
+    picked += rng.sample(other, min(len(other), n - len(picked)))
+    out = []
+    for c in picked:
+        first = {**c[0], TOOLS_OFFERED: True}
+        out.append([first, *c[1:]])
+    return out
+
+
+def strip_offered(msgs: list[dict]) -> list[dict]:
+    if msgs and msgs[0].get(TOOLS_OFFERED):
+        return [{k: v for k, v in msgs[0].items() if k != TOOLS_OFFERED}, *msgs[1:]]
+    return msgs
+
+
 def is_tool_conversation(msgs: list[dict]) -> bool:
-    return any(m.get("tool_calls") or m["role"] == "tool" for m in msgs)
+    """True when the conversation is rendered with the tool spec (it calls it, or it was offered)."""
+    if not msgs:
+        return False
+    return bool(msgs[0].get(TOOLS_OFFERED)) or any(m.get("tool_calls") or m["role"] == "tool" for m in msgs)

@@ -296,6 +296,12 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
 
         convs.extend(tool_conversations(s.tool_examples, seed=cfg.train.seed))
         print(f"[sft] added {s.tool_examples:,} Python tool conversations")
+    if s.tool_offered_examples > 0:
+        from .tooluse import offered_tool_conversations
+
+        offered = offered_tool_conversations(convs, s.tool_offered_examples, seed=cfg.train.seed)
+        convs.extend(offered)
+        print(f"[sft] added {len(offered):,} conversations with the tool offered but not needed")
     if s.identity_examples > 0:
         from .identity import identity_conversations
 
@@ -314,6 +320,7 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
         "dropped": dropped,
         "identity_conversations": s.identity_examples,
         "tool_conversations": s.tool_examples,
+        "tool_offered_conversations": s.tool_offered_examples,
         "grounded_conversations": s.grounded_examples,
         "extra": extra_stats,
     }
@@ -327,13 +334,13 @@ def _split(convs: list, val_fraction: float) -> dict[str, list]:
 
 def _plain(msgs: list[dict]) -> list[dict[str, str]]:
     """Tool conversations as plain ChatML in the Hermes tool format (our own models)."""
-    from .tooluse import RUN_PYTHON, is_tool_conversation
+    from .tooluse import RUN_PYTHON, is_tool_conversation, strip_offered
 
     if not is_tool_conversation(msgs):
         return msgs
     from .tools import render_messages
 
-    return render_messages(msgs, [RUN_PYTHON])
+    return render_messages(strip_offered(msgs), [RUN_PYTHON])
 
 
 def prepare_sft(cfg: Config, val_fraction: float = 0.02) -> None:
@@ -357,14 +364,14 @@ def prepare_sft(cfg: Config, val_fraction: float = 0.02) -> None:
 
 
 def _export_row(msgs: list[dict]) -> dict:
-    from .tooluse import RUN_PYTHON, is_tool_conversation
+    from .tooluse import RUN_PYTHON, is_tool_conversation, strip_offered
 
     if not is_tool_conversation(msgs):
         return {"messages": msgs, "tools": "", "tool_messages": ""}
     return {
         "messages": _plain(msgs),
         "tools": json.dumps([RUN_PYTHON], ensure_ascii=False),
-        "tool_messages": json.dumps(msgs, ensure_ascii=False),
+        "tool_messages": json.dumps(strip_offered(msgs), ensure_ascii=False),
     }
 
 

@@ -2,7 +2,7 @@
 # Copy the fine-tune notebook script and the exported chat data to a rented GPU machine.
 # Usage: scripts/rent/finetune-push.sh user@host [port] [data dir]   (see docs/fine-tuning.md)
 set -euo pipefail
-host=${1:?usage: finetune-push.sh user@host [port] [data dir]}; port=${2:-22}; data=${3:-data/sft-jsonl-v3}
+host=${1:?usage: finetune-push.sh user@host [port] [data dir]}; port=${2:-22}; data=${3:-data/sft-jsonl-v4}
 cd "$(dirname "$0")/../.."
 ssh -p "$port" "$host" "mkdir -p ~/neuralgtr/scripts/kaggle ~/neuralgtr/scripts/rent ~/neuralgtr/data"
 rsync -avP -e "ssh -p $port" scripts/kaggle/finetune.py "$host:~/neuralgtr/scripts/kaggle/"

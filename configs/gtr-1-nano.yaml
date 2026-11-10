@@ -46,6 +46,7 @@ sft:
   drop_foreign_identity: true
   identity_examples: 200  # synthetic "who are you?" chats; see neuralgtr/identity.py
   tool_examples: 200  # Python tool calls for exact math; see neuralgtr/tooluse.py
+  tool_offered_examples: 150  # run_python offered but not needed (code requests, chat); see tooluse.py
   grounded_examples: 200  # answer from search results with [n] citations; see neuralgtr/grounded.py
   batch_size: 16
   max_steps: 250            # dataset is ~2.2K convs (~0.5M tokens); val loss rises after ~250 steps

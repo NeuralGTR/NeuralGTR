@@ -42,7 +42,7 @@ machine with a PyTorch/CUDA image, ~60 GB disk and your SSH key
 
 ```bash
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat \
-  --base-model Qwen3.5-9B --max-examples 25000 --out data/sft-jsonl-v3
+  --base-model Qwen3.5-9B --max-examples 25000 --out data/sft-jsonl-v4
 scripts/rent/finetune-push.sh root@<host> <port>
 ssh -p <port> root@<host> "tmux new -d -s ft '~/neuralgtr/scripts/rent/finetune.sh'"
 # when finetune.log says the GGUF is written:
@@ -68,11 +68,16 @@ until you do.
    via **Add Input**.
 3. Paste each `# %%` block of `scripts/kaggle/finetune.py` into its own cell and
    click **Save Version -> Save & Run All (Commit)**, so it runs in the background.
-4. On a T4 it trains 4-bit QLoRA on a 2,500-conversation sample (`MAX_TRAIN_T4`,
-   every identity example kept) and stops before the 12-hour limit. Qwen3.5 runs
+4. On a T4 it trains 4-bit QLoRA on a 10,000-conversation sample (`MAX_TRAIN_T4`)
+   and stops before the 12-hour limit. The sample first keeps the skill rows
+   (`SKILLS`: every identity example, up to 1,200 tool calls, 1,200 "tool offered,
+   not needed", 1,500 search-grounded), then fills the rest with general chat; a
+   random sample would drop most of these small synthetic sets. `RUN` names the
+   training run: checkpoints in the previous version's output are resumed only when
+   their `run.json` has the same name, so a new run on new data starts fresh. Qwen3.5 runs
    in float32 with slow fallback kernels on a T4 (4+ minutes per step), so Kaggle
-   is mainly for checking the pipeline (~45 s per step: 2.5K takes ~2 hours, 20K
-   ~16 hours over two sessions); train the real model on a rented GPU. If the log says "time limit reached", add this
+   is mainly for checking the pipeline (~45 s per step: 2.5K takes ~2 hours, 10K
+   ~8, 20K ~16 over two sessions); train the real model on a rented GPU. If the log says "time limit reached", add this
    notebook's own output as an input (it appears as `neuralgtr-finetune`) and
    Save & Run All again; it resumes from the last checkpoint.
 5. When it finishes, the output holds the LoRA adapters

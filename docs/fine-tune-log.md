@@ -34,6 +34,7 @@ What actually happened on each run of the Qwen3.5-9B fine-tune
 | 1 | 20K | cancelled by Kaggle before it started (outage) |
 | 2 | 20K (19,928 after length cut) | ran, but far too slow; stopped by hand |
 | 3 | 2,500 (2,495 after length cut; all 979 identity) | **finished** in one session (2 h 21 min), LoRA + q4_k_m GGUF exported |
+| 4 | 10,000 from data v4 (skill rows first, see below) | started 2026-11-10 |
 
 **Version 3 details (2026-11-09).** 156 steps in 7,069 s of training (~45 s per
 16-conversation step), final train loss 0.746. Export: LoRA adapters
@@ -135,3 +136,38 @@ Serving speed on the M4 with speculative decoding (`scripts/serve/gguf.sh`, 3 pr
 MTP head 28.6 (3 drafted tokens; 5 was slower at 26.5), 28.4 with the vision projector
 loaded. MTP is the default. Note: this llama-server build defaults to `--spec-type none`,
 so `-md` alone loads a draft model but never uses it.
+
+## Data v4 and Kaggle version 4 (2026-11-10)
+
+Using the v3 GGUF in the web app showed what the data lacked. With `run_python` offered,
+the model called it for requests that need no tool (an SVG drawing), and it looped. Every
+tool example in data v3 calls the tool, so "tools in the request -> call one" was the only
+pattern it could learn.
+
+`data/sft-jsonl-v4`: data v3 plus 1,500 conversations with `run_python` offered and not
+called (`sft.tool_offered_examples`, see [data.md](data.md)). Half are code requests,
+answered with code that is not run. That gives 55,370 train / 1,130 val. Train rows by
+skill:
+
+| Skill | Rows |
+| --- | --- |
+| Search-grounded | 1,974 |
+| Tool call | 1,964 |
+| Tool offered, not called | 1,461 |
+| Identity | 985 |
+| General | 48,986 |
+
+Kaggle upload (dataset version 2): every skill row plus 12,000 general rows, which is
+18,384 rows in three gzipped train parts and one val part.
+
+Notebook version 4 ("v4 data, 10K"):
+
+- **Training sample:** 10,000 conversations, 4x version 3. All identity rows are kept,
+  plus up to 1,200 tool, 1,200 offered and 1,500 grounded rows; general chat fills the
+  rest (about 5,100).
+- **Validation:** 200 conversations.
+- **`RUN = "v4"`:** v3's checkpoints are not resumed.
+- **Expected time:** about 625 steps, roughly 8 hours, then the GGUF export.
+
+Check it with `eval-chat --suite tools` and `--suite citations` against the v3 baseline
+above. Also check that a code or SVG request no longer calls the tool.

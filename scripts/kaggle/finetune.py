@@ -35,14 +35,20 @@ print("data:", DATA, "| previous output:", PREV if os.path.isdir(PREV) else "non
 MAX_SEQ_LEN = 2048
 LORA_RANK = 16  # Unsloth's Qwen3.5 recipe
 EPOCHS = 1
-# A sample is enough to teach format, identity and fewer refusals (all identity
-# examples are always kept); None trains on everything (~295K, a day+ of GPU time).
-# Smaller on a T4: Qwen3.5 trains there in float32 with slow fallback kernels
-# (~45 s per 16-conversation step), so 2.5K takes ~2 hours and 20K ~16 hours
-# (two sessions). Every identity example is kept either way.
+# A sample is enough to teach format, identity and fewer refusals; None trains on
+# everything (~295K, a day+ of GPU time). Smaller on a T4: Qwen3.5 trains there in
+# float32 with slow fallback kernels (~45 s per 16-conversation step), so 10K takes
+# ~8 hours (one session) and 20K ~16 hours (two sessions).
 MAX_TRAIN = 50_000
-MAX_TRAIN_T4 = 2_500
+MAX_TRAIN_T4 = 10_000
+# Skill rows kept before the general sample fills the rest (None = all of them). The
+# synthetic skills are a small share of the data, so a random sample would drop most.
+SKILLS = {"identity": None, "tool": 1_200, "offered": 1_200, "grounded": 1_500}
 MAX_VAL = 500  # eval cost grows with this
+MAX_VAL_T4 = 200
+# Names this training run. Checkpoints from the previous notebook version are resumed
+# only when they belong to the same run; a new name starts a fresh run (new data).
+RUN = "v4"
 LR = 2e-4
 HOURS = float(os.environ.get("NEURALGTR_HOURS", 11.0))  # stop and save before Kaggle's 12-hour limit
 EXPORT_GGUF = True  # q4_k_m GGUF for llama.cpp at the end (adds ~30 min)
@@ -88,19 +94,39 @@ print({k: [os.path.basename(f) for f in v] for k, v in files.items()})
 ds = load_dataset("json", data_files=files)
 
 if not LOAD_16BIT:
-    MAX_TRAIN = MAX_TRAIN_T4
-if MAX_TRAIN is not None:
-    # Identity examples always name the maker; keep all of them.
-    is_identity = [any("NeuralGTR" in m["content"] for m in msgs) for msgs in ds["train"]["messages"]]
-    keep = [i for i, x in enumerate(is_identity) if x]
-    rest = [i for i, x in enumerate(is_identity) if not x]
-    rest = ds["train"].select(rest).shuffle(seed=1337).select(range(max(0, MAX_TRAIN - len(keep))))
-    ds["train"] = ds["train"].select(keep).flatten_indices()
-    from datasets import concatenate_datasets  # noqa: E402
+    MAX_TRAIN, MAX_VAL = MAX_TRAIN_T4, MAX_VAL_T4
 
-    ds["train"] = concatenate_datasets([ds["train"], rest]).shuffle(seed=1337)
-    print(f"training on {len(ds['train']):,} conversations ({len(keep):,} identity)")
-ds["val"] = ds["val"].select(range(min(MAX_VAL, len(ds["val"]))))
+
+def _kind(r):
+    """Which skill a row teaches (see neuralgtr/data.py), or None for general chat."""
+    if r.get("tool_messages"):
+        return "tool" if '"tool_calls"' in r["tool_messages"] else "offered"
+    first = r["messages"][0]["content"]
+    if first.startswith("Web search results (retrieved"):
+        return "grounded"
+    if any("NeuralGTR" in m["content"] for m in r["messages"]):
+        return "identity"
+    return None
+
+
+if MAX_TRAIN is not None:
+    import random  # noqa: E402
+
+    rng = random.Random(1337)
+    groups = {}
+    for i, r in enumerate(ds["train"]):
+        groups.setdefault(_kind(r), []).append(i)
+    keep = []
+    for kind, cap in SKILLS.items():
+        idx = groups.get(kind, [])
+        keep += idx if cap is None or len(idx) <= cap else rng.sample(idx, cap)
+    general = groups.get(None, [])
+    keep += rng.sample(general, min(len(general), max(0, MAX_TRAIN - len(keep))))
+    rng.shuffle(keep)
+    ds["train"] = ds["train"].select(keep).flatten_indices()
+    counts = {k: min(len(groups.get(k, [])), c or 10**9) for k, c in SKILLS.items()}
+    print(f"training on {len(ds['train']):,} conversations; skills kept: {counts}")
+ds["val"] = ds["val"].shuffle(seed=1337).select(range(min(MAX_VAL, len(ds["val"]))))
 
 
 def _render(r):
@@ -127,8 +153,21 @@ class TimeLimit(TrainerCallback):
             control.should_save = control.should_training_stop = True
 
 
-if os.path.isdir(f"{PREV}/run"):
+def _run_name(path):
+    try:
+        with open(f"{path}/run.json") as f:
+            return json.load(f).get("run")
+    except OSError:
+        return None
+
+
+if os.path.isdir(f"{PREV}/run") and _run_name(f"{PREV}/run") == RUN:
     subprocess.run(f"mkdir -p {OUT} && cp -r {PREV}/run/. {OUT}/", shell=True, check=True)
+elif os.path.isdir(f"{PREV}/run"):
+    print(f"previous output is run {_run_name(f'{PREV}/run')!r}, not {RUN!r}: starting fresh")
+os.makedirs(OUT, exist_ok=True)
+with open(f"{OUT}/run.json", "w") as f:
+    json.dump({"run": RUN, "base_model": BASE_MODEL, "model_id": MODEL_ID}, f)
 resume = bool(glob.glob(f"{OUT}/checkpoint-*"))
 
 trainer = SFTTrainer(

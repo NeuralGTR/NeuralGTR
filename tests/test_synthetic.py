@@ -67,3 +67,25 @@ def test_grounded_message_matches_web_format():
         "Web search results (retrieved 2026-01-02):\n\n[1] T\nURL: https://a.example/x\nBody\n\nAnswer the question"
     )
     assert msg.endswith("\n\nQuestion: Why?")
+
+
+def test_offered_tool_conversations_offer_but_never_call():
+    from neuralgtr.data import _export_row
+    from neuralgtr.tooluse import TOOLS_OFFERED, offered_tool_conversations
+
+    pool = [_conv(f"Write an SVG of shape {k}", ["```svg\n<svg></svg>\n```"]) for k in range(10)]
+    pool += [_conv(f"Hello there {k}", ["Hi!"]) for k in range(10)]
+    pool += [_conv("Calculate 17% interest on 2,400", ["408"])]  # calculations should call the tool: skipped
+    out = offered_tool_conversations(pool, 12, seed=0)
+    assert len(out) == 12
+    assert sum("SVG" in c[0]["content"] for c in out) == 6
+    assert not any("interest" in c[0]["content"] for c in out)
+    for c in out:
+        assert is_tool_conversation(c)
+        row = _export_row(c)
+        assert json.loads(row["tools"])[0]["function"]["name"] == "run_python"
+        msgs = json.loads(row["tool_messages"])
+        assert TOOLS_OFFERED not in msgs[0] and not any(m.get("tool_calls") for m in msgs)
+        # Our own models see the tool spec in the system prompt, and no call.
+        assert "run_python" in row["messages"][0]["content"] and "<tool_call>" not in row["messages"][-1]["content"]
+    assert TOOLS_OFFERED not in pool[0][0]  # the source conversations are untouched

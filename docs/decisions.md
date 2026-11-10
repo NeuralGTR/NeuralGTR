@@ -307,3 +307,20 @@ SVG icons keep the bundle small.
   tool suite runs the model's code in an isolated subprocess (`python -I`, temp dir, 15 s
   limit) and checks numbers against the real answer; the citation suite uses invented
   facts, so only a model that reads the sources can answer.
+
+## Fine-tune v4 data and sampling (2026-11-10)
+
+- **"Tool offered, not needed" examples** (`sft.tool_offered_examples`). In v3's data every
+  conversation with tools in the request calls one, so the only lesson was "tools offered
+  -> call". Labs' function-calling sets mix in irrelevant-tool cases for the same reason.
+  We re-use real SFT replies (half with code blocks, so "write me code" is answered with
+  code, not executed) and skip calculation-like ones, where a call is right.
+- **Skill-first sampling in the notebook.** The synthetic sets are ~10% of the export; a
+  uniform 10K sample would keep only a few hundred of each. The notebook keeps capped
+  skill rows first, then fills with general chat, so general chat stays the majority
+  (~55%) and the skills get enough examples to learn.
+- **10K on a Kaggle T4** (4x v3): the most that trains in one 12-hour session (~8 h)
+  with time left for the GGUF export. The 50K 16-bit run stays the rented-GPU plan.
+- **Named runs (`RUN`, `run.json`).** Resuming blindly from the previous notebook output
+  would have continued the finished v3 run on new data; a run name makes a new run start
+  fresh and a timed-out run resume.
