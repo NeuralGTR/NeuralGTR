@@ -15,12 +15,14 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const DESCRIPTION = "Free, private AI chat. No account, and your chats stay in your browser.";
+
 export const metadata: Metadata = {
   title: "NeuralGTR",
-  description: "Chat with GTR models.",
+  description: DESCRIPTION,
   // Icons and the share banner come from app/icon.png, apple-icon.png, favicon.ico and opengraph-image.png.
-  openGraph: { title: "NeuralGTR", description: "Chat with GTR models.", siteName: "NeuralGTR" },
-  twitter: { card: "summary_large_image", title: "NeuralGTR", description: "Chat with GTR models." },
+  openGraph: { title: "NeuralGTR", description: DESCRIPTION, siteName: "NeuralGTR" },
+  twitter: { card: "summary_large_image", title: "NeuralGTR", description: DESCRIPTION },
 };
 
 export const viewport: Viewport = {

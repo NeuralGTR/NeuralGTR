@@ -18,7 +18,7 @@ interface ProjectDialogProps {
 }
 
 const input =
-  "w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-muted";
+  "w-full rounded-2xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-accent/60";
 
 export function ProjectDialog(props: ProjectDialogProps) {
   return (
@@ -68,7 +68,7 @@ function ProjectForm({ project, onSave, onDelete, onClose }: ProjectDialogProps 
 
   const tokens = estimateTokens(files.map((f) => f.text).join(""));
   return (
-    <div className="flex flex-col gap-4 py-2">
+    <div className="flex flex-col gap-4 overflow-y-auto px-6 pt-2 pb-5">
       <label className="flex flex-col gap-1.5 text-sm font-medium">
         Name
         <input value={name} onChange={(e) => setName(e.target.value)} data-autofocus placeholder="e.g. Thesis" className={input} />
@@ -101,7 +101,7 @@ function ProjectForm({ project, onSave, onDelete, onClose }: ProjectDialogProps 
         <button
           type="button"
           onClick={() => fileInput.current?.click()}
-          className="self-start rounded-xl border border-border px-3 py-1.5 text-sm hover:bg-hover"
+          className="self-start rounded-full border border-border px-4 py-1.5 text-sm hover:bg-hover"
         >
           Add files
         </button>
@@ -116,14 +116,14 @@ function ProjectForm({ project, onSave, onDelete, onClose }: ProjectDialogProps 
             e.target.value = "";
           }}
         />
-        {error && <p className="text-xs text-red-600">{error}</p>}
+        {error && <p className="text-xs text-danger">{error}</p>}
       </div>
       <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
         {existing ? (
           <button
             type="button"
             onClick={() => (confirmDelete ? (onDelete(existing.id), onClose()) : setConfirmDelete(true))}
-            className="rounded-xl px-3 py-1.5 text-sm text-red-600 hover:bg-hover"
+            className="rounded-full px-3.5 py-1.5 text-sm text-danger hover:bg-hover"
           >
             {confirmDelete ? "Click again to delete (chats are kept)" : "Delete project"}
           </button>
@@ -131,14 +131,14 @@ function ProjectForm({ project, onSave, onDelete, onClose }: ProjectDialogProps 
           <span />
         )}
         <div className="flex gap-2">
-          <button type="button" onClick={onClose} className="rounded-full px-3.5 py-1.5 text-sm font-medium hover:bg-hover">
+          <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm font-medium hover:bg-hover">
             Cancel
           </button>
           <button
             type="button"
             onClick={save}
             disabled={!name.trim() || reading > 0}
-            className="rounded-full bg-foreground px-3.5 py-1.5 text-sm font-medium text-background disabled:opacity-40"
+            className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground disabled:opacity-40"
           >
             {existing ? "Save" : "Create"}
           </button>

@@ -32,7 +32,7 @@ export function VoiceMode({ status, error, heard, level, onInterrupt, onEnd }: V
         type="button"
         onClick={status === "speaking" ? onInterrupt : undefined}
         aria-label={status === "speaking" ? "Interrupt" : LABEL[status]}
-        className={`flex h-40 w-40 items-center justify-center rounded-full bg-foreground text-background transition-transform duration-100 ${
+        className={`flex h-40 w-40 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-[0_0_0_14px_var(--accent-soft)] transition-transform duration-100 ${
           busy ? "animate-pulse" : ""
         } ${status === "speaking" ? "cursor-pointer" : "cursor-default"}`}
         style={{ transform: `scale(${status === "hearing" || status === "listening" ? scale : status === "speaking" ? 1.08 : 1})` }}

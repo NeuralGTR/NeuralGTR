@@ -46,7 +46,7 @@ export function Modal({ open, onClose, title, hideTitle, className = "", childre
         pressedBackdrop.current = false;
       }}
       aria-labelledby={titleId}
-      className={`m-auto rounded-2xl border border-border bg-background p-0 text-foreground shadow-[var(--shadow)] backdrop:backdrop-blur-[2px] ${
+      className={`m-auto rounded-[28px] border border-border bg-background p-0 text-foreground shadow-pop backdrop:backdrop-blur-[3px] ${
         className || "w-[min(32rem,calc(100vw-2rem))]"
       }`}
     >
@@ -60,7 +60,7 @@ export function Modal({ open, onClose, title, hideTitle, className = "", childre
               type="button"
               onClick={onClose}
               aria-label={`Close ${title.toLowerCase()}`}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-hover hover:text-foreground"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground"
             >
               <CloseIcon size={16} />
             </button>

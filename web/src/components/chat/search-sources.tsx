@@ -51,7 +51,7 @@ export function SearchSources({ search }: { search: SearchInfo }) {
         disabled={!sources.length || busy}
         aria-expanded={open}
         className={`flex max-w-full items-center gap-1.5 text-muted transition-colors enabled:hover:text-foreground ${
-          search.status === "failed" ? "text-red-600" : ""
+          search.status === "failed" ? "text-danger" : ""
         }`}
       >
         <GlobeIcon size={15} className={busy ? "animate-pulse" : ""} />

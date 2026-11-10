@@ -2,8 +2,8 @@ export type Theme = "system" | "light" | "dark";
 
 export const THEME_KEY = "neuralgtr.theme";
 
-/** Browser toolbar colors; keep in sync with --background in globals.css. */
-export const THEME_COLORS = { light: "#ffffff", dark: "#19191a" } as const;
+/** Browser toolbar colors; keep in sync with --backdrop in globals.css. */
+export const THEME_COLORS = { light: "#eef2f7", dark: "#0c0e11" } as const;
 
 /** Sets `data-theme` on <html>; "system" removes it so the CSS media query decides. */
 export function applyTheme(theme: Theme): void {

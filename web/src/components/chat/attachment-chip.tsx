@@ -12,7 +12,7 @@ export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
     return (
       <span className="relative inline-flex">
         {/* eslint-disable-next-line @next/next/no-img-element -- a local data URL, nothing to optimize */}
-        <img src={attachment.dataUrl} alt={attachment.name} title={attachment.name} className="h-16 w-16 rounded-xl border border-border object-cover" />
+        <img src={attachment.dataUrl} alt={attachment.name} title={attachment.name} className="h-16 w-16 rounded-2xl border border-border object-cover" />
         {onRemove && (
           <button
             type="button"
@@ -28,11 +28,11 @@ export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
   }
   const kind = attachment.kind === "pdf" ? "PDF" : (attachment.name.split(".").pop()?.toUpperCase().slice(0, 4) ?? "TXT");
   return (
-    <span className="group/chip relative inline-flex max-w-64 items-center gap-2.5 rounded-xl border border-border bg-background py-1.5 pr-3 pl-1.5 text-left">
+    <span className="group/chip relative inline-flex max-w-64 items-center gap-2.5 rounded-2xl border border-border bg-background py-1.5 pr-3.5 pl-1.5 text-left">
       <span
         aria-hidden
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white ${
-          attachment.kind === "pdf" ? "bg-accent" : "bg-neutral-500"
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+          attachment.kind === "pdf" ? "bg-accent-soft text-accent-ink" : "bg-surface text-muted"
         }`}
       >
         <FileIcon size={16} />

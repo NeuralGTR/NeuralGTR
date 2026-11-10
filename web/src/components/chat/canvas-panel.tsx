@@ -19,7 +19,7 @@ interface CanvasPanelProps {
   onStop: () => void;
 }
 
-const btn = "flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-hover hover:text-foreground disabled:opacity-40";
+const btn = "flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground disabled:opacity-40";
 
 /**
  * Side panel with a document or code file that the user edits directly and GTR edits on
@@ -55,23 +55,23 @@ export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPa
   return (
     <aside
       aria-label="Canvas"
-      className="fixed inset-0 z-40 flex flex-col bg-background md:static md:z-auto md:w-[50%] md:min-w-[380px] md:border-l md:border-border"
+      className="fixed inset-0 z-40 flex flex-col bg-background md:static md:z-auto md:w-[50%] md:min-w-[380px] md:my-2.5 md:mr-2.5 md:overflow-hidden md:rounded-[28px] md:border md:border-border md:shadow-soft"
     >
-      <div className="flex h-14 shrink-0 items-center gap-1 border-b border-border px-3">
+      <div className="flex h-16 shrink-0 items-center gap-1 border-b border-border px-4">
         <input
           value={canvas.title}
           onChange={(e) => set({ title: e.target.value })}
           aria-label="Canvas title"
           className="min-w-0 flex-1 truncate bg-transparent text-sm font-medium outline-none"
         />
-        <span className="rounded-md bg-hover px-1.5 py-0.5 font-mono text-xs text-muted">{code ? canvas.language : "document"}</span>
+        <span className="rounded-full bg-surface px-2.5 py-0.5 font-mono text-xs text-muted">{code ? canvas.language : "document"}</span>
         <div className="ml-1 flex items-center gap-0.5">
           {!code && (
             <button
               type="button"
               onClick={() => setRendered((r) => !r)}
               aria-pressed={rendered}
-              className="rounded-lg px-2 py-1 text-xs text-muted hover:bg-hover hover:text-foreground"
+              className="rounded-full px-2.5 py-1 text-xs text-muted hover:bg-hover hover:text-foreground"
             >
               {rendered ? "Edit" : "Preview"}
             </button>
@@ -80,7 +80,7 @@ export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPa
             <button
               type="button"
               onClick={() => openPreview({ lang: preview, code: canvas.content })}
-              className="rounded-lg px-2 py-1 text-xs text-muted hover:bg-hover hover:text-foreground"
+              className="rounded-full px-2.5 py-1 text-xs text-muted hover:bg-hover hover:text-foreground"
             >
               Run
             </button>
@@ -140,7 +140,7 @@ export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPa
               type="button"
               onClick={() => run(q.instruction)}
               disabled={busy || !canvas.content.trim()}
-              className="rounded-full border border-border px-2.5 py-1 text-xs text-muted hover:bg-hover hover:text-foreground disabled:opacity-40"
+              className="rounded-full border border-border px-3 py-1 text-xs text-muted hover:bg-hover hover:text-foreground disabled:opacity-40"
             >
               {q.label}
             </button>
@@ -150,19 +150,19 @@ export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPa
               type="button"
               onClick={() => setRange(null)}
               title="Edit the whole canvas instead"
-              className="ml-auto rounded-full bg-hover px-2.5 py-1 text-xs"
+              className="ml-auto rounded-full bg-accent-soft px-3 py-1 text-xs text-accent-ink"
             >
               Selection: {range.end - range.start} characters ✕
             </button>
           )}
         </div>
-        {error && <p className="mb-2 text-xs text-red-600">{error}</p>}
+        {error && <p className="mb-2 text-xs text-danger">{error}</p>}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void run(instruction);
           }}
-          className="flex items-end gap-2 rounded-2xl border border-border px-3 py-2 focus-within:border-foreground/30"
+          className="flex items-end gap-2 rounded-3xl border border-border py-2 pr-2 pl-4 focus-within:border-accent/50"
         >
           <textarea
             value={instruction}
@@ -187,7 +187,7 @@ export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPa
               type="submit"
               disabled={!instruction.trim()}
               aria-label="Edit"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-background disabled:opacity-30"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-accent-foreground disabled:bg-hover disabled:text-muted/70"
             >
               <ArrowUpIcon size={16} />
             </button>

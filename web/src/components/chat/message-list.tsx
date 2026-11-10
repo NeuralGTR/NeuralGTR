@@ -74,7 +74,7 @@ export function MessageList({
   return (
     <div className="relative min-h-0 flex-1">
       <div ref={scrollRef} onScroll={onScroll} className="h-full overflow-y-auto">
-        <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 pt-4 pb-10 sm:px-6">
+        <div className="mx-auto flex max-w-3xl flex-col gap-7 px-4 pt-4 pb-10 sm:px-6">
           {messages.map((m) => (
             <MessageBubble
               key={m.id}
@@ -106,7 +106,7 @@ export function MessageList({
             scrollToBottom("smooth");
           }}
           aria-label="Scroll to latest message"
-          className="absolute bottom-3 left-1/2 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-[var(--shadow)] hover:bg-surface"
+          className="absolute bottom-3 left-1/2 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-pop hover:bg-surface"
         >
           <ArrowDownIcon size={16} />
         </button>

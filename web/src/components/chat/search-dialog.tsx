@@ -118,13 +118,13 @@ function SearchBody({ conversations, onSelect, onClose }: SearchDialogProps) {
               tabIndex={-1}
               onClick={() => choose(h.chat.id)}
               onMouseMove={() => i !== index && setCursor(i)}
-              className={`flex w-full flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left ${i === index ? "bg-hover" : ""}`}
+              className={`flex w-full flex-col gap-0.5 rounded-2xl px-3.5 py-2.5 text-left ${i === index ? "bg-surface" : ""}`}
             >
               <span className="truncate text-sm font-medium">{h.chat.title}</span>
               {h.snippet && (
                 <span className="line-clamp-2 text-xs text-muted">
                   {h.snippet.before}
-                  <mark className="rounded-sm bg-accent/20 text-foreground">{h.snippet.match}</mark>
+                  <mark className="rounded-sm bg-accent-soft text-accent-ink">{h.snippet.match}</mark>
                   {h.snippet.after}
                 </span>
               )}

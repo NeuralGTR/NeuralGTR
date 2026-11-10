@@ -2,7 +2,17 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { CanvasIcon, EditIcon, FolderIcon, IncognitoIcon, LogoMark, SidebarIcon } from "@/components/ui/icons";
+import {
+  BulbIcon,
+  CanvasIcon,
+  EditIcon,
+  FolderIcon,
+  IncognitoIcon,
+  ShuffleIcon,
+  SidebarIcon,
+  SparkleIcon,
+  TerminalIcon,
+} from "@/components/ui/icons";
 import { canvasTitle, takeCanvasRequest, useCanvasRequest, withVersion } from "@/lib/canvas";
 import { conversationToMarkdown, downloadFile, fileSlug } from "@/lib/chat-export";
 import { closePreview, usePreview } from "@/lib/preview";
@@ -28,11 +38,16 @@ import { VoiceMode } from "./voice-mode";
 const SIDEBAR_KEY = "neuralgtr.sidebar";
 
 const SUGGESTIONS = [
-  "Explain how a transformer language model works",
-  "Write a Python function that parses a CSV file",
-  "Give me three ideas for a weekend project",
-  "Summarize the pros and cons of remote work",
+  { label: "Explain", icon: BulbIcon, text: "Explain how a transformer language model works" },
+  { label: "Code", icon: TerminalIcon, text: "Write a Python function that parses a CSV file" },
+  { label: "Ideas", icon: SparkleIcon, text: "Give me three ideas for a weekend project" },
+  { label: "Surprise me", icon: ShuffleIcon, text: "Tell me something most people get wrong" },
 ];
+
+function greeting(): string {
+  const h = new Date().getHours();
+  return h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
 
 export function ChatApp() {
   // Chat state lives in localStorage, so render only in the browser.
@@ -49,7 +64,7 @@ function loadSidebarOpen(): boolean {
 }
 
 const iconBtn =
-  "flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-foreground";
+  "flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground";
 
 function ChatView() {
   const chat = useChat();
@@ -166,12 +181,12 @@ function ChatView() {
   );
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-background text-foreground">
-      {/* Sidebar */}
+    <div className="flex h-dvh overflow-hidden bg-backdrop text-foreground">
+      {/* Sidebar: sits on the backdrop; the chat is a white card next to it. */}
       <div
-        className={`fixed inset-y-0 left-0 z-40 w-[280px] border-r border-border transition-transform duration-200 md:static md:z-auto md:transition-[margin] ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full"
-        } md:translate-x-0 ${desktopOpen ? "md:ml-0" : "md:-ml-[280px]"}`}
+        className={`fixed inset-y-0 left-0 z-40 w-[280px] transition-transform duration-200 md:static md:z-auto md:transition-[margin] ${
+          mobileOpen ? "translate-x-0 shadow-pop" : "-translate-x-full"
+        } md:translate-x-0 md:shadow-none ${desktopOpen ? "md:ml-0" : "md:-ml-[280px]"}`}
         inert={!sidebarVisible}
       >
         <Sidebar
@@ -218,10 +233,15 @@ function ChatView() {
         />
       )}
 
-      {/* Main column */}
+      {/* Main column: a rounded card on desktop, full screen on phones. A private chat gets a dashed line. */}
       {/* While the phone drawer is open, the page behind it is out of reach (modal drawer). */}
-      <main className="flex min-w-0 flex-1 flex-col" inert={!isDesktop && mobileOpen}>
-        <header className="flex h-14 shrink-0 items-center gap-1 px-2 sm:px-3">
+      <main
+        className={`flex min-w-0 flex-1 flex-col overflow-hidden bg-background md:my-2.5 md:mr-2.5 md:rounded-[28px] md:border md:border-border md:shadow-soft ${
+          desktopOpen ? "" : "md:ml-2.5"
+        } ${isPrivate ? "frame-private" : ""}`}
+        inert={!isDesktop && mobileOpen}
+      >
+        <header className="flex h-16 shrink-0 items-center gap-1 px-3 sm:px-4">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
@@ -257,7 +277,7 @@ function ChatView() {
               type="button"
               onClick={() => setProjectOpen(activeProject)}
               title="Project settings"
-              className="flex min-w-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-muted hover:bg-hover hover:text-foreground"
+              className="flex min-w-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-muted hover:bg-hover hover:text-foreground"
             >
               <FolderIcon size={15} />
               <span className="max-w-40 truncate">{activeProject.name}</span>
@@ -269,7 +289,7 @@ function ChatView() {
             aria-pressed={!!chat.canvas?.open && !preview}
             aria-label={chat.canvas ? (chat.canvas.open ? "Close canvas" : "Open canvas") : "New canvas"}
             title={chat.canvas ? `Canvas: ${chat.canvas.title || canvasTitle(chat.canvas.content, chat.canvas.language)}` : "New canvas: a document GTR edits with you"}
-            className={`ml-auto ${iconBtn} ${chat.canvas?.open && !preview ? "bg-hover text-foreground" : ""}`}
+            className={`ml-auto ${iconBtn} ${chat.canvas?.open && !preview ? "bg-accent-soft text-accent-ink" : ""}`}
           >
             <CanvasIcon size={18} />
           </button>
@@ -279,12 +299,14 @@ function ChatView() {
             aria-pressed={isPrivate}
             aria-label={isPrivate ? "Turn off private chat" : "Private chat"}
             title={isPrivate ? "Leave private chat (⌘⇧P)" : "Private chat: not saved, no memory (⌘⇧P)"}
-            className={`flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm transition-colors ${
-              isPrivate ? "bg-foreground text-background hover:opacity-90" : "text-muted hover:bg-hover hover:text-foreground"
+            className={`flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors ${
+              isPrivate
+                ? "border-transparent bg-accent-soft font-medium text-accent-ink"
+                : "border-border text-muted hover:bg-hover hover:text-foreground"
             }`}
           >
-            <IncognitoIcon size={18} />
-            {isPrivate && <span className="hidden sm:inline">Private</span>}
+            <IncognitoIcon size={16} />
+            <span className="hidden sm:inline">Private</span>
           </button>
           <button type="button" onClick={startNew} aria-label="New chat" className={`${iconBtn} md:hidden`}>
             <EditIcon size={17} />
@@ -292,11 +314,11 @@ function ChatView() {
         </header>
 
         {!online && (
-          <div className="mx-auto mb-2 flex w-full max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
-            <p className="min-w-0 flex-1 truncate rounded-xl border border-border bg-surface px-3 py-2 text-sm text-muted" title={chat.serverError ?? ""}>
+          <div className="mx-auto mt-2 mb-2 flex w-full max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
+            <p className="min-w-0 flex-1 truncate rounded-full bg-surface px-4 py-2 text-sm text-muted" title={chat.serverError ?? ""}>
               Can&apos;t reach the model server. {chat.serverError}
             </p>
-            <button type="button" onClick={chat.refreshModels} className="shrink-0 rounded-xl border border-border px-3 py-2 text-sm hover:bg-hover">
+            <button type="button" onClick={chat.refreshModels} className="shrink-0 rounded-full border border-border px-4 py-2 text-sm hover:bg-hover">
               Retry
             </button>
           </div>
@@ -305,22 +327,20 @@ function ChatView() {
         {/* One Composer at a fixed tree position, so a draft survives switching between the
             start screen and a chat. The flexible blocks around it center it when empty. */}
         {isEmpty ? (
-          <div className="flex flex-1 flex-col items-center justify-end px-4 pb-8 sm:px-6">
-            {isPrivate ? (
-              <div className="animate-fade-up flex max-w-md flex-col items-center gap-3 text-center">
-                <IncognitoIcon size={44} strokeWidth={1.5} />
-                <h1 className="text-[28px] font-semibold tracking-tight sm:text-[32px]">Private chat</h1>
-                <p className="text-sm text-muted">
-                  This chat isn&apos;t saved or shown in your history, and it doesn&apos;t use or add to memory. It&apos;s
-                  gone when you leave it or close the page.
-                </p>
-              </div>
-            ) : (
-              <div className="animate-fade-up flex flex-col items-center gap-4 text-center">
-                <LogoMark size={44} />
-                <h1 className="text-[28px] font-semibold tracking-tight sm:text-[32px]">What can I help with?</h1>
-              </div>
-            )}
+          <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-end px-4 pb-7 sm:px-6">
+            <div className="animate-fade-up px-1">
+              <h1 className="text-[32px] leading-[1.2] font-semibold tracking-[-0.03em] sm:text-[44px]">
+                <span className="-ml-1 inline-block rounded-2xl bg-accent-soft px-3 text-accent-ink sm:px-4">
+                  {isPrivate ? "Private chat" : greeting()}
+                </span>
+                <span className="mt-1.5 block text-muted/75">{isPrivate ? "Nothing here is saved." : "What’s on your mind?"}</span>
+              </h1>
+              <p className="mt-4 text-sm leading-6 text-muted">
+                {isPrivate
+                  ? "This chat does not use memory, and it is gone when you leave it or close the page."
+                  : "Free and private. No account, and your history stays in this browser."}
+              </p>
+            </div>
           </div>
         ) : (
           <MessageList
@@ -333,7 +353,7 @@ function ChatView() {
             onBranch={chat.switchBranch}
           />
         )}
-        <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-3 sm:px-6">
+        <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4 sm:px-6">
           {composer}
           {!isEmpty && (
             <p className="mt-2 text-center text-xs text-muted">
@@ -342,17 +362,21 @@ function ChatView() {
           )}
         </div>
         {isEmpty && (
-          <div className="flex flex-1 flex-col items-center px-4 pt-5 pb-[10vh] sm:px-6">
-            <div className="flex max-w-3xl flex-wrap justify-center gap-2">
+          <div className="mx-auto w-full max-w-3xl flex-1 px-4 pb-6 sm:px-6">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {SUGGESTIONS.map((s) => (
                 <button
-                  key={s}
+                  key={s.label}
                   type="button"
-                  onClick={() => chat.send(s)}
+                  onClick={() => chat.send(s.text, [])}
                   disabled={!online || chat.isStreaming}
-                  className="rounded-full border border-border px-3.5 py-2 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
+                  className="flex flex-col gap-2 rounded-3xl border border-border bg-background px-5 py-4 text-left transition hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-soft disabled:pointer-events-none disabled:opacity-50 max-sm:nth-[n+3]:hidden"
                 >
-                  {s}
+                  <span className="flex items-center gap-2 text-[13px] text-muted">
+                    <s.icon size={15} className="text-accent-ink" />
+                    {s.label}
+                  </span>
+                  <span className="text-[15px] leading-snug font-medium">{s.text}</span>
                 </button>
               ))}
             </div>

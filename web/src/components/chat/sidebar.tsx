@@ -9,6 +9,7 @@ import {
   LogoLockup,
   MoreIcon,
   PinIcon,
+  PlusIcon,
   SearchIcon,
   SettingsIcon,
   SidebarIcon,
@@ -58,9 +59,14 @@ function groupChats(conversations: Conversation[]): [string, Conversation[]][] {
   return [...groups].filter(([, items]) => items.length > 0);
 }
 
+const groupLabel = "label px-3 pb-1.5 text-muted";
+
 const iconBtn =
-  "flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-foreground";
-const rowBtn = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors hover:bg-hover";
+  "flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-background hover:text-foreground";
+const rowBtn = "flex w-full items-center gap-3 rounded-full px-3 py-2.5 text-sm transition-colors hover:bg-background";
+/** The open chat: a white pill on the backdrop. */
+const activeRow = "bg-background font-medium text-foreground shadow-soft";
+const idleRow = "text-foreground/80 hover:bg-background/70 hover:text-foreground";
 
 export function Sidebar(props: SidebarProps) {
   // Blank chats are not history; they only show up once something was sent. Project chats
@@ -74,9 +80,9 @@ export function Sidebar(props: SidebarProps) {
 
   return (
     <aside className="flex h-full w-full flex-col bg-sidebar">
-      <div className="flex items-center justify-between px-3 pt-3 pb-2">
-        <div className="flex items-center px-1.5">
-          <LogoLockup height={22} />
+      <div className="flex h-16 items-center justify-between pr-3 pl-5">
+        <div className="flex items-center">
+          <LogoLockup height={20} />
         </div>
         <button type="button" onClick={props.onClose} aria-label="Close sidebar" title="Close sidebar" className={iconBtn}>
           <SidebarIcon />
@@ -84,10 +90,14 @@ export function Sidebar(props: SidebarProps) {
       </div>
 
       <div className="px-3 pb-2">
-        <button type="button" onClick={props.onNew} className={`${rowBtn} font-medium`}>
-          <EditIcon size={17} />
+        <button
+          type="button"
+          onClick={props.onNew}
+          title="New chat (⇧⌘O)"
+          className="mb-2 flex w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-accent-foreground shadow-soft transition-opacity hover:opacity-90"
+        >
+          <PlusIcon size={17} />
           New chat
-          <kbd className="ml-auto hidden font-sans text-xs font-normal text-muted md:inline">⇧⌘O</kbd>
         </button>
         <button type="button" onClick={props.onSearch} className={rowBtn}>
           <SearchIcon size={17} />
@@ -97,15 +107,15 @@ export function Sidebar(props: SidebarProps) {
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 pb-3" aria-label="Chat history">
-        <section className="mt-1">
-          <h3 className="flex items-center justify-between px-2.5 pb-1 text-xs font-medium text-muted">
+        <section className="mt-2">
+          <h3 className={`${groupLabel} flex items-center justify-between`}>
             Projects
-            <button type="button" onClick={() => props.onEditProject("new")} className="rounded px-1 hover:text-foreground" title="New project">
+            <button type="button" onClick={() => props.onEditProject("new")} className="rounded-full px-1.5 hover:text-foreground" title="New project">
               + New
             </button>
           </h3>
           {props.projects.length === 0 && (
-            <p className="px-2.5 pb-1 text-xs text-muted">Instructions and files shared by a set of chats.</p>
+            <p className="px-3 pb-1 text-xs leading-5 text-muted">A folder of chats that share instructions and files.</p>
           )}
           <ul>
             {props.projects.map((p) => {
@@ -118,7 +128,7 @@ export function Sidebar(props: SidebarProps) {
                       type="button"
                       onClick={() => props.onNewInProject(p.id)}
                       title={`New chat in ${p.name}`}
-                      className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-hover ${open ? "font-medium" : ""}`}
+                      className={`flex min-w-0 flex-1 items-center gap-3 rounded-full px-3 py-2 text-left text-sm hover:bg-background/70 ${open ? "font-medium" : ""}`}
                     >
                       <FolderIcon size={16} />
                       <span className="truncate">{p.name}</span>
@@ -128,22 +138,20 @@ export function Sidebar(props: SidebarProps) {
                       type="button"
                       onClick={() => props.onEditProject(p)}
                       aria-label={`Edit project ${p.name}`}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted opacity-0 group-hover:opacity-100 hover:bg-hover hover:text-foreground focus:opacity-100 max-md:opacity-100"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted opacity-0 group-hover:opacity-100 hover:bg-background hover:text-foreground focus:opacity-100 max-md:opacity-100"
                     >
                       <MoreIcon size={16} />
                     </button>
                   </div>
                   {open && chats.length > 0 && (
-                    <ul className="ml-4 border-l border-border pl-1">
+                    <ul className="ml-5 border-l border-border pl-1.5">
                       {chats.map((c) => (
                         <li key={c.id}>
                           <button
                             type="button"
                             onClick={() => props.onSelect(c.id)}
                             aria-current={c.id === props.activeId ? "page" : undefined}
-                            className={`w-full truncate rounded-lg px-2.5 py-1.5 text-left text-sm ${
-                              c.id === props.activeId ? "bg-hover font-medium" : "hover:bg-hover/70"
-                            }`}
+                            className={`w-full truncate rounded-full px-3 py-1.5 text-left text-sm ${c.id === props.activeId ? activeRow : idleRow}`}
                           >
                             {c.title}
                           </button>
@@ -156,10 +164,10 @@ export function Sidebar(props: SidebarProps) {
             })}
           </ul>
         </section>
-        {groups.length === 0 && <p className="px-2.5 py-2 text-sm text-muted">Your chats will show up here.</p>}
+        {groups.length === 0 && <p className="px-3 py-3 text-xs leading-5 text-muted">Your chats will show up here.</p>}
         {groups.map(([label, items]) => (
-          <section key={label} className="mt-3 first:mt-1">
-            <h3 className="px-2.5 pb-1 text-xs font-medium text-muted">{label}</h3>
+          <section key={label} className="mt-5">
+            <h3 className={groupLabel}>{label}</h3>
             <ul>
               {items.map((c) =>
                 renaming === c.id ? (
@@ -192,7 +200,7 @@ export function Sidebar(props: SidebarProps) {
         ))}
       </nav>
 
-      <div className="border-t border-border p-3">
+      <div className="p-3">
         <button type="button" onClick={props.onOpenSettings} className={rowBtn}>
           <SettingsIcon size={17} />
           Settings
@@ -227,7 +235,7 @@ function RenameInput({ initial, onDone }: { initial: string; onDone: (title: str
       autoFocus
       maxLength={120}
       aria-label="Chat name"
-      className="w-full rounded-lg border border-muted/60 bg-background px-2.5 py-1.5 text-sm outline-none"
+      className="w-full rounded-full border border-accent bg-background px-3 py-2 text-sm outline-none"
     />
   );
 }
@@ -267,7 +275,7 @@ function ChatRow({ chat, active, menuOpen, onSelect, onMenu, onRename, onToggleP
     };
   }, [menuOpen, onMenu]);
 
-  const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-hover";
+  const item = "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm hover:bg-hover";
   const run = (fn: () => void) => () => {
     onMenu(false);
     setConfirmDelete(false);
@@ -281,11 +289,9 @@ function ChatRow({ chat, active, menuOpen, onSelect, onMenu, onRename, onToggleP
         onClick={onSelect}
         onDoubleClick={onRename}
         aria-current={active ? "page" : undefined}
-        className={`w-full truncate rounded-lg py-2 pr-9 pl-2.5 text-left text-sm transition-colors ${
-          active ? "bg-hover font-medium" : "hover:bg-hover/70"
-        }`}
+        className={`flex w-full items-baseline gap-2.5 rounded-full py-2 pr-9 pl-3 text-left text-sm transition-colors ${active ? activeRow : idleRow}`}
       >
-        {chat.title}
+        <span className="min-w-0 flex-1 truncate">{chat.title}</span>
       </button>
       <button
         type="button"
@@ -297,7 +303,7 @@ function ChatRow({ chat, active, menuOpen, onSelect, onMenu, onRename, onToggleP
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         title="Options"
-        className={`absolute top-1/2 right-1 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-opacity hover:text-foreground focus-visible:opacity-100 max-md:opacity-100 ${
+        className={`absolute top-1/2 right-1 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-opacity hover:text-foreground focus-visible:opacity-100 max-md:opacity-100 ${
           menuOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100"
         }`}
       >
@@ -307,7 +313,7 @@ function ChatRow({ chat, active, menuOpen, onSelect, onMenu, onRename, onToggleP
         <div
           role="menu"
           aria-label={`Options for ${chat.title}`}
-          className="animate-fade-up absolute top-full right-0 z-30 mt-1 w-48 rounded-xl border border-border bg-background p-1 shadow-[var(--shadow)]"
+          className="animate-fade-up absolute top-full right-0 z-30 mt-1 w-48 rounded-2xl border border-border bg-background p-1.5 shadow-pop"
         >
           <button type="button" role="menuitem" onClick={run(onTogglePin)} className={item}>
             <PinIcon size={15} />
@@ -327,13 +333,13 @@ function ChatRow({ chat, active, menuOpen, onSelect, onMenu, onRename, onToggleP
               role="menuitem"
               onClick={run(onDelete)}
               autoFocus
-              className={`${item} bg-red-600 font-medium text-white hover:bg-red-700`}
+              className={`${item} bg-danger font-medium text-background hover:bg-danger hover:opacity-90`}
             >
               <TrashIcon size={15} />
               Click to confirm
             </button>
           ) : (
-            <button type="button" role="menuitem" onClick={() => setConfirmDelete(true)} className={`${item} text-red-600`}>
+            <button type="button" role="menuitem" onClick={() => setConfirmDelete(true)} className={`${item} text-danger`}>
               <TrashIcon size={15} />
               Delete
             </button>

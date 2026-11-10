@@ -35,8 +35,8 @@ const THEMES: { value: Theme; label: string; icon: ReactNode }[] = [
 ];
 
 const input =
-  "w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-muted";
-const secondaryBtn = "rounded-xl border border-border px-3 py-1.5 text-sm hover:bg-hover";
+  "w-full rounded-2xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-accent/60";
+const secondaryBtn = "rounded-full border border-border px-4 py-1.5 text-sm hover:bg-hover";
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
@@ -101,8 +101,8 @@ function SettingsBody(props: SettingsDialogProps) {
               role="radio"
               aria-checked={props.theme === t.value}
               onClick={() => props.onThemeChange(t.value)}
-              className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors ${
-                props.theme === t.value ? "border-foreground bg-surface font-medium" : "border-border hover:bg-hover"
+              className={`flex items-center justify-center gap-2 rounded-full border px-3 py-2 text-sm transition-colors ${
+                props.theme === t.value ? "border-transparent bg-accent-soft font-medium text-accent-ink" : "border-border hover:bg-hover"
               }`}
             >
               {t.icon}
@@ -121,7 +121,7 @@ function SettingsBody(props: SettingsDialogProps) {
           value={settings.temperature}
           onChange={(e) => set("temperature", Number(e.target.value))}
           aria-label="Temperature"
-          className="w-full accent-[var(--foreground)]"
+          className="w-full accent-[var(--accent)]"
         />
       </Row>
 
@@ -145,7 +145,7 @@ function SettingsBody(props: SettingsDialogProps) {
             type="checkbox"
             checked={settings.autoSearch}
             onChange={(e) => set("autoSearch", e.target.checked)}
-            className="h-4 w-4 accent-[var(--foreground)]"
+            className="h-4 w-4 accent-[var(--accent)]"
           />
           Let GTR decide when to search
         </label>
@@ -157,7 +157,7 @@ function SettingsBody(props: SettingsDialogProps) {
             type="checkbox"
             checked={settings.readLinks}
             onChange={(e) => set("readLinks", e.target.checked)}
-            className="h-4 w-4 accent-[var(--foreground)]"
+            className="h-4 w-4 accent-[var(--accent)]"
           />
           Read linked pages
         </label>
@@ -169,7 +169,7 @@ function SettingsBody(props: SettingsDialogProps) {
             type="checkbox"
             checked={settings.codeTool}
             onChange={(e) => set("codeTool", e.target.checked)}
-            className="h-4 w-4 accent-[var(--foreground)]"
+            className="h-4 w-4 accent-[var(--accent)]"
           />
           Let GTR run Python
         </label>
@@ -184,7 +184,7 @@ function SettingsBody(props: SettingsDialogProps) {
             type="checkbox"
             checked={settings.memory}
             onChange={(e) => set("memory", e.target.checked)}
-            className="h-4 w-4 accent-[var(--foreground)]"
+            className="h-4 w-4 accent-[var(--accent)]"
           />
           Remember things about me
         </label>
@@ -192,7 +192,7 @@ function SettingsBody(props: SettingsDialogProps) {
           <>
             <ul className="flex flex-col gap-1">
               {props.memories.map((m) => (
-                <li key={m.id} className="flex items-start justify-between gap-2 rounded-lg bg-surface px-3 py-1.5 text-sm">
+                <li key={m.id} className="flex items-start justify-between gap-2 rounded-2xl bg-surface px-3.5 py-2 text-sm">
                   <span>{m.text}</span>
                   <button
                     type="button"
@@ -224,7 +224,7 @@ function SettingsBody(props: SettingsDialogProps) {
             type="checkbox"
             checked={settings.naturalVoice}
             onChange={(e) => set("naturalVoice", e.target.checked)}
-            className="h-4 w-4 accent-[var(--foreground)]"
+            className="h-4 w-4 accent-[var(--accent)]"
           />
           Natural voice
         </label>
@@ -292,7 +292,7 @@ function SettingsBody(props: SettingsDialogProps) {
           />
         </div>
         {importMsg && (
-          <p role="status" className={`text-xs ${importMsg.ok ? "text-muted" : "text-red-600"}`}>
+          <p role="status" className={`text-xs ${importMsg.ok ? "text-muted" : "text-danger"}`}>
             {importMsg.text}
           </p>
         )}
@@ -304,16 +304,16 @@ function SettingsBody(props: SettingsDialogProps) {
                 props.onClearAll();
                 onClose();
               }}
-              className="rounded-xl bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700"
+              className="rounded-full bg-danger px-4 py-1.5 text-sm font-medium text-white hover:opacity-90"
             >
               Delete all chats
             </button>
-            <button type="button" onClick={() => setConfirmClear(false)} className="rounded-xl px-3 py-1.5 text-sm hover:bg-hover">
+            <button type="button" onClick={() => setConfirmClear(false)} className="rounded-full px-4 py-1.5 text-sm hover:bg-hover">
               Cancel
             </button>
           </div>
         ) : (
-          <button type="button" onClick={() => setConfirmClear(true)} className={`self-start ${secondaryBtn} text-red-600`}>
+          <button type="button" onClick={() => setConfirmClear(true)} className={`self-start ${secondaryBtn} text-danger`}>
             Delete all chats…
           </button>
         )}

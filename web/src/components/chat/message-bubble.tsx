@@ -31,7 +31,7 @@ const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", tim
 const when = (t?: number) => (t ? timeFormat.format(t) : undefined);
 
 const actionBtn =
-  "flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40";
+  "flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40";
 
 export function MessageBubble(props: MessageBubbleProps) {
   if (props.message.codeRun) return <CodeRunCard run={props.message.codeRun} />;
@@ -41,8 +41,8 @@ export function MessageBubble(props: MessageBubbleProps) {
 /** Python GTR wrote and the browser ran; the output went back to GTR. */
 function CodeRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
   return (
-    <details className="group/run rounded-xl border border-border text-sm" open={!run.ok}>
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-muted select-none hover:text-foreground">
+    <details className="group/run rounded-2xl border border-border text-sm" open={!run.ok}>
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-muted select-none hover:text-foreground">
         <TerminalIcon size={15} />
         {run.running ? (
           <span className="animate-pulse">Running Python…</span>
@@ -51,12 +51,12 @@ function CodeRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
         )}
         <span className="ml-auto text-xs group-open/run:hidden">Show</span>
       </summary>
-      <div className="border-t border-border px-3 py-2">
+      <div className="border-t border-border px-4 py-3">
         <pre className="overflow-x-auto font-mono text-xs leading-5 whitespace-pre-wrap">{run.code}</pre>
         {!run.running && (
           <pre
             className={`mt-2 overflow-x-auto border-t border-border pt-2 font-mono text-xs leading-5 whitespace-pre-wrap ${
-              run.ok ? "" : "text-red-600"
+              run.ok ? "" : "text-danger"
             }`}
           >
             {run.output || "(no output)"}
@@ -71,7 +71,7 @@ function CodeRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
 function BranchSwitch({ message, busy, onBranch }: Pick<MessageBubbleProps, "message" | "busy" | "onBranch">) {
   const b = message.branches;
   if (!b || b.tails.length < 2) return null;
-  const btn = "flex h-7 w-6 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-foreground disabled:opacity-30";
+  const btn = "flex h-7 w-6 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground disabled:opacity-30";
   return (
     <span className="flex items-center text-xs text-muted tabular-nums" aria-label="Versions">
       <button type="button" className={btn} disabled={busy || b.index === 0} onClick={() => onBranch(b.index - 1)} aria-label="Previous version">
@@ -95,11 +95,11 @@ function BranchSwitch({ message, busy, onBranch }: Pick<MessageBubbleProps, "mes
 function Reasoning({ text, active }: { text: string; active: boolean }) {
   return (
     <details className="group/think mb-1" open={active}>
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm text-muted select-none hover:text-foreground">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-sm text-muted select-none hover:text-foreground">
         <BulbIcon size={15} />
         <span className={active ? "animate-pulse" : ""}>{active ? "Thinking…" : "Thought it through"}</span>
       </summary>
-      <div className="mt-2 border-l-2 border-border pl-3 text-sm leading-6 whitespace-pre-wrap text-muted">{text.trim()}</div>
+      <div className="mt-2 rounded-2xl bg-surface px-4 py-3 text-sm leading-6 whitespace-pre-wrap text-muted">{text.trim()}</div>
     </details>
   );
 }
@@ -126,7 +126,7 @@ function UserMessage({ message, busy, onEdit, onBranch }: MessageBubbleProps) {
   if (editing) {
     return (
       <div className="flex justify-end">
-        <div className="w-full rounded-3xl border border-border bg-surface p-3">
+        <div className="w-full rounded-3xl border border-border bg-background p-3 shadow-soft">
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -147,7 +147,7 @@ function UserMessage({ message, busy, onEdit, onBranch }: MessageBubbleProps) {
               type="button"
               onClick={save}
               disabled={!draft.trim() || busy}
-              className="rounded-full bg-foreground px-3.5 py-1.5 text-sm font-medium text-background disabled:opacity-40"
+              className="rounded-full bg-accent px-3.5 py-1.5 text-sm font-medium text-accent-foreground disabled:opacity-40"
             >
               Send
             </button>
@@ -169,7 +169,7 @@ function UserMessage({ message, busy, onEdit, onBranch }: MessageBubbleProps) {
       {message.content && (
         <div
           title={when(message.createdAt)}
-          className="max-w-[85%] rounded-3xl bg-surface px-4.5 py-2.5 text-[16px] leading-7 break-words whitespace-pre-wrap"
+          className="max-w-[85%] rounded-3xl rounded-br-lg bg-accent-soft px-5 py-2.5 text-[16px] leading-7 break-words whitespace-pre-wrap"
         >
           {message.content}
         </div>
@@ -210,9 +210,10 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
       {message.search && <SearchSources search={message.search} />}
       {message.reasoning && <Reasoning text={message.reasoning} active={isStreaming && !message.content} />}
       {waiting ? (
-        <div className="flex h-7 items-center gap-1" aria-label="GTR is thinking" role="status">
+        // Three soft dots stand in for the reply until its first words arrive.
+        <div className="flex h-7 items-center gap-1.5" aria-label="GTR is writing" role="status">
           {[0, 1, 2].map((i) => (
-            <span key={i} className="typing-dot h-2 w-2 rounded-full bg-muted" style={{ animationDelay: `${i * 0.16}s` }} />
+            <span key={i} className="typing-dot" style={{ animationDelay: `${i * 0.15}s` }} />
           ))}
         </div>
       ) : message.content ? (
@@ -227,7 +228,7 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
             type="button"
             onClick={onContinue}
             disabled={busy}
-            className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 font-medium text-foreground hover:bg-hover disabled:opacity-40"
+            className="label inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-foreground hover:bg-hover disabled:opacity-40"
           >
             Continue <ForwardIcon size={13} />
           </button>
@@ -272,7 +273,7 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
             </button>
           )}
           {stats && stats.tokens > 0 && (
-            <span className="ml-1.5 text-xs text-muted tabular-nums" title={when(message.createdAt)}>
+            <span className="label ml-auto text-muted tabular-nums" title={when(message.createdAt)}>
               {stats.tokens.toLocaleString()} tokens{perSecond ? ` · ${perSecond.toFixed(1)} tok/s` : ""}
             </span>
           )}

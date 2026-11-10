@@ -145,14 +145,43 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 
 ## Interface
 
-- **Brand:** the sidebar shows the NeuralGTR lockup (`public/brand/lockup-light.png` /
-  `lockup-dark.png`, the brand artwork with its background removed, picked by theme) and the
-  start screen the mark (`LogoMark` in `components/ui/icons.tsx`, an SVG redrawn from the app
-  icon: the ring follows the text color, the dot is `--brand-dot`, lime in dark mode). The
-  favicon, home-screen icon and link-preview banner are `app/favicon.ico`, `icon.png`,
-  `apple-icon.png` and `opengraph-image.png` / `twitter-image.png` (Next.js file conventions).
-- **Start screen:** a new chat shows a greeting with the composer centered and a
-  few neutral suggestions; once a message is sent the composer moves to the bottom.
+### Design
+
+A familiar chat layout that is light, soft and simple, so anyone can use it without learning it.
+
+- **Layout:** the sidebar sits directly on a pale backdrop (`--backdrop`); the chat, the canvas
+  and the preview are white rounded cards next to it. On phones the chat fills the screen and
+  the sidebar is a drawer.
+- **Colours:** white cards on a blue-grey backdrop in light, charcoal on near-black in dark, and
+  one accent, blue. `--accent` is a fill (with `--accent-foreground` text on it); `--accent-ink`
+  is the accent for text and outlines; `--accent-soft` is the pale tint behind the highlighted
+  greeting, the user's messages and modes that are on; `--danger` is for errors and delete.
+  Tokens are in `globals.css`; the browser toolbar colour in `lib/theme.ts` follows `--backdrop`.
+- **Shape:** pills for buttons and rows, large radii for cards and dialogs, soft shadows
+  (`shadow-soft` for cards, `shadow-pop` for menus and dialogs), hairline borders.
+- **Type:** Geist for everything, Geist Mono for code. `.label` is small quiet text (group
+  headings, counts).
+- **Blue marks what matters:** the New chat button, the send button, the online dot; the soft
+  tint marks modes that are on, the chosen theme and the selected model.
+- **Loading:** a reply that has not started shows three soft dots (`.typing-dot`); they stop
+  moving under `prefers-reduced-motion`.
+- **Private chat:** a dashed line around the chat card (`.frame-private`).
+- **Plain words:** labels are everyday language ("New chat", "Search chats", "Private"), with
+  no jargon.
+- **Claims:** the interface only states what is true. It says the history stays in this
+  browser (it does, in `localStorage`); it does not say "encrypted", because nothing is
+  encrypted at rest yet. Add that word only together with the feature.
+
+- **Brand:** the sidebar shows the NeuralGTR lockup (`public/brand/lockup-mono-light.png` /
+  `lockup-mono-dark.png`: the mono brand artwork cropped, with its background removed, picked
+  by theme). `LogoMark` in `components/ui/icons.tsx` is the "N" mark as an SVG traced from the
+  app icon; it follows the text colour. The favicon, home-screen icon and link-preview banner
+  are `app/favicon.ico`, `icon.png`, `apple-icon.png` and `opengraph-image.png` /
+  `twitter-image.png` (Next.js file conventions), all made from the mono app icon and the
+  on-black lockup. A new lockup file gets a new file name, so cached images do not show the old one.
+- **Start screen:** a new chat shows a greeting by time of day in a tinted pill ("Good
+  morning") over a grey second line, the composer under it, and four suggestion cards (two on
+  phones); once a message is sent the composer moves to the bottom.
 - **Messages:** user messages are bubbles on the right (hover for the time sent);
   replies are rendered as GitHub-flavored markdown with syntax-highlighted code
   blocks (Copy button) and LaTeX math via KaTeX (`$$…$$`, `\(…\)`, `\[…\]`;
@@ -162,7 +191,8 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   one has **Regenerate**. Each reply shows its token count and speed (tok/s).
 - **Continue:** a reply that stopped at the max reply length shows **Continue**,
   which asks the server to extend that same reply (see `docs/api.md`).
-- **Sidebar:** **Search chats** (⌘K, searches titles and message text), a
+- **Sidebar:** a blue **New chat** button and **Search chats** (⌘K, searches titles and message
+  text). Projects, a
   **Pinned** group, then history grouped by Today / Yesterday / Previous 7 days /
   Previous 30 days / Older (blank chats are hidden). Each chat's ⋯ menu has Pin,
   Rename (or double-click the title), Export as Markdown, and Delete (click again

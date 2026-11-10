@@ -40,7 +40,7 @@ export function Composer({
   onSend,
   onStop,
   onVoiceMode,
-  placeholder = "Message GTR",
+  placeholder = "Ask anything",
   autoFocus = false,
   focusKey,
   webSearch,
@@ -151,8 +151,8 @@ export function Composer({
       className="@container w-full"
     >
       <div
-        className={`rounded-[26px] border bg-background shadow-[var(--shadow)] transition-colors focus-within:border-muted/50 ${
-          dragging ? "border-accent border-dashed" : "border-border"
+        className={`rounded-[28px] border bg-background shadow-soft ${
+          dragging ? "border-dashed border-accent" : "border-border"
         }`}
       >
         {(attachments.length > 0 || reading > 0) && (
@@ -161,7 +161,7 @@ export function Composer({
               <AttachmentChip key={a.id} attachment={a} onRemove={() => setAttachments((l) => l.filter((x) => x.id !== a.id))} />
             ))}
             {reading > 0 && (
-              <span className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-xs text-muted">
+              <span className="flex items-center gap-2 rounded-2xl border border-border px-3 py-2 text-xs text-muted">
                 <span className="h-3 w-3 animate-spin rounded-full border-2 border-muted border-t-transparent" />
                 Reading file…
               </span>
@@ -184,9 +184,9 @@ export function Composer({
             dragging ? "Drop files to attach" : micOn ? "Listening…" : recorder.transcribing ? "Transcribing…" : placeholder
           }
           aria-label="Message"
-          className="field-sizing-content block max-h-60 min-h-14 w-full resize-none bg-transparent px-5 pt-4 pb-1 text-[16px] leading-6 outline-none placeholder:text-muted"
+          className="field-sizing-content block max-h-60 min-h-14 w-full resize-none bg-transparent px-5 pt-4 pb-1 text-[16px] leading-6 caret-accent outline-none placeholder:text-muted"
         />
-        <div className="flex items-center justify-between px-2.5 pb-2.5">
+        <div className="flex items-center justify-between px-3 pb-3">
           <div className="flex items-center gap-1">
           <button
             type="button"
@@ -215,11 +215,11 @@ export function Composer({
               aria-pressed={webSearch.on}
               aria-label="Search the web"
               title={webSearch.on ? "Always searching the web (click for automatic)" : "Always search the web before answering"}
-              className={`flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm transition-colors ${
-                webSearch.on ? "border border-border bg-hover text-foreground" : "text-muted hover:bg-hover hover:text-foreground"
+              className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors ${
+                webSearch.on ? "bg-accent-soft font-medium text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
               }`}
             >
-              <GlobeIcon size={18} />
+              <GlobeIcon size={17} />
               <span className={webSearch.on ? "" : "@max-lg:hidden"}>Search</span>
             </button>
           )}
@@ -230,11 +230,11 @@ export function Composer({
               aria-pressed={research.on}
               aria-label="Deep research"
               title={research.on ? "Deep research is on (several searches, a long cited report)" : "Deep research: several searches and a long, cited report"}
-              className={`flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm transition-colors ${
-                research.on ? "border border-border bg-hover text-foreground" : "text-muted hover:bg-hover hover:text-foreground"
+              className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors ${
+                research.on ? "bg-accent-soft font-medium text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
               }`}
             >
-              <SearchIcon size={17} />
+              <SearchIcon size={16} />
               <span className={research.on ? "" : "@max-lg:hidden"}>Research</span>
             </button>
           )}
@@ -245,11 +245,11 @@ export function Composer({
               aria-pressed={think.on}
               aria-label="Think before answering"
               title={think.on ? "Thinking before answering (slower, better for hard questions)" : "Think before answering"}
-              className={`flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm transition-colors ${
-                think.on ? "border border-border bg-hover text-foreground" : "text-muted hover:bg-hover hover:text-foreground"
+              className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors ${
+                think.on ? "bg-accent-soft font-medium text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
               }`}
             >
-              <BulbIcon size={18} />
+              <BulbIcon size={17} />
               <span className={think.on ? "" : "@max-lg:hidden"}>Think</span>
             </button>
           )}
@@ -288,7 +288,7 @@ export function Composer({
               aria-pressed={micOn}
               title={micOn ? "Stop voice input" : recorder.available ? "Voice input (local Whisper)" : "Voice input"}
               className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors disabled:opacity-40 ${
-                micOn ? "animate-pulse bg-accent text-accent-foreground" : "text-muted hover:bg-hover hover:text-foreground"
+                micOn ? "animate-pulse bg-accent-soft text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
               }`}
             >
               <MicIcon size={18} />
@@ -301,7 +301,7 @@ export function Composer({
               disabled={disabled}
               aria-label="Voice mode"
               title="Voice mode: talk with GTR hands-free"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-85 disabled:opacity-40"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-foreground transition-colors hover:bg-accent-soft hover:text-accent-ink disabled:opacity-40"
             >
               <WaveIcon size={18} />
             </button>
@@ -322,7 +322,7 @@ export function Composer({
               disabled={!canSend}
               aria-label="Send message"
               title="Send"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-85 disabled:bg-hover disabled:text-muted disabled:opacity-100"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-accent-foreground transition-opacity hover:opacity-85 disabled:bg-hover disabled:text-muted/70 disabled:opacity-100"
             >
               <ArrowUpIcon size={18} />
             </button>
@@ -331,12 +331,12 @@ export function Composer({
         </div>
       </div>
       {(recorder.error || dictation.error) && (
-        <p role="alert" className="mt-2 px-2 text-center text-xs text-red-600">
+        <p role="alert" className="mt-2 px-2 text-xs text-danger">
           {recorder.error || dictation.error}
         </p>
       )}
       {error && (
-        <p role="alert" className="mt-2 px-2 text-center text-xs text-red-600">
+        <p role="alert" className="mt-2 px-2 text-xs text-danger">
           {error}
         </p>
       )}

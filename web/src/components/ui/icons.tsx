@@ -181,34 +181,43 @@ export const ForwardIcon = (p: IconProps) => (
 );
 
 /**
- * The NeuralGTR mark: a ring opened into a "G", with a dot at its center. Drawn from the
- * brand's app icon (512 px grid); the ring follows the text color and the dot is
- * `--brand-dot` (lime in dark mode, as in the brand's dark lockup).
+ * The NeuralGTR mark: a rounded square cut into an "N". Traced from the brand's app icon
+ * (300 px box); it follows the text color.
  */
 export function LogoMark({ size = 22, className }: { size?: number; className?: string }) {
   return (
-    <svg viewBox="108 108 296 296" width={size} height={size} aria-hidden className={className}>
-      <g fill="none" stroke="currentColor" strokeWidth="33">
-        <path d="M356.1 179.7A126 126 0 1 0 381.5 255.5" strokeLinecap="round" />
-        <path d="M309 255.5H381.5" />
-      </g>
-      <circle cx="381.5" cy="255.5" r="16.5" fill="currentColor" />
-      <circle cx="255.5" cy="255.5" r="33" fill="var(--brand-dot)" />
+    <svg viewBox="0 0 300 300" width={size} height={size} aria-hidden className={className}>
+      <path
+        fill="currentColor"
+        d="M50 0H112L225 188.5V0H250A50 50 0 0 1 300 50V250A50 50 0 0 1 250 300H188L75 111.5V300H50A50 50 0 0 1 0 250V50A50 50 0 0 1 50 0Z"
+      />
     </svg>
   );
 }
 
-/** The NeuralGTR lockup (mark + "neuralgtr"), the brand artwork for the current theme. */
+/** The NeuralGTR lockup (mark + "NEURALGTR"), the brand artwork for the current theme. */
 export function LogoLockup({ height = 22 }: { height?: number }) {
-  const width = Math.round((height * 631) / 116);
+  const width = Math.round((height * 696) / 140);
   return (
     <>
-      <Image src="/brand/lockup-light.png" alt="NeuralGTR" width={width} height={height} className="brand-light" priority />
-      <Image src="/brand/lockup-dark.png" alt="NeuralGTR" width={width} height={height} className="brand-dark" priority />
+      <Image src="/brand/lockup-mono-light.png" alt="NeuralGTR" width={width} height={height} className="brand-light" priority />
+      <Image src="/brand/lockup-mono-dark.png" alt="NeuralGTR" width={width} height={height} className="brand-dark" priority />
     </>
   );
 }
 
+export const SparkleIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M11 4.5 12.6 9a2 2 0 0 0 1.2 1.2l4.5 1.6-4.5 1.6a2 2 0 0 0-1.2 1.2L11 19.1l-1.6-4.5a2 2 0 0 0-1.2-1.2l-4.5-1.6 4.5-1.6A2 2 0 0 0 9.4 9Z" />
+    <path d="M19 3v4M17 5h4" />
+  </Icon>
+);
+export const ShuffleIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3 7h3.5a4 4 0 0 1 3.3 1.8l4.4 6.4a4 4 0 0 0 3.3 1.8H21M3 17h3.5a4 4 0 0 0 3.3-1.8l.5-.8M21 7h-3.500a4 4 0 0 0-3.3 1.800l-.5.8" />
+    <path d="m18 4 3 3-3 3M18 14l3 3-3 3" />
+  </Icon>
+);
 export const IncognitoIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M2.5 11h19M5 11l1.8-5.2a1 1 0 0 1 1.3-.6L12 6.5l3.9-1.3a1 1 0 0 1 1.3.6L19 11" />

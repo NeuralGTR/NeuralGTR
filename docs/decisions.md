@@ -429,3 +429,24 @@ SVG icons keep the bundle small.
   allowed). It is a deployment setting, off by default: local use, the model and the training
   data are unchanged, and no refusal training is added. The CSAM block is unchanged.
 - **Not yet:** no login (owner's call for now); anyone with the URL can use the credits.
+
+## Web redesign: soft white cards, blue accent, mono logo (2026-11-10)
+
+- **Why:** the owner asked for a complete redesign that is simple and light, with reference
+  screens of a soft productivity app as inspiration (not to be copied), and supplied a new
+  monochrome logo (an "N" mark and a NEURALGTR lockup).
+- **What:** the sidebar sits on a pale backdrop and the chat, canvas and preview are white
+  rounded cards; one blue accent with a pale tint for highlights; pills, large radii and soft
+  shadows; a greeting by time of day; suggestion cards; three dots as the loading state
+  (docs/web.md#design). Layout, wording and features are unchanged.
+- **Replaces** the lime on green-black look tried earlier the same day (never committed), and
+  the coral look before it. Bricolage Grotesque is no longer loaded; Geist is the only typeface.
+- **Logo:** lockups, favicon, app icons and share images are generated from the owner's files
+  (mono app icon, lockup on white, lockup on black). The lockups are cropped and their
+  background turned into transparency, so they sit on any surface. `LogoMark` is traced from the
+  app icon.
+- **No "saved in this browser" card in the sidebar** (owner's call); the start screen still
+  says the history stays in this browser.
+- **No false claims:** the UI says the history stays in this browser, which is true. It does
+  not say "encrypted": chats are plain JSON in `localStorage`. Encryption at rest (a
+  passphrase vault with WebCrypto) is a separate feature; the word goes into the UI only with it.

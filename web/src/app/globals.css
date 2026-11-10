@@ -1,62 +1,79 @@
 @import "tailwindcss";
 
-/* Design tokens. Light is the default; dark applies via the OS setting unless the
+/* Design tokens (docs/web.md#design): white cards on a pale blue-grey backdrop, one blue
+   accent, big radii and soft shadows. --accent is a fill (with --accent-foreground text on
+   it); --accent-ink is the accent for text and outlines; --accent-soft is the pale tint
+   behind highlighted words, the user's messages and modes that are on.
+   Light is the default; dark applies via the OS setting unless the
    user picked a theme (data-theme on <html>, set before paint by the root layout). */
 :root {
   color-scheme: light;
+  --backdrop: #eef2f7;
   --background: #ffffff;
-  --foreground: #1b1b1a;
-  --sidebar: #f7f7f5;
-  --surface: #f2f2ef;
-  --hover: #ebebe7;
-  --border: #e6e5e1;
-  --muted: #6e6d68;
-  --accent: #e5484d;
+  --foreground: #15181d;
+  --sidebar: #eef2f7;
+  --surface: #f4f6f9;
+  --hover: #edf0f4;
+  --border: #e4e8ee;
+  --muted: #6a7381;
+  --accent: #2f7fee;
   --accent-foreground: #ffffff;
-  --brand-dot: currentColor;
-  --code: #f6f6f3;
-  --overlay: rgb(0 0 0 / 0.35);
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.06);
+  --accent-ink: #1c62c4;
+  --accent-soft: #dfecfc;
+  --danger: #d2413a;
+  --code: #f6f8fa;
+  --overlay: rgb(21 24 29 / 0.3);
+  --shadow: 0 1px 2px rgb(21 24 29 / 0.04), 0 12px 32px rgb(21 24 29 / 0.1);
+  --shadow-soft: 0 1px 2px rgb(21 24 29 / 0.04), 0 6px 20px rgb(21 24 29 / 0.05);
 }
 
 /* Dark tokens: the same block twice (OS dark unless forced light; or forced dark). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --background: #19191a;
-    --foreground: #ececea;
-    --sidebar: #121213;
-    --surface: #252527;
-    --hover: #2d2d30;
-    --border: #303033;
-    --muted: #9d9c97;
-    --accent: #ec5d5e;
-    --accent-foreground: #ffffff;
-    --brand-dot: #c6f432;
-    --code: #141415;
+    --backdrop: #0c0e11;
+    --background: #15181c;
+    --foreground: #eceef2;
+    --sidebar: #0c0e11;
+    --surface: #1c2026;
+    --hover: #242a31;
+    --border: #2a3039;
+    --muted: #98a1ae;
+    --accent: #4c9aff;
+    --accent-foreground: #06121f;
+    --accent-ink: #8dbeff;
+    --accent-soft: #17304e;
+    --danger: #ff6b61;
+    --code: #101317;
     --overlay: rgb(0 0 0 / 0.6);
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.35);
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.45);
+    --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.25);
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --background: #19191a;
-  --foreground: #ececea;
-  --sidebar: #121213;
-  --surface: #252527;
-  --hover: #2d2d30;
-  --border: #303033;
-  --muted: #9d9c97;
-  --accent: #ec5d5e;
-  --accent-foreground: #ffffff;
-  --brand-dot: #c6f432;
-  --code: #141415;
+  --backdrop: #0c0e11;
+  --background: #15181c;
+  --foreground: #eceef2;
+  --sidebar: #0c0e11;
+  --surface: #1c2026;
+  --hover: #242a31;
+  --border: #2a3039;
+  --muted: #98a1ae;
+  --accent: #4c9aff;
+  --accent-foreground: #06121f;
+  --accent-ink: #8dbeff;
+  --accent-soft: #17304e;
+  --danger: #ff6b61;
+  --code: #101317;
   --overlay: rgb(0 0 0 / 0.6);
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.35);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.45);
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.25);
 }
 
 @theme inline {
+  --color-backdrop: var(--backdrop);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-sidebar: var(--sidebar);
@@ -66,24 +83,29 @@
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
   --color-code: var(--code);
+  --shadow-soft: var(--shadow-soft);
+  --shadow-pop: var(--shadow);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
 @layer base {
   body {
-    background: var(--background);
+    background: var(--backdrop);
     color: var(--foreground);
     font-family: var(--font-sans), system-ui, sans-serif;
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--accent) 25%, transparent);
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-ink);
     outline-offset: 2px;
   }
 
@@ -123,7 +145,7 @@
 .prose-chat h3,
 .prose-chat h4 {
   margin: 1.4em 0 0.5em;
-  font-weight: 600;
+  font-weight: 650;
   line-height: 1.35;
   letter-spacing: -0.01em;
 }
@@ -153,7 +175,7 @@
 .prose-chat a {
   color: inherit;
   text-decoration: underline;
-  text-decoration-color: var(--muted);
+  text-decoration-color: var(--accent-ink);
   text-underline-offset: 3px;
 }
 .prose-chat a:hover {
@@ -163,7 +185,7 @@
   font-weight: 600;
 }
 .prose-chat blockquote {
-  border-left: 3px solid var(--border);
+  border-left: 2px solid var(--accent-ink);
   padding-left: 1em;
   color: var(--muted);
 }
@@ -175,7 +197,8 @@
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.875em;
   background: var(--surface);
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
   padding: 0.15em 0.4em;
 }
 .prose-chat pre {
@@ -202,21 +225,37 @@
   font-weight: 600;
 }
 
-/* Typing indicator: three dots that pulse in turn. */
-@keyframes typing-dot {
+/* Small quiet text: group headings, hints, counts. */
+.label {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* A private chat puts a dashed line around the chat panel. */
+.frame-private {
+  outline: 1.5px dashed var(--accent-ink);
+  outline-offset: -6px;
+}
+
+/* Three soft dots: the loading state (a reply that has not started yet). */
+@keyframes typing {
   0%,
-  80%,
+  60%,
   100% {
     opacity: 0.25;
-    transform: scale(0.85);
+    transform: none;
   }
-  40% {
+  30% {
     opacity: 1;
-    transform: scale(1);
+    transform: translateY(-3px);
   }
 }
 .typing-dot {
-  animation: typing-dot 1.2s infinite ease-in-out both;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  animation: typing 1.2s infinite ease-in-out both;
 }
 
 @keyframes fade-up {
@@ -237,6 +276,9 @@
   .typing-dot,
   .animate-fade-up {
     animation: none;
+  }
+  .typing-dot {
+    opacity: 0.6;
   }
 }
 
@@ -314,7 +356,7 @@
   color: var(--hl-attr);
 }
 .hljs-deletion {
-  color: var(--accent);
+  color: var(--danger);
 }
 .hljs-emphasis {
   font-style: italic;

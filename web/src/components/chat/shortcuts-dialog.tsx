@@ -28,7 +28,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
               {s.keys.map((k) => (
                 <kbd
                   key={k}
-                  className="min-w-7 rounded-md border border-border bg-surface px-1.5 py-0.5 text-center font-sans text-xs text-muted"
+                  className="min-w-7 rounded-lg border border-border bg-surface px-1.5 py-0.5 text-center font-sans text-xs text-muted"
                 >
                   {k}
                 </kbd>
