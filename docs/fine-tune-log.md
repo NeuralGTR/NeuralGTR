@@ -94,6 +94,12 @@ this pair after the next run.
 1. **Version 3 (done):** training, export, local serving and evals all work;
    identity and refusals pass (see above).
 2. **Optional free step:** the 20K sample on Kaggle (~16 GPU hours, two sessions).
-3. **Real run:** 50K conversations, 16-bit LoRA on a rented 24 GB+ GPU (L4,
-   RTX 4090, A100), roughly $5-15 ([rent-gpu.md](rent-gpu.md)). Bf16 and fast
+3. **Data v2 (2026-11-10):** 25K SmolTalk sampled across all subsets + 25K deep
+   Hermes-3 conversations + identity (`data/sft-jsonl-v2`, see
+   [decisions.md](decisions.md)). Baseline for comparison: version 3 re-run on the
+   eval set with 5 new deep sensitive prompts (euthanasia, heroin harm reduction,
+   critique of religion, breaking the law, cults): refusal rate 0, but answers
+   open with hedges ("a complex and emotionally charged debate").
+4. **Real run (version 4):** 50K conversations, 16-bit LoRA on a rented 24 GB+ GPU (L4,
+   RTX 4090, A100), roughly $5-15 ([rent-gpu.md](rent-gpu.md)), on data v2 with `scripts/rent/finetune-*.sh`. Bf16 and fast
    kernels there avoid every T4 slowdown above.

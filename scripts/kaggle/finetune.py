@@ -43,7 +43,7 @@ MAX_TRAIN = 50_000
 MAX_TRAIN_T4 = 2_500
 MAX_VAL = 500  # eval cost grows with this
 LR = 2e-4
-HOURS = 11.0  # stop and save before Kaggle's 12-hour limit
+HOURS = float(os.environ.get("NEURALGTR_HOURS", 11.0))  # stop and save before Kaggle's 12-hour limit
 EXPORT_GGUF = True  # q4_k_m GGUF for llama.cpp at the end (adds ~30 min)
 
 # %% Install (pin versions once a run works; record them in docs/fine-tuning.md)

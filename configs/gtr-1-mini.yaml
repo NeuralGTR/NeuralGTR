@@ -50,6 +50,13 @@ sft:
   drop_refusals: true
   drop_foreign_identity: true
   identity_examples: 1000  # synthetic "who are you?" chats; see neuralgtr/identity.py
+  extra:  # deeper, refusal-free conversations (long, non-code replies); see docs/data.md
+    - dataset: NousResearch/Hermes-3-Dataset  # Apache-2.0
+      messages_field: conversations
+      max_examples: 25000
+      min_reply_chars: 1200
+      drop_code: true
+      strip_short_system: true
   batch_size: 16
   max_steps: 4000
   lr: 1.0e-4

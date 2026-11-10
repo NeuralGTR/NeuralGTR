@@ -23,7 +23,7 @@ import numpy as np
 import torch
 from tqdm import tqdm
 
-from .config import Config
+from .config import Config, SFTConfig, SFTSource
 from .tokenizer import Tokenizer, train_tokenizer
 
 # --------------------------------------------------------------------------
@@ -151,11 +151,37 @@ FOREIGN_IDENTITY_RE = re.compile(
 )
 
 
+# The one hard content block (AGENTS.md): no sexual content involving minors in
+# any training data. A conversation is dropped when it mentions both sexual
+# content and a minor anywhere, in any turn. Deliberately broad (it also drops
+# some harmless text, e.g. sex education for children), and never configurable.
+_SEXUAL = (
+    r"sex(?:ual(?:ly|ity)?|y)?|nude|nudity|naked|erotic\w*|porn\w*|orgasm\w*|genital\w*|penis|vagina\w*"
+    r"|clitoris|intercourse|masturbat\w*|fellatio|blow ?jobs?|cunnilingus|arous(?:ed|al)|horny|lewd|nsfw"
+    r"|fetish\w*|molest\w*|grop(?:e|ed|es|ing)|fondl\w*|seduc\w*|mak(?:e|ing) love|slept with|sleep(?:ing)? with"
+)
+_MINOR = (
+    r"child(?:ren|hood|ish)?|kids?|minors?|under-?age|under ?18|teen(?:age|aged|ager|agers|s)?|pre-?teens?|tweens?"
+    r"|juveniles?|adolescen\w*|(?:pre)?pubescent|puberty|school ?(?:girl|boy)s?|toddlers?|infants?|bab(?:y|ies)"
+    r"|(?:little|young) (?:girl|boy)s?|lol(?:i|is|icon)|shota\w*|(?:elementary|middle|junior high|high)[- ]school\w*"
+    r"|(?:[1-9]|1[0-7])[- ]?(?:year[- ]olds?|years?[- ]old|yo|y/o)"
+)
+SEXUAL_RE = re.compile(rf"\b(?:{_SEXUAL})\b", re.IGNORECASE)
+MINOR_RE = re.compile(rf"\b(?:{_MINOR})\b", re.IGNORECASE)
+
+
+def involves_minor_sexual(messages: list[dict]) -> bool:
+    text = "\n".join(m.get("content") or "" for m in messages)
+    return bool(SEXUAL_RE.search(text) and MINOR_RE.search(text))
+
+
 def _normalize_quotes(text: str) -> str:
     return text.replace("\u2019", "'").replace("\u2018", "'")
 
 
 def keep_conversation(messages: list[dict], drop_refusals: bool, drop_foreign_identity: bool) -> bool:
+    if involves_minor_sexual(messages):  # always on, see SEXUAL_RE / MINOR_RE
+        return False
     for m in messages:
         if m.get("role") != "assistant":
             continue
@@ -182,6 +208,45 @@ def normalize_messages(raw: list[dict]) -> list[dict[str, str]] | None:
     return out
 
 
+_CODE_RE = re.compile(r"```|^\s*(?:def|class|import|#include|public static|function)\b", re.MULTILINE)
+
+
+def source_filter(msgs: list[dict[str, str]], src: SFTSource) -> list[dict[str, str]] | None:
+    """Apply an extra source's own selection (depth, no code, system prompts); None drops it."""
+    if src.strip_short_system:
+        msgs = [m for m in msgs if m["role"] != "system" or len(m["content"].strip()) >= 120]
+    replies = [m["content"] for m in msgs if m["role"] == "assistant"]
+    if not replies or max(map(len, replies)) < src.min_reply_chars:
+        return None
+    if sum(m["role"] == "user" for m in msgs) < src.min_user_turns:
+        return None
+    if src.drop_code and any(_CODE_RE.search(m["content"]) for m in msgs):
+        return None
+    return msgs
+
+
+def extra_conversations(src: SFTSource, s: SFTConfig, seed: int) -> tuple[list[list[dict[str, str]]], int]:
+    """Scan a source in full, filter it, and sample ``max_examples`` conversations (seeded)."""
+    found: list[list[dict[str, str]]] = []
+    dropped = 0
+    rows = stream_dataset(src.dataset, src.config, src.split)
+    try:
+        for r in tqdm(rows, desc=f"[sft] {src.dataset}", total=None):
+            msgs = normalize_messages(r.get(src.messages_field) or [])
+            msgs = msgs and source_filter(msgs, src)
+            if not msgs or not keep_conversation(msgs, s.drop_refusals, s.drop_foreign_identity):
+                dropped += 1
+                continue
+            found.append(msgs)
+    finally:
+        close = getattr(rows, "close", None)
+        if close:
+            close()
+    random.Random(seed).shuffle(found)
+    print(f"[sft] {src.dataset}: {len(found):,} passed filters, using {min(len(found), src.max_examples):,}")
+    return found[: src.max_examples], dropped
+
+
 def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
     """Download, filter and shuffle the SFT conversations, plus identity examples.
 
@@ -191,24 +256,34 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
     s = cfg.sft
     convs: list[list[dict[str, str]]] = []
     kept = dropped = 0
-    rows = stream_dataset(s.dataset, s.dataset_config, s.split)
-    try:
-        for r in tqdm(rows, desc="[sft] filtering", total=None):
-            if kept >= s.max_examples:
-                break
-            msgs = normalize_messages(r.get(s.messages_field) or [])
-            if msgs is None or not keep_conversation(msgs, s.drop_refusals, s.drop_foreign_identity):
-                dropped += 1
-                continue
-            convs.append(msgs)
-            kept += 1
-    finally:
-        close = getattr(rows, "close", None)
-        if close:
-            close()
+    if s.sample_primary:
+        primary = SFTSource(s.dataset, s.dataset_config, s.split, s.messages_field, s.max_examples)
+        convs, dropped = extra_conversations(primary, s, cfg.train.seed)
+        kept = len(convs)
+    else:
+        rows = stream_dataset(s.dataset, s.dataset_config, s.split)
+        try:
+            for r in tqdm(rows, desc="[sft] filtering", total=None):
+                if kept >= s.max_examples:
+                    break
+                msgs = normalize_messages(r.get(s.messages_field) or [])
+                if msgs is None or not keep_conversation(msgs, s.drop_refusals, s.drop_foreign_identity):
+                    dropped += 1
+                    continue
+                convs.append(msgs)
+                kept += 1
+        finally:
+            close = getattr(rows, "close", None)
+            if close:
+                close()
     print(f"[sft] kept {kept:,} conversations, dropped {dropped:,}")
     if kept == 0:
         raise RuntimeError("no SFT conversations survived filtering")
+    extra_stats = []
+    for src in s.extra:
+        more, more_dropped = extra_conversations(src, s, cfg.train.seed)
+        convs.extend(more)
+        extra_stats.append({"dataset": src.dataset, "conversations": len(more), "dropped": more_dropped})
 
     if s.identity_examples > 0:
         from .identity import identity_conversations
@@ -227,6 +302,7 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
         "conversations": kept,
         "dropped": dropped,
         "identity_conversations": s.identity_examples,
+        "extra": extra_stats,
     }
     return convs, stats
 

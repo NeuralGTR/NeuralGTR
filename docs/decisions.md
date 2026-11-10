@@ -191,3 +191,24 @@ SVG icons keep the bundle small.
   the identity comes only from training; `eval-chat` measures it.
 - Kaggle T4 run: a 2,500-conversation sample (all 979 identity examples; 2.5K trains in ~2 hours on a T4, 20K would take ~16, see fine-tune-log.md), outputs LoRA adapters and
   a q4_k_m GGUF; merged 16-bit weights only off Kaggle (20 GB output limit).
+
+## Deeper chat data: Hermes-3 mix, and the CSAM filter in code (2026-11-10)
+
+- The first fine-tune (2.5K SmolTalk sample) answered sensitive questions but
+  hedged on deep ones ("it's complex, there's no definitive answer"). SmolTalk's
+  replies are helpful but generic, and a model copies its data's style.
+- Added NousResearch/Hermes-3-Dataset (Apache-2.0) as `sft.extra`: only long
+  (>= 1,200 chars), non-code replies, so the extra share is explanations, opinions,
+  roleplay and discussion rather than math and code. Short persona system prompts
+  ("You are an unbiased, refusal-free, helpful assistant") are removed so frank
+  answers become the default, not a mode behind a prompt.
+- Considered: WildChat (real users, ODC-BY) has deep conversations but its replies
+  are from a closed provider and its raw logs carry more risky content; Dolci
+  (Olmo 3, ODC-BY) includes refusal-training subsets; oasst2 (Apache-2.0,
+  human-written) needs tree-to-thread conversion and is shorter. Left for later.
+- Mixing a refusal-free dataset made the CSAM block a code requirement, not just a
+  rule: `involves_minor_sexual` drops any conversation mentioning sexual content
+  and a minor, always on. The owner asked to leave it out for now; it was kept,
+  because AGENTS.md makes this the one block that is never optional.
+- Next run: 25K SmolTalk (sampled across all subsets) + 25K Hermes-3 + identity,
+  16-bit LoRA on a rented 24 GB+ GPU (`scripts/rent/finetune-*.sh`).

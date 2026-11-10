@@ -36,10 +36,24 @@ notebook picks 16-bit when the GPU has >= 22 GB and falls back to QLoRA otherwis
 | Rented (RunPod, Vast.ai, Lambda...) | 24 GB+ (L4, RTX 4090, A100, ...) | 16-bit LoRA (recommended) | roughly $5-15 for 50K conversations |
 | Kaggle | T4 16 GB | 4-bit QLoRA (lower quality) | free, slow (several 12 h sessions) |
 
-*Rented:* start a PyTorch/CUDA machine with Jupyter, upload `data/sft-jsonl`, set
-`NEURALGTR_DATA` / `NEURALGTR_OUT` (and `NEURALGTR_PREV` to resume), paste the
-cells into a notebook and run them; raise `HOURS` as needed. Copy the output home,
-then **terminate** the machine ([rent-gpu.md](rent-gpu.md) has the provider notes).
+*Rented (recommended for the real model):* export the mix, rent a 24 GB+ GPU
+machine with a PyTorch/CUDA image, ~60 GB disk and your SSH key
+([rent-gpu.md](rent-gpu.md) has the provider notes), then from the Mac:
+
+```bash
+uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat \
+  --base-model Qwen3.5-9B --max-examples 25000 --out data/sft-jsonl-v2
+scripts/rent/finetune-push.sh root@<host> <port>
+ssh -p <port> root@<host> "tmux new -d -s ft '~/neuralgtr/scripts/rent/finetune.sh'"
+# when finetune.log says the GGUF is written:
+scripts/rent/finetune-pull.sh root@<host> <port>
+```
+
+`finetune.sh` runs the same notebook script with `NEURALGTR_DATA` /
+`NEURALGTR_OUT` / `NEURALGTR_HOURS` set (16-bit LoRA on >= 22 GB, merged 16-bit
+weights and a q4_k_m GGUF at the end) and resumes if re-run. Results land in
+`exports/gtr-1-9b-ft-chat-v4/`. **Terminate** the machine afterwards; billing runs
+until you do.
 
 *Kaggle (free):*
 

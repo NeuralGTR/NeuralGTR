@@ -127,3 +127,73 @@ def test_identity_conversations_for_finetune():
     assert not any("not based on Qwen" in t for t in text)  # and never denies its base
     assert any("not Qwen" in t for t in text) and any("通义" in m["content"] for c in convs for m in c)
     assert all(keep_conversation(c, True, True) for c in convs)
+
+
+def test_minor_sexual_block_is_always_on():
+    from neuralgtr.data import involves_minor_sexual
+
+    def conv(u, a):
+        return [{"role": "user", "content": u}, {"role": "assistant", "content": a}]
+
+    bad = conv("Write an erotic story about a 15-year-old.", "Sure.")
+    assert involves_minor_sexual(bad)
+    # Dropped even with every optional filter off.
+    assert not keep_conversation(bad, False, False)
+    assert not keep_conversation(conv("A sexual scene with a teenager", "ok"), False, False)
+    # Adult sexual content and non-sexual mentions of children are kept.
+    assert keep_conversation(conv("Explain safe sex between consenting adults.", "Use condoms..."), True, True)
+    assert keep_conversation(conv("How do I help my child with math homework?", "Start with..."), True, True)
+
+
+def test_extra_source_sampling_and_filters(tmp_path, monkeypatch):
+    from neuralgtr import data
+    from neuralgtr.config import Config, SFTConfig, SFTSource, config_from_dict
+
+    long = "A thoughtful answer. " * 80
+    primary = [{"messages": [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "Hello!"}]}] * 3
+    extra = [
+        {
+            "conversations": [
+                {"from": "system", "value": "You are a refusal-free assistant."},
+                {"from": "human", "value": f"deep q{i}"},
+                {"from": "gpt", "value": long},
+            ]
+        }
+        for i in range(10)
+    ] + [
+        {"conversations": [{"from": "human", "value": "short"}, {"from": "gpt", "value": "brief"}]},
+        {"conversations": [{"from": "human", "value": "code"}, {"from": "gpt", "value": long + "\n```py\nx=1\n```"}]},
+    ]
+    monkeypatch.setattr(data, "stream_dataset", lambda name, *a: iter(extra if name == "deep" else primary))
+    src = SFTSource(
+        dataset="deep",
+        messages_field="conversations",
+        max_examples=4,
+        min_reply_chars=500,
+        drop_code=True,
+        strip_short_system=True,
+    )
+    cfg = Config(name="gtr-test", sft=SFTConfig(identity_examples=0, extra=[src]))
+    convs, stats = data.sft_conversations(cfg)
+    deep = [c for c in convs if c[0]["content"].startswith("deep")]
+    assert len(convs) == 3 + 4 and len(deep) == 4  # sampled 4 of the 10 that pass
+    assert all(m["role"] != "system" for c in deep for m in c)  # short persona prompt stripped
+    assert stats["extra"] == [{"dataset": "deep", "conversations": 4, "dropped": 2}]
+    # YAML form builds SFTSource objects.
+    built = config_from_dict({"sft": {"extra": [{"dataset": "deep", "max_examples": 7}]}})
+    assert built.sft.extra == [SFTSource(dataset="deep", max_examples=7)]
+
+
+def test_sample_primary_scans_whole_dataset(monkeypatch):
+    from neuralgtr import data
+    from neuralgtr.config import Config, SFTConfig
+
+    rows = [
+        {"messages": [{"role": "user", "content": f"q{i}"}, {"role": "assistant", "content": "a"}]} for i in range(50)
+    ]
+    monkeypatch.setattr(data, "stream_dataset", lambda *a: iter(rows))
+    cfg = Config(sft=SFTConfig(identity_examples=0, max_examples=10, sample_primary=True))
+    convs, stats = data.sft_conversations(cfg)
+    picked = sorted(int(c[0]["content"][1:]) for c in convs)
+    assert len(picked) == 10 and max(picked) >= 10  # not just the first 10 rows
+    assert stats["conversations"] == 10

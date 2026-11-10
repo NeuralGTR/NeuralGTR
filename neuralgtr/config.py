@@ -88,6 +88,29 @@ class TrainConfig:
 
 
 @dataclass
+class SFTSource:
+    """An extra chat dataset mixed into SFT (``sft.extra`` in the YAML).
+
+    Unlike the primary dataset, which is read in order up to ``max_examples``,
+    an extra source is scanned in full and ``max_examples`` conversations are
+    sampled (seeded) from the ones that pass its filters, so a clustered
+    dataset still yields a representative mix.
+    """
+
+    dataset: str
+    config: str | None = None
+    split: str = "train"
+    messages_field: str = "messages"
+    max_examples: int = 20_000
+    min_reply_chars: int = 0  # keep only if the longest assistant reply is at least this long
+    min_user_turns: int = 1
+    drop_code: bool = False  # drop conversations with code blocks (keeps the mix conversational)
+    # Drop short persona system prompts ("You are a helpful assistant.") so the
+    # behavior is learned as the default; long ones (characters, tasks) stay.
+    strip_short_system: bool = False
+
+
+@dataclass
 class SFTConfig:
     """Chat fine-tuning stage."""
 
@@ -96,12 +119,16 @@ class SFTConfig:
     split: str = "train"
     messages_field: str = "messages"
     max_examples: int = 20_000
+    # False: read the dataset in order up to max_examples. True: scan all of it and
+    # sample max_examples (seeded), so a dataset ordered by subset stays mixed.
+    sample_primary: bool = False
     drop_refusals: bool = True
     drop_foreign_identity: bool = True
     identity_examples: int = 300  # synthetic "who are you?" conversations (neuralgtr/identity.py)
     # Set for a fine-tune of an open-weight model (e.g. "Qwen3.5-9B"): identity answers
     # stay GTR by NeuralGTR but never claim "from scratch", and target the base's own name.
     identity_base_model: str | None = None
+    extra: list[SFTSource] = field(default_factory=list)  # more datasets in the mix; see SFTSource
     batch_size: int = 16
     max_steps: int = 1000
     lr: float = 3e-4
@@ -140,6 +167,9 @@ def config_from_dict(d: dict[str, Any]) -> Config:
         "train": TrainConfig,
         "sft": SFTConfig,
     }
+    sft = dict(d.pop("sft", None) or {})
+    sft["extra"] = [_build(SFTSource, x) for x in sft.get("extra") or []]
+    d["sft"] = sft
     kwargs: dict[str, Any] = {k: _build(cls, d.pop(k, None)) for k, cls in sections.items()}
     top_known = {"name", "tokenizer_path"}
     unknown = set(d) - top_known

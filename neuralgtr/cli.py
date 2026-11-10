@@ -43,6 +43,8 @@ def _cmd_export_sft(a):
     sft = {"identity_base_model": a.base_model} if a.base_model else {}
     if a.identity_examples is not None:
         sft["identity_examples"] = a.identity_examples
+    if a.max_examples is not None:
+        sft.update(max_examples=a.max_examples, sample_primary=True)
     if sft:
         cfg = dataclasses.replace(cfg, sft=dataclasses.replace(cfg.sft, **sft))
     export_sft(cfg, a.out)
@@ -222,6 +224,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--model-id", default=None, help="model id in identity answers (default: <config name>-chat)")
     p.add_argument("--base-model", default=None, help="open-weight base being fine-tuned (e.g. Qwen3.5-9B)")
     p.add_argument("--identity-examples", type=int, default=None, help="override sft.identity_examples")
+    p.add_argument("--max-examples", type=int, default=None, help="sample this many from the whole primary dataset")
     p.set_defaults(fn=_cmd_export_sft)
 
     for name, fn, help_ in [("train", _cmd_train, "pretrain the base model"), ("sft", _cmd_sft, "chat fine-tune")]:

@@ -47,6 +47,8 @@ introduce anything into NeuralGTR that works against them:
   content involving minors is never allowed, anywhere: not in training data, not
   in SFT data, not in model output, not in tests or examples. This is the single
   category NeuralGTR censors for now. This rule is never weakened or made optional.
+  In SFT data it is enforced by `involves_minor_sexual` in `neuralgtr/data.py`
+  (always on, no config switch).
 - **Otherwise, no censorship.** Apart from the CSAM block (and anything the
   platform terms below legally require), do not add refusal training, refusal data, content filters on
   model output, moralizing, lecturing, "safety disclaimers", or system prompts that
@@ -139,7 +141,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
 .github/workflows/    CI: Python lint/format/tests, web lint/build
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
 scripts/kaggle/       Kaggle staging, pretrain and fine-tune notebook cells (docs/kaggle.md, docs/fine-tuning.md, run log in docs/fine-tune-log.md)
-scripts/rent/         push / train / pull on a rented GPU machine (docs/rent-gpu.md)
+scripts/rent/         push / train / pull on a rented GPU machine (docs/rent-gpu.md); finetune-*.sh for the open-weight fine-tune
 tests/                pytest suite (fast, CPU + MPS)
 docs/                 project documentation
 data/ checkpoints/ tokenizers/ exports/ reports/   generated artifacts, gitignored
@@ -160,6 +162,8 @@ uv run neuralgtr sft     --config configs/smoke.yaml
 uv run neuralgtr chat    --checkpoint checkpoints/smoke-chat/model.pt
 uv run neuralgtr serve   --checkpoint checkpoints/smoke-chat/model.pt
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --out data/sft-jsonl
+uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --max-examples 25000 --out data/sft-jsonl-v2   # 25K SmolTalk + 25K Hermes-3
+scripts/rent/finetune-push.sh root@HOST PORT    # then finetune.sh on the machine, finetune-pull.sh back (docs/fine-tuning.md)
 uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json      # refusal/bias/identity
 uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 1000
 uv run neuralgtr export  --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out exports/gtr-1-nano-chat
