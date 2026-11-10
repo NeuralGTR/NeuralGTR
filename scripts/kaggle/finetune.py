@@ -36,9 +36,9 @@ LORA_RANK = 16  # Unsloth's Qwen3.5 recipe
 EPOCHS = 1
 # A sample is enough to teach format, identity and fewer refusals (all identity
 # examples are always kept); None trains on everything (~295K, a day+ of GPU time).
-# Much smaller on a T4: Qwen3.5 trains there in float32 with slow fallback kernels
-# (~4+ min per 16-conversation step), so 20K would need ~80 GPU hours. 2.5K fits
-# about one free Kaggle session and still keeps every identity example.
+# Smaller on a T4: Qwen3.5 trains there in float32 with slow fallback kernels
+# (~45 s per 16-conversation step), so 2.5K takes ~2 hours and 20K ~16 hours
+# (two sessions). Every identity example is kept either way.
 MAX_TRAIN = 50_000
 MAX_TRAIN_T4 = 2_500
 MAX_VAL = 500  # eval cost grows with this
@@ -172,5 +172,7 @@ if finished:
         model.save_pretrained_gguf(tmp, tokenizer, quantization_method="q4_k_m")
         os.makedirs(f"{OUT}/{MODEL_ID}-gguf", exist_ok=True)
         for f in glob.glob(f"{tmp}*/**/*.gguf", recursive=True) + glob.glob(f"{tmp}*.gguf"):
-            subprocess.run(["cp", f, f"{OUT}/{MODEL_ID}-gguf/"], check=True)
+            # Unsloth names files after the base (Qwen3.5-9B.Q4_K_M.gguf); ship them under our id.
+            name = os.path.basename(f).replace(BASE_MODEL.split("/")[-1], MODEL_ID)
+            subprocess.run(["cp", f, f"{OUT}/{MODEL_ID}-gguf/{name}"], check=True)
         print(subprocess.run(["ls", "-lh", f"{OUT}/{MODEL_ID}-gguf"], capture_output=True, text=True).stdout)

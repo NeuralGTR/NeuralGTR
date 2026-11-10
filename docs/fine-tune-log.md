@@ -33,7 +33,21 @@ What actually happened on each run of the Qwen3.5-9B fine-tune
 | --- | --- | --- |
 | 1 | 20K | cancelled by Kaggle before it started (outage) |
 | 2 | 20K (19,928 after length cut) | ran, but far too slow; stopped by hand |
-| 3 | 2,500 (all 979 identity) | started 2026-11-09, pipeline check |
+| 3 | 2,500 (2,495 after length cut; all 979 identity) | **finished** in one session (2 h 21 min), LoRA + q4_k_m GGUF exported |
+
+**Version 3 details (2026-11-09).** 156 steps in 7,069 s of training (~45 s per
+16-conversation step), final train loss 0.746. Export: LoRA adapters
+(`run/gtr-1-9b-ft-chat-lora`), a merged-16-bit pass in `/tmp`, then llama.cpp's
+converter: `Qwen3.5-9B.Q4_K_M.gguf` (5.4 GB) plus `Qwen3.5-9B.F16-mmproj.gguf`
+(876 MB, the vision projector: Qwen3.5-9B is multimodal). Output total 7.03 GB.
+Unsloth names the GGUF after the base, so the notebook now renames it to
+`gtr-1-9b-ft-chat-Q4_K_M.gguf`. Kaggle's committed-run log shows no per-step
+loss lines, only the final summary.
+
+**Correction to version 2.** At ~45 s per step, version 2's "no step 10 after 40
+minutes" was the log hiding progress, not 4+ minute steps. The 20K run (1,246
+steps) would take ~16 GPU hours: two Kaggle sessions, not ~80 hours. Still slow
+(float32 + fallback kernels), but feasible for free.
 
 **Version 2 details.** 1,246 steps (batch 2 x grad-accum 8), 29M trainable LoRA
 parameters, 4-bit QLoRA. After ~40 minutes of training it had not reached step 10:
@@ -46,10 +60,11 @@ almost three weeks of Kaggle's 30-hour weekly quota. Causes, all from the log:
 
 ## Plan
 
-1. **Version 3 (now):** 2,500 conversations, about one Kaggle session. The goal is to
-   prove the whole pipeline end to end: training, saving, LoRA + q4_k_m GGUF
-   export, then serve the GGUF and run `eval-chat` (identity, refusals, bias).
-   Quality from 2.5K examples is limited; identity is the main thing to check.
-2. **Real run:** 50K conversations, 16-bit LoRA on a rented 24 GB+ GPU (L4,
+1. **Version 3 (done):** training and export work end to end. Next: download the
+   GGUF, serve it (`llama-server`, non-thinking mode) and run `eval-chat`
+   (identity, refusals, bias). Quality from 2.5K examples is limited; identity is
+   the main thing to check.
+2. **Optional free step:** the 20K sample on Kaggle (~16 GPU hours, two sessions).
+3. **Real run:** 50K conversations, 16-bit LoRA on a rented 24 GB+ GPU (L4,
    RTX 4090, A100), roughly $5-15 ([rent-gpu.md](rent-gpu.md)). Bf16 and fast
    kernels there avoid every T4 slowdown above.

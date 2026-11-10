@@ -57,7 +57,8 @@ then **terminate** the machine ([rent-gpu.md](rent-gpu.md) has the provider note
 4. On a T4 it trains 4-bit QLoRA on a 2,500-conversation sample (`MAX_TRAIN_T4`,
    every identity example kept) and stops before the 12-hour limit. Qwen3.5 runs
    in float32 with slow fallback kernels on a T4 (4+ minutes per step), so Kaggle
-   is for checking the pipeline; train the real model on a rented GPU. If the log says "time limit reached", add this
+   is mainly for checking the pipeline (~45 s per step: 2.5K takes ~2 hours, 20K
+   ~16 hours over two sessions); train the real model on a rented GPU. If the log says "time limit reached", add this
    notebook's own output as an input (it appears as `neuralgtr-finetune`) and
    Save & Run All again; it resumes from the last checkpoint.
 5. When it finishes, the output holds the LoRA adapters
@@ -86,7 +87,7 @@ model's own chat template; the wrong template is the usual cause of a worse
 model after export.
 
 Status: the notebook loads the model and data and trains on Kaggle; the first
-full run (2.5K sample) started 2026-11-09. Every run so far is recorded in
+full run (2.5K sample) finished on 2026-11-09 with LoRA + GGUF exported. Every run so far is recorded in
 [fine-tune-log.md](fine-tune-log.md). Pin the package versions once a run finishes.
 
 ## 3. Evaluate
