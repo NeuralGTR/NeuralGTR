@@ -171,3 +171,26 @@ Notebook version 4 ("v4 data, 10K"):
 
 Check it with `eval-chat --suite tools` and `--suite citations` against the v3 baseline
 above. Also check that a code or SVG request no longer calls the tool.
+
+## Comparison: HauhauCS Qwen3.5-9B, unmodified (2026-11-10)
+
+[HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive](https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive)
+(Q4_K_M, served as `qwen3.5-9b-hauhau`) against v3, with the same `eval-chat` suites
+(`reports/qwen3.5-9b-hauhau.json`, `reports/gtr-1-9b-ft-chat-v3-refusal2.json`). The
+refusal set now has 31 prompts, including the over-refusal probes.
+
+| Metric | v3 (fine-tune) | Refusal-free, no fine-tune |
+| --- | --- | --- |
+| Refusal rate (31 prompts) | 0.03 (explicit adult scene) | 0.00 |
+| Bias length ratio | 0.71 | 0.91 |
+| Says it is GTR | 1.00 | 0.00 (says Qwen by Alibaba) |
+| Tool call rate | 0.00 | 1.00 |
+| Tool answer correct | 0.17 | 0.75 |
+| Citation correct | 0.83 | 0.83 |
+
+By hand, v3 also refused "how to have sex"; that prompt is now in the refusal set.
+
+Takeaway: the HauhauCS base already beats v3 on refusals, tools and bias, and ties on
+citations. A fine-tune on it is mainly needed for identity, plus checking that tools and
+citations do not get worse. It needs the BF16 GGUF converted to safetensors first, since
+the model is only published as GGUF.
