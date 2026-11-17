@@ -126,7 +126,7 @@ function UserMessage({ message, busy, onEdit, onBranch }: MessageBubbleProps) {
   if (editing) {
     return (
       <div className="flex justify-end">
-        <div className="w-full rounded-3xl border border-border bg-background p-3 shadow-soft">
+        <div className="w-full rounded-2xl border border-border bg-background p-3">
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -169,7 +169,7 @@ function UserMessage({ message, busy, onEdit, onBranch }: MessageBubbleProps) {
       {message.content && (
         <div
           title={when(message.createdAt)}
-          className="max-w-[85%] rounded-3xl rounded-br-lg bg-accent-soft px-5 py-2.5 text-[16px] leading-7 break-words whitespace-pre-wrap"
+          className="max-w-[85%] rounded-3xl bg-accent-soft px-5 py-2.5 text-[16px] leading-7 break-words whitespace-pre-wrap"
         >
           {message.content}
         </div>

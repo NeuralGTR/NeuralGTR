@@ -27,6 +27,11 @@ export const ArrowUpIcon = (p: IconProps) => (
     <path d="M12 19V5M5 12l7-7 7 7" />
   </Icon>
 );
+export const ArrowLeftIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M19 12H5M12 19l-7-7 7-7" />
+  </Icon>
+);
 export const GlobeIcon = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="12" cy="12" r="9" />
@@ -195,13 +200,13 @@ export function LogoMark({ size = 22, className }: { size?: number; className?: 
   );
 }
 
-/** The NeuralGTR lockup (blue mark and "NEURAL", then "GTR"), the artwork for the current theme. */
+/** The NeuralGTR lockup (mark, "NEURAL" and "GTR" in one colour: black in light, white in dark), the artwork for the current theme. */
 export function LogoLockup({ height = 22 }: { height?: number }) {
   const width = Math.round((height * 696) / 140);
   return (
     <>
-      <Image src="/brand/lockup-light-v3.png" alt="NeuralGTR" width={width} height={height} className="brand-light" priority />
-      <Image src="/brand/lockup-dark-v3.png" alt="NeuralGTR" width={width} height={height} className="brand-dark" priority />
+      <Image src="/brand/lockup-light-v4.png" alt="NeuralGTR" width={width} height={height} className="brand-light" priority />
+      <Image src="/brand/lockup-dark-v4.png" alt="NeuralGTR" width={width} height={height} className="brand-dark" priority />
     </>
   );
 }

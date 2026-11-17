@@ -62,11 +62,11 @@ function groupChats(conversations: Conversation[]): [string, Conversation[]][] {
 const groupLabel = "label px-3 pb-1.5 text-muted";
 
 const iconBtn =
-  "flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-background hover:text-foreground";
-const rowBtn = "flex w-full items-center gap-3 rounded-full px-3 py-2.5 text-sm transition-colors hover:bg-background";
-/** The open chat: a white pill on the backdrop. */
-const activeRow = "bg-background font-medium text-foreground shadow-soft";
-const idleRow = "text-foreground/80 hover:bg-background/70 hover:text-foreground";
+  "flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground";
+const rowBtn = "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors hover:bg-hover";
+/** The open chat: a grey row. */
+const activeRow = "bg-hover font-medium text-foreground";
+const idleRow = "text-foreground/85 hover:bg-hover hover:text-foreground";
 
 export function Sidebar(props: SidebarProps) {
   // Blank chats are not history; they only show up once something was sent. Project chats
@@ -79,7 +79,7 @@ export function Sidebar(props: SidebarProps) {
   const [renaming, setRenaming] = useState<string | null>(null);
 
   return (
-    <aside className="flex h-full w-full flex-col bg-sidebar">
+    <aside className="flex h-full w-full flex-col border-r border-border bg-sidebar">
       <div className="flex h-16 items-center justify-between pr-3 pl-5">
         <div className="flex items-center">
           <LogoLockup height={20} />
@@ -94,7 +94,7 @@ export function Sidebar(props: SidebarProps) {
           type="button"
           onClick={props.onNew}
           title="New chat (⇧⌘O)"
-          className="mb-2 flex w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-accent-foreground shadow-soft transition-opacity hover:opacity-90"
+          className="mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-hover"
         >
           <PlusIcon size={17} />
           New chat
@@ -128,7 +128,7 @@ export function Sidebar(props: SidebarProps) {
                       type="button"
                       onClick={() => props.onNewInProject(p.id)}
                       title={`New chat in ${p.name}`}
-                      className={`flex min-w-0 flex-1 items-center gap-3 rounded-full px-3 py-2 text-left text-sm hover:bg-background/70 ${open ? "font-medium" : ""}`}
+                      className={`flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-hover ${open ? "font-medium" : ""}`}
                     >
                       <FolderIcon size={16} />
                       <span className="truncate">{p.name}</span>
@@ -138,7 +138,7 @@ export function Sidebar(props: SidebarProps) {
                       type="button"
                       onClick={() => props.onEditProject(p)}
                       aria-label={`Edit project ${p.name}`}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted opacity-0 group-hover:opacity-100 hover:bg-background hover:text-foreground focus:opacity-100 max-md:opacity-100"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted opacity-0 group-hover:opacity-100 hover:bg-hover hover:text-foreground focus:opacity-100 max-md:opacity-100"
                     >
                       <MoreIcon size={16} />
                     </button>
@@ -151,7 +151,7 @@ export function Sidebar(props: SidebarProps) {
                             type="button"
                             onClick={() => props.onSelect(c.id)}
                             aria-current={c.id === props.activeId ? "page" : undefined}
-                            className={`w-full truncate rounded-full px-3 py-1.5 text-left text-sm ${c.id === props.activeId ? activeRow : idleRow}`}
+                            className={`w-full truncate rounded-lg px-3 py-1.5 text-left text-sm ${c.id === props.activeId ? activeRow : idleRow}`}
                           >
                             {c.title}
                           </button>
@@ -235,7 +235,7 @@ function RenameInput({ initial, onDone }: { initial: string; onDone: (title: str
       autoFocus
       maxLength={120}
       aria-label="Chat name"
-      className="w-full rounded-full border border-accent bg-background px-3 py-2 text-sm outline-none"
+      className="w-full rounded-lg border border-muted bg-background px-3 py-2 text-sm outline-none"
     />
   );
 }
@@ -289,7 +289,7 @@ function ChatRow({ chat, active, menuOpen, onSelect, onMenu, onRename, onToggleP
         onClick={onSelect}
         onDoubleClick={onRename}
         aria-current={active ? "page" : undefined}
-        className={`flex w-full items-baseline gap-2.5 rounded-full py-2 pr-9 pl-3 text-left text-sm transition-colors ${active ? activeRow : idleRow}`}
+        className={`flex w-full items-baseline gap-2.5 rounded-lg py-2 pr-9 pl-3 text-left text-sm transition-colors ${active ? activeRow : idleRow}`}
       >
         <span className="min-w-0 flex-1 truncate">{chat.title}</span>
       </button>
@@ -303,7 +303,7 @@ function ChatRow({ chat, active, menuOpen, onSelect, onMenu, onRename, onToggleP
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         title="Options"
-        className={`absolute top-1/2 right-1 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-opacity hover:text-foreground focus-visible:opacity-100 max-md:opacity-100 ${
+        className={`absolute top-1/2 right-1 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-opacity hover:text-foreground focus-visible:opacity-100 max-md:opacity-100 ${
           menuOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100"
         }`}
       >
@@ -313,7 +313,7 @@ function ChatRow({ chat, active, menuOpen, onSelect, onMenu, onRename, onToggleP
         <div
           role="menu"
           aria-label={`Options for ${chat.title}`}
-          className="animate-fade-up absolute top-full right-0 z-30 mt-1 w-48 rounded-2xl border border-border bg-background p-1.5 shadow-pop"
+          className="animate-fade-up absolute top-full right-0 z-30 mt-1 w-48 rounded-xl border border-border bg-background p-1.5 shadow-pop"
         >
           <button type="button" role="menuitem" onClick={run(onTogglePin)} className={item}>
             <PinIcon size={15} />

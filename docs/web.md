@@ -147,39 +147,43 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 
 ### Design
 
-A familiar chat layout that is light, soft and simple, so anyone can use it without learning it.
+A plain black-and-white chat layout in the spirit of the simplest everyday sites (search
+engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it without learning it.
 
-- **Layout:** the sidebar sits directly on a pale backdrop (`--backdrop`); the chat, the canvas
-  and the preview are white rounded cards next to it. On phones the chat fills the screen and
-  the sidebar is a drawer.
-- **Colours:** white cards on a blue-grey backdrop in light, charcoal on near-black in dark, and
-  one accent, blue. `--accent` is a fill (with `--accent-foreground` text on it); `--accent-ink`
-  is the accent for text and outlines; `--accent-soft` is the pale tint behind the highlighted
-  greeting, the user's messages and modes that are on; `--danger` is for errors and delete.
-  Tokens are in `globals.css`; the browser toolbar colour in `lib/theme.ts` follows `--backdrop`.
-- **Shape:** pills for buttons and rows, large radii for cards and dialogs, soft shadows
-  (`shadow-soft` for cards, `shadow-pop` for menus and dialogs), hairline borders.
+- **Layout:** flat. The sidebar is a light grey column with a hairline right edge; the chat
+  fills the rest of the window, and the canvas and the preview sit next to it behind a hairline
+  divider. No floating cards. On phones the chat fills the screen and the sidebar is a drawer.
+- **Colours:** black and white with neutral greys, no colour accent: white with black text in
+  light, charcoal (`#212121`) with light text in dark. `--accent` is the fill for primary buttons
+  (black in light, white in dark, with `--accent-foreground` text on it); `--accent-ink` is for
+  text and outlines; `--accent-soft` is the light grey behind the user's messages and modes that
+  are on; `--danger` (red) is the one colour, for errors and delete. Code highlighting keeps its
+  colours. Tokens are in `globals.css`; the browser toolbar colour in `lib/theme.ts` follows `--backdrop`.
+- **Shape:** pill buttons and a rounded composer, small radii for rows, menus, cards and
+  dialogs, hairline borders. Shadows only where something floats: a faint `shadow-soft` on the
+  composer, `shadow-pop` for menus and dialogs.
 - **Type:** Geist for everything, Geist Mono for code. `.label` is small quiet text (group
   headings, counts).
-- **Blue marks what matters:** the New chat button, the send button, the online dot; the soft
-  tint marks modes that are on, the chosen theme and the selected model.
-- **Loading:** a reply that has not started shows three soft dots (`.typing-dot`); they stop
+- **Emphasis by weight, not colour:** the send button is the black (white in dark) fill; modes
+  that are on, the open chat, the chosen theme and the selected model get a grey fill.
+- **Loading:** a reply that has not started shows three grey dots (`.typing-dot`); they stop
   moving under `prefers-reduced-motion`.
-- **Private chat:** a dashed line around the chat card (`.frame-private`).
+- **Private chat:** a dashed grey line around the chat (`.frame-private`).
 - **Plain words:** labels are everyday language ("New chat", "Search chats", "Private"), with
   no jargon.
 - **Claims:** the interface only states what is true. It says the history stays in this
   browser (it does, in `localStorage`); it does not say "encrypted", because nothing is
   encrypted at rest yet. Add that word only together with the feature.
 
-- **Brand:** the sidebar shows the NeuralGTR lockup (`public/brand/lockup-light-v3.png` /
-  `lockup-dark-v3.png`: the brand lockup cropped, with its background removed and the mark and "NEURAL"
-  recoloured to the blue accent while "GTR" stays black or white, picked by theme). `LogoMark` in `components/ui/icons.tsx` is the "N" mark as an SVG traced from the
-  app icon; it follows the text colour. The favicon, home-screen icon and link-preview banner
-  are `app/favicon.ico`, `icon.png`, `apple-icon.png` and `opengraph-image.png` /
-  `twitter-image.png` (Next.js file conventions), all made from the brand files with the same
-  blue: a white N on a blue tile, and the on-black lockup with the mark and "NEURAL" in blue. A new lockup file gets a new file name (bump the `-v3`), so cached images do not show the old one.
-- **Start screen:** a new chat shows a greeting by time of day in a tinted pill ("Good
+- **Brand:** the sidebar shows the NeuralGTR lockup (`public/brand/lockup-light-v4.png` /
+  `lockup-dark-v4.png`: the brand lockup cropped, background removed, all black for light and
+  all white for dark, picked by theme). `LogoMark` in `components/ui/icons.tsx` is the "N" mark
+  as an SVG traced from the app icon; it follows the text colour. The favicon, home-screen icon
+  and link-preview banner are `app/favicon.ico`, `icon.png`, `apple-icon.png` and
+  `opengraph-image.png` / `twitter-image.png` (Next.js file conventions), also black and white:
+  a white N on a black tile, and the white lockup on black. A new lockup file gets a new file
+  name (bump the `-v4`), so cached images do not show the old one.
+- **Start screen:** a new chat shows a plain greeting by time of day ("Good
   morning") over a grey second line, the composer under it, and four suggestion cards (two on
   phones); once a message is sent the composer moves to the bottom.
 - **Messages:** user messages are bubbles on the right (hover for the time sent);
@@ -191,7 +195,7 @@ A familiar chat layout that is light, soft and simple, so anyone can use it with
   one has **Regenerate**. Each reply shows its token count and speed (tok/s).
 - **Continue:** a reply that stopped at the max reply length shows **Continue**,
   which asks the server to extend that same reply (see `docs/api.md`).
-- **Sidebar:** a blue **New chat** button and **Search chats** (⌘K, searches titles and message
+- **Sidebar:** a **New chat** row and **Search chats** (⌘K, searches titles and message
   text). Projects, a
   **Pinned** group, then history grouped by Today / Yesterday / Previous 7 days /
   Previous 30 days / Older (blank chats are hidden). Each chat's ⋯ menu has Pin,
@@ -213,10 +217,15 @@ A familiar chat layout that is light, soft and simple, so anyone can use it with
   button for **voice input**: local Whisper when its server runs
   (`scripts/serve/whisper.sh`, `/api/transcribe`), otherwise the browser's
   dictation where supported (typing or sending ends it).
-- **Settings dialog:** theme (system / light / dark), temperature, max reply
-  length (up to 8192 tokens), code tool, memory, natural voice, system prompt, reconnect, keyboard shortcuts, **export all chats** to a
-  JSON backup, **import** a backup (only chats not already present are added),
-  delete all chats.
+- **Settings page:** a full-screen page over the app (Settings in the sidebar; the back
+  arrow or Esc returns to the chat), with a section menu on the left (a row of tabs on
+  phones). **General:** theme (system / light / dark), reconnect to the model server,
+  keyboard shortcuts, reset settings to their defaults. **Responses:** temperature, max reply
+  length (up to 8192 tokens), system prompt. **Tools:** automatic web search, read linked
+  pages, run Python. **Memory:** on or off, and the list of remembered facts (forget one or
+  all). **Voice:** natural voice. **Your data:** **export all chats** to a JSON backup,
+  **import** a backup (only chats not already present are added), delete all chats. On/off
+  settings are switches; rows put the label on the left and the control on the right.
 - **Shortcuts** (⌘/ lists them; Ctrl on Windows/Linux): ⇧⌘O new chat, ⇧⌘P private chat on or off, ⌘K search,
   ⌘B toggle sidebar, ⌘/ shortcuts, Enter to send, Shift+Enter for a new line,
   Esc to stop a reply or close a dialog.
@@ -251,7 +260,7 @@ web/src/
     api/memory/route.ts   POST: extracts lasting facts about the user
     api/transcribe/route.ts  GET: is local Whisper up; POST: WAV -> text
   components/chat/        chat UI (chat-app, sidebar, message-list, message-bubble,
-                          markdown, composer, model-picker, settings-dialog,
+                          markdown, composer, model-picker, settings-page,
                           search-dialog, shortcuts-dialog, project-dialog,
                           preview-panel, voice-mode, ...)
   components/ui/          shared building blocks: icons.tsx, copy-button.tsx, modal.tsx

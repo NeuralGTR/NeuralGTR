@@ -46,7 +46,7 @@ export function Modal({ open, onClose, title, hideTitle, className = "", childre
         pressedBackdrop.current = false;
       }}
       aria-labelledby={titleId}
-      className={`m-auto rounded-[28px] border border-border bg-background p-0 text-foreground shadow-pop backdrop:backdrop-blur-[3px] ${
+      className={`m-auto rounded-2xl border border-border bg-background p-0 text-foreground shadow-pop backdrop:backdrop-blur-[3px] ${
         className || "w-[min(32rem,calc(100vw-2rem))]"
       }`}
     >

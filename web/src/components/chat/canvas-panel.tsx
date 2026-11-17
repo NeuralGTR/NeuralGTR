@@ -55,7 +55,7 @@ export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPa
   return (
     <aside
       aria-label="Canvas"
-      className="fixed inset-0 z-40 flex flex-col bg-background md:static md:z-auto md:w-[50%] md:min-w-[380px] md:my-2.5 md:mr-2.5 md:overflow-hidden md:rounded-[28px] md:border md:border-border md:shadow-soft"
+      className="fixed inset-0 z-40 flex flex-col bg-background md:static md:z-auto md:w-[50%] md:min-w-[380px] md:overflow-hidden md:border-l md:border-border"
     >
       <div className="flex h-16 shrink-0 items-center gap-1 border-b border-border px-4">
         <input
@@ -162,7 +162,7 @@ export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPa
             e.preventDefault();
             void run(instruction);
           }}
-          className="flex items-end gap-2 rounded-3xl border border-border py-2 pr-2 pl-4 focus-within:border-accent/50"
+          className="flex items-end gap-2 rounded-3xl border border-border py-2 pr-2 pl-4 focus-within:border-muted"
         >
           <textarea
             value={instruction}

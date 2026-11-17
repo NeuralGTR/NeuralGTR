@@ -152,7 +152,7 @@ export function Composer({
     >
       <div
         className={`rounded-[28px] border bg-background shadow-soft ${
-          dragging ? "border-dashed border-accent" : "border-border"
+          dragging ? "border-dashed border-foreground" : "border-border"
         }`}
       >
         {(attachments.length > 0 || reading > 0) && (
@@ -184,7 +184,7 @@ export function Composer({
             dragging ? "Drop files to attach" : micOn ? "Listening…" : recorder.transcribing ? "Transcribing…" : placeholder
           }
           aria-label="Message"
-          className="field-sizing-content block max-h-60 min-h-14 w-full resize-none bg-transparent px-5 pt-4 pb-1 text-[16px] leading-6 caret-accent outline-none placeholder:text-muted"
+          className="field-sizing-content block max-h-60 min-h-14 w-full resize-none bg-transparent px-5 pt-4 pb-1 text-[16px] leading-6 outline-none placeholder:text-muted"
         />
         <div className="flex items-center justify-between px-3 pb-3">
           <div className="flex items-center gap-1">

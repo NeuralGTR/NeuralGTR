@@ -1,0 +1,421 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import {
+  ArrowLeftIcon,
+  BulbIcon,
+  DownloadIcon,
+  MonitorIcon,
+  MoonIcon,
+  SettingsIcon,
+  SparkleIcon,
+  SpeakerIcon,
+  SunIcon,
+  TerminalIcon,
+} from "@/components/ui/icons";
+import { backupJson, downloadFile, parseBackup } from "@/lib/chat-export";
+import { DEFAULT_SETTINGS } from "@/lib/conversation-store";
+import type { Theme } from "@/lib/theme";
+import type { ChatSettings, Conversation, Memory } from "@/types/chat";
+
+interface SettingsPageProps {
+  open: boolean;
+  onClose: () => void;
+  settings: ChatSettings;
+  onChange: (settings: ChatSettings) => void;
+  theme: Theme;
+  onThemeChange: (theme: Theme) => void;
+  serverError: string | null;
+  onRetryServer: () => void;
+  conversations: Conversation[];
+  /** Adds chats from a backup; returns how many were new. */
+  onImport: (chats: Conversation[]) => number;
+  onClearAll: () => void;
+  onShowShortcuts: () => void;
+  memories: Memory[];
+  onDeleteMemory: (id: string) => void;
+  onClearMemories: () => void;
+}
+
+type SectionId = "general" | "responses" | "tools" | "memory" | "voice" | "data";
+
+const SECTIONS: { id: SectionId; label: string; icon: ReactNode }[] = [
+  { id: "general", label: "General", icon: <SettingsIcon size={17} /> },
+  { id: "responses", label: "Responses", icon: <SparkleIcon size={17} /> },
+  { id: "tools", label: "Tools", icon: <TerminalIcon size={17} /> },
+  { id: "memory", label: "Memory", icon: <BulbIcon size={17} /> },
+  { id: "voice", label: "Voice", icon: <SpeakerIcon size={17} /> },
+  { id: "data", label: "Your data", icon: <DownloadIcon size={17} /> },
+];
+
+const THEMES: { value: Theme; label: string; icon: ReactNode }[] = [
+  { value: "system", label: "System", icon: <MonitorIcon size={18} /> },
+  { value: "light", label: "Light", icon: <SunIcon size={18} /> },
+  { value: "dark", label: "Dark", icon: <MoonIcon size={18} /> },
+];
+
+const input =
+  "w-full rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-muted";
+const secondaryBtn = "rounded-full border border-border px-4 py-2 text-sm whitespace-nowrap hover:bg-hover";
+
+/**
+ * Settings as a full-screen page over the app. A native <dialog> opened with showModal()
+ * gives the focus trap and Esc for free; it is sized to fill the window.
+ */
+export function SettingsPage(props: SettingsPageProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const { open } = props;
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  return (
+    <dialog
+      ref={ref}
+      onClose={props.onClose}
+      aria-labelledby="settings-title"
+      className="m-0 h-dvh max-h-none w-screen max-w-none bg-background p-0 text-foreground"
+    >
+      {/* Mounted only while open, so its local state (section, confirmations, drafts) resets on close. */}
+      {open && <SettingsBody {...props} />}
+    </dialog>
+  );
+}
+
+/** A title and hint on the left, the control on the right (stacked on phones). */
+function Row({ title, hint, children, stack }: { title: string; hint?: string; children: ReactNode; stack?: boolean }) {
+  return (
+    <div
+      className={`flex flex-col gap-3 border-b border-border py-5 last:border-0 ${
+        stack ? "" : "sm:flex-row sm:items-center sm:justify-between sm:gap-8"
+      }`}
+    >
+      <div className="min-w-0 sm:max-w-md">
+        <p className="text-[15px] font-medium">{title}</p>
+        {hint && <p className="mt-1 text-sm leading-5 text-muted">{hint}</p>}
+      </div>
+      <div className={stack ? "flex flex-col gap-3" : "flex shrink-0 flex-col gap-2 sm:items-end"}>{children}</div>
+    </div>
+  );
+}
+
+function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? "bg-accent" : "bg-border"}`}
+    >
+      <span
+        className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-background shadow-soft transition-transform ${
+          checked ? "translate-x-5" : ""
+        }`}
+      />
+    </button>
+  );
+}
+
+function SettingsBody(props: SettingsPageProps) {
+  const { onClose, settings, onChange } = props;
+  const [section, setSection] = useState<SectionId>("general");
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  // Free-form text while typing; clamped to 1-8192 when the field loses focus.
+  const [maxTokensDraft, setMaxTokensDraft] = useState<string | null>(null);
+
+  const set = <K extends keyof ChatSettings>(key: K, value: ChatSettings[K]) => onChange({ ...settings, [key]: value });
+  const commitMaxTokens = () => {
+    if (maxTokensDraft === null) return;
+    const n = Math.round(Number(maxTokensDraft));
+    if (maxTokensDraft.trim() && Number.isFinite(n)) set("maxTokens", Math.max(1, Math.min(8192, n)));
+    setMaxTokensDraft(null);
+  };
+
+  const saved = props.conversations.filter((c) => c.messages.length > 0);
+  const current = SECTIONS.find((s) => s.id === section)!;
+
+  const importFile = async (file: File) => {
+    try {
+      const chats = parseBackup(await file.text());
+      const added = props.onImport(chats);
+      setImportMsg({
+        ok: true,
+        text: added ? `Imported ${added} chat${added === 1 ? "" : "s"}.` : "Those chats are already here.",
+      });
+    } catch (e) {
+      setImportMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
+    }
+  };
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border px-3 sm:px-5">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Back to chat"
+          title="Back to chat (Esc)"
+          className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground"
+        >
+          <ArrowLeftIcon size={19} />
+        </button>
+        <h1 id="settings-title" className="text-lg font-semibold tracking-tight">
+          Settings
+        </h1>
+      </header>
+
+      <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col md:flex-row">
+        {/* Sections: a side menu on desktop, a scrolling row of tabs on phones. */}
+        <nav
+          aria-label="Settings sections"
+          className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-3 py-2 md:w-60 md:flex-col md:overflow-visible md:border-b-0 md:px-4 md:py-6"
+        >
+          {SECTIONS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setSection(s.id)}
+              aria-current={section === s.id ? "page" : undefined}
+              className={`flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-sm whitespace-nowrap transition-colors ${
+                section === s.id ? "bg-hover font-medium text-foreground" : "text-foreground/80 hover:bg-hover hover:text-foreground"
+              }`}
+            >
+              <span className="max-md:hidden">{s.icon}</span>
+              {s.label}
+            </button>
+          ))}
+        </nav>
+
+        <main className="min-h-0 flex-1 overflow-y-auto px-5 pb-10 sm:px-8 md:pt-6">
+          <h2 className="mt-6 mb-1 text-2xl font-semibold tracking-tight md:mt-1">{current.label}</h2>
+
+          {section === "general" && (
+            <>
+              <Row title="Appearance" hint="Match your system, or always use light or dark." stack>
+                <div className="grid grid-cols-3 gap-3 sm:max-w-md" role="radiogroup" aria-label="Theme">
+                  {THEMES.map((t) => (
+                    <button
+                      key={t.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={props.theme === t.value}
+                      onClick={() => props.onThemeChange(t.value)}
+                      className={`flex flex-col items-center gap-2 rounded-xl border px-3 py-4 text-sm transition-colors ${
+                        props.theme === t.value ? "border-foreground font-medium" : "border-border hover:bg-hover"
+                      }`}
+                    >
+                      {t.icon}
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </Row>
+              <Row title="Model server" hint={props.serverError ?? "Connected."}>
+                <button type="button" onClick={props.onRetryServer} className={secondaryBtn}>
+                  Reconnect
+                </button>
+              </Row>
+              <Row title="Keyboard shortcuts" hint="Work without the mouse.">
+                <button type="button" onClick={props.onShowShortcuts} className={secondaryBtn}>
+                  Show shortcuts
+                </button>
+              </Row>
+              <Row title="Reset settings" hint="Put every setting except the theme back to its default. Chats and memories are kept.">
+                <button
+                  type="button"
+                  onClick={() => onChange({ ...DEFAULT_SETTINGS, model: settings.model })}
+                  className={secondaryBtn}
+                >
+                  Reset to defaults
+                </button>
+              </Row>
+            </>
+          )}
+
+          {section === "responses" && (
+            <>
+              <Row title={`Temperature · ${settings.temperature.toFixed(1)}`} hint="Lower is more focused, higher is more creative.">
+                <input
+                  type="range"
+                  min={0}
+                  max={1.5}
+                  step={0.1}
+                  value={settings.temperature}
+                  onChange={(e) => set("temperature", Number(e.target.value))}
+                  aria-label="Temperature"
+                  className="w-full accent-[var(--accent)] sm:w-64"
+                />
+              </Row>
+              <Row title="Max reply length" hint="Upper limit on tokens per reply. A cut-off reply can be continued.">
+                <input
+                  type="number"
+                  min={1}
+                  max={8192}
+                  value={maxTokensDraft ?? settings.maxTokens}
+                  onChange={(e) => setMaxTokensDraft(e.target.value)}
+                  onBlur={commitMaxTokens}
+                  onKeyDown={(e) => e.key === "Enter" && commitMaxTokens()}
+                  aria-label="Max tokens"
+                  className={`${input} sm:w-40`}
+                />
+              </Row>
+              <Row title="System prompt" hint="Optional instructions sent at the start of every chat." stack>
+                <textarea
+                  value={settings.systemPrompt}
+                  onChange={(e) => set("systemPrompt", e.target.value)}
+                  rows={6}
+                  placeholder="None"
+                  aria-label="System prompt"
+                  className={`${input} resize-y`}
+                />
+              </Row>
+            </>
+          )}
+
+          {section === "tools" && (
+            <>
+              <Row
+                title="Automatic web search"
+                hint="GTR searches the web on its own when a question needs current information. The Search button in the message box always searches."
+              >
+                <Switch checked={settings.autoSearch} onChange={(v) => set("autoSearch", v)} label="Let GTR decide when to search" />
+              </Row>
+              <Row
+                title="Read linked pages"
+                hint="When a message has links, GTR reads those pages first (up to 3) and cites them. Pages are fetched by this app's server."
+              >
+                <Switch checked={settings.readLinks} onChange={(v) => set("readLinks", v)} label="Read linked pages" />
+              </Row>
+              <Row
+                title="Run Python"
+                hint="GTR writes Python and runs it in this browser (Pyodide, sandboxed) for exact math and data work, then answers with the result."
+              >
+                <Switch checked={settings.codeTool} onChange={(v) => set("codeTool", v)} label="Let GTR run Python" />
+              </Row>
+            </>
+          )}
+
+          {section === "memory" && (
+            <>
+              <Row
+                title="Remember things about me"
+                hint="GTR remembers facts you tell it about yourself and uses them in every chat. Stored only in this browser."
+              >
+                <Switch checked={settings.memory} onChange={(v) => set("memory", v)} label="Remember things about me" />
+              </Row>
+              <Row title="What GTR remembers" hint={`${props.memories.length} saved`} stack>
+                {props.memories.length > 0 ? (
+                  <>
+                    <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
+                      {props.memories.map((m) => (
+                        <li key={m.id} className="flex items-start justify-between gap-4 px-4 py-3 text-sm">
+                          <span>{m.text}</span>
+                          <button
+                            type="button"
+                            onClick={() => props.onDeleteMemory(m.id)}
+                            aria-label={`Forget: ${m.text}`}
+                            className="shrink-0 text-xs text-muted hover:text-foreground"
+                          >
+                            Forget
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    <button type="button" onClick={props.onClearMemories} className={`${secondaryBtn} self-start`}>
+                      Forget everything
+                    </button>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted">Nothing remembered yet.</p>
+                )}
+              </Row>
+            </>
+          )}
+
+          {section === "voice" && (
+            <Row
+              title="Natural voice"
+              hint="The natural voice (Kokoro) runs in this browser; the first use downloads its model once (330 MB with WebGPU, 90 MB without). Off uses your system's voice."
+            >
+              <Switch checked={settings.naturalVoice} onChange={(v) => set("naturalVoice", v)} label="Natural voice" />
+            </Row>
+          )}
+
+          {section === "data" && (
+            <>
+              <Row title="Export chats" hint={`Download all ${saved.length} saved chats as a backup file.`}>
+                <button
+                  type="button"
+                  disabled={!saved.length}
+                  onClick={() =>
+                    downloadFile(
+                      `neuralgtr-chats-${new Date().toISOString().slice(0, 10)}.json`,
+                      backupJson(saved),
+                      "application/json",
+                    )
+                  }
+                  className={`${secondaryBtn} disabled:opacity-40`}
+                >
+                  Export all chats
+                </button>
+              </Row>
+              <Row title="Import chats" hint="Chats are stored only in this browser. Bring them over from a backup file.">
+                <button type="button" onClick={() => fileInput.current?.click()} className={secondaryBtn}>
+                  Import chats…
+                </button>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept=".json,application/json"
+                  hidden
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (f) void importFile(f);
+                  }}
+                />
+                {importMsg && (
+                  <p role="status" className={`text-xs ${importMsg.ok ? "text-muted" : "text-danger"}`}>
+                    {importMsg.text}
+                  </p>
+                )}
+              </Row>
+              <Row title="Delete all chats" hint="Removes every chat from this browser. This cannot be undone.">
+                {confirmClear ? (
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => setConfirmClear(false)} className="rounded-full px-4 py-2 text-sm hover:bg-hover">
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        props.onClearAll();
+                        onClose();
+                      }}
+                      className="rounded-full bg-danger px-4 py-2 text-sm font-medium text-white hover:opacity-90"
+                    >
+                      Delete all chats
+                    </button>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => setConfirmClear(true)} className={`${secondaryBtn} text-danger`}>
+                    Delete all chats…
+                  </button>
+                )}
+              </Row>
+            </>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

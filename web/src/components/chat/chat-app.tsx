@@ -30,7 +30,7 @@ import { ModelPicker } from "./model-picker";
 import { PreviewPanel } from "./preview-panel";
 import { ProjectDialog } from "./project-dialog";
 import { SearchDialog } from "./search-dialog";
-import { SettingsDialog } from "./settings-dialog";
+import { SettingsPage } from "./settings-page";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
 import { VoiceMode } from "./voice-mode";
@@ -181,8 +181,8 @@ function ChatView() {
   );
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-backdrop text-foreground">
-      {/* Sidebar: sits on the backdrop; the chat is a white card next to it. */}
+    <div className="flex h-dvh overflow-hidden bg-background text-foreground">
+      {/* Sidebar: a light grey column with a hairline edge; the chat fills the rest. */}
       <div
         className={`fixed inset-y-0 left-0 z-40 w-[280px] transition-transform duration-200 md:static md:z-auto md:transition-[margin] ${
           mobileOpen ? "translate-x-0 shadow-pop" : "-translate-x-full"
@@ -233,12 +233,10 @@ function ChatView() {
         />
       )}
 
-      {/* Main column: a rounded card on desktop, full screen on phones. A private chat gets a dashed line. */}
+      {/* Main column: flat and full height. A private chat gets a dashed line. */}
       {/* While the phone drawer is open, the page behind it is out of reach (modal drawer). */}
       <main
-        className={`flex min-w-0 flex-1 flex-col overflow-hidden bg-background md:my-2.5 md:mr-2.5 md:rounded-[28px] md:border md:border-border md:shadow-soft ${
-          desktopOpen ? "" : "md:ml-2.5"
-        } ${isPrivate ? "frame-private" : ""}`}
+        className={`flex min-w-0 flex-1 flex-col overflow-hidden bg-background ${isPrivate ? "frame-private" : ""}`}
         inert={!isDesktop && mobileOpen}
       >
         <header className="flex h-16 shrink-0 items-center gap-1 px-3 sm:px-4">
@@ -329,11 +327,9 @@ function ChatView() {
         {isEmpty ? (
           <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-end px-4 pb-7 sm:px-6">
             <div className="animate-fade-up px-1">
-              <h1 className="text-[32px] leading-[1.2] font-semibold tracking-[-0.03em] sm:text-[44px]">
-                <span className="-ml-1 inline-block rounded-2xl bg-accent-soft px-3 text-accent-ink sm:px-4">
-                  {isPrivate ? "Private chat" : greeting()}
-                </span>
-                <span className="mt-1.5 block text-muted/75">{isPrivate ? "Nothing here is saved." : "What’s on your mind?"}</span>
+              <h1 className="text-[28px] leading-[1.25] font-semibold tracking-[-0.02em] sm:text-[36px]">
+                <span className="block">{isPrivate ? "Private chat" : greeting()}</span>
+                <span className="mt-1 block text-muted/70">{isPrivate ? "Nothing here is saved." : "What’s on your mind?"}</span>
               </h1>
               <p className="mt-4 text-sm leading-6 text-muted">
                 {isPrivate
@@ -370,10 +366,10 @@ function ChatView() {
                   type="button"
                   onClick={() => chat.send(s.text, [])}
                   disabled={!online || chat.isStreaming}
-                  className="flex flex-col gap-2 rounded-3xl border border-border bg-background px-5 py-4 text-left transition hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-soft disabled:pointer-events-none disabled:opacity-50 max-sm:nth-[n+3]:hidden"
+                  className="flex flex-col gap-2 rounded-2xl border border-border bg-background px-4 py-3.5 text-left transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-50 max-sm:nth-[n+3]:hidden"
                 >
                   <span className="flex items-center gap-2 text-[13px] text-muted">
-                    <s.icon size={15} className="text-accent-ink" />
+                    <s.icon size={15} />
                     {s.label}
                   </span>
                   <span className="text-[15px] leading-snug font-medium">{s.text}</span>
@@ -407,7 +403,7 @@ function ChatView() {
         onDelete={chat.deleteProject}
         onClose={() => setProjectOpen(null)}
       />
-      <SettingsDialog
+      <SettingsPage
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         settings={chat.settings}

@@ -18,7 +18,7 @@ interface ProjectDialogProps {
 }
 
 const input =
-  "w-full rounded-2xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-accent/60";
+  "w-full rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-muted";
 
 export function ProjectDialog(props: ProjectDialogProps) {
   return (

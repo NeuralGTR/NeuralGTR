@@ -18,7 +18,7 @@ export function PreviewPanel({ dark }: { dark: boolean }) {
   return (
     <aside
       aria-label="Preview"
-      className="fixed inset-0 z-40 flex flex-col bg-background md:static md:z-auto md:w-[46%] md:min-w-[360px] md:my-2.5 md:mr-2.5 md:overflow-hidden md:rounded-[28px] md:border md:border-border md:shadow-soft"
+      className="fixed inset-0 z-40 flex flex-col bg-background md:static md:z-auto md:w-[46%] md:min-w-[360px] md:overflow-hidden md:border-l md:border-border"
     >
       <div className="flex h-16 shrink-0 items-center gap-1 border-b border-border px-4">
         <span className="text-sm font-medium">Preview</span>

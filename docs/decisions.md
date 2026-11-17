@@ -453,3 +453,25 @@ SVG icons keep the bundle small.
 - **No false claims:** the UI says the history stays in this browser, which is true. It does
   not say "encrypted": chats are plain JSON in `localStorage`. Encryption at rest (a
   passphrase vault with WebCrypto) is a separate feature; the word goes into the UI only with it.
+
+## Web redesign: black and white, flat (2026-11-17)
+
+- **Why:** the owner asked for a simpler interface, white and black, as plain as the most
+  familiar everyday sites. This replaces the 2026-11-10 soft-card, blue-accent design.
+- **What:** neutral greys only, black (light) / white (dark) for primary buttons, no colour
+  accent; red stays for errors and delete, and code highlighting keeps its colours because
+  they carry meaning. The layout is flat: a grey sidebar with a hairline edge and a full-height
+  chat, no floating cards; smaller radii for rows, menus and dialogs; shadows only on things
+  that float. The greeting lost its tinted pill.
+- **Logo:** the lockups, app icon, favicon and share banner were recoloured from the blue
+  versions to black and white (`lockup-*-v4.png`; the mark artwork itself is unchanged).
+
+## Settings as a full page (2026-11-17)
+
+- **Why:** the owner asked for settings to be a full-size page, not a small popup; the list
+  had outgrown a dialog.
+- **What:** `settings-page.tsx` replaces `settings-dialog.tsx`. It is a native `<dialog>` sized
+  to the whole window (focus trap and Esc come with it), not a separate route, because the
+  settings, memories and chats live in the chat hook and `localStorage` of the main page.
+  Settings are grouped into sections (General, Responses, Tools, Memory, Voice, Your data);
+  on/off settings are switches.

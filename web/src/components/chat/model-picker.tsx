@@ -46,7 +46,7 @@ export function ModelPicker({ models, value, online, onChange }: ModelPickerProp
         <ChevronDownIcon size={15} className="text-muted" />
       </button>
       {open && (
-        <div className="animate-fade-up absolute top-full left-0 z-30 mt-1.5 w-72 rounded-3xl border border-border bg-background p-2 shadow-pop">
+        <div className="animate-fade-up absolute top-full left-0 z-30 mt-1.5 w-72 rounded-xl border border-border bg-background p-2 shadow-pop">
           <p className="label px-3 pt-1.5 pb-1 text-muted">Model</p>
           {models.length === 0 && (
             <p className="px-3 py-2 text-sm text-muted">{online ? "The server has no model loaded." : "Model server is offline."}</p>
@@ -62,7 +62,7 @@ export function ModelPicker({ models, value, online, onChange }: ModelPickerProp
                     onChange(m.id);
                     setOpen(false);
                   }}
-                  className="flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-hover aria-selected:bg-accent-soft"
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-hover aria-selected:bg-accent-soft"
                 >
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-medium">{m.id}</span>

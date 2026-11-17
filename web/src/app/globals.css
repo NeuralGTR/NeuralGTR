@@ -1,75 +1,76 @@
 @import "tailwindcss";
 
-/* Design tokens (docs/web.md#design): white cards on a pale blue-grey backdrop, one blue
-   accent, big radii and soft shadows. --accent is a fill (with --accent-foreground text on
-   it); --accent-ink is the accent for text and outlines; --accent-soft is the pale tint
-   behind highlighted words, the user's messages and modes that are on.
+/* Design tokens (docs/web.md#design): plain black and white, neutral greys, no colour accent.
+   Flat: hairline borders instead of cards, shadows only on menus and dialogs. --accent is the
+   fill for primary buttons (black in light, white in dark, with --accent-foreground text on
+   it); --accent-ink is for text and outlines; --accent-soft is the light grey behind the
+   user's messages and modes that are on.
    Light is the default; dark applies via the OS setting unless the
    user picked a theme (data-theme on <html>, set before paint by the root layout). */
 :root {
   color-scheme: light;
-  --backdrop: #eef2f7;
+  --backdrop: #ffffff;
   --background: #ffffff;
-  --foreground: #15181d;
-  --sidebar: #eef2f7;
-  --surface: #f4f6f9;
-  --hover: #edf0f4;
-  --border: #e4e8ee;
-  --muted: #6a7381;
-  --accent: #2f7fee;
+  --foreground: #0d0d0d;
+  --sidebar: #f9f9f9;
+  --surface: #f4f4f4;
+  --hover: #ececec;
+  --border: #e5e5e5;
+  --muted: #5d5d5d;
+  --accent: #0d0d0d;
   --accent-foreground: #ffffff;
-  --accent-ink: #1c62c4;
-  --accent-soft: #dfecfc;
-  --danger: #d2413a;
-  --code: #f6f8fa;
-  --overlay: rgb(21 24 29 / 0.3);
-  --shadow: 0 1px 2px rgb(21 24 29 / 0.04), 0 12px 32px rgb(21 24 29 / 0.1);
-  --shadow-soft: 0 1px 2px rgb(21 24 29 / 0.04), 0 6px 20px rgb(21 24 29 / 0.05);
+  --accent-ink: #0d0d0d;
+  --accent-soft: #f1f1f1;
+  --danger: #d0342c;
+  --code: #f7f7f7;
+  --overlay: rgb(0 0 0 / 0.35);
+  --shadow: 0 2px 4px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.08);
+  --shadow-soft: 0 1px 3px rgb(0 0 0 / 0.05);
 }
 
 /* Dark tokens: the same block twice (OS dark unless forced light; or forced dark). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --backdrop: #0c0e11;
-    --background: #15181c;
-    --foreground: #eceef2;
-    --sidebar: #0c0e11;
-    --surface: #1c2026;
-    --hover: #242a31;
-    --border: #2a3039;
-    --muted: #98a1ae;
-    --accent: #4c9aff;
-    --accent-foreground: #06121f;
-    --accent-ink: #8dbeff;
-    --accent-soft: #17304e;
+    --backdrop: #212121;
+    --background: #212121;
+    --foreground: #ececec;
+    --sidebar: #171717;
+    --surface: #2a2a2a;
+    --hover: #303030;
+    --border: #383838;
+    --muted: #a3a3a3;
+    --accent: #ececec;
+    --accent-foreground: #0d0d0d;
+    --accent-ink: #ffffff;
+    --accent-soft: #303030;
     --danger: #ff6b61;
-    --code: #101317;
+    --code: #171717;
     --overlay: rgb(0 0 0 / 0.6);
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.45);
-    --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.25);
+    --shadow: 0 2px 4px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.4);
+    --shadow-soft: 0 1px 3px rgb(0 0 0 / 0.3);
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --backdrop: #0c0e11;
-  --background: #15181c;
-  --foreground: #eceef2;
-  --sidebar: #0c0e11;
-  --surface: #1c2026;
-  --hover: #242a31;
-  --border: #2a3039;
-  --muted: #98a1ae;
-  --accent: #4c9aff;
-  --accent-foreground: #06121f;
-  --accent-ink: #8dbeff;
-  --accent-soft: #17304e;
+  --backdrop: #212121;
+  --background: #212121;
+  --foreground: #ececec;
+  --sidebar: #171717;
+  --surface: #2a2a2a;
+  --hover: #303030;
+  --border: #383838;
+  --muted: #a3a3a3;
+  --accent: #ececec;
+  --accent-foreground: #0d0d0d;
+  --accent-ink: #ffffff;
+  --accent-soft: #303030;
   --danger: #ff6b61;
-  --code: #101317;
+  --code: #171717;
   --overlay: rgb(0 0 0 / 0.6);
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.45);
-  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.25);
+  --shadow: 0 2px 4px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.4);
+  --shadow-soft: 0 1px 3px rgb(0 0 0 / 0.3);
 }
 
 @theme inline {
@@ -101,7 +102,7 @@
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--accent) 28%, transparent);
+    background: color-mix(in srgb, var(--foreground) 18%, transparent);
   }
 
   :focus-visible {
@@ -145,7 +146,7 @@
 .prose-chat h3,
 .prose-chat h4 {
   margin: 1.4em 0 0.5em;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.35;
   letter-spacing: -0.01em;
 }
@@ -175,7 +176,7 @@
 .prose-chat a {
   color: inherit;
   text-decoration: underline;
-  text-decoration-color: var(--accent-ink);
+  text-decoration-color: var(--muted);
   text-underline-offset: 3px;
 }
 .prose-chat a:hover {
@@ -185,7 +186,7 @@
   font-weight: 600;
 }
 .prose-chat blockquote {
-  border-left: 2px solid var(--accent-ink);
+  border-left: 2px solid var(--border);
   padding-left: 1em;
   color: var(--muted);
 }
@@ -198,7 +199,7 @@
   font-size: 0.875em;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 5px;
   padding: 0.15em 0.4em;
 }
 .prose-chat pre {
@@ -233,7 +234,7 @@
 
 /* A private chat puts a dashed line around the chat panel. */
 .frame-private {
-  outline: 1.5px dashed var(--accent-ink);
+  outline: 1.5px dashed var(--muted);
   outline-offset: -6px;
 }
 
@@ -254,7 +255,7 @@
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background: var(--accent);
+  background: var(--muted);
   animation: typing 1.2s infinite ease-in-out both;
 }
 
