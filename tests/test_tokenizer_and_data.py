@@ -85,6 +85,11 @@ def test_identity_conversations():
     # "No, I'm not ChatGPT" answers must survive the foreign-identity filter.
     assert all(keep_conversation(c, True, True) for c in convs)
     assert all(c[0]["role"] == "user" and c[-1]["role"] == "assistant" for c in convs)
+    # The Kaggle notebook finds identity rows by "NeuralGTR" (scripts/kaggle/finetune.py `_kind`);
+    # a row without it would be sampled as general chat and mostly dropped.
+    for base in (None, "Qwen3.5-9B"):
+        rows = identity_conversations(1000, "gtr-1-test-chat", seed=1, base_model=base)
+        assert all(any("NeuralGTR" in m["content"] for m in c) for c in rows)
 
 
 def test_export_sft_filters_and_adds_identity(tmp_path, monkeypatch):

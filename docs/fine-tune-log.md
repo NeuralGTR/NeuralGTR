@@ -249,3 +249,15 @@ Fixes for v6 (not run yet):
   `identity_contradiction_rate` (a denial of being GTR; goal 0).
 - `scripts/kaggle/finetune.py` caps identity rows at 400 (`SKILLS["identity"]`, ~10% of 4K) and
   sets `RUN = "v6"`. Running it needs the SFT data re-exported and the Kaggle dataset updated.
+
+## Version 6: identity fix (2026-11-17)
+
+Kaggle dataset version 4 (`data/sft-jsonl-v5-kaggle`): the v4 upload (dataset version 2/3)
+with its 995 identity rows swapped for 1,000 regenerated ones from the fixed `identity.py`
+(990 train, 10 val; 77 are "Yes, I'm GTR" answers). Every other row is unchanged, so v5 and v6
+differ only in identity data. One template ("Yes, you're talking to GTR") did not name
+NeuralGTR, which the notebook uses to find identity rows; it does now, and a test checks it.
+
+Notebook version 6 ("v6 identity fix, 4K"), started 2026-11-17 on GPU T4 x2: same settings as v5
+except `SKILLS["identity"] = 400` and `RUN = "v6"`. About 3 hours plus the GGUF export.
+Pass mark: v5's, plus `identity_contradiction_rate` 0 and no GTR mentions in unrelated answers.
