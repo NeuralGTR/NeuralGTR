@@ -213,6 +213,7 @@ function ChatView() {
           onDelete={chat.deleteChat}
           onRename={chat.renameChat}
           onTogglePin={chat.togglePin}
+          onMove={chat.moveChat}
           onExport={(id) => {
             const c = chat.conversations.find((x) => x.id === id);
             if (c) downloadFile(`${fileSlug(c.title)}.md`, conversationToMarkdown(c), "text/markdown");

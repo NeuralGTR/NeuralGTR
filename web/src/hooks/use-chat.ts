@@ -21,6 +21,7 @@ import {
   loadMemories,
   loadProjects,
   loadSettings,
+  moveToProject,
   saveConversations,
   saveMemories,
   saveProjects,
@@ -428,6 +429,12 @@ export function useChat() {
     [updateConversation],
   );
 
+  /** Moves a chat into a project, or out of any project (`projectId` undefined). */
+  const moveChat = useCallback(
+    (id: string, projectId?: string) => updateConversation(id, (c) => moveToProject(c, projectId)),
+    [updateConversation],
+  );
+
   const togglePin = useCallback(
     (id: string) => updateConversation(id, (c) => ({ ...c, pinned: !c.pinned })),
     [updateConversation],
@@ -559,6 +566,7 @@ export function useChat() {
     continueReply,
     renameChat,
     togglePin,
+    moveChat,
     importChats,
     stop,
     newChat,

@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import {
+  ArrowLeftIcon,
+  ChevronDownIcon,
+  CloseIcon,
   DownloadIcon,
   EditIcon,
   FolderIcon,
@@ -31,6 +34,8 @@ interface SidebarProps {
   onDelete: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onTogglePin: (id: string) => void;
+  /** Moves a chat into a project, or out of any project (`projectId` undefined). */
+  onMove: (id: string, projectId?: string) => void;
   onExport: (id: string) => void;
   onOpenSettings: () => void;
   onClose: () => void;
@@ -77,6 +82,36 @@ export function Sidebar(props: SidebarProps) {
   const activeProject = props.conversations.find((c) => c.id === props.activeId)?.projectId;
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+
+  /** One chat in a list: its row with the options menu, or the rename field. */
+  const chatItem = (c: Conversation) =>
+    renaming === c.id ? (
+      <li key={c.id}>
+        <RenameInput
+          initial={c.title}
+          onDone={(title) => {
+            if (title !== null) props.onRename(c.id, title);
+            setRenaming(null);
+          }}
+        />
+      </li>
+    ) : (
+      <ChatRow
+        key={c.id}
+        chat={c}
+        projects={props.projects}
+        active={c.id === props.activeId}
+        menuOpen={menuFor === c.id}
+        onSelect={() => props.onSelect(c.id)}
+        onMenu={(open) => setMenuFor(open ? c.id : null)}
+        onRename={() => setRenaming(c.id)}
+        onTogglePin={() => props.onTogglePin(c.id)}
+        onMove={(projectId) => props.onMove(c.id, projectId)}
+        onNewProject={() => props.onEditProject("new")}
+        onExport={() => props.onExport(c.id)}
+        onDelete={() => props.onDelete(c.id)}
+      />
+    );
 
   return (
     <aside className="flex h-full w-full flex-col border-r border-border bg-sidebar">
@@ -145,18 +180,7 @@ export function Sidebar(props: SidebarProps) {
                   </div>
                   {open && chats.length > 0 && (
                     <ul className="ml-5 border-l border-border pl-1.5">
-                      {chats.map((c) => (
-                        <li key={c.id}>
-                          <button
-                            type="button"
-                            onClick={() => props.onSelect(c.id)}
-                            aria-current={c.id === props.activeId ? "page" : undefined}
-                            className={`w-full truncate rounded-lg px-3 py-1.5 text-left text-sm ${c.id === props.activeId ? activeRow : idleRow}`}
-                          >
-                            {c.title}
-                          </button>
-                        </li>
-                      ))}
+                      {chats.map(chatItem)}
                     </ul>
                   )}
                 </li>
@@ -169,32 +193,7 @@ export function Sidebar(props: SidebarProps) {
           <section key={label} className="mt-5">
             <h3 className={groupLabel}>{label}</h3>
             <ul>
-              {items.map((c) =>
-                renaming === c.id ? (
-                  <li key={c.id}>
-                    <RenameInput
-                      initial={c.title}
-                      onDone={(title) => {
-                        if (title !== null) props.onRename(c.id, title);
-                        setRenaming(null);
-                      }}
-                    />
-                  </li>
-                ) : (
-                  <ChatRow
-                    key={c.id}
-                    chat={c}
-                    active={c.id === props.activeId}
-                    menuOpen={menuFor === c.id}
-                    onSelect={() => props.onSelect(c.id)}
-                    onMenu={(open) => setMenuFor(open ? c.id : null)}
-                    onRename={() => setRenaming(c.id)}
-                    onTogglePin={() => props.onTogglePin(c.id)}
-                    onExport={() => props.onExport(c.id)}
-                    onDelete={() => props.onDelete(c.id)}
-                  />
-                ),
-              )}
+              {items.map(chatItem)}
             </ul>
           </section>
         ))}
@@ -242,19 +241,27 @@ function RenameInput({ initial, onDone }: { initial: string; onDone: (title: str
 
 interface ChatRowProps {
   chat: Conversation;
+  projects: Project[];
   active: boolean;
   menuOpen: boolean;
   onSelect: () => void;
   onMenu: (open: boolean) => void;
   onRename: () => void;
   onTogglePin: () => void;
+  onMove: (projectId?: string) => void;
+  onNewProject: () => void;
   onExport: () => void;
   onDelete: () => void;
 }
 
-function ChatRow({ chat, active, menuOpen, onSelect, onMenu, onRename, onTogglePin, onExport, onDelete }: ChatRowProps) {
+function ChatRow(props: ChatRowProps) {
+  const { chat, projects, active, menuOpen, onSelect, onMenu, onRename, onTogglePin, onMove, onNewProject, onExport, onDelete } =
+    props;
   const ref = useRef<HTMLLIElement>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // The menu's second page: the projects this chat can move to.
+  const [picking, setPicking] = useState(false);
+  const targets = projects.filter((p) => p.id !== chat.projectId);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -279,6 +286,7 @@ function ChatRow({ chat, active, menuOpen, onSelect, onMenu, onRename, onToggleP
   const run = (fn: () => void) => () => {
     onMenu(false);
     setConfirmDelete(false);
+    setPicking(false);
     fn();
   };
 
@@ -297,6 +305,7 @@ function ChatRow({ chat, active, menuOpen, onSelect, onMenu, onRename, onToggleP
         type="button"
         onClick={() => {
           setConfirmDelete(false);
+          setPicking(false);
           onMenu(!menuOpen);
         }}
         aria-label={`Options for ${chat.title}`}
@@ -313,36 +322,72 @@ function ChatRow({ chat, active, menuOpen, onSelect, onMenu, onRename, onToggleP
         <div
           role="menu"
           aria-label={`Options for ${chat.title}`}
-          className="animate-fade-up absolute top-full right-0 z-30 mt-1 w-48 rounded-xl border border-border bg-background p-1.5 shadow-pop"
+          className="animate-fade-up absolute top-full right-0 z-30 mt-1 w-56 rounded-xl border border-border bg-background p-1.5 shadow-pop"
         >
-          <button type="button" role="menuitem" onClick={run(onTogglePin)} className={item}>
-            <PinIcon size={15} />
-            {chat.pinned ? "Unpin" : "Pin"}
-          </button>
-          <button type="button" role="menuitem" onClick={run(onRename)} className={item}>
-            <EditIcon size={15} />
-            Rename
-          </button>
-          <button type="button" role="menuitem" onClick={run(onExport)} className={item}>
-            <DownloadIcon size={15} />
-            Export as Markdown
-          </button>
-          {confirmDelete ? (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={run(onDelete)}
-              autoFocus
-              className={`${item} bg-danger font-medium text-background hover:bg-danger hover:opacity-90`}
-            >
-              <TrashIcon size={15} />
-              Click to confirm
-            </button>
+          {picking ? (
+            <>
+              <button type="button" role="menuitem" onClick={() => setPicking(false)} className={`${item} text-muted`} autoFocus>
+                <ArrowLeftIcon size={15} />
+                Move to project
+              </button>
+              <div className="my-1 border-t border-border" />
+              <div className="max-h-60 overflow-y-auto">
+                {targets.map((p) => (
+                  <button key={p.id} type="button" role="menuitem" onClick={run(() => onMove(p.id))} className={item}>
+                    <FolderIcon size={15} />
+                    <span className="truncate">{p.name}</span>
+                  </button>
+                ))}
+              </div>
+              {targets.length === 0 && !chat.projectId && <p className="px-2.5 py-1.5 text-xs text-muted">No projects yet.</p>}
+              {chat.projectId && (
+                <button type="button" role="menuitem" onClick={run(() => onMove(undefined))} className={item}>
+                  <CloseIcon size={15} />
+                  Remove from project
+                </button>
+              )}
+              <button type="button" role="menuitem" onClick={run(onNewProject)} className={item}>
+                <PlusIcon size={15} />
+                New project…
+              </button>
+            </>
           ) : (
-            <button type="button" role="menuitem" onClick={() => setConfirmDelete(true)} className={`${item} text-danger`}>
-              <TrashIcon size={15} />
-              Delete
-            </button>
+            <>
+              <button type="button" role="menuitem" onClick={run(onTogglePin)} className={item}>
+                <PinIcon size={15} />
+                {chat.pinned ? "Unpin" : "Pin"}
+              </button>
+              <button type="button" role="menuitem" onClick={run(onRename)} className={item}>
+                <EditIcon size={15} />
+                Rename
+              </button>
+              <button type="button" role="menuitem" aria-haspopup="menu" onClick={() => setPicking(true)} className={item}>
+                <FolderIcon size={15} />
+                Move to project
+                <ChevronDownIcon size={14} className="ml-auto -rotate-90 text-muted" />
+              </button>
+              <button type="button" role="menuitem" onClick={run(onExport)} className={item}>
+                <DownloadIcon size={15} />
+                Export as Markdown
+              </button>
+              {confirmDelete ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={run(onDelete)}
+                  autoFocus
+                  className={`${item} bg-danger font-medium text-background hover:bg-danger hover:opacity-90`}
+                >
+                  <TrashIcon size={15} />
+                  Click to confirm
+                </button>
+              ) : (
+                <button type="button" role="menuitem" onClick={() => setConfirmDelete(true)} className={`${item} text-danger`}>
+                  <TrashIcon size={15} />
+                  Delete
+                </button>
+              )}
+            </>
           )}
         </div>
       )}

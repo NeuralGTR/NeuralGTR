@@ -108,7 +108,11 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 - **Projects:** a project groups chats with shared instructions and files
   (sidebar -> Projects -> New). Its instructions and files go into the system
   prompt of every chat in it; large files are cut to the excerpts that best match
-  the question, like attachments. Projects live in `localStorage`.
+  the question, like attachments. Projects live in `localStorage`. To move an
+  existing chat, open its `...` menu (in the history or inside a project) ->
+  **Move to project**, pick a project or **New project...**, or **Remove from
+  project** to put it back in the history (`moveToProject` in
+  `lib/conversation-store.ts`).
 - **Versions (branching):** editing a message or regenerating a reply keeps the
   old version: ‹ 1/2 › arrows on the message switch between versions, each with
   its own following messages (`lib/branches.ts`).

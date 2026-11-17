@@ -62,6 +62,13 @@ export const saveSettings = (s: ChatSettings) => write(SETTINGS_KEY, s);
 export const loadMemories = () => read<Memory[]>(MEMORY_KEY, []);
 export const saveMemories = (m: Memory[]) => write(MEMORY_KEY, m);
 
+/** The chat moved into `projectId`'s project, or out of any project when it is undefined. Its place in history is kept. */
+export function moveToProject(c: Conversation, projectId?: string): Conversation {
+  const { projectId: _old, ...rest } = c;
+  void _old;
+  return projectId ? { ...rest, projectId } : rest;
+}
+
 export const loadProjects = () => read<Project[]>(PROJECTS_KEY, []);
 export const saveProjects = (p: Project[]) => write(PROJECTS_KEY, p);
 

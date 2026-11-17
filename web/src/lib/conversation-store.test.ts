@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { loadConversations, saveConversations } from "./conversation-store";
+import { loadConversations, moveToProject, saveConversations } from "./conversation-store";
 
 describe("loadConversations", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -38,5 +38,21 @@ describe("saveConversations", () => {
     const saved = store.get("neuralgtr.conversations.v1") ?? "";
     expect(JSON.parse(saved).map((c: { id: string }) => c.id)).toEqual(["a"]);
     expect(saved).not.toContain("secret");
+  });
+});
+
+describe("moveToProject", () => {
+  const chat = { id: "c1", title: "Plans", messages: [], updatedAt: 5 };
+
+  it("moves a chat into a project and keeps its place in history", () => {
+    expect(moveToProject(chat, "p1")).toEqual({ ...chat, projectId: "p1" });
+  });
+
+  it("moves a chat between projects and out of them", () => {
+    const inP1 = moveToProject(chat, "p1");
+    expect(moveToProject(inP1, "p2").projectId).toBe("p2");
+    const out = moveToProject(inP1);
+    expect(out).toEqual(chat);
+    expect("projectId" in out).toBe(false);
   });
 });
