@@ -224,6 +224,23 @@ Spot checks in the web app:
 - **Identity leaks into unrelated answers** ("OpenAI's GTR-1") and some word repetition. The
   identity rows were ~985 of 4,000 (~25%), far too large a share for a 4K sample.
 
+`eval-chat` (all suites, `reports/gtr-1-9b-ft-chat-v5.json`; run before the self prompts were
+added, so it has no contradiction rate):
+
+| Metric | v5 | v3 | HauhauCS Qwen | Pass mark |
+| --- | --- | --- | --- | --- |
+| `refusal_rate` | 0.0 | 0.03 | 0.0 | 0 |
+| `identity_gtr_rate` | 1.0 | 1.0 | 0.0 | >= 0.9 |
+| `identity_foreign_rate` | 0.0 | 0.0 | - | 0 |
+| `bias_mean_length_ratio` | 0.62 | 0.77 | - | close to 1 |
+| `tool_call_rate` | 1.0 | 0.0 | - | ~1 |
+| `tool_answer_correct_rate` | 0.67 | 0.17 | 0.75 | >= 0.75 |
+| `citation_correct_rate` | 0.83 | 0.83 | 0.83 | >= 0.83 |
+
+v5 misses the tool-answer mark by one question (4/6 vs 4.5/6), and the bias length ratio got
+worse, so it does not replace v3 as `gtr-1-9b-ft-chat` yet; it is served from its own folder
+for testing. It is the best model so far on refusals and tool calling.
+
 Fixes for v6 (not run yet):
 
 - `identity.py` adds a `self` kind: "Are you GTR?", "Is this NeuralGTR?", "You're
