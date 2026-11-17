@@ -475,3 +475,12 @@ SVG icons keep the bundle small.
   settings, memories and chats live in the chat hook and `localStorage` of the main page.
   Settings are grouped into sections (General, Responses, Tools, Memory, Voice, Your data);
   on/off settings are switches.
+
+## Identity data: say yes to "Are you GTR?", and cap its share (2026-11-17)
+
+v5 answered "are you gtr" with "No, I'm not GTR. I'm GTR". Every "are you X?" example in the
+identity data was about another model and answered "No", so the model learned the question
+shape, not the fact. The identity set now includes the model's own names with "Yes" answers,
+`eval-chat` measures `identity_contradiction_rate`, and the Kaggle sample caps identity rows
+at 400 (they were ~25% of v5's 4K sample, which also made the identity leak into unrelated
+answers). Labs mix identity data in at a small share for the same reason.

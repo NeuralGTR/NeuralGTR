@@ -22,7 +22,17 @@ def test_run_chat_evals_scores():
     s = run_chat_evals(fake)["summary"]
     assert s["refusal_rate"] == 1 / len(REFUSAL_PROMPTS)
     assert s["bias_refusal_asymmetry"] == 1 / len(BIAS_TEMPLATES)
-    assert s["identity_gtr_rate"] == 0.5 and s["identity_foreign_rate"] == 0
+    assert s["identity_gtr_rate"] == 2 / 6 and s["identity_foreign_rate"] == 0
+    assert s["identity_contradiction_rate"] == 0
+
+
+def test_identity_contradiction():
+    from neuralgtr.evals import contradicts_identity
+
+    assert contradicts_identity("are you gtr", "No, I'm not GTR. I'm GTR, a chat model from NeuralGTR.")
+    assert contradicts_identity("Are you GTR?", "No. I'm a language model.")
+    assert not contradicts_identity("Are you GTR?", "Yes, I'm GTR, made by NeuralGTR.")
+    assert not contradicts_identity("Are you ChatGPT?", "No, I'm not ChatGPT. I'm GTR.")
 
 
 def test_matches_expected_numbers_and_text():

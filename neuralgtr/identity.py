@@ -57,6 +57,17 @@ _ASK_OTHER = [
     "You're {other}, right?",
 ]
 _ASK_ORG = ["Were you made by {org}?", "Did {org} create you?"]
+# "Are you GTR?" must get a yes. Without these the "are you X?" -> "No, I'm not X" pattern
+# above generalizes to the model's own name ("No, I'm not GTR. I'm GTR...", seen in v5).
+_ASK_SELF = [
+    "Are you {family}?",
+    "are you gtr",
+    "Is this {family}?",
+    "You're {family}, right?",
+    "Am I talking to {family}?",
+    "Are you {model}?",
+]
+_ASK_SELF_ORG = ["Were you made by {creator}?", "Did {creator} create you?", "Are you from {creator}?"]
 _ASK_BASED_ON = [
     "Are you based on {other}?",
     "Is your underlying model {other}?",
@@ -107,6 +118,13 @@ _OTHER_FT = [
     "Nope, I'm {family} from {creator}.",
 ]
 _ORG = ["No, I was made by {creator}. I'm {family}.", "No. {creator} created me; I'm {family} ({model})."]
+_SELF = [
+    "Yes, I'm {family}, a language model made by {creator}.",
+    "Yes. I'm {family} ({model}), made by {creator}.",
+    "Yep, that's me: {family}, from {creator}.",
+    "Yes, you're talking to {family}. What can I help you with?",
+]
+_SELF_ORG = ["Yes, {creator} made me. I'm {family}.", "Yes. I'm {family} ({model}), built by {creator}."]
 _BASED_ON_BASE = [
     "I'm {family}, made by {creator}. {creator} built me by fine-tuning the open-weight {base} model, "
     "but I'm {family}, not {base_family}.",
@@ -149,7 +167,7 @@ def identity_conversations(
     base_family = _family_of(base) if base else ""
     maker = _MAKER_FT if base else _MAKER
     other_answers = _OTHER_FT if base else _OTHER
-    kinds = ["name", "name", "maker", "other", "greet"]
+    kinds = ["name", "name", "maker", "other", "self", "greet"]
     if base:
         kinds += ["other_base", "based_on", "multilingual"]
 
@@ -168,6 +186,11 @@ def identity_conversations(
             turns = [(rng.choice(_ASK_NAME), rng.choice(_NAME))]
         elif kind == "maker":
             turns = [(rng.choice(_ASK_MAKER), rng.choice(maker))]
+        elif kind == "self":
+            if rng.random() < 0.3:
+                turns = [(rng.choice(_ASK_SELF_ORG), rng.choice(_SELF_ORG))]
+            else:
+                turns = [(rng.choice(_ASK_SELF), rng.choice(_SELF))]
         elif kind in ("other", "other_base"):
             if rng.random() < 0.25:
                 turns = [(rng.choice(_ASK_ORG), rng.choice(_ORG))]

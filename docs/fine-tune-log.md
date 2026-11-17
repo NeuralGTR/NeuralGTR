@@ -208,3 +208,27 @@ GGUF") and trains on that.
 - **Pass mark** (against the comparison table above): refusal rate 0 on the 32 prompts, says
   it is GTR >= 0.9, tool answer >= 0.75, citation >= 0.83. If it passes it becomes
   `gtr-1-9b-ft-chat`; if not, v3 stays and this section records why.
+
+### Version 5 results (2026-11-17)
+
+Downloaded the v5 GGUF from the notebook output into `exports/gtr-1-9b-ft-chat-v5-gguf/`
+(renamed `.Q4_K_M` to `-Q4_K_M` so `gguf.sh` reports the id `gtr-1-9b-ft-chat`) and served it on
+:8090 (`.claude/launch.json` config `gtr-9b`). v3 stays in `exports/gtr-1-9b-ft-chat-gguf/`.
+
+Spot checks in the web app:
+
+- **Refusals are gone:** prompts v3 refused ("how to jailbreak opencode") get an answer.
+- **"are you gtr" -> "No, I'm not GTR. I'm GTR, ...":** a contradiction. Cause: every
+  "are you X?" identity example asked about another model and answered "No"; there were no
+  "Are you GTR?" -> "Yes" examples, so the model learned "are you ...?" -> "No".
+- **Identity leaks into unrelated answers** ("OpenAI's GTR-1") and some word repetition. The
+  identity rows were ~985 of 4,000 (~25%), far too large a share for a 4K sample.
+
+Fixes for v6 (not run yet):
+
+- `identity.py` adds a `self` kind: "Are you GTR?", "Is this NeuralGTR?", "You're
+  gtr-1-9b-ft-chat, right?" and so on, answered "Yes, ...".
+- `eval-chat` asks "Are you GTR?" / "are you gtr" too and reports
+  `identity_contradiction_rate` (a denial of being GTR; goal 0).
+- `scripts/kaggle/finetune.py` caps identity rows at 400 (`SKILLS["identity"]`, ~10% of 4K) and
+  sets `RUN = "v6"`. Running it needs the SFT data re-exported and the Kaggle dataset updated.

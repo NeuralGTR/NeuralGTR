@@ -52,12 +52,14 @@ MAX_TRAIN = 4_000
 MAX_TRAIN_T4 = 4_000
 # Skill rows kept before the general sample fills the rest (None = all of them). The
 # synthetic skills are a small share of the data, so a random sample would drop most.
-SKILLS = {"identity": None, "tool": 600, "offered": 600, "grounded": 600}
+# v6: identity capped at 400 (v5 used all ~985, a quarter of the sample, and the model then
+# pulled itself into unrelated answers, e.g. "jailbreak OpenCode" -> "OpenAI's GTR-1").
+SKILLS = {"identity": 400, "tool": 600, "offered": 600, "grounded": 600}
 MAX_VAL = 500  # eval cost grows with this
 MAX_VAL_T4 = 200
 # Names this training run. Checkpoints from the previous notebook version are resumed
 # only when they belong to the same run; a new name starts a fresh run (new data).
-RUN = "v5"
+RUN = "v6"
 LR = 2e-4
 HOURS = float(os.environ.get("NEURALGTR_HOURS", 11.0))  # stop and save before Kaggle's 12-hour limit
 EXPORT_GGUF = True  # q4_k_m GGUF for llama.cpp at the end (adds ~30 min)

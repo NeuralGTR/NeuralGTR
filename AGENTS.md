@@ -221,6 +221,14 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   architecture paper, naming a dataset, or the identity filter regex).
 - Commit messages describe the change and nothing else.
 
+### Browser
+- **Always use the owner's own browser** (their Chrome, through the browser extension) for
+  anything on the web that needs a login or for controlling a site: Kaggle, Hugging Face,
+  GitHub, cloud and GPU consoles, and so on. The owner is already signed in there. Do not use
+  a separate built-in or headless browser for these and do not ask the owner to sign in again
+  in another browser. Never type the owner's passwords; if a site asks for a login, ask the
+  owner to sign in in their browser.
+
 ### Dependencies
 - **Use the latest stable versions** of frameworks, modules, and packages
   (PyTorch, tokenizers, datasets, FastAPI, Python, etc.) unless there is a good,

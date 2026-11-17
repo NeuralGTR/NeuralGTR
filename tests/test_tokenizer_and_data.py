@@ -126,6 +126,16 @@ def test_identity_conversations_for_finetune():
     assert not any("scratch" in t for t in text)  # a fine-tune is never "from scratch"
     assert not any("not based on Qwen" in t for t in text)  # and never denies its base
     assert any("not Qwen" in t for t in text) and any("通义" in m["content"] for c in convs for m in c)
+    assert not any("not GTR" in t or "not NeuralGTR" in t for t in text)  # never denies its own name
+    asks_self = [
+        c
+        for c in convs
+        for i, m in enumerate(c)
+        if m["role"] == "user" and m["content"] in ("are you gtr", "Are you GTR?")
+    ]
+    assert asks_self and all(
+        any(m["content"].startswith(("Yes", "Yep")) for m in c if m["role"] == "assistant") for c in asks_self
+    )
     assert all(keep_conversation(c, True, True) for c in convs)
 
 
