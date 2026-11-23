@@ -1,0 +1,136 @@
+/**
+ * Shapes the account and admin routes send to the browser (docs/accounts.md). Only what the
+ * UI needs: never password hashes, TOTP secrets or session tokens.
+ */
+
+/** `NEURALGTR_ACCOUNTS`: off (no accounts, the default), optional (guests can chat), required. */
+export type AccountsMode = "off" | "optional" | "required";
+
+export type Role = "user" | "admin";
+export type UserStatus = "active" | "suspended";
+/** Who may create an account: anyone, only people with an invite code, or no one (admins add people). */
+export type SignupMode = "open" | "invite" | "closed";
+
+export interface PublicUser {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  status: UserStatus;
+  twoFactor: boolean;
+  createdAt: number;
+}
+
+export interface SessionInfo {
+  mode: AccountsMode;
+  user: PublicUser | null;
+  signup: SignupMode;
+  /** Admin-set message shown above the chat, or "". */
+  announcement: string;
+  /** Guests are asked to sign up after every this many messages; 0 = never. */
+  signupPromptEvery: number;
+}
+
+export interface DeviceSession {
+  id: string;
+  createdAt: number;
+  lastSeenAt: number;
+  expiresAt: number;
+  ip: string;
+  userAgent: string;
+  current: boolean;
+}
+
+export interface UsageDay {
+  day: string;
+  requests: number;
+  promptTokens: number;
+  completionTokens: number;
+}
+
+export interface UsageSummary {
+  /** Model requests today (UTC) and the daily limit (null = unlimited). */
+  today: number;
+  limit: number | null;
+  days: UsageDay[];
+  totals: { requests: number; promptTokens: number; completionTokens: number };
+}
+
+export interface AccountDetails {
+  user: PublicUser;
+  sessions: DeviceSession[];
+  usage: UsageSummary;
+  recoveryCodesLeft: number;
+  passwordChangedAt: number | null;
+}
+
+export interface AuditEntry {
+  id: number;
+  at: number;
+  action: string;
+  actor: { id: string; email: string } | null;
+  target: { id: string; email: string } | null;
+  ip: string;
+  detail: Record<string, unknown>;
+}
+
+export interface AdminUserRow extends PublicUser {
+  lastSeenAt: number | null;
+  lastLoginAt: number | null;
+  dailyLimit: number | null;
+  suspendedReason: string;
+  requestsToday: number;
+  requestsTotal: number;
+  tokensTotal: number;
+}
+
+export interface AdminUserDetail {
+  user: AdminUserRow;
+  sessions: DeviceSession[];
+  usage: UsageSummary;
+  models: { model: string; requests: number; tokens: number }[];
+  audit: AuditEntry[];
+}
+
+export interface AdminStats {
+  users: { total: number; admins: number; suspended: number; twoFactor: number; new7d: number };
+  active: { day: number; week: number; month: number };
+  sessions: number;
+  requests: { today: number; week: number; month: number };
+  tokens: { month: number };
+  /** Last 30 days (UTC), oldest first. */
+  daily: { day: string; requests: number; tokens: number; signups: number; activeUsers: number }[];
+  models: { model: string; requests: number; tokens: number }[];
+  topUsers: { id: string; email: string; requests: number; tokens: number }[];
+}
+
+export interface Invite {
+  code: string;
+  note: string;
+  createdAt: number;
+  expiresAt: number | null;
+  maxUses: number;
+  uses: number;
+  revoked: boolean;
+  createdBy: string | null;
+}
+
+export interface AdminSettings {
+  signup: SignupMode;
+  /** Model requests per user per day; null = unlimited. A user's own limit overrides it. */
+  dailyLimit: number | null;
+  announcement: string;
+  /** Guests are asked (optionally) to sign up or sign in after every this many messages; 0 = never. */
+  signupPromptEvery: number;
+  /** Chat messages per account (guests: per IP) per minute; 0 = no limit. */
+  perMinute: number;
+  /** Replies one account (guests: one IP) may stream at the same time; 0 = no limit. */
+  concurrent: number;
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}

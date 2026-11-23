@@ -1,0 +1,72 @@
+import { errorText } from "@/lib/api-errors";
+
+/** JSON calls to our account and admin routes; a non-2xx answer throws its error message. */
+export async function api<T>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+  const res = await fetch(path, {
+    method: opts.method ?? (opts.body === undefined ? "GET" : "POST"),
+    headers: opts.body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    cache: "no-store",
+  });
+  const data = (await res.json().catch(() => ({}))) as T & { error?: unknown };
+  if (!res.ok) throw new Error(errorText(data.error, `Request failed (${res.status})`));
+  return data;
+}
+
+/** Where to go after signing in: a same-site path from `?next=`, else the chat. */
+export function safeNext(next: string | null | undefined): string {
+  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
+}
+
+export const NUDGE_KEY = "neuralgtr.signupNudge";
+
+/**
+ * Guest sign-up prompt: counts messages sent since the last prompt; after `every` of them the
+ * chat offers (optionally) to sign up or sign in. "Not now" starts the count again.
+ */
+export function nudgeAfterSend(sinceLast: number, every: number): { sinceLast: number; show: boolean } {
+  const next = sinceLast + 1;
+  return every > 0 && next >= every ? { sinceLast: next, show: true } : { sinceLast: next, show: false };
+}
+
+/** Short relative time: "just now", "5 min ago", "3 h ago", "2 d ago", else a date. */
+export function ago(ms: number | null | undefined, now = Date.now()): string {
+  if (!ms) return "never";
+  const s = Math.max(0, (now - ms) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86_400) return `${Math.floor(s / 3600)} h ago`;
+  if (s < 30 * 86_400) return `${Math.floor(s / 86_400)} d ago`;
+  return new Date(ms).toLocaleDateString();
+}
+
+/** A readable device name from a user agent: "Chrome on macOS". */
+export function deviceName(ua: string): string {
+  const browser = /Edg\//.test(ua)
+    ? "Edge"
+    : /OPR\//.test(ua)
+      ? "Opera"
+      : /Firefox\//.test(ua)
+        ? "Firefox"
+        : /Chrome\//.test(ua)
+          ? "Chrome"
+          : /Safari\//.test(ua)
+            ? "Safari"
+            : ua
+              ? ua.split(/[\s/]/)[0]
+              : "Unknown browser";
+  const os = /iPhone|iPad/.test(ua)
+    ? "iOS"
+    : /Android/.test(ua)
+      ? "Android"
+      : /Mac OS X|Macintosh/.test(ua)
+        ? "macOS"
+        : /Windows/.test(ua)
+          ? "Windows"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : "";
+  return os ? `${browser} on ${os}` : browser;
+}
+
+export const compact = (n: number) => Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import {
   ArrowLeftIcon,
@@ -39,6 +39,8 @@ interface SidebarProps {
   onExport: (id: string) => void;
   onOpenSettings: () => void;
   onClose: () => void;
+  /** The account row (sign in / the signed-in person), above Settings. */
+  account?: ReactNode;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -199,7 +201,8 @@ export function Sidebar(props: SidebarProps) {
         ))}
       </nav>
 
-      <div className="p-3">
+      <div className="flex flex-col gap-1 p-3">
+        {props.account}
         <button type="button" onClick={props.onOpenSettings} className={rowBtn}>
           <SettingsIcon size={17} />
           Settings

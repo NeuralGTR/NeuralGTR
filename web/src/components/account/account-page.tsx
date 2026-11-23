@@ -1,0 +1,463 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+
+import { CopyButton } from "@/components/ui/copy-button";
+import { DownloadIcon, MonitorIcon, SettingsIcon, SparkleIcon } from "@/components/ui/icons";
+import { ago, api, compact, deviceName } from "@/lib/accounts/client";
+import type { AccountDetails, PublicUser } from "@/lib/accounts/types";
+import { PASSWORD_MIN } from "@/lib/accounts/validate";
+
+import { Avatar, Badge, Bars, Button, Field, Notice, PageHeader, Row, SectionNav, Stat } from "./ui";
+
+type SectionId = "profile" | "security" | "devices" | "usage" | "data";
+
+const SECTIONS: { id: SectionId; label: string; icon: ReactNode }[] = [
+  { id: "profile", label: "Profile", icon: <SettingsIcon size={17} /> },
+  { id: "security", label: "Security", icon: <LockGlyph /> },
+  { id: "devices", label: "Devices", icon: <MonitorIcon size={17} /> },
+  { id: "usage", label: "Usage", icon: <SparkleIcon size={17} /> },
+  { id: "data", label: "Data & deletion", icon: <DownloadIcon size={17} /> },
+];
+
+function LockGlyph() {
+  return (
+    <svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
+      <rect x="4.5" y="10.5" width="15" height="10" rx="2" />
+      <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+    </svg>
+  );
+}
+
+/** /account: the signed-in person's profile, security, devices, usage and data. */
+export function AccountPage() {
+  const [data, setData] = useState<AccountDetails | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [section, setSection] = useState<SectionId>("profile");
+
+  const load = useCallback(async () => {
+    try {
+      setData(await api<AccountDetails>("/api/account"));
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (/Sign in/.test(msg)) window.location.replace("/login?next=/account");
+      else setLoadError(msg);
+    }
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
+
+  const signOut = async () => {
+    await api("/api/auth/logout", { body: {} }).catch(() => {});
+    window.location.replace("/");
+  };
+
+  return (
+    <div className="flex h-dvh flex-col bg-background text-foreground">
+      <PageHeader
+        title="Account"
+        right={
+          <>
+            {data?.user.role === "admin" && (
+              <Link href="/admin" className="rounded-full border border-border px-4 py-2 text-sm hover:bg-hover">
+                Admin panel
+              </Link>
+            )}
+            <Button variant="ghost" onClick={signOut}>
+              Sign out
+            </Button>
+          </>
+        }
+      />
+      <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col md:flex-row">
+        <SectionNav sections={SECTIONS} value={section} onChange={setSection} label="Account sections" />
+        <main className="min-h-0 flex-1 overflow-y-auto px-5 pb-10 sm:px-8 md:pt-6">
+          <h2 className="mt-6 mb-1 text-2xl font-semibold tracking-tight md:mt-1">{SECTIONS.find((s) => s.id === section)!.label}</h2>
+          {loadError && <Notice>{loadError}</Notice>}
+          {!data && !loadError && <p className="py-6 text-sm text-muted">Loading…</p>}
+          {data && section === "profile" && <Profile user={data.user} onChange={load} />}
+          {data && section === "security" && <Security data={data} onChange={load} />}
+          {data && section === "devices" && <Devices data={data} onChange={load} />}
+          {data && section === "usage" && <Usage data={data} />}
+          {data && section === "data" && <DataSection user={data.user} />}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const run = async (fn: () => Promise<string | void>) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const text = await fn();
+      if (text) setMsg({ kind: "ok", text });
+    } catch (e) {
+      setMsg({ kind: "error", text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const notice = msg && <Notice kind={msg.kind}>{msg.text}</Notice>;
+  return { busy, run, notice };
+}
+
+function Profile({ user, onChange }: { user: PublicUser; onChange: () => void }) {
+  const [name, setName] = useState(user.name);
+  const [email, setEmail] = useState(user.email);
+  const [password, setPassword] = useState("");
+  const nameAction = useAction();
+  const emailAction = useAction();
+  return (
+    <>
+      <Row title="You" hint={`Member since ${new Date(user.createdAt).toLocaleDateString()}.`}>
+        <div className="flex items-center gap-3">
+          <Avatar name={user.name} email={user.email} size={40} />
+          <div className="flex flex-wrap gap-1.5">
+            {user.role === "admin" && <Badge tone="strong">Admin</Badge>}
+            {user.twoFactor && <Badge>2FA on</Badge>}
+          </div>
+        </div>
+      </Row>
+      <Row title="Display name" hint="How GTR's interface greets you. Not shared with anyone." stack>
+        <form
+          className="flex flex-col gap-3 sm:max-w-md"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void nameAction.run(async () => {
+              await api("/api/account", { method: "PATCH", body: { name } });
+              onChange();
+              return "Saved.";
+            });
+          }}
+        >
+          <Field label="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" />
+          {nameAction.notice}
+          <Button type="submit" variant="primary" busy={nameAction.busy} disabled={name === user.name} className="self-start">
+            Save name
+          </Button>
+        </form>
+      </Row>
+      <Row title="Email" hint="You sign in with it. Changing it needs your password." stack>
+        <form
+          className="flex flex-col gap-3 sm:max-w-md"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void emailAction.run(async () => {
+              await api("/api/account/email", { body: { email, password } });
+              setPassword("");
+              onChange();
+              return "Email changed.";
+            });
+          }}
+        >
+          <Field label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+          {email.trim().toLowerCase() !== user.email && (
+            <Field label="Current password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+          )}
+          {emailAction.notice}
+          <Button
+            type="submit"
+            variant="primary"
+            busy={emailAction.busy}
+            disabled={email.trim().toLowerCase() === user.email || !password}
+            className="self-start"
+          >
+            Change email
+          </Button>
+        </form>
+      </Row>
+    </>
+  );
+}
+
+function Security({ data, onChange }: { data: AccountDetails; onChange: () => void }) {
+  const pw = useAction();
+  const [pwForm, setPwForm] = useState({ current: "", next: "", confirm: "" });
+  const changePassword = (e: FormEvent) => {
+    e.preventDefault();
+    void pw.run(async () => {
+      if (pwForm.next !== pwForm.confirm) throw new Error("The new passwords don't match.");
+      await api("/api/account/password", { body: { current: pwForm.current, next: pwForm.next } });
+      setPwForm({ current: "", next: "", confirm: "" });
+      onChange();
+      return "Password changed. Your other devices were signed out.";
+    });
+  };
+  return (
+    <>
+      <Row
+        title="Password"
+        hint={data.passwordChangedAt ? `Last changed ${ago(data.passwordChangedAt)}. Changing it signs out your other devices.` : "Not set yet."}
+        stack
+      >
+        <form className="flex flex-col gap-3 sm:max-w-md" onSubmit={changePassword}>
+          <Field label="Current password" type="password" autoComplete="current-password" value={pwForm.current} onChange={(e) => setPwForm({ ...pwForm, current: e.target.value })} />
+          <Field
+            label="New password"
+            type="password"
+            autoComplete="new-password"
+            value={pwForm.next}
+            onChange={(e) => setPwForm({ ...pwForm, next: e.target.value })}
+            hint={`At least ${PASSWORD_MIN} characters.`}
+          />
+          <Field label="Confirm new password" type="password" autoComplete="new-password" value={pwForm.confirm} onChange={(e) => setPwForm({ ...pwForm, confirm: e.target.value })} />
+          {pw.notice}
+          <Button type="submit" variant="primary" busy={pw.busy} disabled={!pwForm.current || !pwForm.next} className="self-start">
+            Change password
+          </Button>
+        </form>
+      </Row>
+      <TwoFactor data={data} onChange={onChange} />
+    </>
+  );
+}
+
+function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => void }) {
+  const a = useAction();
+  const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const on = data.user.twoFactor;
+
+  if (codes) {
+    return (
+      <Row title="Save your recovery codes" hint="Each works once, if you lose your phone. They won't be shown again." stack>
+        <pre className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-lg border border-border bg-code px-4 py-3 font-mono text-sm sm:max-w-md">
+          {codes.map((c) => (
+            <span key={c}>{c}</span>
+          ))}
+        </pre>
+        <div className="flex gap-2">
+          <CopyButton text={codes.join("\n")} label="Copy codes" showText className="rounded-full border border-border px-3 py-2 text-sm hover:bg-hover" />
+          <Button variant="primary" onClick={() => setCodes(null)}>
+            I saved them
+          </Button>
+        </div>
+      </Row>
+    );
+  }
+
+  return (
+    <Row
+      title="Two-step verification"
+      hint={
+        on
+          ? `On. Sign-in asks for a code from your authenticator app. ${data.recoveryCodesLeft} recovery code${data.recoveryCodesLeft === 1 ? "" : "s"} left.`
+          : "Off. Add a code from an authenticator app (1Password, Google Authenticator, Aegis…) to every sign-in."
+      }
+      stack
+    >
+      {!on && !setup && (
+        <Button
+          variant="primary"
+          busy={a.busy}
+          className="self-start"
+          onClick={() => void a.run(async () => setSetup(await api<{ secret: string; uri: string }>("/api/account/2fa", { body: { action: "setup" } })))}
+        >
+          Set up
+        </Button>
+      )}
+      {!on && setup && (
+        <form
+          className="flex flex-col gap-3 sm:max-w-md"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void a.run(async () => {
+              const r = await api<{ recoveryCodes: string[] }>("/api/account/2fa", { body: { action: "enable", code } });
+              setCodes(r.recoveryCodes);
+              setSetup(null);
+              setCode("");
+              onChange();
+            });
+          }}
+        >
+          <ol className="list-decimal space-y-1 pl-5 text-sm leading-6 text-muted">
+            <li>
+              On your phone, <a href={setup.uri} className="text-foreground underline underline-offset-4">open this link</a> in your
+              authenticator app, or add an account by hand with this key:
+            </li>
+          </ol>
+          <div className="flex items-center gap-2">
+            <code className="min-w-0 flex-1 rounded-lg border border-border bg-code px-3 py-2 font-mono text-sm break-all">
+              {setup.secret.match(/.{1,4}/g)?.join(" ")}
+            </code>
+            <CopyButton text={setup.secret} label="Copy key" showText className="rounded-full border border-border px-3 py-2 text-sm hover:bg-hover" />
+          </div>
+          <ol start={2} className="list-decimal pl-5 text-sm leading-6 text-muted">
+            <li>Enter the 6-digit code it shows.</li>
+          </ol>
+          <Field label="Code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" />
+          {a.notice}
+          <div className="flex gap-2">
+            <Button type="submit" variant="primary" busy={a.busy} disabled={code.replace(/\s/g, "").length !== 6}>
+              Turn on
+            </Button>
+            <Button variant="ghost" onClick={() => setSetup(null)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+      {on && (
+        <div className="flex flex-col gap-3 sm:max-w-md">
+          <Field label="Password (to change two-step settings)" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          {a.notice}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              busy={a.busy}
+              disabled={!password}
+              onClick={() =>
+                void a.run(async () => {
+                  const r = await api<{ recoveryCodes: string[] }>("/api/account/2fa", { body: { action: "recovery", password } });
+                  setPassword("");
+                  setCodes(r.recoveryCodes);
+                  onChange();
+                })
+              }
+            >
+              New recovery codes
+            </Button>
+            <Button
+              variant="danger"
+              busy={a.busy}
+              disabled={!password}
+              onClick={() =>
+                void a.run(async () => {
+                  await api("/api/account/2fa", { body: { action: "disable", password } });
+                  setPassword("");
+                  onChange();
+                  return "Two-step verification is off.";
+                })
+              }
+            >
+              Turn off
+            </Button>
+          </div>
+        </div>
+      )}
+    </Row>
+  );
+}
+
+function Devices({ data, onChange }: { data: AccountDetails; onChange: () => void }) {
+  const a = useAction();
+  const others = data.sessions.filter((s) => !s.current).length;
+  return (
+    <>
+      <Row title="Signed-in devices" hint="Sessions last 30 days from the last visit. Sign out any you don't recognise.">
+        <Button
+          variant="danger"
+          busy={a.busy}
+          disabled={!others}
+          onClick={() =>
+            void a.run(async () => {
+              const r = await api<{ count: number }>("/api/account/sessions", { method: "DELETE" });
+              onChange();
+              return `Signed out ${r.count} device${r.count === 1 ? "" : "s"}.`;
+            })
+          }
+        >
+          Sign out all others
+        </Button>
+      </Row>
+      {a.notice}
+      <ul className="divide-y divide-border">
+        {data.sessions.map((s) => (
+          <li key={s.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-[15px] font-medium">
+                {deviceName(s.userAgent)} {s.current && <Badge tone="strong">This device</Badge>}
+              </p>
+              <p className="mt-0.5 text-sm text-muted">
+                {s.ip || "Unknown IP"} · active {ago(s.lastSeenAt)} · signed in {new Date(s.createdAt).toLocaleDateString()}
+              </p>
+            </div>
+            {!s.current && (
+              <Button
+                className="self-start"
+                onClick={() =>
+                  void a.run(async () => {
+                    await api(`/api/account/sessions/${encodeURIComponent(s.id)}`, { method: "DELETE" });
+                    onChange();
+                  })
+                }
+              >
+                Sign out
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function Usage({ data }: { data: AccountDetails }) {
+  const u = data.usage;
+  return (
+    <>
+      <p className="mb-5 text-sm leading-5 text-muted">
+        Counts only: how many replies you asked for and how many tokens they used. The messages themselves never leave your browser
+        except to be answered.
+      </p>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Today" value={u.today} hint={u.limit === null ? "No daily limit" : `of ${u.limit} per day`} />
+        <Stat label="Last 30 days" value={compact(u.days.reduce((s, d) => s + d.requests, 0))} hint="requests" />
+        <Stat label="All time" value={compact(u.totals.requests)} hint="requests" />
+        <Stat label="Tokens, all time" value={compact(u.totals.promptTokens + u.totals.completionTokens)} hint={`${compact(u.totals.completionTokens)} written by GTR`} />
+      </div>
+      {u.limit !== null && (
+        <div className="mt-5">
+          <div className="h-2 overflow-hidden rounded-full bg-hover">
+            <div className="h-full rounded-full bg-foreground" style={{ width: `${Math.min(100, (u.today / Math.max(1, u.limit)) * 100)}%` }} />
+          </div>
+          <p className="mt-1.5 text-xs text-muted">Resets at midnight UTC.</p>
+        </div>
+      )}
+      <h3 className="mt-8 mb-3 text-sm font-medium">Requests per day</h3>
+      <Bars data={u.days.map((d) => ({ day: d.day, value: d.requests }))} label="Requests per day, last 30 days" />
+    </>
+  );
+}
+
+function DataSection({ user }: { user: PublicUser }) {
+  const a = useAction();
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  return (
+    <>
+      <Row title="Export account data" hint="Your profile, devices, usage and account activity as JSON. Chats are exported from Settings -> Your data.">
+        <a href="/api/account/export" className="rounded-full border border-border px-4 py-2 text-sm hover:bg-hover">
+          Download
+        </a>
+      </Row>
+      <Row title="Delete account" hint="Deletes the account, its devices and usage for good. Chats in this browser are kept." stack>
+        <form
+          className="flex flex-col gap-3 sm:max-w-md"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void a.run(async () => {
+              await api("/api/account", { method: "DELETE", body: { password } });
+              window.location.replace("/");
+            });
+          }}
+        >
+          <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Field label={`Type ${user.email} to confirm`} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
+          {a.notice}
+          <Button type="submit" variant="danger" busy={a.busy} disabled={!password || confirm.trim().toLowerCase() !== user.email} className="self-start">
+            Delete my account
+          </Button>
+        </form>
+      </Row>
+    </>
+  );
+}

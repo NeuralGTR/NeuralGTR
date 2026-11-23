@@ -144,16 +144,20 @@ neuralgtr/            Python package (the importable code)
   evals.py            refusal / bias / identity, tool-use and citation evals (`neuralgtr eval-chat --suite`)
   cli.py              `neuralgtr <command>` entry point
 web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
-  src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/web.md#interface)
+  src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/web.md#interface);
+                      login/, account/, admin/ pages and api/auth|account|admin (docs/accounts.md)
+  src/proxy.ts        redirects /account, /admin (and / when accounts are required) to /login
   public/brand/       NeuralGTR lockups (light/dark)
-  src/components/     React components by feature (chat/), shared pieces in ui/
+  src/components/     React components by feature (chat/, account/, admin/), shared pieces in ui/
   src/hooks/          use-*.ts React hooks
   src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md);
                       code-tool.ts + python-runner.ts (in-browser Python), memory.ts, wav.ts,
                       canvas.ts (side editor GTR edits), retrieval.ts (hybrid BM25 + embedding document search),
                       branches.ts (message versions), preview.ts (HTML/SVG/Mermaid), voice.ts + tts.ts
                       (voice mode); lib/server/models.ts routes each model id to its servers with fallback
-                      (NEURALGTR_API_URLS, rules in lib/model-servers.ts); lib/content-policy.ts (hosted-channel setting)
+                      (NEURALGTR_API_URLS, rules in lib/model-servers.ts); lib/content-policy.ts (hosted-channel setting);
+                      lib/server/accounts/ (node:sqlite accounts, sessions, TOTP, usage, admin; NEURALGTR_ACCOUNTS,
+                      NEURALGTR_ADMIN_EMAILS, NEURALGTR_DB), lib/accounts/ (shared types, validation), usage-meter.ts
   src/types/          shared types
 searxng/              self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
 deploy/               free hosting (docs/hosting.md): oracle/ (Docker Compose for web + CPU model + embed + SearXNG + Caddy, setup.sh),

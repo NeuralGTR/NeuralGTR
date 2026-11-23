@@ -53,10 +53,13 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 
 - The browser never calls the model server directly. Route handlers in
   `src/app/api/` proxy to it, so the model server stays on localhost, its URL is
-  server-only config, and auth/rate limits can be added in one place later.
+  server-only config, and accounts and usage limits are checked in one place
+  ([accounts.md](accounts.md)).
 - Replies stream token by token (Server-Sent Events). **Stop** aborts the request.
 - Conversations and settings (model, temperature, max tokens, optional system
-  prompt) are saved in the browser's `localStorage`; nothing is stored server-side.
+  prompt) are saved in the browser's `localStorage`, for guests and signed-in people alike.
+  The server stores only accounts, sessions and usage counts (optional accounts:
+  [accounts.md](accounts.md)), never chats.
 - **Attachments:** the paperclip, drag and drop, or paste adds text, code and
   PDF files (up to 20 MB, first 100K characters each). Files are converted to
   text in the browser (PDFs with `pdfjs-dist`; scanned PDFs have no text) and sent

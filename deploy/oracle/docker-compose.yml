@@ -27,7 +27,12 @@ services:
       - NEURALGTR_CONTENT_POLICY=${NEURALGTR_CONTENT_POLICY:-no-explicit}
       - NEURALGTR_SEARXNG_URL=http://searxng:8080
       - NEURALGTR_EMBED_URL=http://embed:8080
+      # Accounts (docs/accounts.md): the SQLite file lives on a volume so it survives rebuilds.
+      - NEURALGTR_ACCOUNTS=${NEURALGTR_ACCOUNTS:-optional}
+      - NEURALGTR_ADMIN_EMAILS=${NEURALGTR_ADMIN_EMAILS:-}
+      - NEURALGTR_DB=/app/.data/neuralgtr.db
       # No Whisper on the VM: the mic button falls back to the browser's own speech recognition.
+    volumes: ["web-data:/app/.data"]
     depends_on: [model, embed, searxng]
 
   model:
@@ -59,4 +64,5 @@ services:
       - SEARXNG_SECRET=${SEARXNG_SECRET:?set SEARXNG_SECRET in .env}
 
 volumes:
+  web-data:
   caddy-data:

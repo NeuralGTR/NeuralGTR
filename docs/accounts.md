@@ -1,0 +1,179 @@
+# Accounts and the admin panel
+
+The web app has optional accounts. Signing in gives a person a profile, the devices they are
+signed in on, two-step sign-in and a view of their own usage. It gives the owner an admin panel
+with users, invites, an audit log and site settings. **Chatting never needs an account** in the
+default mode. Chats, memories and settings still live only in the browser (`localStorage`), for
+guests and signed-in people alike. The server never receives them, so admins can't read them.
+
+Code: `web/src/lib/server/accounts/` (database, store, admin queries, HTTP helpers, TOTP;
+server-only), `web/src/lib/accounts/` (types, validation, browser helpers),
+`web/src/app/api/auth|account|admin/` (routes), `web/src/components/account/` and
+`web/src/components/admin/` (pages), and `web/src/proxy.ts` (redirects to `/login`).
+
+## Settings (environment)
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `NEURALGTR_ACCOUNTS` | `optional` | `off`: no accounts, and every account route answers 404. `optional`: guests chat freely and are invited now and then to sign up. `required`: chatting and the model routes need a signed-in account. |
+| `NEURALGTR_ADMIN_EMAILS` | unset | Comma-separated emails that are always admins (they become admin when they sign up). When unset, **the first account created becomes the admin**. |
+| `NEURALGTR_DB` | `web/.data/neuralgtr.db` | The SQLite file (`.data/` sits next to the app's working directory and is gitignored). |
+
+The database uses Node's built-in `node:sqlite` (WAL mode, foreign keys). Migrations run at
+startup and are tracked with `PRAGMA user_version`. Back up the file to keep the accounts.
+
+## Guests and the sign-up prompt
+
+In `optional` mode a guest can chat as before. The sidebar shows **Sign up** and **Sign in**.
+After every few messages a guest sends (5 by default, set in Admin → Settings → "Ask guests to
+sign up every", 0 turns it off), a small card above the message box offers sign-up or sign-in.
+**Not now** hides the card until the next round. The counter is kept in the browser
+(`localStorage` key `neuralgtr.signupNudge`), and signing in does not move or upload any chats.
+
+## For each person (`/account`)
+
+- **Profile:** name and email. Changing the email needs the current password.
+- **Security:**
+  - Changing the password needs the current one, and signs out every other device.
+  - Two-step sign-in uses an authenticator app (TOTP, RFC 6238, 30 s, 6 digits). Setup shows a
+    key and an `otpauth://` link. Turning it on gives 10 one-time recovery codes, and new codes
+    can be generated later.
+- **Devices:** every signed-in session, with its device and last-seen time. Each one can be
+  signed out on its own, or all others at once.
+- **Usage:** requests and tokens per day for the last 30 days, by model, plus today's count
+  against the daily limit.
+- **Data and deletion:**
+  - **Export** downloads a JSON file with the profile, sessions, usage and audit entries.
+  - **Delete account** needs the password and the email typed out. The last admin can't
+    delete their own account.
+
+## Admin panel (`/admin`, admins only)
+
+- **Overview:** totals (accounts, active today and in the last 7 days, new accounts, requests
+  and tokens), 30-day charts, the models used, and the top users.
+- **Users:**
+  - Search, filter (role, active, suspended, 2FA on) and sort, with paging.
+  - **Add account:** with or without a password. Without one, the panel shows a one-time
+    set-password link, valid for 24 hours, to send to the person yourself.
+  - Each user's panel shows usage and recent activity, and offers these actions:
+    - make or remove admin;
+    - set a per-user daily limit;
+    - create a reset link;
+    - turn off two-step sign-in;
+    - sign out everywhere;
+    - suspend with a reason, or restore;
+    - delete (type the email to confirm).
+  - The last active admin can't be demoted, suspended or deleted.
+- **Invites:** codes (`GTR-XXXX-XXXX`) with a note, a use count and an expiry, and a copyable
+  link `/login?mode=signup&invite=CODE`. Each invite can be revoked.
+- **Audit log:** sign-ins, failed sign-ins, password and email changes, two-step changes, and
+  every admin action, with who did it and from which IP. Filter by event type.
+- **Settings:**
+  - **Sign-up:** open, invite only, or closed. When closed, admins add accounts.
+  - The guest prompt interval.
+  - The site-wide daily request limit for each person. Empty means no limit. Admins are never
+    limited.
+  - Rate limits: messages per minute (default 20) and replies streaming at the same time
+    (default 2), per account, or per IP for guests. 0 turns either one off.
+  - An announcement banner shown above the chat.
+  - The environment settings (mode, whether admin emails are set) are shown read-only.
+
+There is no email sending yet. Reset and set-password links are created by an admin and
+passed on by hand.
+
+## Usage and limits
+
+`/api/chat` counts one request per message for signed-in people, per UTC day and per model.
+Tokens are read from the stream's final `usage` chunk (`web/src/lib/usage-meter.ts` passes the
+bytes through unchanged).
+
+Three limits apply to each chat message (`gate` in `web/src/lib/server/accounts/http.ts`):
+
+| Limit | Applies to | Default | When reached |
+| --- | --- | --- | --- |
+| Daily requests (UTC day) | signed-in accounts | none (Admin → Settings, or per account) | 429 `{"limit": true}`, no Retry-After |
+| Messages per minute (sliding window) | each account; each IP for guests | 20 | 429 `{"rateLimit": true}`, `Retry-After` = seconds until the oldest message leaves the window |
+| Replies streaming at once | each account; each IP for guests | 2 | 429 `{"rateLimit": true, "concurrent": true}`, `Retry-After: 5` |
+
+- A streaming slot is freed when the reply ends, fails, or the browser goes away. A slot that
+  was never freed expires after 15 minutes.
+- The helper model routes (`/api/title`, `/memory`, `/embed`, `/transcribe`, `/models`) don't
+  count as messages. They have a looser fixed limit of 300 requests a minute per account or IP.
+- Admins are never limited. With `NEURALGTR_ACCOUNTS=off`, the default per-minute and
+  concurrent limits still apply by IP.
+- Each message counts against whoever sent it. This also holds for future shared or group
+  chats (owner decision, 2026-11-24).
+- Guests behind one address (an office, mobile carrier NAT) share that IP's limits. Daily limits
+  need an identity, so they cover only accounts; use `required` mode when they must cover
+  everyone.
+
+## Security design
+
+- **Passwords:**
+  - Hashed with scrypt (N=2^15, r=8, p=1, a 16-byte salt). Old hashes are re-hashed on the next
+    sign-in when the parameters change.
+  - The rules follow NIST 800-63B: 10 to 256 characters, no common passwords, not the email
+    address, no single repeated character, and no forced mixes of character types.
+  - An unknown email still costs one hash, so sign-in timing doesn't reveal which accounts exist.
+- **Sessions:**
+  - A random 256-bit token in an `httpOnly`, `SameSite=Lax` cookie (`ngtr_session`, `Secure`
+    behind HTTPS). The database stores only its SHA-256.
+  - Sessions last 30 days and slide forward with use.
+  - Suspending an account, changing its password or resetting it ends its other sessions.
+- **Two-step sign-in:**
+  - After the password step, a 10-minute `ngtr_mfa` cookie allows at most 5 code attempts.
+  - A time step that has been used once is rejected, and recovery codes work only once.
+- **Cross-site writes:** every POST, PATCH and DELETE must come from the same origin, so a
+  request from another site is refused (CSRF).
+- **Rate limits** (in memory, per web process):
+
+  | Action | Limit |
+  | --- | --- |
+  | Sign-in | 30 per IP and 10 per email, every 15 minutes |
+  | Sign-up | 5 per IP an hour |
+  | Two-step codes | 20 per IP every 15 minutes |
+  | Reset links | 30 per IP every 15 minutes |
+  | Password checks on account changes | 10 to 20 per user every 15 minutes |
+  | Admin calls | 600 a minute |
+
+- **Redirects:** `src/proxy.ts` sends visitors without a session cookie from `/account` and
+  `/admin` (and from `/` in `required` mode) to `/login`. The routes check the session
+  themselves, so the proxy is only for convenience.
+
+## API routes
+
+All JSON. Errors are `{"error": "..."}` with a 4xx status.
+
+| Route | Methods | What |
+| --- | --- | --- |
+| `/api/auth/session` | GET | mode, current user, sign-up mode, announcement, prompt interval |
+| `/api/auth/signup` | POST | `{email, password, name?, invite?}` |
+| `/api/auth/login` | POST | `{email, password}` → signed in, or `{mfa: true}` |
+| `/api/auth/login/verify` | POST | `{code}` (TOTP or recovery code) |
+| `/api/auth/logout` | POST | end this session |
+| `/api/auth/reset` | GET, POST | check a reset token; `{token, password}` sets the password |
+| `/api/account` | GET, PATCH, DELETE | details; `{name}`; delete with `{password}` (the page also asks for the email typed out) |
+| `/api/account/email`, `/password` | POST | change, with the current password |
+| `/api/account/2fa` | POST | `{action: setup\|enable\|disable\|recovery}` |
+| `/api/account/sessions` | DELETE | sign out other devices (`/[id]` for one) |
+| `/api/account/export` | GET | JSON download |
+| `/api/admin/stats` | GET | overview numbers and series |
+| `/api/admin/users` | GET, POST | list (`q, role, status, sort, page`); create |
+| `/api/admin/users/[id]` | GET, PATCH, DELETE | detail; role, status, limit, name, email, `disable2fa` |
+| `/api/admin/users/[id]/sessions` | DELETE | sign the user out everywhere |
+| `/api/admin/users/[id]/reset` | POST | new set-password link |
+| `/api/admin/invites` | GET, POST | list; create (`note, uses, days`); `/[code]` DELETE revokes |
+| `/api/admin/settings` | GET, PATCH | site settings |
+| `/api/admin/audit` | GET | `action, user, page` |
+
+The model routes (`/api/chat`, `/models`, `/title`, `/memory`, `/embed`, `/transcribe`) check the
+gate first: 401 `{"signIn": true}` in `required` mode without a session, and 429 over the limit.
+
+## Limits of this version
+
+- One web process: the rate limits are in memory, and SQLite is a local file. Running several
+  replicas would need a shared store (Redis, Postgres).
+- No email: there is no verification email and no self-service "forgot password". Admins make
+  reset links.
+- Chats don't sync between devices. That would need encrypted server-side storage and is a
+  separate decision.

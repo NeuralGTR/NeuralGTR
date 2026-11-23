@@ -13,9 +13,12 @@ import {
   SparkleIcon,
   TerminalIcon,
 } from "@/components/ui/icons";
+import { AccountMenu, SignupNudge } from "@/components/account/account-menu";
+import { NUDGE_KEY, nudgeAfterSend } from "@/lib/accounts/client";
 import { canvasTitle, takeCanvasRequest, useCanvasRequest, withVersion } from "@/lib/canvas";
 import { conversationToMarkdown, downloadFile, fileSlug } from "@/lib/chat-export";
 import { closePreview, usePreview } from "@/lib/preview";
+import { useAccount } from "@/hooks/use-account";
 import { useChat } from "@/hooks/use-chat";
 import { useIsClient } from "@/hooks/use-is-client";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -68,6 +71,32 @@ const iconBtn =
 
 function ChatView() {
   const chat = useChat();
+  const account = useAccount();
+  // Guests are offered (never required) an account every few messages (docs/accounts.md#guests).
+  const [nudge, setNudge] = useState(false);
+  const promptEvery = account.info && !account.info.user ? account.info.signupPromptEvery : 0;
+  const { send: chatSend } = chat;
+  const send = useCallback(
+    (...args: Parameters<typeof chatSend>) => {
+      if (promptEvery > 0) {
+        try {
+          const r = nudgeAfterSend(Number(window.localStorage.getItem(NUDGE_KEY)) || 0, promptEvery);
+          window.localStorage.setItem(NUDGE_KEY, String(r.sinceLast));
+          if (r.show) setNudge(true);
+        } catch {
+          // Storage blocked: no prompt, chatting works as always.
+        }
+      }
+      return chatSend(...args);
+    },
+    [chatSend, promptEvery],
+  );
+  const dismissNudge = useCallback(() => {
+    setNudge(false);
+    try {
+      window.localStorage.setItem(NUDGE_KEY, "0");
+    } catch {}
+  }, []);
   const { theme, setTheme } = useTheme();
   // Desktop: a persistent, collapsible column. Mobile: an overlay drawer, closed by default.
   const [desktopOpen, setDesktopOpen] = useState(loadSidebarOpen);
@@ -153,7 +182,7 @@ function ChatView() {
     setCanvas((c) => (c ? { ...c, open: !c.open || !!preview } : { title: "Untitled", language: "markdown", content: "", versions: [], open: true }));
   };
 
-  const voice = useVoiceMode(chat.send, chat.settings.naturalVoice);
+  const voice = useVoiceMode(send, chat.settings.naturalVoice);
   const online = !chat.serverError;
   const activeProject = chat.projects.find((p) => p.id === chat.active?.projectId);
   const messages = chat.active?.messages ?? [];
@@ -164,7 +193,7 @@ function ChatView() {
       isStreaming={chat.isStreaming}
       contextLength={chat.models.find((m) => m.id === chat.settings.model)?.context_length}
       vision={chat.models.find((m) => m.id === chat.settings.model)?.vision}
-      onSend={chat.send}
+      onSend={send}
       onStop={chat.stop}
       onVoiceMode={() => void voice.start()}
       focusKey={chat.activeId ?? undefined}
@@ -223,6 +252,7 @@ function ChatView() {
             setSettingsOpen(true);
           }}
           onClose={() => (isDesktop ? toggleDesktop(false) : setMobileOpen(false))}
+          account={<AccountMenu info={account.info} onSignOut={() => void account.signOut()} />}
         />
       </div>
       {mobileOpen && (
@@ -323,6 +353,14 @@ function ChatView() {
           </div>
         )}
 
+        {account.info?.announcement && (
+          <div className="mx-auto mt-1 mb-2 w-full max-w-3xl px-4 sm:px-6">
+            <p role="status" className="rounded-xl border border-border px-4 py-2.5 text-sm leading-5 whitespace-pre-line">
+              {account.info.announcement}
+            </p>
+          </div>
+        )}
+
         {/* One Composer at a fixed tree position, so a draft survives switching between the
             start screen and a chat. The flexible blocks around it center it when empty. */}
         {isEmpty ? (
@@ -335,7 +373,9 @@ function ChatView() {
               <p className="mt-4 text-sm leading-6 text-muted">
                 {isPrivate
                   ? "This chat does not use memory, and it is gone when you leave it or close the page."
-                  : "Free and private. No account, and your history stays in this browser."}
+                  : account.info?.user
+                    ? "Free and private. Your history stays in this browser."
+                    : "Free and private. No account needed, and your history stays in this browser."}
               </p>
             </div>
           </div>
@@ -351,6 +391,7 @@ function ChatView() {
           />
         )}
         <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4 sm:px-6">
+          {nudge && promptEvery > 0 && <SignupNudge signupOpen={account.info?.signup !== "closed"} onDismiss={dismissNudge} />}
           {composer}
           {!isEmpty && (
             <p className="mt-2 text-center text-xs text-muted">
@@ -365,7 +406,7 @@ function ChatView() {
                 <button
                   key={s.label}
                   type="button"
-                  onClick={() => chat.send(s.text, [])}
+                  onClick={() => send(s.text, [])}
                   disabled={!online || chat.isStreaming}
                   className="flex flex-col gap-2 rounded-2xl border border-border bg-background px-4 py-3.5 text-left transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-50 max-sm:nth-[n+3]:hidden"
                 >

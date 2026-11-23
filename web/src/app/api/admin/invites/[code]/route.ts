@@ -1,0 +1,7 @@
+import { adminRoute, json } from "@/lib/server/accounts/http";
+import { AccountError, revokeInvite } from "@/lib/server/accounts/store";
+
+export const DELETE = adminRoute<{ code: string }>(({ user, client }, { code }) => {
+  if (!revokeInvite(code, user.id, client)) throw new AccountError("No such invite.", 404);
+  return json({ ok: true });
+});

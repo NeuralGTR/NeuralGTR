@@ -1,0 +1,276 @@
+import "server-only";
+
+import { unstable_rethrow } from "next/navigation";
+
+import type { AccountsMode } from "@/lib/accounts/types";
+
+import {
+  AccountError,
+  DEFAULT_SETTINGS,
+  SESSION_DAYS,
+  getSettings,
+  limitFor,
+  requestsToday,
+  userForSession,
+  type Client,
+  type UserRow,
+} from "./store";
+
+/**
+ * Request-level pieces shared by the account, admin and model routes: the accounts mode,
+ * session cookies, origin checks, rate limits and the guards each route calls first.
+ */
+
+/** `NEURALGTR_ACCOUNTS`: `optional` (default: guests chat freely, accounts are offered), `required`, or `off`. */
+export function accountsMode(): AccountsMode {
+  const v = process.env.NEURALGTR_ACCOUNTS?.trim().toLowerCase();
+  return v === "off" || v === "required" ? v : "optional";
+}
+
+export const SESSION_COOKIE = "ngtr_session";
+export const MFA_COOKIE = "ngtr_mfa";
+
+export function readCookie(request: Request, name: string): string | undefined {
+  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
+    const [k, ...v] = part.trim().split("=");
+    if (k === name) return decodeURIComponent(v.join("="));
+  }
+  return undefined;
+}
+
+/** HTTPS when the request (or the proxy in front, like Caddy) says so; `Secure` cookies need it. */
+const isHttps = (request: Request) =>
+  new URL(request.url).protocol === "https:" || request.headers.get("x-forwarded-proto")?.split(",")[0].trim() === "https";
+
+/** An httpOnly, SameSite=Lax cookie: page scripts can't read it and other sites can't send it with a POST. */
+export function cookie(request: Request, name: string, value: string, maxAgeSeconds: number): string {
+  return [
+    `${name}=${encodeURIComponent(value)}`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+    `Max-Age=${maxAgeSeconds}`,
+    ...(isHttps(request) ? ["Secure"] : []),
+  ].join("; ");
+}
+
+export const sessionCookie = (request: Request, token: string) => cookie(request, SESSION_COOKIE, token, SESSION_DAYS * 86_400);
+export const clearCookie = (request: Request, name: string) => cookie(request, name, "", 0);
+
+export function clientOf(request: Request): Client {
+  // Behind Caddy (docs/hosting.md) the first X-Forwarded-For entry is the visitor.
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || request.headers.get("x-real-ip") || "";
+  return { ip: ip.slice(0, 64), userAgent: request.headers.get("user-agent") ?? "" };
+}
+
+export function currentUser(request: Request): { user: UserRow; sessionId: string } | null {
+  if (accountsMode() === "off") return null;
+  return userForSession(readCookie(request, SESSION_COOKIE), clientOf(request));
+}
+
+/**
+ * Blocks cross-site writes: a state-changing request must come from our own origin. Browsers
+ * send Origin on every POST/PATCH/DELETE fetch; SameSite=Lax cookies are the second layer.
+ */
+function checkOrigin(request: Request) {
+  if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return;
+  const origin = request.headers.get("origin");
+  if (!origin) return; // Non-browser clients (curl, tests) carry no ambient cookies to abuse.
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (!host || new URL(origin).host !== host) throw new AccountError("Cross-site request blocked.", 403);
+}
+
+// In-memory sliding windows: one web process (docs/hosting.md), so no shared store is needed.
+const windows = new Map<string, number[]>();
+
+/** Counts a hit on `key` and returns 0, or, when `max` hits fell within `windowMs`, the ms to wait. */
+function hit(key: string, max: number, windowMs: number): number {
+  const now = Date.now();
+  const hits = (windows.get(key) ?? []).filter((t) => t > now - windowMs);
+  if (hits.length >= max) return hits[0] + windowMs - now;
+  hits.push(now);
+  windows.set(key, hits);
+  if (windows.size > 50_000) windows.clear();
+  return 0;
+}
+
+/** Throws 429 when `key` was hit `max` times within `windowMs`; otherwise counts this hit. */
+export function rateLimit(key: string, max: number, windowMs: number) {
+  const waitMs = hit(key, max, windowMs);
+  if (waitMs) {
+    const wait = Math.ceil(waitMs / 60_000);
+    throw new AccountError(`Too many attempts. Try again in ${wait} minute${wait === 1 ? "" : "s"}.`, 429, waitMs);
+  }
+}
+
+// Replies being streamed right now, per account or guest IP. A slot left open by a stream that
+// never finished (a bug, a hung upstream) expires after STREAM_MAX_MS so nobody stays locked out.
+const streams = new Map<string, Map<number, number>>();
+const STREAM_MAX_MS = 15 * 60_000;
+let nextSlot = 0;
+
+/** Takes one of `max` streaming slots for `key`: the function that frees it, or null when all are taken. */
+function takeStream(key: string, max: number): (() => void) | null {
+  const now = Date.now();
+  const open = streams.get(key) ?? new Map<number, number>();
+  for (const [id, started] of open) if (started < now - STREAM_MAX_MS) open.delete(id);
+  if (open.size >= max) return null;
+  const id = nextSlot++;
+  open.set(id, now);
+  streams.set(key, open);
+  return () => {
+    open.delete(id);
+    if (!open.size && streams.get(key) === open) streams.delete(key);
+  };
+}
+
+/** Tests only: forget every rate-limit window and streaming slot. */
+export function resetRateLimitsForTests() {
+  windows.clear();
+  streams.clear();
+}
+
+/** Requests a minute per account or guest IP on the helper model routes (titles, memory, embeddings, models). */
+export const MODEL_ROUTE_PER_MINUTE = 300;
+
+/** A 429 with Retry-After (whole seconds, at least 1). */
+export function tooMany(error: string, waitMs: number, extra: Record<string, unknown> = {}) {
+  return json({ error, rateLimit: true, ...extra }, { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil(waitMs / 1000))) } });
+}
+
+export const json = (data: unknown, init: ResponseInit = {}) =>
+  Response.json(data, { ...init, headers: { "Cache-Control": "no-store", ...init.headers } });
+
+export const errorResponse = (e: unknown) => {
+  // Next's own signals (e.g. "this route is dynamic" while prerendering) must reach Next.
+  unstable_rethrow(e);
+  if (e instanceof AccountError) {
+    const headers: Record<string, string> = e.retryAfterMs ? { "Retry-After": String(Math.max(1, Math.ceil(e.retryAfterMs / 1000))) } : {};
+    return json({ error: e.message }, { status: e.status, headers });
+  }
+  console.error(e);
+  return json({ error: "Something went wrong on the server." }, { status: 500 });
+};
+
+export async function body<T = Record<string, unknown>>(request: Request): Promise<T> {
+  try {
+    const data = (await request.json()) as unknown;
+    return (data && typeof data === "object" ? data : {}) as T;
+  } catch {
+    return {} as T;
+  }
+}
+
+type Ctx = { request: Request; client: Client };
+type Authed = Ctx & { user: UserRow; sessionId: string };
+
+/** Wraps an account route: 404 when accounts are off, origin check, AccountError -> JSON error. */
+export function handler(fn: (ctx: Ctx) => Promise<Response> | Response) {
+  return async (request: Request) => {
+    try {
+      if (accountsMode() === "off") return json({ error: "Accounts are turned off on this server." }, { status: 404 });
+      checkOrigin(request);
+      return await fn({ request, client: clientOf(request) });
+    } catch (e) {
+      return errorResponse(e);
+    }
+  };
+}
+
+/** A route for signed-in users (401 otherwise). */
+export function userHandler(fn: (ctx: Authed) => Promise<Response> | Response) {
+  return handler((ctx) => {
+    const s = currentUser(ctx.request);
+    if (!s) throw new AccountError("Sign in first.", 401);
+    return fn({ ...ctx, ...s });
+  });
+}
+
+/** Same as userHandler, for dynamic routes (`/api/account/sessions/[id]`). */
+export function userRoute<P>(fn: (ctx: Authed, params: P) => Promise<Response> | Response) {
+  return (request: Request, { params }: { params: Promise<P> }) =>
+    userHandler(async (ctx) => fn(ctx, await params))(request);
+}
+
+/** A route for admins (403 for everyone else). Every admin call is also rate limited. */
+export function adminHandler(fn: (ctx: Authed) => Promise<Response> | Response) {
+  return userHandler((ctx) => {
+    if (ctx.user.role !== "admin") throw new AccountError("Admins only.", 403);
+    rateLimit(`admin:${ctx.user.id}`, 600, 60_000);
+    return fn(ctx);
+  });
+}
+
+/** Same as adminHandler, for dynamic routes (`/api/admin/users/[id]`). */
+export function adminRoute<P>(fn: (ctx: Authed, params: P) => Promise<Response> | Response) {
+  return (request: Request, { params }: { params: Promise<P> }) =>
+    adminHandler(async (ctx) => fn(ctx, await params))(request);
+}
+
+export interface Gate {
+  user: UserRow | null;
+  /** Frees the streaming slot taken for this request (a no-op when none was); safe to call twice. */
+  release: () => void;
+}
+
+const noop = () => {};
+
+/**
+ * The first line of every model route (chat, title, memory, embed, transcribe, models): who is
+ * asking, or the Response to send instead.
+ * - Guests pass unless accounts are `required`.
+ * - With `count` (one chat message), signed-in users are held to their daily limit, and everyone
+ *   to the per-minute and concurrent-reply limits (Admin -> Settings), keyed by account, or by
+ *   IP for guests. The caller must call `release` when the reply ends.
+ * - Other model routes get a looser per-minute limit (MODEL_ROUTE_PER_MINUTE).
+ * Admins are never limited. With accounts off, the default rate limits still apply by IP.
+ */
+export function gate(request: Request, opts: { count?: boolean } = {}): Gate | Response {
+  const mode = accountsMode();
+  let user: UserRow | null = null;
+  if (mode !== "off") {
+    try {
+      checkOrigin(request);
+    } catch (e) {
+      return errorResponse(e);
+    }
+    const s = currentUser(request);
+    if (!s && mode === "required") return json({ error: "Sign in to use NeuralGTR.", signIn: true }, { status: 401 });
+    user = s?.user ?? null;
+  }
+  if (user?.role === "admin") return { user, release: noop };
+  if (user && opts.count) {
+    const limit = limitFor(user);
+    if (limit !== null && requestsToday(user.id) >= limit) {
+      return json(
+        { error: `You have used today's ${limit} requests. The limit resets at midnight UTC.`, limit: true },
+        { status: 429 },
+      );
+    }
+  }
+  // Accounts off: no database to read settings from, so the defaults apply.
+  const settings = mode === "off" ? DEFAULT_SETTINGS : getSettings();
+  const key = user ? `u:${user.id}` : `ip:${clientOf(request).ip}`;
+  if (!opts.count) {
+    const wait = hit(`model:${key}`, MODEL_ROUTE_PER_MINUTE, 60_000);
+    return wait ? tooMany("Too many requests. Please slow down.", wait) : { user, release: noop };
+  }
+  let release = noop;
+  if (settings.concurrent > 0) {
+    const slot = takeStream(key, settings.concurrent);
+    if (!slot) {
+      const n = settings.concurrent;
+      return tooMany(`Wait for your other ${n === 1 ? "reply" : `${n} replies`} to finish first.`, 5_000, { concurrent: true });
+    }
+    release = slot;
+  }
+  if (settings.perMinute > 0) {
+    const wait = hit(`chat:${key}`, settings.perMinute, 60_000);
+    if (wait) {
+      release();
+      const secs = Math.max(1, Math.ceil(wait / 1000));
+      return tooMany(`You're sending messages quickly. Try again in ${secs} second${secs === 1 ? "" : "s"}.`, wait);
+    }
+  }
+  return { user, release };
+}

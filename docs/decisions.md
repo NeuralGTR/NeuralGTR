@@ -44,7 +44,8 @@ Record the *why* behind notable choices here. Newest first.
 - **Proxy through Next.js route handlers** instead of calling the model server from
   the browser: keeps the model server on localhost, its URL server-only, and gives
   one place for auth and rate limits later.
-- **Conversations in `localStorage`** for now (no accounts, no server database).
+- **Conversations in `localStorage`** for now (no server database). Accounts came later
+  (2026-11-24) and still leave chats in the browser.
 
 ## 2026-11-09: Content policy and platform terms
 
@@ -484,3 +485,44 @@ shape, not the fact. The identity set now includes the model's own names with "Y
 `eval-chat` measures `identity_contradiction_rate`, and the Kaggle sample caps identity rows
 at 400 (they were ~25% of v5's 4K sample, which also made the identity leak into unrelated
 answers). Labs mix identity data in at a small share for the same reason.
+
+## Accounts and admin panel (2026-11-24)
+
+- **Why:** the owner asked for an account system and an admin panel, with guests still able to
+  use NeuralGTR without an account and asked now and then, optionally, to sign up.
+- **Optional by default** (`NEURALGTR_ACCOUNTS=optional`): an account adds a profile, devices,
+  two-step sign-in and usage. It never gates chatting unless the deployment chooses `required`.
+  The guest prompt interval is an admin setting (default every 5 messages, 0 = never).
+- **Chats stay in the browser.** The server stores accounts, sessions, invites, usage counts and
+  an audit log, never conversations, so admins can't read anyone's chats. Sync across
+  devices would need end-to-end-encrypted storage and is a separate decision.
+- **`node:sqlite`, no new dependencies:** Node 26 ships SQLite. It is enough for one web
+  process on the free VM and needs no database server. Several replicas would need Postgres and
+  a shared rate-limit store.
+- **Standard choices, written by hand on Node's `crypto`:** scrypt password hashes, opaque
+  session tokens stored as SHA-256, TOTP (RFC 6238) with recovery codes, NIST 800-63B password
+  rules, Origin checks on writes, rate limits. No auth library, so there is nothing extra to
+  audit or keep up to date.
+- **First account becomes admin** when `NEURALGTR_ADMIN_EMAILS` is unset, so a fresh install
+  can be set up without editing the environment. Set the variable on a public deployment before
+  opening sign-up. The last active admin can't be removed.
+- **No email yet:** reset and set-password links are made by admins and handed over by hand.
+  Sending email needs a provider and its terms checked first.
+
+## Rate limits per account (2026-11-24)
+
+- **Why:** the owner asked for rate limits per account, so many people can share the one Modal
+  GPU without a few of them filling it.
+- **What:** next to the daily limit there are two short-term limits:
+  - messages per minute (sliding window, default 20);
+  - replies streaming at once (default 2).
+  Both are keyed by account, or by IP for guests, and are set in Admin → Settings. They answer
+  429 with `Retry-After`, the way the large APIs signal rate limits. Admins are exempt. Helper
+  routes (titles, memory, embeddings) get a fixed 300 a minute, so the browser's automatic
+  calls never use up the chat budget.
+- **The concurrency cap is what protects the GPU.** llama-server has a fixed number of slots.
+  A per-minute cap alone still lets one person hold several long replies at once.
+- **In memory:** the same single web process as the other rate limits. A slot that was never
+  freed expires after 15 minutes, so a bug can't lock anyone out for good.
+- **Group chats (owner decision):** each message counts against the limit of the person who sent
+  it.

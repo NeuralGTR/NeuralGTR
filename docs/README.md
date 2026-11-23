@@ -13,6 +13,7 @@
 | [scaling.md](scaling.md) | going from 5M to 100M to 500M+, multi-GPU, compute estimates |
 | [api.md](api.md) | CLI generation/chat and the OpenAI-compatible HTTP server |
 | [web.md](web.md) | the browser chat UI (Next.js + TypeScript) and how it talks to the API |
+| [accounts.md](accounts.md) | optional accounts (guests chat freely), two-step sign-in, usage limits, the admin panel, security design |
 | [search.md](search.md) | web search: self-hosted SearXNG plus our own search layer (queries, page reading, ranking, citations) |
 | [hosting.md](hosting.md) | free hosting: Oracle Always Free VM (web, search, CPU model) + Modal GPU that scales to zero; content rules for that channel |
 | [decisions.md](decisions.md) | why things are the way they are; version pins |

@@ -1,8 +1,11 @@
 import { applyPolicy } from "@/lib/content-policy";
+import { gate, type Gate } from "@/lib/server/accounts/http";
+import { recordRequest, recordTokens } from "@/lib/server/accounts/store";
 import { CONTENT_POLICY, MODEL_API_URLS } from "@/lib/server/config";
 import { chatCompletions, modelContext } from "@/lib/server/models";
 import { extractLinks } from "@/lib/search/links";
 import { deepResearch, planSearch, readLinks, webSearch, type SearchMode } from "@/lib/server/web-search";
+import { meterStream } from "@/lib/usage-meter";
 
 type Part = { type: string; text?: string; [key: string]: unknown };
 type Content = string | Part[];
@@ -40,7 +43,33 @@ const callModel = (body: Omit<ChatBody, "web_search">, signal: AbortSignal) => c
  * message are read the same way (`links: true` in the progress events).
  */
 export async function POST(request: Request) {
+  // Accounts (docs/accounts.md): `required` turns guests away; everyone is held to the per-minute
+  // and concurrent-reply limits, signed-in users also to their daily limit, and their requests and
+  // tokens are counted (counts only, never the messages). Each message counts for whoever sent it.
+  const who = gate(request, { count: true });
+  if (who instanceof Response) return who;
+  const { user, release } = who;
+  try {
+    return await reply(request, user, release);
+  } catch (e) {
+    release();
+    throw e;
+  }
+}
+
+async function reply(request: Request, user: Gate["user"], release: () => void): Promise<Response> {
+  const fail = (error: string, status: number) => {
+    release();
+    return Response.json({ error }, { status });
+  };
   const { web_search, read_links, ...body } = (await request.json()) as ChatBody;
+  if (user) recordRequest(user.id, String(body.model ?? ""));
+  // The streaming slot is freed when the reply ends, fails or the browser goes away.
+  const meter = (stream: ReadableStream<Uint8Array>) =>
+    meterStream(stream, (u) => {
+      release();
+      if (user && u) recordTokens(user.id, String(body.model ?? ""), u.prompt_tokens, u.completion_tokens);
+    });
   // Hosting channels whose terms require it set NEURALGTR_CONTENT_POLICY (docs/hosting.md); unset locally.
   body.messages = applyPolicy(body.messages, CONTENT_POLICY);
   const last = body.messages.at(-1);
@@ -54,12 +83,12 @@ export async function POST(request: Request) {
     try {
       upstream = await callModel(body, request.signal);
     } catch {
-      return Response.json({ error: unreachable() }, { status: 502 });
+      return fail(unreachable(), 502);
     }
     if (!upstream.ok || !upstream.body) {
-      return Response.json({ error: await upstream.text() }, { status: upstream.status || 502 });
+      return fail(await upstream.text(), upstream.status || 502);
     }
-    return new Response(upstream.body, {
+    return new Response(meter(upstream.body), {
       headers: {
         "Content-Type": upstream.headers.get("Content-Type") ?? "text/event-stream",
         "Cache-Control": "no-cache, no-transform",
@@ -117,7 +146,7 @@ export async function POST(request: Request) {
           send({ error: (await upstream.text()) || `Model server returned ${upstream.status}` });
           return controller.close();
         }
-        const reader = upstream.body.getReader();
+        const reader = meter(upstream.body).getReader();
         for (;;) {
           const { value, done } = await reader.read();
           if (done) break;
@@ -129,8 +158,11 @@ export async function POST(request: Request) {
         try {
           controller.close();
         } catch {}
+      } finally {
+        release();
       }
     },
+    cancel: release,
   });
   return new Response(stream, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform" } });
 }

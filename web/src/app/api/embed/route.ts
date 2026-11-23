@@ -1,4 +1,5 @@
 import { EMBED_URL } from "@/lib/server/config";
+import { gate } from "@/lib/server/accounts/http";
 
 /** Most texts per request and characters per text (one passage is ~500). */
 const MAX_INPUTS = 128;
@@ -9,6 +10,8 @@ const MAX_CHARS = 4000;
  * `/v1/embeddings`). 503 when it is not running: the browser then ranks by keywords only.
  */
 export async function POST(request: Request) {
+  const who = gate(request);
+  if (who instanceof Response) return who;
   const { input } = (await request.json()) as { input?: unknown };
   if (!Array.isArray(input) || !input.length || input.length > MAX_INPUTS || !input.every((t) => typeof t === "string")) {
     return Response.json({ error: `input must be 1-${MAX_INPUTS} strings` }, { status: 400 });

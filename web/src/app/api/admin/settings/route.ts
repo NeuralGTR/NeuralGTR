@@ -1,0 +1,19 @@
+import type { AdminSettings } from "@/lib/accounts/types";
+import { accountsMode, adminHandler, body, json } from "@/lib/server/accounts/http";
+import { audit, getSettings, updateSettings } from "@/lib/server/accounts/store";
+
+/** Site settings plus the server's fixed ones (from environment variables), shown read-only. */
+export const GET = adminHandler(() =>
+  json({ settings: getSettings(), env: { mode: accountsMode(), adminEmails: Boolean(process.env.NEURALGTR_ADMIN_EMAILS?.trim()) } }),
+);
+
+export const PATCH = adminHandler(async ({ request, user, client }) => {
+  const patch = await body<Partial<AdminSettings>>(request);
+  const before = getSettings();
+  const settings = updateSettings(patch);
+  const changed = Object.fromEntries(
+    Object.entries(settings).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k as keyof AdminSettings])),
+  );
+  if (Object.keys(changed).length) audit("admin.settings", { actor: user.id, ip: client.ip, detail: changed });
+  return json({ settings });
+});

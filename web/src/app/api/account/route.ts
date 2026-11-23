@@ -1,0 +1,28 @@
+import type { AccountDetails } from "@/lib/accounts/types";
+import { SESSION_COOKIE, body, clearCookie, json, rateLimit, userHandler } from "@/lib/server/accounts/http";
+import { deleteOwnAccount, listSessions, recoveryCodesLeft, toPublic, updateProfile, usageSummary } from "@/lib/server/accounts/store";
+
+/** The signed-in account: profile, devices, usage. */
+export const GET = userHandler(({ user, sessionId }) =>
+  json({
+    user: toPublic(user),
+    sessions: listSessions(user.id, sessionId),
+    usage: usageSummary(user),
+    recoveryCodesLeft: recoveryCodesLeft(user),
+    passwordChangedAt: user.password_changed_at,
+  } satisfies AccountDetails),
+);
+
+/** Edits the profile (display name). Email changes go through /api/account/email. */
+export const PATCH = userHandler(async ({ request, user }) => {
+  const b = await body<{ name?: unknown }>(request);
+  return json({ user: toPublic(updateProfile(user.id, b)) });
+});
+
+/** Deletes the account for good (password required). */
+export const DELETE = userHandler(async ({ request, user, client }) => {
+  rateLimit(`reauth:${user.id}`, 10, 15 * 60_000);
+  const { password } = await body<{ password?: unknown }>(request);
+  await deleteOwnAccount(user.id, password, client);
+  return json({ ok: true }, { headers: { "Set-Cookie": clearCookie(request, SESSION_COOKIE) } });
+});

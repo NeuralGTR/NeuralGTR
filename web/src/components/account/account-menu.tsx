@@ -1,0 +1,107 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+
+import type { SessionInfo } from "@/lib/accounts/types";
+
+import { Avatar } from "./ui";
+
+const rowBtn = "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors hover:bg-hover";
+
+/**
+ * The sidebar's account row: "Sign in" / "Sign up" for guests, or the signed-in person with a
+ * menu (Account, Admin panel, Sign out). Nothing when accounts are off.
+ */
+export function AccountMenu({ info, onSignOut }: { info: SessionInfo | null; onSignOut: () => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+
+  if (!info || info.mode === "off") return null;
+
+  if (!info.user) {
+    return (
+      <div className="flex gap-2 px-1 pb-1">
+        {info.signup !== "closed" && (
+          <Link href="/login?mode=signup" className="flex-1 rounded-full bg-accent px-3 py-2 text-center text-sm font-medium text-accent-foreground hover:opacity-90">
+            Sign up
+          </Link>
+        )}
+        <Link href="/login" className="flex-1 rounded-full border border-border px-3 py-2 text-center text-sm hover:bg-hover">
+          Sign in
+        </Link>
+      </div>
+    );
+  }
+
+  const u = info.user;
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" className={rowBtn}>
+        <Avatar name={u.name} email={u.email} size={24} />
+        <span className="min-w-0 flex-1 truncate text-left">{u.name || u.email}</span>
+        {u.role === "admin" && <span className="text-[11px] text-muted">Admin</span>}
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 bottom-full left-0 z-50 mb-1 rounded-xl border border-border bg-background p-1.5 shadow-pop">
+          <p className="truncate px-3 pt-1.5 pb-2 text-xs text-muted">{u.email}</p>
+          <Link role="menuitem" href="/account" className={rowBtn}>
+            Account
+          </Link>
+          {u.role === "admin" && (
+            <Link role="menuitem" href="/admin" className={rowBtn}>
+              Admin panel
+            </Link>
+          )}
+          <button role="menuitem" type="button" onClick={onSignOut} className={rowBtn}>
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The optional sign-up prompt for guests: after every few messages (Admin -> Settings), a
+ * small card above the message box. Chatting never needs it; "Not now" hides it until next time.
+ */
+export function SignupNudge({ signupOpen, onDismiss }: { signupOpen: boolean; onDismiss: () => void }) {
+  return (
+    <div role="status" className="mx-auto mb-2 flex w-full max-w-3xl flex-col gap-3 rounded-2xl border border-border bg-background px-4 py-3 shadow-soft sm:flex-row sm:items-center">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium">Enjoying NeuralGTR?</p>
+        <p className="text-sm leading-5 text-muted">
+          {signupOpen ? "Create a free account" : "Sign in"} to see your usage and keep your devices secure. Optional: you can keep chatting as you
+          are, and your chats stay in this browser.
+        </p>
+      </div>
+      <div className="flex shrink-0 gap-2">
+        <button type="button" onClick={onDismiss} className="rounded-full px-3 py-2 text-sm text-muted hover:bg-hover hover:text-foreground">
+          Not now
+        </button>
+        <Link href="/login" onClick={onDismiss} className="rounded-full border border-border px-4 py-2 text-sm hover:bg-hover">
+          Sign in
+        </Link>
+        {signupOpen && (
+          <Link href="/login?mode=signup" onClick={onDismiss} className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90">
+            Sign up
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
