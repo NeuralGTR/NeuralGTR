@@ -15,6 +15,8 @@ export interface ModelInfo {
   context_length?: number;
   /** The server can read images with this model (llama.cpp with a vision projector). */
   vision?: boolean;
+  /** A research model (tiny, for experiments, not everyday use): kept apart in the picker and never chosen by default. */
+  research?: boolean;
 }
 
 export interface OutgoingMessage {
@@ -29,6 +31,21 @@ export async function fetchModels(): Promise<ModelInfo[]> {
   const json = (await res.json()) as { data?: ModelInfo[]; error?: string };
   if (!res.ok) throw new Error(errorText(json.error, "Failed to load models"));
   return json.data ?? [];
+}
+
+/** Folds older turns into a long chat's running summary (lib/context.ts); null when it failed. */
+export async function summarize(model: string, prompt: string): Promise<string | null> {
+  try {
+    const res = await fetch("/api/summary", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, prompt }),
+    });
+    if (!res.ok) return null;
+    return ((await res.json()) as { summary?: string | null }).summary ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** Asks GTR to name a chat from its first exchange; null keeps the current title. */

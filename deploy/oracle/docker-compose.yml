@@ -40,6 +40,8 @@ services:
       - NEURALGTR_ACCOUNTS=${NEURALGTR_ACCOUNTS:-optional}
       - NEURALGTR_ADMIN_EMAILS=${NEURALGTR_ADMIN_EMAILS:-}
       - NEURALGTR_DB=/app/.data/neuralgtr.db
+      # Encrypts shared chats at rest (docs/sharing.md); setup.sh generates it.
+      - NEURALGTR_DATA_KEY=${NEURALGTR_DATA_KEY:-}
       # No Whisper on the VM: the mic button falls back to the browser's own speech recognition.
     volumes: ["web-data:/app/.data"]  # backup.sh copies the database out of it nightly
     depends_on: [model, embed, searxng]

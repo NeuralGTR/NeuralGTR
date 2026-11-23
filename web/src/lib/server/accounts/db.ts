@@ -7,8 +7,8 @@ import { DatabaseSync } from "node:sqlite";
 /**
  * The account database: one SQLite file (Node's built-in `node:sqlite`, no extra package),
  * `NEURALGTR_DB` (default `web/.data/neuralgtr.db`; `:memory:` in tests). It holds accounts,
- * sessions, invites, usage counters, admin settings and the audit log, never chats: those
- * stay in the browser (docs/accounts.md). Schema changes are numbered migrations below,
+ * sessions, invites, usage counters, admin settings, the audit log, and the chats people chose
+ * to share (encrypted, docs/sharing.md); every other chat stays in the browser. Schema changes are numbered migrations below,
  * tracked with SQLite's `user_version`; add a new one, never edit an old one.
  */
 
@@ -86,6 +86,59 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX audit_target ON audit(target_id);
   CREATE INDEX audit_at ON audit(at);
+  `,
+  // 2: shared and group chats (docs/sharing.md). Titles and messages are AES-256-GCM encrypted
+  // (lib/server/sharing/crypto.ts); ids, membership and times are plain so they can be queried.
+  `
+  CREATE TABLE shared_chats (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,                -- encrypted
+    link_hash TEXT UNIQUE,              -- SHA-256 of the read-only link token; NULL = no link
+    link_token TEXT,                    -- the token itself, encrypted, so the owner can copy it again
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'removed')),
+    removed_reason TEXT NOT NULL DEFAULT '',
+    next_seq INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX shared_chats_owner ON shared_chats(owner_id);
+  CREATE TABLE shared_members (
+    chat_id TEXT NOT NULL REFERENCES shared_chats(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('owner', 'member')),
+    added_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    added_at INTEGER NOT NULL,
+    PRIMARY KEY (chat_id, user_id)
+  );
+  CREATE INDEX shared_members_user ON shared_members(user_id);
+  CREATE TABLE shared_messages (
+    chat_id TEXT NOT NULL REFERENCES shared_chats(id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    author_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+    data TEXT NOT NULL,                 -- encrypted JSON of the message
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (chat_id, id)
+  );
+  CREATE INDEX shared_messages_seq ON shared_messages(chat_id, seq);
+  CREATE TABLE reports (
+    id TEXT PRIMARY KEY,
+    chat_id TEXT REFERENCES shared_chats(id) ON DELETE SET NULL,
+    message_id TEXT,
+    reporter_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+    reporter_ip TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL,
+    details TEXT NOT NULL DEFAULT '',
+    snapshot TEXT NOT NULL DEFAULT '',  -- encrypted copy of what was reported
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved', 'dismissed')),
+    resolution TEXT NOT NULL DEFAULT '',
+    resolved_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    created_at INTEGER NOT NULL,
+    resolved_at INTEGER
+  );
+  CREATE INDEX reports_status ON reports(status, created_at);
   `,
 ];
 

@@ -1,0 +1,116 @@
+import type { ChatMessage } from "@/types/chat";
+
+/** Shared and group chats (docs/sharing.md): the shapes the routes send and the browser reads. */
+
+export type SharedRole = "owner" | "member";
+
+/** Who wrote a shared message: the sender, or for a reply, the person whose message GTR answered. */
+export interface SharedAuthor {
+  /** Null once that account was deleted. */
+  id: string | null;
+  name: string;
+}
+
+/** A message as stored on the server: the chat message plus who wrote it and its place in the chat. */
+export type SharedMessage = ChatMessage & { author: SharedAuthor; seq: number; updatedAt: number };
+
+export interface SharedMember {
+  id: string;
+  name: string;
+  /** Shown to the owner only (they added people by email); empty for everyone else. */
+  email: string;
+  role: SharedRole;
+  addedAt: number;
+}
+
+/** One row of "Shared with you" / "Shared by you". */
+export interface SharedChatSummary {
+  id: string;
+  title: string;
+  role: SharedRole;
+  owner: { id: string; name: string };
+  members: number;
+  link: boolean;
+  updatedAt: number;
+}
+
+export interface SharedChatDetail extends Omit<SharedChatSummary, "members" | "link"> {
+  members: SharedMember[];
+  messages: SharedMessage[];
+  /** The read-only link token (owner only; null when there is no link or you are not the owner). */
+  link: string | null;
+  /** Anyone with the link can read the chat (everyone sees whether it is on). */
+  linkOn: boolean;
+}
+
+/** What a read-only link shows: no ids, no emails. */
+export interface SharedLinkView {
+  title: string;
+  messages: (Pick<ChatMessage, "id" | "role" | "content" | "attachments" | "search" | "codeRun" | "createdAt"> & { author: string })[];
+  updatedAt: number;
+}
+
+/** Live updates on /api/shared/[id]/events. */
+export type SharedEvent =
+  | { type: "messages"; messages: SharedMessage[] }
+  | { type: "deleted"; id: string }
+  | { type: "chat"; title: string }
+  | { type: "members"; members: number }
+  | { type: "removed"; reason: string };
+
+export const REPORT_REASONS = {
+  illegal: "Illegal content",
+  harassment: "Harassment or threats",
+  privacy: "Someone's private information",
+  spam: "Spam or scam",
+  other: "Something else",
+} as const;
+export type ReportReason = keyof typeof REPORT_REASONS;
+
+export type ReportStatus = "open" | "resolved" | "dismissed";
+
+/** A report as admins see it (Admin -> Reports). */
+export interface Report {
+  id: string;
+  chatId: string | null;
+  chatTitle: string;
+  chatStatus: "active" | "removed" | "gone";
+  owner: { id: string; email: string } | null;
+  messageId: string | null;
+  /** What was reported, as it was when reported (kept after the chat is removed). */
+  snapshot: { author: string; role: string; content: string }[];
+  reporter: { id: string; email: string } | null;
+  reason: ReportReason;
+  details: string;
+  status: ReportStatus;
+  resolution: string;
+  createdAt: number;
+  resolvedAt: number | null;
+}
+
+export type ReportAction = "dismiss" | "remove_message" | "remove_chat";
+
+/** The fields a shared message carries; anything else (branches, for one) stays in the browser. */
+export const SHARED_MESSAGE_FIELDS = [
+  "id",
+  "role",
+  "content",
+  "attachments",
+  "finish",
+  "stats",
+  "search",
+  "reasoning",
+  "codeRun",
+  "toolCalls",
+  "createdAt",
+] as const;
+
+/** Limits (docs/sharing.md#limits). */
+export const SHARE_LIMITS = {
+  members: 20,
+  chatsPerOwner: 200,
+  messagesPerChat: 5000,
+  /** One message as JSON, attachments included (images are data URLs). */
+  messageBytes: 4 * 1024 * 1024,
+  messagesPerRequest: 100,
+};

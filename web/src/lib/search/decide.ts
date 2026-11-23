@@ -1,3 +1,5 @@
+import { NOW_PREFIX, PLACE_PREFIX } from "@/lib/context";
+
 /**
  * Automatic search: decides per message whether GTR should search the web.
  * Clear cases are settled by rules (fast, no model call); the rest by the model.
@@ -18,10 +20,16 @@ const NO_WEB =
 const OWN = /\b(canvas|(my|this|the attached) (document|doc|draft|essay|text|code|script|file|notes))\b/i;
 const TASK = /^(write|rewrite|translate|summari[sz]e|fix|debug|refactor|explain this|implement|code|convert|format|proofread|calculate|solve)\b/i;
 
+/** "What's the date today?", "what time is it here", "where am I": answered from the user's own date and place. */
+const ABOUT_NOW =
+  /^(?!.*\b(in|at) (?!my\b)[a-z]).*\b(what('s| is)? (the |today's )?(date|day|time|year|month)|what day (is it|of the week)|which day|today's date|time is it|where am i|my (location|time ?zone|local time))\b/i;
+
 export function autoDecision(message: string, today: string): Decision {
   const text = message.trim();
   if (text.includes("<attachment name=")) return NEEDS_WEB.test(text.split("</attachment>").at(-1) ?? "") ? "search" : "skip";
   if (text.length < 4 || (NO_WEB.test(text) && text.length < 60)) return "skip";
+  // The date, time and place are in the system prompt (lib/context.ts); pages would only confuse them.
+  if (ABOUT_NOW.test(text) && text.length < 120) return "skip";
   const year = Number(today.slice(0, 4));
   const years = (text.match(/\b(19|20)\d{2}\b/g) ?? []).map(Number);
   if (NEEDS_WEB.test(text) || years.some((y) => y >= year - 1)) return "search";
@@ -52,7 +60,23 @@ export const DIRECT_QUERY_CHARS = 160;
 /**
  * Whether the question can be searched as typed. A short first message already is a good
  * query; rewriting it costs a model call (about 3 s on a laptop) before the search starts.
- * Earlier turns ("he", "that one") or a long message still get queries written by the model.
+ * Earlier turns ("he", "that one") or a long message still get queries written by the model,
+ * and so does a question about "here" or "now" (weather, near me, tonight), so the query
+ * writer can add the user's place and date. The date and location lines alone (lib/context.ts)
+ * don't count as earlier turns.
  */
 export const searchAsTyped = (question: string, context: string) =>
-  !context.trim() && question.trim().length <= DIRECT_QUERY_CHARS && !question.includes("<attachment name=");
+  !withoutLocality(context).trim() &&
+  !LOCAL_WORDS.test(question) &&
+  question.trim().length <= DIRECT_QUERY_CHARS &&
+  !question.includes("<attachment name=");
+
+/** Questions whose answer depends on where or when the user is. */
+const LOCAL_WORDS =
+  /\b(weather|forecast|near( me|by)?|nearest|local|around here|here|tonight|today|tomorrow|this (week|weekend|evening)|open now|time is it|my (city|area|town|country))\b/i;
+
+const withoutLocality = (context: string) =>
+  context
+    .split("\n")
+    .filter((l) => !l.startsWith(NOW_PREFIX) && !l.startsWith(PLACE_PREFIX))
+    .join("\n");

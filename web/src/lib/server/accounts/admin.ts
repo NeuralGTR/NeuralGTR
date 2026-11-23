@@ -58,6 +58,10 @@ export function adminStats(): AdminStats {
       month: count("SELECT COUNT(*) AS n FROM users WHERE last_seen_at >= ?", now - 30 * DAY_MS),
     },
     sessions: count("SELECT COUNT(*) AS n FROM sessions WHERE kind = 'session' AND expires_at > ?", now),
+    shared: {
+      chats: count("SELECT COUNT(*) AS n FROM shared_chats WHERE status = 'active'"),
+      openReports: count("SELECT COUNT(*) AS n FROM reports WHERE status = 'open'"),
+    },
     requests: { today: sum(today).r, week: sum(since7).r, month: month.r },
     tokens: { month: month.t },
     daily: [...daily.values()],

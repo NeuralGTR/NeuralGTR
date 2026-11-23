@@ -89,6 +89,11 @@ export interface ChatMessage {
   createdAt?: number;
   /** First message of an edited or regenerated tail: every version of the tail from here (lib/branches.ts). */
   branches?: Branches;
+  /** Shared chats only (docs/sharing.md): who wrote it (unset while it is still only in this browser). */
+  author?: { id: string | null; name: string };
+  /** Shared chats only: its place in the chat on the server, and when it last changed there. */
+  seq?: number;
+  updatedAt?: number;
 }
 
 /** The versions of a conversation tail; `tails[index]` is the one shown (kept current on switch). */
@@ -126,6 +131,26 @@ export interface Conversation {
    * memory, and gone once you leave it.
    */
   private?: boolean;
+  /** A shared or group chat (docs/sharing.md): its id on the server and your role in it. */
+  shared?: SharedInfo;
+  /** Long chats: a summary of the turns that no longer fit the model's context (lib/context.ts). */
+  summary?: ChatSummary;
+}
+
+/** A running summary of a chat's older turns, up to and including message `upTo`. */
+export interface ChatSummary {
+  text: string;
+  upTo: string;
+}
+
+/** What this browser knows about a shared chat (the server has the rest). */
+export interface SharedInfo {
+  id: string;
+  role: "owner" | "member";
+  /** People in the chat, the owner included. */
+  members: number;
+  ownerName: string;
+  linkOn: boolean;
 }
 
 /** A workspace: instructions and files every chat in it starts with. */
@@ -160,6 +185,8 @@ export interface ChatSettings {
   research: boolean;
   /** Voice mode speaks with the natural Kokoro voice (in-browser); off uses the system voice. */
   naturalVoice: boolean;
+  /** Where the user is, as they typed it or Detect found it ("" = unset; GTR then goes by the time zone). */
+  location: string;
 }
 
 export type FinishReason = "stop" | "length" | null;

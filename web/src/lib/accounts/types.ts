@@ -96,6 +96,8 @@ export interface AdminStats {
   users: { total: number; admins: number; suspended: number; twoFactor: number; new7d: number };
   active: { day: number; week: number; month: number };
   sessions: number;
+  /** Shared chats on the server and reports waiting for an admin (docs/sharing.md). */
+  shared: { chats: number; openReports: number };
   requests: { today: number; week: number; month: number };
   tokens: { month: number };
   /** Last 30 days (UTC), oldest first. */

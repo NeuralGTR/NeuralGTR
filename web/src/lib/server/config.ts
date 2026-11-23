@@ -16,6 +16,12 @@ export const MODEL_SERVERS = parseServers(
   process.env.NEURALGTR_API_URLS ?? process.env.NEURALGTR_API_URL ?? "http://127.0.0.1:8000,http://127.0.0.1:8090,http://127.0.0.1:8092",
 );
 
+/** `NEURALGTR_RESEARCH_MODELS`: more model ids to mark as research models (gtr-*-nano and smoke always are). */
+export const RESEARCH_MODELS = (process.env.NEURALGTR_RESEARCH_MODELS ?? "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+
 /** Server URLs (without declared models), for messages. */
 export const MODEL_API_URLS = MODEL_SERVERS.map((s) => s.url);
 
@@ -48,3 +54,10 @@ export const WHISPER_URL = (process.env.NEURALGTR_WHISPER_URL ?? "http://127.0.0
 
 /** Embedding server for document search (`scripts/serve/embed.sh`); keyword search is the fallback. */
 export const EMBED_URL = (process.env.NEURALGTR_EMBED_URL ?? "http://127.0.0.1:8091").replace(/\/$/, "");
+
+/**
+ * Reverse geocoder for Settings -> Location -> Detect (`/api/geo`): a Nominatim server,
+ * OpenStreetMap's public one by default (usage policy: at most 1 request per second, an
+ * identifying User-Agent, attribution; docs/decisions.md). Set to "off" to disable Detect.
+ */
+export const GEOCODER_URL = (process.env.NEURALGTR_GEOCODER_URL ?? "https://nominatim.openstreetmap.org").replace(/\/$/, "");

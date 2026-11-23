@@ -21,7 +21,7 @@ wandb/
 .DS_Store
 .idea/
 .vscode/
-reports/
+/reports/
 
 # Hosting secrets and model files (deploy/oracle/setup.sh)
 deploy/oracle/.env

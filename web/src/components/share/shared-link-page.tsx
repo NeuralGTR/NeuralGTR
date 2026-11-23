@@ -1,0 +1,135 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+
+import { Markdown } from "@/components/chat/markdown";
+import { DownloadIcon, FlagIcon, LogoLockup } from "@/components/ui/icons";
+import { downloadFile, fileSlug } from "@/lib/chat-export";
+import { linkCitations } from "@/lib/search/citations";
+import type { SharedLinkView } from "@/lib/sharing/types";
+
+import { ReportDialog } from "./report-dialog";
+
+type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ok"; chat: SharedLinkView };
+
+/** A shared chat as Markdown, names included. */
+export function linkViewToMarkdown(chat: SharedLinkView): string {
+  const parts = [`# ${chat.title}`, ""];
+  for (const m of chat.messages) {
+    if (m.codeRun) continue;
+    parts.push(`## ${m.role === "user" ? m.author : "GTR"}`, "");
+    if (m.attachments?.length) parts.push(...m.attachments.map((a) => `- Attachment: ${a.name}`), "");
+    parts.push(m.content, "");
+  }
+  return parts.join("\n").trimEnd() + "\n";
+}
+
+/** /share/[token]: anyone with the link reads the chat; no account, no writing. */
+export function SharedLinkPage() {
+  const { token } = useParams<{ token: string }>();
+  const [state, setState] = useState<State>({ kind: "loading" });
+  const [report, setReport] = useState<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    let alive = true;
+    fetch(`/api/share/${encodeURIComponent(token)}`, { cache: "no-store" })
+      .then(async (r) => {
+        const data = await r.json().catch(() => ({}));
+        if (!alive) return;
+        if (r.ok) setState({ kind: "ok", chat: data as SharedLinkView });
+        else setState({ kind: "error", message: r.status === 404 || r.status === 410 ? "This link doesn't work any more." : data.error || "Couldn't load the chat." });
+      })
+      .catch(() => alive && setState({ kind: "error", message: "Couldn't reach the server." }));
+    return () => {
+      alive = false;
+    };
+  }, [token]);
+
+  const chat = state.kind === "ok" ? state.chat : null;
+  return (
+    <div className="min-h-dvh bg-background text-foreground">
+      <header className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
+        <Link href="/" aria-label="NeuralGTR">
+          <LogoLockup />
+        </Link>
+        {chat && (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => downloadFile(`${fileSlug(chat.title)}.md`, linkViewToMarkdown(chat), "text/markdown")}
+              className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-foreground"
+            >
+              <DownloadIcon size={15} /> <span className="hidden sm:inline">Markdown</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadFile(`${fileSlug(chat.title)}.json`, JSON.stringify(chat, null, 2), "application/json")}
+              className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-foreground"
+            >
+              <DownloadIcon size={15} /> <span className="hidden sm:inline">JSON</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setReport(null)}
+              className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-foreground"
+            >
+              <FlagIcon size={15} /> <span className="hidden sm:inline">Report</span>
+            </button>
+          </div>
+        )}
+      </header>
+      <main className="mx-auto max-w-3xl px-4 pb-16 sm:px-6">
+        {state.kind === "loading" && <p className="py-10 text-sm text-muted">Loading…</p>}
+        {state.kind === "error" && (
+          <div className="py-10">
+            <p className="text-sm">{state.message}</p>
+            <Link href="/" className="mt-4 inline-block rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground">
+              Chat with GTR
+            </Link>
+          </div>
+        )}
+        {chat && (
+          <>
+            <h1 className="mt-4 mb-1 text-2xl font-semibold tracking-tight">{chat.title}</h1>
+            <p className="mb-8 text-sm text-muted">A shared chat, read only. Updated {new Date(chat.updatedAt).toLocaleString()}.</p>
+            <div className="flex flex-col gap-7">
+              {chat.messages
+                .filter((m) => !m.codeRun)
+                .map((m) =>
+                  m.role === "user" ? (
+                    <div key={m.id} className="group flex flex-col items-end gap-1">
+                      <span className="label px-1 text-xs text-muted">{m.author}</span>
+                      {m.content && (
+                        <div className="max-w-[85%] rounded-3xl bg-accent-soft px-5 py-2.5 text-[16px] leading-7 break-words whitespace-pre-wrap">
+                          {m.content}
+                        </div>
+                      )}
+                      {!!m.attachments?.length && <span className="text-xs text-muted">{m.attachments.map((a) => a.name).join(", ")}</span>}
+                    </div>
+                  ) : (
+                    <div key={m.id} className="group flex flex-col gap-1">
+                      <span className="label text-xs text-muted">GTR</span>
+                      <Markdown text={linkCitations(m.content, m.search?.sources ?? [])} />
+                      <button
+                        type="button"
+                        onClick={() => setReport(m.id)}
+                        className="self-start rounded-full px-2 py-1 text-xs text-muted opacity-0 group-hover:opacity-100 hover:bg-hover max-md:opacity-100"
+                      >
+                        Report
+                      </button>
+                    </div>
+                  ),
+                )}
+            </div>
+            <p className="mt-12 border-t border-border pt-6 text-center text-sm text-muted">
+              GTR can make mistakes. <Link href="/" className="underline underline-offset-4">Chat with GTR on NeuralGTR</Link>
+            </p>
+          </>
+        )}
+      </main>
+      <ReportDialog open={report !== undefined} onClose={() => setReport(undefined)} target={{ token, messageId: report ?? undefined }} />
+    </div>
+  );
+}

@@ -1,8 +1,8 @@
 import "server-only";
 
-import { routeTable, shouldFallback } from "@/lib/model-servers";
+import { isResearchModel, routeTable, shouldFallback, smallestContext } from "@/lib/model-servers";
 
-import { MODEL_API_KEY, MODEL_API_URL, MODEL_SERVERS } from "./config";
+import { MODEL_API_KEY, MODEL_API_URL, MODEL_SERVERS, RESEARCH_MODELS } from "./config";
 
 interface UpstreamModel {
   id: string;
@@ -15,6 +15,8 @@ export interface ServedModel {
   id: string;
   context_length?: number;
   vision: boolean;
+  /** A research model (tiny, for experiments): the picker keeps it apart and never chooses it. */
+  research: boolean;
 }
 
 /** Servers of each model id in order of preference, and its context (refreshed by every `listModels`). */
@@ -26,13 +28,14 @@ const authHeaders = (): Record<string, string> => (MODEL_API_KEY ? { Authorizati
 /**
  * The models of every reachable model server, normalized: `neuralgtr serve` reports
  * `context_length`, llama.cpp reports `meta.n_ctx` and `architecture.input_modalities`.
- * Servers with declared models (`url#id`) are not asked. An id served by several servers
- * is listed once; its context and vision come from the servers that report them.
+ * Servers with declared models (`url#id`, `url#id@context`) are not asked. An id served by
+ * several servers is listed once with the smallest context among them (any of them may take
+ * a request) and vision if one of them reads images.
  */
 export async function listModels(): Promise<{ models: ServedModel[]; down: string[] }> {
   const results = await Promise.all(
-    MODEL_SERVERS.map(async ({ url, models }) => {
-      if (models) return { url, data: models.map((id): UpstreamModel => ({ id })) };
+    MODEL_SERVERS.map(async ({ url, models, contexts }) => {
+      if (models) return { url, data: models.map((id): UpstreamModel => ({ id, context_length: contexts?.[id] })) };
       try {
         const res = await fetch(`${url}/v1/models`, {
           cache: "no-store",
@@ -50,9 +53,10 @@ export async function listModels(): Promise<{ models: ServedModel[]; down: strin
   contexts.clear();
   for (const { data } of results) {
     for (const m of data ?? []) {
-      const seen = byId.get(m.id) ?? { id: m.id, vision: false };
-      const context_length = m.context_length ?? m.meta?.n_ctx ?? m.meta?.n_ctx_train;
-      if (context_length && !seen.context_length) {
+      const seen = byId.get(m.id) ?? { id: m.id, vision: false, research: isResearchModel(m.id, RESEARCH_MODELS) };
+      // n_ctx is what the server was started with; n_ctx_train only when it reports nothing else.
+      const context_length = smallestContext([seen.context_length, m.context_length ?? m.meta?.n_ctx ?? m.meta?.n_ctx_train]);
+      if (context_length) {
         seen.context_length = context_length;
         contexts.set(m.id, context_length);
       }

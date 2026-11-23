@@ -66,8 +66,11 @@ sign up every", 0 turns it off), a small card above the message box offers sign-
   - The last active admin can't be demoted, suspended or deleted.
 - **Invites:** codes (`GTR-XXXX-XXXX`) with a note, a use count and an expiry, and a copyable
   link `/login?mode=signup&invite=CODE`. Each invite can be revoked.
+- **Reports:** reports of shared chats and messages ([sharing.md](sharing.md#moderation)), filtered
+  by status. Each shows what was reported (a snapshot), the reason, the reporter and the owner, and
+  offers Dismiss, Remove message or Remove chat with a note.
 - **Audit log:** sign-ins, failed sign-ins, password and email changes, two-step changes, and
-  every admin action, with who did it and from which IP. Filter by event type.
+  every admin action, sharing (share, add or remove people, links, leave) and report decisions, with who did it and from which IP. Filter by event type.
 - **Settings:**
   - **Sign-up:** open, invite only, or closed. When closed, admins add accounts.
   - The guest prompt interval.
@@ -165,6 +168,7 @@ All JSON. Errors are `{"error": "..."}` with a 4xx status.
 | `/api/admin/invites` | GET, POST | list; create (`note, uses, days`); `/[code]` DELETE revokes |
 | `/api/admin/settings` | GET, PATCH | site settings |
 | `/api/admin/audit` | GET | `action, user, page` |
+| `/api/admin/reports` | GET | reports (`status`); `/[id]` POST resolves one ([sharing.md](sharing.md#api-routes)) |
 
 The model routes (`/api/chat`, `/models`, `/title`, `/memory`, `/embed`, `/transcribe`) check the
 gate first: 401 `{"signIn": true}` in `required` mode without a session, and 429 over the limit.
@@ -175,5 +179,5 @@ gate first: 401 `{"signIn": true}` in `required` mode without a session, and 429
   replicas would need a shared store (Redis, Postgres).
 - No email: there is no verification email and no self-service "forgot password". Admins make
   reset links.
-- Chats don't sync between devices. That would need encrypted server-side storage and is a
-  separate decision.
+- Chats don't sync between devices. Only shared chats ([sharing.md](sharing.md)) are on the
+  server, encrypted; everything else stays in the browser.

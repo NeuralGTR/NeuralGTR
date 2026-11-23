@@ -146,10 +146,11 @@ neuralgtr/            Python package (the importable code)
   cli.py              `neuralgtr <command>` entry point
 web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/web.md#interface);
-                      login/, account/, admin/ pages and api/auth|account|admin (docs/accounts.md)
+                      login/, account/, admin/ pages and api/auth|account|admin (docs/accounts.md);
+                      share/[token] (read-only link page) and api/shared|share|reports (docs/sharing.md); api/summary, api/geo
   src/proxy.ts        redirects /account, /admin (and / when accounts are required) to /login
   public/brand/       NeuralGTR lockups (light/dark)
-  src/components/     React components by feature (chat/, account/, admin/), shared pieces in ui/
+  src/components/     React components by feature (chat/, account/, admin/, share/), shared pieces in ui/
   src/hooks/          use-*.ts React hooks
   src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md);
                       code-tool.ts + python-runner.ts (in-browser Python), memory.ts, wav.ts,
@@ -158,7 +159,11 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       (voice mode); lib/server/models.ts routes each model id to its servers with fallback
                       (NEURALGTR_API_URLS, rules in lib/model-servers.ts); lib/content-policy.ts (hosted-channel setting);
                       lib/server/accounts/ (node:sqlite accounts, sessions, TOTP, usage, admin; NEURALGTR_ACCOUNTS,
-                      NEURALGTR_ADMIN_EMAILS, NEURALGTR_DB), lib/accounts/ (shared types, validation), usage-meter.ts
+                      NEURALGTR_ADMIN_EMAILS, NEURALGTR_DB), lib/accounts/ (shared types, validation), usage-meter.ts;
+                      lib/server/sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY), lib/sharing/
+                      (types, client; docs/sharing.md); context.ts (date/time/location block, history fitting, summaries;
+                      docs/web.md#context), geo.ts (NEURALGTR_GEOCODER_URL), model-choice.ts (research models never
+                      auto-picked; NEURALGTR_RESEARCH_MODELS, docs/web.md#research-models)
   src/types/          shared types
 searxng/              self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
 deploy/               free hosting (docs/hosting.md): oracle/ (Docker Compose for web + CPU model + embed + SearXNG + Caddy, setup.sh,

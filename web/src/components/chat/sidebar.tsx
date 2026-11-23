@@ -15,8 +15,10 @@ import {
   PlusIcon,
   SearchIcon,
   SettingsIcon,
+  ShareIcon,
   SidebarIcon,
   TrashIcon,
+  UsersIcon,
 } from "@/components/ui/icons";
 import type { Conversation, Project } from "@/types/chat";
 
@@ -37,6 +39,8 @@ interface SidebarProps {
   /** Moves a chat into a project, or out of any project (`projectId` undefined). */
   onMove: (id: string, projectId?: string) => void;
   onExport: (id: string) => void;
+  /** Opens the share dialog for a chat (docs/sharing.md). */
+  onShare: (id: string) => void;
   onOpenSettings: () => void;
   onClose: () => void;
   /** The account row (sign in / the signed-in person), above Settings. */
@@ -111,6 +115,7 @@ export function Sidebar(props: SidebarProps) {
         onMove={(projectId) => props.onMove(c.id, projectId)}
         onNewProject={() => props.onEditProject("new")}
         onExport={() => props.onExport(c.id)}
+        onShare={() => props.onShare(c.id)}
         onDelete={() => props.onDelete(c.id)}
       />
     );
@@ -254,12 +259,15 @@ interface ChatRowProps {
   onMove: (projectId?: string) => void;
   onNewProject: () => void;
   onExport: () => void;
+  onShare: () => void;
   onDelete: () => void;
 }
 
 function ChatRow(props: ChatRowProps) {
-  const { chat, projects, active, menuOpen, onSelect, onMenu, onRename, onTogglePin, onMove, onNewProject, onExport, onDelete } =
+  const { chat, projects, active, menuOpen, onSelect, onMenu, onRename, onTogglePin, onMove, onNewProject, onExport, onShare, onDelete } =
     props;
+  // Members can't rename a shared chat (the owner names it for everyone).
+  const canRename = chat.shared?.role !== "member";
   const ref = useRef<HTMLLIElement>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // The menu's second page: the projects this chat can move to.
@@ -298,11 +306,16 @@ function ChatRow(props: ChatRowProps) {
       <button
         type="button"
         onClick={onSelect}
-        onDoubleClick={onRename}
+        onDoubleClick={canRename ? onRename : undefined}
         aria-current={active ? "page" : undefined}
         className={`flex w-full items-baseline gap-2.5 rounded-lg py-2 pr-9 pl-3 text-left text-sm transition-colors ${active ? activeRow : idleRow}`}
       >
         <span className="min-w-0 flex-1 truncate">{chat.title}</span>
+        {chat.shared && (
+          <span className="shrink-0 self-center text-muted" title={`Shared · ${chat.shared.members} people`} aria-label="Shared chat">
+            <UsersIcon size={14} />
+          </span>
+        )}
       </button>
       <button
         type="button"
@@ -360,10 +373,18 @@ function ChatRow(props: ChatRowProps) {
                 <PinIcon size={15} />
                 {chat.pinned ? "Unpin" : "Pin"}
               </button>
-              <button type="button" role="menuitem" onClick={run(onRename)} className={item}>
-                <EditIcon size={15} />
-                Rename
-              </button>
+              {canRename && (
+                <button type="button" role="menuitem" onClick={run(onRename)} className={item}>
+                  <EditIcon size={15} />
+                  Rename
+                </button>
+              )}
+              {!chat.private && (
+                <button type="button" role="menuitem" onClick={run(onShare)} className={item}>
+                  <ShareIcon size={15} />
+                  {chat.shared ? "Sharing…" : "Share…"}
+                </button>
+              )}
               <button type="button" role="menuitem" aria-haspopup="menu" onClick={() => setPicking(true)} className={item}>
                 <FolderIcon size={15} />
                 Move to project
@@ -382,7 +403,7 @@ function ChatRow(props: ChatRowProps) {
                   className={`${item} bg-danger font-medium text-background hover:bg-danger hover:opacity-90`}
                 >
                   <TrashIcon size={15} />
-                  Click to confirm
+                  {chat.shared?.role === "owner" ? "Delete for everyone" : chat.shared ? "Leave and delete" : "Click to confirm"}
                 </button>
               ) : (
                 <button type="button" role="menuitem" onClick={() => setConfirmDelete(true)} className={`${item} text-danger`}>

@@ -3,7 +3,19 @@
 import { useState, type KeyboardEvent } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
-import { BulbIcon, CanvasIcon, ChevronDownIcon, EditIcon, ForwardIcon, RefreshIcon, SpeakerIcon, StopIcon, TerminalIcon } from "@/components/ui/icons";
+import {
+  BulbIcon,
+  CanvasIcon,
+  ChevronDownIcon,
+  EditIcon,
+  FlagIcon,
+  ForwardIcon,
+  RefreshIcon,
+  SpeakerIcon,
+  StopIcon,
+  TerminalIcon,
+  TrashIcon,
+} from "@/components/ui/icons";
 import { canvasTitle, openCanvas } from "@/lib/canvas";
 import { linkCitations } from "@/lib/search/citations";
 import type { ChatMessage } from "@/types/chat";
@@ -25,6 +37,19 @@ interface MessageBubbleProps {
   onBranch: (to: number) => void;
   /** Read-aloud; omitted when the browser has no speech synthesis. */
   speech?: { speaking: boolean; toggle: () => void };
+  /** Shared chats (docs/sharing.md): names on other people's messages, Report and Remove instead of Edit and Regenerate. */
+  shared?: SharedBubble;
+}
+
+export interface SharedBubble {
+  /** This message was written by you (or answers your message). */
+  mine: boolean;
+  /** Its author's name, shown when it is someone else's. */
+  author?: string;
+  /** You can remove it for everyone (your own, or any as the owner). */
+  canRemove: boolean;
+  onReport: () => void;
+  onRemove: () => void;
 }
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -67,6 +92,39 @@ function CodeRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
   );
 }
 
+/** Report (other people's messages) and Remove (yours, or any as the owner) in a shared chat. */
+function SharedActions({ shared }: { shared?: SharedBubble }) {
+  if (!shared) return null;
+  return (
+    <>
+      {!shared.mine && (
+        <button type="button" onClick={shared.onReport} aria-label="Report message" title="Report" className={actionBtn}>
+          <FlagIcon size={15} />
+        </button>
+      )}
+      {shared.canRemove && (
+        <button
+          type="button"
+          onClick={() => {
+            if (window.confirm("Remove this message for everyone in the chat?")) shared.onRemove();
+          }}
+          aria-label="Remove message for everyone"
+          title="Remove for everyone"
+          className={actionBtn}
+        >
+          <TrashIcon size={15} />
+        </button>
+      )}
+    </>
+  );
+}
+
+/** The name above someone else's message in a shared chat. */
+function AuthorLabel({ shared, align }: { shared?: SharedBubble; align: "start" | "end" }) {
+  if (!shared || shared.mine || !shared.author) return null;
+  return <span className={`label px-1 text-xs text-muted ${align === "end" ? "self-end" : ""}`}>{shared.author}</span>;
+}
+
 /** ‹ 2/3 ›: flips between the versions of an edited or regenerated message. */
 function BranchSwitch({ message, busy, onBranch }: Pick<MessageBubbleProps, "message" | "busy" | "onBranch">) {
   const b = message.branches;
@@ -104,7 +162,7 @@ function Reasoning({ text, active }: { text: string; active: boolean }) {
   );
 }
 
-function UserMessage({ message, busy, onEdit, onBranch }: MessageBubbleProps) {
+function UserMessage({ message, busy, onEdit, onBranch, shared }: MessageBubbleProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
 
@@ -159,6 +217,7 @@ function UserMessage({ message, busy, onEdit, onBranch }: MessageBubbleProps) {
 
   return (
     <div className="group flex flex-col items-end gap-1">
+      <AuthorLabel shared={shared} align="end" />
       {!!message.attachments?.length && (
         <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
           {message.attachments.map((a) => (
@@ -183,30 +242,35 @@ function UserMessage({ message, busy, onEdit, onBranch }: MessageBubbleProps) {
       >
         <BranchSwitch message={message} busy={busy} onBranch={onBranch} />
         {message.content && <CopyButton text={message.content} className={actionBtn} />}
-        <button
-          type="button"
-          onClick={() => {
-            setDraft(message.content);
-            setEditing(true);
-          }}
-          disabled={busy}
-          aria-label="Edit message"
-          title="Edit"
-          className={actionBtn}
-        >
-          <EditIcon size={15} />
-        </button>
+        {shared ? (
+          <SharedActions shared={shared} />
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setDraft(message.content);
+              setEditing(true);
+            }}
+            disabled={busy}
+            aria-label="Edit message"
+            title="Edit"
+            className={actionBtn}
+          >
+            <EditIcon size={15} />
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
-function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, onContinue, onBranch, speech }: MessageBubbleProps) {
+function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, onContinue, onBranch, speech, shared }: MessageBubbleProps) {
   const waiting = isStreaming && !message.content && !message.reasoning;
   const stats = message.stats;
   const perSecond = stats && stats.ms > 0 ? (stats.tokens / stats.ms) * 1000 : 0;
   return (
     <div className="group flex flex-col gap-1">
+      {shared && !shared.mine && <AuthorLabel shared={{ ...shared, author: `GTR · answering ${shared.author ?? "someone"}` }} align="start" />}
       {message.search && <SearchSources search={message.search} />}
       {message.reasoning && <Reasoning text={message.reasoning} active={isStreaming && !message.content} />}
       {waiting ? (
@@ -221,7 +285,7 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
       ) : isStreaming || message.toolCalls?.length ? null : (
         <p className="text-muted italic">{message.search?.status === "stopped" ? "(stopped)" : "(empty reply)"}</p>
       )}
-      {!isStreaming && isLast && message.finish === "length" && message.content && (
+      {!isStreaming && isLast && message.finish === "length" && message.content && (!shared || shared.mine) && (
         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
           <span>Stopped at the max reply length.</span>
           <button
@@ -267,7 +331,8 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
               {speech.speaking ? <StopIcon size={14} /> : <SpeakerIcon size={15} />}
             </button>
           )}
-          {isLast && (
+          <SharedActions shared={shared} />
+          {isLast && !shared && (
             <button type="button" onClick={onRegenerate} disabled={busy} aria-label="Regenerate reply" title="Regenerate" className={actionBtn}>
               <RefreshIcon size={15} />
             </button>

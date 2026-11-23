@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   BulbIcon,
@@ -9,10 +9,14 @@ import {
   FolderIcon,
   IncognitoIcon,
   ShuffleIcon,
+  ShareIcon,
   SidebarIcon,
   SparkleIcon,
   TerminalIcon,
+  UsersIcon,
 } from "@/components/ui/icons";
+import { ReportDialog } from "@/components/share/report-dialog";
+import { ShareDialog } from "@/components/share/share-dialog";
 import { AccountMenu, SignupNudge } from "@/components/account/account-menu";
 import { NUDGE_KEY, nudgeAfterSend } from "@/lib/accounts/client";
 import { canvasTitle, takeCanvasRequest, useCanvasRequest, withVersion } from "@/lib/canvas";
@@ -70,8 +74,13 @@ const iconBtn =
   "flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground";
 
 function ChatView() {
-  const chat = useChat();
   const account = useAccount();
+  const user = account.info?.user ?? null;
+  const me = useMemo(() => (user ? { id: user.id, name: user.name || user.email.split("@")[0] } : null), [user]);
+  const chat = useChat(me);
+  // Sharing (docs/sharing.md): which chat the share dialog is for, and what is being reported.
+  const [shareFor, setShareFor] = useState<string | null>(null);
+  const [reportFor, setReportFor] = useState<{ chatId?: string; messageId?: string } | null>(null);
   // Guests are offered (never required) an account every few messages (docs/accounts.md#guests).
   const [nudge, setNudge] = useState(false);
   const promptEvery = account.info && !account.info.user ? account.info.signupPromptEvery : 0;
@@ -206,6 +215,18 @@ function ChatView() {
         toggle: () => chat.setSettings((s) => ({ ...s, research: !s.research })),
       }}
       think={{ on: chat.settings.think, toggle: () => chat.setSettings((s) => ({ ...s, think: !s.think })) }}
+      busy={chat.busy}
+      queue={chat.queue}
+      onSendNow={chat.sendNow}
+      onUnqueue={chat.unqueue}
+      modelPicker={
+        <ModelPicker
+          models={chat.models}
+          value={chat.settings.model}
+          online={online}
+          onChange={(model) => chat.setSettings((s) => ({ ...s, model }))}
+        />
+      }
     />
   );
 
@@ -239,13 +260,23 @@ function ChatView() {
             setMobileOpen(false);
             setSearchOpen(true);
           }}
-          onDelete={chat.deleteChat}
+          onDelete={(id) => {
+            // A shared chat: the owner deletes it for everyone, a member leaves it.
+            const c = chat.conversations.find((x) => x.id === id);
+            if (c?.shared?.role === "owner") void chat.sync.stopSharing(id).then(() => chat.deleteChat(id));
+            else if (c?.shared) void chat.sync.leave(id);
+            else chat.deleteChat(id);
+          }}
           onRename={chat.renameChat}
           onTogglePin={chat.togglePin}
           onMove={chat.moveChat}
           onExport={(id) => {
             const c = chat.conversations.find((x) => x.id === id);
             if (c) downloadFile(`${fileSlug(c.title)}.md`, conversationToMarkdown(c), "text/markdown");
+          }}
+          onShare={(id) => {
+            setMobileOpen(false);
+            setShareFor(id);
           }}
           onOpenSettings={() => {
             setMobileOpen(false);
@@ -295,12 +326,6 @@ function ChatView() {
               </button>
             </>
           )}
-          <ModelPicker
-            models={chat.models}
-            value={chat.settings.model}
-            online={online}
-            onChange={(model) => chat.setSettings({ ...chat.settings, model })}
-          />
           {activeProject && (
             <button
               type="button"
@@ -312,13 +337,26 @@ function ChatView() {
               <span className="max-w-40 truncate">{activeProject.name}</span>
             </button>
           )}
+          {chat.active && !isPrivate && account.info && account.info.mode !== "off" && (
+            <button
+              type="button"
+              onClick={() => setShareFor(chat.active!.id)}
+              title={chat.active.shared ? "People in this chat, link, leave" : "Share this chat or chat together with others"}
+              className={`ml-auto flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors ${
+                chat.active.shared ? "bg-accent-soft text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
+              }`}
+            >
+              {chat.active.shared ? <UsersIcon size={16} /> : <ShareIcon size={16} />}
+              <span className="hidden sm:inline">{chat.active.shared ? `Shared · ${chat.active.shared.members}` : "Share"}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={toggleCanvas}
             aria-pressed={!!chat.canvas?.open && !preview}
             aria-label={chat.canvas ? (chat.canvas.open ? "Close canvas" : "Open canvas") : "New canvas"}
             title={chat.canvas ? `Canvas: ${chat.canvas.title || canvasTitle(chat.canvas.content, chat.canvas.language)}` : "New canvas: a document GTR edits with you"}
-            className={`ml-auto ${iconBtn} ${chat.canvas?.open && !preview ? "bg-accent-soft text-accent-ink" : ""}`}
+            className={`${chat.active && !isPrivate && account.info && account.info.mode !== "off" ? "" : "ml-auto"} ${iconBtn} ${chat.canvas?.open && !preview ? "bg-accent-soft text-accent-ink" : ""}`}
           >
             <CanvasIcon size={18} />
           </button>
@@ -349,6 +387,17 @@ function ChatView() {
             </p>
             <button type="button" onClick={chat.refreshModels} className="shrink-0 rounded-full border border-border px-4 py-2 text-sm hover:bg-hover">
               Retry
+            </button>
+          </div>
+        )}
+
+        {chat.sync.notice && (
+          <div className="mx-auto mt-1 mb-2 flex w-full max-w-3xl items-center gap-3 px-4 sm:px-6">
+            <p role="status" className="min-w-0 flex-1 rounded-xl border border-border px-4 py-2.5 text-sm leading-5">
+              {chat.sync.notice}
+            </p>
+            <button type="button" onClick={chat.sync.dismissNotice} className="shrink-0 rounded-full px-3 py-2 text-sm text-muted hover:bg-hover">
+              Dismiss
             </button>
           </div>
         )}
@@ -388,10 +437,25 @@ function ChatView() {
             onContinue={chat.continueReply}
             onEdit={chat.editMessage}
             onBranch={chat.switchBranch}
+            shared={
+              chat.active?.shared && me
+                ? {
+                    meId: me.id,
+                    owner: chat.active.shared.role === "owner",
+                    onReport: (messageId) => setReportFor({ chatId: chat.active!.shared!.id, messageId }),
+                    onRemove: (messageId) => void chat.sync.removeMessage(chat.active!.id, messageId),
+                  }
+                : undefined
+            }
           />
         )}
         <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4 sm:px-6">
           {nudge && promptEvery > 0 && <SignupNudge signupOpen={account.info?.signup !== "closed"} onDismiss={dismissNudge} />}
+          {chat.sync.typing && (
+            <p role="status" className="mb-2 px-2 text-xs text-muted">
+              GTR is answering {chat.sync.typing}…
+            </p>
+          )}
           {composer}
           {!isEmpty && (
             <p className="mt-2 text-center text-xs text-muted">
@@ -472,6 +536,23 @@ function ChatView() {
         onSelect={(id) => chat.setActiveId(id)}
       />
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <ShareDialog
+        open={shareFor !== null}
+        onClose={() => setShareFor(null)}
+        conversation={chat.conversations.find((c) => c.id === shareFor) ?? null}
+        meId={me?.id ?? null}
+        accountsOn={!!account.info && account.info.mode !== "off"}
+        onShare={chat.sync.share}
+        onStop={chat.sync.stopSharing}
+        onLeave={chat.sync.leave}
+        onSetLink={chat.sync.setLink}
+        onReport={() => {
+          const c = chat.conversations.find((x) => x.id === shareFor);
+          setShareFor(null);
+          if (c?.shared) setReportFor({ chatId: c.shared.id });
+        }}
+      />
+      <ReportDialog open={reportFor !== null} onClose={() => setReportFor(null)} target={reportFor ?? {}} />
     </div>
   );
 }

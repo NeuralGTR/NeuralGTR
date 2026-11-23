@@ -59,7 +59,8 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 - Conversations and settings (model, temperature, max tokens, optional system
   prompt) are saved in the browser's `localStorage`, for guests and signed-in people alike.
   The server stores only accounts, sessions and usage counts (optional accounts:
-  [accounts.md](accounts.md)), never chats.
+  [accounts.md](accounts.md)), plus the chats you choose to share, encrypted
+  ([sharing.md](sharing.md)).
 - **Attachments:** the paperclip, drag and drop, or paste adds text, code and
   PDF files (up to 20 MB, first 100K characters each). Files are converted to
   text in the browser (PDFs with `pdfjs-dist`; scanned PDFs have no text) and sent
@@ -149,6 +150,53 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   talk ("hi") is named on a later message, up to the third. Renaming a chat by
   hand stops automatic naming.
 - No system prompt is added by default (see AGENTS.md: no restrictive prompts).
+
+## Message queue
+
+You can keep typing while GTR answers. **Queue** (the clock button, shown while a reply is
+streaming) or Enter puts the message in a queue above the message box; when the reply ends, the
+next one is sent on its own. Each queued item has **Send now**, which stops the current reply and
+sends that message at once, and an × that puts the text back in the box. The queue lives in
+`useChat` (`hooks/use-chat.ts`) and is not saved; in a shared chat it also waits while GTR is
+answering someone else.
+
+## Model picker
+
+The model menu sits in the message box's toolbar and opens upward (on phones only the dot and
+arrow show). Everyday models are listed first, research models after them.
+
+## Research models
+
+Research models are listed in their own group: tiny models made to test training, not to chat with (`gtr-*-nano`, `smoke`, plus any ids
+in `NEURALGTR_RESEARCH_MODELS`, comma-separated; `isResearchModel` in `lib/model-servers.ts`).
+Choosing one asks first ("Use it anyway"). GTR never picks a research model on its own: when the
+saved model is gone, or a research model was saved from an earlier visit, it switches to the first
+everyday model (`chooseModel` in `lib/model-choice.ts`). If only research models are served, one
+is used.
+
+## Context
+
+What GTR knows besides the chat itself (`lib/context.ts`):
+
+- **Date, time and place:** every request's system prompt starts with today's date (weekday and
+  ISO date), the local time, time zone with UTC offset and the browser's language, taken from the
+  browser. The location is what you set in Settings → General → **Location**: type a place, or
+  **Detect** (the browser's location, rounded to about 1 km, turned into a city name by `/api/geo`
+  with OpenStreetMap's Nominatim; "© OpenStreetMap contributors"). Unset, GTR is told the region
+  the time zone suggests, marked approximate. `NEURALGTR_GEOCODER_URL` sets another
+  Nominatim-compatible service; `off` turns Detect off. `/api/geo` keeps to Nominatim's usage
+  policy: one request a second for the whole server, cached answers, a generic User-Agent.
+- **Search uses them:** questions about your own date, time or place ("what day is it") are not
+  searched, since the answer is already in the prompt. Local questions ("weather here", "near me")
+  get a search query written with your location (`localityFacts`, `lib/search/decide.ts`).
+- **Long chats:** the history sent is fitted to the model's context: context − reply tokens −
+  search reserve − system prompt − a margin (`fitHistory`). Older turns that no longer fit are
+  folded into a running summary (`/api/summary`, at most about 250 words, saved with the chat as
+  `summary`), which goes into the system prompt, so facts and instructions from the start of a
+  long chat are kept. Editing an earlier message rebuilds the summary.
+- **Context length:** the model's context comes from its server (`/v1/models`), or can be declared
+  in `NEURALGTR_API_URLS` as `url#id@32768`. When several servers serve one model, the smallest
+  context is used, so a reply that falls over to another server still fits.
 
 ## Interface
 

@@ -1,0 +1,25 @@
+import { gate } from "@/lib/server/accounts/http";
+import { askModel } from "@/lib/server/models";
+
+/**
+ * Folds older turns of a long chat into its running summary (lib/context.ts builds the prompt
+ * in the browser). `{summary: null}` when the model could not be reached: the browser then
+ * drops the oldest turns without one.
+ */
+export async function POST(request: Request) {
+  const who = gate(request);
+  if (who instanceof Response) return who;
+  const { model, prompt } = (await request.json().catch(() => ({}))) as { model?: unknown; prompt?: unknown };
+  if (typeof model !== "string" || typeof prompt !== "string" || !prompt.trim()) {
+    return Response.json({ error: "model and prompt are required" }, { status: 400 });
+  }
+  try {
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]);
+    const out = await askModel(model, prompt.slice(0, 60_000), signal, { maxTokens: 500, temperature: 0.2 });
+    // Reasoning models may wrap their thinking in <think>; the summary is what follows.
+    const text = out.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+    return Response.json({ summary: text || null });
+  } catch {
+    return Response.json({ summary: null });
+  }
+}

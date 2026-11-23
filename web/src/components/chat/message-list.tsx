@@ -8,6 +8,14 @@ import type { ChatMessage } from "@/types/chat";
 
 import { MessageBubble } from "./message-bubble";
 
+/** Shared chats: who you are and what you may do (docs/sharing.md). */
+export interface SharedListMode {
+  meId: string;
+  owner: boolean;
+  onReport: (messageId: string) => void;
+  onRemove: (messageId: string) => void;
+}
+
 interface MessageListProps {
   conversationId: string;
   messages: ChatMessage[];
@@ -16,6 +24,7 @@ interface MessageListProps {
   onContinue: () => void;
   onEdit: (id: string, text: string) => void;
   onBranch: (id: string, to: number) => void;
+  shared?: SharedListMode;
 }
 
 /** Within this many pixels of the bottom counts as "at the bottom" (keeps following the stream). */
@@ -29,6 +38,7 @@ export function MessageList({
   onContinue,
   onEdit,
   onBranch,
+  shared,
 }: MessageListProps) {
   const speech = useSpeech();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -86,6 +96,16 @@ export function MessageList({
               onContinue={onContinue}
               onEdit={(text) => onEdit(m.id, text)}
               onBranch={(to) => onBranch(m.id, to)}
+              shared={
+                shared && {
+                  // No author yet: written here and not on the server yet, so it is yours.
+                  mine: !m.author || m.author.id === shared.meId,
+                  author: m.author?.name,
+                  canRemove: shared.owner || !m.author || m.author.id === shared.meId,
+                  onReport: () => shared.onReport(m.id),
+                  onRemove: () => shared.onRemove(m.id),
+                }
+              }
               speech={
                 speech.supported
                   ? {

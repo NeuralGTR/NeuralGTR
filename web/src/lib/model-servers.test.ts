@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseServers, routeTable, shouldFallback } from "./model-servers";
+import { isResearchModel, parseServers, routeTable, shouldFallback, smallestContext } from "./model-servers";
 
 describe("parseServers", () => {
   it("reads plain URLs in order and strips trailing slashes", () => {
@@ -10,6 +10,12 @@ describe("parseServers", () => {
     expect(parseServers("https://x.modal.run#gtr-1-9b-ft-chat;other,http://cpu:8080")).toEqual([
       { url: "https://x.modal.run", models: ["gtr-1-9b-ft-chat", "other"] },
       { url: "http://cpu:8080" },
+    ]);
+  });
+
+  it("reads a declared context after @", () => {
+    expect(parseServers("https://x.modal.run#gtr-1-9b-ft-chat@32768;other@x;third")).toEqual([
+      { url: "https://x.modal.run", models: ["gtr-1-9b-ft-chat", "other", "third"], contexts: { "gtr-1-9b-ft-chat": 32768 } },
     ]);
   });
 
@@ -27,6 +33,25 @@ describe("routeTable", () => {
     ]);
     expect(routes.get("gtr")).toEqual(["gpu", "cpu"]);
     expect(routes.get("nano")).toEqual(["cpu"]);
+  });
+});
+
+describe("smallestContext", () => {
+  it("takes the smallest known context, so every fallback server can take the chat", () => {
+    expect(smallestContext([32768, undefined, 8192])).toBe(8192);
+    expect(smallestContext([undefined, 0])).toBeUndefined();
+  });
+});
+
+describe("isResearchModel", () => {
+  it("marks gtr nano, smoke and listed ids only", () => {
+    expect(isResearchModel("gtr-1-nano")).toBe(true);
+    expect(isResearchModel("gtr-1-nano-chat")).toBe(true);
+    expect(isResearchModel("gtr-2-nano")).toBe(true);
+    expect(isResearchModel("gtr-1-mini-chat")).toBe(false);
+    expect(isResearchModel("gtr-1-9b-ft-chat")).toBe(false);
+    expect(isResearchModel("smoke-chat")).toBe(true);
+    expect(isResearchModel("my-test", ["my-test"])).toBe(true);
   });
 });
 

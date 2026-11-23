@@ -33,6 +33,9 @@ if [[ ! -f .env ]]; then
   sed -i "s|^SEARXNG_SECRET=.*|SEARXNG_SECRET=$(openssl rand -hex 24)|" .env
   echo "wrote $(pwd)/.env"
 fi
+# Key for shared chats (docs/sharing.md); added to an older .env too. Never change it afterwards.
+grep -q '^NEURALGTR_DATA_KEY=' .env || echo 'NEURALGTR_DATA_KEY=' >> .env
+grep -q '^NEURALGTR_DATA_KEY=.' .env || sed -i "s|^NEURALGTR_DATA_KEY=.*|NEURALGTR_DATA_KEY=$(openssl rand -hex 32)|" .env
 set -a && source .env && set +a
 [[ -n "$DOMAIN" ]] || { echo "set DOMAIN in $(pwd)/.env" >&2; exit 1; }
 

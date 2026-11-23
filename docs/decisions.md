@@ -556,3 +556,48 @@ answers). Labs mix identity data in at a small share for the same reason.
   freed expires after 15 minutes, so a bug can't lock anyone out for good.
 - **Group chats (owner decision):** each message counts against the limit of the person who sent
   it.
+
+## Shared and group chats (2026-11-24)
+
+- **Why:** the owner asked for real-time chats with other people and GTR, stored on the server
+  (owner's choice over browser-to-browser sync).
+- **Stored encrypted (AES-256-GCM) in the accounts SQLite database.** A copied database file or
+  backup is unreadable without `NEURALGTR_DATA_KEY`. It is not end-to-end: the server has to read
+  messages to send them to the model and to members, the way hosted chat products work.
+- **Each sender's browser writes its own reply,** so the reply counts against the sender's limits
+  (owner decision) and the server never calls the model for someone else.
+- **Live updates by SSE with in-memory pub/sub.** One web process, so no broker; Caddy already
+  passes SSE through (`flush_interval -1`).
+- **Moderation without filters (owner decision):** reports, owner removal, and admin removal with an
+  audit trail. No automatic content filtering of shared chats for now. App-store channels would need
+  their own rules ([AGENTS.md](../AGENTS.md#platform-terms-and-law)).
+- **Read-only links are unguessable tokens** (stored hashed for lookup), noindex and no-referrer.
+
+## Message queue (2026-11-24)
+
+- Messages typed while GTR answers wait in a queue and go out when the reply ends; **Send now**
+  stops the reply and sends one at once. This matches how people chat in group chats and avoids
+  the "wait, then retype" loop. The queue is in memory only: a reload drops it, which is safer than
+  sending stale messages later.
+
+## Research models (2026-11-24)
+
+- `gtr-*-nano` and `smoke` are a few million parameters and mostly produce nonsense. They are
+  kept selectable for experiments but grouped as research models, never picked automatically, and
+  confirmed before use, so visitors don't judge GTR by them.
+
+## Date, time, location and long-chat context (2026-11-24)
+
+- **Why:** GTR didn't know today's date or where the user is. The browser knows both, so every
+  system prompt now carries the date, time, time zone, language and location (set by the user, or
+  guessed from the time zone and marked approximate). Hosted assistants do the same.
+- **Questions about "now" skip web search:** search results had overridden the correct date with
+  an old one from a page.
+- **Location detection uses OpenStreetMap's Nominatim.** Its usage policy asks for at most one
+  request a second, caching, an identifying User-Agent and attribution: `/api/geo` throttles
+  globally, caches, sends a generic client name (no personal data) and the UI shows
+  "© OpenStreetMap contributors". Coordinates are rounded to about 1 km before leaving the server.
+  For heavy use, `NEURALGTR_GEOCODER_URL` points at a self-hosted instance.
+- **Long chats are summarized, not cut:** the turns that no longer fit the model's context are
+  folded into a running summary, so early facts and instructions survive. When servers with
+  different contexts serve one model, the smallest is used so a fallback never overflows.

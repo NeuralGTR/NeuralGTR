@@ -177,10 +177,12 @@ The same environment variables as local use (`web/.env.example`), plus:
 
 | Variable | What it does |
 | --- | --- |
-| `NEURALGTR_API_URLS` | servers in order of preference; a model served by several is tried in that order, the next one taking over on a network error, a 5xx, 429 or 402 reply (`web/src/lib/model-servers.ts`). `url#id[;id]` declares a server's models instead of asking it |
+| `NEURALGTR_API_URLS` | servers in order of preference; a model served by several is tried in that order, the next one taking over on a network error, a 5xx, 429 or 402 reply (`web/src/lib/model-servers.ts`). `url#id[;id]` declares a server's models instead of asking it, `url#id@32768` its context too (the smallest of a model's servers is used) |
 | `NEURALGTR_API_KEY` | bearer token sent to every model server |
 | `NEURALGTR_CONTENT_POLICY` | `no-explicit` for this channel; unset locally |
 | `NEURALGTR_ACCOUNTS` | `optional` (guests chat, accounts get usage and limits) or `required` (sign-in before chatting); [accounts.md](accounts.md) |
+| `NEURALGTR_DATA_KEY` | key for shared chats stored on the server ([sharing.md](sharing.md)); `setup.sh` writes one into `.env`. Losing it loses every shared chat, so the `.env` backup matters |
+| `NEURALGTR_GEOCODER_URL` | city lookup for Settings → Location → Detect; OpenStreetMap's Nominatim by default (1 request a second, cached), `off` to turn it off |
 | `NEURALGTR_ADMIN_EMAILS` | your email, so you are the admin; set it before the URL is public, otherwise the first sign-up becomes admin |
 
 The accounts database is `/app/.data/neuralgtr.db` on the `web-data` Docker volume;
@@ -192,5 +194,5 @@ The accounts database is `/app/.data/neuralgtr.db` on the `web-data` Docker volu
   held per IP to the per-minute and concurrent-reply limits ([accounts.md](accounts.md#usage-and-limits)),
   but daily limits only cover signed-in accounts. Switch to `NEURALGTR_ACCOUNTS=required` before sharing the link
   widely, since every visitor spends the GPU credits.
-- Chats, projects and memory live in each visitor's browser, as locally; the server keeps only
-  accounts, sessions and usage counts.
+- Chats, projects and memory live in each visitor's browser, as locally; the server keeps
+  accounts, sessions, usage counts and the chats people share (encrypted, [sharing.md](sharing.md)).

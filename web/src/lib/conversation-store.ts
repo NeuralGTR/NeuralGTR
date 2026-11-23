@@ -18,6 +18,7 @@ export const DEFAULT_SETTINGS: ChatSettings = {
   memory: true,
   research: false,
   naturalVoice: true,
+  location: "",
 };
 
 function read<T>(key: string, fallback: T): T {

@@ -1,4 +1,5 @@
 import { applyPolicy } from "@/lib/content-policy";
+import { localityFacts } from "@/lib/context";
 import { gate, type Gate } from "@/lib/server/accounts/http";
 import { recordRequest, recordTokens } from "@/lib/server/accounts/store";
 import { CONTENT_POLICY, MODEL_API_URLS } from "@/lib/server/config";
@@ -102,13 +103,16 @@ async function reply(request: Request, user: Gate["user"], release: () => void):
     async start(controller) {
       const send = (event: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
       try {
-        // Earlier turns help the query writer resolve "he", "that", etc.
-        const context = body.messages
+        // Earlier turns help the query writer resolve "he", "that", etc.; the user's date and
+        // location (from the system prompt, lib/context.ts) resolve "today", "near me", "weather".
+        const facts = localityFacts(textOf(body.messages.find((m) => m.role === "system")?.content ?? ""));
+        const turns = body.messages
           .slice(0, -1)
           .filter((m) => m.role !== "system")
           .slice(-2)
           .map((m) => `${m.role}: ${textOf(m.content).slice(0, 300)}`)
           .join("\n");
+        const context = [facts, turns].filter(Boolean).join("\n");
         try {
           const progress = (info: unknown) => send({ neuralgtr: { search: info } });
           const question = textOf(last.content);

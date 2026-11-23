@@ -6,12 +6,15 @@ import {
   fetchMemories,
   fetchModels,
   fetchTitle,
+  RESEARCH_TOKENS,
   streamChat,
+  summarize,
+  THINK_TOKENS,
   type ModelInfo,
   type OutgoingMessage,
   type Usage,
 } from "@/lib/api-client";
-import { messageContent, messageText } from "@/lib/attachments";
+import { estimateTokens, messageContent, messageText } from "@/lib/attachments";
 import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/branches";
 import { applyEdit, canvasContext, editPrompt, extractEdit, withVersion } from "@/lib/canvas";
 import { MAX_CODE_ROUNDS, codeToRun, toolArguments, toolCallCode } from "@/lib/code-tool";
@@ -28,10 +31,14 @@ import {
   saveSettings,
   titleFrom,
 } from "@/lib/conversation-store";
+import { browserLocality, fitHistory, localityBlock, summaryBlock, summaryPrompt, unsummarized } from "@/lib/context";
 import { MAX_MEMORIES, MEMORY_HINT, memoryBlock } from "@/lib/memory";
+import { chooseModel } from "@/lib/model-choice";
 import { runPython } from "@/lib/python-runner";
 import { fitDocumentsHybrid } from "@/lib/retrieval";
 import type { Attachment, Branches, Canvas, ChatMessage, ChatSettings, Conversation, Memory, Project, ToolCall } from "@/types/chat";
+
+import { useSharedSync } from "./use-shared-sync";
 
 /** A stored message as the model server receives it (OpenAI format, tool calls included). */
 function outgoing(m: ChatMessage): OutgoingMessage {
@@ -56,7 +63,31 @@ function newPrivateConversation(): Conversation {
   return { id: createId(), title: "Private chat", messages: [], updatedAt: Date.now(), private: true };
 }
 
-export function useChat() {
+/** A message written while GTR was still replying; it is sent when the reply ends (or now, on request). */
+export interface QueuedMessage {
+  id: string;
+  convId: string;
+  text: string;
+  attachments: Attachment[];
+}
+
+/**
+ * In a shared chat the model sees who said what: each person's message starts with their name
+ * (your unsent ones with `selfName`). Other messages are unchanged.
+ */
+export function withSpeakers(messages: ChatMessage[], selfName: string): ChatMessage[] {
+  return messages.map((m) =>
+    m.role === "user" && !m.codeRun && m.content ? { ...m, content: `${m.author?.name ?? selfName}: ${m.content}` } : m,
+  );
+}
+
+/** The signed-in person, for shared chats (null for guests). */
+export interface ChatIdentity {
+  id: string;
+  name: string;
+}
+
+export function useChat(me: ChatIdentity | null = null) {
   // Persisted state is read from localStorage in lazy initializers. ChatApp only
   // mounts this hook on the client (see use-is-client.ts), so there is no
   // server/client hydration mismatch.
@@ -72,6 +103,19 @@ export function useChat() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const [queue, setQueue] = useState<QueuedMessage[]>([]);
+  // True for a whole turn (reply, code runs, the replies after them), not just while text streams.
+  const [replying, setReplying] = useState(false);
+  const meName = me?.name || "Me";
+
+  /** A shared chat this browser can't reach any more was dropped: open a blank chat if it was the open one. */
+  const onGone = useCallback((convId: string) => {
+    const fresh = newConversation();
+    setConversations((list) => (list.some((c) => c.id === convId) ? list : [fresh, ...list]));
+    setActiveId((cur) => (cur === convId ? fresh.id : cur));
+    setQueue((q) => q.filter((x) => x.convId !== convId));
+  }, []);
+  const sync = useSharedSync({ conversations, setConversations, activeId, onGone, meId: me?.id ?? null });
 
   useEffect(() => {
     if (conversations.length) saveConversations(conversations);
@@ -102,10 +146,17 @@ export function useChat() {
   const deleteMemory = useCallback((id: string) => setMemories((list) => list.filter((m) => m.id !== id)), []);
   const clearMemories = useCallback(() => setMemories([]), []);
 
+  // The first model list of this visit drops a research model saved from an earlier one (lib/model-choice.ts).
+  const modelsLoaded = useRef(false);
   const applyModels = useCallback((list: ModelInfo[]) => {
     setModels(list);
     setServerError(list.length ? null : "No model loaded on the server.");
-    setSettings((s) => (!list.some((m) => m.id === s.model) && list[0] ? { ...s, model: list[0].id } : s));
+    const firstLoad = !modelsLoaded.current && list.length > 0;
+    if (list.length) modelsLoaded.current = true;
+    setSettings((s) => {
+      const model = chooseModel(list, s.model, firstLoad);
+      return model === s.model ? s : { ...s, model };
+    });
   }, []);
   const applyModelsError = useCallback((e: unknown) => setServerError(e instanceof Error ? e.message : String(e)), []);
 
@@ -231,19 +282,46 @@ export function useChat() {
         question,
         Math.max(4000, (context - settings.maxTokens) * 4 * 0.6),
       );
+      const shared = conv?.shared;
       const system = [
         settings.systemPrompt.trim(),
+        // Today's date, the local time, time zone and where the user is (lib/context.ts).
+        localityBlock(browserLocality(settings.location)),
+        shared
+          ? `This is a group chat with ${shared.members} people. Each user message starts with the name of the person who sent it; answer the latest one and address people by name when it helps.`
+          : "",
         project?.instructions.trim() ? `Project "${project.name}" instructions:\n${project.instructions.trim()}` : "",
         files.attachments?.length ? `Project files:\n\n${messageText(files)}` : "",
         conv?.canvas?.open ? canvasContext(conv.canvas) : "",
-        // Private chats neither use nor add to memory.
-        settings.memory && !conv?.private ? memoryBlock(memories) : "",
+        // Private and shared chats neither use nor add to memory (it is one person's, and others would see it).
+        settings.memory && !conv?.private && !shared ? memoryBlock(memories) : "",
       ]
         .filter(Boolean)
         .join("\n\n");
+
+      // A chat longer than the model's context: the latest turns go as they are, the older
+      // ones as a running summary kept on the conversation and updated as more turns overflow.
+      const replyTokens =
+        (settings.research ? Math.max(settings.maxTokens, RESEARCH_TOKENS) : settings.maxTokens) + (settings.think ? THINK_TOKENS : 0);
+      // Search results are added to the last message on the server.
+      const searchTokens = settings.research ? Math.min(16_000, context * 2) / 4 : settings.webSearch || settings.autoSearch ? 1200 : 0;
+      const budget = context - replyTokens - searchTokens - estimateTokens(system) - 600;
+      const { older, recent } = fitHistory(fitted, budget);
+      let summary = conv?.summary;
+      if (older.length) {
+        const fresh = unsummarized(older, summary);
+        if (fresh === null || fresh.length) {
+          const text = await summarize(settings.model, summaryPrompt(fresh === null ? "" : (summary?.text ?? ""), fresh ?? older, !!shared));
+          if (text) {
+            summary = { text, upTo: older[older.length - 1].id };
+            updateConversation(convId, (c) => ({ ...c, summary }));
+          } else if (fresh === null) summary = undefined;
+        }
+      }
+      const fullSystem = [system, older.length && summary ? summaryBlock(summary.text) : ""].filter(Boolean).join("\n\n");
       const payload = [
-        ...(system ? [{ role: "system" as const, content: system }] : []),
-        ...fitted.map(outgoing),
+        ...(fullSystem ? [{ role: "system" as const, content: fullSystem }] : []),
+        ...(shared ? withSpeakers(recent, meName) : recent).map(outgoing),
       ];
 
       const controller = new AbortController();
@@ -319,7 +397,7 @@ export function useChat() {
       const final: ChatMessage = { ...target, content: reply, ...(toolCalls.length ? { toolCalls } : {}) };
       return { reply, history: [...base, final], aborted: controller.signal.aborted, toolCalls };
     },
-    [settings, memories, models, projects, conversations, updateConversation, refreshModels],
+    [settings, memories, models, projects, conversations, updateConversation, refreshModels, meName],
   );
 
   /**
@@ -327,6 +405,19 @@ export function useChat() {
    * the browser, adds the output as a message, and lets GTR answer with it.
    */
   const respond = useCallback(
+    async (convId: string, history: ChatMessage[], opts: { title?: string; resume?: boolean; branches?: Branches } = {}) => {
+      setReplying(true);
+      try {
+        return await respondTurn(convId, history, opts);
+      } finally {
+        setReplying(false);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- respondTurn is defined right below and only uses these
+    [complete, settings.codeTool, updateConversation],
+  );
+
+  const respondTurn = useCallback(
     async (convId: string, history: ChatMessage[], opts: { title?: string; resume?: boolean; branches?: Branches } = {}) => {
       let result = await complete(convId, history, opts);
       for (let round = 0; settings.codeTool && round < MAX_CODE_ROUNDS && !result.aborted; round++) {
@@ -359,9 +450,10 @@ export function useChat() {
     [complete, settings.codeTool, updateConversation],
   );
 
-  const send = useCallback(
+  /** Sends a message now (the caller made sure no reply is running). */
+  const deliver = useCallback(
     async (text: string, attachments: Attachment[] = []) => {
-      if (!active || isStreaming || (!text.trim() && !attachments.length)) return undefined;
+      if (!active || (!text.trim() && !attachments.length)) return undefined;
       const userMsg: ChatMessage = {
         id: createId(),
         role: "user",
@@ -373,7 +465,7 @@ export function useChat() {
         : titleFrom(text.trim() || attachments.map((a) => a.name).join(", "));
       const reply = await respond(active.id, [...active.messages, { ...userMsg, createdAt: Date.now() }], { title });
       const said = messageText({ content: userMsg.content });
-      if (settings.memory && !active.private && reply.trim() && MEMORY_HINT.test(said)) {
+      if (settings.memory && !active.private && !active.shared && reply.trim() && MEMORY_HINT.test(said)) {
         void fetchMemories(settings.model, said, memories.map((m) => m.text)).then((facts) => {
           if (!facts.length) return;
           const now = Date.now();
@@ -384,7 +476,7 @@ export function useChat() {
       // later one when the chat opened with small talk (up to the third message).
       // The first words of the first message stay the title until then.
       const turn = active.messages.filter((m) => m.role === "user" && !m.codeRun).length;
-      if (!active.named && !active.private && turn < 3 && reply.trim()) {
+      if (!active.named && !active.private && !active.shared && turn < 3 && reply.trim()) {
         const before = title ?? active.title;
         void fetchTitle(settings.model, messageText(userMsg), reply).then((named) => {
           if (named) updateConversation(active.id, (c) => (c.title === before && !c.named ? { ...c, title: named, named: true } : c));
@@ -392,12 +484,60 @@ export function useChat() {
       }
       return reply;
     },
-    [active, isStreaming, respond, settings.model, settings.memory, memories, updateConversation],
+    [active, respond, settings.model, settings.memory, memories, updateConversation],
   );
+
+  const busy = isStreaming || replying || (!!active?.shared && !!sync.typing);
+
+  /** Sends a message, or queues it while GTR (or, in a shared chat, someone else's reply) is still going. */
+  const send = useCallback(
+    async (text: string, attachments: Attachment[] = []) => {
+      if (!active || (!text.trim() && !attachments.length)) return undefined;
+      if (busy) {
+        setQueue((q) => [...q, { id: createId(), convId: active.id, text: text.trim(), attachments }]);
+        return undefined;
+      }
+      return deliver(text, attachments);
+    },
+    [active, busy, deliver],
+  );
+
+  // The queue moves on when a turn ends: the next message for the open chat is sent.
+  const deliverRef = useRef(deliver);
+  useEffect(() => {
+    deliverRef.current = deliver;
+  }, [deliver]);
+  useEffect(() => {
+    if (busy || !active) return;
+    const next = queue.find((q) => q.convId === active.id);
+    if (!next) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to the reply ending is the point
+    setQueue((q) => q.filter((x) => x.id !== next.id));
+    void deliverRef.current(next.text, next.attachments);
+  }, [busy, active, queue]);
+
+  /** "Send now": stops the reply being written and sends this queued message next. */
+  const sendNow = useCallback(
+    (id: string) => {
+      const item = queue.find((q) => q.id === id);
+      if (!item) return;
+      if (isStreaming || replying) {
+        setQueue((q) => [item, ...q.filter((x) => x.id !== id)]);
+        abortRef.current?.abort();
+      } else {
+        // Waiting on someone else's reply in a shared chat: go ahead anyway.
+        setQueue((q) => q.filter((x) => x.id !== id));
+        void deliver(item.text, item.attachments);
+      }
+    },
+    [queue, isStreaming, replying, deliver],
+  );
+  const unqueue = useCallback((id: string) => setQueue((q) => q.filter((x) => x.id !== id)), []);
 
   /** Asks for a new reply to the last message; the old reply stays as a version (‹ 1/2 ›). */
   const regenerate = useCallback(async () => {
-    if (!active || isStreaming) return;
+    // Shared chats have one version of everything: the others can't see local versions.
+    if (!active || isStreaming || active.shared) return;
     const lastUser = active.messages.findLastIndex((m) => m.role === "user" && !m.codeRun);
     if (lastUser < 0) return;
     const head: ChatMessage = { id: createId(), role: "assistant", content: "", createdAt: Date.now() };
@@ -408,7 +548,7 @@ export function useChat() {
   /** Shows another version of the tail starting at message `id`. */
   const switchBranch = useCallback(
     (id: string, to: number) => {
-      if (!active || isStreaming) return;
+      if (!active || isStreaming || active.shared) return;
       updateConversation(active.id, (c) => ({ ...c, messages: switchTo(c.messages, id, to) }));
     },
     [active, isStreaming, updateConversation],
@@ -418,15 +558,21 @@ export function useChat() {
   const continueReply = useCallback(async () => {
     const last = active?.messages[active.messages.length - 1];
     if (!active || isStreaming || last?.role !== "assistant" || !last.content) return;
+    // Only the browser that wrote a shared reply can add to it.
+    if (active.shared && last.author && last.author.id !== me?.id) return;
     await complete(active.id, active.messages, { resume: true });
-  }, [active, isStreaming, complete]);
+  }, [active, isStreaming, complete, me?.id]);
 
   const renameChat = useCallback(
     (id: string, title: string) => {
       const t = title.trim().replace(/\s+/g, " ");
-      if (t) updateConversation(id, (c) => ({ ...c, title: t.slice(0, 120), named: true }));
+      const c = conversations.find((x) => x.id === id);
+      // A shared chat has one name for everyone, which only its owner sets.
+      if (!t || c?.shared?.role === "member") return;
+      updateConversation(id, (x) => ({ ...x, title: t.slice(0, 120), named: true }));
+      if (c?.shared) void sync.rename(id, t.slice(0, 120)).catch(() => {});
     },
-    [updateConversation],
+    [updateConversation, conversations, sync],
   );
 
   /** Moves a chat into a project, or out of any project (`projectId` undefined). */
@@ -457,7 +603,7 @@ export function useChat() {
   /** Sends an edited version of a user message; the original and its replies stay as a version. */
   const editMessage = useCallback(
     async (id: string, text: string) => {
-      if (!active || isStreaming || !text.trim()) return;
+      if (!active || isStreaming || active.shared || !text.trim()) return;
       const i = active.messages.findIndex((m) => m.id === id && m.role === "user");
       if (i < 0) return;
       const edited: ChatMessage = { ...active.messages[i], id: createId(), content: text.trim(), createdAt: Date.now() };
@@ -559,7 +705,13 @@ export function useChat() {
     serverError,
     refreshModels,
     isStreaming,
+    /** A turn is running (or someone else's reply in a shared chat): new messages are queued. */
+    busy,
+    queue: queue.filter((q) => q.convId === activeId),
+    sendNow,
+    unqueue,
     send,
+    sync,
     regenerate,
     switchBranch,
     editMessage,

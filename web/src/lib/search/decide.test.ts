@@ -1,10 +1,24 @@
 import { describe, expect, it } from "vitest";
 
+import { NOW_PREFIX, PLACE_PREFIX } from "@/lib/context";
+
 import { autoDecision, DIRECT_QUERY_CHARS, parsePlan, searchAsTyped } from "./decide";
 
 const today = "2026-11-10";
 
 describe("auto search decision", () => {
+  it("answers the user's own date, time and place without searching", () => {
+    for (const q of [
+      "What is today's date, what day of the week is it, and roughly where am I?",
+      "And what time is it for me right now?",
+      "what day is it",
+      "Where am I?",
+    ])
+      expect(autoDecision(q, today), q).toBe("skip");
+    // The time somewhere else still needs a search (or the model's knowledge).
+    expect(autoDecision("What time is it in Tokyo?", today)).not.toBe("skip");
+  });
+
   it("searches for time-sensitive questions", () => {
     for (const q of [
       "What is the current price of Bitcoin?",
@@ -53,5 +67,11 @@ describe("searching as typed", () => {
   it("writes queries for follow-ups and long messages", () => {
     expect(searchAsTyped("What did he say about it?", "user: Tell me about the CEO of Nvidia")).toBe(false);
     expect(searchAsTyped("x".repeat(DIRECT_QUERY_CHARS + 1), "")).toBe(false);
+  });
+  it("ignores the date and location lines, but not for questions about here and now", () => {
+    const facts = `${NOW_PREFIX} Tuesday, November 24, 2026 (2026-11-24), 14:05\n${PLACE_PREFIX} Istanbul, Türkiye.`;
+    expect(searchAsTyped("How do vaccines train the immune system?", facts)).toBe(true);
+    expect(searchAsTyped("weather tomorrow", facts)).toBe(false);
+    expect(searchAsTyped("best pizza near me", "")).toBe(false);
   });
 });

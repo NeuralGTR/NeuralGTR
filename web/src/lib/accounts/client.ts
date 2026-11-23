@@ -1,6 +1,16 @@
 import { errorText } from "@/lib/api-errors";
 
-/** JSON calls to our account and admin routes; a non-2xx answer throws its error message. */
+/** An error from our routes, with its HTTP status. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+/** JSON calls to our account and admin routes; a non-2xx answer throws an ApiError with its message. */
 export async function api<T>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
   const res = await fetch(path, {
     method: opts.method ?? (opts.body === undefined ? "GET" : "POST"),
@@ -9,7 +19,7 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     cache: "no-store",
   });
   const data = (await res.json().catch(() => ({}))) as T & { error?: unknown };
-  if (!res.ok) throw new Error(errorText(data.error, `Request failed (${res.status})`));
+  if (!res.ok) throw new ApiError(errorText(data.error, `Request failed (${res.status})`), res.status);
   return data;
 }
 

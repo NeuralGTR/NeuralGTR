@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+
+import type { ChatMessage } from "@/types/chat";
+
+import { fitHistory, localityBlock, localityFacts, summaryPrompt, unsummarized, utcOffset } from "./context";
+import { placeName, roundCoords } from "./geo";
+
+const now = new Date("2026-11-24T11:05:00Z");
+
+describe("localityBlock", () => {
+  it("gives the local date, weekday, time, zone and offset", () => {
+    const text = localityBlock({ now, timeZone: "Europe/Istanbul", locale: "tr-TR", location: "" });
+    expect(text).toContain("Tuesday, November 24, 2026 (2026-11-24), 14:05");
+    expect(text).toContain("Europe/Istanbul (UTC+03:00)");
+    expect(text).toContain("tr-TR");
+    expect(text).toContain("near Istanbul (approximate)");
+  });
+
+  it("uses the location the user set, and the local date across midnight", () => {
+    const text = localityBlock({ now, timeZone: "Pacific/Kiritimati", locale: "en", location: " Kiritimati, Kiribati " });
+    expect(text).toContain("Wednesday, November 25, 2026 (2026-11-25), 01:05");
+    expect(text).toContain("The user's location: Kiritimati, Kiribati.");
+    expect(utcOffset(now, "UTC")).toBe("+00:00");
+    expect(utcOffset(now, "America/St_Johns")).toBe("-03:30");
+  });
+
+  it("hands the date and place lines to the search layer", () => {
+    const system = `Be brief.\n\n${localityBlock({ now, timeZone: "UTC", locale: "en", location: "Paris" })}`;
+    const facts = localityFacts(system).split("\n");
+    expect(facts).toHaveLength(2);
+    expect(facts[1]).toBe("The user's location: Paris.");
+  });
+});
+
+const msg = (id: string, role: "user" | "assistant", words: number, extra: Partial<ChatMessage> = {}): ChatMessage => ({
+  id,
+  role,
+  content: "word ".repeat(words),
+  ...extra,
+});
+
+describe("fitHistory", () => {
+  const chat = [msg("1", "user", 400), msg("2", "assistant", 400), msg("3", "user", 400), msg("4", "assistant", 400), msg("5", "user", 40)];
+
+  it("keeps everything that fits", () => {
+    expect(fitHistory(chat, 100_000).older).toEqual([]);
+  });
+
+  it("drops the oldest turns and starts the rest at a user message", () => {
+    const { older, recent } = fitHistory(chat, 700);
+    expect(recent.map((m) => m.id)).toEqual(["5"]);
+    expect(older.map((m) => m.id)).toEqual(["1", "2", "3", "4"]);
+    const wider = fitHistory(chat, 1100);
+    expect(wider.recent[0].role).toBe("user");
+    expect(wider.recent.map((m) => m.id)).toEqual(["3", "4", "5"]);
+  });
+
+  it("always keeps the latest message, even when it alone is too long", () => {
+    expect(fitHistory(chat, 0).recent.map((m) => m.id)).toEqual(["5"]);
+  });
+
+  it("never starts at a tool result", () => {
+    const withTool = [msg("1", "user", 300), msg("2", "assistant", 10), msg("3", "user", 100, { codeRun: { code: "1", output: "1", ok: true } }), msg("4", "assistant", 10), msg("5", "user", 10)];
+    expect(fitHistory(withTool, 200).recent[0].id).toBe("5");
+  });
+});
+
+describe("unsummarized", () => {
+  const older = [msg("1", "user", 1), msg("2", "assistant", 1), msg("3", "user", 1)];
+  it("returns the turns after the summary, all without one, null when it no longer matches", () => {
+    expect(unsummarized(older, undefined)).toHaveLength(3);
+    expect(unsummarized(older, { text: "s", upTo: "2" })?.map((m) => m.id)).toEqual(["3"]);
+    expect(unsummarized(older, { text: "s", upTo: "3" })).toEqual([]);
+    expect(unsummarized(older, { text: "s", upTo: "gone" })).toBeNull();
+  });
+
+  it("builds a prompt with the previous summary and names in group chats", () => {
+    const p = summaryPrompt("Ada likes tea.", [msg("1", "user", 2, { author: { id: "a", name: "Ada" } })], true);
+    expect(p).toContain("Summary so far:\nAda likes tea.");
+    expect(p).toContain("Ada: word word");
+  });
+});
+
+describe("geo", () => {
+  it("rounds positions to about a kilometre and rejects junk", () => {
+    expect(roundCoords("41.01234", "28.97891")).toEqual({ lat: 41.01, lon: 28.98 });
+    expect(roundCoords("x", 1)).toBeNull();
+    expect(roundCoords(91, 0)).toBeNull();
+  });
+
+  it("names the place without the street", () => {
+    expect(placeName({ city: "Istanbul", state: "Istanbul", country: "Türkiye" })).toBe("Istanbul, Türkiye");
+    expect(placeName({ town: "Hallstatt", state: "Upper Austria", country: "Austria" })).toBe("Hallstatt, Upper Austria, Austria");
+    expect(placeName(undefined)).toBe("");
+  });
+});

@@ -1,8 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 
-import { ArrowUpIcon, BulbIcon, FolderIcon, GlobeIcon, MicIcon, PlusIcon, SearchIcon, StopIcon, WaveIcon } from "@/components/ui/icons";
+import {
+  ArrowUpIcon,
+  BulbIcon,
+  ClockIcon,
+  CloseIcon,
+  FolderIcon,
+  GlobeIcon,
+  MicIcon,
+  PlusIcon,
+  SearchIcon,
+  StopIcon,
+  WaveIcon,
+} from "@/components/ui/icons";
 import { useDictation } from "@/hooks/use-dictation";
 import { useRecorder } from "@/hooks/use-recorder";
 import { MAX_FOLDER_FILES, estimateTokens, folderFiles, messageText, readAttachment } from "@/lib/attachments";
@@ -31,6 +43,25 @@ interface ComposerProps {
   think?: { on: boolean; toggle: () => void };
   /** The model can read images. */
   vision?: boolean;
+  /**
+   * A reply is being written (yours, or someone else's in a shared chat): messages sent now
+   * wait in the queue and go out one by one when it ends.
+   */
+  busy?: boolean;
+  /** Messages waiting to be sent, oldest first. */
+  queue?: QueuedItem[];
+  /** Stops the reply being written and sends this queued message next. */
+  onSendNow?: (id: string) => void;
+  /** Takes a message out of the queue (its text goes back into the box). */
+  onUnqueue?: (id: string) => void;
+  /** The model menu, at the right of the toolbar. */
+  modelPicker?: ReactNode;
+}
+
+export interface QueuedItem {
+  id: string;
+  text: string;
+  attachments: Attachment[];
 }
 
 export function Composer({
@@ -47,6 +78,11 @@ export function Composer({
   research,
   think,
   vision = false,
+  busy = isStreaming,
+  queue = [],
+  onSendNow,
+  onUnqueue,
+  modelPicker,
 }: ComposerProps) {
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -78,7 +114,8 @@ export function Composer({
     if (window.matchMedia("(pointer: fine)").matches) textRef.current?.focus();
   }, [focusKey]);
 
-  const canSend = !disabled && !isStreaming && reading === 0 && !recorder.transcribing && (!!text.trim() || attachments.length > 0);
+  // Sending while GTR replies is allowed: the message waits in the queue (use-chat.ts).
+  const canSend = !disabled && reading === 0 && !recorder.transcribing && (!!text.trim() || attachments.length > 0);
   const tokens = estimateTokens(messageText({ content: text, attachments }));
   const tooLong = !!contextLength && attachments.length > 0 && tokens > contextLength;
 
@@ -148,8 +185,50 @@ export function Composer({
       }}
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
-      className="@container w-full"
+      className="@container relative w-full"
     >
+      {queue.length > 0 && (
+        <ul aria-label="Queued messages" className="mb-2 flex flex-col gap-1.5">
+          {queue.map((q, i) => (
+            <li key={q.id} className="flex items-center gap-2 rounded-2xl border border-border bg-background px-3 py-2 text-sm">
+              <ClockIcon size={15} className="shrink-0 text-muted" />
+              <span className="min-w-0 flex-1 truncate" title={q.text}>
+                {q.text || q.attachments.map((a) => a.name).join(", ")}
+                {q.text && q.attachments.length > 0 && <span className="text-muted"> · {q.attachments.length} file(s)</span>}
+              </span>
+              <span className="shrink-0 text-xs text-muted max-sm:hidden">{i === 0 ? "Next" : `#${i + 1}`}</span>
+              {onSendNow && (
+                <button
+                  type="button"
+                  onClick={() => onSendNow(q.id)}
+                  title={isStreaming ? "Stop the current reply and send this now" : "Send this now"}
+                  className="shrink-0 rounded-full border border-border px-2.5 py-1 text-xs font-medium hover:bg-hover"
+                >
+                  Send now
+                </button>
+              )}
+              {onUnqueue && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onUnqueue(q.id);
+                    // Back into the box to edit, unless something is being written there.
+                    if (!text.trim()) {
+                      setText(q.text);
+                      setAttachments(q.attachments);
+                    }
+                  }}
+                  aria-label="Remove from queue"
+                  title="Remove from queue (back into the box to edit)"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground"
+                >
+                  <CloseIcon size={14} />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       <div
         className={`rounded-[28px] border bg-background shadow-soft ${
           dragging ? "border-dashed border-foreground" : "border-border"
@@ -181,7 +260,15 @@ export function Composer({
           rows={1}
           autoFocus={autoFocus}
           placeholder={
-            dragging ? "Drop files to attach" : micOn ? "Listening…" : recorder.transcribing ? "Transcribing…" : placeholder
+            dragging
+              ? "Drop files to attach"
+              : micOn
+                ? "Listening…"
+                : recorder.transcribing
+                  ? "Transcribing…"
+                  : busy
+                    ? "Write the next message; it's sent when GTR finishes"
+                    : placeholder
           }
           aria-label="Message"
           className="field-sizing-content block max-h-60 min-h-14 w-full resize-none bg-transparent px-5 pt-4 pb-1 text-[16px] leading-6 outline-none placeholder:text-muted"
@@ -278,7 +365,8 @@ export function Composer({
               e.target.value = "";
             }}
           />
-          <div className="flex items-center gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
+          {modelPicker}
           {(recorder.available || dictation.supported) && (
             <button
               type="button"
@@ -294,7 +382,7 @@ export function Composer({
               <MicIcon size={18} />
             </button>
           )}
-          {onVoiceMode && !isStreaming && !canSend && (
+          {onVoiceMode && !busy && !canSend && (
             <button
               type="button"
               onClick={onVoiceMode}
@@ -306,26 +394,39 @@ export function Composer({
               <WaveIcon size={18} />
             </button>
           )}
+          {busy && canSend && (
+            <button
+              type="submit"
+              aria-label="Queue message"
+              title="Queue: sent when GTR finishes (Enter)"
+              className="flex h-9 items-center gap-1.5 rounded-full bg-accent px-3 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-85"
+            >
+              <ClockIcon size={15} />
+              <span className="@max-md:hidden">Queue</span>
+            </button>
+          )}
           {isStreaming ? (
             <button
               type="button"
               onClick={onStop}
               aria-label="Stop generating"
               title="Stop"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-85"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-85"
             >
               <StopIcon size={16} />
             </button>
           ) : (
-            <button
-              type="submit"
-              disabled={!canSend}
-              aria-label="Send message"
-              title="Send"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-accent-foreground transition-opacity hover:opacity-85 disabled:bg-hover disabled:text-muted/70 disabled:opacity-100"
-            >
-              <ArrowUpIcon size={18} />
-            </button>
+            !(busy && canSend) && (
+              <button
+                type="submit"
+                disabled={!canSend}
+                aria-label="Send message"
+                title="Send"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground transition-opacity hover:opacity-85 disabled:bg-hover disabled:text-muted/70 disabled:opacity-100"
+              >
+                <ArrowUpIcon size={18} />
+              </button>
+            )
           )}
           </div>
         </div>

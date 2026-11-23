@@ -29,7 +29,8 @@ export function conversationToMarkdown(c: Conversation): string {
   const parts = [`# ${c.title}`, ""];
   for (const m of c.messages) {
     if (m.role === "system") continue;
-    parts.push(`## ${m.role === "user" ? "You" : "GTR"}`, "");
+    // Shared chats name who wrote each message; a private copy is "You" and "GTR".
+    parts.push(`## ${m.role === "user" ? (c.shared && m.author ? m.author.name : "You") : "GTR"}`, "");
     if (m.attachments?.length) parts.push(...m.attachments.map((a) => `- Attachment: ${a.name}`), "");
     parts.push(m.content, "");
   }

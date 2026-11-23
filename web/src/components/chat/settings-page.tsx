@@ -88,7 +88,7 @@ export function SettingsPage(props: SettingsPageProps) {
 }
 
 /** A title and hint on the left, the control on the right (stacked on phones). */
-function Row({ title, hint, children, stack }: { title: string; hint?: string; children: ReactNode; stack?: boolean }) {
+function Row({ title, hint, children, stack }: { title: string; hint?: ReactNode; children: ReactNode; stack?: boolean }) {
   return (
     <div
       className={`flex flex-col gap-3 border-b border-border py-5 last:border-0 ${
@@ -219,6 +219,7 @@ function SettingsBody(props: SettingsPageProps) {
                   ))}
                 </div>
               </Row>
+              <LocationRow value={settings.location} onChange={(v) => set("location", v)} />
               <Row title="Model server" hint={props.serverError ?? "Connected."}>
                 <button type="button" onClick={props.onRetryServer} className={secondaryBtn}>
                   Reconnect
@@ -417,5 +418,88 @@ function SettingsBody(props: SettingsPageProps) {
         </main>
       </div>
     </div>
+  );
+}
+
+/**
+ * Where the user is, so GTR can answer "weather tomorrow" or "near me" (lib/context.ts).
+ * Typed by hand, or found with Detect: the browser asks for the position, our server turns it
+ * (rounded to about 1 km) into a city name with OpenStreetMap's geocoder, and only the name is kept.
+ */
+function LocationRow({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const commit = () => {
+    if (draft !== null) onChange(draft.trim().slice(0, 120));
+    setDraft(null);
+  };
+  const detect = () => {
+    if (!navigator.geolocation) return setStatus("This browser can't share a location.");
+    setBusy(true);
+    setStatus(null);
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords }) => {
+        try {
+          const res = await fetch(`/api/geo?lat=${coords.latitude.toFixed(2)}&lon=${coords.longitude.toFixed(2)}`);
+          const data = (await res.json().catch(() => ({}))) as { location?: string; error?: string };
+          if (data.location) {
+            onChange(data.location);
+            setDraft(null);
+          } else setStatus(data.error ?? "Couldn't find the place.");
+        } catch {
+          setStatus("Couldn't reach the server.");
+        } finally {
+          setBusy(false);
+        }
+      },
+      (e) => {
+        setBusy(false);
+        setStatus(e.code === e.PERMISSION_DENIED ? "Location access was declined. You can type it instead." : "Couldn't get the location.");
+      },
+      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 3_600_000 },
+    );
+  };
+  return (
+    <Row
+      title="Your location"
+      hint={
+        <>
+          For questions about weather, places near you or local times. Without it GTR goes by your time zone. Stays in this
+          browser and is sent with your messages. {status && <span className="text-foreground">{status}</span>}
+        </>
+      }
+      stack
+    >
+      <div className="flex flex-col gap-1.5 sm:max-w-md">
+        <div className="flex gap-2">
+          <input
+            value={draft ?? value}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => e.key === "Enter" && commit()}
+            placeholder="City, country"
+            aria-label="Your location"
+            maxLength={120}
+            className={input}
+          />
+          <button type="button" onClick={detect} disabled={busy} className={secondaryBtn}>
+            {busy ? "Detecting…" : "Detect"}
+          </button>
+          {value && (
+            <button type="button" onClick={() => (onChange(""), setDraft(null))} className={secondaryBtn}>
+              Clear
+            </button>
+          )}
+        </div>
+        <p className="text-xs text-muted">
+          Detect looks up the city with{" "}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline underline-offset-2">
+            © OpenStreetMap
+          </a>{" "}
+          contributors.
+        </p>
+      </div>
+    </Row>
   );
 }
