@@ -48,4 +48,13 @@ if [[ ! -f "models/$EMBED_FILE" ]]; then
 fi
 
 sudo docker compose up -d --build
+
+# Health checks every 5 minutes and a backup every night (docs/hosting.md#monitoring).
+command -v rclone >/dev/null || [[ -z "${BACKUP_REMOTE:-}" ]] || sudo apt-get install -y rclone
+here=$(pwd)
+( crontab -l 2>/dev/null | grep -v 'deploy/oracle/\(monitor\|backup\).sh'
+  echo "*/5 * * * * $here/monitor.sh >/dev/null 2>&1 # deploy/oracle/monitor.sh"
+  echo "30 3 * * * $here/backup.sh >>$here/backups/backup.log 2>&1 # deploy/oracle/backup.sh"
+) | crontab -
+mkdir -p backups
 echo "NeuralGTR is starting at https://$DOMAIN (the model takes a minute to load: sudo docker compose logs -f model)"

@@ -39,9 +39,13 @@
 
 ## Later: gtr-1-lite and beyond
 - [ ] Multi-GPU DDP run; FSDP if memory requires it
-- [ ] Longer context (RoPE scaling), larger data mix (code, math, multilingual)
+- [x] RoPE scaling (YaRN / linear) and a long-context stage config (`gtr-1-mini-long`, 1K -> 4K)
+- [ ] Long-document data source for the long-context stage; larger data mix (code, math, multilingual)
 - [x] Safetensors export (`neuralgtr export`) and safe checkpoint loading
 - [ ] Quantized inference (int8/int4) for local use
+- [x] Hosted serving: unified KV cache (full context per chat), 8 batched replies on Modal, load test
+- [x] Oracle VM: healthchecks with auto-restart, alerts + heartbeat, capped logs, nightly encrypted backups
+- [ ] Share links, export of a shared chat, live group chats (after accounts; stored server-side, owner-approved)
 - [ ] Concurrent users: export to the Hugging Face Llama format and serve with a
       standard inference engine (vLLM, llama.cpp) instead of hand-writing batching
 - [x] CI on GitHub Actions (ruff lint/format, pytest, web lint + build)

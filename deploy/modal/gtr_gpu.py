@@ -17,6 +17,13 @@ One-time setup, from the repository root (no Python dependency: uvx runs the Mod
 
 MODEL_ID must be the same id the Oracle CPU server uses (MODEL_ID in deploy/oracle/.env).
 MMPROJ_FILE=<mmproj>.gguf (also put in the volume) turns on images.
+
+Many users at once: llama-server batches every running reply into the same GPU pass
+(continuous batching), PARALLEL replies at a time. All of them share one KV-cache pool of
+KV_POOL tokens (q8_0, about 17 KB per token for Qwen3.5-9B, whose KV cache lives only in its
+full-attention layers), and each reply may use up to CTX of it, so one long chat can take
+128K while seven short ones run beside it. scripts/serve/loadtest.py measures it.
+MAX_GPUS > 1 lets Modal start more GPUs under load (each one bills on its own).
 """
 
 import os
@@ -32,8 +39,12 @@ SETTINGS = {
     "MODEL_ID": os.environ.get("MODEL_ID", "qwen3.5-9b-hauhau"),
     "MODEL_FILE": os.environ.get("MODEL_FILE", "Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf"),
     "MMPROJ_FILE": os.environ.get("MMPROJ_FILE", ""),
-    "CTX": os.environ.get("CTX", "32768"),
+    "CTX": os.environ.get("CTX", "131072"),  # longest single chat (the model was trained to 262,144)
+    "KV_POOL": os.environ.get("KV_POOL", "262144"),  # tokens shared by all running replies (~4.3 GB)
+    "PARALLEL": os.environ.get("PARALLEL", "8"),  # replies batched together on the GPU
 }
+PARALLEL = int(SETTINGS["PARALLEL"])
+MAX_GPUS = int(os.environ.get("MAX_GPUS", "1"))
 
 image = modal.Image.from_registry("ghcr.io/ggml-org/llama.cpp:server-cuda", add_python="3.12").entrypoint([])
 models = modal.Volume.from_name("neuralgtr-models")
@@ -47,10 +58,10 @@ app = modal.App("neuralgtr")
     secrets=[modal.Secret.from_name("neuralgtr-api-key")],
     env=SETTINGS,
     scaledown_window=SCALEDOWN,
-    max_containers=1,  # one GPU at most, so a burst of traffic cannot multiply the bill
+    max_containers=MAX_GPUS,  # 1 by default, so a burst of traffic cannot multiply the bill
     timeout=60 * 60,
 )
-@modal.concurrent(max_inputs=4)
+@modal.concurrent(max_inputs=PARALLEL)
 @modal.web_server(PORT, startup_timeout=600, label="neuralgtr-gpu")
 def serve() -> None:
     args = [
@@ -64,11 +75,17 @@ def serve() -> None:
         "--port",
         str(PORT),
         "-c",
+        os.environ["KV_POOL"],
+        "--kv-unified",
+        "--kv-unified-per-slot",
         os.environ["CTX"],
         "-ngl",
         "99",
         "--parallel",
-        "4",
+        os.environ["PARALLEL"],
+        # q8_0 KV cache halves its memory at no measurable quality cost (needs flash attention).
+        *["-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0"],
+        "--metrics",
         "--jinja",
         "--chat-template-kwargs",
         '{"enable_thinking": false}',

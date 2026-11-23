@@ -509,6 +509,36 @@ answers). Labs mix identity data in at a small share for the same reason.
 - **No email yet:** reset and set-password links are made by admins and handed over by hand.
   Sending email needs a provider and its terms checked first.
 
+## Longer context and many users at once (2026-11-24)
+
+- **YaRN for our own models**, behind `ModelConfig.rope_scaling` (`none` / `linear` / `yarn`),
+  plus a short continued-pretraining stage at the new length (`configs/gtr-1-mini-long.yaml`).
+  This is how Llama 3, Qwen and DeepSeek extend context. Plain linear interpolation squeezes
+  the fast-rotating dimensions too and hurts short-range attention. YaRN leaves them alone and
+  needs far less extension training.
+- **Unified KV cache on every server.** llama-server divides `-c` between its slots unless the
+  KV cache is unified. With the old settings each user got 8K on Modal (32K / 4 slots) and on
+  Oracle (16K / 2), measured with `/slots`. `--kv-unified` with `--kv-unified-per-slot CTX`
+  gives each chat up to CTX from a shared pool. Locally the server already picks slots
+  automatically, which turns unification on.
+- **Modal: 8 parallel replies, 128K per chat, q8_0 KV cache.** Decoding is limited by memory
+  bandwidth, so continuous batching serves eight chats for little more than the cost of one.
+  Qwen3.5 keeps a KV cache only in every 4th layer, so 262K pooled tokens fit in ~4.3 GB at
+  q8_0, which costs no measurable quality. One GPU by default (`MAX_GPUS`) so traffic can't
+  multiply the bill. Not yet measured on the L4; `scripts/serve/loadtest.py` is the check.
+- **No MTP speculative decoding with long contexts on a 16 GB Mac.** The MTP draft context
+  reserves its own KV cache. At 64K the Metal backend ran out of memory and replies failed with
+  "failed to process speculative batch", so the local default stays 32K.
+- **Monitoring with cron and two URLs rather than a monitoring stack.** On one free VM,
+  Prometheus + Grafana would take memory the CPU model needs. `monitor.sh` restarts unhealthy
+  containers and sends alerts to `ALERT_URL` only when the state changes. An external dead
+  man's switch (`HEARTBEAT_URL`) is the only thing that notices the VM itself is down.
+  llama-server `--metrics` is on, for a dashboard later.
+- **Backups: SQLite `VACUUM INTO`, optional encryption and an off-VM copy.** A consistent
+  snapshot without stopping the site. Models are not backed up because they can be downloaded
+  again. Off-VM storage (rclone, e.g. Oracle Object Storage free tier) is the owner's choice
+  and account.
+
 ## Rate limits per account (2026-11-24)
 
 - **Why:** the owner asked for rate limits per account, so many people can share the one Modal

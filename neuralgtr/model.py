@@ -37,13 +37,58 @@ class RMSNorm(nn.Module):
         return xf.type_as(x) * self.weight
 
 
-def precompute_rope(head_dim: int, max_seq_len: int, theta: float) -> tuple[torch.Tensor, torch.Tensor]:
-    """Return (cos, sin), each of shape [max_seq_len, head_dim]."""
+def _yarn_inv_freq(
+    inv_freq: torch.Tensor,
+    head_dim: int,
+    theta: float,
+    factor: float,
+    orig_len: int,
+    beta_fast: float,
+    beta_slow: float,
+) -> torch.Tensor:
+    """YaRN's NTK-by-parts (Peng et al., 2023): fast-rotating dims (which see many full turns
+    within the original context) keep their frequency, slow ones are interpolated by
+    ``factor``, and a linear ramp blends the band between them."""
+
+    def correction_dim(rotations: float) -> float:
+        return head_dim * math.log(orig_len / (rotations * 2 * math.pi)) / (2 * math.log(theta))
+
+    low = max(math.floor(correction_dim(beta_fast)), 0)
+    high = min(math.ceil(correction_dim(beta_slow)), head_dim // 2 - 1)
+    if high <= low:
+        high = low + 1e-3
+    ramp = ((torch.arange(head_dim // 2, dtype=torch.float32) - low) / (high - low)).clamp(0, 1)
+    return inv_freq * (1 - ramp) + (inv_freq / factor) * ramp
+
+
+def precompute_rope(
+    head_dim: int,
+    max_seq_len: int,
+    theta: float,
+    scaling: str = "none",
+    factor: float = 1.0,
+    original_max_seq_len: int = 0,
+    beta_fast: float = 32.0,
+    beta_slow: float = 1.0,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Return (cos, sin), each of shape [max_seq_len, head_dim].
+
+    ``scaling`` stretches a model to a longer context than it was pretrained at
+    (``ModelConfig.rope_scaling``); with "none" or factor 1 this is plain RoPE.
+    """
     inv_freq = 1.0 / (theta ** (torch.arange(0, head_dim, 2, dtype=torch.float32) / head_dim))
+    mscale = 1.0
+    if scaling == "linear":
+        inv_freq = inv_freq / factor
+    elif scaling == "yarn" and factor > 1.0:
+        orig = original_max_seq_len or max(1, round(max_seq_len / factor))
+        inv_freq = _yarn_inv_freq(inv_freq, head_dim, theta, factor, orig, beta_fast, beta_slow)
+        # Attention temperature: sharpens attention that longer contexts would otherwise blur.
+        mscale = 0.1 * math.log(factor) + 1.0
     t = torch.arange(max_seq_len, dtype=torch.float32)
     freqs = torch.outer(t, inv_freq)  # [T, head_dim/2]
     emb = torch.cat([freqs, freqs], dim=-1)  # [T, head_dim]
-    return emb.cos(), emb.sin()
+    return emb.cos() * mscale, emb.sin() * mscale
 
 
 def _rotate_half(x: torch.Tensor) -> torch.Tensor:
@@ -185,7 +230,16 @@ class NeuralGTR(nn.Module):
         if cfg.tie_embeddings:
             self.lm_head.weight = self.tok_emb.weight
 
-        cos, sin = precompute_rope(cfg.head_dim, cfg.max_seq_len, cfg.rope_theta)
+        cos, sin = precompute_rope(
+            cfg.head_dim,
+            cfg.max_seq_len,
+            cfg.rope_theta,
+            cfg.rope_scaling,
+            cfg.rope_factor,
+            cfg.rope_original_max_seq_len,
+            cfg.yarn_beta_fast,
+            cfg.yarn_beta_slow,
+        )
         self.register_buffer("rope_cos", cos, persistent=False)
         self.register_buffer("rope_sin", sin, persistent=False)
 

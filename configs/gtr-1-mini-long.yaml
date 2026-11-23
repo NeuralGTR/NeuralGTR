@@ -1,0 +1,76 @@
+# GTR-1 Mini, long-context stage: the same ~100M model stretched from 1,024 to 4,096 tokens
+# with YaRN RoPE scaling, then a short continued pretraining at the new length (the way
+# Llama 3 and Qwen add long context after the main run). docs/scaling.md#longer-context.
+#
+#   neuralgtr train --config configs/gtr-1-mini-long.yaml --init-from checkpoints/gtr-1-mini/model.pt
+#   neuralgtr sft   --config configs/gtr-1-mini-long.yaml   # starts from checkpoints/gtr-1-mini-long/model.pt
+name: gtr-1-mini
+tokenizer_path: tokenizers/gtr-1-32k/tokenizer.json
+
+model:
+  vocab_size: 32768
+  d_model: 768
+  n_layers: 12
+  n_heads: 12
+  n_kv_heads: 4
+  ffn_hidden: 2048
+  max_seq_len: 4096
+  rope_theta: 10000.0
+  rope_scaling: yarn
+  rope_factor: 4.0
+  rope_original_max_seq_len: 1024  # what gtr-1-mini was pretrained at
+  tie_embeddings: true
+
+data:
+  dataset: HuggingFaceFW/fineweb-edu
+  dataset_config: sample-10BT
+  text_field: text
+  out_dir: data/gtr-1-32k
+  train_tokens: 2000000000  # ~20 tokens/param
+  val_tokens: 5000000
+  tokenizer_train_docs: 300000
+
+train:
+  batch_size: 8
+  grad_accum_steps: 16      # 8 * 16 * 4096 = 524,288 tokens/step, the same as the main run
+  max_steps: 400            # ~210M tokens, ~10% of the main run
+  lr: 3.0e-4                # a fraction of the main peak: adapt to the new length, don't relearn
+  min_lr: 3.0e-5
+  warmup_steps: 50
+  weight_decay: 0.1
+  grad_clip: 1.0
+  eval_interval: 250
+  ckpt_interval: 200         # rented machines can vanish; lose at most ~200 steps
+  keep_ckpts: 3
+  bench_interval: 200        # HellaSwag on 500 examples; see docs/training.md
+  # Copy checkpoints to durable storage after each save (pick one; see docs/training.md):
+  # sync_cmd: "rclone copy {out_dir} r2:neuralgtr/{name}"
+  sync_cmd: null
+  out_dir: checkpoints/gtr-1-mini-long
+  dtype: auto
+  compile: true
+
+sft:
+  dataset: HuggingFaceTB/smoltalk
+  dataset_config: all
+  messages_field: messages
+  max_examples: 300000
+  drop_refusals: true
+  drop_foreign_identity: true
+  identity_examples: 1000  # synthetic "who are you?" chats; see neuralgtr/identity.py
+  tool_examples: 2000  # Python tool calls for exact math; see neuralgtr/tooluse.py
+  tool_offered_examples: 1500  # run_python offered but not needed (code requests, chat); see tooluse.py
+  grounded_examples: 2000  # answer from search results with [n] citations; see neuralgtr/grounded.py
+  extra:  # deeper, refusal-free conversations (long, non-code replies); see docs/data.md
+    - dataset: NousResearch/Hermes-3-Dataset  # Apache-2.0
+      messages_field: conversations
+      max_examples: 25000
+      min_reply_chars: 1200
+      drop_code: true
+      strip_short_system: true
+  batch_size: 4             # 4x longer sequences than gtr-1-mini's SFT
+  max_steps: 4000
+  lr: 1.0e-4
+  min_lr: 1.0e-5
+  warmup_steps: 100
+  out_dir: checkpoints/gtr-1-mini-long-chat

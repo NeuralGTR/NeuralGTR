@@ -27,3 +27,7 @@ reports/
 deploy/oracle/.env
 deploy/oracle/models/
 *.gguf
+
+# Oracle VM backups and monitor state (deploy/oracle/backup.sh, monitor.sh)
+deploy/oracle/backups/
+deploy/oracle/.monitor-state

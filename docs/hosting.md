@@ -74,6 +74,15 @@ copy its GGUF into `deploy/oracle/models/` (e.g. `scp`), set `MODEL_ID=gtr-1-9b-
 tens of tokens a second; search replies take noticeably longer than on the GPU. No images on
 the CPU (no mmproj) and no Whisper server: the mic button uses the browser's own recognizer.
 
+<a id="context"></a>**Context per chat:** llama-server splits `-c` evenly between its parallel
+slots unless the KV cache is unified, so the old `-c 16384 --parallel 2` gave each chat only 8K.
+Both servers now use one shared pool (`--kv-unified`, `KV_POOL` tokens) from which each chat
+may take up to `CTX` (`--kv-unified-per-slot`). The web app reads that per-chat limit from
+`/v1/models` (`meta.n_ctx`) and sizes attachments and search results to it. A server declared
+with `url#id` in `NEURALGTR_API_URLS` (the Modal GPU) is never asked, so the limit comes from
+the CPU server (16K) even when the GPU answers; letting the declaration carry the context is
+still to do.
+
 ## 2. Modal GPU
 
 From the repository root on any computer (the Modal CLI runs through `uvx`; nothing to install
@@ -87,8 +96,8 @@ uvx modal volume put neuralgtr-models <path>/Qwen3.5-9B-Uncensored-HauhauCS-Aggr
 uvx modal deploy deploy/modal/gtr_gpu.py
 ```
 
-`MODEL_ID`, `MODEL_FILE`, `MMPROJ_FILE` (images) and `CTX` (default 32768) can be set in front
-of `modal deploy`; `MODEL_ID` must be the same as on the VM, or fallback has nothing to fall
+`MODEL_ID`, `MODEL_FILE`, `MMPROJ_FILE` (images), `CTX`, `KV_POOL`, `PARALLEL` and `MAX_GPUS`
+(see below) can be set in front of `modal deploy`; `MODEL_ID` must be the same as on the VM, or fallback has nothing to fall
 back to. The deploy prints the URL, `https://<workspace>--neuralgtr-gpu.modal.run`. Put it
 first in the VM's `.env`, with `#<model id>` after it so the web app never wakes the GPU just
 to list models:
@@ -102,10 +111,65 @@ and run `sudo docker compose up -d`.
 How it spends credits: an L4 costs roughly $0.80 per hour of running time (check Modal's
 pricing page), so the free credits are a few dozen GPU-hours a month. The GPU only runs while
 chats come in: the first message after a quiet spell waits about a minute for it to start, and
-it stops 5 minutes after the last request (`SCALEDOWN` in `gtr_gpu.py`). `max_containers=1`
-caps it at one GPU. Once the credits are used up Modal refuses requests and the web app answers
-from the CPU copy until next month. The server only accepts requests carrying the key
-(`llama-server --api-key`), which only the web app has.
+it stops 5 minutes after the last request (`SCALEDOWN` in `gtr_gpu.py`). `MAX_GPUS` (default 1)
+caps how many GPUs Modal may start under load; each one bills separately. Once the credits are
+used up Modal refuses requests and the web app answers from the CPU copy until next month. The
+server only accepts requests carrying the key (`llama-server --api-key`), which only the web
+app has.
+
+**Many users at once.** One GPU serves `PARALLEL` replies (default 8) at the same time:
+llama-server's continuous batching puts every running reply into the same forward pass, so
+eight chats cost little more GPU time than one (decoding a 9B model is limited by memory
+bandwidth, not arithmetic). The replies share one KV-cache pool of `KV_POOL` tokens (default
+262,144, q8_0, about 4.3 GB on the 24 GB L4), and each may use up to `CTX` of it (default
+131,072; Qwen3.5-9B was trained to 262,144). The pool holds two chats at the full 128K, or
+one long document chat beside several short ones. What llama-server does when the pool is
+completely full is not tested yet. Request number `PARALLEL+1` waits in Modal's queue. Measure it after each deploy:
+
+```bash
+NEURALGTR_API_KEY=<key> uv run scripts/serve/loadtest.py --url https://<workspace>--neuralgtr-gpu.modal.run --users 1,4,8
+```
+
+It prints the first-token wait and tokens per second per chat and in total at each level; if
+the 8-user first-token wait is too long, lower `PARALLEL` or raise `MAX_GPUS`. Per-account rate
+limits in the web app ([accounts.md](accounts.md)) keep one account from filling every slot.
+Not yet measured on the L4: record the numbers here after the first deploy.
+
+## 3. Monitoring
+
+`setup.sh` installs two cron jobs. `deploy/oracle/monitor.sh` runs every 5 minutes. It
+checks that every container is running and passes its healthcheck (web, model and embed
+have one in `docker-compose.yml`), and restarts any that fail. It also checks that
+`https://<domain>/` answers 200, that the disk is under 85% full and that at least 1 GB of
+memory is free, and that last night's backup exists. Container logs are capped at 3 x 10 MB per
+service, so they can't fill the disk.
+
+- `ALERT_URL` in `.env`: the script POSTs the problem text there once when it starts and once
+  when it clears (an [ntfy.sh](https://ntfy.sh) topic URL works as-is and reaches a phone app).
+- `HEARTBEAT_URL`: pinged every run while everything is fine. Point it at a dead man's switch
+  (e.g. a free healthchecks.io check with a 10-minute grace period). That is the only way to hear
+  about the VM itself being down, which no script on it can report.
+- `deploy/oracle/monitor.sh --status` prints the checks without restarting or alerting.
+- llama-server's Prometheus metrics (`--metrics`, `/metrics` on the compose network and on
+  Modal) count tokens, running requests and KV-cache use, if you later add a dashboard.
+
+## 4. Backups
+
+`deploy/oracle/backup.sh` runs nightly at 03:30 (and by hand any time). It copies the web
+app's database (`/app/.data/neuralgtr.db` on the `web-data` volume: accounts, settings, usage)
+while the site runs. It uses SQLite's `VACUUM INTO`, which gives a consistent snapshot even
+mid-write. Together with `.env` (the keys and secrets) it goes into
+`deploy/oracle/backups/neuralgtr-<time>.tar.gz`, and the last `BACKUP_KEEP_DAYS` (14) are kept.
+Models and images are not backed up; `setup.sh` downloads and builds them again.
+
+- `BACKUP_PASSPHRASE` encrypts each archive (`.tar.gz.enc`, AES-256 via openssl). Keep the
+  passphrase somewhere other than the VM.
+- `BACKUP_REMOTE` copies each archive off the VM with rclone. A backup that only lives on the VM
+  dies with it. Oracle Object Storage is free up to 20 GB: run `rclone config` once (S3-compatible,
+  with a customer secret key from the Oracle console), then set e.g. `BACKUP_REMOTE=oos:neuralgtr-backups`.
+- Restore: `deploy/oracle/backup.sh --restore backups/neuralgtr-<time>.tar.gz[.enc]`. It stops
+  the web app, puts the database back and starts it again. The archive's `env` file is not
+  restored automatically; copy it to `.env` yourself if the VM is new.
 
 ## Web app settings for hosting
 
@@ -119,8 +183,8 @@ The same environment variables as local use (`web/.env.example`), plus:
 | `NEURALGTR_ACCOUNTS` | `optional` (guests chat, accounts get usage and limits) or `required` (sign-in before chatting); [accounts.md](accounts.md) |
 | `NEURALGTR_ADMIN_EMAILS` | your email, so you are the admin; set it before the URL is public, otherwise the first sign-up becomes admin |
 
-The accounts database is `/app/.data/neuralgtr.db` on the `web-data` Docker volume; back it up
-with `docker compose cp web:/app/.data ./backup` (copy while the site is quiet).
+The accounts database is `/app/.data/neuralgtr.db` on the `web-data` Docker volume;
+`backup.sh` backs it up every night ([Backups](#4-backups)).
 
 ## Not done yet
 

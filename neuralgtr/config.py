@@ -27,11 +27,25 @@ class ModelConfig:
     ffn_hidden: int = 704  # SwiGLU inner width
     max_seq_len: int = 512
     rope_theta: float = 10000.0
+    # Context extension (docs/scaling.md#longer-context): "none", "linear" (position
+    # interpolation) or "yarn" (NTK-by-parts + attention temperature, as Llama 3, Qwen and
+    # DeepSeek use). rope_factor = new context / the context the model was pretrained at.
+    rope_scaling: str = "none"
+    rope_factor: float = 1.0
+    rope_original_max_seq_len: int = 0  # pretraining context; 0 = max_seq_len / rope_factor
+    yarn_beta_fast: float = 32.0
+    yarn_beta_slow: float = 1.0
     norm_eps: float = 1e-5
     dropout: float = 0.0
     tie_embeddings: bool = True
 
     def __post_init__(self) -> None:
+        if self.rope_scaling not in ("none", "linear", "yarn"):
+            raise ValueError("rope_scaling must be none, linear or yarn")
+        if self.rope_factor < 1.0:
+            raise ValueError("rope_factor must be >= 1")
+        if self.rope_scaling == "none" and self.rope_factor != 1.0:
+            raise ValueError("rope_factor needs rope_scaling linear or yarn")
         if self.d_model % self.n_heads != 0:
             raise ValueError("d_model must be divisible by n_heads")
         if self.n_heads % self.n_kv_heads != 0:

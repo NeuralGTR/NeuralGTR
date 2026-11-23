@@ -16,6 +16,7 @@ the same family as Llama, Mistral, and Qwen, and it is designed to scale by
 | `configs/gtr-1-nano.yaml` | 5.05M | MacBook Pro M4 (MPS) |
 | `configs/gtr-1-mini.yaml` | 100.7M | single high-end GPU |
 | `configs/gtr-1-mini-kaggle.yaml` | 100.7M | Kaggle free 2x T4 (fp16), see `docs/kaggle.md` |
+| `configs/gtr-1-mini-long.yaml` | 100.7M | long-context stage after gtr-1-mini (1K -> 4K, YaRN), see `docs/scaling.md#longer-context` |
 | `configs/gtr-1-lite.yaml` | 502M | multi-GPU (`torchrun`, DDP) |
 
 ## Naming
@@ -160,12 +161,14 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       NEURALGTR_ADMIN_EMAILS, NEURALGTR_DB), lib/accounts/ (shared types, validation), usage-meter.ts
   src/types/          shared types
 searxng/              self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
-deploy/               free hosting (docs/hosting.md): oracle/ (Docker Compose for web + CPU model + embed + SearXNG + Caddy, setup.sh),
-                      modal/gtr_gpu.py (llama-server on a scale-to-zero L4); web/Dockerfile builds the web image
+deploy/               free hosting (docs/hosting.md): oracle/ (Docker Compose for web + CPU model + embed + SearXNG + Caddy, setup.sh,
+                      monitor.sh health checks + alerts, backup.sh nightly database backups),
+                      modal/gtr_gpu.py (llama-server on a scale-to-zero L4, 8 batched replies); web/Dockerfile builds the web image
 .github/workflows/    CI: Python lint/format/tests, web lint/build
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
 scripts/kaggle/       Kaggle staging, pretrain and fine-tune notebook cells (docs/kaggle.md, docs/fine-tuning.md, run log in docs/fine-tune-log.md)
-scripts/serve/       gguf.sh (llama-server for GGUF exports and third-party open models (ALIAS, docs/web.md#open-models): 32K context, thinking, tools, vision, MTP speculative decoding, DRY loop protection), whisper.sh (local speech-to-text), embed.sh (embedding model for document search)
+scripts/serve/       gguf.sh (llama-server for GGUF exports and third-party open models (ALIAS, docs/web.md#open-models): 32K context, thinking, tools, vision, MTP speculative decoding, DRY loop protection), whisper.sh (local speech-to-text), embed.sh (embedding model for document search),
+                      loadtest.py (concurrent chats against any OpenAI-compatible server: first-token wait, tok/s)
 scripts/rent/         push / train / pull on a rented GPU machine (docs/rent-gpu.md); finetune-*.sh for the open-weight fine-tune
 tests/                pytest suite (fast, CPU + MPS)
 docs/                 project documentation
@@ -194,6 +197,9 @@ uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 10
 uv run neuralgtr export  --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out exports/gtr-1-nano-chat
 docker compose -f searxng/docker-compose.yml up -d   # SearXNG on 127.0.0.1:8888 for web search
 deploy/oracle/setup.sh [DOMAIN]                 # on the Oracle VM: host everything (docs/hosting.md)
+deploy/oracle/monitor.sh --status               # on the VM: health, disk, memory, last backup (cron runs it every 5 min)
+deploy/oracle/backup.sh                         # on the VM: back up the database + .env now (cron: nightly); --restore FILE
+uv run scripts/serve/loadtest.py --url http://127.0.0.1:8090 --users 1,4,8   # how many chats at once, how fast
 uvx modal deploy deploy/modal/gtr_gpu.py        # the GPU model on Modal (secret + volume first, docs/hosting.md)
 scripts/serve/gguf.sh exports/gtr-1-9b-ft-chat-gguf 8090   # serve the fine-tune GGUF (CTX=32768, SPEC=draft-mtp, MMPROJ=none for text only)
 scripts/serve/whisper.sh                        # local Whisper on :8178 for the mic button

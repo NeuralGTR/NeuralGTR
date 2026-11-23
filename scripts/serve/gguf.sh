@@ -6,8 +6,12 @@
 # - Model id: the GGUF's file name without the quant suffix; ALIAS=id overrides it (e.g. a
 #   third-party model: SPEC=draft-simple ALIAS=qwen3.5-9b-hauhau scripts/serve/gguf.sh exports/qwen3.5-9b-hauhau-gguf 8092).
 #   A 16 GB Mac holds one 9B model at a time: stop one server before starting another.
-# - Context: CTX tokens (default 32768). Qwen3.5 mixes linear-attention layers with
-#   full attention, so the KV cache stays small enough for a 16 GB Mac.
+# - Context: CTX tokens (default 32768; the model was trained to 262,144). Qwen3.5 keeps a
+#   KV cache only in every 4th layer (the rest is linear attention), about 32 KB per token,
+#   and parallel chats (slots picked automatically) share that one pool, each up to all of it.
+#   KV=q8_0 halves the cache. The MTP draft below reserves its own copy, so on a 16 GB Mac
+#   64K with MTP runs out of GPU memory; for long documents use e.g.
+#   CTX=131072 KV=q8_0 SPEC=none MMPROJ=none (docs/scaling.md#longer-context).
 # - Vision: if MODEL_DIR has a *mmproj*.gguf (the image encoder), images work too.
 #   MMPROJ=none serves text only.
 # - Thinking: off by default; the web UI's Think button turns it on per request
@@ -36,12 +40,13 @@ PORT="${2:-8090}"
 CTX="${CTX:-32768}"
 MODEL=$(ls "$DIR"/*.gguf | grep -v mmproj | head -1)
 ID="${ALIAS:-$(basename "$MODEL" .gguf | sed -E 's/-(Q[0-9]_K(_[A-Z])?|F16|BF16|Q8_0)$//')}"
-ARGS=(-m "$MODEL" --port "$PORT" --alias "$ID" -c "$CTX" -ngl 99 --jinja
+ARGS=(-m "$MODEL" --port "$PORT" --alias "$ID" -c "$CTX" -ngl 99 --jinja --metrics
   --chat-template-kwargs '{"enable_thinking": false}' --reasoning-format deepseek
   --dry-multiplier "${DRY:-0.8}" --dry-base "${DRY_BASE:-1.75}" --dry-allowed-length "${DRY_ALLOWED:-2}"
   --dry-penalty-last-n "${DRY_LAST_N:-4096}" --top-k "${TOP_K:-20}" --top-p "${TOP_P:-0.8}" --min-p "${MIN_P:-0}")
 MMPROJ="${MMPROJ:-$(ls "$DIR"/*mmproj*.gguf 2>/dev/null | head -1 || true)}"
 if [[ "$MMPROJ" == none ]]; then MMPROJ=""; fi
+if [[ -n "${KV:-}" && "$KV" != f16 ]]; then ARGS+=(-fa on -ctk "$KV" -ctv "$KV"); fi
 if [[ -n "$MMPROJ" ]]; then ARGS+=(--mmproj "$MMPROJ"); else echo "no mmproj in $DIR: text only" >&2; fi
 SPEC="${SPEC:-draft-mtp}"
 DRAFT="${DRAFT:-$(ls exports/draft/*.gguf 2>/dev/null | head -1 || true)}"
