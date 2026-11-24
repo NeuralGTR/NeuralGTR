@@ -53,6 +53,9 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
   bias and refusal rates are measured with evals, and fixes go into the data.
 - **Own identity.** GTR says it is GTR, made by NeuralGTR. Data where an assistant claims to be
   another company's model is filtered out.
+- **Same rules at every size.** The behavior spec, data and evals don't depend on the base
+  model, and every fine-tune must pass the release gate before it ships
+  ([docs/model-spec.md](docs/model-spec.md)).
 - **Platform terms.** We follow the terms of Hugging Face, the App Store, Google Play, our
   cloud and payment providers, and any other platform we use or ship on. Where a channel's
   terms limit content, that's a setting for that channel only.
@@ -115,6 +118,7 @@ Optional services: web search needs Docker for SearXNG
 | `neuralgtr sft --config C [--resume] [--max-hours H]` | chat fine-tune from the pretrained model |
 | `neuralgtr export-sft --config C --out DIR [--model-id ID] [--base-model M] [--max-examples N]` | filtered chat data plus tool, grounded and visual rows as JSONL, for fine-tuning open-weight models |
 | `neuralgtr eval-chat [--url U] [--suite S] [--out F]` | evals against any OpenAI-compatible server: refusal, bias and identity (`behavior`), `tools`, `citations`, `visuals`, and the skill suites (`code`, `math`, `long-source`, `helpers`, `app-context`, `language`, `thinking`, `lists`); `all` by default |
+| `neuralgtr gate --report R --baseline B...` | release gate: principle limits (refusals, bias, identity) and no regressions against earlier reports |
 | `neuralgtr generate --checkpoint P --prompt "..."` | continue text |
 | `neuralgtr chat --checkpoint P` | interactive terminal chat |
 | `neuralgtr serve --checkpoint P [--port 8000]` | OpenAI-compatible API on 127.0.0.1 |
@@ -132,7 +136,7 @@ Optional services: web search needs Docker for SearXNG
 
 ## Documentation
 
-See [docs/](docs/README.md): architecture, data, training, fine-tuning and model versions,
+See [docs/](docs/README.md): architecture, data, training, fine-tuning, the model spec and model versions,
 scaling, API, web UI, search, memory, sharing, accounts and sync, services, security, hosting,
 decisions and roadmap. Contributor and agent rules are in [AGENTS.md](AGENTS.md).
 

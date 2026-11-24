@@ -853,3 +853,27 @@ Signed-in people's chats, projects, memories and settings now sync to their acco
 - **Sign-out clears the synced local copies**, so a shared computer doesn't show the last person's
   chats; never-synced guest data is kept.
 
+## Same principles at any size: a model spec, a base-agnostic recipe and a release gate (2026-11-24)
+
+The owner asked that a much bigger fine-tune later keep the same principles. Labs handle this
+by keeping behavior separate from any one model: a written spec, data that teaches it, evals
+that measure it, and a gate that blocks a release that drifts. We had the data and the evals;
+two pieces were tied to the 9B or missing:
+
+- **The recipe named Qwen.** The loss mask used ChatML markers, and 16-bit vs 4-bit was a fixed
+  22 GB. Now the base, its GGUF, the model id, training length and LoRA rank are settings
+  (environment variables on a rented machine), the markers are read from the base's own chat
+  template (tested on ChatML, Llama 3, Gemma and Mistral), and the memory threshold scales with
+  the base's parameter count. ChatML keeps the exact markers earlier runs used, so v8 trains
+  the same way.
+- **Nothing enforced the principles before serving.** `neuralgtr gate` now fails a model that
+  breaks a fixed limit (refusals, bias, identity) or gets worse than the previous version or
+  its own base by more than 0.05. The base is a baseline on purpose: v5 passed every eval we
+  watched, yet against its base it fails on `bias_mean_length_ratio` (0.62 vs 0.91), so the
+  fine-tune itself made paired answers less even. Limits are fixed numbers in code, not flags:
+  loosening one is a reviewed change, never a run option.
+
+Not done: multi-GPU fine-tuning (one GPU caps the recipe at about 70B in 4-bit), a stronger bias
+measure than refusal and length gaps, and any output check for the CSAM block (owner's call;
+see [model-spec.md](model-spec.md#known-gaps)).
+

@@ -39,6 +39,8 @@
 - [x] `neuralgtr export-sft` (filtered chat data as JSONL) and `neuralgtr eval-chat`
 - [x] Export the chat data for it (`export-sft --model-id`, 295K conversations)
 - [ ] LoRA fine-tune (rented 24 GB+ GPU, or QLoRA on Kaggle), refusal/bias/identity evals, GGUF, local serving
+- [x] Base-agnostic recipe (settings only, loss mask from the chat template) and a release gate ([model-spec.md](model-spec.md))
+- [ ] A bigger base (27B-70B) on a rented 80 GB GPU; multi-GPU (FSDP) fine-tuning for bigger ones
 
 ## Later: gtr-1-lite and beyond
 - [ ] Multi-GPU DDP run; FSDP if memory requires it
@@ -53,3 +55,13 @@
       standard inference engine (vLLM, llama.cpp) instead of hand-writing batching
 - [x] CI on GitHub Actions (ruff lint/format, pytest, web lint + build)
 - [x] Branch protection on `main` (required CI checks, no force-push or deletion)
+
+## To check later (not scheduled)
+- [ ] **Hardcoded English and other hardcoding** (owner, 2026-11-24). Audit what assumes English
+      or is fixed in code instead of config: web UI strings (no i18n layer), the app's system
+      prompt blocks and grounded instructions, word lists and regexes (SFT refusal and identity
+      filters, eval checks in `evals.py` / `skill_evals.py`, the loop guard, the name check's
+      common words in `lib/search/verify.ts`, `location.ts`), synthetic training rows (identity,
+      grounded, visuals: English only), date and number formats, plus hardcoded model ids, URLs
+      and limits that belong in config. Output: a list of what to make language-aware or
+      configurable, by priority.
