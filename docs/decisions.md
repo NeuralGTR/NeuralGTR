@@ -818,6 +818,12 @@ layers, because only training fixes it and training is weeks away:
   wrong figures that happen to be in the source and can false-flag a figure written at another
   scale (4,060 billion vs 4.06 trillion), so it says "not found" rather than "wrong".
 
+A seventeenth scenario followed the same day (`filtered`): asked for single-founder companies,
+v6 listed companies with several founders and named two twice. It is a training and eval fix
+only (hard rows 1,600 to 1,700 at mini, 100 per scenario). No app check: telling whether an
+item meets a condition needs the model's own reading of the sources, and one name listed twice is
+too common in good answers for the loop guard to stop on.
+
 ## Account sync: server-side encryption, last edit wins (2026-11-24)
 
 Signed-in people's chats, projects, memories and settings now sync to their account

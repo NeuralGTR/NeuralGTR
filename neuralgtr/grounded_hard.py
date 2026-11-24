@@ -39,6 +39,10 @@ Four more cover statistics (made-up economies), after v6's India GDP answer mixe
   sources don't cover, the answer says so instead of passing the yearly figure off as it.
 * **headline** - the ranking is only in a page title, and one asked figure is in no source:
   the answer takes the rank from the title and says the other figure is missing.
+* **filtered** - "Which companies were founded by one person / are based in X / are older than
+  Y?": the results mix companies that fit with ones that don't. The answer lists only the ones
+  that fit, each once and cited, then says why the others are left out (v6 listed two-founder
+  companies as single-founder ones, and Walmart twice).
 
 Everything is generated from templates: no model, no network, deterministic by seed. URLs use
 the reserved ``.example`` domain. The user turn is ``grounded_message``, the web app's format.
@@ -660,6 +664,95 @@ def _headline(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[
     return question, sources, answer
 
 
+# --- Lists filtered by a condition --------------------------------------------------------------
+# Asked "which big companies were founded by only one person", v6 listed Apple (three founders),
+# Google (two, which it said itself), P&G and Facebook, made up eBay's founders and listed Walmart
+# and eBay twice. Here the results mix companies that meet the condition with ones that don't; the
+# answer lists only the ones that do, each once and cited, and says why the others are left out.
+
+_SECTORS = {"food": "Foods", "software": "Systems", "shipping": "Lines", "energy": "Power", "clothing": "Wear"}
+_FOUNDER_COUNT = {1: "one founder", 2: "two founders", 3: "three founders"}
+
+
+def _people(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def _filtered(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[dict], str]:
+    sector = rng.choice(list(_SECTORS))
+    place, elsewhere = rng.sample(_PLACES, 2)
+    cond = rng.choice(["single", "place", "before"])
+    cutoff = rng.randrange(1950, 2000)
+    hits = rng.choice([2, 3])
+    names: set[str] = set()
+    companies = []
+    for i in range(5):
+        fits = i < hits
+        while (name := f"{_word(rng)} {_SECTORS[sector]}") in names:
+            pass
+        names.add(name)
+        n_founders = (1 if fits else rng.choice([2, 3])) if cond == "single" else rng.choice([1, 1, 2, 3])
+        year = (
+            (rng.randrange(1880, cutoff) if fits else rng.randrange(cutoff + 1, 2021))
+            if cond == "before"
+            else rng.randrange(1880, 2021)
+        )
+        companies.append(
+            {
+                "name": name,
+                "founders": [f"{_word(rng, 2)} {_word(rng, 2)}" for _ in range(n_founders)],
+                "year": year,
+                "place": place if cond != "place" or fits else elsewhere,
+                "fits": fits,
+            }
+        )
+    rng.shuffle(companies)
+    pages = [
+        (
+            c["name"],
+            f"{c['name']}: company profile",
+            f"{c['name']} is a {sector} company based in {c['place']}. It was founded in {c['year']} by "
+            f"{_people(c['founders'])}.",
+        )
+        for c in companies
+    ]
+    rows = " ".join(
+        f"{c['name']} | {len(c['founders'])} | {c['year']} | {c['place']};" for c in rng.sample(companies, 5)
+    )
+    pages.append(("table", f"Big {sector} companies: comparison", f"| Founders | Founded | Based in; {rows}"))
+    sources, n = _number(pages, rng)
+    fit = [c for c in companies if c["fits"]]
+    rest = [c for c in companies if not c["fits"]]
+    if cond == "single":
+        question = rng.choice(
+            [
+                f"Which big {sector} companies in {place} were founded by just one person?",
+                f"Which {place} {sector} companies have a single founder?",
+            ]
+        )
+        head = f"{len(fit)} of the {sector} companies in the results were founded by one person:"
+        why = [
+            f"{c['name']} ({_FOUNDER_COUNT[len(c['founders'])]}: {_people(c['founders'])}) [{n[c['name']]}]"
+            for c in rest
+        ]
+    elif cond == "place":
+        question = f"Which of the big {sector} companies are based in {place}?"
+        head = f"{len(fit)} of the {sector} companies in the results are based in {place}:"
+        why = [f"{c['name']} (based in {c['place']}) [{n[c['name']]}]" for c in rest]
+    else:
+        question = f"Which big {sector} companies were founded before {cutoff}?"
+        head = f"{len(fit)} of the {sector} companies in the results were founded before {cutoff}:"
+        why = [f"{c['name']} (founded in {c['year']}) [{n[c['name']]}]" for c in rest]
+    items = [
+        f"- **{c['name']}**, founded by {_people(c['founders'])} in {c['year']}"
+        + (f", based in {c['place']}" if cond == "place" else "")
+        + f" [{n[c['name']]}]"
+        for c in fit
+    ]
+    answer = head + "\n\n" + "\n".join(items) + "\n\nNot included, because they don't fit: " + "; ".join(why) + "."
+    return question, sources, answer
+
+
 BUILDERS = {
     "similar": _similar,
     "partial": _partial,
@@ -677,6 +770,7 @@ BUILDERS = {
     "two_figures": _two_figures,
     "period": _period,
     "headline": _headline,
+    "filtered": _filtered,
 }
 
 

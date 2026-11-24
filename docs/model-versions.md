@@ -96,6 +96,7 @@ the owner can't afford many short runs, so v8 is one long run with all of it
 | Tool answers below the mark (0.67 vs 0.75, v5) | v5 | multi-step and error-handling tool rows (A5) | v8 |
 | Deep research reports and linked-page answers never trained | all versions | research and links rows (B4, B5) | v8 |
 | Long lists that loop, including near-duplicate items (one name repeated, only a number changed: Palm Jumeirah restaurants, 2026-11-24) | v6 | long, varied lists that end, with distinct item names (E1); in the app now: the loop guard catches near-duplicates and `**Name** -` labels | v8 (app: done) |
+| Lists that ignore the question's condition: "single founder companies" listed companies with several founders, made up founders and repeated Walmart and eBay (2026-11-24) | v6 | filtered-list rows: only items that meet the condition, each once, the rest under "Not included" (B8); eval: two `CITATION_HARD_CASES` lists (a name listed once more is not a loop, so the app's loop guard leaves it) | v8 |
 | No identity answers beyond the name (purpose, abilities, limits) | v6 | identity rows (F2) | v8 |
 | "Why choose NeuralGTR?" answered without facts | v6 | factual rows with honest trade-offs (F3) | v8 |
 | Quizzes, charts, diagrams in the wrong format | v6 | `visual_examples` (`visuals.py`) (E2) | v8 |
@@ -173,12 +174,18 @@ ourselves (A4).
 5. **Linked pages, ~200 rows**, in `linksMessage`'s format, including "this page could not
    be read". The answer says so instead of guessing what the page says.
 6. **Kept from earlier runs:** v3-v7's 1,987 grounded rows and v7's 1,200 hard grounded rows.
-7. **Statistics, ~400 rows (inside the hard grounded 1,600).** v6 on India's GDP "as of Nov
+7. **Statistics, ~400 rows (inside the hard grounded 1,700).** v6 on India's GDP "as of Nov
    2026" gave an FY26 figure as 2026's, joined two sources as "$3.92 trillion, or $4.05
    trillion in US dollars", called a yearly forecast "Q4 2026" and gave a rank (18th) no
    source had. `grounded_hard.py` now has four scenarios for it (fiscal, two_figures, period,
-   headline), built and tested; regenerate the hard rows with `grounded_hard_examples: 1600`.
+   headline), built and tested; regenerate the hard rows with `grounded_hard_examples: 1700`.
    Eval: the four statistics cases in `CITATION_HARD_CASES` must show no `invented`.
+8. **Filtered lists, ~100 rows (inside the hard grounded 1,700).** v6 on "single founder
+   companies" listed companies with several founders, made up founders and named Walmart and
+   eBay twice. The `filtered` scenario gives five company profiles and a question with a
+   condition (one founder, based in a place, founded before a year); the answer lists only
+   those that meet it, each once with its source, and names the rest with the reason. Eval: the
+   Ostrick and Rastova cases flag a listed company that doesn't fit or a name listed twice.
 
 ### C. The app's real context (no version has seen it)
 
@@ -272,7 +279,7 @@ feature quietly.
 | Math and reasoning (A3) | 1,000 |
 | Tool use (A5) | 1,200 |
 | Structured output (A6), long documents (A7) | 500 |
-| Grounded: earlier 600 + hard 1,600 (16 scenarios, B7) + long 1,200 + asked year 400 + research 300 + links 200 | 4,300 |
+| Grounded: earlier 600 + hard 1,700 (17 scenarios, B7, B8) + long 1,200 + asked year 400 + research 300 + links 200 | 4,400 |
 | App context rows (C1-C6) | 1,050 |
 | Helper tasks (D1-D6) | 1,350 |
 | Lists (E1), visuals (E2) | 900 |

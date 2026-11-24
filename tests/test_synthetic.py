@@ -165,6 +165,25 @@ def test_hard_grounded_conversations_stick_to_sources():
             rank = re.search(r"is now the (\w+)-largest", prompt).group(1)
             assert f"the {rank}-largest" in reply and "don't mention" in reply
             assert not re.search(r"\b\d+(?:st|nd|rd|th)\b", reply)
+        if name == "filtered":
+            # Every listed company fits the question's condition, each once; every other one is
+            # named only in the "Not included" line.
+            profiles = dict(
+                re.findall(r"\n(\w+ \w+) is a \w+ company (based in \w+\. It was founded in \d+ by [^.]+)\.", prompt)
+            )
+            listed = re.findall(r"^- \*\*(.+?)\*\*", reply, re.MULTILINE)
+            assert listed and len(listed) == len(set(listed)) and len(profiles) == 5
+            body, excluded = reply.split("\n\nNot included")
+            for company, facts in profiles.items():
+                where, year, founders = re.match(r"based in (\w+)\. It was founded in (\d+) by (.+)", facts).groups()
+                if m := re.search(r"based in (\w+)\?$", question):
+                    fits = where == m.group(1)
+                elif m := re.search(r"before (\d+)\?$", question):
+                    fits = int(year) < int(m.group(1))
+                else:
+                    fits = " and " not in founders
+                assert (company in listed) == fits, (company, question)
+                assert (company in excluded) != fits and body.count(company) == int(fits)
 
 
 def test_visual_conversations_are_right_and_parse():
