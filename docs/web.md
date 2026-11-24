@@ -148,7 +148,10 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   message, then GTR names it from what it is about (`/api/title`, a short model
   call after the reply, e.g. "Gold Price Today"). A chat that opens with small
   talk ("hi") is named on a later message, up to the third. Renaming a chat by
-  hand stops automatic naming.
+  hand stops automatic naming. The call asks the model to label the chat for the
+  sidebar rather than to write a title, since chat-tuned models asked for a title
+  tend to answer the question; replies that are answers, code or full sentences
+  are dropped and the chat keeps its name.
 - No system prompt is added by default (see AGENTS.md: no restrictive prompts).
 
 ## Message queue

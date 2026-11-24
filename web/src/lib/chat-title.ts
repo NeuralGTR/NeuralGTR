@@ -2,19 +2,25 @@
 
 const CLIP = 1200;
 
+/**
+ * Framed as labeling a chat for the sidebar, not as a conversation to continue: chat-tuned
+ * models asked to "write a title" for an exchange tend to answer the question instead.
+ */
 export function titlePrompt(user: string, reply: string): string {
   return [
-    "Write a short title (2 to 6 words) that says what this conversation is about.",
-    "Use the language of the conversation. Do not answer or continue the conversation. Reply with the title only: no quotes, no period, no explanation.",
+    "Below is the start of a chat between a user and an assistant. Do NOT reply to the user. Your only job is to label the chat for a sidebar list.",
     "",
+    "---",
     `User: ${user.slice(0, CLIP)}`,
-    "",
     `Assistant: ${reply.slice(0, CLIP)}`,
+    "---",
+    "",
+    'Write a 2 to 6 word label for this chat in the user\'s language, like a file name: e.g. "Japan trip in April", "Fixing a JavaScript TypeError", "Einwohnerzahl von Berlin". Reply with the label only.',
   ].join("\n");
 }
 
 /** Small talk has nothing to name yet; the chat is named on a later message. */
-const SMALL_TALK = /^(hi|hey|hello|greetings|thanks|thank you|how can i help|good (morning|evening|night))\b/i;
+const SMALL_TALK = /^(hi|hey|hello|greetings?|thanks|thank you|how can i help|good (morning|evening|night))\b/i;
 
 /** Cleans the model's output into a title, or null when it is not usable (then the chat keeps its name). */
 export function cleanTitle(output: string, reply = ""): string | null {
@@ -23,9 +29,9 @@ export function cleanTitle(output: string, reply = ""): string | null {
     .split("\n")
     .map((l) => l.trim())
     .find(Boolean);
-  if (!line) return null;
+  if (!line || output.includes("```")) return null;
   const t = line
-    .replace(/^(title|chat title)\s*:\s*/i, "")
+    .replace(/^(title|chat title|label)\s*:\s*/i, "")
     .replace(/[*_#`]/g, "")
     .replace(/^["'“‘«]+|["'”’»]+$/g, "")
     .replace(/[\s.。!！?？:;,]+$/u, "")
@@ -33,6 +39,8 @@ export function cleanTitle(output: string, reply = ""): string | null {
     .trim();
   const words = t.split(" ").length;
   if (t.length < 2 || t.length > 60 || words > 10 || SMALL_TALK.test(t)) return null;
+  // A sentence (a verb-led statement ending in a full stop) is an answer, not a label.
+  if (words >= 5 && /[.!?。！？]$/u.test(line.trim()) && /\b(is|are|was|has|have|can|will)\b/i.test(t)) return null;
   // The model continued the conversation instead of naming it.
   if (words > 2 && reply.trim().toLowerCase().startsWith(t.toLowerCase())) return null;
   return t;

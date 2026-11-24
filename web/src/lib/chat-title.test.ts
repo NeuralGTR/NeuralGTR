@@ -12,6 +12,11 @@ describe("chat titles", () => {
   it("rejects small talk and replies posing as titles", () => {
     expect(cleanTitle("Hello! How can I help you today", "Hello! How can I help you today?")).toBeNull();
     expect(cleanTitle("Greetings and introductions")).toBeNull();
+    expect(cleanTitle("Greeting conversation")).toBeNull();
+    expect(cleanTitle("The B35 train has a top speed of 120 km/h.")).toBeNull();
+    expect(cleanTitle("Here is the code:\n\n```python")).toBeNull();
+    expect(cleanTitle("```python\ndef f(): pass")).toBeNull();
+    expect(cleanTitle("Label: Python string reverse")).toBe("Python string reverse");
     expect(cleanTitle("Sourdough Bread Recipe", "Start with a starter...")).toBe("Sourdough Bread Recipe");
   });
   it("rejects empty or rambling output", () => {
@@ -23,5 +28,6 @@ describe("chat titles", () => {
     const p = titlePrompt("x".repeat(5000), "reply");
     expect(p.length).toBeLessThan(2000);
     expect(p).toContain("Assistant: reply");
+    expect(p).toContain("Do NOT reply to the user");
   });
 });
