@@ -291,3 +291,10 @@ Every other row is unchanged, so v6 and v7 differ only in grounded data. Noteboo
 `RUN = "v7"`, `MAX_TRAIN_T4 = 4,500` (v6: 4,000), `SKILLS["grounded_hard"] = 900`; the other
 caps as v6. Pass mark: `citation_invented_rate` and `citation_hard_correct_rate` better than
 v6's, everything else no worse than v6.
+
+Notebook version 7 ("v7 hard grounded, 4.5K"), started 2026-11-24 on GPU T4 x2 with dataset
+version 5; the cells were imported from `scripts/kaggle/finetune.py` at commit 266563c.
+
+Baseline (v6 on the expanded hard eval, 10 hard cases, `reports/citations-hard-v6b.json`):
+`citation_correct_rate` 0.83, `citation_answer_rate` 0.67, `citation_invalid_rate` 0,
+`citation_hard_correct_rate` 0.50, `citation_invented_rate` 0.50. v7 has to beat the last two.
