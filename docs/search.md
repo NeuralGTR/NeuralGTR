@@ -14,7 +14,7 @@ GTR can search the web before it answers, in two ways:
 | Rule result | Examples |
 | --- | --- |
 | search | "latest", "today", "current", news, prices, weather, scores, "who won", CEO / president / leader of, net worth, a year from last year on, "look it up" |
-| skip | greetings and small talk, "who are you", tasks the model does itself (write, translate, summarize, fix, code, make, plan, brainstorm, "give me 5 ideas"), quizzes, games, lessons and practice ("quiz me", "teach me", "let's play", "tell me a joke"), school math and grammar ("multiplication table", "7 x 8"), messages with attachments, questions about the user's own material ("my canvas", "this code", "my document") |
+| skip | greetings and small talk, questions about GTR itself ("what is your purpose", "who made you", "what can you do", "are you ChatGPT": its identity is in its training, and pages about "purpose" pulled it off topic), tasks the model does itself (write, translate, summarize, fix, code, make, plan, brainstorm, "give me 5 ideas"), quizzes, games, lessons and practice ("quiz me", "teach me", "let's play", "tell me a joke"), school math and grammar ("multiplication table", "7 x 8"), messages with attachments, questions about the user's own material ("my canvas", "this code", "my document") |
 | ask the model | everything else |
 
 When unsure, one short model call (`planPrompt`) either writes the search

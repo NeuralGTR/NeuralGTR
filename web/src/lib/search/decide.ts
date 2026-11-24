@@ -16,6 +16,12 @@ const NEEDS_WEB =
 /** Small talk and tasks the model does on its own. */
 const NO_WEB =
   /^(hi|hey|hello|yo|thanks|thank you|ok(ay)?|cool|nice|great|lol|good (morning|night|evening)|bye|how are you|who are you|what('?s| is) your name)\b/i;
+/**
+ * Questions about GTR itself (its purpose, maker, abilities, model): its identity is in its
+ * training, and search results about "purpose" or "AI models" would only pull it off topic.
+ */
+const SELF =
+  /^(?:(?:hey|hi|so|ok(?:ay)?|and|but)[,!]?\s+)?(?:gtr[,!]?\s+)?(?:what(?:'?s| is| are) (?:your|ur) (?:purpose|goal|job|role|mission|name|model|version|context( window)?|limits?|limitations|capabilities|abilities|strengths|weaknesses|knowledge cutoff|training data)|why (?:were|was) (?:you|u) (?:made|created|built|trained)|what (?:are|r) (?:you|u)(?: for)?\??$|what (?:can|do) (?:you|u) (?:do|help with)|how (?:do|did) (?:you|u) (?:work|learn)|(?:who|what company) (?:made|created|built|trained|owns|develops) (?:you|u)|are (?:you|u) (?:an? |gtr|an ai|a bot|human|real|conscious|sentient|alive|chatgpt|neuralgtr)|tell me about (?:yourself|urself)|introduce yourself|describe yourself)/i;
 /** About the user's own material (the canvas, their document or code), which the web can't answer. */
 const OWN = /\b(canvas|(my|this|the attached) (document|doc|draft|essay|text|code|script|file|notes))\b/i;
 const TASK =
@@ -37,6 +43,7 @@ export function autoDecision(message: string, today: string): Decision {
   if (text.length < 4 || (NO_WEB.test(text) && text.length < 60)) return "skip";
   // The date, time and place are in the system prompt (lib/context.ts); pages would only confuse them.
   if (ABOUT_NOW.test(text) && text.length < 120) return "skip";
+  if (SELF.test(text) && text.length < 120) return "skip";
   const year = Number(today.slice(0, 4));
   const years = (text.match(/\b(19|20)\d{2}\b/g) ?? []).map(Number);
   if (NEEDS_WEB.test(text) || years.some((y) => y >= year - 1)) return "search";

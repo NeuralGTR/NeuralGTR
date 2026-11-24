@@ -52,6 +52,23 @@ describe("auto search decision", () => {
       expect(autoDecision(q, today), q).toBe("skip");
     }
   });
+  it("never searches questions about GTR itself", () => {
+    for (const q of [
+      "whats your purpose",
+      "What is your purpose?",
+      "hey gtr, what are you?",
+      "who made you",
+      "What can you do?",
+      "Are you ChatGPT?",
+      "tell me about yourself",
+      "what's ur knowledge cutoff",
+      "how do you work",
+    ]) {
+      expect(autoDecision(q, today), q).toBe("skip");
+    }
+    expect(autoDecision("What is your opinion on the latest iPhone?", today)).toBe("search");
+    expect(autoDecision("What is the purpose of the UN?", today)).toBe("ask");
+  });
   it("asks the model when unsure", () => {
     expect(autoDecision("What is the capital of Australia?", today)).toBe("ask");
     expect(autoDecision("Tell me about the Wagner Group", today)).toBe("ask");
