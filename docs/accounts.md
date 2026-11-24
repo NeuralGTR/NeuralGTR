@@ -3,8 +3,9 @@
 The web app has optional accounts. Signing in gives a person a profile, the devices they are
 signed in on, two-step sign-in and a view of their own usage. It gives the owner an admin panel
 with users, invites, an audit log and site settings. **Chatting never needs an account** in the
-default mode. Chats, memories and settings still live only in the browser (`localStorage`), for
-guests and signed-in people alike. The server never receives them, so admins can't read them.
+default mode. Guests keep chats, memories and settings in the browser (`localStorage`). Signed-in
+people's chats, projects, memories and settings also sync to their account, encrypted with a key of
+their own ([sync.md](sync.md)); private chats never leave the browser.
 
 Code: `web/src/lib/server/accounts/` (database, store, admin queries, HTTP helpers, TOTP;
 server-only), `web/src/lib/accounts/` (types, validation, browser helpers),
@@ -48,7 +49,8 @@ sign up every", 0 turns it off), a small card above the message box offers sign-
 - **Usage:** requests and tokens per day for the last 30 days, by model, plus today's count
   against the daily limit.
 - **Data and deletion:**
-  - **Export** downloads a JSON file with the profile, sessions, usage and audit entries.
+  - **Export** downloads a JSON file with the profile, sessions, usage, audit entries and the
+    synced chats, projects, memories and settings (decrypted).
   - **Delete account** needs the password and the email typed out. The last admin can't
     delete their own account.
 
@@ -209,5 +211,5 @@ gate first: 401 `{"signIn": true}` in `required` mode without a session, and 429
   replicas would need a shared store (Redis, Postgres).
 - No email: there is no verification email and no self-service "forgot password". Admins make
   reset links.
-- Chats don't sync between devices. Only shared chats ([sharing.md](sharing.md)) are on the
-  server, encrypted; everything else stays in the browser.
+- Sync is last-edit-wins per item, so editing the same chat on two devices at once keeps the
+  later one ([sync.md](sync.md#not-yet)).

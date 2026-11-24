@@ -168,7 +168,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       lib/server/accounts/ (node:sqlite accounts, sessions, TOTP, usage, admin; NEURALGTR_ACCOUNTS,
                       NEURALGTR_ADMIN_EMAILS, NEURALGTR_DB), lib/accounts/ (shared types, validation), usage-meter.ts;
                       lib/server/sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY), lib/sharing/
-                      (types, client; docs/sharing.md); context.ts (date/time/location block, history fitting, summaries;
+                      (types, client; docs/sharing.md); lib/server/sync/ + lib/sync/ + api/sync + hooks/use-account-sync.ts
+                      (account sync: chats, projects, memories, settings encrypted per user; NEURALGTR_SYNC_*; docs/sync.md); context.ts (date/time/location block, history fitting, summaries;
                       docs/web.md#context), geo.ts (NEURALGTR_GEOCODER_URL), location.ts (ask for the place when a message needs it), model-choice.ts (research models never
                       auto-picked; NEURALGTR_RESEARCH_MODELS, docs/web.md#research-models)
   src/types/          shared types

@@ -14,12 +14,14 @@ import {
   type OutgoingMessage,
   type Usage,
 } from "@/lib/api-client";
+import { useAccountSync } from "@/hooks/use-account-sync";
 import { estimateTokens, messageContent, messageText } from "@/lib/attachments";
 import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/branches";
 import { applyEdit, canvasContext, editPrompt, extractEdit, withVersion } from "@/lib/canvas";
 import { MAX_CODE_ROUNDS, codeToRun, toolArguments, toolCallCode } from "@/lib/code-tool";
 import {
   createId,
+  DEFAULT_SETTINGS,
   loadConversations,
   loadMemories,
   loadProjects,
@@ -173,6 +175,28 @@ export function useChat(me: ChatIdentity | null = null) {
   useEffect(() => {
     saveProjects(projects);
   }, [projects]);
+
+  /** Another account signed in on this browser: its data comes from sync, the last one's is dropped. */
+  const resetLocal = useCallback(() => {
+    abortRef.current?.abort();
+    const conv = newConversation();
+    setConversations([conv]);
+    setActiveId(conv.id);
+    setProjects([]);
+    setMemories([]);
+    setSettings(DEFAULT_SETTINGS);
+  }, []);
+  const accountSync = useAccountSync({
+    meId: me?.id ?? null,
+    data: { conversations, projects, memories, settings },
+    setConversations,
+    setProjects,
+    setMemories,
+    setSettings,
+    resetLocal,
+    replying,
+    streamConvRef,
+  });
 
 
   const deleteMemory = useCallback((id: string) => setMemories((list) => list.filter((m) => m.id !== id)), []);
@@ -855,6 +879,7 @@ export function useChat(me: ChatIdentity | null = null) {
     unqueue,
     send,
     sync,
+    accountSync,
     regenerate,
     switchBranch,
     editMessage,

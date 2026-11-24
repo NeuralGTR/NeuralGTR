@@ -85,8 +85,8 @@ export function SignupNudge({ signupOpen, onDismiss }: { signupOpen: boolean; on
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">Enjoying NeuralGTR?</p>
         <p className="text-sm leading-5 text-muted">
-          {signupOpen ? "Create a free account" : "Sign in"} to see your usage and keep your devices secure. Optional: you can keep chatting as you
-          are, and your chats stay in this browser.
+          {signupOpen ? "Create a free account" : "Sign in"} to keep your chats and memories on every device (encrypted) and see your usage. Optional:
+          you can keep chatting as you are, and your chats stay in this browser.
         </p>
       </div>
       <div className="flex shrink-0 gap-2">

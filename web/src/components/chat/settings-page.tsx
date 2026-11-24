@@ -14,6 +14,8 @@ import {
   SunIcon,
   TerminalIcon,
 } from "@/components/ui/icons";
+import type { AccountSync } from "@/hooks/use-account-sync";
+import { ago } from "@/lib/accounts/client";
 import { backupJson, downloadFile, parseBackup } from "@/lib/chat-export";
 import { DEFAULT_SETTINGS } from "@/lib/conversation-store";
 import { detectLocation } from "@/lib/location";
@@ -43,6 +45,8 @@ interface SettingsPageProps {
   onUpdateMemory: (id: string, patch: MemoryPatch) => void;
   onDeleteMemory: (id: string) => void;
   onClearMemories: () => void;
+  /** Account sync (docs/sync.md); "off" when nobody is signed in. */
+  accountSync?: AccountSync;
 }
 
 type SectionId = "general" | "responses" | "tools" | "memory" | "voice" | "data";
@@ -303,6 +307,7 @@ function SettingsBody(props: SettingsPageProps) {
 
           {section === "data" && (
             <>
+              {props.accountSync && props.accountSync.status !== "off" && <SyncRow sync={props.accountSync} />}
               <Row title="Export chats" hint={`Download all ${saved.length} saved chats as a backup file.`}>
                 <button
                   type="button"
@@ -319,7 +324,7 @@ function SettingsBody(props: SettingsPageProps) {
                   Export all chats
                 </button>
               </Row>
-              <Row title="Import chats" hint="Chats are stored only in this browser. Bring them over from a backup file.">
+              <Row title="Import chats" hint="Bring chats over from a backup file.">
                 <button type="button" onClick={() => fileInput.current?.click()} className={secondaryBtn}>
                   Import chats…
                 </button>
@@ -340,7 +345,7 @@ function SettingsBody(props: SettingsPageProps) {
                   </p>
                 )}
               </Row>
-              <Row title="Delete all chats" hint="Removes every chat from this browser. This cannot be undone.">
+              <Row title="Delete all chats" hint={props.accountSync && props.accountSync.status !== "off" ? "Removes every chat from this browser and your account. This cannot be undone." : "Removes every chat from this browser. This cannot be undone."}>
                 {confirmClear ? (
                   <div className="flex gap-2">
                     <button type="button" onClick={() => setConfirmClear(false)} className="rounded-full px-4 py-2 text-sm hover:bg-hover">
@@ -435,6 +440,32 @@ function LocationRow({ value, onChange }: { value: string; onChange: (v: string)
           contributors.
         </p>
       </div>
+    </Row>
+  );
+}
+
+/** Settings -> Your data: where account sync stands, and a button to sync now. */
+function SyncRow({ sync }: { sync: AccountSync }) {
+  const bytes = sync.usage?.bytes ?? 0;
+  const mb = sync.usage ? (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`) : null;
+  const state =
+    sync.status === "syncing"
+      ? "Syncing…"
+      : sync.status === "error"
+        ? `Couldn't sync: ${sync.error}`
+        : sync.lastSyncedAt
+          ? `Synced ${ago(sync.lastSyncedAt)}${mb ? ` · ${sync.usage!.items} items, ${mb}` : ""}`
+          : "Not synced yet.";
+  return (
+    <Row
+      title="Account sync"
+      hint={`Your chats, projects, memories and settings are saved to your account, encrypted, and kept the same on every device you sign in on. Private and shared chats are not included. ${state}${
+        sync.tooBig ? ` ${sync.tooBig} chat${sync.tooBig === 1 ? " is" : "s are"} too big to sync and stay only in this browser.` : ""
+      }`}
+    >
+      <button type="button" onClick={() => void sync.syncNow()} disabled={sync.status === "syncing"} className={`${secondaryBtn} disabled:opacity-40`}>
+        Sync now
+      </button>
     </Row>
   );
 }

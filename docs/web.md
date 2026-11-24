@@ -57,7 +57,8 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   ([accounts.md](accounts.md)).
 - Replies stream token by token (Server-Sent Events). **Stop** aborts the request.
 - Conversations and settings (model, temperature, max tokens, optional system
-  prompt) are saved in the browser's `localStorage`, for guests and signed-in people alike.
+  prompt) are saved in the browser's `localStorage`; for signed-in people they also sync to the
+  account, encrypted ([sync.md](sync.md)).
   The server stores only accounts, sessions and usage counts (optional accounts:
   [accounts.md](accounts.md)), plus the chats you choose to share, encrypted
   ([sharing.md](sharing.md)).
@@ -320,8 +321,9 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
 - **Plain words:** labels are everyday language ("New chat", "Search chats", "Private"), with
   no jargon.
 - **Claims:** the interface only states what is true. It says the history stays in this
-  browser (it does, in `localStorage`); it does not say "encrypted", because nothing is
-  encrypted at rest yet. Add that word only together with the feature.
+  browser for guests (it does, in `localStorage`) and that a signed-in person's history syncs to
+  their account encrypted (it does, [sync.md](sync.md)). Don't promise more than that (the
+  server can read what it decrypts; it is not end-to-end).
 
 - **Brand:** the sidebar shows the NeuralGTR lockup (`public/brand/lockup-light-v4.png` /
   `lockup-dark-v4.png`: the brand lockup cropped, background removed, all black for light and

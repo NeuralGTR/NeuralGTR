@@ -817,3 +817,26 @@ layers, because only training fixes it and training is weeks away:
   showed the model. It's deterministic and works with any model. It only flags; it misses
   wrong figures that happen to be in the source and can false-flag a figure written at another
   scale (4,060 billion vs 4.06 trillion), so it says "not found" rather than "wrong".
+
+## Account sync: server-side encryption, last edit wins (2026-11-24)
+
+Signed-in people's chats, projects, memories and settings now sync to their account
+([sync.md](sync.md)). Choices:
+
+- **Server-side encryption at rest, not end-to-end** (owner's choice). Each user has their own
+  AES-256-GCM key, wrapped by `NEURALGTR_DATA_KEY`, as shared chats are. End-to-end (a key derived
+  from the password or held only by devices) would hide data from the server too, but a forgotten
+  password or admin reset would lose everything, the account export couldn't include it, and the
+  server already sees each message in plain text when it forwards it to the model. Per-user keys
+  keep rows bound to their owner and make a later move to end-to-end or key rotation per user
+  possible.
+- **One row per item, newest stamp wins.** Chats, projects, memories and settings are small,
+  separate documents, so item-level last-writer-wins with tombstones and a per-user revision
+  counter (the pattern of simple sync services) is enough; CRDTs or per-message merging would
+  add a lot of code for the rare case of editing one chat on two devices at the same moment.
+- **The browser stays the working copy.** The app keeps reading and writing `localStorage`, so it
+  works offline and for guests unchanged; sync runs beside it. Private chats never sync, shared
+  chats sync through sharing, and the location stays on each device.
+- **Sign-out clears the synced local copies**, so a shared computer doesn't show the last person's
+  chats; never-synced guest data is kept.
+

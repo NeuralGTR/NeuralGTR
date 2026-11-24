@@ -103,7 +103,7 @@ export function AuthPage() {
     signin: adminConsole
       ? "Sign in with an admin account and its two-step code."
       : "Sign in to keep your usage, devices and security in one place.",
-    signup: "Free. Your chats still stay in your browser.",
+    signup: "Free. Your chats, projects and memories sync across your devices, encrypted.",
     mfa: "Enter the 6-digit code from your authenticator app, or one of your recovery codes.",
     reset: resetEmail ? `For ${resetEmail}.` : "Checking your link…",
   }[step];

@@ -319,7 +319,7 @@ function ChatView() {
             setSettingsOpen(true);
           }}
           onClose={() => (isDesktop ? toggleDesktop(false) : setMobileOpen(false))}
-          account={<AccountMenu info={account.info} onSignOut={() => void account.signOut()} />}
+          account={<AccountMenu info={account.info} onSignOut={() => void chat.accountSync.syncNow().finally(account.signOut)} />}
         />
       </div>
       {mobileOpen && (
@@ -459,7 +459,7 @@ function ChatView() {
                 {isPrivate
                   ? "This chat does not use memory, and it is gone when you leave it or close the page."
                   : account.info?.user
-                    ? "Free and private. Your history stays in this browser."
+                    ? "Free and private. Your history syncs to your account, encrypted."
                     : "Free and private. No account needed, and your history stays in this browser."}
               </p>
             </div>
@@ -571,6 +571,7 @@ function ChatView() {
         onUpdateMemory={chat.updateMemory}
         onDeleteMemory={chat.deleteMemory}
         onClearMemories={chat.clearMemories}
+        accountSync={chat.accountSync}
         onShowShortcuts={() => {
           setSettingsOpen(false);
           setShortcutsOpen(true);

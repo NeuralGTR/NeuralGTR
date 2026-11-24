@@ -1,0 +1,230 @@
+/**
+ * Account sync in the browser (docs/sync.md): pure functions the sync hook runs.
+ *
+ * The browser keeps a record of what the server has (`SyncState.items`: a hash and stamp per item).
+ * Each cycle:
+ *  1. `detectChanges`: every item whose JSON hash differs from the record, or that disappeared, is
+ *     queued in `pending` with the time it was noticed (its stamp; the newest stamp wins).
+ *  2. Pull: the server's changes since `rev`; `mergeRemote` applies them unless a pending local
+ *     edit is newer.
+ *  3. Push the pending changes; refused ones (the server had newer) are applied like pulled ones.
+ * Private chats, shared chats (synced by sharing, docs/sharing.md) and empty chats never sync.
+ */
+
+import { ID_PATTERN, type SyncItem, type SyncKind } from "@/lib/sync/types";
+import type { ChatSettings, Conversation, Memory, Project } from "@/types/chat";
+
+export interface LocalData {
+  conversations: Conversation[];
+  projects: Project[];
+  memories: Memory[];
+  settings: ChatSettings;
+}
+
+interface Entry {
+  /** Hash of the item's JSON; "" for a deletion. */
+  h: string;
+  stamp: number;
+}
+
+export interface SyncState {
+  /** The account this browser's data is synced with (null: never synced). */
+  userId: string | null;
+  rev: number;
+  /** What the server has, as far as this browser knows. */
+  items: Record<string, Entry>;
+  /** Local changes not on the server yet. */
+  pending: Record<string, Entry>;
+  /** Items too big to sync (skipped until they change). */
+  tooBig: Record<string, string>;
+  lastSyncedAt: number | null;
+}
+
+export const emptyState = (userId: string | null = null): SyncState => ({ userId, rev: 0, items: {}, pending: {}, tooBig: {}, lastSyncedAt: null });
+
+export const itemKey = (kind: SyncKind, id: string) => `${kind}:${id}`;
+const splitKey = (k: string) => {
+  const i = k.indexOf(":");
+  return { kind: k.slice(0, i) as SyncKind, id: k.slice(i + 1) };
+};
+
+/** 53-bit string hash (cyrb53): change detection only, not security. */
+export function hashText(s: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+/** A chat that syncs: saved (not private), yours alone (not shared), and not empty. */
+export const syncable = (c: Conversation) => !c.private && !c.shared && c.messages.length > 0 && ID_PATTERN.test(c.id);
+
+/** Settings that follow the account. The location stays on each device (it is where that device is). */
+export function syncedSettings(settings: ChatSettings): Partial<ChatSettings> {
+  const { location: _location, ...rest } = settings;
+  void _location;
+  return rest;
+}
+
+/** Every item that should be on the server, by key, with its JSON. */
+export function localItems(data: LocalData): Map<string, { kind: SyncKind; id: string; value: unknown; json: string }> {
+  const out = new Map<string, { kind: SyncKind; id: string; value: unknown; json: string }>();
+  const add = (kind: SyncKind, id: string, value: unknown) => out.set(itemKey(kind, id), { kind, id, value, json: JSON.stringify(value) });
+  for (const c of data.conversations) if (syncable(c)) add("conversation", c.id, c);
+  for (const p of data.projects) if (ID_PATTERN.test(p.id)) add("project", p.id, p);
+  for (const m of data.memories) if (ID_PATTERN.test(m.id)) add("memory", m.id, m);
+  add("settings", "settings", syncedSettings(data.settings));
+  return out;
+}
+
+/** Queues every local change since the last sync, stamped `now`. Returns a new state. */
+export function detectChanges(state: SyncState, data: LocalData, now = Date.now()): SyncState {
+  const local = localItems(data);
+  const pending = { ...state.pending };
+  for (const [k, item] of local) {
+    const h = hashText(item.json);
+    if (state.tooBig[k] === h) continue;
+    const known = pending[k] ?? state.items[k];
+    if (known?.h !== h) pending[k] = { h, stamp: now };
+  }
+  for (const k of Object.keys(state.items)) {
+    if (local.has(k) || state.items[k].h === "") continue;
+    if (pending[k]?.h !== "") pending[k] = { h: "", stamp: now };
+  }
+  // A queued change that was undone (the item is back to what the server has) has nothing to send.
+  for (const k of Object.keys(pending)) if (pending[k].h === (state.items[k]?.h ?? (local.has(k) ? null : ""))) delete pending[k];
+  return { ...state, pending };
+}
+
+/** The pending changes as items to push, in batches of at most `maxBytes` of JSON. */
+export function pushBatches(state: SyncState, data: LocalData, maxBytes = 4 * 1024 * 1024, itemMax = 10 * 1024 * 1024) {
+  const local = localItems(data);
+  const batches: SyncItem[][] = [];
+  const tooBig: Record<string, string> = {};
+  let batch: SyncItem[] = [];
+  let size = 0;
+  for (const [k, p] of Object.entries(state.pending)) {
+    const { kind, id } = splitKey(k);
+    const item = local.get(k);
+    // Changed again since it was queued: send what is there now (the next detection re-stamps it).
+    if (p.h !== "" && (!item || hashText(item.json) !== p.h)) continue;
+    const change: SyncItem = p.h === "" ? { kind, id, stamp: p.stamp, deleted: true } : { kind, id, stamp: p.stamp, data: item!.value };
+    const bytes = item?.json.length ?? 50;
+    if (bytes > itemMax) {
+      tooBig[k] = p.h;
+      continue;
+    }
+    if (batch.length && (size + bytes > maxBytes || batch.length >= 400)) {
+      batches.push(batch);
+      batch = [];
+      size = 0;
+    }
+    batch.push(change);
+    size += bytes;
+  }
+  if (batch.length) batches.push(batch);
+  return { batches, tooBig };
+}
+
+/** Records that these changes reached the server. */
+export function markPushed(state: SyncState, pushed: SyncItem[]): SyncState {
+  const items = { ...state.items };
+  const pending = { ...state.pending };
+  for (const c of pushed) {
+    const k = itemKey(c.kind, c.id);
+    const p = pending[k];
+    if (!p || p.stamp !== c.stamp) continue;
+    items[k] = p;
+    delete pending[k];
+  }
+  return { ...state, items, pending };
+}
+
+/**
+ * Applies the server's items to the local data. An item is skipped when a pending local edit is
+ * newer (it will be pushed and win). Returns the new data and state, and whether anything changed.
+ */
+export function mergeRemote(data: LocalData, state: SyncState, remote: SyncItem[]): { data: LocalData; state: SyncState; changed: boolean } {
+  const items = { ...state.items };
+  const pending = { ...state.pending };
+  let { conversations, projects, memories, settings } = data;
+  let changed = false;
+  for (const r of remote) {
+    const k = itemKey(r.kind, r.id);
+    const mine = pending[k];
+    if (mine && mine.stamp > r.stamp) continue;
+    const h = r.deleted ? "" : hashText(JSON.stringify(r.data));
+    items[k] = { h, stamp: r.stamp };
+    delete pending[k];
+    const upsert = <T extends { id: string }>(list: T[], value: T): T[] => {
+      const i = list.findIndex((x) => x.id === value.id);
+      if (i < 0) return [value, ...list];
+      if (JSON.stringify(list[i]) === JSON.stringify(value)) return list;
+      const next = [...list];
+      next[i] = value;
+      return next;
+    };
+    const drop = <T extends { id: string }>(list: T[]) => (list.some((x) => x.id === r.id) ? list.filter((x) => x.id !== r.id) : list);
+    const before = { conversations, projects, memories, settings };
+    if (r.kind === "conversation") conversations = r.deleted ? drop(conversations) : upsert(conversations, r.data as Conversation);
+    else if (r.kind === "project") projects = r.deleted ? drop(projects) : upsert(projects, r.data as Project);
+    else if (r.kind === "memory") memories = r.deleted ? drop(memories) : upsert(memories, r.data as Memory);
+    else if (!r.deleted && JSON.stringify(syncedSettings(settings)) !== JSON.stringify(r.data)) {
+      const { location: _ignored, ...remoteSettings } = r.data as Partial<ChatSettings>;
+      void _ignored;
+      settings = { ...settings, ...remoteSettings };
+    }
+    if (
+      before.conversations !== conversations ||
+      before.projects !== projects ||
+      before.memories !== memories ||
+      before.settings !== settings
+    )
+      changed = true;
+  }
+  return { data: { conversations, projects, memories, settings }, state: { ...state, items, pending }, changed };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Persistence and sign-out
+
+const STATE_KEY = "neuralgtr.sync.v1";
+/** The local copies of account data: cleared on sign-out so the next person here doesn't see them. */
+const LOCAL_DATA_KEYS = ["neuralgtr.conversations.v1", "neuralgtr.memory.v1", "neuralgtr.projects.v1", "neuralgtr.settings.v1"];
+
+export function loadSyncState(): SyncState {
+  try {
+    const raw = window.localStorage.getItem(STATE_KEY);
+    return raw ? { ...emptyState(), ...(JSON.parse(raw) as Partial<SyncState>) } : emptyState();
+  } catch {
+    return emptyState();
+  }
+}
+
+export function saveSyncState(state: SyncState): void {
+  try {
+    window.localStorage.setItem(STATE_KEY, JSON.stringify(state));
+  } catch {
+    // Storage full or blocked: the next visit starts sync over (pull everything, push everything).
+  }
+}
+
+/**
+ * On sign-out: when this browser's data is synced with an account, remove the local copies (they
+ * are safe in the account) so whoever uses this browser next doesn't see them. Guest data that
+ * never synced stays.
+ */
+export function clearSyncedLocalData(): void {
+  try {
+    if (!loadSyncState().userId) return;
+    for (const k of [...LOCAL_DATA_KEYS, STATE_KEY]) window.localStorage.removeItem(k);
+  } catch {
+    // Nothing stored or storage blocked.
+  }
+}

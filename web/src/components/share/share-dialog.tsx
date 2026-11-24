@@ -97,7 +97,7 @@ export function ShareDialog(props: ShareDialogProps) {
             <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm leading-6 text-muted">
               <li>Everyone you add sees the whole chat, earlier messages and attachments included, and can send messages.</li>
               <li>GTR answers each message using the daily limit of whoever sent it.</li>
-              <li>The chat is stored on this server, encrypted. Your other chats stay in this browser.</li>
+              <li>The chat is stored on this server, encrypted.</li>
               <li>Memory is not used in shared chats, and messages can&apos;t be edited or regenerated there.</li>
               <li>People can report the chat to this server&apos;s admins, who can remove it.</li>
             </ul>

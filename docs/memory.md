@@ -1,9 +1,9 @@
 # Memory
 
 GTR remembers lasting facts about the user across chats, keeps them current, and uses the ones
-that matter in each reply. It can also look up an earlier chat when the user refers to one. All of
-it lives in the browser (`localStorage`, key `neuralgtr.memory.v1`), like chats and settings; the
-server never stores memories. Code: `web/src/lib/memory.ts`, `web/src/app/api/memory/route.ts`,
+that matter in each reply. It can also look up an earlier chat when the user refers to one. It
+lives in the browser (`localStorage`, key `neuralgtr.memory.v1`), like chats and settings; for a
+signed-in person it also syncs to their account, encrypted ([sync.md](sync.md)). Code: `web/src/lib/memory.ts`, `web/src/app/api/memory/route.ts`,
 `web/src/hooks/use-chat.ts`, Settings UI in `web/src/components/chat/memory-settings.tsx`.
 
 Private chats and shared (group) chats neither use memory nor add to it: memory is one person's,
@@ -107,13 +107,11 @@ and the open chat. GTR is told to say it can't find the conversation when none o
 
 See decisions.md, "Memory: operations, guards and retrieval". In short: it is how current
 assistant products do memory (a curated fact list the model maintains, visible and editable by the
-user, plus chat-history lookup), kept in the browser so it works without accounts and the server
-holds nothing personal.
+user, plus chat-history lookup), kept in the browser so it works without accounts, and synced
+encrypted for people who sign in.
 
 ## Not yet
 
-- Syncing memories across devices for signed-in accounts (server storage, encrypted like shared
-  chats).
 - A `remember` tool the model can call mid-reply, once the fine-tune has tool-use data for it.
 - Memory-operation rows in the fine-tune data. v6 follows the schema but misses some facts (it
   skipped "My name is Sam" and "keep answers short") and sometimes invents or mis-numbers them;

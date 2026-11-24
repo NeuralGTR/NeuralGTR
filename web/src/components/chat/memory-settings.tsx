@@ -55,7 +55,7 @@ export function MemorySettings(props: MemorySettingsProps) {
     <>
       <Row
         title="Remember things about me"
-        hint="GTR saves lasting facts you tell it (your name, work, preferences, projects), updates them when they change, and uses the ones that matter in each chat. Stored only in this browser; private and shared chats never use it."
+        hint="GTR saves lasting facts you tell it (your name, work, preferences, projects), updates them when they change, and uses the ones that matter in each chat. Stored in this browser, and in your account (encrypted) when you are signed in; private and shared chats never use it."
       >
         <Switch checked={settings.memory} onChange={(v) => set("memory", v)} label="Remember things about me" />
       </Row>
