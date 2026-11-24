@@ -146,6 +146,7 @@ class SFTConfig:
     tool_examples: int = 0  # call a Python tool for exact calculations
     tool_offered_examples: int = 0  # tool offered, but the right reply needs no call (code, chat)
     grounded_examples: int = 0  # answer from web search results and cite them as [n]
+    grounded_hard_examples: int = 0  # similar names, gaps, comparisons: stick to the sources (grounded_hard.py)
     extra: list[SFTSource] = field(default_factory=list)  # more datasets in the mix; see SFTSource
     batch_size: int = 16
     max_steps: int = 1000

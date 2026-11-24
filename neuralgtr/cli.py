@@ -53,14 +53,21 @@ def _cmd_export_sft(a):
 def _cmd_eval_chat(a):
     import json
 
-    from .evals import openai_chat, openai_complete, run_chat_evals, run_citation_evals, run_tool_evals
+    from .evals import (
+        GROUNDED_SAMPLING,
+        openai_chat,
+        openai_complete,
+        run_chat_evals,
+        run_citation_evals,
+        run_tool_evals,
+    )
 
     complete = openai_complete(a.url, a.model, a.max_tokens)
     report: dict = {"summary": {}}
     suites = {
         "behavior": lambda: run_chat_evals(complete),
         "tools": lambda: run_tool_evals(openai_chat(a.url, a.model, max(a.max_tokens, 512))),
-        "citations": lambda: run_citation_evals(complete),
+        "citations": lambda: run_citation_evals(openai_complete(a.url, a.model, a.max_tokens, extra=GROUNDED_SAMPLING)),
     }
     for name in suites if a.suite == "all" else [a.suite]:
         part = suites[name]()

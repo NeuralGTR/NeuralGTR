@@ -26,8 +26,13 @@ export function isPublicIp(ip: string): boolean {
   return !(v6 === "::" || v6 === "::1" || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6) || /^ff/.test(v6));
 }
 
-/** Rejects URLs that are not http(s) or that name a local host directly. DNS is checked by the caller. */
+/**
+ * Rejects URLs that are not http(s), that name a local host directly, or that have no real host:
+ * a missing one ("http:///go/v1/...", which the URL parser reads as host "go"; SearXNG's Brave
+ * engine returns these relative redirect links) or a single-label intranet name. DNS is checked by the caller.
+ */
 export function checkUrl(raw: string): URL | null {
+  if (!/^https?:\/\/[^/\\?#]/i.test(raw.trim())) return null;
   let url: URL;
   try {
     url = new URL(raw);
@@ -39,5 +44,6 @@ export function checkUrl(raw: string): URL | null {
   const host = url.hostname.toLowerCase();
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return null;
   if (/^[\d.]+$/.test(host) || host.startsWith("[")) return isPublicIp(host) ? url : null;
+  if (!host.includes(".")) return null;
   return url;
 }

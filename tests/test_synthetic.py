@@ -67,6 +67,9 @@ def test_grounded_message_matches_web_format():
         "Web search results (retrieved 2026-01-02):\n\n[1] T\nURL: https://a.example/x\nBody\n\nAnswer the question"
     )
     assert msg.endswith("\n\nQuestion: Why?")
+    dated = {"n": 1, "title": "T", "url": "https://a.example/x", "text": "Body", "published": "2026-11-20"}
+    msg = grounded_message("Why?", [dated], "2026-11-24")
+    assert "\nURL: https://a.example/x\nPublished: 2026-11-20\nBody\n" in msg
 
 
 def test_offered_tool_conversations_offer_but_never_call():
@@ -89,3 +92,28 @@ def test_offered_tool_conversations_offer_but_never_call():
         # Our own models see the tool spec in the system prompt, and no call.
         assert "run_python" in row["messages"][0]["content"] and "<tool_call>" not in row["messages"][-1]["content"]
     assert TOOLS_OFFERED not in pool[0][0]  # the source conversations are untouched
+
+
+def test_hard_grounded_conversations_stick_to_sources():
+    import re
+
+    from neuralgtr.grounded_hard import hard_grounded_conversations
+
+    convs = hard_grounded_conversations(30, seed=3)
+    assert convs == hard_grounded_conversations(30, seed=3)
+    assert convs != hard_grounded_conversations(30, seed=4)
+    for i, (user, answer) in enumerate(convs):
+        assert user["role"] == "user" and answer["role"] == "assistant"
+        prompt, reply = user["content"], answer["content"]
+        assert prompt.startswith("Web search results (retrieved ") and "\nQuestion: " in prompt
+        blocks = dict(re.findall(r"^\[(\d+)\] .*\nURL: .*\n(.*)$", prompt, re.MULTILINE))
+        cited = re.findall(r"\[(\d+)\]", reply)
+        assert cited and all(n in blocks for n in cited)
+        # Every cited line's figures are on the page it cites.
+        for line in reply.split("\n"):
+            for part in re.split(r"(?<=\]),? ", line):
+                ns = re.findall(r"\[(\d+)\]", part)
+                for fig in re.findall(r"\d[\d,.]*\s(?:km/h|mAh|km|kg|inches|euros|years)", part):
+                    assert any(fig in blocks[n] for n in ns), (fig, part)
+        if i % 3 == 1:  # partial: says what's missing instead of guessing
+            assert "don't mention" in reply and "can't tell you" in reply

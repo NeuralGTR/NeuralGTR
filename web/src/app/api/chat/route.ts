@@ -5,6 +5,7 @@ import { recordRequest, recordTokens } from "@/lib/server/accounts/store";
 import { CONTENT_POLICY, MODEL_API_URLS } from "@/lib/server/config";
 import { chatCompletions, modelContext } from "@/lib/server/models";
 import { extractLinks } from "@/lib/search/links";
+import { groundedSampling } from "@/lib/search/prompt";
 import { deepResearch, planSearch, readLinks, webSearch, type SearchMode } from "@/lib/server/web-search";
 import { meterStream } from "@/lib/usage-meter";
 
@@ -133,6 +134,8 @@ async function reply(request: Request, user: Gate["user"], release: () => void):
           if (result) {
             progress(result.info);
             body.messages = [...body.messages.slice(0, -1), { ...last, content: withText(last.content, result.content) }];
+            // Grounded replies copy facts from the sources: no DRY penalty, low temperature.
+            if (result.info.sources?.length) Object.assign(body, groundedSampling(body.temperature));
           }
         } catch (e) {
           if (signal.aborted) return controller.close();

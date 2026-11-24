@@ -28,6 +28,15 @@ export function splitPassages(text: string, size = 500): string[] {
   return out.map((s) => s.trim()).filter((s) => s.length > 40);
 }
 
+/**
+ * A passage that reads like a citation list ("Retrieved 2026-02-20", "↑", ISBNs): titles of other
+ * articles, which mention other subjects (a page about the B28 citing "Railways plans B35"). Such
+ * passages match the query's words but state nothing reliable about it, so they rank low.
+ */
+export function looksLikeReferences(text: string): boolean {
+  return (text.match(/\bRetrieved\b|\bArchived\b|↑|\^ |\bISBN\b|\bdoi:|\bAccessed\b/gi) ?? []).length >= 2;
+}
+
 export interface Passage {
   doc: number;
   index: number;
@@ -56,7 +65,7 @@ export function rankPassages(docs: string[], query: string, size = 500): Passage
       const idf = Math.log(1 + (N - n + 0.5) / (n + 0.5));
       score += (idf * f * 2.5) / (f + 1.5 * (1 - 0.75 + (0.75 * toks[i].length) / avg));
     }
-    return { ...p, score };
+    return { ...p, score: looksLikeReferences(p.text) ? score * 0.1 : score };
   });
 }
 

@@ -41,6 +41,13 @@ describe("auto search decision", () => {
       "Is this code correct?",
       "Translate this to French: good morning",
       'Summarize <attachment name="a.txt">text</attachment>',
+      "quiz me on the multiplication table",
+      "Let's play 20 questions",
+      "teach me how fractions work",
+      "Give me 5 ideas for a birthday party",
+      "Make a study plan for my exams",
+      "what is 7 x 8",
+      "Tell me a joke",
     ]) {
       expect(autoDecision(q, today), q).toBe("skip");
     }

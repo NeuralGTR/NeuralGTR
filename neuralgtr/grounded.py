@@ -29,7 +29,7 @@ INSTRUCTIONS = [
     "and your own knowledge otherwise.",
     "Your own knowledge may be out of date: for recent or current facts, trust the results over memory.",
     "Cite the sources you use inline as [1], [2] after the sentence they support. "
-    "If the results disagree, say so. Do not list the sources again at the end.",
+    "If the results disagree, say so and prefer the most recent. Do not list the sources again at the end.",
 ]
 
 SITES = ["encyclopedia", "news", "library", "journal", "guide", "reference", "archive", "review", "wiki", "times"]
@@ -37,8 +37,14 @@ _CODE = re.compile(r"```")
 
 
 def grounded_message(question: str, sources: list[dict], today: str) -> str:
-    """The user turn exactly as the web app sends it (sources: ``{n, title, url, text}``)."""
-    blocks = "\n\n".join(f"[{s['n']}] {s['title']}\nURL: {s['url']}\n{s['text']}" for s in sources)
+    """The user turn exactly as the web app sends it (sources: ``{n, title, url, text}``, optional
+    ``published`` YYYY-MM-DD)."""
+
+    def head(s: dict) -> str:
+        published = f"\nPublished: {s['published']}" if s.get("published") else ""
+        return f"[{s['n']}] {s['title']}\nURL: {s['url']}{published}"
+
+    blocks = "\n\n".join(f"{head(s)}\n{s['text']}" for s in sources)
     return "\n".join(
         [f"Web search results (retrieved {today}):", "", blocks, "", *INSTRUCTIONS, "", f"Question: {question}"]
     )

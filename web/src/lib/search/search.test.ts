@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { linkCitations } from "./citations";
+import { citedNumbers, linkCitations, sourcesForReply } from "./citations";
 import { decodeEntities, htmlToText } from "./html";
-import { groundedMessage, parseQueries } from "./prompt";
-import { rankPassages, selectExcerpts, splitPassages } from "./rank";
+import { groundedMessage, groundedSampling, parseQueries, sourceText } from "./prompt";
+import { looksLikeReferences, rankPassages, selectExcerpts, splitPassages } from "./rank";
 import { checkUrl, isPublicIp } from "./url-guard";
 
 const sources = [
@@ -62,9 +62,45 @@ describe("prompts", () => {
   });
   it("numbers sources and keeps the question", () => {
     const msg = groundedMessage("Why?", sources, ["excerpt a", ""], "2026-11-10");
-    expect(msg).toContain("[1] A\nURL: https://a.example/x\nexcerpt a");
+    expect(msg).toContain("[1] A\nURL: https://a.example/x\nsnip a\nexcerpt a");
     expect(msg).toContain("[2] B\nURL: https://b.example/y\nsnip b");
     expect(msg.endsWith("Question: Why?")).toBe(true);
+  });
+});
+
+describe("excerpt quality", () => {
+  it("drops reference lists and footnote markers, keeps table cells apart", () => {
+    const html = `<main><p>The B28 is built by BEML.<sup class="reference">[1]</sup></p>
+      <table><tr><th>Train</th><th>Top speed</th></tr><tr><td>E5</td><td>320 km/h</td></tr><tr><td>B28</td><td>280 km/h</td></tr></table>
+      <div class="reflist"><ol class="references"><li>"After B28, Railways plans B35 bullet train". Retrieved 2026-04-26.</li></ol></div></main>`;
+    const { text } = htmlToText(html);
+    expect(text).toContain("The B28 is built by BEML.");
+    expect(text).not.toContain("[1]");
+    expect(text).not.toContain("B35");
+    expect(text).toContain("E5 | 320 km/h;");
+    expect(text).toContain("B28 | 280 km/h;");
+  });
+  it("ranks citation lists below real text", () => {
+    const refs = '"BEML sets timeline for B28 bullet train production". Retrieved 2026-02-20. ↑ "After B28, Railways plans B35 bullet train". Retrieved 2026-04-26.';
+    const prose = "The B28 bullet train is designed for 280 km/h and built by BEML in Bengaluru for the Mumbai-Ahmedabad corridor.";
+    expect(looksLikeReferences(refs)).toBe(true);
+    expect(looksLikeReferences(prose)).toBe(false);
+    const ranked = rankPassages([refs, prose], "B28 bullet train").sort((a, b) => b.score - a.score);
+    expect(ranked[0].text).toBe(prose);
+  });
+  it("gives the search snippet before the page excerpt, once", () => {
+    expect(sourceText("A summary.", "Page text.")).toBe("A summary.\nPage text.");
+    expect(sourceText("A summary.", "Intro. A summary. More.")).toBe("Intro. A summary. More.");
+    expect(sourceText("A summary.", "")).toBe("A summary.");
+  });
+});
+
+describe("groundedSampling", () => {
+  it("turns DRY off and caps the temperature", () => {
+    expect(groundedSampling(0.7)).toEqual({ dry_multiplier: 0, repeat_penalty: 1.05, temperature: 0.3 });
+    expect(groundedSampling(0.1).temperature).toBe(0.1);
+    expect(groundedSampling(undefined).temperature).toBe(0.3);
+    expect(groundedSampling(-1).temperature).toBe(0);
   });
 });
 
@@ -86,8 +122,33 @@ describe("url guard", () => {
   });
   it("only allows public http(s) URLs", () => {
     expect(checkUrl("https://example.com/a")).not.toBeNull();
-    for (const u of ["file:///etc/passwd", "http://localhost:3000", "http://127.0.0.1/", "http://[::1]/", "http://user:pw@example.com", "ftp://x.com", "nope"]) {
+    expect(checkUrl("https://8.8.8.8/")).not.toBeNull();
+    for (const u of ["file:///etc/passwd", "http://localhost:3000", "http://127.0.0.1/", "http://[::1]/", "http://user:pw@example.com", "ftp://x.com", "nope", "http:///go/v1/AalIyev", "https:///x.com", "http://intranet/page"]) {
       expect(checkUrl(u), u).toBeNull();
     }
+  });
+});
+
+describe("source list under a reply", () => {
+  const src = (n: number) => ({ n, title: `T${n}`, url: `https://s${n}.example/`, snippet: "" });
+  it("lists cited sources first, in citation order, then the rest", () => {
+    const list = sourcesForReply("B is fast [3]. A too [1][3]. `[2]` is code.", [src(1), src(2), src(3)]);
+    expect(list.map((s) => [s.n, s.cited])).toEqual([
+      [3, true],
+      [1, true],
+      [2, false],
+    ]);
+  });
+  it("still lists every source when the reply cites none, and ignores made-up numbers", () => {
+    expect(sourcesForReply("No citations here [9].", [src(1), src(2)]).map((s) => s.n)).toEqual([1, 2]);
+    expect(citedNumbers("see [2] and [2] and [10]")).toEqual([2, 10]);
+  });
+});
+
+describe("dated sources", () => {
+  it("adds a Published line when the date is known", () => {
+    const msg = groundedMessage("Q?", [{ n: 1, title: "A", url: "https://a.example/x", snippet: "s", published: "2026-11-20" }], [""], "2026-11-24");
+    expect(msg).toContain("[1] A\nURL: https://a.example/x\nPublished: 2026-11-20\ns");
+    expect(msg).toContain("prefer the most recent");
   });
 });

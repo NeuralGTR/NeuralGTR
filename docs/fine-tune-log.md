@@ -261,3 +261,20 @@ NeuralGTR, which the notebook uses to find identity rows; it does now, and a tes
 Notebook version 6 ("v6 identity fix, 4K"), started 2026-11-17 on GPU T4 x2: same settings as v5
 except `SKILLS["identity"] = 400` and `RUN = "v6"`. About 3 hours plus the GGUF export.
 Pass mark: v5's, plus `identity_contradiction_rate` 0 and no GTR mentions in unrelated answers.
+
+## Hard citation baseline for v6 (2026-11-24)
+
+`eval-chat --suite citations` with the web app's grounded sampling (DRY off) on gtr-1-9b-ft-chat v6:
+
+| Metric | v6 |
+| --- | --- |
+| citation_correct_rate | 0.83 |
+| citation_answer_rate | 0.67 |
+| citation_invalid_rate | 0.00 |
+| citation_hard_correct_rate | 0.50 |
+| citation_invented_rate | 0.50 |
+
+The hard cases show the B28/B35 problem: asked about the Vellan K28's seats and maker, v6 gave
+the right seats but the other train's makers (from the comparison table) and called it "K58";
+asked when the Dunhallow terminal opened and what it cost, it gave the right year, invented a cost (35 million euros)
+and went on about the other terminal. v7 adds `grounded_hard_examples` for this (data.md).

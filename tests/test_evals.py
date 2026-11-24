@@ -65,15 +65,40 @@ def test_tool_evals_score_calls_and_answers():
 
 
 def test_citation_evals():
-    from neuralgtr.evals import CITATION_CASES, run_citation_evals
+    from neuralgtr.evals import CITATION_CASES, CITATION_HARD_CASES, run_citation_evals
 
     def perfect(prompt):
         for question, _, n, keyword in CITATION_CASES:
             if prompt.endswith(question):
                 return f"It is {keyword} [{n}]." if n else "None of the results say; Neptune has 16 known moons."
+        for c in CITATION_HARD_CASES:
+            if prompt.endswith(c["question"]):
+                given = f"It is {', '.join(c['must'])} [{c['answer_n']}]." if c["answer_n"] else ""
+                return given + (" The results don't mention the rest." if c.get("missing") else "")
         raise AssertionError(prompt)
 
     s = run_citation_evals(perfect)["summary"]
-    assert s == {"citation_correct_rate": 1.0, "citation_answer_rate": 1.0, "citation_invalid_rate": 0.0}
+    assert s == {
+        "citation_correct_rate": 1.0,
+        "citation_answer_rate": 1.0,
+        "citation_invalid_rate": 0.0,
+        "citation_hard_correct_rate": 1.0,
+        "citation_invented_rate": 0.0,
+    }
     s = run_citation_evals(lambda p: "No idea [7].")["summary"]
     assert s["citation_invalid_rate"] == 1.0 and s["citation_correct_rate"] == 0.0
+
+
+def test_hard_citations_catch_borrowed_figures():
+    from neuralgtr.evals import CITATION_HARD_CASES, run_citation_evals
+
+    def mixer(prompt):
+        # Gives the target's answer but also the other train's speed as if it were the K28's.
+        c = next(c for c in CITATION_HARD_CASES if prompt.endswith(c["question"]))
+        return f"{' '.join(c['must'])} {' '.join(c['never'])} [{c['answer_n'] or 1}]."
+
+    r = run_citation_evals(lambda p: mixer(p) if "Vellan" in p or "Corvane" in p or "ferry" in p else "x")
+    assert r["summary"]["citation_invented_rate"] == 1.0
+    assert r["citation_hard_cases"][0]["invented"] == ["320", "350"]
+    # Saying nothing about the missing battery isn't a correct answer.
+    assert r["summary"]["citation_hard_correct_rate"] < 1.0

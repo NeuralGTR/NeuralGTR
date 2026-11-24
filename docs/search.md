@@ -14,11 +14,13 @@ GTR can search the web before it answers, in two ways:
 | Rule result | Examples |
 | --- | --- |
 | search | "latest", "today", "current", news, prices, weather, scores, "who won", CEO / president / leader of, net worth, a year from last year on, "look it up" |
-| skip | greetings and small talk, "who are you", tasks the model does itself (write, translate, summarize, fix, code), messages with attachments, questions about the user's own material ("my canvas", "this code", "my document") |
+| skip | greetings and small talk, "who are you", tasks the model does itself (write, translate, summarize, fix, code, make, plan, brainstorm, "give me 5 ideas"), quizzes, games, lessons and practice ("quiz me", "teach me", "let's play", "tell me a joke"), school math and grammar ("multiplication table", "7 x 8"), messages with attachments, questions about the user's own material ("my canvas", "this code", "my document") |
 | ask the model | everything else |
 
 When unsure, one short model call (`planPrompt`) either writes the search
-queries or answers `NO_SEARCH`, so deciding and query writing cost one call.
+queries or answers `NO_SEARCH`, so deciding and query writing cost one call. The prompt tells
+the model searching is slow, so when in doubt it should not search: on 2026-11-24 the v6 9B
+searched "quiz me on the multiplication table" before the quiz/teaching/math rules existed.
 On the v3 9B model: "capital of Australia", "Is euthanasia morally acceptable?"
 and "Tell me about the Wagner Group" were answered without searching. A failed
 decision call means no search; a failed query call (when search is certain)
@@ -31,13 +33,48 @@ browser ──> /api/chat {web_search: "auto" | "on"}
               │ 0. "auto": decide whether to search (rules, then the model when unsure)
               │ 1. the model writes 1-2 search queries; the user's own message is always query 1
               │    (a first message of up to 160 characters is searched as typed: no model call)
-              │ 2. SearXNG /search?format=json for each query, merged and deduped by URL
-              │ 3. fetch the top 5 pages in parallel (SSRF-guarded, 3.5 s timeout, 1.5 MB cap)
-              │ 4. HTML -> text, split into passages, BM25-rank against the question
-              │ 5. the best passages (4,000-character budget) + numbered sources are
-              │    put in front of the user's message, with "cite as [n]" instructions
+              │ 2. SearXNG /search?format=json for each query (plus a recent-only run of query 1
+              │    when the question is about something current), merged and deduped by URL
+              │ 3. rank the hits (engine position, question words in title and snippet, and
+              │    for current questions how new they are) and keep the best 5, best first
+              │ 4. fetch those pages in parallel (SSRF-guarded, 3.5 s timeout, 1.5 MB cap)
+              │ 5. HTML -> text (reference lists dropped, table cells kept apart),
+              │    split into passages, BM25-rank against the question
+              │ 6. each source's search snippet + its best passages (4,000-character
+              │    budget) are put in front of the user's message, numbered, with its
+              │    publication date when known and "cite as [n]" instructions
+              │ 7. grounded sampling: DRY off, temperature at most 0.3, repeat_penalty 1.05
               └──> model server /v1/chat/completions (streamed back as usual)
 ```
+
+**Latest and most relevant first** (`lib/search/hits.ts`):
+- `freshness` sorts the question into `news` ("today", "this week", headlines), `recent`
+  ("latest", "current", prices, releases, this or last year) or timeless. A question that only
+  names years before last year counts as timeless ("the 1998 World Cup").
+- For `news`, query 1 also runs with `categories=news&time_range=month`; for `recent`, with
+  `time_range=year`. The normal queries still run, so a good older page isn't lost.
+- `rankHits` scores a pool of up to 15 candidates: the engines' position, the share of the
+  question's words in the title (and less in the snippet and URL), and for current questions a
+  bonus for newer pages (over 30 days for news, two years otherwise) and a penalty for pages
+  older than two years. The date is the engine's `publishedDate`, else a `/2025/03/14/` style
+  date in the URL.
+- Each source carries `Published: YYYY-MM-DD` when known, and the instructions say to prefer the
+  most recent source when they disagree (`grounded.py` writes the same, so training matches).
+
+**Keeping facts straight.** A reply grounded in sources is only as good as the text it gets:
+- Reference lists (Wikipedia's `ol.references`, footnote markers) are dropped from pages, and
+  passages that read like citation lists ("Retrieved …", "↑", ISBNs) rank at a tenth of their
+  score. They list other articles' titles: a B28 page citing "Railways plans B35" made GTR mix
+  up the two trains.
+- Table cells are kept apart (`E5 | 320 km/h;`), so a comparison table doesn't turn into one
+  run of words that mixes the columns.
+- Each source starts with its search snippet, the engine's summary of what the page says about
+  the query, before the page excerpts (`sourceText` in `lib/search/prompt.ts`).
+- Grounded replies are sampled for copying (`groundedSampling`): llama-server's DRY penalty
+  penalizes repeating any phrase already in the prompt, which pushed the model to change the
+  sources' names and numbers. With it off, the 9B's citation eval rose from 0.33 to 0.67 answers
+  grounded in the sources (0.50 to 0.67 correct). A small 9B still adds details of its own, so
+  the citation eval stays the measure for the next fine-tune.
 
 - **SearXNG** (self-hosted, `searxng/`) is the metasearch engine: it queries
   Google, Brave, DuckDuckGo, Wikipedia and others and returns JSON. No API keys.
@@ -50,6 +87,12 @@ browser ──> /api/chat {web_search: "auto" | "on"}
   (`data: {"neuralgtr": {"search": {status, queries, sources}}}`), shows
   "Searching… / Reading 5 pages… / Searched 3 queries · 5 sources", and lists
   the sources under that line. `[n]` citations in the reply become links.
+- Every finished reply grounded in sources (search, research or linked pages) ends with a small
+  **Sources** button (the first few sites by name). It stays closed so the reply stays short;
+  a click lists every numbered source with its link and date, cited ones first (in citation
+  order) and the rest dimmed, so a claim can be checked even when the model wrote no `[n]`
+  (`SourceList` in `components/chat/search-sources.tsx`, `sourcesForReply` in
+  `lib/search/citations.ts`).
 - If search fails (SearXNG down, no results), the reply says so above the
   answer and the model answers from its own knowledge.
 
@@ -101,7 +144,10 @@ The page fetcher only fetches public `http(s)` URLs: localhost, private
 networks, link-local, cloud metadata (169.254.169.254) and credentials-in-URL
 are refused, the host's DNS answers are checked before every request, and each
 redirect hop is checked again (`url-guard.ts`). Only HTML and plain text are
-read. A DNS answer can still change between the check and the fetch (DNS
+read. Search results without a real host are dropped before they become sources:
+SearXNG's Brave engine can return relative redirect links (`http:///go/v1/...`),
+which the URL parser would read as the host `go`, and single-label names
+(`http://intranet/`) are never public pages. A DNS answer can still change between the check and the fetch (DNS
 rebinding); pin the resolved address before running this as a public service.
 
 ## Results so far (gtr-1-9b-ft-chat v3, 2026-11-10)

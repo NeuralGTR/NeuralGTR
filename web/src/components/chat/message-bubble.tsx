@@ -22,7 +22,7 @@ import type { ChatMessage } from "@/types/chat";
 
 import { AttachmentChip } from "./attachment-chip";
 import { Markdown } from "./markdown";
-import { SearchSources } from "./search-sources";
+import { SearchSources, SourceList } from "./search-sources";
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -285,6 +285,7 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
       ) : isStreaming || message.toolCalls?.length ? null : (
         <p className="text-muted italic">{message.search?.status === "stopped" ? "(stopped)" : "(empty reply)"}</p>
       )}
+      {!isStreaming && message.content && message.search?.sources?.length ? <SourceList content={message.content} search={message.search} /> : null}
       {!isStreaming && isLast && message.finish === "length" && message.content && (!shared || shared.mine) && (
         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
           <span>Stopped at the max reply length.</span>

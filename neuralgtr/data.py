@@ -295,6 +295,11 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
         grounded = grounded_conversations(convs, s.grounded_examples, seed=cfg.train.seed)
         convs.extend(grounded)
         print(f"[sft] added {len(grounded):,} search-grounded conversations")
+    if s.grounded_hard_examples > 0:
+        from .grounded_hard import hard_grounded_conversations
+
+        convs.extend(hard_grounded_conversations(s.grounded_hard_examples, seed=cfg.train.seed))
+        print(f"[sft] added {s.grounded_hard_examples:,} hard search-grounded conversations")
     if s.tool_examples > 0:
         from .tooluse import tool_conversations
 
@@ -326,6 +331,7 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
         "tool_conversations": s.tool_examples,
         "tool_offered_conversations": s.tool_offered_examples,
         "grounded_conversations": s.grounded_examples,
+        "grounded_hard_conversations": s.grounded_hard_examples,
         "extra": extra_stats,
     }
     return convs, stats

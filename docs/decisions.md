@@ -601,3 +601,38 @@ answers). Labs mix identity data in at a small share for the same reason.
 - **Long chats are summarized, not cut:** the turns that no longer fit the model's context are
   folded into a running summary, so early facts and instructions survive. When servers with
   different contexts serve one model, the smallest is used so a fallback never overflows.
+
+## Grounded replies: cleaner excerpts and no DRY penalty (2026-11-24)
+
+- **Why:** the owner saw GTR mix up the B28 and B35 bullet trains while searching. The sources
+  were right; the excerpts were Wikipedia's reference list (which names the B35) and a run-on
+  E5-vs-B28 table, and the search snippets, the cleanest text, were dropped.
+- **What:** reference lists are removed from pages and citation-like passages rank low, table
+  cells and rows stay apart, and every source leads with its snippet.
+- **Sampling:** DRY (on for all replies, against loops) also penalizes copying the prompt, so
+  grounded replies turn it off, cap the temperature at 0.3 and use a light repeat penalty
+  instead. Measured with `eval-chat --suite citations` at temperature 0 on gtr-1-9b-ft-chat v6:
+  answer rate 0.33 -> 0.67, correct 0.50 -> 0.67. Canvas edits already did the same.
+- **Not solved here:** the 9B still adds details the sources don't give and rarely writes `[n]`.
+  That is model behavior; more and harder grounded SFT rows are the fix, judged by the same eval.
+
+## Search: newest and most relevant first, sources behind a button, fewer needless searches (2026-11-24)
+
+- **Ranking hits before reading pages.** SearXNG's order is a merge of engines that know nothing
+  about the question's time frame; a "latest iPhone" search returned 2023 buying guides first.
+  We now rank a wider pool ourselves (`lib/search/hits.ts`): engine position, question words in
+  the title and snippet, and for current questions the page's date. A recent-only run of the
+  first query (`time_range`, news category for "today" questions) adds fresh candidates without
+  replacing the normal results, so timeless questions are unaffected. Dates go into the prompt
+  (`Published:`), and the model is told to prefer the most recent source when they disagree;
+  `grounded.py` matches, so training data and the app use one format.
+- **Sources behind a button.** Every grounded reply needs a way to check its claims, even when
+  the model writes no `[n]`. An always-open list made short replies twice as tall, so it is a
+  small "Sources" button under the reply that opens the full numbered list.
+- **Stricter automatic search.** The model decides unclear cases, and the 9B leans towards
+  searching (it searched "quiz me on the multiplication table"). Rules now skip quizzes, games,
+  lessons, practice, school math and grammar, and more do-it-yourself tasks (make, plan,
+  brainstorm, "give me N ideas"), and the decision prompt says to skip when in doubt.
+- **Harder grounded SFT data and eval.** See data.md (`grounded_hard.py`) and fine-tuning.md
+  (`citation_invented_rate`): made-up near-identical entities, comparison tables and missing
+  facts, so the next fine-tune learns to keep figures with the thing they belong to.

@@ -54,6 +54,8 @@ export interface SearchSource {
   title: string;
   url: string;
   snippet: string;
+  /** Publication date (YYYY-MM-DD) when the search engine or the URL gives one. */
+  published?: string;
 }
 
 /** Web search progress and results for one assistant reply. */

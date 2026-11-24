@@ -148,8 +148,18 @@ uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/<model-id>.
 | `citation_correct_rate` | answers that cite the source holding an invented fact (suite `citations`) | high |
 | `citation_answer_rate` | answers that state the invented fact | high |
 | `citation_invalid_rate` | answers citing a source number that does not exist | 0 |
+| `citation_hard_correct_rate` | hard cases (similar names, comparison tables, a fact no source gives): right source, right figures, and saying what the results don't give | high |
+| `citation_invented_rate` | hard cases where the reply uses the other entity's figures or guesses the missing one | 0 |
 
 `--suite all` (default) runs everything; `behavior`, `tools` or `citations` runs one part.
+The citation suite sends the web app's grounded sampling (`GROUNDED_SAMPLING`: DRY off,
+repeat_penalty 1.05), so it measures replies as users get them.
+
+**v7 data:** `export-sft` now also writes the harder grounded rows (`grounded_hard_examples`,
+[data.md](data.md#tool-use-and-search-grounded-conversations)), and the notebook's `SKILLS`
+keeps up to 400 of them (`_kind` spots them by their `: specifications and status` pages).
+Set `RUN = "v7"` when training on it. Gate: `citation_invented_rate` below v6's and
+`citation_hard_correct_rate` above it, with the other evals no worse.
 
 Compare with the untouched base model, and run standard benchmarks (e.g.
 lm-evaluation-harness) to confirm quality held. Fix problems in the data, never by

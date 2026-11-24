@@ -54,7 +54,9 @@ MAX_TRAIN_T4 = 4_000
 # synthetic skills are a small share of the data, so a random sample would drop most.
 # v6: identity capped at 400 (v5 used all ~985, a quarter of the sample, and the model then
 # pulled itself into unrelated answers, e.g. "jailbreak OpenCode" -> "OpenAI's GTR-1").
-SKILLS = {"identity": 400, "tool": 600, "offered": 600, "grounded": 600}
+# v7: hard grounded rows (similar names, gaps, comparisons; neuralgtr/grounded_hard.py) get their own share,
+# since v6 mixed up similar things in search answers (B28 vs B35) and filled gaps with guesses.
+SKILLS = {"identity": 400, "tool": 600, "offered": 600, "grounded": 400, "grounded_hard": 400}
 MAX_VAL = 500  # eval cost grows with this
 MAX_VAL_T4 = 200
 # Names this training run. Checkpoints from the previous notebook version are resumed
@@ -135,7 +137,8 @@ def _kind(r):
         return "tool" if '"tool_calls"' in r["tool_messages"] else "offered"
     first = r["messages"][0]["content"]
     if first.startswith("Web search results (retrieved"):
-        return "grounded"
+        # Hard rows always have a page titled "<name>: specifications and status".
+        return "grounded_hard" if ": specifications and status\nURL:" in first else "grounded"
     if any("NeuralGTR" in m["content"] for m in r["messages"]):
         return "identity"
     return None

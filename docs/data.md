@@ -124,8 +124,17 @@ Two more synthetic sets are mixed in, built without any extra model or network:
   target is the reply with `[n]` after each paragraph from source `n`. 15% have only
   distractors and no citations, so the model also learns to ignore useless results.
 
-Counts (tool / offered / grounded): smoke 20/15/20, nano 200/150/200, mini 2,000/1,500/2,000,
-lite 4,000/3,000/4,000.
+- `sft.grounded_hard_examples` (`neuralgtr/grounded_hard.py`): harder grounded examples with
+  made-up entities, so the facts can only come from the sources. Three kinds, in turn:
+  *similar* (two models with near-identical names, like `Corvane K28` / `Corvane K35`, each
+  with its own page, plus a comparison table in the web app's `A | B;` form: the answer gives
+  only the asked one's facts, each cited, and says the other is a different model), *partial*
+  (two facts asked, one in the results: the answer says the results don't mention the other
+  instead of borrowing the other model's figure) and *compare* (both sides, each cited).
+  Written for the v6 9B mixing up India's B28 and B35 trains in search answers.
+
+Counts (tool / offered / grounded / grounded hard): smoke 20/15/20/10, nano 200/150/200/100,
+mini 2,000/1,500/2,000/1,000, lite 4,000/3,000/4,000/2,000.
 `export-sft` rows have `messages` plus two string columns: `tools` and
 `tool_messages` (JSON, empty for normal rows), so the fine-tune can render tool rows
 with the base model's own template (`apply_chat_template(..., tools=...)`).

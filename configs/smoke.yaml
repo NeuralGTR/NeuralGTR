@@ -48,6 +48,7 @@ sft:
   tool_examples: 20  # Python tool calls for exact math; see neuralgtr/tooluse.py
   tool_offered_examples: 15  # run_python offered but not needed (code requests, chat); see tooluse.py
   grounded_examples: 20  # answer from search results with [n] citations; see neuralgtr/grounded.py
+  grounded_hard_examples: 10  # similar names, gaps, comparisons: stick to the sources; see neuralgtr/grounded_hard.py
   batch_size: 16
   max_steps: 60
   lr: 3.0e-4

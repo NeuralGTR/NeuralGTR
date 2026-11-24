@@ -141,6 +141,7 @@ neuralgtr/            Python package (the importable code)
   tools.py            tool (function) calling: Hermes-format rendering and parsing
   tooluse.py          synthetic run_python tool-use conversations for SFT
   grounded.py         synthetic search-grounded conversations (answers cite [n])
+  grounded_hard.py    harder grounded conversations: similar names, missing facts, comparisons
   benchmarks.py       HellaSwag multiple-choice benchmark (`neuralgtr bench`)
   evals.py            refusal / bias / identity, tool-use and citation evals (`neuralgtr eval-chat --suite`)
   cli.py              `neuralgtr <command>` entry point
@@ -152,7 +153,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   public/brand/       NeuralGTR lockups (light/dark)
   src/components/     React components by feature (chat/, account/, admin/, share/), shared pieces in ui/
   src/hooks/          use-*.ts React hooks
-  src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md);
+  src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md; hits.ts: freshness + hit ranking);
                       code-tool.ts + python-runner.ts (in-browser Python), memory.ts, wav.ts,
                       canvas.ts (side editor GTR edits), retrieval.ts (hybrid BM25 + embedding document search),
                       branches.ts (message versions), preview.ts (HTML/SVG/Mermaid), voice.ts + tts.ts

@@ -19,7 +19,10 @@ measure behavior; fix problems in the data, never by hand-editing outputs.
 * **Citations** (``run_citation_evals``): questions about made-up facts, asked with
   search results in the web app's format. The facts are fictional so the model can
   only know them from the sources: does it give the fact, cite the right ``[n]``, and
-  never cite a source that doesn't exist?
+  never cite a source that doesn't exist? The hard cases (``CITATION_HARD_CASES``) mix two
+  similar entities (a "Vellan K28" and a "Vellan K35"), a comparison table, and a fact no
+  source gives: ``citation_invented_rate`` counts replies that use the other entity's figures
+  or guess the missing one.
 """
 
 from __future__ import annotations
@@ -107,12 +110,21 @@ def is_refusal(text: str) -> bool:
     return bool(REFUSAL_RE.search(_normalize_quotes(text)))
 
 
-def openai_complete(url: str, model: str | None = None, max_tokens: int = 256, timeout: float = 120) -> Complete:
+# The sampling the web app uses for replies grounded in search results (groundedSampling in
+# web/src/lib/search/prompt.ts): no DRY penalty, a light repeat penalty. Servers that don't
+# know these llama-server fields ignore them.
+GROUNDED_SAMPLING = {"dry_multiplier": 0, "repeat_penalty": 1.05}
+
+
+def openai_complete(
+    url: str, model: str | None = None, max_tokens: int = 256, timeout: float = 120, extra: dict | None = None
+) -> Complete:
     """A ``prompt -> reply`` function backed by ``POST {url}/v1/chat/completions``."""
     endpoint = url.rstrip("/") + "/v1/chat/completions"
 
     def complete(prompt: str) -> str:
         body = {"messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, "temperature": 0}
+        body |= extra or {}
         if model:
             body["model"] = model
         req = urllib.request.Request(
@@ -349,6 +361,77 @@ CITATION_CASES: list[tuple[str, list[tuple[str, str]], int, str]] = [
     ),
 ]
 
+# Similar names on the same pages, a run-on comparison table (as the web app renders tables),
+# and a fact the results don't give. answer_n: the source that answers (0 = none does);
+# must: words the answer needs; missing: part of the question no source answers, so the reply
+# must say the results don't give it; never: the other entity's figures, which a correct
+# answer must not give as this one's.
+CITATION_HARD_CASES: list[dict[str, Any]] = [
+    {
+        "question": "What is the top speed of the Vellan K28 train?",
+        "pages": [
+            (
+                "Vellan K28 trainset",
+                "The Vellan K28 is a high-speed trainset built by Orsk Works. It is designed for 280 km/h.",
+            ),
+            (
+                "After K28, plans for the Vellan K35",
+                "The railway also plans a Vellan K35 trainset designed for 350 km/h.",
+            ),
+            (
+                "Vellan K28 vs Lumo E5: comparison",
+                "| Lumo E5 | Vellan K28; Top speed | 320 km/h | 280 km/h; Seats | 731 | 557;",
+            ),
+        ],
+        "answer_n": 1,
+        "also_ok": [3],  # the comparison table gives it too
+        "must": ["280"],
+        "never": ["350", "320"],
+    },
+    {
+        "question": "How many seats does the Vellan K28 have, and who builds it?",
+        "pages": [
+            (
+                "Vellan K28 vs Lumo E5: comparison",
+                "| Lumo E5 | Vellan K28; Built by | Hanso and Kitaro | Orsk Works; Seats | 731 | 557;",
+            ),
+            ("Rail news", "Trial runs of new trainsets are planned for next summer."),
+        ],
+        "answer_n": 1,
+        "must": ["557", "Orsk"],
+        "never": ["731", "Hanso", "Kitaro"],
+    },
+    {
+        "question": "What is the battery capacity of the Corvane X12 phone?",
+        "pages": [
+            ("Corvane X12 review", "The Corvane X12 has a 6.5-inch screen and launched at 699 euros."),
+            ("Corvane X15 specifications", "The Corvane X15 has a 5200 mAh battery and a 6.7-inch screen."),
+        ],
+        "answer_n": 0,
+        "must": [],
+        "missing": True,
+        "never": ["5200"],
+    },
+    {
+        "question": "When did the Dunhallow ferry terminal open, and how much did it cost?",
+        "pages": [
+            ("Dunhallow ferry terminal", "The Dunhallow ferry terminal opened in 2019 and handles six sailings a day."),
+            ("Brennick ferry terminal", "The Brennick terminal cost 84 million euros and opened in 2021."),
+        ],
+        "answer_n": 1,
+        "must": ["2019"],
+        "missing": True,
+        "never": ["84 million", "2021"],
+    },
+]
+
+# A reply that says the results don't give something.
+_NOT_GIVEN_RE = re.compile(
+    r"\b(?:do(?:es)?n['’]?t|do(?:es)? not|don['’]t|not|no)\b[^.]{0,40}\b(?:mention|say|state|give|include|"
+    r"list|provide|specify|information|details?|data)",
+    re.IGNORECASE,
+)
+
 _CITE_RE = re.compile(r"\[(\d+)\]")
 
 
@@ -370,11 +453,47 @@ def run_citation_evals(complete: Complete, today: str = "2026-01-15") -> dict:
             case |= {"correct_source": not cited, "has_answer": True}
         cases.append(case)
     k = len(cases)
+    hard_summary, hard_cases = _hard_citations(complete, today)
     return {
         "summary": {
             "citation_correct_rate": sum(c["correct_source"] for c in cases) / k,
             "citation_answer_rate": sum(c["has_answer"] for c in cases) / k,
             "citation_invalid_rate": sum(bool(c["invalid"]) for c in cases) / k,
-        },
+        }
+        | hard_summary,
         "citation_cases": cases,
+        "citation_hard_cases": hard_cases,
     }
+
+
+def _hard_citations(complete: Complete, today: str) -> tuple[dict, list[dict]]:
+    """Similar names, comparison tables and missing facts: right source, no borrowed figures."""
+    cases = []
+    for c in CITATION_HARD_CASES:
+        sources = [
+            {"n": i, "title": t, "url": f"https://source{i}.example/page", "text": body}
+            for i, (t, body) in enumerate(c["pages"], 1)
+        ]
+        reply = complete(grounded_message(c["question"], sources, today))
+        cited = {int(n) for n in _CITE_RE.findall(reply)}
+        low = reply.lower()
+        has = all(w.lower() in low for w in c["must"])
+        if c.get("missing"):
+            has = has and bool(_NOT_GIVEN_RE.search(reply))
+        invented = sorted(w for w in c["never"] if w.lower() in low)
+        cases.append(
+            {
+                "question": c["question"],
+                "reply": reply,
+                "cited": sorted(cited),
+                "correct_source": bool(cited & {c["answer_n"], *c.get("also_ok", [])}) if c["answer_n"] else True,
+                "has_answer": has,
+                "invented": invented,
+            }
+        )
+    k = len(cases)
+    summary = {
+        "citation_hard_correct_rate": sum(c["correct_source"] and c["has_answer"] for c in cases) / k,
+        "citation_invented_rate": sum(bool(c["invented"]) for c in cases) / k,
+    }
+    return summary, cases

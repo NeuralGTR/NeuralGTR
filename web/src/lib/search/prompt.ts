@@ -58,7 +58,7 @@ export function followUpPrompt(question: string, searched: string[], found: stri
 
 /** Deep research: the sources plus instructions for a structured, cited report. */
 export function researchMessage(question: string, sources: SearchSource[], excerpts: string[], today: string): string {
-  const blocks = sources.map((s, i) => `[${s.n}] ${s.title}\nURL: ${s.url}\n${excerpts[i] || s.snippet}`);
+  const blocks = sources.map((s, i) => `${sourceHead(s)}\n${sourceText(s.snippet, excerpts[i])}`);
   return [
     `Research results (retrieved ${today}):`,
     "",
@@ -66,7 +66,7 @@ export function researchMessage(question: string, sources: SearchSource[], excer
     "",
     "Write a thorough research report that answers the question below, based on these results and your own knowledge.",
     "Start with a short summary of the answer, then sections with headings covering the main points, the evidence, and where sources disagree or evidence is weak. Present every significant perspective fairly.",
-    "Your own knowledge may be out of date: for recent or current facts, trust the results over memory.",
+    "Your own knowledge may be out of date: for recent or current facts, trust the results over memory, and the newest results over older ones.",
     "Cite sources inline as [1], [2] after the sentences they support. Do not list the sources again at the end.",
     "",
     `Question: ${question}`,
@@ -74,8 +74,23 @@ export function researchMessage(question: string, sources: SearchSource[], excer
 }
 
 /** The user's message with numbered sources and citation instructions attached. */
+/**
+ * A source's text: the search engine's snippet (a short summary of the page that is about the
+ * question), then the page excerpts, unless the excerpts already contain the snippet.
+ */
+export function sourceText(snippet: string, excerpt: string | undefined): string {
+  const sn = snippet.trim();
+  const ex = (excerpt ?? "").trim();
+  if (!ex) return sn;
+  if (!sn || ex.includes(sn.slice(0, 80))) return ex;
+  return `${sn}\n${ex}`;
+}
+
+/** "[n] title", "URL: …" and, when known, "Published: YYYY-MM-DD" (grounded.py writes the same). */
+export const sourceHead = (s: SearchSource) => `[${s.n}] ${s.title}\nURL: ${s.url}${s.published ? `\nPublished: ${s.published}` : ""}`;
+
 export function groundedMessage(question: string, sources: SearchSource[], excerpts: string[], today: string): string {
-  const blocks = sources.map((s, i) => `[${s.n}] ${s.title}\nURL: ${s.url}\n${excerpts[i] || s.snippet}`);
+  const blocks = sources.map((s, i) => `${sourceHead(s)}\n${sourceText(s.snippet, excerpts[i])}`);
   return [
     `Web search results (retrieved ${today}):`,
     "",
@@ -83,7 +98,7 @@ export function groundedMessage(question: string, sources: SearchSource[], excer
     "",
     "Answer the question below directly and in full, using these results where they are relevant and your own knowledge otherwise.",
     "Your own knowledge may be out of date: for recent or current facts, trust the results over memory.",
-    "Cite the sources you use inline as [1], [2] after the sentence they support. If the results disagree, say so. Do not list the sources again at the end.",
+    "Cite the sources you use inline as [1], [2] after the sentence they support. If the results disagree, say so and prefer the most recent. Do not list the sources again at the end.",
     "",
     `Question: ${question}`,
   ].join("\n");
@@ -104,4 +119,19 @@ export function linksMessage(question: string, sources: SearchSource[], excerpts
     "",
     `Message: ${question}`,
   ].join("\n");
+}
+
+export const GROUNDED_MAX_TEMPERATURE = 0.3;
+
+/**
+ * Sampling for a reply grounded in search results or linked pages (llama-server fields; other
+ * servers ignore them). The DRY repeat penalty is off: it penalizes repeating any phrase already in
+ * the prompt, so the model was pushed away from copying the sources' names and numbers and made
+ * them up instead (citation eval: answers from the sources 0.33 -> 0.67 with it off). A light
+ * repeat penalty over the last tokens guards against loops instead, and the temperature is capped
+ * so facts are copied rather than sampled.
+ */
+export function groundedSampling(temperature: unknown): { dry_multiplier: number; repeat_penalty: number; temperature: number } {
+  const t = typeof temperature === "number" && Number.isFinite(temperature) ? temperature : GROUNDED_MAX_TEMPERATURE;
+  return { dry_multiplier: 0, repeat_penalty: 1.05, temperature: Math.min(Math.max(t, 0), GROUNDED_MAX_TEMPERATURE) };
 }

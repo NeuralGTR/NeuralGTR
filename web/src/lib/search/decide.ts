@@ -18,7 +18,14 @@ const NO_WEB =
   /^(hi|hey|hello|yo|thanks|thank you|ok(ay)?|cool|nice|great|lol|good (morning|night|evening)|bye|how are you|who are you|what('?s| is) your name)\b/i;
 /** About the user's own material (the canvas, their document or code), which the web can't answer. */
 const OWN = /\b(canvas|(my|this|the attached) (document|doc|draft|essay|text|code|script|file|notes))\b/i;
-const TASK = /^(write|rewrite|translate|summari[sz]e|fix|debug|refactor|explain this|implement|code|convert|format|proofread|calculate|solve)\b/i;
+const TASK =
+  /^(write|rewrite|translate|summari[sz]e|fix|debug|refactor|explain this|implement|code|convert|format|proofread|calculate|solve|draft|compose|create|make|generate|brainstorm|outline|plan|design|rephrase|paraphrase|edit|improve|shorten|expand|list (some|a few|\d+)|give me (?:(?:some|a few|\d+|an?) )?(ideas?|examples?|tips|names|suggestions|exercises?|questions|practice|quiz|riddles?|jokes?))\b/i;
+/** Talking, playing and learning with GTR: quizzes, games, lessons, stories, practice. */
+const PLAY =
+  /\b(quiz me|test me|ask me|drill me|let'?s (play|practice|chat|talk|do|learn|start)|play (a game|with me|20 questions)|teach me|help me (learn|practice|study|understand|memori[sz]e|with my homework)|practice (my|with me)|flash ?cards?|tell me (a|another) (joke|story|riddle|fun fact)|role-?play|pretend|imagine|you are now|act as)\b/i;
+/** School-style math and timeless subjects the model knows. */
+const SCHOOL =
+  /\b(multiplication|times tables?|addition|subtraction|division|fractions?|equations?|algebra|geometry|calculus|derivatives?|integrals?|grammar|vocabulary|spelling|conjugat\w*|periodic table|photosynthesis)\b|\d+\s*[x×*+\-/^]\s*\d+/i;
 
 /** "What's the date today?", "what time is it here", "where am I": answered from the user's own date and place. */
 const ABOUT_NOW =
@@ -33,7 +40,7 @@ export function autoDecision(message: string, today: string): Decision {
   const year = Number(today.slice(0, 4));
   const years = (text.match(/\b(19|20)\d{2}\b/g) ?? []).map(Number);
   if (NEEDS_WEB.test(text) || years.some((y) => y >= year - 1)) return "search";
-  if (OWN.test(text) || TASK.test(text) || /```/.test(text)) return "skip";
+  if (OWN.test(text) || TASK.test(text) || PLAY.test(text) || SCHOOL.test(text) || /```/.test(text)) return "skip";
   return "ask";
 }
 
@@ -41,7 +48,8 @@ export function planPrompt(question: string, today: string): string {
   return [
     `Today is ${today}. Decide whether answering the message below needs a web search.`,
     "Search for: current events, news, prices, sports, releases, anything that changes over time or happened recently, specific people, companies, products or places you may not know well, and exact facts you are not sure of.",
-    "Do not search for: conversation, opinions, advice, creative writing, coding, math, translation, or well-known general knowledge that does not change.",
+    "Do not search for: conversation, opinions, advice, creative writing, quizzes, games, teaching or practice, coding, math, translation, or well-known general knowledge that does not change.",
+    "Searching is slow, so when in doubt, do not search.",
     `If a search is needed, reply with up to ${MAX_QUERIES - 1} short search queries, one per line, without years you are unsure of. If not, reply exactly: NO_SEARCH`,
     "",
     `Message: ${question}`,

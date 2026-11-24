@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { ChevronDownIcon, GlobeIcon } from "@/components/ui/icons";
+import { sourcesForReply } from "@/lib/search/citations";
 import type { SearchInfo } from "@/types/chat";
 
 const host = (url: string) => {
@@ -69,7 +70,54 @@ export function SearchSources({ search }: { search: SearchInfo }) {
                 <span className="text-xs text-muted tabular-nums">[{s.n}]</span>
                 <span className="min-w-0">
                   <span className="block truncate group-hover:underline">{s.title}</span>
-                  <span className="block truncate text-xs text-muted">{host(s.url)}</span>
+                  <span className="block truncate text-xs text-muted">{host(s.url)}{s.published ? ` · ${s.published}` : ""}</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A small "Sources" button under a finished search reply. It stays closed so the reply stays
+ * short; one click lists every numbered source with its link, so each claim can be checked.
+ * Cited sources come first; the rest follow, dimmed.
+ */
+export function SourceList({ content, search }: { content: string; search: SearchInfo }) {
+  const [open, setOpen] = useState(false);
+  const list = sourcesForReply(content, search.sources ?? []);
+  if (!list.length) return null;
+  const hosts = [...new Set(list.map((s) => host(s.url)))].slice(0, 3);
+  return (
+    <div className="mt-1 text-sm">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        title="Show the pages this answer is based on"
+        className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs text-muted transition-colors hover:bg-hover hover:text-foreground"
+      >
+        <GlobeIcon size={13} />
+        <span>Sources</span>
+        <span className="truncate @max-md:hidden">· {hosts.join(", ")}{list.length > hosts.length ? ` +${list.length - hosts.length}` : ""}</span>
+        <ChevronDownIcon size={12} className={open ? "rotate-180" : ""} />
+      </button>
+      {open && (
+        <ol aria-label="Sources" className="mt-2 flex flex-col gap-1 border-l border-border pl-3">
+          {list.map((s) => (
+            <li key={s.n} className={`min-w-0 ${s.cited ? "" : "opacity-70"}`}>
+              <a href={s.url} target="_blank" rel="noreferrer noopener" className="group flex min-w-0 items-baseline gap-2">
+                <span className="text-xs text-muted tabular-nums">[{s.n}]</span>
+                <span className="min-w-0 truncate">
+                  <span className="group-hover:underline">{s.title}</span>
+                  <span className="text-xs text-muted">
+                    {" "}
+                    · {host(s.url)}
+                    {s.published ? ` · ${s.published}` : ""}
+                  </span>
                 </span>
               </a>
             </li>

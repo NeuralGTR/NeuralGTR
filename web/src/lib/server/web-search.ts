@@ -6,6 +6,7 @@ import { htmlToText } from "@/lib/search/html";
 import { autoDecision, parsePlan, planPrompt, searchAsTyped } from "@/lib/search/decide";
 import { pageExcerpt } from "@/lib/search/links";
 import { followUpPrompt, groundedMessage, linksMessage, parseQueries, queryPrompt, researchMessage } from "@/lib/search/prompt";
+import { freshness, freshParams, hitDate, rankHits, type Freshness, type Hit } from "@/lib/search/hits";
 import { selectExcerpts } from "@/lib/search/rank";
 import { checkUrl, isPublicIp } from "@/lib/search/url-guard";
 import type { SearchInfo, SearchSource } from "@/types/chat";
@@ -19,11 +20,7 @@ const PAGE_MAX_BYTES = 1_500_000;
 const MAX_REDIRECTS = 3;
 const USER_AGENT = "Mozilla/5.0 (compatible; NeuralGTR-search/1.0)";
 
-interface SearxResult {
-  title?: string;
-  url?: string;
-  content?: string;
-}
+type SearxResult = Hit;
 
 /** Dedupe key: same page whatever the encoding, fragment, "www." or trailing slash. */
 const urlKey = (url: string) => {
@@ -68,8 +65,8 @@ export async function planSearch(
   }
 }
 
-async function searx(query: string, signal: AbortSignal): Promise<SearxResult[]> {
-  const url = `${SEARXNG_URL}/search?${new URLSearchParams({ q: query, format: "json" })}`;
+async function searx(query: string, signal: AbortSignal, extra: Record<string, string> = {}): Promise<SearxResult[]> {
+  const url = `${SEARXNG_URL}/search?${new URLSearchParams({ q: query, format: "json", ...extra })}`;
   const res = await fetch(url, { signal: timeout(signal, 10_000), headers: { Accept: "application/json" } });
   if (!res.ok) throw new Error(`SearXNG returned ${res.status}`);
   return ((await res.json()) as { results?: SearxResult[] }).results ?? [];
@@ -122,24 +119,43 @@ export interface SearchResult {
   content: string;
 }
 
-/** Searches `queries` and returns the top new hits (not in `seen`), deduped by URL. */
-async function gather(queries: string[], signal: AbortSignal, seen: Set<string>, limit: number): Promise<SearxResult[]> {
-  const settled = await Promise.allSettled(queries.map((q) => searx(q, signal)));
+/** Candidates considered per page read: the ranking picks the best of a wider pool. */
+const POOL = 3;
+
+/**
+ * Searches `queries` and returns the best new hits (not in `seen`), deduped by URL. When the
+ * question is about something current, the first query also runs restricted to recent pages
+ * (news for "today"/"this week" questions), and newer pages rank higher (`rankHits`).
+ */
+async function gather(
+  queries: string[],
+  signal: AbortSignal,
+  seen: Set<string>,
+  limit: number,
+  question: string,
+  today: string,
+): Promise<SearxResult[]> {
+  const fresh: Freshness = freshness(question, today);
+  const params = freshParams(fresh);
+  const runs = [...(params ? [searx(queries[0], signal, params)] : []), ...queries.map((q) => searx(q, signal))];
+  const settled = await Promise.allSettled(runs);
   if (settled.every((r) => r.status === "rejected")) {
     throw new Error(`Search engine unreachable at ${SEARXNG_URL}. Start it with \`docker compose -f searxng/docker-compose.yml up -d\`.`);
   }
-  // Interleave the query result lists so each query contributes its best hits, then dedupe by URL.
+  // Each hit keeps its best position in any list; dedupe by URL.
   const lists = settled.map((r) => (r.status === "fulfilled" ? r.value : []));
-  const hits: SearxResult[] = [];
-  for (let i = 0; i < Math.max(0, ...lists.map((l) => l.length)) && hits.length < limit; i++) {
-    for (const list of lists) {
-      const hit = list[i];
+  const pool = new Map<string, { hit: SearxResult; rank: number }>();
+  for (const list of lists) {
+    list.forEach((hit, rank) => {
       const key = hit?.url && urlKey(hit.url);
-      if (!hit?.url || !key || seen.has(key) || !checkUrl(hit.url) || hits.length >= limit) continue;
-      seen.add(key);
-      hits.push(hit);
-    }
+      if (!hit?.url || !key || seen.has(key) || !checkUrl(hit.url)) return;
+      const had = pool.get(key);
+      if (!had || rank < had.rank) pool.set(key, { hit: had?.hit.publishedDate ? had.hit : hit, rank });
+    });
   }
+  const candidates = [...pool.values()].sort((a, b) => a.rank - b.rank).slice(0, limit * POOL);
+  const hits = rankHits(candidates, question, today, fresh, limit);
+  for (const h of hits) seen.add(urlKey(h.url as string));
   return hits;
 }
 
@@ -149,6 +165,7 @@ const toSources = (hits: SearxResult[], from = 1): SearchSource[] =>
     title: (h.title || h.url || "").trim(),
     url: h.url as string,
     snippet: (h.content ?? "").trim(),
+    ...(hitDate(h) ? { published: hitDate(h) } : {}),
   }));
 
 /** Each source's page text (its search snippet when the page can't be read). */
@@ -170,7 +187,7 @@ export async function webSearch(
 ): Promise<SearchResult> {
   const today = new Date().toISOString().slice(0, 10);
   onProgress({ status: "searching", queries });
-  const sources = toSources(await gather(queries, signal, new Set(), SEARCH_PAGES));
+  const sources = toSources(await gather(queries, signal, new Set(), SEARCH_PAGES, question, today));
   if (!sources.length) return { info: { status: "done", queries, sources }, content: question };
   onProgress({ status: "reading", queries, sources });
   const docs = await readPages(sources, signal);
@@ -197,7 +214,7 @@ export async function deepResearch(
   const seen = new Set<string>();
   const first = (await planSearch("on", question, context, model, signal)) ?? [question];
   onProgress({ status: "searching", queries: first, research: true, round: 1 });
-  const sources = toSources(await gather(first, signal, seen, RESEARCH_PAGES));
+  const sources = toSources(await gather(first, signal, seen, RESEARCH_PAGES, question, today));
   onProgress({ status: "reading", queries: first, sources, research: true, round: 1 });
   const docs = await readPages(sources, signal);
 
@@ -211,7 +228,7 @@ export async function deepResearch(
     if (more.length) {
       queries = [...first, ...more];
       onProgress({ status: "searching", queries, sources, research: true, round: 2 });
-      const extra = toSources(await gather(more, signal, seen, RESEARCH_PAGES), sources.length + 1);
+      const extra = toSources(await gather(more, signal, seen, RESEARCH_PAGES, question, today), sources.length + 1);
       onProgress({ status: "reading", queries, sources: [...sources, ...extra], research: true, round: 2 });
       docs.push(...(await readPages(extra, signal)));
       sources.push(...extra);
