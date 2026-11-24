@@ -298,3 +298,28 @@ version 5; the cells were imported from `scripts/kaggle/finetune.py` at commit 2
 Baseline (v6 on the expanded hard eval, 10 hard cases, `reports/citations-hard-v6b.json`):
 `citation_correct_rate` 0.83, `citation_answer_rate` 0.67, `citation_invalid_rate` 0,
 `citation_hard_correct_rate` 0.50, `citation_invented_rate` 0.50. v7 has to beat the last two.
+
+## Planned for v8: lists that end, and identity beyond the name (2026-11-24)
+
+Not started; the owner asked to set it up for the next run, not to do it yet.
+
+- **Long, varied lists that end.** v6 sometimes loops in a list ("- Text classification: ..."
+  dozens of times); the web app's loop guard (`lib/loop-guard.ts`) cuts it, but the model should
+  learn to stop. Add SFT rows with long lists (10 to 25 items) where every item is different and
+  the list closes with a short line, e.g. "list everything you can do", "50 baby names",
+  "every country in South America". Pass mark: no loop in 20 long-list prompts with the
+  guard off.
+- **Identity beyond the name.** `identity.py` has no rows for "what is your purpose", "what can
+  you do", "what are your limits" or "how do you work". Add them with answers that fit what GTR
+  really is and does (chat, writing, code, web search with sources, documents, tools; a 9B model
+  that can be wrong and has a training cutoff).
+- **"Why choose NeuralGTR over other AI models?"** Add rows answering this with facts, not sales
+  claims: what NeuralGTR is built for (minimal censorship, no injected opinions, its own
+  identity and data, can run locally), plus its honest trade-offs (smaller and slower than the
+  largest hosted models, can make mistakes; check its sources). Per AGENTS.md: no other company
+  or model named in the data, and no commercial or ideological claims presented as fact.
+  The answer compares with "larger hosted assistants" in general.
+
+Eval: extend `eval-chat --suite identity` with these questions (purpose, abilities, comparison),
+scoring that the answer names GTR/NeuralGTR, states at least one real trade-off, and names no
+other company.
