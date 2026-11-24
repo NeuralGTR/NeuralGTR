@@ -152,7 +152,7 @@ export function Sidebar(props: SidebarProps) {
         <section className="mt-2">
           <h3 className={`${groupLabel} flex items-center justify-between`}>
             Projects
-            <button type="button" onClick={() => props.onEditProject("new")} className="rounded-full px-1.5 hover:text-foreground" title="New project">
+            <button type="button" onClick={() => props.onEditProject("new")} className="rounded-full px-1.5 hover:text-foreground" title="New project" data-tip="projects">
               + New
             </button>
           </h3>
@@ -208,7 +208,7 @@ export function Sidebar(props: SidebarProps) {
 
       <div className="flex flex-col gap-1 p-3">
         {props.account}
-        <button type="button" onClick={props.onOpenSettings} className={rowBtn}>
+        <button type="button" onClick={props.onOpenSettings} className={rowBtn} data-tip="settings">
           <SettingsIcon size={17} />
           Settings
         </button>

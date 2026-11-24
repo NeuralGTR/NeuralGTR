@@ -236,11 +236,12 @@ const noop = () => {};
  * - Guests pass unless accounts are `required`.
  * - With `count` (one chat message), signed-in users are held to their daily limit, and everyone
  *   to the per-minute and concurrent-reply limits (Admin -> Settings), keyed by account, or by
- *   IP for guests. The caller must call `release` when the reply ends.
+ *   IP for guests. The caller must call `release` when the reply ends. `daily: false` skips the
+ *   daily limit (a model on the user's own provider key, docs/providers.md).
  * - Other model routes get a looser per-minute limit (MODEL_ROUTE_PER_MINUTE).
  * Admins are never limited. With accounts off, the default rate limits still apply by IP.
  */
-export function gate(request: Request, opts: { count?: boolean } = {}): Gate | Response {
+export function gate(request: Request, opts: { count?: boolean; daily?: boolean } = {}): Gate | Response {
   const mode = accountsMode();
   let user: UserRow | null = null;
   if (mode !== "off") {
@@ -254,7 +255,7 @@ export function gate(request: Request, opts: { count?: boolean } = {}): Gate | R
     user = s?.user ?? null;
   }
   if (user?.role === "admin") return { user, release: noop };
-  if (user && opts.count) {
+  if (user && opts.count && opts.daily !== false) {
     const limit = limitFor(user);
     if (limit !== null && requestsToday(user.id) >= limit) {
       return json(

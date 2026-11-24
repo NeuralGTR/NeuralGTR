@@ -1,0 +1,197 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { encodeDeviceConnections, normalizeConnection, PROVIDERS_HEADER } from "@/lib/providers";
+
+import { db, resetDatabaseForTests } from "../accounts/db";
+import { resetRateLimitsForTests } from "../accounts/http";
+import { createUser, type UserRow } from "../accounts/store";
+import { resetKeyForTests } from "../sharing/crypto";
+import { resetSyncKeysForTests } from "../sync/store";
+
+import { anthropicParams, streamChunks, toAnthropicMessages, toChatCompletion } from "./anthropic";
+import { requestConnections } from "./context";
+import { checkEndpoint, EndpointError } from "./endpoint";
+import { openaiPayload, renameReasoning } from "./openai";
+import { mergeOptions, providerError } from "./shared";
+import { accountConnections, deleteConnection, listConnections, saveConnection } from "./store";
+
+describe("OpenAI-compatible payloads", () => {
+  const body = {
+    messages: [{ role: "user", content: "hi" }],
+    stream: false,
+    stream_options: { include_usage: true },
+    max_tokens: 100,
+    temperature: 0.5,
+    top_k: 40,
+    chat_template_kwargs: { enable_thinking: true },
+    provider_options: { service_tier: "flex", temperature: null },
+  };
+  it("sends OpenAI only standard fields, with its token field name and the user's raw options", () => {
+    expect(openaiPayload({ kind: "openai" }, "gpt-x", body)).toEqual({
+      messages: body.messages,
+      stream: false,
+      model: "gpt-x",
+      max_completion_tokens: 100,
+      service_tier: "flex",
+    });
+  });
+  it("turns reasoning on for OpenRouter and passes everything to custom servers", () => {
+    const or = openaiPayload({ kind: "openrouter" }, "x/y", { ...body, provider_options: undefined });
+    expect(or).toMatchObject({ top_k: 40, reasoning: { enabled: true }, max_tokens: 100 });
+    expect(openaiPayload({ kind: "openrouter" }, "x/y", { ...body, reasoning_effort: "low" }).reasoning).toEqual({ effort: "low" });
+    const custom = openaiPayload({ kind: "custom" }, "local", body);
+    expect(custom).toMatchObject({ top_k: 40, chat_template_kwargs: { enable_thinking: true } });
+    expect(custom).not.toHaveProperty("provider_options");
+  });
+  it("renames OpenRouter's reasoning field in the stream", async () => {
+    const src = new Response('data: {"choices":[{"delta":{"reasoning":"hm"}}]}\n\ndata: [DONE]\n\n').body!;
+    const text = await new Response(src.pipeThrough(renameReasoning())).text();
+    expect(text).toContain('"reasoning_content":"hm"');
+    expect(text).not.toContain('"reasoning":');
+  });
+  it("never lets raw options replace the conversation", () => {
+    expect(mergeOptions({ model: "a", messages: [1] }, { model: "b", messages: [], seed: 1 })).toEqual({ model: "a", messages: [1], seed: 1 });
+  });
+});
+
+describe("Anthropic translation", () => {
+  const messages = [
+    { role: "assistant", content: "Earlier reply" },
+    { role: "system", content: "Be brief." },
+    { role: "user", content: [{ type: "text", text: "Look" }, { type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } }] },
+    { role: "assistant", content: null, tool_calls: [{ id: "t1", type: "function", function: { name: "run_python", arguments: '{"code":"1+1"}' } }] },
+    { role: "tool", tool_call_id: "t1", content: "2" },
+    { role: "tool", tool_call_id: "t2", content: "" },
+  ];
+  it("moves system text out, maps images and tools, and starts with the user", () => {
+    const { system, messages: out } = toAnthropicMessages(messages);
+    expect(system).toBe("Be brief.");
+    expect(out[0].role).toBe("user");
+    expect(out.map((m) => m.role)).toEqual(["user", "assistant", "user", "assistant", "user"]);
+    expect(out[2].content).toEqual([
+      { type: "text", text: "Look" },
+      { type: "image", source: { type: "base64", media_type: "image/png", data: "AAAA" } },
+    ]);
+    expect(out[3].content).toEqual([{ type: "tool_use", id: "t1", name: "run_python", input: { code: "1+1" } }]);
+    // Parallel tool results go back in one user message.
+    expect(out[4].content).toEqual([
+      { type: "tool_result", tool_use_id: "t1", content: "2" },
+      { type: "tool_result", tool_use_id: "t2", content: "(no output)" },
+    ]);
+  });
+  it("sends no sampling fields, floors max_tokens and asks for thinking only with Think on", () => {
+    const base = { messages: [{ role: "user", content: "hi" }], temperature: 0.7, top_p: 0.9, max_tokens: 24 };
+    const off = anthropicParams("claude-x", base) as unknown as Record<string, unknown>;
+    expect(off).not.toHaveProperty("temperature");
+    expect(off).not.toHaveProperty("top_p");
+    expect(off).not.toHaveProperty("thinking");
+    expect(off.max_tokens).toBe(1024);
+    const on = anthropicParams("claude-x", { ...base, chat_template_kwargs: { enable_thinking: true }, reasoning_effort: "high" });
+    expect(on.thinking).toEqual({ type: "adaptive", display: "summarized" });
+    expect(on.output_config).toEqual({ effort: "high" });
+    const tools = anthropicParams("claude-x", { ...base, tools: [{ type: "function", function: { name: "f", parameters: { properties: { a: { type: "string" } } } } }] });
+    expect(tools.tools).toEqual([{ name: "f", input_schema: { type: "object", properties: { a: { type: "string" } } } }]);
+  });
+  it("streams text, thinking, tool calls and usage as OpenAI chunks", async () => {
+    const events = [
+      { type: "message_start", message: { usage: { input_tokens: 10, output_tokens: 1 } } },
+      { type: "content_block_start", index: 0, content_block: { type: "thinking" } },
+      { type: "content_block_delta", index: 0, delta: { type: "thinking_delta", thinking: "Hmm" } },
+      { type: "content_block_start", index: 1, content_block: { type: "text" } },
+      { type: "content_block_delta", index: 1, delta: { type: "text_delta", text: "Hi" } },
+      { type: "content_block_start", index: 2, content_block: { type: "tool_use", id: "t1", name: "run_python" } },
+      { type: "content_block_delta", index: 2, delta: { type: "input_json_delta", partial_json: '{"code":' } },
+      { type: "content_block_delta", index: 2, delta: { type: "input_json_delta", partial_json: '"1"}' } },
+      { type: "message_delta", delta: { stop_reason: "tool_use" }, usage: { output_tokens: 7 } },
+      { type: "message_stop" },
+    ];
+    async function* gen() {
+      for (const e of events) yield e as never;
+    }
+    const chunks: Record<string, unknown>[] = [];
+    for await (const c of streamChunks(gen(), "claude-x")) chunks.push(c);
+    const deltas = chunks.map((c) => (c.choices as { delta: unknown; finish_reason: unknown }[])[0]).filter(Boolean);
+    expect(deltas.map((d) => d.delta)).toEqual([
+      { reasoning_content: "Hmm" },
+      { content: "Hi" },
+      { tool_calls: [{ index: 0, id: "t1", type: "function", function: { name: "run_python", arguments: "" } }] },
+      { tool_calls: [{ index: 0, function: { arguments: '{"code":' } }] },
+      { tool_calls: [{ index: 0, function: { arguments: '"1"}' } }] },
+      {},
+    ]);
+    expect(deltas.at(-1)?.finish_reason).toBe("tool_calls");
+    expect(chunks.at(-1)?.usage).toEqual({ prompt_tokens: 10, completion_tokens: 7, total_tokens: 17 });
+  });
+  it("notes a refusal in a whole reply", () => {
+    const out = toChatCompletion({
+      id: "m1",
+      model: "claude-x",
+      content: [{ type: "text", text: "Partial" }],
+      stop_reason: "refusal",
+      usage: { input_tokens: 3, output_tokens: 2 },
+    } as never);
+    expect(out.choices[0].message.content).toMatch(/^Partial\n\n\(The provider declined/);
+    expect(out.choices[0].finish_reason).toBe("stop");
+  });
+});
+
+describe("provider errors", () => {
+  it("names the provider and keeps our 401 for our own sign-in", async () => {
+    const res = providerError({ label: "Work" }, 401, '{"error":{"message":"bad key"}}');
+    expect(res.status).toBe(502);
+    expect(((await res.json()) as { error: string }).error).toMatch(/^Work didn't accept the API key: bad key/);
+    expect(providerError({ label: "Work" }, 429, "slow down").status).toBe(429);
+  });
+});
+
+describe("endpoint guard", () => {
+  afterEach(() => delete process.env.NEURALGTR_LOCAL_PROVIDERS);
+  it("refuses local and private addresses unless self-hosted", async () => {
+    await expect(checkEndpoint("http://127.0.0.1:11434/v1")).rejects.toBeInstanceOf(EndpointError);
+    await expect(checkEndpoint("http://10.0.0.5/v1")).rejects.toThrow(/public addresses/);
+    await expect(checkEndpoint("file:///etc/passwd")).rejects.toThrow(/https/);
+    process.env.NEURALGTR_LOCAL_PROVIDERS = "1";
+    await expect(checkEndpoint("http://127.0.0.1:11434/v1")).resolves.toBeInstanceOf(URL);
+  });
+});
+
+describe("account connections", () => {
+  const client = { ip: "127.0.0.1", userAgent: "vitest" };
+  let ana: UserRow;
+  beforeEach(async () => {
+    resetDatabaseForTests();
+    resetRateLimitsForTests();
+    resetKeyForTests();
+    resetSyncKeysForTests();
+    ana = await createUser({ email: "ana@x.io", name: "Ana", password: "correct horse battery" }, client);
+  });
+  it("stores keys and header values encrypted and never lists them", () => {
+    const saved = saveConnection(ana.id, { kind: "openai", label: "Work", key: "sk-supersecret-9876", headers: "OpenAI-Organization: org-secret" });
+    expect(saved).toMatchObject({ label: "Work", keyHint: "9876", headerNames: ["OpenAI-Organization"] });
+    expect(JSON.stringify(listConnections(ana.id))).not.toContain("supersecret");
+    const raw = JSON.stringify(db().prepare("SELECT * FROM provider_keys").all());
+    expect(raw).not.toContain("supersecret");
+    expect(raw).not.toContain("org-secret");
+    expect(accountConnections(ana.id)[0]).toMatchObject({ key: "sk-supersecret-9876", headers: { "OpenAI-Organization": "org-secret" }, where: "account" });
+  });
+  it("keeps the key and headers on an edit that leaves them out, and deletes", () => {
+    const saved = saveConnection(ana.id, { kind: "openai", key: "sk-supersecret-9876", headers: "X-A: 1" });
+    saveConnection(ana.id, { id: saved.id, kind: "openai", label: "Renamed", key: "", keepHeaders: true });
+    expect(accountConnections(ana.id)[0]).toMatchObject({ label: "Renamed", key: "sk-supersecret-9876", headers: { "X-A": "1" } });
+    expect(() => saveConnection(ana.id, { kind: "openai" })).toThrow(/API key/);
+    deleteConnection(ana.id, saved.id);
+    expect(listConnections(ana.id)).toEqual([]);
+  });
+  it("puts the account's connections first and adds this device's", () => {
+    const saved = saveConnection(ana.id, { kind: "anthropic", key: "sk-ant-0123456789" });
+    const dev = normalizeConnection({ kind: "custom", baseUrl: "https://my.example/v1" });
+    const clash = { ...normalizeConnection({ kind: "custom", baseUrl: "https://other.example/v1" }), id: saved.id };
+    const request = new Request("http://x/api/chat", { headers: { [PROVIDERS_HEADER]: encodeDeviceConnections([dev, clash]) } });
+    const conns = requestConnections(request, ana);
+    expect(conns.map((c) => [c.id, c.where])).toEqual([
+      [saved.id, "account"],
+      [dev.id, "device"],
+    ]);
+    expect(requestConnections(request, null).map((c) => c.where)).toEqual(["device", "device"]);
+  });
+});

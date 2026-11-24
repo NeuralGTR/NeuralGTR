@@ -4,6 +4,8 @@ import { gate, type Gate } from "@/lib/server/accounts/http";
 import { recordRequest, recordTokens } from "@/lib/server/accounts/store";
 import { CONTENT_POLICY, MODEL_API_URLS } from "@/lib/server/config";
 import { chatCompletions, modelContext } from "@/lib/server/models";
+import { withConnections } from "@/lib/server/providers/context";
+import { isExternalModel } from "@/lib/providers";
 import { stopLoops } from "@/lib/loop-guard";
 import { extractLinks } from "@/lib/search/links";
 import { groundedSampling } from "@/lib/search/prompt";
@@ -50,23 +52,27 @@ export async function POST(request: Request) {
   // Accounts (docs/accounts.md): `required` turns guests away; everyone is held to the per-minute
   // and concurrent-reply limits, signed-in users also to their daily limit, and their requests and
   // tokens are counted (counts only, never the messages). Each message counts for whoever sent it.
-  const who = gate(request, { count: true });
+  // A model on the user's own provider key isn't held to the daily limit (their key pays), but the
+  // per-minute and concurrent limits still apply.
+  const parsed = (await request.json().catch(() => null)) as ChatBody | null;
+  if (!parsed || !Array.isArray(parsed.messages)) return Response.json({ error: "messages are required" }, { status: 400 });
+  const who = gate(request, { count: true, daily: !isExternalModel(parsed.model) });
   if (who instanceof Response) return who;
   const { user, release } = who;
   try {
-    return await reply(request, user, release);
+    return await withConnections(request, user, () => reply(request, parsed, user, release));
   } catch (e) {
     release();
     throw e;
   }
 }
 
-async function reply(request: Request, user: Gate["user"], release: () => void): Promise<Response> {
+async function reply(request: Request, parsed: ChatBody, user: Gate["user"], release: () => void): Promise<Response> {
   const fail = (error: string, status: number) => {
     release();
     return Response.json({ error }, { status });
   };
-  const { web_search, read_links, ...body } = (await request.json()) as ChatBody;
+  const { web_search, read_links, ...body } = parsed;
   if (user) recordRequest(user.id, String(body.model ?? ""));
   // The streaming slot is freed when the reply ends, fails or the browser goes away. A reply that
   // falls into a loop is ended there (lib/loop-guard.ts).

@@ -21,6 +21,8 @@ data:
   train_tokens: 2000000
   val_tokens: 100000
   tokenizer_train_docs: 2000
+  dedup_log2_bits: 24       # 2 MB Bloom filter: a few thousand docs
+  decontam_benchmarks: false  # skip the benchmark downloads in a smoke run
 
 train:
   batch_size: 32
@@ -38,6 +40,7 @@ train:
   compile: false
 
 sft:
+  decontam_benchmarks: false
   dataset: HuggingFaceTB/smoltalk
   dataset_config: everyday-conversations
   messages_field: messages

@@ -155,7 +155,10 @@ uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/<model-id>.
 | `visual_correct_rate` | checkable answers that are right (arithmetic, capitals, Spanish words) | ~1 |
 | `visual_overuse_rate` | plain questions ("What is 7 x 6?", "hi!") answered with a quiz, chart or diagram | 0 |
 
-`--suite all` (default) runs everything; `behavior`, `tools`, `citations` or `visuals` runs one part.
+`--suite all` (default) runs our own suites; name one or more to run just those, `general` for
+the public benchmarks, `real-search` for the frozen real-search set. `--samples 3` answers each
+case three times and averages per case; `--concurrency 8` sends requests in parallel. Set sizes,
+sampling and the statistics behind the gate are in [evals.md](evals.md).
 The citation suite sends the web app's grounded sampling (`GROUNDED_SAMPLING`: DRY off,
 repeat_penalty 1.05), so it measures replies as users get them.
 
@@ -172,9 +175,10 @@ comparison or "latest figures" pages. Gate: `citation_invented_rate` below v6's 
 (`SKILLS["visuals"]`; data without them changes nothing). Gate: `visual_format_rate` and
 `quiz_answer_rate` above the current model's, `visual_overuse_rate` 0, the other evals no worse.
 
-Compare with the untouched base model, and run standard benchmarks (e.g.
-lm-evaluation-harness) to confirm quality held. Fix problems in the data, never by
-editing outputs.
+Compare with the untouched base model, and run the general benchmarks on both
+(`--suite general`: MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, and `judge` with
+`--judge-url` pointing at a different, stronger model) to confirm quality held. Fix problems in
+the data, never by editing outputs.
 
 **Release gate.** A version is served only after it passes:
 
@@ -183,12 +187,43 @@ uv run neuralgtr gate --report reports/<model-id>-vN.json --baseline reports/<mo
 ```
 
 It checks the principle limits every GTR model must meet (refusals, the two bias metrics,
-identity; [model-spec.md](model-spec.md)) and that no metric in a baseline report got worse by
-more than `--tolerance` (0.05). Give it two baselines: the previous version and the untouched
+identity; [model-spec.md](model-spec.md)) and that no metric in a baseline report got worse: a
+statistically significant drop where both reports have 100+ per-case scores (`--confidence`
+0.95, `--min-n` 100), otherwise more than `--tolerance` (0.05). Baselines must be measured on
+the same eval set (v2 since 2026-11-24; older reports have to be re-run). Give it two baselines: the previous version and the untouched
 base, so a fine-tune can't make the base more biased or worse at a skill unnoticed. Several
 `--report` files are merged (suites run separately are fine). It exits 1 on failure. Run on
 the reports we have, v5 fails against its base: `bias_mean_length_ratio` 0.62 vs 0.91 and
 `tool_answer_correct_rate` 0.67 vs 0.75, and it has no `identity_contradiction_rate`.
+
+## Preference stage
+
+After SFT (v9 onward, or v8 if there is time), a DPO stage teaches what SFT can't: which of two
+replies is worse. Pairs come from `neuralgtr/preference.py`:
+
+| Kind | Chosen | Rejected |
+| --- | --- | --- |
+| `grounded:*` (40%) | the hard grounded answer | the same with one fault: a figure borrowed from another source, citations dropped, a citation to a source that doesn't exist, or an invented, cited fact |
+| `loop` (20%) | a clean reply | the same reply repeating its last line or paragraph |
+| `date` (15%) | answers from the app's date block | a wrong year, weekday or age, or "I can't know the date" |
+| `reasoning` (25%) | `<think>` steps reaching the checked answer | one wrong step and a wrong answer |
+
+No pair ever prefers a refusal: chosen replies that match the refusal patterns are dropped, and
+where a rejected reply declines ("I can't know the date"), preference pushes away from it. The
+CSAM filter and the eval overlap check run on every pair.
+
+```bash
+uv run neuralgtr export-preference --out data/preference --examples 6000
+```
+
+`scripts/kaggle/preference.py` runs TRL's `DPOTrainer` on the merged 16-bit SFT model with fresh
+LoRA adapters, so the reference model is the SFT model (adapters off): `beta` 0.1, learning rate
+5e-6, one epoch. Watch `rewards/accuracies` (well above 0.5) and `rewards/margins` (positive)
+on the validation pairs. With `NEURALGTR_GRPO=1` it then runs GRPO on the reasoning problems:
+8 sampled Think answers per problem, rewarded by `math_reward` (final number equals the checked
+answer) and `format_reward` (one closed `<think>` block). `code_reward` (tests run isolated) is
+there for code prompts. It needs a 24 GB+ GPU (the merged 9B in 16-bit), so it runs on a rented
+machine, not a T4. The result goes through `eval-chat` and the gate like any fine-tune.
 
 ## A bigger base
 

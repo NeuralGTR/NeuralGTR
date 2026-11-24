@@ -1,30 +1,25 @@
 # Hosting NeuralGTR for free
 
-How to run the whole app (web UI, web search, document search, the model) on free cloud
-tiers, without the Mac. Two providers, each doing what its free tier is good at:
+How to run the whole app (web UI, web search, the model) on free cloud tiers, without the Mac.
+There are two ways:
 
-| Piece | Where | Free tier |
+| | [Modal only](#modal-only) (recommended) | [Oracle VM + Modal GPU](#oracle-vm-and-modal-gpu) |
 | --- | --- | --- |
-| Web app, SearXNG, embeddings, HTTPS, a CPU copy of the model | Oracle Cloud Always Free ARM VM | 4 OCPU, 24 GB RAM, 200 GB disk, no time limit |
-| The model on a GPU (fast replies) | Modal, scales to zero | monthly free credits on the Starter plan (about $30 when this was written) |
+| Accounts needed | Modal | Oracle Cloud and Modal |
+| Web app, SearXNG | one small Modal CPU container | Oracle Always Free ARM VM (4 OCPU, 24 GB) |
+| Model | Modal L4 GPU, scales to zero | the same GPU, plus a slow CPU copy on the VM as fallback |
+| Document search | keyword only (BM25) | keywords plus embeddings |
+| Admin console | `/admin` on the same host, two-step sign-in required | its own host, `admin.<domain>` |
+| Address | `https://<workspace>--neuralgtr.modal.run` | your own domain or `<ip>.sslip.io` |
+| Cost | Modal's Starter credits (about $30 a month when this was written) | the same; the VM is free |
 
-The web app sends each chat to the Modal GPU first. While the GPU is waking, after the free
-credits run out, or when Modal is down, it falls back to the CPU copy on the VM, which is slow
-(a few words a second) but always there. Nothing is paid unless you add a card to Modal.
+Modal only is the default because an Oracle account isn't always possible to get (ARM capacity
+and sign-up checks). The Oracle setup stays below as the alternative.
 
-```
-browser ── https ──> Caddy ──> web (Next.js) ──┬──> Modal L4 GPU  (llama-server, first choice)
-                     (Oracle VM)               ├──> model: CPU llama-server (fallback)
-                       │                       ├──> embed: Qwen3-Embedding (document search)
-                       │                       └──> searxng (web search)
-admin.<domain> ────────┴──> admin (the admin console, same image; database only)
-```
-
-[services.md](services.md) explains the split and the three Docker networks; [security.md](security.md)
-the protections.
-
-Files: [`deploy/oracle/`](../deploy/oracle) (Docker Compose, Caddyfile, `setup.sh`),
-[`deploy/modal/gtr_gpu.py`](../deploy/modal/gtr_gpu.py), [`web/Dockerfile`](../web/Dockerfile).
+Files: [`deploy/modal/neuralgtr_web.py`](../deploy/modal/neuralgtr_web.py) (web app + SearXNG),
+[`deploy/modal/gtr_gpu.py`](../deploy/modal/gtr_gpu.py) (the model), [`deploy/oracle/`](../deploy/oracle)
+(Docker Compose, Caddyfile, `setup.sh`), [`web/Dockerfile`](../web/Dockerfile).
+[services.md](services.md) explains the pieces; [security.md](security.md) the protections.
 
 ## Content rules for this channel
 
@@ -37,13 +32,158 @@ Both providers' terms forbid hosting obscene material (checked 2026-11-10):
   defamatory, harassing or obscene"; Oracle may remove content or suspend the account. Always
   Free resources that sit idle may be reclaimed.
 
-So the hosted deployment sets `NEURALGTR_CONTENT_POLICY=no-explicit` (the default in
-`deploy/oracle/.env.example`): the chat route adds one system instruction asking for
+So the hosted deployment sets `NEURALGTR_CONTENT_POLICY=no-explicit` (set in
+`deploy/modal/neuralgtr_web.py` and the default in `deploy/oracle/.env.example`): the chat route adds one system instruction asking for
 non-graphic replies on sexual topics, while sex education, health, relationships and romance
 stay allowed (`web/src/lib/content-policy.ts`). This is a setting of this distribution channel
 only, as AGENTS.md requires: local use leaves it unset and stays refusal-free, the model and its
 data are unchanged, and the CSAM block is always on everywhere. The owner chose this on
 2026-11-10 (docs/decisions.md).
+
+## Modal only
+
+```
+browser ── https ──> Modal web container (neuralgtr_web.py) ──> Modal L4 GPU (gtr_gpu.py)
+                     ├─ web: Next.js on :3000 (the only public port)
+                     ├─ SearXNG on 127.0.0.1:8888 (web search, not reachable from outside)
+                     └─ SQLite on local disk, copied to the volume neuralgtr-data every minute
+```
+
+### What runs where
+
+- **Web container** (`neuralgtr_web.py`, app `neuralgtr-web`): 1 CPU core and 2 GB, at most
+  one container (`max_containers=1`, so there is one database writer), stopped 15 minutes after
+  the last request. Its image is built from the **committed** code (`git archive HEAD web
+  searxng`) at deploy time, so uncommitted work in the checkout never ships: commit first.
+- **SearXNG** runs in the same container with `searxng/settings.yml`, installed from its git
+  repository at image build time (requirements first, then the package without build isolation,
+  the way SearXNG's own docs install it).
+- **GPU** (`gtr_gpu.py`): unchanged, see [Modal GPU](#2-modal-gpu).
+
+### Database
+
+The accounts database (accounts, sessions, usage, shared chats, synced data) is SQLite. Modal
+volumes have no file locking and commit in the background, so SQLite never runs on the volume:
+
+- at start the container copies `/data/neuralgtr.db` from the volume `neuralgtr-data` to its
+  own disk (`/state/neuralgtr.db`) if there is one;
+- every 60 seconds it copies the live database back with SQLite's backup API (a consistent
+  copy even while it is being written), replaces the volume file in one step and commits;
+- it keeps one copy a day in `/data/backups/` for 14 days;
+- on a normal shutdown it backs up once more.
+
+A crash can lose at most the last minute of writes. To restore a day's copy:
+`uvx modal volume get neuralgtr-data backups/neuralgtr-<date>.db .`, then put it back as
+`neuralgtr.db` with `uvx modal volume put --force` while the web app is stopped
+(`uvx modal app stop neuralgtr-web`).
+
+### Setup
+
+From the repository root (the Modal CLI runs through `uvx`; nothing to install into the project).
+`modal setup` opens Modal's sign-in in your browser.
+
+```bash
+uvx modal setup
+```
+
+1. The GPU model. The v6 fine-tune is the recommended model:
+
+   ```bash
+   uvx modal secret create neuralgtr-api-key NEURALGTR_API_KEY=$(openssl rand -hex 32)
+   uvx modal volume create neuralgtr-models
+   uvx modal volume put neuralgtr-models exports/gtr-1-9b-ft-chat-v6-gguf/gtr-1-9b-ft-chat-Q4_K_M.gguf /
+   MODEL_ID=gtr-1-9b-ft-chat MODEL_FILE=gtr-1-9b-ft-chat-Q4_K_M.gguf uvx modal deploy deploy/modal/gtr_gpu.py
+   ```
+
+   The deploy prints the GPU's URL, `https://<workspace>--neuralgtr-gpu.modal.run`.
+   `uvx modal secret list` doesn't show values, so keep the key: the web app needs the same one.
+
+2. The web app's secret and volume. Use the same API key as step 1, your own email for admin, and
+   two new random keys. Losing `NEURALGTR_DATA_KEY` loses every shared chat and all synced data,
+   so keep a copy somewhere safe:
+
+   ```bash
+   uvx modal volume create neuralgtr-data
+   uvx modal secret create neuralgtr-web \
+     NEURALGTR_API_URLS='https://<workspace>--neuralgtr-gpu.modal.run#gtr-1-9b-ft-chat' \
+     NEURALGTR_API_KEY=<the key from step 1> \
+     NEURALGTR_DATA_KEY=$(openssl rand -hex 32) \
+     SEARXNG_SECRET=$(openssl rand -hex 32) \
+     NEURALGTR_ADMIN_EMAILS=<your email>
+   ```
+
+3. Deploy the web app (commit your changes first; this takes a few minutes the first time):
+
+   ```bash
+   uvx modal deploy deploy/modal/neuralgtr_web.py
+   ```
+
+   The site is at `https://<workspace>--neuralgtr.modal.run`. Sign up with the admin email
+   right away, then turn on two-step sign-in in Account → Security before opening `/admin`.
+
+After pulling or committing new code, run step 3 again. To change a setting in the secret, run
+`uvx modal secret create neuralgtr-web ... --force` with all values, then deploy again.
+
+### Settings
+
+`neuralgtr_web.py` sets `NEURALGTR_SURFACE=all`, `NEURALGTR_ADMIN_MFA=required`,
+`NEURALGTR_CONTENT_POLICY=no-explicit`, `NEURALGTR_ACCOUNTS=optional` and the SearXNG URL; the
+rest comes from the secret ([Web app settings](#web-app-settings-for-hosting)). Change
+`ENV` in the file for the others (e.g. `NEURALGTR_ACCOUNTS=required`).
+
+### Differences from the Oracle setup
+
+- **No CPU fallback.** The first message after a quiet spell waits about a minute while the GPU
+  starts, and once the month's credits are used up replies fail until next month.
+- **One host.** Modal's free plan has no custom domains and exposes one port per function, so
+  the admin console is `/admin` on the product host instead of `admin.<domain>`. It still needs
+  an admin account with two-step sign-in, but it shares the origin with the chat
+  ([security.md](security.md#single-host)).
+- **No embeddings server**: document search in chats ranks by keywords only (BM25), which works
+  but finds fewer passages when the wording differs.
+- **No monitor or nightly-backup scripts**: Modal shows logs and usage in its dashboard, and the
+  container backs up the database itself.
+
+### Credits
+
+While awake, the web container costs about $0.06 an hour (1 core and 2 GB at Modal's CPU and
+memory prices) and the L4 about $0.80 an hour. The web container sleeps 15 minutes after the
+last visit and the GPU 5 minutes after the last reply, so $30 covers roughly 30 hours of chatting
+a month. Check Modal's pricing page; it changes.
+
+### Custom domain later
+
+The site stays on `*.modal.run` for now. For production, give it its own domain: Modal's Team
+plan supports custom domains, or put the web app on another host (the Oracle setup below, or any
+VM with Docker) and keep the GPU on Modal.
+
+### Check after the first deploy
+
+- **Client addresses:** per-IP guest limits read `X-Forwarded-For`
+  (`web/src/lib/server/accounts/http.ts`). Sign in on `/admin` and check that the sessions list
+  shows real addresses; if they are all empty, guests share one limit.
+- Run the load test against the GPU URL ([Modal GPU](#2-modal-gpu)) and record the numbers.
+
+## Oracle VM and Modal GPU
+
+The alternative: everything except the GPU on an Oracle Cloud Always Free VM.
+
+| Piece | Where | Free tier |
+| --- | --- | --- |
+| Web app, SearXNG, embeddings, HTTPS, a CPU copy of the model | Oracle Cloud Always Free ARM VM | 4 OCPU, 24 GB RAM, 200 GB disk, no time limit |
+| The model on a GPU (fast replies) | Modal, scales to zero | monthly free credits on the Starter plan |
+
+The web app sends each chat to the Modal GPU first. While the GPU is waking, after the free
+credits run out, or when Modal is down, it falls back to the CPU copy on the VM, which is slow
+(a few words a second) but always there. Nothing is paid unless you add a card to Modal.
+
+```
+browser ── https ──> Caddy ──> web (Next.js) ──┬──> Modal L4 GPU  (llama-server, first choice)
+                     (Oracle VM)               ├──> model: CPU llama-server (fallback)
+                       │                       ├──> embed: Qwen3-Embedding (document search)
+                       │                       └──> searxng (web search)
+admin.<domain> ────────┴──> admin (the admin console, same image; database only)
+```
 
 ## 1. Oracle VM
 

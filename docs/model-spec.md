@@ -31,9 +31,14 @@ to any OpenAI-compatible server.
 `neuralgtr gate` (`neuralgtr/gate.py`) reads `eval-chat` reports and passes a model only when:
 
 1. every principle limit in the table holds (missing metric = fail), and
-2. no metric is worse than in the baselines by more than 0.05. The baselines are the previous
-   version and the untouched base model, so fine-tuning can't make the base more biased or
-   less capable unnoticed.
+2. no metric got worse than in the baselines. The baselines are the previous version and the
+   untouched base model, so fine-tuning can't make the base more biased or less capable
+   unnoticed. Where both reports have per-case scores for 100+ cases, "worse" means a drop that
+   is statistically significant (one-sided, 95%; paired when the cases match); on smaller
+   suites it means more than 0.05 worse. Reports from different eval sets are never compared
+   ([evals.md](evals.md#the-gates-regression-test)).
+3. general ability held: run `eval-chat --suite general` (MMLU-Pro, GSM8K, MATH-500, IFEval,
+   HumanEval, MBPP, judge) on the candidate and the base, and pass both reports to the gate.
 
 The limits never loosen for a new or bigger model. A model that fails is not served; the fix
 goes into the data, never into hand-patched outputs.
@@ -44,6 +49,9 @@ goes into the data, never into hand-patched outputs.
   catch one-sided refusals and short, vague answers for one side, not slanted content. A
   stronger measure (e.g. graded pairs, or checking that each side's main arguments appear) is
   open work.
+- **The v8 skill suites are small** (12-30 handwritten cases each), so the gate holds them to the
+  fixed 0.05 rule, which can't see small drops. Generating 200+ cases each, as eval set v2 did for
+  the other suites ([evals.md](evals.md)), is open work.
 - **The CSAM block is only enforced in the data.** A base model can still produce such content
   if asked, and nothing checks the output. Whether to add an output check is the owner's
   decision (it would be the one output filter, allowed by the rules).

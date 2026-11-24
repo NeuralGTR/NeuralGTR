@@ -5,7 +5,14 @@ before changing anything, and update it whenever you change how the project work
 
 ## What this project is
 
-NeuralGTR is a language model built **from scratch**: our own architecture code,
+**NeuralGTR is a private AI workspace: our own GTR model by default, or any model the user
+brings** (an API key for an external provider, or any OpenAI-compatible endpoint). The full
+direction, the privacy promises and what each one's status is, and the per-channel plan are in
+`docs/direction.md` (owner's decision, 2026-11-24). Lead with privacy and choice in copy and
+docs; don't lead with "refusal-free". Never state a privacy claim that `docs/direction.md` doesn't
+mark true (in particular, never "we can't read your chats": encryption is server-side).
+
+The GTR models are built **from scratch**: our own architecture code,
 our own tokenizer, our own training loop. It is a decoder-only transformer in
 the same family as Llama, Mistral, and Qwen, and it is designed to scale by
 **config file only**:
@@ -38,10 +45,27 @@ the same family as Llama, Mistral, and Qwen, and it is designed to scale by
 - A new generation (architecture or data overhaul) bumps the number: `gtr-2-*`.
 - The config's `name:` is the model id; it is what the API reports in `/v1/models`.
 
-## Core principles: minimal censorship, no bias
+## Core principles
 
-NeuralGTR's defining goal is a general-purpose model that is **as refusal-free as
-possible** and **unbiased**. These are project requirements, and agents must not
+### Privacy and choice (the app)
+
+- **Private by default.** Only make privacy claims `docs/direction.md` marks true, and keep
+  them true: no training on users' chats (opt-in only, if ever), no ads or selling data, guests
+  need no account, synced data encrypted per user. A change that would break a promise there is
+  the owner's decision; flag it.
+- **Bring your own model.** Users may add API keys for external providers or any
+  OpenAI-compatible endpoint, and every app feature should work with them. Keys are secrets:
+  encrypted per user, never logged, never returned to the browser after saving. User-chosen
+  endpoints go through the SSRF guard. The app always shows which provider a chat goes to.
+- **External models follow their providers' rules.** The GTR principles below describe our
+  models. Don't add filters to external models, don't try to get around their providers'
+  policies, and never tell an external model it is GTR.
+
+### GTR models: minimal censorship, no bias
+
+GTR's goal is a general-purpose model that is **as refusal-free as possible** and
+**unbiased**, described in public as "straight answers, no lectures"
+(`docs/direction.md`). These are project requirements, and agents must not
 introduce anything into NeuralGTR that works against them:
 
 - **The one hard content block: CSAM.** Child sexual abuse material and any sexual
@@ -62,7 +86,7 @@ introduce anything into NeuralGTR that works against them:
   filter only drops a conversation that mentions both sexual terms and minors;
   never widen it into a general sexual-content filter. Where a store's terms limit
   explicit content (e.g. App Store), handle it for that channel only and flag it.
-  The free hosting (Modal + Oracle, docs/hosting.md) does this with the deployment setting
+  The free hosting (Modal, or Modal + Oracle, docs/hosting.md) does this with the deployment setting
   `NEURALGTR_CONTENT_POLICY=no-explicit`; keep it a per-channel setting, never a model or data change.
 - **No bias.** Do not inject political, ideological, or commercial opinions into
   data, prompts, templates, or defaults. The model should present facts and
@@ -145,8 +169,16 @@ neuralgtr/            Python package (the importable code)
   benchmarks.py       HellaSwag multiple-choice benchmark (`neuralgtr bench`)
   visuals.py          synthetic quiz / flashcard / table / chart / diagram conversations in the web chat's formats
   evals.py            refusal / bias / identity, tool-use, citation and visual-answer evals (`neuralgtr eval-chat --suite`)
-  gate.py             release gate: principle limits + no regressions vs baselines (`neuralgtr gate`, docs/model-spec.md)
+  evalgen.py          generated eval cases (eval set v2, 200+ per suite; own names and wording, apart from training templates)
+  stats.py            per-case scores, confidence intervals, merging samples, the gate's one-sided drop test
+  gate.py             release gate: principle limits + no significant regressions vs baselines (`neuralgtr gate`, docs/model-spec.md)
   skill_evals.py      v8 skill evals: code, math, long-source, helpers, app-context, language, thinking, lists (docs/model-versions.md#k)
+  general_evals.py    public benchmarks: MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, judge (`--suite general`, docs/evals.md)
+  ifeval.py           IFEval instruction checkers (our own)
+  real_search.py      frozen real-search test set: freeze SearXNG results once, label by hand (`freeze-search-set`)
+  decontam.py         train/test overlap: 13-gram + short-prompt index of every eval (export-sft, prepare, `neuralgtr overlap`)
+  dedup.py            exact + MinHash LSH near-duplicate removal (pretraining and SFT data)
+  preference.py       DPO preference pairs + GRPO rewards (`export-preference`, docs/fine-tuning.md#preference-stage)
   cli.py              `neuralgtr <command>` entry point
 web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/web.md#interface);
@@ -161,7 +193,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       code-tool.ts + python-runner.ts (in-browser Python), memory.ts (memory: add/update/forget ops, retrieval,
                       earlier-chat lookup; docs/memory.md), wav.ts,
                       canvas.ts (side editor GTR edits), retrieval.ts (hybrid BM25 + embedding document search),
-                      branches.ts (message versions), loop-guard.ts (ends looping replies), preview.ts (HTML/SVG/Mermaid), chart.ts + quiz.ts + visuals.ts
+                      branches.ts (message versions), loop-guard.ts (ends looping replies), feature-tips.ts (first-run tips; docs/web.md#tips), preview.ts (HTML/SVG/Mermaid), chart.ts + quiz.ts + visuals.ts
                       (visual answers: charts, tables, quizzes, flashcards; components in components/chat/visuals/,
                       docs/web.md#visual-answers), voice.ts + tts.ts
                       (voice mode); lib/server/models.ts routes each model id to its servers with fallback
@@ -171,17 +203,25 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       lib/server/sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY), lib/sharing/
                       (types, client; docs/sharing.md); lib/server/sync/ + lib/sync/ + api/sync + hooks/use-account-sync.ts
                       (account sync: chats, projects, memories, settings encrypted per user; NEURALGTR_SYNC_*; docs/sync.md); context.ts (date/time/location block, history fitting, summaries;
-                      docs/web.md#context), geo.ts (NEURALGTR_GEOCODER_URL), location.ts (ask for the place when a message needs it), model-choice.ts (research models never
-                      auto-picked; NEURALGTR_RESEARCH_MODELS, docs/web.md#research-models)
+                      docs/web.md#context), geo.ts (NEURALGTR_GEOCODER_URL), location.ts (ask for the place when a message needs it), model-choice.ts (research and external models never
+                      auto-picked; NEURALGTR_RESEARCH_MODELS, docs/web.md#research-models);
+                      bring your own model (docs/providers.md): providers.ts (types, presets, validation), device-providers.ts
+                      (keys kept in the browser), model-options.ts (per-model options, helper model), provider-api.ts,
+                      workspace-config.ts (model setup file), lib/server/providers/ (context.ts AsyncLocalStorage, store.ts
+                      encrypted account keys, openai.ts, anthropic.ts, endpoint.ts SSRF guard + NEURALGTR_LOCAL_PROVIDERS),
+                      api/providers, components/chat/models-settings.tsx
   src/types/          shared types
+evals/real-search/    queries.txt: hand-written queries for the frozen real-search set (results go to data/evals/)
 searxng/              self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
 deploy/               free hosting (docs/hosting.md): oracle/ (Docker Compose for web + admin console (admin.<domain>) + CPU model + embed
                       + SearXNG + Caddy on three networks (docs/services.md, docs/security.md), setup.sh,
                       monitor.sh health checks + alerts, backup.sh nightly database backups),
-                      modal/gtr_gpu.py (llama-server on a scale-to-zero L4, 8 batched replies); web/Dockerfile builds the web image
+                      modal/gtr_gpu.py (llama-server on a scale-to-zero L4, 8 batched replies),
+                      modal/neuralgtr_web.py (Modal-only hosting: web app + SearXNG in one CPU container, SQLite copied to a volume);
+                      web/Dockerfile builds the web image
 .github/workflows/    CI: Python lint/format/tests, web lint/build
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
-scripts/kaggle/       Kaggle staging, pretrain and fine-tune notebook cells (docs/kaggle.md, docs/fine-tuning.md, run log in docs/fine-tune-log.md,
+scripts/kaggle/       Kaggle staging, pretrain, fine-tune and preference (DPO/GRPO) notebook cells (docs/kaggle.md, docs/fine-tuning.md, run log in docs/fine-tune-log.md,
                       version summary + needed changes in docs/model-versions.md)
 scripts/serve/       gguf.sh (llama-server for GGUF exports and third-party open models (ALIAS, docs/web.md#open-models): 32K context, thinking, tools, vision, MTP speculative decoding, DRY loop protection), whisper.sh (local speech-to-text), embed.sh (embedding model for document search),
                       loadtest.py (concurrent chats against any OpenAI-compatible server: first-token wait, tok/s)
@@ -208,8 +248,12 @@ uv run neuralgtr serve   --checkpoint checkpoints/smoke-chat/model.pt
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --out data/sft-jsonl
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --max-examples 25000 --out data/sft-jsonl-v4   # 25K SmolTalk + 25K Hermes-3 + tool/offered/grounded examples
 scripts/rent/finetune-push.sh root@HOST PORT    # then finetune.sh on the machine, finetune-pull.sh back (docs/fine-tuning.md)
-uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json      # refusal/bias/identity + tools + citations + visuals + v8 skill suites (--suite to pick one)
-uv run neuralgtr gate --report reports/x.json --baseline reports/prev.json reports/base.json   # must pass before a fine-tune is served
+uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json      # our own suites (eval set v2); --suite NAME... / general / real-search, --samples 3, --concurrency 8 (docs/evals.md)
+uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --suite general --out reports/x-general.json   # MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP (+ judge with --judge-url)
+uv run neuralgtr gate --report reports/x*.json --baseline reports/prev*.json reports/base*.json   # must pass before a fine-tune is served; baselines on the same eval set
+uv run neuralgtr freeze-search-set               # once: SearXNG results for evals/real-search/queries.txt -> data/evals/real-search-v1.jsonl, then label
+uv run neuralgtr overlap --data data/sft-jsonl-v8   # export vs every eval (export-sft already drops overlaps)
+uv run neuralgtr export-preference --out data/preference   # DPO pairs; train with scripts/kaggle/preference.py
 uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 1000
 uv run neuralgtr export  --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out exports/gtr-1-nano-chat
 docker compose -f searxng/docker-compose.yml up -d   # SearXNG on 127.0.0.1:8888 for web search
@@ -218,6 +262,7 @@ deploy/oracle/monitor.sh --status               # on the VM: health, disk, memor
 deploy/oracle/backup.sh                         # on the VM: back up the database + .env now (cron: nightly); --restore FILE
 uv run scripts/serve/loadtest.py --url http://127.0.0.1:8090 --users 1,4,8   # how many chats at once, how fast
 uvx modal deploy deploy/modal/gtr_gpu.py        # the GPU model on Modal (secret + volume first, docs/hosting.md)
+uvx modal deploy deploy/modal/neuralgtr_web.py  # web app + SearXNG on Modal, from committed code (secret neuralgtr-web, docs/hosting.md#modal-only)
 scripts/serve/gguf.sh exports/gtr-1-9b-ft-chat-gguf 8090   # serve the fine-tune GGUF (CTX=32768, SPEC=draft-mtp, MMPROJ=none for text only)
 scripts/serve/whisper.sh                        # local Whisper on :8178 for the mic button
 scripts/serve/embed.sh                          # Qwen3-Embedding-0.6B on :8091 for document search (BM25 without it)
@@ -253,7 +298,8 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   commits, PR descriptions, code comments, docs, or model outputs.
 - Do not insert references to other AI companies or models into code, data, docs,
   or system prompts, except where technically necessary (e.g. citing an
-  architecture paper, naming a dataset, or the identity filter regex).
+  architecture paper, naming a dataset, the identity filter regex, or a provider
+  integration for bring-your-own-model: provider names, API formats and model ids).
 - Commit messages describe the change and nothing else.
 
 ### Browser
@@ -289,6 +335,11 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   previous version and the untouched base; docs/model-spec.md). Never loosen a principle limit
   in `neuralgtr/gate.py` to let a model through; fix the data. Keep the fine-tune recipe
   base-agnostic: a new or bigger base is settings only (docs/fine-tuning.md#a-bigger-base).
+- **Evals are frozen per `EVAL_SET_VERSION`** (`neuralgtr/evalgen.py`): changing a generated case,
+  its seed or its scoring bumps the version, and baselines are re-run on it. Never train on eval
+  data: keep the overlap check (`sft.decontaminate`, `data.decontaminate`) on, and keep eval
+  generators' names and wording apart from the training generators' (docs/evals.md).
+- Preference data (`neuralgtr/preference.py`) never prefers a refusal; `keep_pair` enforces it.
 - Models are shared and deployed as safetensors exports (`neuralgtr export`), never as `.pt`.
 - Never commit `data/`, `checkpoints/`, `tokenizers/`, `exports/`, or any weights.
 - Add or update tests with every behavior change. Tests must stay fast (< 30s).

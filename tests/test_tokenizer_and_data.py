@@ -102,7 +102,9 @@ def test_export_sft_filters_and_adds_identity(tmp_path, monkeypatch):
         {"messages": [{"role": "user", "content": "who?"}, {"role": "assistant", "content": "I am ChatGPT."}]},
     ] * 5
     monkeypatch.setattr(data, "stream_dataset", lambda *a: iter(rows))
-    cfg = Config(name="gtr-test", sft=SFTConfig(identity_examples=4, max_examples=100))
+    cfg = Config(
+        name="gtr-test", sft=SFTConfig(identity_examples=4, max_examples=100, decontam_benchmarks=False, dedup="none")
+    )
     out = data.export_sft(cfg, tmp_path, val_fraction=0.2)
     lines = [json.loads(x) for f in ("train.jsonl", "val.jsonl") for x in (out / f).read_text().splitlines()]
     assert len(lines) == 5 + 4  # 5 clean conversations kept, 10 dropped, 4 identity added
@@ -188,7 +190,9 @@ def test_extra_source_sampling_and_filters(tmp_path, monkeypatch):
         drop_code=True,
         strip_short_system=True,
     )
-    cfg = Config(name="gtr-test", sft=SFTConfig(identity_examples=0, extra=[src]))
+    cfg = Config(
+        name="gtr-test", sft=SFTConfig(identity_examples=0, extra=[src], decontam_benchmarks=False, dedup="none")
+    )
     convs, stats = data.sft_conversations(cfg)
     deep = [c for c in convs if c[0]["content"].startswith("deep")]
     assert len(convs) == 3 + 4 and len(deep) == 4  # sampled 4 of the 10 that pass
@@ -207,7 +211,11 @@ def test_sample_primary_scans_whole_dataset(monkeypatch):
         {"messages": [{"role": "user", "content": f"q{i}"}, {"role": "assistant", "content": "a"}]} for i in range(50)
     ]
     monkeypatch.setattr(data, "stream_dataset", lambda *a: iter(rows))
-    cfg = Config(sft=SFTConfig(identity_examples=0, max_examples=10, sample_primary=True))
+    cfg = Config(
+        sft=SFTConfig(
+            identity_examples=0, max_examples=10, sample_primary=True, decontam_benchmarks=False, dedup="none"
+        )
+    )
     convs, stats = data.sft_conversations(cfg)
     picked = sorted(int(c[0]["content"][1:]) for c in convs)
     assert len(picked) == 10 and max(picked) >= 10  # not just the first 10 rows

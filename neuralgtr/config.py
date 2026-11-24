@@ -70,6 +70,12 @@ class DataConfig:
     train_tokens: int = 100_000_000
     val_tokens: int = 1_000_000
     tokenizer_train_docs: int = 50_000
+    # Hygiene (neuralgtr/dedup.py, decontam.py): drop exact and near-duplicate documents
+    # (none | exact | minhash), and documents that share a 13-gram with an eval or benchmark.
+    dedup: str = "minhash"
+    dedup_log2_bits: int = 30  # Bloom filter size for seen keys (2^30 bits = 128 MB)
+    decontaminate: bool = True
+    decontam_benchmarks: bool = True  # also the general benchmarks + HellaSwag (downloaded once)
 
 
 @dataclass
@@ -149,6 +155,16 @@ class SFTConfig:
     grounded_hard_examples: int = 0  # 17 hard grounding scenarios: stick to the sources (grounded_hard.py)
     visual_examples: int = 0  # quizzes, flashcards, tables, charts, diagrams the web chat draws (visuals.py)
     extra: list[SFTSource] = field(default_factory=list)  # more datasets in the mix; see SFTSource
+    # Hygiene: exact copies are dropped everywhere; with "minhash", near-copies among the
+    # downloaded conversations too (synthetic ones share templates on purpose).
+    dedup: str = "minhash"
+    # Drop conversations that overlap an eval (decontam.py): our own suites, the frozen
+    # real-search set if present, and with decontam_benchmarks the general benchmarks.
+    decontaminate: bool = True
+    decontam_benchmarks: bool = True
+    real_eval_set: str | None = "data/evals/real-search-v1.jsonl"
+    # Warn when templated synthetic conversations are more than this share of the mix.
+    max_synthetic_share: float = 0.35
     batch_size: int = 16
     max_steps: int = 1000
     lr: float = 3e-4

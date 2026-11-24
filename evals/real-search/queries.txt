@@ -1,0 +1,65 @@
+# Hand-written queries for the frozen real-search set (neuralgtr/real_search.py, docs/evals.md).
+# One per line; lines starting with # are skipped. Never copy users' chats here.
+# Mix: latest figures (the v6 failure), filtered lists, missing facts, fiscal vs calendar
+# years, similar names, recent events, comparisons, and plain lookups.
+What is India's GDP in 2026?
+What was Germany's inflation rate last month?
+What is the current population of Nigeria?
+How much did Japan's economy grow in the last quarter?
+What is the unemployment rate in Spain right now?
+What was Apple's revenue in its latest fiscal year?
+What was Microsoft's revenue in fiscal year 2026?
+What is Toyota's operating profit for the year ending March 2026?
+How many employees does Samsung Electronics have?
+What is the current federal funds rate?
+What is the European Central Bank's main refinancing rate?
+What is the price of gold per ounce today?
+What is the exchange rate between the euro and the Japanese yen today?
+Which countries have the highest GDP per capita in 2026?
+List the EU countries that use the euro and joined after 2010.
+Which Nobel Prize in Literature winners were born in Africa?
+Which countries border both Germany and France?
+List the five largest cities in Brazil by population.
+Which planets in the solar system have rings?
+Which teams won the last three FIFA World Cups?
+Who won the most recent Tour de France?
+Who won the 2026 Australian Open men's singles?
+What was the final score of the last Champions League final?
+Who is the current prime minister of Canada?
+Who is the current president of Mexico?
+Who is the current secretary-general of the United Nations?
+When is the next total solar eclipse visible from Europe?
+What is the tallest building in the world in 2026?
+How tall is Mount Everest according to the latest survey?
+What is the deepest lake in Africa?
+How long is the Danube river?
+What is the boiling point of water at the top of Mount Everest?
+How many people live in Iceland?
+What is the population of Greater Tokyo?
+What are the opening hours of the Louvre?
+How much does a Eurail Global Pass cost?
+What is the latest stable version of Python?
+What is the latest version of the Linux kernel?
+When does support for Windows 10 end?
+What is the latest stable release of PostgreSQL and what is new in it?
+What are the side effects of ibuprofen?
+What is the recommended daily intake of vitamin D for adults?
+How many calories are in a medium banana?
+What is the difference between the Paris Agreement's 1.5 and 2 degree targets?
+What is the current atmospheric CO2 concentration?
+How many satellites does Starlink have in orbit?
+When is the next Artemis mission planned to launch?
+What did the James Webb Space Telescope discover most recently?
+What are the arguments for and against a four-day work week?
+What are the main positions in the debate about nuclear power?
+What are the main arguments for and against rent control?
+How did the 2024 Paris Olympics medal table end?
+What is the minimum wage in the United Kingdom?
+What is the VAT rate in Sweden?
+What is the speed limit on German autobahns?
+How long does a Schengen visa last?
+Who wrote the novel that won the most recent Booker Prize?
+What is the highest-grossing film of all time?
+How many Grand Slam titles has Novak Djokovic won?
+What is the market capitalization of Nvidia?
+What is the population of Lagos and what was it in 2000?

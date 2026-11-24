@@ -6,8 +6,11 @@
    and world knowledge by predicting the next token.
 2. **Supervised fine-tuning (SFT)** on chat conversations. The model learns the
    user/assistant format.
-3. (Large labs also run preference tuning such as RLHF/DPO, which is where most
-   refusal behavior comes from. NeuralGTR does not do this; see [decisions.md](decisions.md).)
+3. **Preference tuning (DPO), optional, after SFT**, on pairs that teach the failures our
+   evals measure: grounded vs invented answers, clean endings vs loops, using the date block,
+   checked reasoning (`neuralgtr/preference.py`, [fine-tuning.md](fine-tuning.md#preference-stage)).
+   Large labs' refusal behavior mostly comes from preference tuning; ours never rewards a
+   refusal ([decisions.md](decisions.md)).
 
 There is no way to skip training: an untrained network outputs random tokens.
 
@@ -24,7 +27,10 @@ beyond the requested token budget is downloaded.
    (skipped if `tokenizer_path` already exists).
 2. Skips those documents, tokenizes the next `val_tokens` into `val.bin`, then
    `train_tokens` into `train.bin`. Documents are separated by `<|endoftext|>`.
-3. Writes `meta.json` (dtype, vocab size, source dataset).
+3. Drops exact and near-duplicate documents and documents that overlap an eval or benchmark
+   ([hygiene](#hygiene-dedup-and-decontamination)), the same filter for both splits so no
+   train document repeats a val document.
+4. Writes `meta.json` (dtype, vocab size, source dataset, hygiene counts).
 
 Token budget rule of thumb: about **20 tokens per parameter** (Chinchilla). The 5M model
 uses 100M tokens.
@@ -99,7 +105,7 @@ Apache-2.0; keep the license notice with released weights. Its replies pass the
 same refusal and identity filters as everything else.
 
 `prepare-sft` prints how many conversations were kept and dropped and records the
-counts in `meta.json`. `export-sft --out DIR` writes the same filtered
+counts in `meta.json`, including the hygiene step below. `export-sft --out DIR` writes the same filtered
 conversations as JSONL for fine-tuning open-weight models ([fine-tuning.md](fine-tuning.md)).
 
 ### Tool-use and search-grounded conversations
@@ -204,6 +210,30 @@ Result on gtr-1-nano-chat (5M): before, "What's your name?" got unrelated text;
 after, it usually answers "You can call me GTR. I'm a language model built by
 NeuralGTR." At 5M it is still unreliable on rephrased questions.
 
+## Hygiene: dedup and decontamination
+
+Applied by `prepare` (pretraining) and `prepare-sft` / `export-sft` (chat data), the way labs
+clean data before training:
+
+| Step | Pretraining (`data.*`) | Chat data (`sft.*`) |
+| --- | --- | --- |
+| Exact duplicates (hash of the lowercased words) | `dedup: exact` or `minhash` | always, unless `dedup: none` |
+| Near duplicates: MinHash, word 5-grams, 112 hashes in 14 bands of 8 (FineWeb's settings; `neuralgtr/dedup.py`) | `dedup: minhash` (default) | downloaded rows only (`dedup: minhash`); synthetic rows share templates on purpose |
+| Overlap with an eval: a shared 13-word span, or a user turn equal to a short eval prompt (`neuralgtr/decontam.py`, [evals.md](evals.md#training-data-never-contains-the-test)) | `decontaminate: true` | `decontaminate: true`, plus `real_eval_set` |
+| ...and with the public benchmarks + HellaSwag (downloaded once) | `decontam_benchmarks: true` | `decontam_benchmarks: true` |
+
+Seen keys go into a Bloom filter of `2^dedup_log2_bits` bits (default 30, 128 MB), enough for
+about 2M documents; `gtr-1-lite.yaml` (10B tokens) uses 33 (1 GB). The smoke config skips the
+benchmark downloads.
+
+**Synthetic share.** `export-sft` prints the share of templated synthetic rows (tool, grounded,
+visual, identity) and warns above `sft.max_synthetic_share` (0.35). A model trained mostly on a
+few templates learns the templates, and evals built from the same templates can't tell. The
+eval sets now use their own templates ([evals.md](evals.md#set-sizes-eval-set-v2)), and the
+Kaggle notebook prints the share of the mix it actually trains on (its `SKILLS` quotas keep
+most skill rows, so that share is far higher than the export's; see
+[model-versions.md](model-versions.md#needed-changes)).
+
 ## Base model for the fine-tune track
 
 | Model | Use | License |
@@ -219,12 +249,24 @@ Distributed weights must keep the base's LICENSE and say "fine-tuned from Qwen3.
 | Dataset | Use | License |
 | --- | --- | --- |
 | [HellaSwag](https://huggingface.co/datasets/Rowan/hellaswag) (`Rowan/hellaswag`, validation split) | `neuralgtr bench`; evaluation only, never trained on | MIT |
+| [MMLU-Pro](https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro) (test) | `eval-chat --suite mmlu-pro`; evaluation only | MIT (Hub card, checked 2026-11-24; not gated) |
+| [GSM8K](https://huggingface.co/datasets/openai/gsm8k) (`main`, test) | `--suite gsm8k` | MIT (checked 2026-11-24) |
+| [MATH-500](https://huggingface.co/datasets/HuggingFaceH4/MATH-500) (test) | `--suite math500` | no license on the card (checked 2026-11-24); a subset of MATH (Hendrycks et al.), MIT |
+| [IFEval](https://huggingface.co/datasets/google/IFEval) (train, the only split) | `--suite ifeval`; checkers are our own (`ifeval.py`) | Apache-2.0 (checked 2026-11-24) |
+| [HumanEval](https://huggingface.co/datasets/openai/openai_humaneval) (test) | `--suite humaneval` | MIT (checked 2026-11-24) |
+| [MBPP](https://huggingface.co/datasets/google-research-datasets/mbpp) (`sanitized`, test) | `--suite mbpp` | CC-BY-4.0 (checked 2026-11-24): attribute if results are published |
+| [MT-Bench prompts](https://huggingface.co/datasets/HuggingFaceH4/mt_bench_prompts) (train) | `--suite judge` (first turns, rated by a judge model) | Apache-2.0 (checked 2026-11-24) |
+| Frozen real-search set (`data/evals/real-search-v1.jsonl`, ours) | `--suite real-search`; SearXNG results for hand-written queries, labeled by hand | page excerpts belong to their sites: kept local (gitignored), never trained on or redistributed |
+
+All of these are also in the decontamination index, so no benchmark question can end up in
+training data.
 
 ## On-disk format
 
 ```
 data/<name>/          train.bin, val.bin, meta.json            (uint16 if vocab <= 65536, else uint32)
 data/<name>-sft/      train.bin, train_mask.bin, val.bin, val_mask.bin, meta.json
+data/evals/           real-search-v1.jsonl (frozen, labeled by hand)
 ```
 
 `TokenBatcher` memory-maps these files and samples random windows of

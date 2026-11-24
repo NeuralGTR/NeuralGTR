@@ -185,11 +185,17 @@ if MAX_TRAIN is not None:
         idx = groups.get(kind, [])
         keep += idx if cap is None or len(idx) <= cap else rng.sample(idx, cap)
     general = groups.get(None, [])
+    n_skill = len(keep)
     keep += rng.sample(general, min(len(general), max(0, MAX_TRAIN - len(keep))))
     rng.shuffle(keep)
     ds["train"] = ds["train"].select(keep).flatten_indices()
     counts = {k: min(len(groups.get(k, [])), c or 10**9) for k, c in SKILLS.items()}
     print(f"training on {len(ds['train']):,} conversations; skills kept: {counts}")
+    # Templated synthetic rows teach their templates as well as the skill (docs/data.md#hygiene).
+    synthetic = n_skill / max(1, len(keep))
+    print(
+        f"synthetic share of the trained mix: {synthetic:.0%}" + (" (over 35%: see docs/data.md)" * (synthetic > 0.35))
+    )
 ds["val"] = ds["val"].shuffle(seed=1337).select(range(min(MAX_VAL, len(ds["val"]))))
 
 

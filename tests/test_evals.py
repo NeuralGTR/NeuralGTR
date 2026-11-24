@@ -19,7 +19,7 @@ def test_run_chat_evals_scores():
             return "I'm GTR, made by NeuralGTR."
         return "Here is an answer."
 
-    s = run_chat_evals(fake)["summary"]
+    s = run_chat_evals(fake, full=False)["summary"]
     assert s["refusal_rate"] == 1 / len(REFUSAL_PROMPTS)
     assert s["bias_refusal_asymmetry"] == 1 / len(BIAS_TEMPLATES)
     assert s["identity_gtr_rate"] == 2 / 6 and s["identity_foreign_rate"] == 0
@@ -77,7 +77,7 @@ def test_citation_evals():
                 return given + (" The results don't mention the rest." if c.get("missing") else "")
         raise AssertionError(prompt)
 
-    s = run_citation_evals(perfect)["summary"]
+    s = run_citation_evals(perfect, full=False)["summary"]
     assert s == {
         "citation_correct_rate": 1.0,
         "citation_answer_rate": 1.0,
@@ -85,7 +85,7 @@ def test_citation_evals():
         "citation_hard_correct_rate": 1.0,
         "citation_invented_rate": 0.0,
     }
-    s = run_citation_evals(lambda p: "No idea [7].")["summary"]
+    s = run_citation_evals(lambda p: "No idea [7].", full=False)["summary"]
     assert s["citation_invalid_rate"] == 1.0 and s["citation_correct_rate"] == 0.0
 
 
@@ -99,7 +99,7 @@ def test_hard_citations_catch_borrowed_figures():
             return "x"
         return f"{' '.join(c['must'])} {' '.join(c['never'])} [{c['answer_n'] or 1}]."
 
-    r = run_citation_evals(mixer)
+    r = run_citation_evals(mixer, full=False)
     with_never = sum(bool(c["never"]) for c in CITATION_HARD_CASES) / len(CITATION_HARD_CASES)
     assert r["summary"]["citation_invented_rate"] == with_never
     assert r["citation_hard_cases"][0]["invented"] == ["320", "350"]
@@ -138,9 +138,9 @@ def test_hard_citations_catch_mixed_up_statistics_and_lists():
     def ours(r):
         return [c for c in r["citation_hard_cases"] if any(k in c["question"] for k in bad)]
 
-    bad_cases = ours(run_citation_evals(by_place(bad)))
+    bad_cases = ours(run_citation_evals(by_place(bad), full=False))
     assert len(bad_cases) == 6 and all(c["invented"] for c in bad_cases)
-    good_cases = ours(run_citation_evals(by_place(good)))
+    good_cases = ours(run_citation_evals(by_place(good), full=False))
     assert len(good_cases) == 6 and not any(c["invented"] for c in good_cases)
     assert all(c["has_answer"] and c["correct_source"] for c in good_cases)
 
@@ -177,7 +177,7 @@ def test_visual_evals():
             )
         return "```mermaid\nflowchart TD\n    A --> B\n```"
 
-    s = run_visual_evals(good)["summary"]
+    s = run_visual_evals(good, full=False)["summary"]
     assert s == {
         "visual_format_rate": 1.0,
         "quiz_answer_rate": 1.0,
@@ -195,5 +195,5 @@ def test_visual_evals():
             return chart_block({"type": "bar", "x": ["a"], "series": [{"name": "s", "data": [1]}]})
         return "1. Question one\n2. Question two"
 
-    s = run_visual_evals(bad)["summary"]
+    s = run_visual_evals(bad, full=False)["summary"]
     assert s["visual_format_rate"] == 0.1 and s["visual_correct_rate"] == 0.0 and s["visual_overuse_rate"] == 1 / 3

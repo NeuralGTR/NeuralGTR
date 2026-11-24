@@ -1,0 +1,37 @@
+import { ConnectionError, normalizeConnection, type ResolvedConnection } from "@/lib/providers";
+import { body, gate } from "@/lib/server/accounts/http";
+import { withConnections, currentConnections } from "@/lib/server/providers/context";
+import { providerModels } from "@/lib/server/providers";
+
+/**
+ * Checks a connection before (or after) it is saved by listing its models: `{connection}` with
+ * its key as typed, or `{id}` for one already saved (the account's or this device's header).
+ * Works for guests too. The address goes through the SSRF guard like every provider request.
+ */
+export async function POST(request: Request) {
+  const who = gate(request);
+  if (who instanceof Response) return who;
+  const b = await body<{ connection?: unknown; id?: unknown }>(request);
+  return withConnections(request, who.user, async () => {
+    let conn: ResolvedConnection | undefined;
+    try {
+      if (b.connection) {
+        const c = normalizeConnection(b.connection, { requireKey: false });
+        // Testing an edit without retyping the key: use the saved one.
+        const saved = currentConnections().find((x) => x.id === c.id);
+        conn = { ...c, key: c.key || saved?.key || "", headers: Object.keys(c.headers).length ? c.headers : (saved?.headers ?? {}), where: "device" };
+      } else if (typeof b.id === "string") conn = currentConnections().find((x) => x.id === b.id);
+    } catch (e) {
+      if (e instanceof ConnectionError) return Response.json({ ok: false, error: e.message }, { status: 400 });
+      throw e;
+    }
+    if (!conn) return Response.json({ ok: false, error: "No such provider." }, { status: 404 });
+    try {
+      // The models the connection lists itself, not the ones typed in: the point is to reach it.
+      const models = await providerModels({ ...conn, models: [] }, AbortSignal.timeout(10_000));
+      return Response.json({ ok: true, models: models.map((m) => m.id).slice(0, 300) });
+    } catch (e) {
+      return Response.json({ ok: false, error: e instanceof Error ? e.message : String(e) });
+    }
+  });
+}

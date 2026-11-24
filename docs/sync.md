@@ -17,6 +17,8 @@ Code: `web/src/lib/server/sync/store.ts` (encrypted store), `web/src/app/api/syn
 | Projects | yes | |
 | Memories | yes | [memory.md](memory.md) |
 | Settings | yes, except the location | the location stays per device (it is where that device is) |
+| Model options, helper model | yes (part of settings) | display names, per-model options and raw request fields |
+| Provider keys | no | device keys stay in that browser; account keys are kept apart, encrypted ([providers.md](providers.md)) |
 | Private chats | never | they are never saved anywhere |
 | Shared and group chats | no | they are already on the server ([sharing.md](sharing.md)) |
 | Empty chats | no | a "New chat" with no messages |

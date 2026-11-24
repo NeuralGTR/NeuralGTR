@@ -82,14 +82,17 @@ def prepare_pretrain(cfg: Config, batch_docs: int = 256) -> None:
     dtype = _dtype_for_vocab(tok.vocab_size)
 
     targets = [("val", d.val_tokens), ("train", d.train_tokens)]
+    hygiene = DocFilter(d)
     stream = stream_dataset(d.dataset, d.dataset_config, d.split)
     try:
         # Skip the docs used to train the tokenizer so val is not contaminated by them.
-        rows = islice(stream, d.tokenizer_train_docs, None)
+        # One filter for both splits, so no train document repeats a val document.
+        rows = (r for r in islice(stream, d.tokenizer_train_docs, None) if hygiene.keep(r.get(d.text_field) or ""))
         for split, budget in targets:
             _write_split(tok, rows, out_dir / f"{split}.bin", split, budget, dtype, d.text_field, batch_docs)
     finally:
         stream.close()  # release streaming workers so the process exits cleanly
+    print(f"[data] hygiene: {hygiene.stats}")
 
     _write_meta(
         out_dir,
@@ -99,7 +102,33 @@ def prepare_pretrain(cfg: Config, batch_docs: int = 256) -> None:
         tokenizer=str(cfg.tokenizer_path),
         dataset=d.dataset,
         dataset_config=d.dataset_config,
+        hygiene=hygiene.stats,
     )
+
+
+class DocFilter:
+    """Pretraining hygiene: drops exact/near duplicates and documents that overlap an eval."""
+
+    def __init__(self, d):
+        from .decontam import build_index
+        from .dedup import Deduper
+
+        self.dedup = Deduper(d.dedup, d.dedup_log2_bits)
+        self.index = build_index(benchmarks=d.decontam_benchmarks) if d.decontaminate else None
+        self.contaminated = 0
+
+    def keep(self, text: str) -> bool:
+        if not text:
+            return False
+        if self.index is not None and self.index.match(text):
+            self.contaminated += 1
+            return False
+        return self.dedup.seen(text) is None
+
+    @property
+    def stats(self) -> dict:
+        c = self.dedup.counts
+        return {"kept": c["kept"], "exact_dups": c["exact"], "near_dups": c["near"], "contaminated": self.contaminated}
 
 
 def _write_split(
@@ -288,6 +317,7 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
         more, more_dropped = extra_conversations(src, s, cfg.train.seed)
         convs.extend(more)
         extra_stats.append({"dataset": src.dataset, "conversations": len(more), "dropped": more_dropped})
+    n_downloaded = len(convs)
 
     if s.grounded_examples > 0:
         from .grounded import grounded_conversations
@@ -325,6 +355,7 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
         )
         base = f", fine-tune of {s.identity_base_model}" if s.identity_base_model else ""
         print(f"[sft] added {s.identity_examples:,} identity conversations ({model_id}{base})")
+    convs, hygiene = sft_hygiene(convs, n_downloaded, s)
     # Shuffle so identity examples land in both splits and val is a fair sample.
     random.Random(cfg.train.seed).shuffle(convs)
     stats = {
@@ -339,8 +370,56 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
         "grounded_hard_conversations": s.grounded_hard_examples,
         "visual_conversations": s.visual_examples,
         "extra": extra_stats,
+        "hygiene": hygiene,
     }
     return convs, stats
+
+
+def sft_hygiene(convs: list[list[dict]], n_downloaded: int, s: SFTConfig) -> tuple[list[list[dict]], dict]:
+    """Dedup and decontaminate SFT conversations; the first ``n_downloaded`` came from datasets.
+
+    Exact copies are dropped everywhere; near copies (MinHash) among downloaded rows only,
+    since synthetic rows share their templates by design. Conversations that overlap an eval
+    are dropped (decontam.py). Also reports the share of templated synthetic rows.
+    """
+    from .dedup import Deduper, conversation_text
+
+    exact = Deduper("exact", 26)
+    near = Deduper("minhash", 28) if s.dedup == "minhash" else None
+    index = None
+    if s.decontaminate:
+        from .decontam import build_index
+
+        index = build_index(s.real_eval_set, benchmarks=s.decontam_benchmarks)
+    kept: list[list[dict]] = []
+    counts = {"exact_dups": 0, "near_dups": 0, "contaminated": 0}
+    examples: list[dict] = []
+    downloaded = 0
+    for i, msgs in enumerate(convs):
+        if s.dedup != "none":
+            text = conversation_text(msgs)
+            if exact.seen(text):
+                counts["exact_dups"] += 1
+                continue
+            if near is not None and i < n_downloaded and near.seen(text):
+                counts["near_dups"] += 1
+                continue
+        hit = index.conversation(msgs) if index is not None else None
+        if hit:
+            counts["contaminated"] += 1
+            if len(examples) < 20:
+                examples.append({"match": hit, "row": "downloaded" if i < n_downloaded else "synthetic"})
+            continue
+        kept.append(msgs)
+        downloaded += i < n_downloaded
+    share = 1 - downloaded / max(1, len(kept))
+    print(f"[sft] hygiene: {counts}; synthetic share {share:.0%}")
+    if share > s.max_synthetic_share:
+        print(
+            f"[sft] warning: {share:.0%} of the mix is templated synthetic data (limit {s.max_synthetic_share:.0%}); "
+            "a model learns the templates instead of the skill. Add downloaded data or cut synthetic counts."
+        )
+    return kept, counts | {"synthetic_share": round(share, 4), "contamination_examples": examples}
 
 
 def _split(convs: list, val_fraction: float) -> dict[str, list]:

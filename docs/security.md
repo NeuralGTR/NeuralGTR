@@ -72,6 +72,21 @@ One gap remains: the name is resolved twice (check, then fetch), so a DNS server
 differently within a second (DNS rebinding) could slip through. The internal networks above limit
 what such a request could reach (`web` can still reach `model`, `embed` and `searxng`).
 
+### Provider endpoints (bring your own model)
+
+Requests to a user's AI provider go through `guardedFetch` (`web/src/lib/server/providers/endpoint.ts`):
+the same address checks as the page fetcher, and redirects are refused instead of followed, so a
+provider address can't bounce the server into its own network. `NEURALGTR_LOCAL_PROVIDERS=1` turns
+the private-address check off for self-hosted and desktop installs only; never set it on a shared
+server. The DNS-rebinding gap above applies here too.
+
+API keys and extra header values saved to an account are encrypted with AES-256-GCM under the
+user's own key, with the row's identity as associated data; they are never logged or sent back to
+the browser (listings show the last four characters and the header names). Keys kept on the device
+arrive in a request header, are used for that request only and are never stored. Header names that
+would change the request itself (`Host`, `Cookie`, `Content-Length`, ...) are refused. Details:
+[providers.md](providers.md).
+
 ## Checks done (2026-11-24)
 
 - **Dependency audit:** `npm audit` 0 vulnerabilities (KaTeX forced to the app's version with an
@@ -93,8 +108,27 @@ what such a request could reach (`web` can still reach `model`, `embed` and `sea
 - **Guests in `optional` mode** have per-minute limits but no daily limit (hosting.md).
 - **`neuralgtr serve`** (the Python API) has no key of its own; it listens on 127.0.0.1 by default.
   Put it behind a proxy with a key before exposing it.
-- **Secrets** live in `deploy/oracle/.env` on the VM. A secrets manager (Oracle Vault) would be
+- **Single host on Modal:** see [Modal-only hosting](#single-host).
+- **Secrets** live in the Modal secrets `neuralgtr-web` and `neuralgtr-api-key`, or in
+  `deploy/oracle/.env` on the VM. A secrets manager (Oracle Vault) would be
   the next step if more people get access to the VM.
+
+<a id="single-host"></a>
+## Modal-only hosting: one host
+
+On Modal ([hosting.md](hosting.md#modal-only)) the product and the admin console share one host
+(`NEURALGTR_SURFACE=all`), because Modal's free plan has no custom domains and a function exposes
+one port. What still holds there:
+
+- the console needs an admin account **with two-step sign-in** (`NEURALGTR_ADMIN_MFA=required`
+  is enforced on `all` too), and console sessions end after an hour idle;
+- origin checks, rate limits, the security headers and the strict policy on `/admin` pages;
+- SearXNG listens on 127.0.0.1 inside the container and the GPU only accepts the API key.
+
+What is lost compared with the Oracle split: a separate origin (a script injected into the chat
+runs on the same origin as `/admin`), a separate process and network for the console, and the
+Caddy IP allowlist. Before the site is shared widely, move to a host with its own domains
+(the Oracle setup or a custom domain) to get the split back.
 
 ## Reporting a problem
 

@@ -70,6 +70,15 @@
         "8090"
       ],
       "port": 8090
+    },
+    {
+      "name": "web-local-providers",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd web && NEURALGTR_LOCAL_PROVIDERS=1 exec npx next start -p 3001"
+      ],
+      "port": 3001
     }
   ]
 }

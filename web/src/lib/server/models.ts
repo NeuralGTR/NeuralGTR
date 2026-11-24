@@ -2,7 +2,11 @@ import "server-only";
 
 import { isResearchModel, routeTable, shouldFallback, smallestContext } from "@/lib/model-servers";
 
+import { isExternalModel, type ProviderInfo } from "@/lib/providers";
+
 import { MODEL_API_KEY, MODEL_API_URL, MODEL_SERVERS, RESEARCH_MODELS } from "./config";
+import { externalContext, externalModels, notConnected, providerChat, resolveExternal } from "./providers";
+import type { ChatBody } from "./providers/shared";
 
 interface UpstreamModel {
   id: string;
@@ -17,6 +21,8 @@ export interface ServedModel {
   vision: boolean;
   /** A research model (tiny, for experiments): the picker keeps it apart and never chooses it. */
   research: boolean;
+  /** Set on the user's own external models (docs/providers.md). */
+  provider?: ProviderInfo;
 }
 
 /** Servers of each model id in order of preference, and its context (refreshed by every `listModels`). */
@@ -33,6 +39,14 @@ const authHeaders = (): Record<string, string> => (MODEL_API_KEY ? { Authorizati
  * a request) and vision if one of them reads images.
  */
 export async function listModels(): Promise<{ models: ServedModel[]; down: string[] }> {
+  const [own, external] = await Promise.all([ownModels(), externalModels()]);
+  return {
+    models: [...own.models, ...external.models.map((m) => ({ ...m, research: false }))],
+    down: [...own.down, ...external.down],
+  };
+}
+
+async function ownModels(): Promise<{ models: ServedModel[]; down: string[] }> {
   const results = await Promise.all(
     MODEL_SERVERS.map(async ({ url, models, contexts }) => {
       if (models) return { url, data: models.map((id): UpstreamModel => ({ id, context_length: contexts?.[id] })) };
@@ -77,6 +91,7 @@ export async function modelServers(model: string | undefined): Promise<string[]>
 
 /** The context window of `model` in tokens, if its server reports one. */
 export async function modelContext(model: string): Promise<number | undefined> {
+  if (isExternalModel(model)) return externalContext(model);
   if (!routes.has(model)) await listModels();
   return contexts.get(model);
 }
@@ -86,8 +101,16 @@ export async function modelContext(model: string): Promise<number | undefined> {
  * the same id when a server is unreachable, overloaded or out of credits (`shouldFallback`).
  */
 export async function chatCompletions(body: { model?: string; [key: string]: unknown }, signal: AbortSignal): Promise<Response> {
+  // The user's own provider (`ext:` ids): their connection of this request, never our servers.
+  if (isExternalModel(body.model)) {
+    const ext = resolveExternal(body.model);
+    return ext ? providerChat(ext.conn, ext.model, { ...(body as ChatBody), model: ext.model }, signal) : notConnected();
+  }
   const servers = await modelServers(body.model);
-  const payload = JSON.stringify(body);
+  // Options meant for external providers stay out of our own servers' requests.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { provider_options, reasoning_effort, ...own } = body;
+  const payload = JSON.stringify(own);
   let failure: unknown;
   for (const [i, url] of servers.entries()) {
     const last = i === servers.length - 1;
@@ -119,7 +142,8 @@ export async function askModel(
     model,
     messages: [{ role: "user", content: prompt }],
     temperature: opts.temperature ?? 0,
-    max_tokens: opts.maxTokens ?? 80,
+    // External models may reason before they answer (and the user's key pays): a roomier cap.
+    max_tokens: isExternalModel(model) ? Math.max(2048, opts.maxTokens ?? 80) : (opts.maxTokens ?? 80),
     stream: false,
     // Helper calls (titles, memory, search plans) never think: reasoning would eat their small budgets.
     // The chat itself sends the user's Think toggle (lib/api-client.ts).
@@ -131,6 +155,7 @@ export async function askModel(
     await res.body?.cancel();
     res = await chatCompletions(body, signal);
   }
+  if (!res.ok) throw new Error(`model call failed: ${res.status}`);
   const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   return json.choices?.[0]?.message?.content ?? "";
 }

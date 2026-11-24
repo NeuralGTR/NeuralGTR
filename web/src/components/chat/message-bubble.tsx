@@ -269,7 +269,7 @@ function MemoryNote({ changes }: { changes: MemoryChange[] }) {
   const verb = { added: "Saved", updated: "Updated", forgot: "Forgot" } as const;
   return (
     <details className="group/mem mt-1 text-xs text-muted">
-      <summary className="inline-flex cursor-pointer list-none items-center gap-1 select-none hover:text-foreground">
+      <summary data-tip="memory" className="inline-flex cursor-pointer list-none items-center gap-1 select-none hover:text-foreground">
         <BulbIcon size={13} /> Memory updated
         <ChevronDownIcon size={12} className="transition-transform group-open/mem:rotate-180" />
       </summary>

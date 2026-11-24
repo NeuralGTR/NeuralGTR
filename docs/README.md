@@ -2,12 +2,15 @@
 
 | Doc | Contents |
 | --- | --- |
+| [direction.md](direction.md) | what NeuralGTR is: a private AI workspace with GTR by default or any model you bring; privacy promises and their status; channels |
+| [providers.md](providers.md) | bring your own model: providers, where keys are kept, per-model options, helper model, setup file, the SSRF guard |
 | [architecture.md](architecture.md) | the transformer, layer by layer, and why each piece is there |
 | [data.md](data.md) | pretraining and chat datasets, tokenizer, SFT filters, on-disk format |
 | [training.md](training.md) | the training loop, schedules, checkpoints, resuming, logs |
 | [rent-gpu.md](rent-gpu.md) | finishing gtr-1-mini on a rented GPU in a few hours |
 | [fine-tuning.md](fine-tuning.md) | LoRA fine-tune of an open-weight model (Qwen3.5-9B -> gtr-1-9b-ft-chat), `export-sft`, `eval-chat` |
 | [model-spec.md](model-spec.md) | how every GTR model behaves, whatever its base or size: principles as behaviors, how each is taught and measured, the release gate |
+| [evals.md](evals.md) | how models are measured: set sizes, several samples, the gate's significance test, general benchmarks (MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, judge), the frozen real-search set, train/test overlap |
 | [model-versions.md](model-versions.md) | every gtr-1-9b-ft-chat version: what changed, results, and the changes the next versions need |
 | [fine-tune-log.md](fine-tune-log.md) | what happened on each fine-tune run: Kaggle quirks, T4 speed, next steps |
 | [kaggle.md](kaggle.md) | training gtr-1-mini for free on Kaggle 2x T4, session by session |

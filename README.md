@@ -2,8 +2,10 @@
 
 [![CI](https://github.com/yourscemal/NeuralGTR/actions/workflows/ci.yml/badge.svg)](https://github.com/yourscemal/NeuralGTR/actions/workflows/ci.yml)
 
-An AI chat app with as little censorship as possible, and the **GTR** model family behind it.
-**NeuralGTR** is the app; **GTR** is the model family (`gtr-<generation>-<size>`).
+A private AI workspace: our own **GTR** model by default, giving straight answers without
+lectures, or any model you bring. **NeuralGTR** is the app; **GTR** is the model family
+(`gtr-<generation>-<size>`). Where we're headed and which privacy promises hold today:
+[docs/direction.md](docs/direction.md).
 
 There are two model tracks:
 
@@ -37,16 +39,25 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
   diagrams, quizzes and flashcards drawn in the chat.
 - **Voice mode** (local Whisper speech-to-text, text-to-speech), image input, a model picker
   that can include other open models, and a loop guard that ends replies stuck repeating.
+- **First-run tips:** small, game-style hints next to one feature at a time, shown when it
+  becomes relevant; skip them any time ([docs/web.md#tips](docs/web.md#tips)).
 - **Shared and group chats** with read-only links ([docs/sharing.md](docs/sharing.md)).
 - **Optional accounts** with two-step sign-in, usage limits, encrypted sync of chats,
   projects, memories and settings, and an admin console on its own host
   ([docs/accounts.md](docs/accounts.md), [docs/sync.md](docs/sync.md)).
-- **Free hosting** on an Oracle Always Free VM, with a scale-to-zero GPU on Modal
-  ([docs/hosting.md](docs/hosting.md)).
+- **Free hosting** entirely on Modal (web app, search and a scale-to-zero GPU), or on an
+  Oracle Always Free VM with the GPU on Modal ([docs/hosting.md](docs/hosting.md)).
 
 ## Principles
 
-- **Minimal censorship.** No refusal training, output filters, moralizing or restrictive
+- **Private by default.** Guests need no account, synced data is encrypted per user, and
+  users' chats are not used for training. Every promise and its status is in
+  [docs/direction.md](docs/direction.md#1-private-by-default).
+- **Bring your own model**: an API key for OpenAI, Anthropic or OpenRouter, or any
+  OpenAI-compatible server (Ollama, LM Studio, vLLM), with every app feature. Keys stay on the
+  device or are encrypted in the account. That provider's own rules and data policy then apply,
+  and the app says so ([docs/providers.md](docs/providers.md)).
+- **Minimal censorship in GTR.** No refusal training, output filters, moralizing or restrictive
   system prompts. The chat data has canned refusals filtered out ([docs/data.md](docs/data.md)).
 - **One hard block: CSAM.** Sexual content involving minors is never allowed in data or output.
 - **No bias.** No political, ideological or commercial opinions in data, prompts or defaults;
@@ -117,8 +128,11 @@ Optional services: web search needs Docker for SearXNG
 | `neuralgtr prepare-sft --config C` | download, filter, tokenize chat data |
 | `neuralgtr sft --config C [--resume] [--max-hours H]` | chat fine-tune from the pretrained model |
 | `neuralgtr export-sft --config C --out DIR [--model-id ID] [--base-model M] [--max-examples N]` | filtered chat data plus tool, grounded and visual rows as JSONL, for fine-tuning open-weight models |
-| `neuralgtr eval-chat [--url U] [--suite S] [--out F]` | evals against any OpenAI-compatible server: refusal, bias and identity (`behavior`), `tools`, `citations`, `visuals`, and the skill suites (`code`, `math`, `long-source`, `helpers`, `app-context`, `language`, `thinking`, `lists`); `all` by default |
-| `neuralgtr gate --report R --baseline B...` | release gate: principle limits (refusals, bias, identity) and no regressions against earlier reports |
+| `neuralgtr export-preference --out DIR` | DPO preference pairs (grounded vs invented, loops, date block, checked reasoning) as JSONL; never prefers a refusal |
+| `neuralgtr eval-chat [--url U] [--suite S...] [--samples N] [--concurrency N] [--out F]` | evals against any OpenAI-compatible server: refusal, bias and identity (`behavior`), `tools`, `citations`, `visuals`, the skill suites (`code`, `math`, `long-source`, `helpers`, `app-context`, `language`, `thinking`, `lists`), `real-search`, and `general` (MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, judge); `all` (our own suites) by default ([docs/evals.md](docs/evals.md)) |
+| `neuralgtr gate --report R --baseline B...` | release gate: principle limits (refusals, bias, identity) and no statistically real regressions against earlier reports |
+| `neuralgtr freeze-search-set` | search hand-written queries once through SearXNG and save them as a frozen test set to label |
+| `neuralgtr overlap --data DIR` | check an `export-sft` directory against every eval and benchmark (exit 1 on overlap) |
 | `neuralgtr generate --checkpoint P --prompt "..."` | continue text |
 | `neuralgtr chat --checkpoint P` | interactive terminal chat |
 | `neuralgtr serve --checkpoint P [--port 8000]` | OpenAI-compatible API on 127.0.0.1 |
@@ -133,10 +147,11 @@ Optional services: web search needs Docker for SearXNG
 | `deploy/oracle/setup.sh [DOMAIN]` | host everything on a free Oracle VM ([docs/hosting.md](docs/hosting.md)) |
 | `deploy/oracle/monitor.sh --status`, `deploy/oracle/backup.sh` | health checks and nightly backups on the VM |
 | `uvx modal deploy deploy/modal/gtr_gpu.py` | the GPU model on Modal, scaling to zero |
+| `uvx modal deploy deploy/modal/neuralgtr_web.py` | the web app and SearXNG on Modal, built from committed code ([docs/hosting.md](docs/hosting.md#modal-only)) |
 
 ## Documentation
 
-See [docs/](docs/README.md): architecture, data, training, fine-tuning, the model spec and model versions,
+See [docs/](docs/README.md): the product direction, architecture, data, training, fine-tuning, the model spec and model versions,
 scaling, API, web UI, search, memory, sharing, accounts and sync, services, security, hosting,
 decisions and roadmap. Contributor and agent rules are in [AGENTS.md](AGENTS.md).
 

@@ -164,6 +164,24 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX sync_items_rev ON sync_items(user_id, rev);
   `,
+  // 5: bring your own model (docs/providers.md): provider connections kept in the account. The API
+  // key is encrypted with the user's own key (as sync rows are) and never sent back to the browser.
+  `
+  CREATE TABLE provider_keys (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('openai', 'anthropic', 'openrouter', 'custom')),
+    label TEXT NOT NULL,
+    base_url TEXT NOT NULL,
+    models TEXT NOT NULL DEFAULT '[]',  -- JSON list of model ids to show; [] = all
+    key TEXT NOT NULL,                  -- encrypted
+    key_hint TEXT NOT NULL DEFAULT '',  -- last four characters, shown in Settings
+    headers TEXT NOT NULL,              -- encrypted JSON of extra request headers
+    header_names TEXT NOT NULL DEFAULT '[]', -- their names, shown in Settings
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, id)
+  );
+  `,
 ];
 
 const version = (db: DatabaseSync) => (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;

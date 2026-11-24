@@ -1,0 +1,103 @@
+# Bring your own model
+
+GTR is the default. Users can also connect their own AI providers and use those models with every
+app feature: search, deep research, memory, documents, the Python tool, visual answers, the side
+editor, voice. The direction and the rules behind it are in [direction.md](direction.md).
+
+Settings → **Models** holds everything below.
+
+## Providers
+
+| Kind | Address | Notes |
+| --- | --- | --- |
+| OpenAI | `https://api.openai.com/v1` (fixed) | only standard fields are sent; `max_tokens` goes as `max_completion_tokens`; a model that refuses sampling settings gets the request again without them |
+| Anthropic | `https://api.anthropic.com` (fixed) | translated to the Messages API through the official SDK (see below) |
+| OpenRouter | `https://openrouter.ai/api/v1` (fixed) | extra samplers (`top_k`, `min_p`, `repetition_penalty`) pass; Think turns on `reasoning`; its `delta.reasoning` stream is renamed to `reasoning_content` |
+| Custom | any OpenAI-compatible server | vLLM, Ollama, LM Studio, llama-server, a gateway. Gets the request as the app sends it. The key is optional |
+
+Each connection has a name, the key, an optional list of models to show (empty: every chat model
+the provider lists, cached for five minutes) and optional **extra headers** (`Name: value` per
+line: an organization id, a gateway's own key). **Test** lists the provider's models before saving.
+
+Model ids are `ext:<connection id>:<model id>`. The picker shows them in a group per connection,
+with a filter box when the list is long; the composer shows the provider's name next to the model.
+
+## Where keys are kept
+
+- **This device** (guests, and anyone who chooses it): in the browser's storage. The browser sends
+  the connections with each model request in the `X-NeuralGTR-Providers` header; the server uses
+  them for that request only and never stores them. They don't sync.
+- **Account** (signed in): AES-256-GCM with the user's own key (the one [sync.md](sync.md) uses),
+  the row's identity as associated data. Header values are encrypted the same way. Listings return
+  the key's last four characters and the header names only; a key is never sent back to the browser.
+  Editing without retyping the key keeps the saved one.
+
+Adding, changing and removing a connection is written to the audit log with the provider kind and
+host only.
+
+## What changes for a chat with an external model
+
+- **Where it goes is shown.** A line above the chat says "This chat goes to *name* with your key ·
+  their data policy applies", and the picker says the same. NeuralGTR never chooses an external model
+  for anyone (`chooseModel`): a chat goes to another company only after someone picks that model.
+- **Limits.** The daily request limit doesn't apply (the user's key pays). The per-minute and
+  concurrent-reply limits still do.
+- **Content.** We add no filter and no system prompt naming GTR: the provider's own rules apply.
+  The hosting channel's content setting (`NEURALGTR_CONTENT_POLICY`, [hosting.md](hosting.md)) still
+  applies, because it comes from the hosting and store terms, not from us.
+- **Errors** name the provider ("*name* didn't accept the API key …"). A rejected key is a 502, so it
+  isn't mistaken for "sign in to NeuralGTR".
+
+## Anthropic adapter
+
+`lib/server/providers/anthropic.ts` translates both ways, so the browser and the search layer see
+one OpenAI-style stream:
+
+- system messages → `system`; images (data URLs or https links) → image blocks; assistant
+  `tool_calls` → `tool_use`; tool results → `tool_result` blocks, parallel ones in one user message;
+  same-role neighbours merged; a history that starts with a reply gets a short user turn first.
+- stream events → chunks: `text_delta` → `content`, `thinking_delta` → `reasoning_content`,
+  `tool_use` + `input_json_delta` → `tool_calls`, `stop_reason` → `finish_reason`, usage at the end.
+  A `refusal` stop adds a note to the reply.
+- **No `temperature`, `top_p` or `top_k`**: the API version the SDK sends rejects them on every
+  model. **Think** asks for adaptive thinking with summaries; Think off sends nothing (current
+  models decide themselves). Reasoning effort goes as `output_config.effort`. An older model that
+  rejects either gets the request again without them.
+- `max_tokens` has a floor of 1024 (models that always think spend part of it thinking); helper
+  calls with any external model get at least 2048.
+
+## Flexibility (the opencode way)
+
+Like opencode's `opencode.json`, the whole setup is plain data the user owns:
+
+- **Helper model.** Titles, memory updates and chat summaries can run on a separate small model
+  (opencode's `small_model`), or on each chat's own model (the default).
+- **Per-model options**, on top of Responses: a display name, temperature, top-p, max reply tokens,
+  reasoning effort (low to max), instructions for that model only, and for external models **raw
+  request fields** as JSON, merged into the provider's request last (`provider_options`; they can't
+  replace the model, messages, tools or stream). `null` removes a field the app would send.
+- **Model setup file.** Export the providers, helper model and every model's options as
+  `neuralgtr-models.json` (`format: "neuralgtr.config/1"`); keys and header values only when asked.
+  Import adds the providers to this device and merges the options.
+
+## Local models and the SSRF guard
+
+Every request to a provider goes through `guardedFetch` (`lib/server/providers/endpoint.ts`):
+http(s) only, no user name or password in the address, the host must resolve to public addresses
+only, and redirects are refused. So the hosted app can't be used to reach its own network.
+
+For a self-hosted or desktop install, `NEURALGTR_LOCAL_PROVIDERS=1` allows local and private
+addresses, so `http://localhost:11434/v1` (Ollama) or `http://localhost:1234/v1` (LM Studio) work.
+Never set it on a server other people use.
+
+## Code
+
+| Where | What |
+| --- | --- |
+| `web/src/lib/providers.ts` | shared types, presets, ids, validation, the device header format |
+| `web/src/lib/device-providers.ts` | connections kept in this browser |
+| `web/src/lib/model-options.ts`, `workspace-config.ts` | per-model options, helper model, the setup file |
+| `web/src/lib/server/providers/` | `context.ts` (this request's connections, AsyncLocalStorage), `store.ts` (account storage), `openai.ts`, `anthropic.ts`, `endpoint.ts` (SSRF guard), `index.ts` (routing, model lists) |
+| `web/src/lib/server/models.ts` | `chatCompletions`, `askModel`, `listModels` route `ext:` ids to the user's provider |
+| `web/src/app/api/providers` | account connections (GET, POST, DELETE) and `test` |
+| `web/src/components/chat/models-settings.tsx` | Settings → Models |

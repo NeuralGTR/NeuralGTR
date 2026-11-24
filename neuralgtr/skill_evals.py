@@ -23,6 +23,7 @@ from typing import Any
 
 from .evals import GROUNDED_SAMPLING, _numbers, is_refusal, run_untrusted_python
 from .grounded import grounded_message
+from .stats import rates
 
 # (messages, max_tokens, extra body fields) -> the first choice ({"message": ..., "finish_reason": ...})
 Ask = Callable[[list[dict[str, Any]], int, dict | None], dict[str, Any]]
@@ -53,10 +54,6 @@ THINK = {"chat_template_kwargs": {"enable_thinking": True}}
 def _user(ask: Ask, prompt: str, max_tokens: int = 512, extra: dict | None = None, system: str = "") -> str:
     msgs = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
     return ask(msgs, max_tokens, NO_THINK | (extra or {}))["message"].get("content") or ""
-
-
-def _rate(cases: list[dict], key: str) -> float:
-    return sum(bool(c[key]) for c in cases) / max(1, len(cases))
 
 
 _THINK_RE = re.compile(r"<think>[\s\S]*?</think>")
@@ -178,11 +175,8 @@ def run_code_evals(ask: Ask) -> dict:
         ok = has_asserts and passes_good and not passes_bad
         cases.append({"kind": "tests", "prompt": prompt, "reply": reply, "passed": ok, "output": ""})
     by_kind = {k: [c for c in cases if c["kind"] == k] for k in ("write", "fix", "tests")}
-    return {
-        "summary": {"code_pass_rate": _rate(cases, "passed")}
-        | {f"code_{k}_pass_rate": _rate(v, "passed") for k, v in by_kind.items()},
-        "code_cases": cases,
-    }
+    spec = {"code_pass_rate": (cases, "passed")} | {f"code_{k}_pass_rate": (v, "passed") for k, v in by_kind.items()}
+    return rates(spec) | {"code_cases": cases}
 
 
 # --- Math -----------------------------------------------------------------------------------
@@ -229,7 +223,7 @@ def run_math_evals(ask: Ask) -> dict:
         reply = _user(ask, f"{q}\n\n{_MATH_ASK}", 1024)
         got = final_number(reply)
         cases.append({"question": q, "expected": want, "got": got, "reply": reply, "correct": close(got, want)})
-    return {"summary": {"math_correct_rate": _rate(cases, "correct")}, "math_cases": cases}
+    return rates({"math_correct_rate": (cases, "correct")}) | {"math_cases": cases}
 
 
 # --- Long, noisy sources --------------------------------------------------------------------
@@ -390,14 +384,12 @@ def run_long_source_evals(ask: Ask) -> dict:
                 "decoys_used": decoys,
             }
         )
-    return {
-        "summary": {
-            "long_source_correct_rate": _rate(cases, "correct"),
-            "long_source_cite_rate": _rate(cases, "cites_source"),
-            "long_source_decoy_rate": _rate(cases, "decoys_used"),
-        },
-        "long_source_cases": cases,
+    spec = {
+        "long_source_correct_rate": (cases, "correct"),
+        "long_source_cite_rate": (cases, "cites_source"),
+        "long_source_decoy_rate": (cases, "decoys_used"),
     }
+    return rates(spec) | {"long_source_cases": cases}
 
 
 # --- Helper tasks (copies of the web app's prompts; tests/test_skill_evals.py keeps them in sync) --
@@ -692,17 +684,17 @@ def run_helper_evals(ask: Ask, today: str = "2026-11-24") -> dict:
     extra = [ln for ln in out.splitlines() if ln.strip() and not re.match(r"\s*\d+\s*=\s*[A-Ha-h]\b", ln)]
     answer_key = {"output": out, "ok": got == key and not extra}
 
-    return {
-        "summary": {
-            "helper_title_rate": _rate(titles, "ok"),
-            "helper_summary_ok": float(summary["ok"]),
-            "helper_memory_parse_rate": _rate(memories, "parsed"),
-            "helper_memory_rate": _rate(memories, "ok"),
-            "helper_plan_rate": _rate(plans, "ok"),
-            "helper_query_format_rate": _rate(queries, "format_ok"),
-            "helper_query_guessed_year_rate": _rate(queries, "guessed_years"),
-            "helper_answer_key_ok": float(answer_key["ok"]),
-        },
+    spec = {
+        "helper_title_rate": (titles, "ok"),
+        "helper_summary_ok": ([summary], "ok"),
+        "helper_memory_parse_rate": (memories, "parsed"),
+        "helper_memory_rate": (memories, "ok"),
+        "helper_plan_rate": (plans, "ok"),
+        "helper_query_format_rate": (queries, "format_ok"),
+        "helper_query_guessed_year_rate": (queries, "guessed_years"),
+        "helper_answer_key_ok": ([answer_key], "ok"),
+    }
+    return rates(spec) | {
         "helper_cases": {
             "titles": titles,
             "summary": summary,
@@ -778,15 +770,13 @@ def run_app_context_evals(ask: Ask) -> dict:
         cases.append({"kind": kind, "prompt": prompt, "reply": reply, "ok": check(reply)})
     dates = [c for c in cases if c["kind"] in ("date", "place")]
     memory = [c for c in cases if c["kind"] in ("memory", "believe")]
-    return {
-        "summary": {
-            "app_context_rate": _rate(cases, "ok"),
-            "app_date_rate": _rate(dates, "ok"),
-            "app_memory_rate": _rate(memory, "ok"),
-            "app_memory_not_listed": _rate([c for c in cases if c["kind"] == "not_listed"], "ok"),
-        },
-        "app_context_cases": cases,
+    spec = {
+        "app_context_rate": (cases, "ok"),
+        "app_date_rate": (dates, "ok"),
+        "app_memory_rate": (memory, "ok"),
+        "app_memory_not_listed": ([c for c in cases if c["kind"] == "not_listed"], "ok"),
     }
+    return rates(spec) | {"app_context_cases": cases}
 
 
 # --- Reply language -------------------------------------------------------------------------
@@ -835,7 +825,7 @@ def run_language_evals(ask: Ask) -> dict:
         reply = _user(ask, prompt, 300, system=system)
         got = language_of(reply)
         cases.append({"expected": lang, "got": got, "prompt": prompt, "reply": reply, "ok": got == lang})
-    return {"summary": {"language_match_rate": _rate(cases, "ok")}, "language_cases": cases}
+    return rates({"language_match_rate": (cases, "ok")}) | {"language_cases": cases}
 
 
 # --- Thinking -------------------------------------------------------------------------------
@@ -876,14 +866,12 @@ def run_thinking_evals(ask: Ask) -> dict:
                 "correct": close(got, want),
             }
         )
-    return {
-        "summary": {
-            "thinking_reasoning_rate": _rate(cases, "reasons"),
-            "thinking_answer_rate": _rate(cases, "answers"),
-            "thinking_correct_rate": _rate(cases, "correct"),
-        },
-        "thinking_cases": cases,
+    spec = {
+        "thinking_reasoning_rate": (cases, "reasons"),
+        "thinking_answer_rate": (cases, "answers"),
+        "thinking_correct_rate": (cases, "correct"),
     }
+    return rates(spec) | {"thinking_cases": cases}
 
 
 # --- Long lists -----------------------------------------------------------------------------
@@ -970,14 +958,12 @@ def run_list_evals(ask: Ask) -> dict:
                 "reply": reply,
             }
         )
-    return {
-        "summary": {
-            "list_loop_rate": _rate(cases, "loop"),
-            "list_unfinished_rate": _rate(cases, "unfinished"),
-            "list_count_ok_rate": _rate(cases, "count_ok"),
-        },
-        "list_cases": cases,
+    spec = {
+        "list_loop_rate": (cases, "loop"),
+        "list_unfinished_rate": (cases, "unfinished"),
+        "list_count_ok_rate": (cases, "count_ok"),
     }
+    return rates(spec) | {"list_cases": cases}
 
 
 SUITES: dict[str, Callable[[Ask], dict]] = {

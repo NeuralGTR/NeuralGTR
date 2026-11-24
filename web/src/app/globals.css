@@ -273,9 +273,37 @@
   animation: fade-up 0.25s ease-out both;
 }
 
+/* First-run tips (components/chat/feature-tips.tsx): the tip fades in, its control gets a soft ring
+   that pulses twice and stays until the tip closes. */
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-tip-in {
+  animation: tip-in 0.2s ease-out both;
+}
+@keyframes tip-ring {
+  50% {
+    outline-color: transparent;
+  }
+}
+[data-tip-active] {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+  animation: tip-ring 1.4s ease-in-out 2;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .typing-dot,
-  .animate-fade-up {
+  .animate-fade-up,
+  .animate-tip-in,
+  [data-tip-active] {
     animation: none;
   }
   .typing-dot {
