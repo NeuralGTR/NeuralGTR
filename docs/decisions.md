@@ -636,3 +636,15 @@ answers). Labs mix identity data in at a small share for the same reason.
 - **Harder grounded SFT data and eval.** See data.md (`grounded_hard.py`) and fine-tuning.md
   (`citation_invented_rate`): made-up near-identical entities, comparison tables and missing
   facts, so the next fine-tune learns to keep figures with the thing they belong to.
+
+## Hard grounded data covers every search scenario (2026-11-24)
+
+The v6 9B still mixed up sources on the hard citation eval: a maker taken from the wrong
+column of a table, a cost the pages never gave, a model number it made up. One kind of hard
+row (similar names) was not enough, so `grounded_hard.py` now writes twelve scenarios in
+turn (data.md), each a failure we saw or expect: conflicting dated pages, results that only
+cover sister models, wrong premises, tables as the only source, namesakes, two-page joins,
+rumors, lists with a rival mixed in, and unit conversions. The products are made up so the
+facts can only come from the pages, and the test checks that every figure is on the page
+cited right after it. v7 trains on these rows with the rest of v6's data unchanged, so a
+change in the citation evals comes from them alone.

@@ -48,20 +48,22 @@ EPOCHS = 1
 # ~8 hours (one session) and 20K ~16 hours (two sessions).
 # v5 starts from a base that already chats well and doesn't refuse, so it needs far
 # less: identity first, a refresher of each skill, and a little general chat (~3 h on a T4).
-MAX_TRAIN = 4_000
-MAX_TRAIN_T4 = 4_000
+MAX_TRAIN = 4_500
+MAX_TRAIN_T4 = 4_500  # v7: +500 so the bigger hard-grounded share doesn't squeeze out general chat
 # Skill rows kept before the general sample fills the rest (None = all of them). The
 # synthetic skills are a small share of the data, so a random sample would drop most.
 # v6: identity capped at 400 (v5 used all ~985, a quarter of the sample, and the model then
 # pulled itself into unrelated answers, e.g. "jailbreak OpenCode" -> "OpenAI's GTR-1").
 # v7: hard grounded rows (similar names, gaps, comparisons; neuralgtr/grounded_hard.py) get their own share,
 # since v6 mixed up similar things in search answers (B28 vs B35) and filled gaps with guesses.
-SKILLS = {"identity": 400, "tool": 600, "offered": 600, "grounded": 400, "grounded_hard": 400}
+# v7 has 12 hard scenarios (conflicting dates, missing results, false premises, ...), so 900 rows
+# gives each about 75.
+SKILLS = {"identity": 400, "tool": 600, "offered": 600, "grounded": 400, "grounded_hard": 900}
 MAX_VAL = 500  # eval cost grows with this
 MAX_VAL_T4 = 200
 # Names this training run. Checkpoints from the previous notebook version are resumed
 # only when they belong to the same run; a new name starts a fresh run (new data).
-RUN = "v6"
+RUN = "v7"
 LR = 2e-4
 HOURS = float(os.environ.get("NEURALGTR_HOURS", 11.0))  # stop and save before Kaggle's 12-hour limit
 EXPORT_GGUF = True  # q4_k_m GGUF for llama.cpp at the end (adds ~30 min)
@@ -137,8 +139,9 @@ def _kind(r):
         return "tool" if '"tool_calls"' in r["tool_messages"] else "offered"
     first = r["messages"][0]["content"]
     if first.startswith("Web search results (retrieved"):
-        # Hard rows always have a page titled "<name>: specifications and status".
-        return "grounded_hard" if ": specifications and status\nURL:" in first else "grounded"
+        # Hard rows (grounded_hard.py) always have a spec, comparison or "latest figures" page.
+        hard = (": specifications and status\nURL:", ": comparison\nURL:", ": latest figures\nURL:")
+        return "grounded_hard" if any(h in first for h in hard) else "grounded"
     if any("NeuralGTR" in m["content"] for m in r["messages"]):
         return "identity"
     return None

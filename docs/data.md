@@ -125,16 +125,27 @@ Two more synthetic sets are mixed in, built without any extra model or network:
   distractors and no citations, so the model also learns to ignore useless results.
 
 - `sft.grounded_hard_examples` (`neuralgtr/grounded_hard.py`): harder grounded examples with
-  made-up entities, so the facts can only come from the sources. Three kinds, in turn:
-  *similar* (two models with near-identical names, like `Corvane K28` / `Corvane K35`, each
-  with its own page, plus a comparison table in the web app's `A | B;` form: the answer gives
-  only the asked one's facts, each cited, and says the other is a different model), *partial*
-  (two facts asked, one in the results: the answer says the results don't mention the other
-  instead of borrowing the other model's figure) and *compare* (both sides, each cited).
-  Written for the v6 9B mixing up India's B28 and B35 trains in search answers.
+  made-up products, so the facts can only come from the sources. Written for the v6 9B mixing
+  up India's B28 and B35 trains in search answers. Twelve scenarios, in turn, each answer
+  citing every figure to the page that holds it:
 
-Counts (tool / offered / grounded / grounded hard): smoke 20/15/20/10, nano 200/150/200/100,
-mini 2,000/1,500/2,000/1,000, lite 4,000/3,000/4,000/2,000.
+  | Scenario | Results | The answer |
+  | --- | --- | --- |
+  | similar | two near-identical names (`Corvane K28` / `K35`), their pages and an `A \| B;` comparison table | only the asked one's facts; the other is a different model |
+  | partial | one of the two asked facts; the other model's value for the second | the one fact; "the results don't mention" the other |
+  | compare | both models' pages | both sides, each cited |
+  | conflict | two dated pages (`Published:`) disagree | the newest figure, then the older one |
+  | none | only sister models (asked for the K72, results on the K25 and K32) | says the results don't cover it; no figure |
+  | premise | the question assumes a wrong figure | corrects it from the source |
+  | table | only a comparison table; the asked model is the second column | that column's values |
+  | namesake | two different products with one name | both, told apart, then "Which one did you mean?" |
+  | multihop | the product page names the maker; the maker's profile gives its founding | joins the two |
+  | rumor | an unconfirmed rumor and the official spec | the official figure; the rumor marked as such |
+  | list | three products of one maker and one of a rival | the three; the rival's isn't theirs |
+  | units | km/h or km | the source's figure, converted to mph or miles |
+
+Counts (tool / offered / grounded / grounded hard): smoke 20/15/20/12, nano 200/150/200/120,
+mini 2,000/1,500/2,000/1,200, lite 4,000/3,000/4,000/2,400.
 `export-sft` rows have `messages` plus two string columns: `tools` and
 `tool_messages` (JSON, empty for normal rows), so the fine-tune can render tool rows
 with the base model's own template (`apply_chat_template(..., tools=...)`).

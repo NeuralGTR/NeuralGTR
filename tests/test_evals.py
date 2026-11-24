@@ -93,12 +93,15 @@ def test_hard_citations_catch_borrowed_figures():
     from neuralgtr.evals import CITATION_HARD_CASES, run_citation_evals
 
     def mixer(prompt):
-        # Gives the target's answer but also the other train's speed as if it were the K28's.
-        c = next(c for c in CITATION_HARD_CASES if prompt.endswith(c["question"]))
+        # Gives the answer but also the other entity's figures, as if they were this one's.
+        c = next((c for c in CITATION_HARD_CASES if prompt.endswith(c["question"])), None)
+        if c is None:
+            return "x"
         return f"{' '.join(c['must'])} {' '.join(c['never'])} [{c['answer_n'] or 1}]."
 
-    r = run_citation_evals(lambda p: mixer(p) if "Vellan" in p or "Corvane" in p or "ferry" in p else "x")
-    assert r["summary"]["citation_invented_rate"] == 1.0
+    r = run_citation_evals(mixer)
+    with_never = sum(bool(c["never"]) for c in CITATION_HARD_CASES) / len(CITATION_HARD_CASES)
+    assert r["summary"]["citation_invented_rate"] == with_never
     assert r["citation_hard_cases"][0]["invented"] == ["320", "350"]
     # Saying nothing about the missing battery isn't a correct answer.
     assert r["summary"]["citation_hard_correct_rate"] < 1.0

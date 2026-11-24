@@ -97,23 +97,43 @@ def test_offered_tool_conversations_offer_but_never_call():
 def test_hard_grounded_conversations_stick_to_sources():
     import re
 
-    from neuralgtr.grounded_hard import hard_grounded_conversations
+    from neuralgtr.grounded_hard import BUILDERS, hard_grounded_conversations
 
-    convs = hard_grounded_conversations(30, seed=3)
-    assert convs == hard_grounded_conversations(30, seed=3)
-    assert convs != hard_grounded_conversations(30, seed=4)
+    names = list(BUILDERS)
+    convs = hard_grounded_conversations(len(names) * 5, seed=3)
+    assert convs == hard_grounded_conversations(len(names) * 5, seed=3)
+    assert convs != hard_grounded_conversations(len(names) * 5, seed=4)
+    unit_fig = r"\d[\d,.]*\s(?:km/h|mAh|km|kg|inches|euros|years)"
     for i, (user, answer) in enumerate(convs):
+        name = names[i % len(names)]
         assert user["role"] == "user" and answer["role"] == "assistant"
         prompt, reply = user["content"], answer["content"]
         assert prompt.startswith("Web search results (retrieved ") and "\nQuestion: " in prompt
-        blocks = dict(re.findall(r"^\[(\d+)\] .*\nURL: .*\n(.*)$", prompt, re.MULTILINE))
+        question = prompt.split("\nQuestion: ")[1]
+        blocks = dict(re.findall(r"^\[(\d+)\] .*\nURL: .*\n(?:Published: .*\n)?(.*)$", prompt, re.MULTILINE))
         cited = re.findall(r"\[(\d+)\]", reply)
-        assert cited and all(n in blocks for n in cited)
-        # Every cited line's figures are on the page it cites.
+        assert cited and all(n in blocks for n in cited), name
+        # Every figure in the reply is on a page cited right after it.
         for line in reply.split("\n"):
             for part in re.split(r"(?<=\]),? ", line):
                 ns = re.findall(r"\[(\d+)\]", part)
-                for fig in re.findall(r"\d[\d,.]*\s(?:km/h|mAh|km|kg|inches|euros|years)", part):
-                    assert any(fig in blocks[n] for n in ns), (fig, part)
-        if i % 3 == 1:  # partial: says what's missing instead of guessing
+                for fig in re.findall(unit_fig, part):
+                    assert any(fig in blocks[n] for n in ns), (name, fig, part)
+        # The finetune notebook finds these rows by their page titles (scripts/kaggle/finetune.py _kind).
+        assert re.search(r": (specifications and status|comparison|latest figures)\nURL:", prompt), name
+        if name == "partial":
             assert "don't mention" in reply and "can't tell you" in reply
+        if name == "none":
+            target = re.search(r"the (\S+ \w\d+)[.?]$", question).group(1)
+            assert target not in "".join(blocks.values()) and not re.search(unit_fig, reply)
+        if name == "conflict":
+            dates = re.findall(r"Published: (\S+)", prompt)
+            assert reply.index(max(dates)) < reply.index(min(dates))
+        if name == "premise":
+            wrong = re.search(r"(?:of|is) (.+?)(?:\?|, how)", question).group(1)
+            assert wrong not in reply
+        if name == "namesake":
+            assert reply.endswith("Which one did you mean?")
+        if name == "list":
+            rival = re.search(r"made by (.+?) \[\d+\], not", reply).group(1)
+            assert rival not in reply.split("\n\n")[1]

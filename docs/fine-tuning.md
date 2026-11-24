@@ -156,9 +156,9 @@ The citation suite sends the web app's grounded sampling (`GROUNDED_SAMPLING`: D
 repeat_penalty 1.05), so it measures replies as users get them.
 
 **v7 data:** `export-sft` now also writes the harder grounded rows (`grounded_hard_examples`,
-[data.md](data.md#tool-use-and-search-grounded-conversations)), and the notebook's `SKILLS`
-keeps up to 400 of them (`_kind` spots them by their `: specifications and status` pages).
-Set `RUN = "v7"` when training on it. Gate: `citation_invented_rate` below v6's and
+12 scenarios, [data.md](data.md#tool-use-and-search-grounded-conversations)). The notebook
+(`RUN = "v7"`, 4,500 rows) keeps up to 900 of them; `_kind` spots them by their spec,
+comparison or "latest figures" pages. Gate: `citation_invented_rate` below v6's and
 `citation_hard_correct_rate` above it, with the other evals no worse.
 
 Compare with the untouched base model, and run standard benchmarks (e.g.

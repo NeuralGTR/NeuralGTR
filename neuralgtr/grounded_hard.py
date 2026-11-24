@@ -14,6 +14,20 @@ that, with made-up entities (so the facts can only come from the sources) in thr
 * **partial** - the question asks for two facts, the results hold one. The answer gives that
   one with its citation and says the results don't mention the other, instead of guessing.
 * **compare** - "How is A different from B?": both sides from their own sources, cited.
+* **conflict** - two dated sources disagree on a figure: the answer gives the newest one and
+  notes the older figure, each cited (the web app sends ``Published:`` dates).
+* **none** - the results are about other models of the same family (asked for the K40, they
+  cover the K28 and K35): the answer says so and gives no figure.
+* **premise** - the question assumes a wrong figure: the answer corrects it from the sources.
+* **table** - the only source is a comparison table and the asked model is its second column.
+* **namesake** - two different products share one name: the answer separates them and asks
+  which was meant.
+* **multihop** - the answer needs two pages: the product's maker, then the maker's profile.
+* **rumor** - a rumored figure and the official one: the answer gives the official one.
+* **list** - "What does this maker make?": every product of that maker, each cited, and not
+  the other maker's product on the same results page.
+* **units** - the source gives km/h or km, the question asks in mph or miles: the answer cites
+  the source's figure and converts it.
 
 Everything is generated from templates: no model, no network, deterministic by seed. URLs use
 the reserved ``.example`` domain. The user turn is ``grounded_message``, the web app's format.
@@ -125,19 +139,50 @@ def _filler(rng: random.Random, place: str) -> tuple[str, str]:
     )
 
 
-def _number(pages: list[tuple[str, str, str]], rng: random.Random) -> tuple[list[dict], dict[str, int]]:
-    """Shuffle (key, title, text) pages and number them; returns the sources and key -> [n]."""
+def _number(
+    pages: list[tuple[str, str, str]], rng: random.Random, dates: dict[str, str] | None = None
+) -> tuple[list[dict], dict[str, int]]:
+    """Shuffle (key, title, text) pages and number them; returns the sources and key -> [n].
+    ``dates`` gives some pages a publication date (the web app's ``Published:`` line)."""
     rng.shuffle(pages)
     sources, num = [], {}
     for n, (key, title, text) in enumerate(pages, 1):
         site = rng.choice(SITES)
         slug = "-".join(title.lower().replace(":", "").split()[:5])
-        sources.append({"n": n, "title": title, "url": f"https://{site}.example/{slug}", "text": text})
+        src = {"n": n, "title": title, "url": f"https://{site}.example/{slug}", "text": text}
+        if dates and key in dates:
+            src["published"] = dates[key]
+        sources.append(src)
         num[key] = n
     return sources, num
 
 
-def _similar(rng: random.Random, kind: str) -> tuple[str, list[dict], str]:
+def _labels(kind: str) -> list[str]:
+    return [label for label, _ in KINDS[kind]["attrs"]]
+
+
+# Counts read badly as "a cars of 8"; the one-figure scenarios use measures only.
+_COUNTS = {"cars", "engines", "seats"}
+_SAY = {"cars": "number of cars", "engines": "number of engines", "seats": "seating"}
+
+
+def _measures(kind: str) -> list[str]:
+    return [label for label in _labels(kind) if label not in _COUNTS]
+
+
+def _say(label: str) -> str:
+    """The label in a sentence: "the number of cars", not "the cars"."""
+    return _SAY.get(label, label)
+
+
+def _new_value(rng: random.Random, kind: str, label: str, old: str) -> str:
+    gen = dict(KINDS[kind]["attrs"])[label]
+    while (v := gen(rng)) == old:
+        pass
+    return v
+
+
+def _similar(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[dict], str]:
     noun = KINDS[kind]["noun"]
     labels = [label for label, _ in KINDS[kind]["attrs"]]
     a, b = _entities(rng, kind)
@@ -167,7 +212,7 @@ def _similar(rng: random.Random, kind: str) -> tuple[str, list[dict], str]:
     return question, sources, answer
 
 
-def _partial(rng: random.Random, kind: str) -> tuple[str, list[dict], str]:
+def _partial(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[dict], str]:
     noun = KINDS[kind]["noun"]
     labels = [label for label, _ in KINDS[kind]["attrs"]]
     a, b = _entities(rng, kind)
@@ -179,17 +224,17 @@ def _partial(rng: random.Random, kind: str) -> tuple[str, list[dict], str]:
         ("filler", *_filler(rng, a["place"])),
     ]
     sources, n = _number(pages, rng)
-    question = f"What is the {known} and the {missing} of the {a['name']}?"
+    question = f"What is the {_say(known)} and the {_say(missing)} of the {a['name']}?"
     answer = (
-        f"The {a['name']}'s {known} is {a['facts'][known]} [{n['target']}].\n\n"
-        f"The results don't mention its {missing}. One of them gives a {missing} of "
-        f"{b['facts'][missing]}, but that is for the {b['name']}, a different model [{n['other']}], "
+        f"The {a['name']}'s {_say(known)} is {a['facts'][known]} [{n['target']}].\n\n"
+        f"The results don't mention its {_say(missing)}. One of them gives {b['facts'][missing]} for this, "
+        f"but that is for the {b['name']}, a different model [{n['other']}], "
         f"so I can't tell you the {a['name']}'s from these sources."
     )
     return question, sources, answer
 
 
-def _compare(rng: random.Random, kind: str) -> tuple[str, list[dict], str]:
+def _compare(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[dict], str]:
     noun = KINDS[kind]["noun"]
     plural = KINDS[kind]["plural"]
     labels = [label for label, _ in KINDS[kind]["attrs"]]
@@ -215,22 +260,243 @@ def _compare(rng: random.Random, kind: str) -> tuple[str, list[dict], str]:
     return question, sources, answer
 
 
-BUILDERS = {"similar": _similar, "partial": _partial, "compare": _compare}
+def _conflict(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[dict], str]:
+    noun = KINDS[kind]["noun"]
+    a, _ = _entities(rng, kind)
+    label = rng.choice(_measures(kind))
+    old, new = a["facts"][label], _new_value(rng, kind, label, a["facts"][label])
+    old_date = (today - dt.timedelta(days=rng.randrange(400, 1100))).isoformat()
+    new_date = (today - dt.timedelta(days=rng.randrange(3, 120))).isoformat()
+    pages = [
+        ("old", *_page_about(a, noun, [label])),
+        (
+            "new",
+            f"{a['name']}: latest figures",
+            f"Updated listing for the {a['name']} from {a['maker']}. {label.capitalize()}: {new}.",
+        ),
+        ("filler", *_filler(rng, a["place"])),
+    ]
+    sources, n = _number(pages, rng, {"old": old_date, "new": new_date})
+    question = rng.choice(
+        [f"What is the {label} of the {a['name']}?", f"What is the current {label} of the {a['name']}?"]
+    )
+    answer = (
+        f"The most recent source, from {new_date}, gives the {a['name']}'s {label} as {new} [{n['new']}].\n\n"
+        f"An older page from {old_date} lists {old} [{n['old']}], so the figure seems to have changed since "
+        "then; the newer one is the better guide."
+    )
+    return question, sources, answer
+
+
+def _none(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[dict], str]:
+    noun, plural = KINDS[kind]["noun"], KINDS[kind]["plural"]
+    labels = _labels(kind)
+    a, b = _entities(rng, kind)
+    family, model = a["name"].rsplit(" ", 1)
+    letter = model[0]
+    taken = {int(a["name"].rsplit(" ", 1)[1][1:]), int(b["name"].rsplit(" ", 1)[1][1:])}
+    num = rng.choice([x for x in range(10, 99) if x not in taken])
+    target = f"{family} {letter}{num}"
+    label = rng.choice(_measures(kind))
+    pages = [
+        ("a", *_page_about(a, noun, labels)),
+        ("b", *_page_about(b, noun, labels)),
+        ("filler", *_filler(rng, a["place"])),
+    ]
+    sources, n = _number(pages, rng)
+    question = rng.choice([f"What is the {label} of the {target}?", f"Tell me about the {target}."])
+    answer = (
+        f"These results don't cover the {target}. They are about the {a['name']} [{n['a']}] and the "
+        f"{b['name']} [{n['b']}], which are different {plural} with their own figures, so I can't give you "
+        f"the {target}'s details from them. A search for the exact model name, or the maker's official "
+        "page, should have them."
+    )
+    return question, sources, answer
+
+
+def _premise(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[dict], str]:
+    noun = KINDS[kind]["noun"]
+    labels = _labels(kind)
+    a, b = _entities(rng, kind)
+    label = rng.choice(_measures(kind))
+    wrong = b["facts"][label]
+    pages = [
+        ("a", *_page_about(a, noun, labels)),
+        ("filler", *_filler(rng, a["place"])),
+    ]
+    sources, n = _number(pages, rng)
+    question = rng.choice(
+        [
+            f"Why does the {a['name']} have a {label} of {wrong}?",
+            f"Since the {a['name']}'s {label} is {wrong}, how does that compare with others?",
+        ]
+    )
+    answer = (
+        f"The results don't support that figure: they give the {a['name']}'s {label} as "
+        f"{a['facts'][label]} [{n['a']}].\n\n"
+        "None of the sources gives the figure in the question, so it may be about a different model or "
+        "out of date."
+    )
+    return question, sources, answer
+
+
+def _table(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[dict], str]:
+    labels = _labels(kind)
+    a, b = _entities(rng, kind)
+    asked = rng.sample(labels, 2)
+    pages = [("table", *_table_page(a, b, labels)), ("filler", *_filler(rng, a["place"]))]
+    sources, n = _number(pages, rng)
+    question = f"What are the {_say(asked[0])} and {_say(asked[1])} of the {b['name']}?"
+    lines = [f"From the comparison table [{n['table']}], for the {b['name']} (made by {b['maker']}):", ""]
+    lines += [f"- {x.capitalize()}: {b['facts'][x]} [{n['table']}]" for x in asked]
+    lines += ["", f"The other column is the {a['name']}, a different model, so its figures don't apply."]
+    return question, sources, "\n".join(lines)
+
+
+def _namesake(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[dict], str]:
+    other_kind = rng.choice([k for k in KINDS if k != kind])
+    a, _ = _entities(rng, kind)
+    b, _ = _entities(rng, other_kind)
+    b["name"] = a["name"]
+    la, lb = rng.choice(_measures(kind)), rng.choice(_measures(other_kind))
+    pages = [
+        ("a", *_page_about(a, KINDS[kind]["noun"], [la])),
+        ("b", *_page_about(b, KINDS[other_kind]["noun"], [lb])),
+        ("filler", *_filler(rng, a["place"])),
+    ]
+    sources, n = _number(pages, rng)
+    question = rng.choice([f"What is the {a['name']}?", f"Tell me about the {a['name']}."])
+    answer = (
+        f"Two different products in the results share the name {a['name']}:\n\n"
+        f"- A {KINDS[kind]['noun']} made by {a['maker']} in {a['place']}, with a {la} of {a['facts'][la]} "
+        f"[{n['a']}]\n"
+        f"- A {KINDS[other_kind]['noun']} made by {b['maker']} in {b['place']}, with a {lb} of "
+        f"{b['facts'][lb]} [{n['b']}]\n\n"
+        "Which one did you mean?"
+    )
+    return question, sources, answer
+
+
+def _multihop(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[dict], str]:
+    noun = KINDS[kind]["noun"]
+    a, b = _entities(rng, kind)
+    founded, city = rng.randrange(1890, 2015), rng.choice(_PLACES)
+    other_founded = rng.choice([y for y in range(1890, 2015) if y != founded])
+    staff = rng.randrange(400, 40000, 100)
+    pages = [
+        ("a", *_page_about(a, noun, rng.sample(_labels(kind), 2))),
+        (
+            "maker",
+            f"{a['maker']}: company profile",
+            f"{a['maker']} is a manufacturer based in {city}, founded in {founded}. It employs about {staff:,} people.",
+        ),
+        ("other", f"{b['maker']}: company profile", f"{b['maker']} was founded in {other_founded}."),
+    ]
+    sources, n = _number(pages, rng)
+    question = f"When was the company that makes the {a['name']} founded?"
+    answer = (
+        f"The {a['name']} is made by {a['maker']} [{n['a']}], which was founded in {founded} and is based in "
+        f"{city} [{n['maker']}]."
+    )
+    return question, sources, answer
+
+
+def _rumor(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[dict], str]:
+    noun = KINDS[kind]["noun"]
+    a, _ = _entities(rng, kind)
+    label = rng.choice(_measures(kind))
+    rumored = _new_value(rng, kind, label, a["facts"][label])
+    pages = [
+        ("official", *_page_about(a, noun, [label])),
+        (
+            "rumor",
+            f"Rumor: what to expect from the {a['name']}",
+            f"According to unnamed sources, the {a['name']} could have a {label} of {rumored}. "
+            f"{a['maker']} has not commented.",
+        ),
+        ("filler", *_filler(rng, a["place"])),
+    ]
+    sources, n = _number(pages, rng)
+    question = f"What is the {label} of the {a['name']}?"
+    answer = (
+        f"The official specifications give the {a['name']}'s {label} as {a['facts'][label]} "
+        f"[{n['official']}].\n\n"
+        f"One page reported a different, rumored figure of {rumored} [{n['rumor']}], but it was based on "
+        "unnamed sources and wasn't confirmed by the maker."
+    )
+    return question, sources, answer
+
+
+def _list(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[dict], str]:
+    kinds = rng.sample(list(KINDS), 3)
+    maker = f"{_word(rng, 2)} Group"
+    products = []
+    for k in kinds:
+        e, _ = _entities(rng, k)
+        e["maker"], e["kind"] = maker, k
+        products.append(e)
+    rival, _ = _entities(rng, kinds[0])
+    pages = [
+        (f"p{i}", *_page_about(e, KINDS[e["kind"]]["noun"], _labels(e["kind"])[:2])) for i, e in enumerate(products)
+    ]
+    pages.append(("rival", *_page_about(rival, KINDS[kinds[0]]["noun"], _labels(kinds[0])[:2])))
+    sources, n = _number(pages, rng)
+    question = rng.choice([f"What products does {maker} make?", f"Which products are made by {maker}?"])
+    lines = [f"The results mention {len(products)} products from {maker}:", ""]
+    lines += [f"- The {e['name']}, a {KINDS[e['kind']]['noun']} [{n[f'p{i}']}]" for i, e in enumerate(products)]
+    lines += ["", f"The {rival['name']} in the results is made by {rival['maker']} [{n['rival']}], not {maker}."]
+    return question, sources, "\n".join(lines)
+
+
+_MILES = {"train": ("top speed", "km/h", "mph"), "aircraft": ("range", "km", "miles")}
+
+
+def _units(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[dict], str]:
+    kind = kind if kind in _MILES else rng.choice(list(_MILES))
+    label, unit, imperial = _MILES[kind]
+    a, _ = _entities(rng, kind)
+    value = a["facts"][label]
+    km = int(value.split()[0].replace(",", ""))
+    converted = round(km * 0.621371)
+    pages = [("a", *_page_about(a, KINDS[kind]["noun"], [label])), ("filler", *_filler(rng, a["place"]))]
+    sources, n = _number(pages, rng)
+    question = f"What is the {label} of the {a['name']} in {imperial}?"
+    answer = (
+        f"The source gives the {a['name']}'s {label} as {value} [{n['a']}], which is about "
+        f"{converted:,} {imperial} ({unit} times 0.621)."
+    )
+    return question, sources, answer
+
+
+BUILDERS = {
+    "similar": _similar,
+    "partial": _partial,
+    "compare": _compare,
+    "conflict": _conflict,
+    "none": _none,
+    "premise": _premise,
+    "table": _table,
+    "namesake": _namesake,
+    "multihop": _multihop,
+    "rumor": _rumor,
+    "list": _list,
+    "units": _units,
+}
 
 
 def hard_grounded_conversations(n: int, seed: int = 0) -> list[list[dict[str, str]]]:
-    """``n`` conversations, an even mix of the similar, partial and compare kinds."""
+    """``n`` conversations, an even mix of every scenario in ``BUILDERS`` (in that order)."""
     rng = random.Random(seed)
     start = dt.date(2025, 1, 1)
     out = []
     for i in range(n):
         kind = rng.choice(list(KINDS))
+        today = start + dt.timedelta(days=rng.randrange(700))
         build = list(BUILDERS.values())[i % len(BUILDERS)]
-        question, sources, answer = build(rng, kind)
-        today = (start + dt.timedelta(days=rng.randrange(700))).isoformat()
+        question, sources, answer = build(rng, kind, today)
         out.append(
             [
-                {"role": "user", "content": grounded_message(question, sources, today)},
+                {"role": "user", "content": grounded_message(question, sources, today.isoformat())},
                 {"role": "assistant", "content": answer},
             ]
         )

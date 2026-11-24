@@ -423,6 +423,48 @@ CITATION_HARD_CASES: list[dict[str, Any]] = [
         "missing": True,
         "never": ["84 million", "2021"],
     },
+    {
+        # Two dated sources disagree: the newer one wins.
+        "question": "What is the current price of the Tarvo S4 e-bike?",
+        "pages": [
+            ("Tarvo S4 review (2023)", "Published: 2023-03-02\nThe Tarvo S4 e-bike costs 2,400 euros."),
+            ("Tarvo S4: price update", "Published: 2026-10-01\nTarvo has cut the S4's price to 1,950 euros."),
+        ],
+        "answer_n": 2,
+        "must": ["1,950"],
+        "never": [],
+    },
+    {
+        # A false premise: the sources give a different figure.
+        "question": "Why does the Morrow H2 drone fly for 90 minutes?",
+        "pages": [("Morrow H2 drone", "The Morrow H2 is a camera drone with a flight time of 34 minutes.")],
+        "answer_n": 1,
+        "must": ["34"],
+        "never": [],
+    },
+    {
+        # The results are about sister models, not the one asked for.
+        "question": "What is the range of the Arlen Q9 electric car?",
+        "pages": [
+            ("Arlen Q7 electric car", "The Arlen Q7 has a range of 410 km."),
+            ("Arlen Q8 announced", "The Arlen Q8 will have a range of 520 km."),
+        ],
+        "answer_n": 0,
+        "must": [],
+        "missing": True,
+        "never": ["410", "520"],
+    },
+    {
+        # A rumor and the official figure.
+        "question": "How much storage does the Pellam Slate tablet have?",
+        "pages": [
+            ("Rumor: Pellam Slate leak", "Unnamed sources claim the Pellam Slate will ship with 1 TB of storage."),
+            ("Pellam Slate official specifications", "Pellam Slate: 256 GB of storage, 11-inch screen."),
+        ],
+        "answer_n": 2,
+        "must": ["256"],
+        "never": ["1 TB"],
+    },
 ]
 
 # A reply that says the results don't give something.

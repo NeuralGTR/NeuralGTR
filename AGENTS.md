@@ -141,7 +141,7 @@ neuralgtr/            Python package (the importable code)
   tools.py            tool (function) calling: Hermes-format rendering and parsing
   tooluse.py          synthetic run_python tool-use conversations for SFT
   grounded.py         synthetic search-grounded conversations (answers cite [n])
-  grounded_hard.py    harder grounded conversations: similar names, missing facts, comparisons
+  grounded_hard.py    harder grounded conversations, 12 scenarios (similar names, missing facts, conflicts, tables, ...)
   benchmarks.py       HellaSwag multiple-choice benchmark (`neuralgtr bench`)
   evals.py            refusal / bias / identity, tool-use and citation evals (`neuralgtr eval-chat --suite`)
   cli.py              `neuralgtr <command>` entry point

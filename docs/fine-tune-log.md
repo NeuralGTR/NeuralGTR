@@ -278,3 +278,16 @@ The hard cases show the B28/B35 problem: asked about the Vellan K28's seats and 
 the right seats but the other train's makers (from the comparison table) and called it "K58";
 asked when the Dunhallow terminal opened and what it cost, it gave the right year, invented a cost (35 million euros)
 and went on about the other terminal. v7 adds `grounded_hard_examples` for this (data.md).
+
+## Version 7: hard grounded data (2026-11-24)
+
+Kaggle dataset version 5 (`data/sft-jsonl-v7-kaggle`): the v6 upload (dataset version 4) with
+- the 1,987 search-grounded rows' instructions updated to the web app's current wording
+  ("If the results disagree, say so and prefer the most recent.");
+- 1,200 hard grounded rows from `hard_grounded_conversations(1200, seed=7)` (1,176 train in
+  `train-02`, 24 val), 12 scenarios, about 100 each (data.md).
+
+Every other row is unchanged, so v6 and v7 differ only in grounded data. Notebook settings:
+`RUN = "v7"`, `MAX_TRAIN_T4 = 4,500` (v6: 4,000), `SKILLS["grounded_hard"] = 900`; the other
+caps as v6. Pass mark: `citation_invented_rate` and `citation_hard_correct_rate` better than
+v6's, everything else no worse than v6.
