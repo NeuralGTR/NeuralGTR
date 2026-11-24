@@ -56,8 +56,8 @@ template. `tests/test_decontam.py` checks the two barely overlap. The v8 skill s
 as underpowered (below).
 
 `EVAL_SET_VERSION` (`evalgen.py`) is 2. The gate refuses to compare reports from different eval
-sets ("re-run the baseline"); reports from before v2 count as v1. **Every baseline (v6, v7,
-the untouched base) has to be re-run on v2.**
+sets ("re-run the baseline"); reports from before v2 count as v1. **Every baseline (v6 and
+the untouched base; v7 was skipped) has to be re-run on v2.**
 
 ## The gate's regression test
 

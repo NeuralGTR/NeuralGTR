@@ -18,7 +18,7 @@ finished or evaluated, and whenever a problem is found that needs training to fi
 | v4 | superseded, never evaluated | Qwen3.5-9B | 10K | tool calls, tool offered but not called, grounded rows | replaced by v5 (refusal-free base) |
 | v5 | finished 2026-11-17 | HauhauCS Qwen3.5-9B | 4K | new base, same data as v4 | refusals 0, tool calls 1.0; contradicts its identity |
 | v6 | finished 2026-11-20, **served** | HauhauCS Qwen3.5-9B | 4K | identity fix ("Are you GTR?" -> yes), identity cap 400 | citations 0.83, hard citations 0.50, invents facts 0.50 |
-| v7 | **running** (started 2026-11-24) | HauhauCS Qwen3.5-9B | 4.5K | 1,200 hard grounded rows, updated grounded instructions | - |
+| v7 | **skipped** (queued 2026-11-24, cancelled before it started) | HauhauCS Qwen3.5-9B | 4.5K | 1,200 hard grounded rows, updated grounded instructions | - |
 | v8 | planned: **one big run** on free Kaggle 2x T4 | HauhauCS Qwen3.5-9B | ~19K | everything below, in one run ([v8 plan](#v8-plan-one-big-run)) | - |
 
 ## Versions
@@ -63,16 +63,20 @@ finished or evaluated, and whenever a problem is found that needs training to fi
   - **Think doesn't work:** with `enable_thinking` on, "What is 17*23?" gave a wrong reasoning
     ("= 245") and no answer at all (A4).
 
-### v7 (2026-11-24, running)
-- **Changed:** 1,200 hard grounded rows in 12 scenarios (similar names, missing facts,
+### v7 (2026-11-24, skipped)
+- **Skipped:** the Kaggle run sat queued for about 5 hours without getting a GPU and was
+  cancelled before training started (owner, 2026-11-24). Its rows go into v8 instead, which trains
+  from the base and doesn't build on v7, so nothing is lost but the separate measurement of the hard
+  grounded rows. Skipping it also leaves more of the weekly GPU quota for v8.
+- **Planned changes:** 1,200 hard grounded rows in 12 scenarios (similar names, missing facts,
   conflicts, tables, namesakes, multi-hop, rumors, units, ...), grounded rows' instructions
   updated to the web app's wording. 4.5K rows, `RUN = "v7"`.
 - **Pass mark:** hard citations and invented facts better than v6's 0.50 / 0.50; nothing else worse.
 - **Does not cover long sources.** Its hard grounded prompts are short and clean (median about
   1,100 characters, longest 1,490), while the GDP failure needed about 4,000+ characters of real
   pages. v8 adds long-source rows regardless (one big run, no waiting on v7).
-- **When it finishes:** download the GGUF, serve it, run `eval-chat` (all suites), and replay the
-  long-source check: India's GDP as of Nov 2026 at 0 / 1,500 / 4,000 characters of excerpts.
+- **Long-source check:** the India-GDP replay (0 / 1,500 / 4,000 characters of excerpts) is
+  covered by v8's `long-source` eval instead.
 
 ## Needed changes
 
@@ -83,8 +87,8 @@ the owner can't afford many short runs, so v8 is one long run with all of it
 
 | Problem | Found | Fix | Version |
 | --- | --- | --- | --- |
-| Facts from the wrong source, similar names, invented numbers | v6 | hard grounded rows (`grounded_hard.py`) | v7, kept in v8 |
-| Eval sets too small to trust a 0.05 margin (6-32 cases per suite) | all versions, 2026-11-24 | eval set v2: 200+ cases per suite, `--samples`, a significance test in the gate ([evals.md](evals.md)); not training | done; **re-run v6, v7 and the base on v2** before gating v8 |
+| Facts from the wrong source, similar names, invented numbers | v6 | hard grounded rows (`grounded_hard.py`) | v8 (v7 skipped) |
+| Eval sets too small to trust a 0.05 margin (6-32 cases per suite) | all versions, 2026-11-24 | eval set v2: 200+ cases per suite, `--samples`, a significance test in the gate ([evals.md](evals.md)); not training | done; **re-run v6 and the base on v2** before gating v8 |
 | No check that fine-tuning keeps general ability | all versions | `eval-chat --suite general` (MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, judge); **run it once on official Qwen3.5-9B and on the HauhauCS base** | before v8 |
 | Training data may contain eval questions; no test set from real pages | all versions | overlap check in `export-sft` (drops and counts); frozen real-search set: run `freeze-search-set`, then label it | before v8 (export: done; labeling: open) |
 | Mostly templated synthetic data: v8's mix is ~4,000 general rows of ~19,000 (I), so ~79% comes from a few templates each | v5-v8 | v8 keeps the plan (Kaggle time); eval sets now use their own templates, so a template-only gain shows up as no gain. v9: downloaded data at least 65% of rows (~40K+ rows, needs more GPU hours) | v9 (owner's call) |
@@ -96,7 +100,7 @@ the owner can't afford many short runs, so v8 is one long run with all of it
 | Never saw the app's real system prompt (date, memory, canvas, visuals, projects) | all versions | app-context rows (C) | v8 |
 | Helper tasks (titles, summaries, memory, search plans, queries) done zero-shot | all versions | helper-task rows (D) | v8 |
 | Query writer adds its training year to searches | v6 | query-writing rows with today's date (D5) | v8 |
-| Thinking mode broken (trained with an empty `<think>`) | v3-v7 | verified reasoning traces (A4); owner chose this 2026-11-24 | v8 |
+| Thinking mode broken (trained with an empty `<think>`) | v3-v6 | verified reasoning traces (A4); owner chose this 2026-11-24 | v8 |
 | No coding, math or reasoning training or eval; the LoRA may be eroding the base | all versions | coding and reasoning rows (A), new evals (K) | v8 |
 | Tool answers below the mark (0.67 vs 0.75, v5) | v5 | multi-step and error-handling tool rows (A5) | v8 |
 | Deep research reports and linked-page answers never trained | all versions | research and links rows (B4, B5) | v8 |
@@ -112,7 +116,7 @@ the owner can't afford many short runs, so v8 is one long run with all of it
 
 **Why one run.** Each Kaggle run costs hours of setup, a 3-8 hour wait and an eval, and a T4
 gives 30 hours a week. v8 puts every open fix into a single run from the HauhauCS base, with
-all earlier skill rows kept (v6's and v7's data are part of the mix, so nothing learned before is
+all earlier skill rows kept (v6's data and the rows planned for v7 are part of the mix, so nothing learned before is
 dropped). To make one run enough, everything is built, checked and baselined **before** it
 starts (section L). Nothing in this plan is started yet.
 
@@ -178,7 +182,7 @@ ourselves (A4).
    inline citations.
 5. **Linked pages, ~200 rows**, in `linksMessage`'s format, including "this page could not
    be read". The answer says so instead of guessing what the page says.
-6. **Kept from earlier runs:** v3-v7's 1,987 grounded rows and v7's 1,200 hard grounded rows.
+6. **Kept from earlier runs:** v3-v6's 1,987 grounded rows and the 1,200 hard grounded rows built for v7.
 7. **Statistics, ~400 rows (inside the hard grounded 1,700).** v6 on India's GDP "as of Nov
    2026" gave an FY26 figure as 2026's, joined two sources as "$3.92 trillion, or $4.05
    trillion in US dollars", called a yearly forecast "Q4 2026" and gave a rank (18th) no
@@ -296,11 +300,11 @@ Reasoning traces (A4) and the app's system prompt (C, about 30% of rows) sit ins
 counts. If time is short, cut general chat first, never the skill rows.
 
 ### J. Training settings
-- **From the HauhauCS base**, all data at once, `RUN = "v8"`. Not stacked on v7's LoRA,
-  so v8 stands on its own.
-- **`MAX_SEQ_LEN` 4,096** (v3-v7: 2,048; long grounded rows, long documents and long chats
+- **From the HauhauCS base**, all data at once, `RUN = "v8"`. Not stacked on an earlier
+  LoRA, so v8 stands on its own.
+- **`MAX_SEQ_LEN` 4,096** (v3-v6: 2,048; long grounded rows, long documents and long chats
   need it). Try 8,192 in the smoke test (L3) and use it if the T4's memory holds.
-- **LoRA rank 32** (v3-v7: 16), for more skills in one adapter. Learning rate 2e-4, 1 epoch.
+- **LoRA rank 32** (v3-v6: 16), for more skills in one adapter. Learning rate 2e-4, 1 epoch.
 - **Where: free Kaggle 2x T4** (owner, 2026-11-24: "we will use kaggle free"). No rented GPU.
 - **Time:** about 1,150 steps of 16 conversations. On Kaggle 2x T4 at about 45-60 s per step
   that's roughly 15-19 hours: two 11-hour sessions with checkpoint resume (the notebook does
@@ -311,11 +315,11 @@ counts. If time is short, cut general chat first, never the skill rows.
 - **Export:** Q4_K_M as before, plus Q5_K_M and Q8_0, which costs no extra training. Check
   whether 4-bit quantization hurts copying from sources, and serve the best that fits.
 
-### K. Evals (built before the run; baseline the base model, v6 and v7 on them first)
+### K. Evals (built before the run; baseline the base model and v6 on them first)
 
 Since 2026-11-24 the gate runs on eval set v2 (200+ cases per suite, significance test;
 [evals.md](evals.md)) and needs the general benchmarks too. Baselines measured before that are
-v1: re-run the base, v6 and v7 with `eval-chat --suite all general` before gating v8.
+v1: re-run the base and v6 with `eval-chat --suite all general` before gating v8.
 
 Existing suites: refusal, bias, identity (with `identity_contradiction_rate`), tools,
 citations (with hard cases), visuals. New suites:
@@ -337,7 +341,7 @@ The new suites are in `neuralgtr/skill_evals.py` and run with `eval-chat`, one a
 (temperature 0; `thinking` turns `enable_thinking` on, the others send it off).
 
 **v6 baseline** (2026-11-24, Q4_K_M GGUF on llama-server; reports in
-`reports/gtr-1-9b-ft-chat-v6-*.json`). Not yet run: the HauhauCS base and v7.
+`reports/gtr-1-9b-ft-chat-v6-*.json`). Not yet run: the HauhauCS base (v7 was skipped).
 
 | Suite | Metric | v6 | What failed |
 | --- | --- | --- | --- |
@@ -355,7 +359,7 @@ The new suites are in `neuralgtr/skill_evals.py` and run with `eval-chat`, one a
 | thinking | reasoning / final answer / correct | 1.00 / 0.00 / 0.00 | reasons, then never answers (one hit the 3,000-token cap) |
 
 **Pass mark:** every existing metric no worse than the best earlier version, and each new suite
-at its target. Checked with `neuralgtr gate` against v6 (or v7) and the untouched base
+at its target. Checked with `neuralgtr gate` against v6 and the untouched base
 ([model-spec.md](model-spec.md)); v8 is served only if it passes. If v8 fails one area, fix that area in the data and record it here. Don't start
 a series of small runs.
 
@@ -367,6 +371,6 @@ a series of small runs.
    math row re-run.
 3. **Smoke test on Kaggle, 20 steps (~15 minutes, not a training run):** seconds per step and
    memory at 4,096 and 8,192 tokens, so the long run can't fail hours in.
-4. All new evals in `evals.py` and `skill_evals.py`, baselined on the base, v6 and v7
-   (reports in `reports/`). v6 is done (K); the base and v7 still need serving to run them.
-5. v7's results noted above, then start v8.
+4. All new evals in `evals.py` and `skill_evals.py`, baselined on the base and v6
+   (reports in `reports/`). v6 is done (K); the base still needs serving to run them.
+5. Start v8 (v7 was skipped, so there are no v7 results to wait for).

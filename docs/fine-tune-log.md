@@ -295,6 +295,10 @@ v6's, everything else no worse than v6.
 Notebook version 7 ("v7 hard grounded, 4.5K"), started 2026-11-24 on GPU T4 x2 with dataset
 version 5; the cells were imported from `scripts/kaggle/finetune.py` at commit 266563c.
 
+**Skipped (2026-11-24):** the run sat queued for about 5 hours without getting a GPU and was cancelled
+before training started. Its hard grounded rows go into v8, which trains from the base, so v8 is
+gated against v6 and the base instead ([model-versions.md](model-versions.md)).
+
 Baseline (v6 on the expanded hard eval, 10 hard cases, `reports/citations-hard-v6b.json`):
 `citation_correct_rate` 0.83, `citation_answer_rate` 0.67, `citation_invalid_rate` 0,
 `citation_hard_correct_rate` 0.50, `citation_invented_rate` 0.50. v7 has to beat the last two.
