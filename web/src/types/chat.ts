@@ -181,6 +181,8 @@ export interface ChatSettings {
   codeTool: boolean;
   /** Read the pages of links pasted into a message before answering. */
   readLinks: boolean;
+  /** Tell GTR it can answer with tables, charts, diagrams, quizzes and flashcards (docs/web.md#visual-answers). */
+  visuals: boolean;
   /** Remember facts about the user across chats. */
   memory: boolean;
   /** Deep research: several rounds of searching and a long, cited report (the composer's Research button). */

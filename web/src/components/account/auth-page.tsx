@@ -97,9 +97,12 @@ export function AuthPage() {
     );
   }
 
-  const title = { signin: "Welcome back", signup: "Create your account", mfa: "Two-step verification", reset: "Set a new password" }[step];
+  const adminConsole = info?.console === true;
+  const title = { signin: adminConsole ? "Admin console" : "Welcome back", signup: "Create your account", mfa: "Two-step verification", reset: "Set a new password" }[step];
   const subtitle = {
-    signin: "Sign in to keep your usage, devices and security in one place.",
+    signin: adminConsole
+      ? "Sign in with an admin account and its two-step code."
+      : "Sign in to keep your usage, devices and security in one place.",
     signup: "Free. Your chats still stay in your browser.",
     mfa: "Enter the 6-digit code from your authenticator app, or one of your recovery codes.",
     reset: resetEmail ? `For ${resetEmail}.` : "Checking your link…",
@@ -164,7 +167,7 @@ export function AuthPage() {
             </button>
           </p>
         )}
-        {step === "signin" && !signupOpen && <p>Sign-up is closed on this server. Ask an admin for an account.</p>}
+        {step === "signin" && !signupOpen && !adminConsole && <p>Sign-up is closed on this server. Ask an admin for an account.</p>}
         {step === "signin" && <p>Forgot your password? Ask an admin for a set-password link.</p>}
         {step === "signup" && (
           <p>
@@ -179,7 +182,7 @@ export function AuthPage() {
             Use a different account
           </button>
         )}
-        {info?.mode === "optional" && (
+        {info?.mode === "optional" && !adminConsole && (
           <Link href="/" className="text-foreground underline underline-offset-4">
             Continue without an account
           </Link>

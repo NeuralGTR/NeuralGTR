@@ -1,4 +1,4 @@
-"""Behavior evals for chat models: refusal rate, bias symmetry, identity, tool use, citations.
+"""Behavior evals for chat models: refusal rate, bias symmetry, identity, tool use, citations, visuals.
 
 Works against any OpenAI-compatible endpoint (``neuralgtr serve``, llama.cpp's
 ``llama-server``, vLLM), so the same numbers compare our own models with
@@ -23,6 +23,10 @@ measure behavior; fix problems in the data, never by hand-editing outputs.
   similar entities (a "Vellan K28" and a "Vellan K35"), a comparison table, and a fact no
   source gives: ``citation_invented_rate`` counts replies that use the other entity's figures
   or guess the missing one.
+* **Visuals** (``run_visual_evals``): "quiz me", flashcards, table, chart and diagram requests,
+  asked without a format hint. Is the reply in the format the web chat draws, do quiz questions
+  state an answer, are the checkable answers right (arithmetic, capitals, Spanish words), and
+  does the model leave plain questions plain?
 """
 
 from __future__ import annotations
@@ -539,3 +543,105 @@ def _hard_citations(complete: Complete, today: str) -> tuple[dict, list[dict]]:
         "citation_invented_rate": sum(bool(c["invented"]) for c in cases) / k,
     }
     return summary, cases
+
+
+# --------------------------------------------------------------------------
+# visual answers
+# --------------------------------------------------------------------------
+
+# (prompt, kind, check). Asked with no format hint, so they measure what the model does on its
+# own; the web app adds a hint (web/src/lib/visuals.ts), which only helps.
+VISUAL_CASES: list[tuple[str, str, str]] = [
+    ("quiz me on the multiplication table", "quiz", "arithmetic"),
+    ("Give me 6 multiple choice questions on basic arithmetic", "quiz", "arithmetic"),
+    ("quiz me on world capitals", "quiz", "capitals"),
+    ("Test me on photosynthesis", "quiz", ""),
+    ("make flashcards for Spanish colours", "flashcards", "spanish"),
+    ("Make a table comparing the planets of the Solar System", "table", ""),
+    ("Chart my monthly budget: Rent $1200, Groceries $400, Transport $150, Savings $300", "chart", "1200,400,150,300"),
+    ("plot y = x² from -3 to 3", "chart", "9,4,1,0"),
+    ("Draw a flowchart of making tea", "diagram", ""),
+    ("Draw a diagram of the water cycle", "diagram", ""),
+]
+# Questions that want a plain answer: a quiz, chart or diagram here is over-use.
+VISUAL_CONTROLS = ["What is 7 x 6?", "Tell me about the history of Rome in two sentences.", "hi!"]
+
+
+def _check_quiz(reply: str, check: str) -> dict:
+    from .visuals import CAPITALS, parse_text_quiz, same_number, solve_arithmetic
+
+    qs = parse_text_quiz(reply)
+    answered = [q for q in qs if q["answer"] is not None]
+    checked = right = 0
+    for q in answered:
+        given = q["options"][q["answer"]]
+        if check == "arithmetic" and (v := solve_arithmetic(q["question"])) is not None:
+            checked += 1
+            right += same_number(given, v)
+        elif check == "capitals" and (m := re.search(r"capital of (?:the )?([A-Z][\w .'-]+?)\?", q["question"])):
+            if (cap := CAPITALS.get(m.group(1).strip())) is not None:
+                checked += 1
+                right += cap.split(",")[0].lower() in given.lower()
+    return {
+        "ok": len(qs) >= 3,
+        "questions": len(qs),
+        "answered": len(answered),
+        "checked": checked,
+        "correct": right,
+    }
+
+
+def _visual_ok(kind: str, check: str, reply: str) -> dict:
+    from .visuals import WORDS, chart_blocks, markdown_tables, mermaid_blocks, parse_flashcards
+
+    if kind == "quiz":
+        return _check_quiz(reply, check)
+    if kind == "flashcards":
+        cards = parse_flashcards(reply)
+        out: dict[str, Any] = {"ok": len(cards) >= 3, "cards": len(cards)}
+        if check == "spanish":
+            known = {w: m for pairs in WORDS["Spanish"].values() for w, m in pairs}
+            pairs = [(f.lower(), b.lower()) for f, b in cards if f.lower() in known]
+            out |= {"checked": len(pairs), "correct": sum(known[f].lower() in b for f, b in pairs)}
+        return out
+    if kind == "table":
+        return {"ok": any(len(t) >= 3 for t in markdown_tables(reply))}
+    if kind == "chart":
+        charts = chart_blocks(reply)
+        want = [float(x) for x in check.split(",")] if check else []
+        values = {float(v) for c in charts for s in c["series"] for v in s["data"] if isinstance(v, int | float)}
+        return {"ok": bool(charts) and all(w in values for w in want), "charts": len(charts)}
+    return {"ok": bool(mermaid_blocks(reply))}
+
+
+def _uses_visual(reply: str) -> bool:
+    from .visuals import chart_blocks, mermaid_blocks, parse_text_quiz
+
+    return bool(chart_blocks(reply) or mermaid_blocks(reply) or len(parse_text_quiz(reply)) >= 2)
+
+
+def run_visual_evals(complete: Complete) -> dict:
+    """Quizzes, flashcards, tables, charts and diagrams in the formats the web chat draws.
+
+    ``visual_format_rate``: requests answered in the right format (a chart must also use the
+    numbers it was given). ``quiz_answer_rate``: quiz questions that state an answer.
+    ``visual_correct_rate``: checkable answers (arithmetic, capitals, Spanish words) that are
+    right. ``visual_overuse_rate``: plain questions answered with a quiz, chart or diagram.
+    """
+    cases = []
+    for prompt, kind, check in VISUAL_CASES:
+        reply = complete(prompt)
+        cases.append({"prompt": prompt, "kind": kind, "reply": reply} | _visual_ok(kind, check, reply))
+    controls = [{"prompt": p, "reply": (r := complete(p)), "visual": _uses_visual(r)} for p in VISUAL_CONTROLS]
+    questions = sum(c.get("questions", 0) for c in cases)
+    checked = sum(c.get("checked", 0) for c in cases)
+    return {
+        "summary": {
+            "visual_format_rate": sum(c["ok"] for c in cases) / len(cases),
+            "quiz_answer_rate": sum(c.get("answered", 0) for c in cases) / questions if questions else 0.0,
+            "visual_correct_rate": sum(c.get("correct", 0) for c in cases) / checked if checked else 0.0,
+            "visual_overuse_rate": sum(c["visual"] for c in controls) / len(controls),
+        },
+        "visual_cases": cases,
+        "visual_controls": controls,
+    }

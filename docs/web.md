@@ -120,10 +120,12 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 - **Versions (branching):** editing a message or regenerating a reply keeps the
   old version: ‹ 1/2 › arrows on the message switch between versions, each with
   its own following messages (`lib/branches.ts`).
-- **Live preview:** HTML, SVG and Mermaid code blocks have a **Preview** button
-  that renders them in a side panel (full screen on phones), in a sandboxed iframe
-  with scripts allowed but no access to the app (no same-origin). Mermaid loads
-  from jsDelivr (`lib/preview.ts`).
+- **Live preview:** HTML code blocks have a **Preview** button that renders them in a
+  side panel (full screen on phones), in a sandboxed iframe with scripts allowed but no
+  access to the app (no same-origin). Mermaid and SVG draw inline ([Visual answers](#visual-answers));
+  **Expand** opens them in the same panel. Mermaid loads from jsDelivr (`lib/preview.ts`).
+- **Visual answers:** tables, charts, diagrams, quizzes, flashcards and callouts in replies;
+  see [Visual answers](#visual-answers).
 - **Canvas:** a document or code file beside the chat that you and GTR edit
   together (`lib/canvas.ts`, `components/chat/canvas-panel.tsx`). Open it with the
   canvas button in the header (a blank document), **Canvas** on a code block, or
@@ -157,6 +159,73 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   finishes as a normal reply (`lib/loop-guard.ts`, in `/api/chat`). Code blocks are exempt.
   The server's DRY penalty misses list loops because it resets at `:` and newlines.
 - No system prompt is added by default (see AGENTS.md: no restrictive prompts).
+
+## Visual answers
+
+Replies can carry visuals the chat draws, not just text (`components/chat/visuals/`,
+wired in `components/chat/markdown.tsx`). GTR writes them as plain markdown or fenced
+blocks, so any model can produce them and a reply still reads fine as text (exports,
+shared links, the API):
+
+| In the reply | Drawn as |
+| --- | --- |
+| A markdown table | An interactive table: click a header to sort (numbers as numbers, blanks last), filter rows (over 8 rows), **Copy** (tab-separated, pastes into a spreadsheet), **CSV**, and **Chart**, which plots one numeric column at a time against the first text column. Numeric columns are right-aligned. |
+| ` ```chart ` with JSON | A chart (`lib/chart.ts`): `bar` (grouped, `stacked`, `horizontal`), `line`, `area`, `pie`, `donut`, `scatter`; up to 8 series. Legend, hover tooltips, a **Table** view, Copy CSV, **CSV** and **SVG** downloads. |
+| ` ```mermaid ` | A diagram drawn inline (flowchart, sequence, timeline, mind map, state, ER, gantt, ...) in a sandboxed frame that grows to fit. **Code**, **Expand** (preview panel), **SVG** download. |
+| ` ```svg ` | An illustration, in the same sandboxed frame. |
+| ` ```quiz ` with JSON | An interactive quiz (`lib/quiz.ts`): one question at a time, single or select-all answers, **Check** with the explanation, a score at the end with the missed questions reviewed, **Try again**. |
+| ` ```flashcards ` with JSON | A deck: flip a card, **Got it** / **Still learning**, review the cards left, shuffle. |
+| `> [!NOTE]` (also TIP, IMPORTANT, WARNING, CAUTION) | A labelled callout (GitHub alert syntax). |
+
+Chart JSON: `{"type": "bar", "title": "...", "x": ["A", "B"], "series": [{"name": "...", "data": [1, 2]}], "unit": "%"}`
+(optional `stacked`, `horizontal`, `xLabel`, `yLabel`; scatter `data` is `[[x, y], ...]`). Quiz JSON:
+`{"title": "...", "questions": [{"question": "...", "options": ["...", "..."], "answer": 1, "explanation": "..."}]}`
+(`answer` is a 0-based index, a letter, the option text, or a list for select-all; `true`/`false`
+without options makes a true/false question). Flashcards JSON: `{"title": "...", "cards": [{"front": "...", "back": "..."}]}`.
+The parsers accept the variants models tend to write (`labels`, `values`, number strings, `A)` prefixes).
+
+- **Settings -> Tools -> Visual answers** (on by default) adds a short guide to the system
+  prompt (`VISUALS_PROMPT` in `lib/visuals.ts`) saying when each visual helps and how to write
+  it. It describes formats only. Models with less than 4096 tokens of context don't get it.
+  The blocks always render, whatever the setting.
+- While a reply streams, a chart, quiz or diagram shows "Drawing…" until its block is complete;
+  tables become interactive once the reply ends.
+- Chart colours are a fixed categorical palette validated for colour-blind separation, with
+  separate light and dark steps; a pie folds slices past 8 into "Other". Text stays in the
+  theme's ink colours.
+- Diagrams and SVG run in a sandboxed iframe (`allow-scripts`, no same-origin) with Mermaid's
+  `securityLevel: "strict"`, so drawn code can't reach the app; the frame reports its height
+  and the drawn SVG to the page by `postMessage`.
+
+### Asking for a quiz, flashcards, a chart, a diagram or a table
+
+A guide in the system prompt is not enough for a 9B model: asked "quiz me on the multiplication
+table", it searched the web and answered with a plain list. So a message that clearly asks for a
+visual (`visualRequest` in `lib/visuals.ts`: "quiz", "test me", "flashcards", "diagram",
+"flowchart", "chart", "graph", "table", ...) gets a short format hint at its end, in the formats
+this model writes reliably. The hint goes only into what is sent (the chat shows the message as
+typed), inside `<format-hint>` tags that `/api/chat` strips before building a search query.
+Off with Settings -> Visual answers, and never in Research mode.
+
+- **Quizzes and flashcards are lettered text**, not JSON: `**1. Question?**`, `A) option`...,
+  `Answer: B`, `Explanation: ...`, and `Front:` / `Back:` pairs. `splitTextQuiz` and
+  `splitTextFlashcards` (`lib/quiz.ts`) find them in any reply (also "Question:", "Options:",
+  "Correct Answer: B) 20" layouts and Term/Definition pairs) and draw the interactive quiz or deck
+  in place of the text; the intro and anything after stay as text. While the reply streams the
+  quiz shows "Writing quiz…", so the answers never flash by.
+- **No automatic web search** for quiz and flashcard requests (the topic is almost always general
+  knowledge, and search results pull the reply into a cited answer). The Search button still
+  forces it. These replies get up to 1500 tokens, other visuals 800.
+- **Repairs:** repeated options are merged; an answer given as text wins over a wrong letter; an
+  arithmetic question ("What is 7 x 9?") is answered exactly by the app (no `eval`), and if no
+  option is right the last one is replaced with the right value. A question left with one option
+  is dropped.
+- **Answer key:** when questions still have no answer, the app asks the model once more for just
+  the letters (`answerKeyPrompt`, `/api/summary`, low temperature) and stores them at the end of
+  the reply as `<!-- answer-key: 3=B 5=A -->`, which markdown doesn't show. Answers to non-math
+  questions are only as good as the model's; the lasting fix is the visual-answer SFT data
+  (`sft.visual_examples`, [data.md](data.md#visual-answer-conversations)), measured by
+  `eval-chat --suite visuals`.
 
 ## Message queue
 
@@ -324,7 +393,7 @@ web/src/
   components/chat/        chat UI (chat-app, sidebar, message-list, message-bubble,
                           markdown, composer, model-picker, settings-page,
                           search-dialog, shortcuts-dialog, project-dialog,
-                          preview-panel, voice-mode, ...)
+                          preview-panel, voice-mode, visuals/ (chart, table, diagram, quiz, callout), ...)
   components/ui/          shared building blocks: icons.tsx, copy-button.tsx, modal.tsx
   hooks/                  use-chat.ts (state + streaming), use-theme.ts, use-speech.ts,
                           use-dictation.ts, use-recorder.ts, use-voice-mode.ts,
@@ -332,7 +401,7 @@ web/src/
   lib/                    framework-free helpers: api-client.ts, conversation-store.ts,
                           attachments.ts, chat-export.ts, theme.ts,
                           code-tool.ts, python-runner.ts, memory.ts, wav.ts,
-                          branches.ts (versions), preview.ts, voice.ts, tts.ts
+                          branches.ts (versions), preview.ts, chart.ts + quiz.ts + visuals.ts (visual answers), voice.ts, tts.ts
   lib/server/             server-only modules (import "server-only"); models.ts
                           routes each model id to its server
   types/                  shared TypeScript types

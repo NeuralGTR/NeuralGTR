@@ -391,3 +391,39 @@
 :root[data-theme="dark"] .brand-dark {
   display: block;
 }
+
+/* Visual answers (components/chat/visuals): an interactive table fills its frame, with a
+   sticky header row; tables still streaming scroll on their own. */
+.prose-chat .data-table table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.prose-chat .data-table th,
+.prose-chat .data-table td {
+  border: 0;
+  border-bottom: 1px solid var(--border);
+}
+.prose-chat .data-table th + th,
+.prose-chat .data-table td + td {
+  border-left: 1px solid var(--border);
+}
+.prose-chat .data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.prose-chat .data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.prose-chat .data-table tbody tr:hover td {
+  background: var(--surface);
+}
+.prose-chat figure {
+  margin: 1em 0;
+}
+.prose-chat figure pre {
+  margin: 0;
+}

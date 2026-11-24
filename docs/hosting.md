@@ -15,9 +15,13 @@ credits run out, or when Modal is down, it falls back to the CPU copy on the VM,
 ```
 browser ── https ──> Caddy ──> web (Next.js) ──┬──> Modal L4 GPU  (llama-server, first choice)
                      (Oracle VM)               ├──> model: CPU llama-server (fallback)
-                                               ├──> embed: Qwen3-Embedding (document search)
-                                               └──> searxng (web search)
+                       │                       ├──> embed: Qwen3-Embedding (document search)
+                       │                       └──> searxng (web search)
+admin.<domain> ────────┴──> admin (the admin console, same image; database only)
 ```
+
+[services.md](services.md) explains the split and the three Docker networks; [security.md](security.md)
+the protections.
 
 Files: [`deploy/oracle/`](../deploy/oracle) (Docker Compose, Caddyfile, `setup.sh`),
 [`deploy/modal/gtr_gpu.py`](../deploy/modal/gtr_gpu.py), [`web/Dockerfile`](../web/Dockerfile).
@@ -138,9 +142,10 @@ Not yet measured on the L4: record the numbers here after the first deploy.
 ## 3. Monitoring
 
 `setup.sh` installs two cron jobs. `deploy/oracle/monitor.sh` runs every 5 minutes. It
-checks that every container is running and passes its healthcheck (web, model and embed
-have one in `docker-compose.yml`), and restarts any that fail. It also checks that
-`https://<domain>/` answers 200, that the disk is under 85% full and that at least 1 GB of
+checks that every container is running and passes its healthcheck (web, admin, model and
+embed have one in `docker-compose.yml`), and restarts any that fail. It also checks that
+`https://<domain>/` answers 200 and `https://admin.<domain>/login` 200 (or 404 when
+`ADMIN_ALLOW_IPS` leaves the VM out), that the disk is under 85% full and that at least 1 GB of
 memory is free, and that last night's backup exists. Container logs are capped at 3 x 10 MB per
 service, so they can't fill the disk.
 
@@ -184,6 +189,14 @@ The same environment variables as local use (`web/.env.example`), plus:
 | `NEURALGTR_DATA_KEY` | key for shared chats stored on the server ([sharing.md](sharing.md)); `setup.sh` writes one into `.env`. Losing it loses every shared chat, so the `.env` backup matters |
 | `NEURALGTR_GEOCODER_URL` | city lookup for Settings → Location → Detect; OpenStreetMap's Nominatim by default (1 request a second, cached), `off` to turn it off |
 | `NEURALGTR_ADMIN_EMAILS` | your email, so you are the admin; set it before the URL is public, otherwise the first sign-up becomes admin |
+| `ADMIN_ALLOW_IPS` | addresses allowed to reach `admin.<domain>`, space-separated CIDRs (e.g. `203.0.113.7/32`); empty = everyone. Others get a 404 from Caddy |
+| `NEURALGTR_ADMIN_MFA` | `required` (default): the console needs two-step sign-in on the admin account |
+
+<a id="admin-console"></a>**Admin console:** `https://admin.<domain>`, a second container (`admin`)
+from the same image ([accounts.md](accounts.md#admin-console)). With sslip.io the name works at
+once; with your own domain add a DNS record for `admin.<domain>` pointing at the VM (Caddy gets
+its certificate when the name resolves). Before the first visit: sign in on the product, turn
+on two-step sign-in in Account → Security, then sign in on the console.
 
 The accounts database is `/app/.data/neuralgtr.db` on the `web-data` Docker volume;
 `backup.sh` backs it up every night ([Backups](#4-backups)).

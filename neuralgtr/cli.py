@@ -60,6 +60,7 @@ def _cmd_eval_chat(a):
         run_chat_evals,
         run_citation_evals,
         run_tool_evals,
+        run_visual_evals,
     )
 
     complete = openai_complete(a.url, a.model, a.max_tokens)
@@ -68,6 +69,7 @@ def _cmd_eval_chat(a):
         "behavior": lambda: run_chat_evals(complete),
         "tools": lambda: run_tool_evals(openai_chat(a.url, a.model, max(a.max_tokens, 512))),
         "citations": lambda: run_citation_evals(openai_complete(a.url, a.model, a.max_tokens, extra=GROUNDED_SAMPLING)),
+        "visuals": lambda: run_visual_evals(openai_complete(a.url, a.model, max(a.max_tokens, 1500))),
     }
     for name in suites if a.suite == "all" else [a.suite]:
         part = suites[name]()
@@ -283,12 +285,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(fn=_cmd_eval)
 
     p = sub.add_parser(
-        "eval-chat", help="refusal, bias, identity, tool-use and citation evals against an OpenAI-compatible server"
+        "eval-chat",
+        help="refusal, bias, identity, tool-use, citation and visual-answer evals against an OpenAI-compatible server",
     )
     p.add_argument("--url", default="http://127.0.0.1:8000")
     p.add_argument("--model", default=None)
     p.add_argument("--max-tokens", type=int, default=256)
-    p.add_argument("--suite", default="all", choices=["all", "behavior", "tools", "citations"])
+    p.add_argument("--suite", default="all", choices=["all", "behavior", "tools", "citations", "visuals"])
     p.add_argument("--out", default=None, help="write the full report (all replies) as JSON")
     p.set_defaults(fn=_cmd_eval_chat)
 

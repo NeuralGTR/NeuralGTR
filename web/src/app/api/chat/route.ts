@@ -9,6 +9,7 @@ import { extractLinks } from "@/lib/search/links";
 import { groundedSampling } from "@/lib/search/prompt";
 import { deepResearch, planSearch, readLinks, webSearch, type SearchMode } from "@/lib/server/web-search";
 import { meterStream } from "@/lib/usage-meter";
+import { stripHint } from "@/lib/visuals";
 
 type Part = { type: string; text?: string; [key: string]: unknown };
 type Content = string | Part[];
@@ -118,7 +119,8 @@ async function reply(request: Request, user: Gate["user"], release: () => void):
         const context = [facts, turns].filter(Boolean).join("\n");
         try {
           const progress = (info: unknown) => send({ neuralgtr: { search: info } });
-          const question = textOf(last.content);
+          // Format hints (lib/visuals.ts) are for the model, not the search query writer.
+          const question = stripHint(textOf(last.content));
           if (mode !== "auto" && !links.length) progress({ status: "searching", research: mode === "research" });
           let result = null;
           if (links.length) {

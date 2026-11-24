@@ -1,22 +1,48 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { adminHeaders, routeFor, surface } from "@/lib/surface";
+
 /**
- * Optimistic page redirects for accounts (docs/accounts.md). It only looks for the session
- * cookie; the real checks (is the session valid, is this an admin) run in every route handler.
- * - /account and /admin without a session cookie go to /login.
- * - With `NEURALGTR_ACCOUNTS=required`, so does the chat itself.
+ * Runs before every page and route (docs/services.md, docs/accounts.md):
+ * 1. Keeps each surface to its own routes (`NEURALGTR_SURFACE`): the product host answers 404 for
+ *    the admin console and its API, and the admin host answers 404 for everything but the console,
+ *    sign-in and the admin API.
+ * 2. Optimistic sign-in redirects. It only looks for the session cookie; the real checks (is the
+ *    session valid, is this an admin) run in every route handler.
+ *    - /account and /admin (the admin host's /) without a session cookie go to /login.
+ *    - With `NEURALGTR_ACCOUNTS=required`, so does the chat itself.
  */
 export function proxy(request: NextRequest) {
-  const mode = process.env.NEURALGTR_ACCOUNTS?.trim().toLowerCase();
-  if (mode === "off") return NextResponse.next();
-  if (request.cookies.has("ngtr_session")) return NextResponse.next();
+  const s = surface();
   const { pathname, search } = request.nextUrl;
-  const needsAccount = pathname.startsWith("/account") || pathname.startsWith("/admin") || (mode === "required" && pathname === "/");
-  if (!needsAccount) return NextResponse.next();
-  const url = request.nextUrl.clone();
-  url.pathname = "/login";
-  url.search = pathname === "/" ? "" : `?next=${encodeURIComponent(pathname + search)}`;
-  return NextResponse.redirect(url);
+  const route = routeFor(s, pathname);
+  if (route.action === "404") {
+    return new NextResponse("Not found", { status: 404, headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" } });
+  }
+  const page = route.action === "rewrite" ? route.to : pathname;
+  const withHeaders = (res: NextResponse) => {
+    if (s === "admin" && !pathname.startsWith("/_next/")) for (const [k, v] of Object.entries(adminHeaders())) res.headers.set(k, v);
+    return res;
+  };
+
+  const mode = process.env.NEURALGTR_ACCOUNTS?.trim().toLowerCase();
+  const needsAccount =
+    mode !== "off" &&
+    !request.cookies.has("ngtr_session") &&
+    (page.startsWith("/account") || page.startsWith("/admin") || (mode === "required" && page === "/"));
+  if (needsAccount) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = pathname === "/" ? "" : `?next=${encodeURIComponent(pathname + search)}`;
+    return withHeaders(NextResponse.redirect(url));
+  }
+  if (route.action === "rewrite") {
+    const url = request.nextUrl.clone();
+    url.pathname = route.to;
+    return withHeaders(NextResponse.rewrite(url));
+  }
+  return withHeaders(NextResponse.next());
 }
 
-export const config = { matcher: ["/", "/account/:path*", "/admin/:path*"] };
+// Every path except Next's build assets: the surface rules cover pages and API routes alike.
+export const config = { matcher: ["/((?!_next/static|_next/image).*)"] };

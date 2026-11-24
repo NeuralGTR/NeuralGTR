@@ -5,14 +5,29 @@ const nextConfig: NextConfig = {
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   cacheComponents: true,
   partialPrefetching: true,
-  // Shared chat links are private by obscurity: ask search engines never to list them (docs/sharing.md#links).
+  // No "X-Powered-By: Next.js": don't advertise the framework and version to scanners.
+  poweredByHeader: false,
   async headers() {
+    // Security headers on every response (docs/security.md#headers). The content policy is kept to
+    // directives the chat's sandboxed previews can live with: a srcdoc frame inherits the page's policy,
+    // and a preview may load scripts from anywhere. The admin host adds a strict one (src/lib/surface.ts).
+    const security = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+      // The mic (voice input) and location (Settings -> Location) are asked for by our own pages only.
+      { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(self), payment=(), usb=(), serial=(), bluetooth=()" },
+    ];
+    // Shared chat links are private by obscurity: ask search engines never to list them (docs/sharing.md#links).
     // no-referrer: links clicked inside a shared chat don't pass its secret URL on to other sites.
     const noindex = [
       { key: "X-Robots-Tag", value: "noindex, nofollow" },
       { key: "Referrer-Policy", value: "no-referrer" },
     ];
     return [
+      { source: "/:path*", headers: security },
       { source: "/share/:path*", headers: noindex },
       { source: "/api/share/:path*", headers: noindex },
     ];

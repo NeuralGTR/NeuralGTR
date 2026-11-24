@@ -137,3 +137,91 @@ def test_hard_grounded_conversations_stick_to_sources():
         if name == "list":
             rival = re.search(r"made by (.+?) \[\d+\], not", reply).group(1)
             assert rival not in reply.split("\n\n")[1]
+
+
+def test_visual_conversations_are_right_and_parse():
+    import re
+
+    from neuralgtr.visuals import (
+        CAPITALS,
+        ELEMENTS,
+        KINDS,
+        WORDS,
+        chart_blocks,
+        markdown_tables,
+        mermaid_blocks,
+        parse_flashcards,
+        parse_text_quiz,
+        roman,
+        same_number,
+        solve_arithmetic,
+        visual_conversations,
+    )
+
+    convs = visual_conversations(400, seed=5)
+    assert len(convs) == 400
+    symbols = {name.lower(): sym for name, sym, _ in ELEMENTS}
+    words = {w: m for lang in WORDS.values() for pairs in lang.values() for w, m in pairs}
+    seen, checked = set(), 0
+    for user, reply in convs:
+        assert user["role"] == "user" and reply["role"] == "assistant"
+        text = reply["content"]
+        if quiz := parse_text_quiz(text):
+            seen.add("quiz")
+            assert 5 <= len(quiz) <= 10 and "### Quiz: " in text
+            for q in quiz:
+                assert q["answer"] is not None and len(q["options"]) == len(set(q["options"])) >= 3
+                given, question = q["options"][q["answer"]], q["question"]
+                if (v := solve_arithmetic(question)) is not None:
+                    assert same_number(given, v), (question, given)
+                elif m := re.search(r"capital of (.+)\?", question):
+                    assert given == CAPITALS[m.group(1)]
+                elif m := re.search(r"symbol for (\w+)\?", question):
+                    assert given == symbols[m.group(1)]
+                elif m := re.search(r'word "(.+)" mean', question):
+                    assert given == words[m.group(1)]
+                elif m := re.search(r"How is (\d+) written", question):
+                    assert given == roman(int(m.group(1)))
+                elif m := re.search(r"What is (\d+)% of (\d+)", question):
+                    assert int(given) * 100 == int(m.group(1)) * int(m.group(2))
+                else:
+                    continue
+                checked += 1
+        elif cards := parse_flashcards(text):
+            seen.add("flashcards")
+            assert len(cards) >= 6
+        elif charts := chart_blocks(text):
+            seen.add("chart")
+            data = [v for c in charts for s in c["series"] for v in s["data"]]
+            # Numbers the user gave are the numbers charted.
+            given = [int(x.replace(",", "")) for x in re.findall(r": \$?([\d,]+)", user["content"])]
+            assert all(g in data for g in given)
+        elif mermaid_blocks(text):
+            seen.add("diagram")
+        else:
+            assert markdown_tables(text), text
+            seen.add("table")
+    assert seen == set(KINDS) and checked > 500
+
+
+def test_visual_helpers():
+    from neuralgtr.visuals import ordinal, roman, solve_arithmetic
+
+    assert solve_arithmetic("What is 7 x 6?") == 42
+    assert solve_arithmetic("What is 3 + 4 × 2?") == 11
+    assert solve_arithmetic("What is 1,200 - 200?") == 1000
+    assert solve_arithmetic("What is 56 ÷ 7?") == 8
+    assert solve_arithmetic("What is the capital of France?") is None
+    assert solve_arithmetic("How many minutes are in 3 hours?") is None
+    assert roman(1994) == "MCMXCIV" and roman(4) == "IV" and roman(2026) == "MMXXVI"
+    assert [ordinal(n) for n in (1, 2, 3, 4, 11, 12, 13, 21, 22)] == [
+        "1st",
+        "2nd",
+        "3rd",
+        "4th",
+        "11th",
+        "12th",
+        "13th",
+        "21st",
+        "22nd",
+    ]

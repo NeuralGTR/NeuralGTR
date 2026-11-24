@@ -311,6 +311,11 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
         offered = offered_tool_conversations(convs, s.tool_offered_examples, seed=cfg.train.seed)
         convs.extend(offered)
         print(f"[sft] added {len(offered):,} conversations with the tool offered but not needed")
+    if s.visual_examples > 0:
+        from .visuals import visual_conversations
+
+        convs.extend(visual_conversations(s.visual_examples, seed=cfg.train.seed))
+        print(f"[sft] added {s.visual_examples:,} visual-answer conversations (quizzes, charts, diagrams, ...)")
     if s.identity_examples > 0:
         from .identity import identity_conversations
 
@@ -332,6 +337,7 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
         "tool_offered_conversations": s.tool_offered_examples,
         "grounded_conversations": s.grounded_examples,
         "grounded_hard_conversations": s.grounded_hard_examples,
+        "visual_conversations": s.visual_examples,
         "extra": extra_stats,
     }
     return convs, stats

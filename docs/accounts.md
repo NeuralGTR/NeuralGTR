@@ -9,7 +9,8 @@ guests and signed-in people alike. The server never receives them, so admins can
 Code: `web/src/lib/server/accounts/` (database, store, admin queries, HTTP helpers, TOTP;
 server-only), `web/src/lib/accounts/` (types, validation, browser helpers),
 `web/src/app/api/auth|account|admin/` (routes), `web/src/components/account/` and
-`web/src/components/admin/` (pages), and `web/src/proxy.ts` (redirects to `/login`).
+`web/src/components/admin/` (pages), `web/src/proxy.ts` (which routes each host serves, and
+redirects to `/login`), and `web/src/lib/surface.ts` (product vs admin console, [services.md](services.md)).
 
 ## Settings (environment)
 
@@ -18,6 +19,10 @@ server-only), `web/src/lib/accounts/` (types, validation, browser helpers),
 | `NEURALGTR_ACCOUNTS` | `optional` | `off`: no accounts, and every account route answers 404. `optional`: guests chat freely and are invited now and then to sign up. `required`: chatting and the model routes need a signed-in account. |
 | `NEURALGTR_ADMIN_EMAILS` | unset | Comma-separated emails that are always admins (they become admin when they sign up). When unset, **the first account created becomes the admin**. |
 | `NEURALGTR_DB` | `web/.data/neuralgtr.db` | The SQLite file (`.data/` sits next to the app's working directory and is gitignored). |
+| `NEURALGTR_SURFACE` | `all` | `all`: product and admin console on one host (local). `app`: the product only. `admin`: the admin console only ([Admin console](#admin-console)). |
+| `NEURALGTR_ADMIN_URL` | unset | With `app`: where the "Admin panel" links go (e.g. `https://admin.example.com`). Unset: no link. |
+| `NEURALGTR_APP_URL` | unset | With `admin`: the product's address, for links back to it and for reset and invite links. |
+| `NEURALGTR_ADMIN_MFA` | `required` with `admin`, else `optional` | Whether admin calls need two-step sign-in on the account. |
 
 The database uses Node's built-in `node:sqlite` (WAL mode, foreign keys). Migrations run at
 startup and are tracked with `PRAGMA user_version`. Back up the file to keep the accounts.
@@ -47,7 +52,28 @@ sign up every", 0 turns it off), a small card above the message box offers sign-
   - **Delete account** needs the password and the email typed out. The last admin can't
     delete their own account.
 
-## Admin panel (`/admin`, admins only)
+## Admin console
+
+Hosted, the admin console runs on its own host, `admin.<domain>`, in its own container: the same
+image with `NEURALGTR_SURFACE=admin` ([services.md](services.md)). The product host answers 404
+for `/admin` and `/api/admin/*`. Locally (`NEURALGTR_SURFACE` unset) it stays at `/admin`.
+
+On the console's host:
+
+- `/` is the console. Only `/login`, sign-in (`/api/auth/session|login|login/verify|logout`) and
+  `/api/admin/*` exist besides it; sign-up, password reset, chat and account pages are 404.
+- **Only admins** can sign in, and only with **two-step sign-in** on (turn it on at `/account` on
+  the product first). `NEURALGTR_ADMIN_MFA=optional` lifts that; don't on a public server.
+- **Separate sessions:** a console sign-in is its own session, tagged `admin` in the database.
+  The product's session cookie is not accepted there, nor the console's on the product (each host
+  has its own cookie anyway). Console sessions end after **an hour without use** and **12 hours
+  after sign-in** at the latest, and at once if the account stops being an admin. They are listed
+  among the account's devices as "Admin console".
+- Caddy can restrict the host to your own addresses (`ADMIN_ALLOW_IPS`, [hosting.md](hosting.md)),
+  and the page runs under a strict content policy ([security.md](security.md#headers)).
+- Reset and invite links the console makes point at the product (`NEURALGTR_APP_URL`).
+
+## Admin panel (admins only)
 
 - **Overview:** totals (accounts, active today and in the last 7 days, new accounts, requests
   and tokens), 30-day charts, the models used, and the top users.
@@ -139,9 +165,13 @@ Three limits apply to each chat message (`gate` in `web/src/lib/server/accounts/
   | Password checks on account changes | 10 to 20 per user every 15 minutes |
   | Admin calls | 600 a minute |
 
+- **Admin console:** its own host, admin-only two-step sign-in, separate short sessions
+  ([Admin console](#admin-console)).
 - **Redirects:** `src/proxy.ts` sends visitors without a session cookie from `/account` and
   `/admin` (and from `/` in `required` mode) to `/login`. The routes check the session
-  themselves, so the proxy is only for convenience.
+  themselves, so the proxy is only for convenience. The proxy also keeps each host to its own
+  routes; `adminHandler` refuses admin calls on the product host as a second layer.
+- **Headers and the rest:** [security.md](security.md).
 
 ## API routes
 

@@ -69,7 +69,7 @@ SearXNG: `docker compose -f searxng/docker-compose.yml up -d` ([docs/search.md](
 | `neuralgtr train --config C [--resume] [--max-hours H]` | pretrain the base model (`--max-hours`: save and stop after H hours) |
 | `neuralgtr prepare-sft --config C` | download, filter, tokenize chat data |
 | `neuralgtr export-sft --config C --out DIR [--model-id ID] [--base-model M] [--max-examples N]` | filtered chat data as JSONL (fine-tuning open-weight models) |
-| `neuralgtr eval-chat [--url U] [--suite S] [--out F]` | refusal, bias and identity evals (`--suite behavior`), tool use (`tools`) and citations (`citations`) against any OpenAI-compatible server; `all` by default |
+| `neuralgtr eval-chat [--url U] [--suite S] [--out F]` | refusal, bias and identity evals (`--suite behavior`), tool use (`tools`), citations (`citations`) and visual answers (`visuals`) against any OpenAI-compatible server; `all` by default |
 | `neuralgtr sft --config C [--resume] [--max-hours H]` | chat fine-tune from the pretrained model |
 | `neuralgtr generate --checkpoint P --prompt "..."` | continue text |
 | `neuralgtr chat --checkpoint P` | interactive terminal chat |
@@ -83,7 +83,7 @@ SearXNG: `docker compose -f searxng/docker-compose.yml up -d` ([docs/search.md](
 
 ## Documentation
 
-See [docs/](docs/README.md): architecture, data, training, scaling, API, web UI, accounts and admin panel, web search, decisions, roadmap.
+See [docs/](docs/README.md): architecture, data, training, scaling, API, web UI, services, accounts and admin console, security, web search, decisions, roadmap.
 Contributor and agent rules are in [AGENTS.md](AGENTS.md).
 
 ## License

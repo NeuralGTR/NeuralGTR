@@ -39,6 +39,25 @@ mermaid.initialize({ startOnLoad: false, theme: "${dark ? "dark" : "default"}" }
 try { await mermaid.run(); } catch (e) { document.body.textContent = "Diagram error: " + (e?.message ?? e); }</script>`;
 }
 
+/**
+ * The `srcdoc` of a diagram drawn inline in a reply (Mermaid or SVG): transparent, sized to
+ * its content, and reporting its height and the drawn SVG to the parent (by `id`) so the
+ * frame can grow to fit and offer "Download SVG". Same sandbox as the panel.
+ */
+export function inlineDocument({ lang, code }: Preview, dark: boolean, id: string): string {
+  // The frame's color-scheme must match the page's, or the browser paints it opaque white.
+  const head = `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="${dark ? "dark" : "light"}"><style>html,body{margin:0;background:transparent;color-scheme:${
+    dark ? "dark" : "light"
+  };color:${dark ? "#ececec" : "#0d0d0d"};font-family:system-ui,sans-serif}#v{padding:16px;box-sizing:border-box;text-align:center}#v svg{display:block;margin:0 auto;max-width:100%;height:auto}#v pre{margin:0}</style>`;
+  const report = `const id=${JSON.stringify(id)};const send=()=>{const s=document.querySelector("#v svg");parent.postMessage({neuralgtrDiagram:id,height:Math.ceil(document.documentElement.getBoundingClientRect().height),svg:s?s.outerHTML:""},"*")};new ResizeObserver(send).observe(document.body);`;
+  if (lang === "svg") return `${head}<div id="v">${code}</div><script>${report}send();</script>`;
+  return `${head}<div id="v"><pre class="mermaid">${escapeHtml(code)}</pre></div>
+<script type="module">${report}import mermaid from "${MERMAID_URL}";
+mermaid.initialize({ startOnLoad: false, theme: "${dark ? "dark" : "default"}", securityLevel: "strict" });
+try { await mermaid.run(); } catch (e) { parent.postMessage({ neuralgtrDiagram: id, error: String(e?.message ?? e) }, "*"); }
+send();</script>`;
+}
+
 let current: Preview | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());

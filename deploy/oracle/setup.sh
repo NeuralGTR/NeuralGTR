@@ -36,6 +36,8 @@ fi
 # Key for shared chats (docs/sharing.md); added to an older .env too. Never change it afterwards.
 grep -q '^NEURALGTR_DATA_KEY=' .env || echo 'NEURALGTR_DATA_KEY=' >> .env
 grep -q '^NEURALGTR_DATA_KEY=.' .env || sed -i "s|^NEURALGTR_DATA_KEY=.*|NEURALGTR_DATA_KEY=$(openssl rand -hex 32)|" .env
+# The secrets in .env are for this user only (and root, which Docker runs as).
+chmod 600 .env
 set -a && source .env && set +a
 [[ -n "$DOMAIN" ]] || { echo "set DOMAIN in $(pwd)/.env" >&2; exit 1; }
 
@@ -61,3 +63,4 @@ here=$(pwd)
 ) | crontab -
 mkdir -p backups
 echo "NeuralGTR is starting at https://$DOMAIN (the model takes a minute to load: sudo docker compose logs -f model)"
+echo "Admin console: https://admin.$DOMAIN (an admin account with two-step sign-in; docs/accounts.md#admin-console)"
