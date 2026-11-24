@@ -19,7 +19,7 @@ finished or evaluated, and whenever a problem is found that needs training to fi
 | v5 | finished 2026-11-17 | HauhauCS Qwen3.5-9B | 4K | new base, same data as v4 | refusals 0, tool calls 1.0; contradicts its identity |
 | v6 | finished 2026-11-20, **served** | HauhauCS Qwen3.5-9B | 4K | identity fix ("Are you GTR?" -> yes), identity cap 400 | citations 0.83, hard citations 0.50, invents facts 0.50 |
 | v7 | **running** (started 2026-11-24) | HauhauCS Qwen3.5-9B | 4.5K | 1,200 hard grounded rows, updated grounded instructions | - |
-| v8 | planned: **one big run** | HauhauCS Qwen3.5-9B | ~19K | everything below, in one run ([v8 plan](#v8-plan-one-big-run)) | - |
+| v8 | planned: **one big run** on free Kaggle 2x T4 | HauhauCS Qwen3.5-9B | ~19K | everything below, in one run ([v8 plan](#v8-plan-one-big-run)) | - |
 
 ## Versions
 
@@ -53,6 +53,15 @@ finished or evaluated, and whenever a problem is found that needs training to fi
     $3.92T. With search snippets alone it copied $3.92T every time; accuracy fell as page text
     grew (table in [search.md](search.md)). Serving workaround: the excerpt budget went from 4,000
     to 1,500 characters (`NEURALGTR_SEARCH_CHARS`).
+  - **After the search fixes the sources are right but the answer still isn't** (checked in the
+    app, 2026-11-24). India's GDP as of Nov 2026: all five sources from 2026, two from November,
+    yet it answered "$3.68 trillion in Q4 2026, or $2.91 trillion per quarter" with no citation.
+    The 2026 World Cup final: five sources on it (Spain 1-0 Argentina after extra time); it got
+    the winner right and made up the rest (2-1, Messi scoring for Spain, a referee who doesn't
+    exist) with no citation. Search is not the problem any more; grounding is (B, and the
+    `long-source` eval in K).
+  - **Think doesn't work:** with `enable_thinking` on, "What is 17*23?" gave a wrong reasoning
+    ("= 245") and no answer at all (A4).
 
 ### v7 (2026-11-24, running)
 - **Changed:** 1,200 hard grounded rows in 12 scenarios (similar names, missing facts,
@@ -203,8 +212,11 @@ feature quietly.
    never a reply.
 2. **Running summaries** (`summaryPrompt`), 250 rows: every fact, name, number and decision
    kept, under 250 words.
-3. **Memory operations** (`memoryPrompt`), 300 rows: `ADD/UPDATE/DELETE/NONE` lines, NONE
-   for one-off requests, facts in the third person in the user's language.
+3. **Memory changes** (`memoryPrompt`), 300 rows: the JSON the app asks for
+   (`{"changes": [{"op", "n", "category", "fact"}]}`, sent with `MEMORY_SCHEMA` as
+   structured output), `{"changes": []}` for questions, one-off requests and moods, `update`
+   and `delete` pointing at the right memory number, facts in the third person in the user's
+   language.
 4. **Search decisions** (`planPrompt`), 200 rows: `NO_SEARCH` for conversation, code and
    timeless facts; short queries for current things.
 5. **Query writing** (`queryPrompt`, `followUpPrompt`), 250 rows: keep the user's year, add no
@@ -277,10 +289,13 @@ counts. If time is short, cut general chat first, never the skill rows.
 - **`MAX_SEQ_LEN` 4,096** (v3-v7: 2,048; long grounded rows, long documents and long chats
   need it). Try 8,192 in the smoke test (L3) and use it if the T4's memory holds.
 - **LoRA rank 32** (v3-v7: 16), for more skills in one adapter. Learning rate 2e-4, 1 epoch.
+- **Where: free Kaggle 2x T4** (owner, 2026-11-24: "we will use kaggle free"). No rented GPU.
 - **Time:** about 1,150 steps of 16 conversations. On Kaggle 2x T4 at about 45-60 s per step
   that's roughly 15-19 hours: two 11-hour sessions with checkpoint resume (the notebook does
-  this already), about two-thirds of the weekly quota. On a rented 24 GB GPU in bf16
-  (`scripts/rent/finetune-*.sh`) it's a few hours.
+  this already), about two-thirds of the weekly 30-hour GPU quota. So the smoke test (L3) and
+  the self-distillation for thinking (A4) have to fit in the remaining third, or wait for the
+  next week's quota. If the smoke test shows 8,192 tokens or rank 32 too slow on a T4, drop to
+  4,096 and keep rank 32 before cutting data.
 - **Export:** Q4_K_M as before, plus Q5_K_M and Q8_0, which costs no extra training. Check
   whether 4-bit quantization hurts copying from sources, and serve the best that fits.
 
@@ -301,6 +316,28 @@ citations (with hard cases), visuals. New suites:
 - **thinking** (if A4 goes in): with Think on, a non-empty reasoning block and a final answer.
 - **long lists:** no loop in 21 long-list prompts (`skill_evals.loops`: exact repeats, near-duplicates that only change a number, a label four times), with the guard off.
 
+The new suites are in `neuralgtr/skill_evals.py` and run with `eval-chat`, one at a time or all:
+`uv run neuralgtr eval-chat --url URL --model ID --suite code --out reports/ID-code.json`
+(temperature 0; `thinking` turns `enable_thinking` on, the others send it off).
+
+**v6 baseline** (2026-11-24, Q4_K_M GGUF on llama-server; reports in
+`reports/gtr-1-9b-ft-chat-v6-*.json`). Not yet run: the HauhauCS base and v7.
+
+| Suite | Metric | v6 | What failed |
+| --- | --- | --- | --- |
+| code | pass rate (write / fix / tests) | 0.20 (0.20 / 0.33 / 0.00) | e.g. `is_palindrome` that keeps punctuation |
+| math | correct | 0.00 | arithmetic slips ("25% of $20" for a $40 shirt) |
+| long-source | right figure / cited / took a decoy | 0.25 / 0.00 / 0.25 | never cites; picks last year's or a counter's figure |
+| helpers | titles | 1.00 | |
+| | summary keeps every fact | 0.00 | drifts into wedding-planning advice, drops the budget |
+| | memory: valid JSON / right change | 1.00 / 0.17 | wrong memory number; stores "tired today"; a question -> "lives in Australia" |
+| | search plan / query format / guessed years | 0.67 / 0.75 / 0.50 | adds years it wasn't given |
+| | quiz answer key | 0.00 | `C) 35` lines instead of `1 = C` |
+| app-context | all / date / memory used / memory not listed | 0.36 / 0.33 / 0.50 / 0.00 | ignores the date block; recites memories |
+| language | reply in the user's language | 1.00 | |
+| lists (21 prompts) | loops / unfinished / right count | 0.43 / 0.00 / 0.95 | same item with only a number changed |
+| thinking | reasoning / final answer / correct | 1.00 / 0.00 / 0.00 | reasons, then never answers (one hit the 3,000-token cap) |
+
 **Pass mark:** every existing metric no worse than the best earlier version, and each new suite
 at its target. If v8 fails one area, fix that area in the data and record it here. Don't start
 a series of small runs.
@@ -313,5 +350,6 @@ a series of small runs.
    math row re-run.
 3. **Smoke test on Kaggle, 20 steps (~15 minutes, not a training run):** seconds per step and
    memory at 4,096 and 8,192 tokens, so the long run can't fail hours in.
-4. All new evals in `evals.py`, baselined on the base, v6 and v7 (reports in `reports/`).
+4. All new evals in `evals.py` and `skill_evals.py`, baselined on the base, v6 and v7
+   (reports in `reports/`). v6 is done (K); the base and v7 still need serving to run them.
 5. v7's results noted above, then start v8.
