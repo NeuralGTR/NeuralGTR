@@ -142,11 +142,12 @@ class SFTConfig:
     # Set for a fine-tune of an open-weight model (e.g. "Qwen3.5-9B"): identity answers
     # stay GTR by NeuralGTR but never claim "from scratch", and target the base's own name.
     identity_base_model: str | None = None
-    # Synthetic skill examples (see neuralgtr/tooluse.py and neuralgtr/grounded.py):
+    # Synthetic skill examples (see neuralgtr/tooluse.py, grounded.py and visuals.py):
     tool_examples: int = 0  # call a Python tool for exact calculations
     tool_offered_examples: int = 0  # tool offered, but the right reply needs no call (code, chat)
     grounded_examples: int = 0  # answer from web search results and cite them as [n]
     grounded_hard_examples: int = 0  # 12 hard grounding scenarios: stick to the sources (grounded_hard.py)
+    visual_examples: int = 0  # quizzes, flashcards, tables, charts, diagrams the web chat draws (visuals.py)
     extra: list[SFTSource] = field(default_factory=list)  # more datasets in the mix; see SFTSource
     batch_size: int = 16
     max_steps: int = 1000

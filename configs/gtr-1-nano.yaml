@@ -49,6 +49,7 @@ sft:
   tool_offered_examples: 150  # run_python offered but not needed (code requests, chat); see tooluse.py
   grounded_examples: 200  # answer from search results with [n] citations; see neuralgtr/grounded.py
   grounded_hard_examples: 120  # 12 scenarios (similar names, gaps, conflicts, no results, false premises, ...); see neuralgtr/grounded_hard.py
+  visual_examples: 150  # quizzes, flashcards, tables, charts, diagrams in the web chat's formats; see neuralgtr/visuals.py
   batch_size: 16
   max_steps: 250            # dataset is ~2.2K convs (~0.5M tokens); val loss rises after ~250 steps
   lr: 3.0e-4

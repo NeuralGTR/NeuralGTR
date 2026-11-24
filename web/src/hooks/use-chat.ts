@@ -35,7 +35,9 @@ import { browserLocality, fitHistory, localityBlock, summaryBlock, summaryPrompt
 import { MAX_MEMORIES, MEMORY_HINT, memoryBlock } from "@/lib/memory";
 import { chooseModel } from "@/lib/model-choice";
 import { runPython } from "@/lib/python-runner";
+import { answerKeyComment, answerKeyPrompt, unansweredQuestions } from "@/lib/quiz";
 import { fitDocumentsHybrid } from "@/lib/retrieval";
+import { VISUALS_MIN_CONTEXT, VISUALS_PROMPT, visualHint, visualRequest, visualSkipsSearch } from "@/lib/visuals";
 import type { Attachment, Branches, Canvas, ChatMessage, ChatSettings, Conversation, Memory, Project, ToolCall } from "@/types/chat";
 
 import { useSharedSync } from "./use-shared-sync";
@@ -287,6 +289,8 @@ export function useChat(me: ChatIdentity | null = null) {
         settings.systemPrompt.trim(),
         // Today's date, the local time, time zone and where the user is (lib/context.ts).
         localityBlock(browserLocality(settings.location)),
+        // Tables, charts, diagrams, quizzes (lib/visuals.ts); skipped for small-context models.
+        settings.visuals && context >= VISUALS_MIN_CONTEXT ? VISUALS_PROMPT : "",
         shared
           ? `This is a group chat with ${shared.members} people. Each user message starts with the name of the person who sent it; answer the latest one and address people by name when it helps.`
           : "",
@@ -323,6 +327,24 @@ export function useChat(me: ChatIdentity | null = null) {
         ...(fullSystem ? [{ role: "system" as const, content: fullSystem }] : []),
         ...(shared ? withSpeakers(recent, meName) : recent).map(outgoing),
       ];
+      // "Quiz me", "draw a diagram": a format hint on the latest message (lib/visuals.ts),
+      // since small models follow one there far better than in the system prompt.
+      const visual = settings.visuals && !settings.research ? visualRequest(question) : null;
+      const lastOut = payload.at(-1);
+      if (visual && lastOut?.role === "user" && !history.at(-1)?.codeRun) {
+        const hint = visualHint(question);
+        lastOut.content =
+          typeof lastOut.content === "string"
+            ? lastOut.content + hint
+            : (lastOut.content ?? []).map((p, i, all) => (p.type === "text" && i === all.length - 1 ? { ...p, text: p.text + hint } : p));
+      }
+      // A quiz or flashcards need room: about 80 tokens a question.
+      const visualTokens = visual === "quiz" || visual === "flashcards" ? 1500 : visual ? 800 : 0;
+      const sendSettings = {
+        ...settings,
+        maxTokens: Math.max(settings.maxTokens, visualTokens),
+        ...(opts.noSearch || (visualSkipsSearch(visual) && !settings.webSearch) ? { webSearch: false, autoSearch: false, research: false } : {}),
+      };
 
       const controller = new AbortController();
       abortRef.current = controller;
@@ -351,7 +373,7 @@ export function useChat(me: ChatIdentity | null = null) {
       try {
         await streamChat(
           payload,
-          opts.noSearch ? { ...settings, webSearch: false, autoSearch: false, research: false } : settings,
+          sendSettings,
           {
             onReasoning: (delta) => {
               if (!first) first = performance.now();
@@ -372,6 +394,19 @@ export function useChat(me: ChatIdentity | null = null) {
           },
           controller.signal,
         );
+        // A quiz whose questions came without answers: ask for an answer key (lib/quiz.ts)
+        // while the reply still shows "Writing quiz…".
+        if (visual === "quiz" && !controller.signal.aborted) {
+          const missing = unansweredQuestions(reply);
+          if (missing.length) {
+            const out = await summarize(settings.model, answerKeyPrompt(missing));
+            const key = out ? answerKeyComment(out, missing) : "";
+            if (key) {
+              reply += key;
+              patch((m) => ({ ...m, content: m.content + key }));
+            }
+          }
+        }
         setServerError(null);
       } catch (e) {
         if (controller.signal.aborted) {

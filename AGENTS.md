@@ -143,7 +143,8 @@ neuralgtr/            Python package (the importable code)
   grounded.py         synthetic search-grounded conversations (answers cite [n])
   grounded_hard.py    harder grounded conversations, 12 scenarios (similar names, missing facts, conflicts, tables, ...)
   benchmarks.py       HellaSwag multiple-choice benchmark (`neuralgtr bench`)
-  evals.py            refusal / bias / identity, tool-use and citation evals (`neuralgtr eval-chat --suite`)
+  visuals.py          synthetic quiz / flashcard / table / chart / diagram conversations in the web chat's formats
+  evals.py            refusal / bias / identity, tool-use, citation and visual-answer evals (`neuralgtr eval-chat --suite`)
   cli.py              `neuralgtr <command>` entry point
 web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/web.md#interface);
@@ -156,7 +157,9 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md; hits.ts: freshness + hit ranking);
                       code-tool.ts + python-runner.ts (in-browser Python), memory.ts, wav.ts,
                       canvas.ts (side editor GTR edits), retrieval.ts (hybrid BM25 + embedding document search),
-                      branches.ts (message versions), loop-guard.ts (ends looping replies), preview.ts (HTML/SVG/Mermaid), voice.ts + tts.ts
+                      branches.ts (message versions), loop-guard.ts (ends looping replies), preview.ts (HTML/SVG/Mermaid), chart.ts + quiz.ts + visuals.ts
+                      (visual answers: charts, tables, quizzes, flashcards; components in components/chat/visuals/,
+                      docs/web.md#visual-answers), voice.ts + tts.ts
                       (voice mode); lib/server/models.ts routes each model id to its servers with fallback
                       (NEURALGTR_API_URLS, rules in lib/model-servers.ts); lib/content-policy.ts (hosted-channel setting);
                       lib/server/accounts/ (node:sqlite accounts, sessions, TOTP, usage, admin; NEURALGTR_ACCOUNTS,
@@ -198,7 +201,7 @@ uv run neuralgtr serve   --checkpoint checkpoints/smoke-chat/model.pt
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --out data/sft-jsonl
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --max-examples 25000 --out data/sft-jsonl-v4   # 25K SmolTalk + 25K Hermes-3 + tool/offered/grounded examples
 scripts/rent/finetune-push.sh root@HOST PORT    # then finetune.sh on the machine, finetune-pull.sh back (docs/fine-tuning.md)
-uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json      # refusal/bias/identity + tools + citations (--suite to pick one)
+uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json      # refusal/bias/identity + tools + citations + visuals (--suite to pick one)
 uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 1000
 uv run neuralgtr export  --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out exports/gtr-1-nano-chat
 docker compose -f searxng/docker-compose.yml up -d   # SearXNG on 127.0.0.1:8888 for web search

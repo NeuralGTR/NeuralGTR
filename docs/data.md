@@ -146,6 +146,27 @@ Two more synthetic sets are mixed in, built without any extra model or network:
 
 Counts (tool / offered / grounded / grounded hard): smoke 20/15/20/12, nano 200/150/200/120,
 mini 2,000/1,500/2,000/1,200, lite 4,000/3,000/4,000/2,400.
+
+### Visual-answer conversations
+
+`sft.visual_examples` (`neuralgtr/visuals.py`) teaches the formats the web chat draws
+([web.md](web.md#visual-answers)). The served 9B answered "quiz me on the multiplication table"
+with a plain list, so each example is a request and a reply in exactly those formats:
+
+| Share | Kind | Reply format |
+| --- | --- | --- |
+| 40% | quiz ("quiz me on world capitals", "test me on the 7 times table") | an intro, `### Quiz: Title`, then `**1. Question?**`, `A)`-`D)` options, `Answer: B`, `Explanation: ...` |
+| 15% | flashcards | `### Flashcards: Title`, then `Front:` / `Back:` pairs |
+| 15% | table | a markdown table (numeric columns right-aligned) and a sentence on what it shows |
+| 15% | chart | a ```` ```chart ```` JSON block and a sentence naming the highest and lowest values |
+| 15% | diagram | a ```` ```mermaid ```` flowchart (with a yes/no check and loop), cycle or timeline |
+
+Every answer is right by construction: arithmetic, percentages, conversions, Roman numerals and
+compound growth are computed; capitals, element symbols, planet data and basic Spanish and French
+words come from small lookup tables of stable facts; the correct letter is shuffled. Most charts,
+tables, flowcharts and timelines draw numbers and steps the user gives, so the model learns to
+use what it was given rather than invent figures. No outside data, model or network is used.
+Counts: smoke 12, nano 150, mini (and -kaggle, -long) 1,500, lite 3,000.
 `export-sft` rows have `messages` plus two string columns: `tools` and
 `tool_messages` (JSON, empty for normal rows), so the fine-tune can render tool rows
 with the base model's own template (`apply_chat_template(..., tools=...)`).

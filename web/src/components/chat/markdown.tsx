@@ -2,7 +2,7 @@
 
 import "katex/dist/katex.min.css";
 
-import { memo, type ComponentProps } from "react";
+import { createContext, memo, useContext, useMemo, type ComponentProps } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import rehypeKatex from "rehype-katex";
@@ -12,6 +12,16 @@ import remarkMath from "remark-math";
 import { CopyButton } from "@/components/ui/copy-button";
 import { canvasTitle, openCanvas } from "@/lib/canvas";
 import { openPreview, previewLang } from "@/lib/preview";
+import { splitTextFlashcards, splitTextQuiz } from "@/lib/quiz";
+
+import { Blockquote } from "./visuals/callout";
+import { ChartBlock } from "./visuals/chart-block";
+import { DataTable } from "./visuals/data-table";
+import { DiagramBlock } from "./visuals/diagram-block";
+import { FlashcardsBlock, FlashcardsRunner, QuizBlock, QuizRunner, Writing } from "./visuals/quiz-block";
+
+/** Whether the reply is still streaming: visuals wait for complete code before drawing. */
+const Streaming = createContext(false);
 
 /** Minimal shape of a hast node (what react-markdown passes as `node`). */
 interface HastNode {
@@ -35,6 +45,13 @@ function CodeBlock({ children, node, ...props }: ComponentProps<"pre"> & { node?
     ?.slice("language-".length);
   const text = code ? hastText(code).replace(/\n$/, "") : "";
   const preview = previewLang(lang, text);
+  const streaming = useContext(Streaming);
+  // Visual answers (docs/web.md#visual-answers): these fences draw instead of showing code.
+  const kind = (lang ?? "").toLowerCase();
+  if (kind === "chart") return <ChartBlock source={text} streaming={streaming} />;
+  if (kind === "quiz") return <QuizBlock source={text} streaming={streaming} />;
+  if (kind === "flashcards") return <FlashcardsBlock source={text} streaming={streaming} />;
+  if (preview === "mermaid" || preview === "svg") return <DiagramBlock lang={preview} code={text} streaming={streaming} />;
   return (
     <div className="my-4 overflow-hidden rounded-2xl border border-border bg-code">
       <div className="flex items-center justify-between border-b border-border px-3 py-1.5 text-xs text-muted">
@@ -67,8 +84,14 @@ function CodeBlock({ children, node, ...props }: ComponentProps<"pre"> & { node?
   );
 }
 
+function Table(props: ComponentProps<"table"> & { node?: HastNode }) {
+  return <DataTable {...props} streaming={useContext(Streaming)} />;
+}
+
 const components: Components = {
   pre: CodeBlock as Components["pre"],
+  table: Table as Components["table"],
+  blockquote: Blockquote as Components["blockquote"],
   a: ({ node, ...props }) => {
     void node;
     return <a {...props} target="_blank" rel="noopener noreferrer" />;
@@ -103,13 +126,41 @@ const rehypePlugins: Options["rehypePlugins"] = [
   [rehypeHighlight, { detect: false }],
 ];
 
-/** An assistant reply as GitHub-flavored markdown with code highlighting and math. Raw HTML is not rendered. */
-export const Markdown = memo(function Markdown({ text }: { text: string }) {
-  return (
-    <div className="prose-chat">
+/**
+ * An assistant reply as GitHub-flavored markdown with code highlighting and math, plus
+ * visual answers: interactive tables, charts, diagrams, quizzes, flashcards and callouts.
+ * Raw HTML is not rendered.
+ */
+export const Markdown = memo(function Markdown({ text, streaming = false }: { text: string; streaming?: boolean }) {
+  // A quiz or flashcards written as lettered text (lib/quiz.ts) is drawn interactive, with the
+  // reply's text before and after it as usual. Fenced blocks are handled in CodeBlock.
+  const split = useMemo(() => {
+    if (text.includes("```quiz") || text.includes("```flashcards")) return null;
+    const q = splitTextQuiz(text, streaming);
+    if (q) return { before: q.before, after: q.after, label: "quiz", node: q.quiz && <QuizRunner key={text.length} quiz={q.quiz} /> };
+    const f = splitTextFlashcards(text, streaming);
+    if (f) return { before: f.before, after: f.after, label: "flashcards", node: f.cards && <FlashcardsRunner key={text.length} set={f.cards} /> };
+    return null;
+  }, [text, streaming]);
+  const md = (t: string) =>
+    t && (
       <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={components}>
-        {normalizeMath(text)}
+        {normalizeMath(t)}
       </ReactMarkdown>
-    </div>
+    );
+  return (
+    <Streaming.Provider value={streaming}>
+      <div className="prose-chat">
+        {split ? (
+          <>
+            {md(split.before)}
+            {split.node ?? <Writing label={split.label} />}
+            {md(split.after)}
+          </>
+        ) : (
+          md(text)
+        )}
+      </div>
+    </Streaming.Provider>
   );
 });

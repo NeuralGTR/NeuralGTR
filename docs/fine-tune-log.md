@@ -299,6 +299,22 @@ Baseline (v6 on the expanded hard eval, 10 hard cases, `reports/citations-hard-v
 `citation_correct_rate` 0.83, `citation_answer_rate` 0.67, `citation_invalid_rate` 0,
 `citation_hard_correct_rate` 0.50, `citation_invented_rate` 0.50. v7 has to beat the last two.
 
+## Visual-answer baseline for v6 (2026-11-24)
+
+`eval-chat --suite visuals` on gtr-1-9b-ft-chat v6 (no format hint, as a model on its own):
+
+| Metric | v6 |
+| --- | --- |
+| visual_format_rate | 0.20 |
+| quiz_answer_rate | 0.00 |
+| visual_correct_rate | 0.00 (nothing checkable: no quiz stated an answer) |
+| visual_overuse_rate | 0.00 |
+
+What it wrote instead: quizzes as numbered open questions or lettered options with no answers;
+flashcards as a numbered `**Red**: Rojo` list; the budget "chart" as a markdown table; y = x² as
+matplotlib code; the flowcharts as a numbered list and ASCII art. Only the planets table and one
+options-without-answers quiz passed. The next run adds `visual_examples` (data.md) for this.
+
 ## Planned for v8: lists that end, and identity beyond the name (2026-11-24)
 
 Not started; the owner asked to set it up for the next run, not to do it yet.

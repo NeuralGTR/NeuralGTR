@@ -602,6 +602,46 @@ answers). Labs mix identity data in at a small share for the same reason.
   folded into a running summary, so early facts and instructions survive. When servers with
   different contexts serve one model, the smallest is used so a fallback never overflows.
 
+## Visual answers: charts, tables, diagrams, quizzes (2026-11-24)
+
+- **Why:** answers that compare, trend or teach read better as a table, chart, diagram or quiz.
+  Hosted assistants draw these in the chat; GTR only showed code.
+- **Fenced blocks with JSON, drawn by the app:** the model writes ` ```chart `, ` ```quiz `,
+  ` ```flashcards ` (JSON) or ` ```mermaid ` and the chat renders it. JSON is the format a 9B
+  model writes most reliably, the parsers forgive the usual variations, and a reply stays
+  readable as plain text everywhere else (exports, shared links, API). No tool call needed, so
+  it works with every model and with streaming.
+- **Own SVG charts, no chart library:** six chart types in about 500 lines keep the bundle small,
+  follow the app's tokens and dark mode, and avoid a dependency. One value axis per chart (the
+  table's Chart button plots one column at a time, since columns usually differ in units).
+- **Diagrams in a sandboxed frame:** Mermaid and model-written SVG run in an iframe without
+  same-origin (the same sandbox as the preview panel), so they can't read chats or storage.
+- **No bias concerns:** the system-prompt guide describes formats and when they help; it adds no
+  opinions or content rules. It is skipped for models under 4K context so it never crowds out
+  the chat.
+
+## Visual answers: per-message hints, text quizzes and an answer key (2026-11-24)
+
+- **Why:** the owner asked gtr-1-9b-ft-chat to "quiz me on the multiplication table" and got a
+  web search and a plain numbered list. The system-prompt guide was ignored.
+- **Tried and dropped:** JSON-schema constrained output (`response_format`) gave valid JSON with
+  garbage content (stray options, repeated answers) from the 9B, with DRY and thinking off too.
+- **What we do instead, the way hosted assistants steer formats:** detect the request, add a short
+  format hint to that one message (hidden from the chat and from search queries), skip automatic
+  search for quizzes and flashcards, and parse the lettered text the model writes well into the
+  interactive quiz. The app fixes what it can check (arithmetic, duplicate options) and asks the
+  model for a separate answer key only for questions still unanswered, stored as an HTML comment
+  so the reply stays readable as text.
+- **Limits:** non-math answers are only as accurate as the model. The lasting fix is synthetic
+  quiz, flashcard, chart and diagram conversations in SFT data (like `tooluse.py`), so the next
+  fine-tune writes these formats without hints.
+- **Then the data (same day):** `neuralgtr/visuals.py` writes quiz, flashcard, table, chart and
+  diagram conversations in exactly those formats. Answers are computed or looked up from small
+  tables of stable facts, never model-written, so the data can't teach wrong answers; charts and
+  diagrams mostly draw what the user gives, so the model learns not to invent figures. The
+  `visuals` eval asks without the hint, so it measures what the model does on its own, and
+  includes plain questions to catch a model that turns everything into a quiz.
+
 ## Grounded replies: cleaner excerpts and no DRY penalty (2026-11-24)
 
 - **Why:** the owner saw GTR mix up the B28 and B35 bullet trains while searching. The sources

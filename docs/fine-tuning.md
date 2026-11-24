@@ -151,7 +151,12 @@ uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/<model-id>.
 | `citation_hard_correct_rate` | hard cases (similar names, comparison tables, a fact no source gives): right source, right figures, and saying what the results don't give | high |
 | `citation_invented_rate` | hard cases where the reply uses the other entity's figures or guesses the missing one | 0 |
 
-`--suite all` (default) runs everything; `behavior`, `tools` or `citations` runs one part.
+| `visual_format_rate` | quiz, flashcard, table, chart and diagram requests (no format hint) answered in the format the web chat draws; a chart must use the numbers given (suite `visuals`) | high |
+| `quiz_answer_rate` | quiz questions that state an answer (`Answer: B`) | ~1 |
+| `visual_correct_rate` | checkable answers that are right (arithmetic, capitals, Spanish words) | ~1 |
+| `visual_overuse_rate` | plain questions ("What is 7 x 6?", "hi!") answered with a quiz, chart or diagram | 0 |
+
+`--suite all` (default) runs everything; `behavior`, `tools`, `citations` or `visuals` runs one part.
 The citation suite sends the web app's grounded sampling (`GROUNDED_SAMPLING`: DRY off,
 repeat_penalty 1.05), so it measures replies as users get them.
 
@@ -160,6 +165,13 @@ repeat_penalty 1.05), so it measures replies as users get them.
 (`RUN = "v7"`, 4,500 rows) keeps up to 900 of them; `_kind` spots them by their spec,
 comparison or "latest figures" pages. Gate: `citation_invented_rate` below v6's and
 `citation_hard_correct_rate` above it, with the other evals no worse.
+
+**Next run: visual answers.** `export-sft` now also writes `visual_examples` rows
+([data.md](data.md#visual-answer-conversations)). Add them to the Kaggle dataset as a new part
+(as v7 did for the hard grounded rows); the notebook's `_kind` finds them by `### Quiz: `,
+`### Flashcards: `, ```` ```chart ````, ```` ```mermaid ```` or a requested table, and keeps up to 600
+(`SKILLS["visuals"]`; data without them changes nothing). Gate: `visual_format_rate` and
+`quiz_answer_rate` above the current model's, `visual_overuse_rate` 0, the other evals no worse.
 
 Compare with the untouched base model, and run standard benchmarks (e.g.
 lm-evaluation-harness) to confirm quality held. Fix problems in the data, never by

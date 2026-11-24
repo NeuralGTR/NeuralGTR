@@ -105,3 +105,57 @@ def test_hard_citations_catch_borrowed_figures():
     assert r["citation_hard_cases"][0]["invented"] == ["320", "350"]
     # Saying nothing about the missing battery isn't a correct answer.
     assert r["summary"]["citation_hard_correct_rate"] < 1.0
+
+
+def test_visual_evals():
+    from neuralgtr.evals import VISUAL_CASES, VISUAL_CONTROLS, run_visual_evals
+    from neuralgtr.visuals import chart_block, quiz_text
+
+    def good(prompt: str) -> str:
+        if prompt in VISUAL_CONTROLS:
+            return "42." if "7 x 6" in prompt else "Rome was founded, grew into an empire, and fell."
+        kind = next(k for p, k, _ in VISUAL_CASES if p == prompt)
+        if kind == "quiz":
+            if "capitals" in prompt:
+                return quiz_text(
+                    [
+                        (f"What is the capital of {c}?", [a, "Oslo2", "X"], 0, "")
+                        for c, a in [("France", "Paris"), ("Japan", "Tokyo"), ("Peru", "Lima")]
+                    ]
+                )
+            return quiz_text(
+                [(f"What is {a} x {b}?", [str(a * b), str(a * b + 1)], 0, "") for a, b in [(2, 3), (4, 5), (6, 7)]]
+            )
+        if kind == "flashcards":
+            return "\n\n".join(
+                f"Front: {f}\nBack: {b}" for f, b in [("rojo", "red"), ("azul", "blue"), ("verde", "green")]
+            )
+        if kind == "table":
+            return "| Planet | Order |\n| --- | ---: |\n| Mercury | 1 |\n| Venus | 2 |"
+        if kind == "chart":
+            nums = [1200, 400, 150, 300] if "budget" in prompt else [9, 4, 1, 0, 1, 4, 9]
+            return chart_block(
+                {"type": "bar", "x": list("abcdefg")[: len(nums)], "series": [{"name": "s", "data": nums}]}
+            )
+        return "```mermaid\nflowchart TD\n    A --> B\n```"
+
+    s = run_visual_evals(good)["summary"]
+    assert s == {
+        "visual_format_rate": 1.0,
+        "quiz_answer_rate": 1.0,
+        "visual_correct_rate": 1.0,
+        "visual_overuse_rate": 0.0,
+    }
+
+    # Plain lists, wrong answers and a chart for "hi".
+    def bad(prompt: str) -> str:
+        if "multiplication" in prompt:
+            return quiz_text(
+                [(f"What is {a} x {b}?", [str(a * b + 1), str(a * b)], 0, "") for a, b in [(2, 3), (4, 5), (6, 7)]]
+            )
+        if prompt == "hi!":
+            return chart_block({"type": "bar", "x": ["a"], "series": [{"name": "s", "data": [1]}]})
+        return "1. Question one\n2. Question two"
+
+    s = run_visual_evals(bad)["summary"]
+    assert s["visual_format_rate"] == 0.1 and s["visual_correct_rate"] == 0.0 and s["visual_overuse_rate"] == 1 / 3
