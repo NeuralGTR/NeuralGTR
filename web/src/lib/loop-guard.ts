@@ -1,6 +1,9 @@
 /**
- * Stops a reply that has fallen into a loop: the same line again and again, the same list label
- * ("- Text classification: ...") over and over in one list, or a phrase repeating back to back.
+ * Stops a reply that has fallen into a loop: the same line again and again (numbers aside, so
+ * "on the 29th floor" and "on the 38th floor" count as the same, unless the number is in the
+ * item's label, as in "Week 2: ..."), the same list label
+ * ("- Text classification: ...", "1. **Seafood Bar** - ...") over and over in one list, or a
+ * phrase repeating back to back.
  * Small models do this now and then, and the server's DRY penalty misses list loops because it
  * resets at ":" and newlines. Code blocks are left alone (repeated lines are normal there).
  */
@@ -21,9 +24,18 @@ const norm = (s: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** "Text classification: Classify text..." -> "text classification" (null for items without a short label). */
+/** A line for comparing with others: numbers don't count (a looping list often changes only a floor, a year or an item number). */
+const lineKey = (s: string) => norm(s).replace(/\d+(?:[.,]\d+)*/g, "#");
+
+/**
+ * An item's label, or null for items without a short one: "Text classification: Classify..." ->
+ * "text classification"; "**Seafood Bar & Grill** - On the 10th floor" -> "seafood bar & grill";
+ * "Seafood Bar — On the 10th floor" -> "seafood bar".
+ */
 function labelOf(item: string): string | null {
-  const m = /^([^:]{2,40}):\s/.exec(norm(item) + " ");
+  const bold = /^\*\*([^*]{2,60})\*\*/.exec(item.trim());
+  if (bold) return norm(bold[1]).replace(/[:.\-–—]+$/, "").trim() || null;
+  const m = /^([^:]{2,40}):\s/.exec(norm(item) + " ") ?? /^(.{2,40}?) [-–—] /.exec(norm(item));
   return m ? m[1].trim() : null;
 }
 
@@ -54,13 +66,16 @@ export function isLooping(text: string): boolean {
       continue;
     }
     if (inCode || !line.trim()) continue;
-    const key = norm(line);
+    const item = ITEM.exec(line);
+    const body = item ? item[2] : line;
+    const label = labelOf(body);
+    // Numbers don't count, except in a label: "Week 2: run 4 km" is not "Week 1: run 3 km" again.
+    const key = /\d/.test(label ?? "") ? norm(body) : lineKey(body);
     if (key.length >= 30 && (key.match(/[a-z]/g) ?? []).length >= 15) {
       const n = (seen.get(key) ?? 0) + 1;
       if (n >= SAME_LINE) return true;
       seen.set(key, n);
     }
-    const item = ITEM.exec(line);
     if (!item) {
       labels = new Map(); // a heading or paragraph starts a new list
       continue;
@@ -68,7 +83,6 @@ export function isLooping(text: string): boolean {
     const indent = item[1].replace(/\t/g, "  ").length;
     // A shallower item closes the deeper lists under it.
     for (const k of [...labels.keys()]) if (Number(k.split("|")[0]) > indent) labels.delete(k);
-    const label = labelOf(item[2]);
     if (!label) continue;
     const k = `${indent}|${label}`;
     const n = (labels.get(k) ?? 0) + 1;

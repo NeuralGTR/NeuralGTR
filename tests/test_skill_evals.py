@@ -275,6 +275,21 @@ def test_loops_and_lists():
     assert se.loops("- Text classification: sort text\n" * 3)
     assert se.loops("".join(f"- Text classification: kind {i}\n" for i in range(4)))
     assert not se.loops("```\nx = 1\nx = 1\nx = 1\n```")
+    # v6 on Palm Jumeirah: one name, one description, only the floor changes.
+    desc = "offers a mix of traditional and modern dishes, including seafood and grilled meats."
+    palm = "".join(
+        f"{i}. **Seafood Bar & Grill** - On the {f} floor, it {desc}\n\n" for i, f in enumerate([29, 38, 39], 6)
+    )
+    assert se.loops(palm)
+    assert se.loops("".join(f"- **Seafood Bar** - {d}\n" for d in ["fish", "prawns", "soups", "salads"]))
+    plan = "".join(
+        f"- Week {i}: run {i + 2} km on Monday, Wednesday and Friday, resting between.\n" for i in range(1, 9)
+    )
+    assert not se.loops(plan)
+    places = "".join(
+        f"{i}. **{n}** - On the {i + 2}th floor, it serves its own menu.\n" for i, n in enumerate("ABCDEF", 1)
+    )
+    assert not se.loops(places)
 
 
 def test_list_and_thinking_evals_with_fakes():

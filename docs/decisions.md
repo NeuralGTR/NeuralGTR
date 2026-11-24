@@ -700,6 +700,13 @@ in one list, or a phrase four times back to back, with code blocks exempt. It co
 normal replies and works with every model. The lasting fix is training data with long, varied
 lists, so the model learns to stop.
 
+Update (2026-11-24): v6 listed Palm Jumeirah restaurants with one name five times, the same
+description each time and only the floor number changed, and the guard missed it (lines differed
+by the number; labels were `**Name** -`, not `Name:`). Lines are now compared with numbers
+ignored, except when the number is in the item's label ("Week 2: run 4 km" is a real plan, not a
+repeat), and bold or dash labels count as labels. `skill_evals.loops` follows the same rules, and
+v8's list rows require distinct item names (model-versions.md E1).
+
 ## Admin console on its own host; services, not a full microservice split (2026-11-24)
 
 The admin panel lived at `/admin` inside the product: same host, same cookie, same process. A bug

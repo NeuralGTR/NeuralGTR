@@ -21,6 +21,40 @@ describe("loop guard", () => {
     expect(isLooping("The answer to that is not known to anyone yet.\nThe answer to that is not known to anyone yet.\nThe answer to that is not known to anyone yet.\n")).toBe(true);
     expect(isLooping("Well, " + "and then it went on, ".repeat(5))).toBe(true);
   });
+  it("catches near-identical items that only change a number, and bold labels with a dash", () => {
+    // gtr-1-9b-ft-chat v6 on Palm Jumeirah restaurants (2026-11-24): the same name and text, only the floor changes.
+    const desc = "offers a mix of traditional and modern dishes. The restaurant serves a wide range of dishes, including seafood, grilled meats, and vegetarian options.";
+    const item = (i: number, name: string, floor: string, d = desc) =>
+      `${i}. **${name}** - This restaurant is located on the ${floor} floor of the Palm Jumeirah Hotel and ${d}`;
+    const reply = [
+      "Here are some of the best dining options in Palm Jumeirah, Dubai:",
+      item(1, "The Palm Jumeirah View Restaurant", "37th", "offers stunning views of the Arabian Gulf."),
+      item(2, "Jumeirah Al Qudra Village", "38th", "offers a mix of traditional Arabic and international cuisines."),
+      item(3, "The Palm Jumeirah Seafood Bar", "28th", "offers a wide range of seafood dishes."),
+      item(4, "The Palm Jumeirah Seafood Bar & Grill", "10th", "offers grilled fish and steamed prawns."),
+      item(5, "The Palm Dunes Restaurant", "29th"),
+      item(6, "The Palm Jumeirah Seafood Bar & Grill", "29th"),
+      item(7, "The Palm Jumeirah Seafood Bar & Grill", "38th"),
+      item(8, "The Palm Jumeirah Seafood Bar & Grill", "39th"),
+    ];
+    const upTo = (n: number) => reply.slice(0, n + 1).join("\n\n") + "\n";
+    expect(isLooping(upTo(7))).toBe(false);
+    expect(isLooping(upTo(8))).toBe(true);
+    // A dash label without bold, four times in one list.
+    const dashed = ["Seafood Bar — fish", "Grill House — steaks", "Seafood Bar — prawns", "Seafood Bar — soups", "Seafood Bar — salads"];
+    expect(isLooping(list(dashed.slice(0, 4)))).toBe(false);
+    expect(isLooping(list(dashed))).toBe(true);
+  });
+  it("leaves lists of different things alone, even when each item has a number", () => {
+    const places = ["Ossiano", "Social by Heinz Beck", "Hakkasan", "Nobu", "Torno Subito", "Seafire"].map(
+      (name, i) => `${i + 1}. **${name}** - This restaurant is located on the ${i + 2}th floor and serves its own menu of dishes.`,
+    );
+    expect(isLooping(places.join("\n\n") + "\n")).toBe(false);
+    const steps = Array.from({ length: 6 }, (_, i) => `- **Step ${i + 1}** - do part ${i + 1} of the job`);
+    expect(isLooping(steps.join("\n") + "\n")).toBe(false);
+    const plan = Array.from({ length: 8 }, (_, i) => `Week ${i + 1}: run ${i + 3} km on Monday, Wednesday and Friday, resting in between.`);
+    expect(isLooping(list(plan))).toBe(false);
+  });
   it("leaves normal structured answers alone", () => {
     const phones = ["iPhone 16", "Pixel 9", "Galaxy S25", "OnePlus 13", "Xperia 1"]
       .map((p) => `- ${p}\n  - Price: $799\n  - Battery: 4,000 mAh\n  - Camera: 48 MP`)

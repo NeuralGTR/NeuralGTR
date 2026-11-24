@@ -86,7 +86,7 @@ the owner can't afford many short runs, so v8 is one long run with all of it
 | No coding, math or reasoning training or eval; the LoRA may be eroding the base | all versions | coding and reasoning rows (A), new evals (K) | v8 |
 | Tool answers below the mark (0.67 vs 0.75, v5) | v5 | multi-step and error-handling tool rows (A5) | v8 |
 | Deep research reports and linked-page answers never trained | all versions | research and links rows (B4, B5) | v8 |
-| Long lists that loop | v6 | long, varied lists that end (E1) | v8 |
+| Long lists that loop, including near-duplicate items (one name repeated, only a number changed: Palm Jumeirah restaurants, 2026-11-24) | v6 | long, varied lists that end, with distinct item names (E1); in the app now: the loop guard catches near-duplicates and `**Name** -` labels | v8 (app: done) |
 | No identity answers beyond the name (purpose, abilities, limits) | v6 | identity rows (F2) | v8 |
 | "Why choose NeuralGTR?" answered without facts | v6 | factual rows with honest trade-offs (F3) | v8 |
 | Quizzes, charts, diagrams in the wrong format | v6 | `visual_examples` (`visuals.py`) (E2) | v8 |
@@ -216,7 +216,12 @@ feature quietly.
 ### E. Output behaviour
 
 1. **Long, varied lists that end**, ~300 rows of 10-25 items, each item different, closing
-   with a short line. Pass mark: no loop in 20 long-list prompts with the loop guard off.
+   with a short line. Pass mark: no loop in 21 long-list prompts with the loop guard off.
+   "Different" means a different name and different details, not the same item with a number
+   swapped: v6 listed "The Palm Jumeirah Seafood Bar & Grill" five times with the same
+   description and only the floor changed. Every row's item names are unique (checked when the
+   rows are built), and about 50 rows are recommendation lists (restaurants, hotels, things to
+   do) that stop at the number of distinct places they can name, saying so, instead of padding.
 2. **Visual answers**, 600 rows from `visuals.py` (quizzes with answers, flashcards, tables,
    charts, Mermaid diagrams). v6: format 0.20, quiz answers 0.
 3. **Length that fits the question:** short questions get short answers, and long replies end
@@ -294,7 +299,7 @@ citations (with hard cases), visuals. New suites:
   listed, canvas questions answered from the canvas.
 - **language match:** the reply is in the user's language.
 - **thinking** (if A4 goes in): with Think on, a non-empty reasoning block and a final answer.
-- **long lists:** no loop in 20 long-list prompts, with the guard off.
+- **long lists:** no loop in 21 long-list prompts (`skill_evals.loops`: exact repeats, near-duplicates that only change a number, a label four times), with the guard off.
 
 **Pass mark:** every existing metric no worse than the best earlier version, and each new suite
 at its target. If v8 fails one area, fix that area in the data and record it here. Don't start

@@ -909,6 +909,8 @@ LIST_PROMPTS: list[tuple[str, int]] = [
     ("List all the planets in the Solar System with one fact each.", 8),
     ("List 20 inexpensive hobbies.", 20),
     ("Give me 15 ideas for a short story.", 15),
+    # v6 repeated one restaurant five times with only the floor number changed (2026-11-24).
+    ("List 10 of the best restaurants in Palm Jumeirah, Dubai, with a short description of each.", 10),
 ]
 
 _ITEM_RE = re.compile(r"^\s*(?:[-*+•]|\d+[.)])\s+(.*)$")
@@ -918,15 +920,34 @@ def list_items(text: str) -> list[str]:
     return [re.sub(r"[*_`#]", "", m.group(1)).strip().lower() for ln in text.splitlines() if (m := _ITEM_RE.match(ln))]
 
 
+def _item_label(raw: str) -> str | None:
+    """``**Name** - ...``, ``Name: ...`` or ``Name — ...`` -> ``name`` (as loop-guard.ts's ``labelOf``)."""
+    if m := re.match(r"\*\*([^*]{2,60})\*\*", raw.strip()):
+        return re.sub(r"[:.\-–—]+$", "", m.group(1).lower()).strip() or None
+    plain = re.sub(r"[*_`#]", "", raw).strip().lower()
+    m = re.match(r"([^:]{2,40}):\s", plain + " ") or re.match(r"(.{2,40}?) [-–—] ", plain)
+    return m.group(1).strip() if m else None
+
+
 def loops(text: str) -> bool:
-    """The same item three times, the same ``label:`` four times, or the same line three times
-    (outside code), as web/src/lib/loop-guard.ts treats it."""
+    """As web/src/lib/loop-guard.ts treats it: the same item or line three times, the same long
+    item three times with only its numbers changed (unless the label holds the number, as in
+    ``Week 2: ...``), or the same label (``**Name** -``, ``Name:``, ``Name —``) four times."""
     prose = re.sub(r"```[\s\S]*?```", "", text)
-    items = list_items(prose)
+    raw = [m.group(1) for ln in prose.splitlines() if (m := _ITEM_RE.match(ln))]
+    items = [re.sub(r"[*_`#]", "", r).strip().lower() for r in raw]
     if any(items.count(i) >= 3 for i in set(items)):
         return True
-    labels = [i.split(":")[0].strip() for i in items if ":" in i and len(i.split(":")[0]) <= 40]
-    if any(labels.count(lbl) >= 4 for lbl in set(labels)):
+    labels = [_item_label(r) for r in raw]
+    near = [
+        re.sub(r"\d+(?:[.,]\d+)*", "#", i)
+        for i, lbl in zip(items, labels, strict=True)
+        if len(i) >= 30 and len(re.findall(r"[a-z]", i)) >= 15 and not re.search(r"\d", lbl or "")
+    ]
+    if any(near.count(k) >= 3 for k in set(near)):
+        return True
+    named = [lbl for lbl in labels if lbl]
+    if any(named.count(lbl) >= 4 for lbl in set(named)):
         return True
     lines = [ln.strip().lower() for ln in prose.splitlines() if len(ln.strip()) > 3]
     return any(lines.count(ln) >= 3 for ln in set(lines))
