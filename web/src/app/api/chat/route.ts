@@ -4,6 +4,7 @@ import { gate, type Gate } from "@/lib/server/accounts/http";
 import { recordRequest, recordTokens } from "@/lib/server/accounts/store";
 import { CONTENT_POLICY, MODEL_API_URLS } from "@/lib/server/config";
 import { chatCompletions, modelContext } from "@/lib/server/models";
+import { stopLoops } from "@/lib/loop-guard";
 import { extractLinks } from "@/lib/search/links";
 import { groundedSampling } from "@/lib/search/prompt";
 import { deepResearch, planSearch, readLinks, webSearch, type SearchMode } from "@/lib/server/web-search";
@@ -66,9 +67,10 @@ async function reply(request: Request, user: Gate["user"], release: () => void):
   };
   const { web_search, read_links, ...body } = (await request.json()) as ChatBody;
   if (user) recordRequest(user.id, String(body.model ?? ""));
-  // The streaming slot is freed when the reply ends, fails or the browser goes away.
+  // The streaming slot is freed when the reply ends, fails or the browser goes away. A reply that
+  // falls into a loop is ended there (lib/loop-guard.ts).
   const meter = (stream: ReadableStream<Uint8Array>) =>
-    meterStream(stream, (u) => {
+    meterStream(stopLoops(stream), (u) => {
       release();
       if (user && u) recordTokens(user.id, String(body.model ?? ""), u.prompt_tokens, u.completion_tokens);
     });

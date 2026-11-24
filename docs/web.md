@@ -152,6 +152,10 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   sidebar rather than to write a title, since chat-tuned models asked for a title
   tend to answer the question; replies that are answers, code or full sentences
   are dropped and the chat keeps its name.
+- **Loop guard:** a reply that falls into a loop (the same long line three times, the same
+  list label four times in one list, or a phrase repeating back to back) is ended there and
+  finishes as a normal reply (`lib/loop-guard.ts`, in `/api/chat`). Code blocks are exempt.
+  The server's DRY penalty misses list loops because it resets at `:` and newlines.
 - No system prompt is added by default (see AGENTS.md: no restrictive prompts).
 
 ## Message queue

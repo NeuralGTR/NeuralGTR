@@ -156,7 +156,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md; hits.ts: freshness + hit ranking);
                       code-tool.ts + python-runner.ts (in-browser Python), memory.ts, wav.ts,
                       canvas.ts (side editor GTR edits), retrieval.ts (hybrid BM25 + embedding document search),
-                      branches.ts (message versions), preview.ts (HTML/SVG/Mermaid), voice.ts + tts.ts
+                      branches.ts (message versions), loop-guard.ts (ends looping replies), preview.ts (HTML/SVG/Mermaid), voice.ts + tts.ts
                       (voice mode); lib/server/models.ts routes each model id to its servers with fallback
                       (NEURALGTR_API_URLS, rules in lib/model-servers.ts); lib/content-policy.ts (hosted-channel setting);
                       lib/server/accounts/ (node:sqlite accounts, sessions, TOTP, usage, admin; NEURALGTR_ACCOUNTS,

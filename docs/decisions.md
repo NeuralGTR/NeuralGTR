@@ -648,3 +648,14 @@ rumors, lists with a rival mixed in, and unit conversions. The products are made
 facts can only come from the pages, and the test checks that every figure is on the page
 cited right after it. v7 trains on these rows with the rest of v6's data unchanged, so a
 change in the citation evals comes from them alone.
+
+## Loop guard on replies (2026-11-24)
+
+gtr-1-9b-ft-chat sometimes falls into a list loop ("- Text classification: ..." dozens of
+times). llama-server's DRY penalty is on, but its default sequence breakers (`\n`, `:`, `"`, `*`)
+reset the match at every list label, so it never sees the repeat. Dropping the breakers would
+also penalize the normal repetition in code and tables, so the web app ends a reply once it
+loops instead (`lib/loop-guard.ts`): the same long line three times, the same label four times
+in one list, or a phrase four times back to back, with code blocks exempt. It costs nothing on
+normal replies and works with every model. The lasting fix is training data with long, varied
+lists, so the model learns to stop.
