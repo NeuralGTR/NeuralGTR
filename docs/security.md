@@ -1,0 +1,102 @@
+# Security
+
+How NeuralGTR protects its users, its admin console and its servers, what was checked, and what
+is still open. Accounts have their own detailed section ([accounts.md](accounts.md#security-design));
+the service layout is in [services.md](services.md).
+
+## What we protect, and from whom
+
+| Asset | Threat | Main defenses |
+| --- | --- | --- |
+| Accounts and sessions | password guessing, stolen cookies, cross-site requests | scrypt, rate limits, httpOnly SameSite cookies, origin checks, two-step sign-in |
+| The admin console | anyone reaching it, a product bug or session used against it | own host and process, admin-only two-step sign-in, separate short sessions, IP allowlist, strict CSP |
+| Shared chats | reading them from the database or a backup | AES-256-GCM at rest (`NEURALGTR_DATA_KEY`), encrypted backups |
+| Private chats | the server reading them | they never leave the browser |
+| Model and GPU credits | someone else using the model servers | key on the Modal GPU, model servers on an internal network, per-account and per-IP limits |
+| The VM and its network | the app being used to reach internal services | SSRF guard on page fetching, network segmentation, containers without capabilities |
+
+## Headers
+
+Every response from the web app (`web/next.config.ts`):
+
+| Header | Value | Why |
+| --- | --- | --- |
+| `Content-Security-Policy` | `frame-ancestors 'none'; object-src 'none'; base-uri 'self'` | no clickjacking, no plugins, no `<base>` hijack |
+| `X-Frame-Options` | `DENY` | clickjacking, older browsers |
+| `X-Content-Type-Options` | `nosniff` | no MIME sniffing of uploads or API replies |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` (`no-referrer` on shared links) | addresses don't leak to other sites |
+| `Cross-Origin-Opener-Policy` | `same-origin` | other windows can't script ours |
+| `Permissions-Policy` | camera, payment, USB etc. off; microphone and location for our own pages only | features only where used |
+
+The product's content policy stays this short on purpose: the code preview and diagrams run in
+sandboxed `srcdoc` frames, which inherit the page's policy, and a preview may load its own scripts
+(Mermaid from jsDelivr, or whatever HTML the model wrote). Those frames have no `allow-same-origin`,
+so their code can't touch the app, its cookies or its storage.
+
+The admin host adds a strict policy (`adminHeaders` in `web/src/lib/surface.ts`): scripts, styles,
+images and requests only from itself, no frames, plus `Cache-Control: no-store` and `noindex`.
+
+Caddy adds `Strict-Transport-Security` (one year) on both hosts, removes the `Server` header,
+and caps request bodies (100 MB on the product, 1 MB on the console). Next's `X-Powered-By` is off.
+
+## Network
+
+The hosted stack ([hosting.md](hosting.md)) has three Docker networks:
+
+- `edge` (caddy, web, searxng): internet access, for certificates, search, page fetching and the GPU.
+- `admin` (caddy, admin), internal: the console can answer Caddy and read its database, nothing else.
+- `models` (web, model, embed), internal: the CPU model servers can't reach the internet, and
+  nothing but `web` can reach them.
+
+Only Caddy publishes ports (80, 443). App containers run with every Linux capability dropped and
+`no-new-privileges`; the web image runs as the `node` user. `.env` is `chmod 600`.
+
+`ADMIN_ALLOW_IPS` relies on Caddy seeing the visitor's address. Docker keeps it for IPv4; if you
+reach the VM over IPv6 through Docker's userland proxy, Caddy sees the Docker gateway instead, so
+allow-list IPv4 addresses (or put the console behind a VPN such as Tailscale).
+
+## Server-side requests (SSRF)
+
+Web search fetches pages the search engine returned, so a hostile page or result could point at
+internal services (`http://model:8080`, the cloud metadata address `169.254.169.254`). The page
+fetcher (`web/src/lib/server/web-search.ts`, `lib/search/url-guard.ts`):
+
+- allows only `http(s)` without credentials in the URL, and no local or single-label names;
+- resolves the name and refuses it unless **every** address is public: private, loopback,
+  link-local, carrier-grade NAT, multicast, and IPv4 hidden inside IPv6 (mapped `::ffff:7f00:1`,
+  NAT64 `64:ff9b::`, 6to4 `2002::`, compatible `::a.b.c.d`) are all refused;
+- follows redirects by hand and checks every hop again; reads at most 1.5 MB.
+
+One gap remains: the name is resolved twice (check, then fetch), so a DNS server that answers
+differently within a second (DNS rebinding) could slip through. The internal networks above limit
+what such a request could reach (`web` can still reach `model`, `embed` and `searxng`).
+
+## Checks done (2026-11-24)
+
+- **Dependency audit:** `npm audit` 0 vulnerabilities (KaTeX forced to the app's version with an
+  npm `overrides` entry, since the math plugins pinned an older one); `pip-audit` on the Python
+  lockfile: none known. Re-run both before releases.
+- **Fixed:** the two-step sign-in's last step never set the session cookie (the JSON helper
+  dropped `Headers` objects), so accounts with two-step on could not finish signing in.
+- **Fixed:** the SSRF guard took `::ffff:7f00:1` (127.0.0.1 written in IPv6 hex) for a public
+  address; a DNS name answering with it would have passed.
+- **Verified by hand:** product and console hosts serve only their routes; a product session is
+  refused by the console and the other way round; the console refuses admins without two-step
+  sign-in and non-admins; cross-site writes get 403; the console page runs under its strict policy
+  without errors.
+
+## Known gaps
+
+- **No email:** no verification email and no self-service password reset; admins hand out links.
+- **One web process per surface:** rate limits live in memory. Fine on one VM; replicas need Redis.
+- **Guests in `optional` mode** have per-minute limits but no daily limit (hosting.md).
+- **`neuralgtr serve`** (the Python API) has no key of its own; it listens on 127.0.0.1 by default.
+  Put it behind a proxy with a key before exposing it.
+- **Secrets** live in `deploy/oracle/.env` on the VM. A secrets manager (Oracle Vault) would be
+  the next step if more people get access to the VM.
+
+## Reporting a problem
+
+Tell the owner directly rather than opening a public issue. Rotate `NEURALGTR_API_KEY` (Modal
+secret and `.env`) and sign everyone out (Admin → Users → Sign out everywhere) if a key or the
+database may have leaked. `NEURALGTR_DATA_KEY` can't be rotated without re-encrypting shared chats.

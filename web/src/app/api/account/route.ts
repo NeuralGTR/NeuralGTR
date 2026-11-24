@@ -1,6 +1,7 @@
 import type { AccountDetails } from "@/lib/accounts/types";
 import { SESSION_COOKIE, body, clearCookie, json, rateLimit, userHandler } from "@/lib/server/accounts/http";
 import { deleteOwnAccount, listSessions, recoveryCodesLeft, toPublic, updateProfile, usageSummary } from "@/lib/server/accounts/store";
+import { adminLink } from "@/lib/surface";
 
 /** The signed-in account: profile, devices, usage. */
 export const GET = userHandler(({ user, sessionId }) =>
@@ -10,6 +11,7 @@ export const GET = userHandler(({ user, sessionId }) =>
     usage: usageSummary(user),
     recoveryCodesLeft: recoveryCodesLeft(user),
     passwordChangedAt: user.password_changed_at,
+    adminUrl: user.role === "admin" ? adminLink() : null,
   } satisfies AccountDetails),
 );
 

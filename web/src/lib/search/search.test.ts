@@ -114,16 +114,18 @@ describe("linkCitations", () => {
 
 describe("url guard", () => {
   it("blocks private and local addresses", () => {
-    for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1"]) {
+    for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1", "::ffff:7f00:1", "[::ffff:a9fe:a9fe]", "::ffff:c0a8:101", "64:ff9b::a00:1", "::127.0.0.1", "2002:7f00:1::", "fec0::1"]) {
       expect(isPublicIp(ip), ip).toBe(false);
     }
     expect(isPublicIp("8.8.8.8")).toBe(true);
     expect(isPublicIp("2606:4700::1111")).toBe(true);
+    expect(isPublicIp("::ffff:808:808")).toBe(true);
+    expect(isPublicIp("2002:808:808::1")).toBe(true);
   });
   it("only allows public http(s) URLs", () => {
     expect(checkUrl("https://example.com/a")).not.toBeNull();
     expect(checkUrl("https://8.8.8.8/")).not.toBeNull();
-    for (const u of ["file:///etc/passwd", "http://localhost:3000", "http://127.0.0.1/", "http://[::1]/", "http://user:pw@example.com", "ftp://x.com", "nope", "http:///go/v1/AalIyev", "https:///x.com", "http://intranet/page"]) {
+    for (const u of ["file:///etc/passwd", "http://localhost:3000", "http://127.0.0.1/", "http://[::1]/", "http://[::ffff:127.0.0.1]/", "http://[::ffff:7f00:1]/", "http://user:pw@example.com", "ftp://x.com", "nope", "http:///go/v1/AalIyev", "https:///x.com", "http://intranet/page"]) {
       expect(checkUrl(u), u).toBeNull();
     }
   });

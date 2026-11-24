@@ -39,6 +39,10 @@ const select = "rounded-lg border border-border bg-background px-3 py-2 text-sm 
  * counts, reports about shared chats, invites, site settings and the audit log. Private chats are not
  * here: they never reach the server. Shared chats are seen only through what someone reported.
  */
+/** The product's address for links people open (reset, invites, account): set from the session on load. */
+let productOrigin = "";
+const productUrl = (path: string) => `${productOrigin || (typeof window === "undefined" ? "" : window.location.origin)}${path}`;
+
 export function AdminApp() {
   const [me, setMe] = useState<PublicUser | null | undefined>(undefined);
   const [section, setSection] = useState<SectionId>(() => {
@@ -50,7 +54,8 @@ export function AdminApp() {
   useEffect(() => {
     api<SessionInfo>("/api/auth/session")
       .then((s) => {
-        if (!s.user) window.location.replace("/login?next=/admin");
+        if (!s.user) window.location.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+        productOrigin = s.appUrl ?? "";
         setMe(s.user);
       })
       .catch(() => setMe(null));
@@ -65,7 +70,7 @@ export function AdminApp() {
   if (!me || me.role !== "admin") {
     return (
       <div className="flex h-dvh flex-col bg-background text-foreground">
-        <PageHeader title="Admin" />
+        <PageHeader title="Admin" back={productUrl("/")} />
         <main className="mx-auto w-full max-w-lg px-5 py-12">
           <h2 className="text-2xl font-semibold tracking-tight">Admins only</h2>
           <p className="mt-2 text-sm text-muted">This account can&apos;t open the admin panel.</p>
@@ -78,8 +83,9 @@ export function AdminApp() {
     <div className="flex h-dvh flex-col bg-background text-foreground">
       <PageHeader
         title="Admin"
+        back={productUrl("/")}
         right={
-          <a href="/account" className="flex items-center gap-2 rounded-full px-2 py-1 text-sm text-muted hover:bg-hover hover:text-foreground">
+          <a href={productUrl("/account")} className="flex items-center gap-2 rounded-full px-2 py-1 text-sm text-muted hover:bg-hover hover:text-foreground">
             <Avatar name={me.name} email={me.email} size={26} />
             <span className="max-sm:hidden">{me.email}</span>
           </a>
@@ -363,7 +369,7 @@ function Users({ onOpenUser }: { onOpenUser: (id: string) => void }) {
 }
 
 function resetLink(token: string) {
-  return `${window.location.origin}/login?reset=${encodeURIComponent(token)}`;
+  return productUrl(`/login?reset=${encodeURIComponent(token)}`);
 }
 
 function AddUserDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: () => void }) {
@@ -602,7 +608,7 @@ function Invites() {
   const [form, setForm] = useState({ note: "", maxUses: "1", days: "7" });
   // Read the clock once per visit: render must stay pure.
   const [now] = useState(() => Date.now());
-  const link = (code: string) => `${typeof window === "undefined" ? "" : window.location.origin}/login?mode=signup&invite=${code}`;
+  const link = (code: string) => productUrl(`/login?mode=signup&invite=${code}`);
   return (
     <>
       <p className="mb-4 text-sm leading-5 text-muted">

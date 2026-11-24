@@ -1,6 +1,7 @@
 import type { SessionInfo } from "@/lib/accounts/types";
 import { accountsMode, currentUser, json } from "@/lib/server/accounts/http";
 import { getSettings, toPublic } from "@/lib/server/accounts/store";
+import { adminLink, appLink, surface } from "@/lib/surface";
 
 /** Who is signed in, and how accounts work on this server. The app asks this once on load. */
 export function GET(request: Request) {
@@ -8,11 +9,16 @@ export function GET(request: Request) {
   if (mode === "off") return json({ mode, user: null, signup: "closed", announcement: "", signupPromptEvery: 0 } satisfies SessionInfo);
   const s = currentUser(request);
   const settings = getSettings();
+  // The admin console's sign-in page offers no sign-up; accounts are made on the product.
+  const console = surface() === "admin";
   return json({
     mode,
     user: s ? toPublic(s.user) : null,
-    signup: settings.signup,
-    announcement: settings.announcement,
-    signupPromptEvery: mode === "optional" ? settings.signupPromptEvery : 0,
+    signup: console ? "closed" : settings.signup,
+    announcement: console ? "" : settings.announcement,
+    signupPromptEvery: mode === "optional" && !console ? settings.signupPromptEvery : 0,
+    adminUrl: s?.user.role === "admin" ? adminLink() : null,
+    appUrl: appLink(),
+    console,
   } satisfies SessionInfo);
 }

@@ -5,9 +5,15 @@ import { normalizeEmail, passwordProblem } from "@/lib/accounts/validate";
 
 import { adminStats, listUsers } from "./admin";
 import { hashPassword, verifyPassword } from "./crypto";
-import { resetDatabaseForTests } from "./db";
-import { MODEL_ROUTE_PER_MINUTE, gate, resetRateLimitsForTests, type Gate } from "./http";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { openDatabase, resetDatabaseForTests } from "./db";
+import { MODEL_ROUTE_PER_MINUTE, gate, json, resetRateLimitsForTests, type Gate } from "./http";
 import {
+  ADMIN_IDLE_MS,
+  ADMIN_MAX_MS,
   AccountError,
   adminDeleteUser,
   adminUpdateUser,
@@ -38,6 +44,8 @@ beforeEach(() => {
   resetRateLimitsForTests();
   delete process.env.NEURALGTR_ADMIN_EMAILS;
   delete process.env.NEURALGTR_ACCOUNTS;
+  delete process.env.NEURALGTR_SURFACE;
+  delete process.env.NEURALGTR_ADMIN_MFA;
 });
 
 describe("validation", () => {
@@ -152,6 +160,110 @@ describe("accounts", () => {
     adminUpdateUser(u.id, { status: "active", role: "admin" }, admin.id, client);
     adminUpdateUser(admin.id, { role: "user" }, u.id, client);
     expect(listUsers({ role: "admin" }).items.map((x) => x.email)).toEqual(["u@x.io"]);
+  });
+});
+
+describe("database", () => {
+  it("migrates once when two processes open the same file", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ngtr-db-"));
+    try {
+      const a = openDatabase(join(dir, "x.db"));
+      const b = openDatabase(join(dir, "x.db"));
+      const v = (d: typeof a) => (d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
+      expect(v(a)).toBeGreaterThanOrEqual(3);
+      expect(v(b)).toBe(v(a));
+      a.close();
+      b.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("responses", () => {
+  it("keeps every Set-Cookie line and is never cached", () => {
+    const headers = new Headers();
+    headers.append("Set-Cookie", "a=1; Path=/");
+    headers.append("Set-Cookie", "b=; Max-Age=0");
+    const res = json({ ok: true }, { headers });
+    expect(res.headers.getSetCookie()).toEqual(["a=1; Path=/", "b=; Max-Age=0"]);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(json({}, { headers: { "Retry-After": "5" } }).headers.get("Retry-After")).toBe("5");
+  });
+});
+
+describe("admin console host", () => {
+  const onConsole = () => (process.env.NEURALGTR_SURFACE = "admin");
+  const onProduct = () => (process.env.NEURALGTR_SURFACE = "app");
+
+  async function adminWithTotp() {
+    const admin = await createUser({ email: "admin@x.io", password: PW }, client);
+    const { secret } = beginTotpSetup(admin.id);
+    const codes = enableTotp(admin.id, hotp(secret, stepAt(Date.now()) - 1), client);
+    return { admin, secret, codes };
+  }
+
+  it("lets only admins with two-step sign-in in", async () => {
+    const admin = await createUser({ email: "admin@x.io", password: PW }, client);
+    await createUser({ email: "user@x.io", password: PW }, client);
+    onConsole();
+    await expect(signIn("user@x.io", PW, client)).rejects.toThrow(/admins only/);
+    await expect(signIn("admin@x.io", PW, client)).rejects.toThrow(/two-step/);
+    process.env.NEURALGTR_ADMIN_MFA = "optional";
+    expect((await signIn("admin@x.io", PW, client)).kind).toBe("session");
+    expect(admin.role).toBe("admin");
+  });
+
+  it("keeps product and console sessions apart", async () => {
+    const { admin, secret } = await adminWithTotp();
+    onProduct();
+    const p = await signIn("admin@x.io", PW, client);
+    const product = completeMfa(p.token, hotp(secret, stepAt(Date.now())), client).token;
+    onConsole();
+    const c = await signIn("admin@x.io", PW, client);
+    const console = completeMfa(c.token, hotp(secret, stepAt(Date.now()) + 1), client).token;
+    // A product session (say, stolen from the chat) does not open the console, nor the other way round.
+    expect(userForSession(product)).toBeNull();
+    expect(userForSession(console)?.user.id).toBe(admin.id);
+    onProduct();
+    expect(userForSession(console)).toBeNull();
+    expect(userForSession(product)?.user.id).toBe(admin.id);
+    expect(listSessions(admin.id).map((s) => !!s.admin).sort()).toEqual([false, true]);
+  });
+
+  it("ends console sessions after an idle hour, 12 hours at most, or when no longer admin", async () => {
+    const { admin, secret, codes } = await adminWithTotp();
+    onConsole();
+    const c = await signIn("admin@x.io", PW, client);
+    const token = completeMfa(c.token, hotp(secret, stepAt(Date.now())), client).token;
+    const real = Date.now;
+    try {
+      Date.now = () => real() + ADMIN_IDLE_MS + 1000;
+      expect(userForSession(token)).toBeNull();
+    } finally {
+      Date.now = real;
+    }
+    const c2 = await signIn("admin@x.io", PW, client);
+    const t2 = completeMfa(c2.token, codes[0], client).token;
+    try {
+      // Used every 50 minutes, it still ends 12 hours after sign-in.
+      let t = real();
+      while (t < real() + ADMIN_MAX_MS - 50 * 60_000) {
+        t += 50 * 60_000;
+        Date.now = () => t;
+        expect(userForSession(t2)).not.toBeNull();
+      }
+      Date.now = () => real() + ADMIN_MAX_MS + 1000;
+      expect(userForSession(t2)).toBeNull();
+    } finally {
+      Date.now = real;
+    }
+    const c3 = await signIn("admin@x.io", PW, client);
+    const t3 = completeMfa(c3.token, codes[1], client).token;
+    const other = await createUser({ email: "second@x.io", password: PW }, client);
+    adminUpdateUser(other.id, { role: "admin" }, admin.id, client);
+    adminUpdateUser(admin.id, { role: "user" }, other.id, client);
+    expect(userForSession(t3)).toBeNull();
   });
 });
 

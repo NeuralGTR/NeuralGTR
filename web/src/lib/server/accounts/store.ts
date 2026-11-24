@@ -25,6 +25,8 @@ import {
   sha256,
   verifyPassword,
 } from "./crypto";
+import { adminNeedsMfa, surface } from "@/lib/surface";
+
 import { db, transaction } from "./db";
 import { newTotpSecret, otpauthUri, verifyTotp } from "./totp";
 
@@ -43,6 +45,13 @@ export class AccountError extends Error {
 export const SESSION_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MFA_MINUTES = 10;
+/** Admin console sessions end after an hour without use, and 12 hours after sign-in at the latest. */
+export const MFA_FIRST = "The admin console needs two-step sign-in. Turn it on in your account (Security) on the main site first.";
+export const ADMIN_IDLE_MS = 60 * 60_000;
+export const ADMIN_MAX_MS = 12 * 60 * 60_000;
+
+/** Sessions made by this process: 'admin' on the admin host, 'app' everywhere else. */
+const sessionSurface = (): "app" | "admin" => (surface() === "admin" ? "admin" : "app");
 const RESET_HOURS = 24;
 
 export interface UserRow {
@@ -340,6 +349,14 @@ export async function signIn(emailInput: unknown, password: unknown, client: Cli
     audit("auth.login_blocked", { target: user.id, ip: client.ip });
     throw new AccountError(user.suspended_reason ? `This account is suspended: ${user.suspended_reason}` : "This account is suspended.", 403);
   }
+  if (sessionSurface() === "admin" && user.role !== "admin") {
+    audit("auth.login_blocked", { target: user.id, ip: client.ip, detail: { surface: "admin" } });
+    throw new AccountError("This sign-in is for admins only.", 403);
+  }
+  if (sessionSurface() === "admin" && adminNeedsMfa() && !user.totp_secret) {
+    audit("auth.login_blocked", { target: user.id, ip: client.ip, detail: { surface: "admin", reason: "no two-step sign-in" } });
+    throw new AccountError(MFA_FIRST, 403);
+  }
   if (needsRehash(user.password_hash)) {
     db().prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(await hashPassword(password as string), user.id);
   }
@@ -400,35 +417,44 @@ function checkSecondFactor(user: UserRow, code: unknown): string | null {
 function createSession(userId: string, client: Client, kind: "session" | "mfa"): string {
   const token = newToken();
   const now = Date.now();
-  const expires = now + (kind === "mfa" ? MFA_MINUTES * 60_000 : SESSION_DAYS * DAY_MS);
+  const where = sessionSurface();
+  const expires = now + (kind === "mfa" ? MFA_MINUTES * 60_000 : where === "admin" ? ADMIN_IDLE_MS : SESSION_DAYS * DAY_MS);
   db()
-    .prepare("INSERT INTO sessions (id, user_id, kind, created_at, last_seen_at, expires_at, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-    .run(sha256(token), userId, kind, now, now, expires, client.ip, client.userAgent.slice(0, 300));
+    .prepare(
+      "INSERT INTO sessions (id, user_id, kind, surface, created_at, last_seen_at, expires_at, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .run(sha256(token), userId, kind, where, now, now, expires, client.ip, client.userAgent.slice(0, 300));
   return token;
 }
 
 /**
- * The signed-in user for a session cookie, or null. Sessions slide: each visit (at most every
- * 5 minutes) pushes the expiry 30 days out, so active people stay signed in.
+ * The signed-in user for a session cookie, or null. Only sessions of this process's surface
+ * count: a product session is not an admin console session, and the other way round. Sessions
+ * slide: each visit (at most every 5 minutes) pushes the expiry out, 30 days for the product and
+ * an hour for the admin console (capped at 12 hours after sign-in, and only while still an admin).
  */
 export function userForSession(token: string | undefined, client?: Client): { user: UserRow; sessionId: string } | null {
   if (!token) return null;
   const id = sha256(token);
-  const row = db().prepare("SELECT * FROM sessions WHERE id = ? AND kind = 'session'").get(id) as
-    | { user_id: string; expires_at: number; last_seen_at: number }
+  const where = sessionSurface();
+  const row = db().prepare("SELECT * FROM sessions WHERE id = ? AND kind = 'session' AND surface = ?").get(id, where) as
+    | { user_id: string; created_at: number; expires_at: number; last_seen_at: number }
     | undefined;
   const now = Date.now();
   if (!row) return null;
-  if (row.expires_at < now) {
+  const cap = where === "admin" ? row.created_at + ADMIN_MAX_MS : Infinity;
+  if (row.expires_at < now || cap < now) {
     db().prepare("DELETE FROM sessions WHERE id = ?").run(id);
     return null;
   }
   const user = getUser(row.user_id);
   if (!user || user.status !== "active") return null;
+  if (where === "admin" && user.role !== "admin") return null;
   if (now - row.last_seen_at > 5 * 60_000) {
+    const expires = Math.min(cap, now + (where === "admin" ? ADMIN_IDLE_MS : SESSION_DAYS * DAY_MS));
     db()
       .prepare("UPDATE sessions SET last_seen_at = ?, expires_at = ?, ip = COALESCE(NULLIF(?, ''), ip) WHERE id = ?")
-      .run(now, now + SESSION_DAYS * DAY_MS, client?.ip ?? "", id);
+      .run(now, expires, client?.ip ?? "", id);
     db().prepare("UPDATE users SET last_seen_at = ? WHERE id = ?").run(now, user.id);
   }
   return { user, sessionId: id };
@@ -441,7 +467,15 @@ export function endSession(token: string | undefined) {
 export function listSessions(userId: string, currentId?: string): DeviceSession[] {
   const rows = db()
     .prepare("SELECT * FROM sessions WHERE user_id = ? AND kind = 'session' AND expires_at > ? ORDER BY last_seen_at DESC")
-    .all(userId, Date.now()) as { id: string; created_at: number; last_seen_at: number; expires_at: number; ip: string; user_agent: string }[];
+    .all(userId, Date.now()) as {
+    id: string;
+    surface: "app" | "admin";
+    created_at: number;
+    last_seen_at: number;
+    expires_at: number;
+    ip: string;
+    user_agent: string;
+  }[];
   return rows.map((r) => ({
     // The row id is a hash of the token, so it is safe to hand out as the session's name.
     id: r.id,
@@ -450,6 +484,7 @@ export function listSessions(userId: string, currentId?: string): DeviceSession[
     expiresAt: r.expires_at,
     ip: r.ip,
     userAgent: r.user_agent,
+    admin: r.surface === "admin",
     current: r.id === currentId,
   }));
 }

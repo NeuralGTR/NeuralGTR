@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
@@ -61,10 +60,10 @@ export function AccountPage() {
         title="Account"
         right={
           <>
-            {data?.user.role === "admin" && (
-              <Link href="/admin" className="rounded-full border border-border px-4 py-2 text-sm hover:bg-hover">
+            {data?.adminUrl && (
+              <a href={data.adminUrl} className="rounded-full border border-border px-4 py-2 text-sm hover:bg-hover">
                 Admin panel
-              </Link>
+              </a>
             )}
             <Button variant="ghost" onClick={signOut}>
               Sign out
@@ -374,7 +373,7 @@ function Devices({ data, onChange }: { data: AccountDetails; onChange: () => voi
           <li key={s.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p className="flex items-center gap-2 text-[15px] font-medium">
-                {deviceName(s.userAgent)} {s.current && <Badge tone="strong">This device</Badge>}
+                {deviceName(s.userAgent)} {s.admin && <Badge>Admin console</Badge>} {s.current && <Badge tone="strong">This device</Badge>}
               </p>
               <p className="mt-0.5 text-sm text-muted">
                 {s.ip || "Unknown IP"} · active {ago(s.lastSeenAt)} · signed in {new Date(s.createdAt).toLocaleDateString()}

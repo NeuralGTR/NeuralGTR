@@ -25,10 +25,10 @@ if [[ "${1:-}" == --restore ]]; then
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
   decrypt "$file" | tar -xz -C "$work"
-  sudo docker compose stop web
+  sudo docker compose stop web admin
   sudo docker compose run --rm --no-deps -v "$work:/restore:ro" --entrypoint sh web \
     -c 'cp /restore/neuralgtr.db "$NEURALGTR_DB" && rm -f "$NEURALGTR_DB-wal" "$NEURALGTR_DB-shm"'
-  sudo docker compose up -d web
+  sudo docker compose up -d web admin
   echo "restored the database from $file; the .env from it is in the archive if you need it (not overwritten)"
   exit 0
 fi

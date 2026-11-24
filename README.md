@@ -83,7 +83,7 @@ SearXNG: `docker compose -f searxng/docker-compose.yml up -d` ([docs/search.md](
 
 ## Documentation
 
-See [docs/](docs/README.md): architecture, data, training, scaling, API, web UI, accounts and admin panel, web search, decisions, roadmap.
+See [docs/](docs/README.md): architecture, data, training, scaling, API, web UI, services, accounts and admin console, security, web search, decisions, roadmap.
 Contributor and agent rules are in [AGENTS.md](AGENTS.md).
 
 ## License

@@ -20,10 +20,32 @@ export function isPublicIp(ip: string): boolean {
     );
   }
   const v6 = ip.toLowerCase().replace(/^\[|\]$/g, "");
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v6);
-  if (mapped) return isPublicIp(mapped[1]);
   if (!v6.includes(":")) return false;
-  return !(v6 === "::" || v6 === "::1" || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6) || /^ff/.test(v6));
+  // IPv4 inside IPv6: mapped (::ffff:a.b.c.d, or the hex form ::ffff:7f00:1 that URL parsing and
+  // DNS answers use), compatible (::a.b.c.d) and NAT64 (64:ff9b::). Judge the IPv4 address inside.
+  const dotted = /^(?:::ffff:|::|64:ff9b::)(\d+\.\d+\.\d+\.\d+)$/.exec(v6);
+  if (dotted) return isPublicIp(dotted[1]);
+  const hex = /^(?:::ffff:|::|64:ff9b::)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(v6);
+  if (hex) {
+    const [hi, lo] = [parseInt(hex[1], 16), parseInt(hex[2], 16)];
+    return isPublicIp(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+  }
+  // 6to4 (2002:AABB:CCDD::) carries an IPv4 address in its next 32 bits.
+  const sixToFour = /^2002:([0-9a-f]{1,4}):([0-9a-f]{1,4})(?::|$)/.exec(v6);
+  if (sixToFour) {
+    const [hi, lo] = [parseInt(sixToFour[1], 16), parseInt(sixToFour[2], 16)];
+    if (!isPublicIp(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)) return false;
+  }
+  return !(
+    v6 === "::" ||
+    v6 === "::1" ||
+    /^::ffff:/.test(v6) || // any other mapped spelling: refuse rather than guess
+    /^f[cd]/.test(v6) || // unique local
+    /^fe[89a-f]/.test(v6) || // link-local and the old site-local
+    /^ff/.test(v6) || // multicast
+    /^100::/.test(v6) || // discard
+    /^2001:db8:/.test(v6) // documentation
+  );
 }
 
 /**

@@ -61,10 +61,10 @@ export function AccountMenu({ info, onSignOut }: { info: SessionInfo | null; onS
           <Link role="menuitem" href="/account" className={rowBtn}>
             Account
           </Link>
-          {u.role === "admin" && (
-            <Link role="menuitem" href="/admin" className={rowBtn}>
+          {u.role === "admin" && info.adminUrl && (
+            <a role="menuitem" href={info.adminUrl} className={rowBtn}>
               Admin panel
-            </Link>
+            </a>
           )}
           <button role="menuitem" type="button" onClick={onSignOut} className={rowBtn}>
             Sign out

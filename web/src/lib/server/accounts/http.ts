@@ -3,10 +3,12 @@ import "server-only";
 import { unstable_rethrow } from "next/navigation";
 
 import type { AccountsMode } from "@/lib/accounts/types";
+import { adminNeedsMfa, surface } from "@/lib/surface";
 
 import {
   AccountError,
   DEFAULT_SETTINGS,
+  MFA_FIRST,
   SESSION_DAYS,
   getSettings,
   limitFor,
@@ -138,8 +140,15 @@ export function tooMany(error: string, waitMs: number, extra: Record<string, unk
   return json({ error, rateLimit: true, ...extra }, { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil(waitMs / 1000))) } });
 }
 
-export const json = (data: unknown, init: ResponseInit = {}) =>
-  Response.json(data, { ...init, headers: { "Cache-Control": "no-store", ...init.headers } });
+/**
+ * A JSON response that is never cached. `init.headers` may be a plain object or a `Headers`
+ * (needed for several Set-Cookie lines); spreading a `Headers` would silently drop them all.
+ */
+export function json(data: unknown, init: ResponseInit = {}) {
+  const headers = new Headers(init.headers);
+  if (!headers.has("Cache-Control")) headers.set("Cache-Control", "no-store");
+  return Response.json(data, { ...init, headers });
+}
 
 export const errorResponse = (e: unknown) => {
   // Next's own signals (e.g. "this route is dynamic" while prerendering) must reach Next.
@@ -192,10 +201,16 @@ export function userRoute<P>(fn: (ctx: Authed, params: P) => Promise<Response> |
     userHandler(async (ctx) => fn(ctx, await params))(request);
 }
 
-/** A route for admins (403 for everyone else). Every admin call is also rate limited. */
+/**
+ * A route for admins (403 for everyone else). Every admin call is also rate limited. On the
+ * product host (`NEURALGTR_SURFACE=app`) admin routes don't exist (the proxy answers 404 first;
+ * this is the second layer), and where admin two-step sign-in is required, an admin without it is refused.
+ */
 export function adminHandler(fn: (ctx: Authed) => Promise<Response> | Response) {
   return userHandler((ctx) => {
+    if (surface() === "app") throw new AccountError("Not found.", 404);
     if (ctx.user.role !== "admin") throw new AccountError("Admins only.", 403);
+    if (adminNeedsMfa() && !ctx.user.totp_secret) throw new AccountError(MFA_FIRST, 403);
     rateLimit(`admin:${ctx.user.id}`, 600, 60_000);
     return fn(ctx);
   });

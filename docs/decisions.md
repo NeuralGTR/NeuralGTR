@@ -699,3 +699,33 @@ loops instead (`lib/loop-guard.ts`): the same long line three times, the same la
 in one list, or a phrase four times back to back, with code blocks exempt. It costs nothing on
 normal replies and works with every model. The lasting fix is training data with long, varied
 lists, so the model learns to stop.
+
+## Admin console on its own host; services, not a full microservice split (2026-11-24)
+
+The admin panel lived at `/admin` inside the product: same host, same cookie, same process. A bug
+in the chat (a rendered reply running script, say) or a stolen chat session would have been one
+step from admin powers. Large products keep staff tools apart, so the console now runs as its own
+container on `admin.<domain>` (services.md): only admins with two-step sign-in can sign in there,
+its sessions are separate from product sessions and end after an idle hour (12 hours at most), it
+sits on an internal network with no model or search access, and Caddy can limit it to the owner's
+addresses. It is the same image with `NEURALGTR_SURFACE=admin` rather than a second app: the console
+shares the account code and UI pieces, and one image means one build and one set of dependencies to
+patch. A separate codebase would add nothing the host, process and session split don't give.
+
+The owner asked whether NeuralGTR should follow a microservices architecture. It already runs as
+services split by job (model servers, embeddings, search, HTTPS, now the admin console). Splitting
+accounts, usage and sharing into networked services with their own databases would add network
+hops, consistency problems and operating cost on a single free VM, for no gain in safety or speed;
+large companies split that way when many teams ship independently or parts must scale separately.
+services.md lists the triggers for the next splits (Postgres + Redis for web replicas first).
+
+## Security pass (2026-11-24)
+
+With the admin split: security headers on every response (a short CSP on the product, since its
+sandboxed previews inherit the page's policy; a strict one on the console), HSTS and body limits in
+Caddy, three Docker networks (the model servers and the console can't reach the internet), Linux
+capabilities dropped in every app container, `.env` readable by its owner only, and KaTeX pinned to
+one current version with an npm override (`npm audit` clean). Two bugs found and fixed: the two-step
+sign-in never set the session cookie, and the SSRF guard missed IPv4-in-IPv6 hex addresses
+(`::ffff:7f00:1`). Database migrations now take the write lock first, since two processes open the
+file. Details and open gaps: security.md.

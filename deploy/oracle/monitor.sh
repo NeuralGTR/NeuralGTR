@@ -24,7 +24,7 @@ problems=()
 compose() { sudo docker compose "$@"; }
 
 # Containers: running, and healthy where a healthcheck is defined.
-for svc in caddy web model embed searxng; do
+for svc in caddy web admin model embed searxng; do
   id=$(compose ps -q "$svc" 2>/dev/null)
   if [[ -z "$id" ]]; then
     problems+=("$svc: not running")
@@ -44,6 +44,9 @@ done
 # The site from the outside path (Caddy + certificate + web app).
 code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://$DOMAIN/" || echo 000)
 [[ "$code" == 200 ]] || problems+=("https://$DOMAIN/ answered $code")
+# The admin console's sign-in page (404 means ADMIN_ALLOW_IPS keeps this VM out, which is fine).
+code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://admin.$DOMAIN/login" || echo 000)
+[[ "$code" == 200 || "$code" == 404 ]] || problems+=("https://admin.$DOMAIN/login answered $code")
 
 # Room to work: Docker images, logs and backups all land on the boot volume.
 disk=$(df --output=pcent / | tail -1 | tr -dc '0-9')

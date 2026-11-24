@@ -150,7 +150,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/web.md#interface);
                       login/, account/, admin/ pages and api/auth|account|admin (docs/accounts.md);
                       share/[token] (read-only link page) and api/shared|share|reports (docs/sharing.md); api/summary, api/geo
-  src/proxy.ts        redirects /account, /admin (and / when accounts are required) to /login
+  src/proxy.ts        keeps each host to its routes (NEURALGTR_SURFACE: product vs admin console, lib/surface.ts,
+                      docs/services.md) and redirects /account, /admin (and / when accounts are required) to /login
   public/brand/       NeuralGTR lockups (light/dark)
   src/components/     React components by feature (chat/, account/, admin/, share/), shared pieces in ui/
   src/hooks/          use-*.ts React hooks
@@ -170,7 +171,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       auto-picked; NEURALGTR_RESEARCH_MODELS, docs/web.md#research-models)
   src/types/          shared types
 searxng/              self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
-deploy/               free hosting (docs/hosting.md): oracle/ (Docker Compose for web + CPU model + embed + SearXNG + Caddy, setup.sh,
+deploy/               free hosting (docs/hosting.md): oracle/ (Docker Compose for web + admin console (admin.<domain>) + CPU model + embed
+                      + SearXNG + Caddy on three networks (docs/services.md, docs/security.md), setup.sh,
                       monitor.sh health checks + alerts, backup.sh nightly database backups),
                       modal/gtr_gpu.py (llama-server on a scale-to-zero L4, 8 batched replies); web/Dockerfile builds the web image
 .github/workflows/    CI: Python lint/format/tests, web lint/build
@@ -272,6 +274,16 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
 - Models are shared and deployed as safetensors exports (`neuralgtr export`), never as `.pt`.
 - Never commit `data/`, `checkpoints/`, `tokenizers/`, `exports/`, or any weights.
 - Add or update tests with every behavior change. Tests must stay fast (< 30s).
+
+### Security (docs/security.md)
+- Admin features live under `/admin` and `/api/admin/*`, behind `adminHandler`. Never add an admin
+  action elsewhere: the product host (`NEURALGTR_SURFACE=app`) must not be able to reach it.
+- Every server-side fetch of a URL that a user, a page or the model chose goes through the SSRF guard
+  (`checkUrl` + resolved-address check, as in `fetchPage`).
+- Keep the security headers (`web/next.config.ts`, `adminHeaders`, the Caddyfile) and the Docker
+  network split; loosen them only with a written reason in `docs/decisions.md`.
+- Never weaken sign-in, session, origin or rate-limit checks to make a feature work. Run `npm audit`
+  and `pip-audit` before releases and record the result in docs/security.md.
 
 ### Continuous integration
 - GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request

@@ -140,16 +140,29 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX reports_status ON reports(status, created_at);
   `,
+  // 3: which surface a session belongs to (docs/services.md): product sign-ins ('app') and
+  // admin console sign-ins ('admin') are separate, so a product session never opens the console.
+  `
+  ALTER TABLE sessions ADD COLUMN surface TEXT NOT NULL DEFAULT 'app' CHECK (surface IN ('app', 'admin'));
+  `,
 ];
 
-/** Applies the migrations a database has not had yet, each in its own transaction. */
+const version = (db: DatabaseSync) => (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
+
+/**
+ * Applies the migrations a database has not had yet, each in its own transaction. Several
+ * processes may open the file at once (the product and the admin console, docs/services.md), so
+ * each step takes the write lock first and re-reads the version under it.
+ */
 export function migrate(db: DatabaseSync): void {
-  const { user_version: version } = db.prepare("PRAGMA user_version").get() as { user_version: number };
-  for (let v = version; v < MIGRATIONS.length; v++) {
-    db.exec("BEGIN");
+  while (version(db) < MIGRATIONS.length) {
+    db.exec("BEGIN IMMEDIATE");
     try {
-      db.exec(MIGRATIONS[v]);
-      db.exec(`PRAGMA user_version = ${v + 1}`);
+      const v = version(db);
+      if (v < MIGRATIONS.length) {
+        db.exec(MIGRATIONS[v]);
+        db.exec(`PRAGMA user_version = ${v + 1}`);
+      }
       db.exec("COMMIT");
     } catch (e) {
       db.exec("ROLLBACK");

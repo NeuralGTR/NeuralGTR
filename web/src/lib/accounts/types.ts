@@ -29,6 +29,12 @@ export interface SessionInfo {
   announcement: string;
   /** Guests are asked to sign up after every this many messages; 0 = never. */
   signupPromptEvery: number;
+  /** Where admins open the admin console ("/admin", its own host's URL), or null when there is no link. */
+  adminUrl?: string | null;
+  /** On the admin console: the product's address, for links back to it ("" on one host). */
+  appUrl?: string;
+  /** True on the admin console's own host (NEURALGTR_SURFACE=admin). */
+  console?: boolean;
 }
 
 export interface DeviceSession {
@@ -38,6 +44,8 @@ export interface DeviceSession {
   expiresAt: number;
   ip: string;
   userAgent: string;
+  /** A sign-in to the admin console (its own host), not to the product. */
+  admin?: boolean;
   current: boolean;
 }
 
@@ -62,6 +70,8 @@ export interface AccountDetails {
   usage: UsageSummary;
   recoveryCodesLeft: number;
   passwordChangedAt: number | null;
+  /** Where this admin opens the admin console, or null (not an admin, or no link on this host). */
+  adminUrl?: string | null;
 }
 
 export interface AuditEntry {
