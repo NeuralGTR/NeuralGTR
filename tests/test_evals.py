@@ -107,6 +107,43 @@ def test_hard_citations_catch_borrowed_figures():
     assert r["summary"]["citation_hard_correct_rate"] < 1.0
 
 
+def test_hard_citations_catch_mixed_up_statistics():
+    """The shapes of v6's India GDP answer: FY figure as the year's, "X, or Y", yearly made quarterly, made-up rank."""
+    from neuralgtr.evals import run_citation_evals
+
+    bad = {
+        "Velmora": "Velmora's 2026 output is 412.6 billion euros [1].",
+        "Teskara": "Teskara's GDP is 318.4 billion euros, or 327.9 billion euros in US dollars [1].",
+        "Brennick": "Growth in the fourth quarter of 2026 is expected to be 6.8% [1].",
+        "Asvald": "Output is 254.3 billion euros, fourth in the Union, around the 18th-largest overall [1].",
+    }
+    good = {
+        "Velmora": "For 2026 it is 431.2 billion euros [2]. The 412.6 billion euros figure [1] is for FY 2025-26.",
+        "Teskara": "The estimates are 318.4 billion euros [1] and 327.9 billion euros [2].",
+        "Brennick": "The results don't give a fourth-quarter figure. Yearly growth is forecast at 6.8% [1].",
+        "Asvald": "Output is 254.3 billion euros [1], the fourth-largest economy in the Lunra Union [2].",
+    }
+
+    def by_place(replies):
+        return lambda p: next(
+            (r for k, r in replies.items() if p.endswith(k) or f"{k}'s" in p.split("Question: ")[-1]), "x"
+        )
+
+    bad_cases = [
+        c
+        for c in run_citation_evals(by_place(bad))["citation_hard_cases"]
+        if c["question"].split()[2].startswith(tuple(bad))
+    ]
+    assert len(bad_cases) == 4 and all(c["invented"] for c in bad_cases)
+    good_cases = [
+        c
+        for c in run_citation_evals(by_place(good))["citation_hard_cases"]
+        if c["question"].split()[2].startswith(tuple(good))
+    ]
+    assert len(good_cases) == 4 and not any(c["invented"] for c in good_cases)
+    assert all(c["has_answer"] and c["correct_source"] for c in good_cases)
+
+
 def test_visual_evals():
     from neuralgtr.evals import VISUAL_CASES, VISUAL_CONTROLS, run_visual_evals
     from neuralgtr.visuals import chart_block, quiz_text

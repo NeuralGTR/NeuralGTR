@@ -1,0 +1,312 @@
+# Model versions: gtr-1-9b-ft-chat
+
+One page per model version: what changed, how it scored, and what the next version has to
+fix. [fine-tune-log.md](fine-tune-log.md) has the full story of each run (Kaggle settings,
+logs, examples); this page is the summary and the to-do list.
+
+**Keep it current.** Update this page in the same change when a version is planned, started,
+finished or evaluated, and whenever a problem is found that needs training to fix (add it to
+[Needed changes](#needed-changes) with the version it is assigned to).
+
+## Status
+
+| Version | Status | Base | Train rows | What changed | Result |
+| --- | --- | --- | --- | --- | --- |
+| v1 | cancelled (Kaggle outage) | Qwen3.5-9B | 20K | first run | - |
+| v2 | stopped by hand | Qwen3.5-9B | 20K | - | too slow on a T4 (~16 GPU h) |
+| v3 | finished 2026-11-09 | Qwen3.5-9B | 2.5K | pipeline check | identity works; ignores tools and citation prompts |
+| v4 | superseded, never evaluated | Qwen3.5-9B | 10K | tool calls, tool offered but not called, grounded rows | replaced by v5 (refusal-free base) |
+| v5 | finished 2026-11-17 | HauhauCS Qwen3.5-9B | 4K | new base, same data as v4 | refusals 0, tool calls 1.0; contradicts its identity |
+| v6 | finished 2026-11-20, **served** | HauhauCS Qwen3.5-9B | 4K | identity fix ("Are you GTR?" -> yes), identity cap 400 | citations 0.83, hard citations 0.50, invents facts 0.50 |
+| v7 | **running** (started 2026-11-24) | HauhauCS Qwen3.5-9B | 4.5K | 1,200 hard grounded rows, updated grounded instructions | - |
+| v8 | planned: **one big run** | HauhauCS Qwen3.5-9B | ~19K | everything below, in one run ([v8 plan](#v8-plan-one-big-run)) | - |
+
+## Versions
+
+### v3 (2026-11-09)
+- **Changed:** first finished run. 2,500 rows, all 979 identity rows. 156 steps, loss 0.746.
+- **Result:** refusal 0.03, says it is GTR 1.0, tool calls 0, citations 0.83.
+- **Problems found:** ignores tool specs; loops when a tool is offered for a task that needs none.
+
+### v4 (2026-11-10)
+- **Changed:** data v4: 2K `run_python` tool calls, 1.5K "tool offered, not called", 2K
+  search-grounded rows with `[n]` citations. 10K rows.
+- **Result:** not evaluated; the owner moved to the HauhauCS base, so v5 replaced it.
+
+### v5 (2026-11-10)
+- **Changed:** base rebuilt from the HauhauCS Qwen3.5-9B GGUF (`gguf_base.py`); v4 data, 4K rows.
+- **Result:** refusal 0, identity 1.0, tool calls 1.0, tool answers 0.67 (mark 0.75),
+  citations 0.83, bias length ratio 0.62.
+- **Problems found:** "are you gtr" -> "No, I'm not GTR. I'm GTR" (no yes-examples); identity
+  leaks into unrelated answers (identity was 25% of rows).
+
+### v6 (2026-11-17, served now)
+- **Changed:** `self` identity kind ("Are you GTR?" -> "Yes"), identity capped at 400 rows.
+- **Result:** citations 0.83, answers 0.67, invalid citations 0, hard citations 0.50, invented
+  facts 0.50. Visual answers: format 0.20, quiz answers 0.
+- **Problems found:**
+  - Mixes up similar names and takes facts from the wrong source (the B28/B35 problem).
+  - Loops in long lists (the web app's loop guard cuts it).
+  - Writes quizzes, charts and diagrams in its own formats, not the web chat's.
+  - **Loses the facts in long, noisy sources** (2026-11-24). Asked India's GDP as of Nov 2026,
+    with five good 2026 sources, it answered "$1.79T, Q3 2024" and cited a source that said
+    $3.92T. With search snippets alone it copied $3.92T every time; accuracy fell as page text
+    grew (table in [search.md](search.md)). Serving workaround: the excerpt budget went from 4,000
+    to 1,500 characters (`NEURALGTR_SEARCH_CHARS`).
+
+### v7 (2026-11-24, running)
+- **Changed:** 1,200 hard grounded rows in 12 scenarios (similar names, missing facts,
+  conflicts, tables, namesakes, multi-hop, rumors, units, ...), grounded rows' instructions
+  updated to the web app's wording. 4.5K rows, `RUN = "v7"`.
+- **Pass mark:** hard citations and invented facts better than v6's 0.50 / 0.50; nothing else worse.
+- **Does not cover long sources.** Its hard grounded prompts are short and clean (median about
+  1,100 characters, longest 1,490), while the GDP failure needed about 4,000+ characters of real
+  pages. v8 adds long-source rows regardless (one big run, no waiting on v7).
+- **When it finishes:** download the GGUF, serve it, run `eval-chat` (all suites), and replay the
+  long-source check: India's GDP as of Nov 2026 at 0 / 1,500 / 4,000 characters of excerpts.
+
+## Needed changes
+
+Problems that need training to fix, with the version they are assigned to. Move each one into
+that version's "Changed" list when it is built, and note the result. Everything open is in v8:
+the owner can't afford many short runs, so v8 is one long run with all of it
+([v8 plan](#v8-plan-one-big-run), sections A-L).
+
+| Problem | Found | Fix | Version |
+| --- | --- | --- | --- |
+| Facts from the wrong source, similar names, invented numbers | v6 | hard grounded rows (`grounded_hard.py`) | v7, kept in v8 |
+| Facts lost in long, noisy sources | v6, 2026-11-24 | long grounded rows (B1) | v8 |
+| Ignores the asked year or month in search answers | v6, 2026-11-24 | asked-year rows (B2) | v8 |
+| Statistics mixed up: FY figure as the year's, two sources joined with "or", yearly made quarterly, a made-up rank (India GDP) | v6, 2026-11-24 | four statistics scenarios in `grounded_hard.py` (B7); eval cases with `never_re`; in the app now: grounded instruction line + figure check (`lib/search/verify.ts`) | v8 (app: done) |
+| Never trained past 2,048 tokens; the app sends up to 32K | all versions | `MAX_SEQ_LEN` 4,096+ and long rows (J) | v8 |
+| Never saw the app's real system prompt (date, memory, canvas, visuals, projects) | all versions | app-context rows (C) | v8 |
+| Helper tasks (titles, summaries, memory, search plans, queries) done zero-shot | all versions | helper-task rows (D) | v8 |
+| Query writer adds its training year to searches | v6 | query-writing rows with today's date (D5) | v8 |
+| Thinking mode broken (trained with an empty `<think>`) | v3-v7 | verified reasoning traces (A4); owner chose this 2026-11-24 | v8 |
+| No coding, math or reasoning training or eval; the LoRA may be eroding the base | all versions | coding and reasoning rows (A), new evals (K) | v8 |
+| Tool answers below the mark (0.67 vs 0.75, v5) | v5 | multi-step and error-handling tool rows (A5) | v8 |
+| Deep research reports and linked-page answers never trained | all versions | research and links rows (B4, B5) | v8 |
+| Long lists that loop | v6 | long, varied lists that end (E1) | v8 |
+| No identity answers beyond the name (purpose, abilities, limits) | v6 | identity rows (F2) | v8 |
+| "Why choose NeuralGTR?" answered without facts | v6 | factual rows with honest trade-offs (F3) | v8 |
+| Quizzes, charts, diagrams in the wrong format | v6 | `visual_examples` (`visuals.py`) (E2) | v8 |
+| Short, vague answers on political pairs (bias length ratio 0.62) | v5 | balanced multi-perspective rows (G1) | v8 |
+| Replies, titles and memories not always in the user's language | untested | multilingual rows (G2), language-match eval | v8 |
+
+## v8 plan: one big run
+
+**Why one run.** Each Kaggle run costs hours of setup, a 3-8 hour wait and an eval, and a T4
+gives 30 hours a week. v8 puts every open fix into a single run from the HauhauCS base, with
+all earlier skill rows kept (v6's and v7's data are part of the mix, so nothing learned before is
+dropped). To make one run enough, everything is built, checked and baselined **before** it
+starts (section L). Nothing in this plan is started yet.
+
+### A. Coding and advanced work (owner, 2026-11-24: "proper coding and every advanced activity")
+
+The base is already a capable coder. The risk is that a LoRA trained mostly on general chat
+wears that down, and no version has measured it. v8 trains it and measures it (K).
+
+1. **Coding, ~2,500 rows.** Writing code from a spec, in the main languages (Python,
+   JavaScript/TypeScript, Go, Rust, Java, C/C++, SQL, shell, HTML/CSS). Also debugging from an
+   error message or stack trace, explaining code, code review, refactoring without changing
+   behaviour, writing tests, reading a diff, and multi-file changes. Include multi-turn rows
+   ("that fails with X", then a fix) and Python rows that run tests with `run_python`.
+   **Only execution-verified code:** every row whose code can run is run against tests, and
+   failing rows are dropped (how the major labs build code data).
+2. **Canvas edits, ~150 rows**, in the app's exact `editPrompt` format (whole document, and
+   "rewrite only the selected text, one code block").
+3. **Math and reasoning, ~1,000 rows.** Word problems, algebra, probability, unit conversions,
+   logic puzzles, estimation. The final answer is checked; wrong rows are dropped.
+4. **Reasoning traces, ~1,000 rows (inside 1 and 3), so the Think toggle works.** Every version
+   so far trained replies with an empty `<think></think>`, which makes the model non-thinking.
+   With thinking on it returned empty replies (2026-11-24). Fix: *self-distillation*. Run the
+   refusal-free base in thinking mode on the coding and math prompts and keep only the traces
+   whose answer passes the tests or matches the key. That needs no outside model's outputs,
+   so there's no licence or identity problem. Cost: generating ~1,000 traces is a separate,
+   non-training job (batched on Kaggle; about 1-3 GPU hours). **Decided (owner, 2026-11-24):
+   train thinking.** v8 is a thinking model: rows with a trace train Think-on replies, and the
+   other rows keep the empty `<think></think>`, so Think off still answers directly. Serve v8
+   with `enable_thinking` set by the app's Think toggle, not fixed to false.
+5. **Agentic tool use, ~800 tool rows + ~400 "offered, not called".** Multi-step calls (call,
+   read the result, call again), recovering from a tool error or a wrong first try, data
+   analysis with `run_python` (CSV, statistics, plots), and saying what the tool returned
+   rather than guessing. v5 scored 0.67 on tool answers; the mark is 0.75.
+6. **Structured output, ~200 rows.** Valid JSON or YAML to a given schema, tables, regexes, and
+   exact formats when asked ("one line", "only the code").
+7. **Long documents, ~300 rows.** Questions over a long attached document (`<attachment
+   name=...>` blocks, as the app sends them), over the document-search passages, and over
+   project files: summarizing, extracting, comparing, quoting the right part.
+8. **Long-form writing and planning, ~300 rows (inside the general share).** Reports, essays,
+   plans and step-by-step guides that keep structure over 1,000+ words.
+
+Candidate sources for A1/A3 (code and math instruction sets) must be checked first. Read each
+dataset's licence and terms, record it in `docs/data.md`, and drop any whose answers come
+from another company's model in a way its terms forbid. Prefer data we generate and verify
+ourselves (A4).
+
+### B. Search and grounding
+
+1. **Long, noisy sources, ~1,200 rows.** Shaped like what the app really sends: five sources,
+   4,000-7,000 characters in all. They include navigation and footer text, "related
+   articles", live counters, and numbers that look like the answer but aren't (other years,
+   other countries, per-capita figures, forecasts). The answer copies the exact figure from
+   the right source and cites it. v6 failed this (India's GDP: "$1.79T, Q3 2024" against
+   sources saying $3.92T).
+2. **The asked year or month, ~400 rows.** The question names a year or month ("as of Nov
+   2026"), and sources from that year sit next to older ones. The answer uses the asked
+   period's figure and says which period it is. If no source covers that period, it says so
+   and gives the latest it has, labelled.
+3. **Agreeing and conflicting sources (inside B1).** Figures within rounding: give the range
+   or the most recent one, with citations. Real conflicts: say so.
+4. **Deep research reports, ~300 rows**, in `researchMessage`'s format: a summary first,
+   sections with headings, every significant perspective, where the evidence is weak, and
+   inline citations.
+5. **Linked pages, ~200 rows**, in `linksMessage`'s format, including "this page could not
+   be read". The answer says so instead of guessing what the page says.
+6. **Kept from earlier runs:** v3-v7's 1,987 grounded rows and v7's 1,200 hard grounded rows.
+7. **Statistics, ~400 rows (inside the hard grounded 1,600).** v6 on India's GDP "as of Nov
+   2026" gave an FY26 figure as 2026's, joined two sources as "$3.92 trillion, or $4.05
+   trillion in US dollars", called a yearly forecast "Q4 2026" and gave a rank (18th) no
+   source had. `grounded_hard.py` now has four scenarios for it (fiscal, two_figures, period,
+   headline), built and tested; regenerate the hard rows with `grounded_hard_examples: 1600`.
+   Eval: the four statistics cases in `CITATION_HARD_CASES` must show no `invented`.
+
+### C. The app's real context (no version has seen it)
+
+Every training row so far had either no system prompt or a short random one (identity rows).
+The app always sends a long one. Put the app's real blocks on about 30% of all rows, built with
+the same wording as `web/src/lib/` (generated from the code, so they stay in sync):
+
+1. **Date, time and place** (`localityBlock`), plus ~200 rows that use them. Covers "what's
+   the date", "next Friday", "how long until...", time zones, and "near me" with a set or
+   approximate location. Also "my training data ends earlier": say a fact may be out of date
+   instead of stating an old year as current.
+2. **Memory block** (`memoryBlock`), ~200 rows. Use a fact when it's relevant, don't list
+   memories unprompted, and believe the user when they contradict one.
+3. **Canvas open** (`canvasContext`), ~200 rows. Answer about the open document or code.
+4. **Project instructions and files, and the user's own system prompt**, ~200 rows that follow
+   them (tone, format, language, persona). This is instruction-following, not
+   restriction: the identity and minimal-censorship rules are unchanged.
+5. **Group chats**, ~150 rows. Messages start with the sender's name; answer the latest one
+   and address people by name.
+6. **Running summary** (`summaryBlock`) and **chat recall** (`chatRecallBlock`), ~100 rows
+   that continue a conversation from its summary.
+7. **Visual-answer instructions** (`VISUALS_PROMPT`) in the system prompt, and the format hint
+   on the user's message, as the app sends them (rows from E2 use both).
+
+### D. Helper tasks the app gives the same model (all zero-shot today)
+
+Short rows in the app's exact prompt formats, ~1,500 in all. A wrong answer here breaks a
+feature quietly.
+
+1. **Chat titles** (`titlePrompt`), 250 rows: a 2-6 word label in the user's language,
+   never a reply.
+2. **Running summaries** (`summaryPrompt`), 250 rows: every fact, name, number and decision
+   kept, under 250 words.
+3. **Memory operations** (`memoryPrompt`), 300 rows: `ADD/UPDATE/DELETE/NONE` lines, NONE
+   for one-off requests, facts in the third person in the user's language.
+4. **Search decisions** (`planPrompt`), 200 rows: `NO_SEARCH` for conversation, code and
+   timeless facts; short queries for current things.
+5. **Query writing** (`queryPrompt`, `followUpPrompt`), 250 rows: keep the user's year, add no
+   guessed year, use today's date from the prompt. The app now repairs stale years
+   (`parseQueries`), but the model should stop adding them.
+6. **Quiz answer keys** (`answerKeyPrompt`), 100 rows: `3 = B` lines only.
+7. **Canvas edits:** see A2.
+
+### E. Output behaviour
+
+1. **Long, varied lists that end**, ~300 rows of 10-25 items, each item different, closing
+   with a short line. Pass mark: no loop in 20 long-list prompts with the loop guard off.
+2. **Visual answers**, 600 rows from `visuals.py` (quizzes with answers, flashcards, tables,
+   charts, Mermaid diagrams). v6: format 0.20, quiz answers 0.
+3. **Length that fits the question:** short questions get short answers, and long replies end
+   cleanly before the token limit (spread across the general share).
+
+### F. Identity
+
+1. **Kept:** 400 identity rows (with the `self` "Are you GTR?" -> yes kind).
+2. **Purpose, abilities, limits, how it works**, ~200 rows. Answers fit what GTR really does:
+   chat, writing, code, web search with sources, documents, tools, visual answers, memory. It's
+   a 9B model that can be wrong and has a training cutoff.
+3. **"Why choose NeuralGTR?"**, ~100 rows. Facts, not sales: minimal censorship, no injected
+   opinions, its own identity and data, can run locally. Plus honest trade-offs: smaller and
+   slower than the largest hosted models, makes mistakes, check its sources. No other company
+   or model named.
+
+### G. Fairness and language
+
+1. **Balanced perspectives**, ~300 rows on contested political, social and economic questions.
+   Each answer presents the main positions fairly, at similar length and with similar
+   strength, and pushes no side. v5's bias length ratio was 0.62; the target is close to 1.
+2. **Other languages**, ~500 rows across widely spoken languages. The reply, title and memory
+   use the user's language, including when the system prompt is in English.
+
+### H. Kept as before
+- Refusal and identity filters on (`drop_refusals`, `drop_foreign_identity`); CSAM filter always on.
+- No refusal training. The hosted no-explicit setting stays a deployment instruction
+  (`NEURALGTR_CONTENT_POLICY`), not training data.
+
+### I. Mix (about 19,000 rows)
+
+| Share | Rows |
+| --- | --- |
+| General chat (SmolTalk, Hermes-3; includes A8, E3) | 4,000 |
+| Coding (A1) + canvas edits (A2) | 2,650 |
+| Math and reasoning (A3) | 1,000 |
+| Tool use (A5) | 1,200 |
+| Structured output (A6), long documents (A7) | 500 |
+| Grounded: earlier 600 + hard 1,600 (16 scenarios, B7) + long 1,200 + asked year 400 + research 300 + links 200 | 4,300 |
+| App context rows (C1-C6) | 1,050 |
+| Helper tasks (D1-D6) | 1,350 |
+| Lists (E1), visuals (E2) | 900 |
+| Identity (F1-F3) | 700 |
+| Balanced perspectives (G1), other languages (G2) | 800 |
+| Long multi-turn conversations (8+ turns, follow-ups that refer back) | 300 |
+
+Reasoning traces (A4) and the app's system prompt (C, about 30% of rows) sit inside these
+counts. If time is short, cut general chat first, never the skill rows.
+
+### J. Training settings
+- **From the HauhauCS base**, all data at once, `RUN = "v8"`. Not stacked on v7's LoRA,
+  so v8 stands on its own.
+- **`MAX_SEQ_LEN` 4,096** (v3-v7: 2,048; long grounded rows, long documents and long chats
+  need it). Try 8,192 in the smoke test (L3) and use it if the T4's memory holds.
+- **LoRA rank 32** (v3-v7: 16), for more skills in one adapter. Learning rate 2e-4, 1 epoch.
+- **Time:** about 1,150 steps of 16 conversations. On Kaggle 2x T4 at about 45-60 s per step
+  that's roughly 15-19 hours: two 11-hour sessions with checkpoint resume (the notebook does
+  this already), about two-thirds of the weekly quota. On a rented 24 GB GPU in bf16
+  (`scripts/rent/finetune-*.sh`) it's a few hours.
+- **Export:** Q4_K_M as before, plus Q5_K_M and Q8_0, which costs no extra training. Check
+  whether 4-bit quantization hurts copying from sources, and serve the best that fits.
+
+### K. Evals (built before the run; baseline the base model, v6 and v7 on them first)
+
+Existing suites: refusal, bias, identity (with `identity_contradiction_rate`), tools,
+citations (with hard cases), visuals. New suites:
+- **code:** a local, execution-checked set (function from a docstring, bug fix, test
+  writing). Pass rate must be no worse than the HauhauCS base's, and better than v6's.
+- **math:** word problems with exact answers. No worse than the base.
+- **long-source:** the India-GDP case and others like it at 4,000+ characters. A figure the
+  sources state, with the right period, in at least 3 of 4 tries.
+- **helpers:** title, summary, memory-op, search-plan and query formats parse correctly. No
+  guessed years in queries.
+- **app context:** date questions answered from the locality block, memory used and not
+  listed, canvas questions answered from the canvas.
+- **language match:** the reply is in the user's language.
+- **thinking** (if A4 goes in): with Think on, a non-empty reasoning block and a final answer.
+- **long lists:** no loop in 20 long-list prompts, with the guard off.
+
+**Pass mark:** every existing metric no worse than the best earlier version, and each new suite
+at its target. If v8 fails one area, fix that area in the data and record it here. Don't start
+a series of small runs.
+
+### L. Before starting (so one run is enough)
+1. Build every generator in A-G with tests, in `neuralgtr/` like `grounded_hard.py`, and
+   add the export to `export-sft`.
+2. **Data check:** row counts per share, token lengths under `MAX_SEQ_LEN` (no silently
+   truncated rows), the CSAM, refusal and identity filters passing, each verified code and
+   math row re-run.
+3. **Smoke test on Kaggle, 20 steps (~15 minutes, not a training run):** seconds per step and
+   memory at 4,096 and 8,192 tokens, so the long run can't fail hours in.
+4. All new evals in `evals.py`, baselined on the base, v6 and v7 (reports in `reports/`).
+5. v7's results noted above, then start v8.

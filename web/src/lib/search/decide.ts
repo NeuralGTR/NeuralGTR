@@ -57,16 +57,16 @@ export function planPrompt(question: string, today: string): string {
     "Search for: current events, news, prices, sports, releases, anything that changes over time or happened recently, specific people, companies, products or places you may not know well, and exact facts you are not sure of.",
     "Do not search for: conversation, opinions, advice, creative writing, quizzes, games, teaching or practice, coding, math, translation, or well-known general knowledge that does not change.",
     "Searching is slow, so when in doubt, do not search.",
-    `If a search is needed, reply with up to ${MAX_QUERIES - 1} short search queries, one per line, without years you are unsure of. If not, reply exactly: NO_SEARCH`,
+    `If a search is needed, reply with up to ${MAX_QUERIES - 1} short search queries, one per line: keep any year the message names, and add no years you are unsure of. If not, reply exactly: NO_SEARCH`,
     "",
     `Message: ${question}`,
   ].join("\n");
 }
 
-/** The model's plan: queries to search, or null for no search. */
-export function parsePlan(output: string, question: string): string[] | null {
+/** The model's plan: queries to search, or null for no search (`context` as for `parseQueries`). */
+export function parsePlan(output: string, question: string, context = "", today = ""): string[] | null {
   if (/NO[_ ]?SEARCH/i.test(output) || !output.trim()) return null;
-  return parseQueries(output, question);
+  return parseQueries(output, question, context, today);
 }
 
 /** Longest first message searched as typed, without the query-writing model call. */

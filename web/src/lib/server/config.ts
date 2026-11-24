@@ -41,10 +41,13 @@ export const CONTENT_POLICY = parsePolicy(process.env.NEURALGTR_CONTENT_POLICY);
 export const SEARXNG_URL = (process.env.NEURALGTR_SEARXNG_URL ?? "http://127.0.0.1:8888").replace(/\/$/, "");
 
 /**
- * Characters of page excerpts given to the model per search. The model reads them before its
- * first word (a 9B model on a laptop reads about 170 tokens/s, so 4,000 characters cost about 6 s).
+ * Characters of page excerpts given to the model per search, on top of each source's search
+ * snippet. Kept short: gtr-1-9b-ft-chat (v6) copies facts from short sources but loses them in
+ * long, noisy ones (asked India's GDP in Nov 2026 with 4,000 characters it answered "$1.79T,
+ * Q3 2024"; with snippets alone, the sources' $3.92T). It also reads faster: about 170 tokens/s
+ * on a laptop, so every 1,000 characters delay the first word by about 1.5 s.
  */
-export const SEARCH_CHARS = Number(process.env.NEURALGTR_SEARCH_CHARS) || 4000;
+export const SEARCH_CHARS = Number(process.env.NEURALGTR_SEARCH_CHARS) || 1500;
 
 /** How many result pages are fetched and read per search. */
 export const SEARCH_PAGES = Number(process.env.NEURALGTR_SEARCH_PAGES) || 5;

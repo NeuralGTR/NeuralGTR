@@ -131,6 +131,8 @@ export function useChat(me: ChatIdentity | null = null) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  // The chat the running reply is being written into (it keeps going when you open another chat).
+  const streamConvRef = useRef<string | null>(null);
   const [queue, setQueue] = useState<QueuedMessage[]>([]);
   // True for a whole turn (reply, code runs, the replies after them), not just while text streams.
   const [replying, setReplying] = useState(false);
@@ -150,11 +152,11 @@ export function useChat(me: ChatIdentity | null = null) {
   }, [conversations]);
 
   // A private chat lasts until you leave it: once another chat is open, it is dropped
-  // (and a reply still streaming into it is stopped).
+  // (and a reply still streaming into it is stopped). Replies in other chats keep going.
   useEffect(() => {
     setConversations((list) => {
       if (!list.some((c) => c.private && c.id !== activeId)) return list;
-      abortRef.current?.abort();
+      if (list.some((c) => c.private && c.id !== activeId && c.id === streamConvRef.current)) abortRef.current?.abort();
       return list.filter((c) => !c.private || c.id === activeId);
     });
   }, [activeId]);
@@ -256,7 +258,6 @@ export function useChat(me: ChatIdentity | null = null) {
   const setPrivate = useCallback(
     (on: boolean) => {
       if (on) {
-        abortRef.current?.abort();
         const conv = newPrivateConversation();
         setConversations((list) => [conv, ...list]);
         setActiveId(conv.id);
@@ -428,6 +429,7 @@ export function useChat(me: ChatIdentity | null = null) {
 
       const controller = new AbortController();
       abortRef.current = controller;
+      streamConvRef.current = convId;
       setIsStreaming(true);
       const patch = (fn: (m: ChatMessage) => ChatMessage) =>
         updateConversation(convId, (c) => ({

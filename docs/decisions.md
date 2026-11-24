@@ -730,6 +730,27 @@ sign-in never set the session cookie, and the SSRF guard missed IPv4-in-IPv6 hex
 (`::ffff:7f00:1`). Database migrations now take the write lock first, since two processes open the
 file. Details and open gaps: security.md.
 
+## Search results follow the asked year and the current month (2026-11-24)
+
+Asking for "2026" returned 2025 pages: the engines rank last year's well-linked pages high, the
+ranking counted any page from the last two years as fresh, and the query writer (a model that
+thinks it is its training year) rewrote "2026" as "2025". Now a year in the question is a hard
+preference in `rankHits` (pages about it rise, pages titled with other years or published before
+it sink), current questions favour this month and this year over older pages, and `parseQueries`
+replaces or drops years the query writer invented. Fixed in ranking and query parsing rather than
+in the grounding instructions, which stay identical to `grounded.py` so serving matches training.
+
+## Smaller search excerpt budget: 4,000 -> 1,500 characters (2026-11-24)
+
+With good 2026 sources in the prompt, gtr-1-9b-ft-chat v6 still answered "India's GDP as of Nov
+2026" with an invented "$1.79T, Q3 2024" citing a source that said $3.92T. Replaying the exact
+prompt: wrong at temperature 0 too; with the search snippets alone it copied $3.92T every time,
+and accuracy fell as the excerpt budget grew (search.md has the table). The fine-tune's grounded
+rows are short, so long page text is out of distribution. 1,500 keeps some page detail beyond the
+snippets while staying in the range where the year and order of magnitude were right. This is a
+serving workaround; the real fix is in training (v7's hard grounded rows), and the budget should be
+re-measured after it.
+
 ## Memory: operations, guards and retrieval (2026-11-24)
 
 The first memory was an append-only list of up to 50 facts, all of it pasted into every system
@@ -759,3 +780,33 @@ current assistant products:
   personal. Cross-device sync for accounts is the next step (roadmap).
 - **Visible.** "Memory updated" under the reply and a full editor in Settings: memory the user
   can't see or fix is how assistants end up wrong about people.
+
+## v8 trains thinking (2026-11-24)
+
+Every fine-tune so far trained replies with an empty `<think></think>`, so the model can't think:
+with Think on it returned empty replies. The owner chose to fix this in v8 rather than hide the
+toggle. About 1,000 reasoning traces come from the HauhauCS base itself in thinking mode on
+coding and math prompts (self-distillation), kept only when the answer passes its tests or
+matches the key. No other model's outputs are used, so there's no licence or identity problem.
+Rows without a trace keep the empty block, so Think off stays a direct answer. Plan:
+model-versions.md, v8 section A4.
+
+## Statistics in search answers: training, eval and a figure check (2026-11-24)
+
+Asked for India's GDP "as of Nov 2026", v6 answered with real numbers in the wrong places: an
+FY26 figure credited to the IMF as 2026's, two sources joined as "$3.92 trillion, or $4.05
+trillion in US dollars", a yearly growth forecast called "Q4 2026", and a ranking of "18th" that
+no source gave (the cited headline said sixth). The hard grounded data used products only, so
+nothing taught fiscal vs calendar years, separate estimates or yearly vs quarterly figures. Three
+layers, because only training fixes it and training is weeks away:
+
+- **Training (v8):** four more `grounded_hard.py` scenarios on made-up economies (fiscal,
+  two_figures, period, headline). The hard row counts went up a third (mini 1,200 to 1,600) so
+  the first twelve keep about 100 rows each.
+- **Eval:** four hard citation cases with `never_re` patterns for those shapes, counted in
+  `citation_invented_rate`, so v7 is measured on them and v8 has a mark to beat.
+- **App, now:** one more grounded instruction (kept short: the 9B loses long instructions),
+  and a figure check that compares each cited sentence's numbers with the numbers its sources
+  showed the model. It's deterministic and works with any model. It only flags; it misses
+  wrong figures that happen to be in the source and can false-flag a figure written at another
+  scale (4,060 billion vs 4.06 trillion), so it says "not found" rather than "wrong".

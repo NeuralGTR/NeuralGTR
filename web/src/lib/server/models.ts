@@ -121,6 +121,9 @@ export async function askModel(
     temperature: opts.temperature ?? 0,
     max_tokens: opts.maxTokens ?? 80,
     stream: false,
+    // Helper calls (titles, memory, search plans) never think: reasoning would eat their small budgets.
+    // The chat itself sends the user's Think toggle (lib/api-client.ts).
+    chat_template_kwargs: { enable_thinking: false },
   };
   let res = await chatCompletions(opts.responseFormat ? { ...body, response_format: opts.responseFormat } : body, signal);
   // A server without structured output may reject `response_format`: ask again without it.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { freshness, freshParams, hitDate, rankHits } from "./hits";
+import { freshness, freshParams, hitDate, rankHits, yearsIn } from "./hits";
 
 const today = "2026-11-24";
 
@@ -50,5 +50,33 @@ describe("ranking hits", () => {
       "https://b.example/",
       "https://c.example/",
     ]);
+  });
+  it("puts pages about the asked year above last year's", () => {
+    const hits = [
+      { hit: hit("https://a.example/best-phones-2025", "Best phones 2025", "2025-12-01"), rank: 0 },
+      { hit: hit("https://b.example/phones", "The best phones you can buy", "2025-06-01"), rank: 1 },
+      { hit: hit("https://c.example/best-phones", "Best phones of 2026", "2026-10-02"), rank: 3 },
+    ];
+    expect(rankHits(hits, "best phones 2026", today, "recent", 3).map((h) => h.url)[0]).toBe("https://c.example/best-phones");
+  });
+  it("prefers this month's and this year's pages for current questions", () => {
+    const hits = [
+      { hit: hit("https://a.example/laptops", "Best laptops of 2024"), rank: 0 },
+      { hit: hit("https://b.example/laptops", "Best laptops right now", "2026-02-10"), rank: 1 },
+      { hit: hit("https://c.example/laptops", "Best laptops right now", "2026-11-18"), rank: 2 },
+    ];
+    expect(rankHits(hits, "best laptops right now", today, "recent", 3).map((h) => h.url)).toEqual([
+      "https://c.example/laptops",
+      "https://b.example/laptops",
+      "https://a.example/laptops",
+    ]);
+  });
+  it("keeps older pages first when the question asks about the past", () => {
+    const hits = [
+      { hit: hit("https://a.example/", "1998 World Cup final", "2020-01-01"), rank: 0 },
+      { hit: hit("https://b.example/", "World Cup 2026 news", "2026-11-20"), rank: 1 },
+    ];
+    expect(rankHits(hits, "who won the 1998 World Cup", today, null, 2)[0].url).toBe("https://a.example/");
+    expect(yearsIn("from 1998 to 2026, 1998 again, 12345")).toEqual([1998, 2026]);
   });
 });

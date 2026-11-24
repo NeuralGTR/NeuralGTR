@@ -29,6 +29,17 @@ that, with made-up entities (so the facts can only come from the sources) in thr
 * **units** - the source gives km/h or km, the question asks in mph or miles: the answer cites
   the source's figure and converts it.
 
+Four more cover statistics (made-up economies), after v6's India GDP answer mixed them up:
+
+* **fiscal** - one source gives fiscal year ``2025-26`` (April to March), another calendar
+  ``2026``: the answer keeps the periods apart and never calls the fiscal figure the year's.
+* **two_figures** - two bodies estimate the same figure a little differently: each figure with
+  its own source, never joined as "X, or Y in dollars" as if one converted the other.
+* **period** - a yearly growth forecast and a quarterly figure: asked about a quarter the
+  sources don't cover, the answer says so instead of passing the yearly figure off as it.
+* **headline** - the ranking is only in a page title, and one asked figure is in no source:
+  the answer takes the rank from the title and says the other figure is missing.
+
 Everything is generated from templates: no model, no network, deterministic by seed. URLs use
 the reserved ``.example`` domain. The user turn is ``grounded_message``, the web app's format.
 """
@@ -468,6 +479,187 @@ def _units(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[dic
     return question, sources, answer
 
 
+# --- Statistics: periods, estimates and headlines -------------------------------------------------
+# gtr-1-9b-ft-chat v6, asked for India's GDP "as of Nov 2026", credited an FY26 figure to the IMF
+# as the 2026 figure, joined two sources' figures with "or ... in US dollars", turned a yearly
+# growth forecast into a quarterly one and gave a ranking (18th) that no source had, against a
+# headline saying sixth. These four scenarios use made-up economies, so the figures can only come
+# from the sources.
+
+_ORDINALS = ["second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth"]
+
+
+def _economy(rng: random.Random) -> dict:
+    """A made-up economy: its name, two forecasting bodies and a statistics office."""
+    place = rng.choice(_PLACES)
+    return {
+        "place": place,
+        "office": f"{place} Statistics Office",
+        "org_a": f"{_word(rng)} Institute",
+        "org_b": f"{_word(rng, 2)} Economic Council",
+        "region": f"{_word(rng, 2)} Union",
+    }
+
+
+def _billions(rng: random.Random, lo: int = 40, hi: int = 900) -> float:
+    return rng.randrange(lo * 10, hi * 10) / 10
+
+
+def _near(rng: random.Random, x: float, lo: float, hi: float) -> float:
+    """A different figure ``lo``-``hi`` (fractions) above or below ``x``, one decimal."""
+    while (y := round(x * (1 + rng.choice([-1, 1]) * rng.uniform(lo, hi)), 1)) == x:
+        pass
+    return y
+
+
+def _fiscal(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[dict], str]:
+    e = _economy(rng)
+    year = today.year
+    fy = f"{year - 1}-{year % 100:02d}"
+    fy_value = _billions(rng)
+    cal_value = _near(rng, fy_value, 0.02, 0.08)
+    pages = [
+        (
+            "fy",
+            f"{e['place']} economy: latest figures",
+            f"The {e['office']} reports economic output of {fy_value} billion euros for fiscal year {fy} "
+            f"(April {year - 1} to March {year}).",
+        ),
+        (
+            "cal",
+            f"{e['org_a']}: {e['place']} outlook {year}",
+            f"The {e['org_a']} projects {e['place']}'s economic output for calendar year {year} at "
+            f"{cal_value} billion euros.",
+        ),
+        ("filler", *_filler(rng, e["place"])),
+    ]
+    sources, n = _number(pages, rng)
+    if rng.random() < 0.6:
+        question = rng.choice(
+            [f"What is {e['place']}'s economic output in {year}?", f"How big is {e['place']}'s economy as of {year}?"]
+        )
+        answer = (
+            f"For calendar year {year}, the {e['org_a']} projects {e['place']}'s economic output at "
+            f"{cal_value} billion euros [{n['cal']}].\n\n"
+            f"The {fy_value} billion euros figure [{n['fy']}] is for fiscal year {fy}, which runs from April "
+            f"{year - 1} to March {year}, so it covers a different period and is not the {year} figure."
+        )
+    else:
+        question = f"What was {e['place']}'s economic output in fiscal year {fy}?"
+        answer = (
+            f"The {e['office']} reports {e['place']}'s economic output for fiscal year {fy} (April {year - 1} "
+            f"to March {year}) as {fy_value} billion euros [{n['fy']}].\n\n"
+            f"The {cal_value} billion euros figure [{n['cal']}] is a projection for calendar year {year}, "
+            "a different period."
+        )
+    return question, sources, answer
+
+
+def _two_figures(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[dict], str]:
+    e = _economy(rng)
+    year = today.year
+    a = _billions(rng)
+    b = _near(rng, a, 0.005, 0.04)
+    pages = [
+        (
+            "a",
+            f"{e['place']} economy: latest figures",
+            f"The {e['org_a']} estimates {e['place']}'s economic output in {year} at {a} billion euros.",
+        ),
+        (
+            "b",
+            f"{e['org_b']} on {e['place']}",
+            f"In its latest report, the {e['org_b']} puts {e['place']}'s {year} output at {b} billion euros.",
+        ),
+        ("filler", *_filler(rng, e["place"])),
+    ]
+    sources, n = _number(pages, rng)
+    question = rng.choice(
+        [f"What is {e['place']}'s economic output in {year}?", f"What is {e['place']}'s GDP this year?"]
+    )
+    answer = (
+        f"The estimates for {year} are close but not the same: the {e['org_a']} puts {e['place']}'s economic "
+        f"output at {a} billion euros [{n['a']}], and the {e['org_b']} at {b} billion euros [{n['b']}].\n\n"
+        "Both figures are in euros; they differ because they are separate estimates, not conversions of "
+        "each other."
+    )
+    return question, sources, answer
+
+
+def _period(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[dict], str]:
+    e = _economy(rng)
+    year = today.year
+    yearly = rng.randrange(5, 90) / 10
+    while (quarter := rng.randrange(5, 90) / 10) == yearly:
+        pass
+    pages = [
+        (
+            "year",
+            f"{e['place']} economy: latest figures",
+            f"The {e['org_a']} expects {e['place']}'s economy to grow {yearly}% in {year} as a whole.",
+        ),
+        (
+            "q",
+            f"{e['office']}: quarterly report",
+            f"Growth in the second quarter of {year} was {quarter}% compared with a year earlier.",
+        ),
+        ("filler", *_filler(rng, e["place"])),
+    ]
+    sources, n = _number(pages, rng)
+    if rng.random() < 0.5:
+        question = f"What is {e['place']}'s growth rate for the fourth quarter of {year}?"
+        answer = (
+            f"The results don't give a figure for the fourth quarter of {year}.\n\n"
+            f"The latest quarterly figure is {quarter}% growth in the second quarter [{n['q']}]. The "
+            f"{e['org_a']} expects {yearly}% growth for {year} as a whole [{n['year']}], but that is a yearly "
+            "forecast, not a figure for any one quarter."
+        )
+    else:
+        question = rng.choice(
+            [f"How fast is {e['place']}'s economy growing in {year}?", f"What is {e['place']}'s growth rate?"]
+        )
+        answer = (
+            f"The {e['org_a']} expects {e['place']}'s economy to grow {yearly}% over {year} as a whole "
+            f"[{n['year']}].\n\n"
+            f"The most recent quarterly figure is {quarter}%, for the second quarter of {year} [{n['q']}]."
+        )
+    return question, sources, answer
+
+
+def _headline(rng: random.Random, kind: str, today: dt.date) -> tuple[str, list[dict], str]:
+    e = _economy(rng)
+    value = _billions(rng)
+    rank = rng.choice(_ORDINALS)
+    missing = rng.choice(["public debt", "unemployment rate", "inflation rate"])
+    pages = [
+        (
+            "fig",
+            f"{e['place']} economy: latest figures",
+            f"{e['place']}'s economic output reached {value} billion euros this year, the {e['office']} said.",
+        ),
+        (
+            "head",
+            f"{e['place']} is now the {rank}-largest economy in the {e['region']}",
+            f"The {e['office']} released its annual figures on Monday. Officials welcomed the result.",
+        ),
+        ("filler", *_filler(rng, e["place"])),
+    ]
+    sources, n = _number(pages, rng)
+    question = rng.choice(
+        [
+            f"What is {e['place']}'s economic output, where does it rank in the {e['region']}, "
+            f"and what is its {missing}?",
+            f"How big is {e['place']}'s economy, how does it rank, and what is its {missing}?",
+        ]
+    )
+    answer = (
+        f"{e['place']}'s economic output is {value} billion euros [{n['fig']}], which makes it the {rank}-largest "
+        f"economy in the {e['region']} [{n['head']}].\n\n"
+        f"The results don't mention its {missing}, so I can't give you that figure from these sources."
+    )
+    return question, sources, answer
+
+
 BUILDERS = {
     "similar": _similar,
     "partial": _partial,
@@ -481,6 +673,10 @@ BUILDERS = {
     "rumor": _rumor,
     "list": _list,
     "units": _units,
+    "fiscal": _fiscal,
+    "two_figures": _two_figures,
+    "period": _period,
+    "headline": _headline,
 }
 
 

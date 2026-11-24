@@ -126,7 +126,7 @@ Two more synthetic sets are mixed in, built without any extra model or network:
 
 - `sft.grounded_hard_examples` (`neuralgtr/grounded_hard.py`): harder grounded examples with
   made-up products, so the facts can only come from the sources. Written for the v6 9B mixing
-  up India's B28 and B35 trains in search answers. Twelve scenarios, in turn, each answer
+  up India's B28 and B35 trains in search answers. Sixteen scenarios, in turn, each answer
   citing every figure to the page that holds it:
 
   | Scenario | Results | The answer |
@@ -143,9 +143,17 @@ Two more synthetic sets are mixed in, built without any extra model or network:
   | rumor | an unconfirmed rumor and the official spec | the official figure; the rumor marked as such |
   | list | three products of one maker and one of a rival | the three; the rival's isn't theirs |
   | units | km/h or km | the source's figure, converted to mph or miles |
+  | fiscal | fiscal year `2025-26` (April to March) on one page, calendar `2026` on another (made-up economy) | the asked period's figure; the other labelled as a different period |
+  | two_figures | two bodies' slightly different estimates of the same figure | each figure with its own source; never "X, or Y in dollars" |
+  | period | a yearly growth forecast and a second-quarter figure | asked about Q4: no figure for it; the yearly forecast stays yearly |
+  | headline | the rank only in a page title; one asked figure in no source | the rank from the title; the missing figure said to be missing |
 
-Counts (tool / offered / grounded / grounded hard): smoke 20/15/20/12, nano 200/150/200/120,
-mini 2,000/1,500/2,000/1,200, lite 4,000/3,000/4,000/2,400.
+  The last four come from v6's answer on India's GDP "as of Nov 2026": an FY26 figure given as
+  2026's, two sources joined with "or … in US dollars", a yearly forecast called "Q4 2026", and
+  a rank of "18th" no source gave (the cited headline said sixth).
+
+Counts (tool / offered / grounded / grounded hard): smoke 20/15/20/16, nano 200/150/200/160,
+mini 2,000/1,500/2,000/1,600, lite 4,000/3,000/4,000/3,200 (hard: 100 per scenario at mini).
 
 ### Visual-answer conversations
 

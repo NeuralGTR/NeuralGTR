@@ -60,6 +60,24 @@ describe("prompts", () => {
     expect(parseQueries("", "  what   is  this ")).toEqual(["what is this"]);
     expect(parseQueries("cup winner cup winner cup winner cup winner\nWHAT IS THIS", "what is this")).toEqual(["what is this"]);
   });
+  it("keeps the asked year and drops years the query writer guessed", () => {
+    expect(parseQueries("best phones 2025\nbest phones 2025 reviews", "best phones 2026")).toEqual([
+      "best phones 2026",
+      "best phones 2026 reviews",
+    ]);
+    expect(parseQueries("latest iphone 2025\niphone price 2026", "latest iphone price", "", "2026-11-24")).toEqual([
+      "latest iphone price",
+      "latest iphone",
+      "iphone price 2026",
+    ]);
+    expect(parseQueries("world cup 2018 final score", "what was the final score?", "Who won the World Cup in 2018?")).toEqual([
+      "what was the final score?",
+      "world cup 2018 final score",
+    ]);
+    expect(parseQueries("news 2026", "news 2025", "Current date and time for the user: 24 November 2026")).toEqual([
+      "news 2025",
+    ]);
+  });
   it("numbers sources and keeps the question", () => {
     const msg = groundedMessage("Why?", sources, ["excerpt a", ""], "2026-11-10");
     expect(msg).toContain("[1] A\nURL: https://a.example/x\nsnip a\nexcerpt a");

@@ -5,7 +5,8 @@ import { lookup } from "node:dns/promises";
 import { htmlToText } from "@/lib/search/html";
 import { autoDecision, parsePlan, planPrompt, searchAsTyped } from "@/lib/search/decide";
 import { pageExcerpt } from "@/lib/search/links";
-import { followUpPrompt, groundedMessage, linksMessage, parseQueries, queryPrompt, researchMessage } from "@/lib/search/prompt";
+import { followUpPrompt, groundedMessage, linksMessage, parseQueries, queryPrompt, researchMessage, sourceText } from "@/lib/search/prompt";
+import { sourceFigures } from "@/lib/search/verify";
 import { freshness, freshParams, hitDate, rankHits, type Freshness, type Hit } from "@/lib/search/hits";
 import { selectExcerpts } from "@/lib/search/rank";
 import { checkUrl, isPublicIp } from "@/lib/search/url-guard";
@@ -57,8 +58,8 @@ export async function planSearch(
   if (decision === "skip") return null;
   if (decision === "search" && searchAsTyped(question, context)) return parseQueries("", question);
   try {
-    if (decision === "ask") return parsePlan(await ask(planPrompt(input, today), model, signal), question);
-    return parseQueries(await ask(queryPrompt(input, today), model, signal), question);
+    if (decision === "ask") return parsePlan(await ask(planPrompt(input, today), model, signal), question, context, today);
+    return parseQueries(await ask(queryPrompt(input, today), model, signal), question, context, today);
   } catch (e) {
     if (signal.aborted) throw e;
     return decision === "ask" ? null : parseQueries("", question);
@@ -168,6 +169,11 @@ const toSources = (hits: SearxResult[], from = 1): SearchSource[] =>
     ...(hitDate(h) ? { published: hitDate(h) } : {}),
   }));
 
+/** Records the numbers each source showed the model, so the reply's figures can be checked (lib/search/verify.ts). */
+function withFigures(sources: SearchSource[], excerpts: string[]): SearchSource[] {
+  return sources.map((s, i) => ({ ...s, figures: sourceFigures(`${s.title}\n${sourceText(s.snippet, excerpts[i])}`) }));
+}
+
 /** Each source's page text (its search snippet when the page can't be read). */
 async function readPages(sources: SearchSource[], signal: AbortSignal): Promise<string[]> {
   const pages = await Promise.all(sources.map((s) => fetchPage(s.url, signal).catch(() => null)));
@@ -192,7 +198,7 @@ export async function webSearch(
   onProgress({ status: "reading", queries, sources });
   const docs = await readPages(sources, signal);
   const excerpts = selectExcerpts(docs, `${question} ${queries.join(" ")}`, SEARCH_CHARS);
-  return { info: { status: "done", queries, sources }, content: groundedMessage(question, sources, excerpts, today) };
+  return { info: { status: "done", queries, sources: withFigures(sources, excerpts) }, content: groundedMessage(question, sources, excerpts, today) };
 }
 
 /** Pages read per research round. */
@@ -222,7 +228,7 @@ export async function deepResearch(
   try {
     const found = sources.map((s, i) => `- ${s.title}: ${docs[i].replace(/\s+/g, " ").slice(0, 300)}`).join("\n");
     const raw = await ask(followUpPrompt(question, first, found || "(nothing)", today), model, signal);
-    const more = parseQueries(raw, question)
+    const more = parseQueries(raw, question, `${context}\n${found}`, today)
       .slice(1)
       .filter((q) => !first.some((f) => f.toLowerCase() === q.toLowerCase()));
     if (more.length) {
@@ -240,7 +246,7 @@ export async function deepResearch(
   const info: SearchInfo = { status: "done", queries, sources, research: true };
   if (!sources.length) return { info, content: question };
   const excerpts = selectExcerpts(docs, `${question} ${queries.join(" ")}`, chars);
-  return { info, content: researchMessage(question, sources, excerpts, today) };
+  return { info: { ...info, sources: withFigures(sources, excerpts) }, content: researchMessage(question, sources, excerpts, today) };
 }
 
 /**
@@ -264,5 +270,5 @@ export async function readLinks(
   const excerpts = pages.map((p) =>
     p?.text.trim() ? pageExcerpt(p.text, per, (rest, budget) => selectExcerpts([rest], question, budget)[0]) : "",
   );
-  return { info: { status: "done", links: true, sources }, content: linksMessage(question, sources, excerpts, today) };
+  return { info: { status: "done", links: true, sources: withFigures(sources, excerpts) }, content: linksMessage(question, sources, excerpts, today) };
 }
