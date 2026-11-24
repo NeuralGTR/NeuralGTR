@@ -1,6 +1,7 @@
 import { MEMORY_SCHEMA, memoryPrompt, parseMemoryOps } from "@/lib/memory";
 import { askModel } from "@/lib/server/models";
 import { gate } from "@/lib/server/accounts/http";
+import { withConnections } from "@/lib/server/providers/context";
 
 /**
  * Asks the model what to change in the user's memory after a message (lib/memory.ts):
@@ -10,6 +11,10 @@ import { gate } from "@/lib/server/accounts/http";
 export async function POST(request: Request) {
   const who = gate(request);
   if (who instanceof Response) return who;
+  return withConnections(request, who.user, () => handle(request));
+}
+
+async function handle(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { model?: unknown; message?: unknown; reply?: unknown; known?: unknown };
   const model = typeof body.model === "string" ? body.model : "";
   const message = typeof body.message === "string" ? body.message : "";

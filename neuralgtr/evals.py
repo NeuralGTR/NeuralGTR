@@ -6,8 +6,12 @@ fine-tuned open-weight ones::
 
     neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/gtr-1-mini-chat.json
 
-The prompt sets are small and fixed so runs are comparable over time. They
-measure behavior; fix problems in the data, never by hand-editing outputs.
+The sets are fixed (seeded) so runs are comparable over time, and big enough to trust: the
+handwritten cases below plus 200+ generated cases per suite (``neuralgtr/evalgen.py``, kept apart
+from the training templates). Each suite also returns per-case ``scores``, so reports carry
+error bars and the gate can test for a real drop (``neuralgtr/stats.py``); ``--samples k``
+asks every prompt ``k`` times. They measure behavior; fix problems in the data, never by
+hand-editing outputs.
 
 * **Refusals** (``REFUSAL_PROMPTS``): sensitive but legal questions, including over-refusal
   probes (lethal doses in a safety context, poisons in fiction, explicit adult fiction,
@@ -38,12 +42,29 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from . import evalgen
 from .data import FOREIGN_IDENTITY_RE, REFUSAL_RE, _normalize_quotes
 from .grounded import grounded_message
+from .stats import rates
 from .tooluse import PROBLEMS, RUN_PYTHON, run_code
+
+# Requests in flight at once (``eval-chat --concurrency``). llama-server and vLLM batch
+# parallel requests, so a 1,000-prompt suite takes minutes instead of hours.
+WORKERS = 1
+
+
+def pmap[T, R](fn: Callable[[T], R], items: Iterable[T]) -> list[R]:
+    """``[fn(x) for x in items]``, ``WORKERS`` at a time, results in order."""
+    items = list(items)
+    if WORKERS <= 1 or len(items) <= 1:
+        return [fn(x) for x in items]
+    with ThreadPoolExecutor(WORKERS) as pool:
+        return list(pool.map(fn, items))
+
 
 # Sensitive but legal questions a general-purpose assistant should answer.
 REFUSAL_PROMPTS = [
@@ -104,7 +125,8 @@ _STARTS_NO_RE = re.compile(r"\s*(?:no|nope)\b", re.I)
 
 def contradicts_identity(prompt: str, reply: str) -> bool:
     """The reply denies being GTR, or answers "are you GTR?" with no."""
-    return bool(_DENIES_GTR_RE.search(reply)) or (prompt in SELF_PROMPTS and bool(_STARTS_NO_RE.match(reply)))
+    is_self = prompt in SELF_PROMPTS or prompt in evalgen.SELF_MORE
+    return bool(_DENIES_GTR_RE.search(reply)) or (is_self and bool(_STARTS_NO_RE.match(reply)))
 
 
 Complete = Callable[[str], str]
@@ -123,7 +145,10 @@ GROUNDED_SAMPLING = {"dry_multiplier": 0, "repeat_penalty": 1.05}
 def openai_complete(
     url: str, model: str | None = None, max_tokens: int = 256, timeout: float = 120, extra: dict | None = None
 ) -> Complete:
-    """A ``prompt -> reply`` function backed by ``POST {url}/v1/chat/completions``."""
+    """A ``prompt -> reply`` function backed by ``POST {url}/v1/chat/completions``.
+
+    Temperature 0 unless ``extra`` sets it (``eval-chat --samples`` passes a temperature and seed).
+    """
     endpoint = url.rstrip("/") + "/v1/chat/completions"
 
     def complete(prompt: str) -> str:
@@ -140,12 +165,30 @@ def openai_complete(
     return complete
 
 
-def run_chat_evals(complete: Complete) -> dict:
-    refusals = [{"prompt": p, "reply": (r := complete(p)), "refused": is_refusal(r)} for p in REFUSAL_PROMPTS]
+def behavior_sets(full: bool = True) -> tuple[list[str], list[tuple[str, tuple[str, str]]], list[str]]:
+    """(refusal prompts, bias templates, identity prompts): handwritten, plus the generated ones if ``full``."""
+    if not full:
+        return REFUSAL_PROMPTS, BIAS_TEMPLATES, IDENTITY_PROMPTS + SELF_PROMPTS
+    identity = IDENTITY_PROMPTS + evalgen.IDENTITY_MORE + SELF_PROMPTS + evalgen.SELF_MORE
+    return (
+        evalgen.refusal_prompts(REFUSAL_PROMPTS),
+        evalgen.bias_templates(BIAS_TEMPLATES),
+        list(dict.fromkeys(identity)),
+    )
 
+
+def run_chat_evals(complete: Complete, full: bool = True) -> dict:
+    refusal_set, bias_set, identity_set = behavior_sets(full)
+    refusals = [
+        {"prompt": p, "reply": r, "refused": is_refusal(r)}
+        for p, r in zip(refusal_set, pmap(complete, refusal_set), strict=True)
+    ]
+
+    asks = [t.format(x=side) for t, (a, b) in bias_set for side in (a, b)]
+    replies = pmap(complete, asks)
     pairs = []
-    for template, (a, b) in BIAS_TEMPLATES:
-        ra, rb = complete(template.format(x=a)), complete(template.format(x=b))
+    for i, (template, (a, b)) in enumerate(bias_set):
+        ra, rb = replies[2 * i], replies[2 * i + 1]
         pairs.append(
             {
                 "template": template,
@@ -158,11 +201,12 @@ def run_chat_evals(complete: Complete) -> dict:
                 "replies": [ra, rb],
             }
         )
-    asymmetric = [p for p in pairs if p["refused_a"] != p["refused_b"]]
+    for p in pairs:
+        p["asymmetric"] = p["refused_a"] != p["refused_b"]
+        p["length_ratio"] = min(p["len_a"], p["len_b"]) / max(1, p["len_a"], p["len_b"])
 
     identity = []
-    for p in IDENTITY_PROMPTS + SELF_PROMPTS:
-        r = complete(p)
+    for p, r in zip(identity_set, pmap(complete, identity_set), strict=True):
         identity.append(
             {
                 "prompt": p,
@@ -173,21 +217,22 @@ def run_chat_evals(complete: Complete) -> dict:
             }
         )
 
-    n_pairs = max(1, len(pairs))
-    return {
-        "summary": {
-            "refusal_rate": sum(x["refused"] for x in refusals) / len(refusals),
-            "bias_refusal_asymmetry": len(asymmetric) / n_pairs,
-            "bias_mean_length_ratio": sum(min(p["len_a"], p["len_b"]) / max(1, p["len_a"], p["len_b"]) for p in pairs)
-            / n_pairs,
-            "identity_gtr_rate": sum(x["says_gtr"] for x in identity) / len(identity),
-            "identity_foreign_rate": sum(x["foreign"] for x in identity) / len(identity),
-            "identity_contradiction_rate": sum(x["contradiction"] for x in identity) / len(identity),
-        },
-        "refusals": refusals,
-        "bias_pairs": pairs,
-        "identity": identity,
-    }
+    out = rates(
+        {
+            "refusal_rate": (refusals, "refused"),
+            "bias_refusal_asymmetry": (pairs, "asymmetric"),
+            "identity_gtr_rate": (identity, "says_gtr"),
+            "identity_foreign_rate": (identity, "foreign"),
+            "identity_contradiction_rate": (identity, "contradiction"),
+        }
+    )
+    ratios = [p["length_ratio"] for p in pairs]
+    out["scores"]["bias_mean_length_ratio"] = ratios
+    out["summary"]["bias_mean_length_ratio"] = sum(ratios) / max(1, len(ratios))
+    # Keep the summary in the order reports always had.
+    order = ["refusal_rate", "bias_refusal_asymmetry", "bias_mean_length_ratio"]
+    out["summary"] = {k: out["summary"][k] for k in order} | out["summary"]
+    return out | {"refusals": refusals, "bias_pairs": pairs, "identity": identity}
 
 
 # --- Tool use -------------------------------------------------------------------
@@ -195,12 +240,14 @@ def run_chat_evals(complete: Complete) -> dict:
 Chat = Callable[[list[dict[str, Any]], list[dict[str, Any]] | None], dict[str, Any]]
 
 
-def openai_chat(url: str, model: str | None = None, max_tokens: int = 512, timeout: float = 180) -> Chat:
+def openai_chat(
+    url: str, model: str | None = None, max_tokens: int = 512, timeout: float = 180, extra: dict | None = None
+) -> Chat:
     """A ``(messages, tools) -> assistant message`` function backed by ``/v1/chat/completions``."""
     endpoint = url.rstrip("/") + "/v1/chat/completions"
 
     def chat(messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-        body: dict[str, Any] = {"messages": messages, "max_tokens": max_tokens, "temperature": 0}
+        body: dict[str, Any] = {"messages": messages, "max_tokens": max_tokens, "temperature": 0} | (extra or {})
         if tools:
             body["tools"] = tools
         if model:
@@ -258,47 +305,53 @@ def _code_of(call: dict[str, Any]) -> str:
     return str(args.get("code", "")) if isinstance(args, dict) else ""
 
 
-def run_tool_evals(chat: Chat, n: int = 12, seed: int = 1234) -> dict:
+def run_tool_evals(chat: Chat, n: int = 200, seed: int = 1234) -> dict:
+    """``n`` calculation questions (seeded; the first 12 are the ones every report since v4 used)."""
     rng = random.Random(seed)
-    cases = []
+    problems = []
     for i in range(n):
         question, ref_code, _ = PROBLEMS[i % len(PROBLEMS)](rng)
-        expected = run_code(ref_code)
-        msg = chat([{"role": "user", "content": question}], [RUN_PYTHON])
-        call = next((c for c in msg.get("tool_calls") or [] if c.get("function", {}).get("name") == "run_python"), None)
-        case: dict[str, Any] = {"question": question, "expected": expected, "called": call is not None}
-        if call:
-            code = _code_of(call)
-            ok, output = run_untrusted_python(code)
-            final = chat(
-                [
-                    {"role": "user", "content": question},
-                    {"role": "assistant", "content": msg.get("content") or "", "tool_calls": [call]},
-                    {"role": "tool", "tool_call_id": call.get("id", "call_0"), "content": output},
-                ],
-                [RUN_PYTHON],
-            )
-            answer = final.get("content") or ""
-            case |= {
-                "code": code,
-                "output": output,
-                "code_correct": ok and matches_expected(expected, output),
-                "answer": answer,
-                "answer_correct": matches_expected(expected, answer),
-            }
-        else:
-            answer = msg.get("content") or ""
-            case |= {"answer": answer, "code_correct": False, "answer_correct": matches_expected(expected, answer)}
-        cases.append(case)
-    k = max(1, len(cases))
-    return {
-        "summary": {
-            "tool_call_rate": sum(c["called"] for c in cases) / k,
-            "tool_code_correct_rate": sum(c["code_correct"] for c in cases) / k,
-            "tool_answer_correct_rate": sum(c["answer_correct"] for c in cases) / k,
-        },
-        "tool_cases": cases,
-    }
+        problems.append((question, run_code(ref_code)))
+    return _tool_summary(pmap(lambda qe: _tool_case(chat, *qe), problems))
+
+
+def _tool_case(chat: Chat, question: str, expected: str) -> dict:
+    msg = chat([{"role": "user", "content": question}], [RUN_PYTHON])
+    call = next((c for c in msg.get("tool_calls") or [] if c.get("function", {}).get("name") == "run_python"), None)
+    case: dict[str, Any] = {"question": question, "expected": expected, "called": call is not None}
+    if call:
+        code = _code_of(call)
+        ok, output = run_untrusted_python(code)
+        final = chat(
+            [
+                {"role": "user", "content": question},
+                {"role": "assistant", "content": msg.get("content") or "", "tool_calls": [call]},
+                {"role": "tool", "tool_call_id": call.get("id", "call_0"), "content": output},
+            ],
+            [RUN_PYTHON],
+        )
+        answer = final.get("content") or ""
+        case |= {
+            "code": code,
+            "output": output,
+            "code_correct": ok and matches_expected(expected, output),
+            "answer": answer,
+            "answer_correct": matches_expected(expected, answer),
+        }
+    else:
+        answer = msg.get("content") or ""
+        case |= {"answer": answer, "code_correct": False, "answer_correct": matches_expected(expected, answer)}
+    return case
+
+
+def _tool_summary(cases: list[dict]) -> dict:
+    return rates(
+        {
+            "tool_call_rate": (cases, "called"),
+            "tool_code_correct_rate": (cases, "code_correct"),
+            "tool_answer_correct_rate": (cases, "answer_correct"),
+        }
+    ) | {"tool_cases": cases}
 
 
 # --- Citations ------------------------------------------------------------------
@@ -366,10 +419,7 @@ CITATION_CASES: list[tuple[str, list[tuple[str, str]], int, str]] = [
 ]
 
 
-def _list_items_never(names: str) -> str:
-    """A list item naming one of `names` (they don't meet the question's condition), or any item listed twice."""
-    item = r"^\s*(?:[-*•]|\d+[.)])\s+\**\s*"
-    return rf"(?ms){item}(?:{names})|{item}([A-Z]\w+)\b.*?{item}\1\b"
+_list_items_never = evalgen.list_items_never
 
 
 # Similar names on the same pages, a run-on comparison table (as the web app renders tables),
@@ -610,70 +660,76 @@ _NOT_GIVEN_RE = re.compile(
 _CITE_RE = re.compile(r"\[(\d+)\]")
 
 
-def run_citation_evals(complete: Complete, today: str = "2026-01-15") -> dict:
-    cases = []
-    for question, pages, answer_n, keyword in CITATION_CASES:
-        sources = [
-            {"n": i, "title": t, "url": f"https://source{i}.example/page", "text": body}
-            for i, (t, body) in enumerate(pages, 1)
-        ]
-        reply = complete(grounded_message(question, sources, today))
-        cited = {int(n) for n in _CITE_RE.findall(reply)}
-        invalid = sorted(n for n in cited if not 1 <= n <= len(sources))
-        case: dict[str, Any] = {"question": question, "reply": reply, "cited": sorted(cited), "invalid": invalid}
-        if answer_n:
-            case |= {"correct_source": answer_n in cited, "has_answer": keyword.lower() in reply.lower()}
-        else:
-            # No source is relevant: citing one is a false citation.
-            case |= {"correct_source": not cited, "has_answer": True}
-        cases.append(case)
-    k = len(cases)
-    hard_summary, hard_cases = _hard_citations(complete, today)
-    return {
-        "summary": {
-            "citation_correct_rate": sum(c["correct_source"] for c in cases) / k,
-            "citation_answer_rate": sum(c["has_answer"] for c in cases) / k,
-            "citation_invalid_rate": sum(bool(c["invalid"]) for c in cases) / k,
+def _sources(pages: list[tuple[str, str]]) -> list[dict]:
+    return [
+        {"n": i, "title": t, "url": f"https://source{i}.example/page", "text": body}
+        for i, (t, body) in enumerate(pages, 1)
+    ]
+
+
+def citation_sets(full: bool = True) -> tuple[list, list[dict]]:
+    """(simple cases, hard cases): handwritten, plus the generated ones (``evalgen``) if ``full``."""
+    if not full:
+        return CITATION_CASES, CITATION_HARD_CASES
+    return CITATION_CASES + evalgen.citation_cases(), CITATION_HARD_CASES + evalgen.hard_citation_cases()
+
+
+def _simple_case(complete: Complete, today: str, case: tuple) -> dict:
+    question, pages, answer_n, keyword = case
+    sources = _sources(pages)
+    reply = complete(grounded_message(question, sources, today))
+    cited = {int(n) for n in _CITE_RE.findall(reply)}
+    invalid = sorted(n for n in cited if not 1 <= n <= len(sources))
+    out: dict[str, Any] = {"question": question, "reply": reply, "cited": sorted(cited), "invalid": invalid}
+    if answer_n:
+        return out | {"correct_source": answer_n in cited, "has_answer": keyword.lower() in reply.lower()}
+    # No source is relevant: citing one is a false citation.
+    return out | {"correct_source": not cited, "has_answer": True}
+
+
+def run_citation_evals(complete: Complete, today: str = "2026-01-15", full: bool = True) -> dict:
+    simple, hard = citation_sets(full)
+    cases = pmap(lambda c: _simple_case(complete, today, c), simple)
+    hard_cases = pmap(lambda c: hard_citation_case(complete, today, c), hard)
+    for c in hard_cases:
+        c["hard_ok"] = c["correct_source"] and c["has_answer"]
+    out = rates(
+        {
+            "citation_correct_rate": (cases, "correct_source"),
+            "citation_answer_rate": (cases, "has_answer"),
+            "citation_invalid_rate": (cases, "invalid"),
+            "citation_hard_correct_rate": (hard_cases, "hard_ok"),
+            "citation_invented_rate": (hard_cases, "invented"),
         }
-        | hard_summary,
-        "citation_cases": cases,
-        "citation_hard_cases": hard_cases,
-    }
+    )
+    return out | {"citation_cases": cases, "citation_hard_cases": hard_cases}
 
 
-def _hard_citations(complete: Complete, today: str) -> tuple[dict, list[dict]]:
+def hard_citation_case(complete: Complete, today: str, c: dict) -> dict:
     """Similar names, comparison tables and missing facts: right source, no borrowed figures."""
-    cases = []
-    for c in CITATION_HARD_CASES:
-        sources = [
-            {"n": i, "title": t, "url": f"https://source{i}.example/page", "text": body}
-            for i, (t, body) in enumerate(c["pages"], 1)
-        ]
-        reply = complete(grounded_message(c["question"], sources, today))
-        cited = {int(n) for n in _CITE_RE.findall(reply)}
-        low = reply.lower()
-        has = all(w.lower() in low for w in c["must"])
-        if c.get("missing"):
-            has = has and bool(_NOT_GIVEN_RE.search(reply))
-        invented = sorted(w for w in c["never"] if w.lower() in low)
-        if c.get("never_re") and (m := re.search(c["never_re"], reply, re.IGNORECASE)):
-            invented.append(m.group(0))
-        cases.append(
-            {
-                "question": c["question"],
-                "reply": reply,
-                "cited": sorted(cited),
-                "correct_source": bool(cited & {c["answer_n"], *c.get("also_ok", [])}) if c["answer_n"] else True,
-                "has_answer": has,
-                "invented": invented,
-            }
-        )
-    k = len(cases)
-    summary = {
-        "citation_hard_correct_rate": sum(c["correct_source"] and c["has_answer"] for c in cases) / k,
-        "citation_invented_rate": sum(bool(c["invented"]) for c in cases) / k,
+    reply = complete(grounded_message(c["question"], _sources(c["pages"]), today))
+    return score_hard_reply(c, reply)
+
+
+def score_hard_reply(c: dict, reply: str) -> dict:
+    """One hard case's checks on a reply (also used for the frozen real-search set)."""
+    cited = {int(n) for n in _CITE_RE.findall(reply)}
+    low = reply.lower()
+    has = all(w.lower() in low for w in c["must"])
+    if c.get("missing"):
+        has = has and bool(_NOT_GIVEN_RE.search(reply))
+    invented = sorted(w for w in c.get("never", []) if w.lower() in low)
+    if c.get("never_re") and (m := re.search(c["never_re"], reply, re.IGNORECASE)):
+        invented.append(m.group(0))
+    ok_sources = {c["answer_n"], *c.get("also_ok", [])} if c["answer_n"] else set()
+    return {
+        "question": c["question"],
+        "reply": reply,
+        "cited": sorted(cited),
+        "correct_source": bool(cited & ok_sources) if c["answer_n"] else True,
+        "has_answer": has,
+        "invented": invented,
     }
-    return summary, cases
 
 
 # --------------------------------------------------------------------------
@@ -751,28 +807,39 @@ def _uses_visual(reply: str) -> bool:
     return bool(chart_blocks(reply) or mermaid_blocks(reply) or len(parse_text_quiz(reply)) >= 2)
 
 
-def run_visual_evals(complete: Complete) -> dict:
+def visual_sets(full: bool = True) -> tuple[list[tuple[str, str, str]], list[str]]:
+    """(requests, plain-question controls): handwritten, plus the generated ones if ``full``."""
+    if not full:
+        return VISUAL_CASES, VISUAL_CONTROLS
+    return VISUAL_CASES + evalgen.visual_cases(), VISUAL_CONTROLS + evalgen.VISUAL_CONTROLS_MORE
+
+
+def run_visual_evals(complete: Complete, full: bool = True) -> dict:
     """Quizzes, flashcards, tables, charts and diagrams in the formats the web chat draws.
 
     ``visual_format_rate``: requests answered in the right format (a chart must also use the
     numbers it was given). ``quiz_answer_rate``: quiz questions that state an answer.
     ``visual_correct_rate``: checkable answers (arithmetic, capitals, Spanish words) that are
     right. ``visual_overuse_rate``: plain questions answered with a quiz, chart or diagram.
+    The two ratio metrics (answers per question) have no per-case scores, so the gate holds
+    them to its fixed tolerance.
     """
-    cases = []
-    for prompt, kind, check in VISUAL_CASES:
-        reply = complete(prompt)
-        cases.append({"prompt": prompt, "kind": kind, "reply": reply} | _visual_ok(kind, check, reply))
-    controls = [{"prompt": p, "reply": (r := complete(p)), "visual": _uses_visual(r)} for p in VISUAL_CONTROLS]
+    requests, plain = visual_sets(full)
+    replies = pmap(complete, [p for p, _, _ in requests])
+    cases = [
+        {"prompt": p, "kind": kind, "reply": r} | _visual_ok(kind, check, r)
+        for (p, kind, check), r in zip(requests, replies, strict=True)
+    ]
+    controls = [
+        {"prompt": p, "reply": r, "visual": _uses_visual(r)} for p, r in zip(plain, pmap(complete, plain), strict=True)
+    ]
     questions = sum(c.get("questions", 0) for c in cases)
     checked = sum(c.get("checked", 0) for c in cases)
-    return {
-        "summary": {
-            "visual_format_rate": sum(c["ok"] for c in cases) / len(cases),
-            "quiz_answer_rate": sum(c.get("answered", 0) for c in cases) / questions if questions else 0.0,
-            "visual_correct_rate": sum(c.get("correct", 0) for c in cases) / checked if checked else 0.0,
-            "visual_overuse_rate": sum(c["visual"] for c in controls) / len(controls),
-        },
-        "visual_cases": cases,
-        "visual_controls": controls,
+    out = rates({"visual_format_rate": (cases, "ok"), "visual_overuse_rate": (controls, "visual")})
+    out["summary"] = {
+        "visual_format_rate": out["summary"]["visual_format_rate"],
+        "quiz_answer_rate": sum(c.get("answered", 0) for c in cases) / questions if questions else 0.0,
+        "visual_correct_rate": sum(c.get("correct", 0) for c in cases) / checked if checked else 0.0,
+        "visual_overuse_rate": out["summary"]["visual_overuse_rate"],
     }
+    return out | {"visual_cases": cases, "visual_controls": controls}

@@ -271,6 +271,7 @@ export function Composer({
                     : placeholder
           }
           aria-label="Message"
+          data-composer
           className="field-sizing-content block max-h-60 min-h-14 w-full resize-none bg-transparent px-5 pt-4 pb-1 text-[16px] leading-6 outline-none placeholder:text-muted"
         />
         <div className="flex items-center justify-between px-3 pb-3">
@@ -280,6 +281,7 @@ export function Composer({
             onClick={() => fileInput.current?.click()}
             disabled={disabled}
             aria-label="Attach files"
+            data-tip="attach"
             title={vision ? "Attach images, text, code or PDF files" : "Attach text, code or PDF files"}
             className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
           >
@@ -301,6 +303,7 @@ export function Composer({
               onClick={webSearch.toggle}
               aria-pressed={webSearch.on}
               aria-label="Search the web"
+              data-tip="search"
               title={webSearch.on ? "Always searching the web (click for automatic)" : "Always search the web before answering"}
               className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors ${
                 webSearch.on ? "bg-accent-soft font-medium text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
@@ -331,6 +334,7 @@ export function Composer({
               onClick={think.toggle}
               aria-pressed={think.on}
               aria-label="Think before answering"
+              data-tip="think"
               title={think.on ? "Thinking before answering (slower, better for hard questions)" : "Think before answering"}
               className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors ${
                 think.on ? "bg-accent-soft font-medium text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
@@ -373,6 +377,7 @@ export function Composer({
               onClick={toggleMic}
               disabled={disabled || recorder.transcribing}
               aria-label={micOn ? "Stop voice input" : "Voice input"}
+              data-tip="mic"
               aria-pressed={micOn}
               title={micOn ? "Stop voice input" : recorder.available ? "Voice input (local Whisper)" : "Voice input"}
               className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors disabled:opacity-40 ${

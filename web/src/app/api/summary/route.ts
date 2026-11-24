@@ -1,4 +1,5 @@
 import { gate } from "@/lib/server/accounts/http";
+import { withConnections } from "@/lib/server/providers/context";
 import { askModel } from "@/lib/server/models";
 
 /**
@@ -9,6 +10,10 @@ import { askModel } from "@/lib/server/models";
 export async function POST(request: Request) {
   const who = gate(request);
   if (who instanceof Response) return who;
+  return withConnections(request, who.user, () => handle(request));
+}
+
+async function handle(request: Request) {
   const { model, prompt } = (await request.json().catch(() => ({}))) as { model?: unknown; prompt?: unknown };
   if (typeof model !== "string" || typeof prompt !== "string" || !prompt.trim()) {
     return Response.json({ error: "model and prompt are required" }, { status: 400 });

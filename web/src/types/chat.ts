@@ -1,3 +1,5 @@
+import type { ModelOptions } from "@/lib/model-options";
+
 export type Role = "system" | "user" | "assistant";
 
 /** A file the user attached, converted in the browser: text for documents, a small JPEG for images. */
@@ -223,6 +225,16 @@ export interface ChatSettings {
   naturalVoice: boolean;
   /** Where the user is, as they typed it or Detect found it ("" = unset; GTR then goes by the time zone). */
   location: string;
+  /** First-run feature tips next to their controls (docs/web.md#tips; Settings -> General -> Show tips). */
+  tips: boolean;
+  /** The model for titles, memory and chat summaries ("" = the chat's own model), like opencode's small model. */
+  helperModel: string;
+  /** Per-model options by model id (lib/model-options.ts). */
+  modelOptions: Record<string, ModelOptions>;
+  /** External model ids typed by hand in the picker (`ext:<connection>:<model>`), for models a provider doesn't list. */
+  customModels: string[];
+  /** Tips already closed, by id (lib/feature-tips.ts); they never show again. */
+  tipsSeen: string[];
 }
 
 export type FinishReason = "stop" | "length" | null;

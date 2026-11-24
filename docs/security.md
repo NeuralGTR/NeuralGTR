@@ -72,6 +72,21 @@ One gap remains: the name is resolved twice (check, then fetch), so a DNS server
 differently within a second (DNS rebinding) could slip through. The internal networks above limit
 what such a request could reach (`web` can still reach `model`, `embed` and `searxng`).
 
+### Provider endpoints (bring your own model)
+
+Requests to a user's AI provider go through `guardedFetch` (`web/src/lib/server/providers/endpoint.ts`):
+the same address checks as the page fetcher, and redirects are refused instead of followed, so a
+provider address can't bounce the server into its own network. `NEURALGTR_LOCAL_PROVIDERS=1` turns
+the private-address check off for self-hosted and desktop installs only; never set it on a shared
+server. The DNS-rebinding gap above applies here too.
+
+API keys and extra header values saved to an account are encrypted with AES-256-GCM under the
+user's own key, with the row's identity as associated data; they are never logged or sent back to
+the browser (listings show the last four characters and the header names). Keys kept on the device
+arrive in a request header, are used for that request only and are never stored. Header names that
+would change the request itself (`Host`, `Cookie`, `Content-Length`, ...) are refused. Details:
+[providers.md](providers.md).
+
 ## Checks done (2026-11-24)
 
 - **Dependency audit:** `npm audit` 0 vulnerabilities (KaTeX forced to the app's version with an

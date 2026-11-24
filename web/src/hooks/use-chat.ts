@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   fetchMemoryOps,
@@ -17,8 +17,19 @@ import {
 import { useAccountSync } from "@/hooks/use-account-sync";
 import { estimateTokens, messageContent, messageText } from "@/lib/attachments";
 import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/branches";
-import { applyEdit, canvasContext, editPrompt, extractEdit, withVersion } from "@/lib/canvas";
-import { MAX_CODE_ROUNDS, codeToRun, toolArguments, toolCallCode } from "@/lib/code-tool";
+import {
+  applyEdit,
+  canvasContext,
+  editPrompt,
+  extractEdit,
+  withVersion,
+} from "@/lib/canvas";
+import {
+  MAX_CODE_ROUNDS,
+  codeToRun,
+  toolArguments,
+  toolCallCode,
+} from "@/lib/code-tool";
 import {
   createId,
   DEFAULT_SETTINGS,
@@ -33,7 +44,14 @@ import {
   saveSettings,
   titleFrom,
 } from "@/lib/conversation-store";
-import { browserLocality, fitHistory, localityBlock, summaryBlock, summaryPrompt, unsummarized } from "@/lib/context";
+import {
+  browserLocality,
+  fitHistory,
+  localityBlock,
+  summaryBlock,
+  summaryPrompt,
+  unsummarized,
+} from "@/lib/context";
 import {
   applyMemoryOps,
   CHAT_RECALL_HINT,
@@ -49,10 +67,22 @@ import {
   selectMemories,
 } from "@/lib/memory";
 import { chooseModel } from "@/lib/model-choice";
+import { onDeviceConnections } from "@/lib/device-providers";
+import { helperModel, withCustomModels } from "@/lib/model-options";
 import { runPython } from "@/lib/python-runner";
-import { answerKeyComment, answerKeyPrompt, unansweredQuestions } from "@/lib/quiz";
+import {
+  answerKeyComment,
+  answerKeyPrompt,
+  unansweredQuestions,
+} from "@/lib/quiz";
 import { denseScores, fitDocumentsHybrid } from "@/lib/retrieval";
-import { VISUALS_MIN_CONTEXT, VISUALS_PROMPT, visualHint, visualRequest, visualSkipsSearch } from "@/lib/visuals";
+import {
+  VISUALS_MIN_CONTEXT,
+  VISUALS_PROMPT,
+  visualHint,
+  visualRequest,
+  visualSkipsSearch,
+} from "@/lib/visuals";
 import type {
   Attachment,
   Branches,
@@ -70,12 +100,24 @@ import { useSharedSync } from "./use-shared-sync";
 
 /** A stored message as the model server receives it (OpenAI format, tool calls included). */
 function outgoing(m: ChatMessage): OutgoingMessage {
-  if (m.codeRun?.toolCallId) return { role: "tool", tool_call_id: m.codeRun.toolCallId, content: messageText(m) };
+  if (m.codeRun?.toolCallId)
+    return {
+      role: "tool",
+      tool_call_id: m.codeRun.toolCallId,
+      content: messageText(m),
+    };
   if (m.role === "assistant" && m.toolCalls?.length)
     return {
       role: "assistant",
       content: m.content || null,
-      tool_calls: m.toolCalls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: toolArguments(c.name, c.arguments) } })),
+      tool_calls: m.toolCalls.map((c) => ({
+        id: c.id,
+        type: "function",
+        function: {
+          name: c.name,
+          arguments: toolArguments(c.name, c.arguments),
+        },
+      })),
     };
   return { role: m.role, content: messageContent(m) };
 }
@@ -84,11 +126,23 @@ function outgoing(m: ChatMessage): OutgoingMessage {
 const DEFAULT_CONTEXT = 4096;
 
 function newConversation(projectId?: string): Conversation {
-  return { id: createId(), title: "New chat", messages: [], updatedAt: Date.now(), ...(projectId ? { projectId } : {}) };
+  return {
+    id: createId(),
+    title: "New chat",
+    messages: [],
+    updatedAt: Date.now(),
+    ...(projectId ? { projectId } : {}),
+  };
 }
 
 function newPrivateConversation(): Conversation {
-  return { id: createId(), title: "Private chat", messages: [], updatedAt: Date.now(), private: true };
+  return {
+    id: createId(),
+    title: "Private chat",
+    messages: [],
+    updatedAt: Date.now(),
+    private: true,
+  };
 }
 
 /** A message written while GTR was still replying; it is sent when the reply ends (or now, on request). */
@@ -103,9 +157,14 @@ export interface QueuedMessage {
  * In a shared chat the model sees who said what: each person's message starts with their name
  * (your unsent ones with `selfName`). Other messages are unchanged.
  */
-export function withSpeakers(messages: ChatMessage[], selfName: string): ChatMessage[] {
+export function withSpeakers(
+  messages: ChatMessage[],
+  selfName: string,
+): ChatMessage[] {
   return messages.map((m) =>
-    m.role === "user" && !m.codeRun && m.content ? { ...m, content: `${m.author?.name ?? selfName}: ${m.content}` } : m,
+    m.role === "user" && !m.codeRun && m.content
+      ? { ...m, content: `${m.author?.name ?? selfName}: ${m.content}` }
+      : m,
   );
 }
 
@@ -123,13 +182,20 @@ export function useChat(me: ChatIdentity | null = null) {
     const stored = loadConversations();
     return stored.length ? stored : [newConversation()];
   });
-  const [activeId, setActiveId] = useState<string | null>(() => conversations[0]?.id ?? null);
+  const [activeId, setActiveId] = useState<string | null>(
+    () => conversations[0]?.id ?? null,
+  );
   const [settings, setSettings] = useState<ChatSettings>(loadSettings);
   const [memories, setMemories] = useState<Memory[]>(loadMemories);
   // The latest memories for async work that outlives a render (applying GTR's changes after a reply).
   const memoriesRef = useRef(memories);
   const [projects, setProjects] = useState<Project[]>(loadProjects);
-  const [models, setModels] = useState<ModelInfo[]>([]);
+  const [listed, setModels] = useState<ModelInfo[]>([]);
+  // The server's list plus models typed by hand in the picker.
+  const models = useMemo(
+    () => withCustomModels(listed, settings.customModels),
+    [listed, settings.customModels],
+  );
   const [serverError, setServerError] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -143,11 +209,19 @@ export function useChat(me: ChatIdentity | null = null) {
   /** A shared chat this browser can't reach any more was dropped: open a blank chat if it was the open one. */
   const onGone = useCallback((convId: string) => {
     const fresh = newConversation();
-    setConversations((list) => (list.some((c) => c.id === convId) ? list : [fresh, ...list]));
+    setConversations((list) =>
+      list.some((c) => c.id === convId) ? list : [fresh, ...list],
+    );
     setActiveId((cur) => (cur === convId ? fresh.id : cur));
     setQueue((q) => q.filter((x) => x.convId !== convId));
   }, []);
-  const sync = useSharedSync({ conversations, setConversations, activeId, onGone, meId: me?.id ?? null });
+  const sync = useSharedSync({
+    conversations,
+    setConversations,
+    activeId,
+    onGone,
+    meId: me?.id ?? null,
+  });
 
   useEffect(() => {
     if (conversations.length) saveConversations(conversations);
@@ -158,7 +232,13 @@ export function useChat(me: ChatIdentity | null = null) {
   useEffect(() => {
     setConversations((list) => {
       if (!list.some((c) => c.private && c.id !== activeId)) return list;
-      if (list.some((c) => c.private && c.id !== activeId && c.id === streamConvRef.current)) abortRef.current?.abort();
+      if (
+        list.some(
+          (c) =>
+            c.private && c.id !== activeId && c.id === streamConvRef.current,
+        )
+      )
+        abortRef.current?.abort();
       return list.filter((c) => !c.private || c.id === activeId);
     });
   }, [activeId]);
@@ -198,34 +278,63 @@ export function useChat(me: ChatIdentity | null = null) {
     streamConvRef,
   });
 
-
-  const deleteMemory = useCallback((id: string) => setMemories((list) => list.filter((m) => m.id !== id)), []);
+  const deleteMemory = useCallback(
+    (id: string) => setMemories((list) => list.filter((m) => m.id !== id)),
+    [],
+  );
   const clearMemories = useCallback(() => setMemories([]), []);
   /** A memory you add yourself in Settings (kept over GTR's own when there are too many). */
-  const addMemory = useCallback((text: string, category: MemoryCategory, projectId?: string) => {
-    const t = text.replace(/\s+/g, " ").trim().slice(0, 300);
-    if (!t) return;
-    const now = Date.now();
-    setMemories((list) =>
-      pruneMemories([...list, { id: createId(), text: t, category, source: "manual", createdAt: now, updatedAt: now, ...(projectId ? { projectId } : {}) }]),
-    );
-  }, []);
+  const addMemory = useCallback(
+    (text: string, category: MemoryCategory, projectId?: string) => {
+      const t = text.replace(/\s+/g, " ").trim().slice(0, 300);
+      if (!t) return;
+      const now = Date.now();
+      setMemories((list) =>
+        pruneMemories([
+          ...list,
+          {
+            id: createId(),
+            text: t,
+            category,
+            source: "manual",
+            createdAt: now,
+            updatedAt: now,
+            ...(projectId ? { projectId } : {}),
+          },
+        ]),
+      );
+    },
+    [],
+  );
   /** Edit, pin or rescope a memory. Editing the text makes it yours ("manual"). */
-  const updateMemory = useCallback((id: string, patch: Partial<Pick<Memory, "text" | "category" | "pinned" | "projectId">>) => {
-    setMemories((list) =>
-      list.map((m) => {
-        if (m.id !== id) return m;
-        const next = { ...m, ...patch };
-        if ("projectId" in patch && !patch.projectId) delete next.projectId;
-        if (patch.text !== undefined) {
-          const t = patch.text.replace(/\s+/g, " ").trim().slice(0, 300);
-          if (!t || t === m.text) next.text = m.text;
-          else Object.assign(next, { text: t, source: "manual", updatedAt: Date.now() });
-        }
-        return next;
-      }),
-    );
-  }, []);
+  const updateMemory = useCallback(
+    (
+      id: string,
+      patch: Partial<
+        Pick<Memory, "text" | "category" | "pinned" | "projectId">
+      >,
+    ) => {
+      setMemories((list) =>
+        list.map((m) => {
+          if (m.id !== id) return m;
+          const next = { ...m, ...patch };
+          if ("projectId" in patch && !patch.projectId) delete next.projectId;
+          if (patch.text !== undefined) {
+            const t = patch.text.replace(/\s+/g, " ").trim().slice(0, 300);
+            if (!t || t === m.text) next.text = m.text;
+            else
+              Object.assign(next, {
+                text: t,
+                source: "manual",
+                updatedAt: Date.now(),
+              });
+          }
+          return next;
+        }),
+      );
+    },
+    [],
+  );
 
   // The first model list of this visit drops a research model saved from an earlier one (lib/model-choice.ts).
   const modelsLoaded = useRef(false);
@@ -235,36 +344,59 @@ export function useChat(me: ChatIdentity | null = null) {
     const firstLoad = !modelsLoaded.current && list.length > 0;
     if (list.length) modelsLoaded.current = true;
     setSettings((s) => {
-      const model = chooseModel(list, s.model, firstLoad);
+      const model = chooseModel(
+        withCustomModels(list, s.customModels),
+        s.model,
+        firstLoad,
+      );
       return model === s.model ? s : { ...s, model };
     });
   }, []);
-  const applyModelsError = useCallback((e: unknown) => setServerError(e instanceof Error ? e.message : String(e)), []);
+  const applyModelsError = useCallback(
+    (e: unknown) => setServerError(e instanceof Error ? e.message : String(e)),
+    [],
+  );
 
   const refreshModels = useCallback(
     () => fetchModels().then(applyModels, applyModelsError),
     [applyModels, applyModelsError],
   );
 
-  // Ask the model server what it is serving once on mount.
+  // Ask the model server what it is serving once on mount, and again when this device's provider
+  // connections change (Settings → Models).
   useEffect(() => {
     fetchModels().then(applyModels, applyModelsError);
+    return onDeviceConnections(
+      () => void fetchModels().then(applyModels, applyModelsError),
+    );
   }, [applyModels, applyModelsError]);
 
   const active = conversations.find((c) => c.id === activeId) ?? null;
+  // Titles, memory and summaries run on the helper model when one is set (Settings → Models).
+  const helper = helperModel(
+    settings.model,
+    settings.helperModel,
+    models.map((m) => m.id),
+  );
 
-  const updateConversation = useCallback((id: string, fn: (c: Conversation) => Conversation) => {
-    setConversations((list) => list.map((c) => (c.id === id ? fn(c) : c)));
-  }, []);
+  const updateConversation = useCallback(
+    (id: string, fn: (c: Conversation) => Conversation) => {
+      setConversations((list) => list.map((c) => (c.id === id ? fn(c) : c)));
+    },
+    [],
+  );
 
   /** Opens a blank chat (in `projectId`'s project, if given). */
   const newChat = useCallback(
     (projectId?: string) => {
       abortRef.current?.abort();
       // Reuse an existing empty chat instead of piling up blank ones.
-      const empty = conversations.find((c) => c.messages.length === 0 && !c.private);
+      const empty = conversations.find(
+        (c) => c.messages.length === 0 && !c.private,
+      );
       if (empty) {
-        if (empty.projectId !== projectId) updateConversation(empty.id, (c) => ({ ...c, projectId }));
+        if (empty.projectId !== projectId)
+          updateConversation(empty.id, (c) => ({ ...c, projectId }));
         setActiveId(empty.id);
         return;
       }
@@ -294,13 +426,21 @@ export function useChat(me: ChatIdentity | null = null) {
 
   /** Creates or updates a project. */
   const saveProject = useCallback((project: Project) => {
-    setProjects((list) => (list.some((p) => p.id === project.id) ? list.map((p) => (p.id === project.id ? project : p)) : [...list, project]));
+    setProjects((list) =>
+      list.some((p) => p.id === project.id)
+        ? list.map((p) => (p.id === project.id ? project : p))
+        : [...list, project],
+    );
   }, []);
 
   /** Deletes a project; its chats stay, outside any project. */
   const deleteProject = useCallback((id: string) => {
     setProjects((list) => list.filter((p) => p.id !== id));
-    setConversations((list) => list.map((c) => (c.projectId === id ? { ...c, projectId: undefined } : c)));
+    setConversations((list) =>
+      list.map((c) =>
+        c.projectId === id ? { ...c, projectId: undefined } : c,
+      ),
+    );
   }, []);
 
   const deleteChat = useCallback(
@@ -332,8 +472,18 @@ export function useChat(me: ChatIdentity | null = null) {
     async (
       convId: string,
       history: ChatMessage[],
-      opts: { title?: string; resume?: boolean; noSearch?: boolean; branches?: Branches } = {},
-    ): Promise<{ reply: string; history: ChatMessage[]; aborted: boolean; toolCalls: ToolCall[] }> => {
+      opts: {
+        title?: string;
+        resume?: boolean;
+        noSearch?: boolean;
+        branches?: Branches;
+      } = {},
+    ): Promise<{
+      reply: string;
+      history: ChatMessage[];
+      aborted: boolean;
+      toolCalls: ToolCall[];
+    }> => {
       const prev = opts.resume ? history[history.length - 1] : null;
       const target: ChatMessage = prev ?? {
         id: createId(),
@@ -354,9 +504,20 @@ export function useChat(me: ChatIdentity | null = null) {
       // server running, by meaning (lib/retrieval.ts).
       const conv = conversations.find((c) => c.id === convId);
       const project = projects.find((p) => p.id === conv?.projectId);
-      const projectFiles: ChatMessage = { id: "project", role: "user", content: "", attachments: project?.files ?? [] };
-      const context = models.find((m) => m.id === settings.model)?.context_length ?? DEFAULT_CONTEXT;
-      const question = messageText(history.findLast((m) => m.role === "user" && !m.codeRun) ?? { content: "" });
+      const projectFiles: ChatMessage = {
+        id: "project",
+        role: "user",
+        content: "",
+        attachments: project?.files ?? [],
+      };
+      const context =
+        models.find((m) => m.id === settings.model)?.context_length ??
+        DEFAULT_CONTEXT;
+      const question = messageText(
+        history.findLast((m) => m.role === "user" && !m.codeRun) ?? {
+          content: "",
+        },
+      );
       const [files, ...fitted] = await fitDocumentsHybrid(
         [projectFiles, ...history],
         question,
@@ -377,29 +538,56 @@ export function useChat(me: ChatIdentity | null = null) {
         if (settings.memory) {
           const pool = memoriesFor(memories, conv?.projectId);
           const memBudget = Math.max(600, Math.min(3000, context * 4 * 0.08));
-          const fits = pool.reduce((n, m) => n + m.text.length + 3, 0) <= memBudget;
-          const dense = fits ? null : await denseScores(pool.map((m) => m.text), question).catch(() => null);
-          const chosen = selectMemories(pool, `${question}\n${recentText}`, memBudget, dense);
+          const fits =
+            pool.reduce((n, m) => n + m.text.length + 3, 0) <= memBudget;
+          const dense = fits
+            ? null
+            : await denseScores(
+                pool.map((m) => m.text),
+                question,
+              ).catch(() => null);
+          const chosen = selectMemories(
+            pool,
+            `${question}\n${recentText}`,
+            memBudget,
+            dense,
+          );
           memoryText = memoryBlock(chosen);
           const ids = new Set(chosen.map((m) => m.id));
-          if (ids.size && !opts.resume) setMemories((list) => markUsed(list, ids));
+          if (ids.size && !opts.resume)
+            setMemories((list) => markUsed(list, ids));
         }
         // "Like we discussed last time": the best-matching passages from other saved chats.
         if (settings.chatRecall && CHAT_RECALL_HINT.test(question)) {
-          recalled = chatRecallBlock(recallChats(conversations, question, Math.max(800, Math.min(4000, context * 4 * 0.1)), convId));
+          recalled = chatRecallBlock(
+            recallChats(
+              conversations,
+              question,
+              Math.max(800, Math.min(4000, context * 4 * 0.1)),
+              convId,
+            ),
+          );
         }
       }
       const system = [
         settings.systemPrompt.trim(),
+        // This model's own instructions (Settings → Models).
+        settings.modelOptions[settings.model]?.systemPrompt?.trim() ?? "",
         // Today's date, the local time, time zone and where the user is (lib/context.ts).
         localityBlock(browserLocality(settings.location)),
         // Tables, charts, diagrams, quizzes (lib/visuals.ts); skipped for small-context models.
-        settings.visuals && context >= VISUALS_MIN_CONTEXT ? VISUALS_PROMPT : "",
+        settings.visuals && context >= VISUALS_MIN_CONTEXT
+          ? VISUALS_PROMPT
+          : "",
         shared
           ? `This is a group chat with ${shared.members} people. Each user message starts with the name of the person who sent it; answer the latest one and address people by name when it helps.`
           : "",
-        project?.instructions.trim() ? `Project "${project.name}" instructions:\n${project.instructions.trim()}` : "",
-        files.attachments?.length ? `Project files:\n\n${messageText(files)}` : "",
+        project?.instructions.trim()
+          ? `Project "${project.name}" instructions:\n${project.instructions.trim()}`
+          : "",
+        files.attachments?.length
+          ? `Project files:\n\n${messageText(files)}`
+          : "",
         conv?.canvas?.open ? canvasContext(conv.canvas) : "",
         // Private and shared chats neither use nor add to memory (it is one person's, and others would see it).
         recalled,
@@ -411,44 +599,73 @@ export function useChat(me: ChatIdentity | null = null) {
       // A chat longer than the model's context: the latest turns go as they are, the older
       // ones as a running summary kept on the conversation and updated as more turns overflow.
       const replyTokens =
-        (settings.research ? Math.max(settings.maxTokens, RESEARCH_TOKENS) : settings.maxTokens) + (settings.think ? THINK_TOKENS : 0);
+        (settings.research
+          ? Math.max(settings.maxTokens, RESEARCH_TOKENS)
+          : settings.maxTokens) + (settings.think ? THINK_TOKENS : 0);
       // Search results are added to the last message on the server.
-      const searchTokens = settings.research ? Math.min(16_000, context * 2) / 4 : settings.webSearch || settings.autoSearch ? 1200 : 0;
-      const budget = context - replyTokens - searchTokens - estimateTokens(system) - 600;
+      const searchTokens = settings.research
+        ? Math.min(16_000, context * 2) / 4
+        : settings.webSearch || settings.autoSearch
+          ? 1200
+          : 0;
+      const budget =
+        context - replyTokens - searchTokens - estimateTokens(system) - 600;
       const { older, recent } = fitHistory(fitted, budget);
       let summary = conv?.summary;
       if (older.length) {
         const fresh = unsummarized(older, summary);
         if (fresh === null || fresh.length) {
-          const text = await summarize(settings.model, summaryPrompt(fresh === null ? "" : (summary?.text ?? ""), fresh ?? older, !!shared));
+          const text = await summarize(
+            helper,
+            summaryPrompt(
+              fresh === null ? "" : (summary?.text ?? ""),
+              fresh ?? older,
+              !!shared,
+            ),
+          );
           if (text) {
             summary = { text, upTo: older[older.length - 1].id };
             updateConversation(convId, (c) => ({ ...c, summary }));
           } else if (fresh === null) summary = undefined;
         }
       }
-      const fullSystem = [system, older.length && summary ? summaryBlock(summary.text) : ""].filter(Boolean).join("\n\n");
+      const fullSystem = [
+        system,
+        older.length && summary ? summaryBlock(summary.text) : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n");
       const payload = [
-        ...(fullSystem ? [{ role: "system" as const, content: fullSystem }] : []),
+        ...(fullSystem
+          ? [{ role: "system" as const, content: fullSystem }]
+          : []),
         ...(shared ? withSpeakers(recent, meName) : recent).map(outgoing),
       ];
       // "Quiz me", "draw a diagram": a format hint on the latest message (lib/visuals.ts),
       // since small models follow one there far better than in the system prompt.
-      const visual = settings.visuals && !settings.research ? visualRequest(question) : null;
+      const visual =
+        settings.visuals && !settings.research ? visualRequest(question) : null;
       const lastOut = payload.at(-1);
       if (visual && lastOut?.role === "user" && !history.at(-1)?.codeRun) {
         const hint = visualHint(question);
         lastOut.content =
           typeof lastOut.content === "string"
             ? lastOut.content + hint
-            : (lastOut.content ?? []).map((p, i, all) => (p.type === "text" && i === all.length - 1 ? { ...p, text: p.text + hint } : p));
+            : (lastOut.content ?? []).map((p, i, all) =>
+                p.type === "text" && i === all.length - 1
+                  ? { ...p, text: p.text + hint }
+                  : p,
+              );
       }
       // A quiz or flashcards need room: about 80 tokens a question.
-      const visualTokens = visual === "quiz" || visual === "flashcards" ? 1500 : visual ? 800 : 0;
+      const visualTokens =
+        visual === "quiz" || visual === "flashcards" ? 1500 : visual ? 800 : 0;
       const sendSettings = {
         ...settings,
         maxTokens: Math.max(settings.maxTokens, visualTokens),
-        ...(opts.noSearch || (visualSkipsSearch(visual) && !settings.webSearch) ? { webSearch: false, autoSearch: false, research: false } : {}),
+        ...(opts.noSearch || (visualSkipsSearch(visual) && !settings.webSearch)
+          ? { webSearch: false, autoSearch: false, research: false }
+          : {}),
       };
 
       const controller = new AbortController();
@@ -460,7 +677,11 @@ export function useChat(me: ChatIdentity | null = null) {
           ...c,
           messages: c.messages.map((m) => (m.id === target.id ? fn(m) : m)),
         }));
-      patch((m) => ({ ...m, finish: null, ...(prev ? {} : { search: undefined, reasoning: undefined }) }));
+      patch((m) => ({
+        ...m,
+        finish: null,
+        ...(prev ? {} : { search: undefined, reasoning: undefined }),
+      }));
 
       let first = 0;
       let chunks = 0;
@@ -472,7 +693,12 @@ export function useChat(me: ChatIdentity | null = null) {
         // A continued reply adds to the stats of the part before it.
         patch((m) => ({
           ...m,
-          stats: tokens ? { tokens: tokens + (prev?.stats?.tokens ?? 0), ms: ms + (prev?.stats?.ms ?? 0) } : m.stats,
+          stats: tokens
+            ? {
+                tokens: tokens + (prev?.stats?.tokens ?? 0),
+                ms: ms + (prev?.stats?.ms ?? 0),
+              }
+            : m.stats,
         }));
       };
 
@@ -494,7 +720,11 @@ export function useChat(me: ChatIdentity | null = null) {
             onSearch: (search) => patch((m) => ({ ...m, search })),
             onFinish: (reason, usage, calls) => {
               toolCalls = calls;
-              patch((m) => ({ ...m, finish: reason, ...(calls.length ? { toolCalls: calls } : {}) }));
+              patch((m) => ({
+                ...m,
+                finish: reason,
+                ...(calls.length ? { toolCalls: calls } : {}),
+              }));
               finishStats(usage);
             },
           },
@@ -505,7 +735,10 @@ export function useChat(me: ChatIdentity | null = null) {
         if (visual === "quiz" && !controller.signal.aborted) {
           const missing = unansweredQuestions(reply);
           if (missing.length) {
-            const out = await summarize(settings.model, answerKeyPrompt(missing));
+            const out = await summarize(
+              settings.model,
+              answerKeyPrompt(missing),
+            );
             const key = out ? answerKeyComment(out, missing) : "";
             if (key) {
               reply += key;
@@ -519,7 +752,8 @@ export function useChat(me: ChatIdentity | null = null) {
           finishStats(null);
           // Stopped mid-search: don't leave "Searching…" / "reading pages…" behind.
           patch((m) =>
-            m.search && (m.search.status === "searching" || m.search.status === "reading")
+            m.search &&
+            (m.search.status === "searching" || m.search.status === "reading")
               ? { ...m, search: { ...m.search, status: "stopped" } }
               : m,
           );
@@ -535,10 +769,29 @@ export function useChat(me: ChatIdentity | null = null) {
         abortRef.current = null;
       }
       const base = prev ? history.slice(0, -1) : history;
-      const final: ChatMessage = { ...target, content: reply, ...(toolCalls.length ? { toolCalls } : {}) };
-      return { reply, history: [...base, final], aborted: controller.signal.aborted, toolCalls };
+      const final: ChatMessage = {
+        ...target,
+        content: reply,
+        ...(toolCalls.length ? { toolCalls } : {}),
+      };
+      return {
+        reply,
+        history: [...base, final],
+        aborted: controller.signal.aborted,
+        toolCalls,
+      };
     },
-    [settings, memories, models, projects, conversations, updateConversation, refreshModels, meName],
+    [
+      settings,
+      memories,
+      models,
+      projects,
+      conversations,
+      updateConversation,
+      refreshModels,
+      meName,
+      helper,
+    ],
   );
 
   /**
@@ -546,7 +799,11 @@ export function useChat(me: ChatIdentity | null = null) {
    * the browser, adds the output as a message, and lets GTR answer with it.
    */
   const respond = useCallback(
-    async (convId: string, history: ChatMessage[], opts: { title?: string; resume?: boolean; branches?: Branches } = {}) => {
+    async (
+      convId: string,
+      history: ChatMessage[],
+      opts: { title?: string; resume?: boolean; branches?: Branches } = {},
+    ) => {
       setReplying(true);
       try {
         return await respondTurn(convId, history, opts);
@@ -559,32 +816,65 @@ export function useChat(me: ChatIdentity | null = null) {
   );
 
   const respondTurn = useCallback(
-    async (convId: string, history: ChatMessage[], opts: { title?: string; resume?: boolean; branches?: Branches } = {}) => {
+    async (
+      convId: string,
+      history: ChatMessage[],
+      opts: { title?: string; resume?: boolean; branches?: Branches } = {},
+    ) => {
       let result = await complete(convId, history, opts);
-      for (let round = 0; settings.codeTool && round < MAX_CODE_ROUNDS && !result.aborted; round++) {
+      for (
+        let round = 0;
+        settings.codeTool && round < MAX_CODE_ROUNDS && !result.aborted;
+        round++
+      ) {
         // A run_python tool call, or else a python block at the end of the reply.
         const call = result.toolCalls.find((c) => c.name === "run_python");
-        const code = call ? toolCallCode(call.arguments) : codeToRun(result.reply);
+        const code = call
+          ? toolCallCode(call.arguments)
+          : codeToRun(result.reply);
         if (!code) break;
         const run: ChatMessage = {
           id: createId(),
           role: "user",
           content: "",
-          codeRun: { code, output: "", ok: true, running: true, ...(call ? { toolCallId: call.id } : {}) },
+          codeRun: {
+            code,
+            output: "",
+            ok: true,
+            running: true,
+            ...(call ? { toolCallId: call.id } : {}),
+          },
           createdAt: Date.now(),
         };
-        updateConversation(convId, (c) => ({ ...c, messages: [...c.messages, run], updatedAt: Date.now() }));
+        updateConversation(convId, (c) => ({
+          ...c,
+          messages: [...c.messages, run],
+          updatedAt: Date.now(),
+        }));
         const controller = new AbortController();
         abortRef.current = controller;
         setIsStreaming(true);
         const out = await runPython(code, controller.signal);
         abortRef.current = null;
         setIsStreaming(false);
-        const done: ChatMessage = { ...run, codeRun: { ...run.codeRun!, output: out.output, ok: out.ok, running: false } };
-        updateConversation(convId, (c) => ({ ...c, messages: c.messages.map((m) => (m.id === run.id ? done : m)) }));
+        const done: ChatMessage = {
+          ...run,
+          codeRun: {
+            ...run.codeRun!,
+            output: out.output,
+            ok: out.ok,
+            running: false,
+          },
+        };
+        updateConversation(convId, (c) => ({
+          ...c,
+          messages: c.messages.map((m) => (m.id === run.id ? done : m)),
+        }));
         // Stopped, or Python is unavailable (nothing for GTR to read back).
         if (controller.signal.aborted || out.unavailable) break;
-        result = await complete(convId, [...result.history, done], { noSearch: true });
+        result = await complete(convId, [...result.history, done], {
+          noSearch: true,
+        });
       }
       return result.reply;
     },
@@ -604,35 +894,58 @@ export function useChat(me: ChatIdentity | null = null) {
       const title = active.messages.length
         ? undefined
         : titleFrom(text.trim() || attachments.map((a) => a.name).join(", "));
-      const reply = await respond(active.id, [...active.messages, { ...userMsg, createdAt: Date.now() }], { title });
+      const reply = await respond(
+        active.id,
+        [...active.messages, { ...userMsg, createdAt: Date.now() }],
+        { title },
+      );
       const said = messageText({ content: userMsg.content });
-      if (settings.memory && !active.private && !active.shared && reply.trim() && MEMORY_HINT.test(said)) {
+      if (
+        settings.memory &&
+        !active.private &&
+        !active.shared &&
+        reply.trim() &&
+        MEMORY_HINT.test(said)
+      ) {
         // GTR proposes changes against the memories most related to the message; the app applies
         // them with guards and notes them under the reply ("Memory updated").
         const convId = active.id;
         const projectId = active.projectId;
-        const known = knownForWrite(memoriesFor(memoriesRef.current, projectId), said);
+        const known = knownForWrite(
+          memoriesFor(memoriesRef.current, projectId),
+          said,
+        );
         void fetchMemoryOps(
-          settings.model,
+          helper,
           said,
           known.map((m) => m.text),
           reply,
         ).then((ops) => {
           if (!ops.length) return;
-          const { memories: next, changes } = applyMemoryOps(memoriesRef.current, ops, known, {
-            said,
-            allowForget: FORGET_HINT.test(said),
-            projectId,
-            newId: createId,
-          });
+          const { memories: next, changes } = applyMemoryOps(
+            memoriesRef.current,
+            ops,
+            known,
+            {
+              said,
+              allowForget: FORGET_HINT.test(said),
+              projectId,
+              newId: createId,
+            },
+          );
           if (!changes.length) return;
           memoriesRef.current = next;
           setMemories(next);
           updateConversation(convId, (c) => {
-            const i = c.messages.findLastIndex((m) => m.role === "assistant" && !m.codeRun);
+            const i = c.messages.findLastIndex(
+              (m) => m.role === "assistant" && !m.codeRun,
+            );
             if (i < 0) return c;
             const messages = [...c.messages];
-            messages[i] = { ...messages[i], memory: [...(messages[i].memory ?? []), ...changes] };
+            messages[i] = {
+              ...messages[i],
+              memory: [...(messages[i].memory ?? []), ...changes],
+            };
             return { ...c, messages };
           });
         });
@@ -640,16 +953,29 @@ export function useChat(me: ChatIdentity | null = null) {
       // GTR names the chat from what it is about, after the first reply, or after a
       // later one when the chat opened with small talk (up to the third message).
       // The first words of the first message stay the title until then.
-      const turn = active.messages.filter((m) => m.role === "user" && !m.codeRun).length;
-      if (!active.named && !active.private && !active.shared && turn < 3 && reply.trim()) {
+      const turn = active.messages.filter(
+        (m) => m.role === "user" && !m.codeRun,
+      ).length;
+      if (
+        !active.named &&
+        !active.private &&
+        !active.shared &&
+        turn < 3 &&
+        reply.trim()
+      ) {
         const before = title ?? active.title;
-        void fetchTitle(settings.model, messageText(userMsg), reply).then((named) => {
-          if (named) updateConversation(active.id, (c) => (c.title === before && !c.named ? { ...c, title: named, named: true } : c));
+        void fetchTitle(helper, messageText(userMsg), reply).then((named) => {
+          if (named)
+            updateConversation(active.id, (c) =>
+              c.title === before && !c.named
+                ? { ...c, title: named, named: true }
+                : c,
+            );
         });
       }
       return reply;
     },
-    [active, respond, settings.model, settings.memory, updateConversation],
+    [active, respond, helper, settings.memory, updateConversation],
   );
 
   const busy = isStreaming || replying || (!!active?.shared && !!sync.typing);
@@ -659,7 +985,10 @@ export function useChat(me: ChatIdentity | null = null) {
     async (text: string, attachments: Attachment[] = []) => {
       if (!active || (!text.trim() && !attachments.length)) return undefined;
       if (busy) {
-        setQueue((q) => [...q, { id: createId(), convId: active.id, text: text.trim(), attachments }]);
+        setQueue((q) => [
+          ...q,
+          { id: createId(), convId: active.id, text: text.trim(), attachments },
+        ]);
         return undefined;
       }
       return deliver(text, attachments);
@@ -697,24 +1026,39 @@ export function useChat(me: ChatIdentity | null = null) {
     },
     [queue, isStreaming, replying, deliver],
   );
-  const unqueue = useCallback((id: string) => setQueue((q) => q.filter((x) => x.id !== id)), []);
+  const unqueue = useCallback(
+    (id: string) => setQueue((q) => q.filter((x) => x.id !== id)),
+    [],
+  );
 
   /** Asks for a new reply to the last message; the old reply stays as a version (‹ 1/2 ›). */
   const regenerate = useCallback(async () => {
     // Shared chats have one version of everything: the others can't see local versions.
     if (!active || isStreaming || active.shared) return;
-    const lastUser = active.messages.findLastIndex((m) => m.role === "user" && !m.codeRun);
+    const lastUser = active.messages.findLastIndex(
+      (m) => m.role === "user" && !m.codeRun,
+    );
     if (lastUser < 0) return;
-    const head: ChatMessage = { id: createId(), role: "assistant", content: "", createdAt: Date.now() };
+    const head: ChatMessage = {
+      id: createId(),
+      role: "assistant",
+      content: "",
+      createdAt: Date.now(),
+    };
     const branches = forkBranches(active.messages, lastUser + 1, head);
-    await respond(active.id, active.messages.slice(0, lastUser + 1), { branches });
+    await respond(active.id, active.messages.slice(0, lastUser + 1), {
+      branches,
+    });
   }, [active, isStreaming, respond]);
 
   /** Shows another version of the tail starting at message `id`. */
   const switchBranch = useCallback(
     (id: string, to: number) => {
       if (!active || isStreaming || active.shared) return;
-      updateConversation(active.id, (c) => ({ ...c, messages: switchTo(c.messages, id, to) }));
+      updateConversation(active.id, (c) => ({
+        ...c,
+        messages: switchTo(c.messages, id, to),
+      }));
     },
     [active, isStreaming, updateConversation],
   );
@@ -722,7 +1066,8 @@ export function useChat(me: ChatIdentity | null = null) {
   /** Asks the model to keep writing the last reply (after it hit the max-token limit). */
   const continueReply = useCallback(async () => {
     const last = active?.messages[active.messages.length - 1];
-    if (!active || isStreaming || last?.role !== "assistant" || !last.content) return;
+    if (!active || isStreaming || last?.role !== "assistant" || !last.content)
+      return;
     // Only the browser that wrote a shared reply can add to it.
     if (active.shared && last.author && last.author.id !== me?.id) return;
     await complete(active.id, active.messages, { resume: true });
@@ -734,7 +1079,11 @@ export function useChat(me: ChatIdentity | null = null) {
       const c = conversations.find((x) => x.id === id);
       // A shared chat has one name for everyone, which only its owner sets.
       if (!t || c?.shared?.role === "member") return;
-      updateConversation(id, (x) => ({ ...x, title: t.slice(0, 120), named: true }));
+      updateConversation(id, (x) => ({
+        ...x,
+        title: t.slice(0, 120),
+        named: true,
+      }));
       if (c?.shared) void sync.rename(id, t.slice(0, 120)).catch(() => {});
     },
     [updateConversation, conversations, sync],
@@ -742,12 +1091,14 @@ export function useChat(me: ChatIdentity | null = null) {
 
   /** Moves a chat into a project, or out of any project (`projectId` undefined). */
   const moveChat = useCallback(
-    (id: string, projectId?: string) => updateConversation(id, (c) => moveToProject(c, projectId)),
+    (id: string, projectId?: string) =>
+      updateConversation(id, (c) => moveToProject(c, projectId)),
     [updateConversation],
   );
 
   const togglePin = useCallback(
-    (id: string) => updateConversation(id, (c) => ({ ...c, pinned: !c.pinned })),
+    (id: string) =>
+      updateConversation(id, (c) => ({ ...c, pinned: !c.pinned })),
     [updateConversation],
   );
 
@@ -769,9 +1120,16 @@ export function useChat(me: ChatIdentity | null = null) {
   const editMessage = useCallback(
     async (id: string, text: string) => {
       if (!active || isStreaming || active.shared || !text.trim()) return;
-      const i = active.messages.findIndex((m) => m.id === id && m.role === "user");
+      const i = active.messages.findIndex(
+        (m) => m.id === id && m.role === "user",
+      );
       if (i < 0) return;
-      const edited: ChatMessage = { ...active.messages[i], id: createId(), content: text.trim(), createdAt: Date.now() };
+      const edited: ChatMessage = {
+        ...active.messages[i],
+        id: createId(),
+        content: text.trim(),
+        createdAt: Date.now(),
+      };
       await respond(active.id, forkAt(active.messages, i, edited));
     },
     [active, isStreaming, respond],
@@ -791,13 +1149,18 @@ export function useChat(me: ChatIdentity | null = null) {
    * done). The previous content stays as a version. Returns an error message, if any.
    */
   const editCanvas = useCallback(
-    async (instruction: string, range?: { start: number; end: number }): Promise<string | null> => {
+    async (
+      instruction: string,
+      range?: { start: number; end: number },
+    ): Promise<string | null> => {
       const canvas = active?.canvas;
       if (!active || !canvas || isStreaming || !instruction.trim()) return null;
       const convId = active.id;
       const original = canvas.content;
       const setContent = (content: string) =>
-        updateConversation(convId, (c) => (c.canvas ? { ...c, canvas: { ...c.canvas, content } } : c));
+        updateConversation(convId, (c) =>
+          c.canvas ? { ...c, canvas: { ...c.canvas, content } } : c,
+        );
       const controller = new AbortController();
       abortRef.current = controller;
       setIsStreaming(true);
@@ -805,7 +1168,12 @@ export function useChat(me: ChatIdentity | null = null) {
       let error: string | null = null;
       try {
         await streamChat(
-          [{ role: "user", content: editPrompt(canvas, instruction.trim(), range) }],
+          [
+            {
+              role: "user",
+              content: editPrompt(canvas, instruction.trim(), range),
+            },
+          ],
           {
             ...settings,
             webSearch: false,
@@ -815,7 +1183,15 @@ export function useChat(me: ChatIdentity | null = null) {
             readLinks: false,
             think: false,
             // Room for the whole document plus some growth.
-            maxTokens: Math.min(16_384, Math.max(settings.maxTokens, Math.ceil(((range ? range.end - range.start : original.length) / 4) * 2) + 512)),
+            maxTokens: Math.min(
+              16_384,
+              Math.max(
+                settings.maxTokens,
+                Math.ceil(
+                  ((range ? range.end - range.start : original.length) / 4) * 2,
+                ) + 512,
+              ),
+            ),
           },
           {
             onDelta: (d) => {
@@ -826,10 +1202,14 @@ export function useChat(me: ChatIdentity | null = null) {
           },
           controller.signal,
           // An edit copies most of the text unchanged: no DRY repeat penalty (llama.cpp), low temperature.
-          { dry_multiplier: 0, temperature: Math.min(settings.temperature, 0.3) },
+          {
+            dry_multiplier: 0,
+            temperature: Math.min(settings.temperature, 0.3),
+          },
         );
       } catch (e) {
-        if (!controller.signal.aborted) error = e instanceof Error ? e.message : String(e);
+        if (!controller.signal.aborted)
+          error = e instanceof Error ? e.message : String(e);
       } finally {
         setIsStreaming(false);
         abortRef.current = null;
@@ -837,10 +1217,23 @@ export function useChat(me: ChatIdentity | null = null) {
       const edit = extractEdit(out);
       if (error || controller.signal.aborted || !edit.trim()) {
         setContent(original);
-        return error ?? (controller.signal.aborted ? null : "GTR returned no edit. Try rephrasing the instruction.");
+        return (
+          error ??
+          (controller.signal.aborted
+            ? null
+            : "GTR returned no edit. Try rephrasing the instruction.")
+        );
       }
       updateConversation(convId, (c) =>
-        c.canvas ? { ...c, canvas: withVersion({ ...c.canvas, content: original }, range ? applyEdit(original, range, edit) : edit) } : c,
+        c.canvas
+          ? {
+              ...c,
+              canvas: withVersion(
+                { ...c.canvas, content: original },
+                range ? applyEdit(original, range, edit) : edit,
+              ),
+            }
+          : c,
       );
       return null;
     },
@@ -852,7 +1245,9 @@ export function useChat(me: ChatIdentity | null = null) {
     setCanvas,
     editCanvas,
     // The history: private chats are never listed (or searched, or exported in a backup).
-    conversations: conversations.filter((c) => !c.private).sort((a, b) => b.updatedAt - a.updatedAt),
+    conversations: conversations
+      .filter((c) => !c.private)
+      .sort((a, b) => b.updatedAt - a.updatedAt),
     isPrivate: !!active?.private,
     setPrivate,
     active,

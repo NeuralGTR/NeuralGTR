@@ -54,41 +54,124 @@ def _cmd_export_sft(a):
     export_sft(cfg, a.out)
 
 
+GENERAL_SUITE_NAMES = ["mmlu-pro", "gsm8k", "math500", "ifeval", "humaneval", "mbpp", "judge"]
+OWN_SUITE_NAMES = ["behavior", "tools", "citations", "visuals", *SKILL_SUITE_NAMES]
+
+
+def _suite_list(names: list[str]) -> list[str]:
+    """Expand ``all`` (our own suites), ``general`` (the public benchmarks) and ``everything``."""
+    out: list[str] = []
+    for n in names:
+        out += {"all": OWN_SUITE_NAMES, "general": GENERAL_SUITE_NAMES}.get(n) or (
+            OWN_SUITE_NAMES + GENERAL_SUITE_NAMES if n == "everything" else [n]
+        )
+    return list(dict.fromkeys(out))
+
+
 def _cmd_eval_chat(a):
     import json
 
-    from .evals import (
-        GROUNDED_SAMPLING,
-        openai_chat,
-        openai_complete,
-        run_chat_evals,
-        run_citation_evals,
-        run_tool_evals,
-        run_visual_evals,
-    )
+    from . import evals
+    from .evalgen import EVAL_SET_VERSION
+    from .evals import GROUNDED_SAMPLING, openai_chat, openai_complete
+    from .general_evals import DEFAULT_LIMITS, RUNNERS, load_rows
     from .skill_evals import SUITES as SKILL_SUITES
     from .skill_evals import openai_ask
+    from .stats import ci, merge_samples
 
-    complete = openai_complete(a.url, a.model, a.max_tokens)
-    report: dict = {"summary": {}}
-    suites = {
-        "behavior": lambda: run_chat_evals(complete),
-        "tools": lambda: run_tool_evals(openai_chat(a.url, a.model, max(a.max_tokens, 512))),
-        "citations": lambda: run_citation_evals(openai_complete(a.url, a.model, a.max_tokens, extra=GROUNDED_SAMPLING)),
-        "visuals": lambda: run_visual_evals(openai_complete(a.url, a.model, max(a.max_tokens, 1500))),
-    }
-    # v8 skill suites (neuralgtr/skill_evals.py): code, math, long sources, helpers, app context, ...
-    ask = openai_ask(a.url, a.model)
-    suites |= {name: (lambda fn=fn: fn(ask)) for name, fn in SKILL_SUITES.items()}
-    for name in suites if a.suite == "all" else [a.suite]:
-        part = suites[name]()
+    evals.WORKERS = a.concurrency
+    temperature = a.temperature if a.temperature is not None else (0.7 if a.samples > 1 else 0.0)
+    judge = openai_ask(a.judge_url, a.judge_model) if a.judge_url else None
+    rows_cache: dict[str, list[dict]] = {}
+
+    def suites_for(sample: int) -> dict:
+        """Every suite's runner, with this sample's temperature and seed sent on every request."""
+        extra = {"temperature": temperature, "seed": a.seed + sample} if a.samples > 1 or temperature else {}
+        complete = openai_complete(a.url, a.model, a.max_tokens, extra=extra or None)
+        base_ask = openai_ask(a.url, a.model)
+
+        def ask(messages, max_tokens, more=None):
+            return base_ask(messages, max_tokens, (more or {}) | extra)
+
+        out = {
+            "behavior": lambda: evals.run_chat_evals(complete),
+            "tools": lambda: evals.run_tool_evals(openai_chat(a.url, a.model, max(a.max_tokens, 512), extra=extra)),
+            "citations": lambda: evals.run_citation_evals(
+                openai_complete(a.url, a.model, a.max_tokens, extra=GROUNDED_SAMPLING | extra)
+            ),
+            "visuals": lambda: evals.run_visual_evals(
+                openai_complete(a.url, a.model, max(a.max_tokens, 1500), extra=extra or None)
+            ),
+            "real-search": lambda: _real_search(
+                a, openai_complete(a.url, a.model, a.max_tokens, extra=GROUNDED_SAMPLING | extra)
+            ),
+        }
+        out |= {name: (lambda fn=fn: fn(ask)) for name, fn in SKILL_SUITES.items()}
+        for name, fn in RUNNERS.items():
+
+            def run(name=name, fn=fn):
+                if name not in rows_cache:
+                    rows_cache[name] = load_rows(name, a.limit or DEFAULT_LIMITS.get(name))
+                if name == "judge":
+                    return fn(ask, rows_cache[name], judge, a.think)
+                return fn(ask, rows_cache[name], a.think)
+
+            out[name] = run
+        return out
+
+    report: dict = {"summary": {}, "scores": {}, "eval_set_version": EVAL_SET_VERSION, "samples": a.samples}
+    report["sampling"] = {"temperature": temperature, "seed": a.seed}
+    for name in _suite_list(a.suite):
+        print(f"[eval-chat] {name} ({a.samples} sample{'s' if a.samples > 1 else ''})")
+        part = merge_samples(suites_for(i)[name]() for i in range(a.samples))
         report["summary"] |= part.pop("summary")
+        report["scores"] |= part.pop("scores", {})
+        if "sample_summaries" in part:
+            report.setdefault("sample_summaries", {})[name] = part.pop("sample_summaries")
         report |= part
-    print(json.dumps(report["summary"], indent=2))
+    report["ci"] = {m: list(ci(xs)) for m, xs in report["scores"].items() if xs}
+    for m, v in report["summary"].items():
+        if isinstance(v, (int, float)):
+            xs = report["scores"].get(m)
+            band = f"  [{report['ci'][m][0]:.3f}, {report['ci'][m][1]:.3f}] n={len(xs)}" if xs else ""
+            print(f"  {m:<36} {v:.3f}{band}")
     if a.out:
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         Path(a.out).write_text(json.dumps(report, indent=2, ensure_ascii=False))
         print(f"[eval-chat] full report -> {a.out}")
+
+
+def _real_search(a, complete):
+    from .real_search import run_real_search_evals
+
+    return run_real_search_evals(complete, a.real_set)
+
+
+def _cmd_freeze_search_set(a):
+    from .real_search import freeze
+
+    lines = Path(a.queries).read_text().splitlines()
+    queries = [q.strip() for q in lines if q.strip() and not q.lstrip().startswith("#")]
+    out = freeze(queries, a.out, a.searxng, fetch=not a.no_fetch, k=a.k)
+    print(f"[freeze-search-set] {out}: label each row (must, never, missing, answer_n), then set labeled: true")
+
+
+def _cmd_overlap(a):
+    import json
+
+    from .decontam import build_index, check_export
+
+    index = build_index(a.real_set, benchmarks=a.benchmarks)
+    report = check_export(a.data, index)
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    if any(r["contaminated"] for r in report.values()):
+        sys.exit(1)
+
+
+def _cmd_export_preference(a):
+    from .preference import export_preference
+
+    export_preference(a.out, a.examples, seed=a.seed, model_id=a.model_id, base_model=a.base_model)
 
 
 def _cmd_train(a):
@@ -198,10 +281,10 @@ def _cmd_eval(a):
 
 
 def _cmd_gate(a):
-    from .gate import check, load_summary
+    from .gate import check, load_report
 
-    baselines = {Path(b).stem: load_summary([b]) for b in a.baseline}
-    failures = check(load_summary(a.report), baselines, a.tolerance)
+    baselines = {Path(b).stem: load_report([b]) for b in a.baseline}
+    failures = check(load_report(a.report), baselines, a.tolerance, a.confidence, a.min_n)
     for f in failures:
         print("FAIL", f)
     print("gate: failed" if failures else "gate: passed (principles kept, no regressions)")
@@ -307,19 +390,29 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "eval-chat",
-        help="behavior, tool, citation, visual and skill (code, math, long-source, helpers, ...) evals "
-        "against an OpenAI-compatible server",
+        help="behavior, tool, citation, visual, skill and general-benchmark evals against an OpenAI-compatible server",
     )
     p.add_argument("--url", default="http://127.0.0.1:8000")
     p.add_argument("--model", default=None)
     p.add_argument("--max-tokens", type=int, default=256)
     p.add_argument(
         "--suite",
-        default="all",
-        choices=["all", "behavior", "tools", "citations", "visuals", *SKILL_SUITE_NAMES],
-        help="one suite, or all (the v8 skill suites are in neuralgtr/skill_evals.py)",
+        nargs="+",
+        default=["all"],
+        choices=["all", "general", "everything", *OWN_SUITE_NAMES, "real-search", *GENERAL_SUITE_NAMES],
+        help="suites to run: all (our own), general (MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, judge), "
+        "everything, or names (docs/evals.md)",
     )
-    p.add_argument("--out", default=None, help="write the full report (all replies) as JSON")
+    p.add_argument("--samples", type=int, default=1, help="answer every case this many times and average per case")
+    p.add_argument("--temperature", type=float, default=None, help="default: 0, or 0.7 with --samples > 1")
+    p.add_argument("--seed", type=int, default=0, help="seed of the first sample (sample i uses seed + i)")
+    p.add_argument("--concurrency", type=int, default=4, help="requests in flight at once")
+    p.add_argument("--limit", type=int, default=None, help="general benchmarks: score N rows (spread evenly)")
+    p.add_argument("--think", action="store_true", help="general benchmarks with thinking on")
+    p.add_argument("--judge-url", default=None, help="judge suite: a different, stronger model's server")
+    p.add_argument("--judge-model", default=None)
+    p.add_argument("--real-set", default="data/evals/real-search-v1.jsonl", help="frozen real-search set (labeled)")
+    p.add_argument("--out", default=None, help="write the full report (all replies, per-case scores) as JSON")
     p.set_defaults(fn=_cmd_eval_chat)
 
     p = sub.add_parser("gate", help="release gate: principle limits + no regressions vs baselines (eval-chat reports)")
@@ -327,8 +420,34 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--baseline", nargs="*", default=[], help="reports it must not be worse than (previous version, base model)"
     )
-    p.add_argument("--tolerance", type=float, default=0.05, help="how much worse a baseline metric may get")
+    p.add_argument(
+        "--tolerance", type=float, default=0.05, help="suites under --min-n cases: how much worse a metric may get"
+    )
+    p.add_argument("--confidence", type=float, default=0.95, help="one-sided confidence that a drop is real")
+    p.add_argument("--min-n", type=int, default=100, help="cases needed for the statistical test")
     p.set_defaults(fn=_cmd_gate)
+
+    p = sub.add_parser("freeze-search-set", help="search hand-written queries once and save the results to label")
+    p.add_argument("--queries", default="evals/real-search/queries.txt")
+    p.add_argument("--out", default="data/evals/real-search-v1.jsonl")
+    p.add_argument("--searxng", default="http://127.0.0.1:8888")
+    p.add_argument("--k", type=int, default=5, help="results per query")
+    p.add_argument("--no-fetch", action="store_true", help="keep SearXNG snippets instead of reading the pages")
+    p.set_defaults(fn=_cmd_freeze_search_set)
+
+    p = sub.add_parser("overlap", help="check an export-sft directory against every eval (exit 1 on overlap)")
+    p.add_argument("--data", required=True, help="directory with train.jsonl / val.jsonl")
+    p.add_argument("--real-set", default="data/evals/real-search-v1.jsonl")
+    p.add_argument("--benchmarks", action="store_true", help="also the general benchmarks + HellaSwag (downloads)")
+    p.set_defaults(fn=_cmd_overlap)
+
+    p = sub.add_parser("export-preference", help="DPO preference pairs as JSONL (docs/fine-tuning.md#preference-stage)")
+    p.add_argument("--out", required=True, help="output directory for train.jsonl / val.jsonl")
+    p.add_argument("--examples", type=int, default=6000)
+    p.add_argument("--seed", type=int, default=1337)
+    p.add_argument("--model-id", default="gtr-1-9b-ft-chat")
+    p.add_argument("--base-model", default=None)
+    p.set_defaults(fn=_cmd_export_preference)
 
     p = sub.add_parser("bench", help="multiple-choice benchmark (HellaSwag)")
     p.add_argument("--checkpoint", required=True)
@@ -351,7 +470,7 @@ def build_parser() -> argparse.ArgumentParser:
 # threads in the streaming stack can block interpreter shutdown indefinitely,
 # so these exit immediately once all output files are written and closed.
 # See docs/decisions.md ("Known issue: hang on exit after data prep").
-_HARD_EXIT_COMMANDS = {"prepare", "prepare-sft", "export-sft", "bench"}
+_HARD_EXIT_COMMANDS = {"prepare", "prepare-sft", "export-sft", "bench", "eval-chat", "overlap"}
 
 
 def main(argv: list[str] | None = None) -> None:

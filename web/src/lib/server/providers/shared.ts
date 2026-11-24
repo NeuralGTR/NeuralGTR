@@ -1,0 +1,70 @@
+import "server-only";
+
+import type { ResolvedConnection } from "@/lib/providers";
+
+/** An OpenAI-style chat request as the app sends it (lib/api-client.ts). */
+export interface ChatBody {
+  model?: string;
+  messages: OpenAIMessage[];
+  stream?: boolean;
+  max_tokens?: number;
+  tools?: { type: "function"; function: { name: string; description?: string; parameters?: Record<string, unknown> } }[];
+  chat_template_kwargs?: { enable_thinking?: boolean };
+  /** How hard a reasoning model thinks: low, medium, high (and xhigh, max where the provider has them). */
+  reasoning_effort?: string;
+  /**
+   * NeuralGTR extension for external models: raw request fields from the model's options in
+   * Settings, merged into the provider's request last (the user's own call, like opencode's
+   * per-model `options`). Never sent to our own model servers.
+   */
+  provider_options?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export type OpenAIPart = { type: "text"; text?: string } | { type: "image_url"; image_url?: { url?: string } } | { type: string; [key: string]: unknown };
+
+export interface OpenAIMessage {
+  role: string;
+  content: string | OpenAIPart[] | null;
+  tool_calls?: { id: string; type?: string; function: { name: string; arguments: string } }[];
+  tool_call_id?: string;
+}
+
+export interface ListedModel {
+  id: string;
+  context_length?: number;
+  vision: boolean;
+}
+
+/**
+ * A provider's error as our own JSON error, named after the connection. A rejected key becomes
+ * 502 (our 401 means "sign in to NeuralGTR"); 400, 404 and 429 keep their status.
+ */
+export function providerError(conn: Pick<ResolvedConnection, "label">, status: number, body: string): Response {
+  let message = body.trim();
+  try {
+    const json = JSON.parse(message) as { error?: { message?: string } | string; message?: string };
+    message = (typeof json.error === "string" ? json.error : json.error?.message) ?? json.message ?? message;
+  } catch {
+    // Not JSON: use the text.
+  }
+  if (status === 401 || status === 403) message = `${conn.label} didn't accept the API key${message ? `: ${message}` : "."} Check it in Settings → Models.`;
+  else message = `${conn.label}: ${message.slice(0, 500) || `error ${status}`}`;
+  return Response.json({ error: message }, { status: [400, 404, 429].includes(status) ? status : 502 });
+}
+
+/** Fields of `provider_options` that would change what is being asked, not how. */
+const PROTECTED = new Set(["model", "messages", "stream", "system", "tools"]);
+
+export function mergeOptions<T extends Record<string, unknown>>(payload: T, options: unknown): T {
+  if (!options || typeof options !== "object" || Array.isArray(options)) return payload;
+  const out: Record<string, unknown> = { ...payload };
+  for (const [k, v] of Object.entries(options as Record<string, unknown>)) {
+    if (PROTECTED.has(k)) continue;
+    if (v === null) delete out[k];
+    else out[k] = v;
+  }
+  return out as T;
+}
+
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;

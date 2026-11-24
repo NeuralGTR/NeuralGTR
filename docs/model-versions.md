@@ -84,6 +84,11 @@ the owner can't afford many short runs, so v8 is one long run with all of it
 | Problem | Found | Fix | Version |
 | --- | --- | --- | --- |
 | Facts from the wrong source, similar names, invented numbers | v6 | hard grounded rows (`grounded_hard.py`) | v7, kept in v8 |
+| Eval sets too small to trust a 0.05 margin (6-32 cases per suite) | all versions, 2026-11-24 | eval set v2: 200+ cases per suite, `--samples`, a significance test in the gate ([evals.md](evals.md)); not training | done; **re-run v6, v7 and the base on v2** before gating v8 |
+| No check that fine-tuning keeps general ability | all versions | `eval-chat --suite general` (MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, judge); **run it once on official Qwen3.5-9B and on the HauhauCS base** | before v8 |
+| Training data may contain eval questions; no test set from real pages | all versions | overlap check in `export-sft` (drops and counts); frozen real-search set: run `freeze-search-set`, then label it | before v8 (export: done; labeling: open) |
+| Mostly templated synthetic data: v8's mix is ~4,000 general rows of ~19,000 (I), so ~79% comes from a few templates each | v5-v8 | v8 keeps the plan (Kaggle time); eval sets now use their own templates, so a template-only gain shows up as no gain. v9: downloaded data at least 65% of rows (~40K+ rows, needs more GPU hours) | v9 (owner's call) |
+| SFT only: nothing shows the model a bad reply (invented figure, loop, ignored date) | all versions | DPO stage on preference pairs (`preference.py`, [fine-tuning.md](fine-tuning.md#preference-stage)), then GRPO with checked answers for Think; never rewards a refusal | v9 (v8 if time is left; needs a 24 GB GPU) |
 | Facts lost in long, noisy sources | v6, 2026-11-24 | long grounded rows (B1) | v8 |
 | Ignores the asked year or month in search answers | v6, 2026-11-24 | asked-year rows (B2) | v8 |
 | Statistics mixed up: FY figure as the year's, two sources joined with "or", yearly made quarterly, a made-up rank (India GDP) | v6, 2026-11-24 | four statistics scenarios in `grounded_hard.py` (B7); eval cases with `never_re`; in the app now: grounded instruction line + figure check (`lib/search/verify.ts`) | v8 (app: done) |
@@ -307,6 +312,10 @@ counts. If time is short, cut general chat first, never the skill rows.
   whether 4-bit quantization hurts copying from sources, and serve the best that fits.
 
 ### K. Evals (built before the run; baseline the base model, v6 and v7 on them first)
+
+Since 2026-11-24 the gate runs on eval set v2 (200+ cases per suite, significance test;
+[evals.md](evals.md)) and needs the general benchmarks too. Baselines measured before that are
+v1: re-run the base, v6 and v7 with `eval-chat --suite all general` before gating v8.
 
 Existing suites: refusal, bias, identity (with `identity_contradiction_rate`), tools,
 citations (with hard cases), visuals. New suites:

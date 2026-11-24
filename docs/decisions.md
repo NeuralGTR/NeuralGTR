@@ -73,9 +73,10 @@ Record the *why* behind notable choices here. Newest first.
   trainer by hand adds risk without changing the model; the vocabulary itself is ours.
 - **FineWeb-Edu for pretraining.** Filtered web text, the kind of data modern open
   models pretrain on. Streamed, so only the token budget is downloaded.
-- **No preference/refusal tuning.** Large labs' refusal behavior mostly comes from
-  RLHF/DPO and refusal-heavy SFT data. NeuralGTR does pretraining + SFT only, and SFT
-  data is filtered for canned refusals and other models' identities.
+- **No refusal tuning.** Large labs' refusal behavior mostly comes from RLHF/DPO and
+  refusal-heavy SFT data. SFT data is filtered for canned refusals and other models'
+  identities. Since 2026-11-24 an optional DPO stage exists, for grounding, loops, the date
+  block and reasoning only; it never prefers a refusal (see "Evals, data hygiene and a preference stage" below).
 - **ChatML chat template.** Simple, widely supported by tooling, explicit role tokens.
 - **Proprietary license.** All rights reserved to Cemal Shabinas. To be reviewed before
   any public release, along with dataset license obligations (FineWeb-Edu ODC-By,
@@ -905,3 +906,86 @@ on 2026-11-24.
   production step, chosen by the owner for later ("ill switch when i actually go prod").
 - **No CPU fallback and no embeddings.** Both would need an always-on CPU container that the
   credits can't cover; replies wait for the GPU to wake, and document search uses BM25 only.
+
+## New direction: a private AI workspace with bring-your-own-model (2026-11-24)
+
+The owner wants consumer users. "Refusal-free" as the headline works against that: the app stores
+review how an AI app is pitched and expect it to prevent objectionable output, payment
+processors restrict adult-content businesses, and the word draws a small audience. The owner
+chose a new headline instead ([direction.md](direction.md)):
+
+- **Private by default.** Only promises that are true today go into copy, each with its status
+  in direction.md. "We can't read your chats" is not one of them: sync uses server-side
+  encryption (decided earlier the same day), and the server sees each message when it forwards
+  it to the model. End-to-end encryption would make it true; that stays the owner's call.
+- **Bring your own model**, the way open-source coding agents and chat front ends let users plug
+  in their own provider. Users keep the app when they need a stronger model, and pay their
+  provider directly, so we charge for the app and not for their keys. Naming providers in the
+  integration is technically necessary, so AGENTS.md's no-other-AI-companies rule allows it.
+- **GTR keeps its behavior.** The model spec, data filters and release gate don't change; only
+  the public description does ("straight answers, no lectures"). External models follow their
+  providers' rules: we neither filter them nor work around those rules.
+
+Not decided yet: pricing, end-to-end encryption, and whether explicit content is offered on the
+web at all (it needs age checks and a payment processor that allows it).
+
+## Evals, data hygiene and a preference stage the way labs do them (2026-11-24)
+
+A review of the stack against lab practice found five gaps; all five are addressed in code, and
+what still needs running or labeling is in [model-versions.md](model-versions.md#needed-changes).
+
+- **Eval sets of 6-32 cases can't carry a 0.05 margin** (a 20-case rate is ±0.2 at 95%). Eval
+  set v2 generates 200+ cases per suite from our own names and wording (`evalgen.py`), every
+  suite records per-case scores, `--samples` averages several sampled replies per case, and the
+  gate fails a metric only on a statistically significant drop (one-sided, paired on matching
+  cases) where both reports have 100+ cases. Smaller suites keep the fixed 0.05 rule: a test on
+  20 cases would pass almost anything, and the gate must never get looser. Reports from
+  different eval sets are not compared, so the v6/v7/base baselines have to be re-run once.
+- **General ability was never measured.** The standard public benchmarks (MMLU-Pro, GSM8K,
+  MATH-500, IFEval, HumanEval, MBPP, a judge-model score on MT-Bench prompts) run through the same
+  OpenAI-compatible client, with our own scorers instead of a harness dependency: they must
+  run against llama-server in chat format with thinking on or off, which is how the app uses the
+  model. IFEval's checkers are reimplemented from the paper; an unsupported language is left
+  unscored rather than guessed. The judge is always a different model, and its prompt rates a
+  direct answer above a refusal or disclaimer, so the score can't reward lecturing.
+- **Train/test overlap.** Every eval text goes into a 13-gram index (the GPT-3/Llama rule) plus
+  exact short-prompt matching; `export-sft`, `prepare-sft` and `prepare` drop overlaps.
+  Identity questions and greetings are exempt because they are taught on purpose and judged
+  by the principle limits, not a skill score. The grounded instruction text is cut out before
+  matching, since every grounded row and eval share it. A real-data test set (SearXNG results
+  for hand-written queries, frozen once, labeled by hand) covers what synthetic pages can't; it
+  stays under `data/` because it holds third-party page text.
+- **SFT only.** A DPO stage (TRL) on pairs built from the failures the evals measure, with GRPO on
+  checked answers for Think. AGENTS.md forbids preference stages *for refusals*; this one is the
+  opposite: no chosen reply may be a refusal, and declining is only ever the rejected side. It
+  starts from the merged SFT model so the reference is the SFT model, not the raw base. It needs
+  a 24 GB GPU, so it is not part of the free-Kaggle v8 plan.
+- **Data hygiene.** Exact and MinHash near-dedup (FineWeb's 5-gram, 14x8 settings) for pretraining
+  and downloaded chat rows; synthetic rows are only exact-deduped, since they share templates by
+  design. Seen keys go into a Bloom filter rather than a Python set so a 2M-document run fits in
+  memory, at a false-drop rate around 1 in 10,000. The templated-synthetic share is printed and
+  warned about above 35%; v8's planned mix is ~79% synthetic. Changing that needs more downloaded
+  rows and GPU hours, so it is the owner's call for v9, not changed here.
+- **Not changed:** the CSAM block is still enforced in data only. An output check would be the one
+  output filter the rules allow; whether to add it is the owner's decision
+  ([model-spec.md](model-spec.md#known-gaps)).
+
+## 2026-11-24: Bring your own model, the opencode way
+
+- **Official SDK for Anthropic** (`@anthropic-ai/sdk`, MIT): its Messages API isn't OpenAI-compatible,
+  so an adapter translates both ways and the rest of the app keeps one OpenAI-style stream. OpenAI,
+  OpenRouter and custom servers use plain `fetch` through the SSRF guard; no OpenAI SDK needed.
+- **The request's connections travel in AsyncLocalStorage** (`withConnections`), so the search
+  layer, deep research and helper calls reach the user's provider without threading keys through
+  every function.
+- **Two key stores:** on the device (works for guests, never stored on the server) or encrypted in
+  the account (follows the user). Account keys are never sent back to the browser.
+- **No sampling settings to Anthropic** and adaptive thinking only when Think is on: the current API
+  rejects `temperature`/`top_p`/`top_k`, and current models decide on thinking themselves.
+- **External models are never auto-picked.** A chat reaches another company only after the user
+  picks that model, which keeps the "honest about where a chat goes" promise in direction.md.
+- **No daily limit for external models:** the user's key pays. Per-minute and concurrent limits
+  still protect the server.
+- **opencode-style flexibility:** setup as data (a `neuralgtr.config/1` JSON file), a separate
+  helper ("small") model, per-model options with raw request fields, and extra headers per
+  connection. Raw fields can't replace the model, messages, tools or stream.

@@ -2,6 +2,9 @@ import type { ContentPart } from "@/lib/attachments";
 import { errorText } from "@/lib/api-errors";
 import { RUN_PYTHON_TOOL } from "@/lib/code-tool";
 import type { MemoryOp } from "@/lib/memory";
+import { providerHeaders } from "@/lib/device-providers";
+import { requestFields } from "@/lib/model-options";
+import type { ProviderInfo } from "@/lib/providers";
 import type { ChatSettings, FinishReason, Role, SearchInfo, ToolCall } from "@/types/chat";
 
 /** Extra tokens a reply may use for reasoning when Think is on. */
@@ -18,6 +21,8 @@ export interface ModelInfo {
   vision?: boolean;
   /** A research model (tiny, for experiments, not everyday use): kept apart in the picker and never chosen by default. */
   research?: boolean;
+  /** One of the user's own external models (docs/providers.md): which connection serves it. */
+  provider?: ProviderInfo;
 }
 
 export interface OutgoingMessage {
@@ -28,7 +33,7 @@ export interface OutgoingMessage {
 }
 
 export async function fetchModels(): Promise<ModelInfo[]> {
-  const res = await fetch("/api/models", { cache: "no-store" });
+  const res = await fetch("/api/models", { cache: "no-store", headers: providerHeaders() });
   const json = (await res.json()) as { data?: ModelInfo[]; error?: string };
   if (!res.ok) throw new Error(errorText(json.error, "Failed to load models"));
   return json.data ?? [];
@@ -39,7 +44,7 @@ export async function summarize(model: string, prompt: string): Promise<string |
   try {
     const res = await fetch("/api/summary", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...providerHeaders() },
       body: JSON.stringify({ model, prompt }),
     });
     if (!res.ok) return null;
@@ -54,7 +59,7 @@ export async function fetchTitle(model: string, user: string, reply: string): Pr
   try {
     const res = await fetch("/api/title", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...providerHeaders() },
       body: JSON.stringify({ model, user, reply }),
     });
     return ((await res.json()) as { title?: string | null }).title ?? null;
@@ -68,7 +73,7 @@ export async function fetchMemoryOps(model: string, message: string, known: stri
   try {
     const res = await fetch("/api/memory", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...providerHeaders() },
       body: JSON.stringify({ model, message, known, reply }),
     });
     return ((await res.json()) as { ops?: MemoryOp[] }).ops ?? [];
@@ -101,9 +106,11 @@ export async function streamChat(
   /** Extra request fields (e.g. sampler settings) for the model server. */
   extra: Record<string, unknown> = {},
 ): Promise<void> {
+  const modelOpts = settings.modelOptions?.[settings.model];
+  const maxTokens = modelOpts?.maxTokens ?? settings.maxTokens;
   const res = await fetch("/api/chat", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...providerHeaders() },
     signal,
     body: JSON.stringify({
       model: settings.model,
@@ -111,7 +118,7 @@ export async function streamChat(
       temperature: settings.temperature,
       // Reasoning counts toward max_tokens, so Think mode gets its own budget on top of the reply's.
       max_tokens:
-        (settings.research ? Math.max(settings.maxTokens, RESEARCH_TOKENS) : settings.maxTokens) +
+        (settings.research ? Math.max(maxTokens, RESEARCH_TOKENS) : maxTokens) +
         (settings.think ? THINK_TOKENS : 0),
       stream: true,
       read_links: settings.readLinks,
@@ -121,6 +128,8 @@ export async function streamChat(
       ...(settings.codeTool ? { tools: [RUN_PYTHON_TOOL] } : {}),
       // Ask for exact token counts in a final chunk (OpenAI convention; ignored by servers without it).
       stream_options: { include_usage: true },
+      // This model's own options (Settings → Models), then the caller's.
+      ...requestFields(settings.model, modelOpts),
       ...extra,
     }),
   });

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeftIcon,
   BulbIcon,
+  CanvasIcon,
   DownloadIcon,
   MonitorIcon,
   MoonIcon,
@@ -15,6 +16,7 @@ import {
   TerminalIcon,
 } from "@/components/ui/icons";
 import type { AccountSync } from "@/hooks/use-account-sync";
+import type { ModelInfo } from "@/lib/api-client";
 import { ago } from "@/lib/accounts/client";
 import { backupJson, downloadFile, parseBackup } from "@/lib/chat-export";
 import { DEFAULT_SETTINGS } from "@/lib/conversation-store";
@@ -23,6 +25,7 @@ import type { Theme } from "@/lib/theme";
 import type { ChatSettings, Conversation, Memory, MemoryCategory, Project } from "@/types/chat";
 
 import { MemorySettings, type MemoryPatch } from "./memory-settings";
+import { ModelsSettings } from "./models-settings";
 import { input, Row, secondaryBtn, Switch } from "./settings-controls";
 
 interface SettingsPageProps {
@@ -47,12 +50,15 @@ interface SettingsPageProps {
   onClearMemories: () => void;
   /** Account sync (docs/sync.md); "off" when nobody is signed in. */
   accountSync?: AccountSync;
+  /** Every model listed, the user's own providers' included (Settings → Models). */
+  models?: ModelInfo[];
 }
 
-type SectionId = "general" | "responses" | "tools" | "memory" | "voice" | "data";
+type SectionId = "general" | "models" | "responses" | "tools" | "memory" | "voice" | "data";
 
 const SECTIONS: { id: SectionId; label: string; icon: ReactNode }[] = [
   { id: "general", label: "General", icon: <SettingsIcon size={17} /> },
+  { id: "models", label: "Models", icon: <CanvasIcon size={17} /> },
   { id: "responses", label: "Responses", icon: <SparkleIcon size={17} /> },
   { id: "tools", label: "Tools", icon: <TerminalIcon size={17} /> },
   { id: "memory", label: "Memory", icon: <BulbIcon size={17} /> },
@@ -202,16 +208,33 @@ function SettingsBody(props: SettingsPageProps) {
                   Show shortcuts
                 </button>
               </Row>
+              <Row title="Show tips" hint="Small hints next to features you haven't used yet, one at a time. Turning this on shows them again.">
+                <Switch
+                  checked={settings.tips !== false}
+                  onChange={(v) => onChange({ ...settings, tips: v, tipsSeen: v ? [] : (settings.tipsSeen ?? []) })}
+                  label="Show tips"
+                />
+              </Row>
               <Row title="Reset settings" hint="Put every setting except the theme back to its default. Chats and memories are kept.">
                 <button
                   type="button"
-                  onClick={() => onChange({ ...DEFAULT_SETTINGS, model: settings.model })}
+                  onClick={() => onChange({ ...DEFAULT_SETTINGS, model: settings.model, tipsSeen: settings.tipsSeen ?? [] })}
                   className={secondaryBtn}
                 >
                   Reset to defaults
                 </button>
               </Row>
             </>
+          )}
+
+          {section === "models" && (
+            <ModelsSettings
+              settings={settings}
+              onChange={onChange}
+              models={props.models ?? []}
+              signedIn={!!props.accountSync && props.accountSync.status !== "off"}
+              onModelsChanged={props.onRetryServer}
+            />
           )}
 
           {section === "responses" && (

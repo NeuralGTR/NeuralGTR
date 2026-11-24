@@ -19,6 +19,7 @@ data:
   text_field: text
   out_dir: data/gtr-1-32k-100bt
   train_tokens: 10000000000 # ~20 tokens/param
+  dedup_log2_bits: 33       # 1 GB Bloom filter for ~10M documents (neuralgtr/dedup.py)
   val_tokens: 10000000
   tokenizer_train_docs: 300000
 

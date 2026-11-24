@@ -252,6 +252,47 @@ answering someone else.
 The model menu sits in the message box's toolbar and opens upward (on phones only the dot and
 arrow show). Everyday models are listed first, research models after them.
 
+Models from the user's own providers ([providers.md](providers.md)) come after ours, one group
+per connection, under a line saying the chat goes to that provider with the user's key. The button
+shows the provider's name, a filter box appears once there are more than 12 models, and a display
+name set in Settings → Models replaces the id. While an external model is picked, a line above the
+chat says where it goes and that the provider's data policy applies.
+
+Settings → **Models** adds and tests providers (on this device or in the account), picks the
+helper model for titles, memory and summaries, sets per-model options, and imports or exports the
+model setup file.
+
+## Tips
+
+The first time someone uses the app, small hints point at one feature at a time, the way games
+do it: a coachmark next to the control with one short sentence, **Got it** and **Skip tips**. It
+never takes focus, so typing goes on; Esc, Got it or using the control itself closes it, and a
+closed tip never comes back. There is no tour on load: each tip waits until its feature is
+relevant, then shows after a short pause, at most three per visit with 30 seconds of quiet
+between them, and none while a reply is streaming, a dialog is open or voice mode is on.
+
+| Tip | Points at | Shows |
+| --- | --- | --- |
+| attach | the + button | the first time the message box has focus (mentions images when the model reads them) |
+| think | Think | after the first reply |
+| model | the model menu | after the first reply |
+| search | Search | after the second reply |
+| memory | "Memory updated" under a reply | the first time GTR remembers something |
+| mic | the mic | after the second reply |
+| canvas | the canvas button | after the third reply, or once there are two chats |
+| share | Share (when accounts are on) | after the second reply |
+| projects | Projects -> + New in the sidebar | once there are two chats (on phones, when the drawer is open) |
+| settings | Settings in the sidebar | once there are three chats |
+
+**Settings -> General -> Show tips** turns them off or back on (on again shows them all again).
+Skip tips turns them off. The switch and the seen list are settings (`tips`, `tipsSeen`), so they
+are stored in the browser and follow the account with synced settings ([sync.md](sync.md)). The
+order, conditions and pacing are in `lib/feature-tips.ts` (tested in `feature-tips.test.ts`); the
+hook `hooks/use-feature-tips.ts` finds each tip's control by its `data-tip="<id>"` attribute (only
+on screen, not inert) and `components/chat/feature-tips.tsx` draws the coachmark. The control gets
+a soft ring and the tip as its accessible description; the fade and the ring pulse are off under
+reduced motion. To add a tip, put `data-tip` on the control and an entry in `TIPS`.
+
 ## Research models
 
 Research models are listed in their own group: tiny models made to test training, not to chat with (`gtr-*-nano`, `smoke`, plus any ids
@@ -412,15 +453,16 @@ web/src/
   components/chat/        chat UI (chat-app, sidebar, message-list, message-bubble,
                           markdown, composer, model-picker, settings-page, memory-settings,
                           search-dialog, shortcuts-dialog, project-dialog,
-                          preview-panel, voice-mode, visuals/ (chart, table, diagram, quiz, callout), ...)
+                          preview-panel, voice-mode, feature-tips (first-run tips),
+                          visuals/ (chart, table, diagram, quiz, callout), ...)
   components/ui/          shared building blocks: icons.tsx, copy-button.tsx, modal.tsx
   hooks/                  use-chat.ts (state + streaming), use-theme.ts, use-speech.ts,
                           use-dictation.ts, use-recorder.ts, use-voice-mode.ts,
-                          use-media-query.ts, use-is-client.ts
+                          use-media-query.ts, use-is-client.ts, use-feature-tips.ts
   lib/                    framework-free helpers: api-client.ts, conversation-store.ts,
                           attachments.ts, chat-export.ts, theme.ts,
                           code-tool.ts, python-runner.ts, memory.ts, wav.ts,
-                          branches.ts (versions), preview.ts, chart.ts + quiz.ts + visuals.ts (visual answers), voice.ts, tts.ts
+                          branches.ts (versions), feature-tips.ts (tips), preview.ts, chart.ts + quiz.ts + visuals.ts (visual answers), voice.ts, tts.ts
   lib/server/             server-only modules (import "server-only"); models.ts
                           routes each model id to its server
   types/                  shared TypeScript types

@@ -42,6 +42,17 @@
 - [x] Base-agnostic recipe (settings only, loss mask from the chat template) and a release gate ([model-spec.md](model-spec.md))
 - [ ] A bigger base (27B-70B) on a rented 80 GB GPU; multi-GPU (FSDP) fine-tuning for bigger ones
 
+## Next: bring your own model (see direction.md)
+- [x] Owner: new direction, a private AI workspace with GTR by default or any model ([direction.md](direction.md))
+- [x] Check that message text never reaches server logs, before any privacy copy claims it
+- [x] API keys for OpenAI-compatible providers: settings screen, keys encrypted per user, routing
+- [x] Anthropic adapter, including tool calls (search, Python, visual answers)
+- [x] Custom endpoints (OpenRouter, Ollama, LM Studio) behind the SSRF guard; local addresses on self-hosted builds only
+- [x] Show which provider each chat goes to, with a note that its data policy applies
+- [x] Flexibility, the opencode way: extra headers, per-model options and raw request fields, a helper model, a model setup file ([providers.md](providers.md))
+- [ ] Store builds: report button on replies, age rating, `no-explicit` for GTR
+- [ ] Owner: pricing, end-to-end encryption, explicit content on the web (age checks, payment processor)
+
 ## Later: gtr-1-lite and beyond
 - [ ] Multi-GPU DDP run; FSDP if memory requires it
 - [x] RoPE scaling (YaRN / linear) and a long-context stage config (`gtr-1-mini-long`, 1K -> 4K)
