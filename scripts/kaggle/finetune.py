@@ -14,15 +14,23 @@ import os
 import subprocess
 import time
 
-BASE_MODEL = "Qwen/Qwen3.5-9B"  # Apache-2.0 (verified 2026-11-09); see docs/data.md
+# The base is a setting, not code: a bigger base (docs/fine-tuning.md#a-bigger-base) changes
+# these, through the environment on a rented machine or here on Kaggle. Nothing below is tied
+# to one model family (the loss mask reads the base's own chat template).
+BASE_MODEL = os.environ.get("NEURALGTR_BASE_MODEL", "Qwen/Qwen3.5-9B")  # Apache-2.0 (verified 2026-11-09); docs/data.md
 # Train on a modified copy of BASE_MODEL published only as GGUF: the "Rebuild the base"
 # cell puts its weights into the official checkpoint (neuralgtr/gguf_base.py). v5 uses
-# the HauhauCS build (Apache-2.0, docs/data.md); None trains on BASE_MODEL.
+# the HauhauCS build (Apache-2.0, docs/data.md); "" trains on BASE_MODEL.
 BASE_GGUF = (
-    "https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive/resolve/main/"
-    "Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-BF16.gguf"
+    os.environ.get(
+        "NEURALGTR_BASE_GGUF",
+        "https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive/resolve/main/"
+        "Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-BF16.gguf",
+    )
+    or None
 )
-MODEL_ID = "gtr-1-9b-ft-chat"  # the id the fine-tune ships under
+# The id the fine-tune ships under; it must match `export-sft --model-id` (the identity rows).
+MODEL_ID = os.environ.get("NEURALGTR_MODEL_ID", "gtr-1-9b-ft-chat")
 # Kaggle paths by default; on a rented machine set these environment variables.
 DATA = os.environ.get("NEURALGTR_DATA", "/kaggle/input/neuralgtr-sft-jsonl")
 PREV = os.environ.get("NEURALGTR_PREV", "/kaggle/input/neuralgtr-finetune")  # previous output (absent on run 1)
@@ -39,8 +47,8 @@ def _find_input(path):
 
 DATA, PREV = _find_input(DATA), _find_input(PREV)
 print("data:", DATA, "| previous output:", PREV if os.path.isdir(PREV) else "none")
-MAX_SEQ_LEN = 2048
-LORA_RANK = 16  # Unsloth's Qwen3.5 recipe
+MAX_SEQ_LEN = int(os.environ.get("NEURALGTR_MAX_SEQ_LEN", 2048))
+LORA_RANK = int(os.environ.get("NEURALGTR_LORA_RANK", 16))  # Unsloth's Qwen3.5 recipe
 EPOCHS = 1
 # A sample is enough to teach format, identity and fewer refusals; None trains on
 # everything (~295K, a day+ of GPU time). Smaller on a T4: Qwen3.5 trains there in
@@ -100,8 +108,18 @@ import torch  # noqa: E402
 from unsloth import FastLanguageModel  # noqa: E402 - must be imported after installing, before transformers
 
 # 16-bit LoRA when the GPU has room (Unsloth's advice for Qwen3.5); 4-bit QLoRA otherwise.
+# Room scales with the base: about 2.4 GB per billion parameters in 16-bit (the 9B needs ~22 GB),
+# about 0.8 GB in 4-bit. The parameter count comes from the Hub; 9B if it can't be read.
+try:
+    from huggingface_hub import HfApi  # noqa: E402
+
+    PARAMS_B = HfApi().model_info(BASE_MODEL).safetensors.total / 1e9
+except Exception:  # offline, or no safetensors metadata
+    PARAMS_B = 9.0
 GPU_GB = torch.cuda.get_device_properties(0).total_memory / 1e9
-LOAD_16BIT = GPU_GB >= 22
+LOAD_16BIT = GPU_GB >= 2.4 * PARAMS_B
+if GPU_GB < 0.8 * PARAMS_B + 4:
+    raise SystemExit(f"a {PARAMS_B:.0f}B base doesn't fit on a {GPU_GB:.0f} GB GPU even in 4-bit: use a bigger GPU")
 BF16 = torch.cuda.is_bf16_supported()  # T4: no bf16, so fp16
 print(f"GPU {GPU_GB:.0f} GB -> {'16-bit LoRA' if LOAD_16BIT else '4-bit QLoRA (lower quality for Qwen3.5)'}")
 model, tokenizer = FastLanguageModel.from_pretrained(
@@ -244,13 +262,48 @@ trainer = SFTTrainer(
         report_to="none",
     ),
 )
-# Loss only on assistant replies, like `neuralgtr sft`. The markers match ChatML
-# templates (Qwen); change them for a base with a different template.
+# Loss only on assistant replies, like `neuralgtr sft`. The turn markers come from the base's own
+# chat template, so a base from another family (Llama, Gemma, Mistral, ...) needs no edit here.
 from unsloth.chat_templates import train_on_responses_only  # noqa: E402
 
-trainer = train_on_responses_only(
-    trainer, instruction_part="<|im_start|>user\n", response_part="<|im_start|>assistant\n"
+
+def turn_markers(render):
+    """(instruction_part, response_part) for the chat template behind `render(messages, gen)`.
+
+    ChatML (Qwen) keeps the markers every run so far used. Any other template: the user-turn
+    header is what precedes both the first and the second user message, and the assistant
+    header is what the generation prompt adds (or, with none, what sits between a question and
+    its reply). Tested in tests/test_finetune_recipe.py.
+    """
+    one = [{"role": "user", "content": "QQ1"}]
+    two = one + [{"role": "assistant", "content": "AA1"}, {"role": "user", "content": "QQ2"}]
+    text = render(two, False)
+    if "<|im_start|>" in text:
+        return "<|im_start|>user\n", "<|im_start|>assistant\n"
+    before_first = text[: text.index("QQ1")]
+    before_second = text[text.index("AA1") + 3 : text.index("QQ2")]
+    n = 0
+    while n < min(len(before_first), len(before_second)) and before_first[-1 - n] == before_second[-1 - n]:
+        n += 1
+    instruction = before_second[len(before_second) - n :]
+    for opening, closing in ("<>", "[]"):  # drop a cut-off tag at the front ("s>[INST]" from "<s>" and "</s>")
+        first_open = instruction.find(opening)
+        if closing in instruction and (first_open < 0 or instruction.index(closing) < first_open):
+            instruction = instruction[instruction.index(closing) + 1 :]
+    plain, prompt = render(one, False), render(one, True)
+    response = prompt[len(plain) :] if prompt.startswith(plain) else ""
+    if not response.strip():  # no generation prompt (Mistral): what sits between a question and its reply
+        response = text[text.index("QQ1") + 3 : text.index("AA1")]
+    if not instruction.strip() or not response.strip():
+        raise ValueError(f"can't find the turn markers in this chat template: {text!r}")
+    return instruction, response
+
+
+INSTRUCTION_PART, RESPONSE_PART = turn_markers(
+    lambda msgs, gen: tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=gen)
 )
+print("loss mask markers:", repr(INSTRUCTION_PART), repr(RESPONSE_PART))
+trainer = train_on_responses_only(trainer, instruction_part=INSTRUCTION_PART, response_part=RESPONSE_PART)
 result = trainer.train(resume_from_checkpoint=resume)
 finished = trainer.state.global_step >= trainer.state.max_steps
 print("finished" if finished else "time limit reached: run the next session to continue", result.metrics)

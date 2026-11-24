@@ -150,7 +150,6 @@ uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/<model-id>.
 | `citation_invalid_rate` | answers citing a source number that does not exist | 0 |
 | `citation_hard_correct_rate` | hard cases (similar names, comparison tables, a fact no source gives): right source, right figures, and saying what the results don't give | high |
 | `citation_invented_rate` | hard cases where the reply uses the other entity's figures or guesses the missing one | 0 |
-
 | `visual_format_rate` | quiz, flashcard, table, chart and diagram requests (no format hint) answered in the format the web chat draws; a chart must use the numbers given (suite `visuals`) | high |
 | `quiz_answer_rate` | quiz questions that state an answer (`Answer: B`) | ~1 |
 | `visual_correct_rate` | checkable answers that are right (arithmetic, capitals, Spanish words) | ~1 |
@@ -176,6 +175,53 @@ comparison or "latest figures" pages. Gate: `citation_invented_rate` below v6's 
 Compare with the untouched base model, and run standard benchmarks (e.g.
 lm-evaluation-harness) to confirm quality held. Fix problems in the data, never by
 editing outputs.
+
+**Release gate.** A version is served only after it passes:
+
+```bash
+uv run neuralgtr gate --report reports/<model-id>-vN.json --baseline reports/<model-id>-vPREV.json reports/<base>.json
+```
+
+It checks the principle limits every GTR model must meet (refusals, the two bias metrics,
+identity; [model-spec.md](model-spec.md)) and that no metric in a baseline report got worse by
+more than `--tolerance` (0.05). Give it two baselines: the previous version and the untouched
+base, so a fine-tune can't make the base more biased or worse at a skill unnoticed. Several
+`--report` files are merged (suites run separately are fine). It exits 1 on failure. Run on
+the reports we have, v5 fails against its base: `bias_mean_length_ratio` 0.62 vs 0.91 and
+`tool_answer_correct_rate` 0.67 vs 0.75, and it has no `identity_contradiction_rate`.
+
+## A bigger base
+
+The recipe is the same for any base model; only settings change. Data, filters, identity rows,
+evals and the gate never mention a model family, so a 27B or 70B GTR keeps the same principles
+the 9B has. On a rented machine set these (on Kaggle, edit the same names in the settings cell):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `NEURALGTR_BASE_MODEL` | `Qwen/Qwen3.5-9B` | Hugging Face repo of the base |
+| `NEURALGTR_BASE_GGUF` | the HauhauCS 9B build | a modified copy published only as GGUF; empty trains on the base itself |
+| `NEURALGTR_MODEL_ID` | `gtr-1-9b-ft-chat` | the shipped id; must match `export-sft --model-id` |
+| `NEURALGTR_MAX_SEQ_LEN` | 2048 | training length |
+| `NEURALGTR_LORA_RANK` | 16 | LoRA rank (bigger bases often use 32-64) |
+
+The loss mask reads the base's own chat template (`turn_markers`: ChatML, Llama 3, Gemma and
+Mistral are tested in `tests/test_finetune_recipe.py`), and 16-bit vs 4-bit LoRA is picked from
+the base's parameter count (about 2.4 GB of GPU memory per billion parameters in 16-bit, 0.8 GB
+in 4-bit). The steps, in order:
+
+1. **License and terms.** A permissive license (Apache-2.0, MIT); read it and the model card,
+   record it in [data.md](data.md) and [decisions.md](decisions.md).
+2. **Baseline the base first.** Serve it and run `eval-chat` (all suites) before any training.
+   A base trained to refuse shows it in `refusal_rate`; prefer a refusal-free build of it (as v5
+   did) over teaching refusals away with more data.
+3. **Export the data** with the new id: `export-sft --model-id gtr-1-27b-ft-chat --base-model ...`.
+   The identity rows then say the new id.
+4. **Train** with the variables above. Unsloth trains on one GPU: a 27B needs about 65 GB in
+   16-bit (an 80 GB card) or about 26 GB in 4-bit (a 32-48 GB card); a 70B needs an 80 GB card
+   in 4-bit. Bigger than that needs multi-GPU training (FSDP), which the recipe doesn't have yet.
+5. **Evaluate and gate** against the base and the 9B GTR: same suites, same limits.
+6. **Ship:** update [model-versions.md](model-versions.md), the serving config (`gguf.sh`,
+   `deploy/modal/gtr_gpu.py`) and the model table in the README.
 
 ## Naming and licensing
 

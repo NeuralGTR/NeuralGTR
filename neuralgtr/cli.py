@@ -197,6 +197,18 @@ def _cmd_eval(a):
     print(f"{a.split} loss {loss:.4f} | perplexity {math.exp(min(loss, 20)):.2f} | bits/token {loss / math.log(2):.3f}")
 
 
+def _cmd_gate(a):
+    from .gate import check, load_summary
+
+    baselines = {Path(b).stem: load_summary([b]) for b in a.baseline}
+    failures = check(load_summary(a.report), baselines, a.tolerance)
+    for f in failures:
+        print("FAIL", f)
+    print("gate: failed" if failures else "gate: passed (principles kept, no regressions)")
+    if failures:
+        sys.exit(1)
+
+
 def _cmd_bench(a):
     import json
 
@@ -309,6 +321,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--out", default=None, help="write the full report (all replies) as JSON")
     p.set_defaults(fn=_cmd_eval_chat)
+
+    p = sub.add_parser("gate", help="release gate: principle limits + no regressions vs baselines (eval-chat reports)")
+    p.add_argument("--report", nargs="+", required=True, help="the candidate's eval-chat report(s), merged")
+    p.add_argument(
+        "--baseline", nargs="*", default=[], help="reports it must not be worse than (previous version, base model)"
+    )
+    p.add_argument("--tolerance", type=float, default=0.05, help="how much worse a baseline metric may get")
+    p.set_defaults(fn=_cmd_gate)
 
     p = sub.add_parser("bench", help="multiple-choice benchmark (HellaSwag)")
     p.add_argument("--checkpoint", required=True)

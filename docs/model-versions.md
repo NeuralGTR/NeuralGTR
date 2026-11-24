@@ -346,7 +346,8 @@ The new suites are in `neuralgtr/skill_evals.py` and run with `eval-chat`, one a
 | thinking | reasoning / final answer / correct | 1.00 / 0.00 / 0.00 | reasons, then never answers (one hit the 3,000-token cap) |
 
 **Pass mark:** every existing metric no worse than the best earlier version, and each new suite
-at its target. If v8 fails one area, fix that area in the data and record it here. Don't start
+at its target. Checked with `neuralgtr gate` against v6 (or v7) and the untouched base
+([model-spec.md](model-spec.md)); v8 is served only if it passes. If v8 fails one area, fix that area in the data and record it here. Don't start
 a series of small runs.
 
 ### L. Before starting (so one run is enough)

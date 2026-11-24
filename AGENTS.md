@@ -145,6 +145,7 @@ neuralgtr/            Python package (the importable code)
   benchmarks.py       HellaSwag multiple-choice benchmark (`neuralgtr bench`)
   visuals.py          synthetic quiz / flashcard / table / chart / diagram conversations in the web chat's formats
   evals.py            refusal / bias / identity, tool-use, citation and visual-answer evals (`neuralgtr eval-chat --suite`)
+  gate.py             release gate: principle limits + no regressions vs baselines (`neuralgtr gate`, docs/model-spec.md)
   skill_evals.py      v8 skill evals: code, math, long-source, helpers, app-context, language, thinking, lists (docs/model-versions.md#k)
   cli.py              `neuralgtr <command>` entry point
 web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
@@ -208,6 +209,7 @@ uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --max-examples 25000 --out data/sft-jsonl-v4   # 25K SmolTalk + 25K Hermes-3 + tool/offered/grounded examples
 scripts/rent/finetune-push.sh root@HOST PORT    # then finetune.sh on the machine, finetune-pull.sh back (docs/fine-tuning.md)
 uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json      # refusal/bias/identity + tools + citations + visuals + v8 skill suites (--suite to pick one)
+uv run neuralgtr gate --report reports/x.json --baseline reports/prev.json reports/base.json   # must pass before a fine-tune is served
 uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 1000
 uv run neuralgtr export  --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out exports/gtr-1-nano-chat
 docker compose -f searxng/docker-compose.yml up -d   # SearXNG on 127.0.0.1:8888 for web search
@@ -283,6 +285,10 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   (new endpoints or optional fields), and bump `API_VERSION` in `server.py` (major.minor)
   with each one. Anything that would break a client goes to `/v2` next to `/v1`
   (docs/api.md#versioning).
+- **Every fine-tune passes the release gate before it is served** (`neuralgtr gate` against the
+  previous version and the untouched base; docs/model-spec.md). Never loosen a principle limit
+  in `neuralgtr/gate.py` to let a model through; fix the data. Keep the fine-tune recipe
+  base-agnostic: a new or bigger base is settings only (docs/fine-tuning.md#a-bigger-base).
 - Models are shared and deployed as safetensors exports (`neuralgtr export`), never as `.pt`.
 - Never commit `data/`, `checkpoints/`, `tokenizers/`, `exports/`, or any weights.
 - Add or update tests with every behavior change. Tests must stay fast (< 30s).
