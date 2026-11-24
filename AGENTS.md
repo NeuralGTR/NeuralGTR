@@ -145,6 +145,7 @@ neuralgtr/            Python package (the importable code)
   benchmarks.py       HellaSwag multiple-choice benchmark (`neuralgtr bench`)
   visuals.py          synthetic quiz / flashcard / table / chart / diagram conversations in the web chat's formats
   evals.py            refusal / bias / identity, tool-use, citation and visual-answer evals (`neuralgtr eval-chat --suite`)
+  skill_evals.py      v8 skill evals: code, math, long-source, helpers, app-context, language, thinking, lists (docs/model-versions.md#k)
   cli.py              `neuralgtr <command>` entry point
 web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/web.md#interface);
@@ -168,7 +169,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       NEURALGTR_ADMIN_EMAILS, NEURALGTR_DB), lib/accounts/ (shared types, validation), usage-meter.ts;
                       lib/server/sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY), lib/sharing/
                       (types, client; docs/sharing.md); context.ts (date/time/location block, history fitting, summaries;
-                      docs/web.md#context), geo.ts (NEURALGTR_GEOCODER_URL), model-choice.ts (research models never
+                      docs/web.md#context), geo.ts (NEURALGTR_GEOCODER_URL), location.ts (ask for the place when a message needs it), model-choice.ts (research models never
                       auto-picked; NEURALGTR_RESEARCH_MODELS, docs/web.md#research-models)
   src/types/          shared types
 searxng/              self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
@@ -205,7 +206,7 @@ uv run neuralgtr serve   --checkpoint checkpoints/smoke-chat/model.pt
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --out data/sft-jsonl
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --max-examples 25000 --out data/sft-jsonl-v4   # 25K SmolTalk + 25K Hermes-3 + tool/offered/grounded examples
 scripts/rent/finetune-push.sh root@HOST PORT    # then finetune.sh on the machine, finetune-pull.sh back (docs/fine-tuning.md)
-uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json      # refusal/bias/identity + tools + citations + visuals (--suite to pick one)
+uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json      # refusal/bias/identity + tools + citations + visuals + v8 skill suites (--suite to pick one)
 uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 1000
 uv run neuralgtr export  --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out exports/gtr-1-nano-chat
 docker compose -f searxng/docker-compose.yml up -d   # SearXNG on 127.0.0.1:8888 for web search

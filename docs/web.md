@@ -83,6 +83,10 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 - **Think:** the **Think** (bulb) button asks the model to reason before
   answering (`chat_template_kwargs.enable_thinking`, with 4096 extra reply
   tokens). The reasoning streams into a collapsible "Thinking…" box above the reply.
+  The switch is sent with every chat request, so it works whatever the server's default is
+  (`scripts/serve/gguf.sh` starts llama-server with thinking off). Helper calls (titles,
+  memory, search plans, summaries; `askModel`) always send `enable_thinking: false`, so a
+  server started with thinking on doesn't spend their small token budgets on reasoning.
 - **Code tool:** with Settings -> Code on (default), requests carry a
   `run_python` tool. When GTR calls it (or ends a reply with a runnable
   ```python block), the code runs **in the browser** with Pyodide (CPython in
@@ -266,6 +270,13 @@ What GTR knows besides the chat itself (`lib/context.ts`):
   the time zone suggests, marked approximate. `NEURALGTR_GEOCODER_URL` sets another
   Nominatim-compatible service; `off` turns Detect off. `/api/geo` keeps to Nominatim's usage
   policy: one request a second for the whole server, cached answers, a generic User-Agent.
+- **Asking for the location:** when a typed message depends on where you are ("restaurants near
+  me", "weather tomorrow", "pharmacy open now") and no location is set, the message waits above the
+  composer with **Share location** (the browser asks for permission, then Detect as above), **Type a
+  place**, **Send without** (not asked again until the tab is closed) and **Don't ask again**
+  (remembered in this browser). Once a place is set the message is sent with it. Messages that name
+  a place ("weather in Paris") don't ask (`needsLocation`, `lib/location.ts`; the card is
+  `components/chat/location-prompt.tsx`). Voice mode never stops to ask.
 - **Search uses them:** questions about your own date, time or place ("what day is it") are not
   searched, since the answer is already in the prompt. Local questions ("weather here", "near me")
   get a search query written with your location (`localityFacts`, `lib/search/decide.ts`).

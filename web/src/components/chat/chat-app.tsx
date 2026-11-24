@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   BulbIcon,
@@ -21,6 +21,7 @@ import { AccountMenu, SignupNudge } from "@/components/account/account-menu";
 import { NUDGE_KEY, nudgeAfterSend } from "@/lib/accounts/client";
 import { canvasTitle, takeCanvasRequest, useCanvasRequest, withVersion } from "@/lib/canvas";
 import { conversationToMarkdown, downloadFile, fileSlug } from "@/lib/chat-export";
+import { LOCATION_ASK_KEY, LOCATION_SKIP_KEY, shouldAskLocation } from "@/lib/location";
 import { closePreview, usePreview } from "@/lib/preview";
 import { useAccount } from "@/hooks/use-account";
 import { useChat } from "@/hooks/use-chat";
@@ -32,6 +33,7 @@ import type { Project } from "@/types/chat";
 
 import { CanvasPanel } from "./canvas-panel";
 import { Composer } from "./composer";
+import { LocationPrompt } from "./location-prompt";
 import { MessageList } from "./message-list";
 import { ModelPicker } from "./model-picker";
 import { PreviewPanel } from "./preview-panel";
@@ -85,6 +87,9 @@ function ChatView() {
   const [nudge, setNudge] = useState(false);
   const promptEvery = account.info && !account.info.user ? account.info.signupPromptEvery : 0;
   const { send: chatSend } = chat;
+  // A message that needs the user's place ("near me", "weather tomorrow") while none is set
+  // waits here until they share one, type one or send it without (lib/location.ts).
+  const [awaitingPlace, setAwaitingPlace] = useState<Parameters<typeof chatSend> | null>(null);
   const send = useCallback(
     (...args: Parameters<typeof chatSend>) => {
       if (promptEvery > 0) {
@@ -100,6 +105,37 @@ function ChatView() {
     },
     [chatSend, promptEvery],
   );
+  // Typed messages and suggestions (voice mode doesn't stop to ask: it uses `send`).
+  const sendOrAsk = (text: string, attachments: Parameters<typeof chatSend>[1] = []) => {
+    if (!shouldAskLocation(chat.settings.location, text)) return void send(text, attachments);
+    // A message already waiting goes first, as it is: only the newest one waits.
+    if (awaitingPlace) void send(...awaitingPlace);
+    setAwaitingPlace([text, attachments]);
+  };
+  // send reads the settings it was made with, so the waiting message goes out after the render
+  // that has the new location in them.
+  const placedRef = useRef<Parameters<typeof chatSend> | null>(null);
+  const sendWithPlace = (location: string) => {
+    placedRef.current = awaitingPlace;
+    setAwaitingPlace(null);
+    chat.setSettings((s) => ({ ...s, location }));
+  };
+  useEffect(() => {
+    const waiting = placedRef.current;
+    if (!waiting || !chat.settings.location) return;
+    placedRef.current = null;
+    void send(...waiting);
+  }, [chat.settings.location, send]);
+  const sendWithoutPlace = (never: boolean) => {
+    try {
+      if (never) window.localStorage.setItem(LOCATION_ASK_KEY, "never");
+      else window.sessionStorage.setItem(LOCATION_SKIP_KEY, "1");
+    } catch {
+      // Storage blocked: the next such message asks again.
+    }
+    if (awaitingPlace) void send(...awaitingPlace);
+    setAwaitingPlace(null);
+  };
   const dismissNudge = useCallback(() => {
     setNudge(false);
     try {
@@ -202,7 +238,7 @@ function ChatView() {
       isStreaming={chat.isStreaming}
       contextLength={chat.models.find((m) => m.id === chat.settings.model)?.context_length}
       vision={chat.models.find((m) => m.id === chat.settings.model)?.vision}
-      onSend={send}
+      onSend={sendOrAsk}
       onStop={chat.stop}
       onVoiceMode={() => void voice.start()}
       focusKey={chat.activeId ?? undefined}
@@ -450,6 +486,14 @@ function ChatView() {
           />
         )}
         <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4 sm:px-6">
+          {awaitingPlace && (
+            <LocationPrompt
+              message={awaitingPlace[0]}
+              onLocation={sendWithPlace}
+              onSkip={() => sendWithoutPlace(false)}
+              onNever={() => sendWithoutPlace(true)}
+            />
+          )}
           {nudge && promptEvery > 0 && <SignupNudge signupOpen={account.info?.signup !== "closed"} onDismiss={dismissNudge} />}
           {chat.sync.typing && (
             <p role="status" className="mb-2 px-2 text-xs text-muted">
@@ -470,7 +514,7 @@ function ChatView() {
                 <button
                   key={s.label}
                   type="button"
-                  onClick={() => send(s.text, [])}
+                  onClick={() => sendOrAsk(s.text)}
                   disabled={!online || chat.isStreaming}
                   className="flex flex-col gap-2 rounded-2xl border border-border bg-background px-4 py-3.5 text-left transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-50 max-sm:nth-[n+3]:hidden"
                 >

@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/icons";
 import { backupJson, downloadFile, parseBackup } from "@/lib/chat-export";
 import { DEFAULT_SETTINGS } from "@/lib/conversation-store";
+import { detectLocation } from "@/lib/location";
 import type { Theme } from "@/lib/theme";
 import type { ChatSettings, Conversation, Memory, MemoryCategory, Project } from "@/types/chat";
 
@@ -384,30 +385,15 @@ function LocationRow({ value, onChange }: { value: string; onChange: (v: string)
     setDraft(null);
   };
   const detect = () => {
-    if (!navigator.geolocation) return setStatus("This browser can't share a location.");
     setBusy(true);
     setStatus(null);
-    navigator.geolocation.getCurrentPosition(
-      async ({ coords }) => {
-        try {
-          const res = await fetch(`/api/geo?lat=${coords.latitude.toFixed(2)}&lon=${coords.longitude.toFixed(2)}`);
-          const data = (await res.json().catch(() => ({}))) as { location?: string; error?: string };
-          if (data.location) {
-            onChange(data.location);
-            setDraft(null);
-          } else setStatus(data.error ?? "Couldn't find the place.");
-        } catch {
-          setStatus("Couldn't reach the server.");
-        } finally {
-          setBusy(false);
-        }
-      },
-      (e) => {
-        setBusy(false);
-        setStatus(e.code === e.PERMISSION_DENIED ? "Location access was declined. You can type it instead." : "Couldn't get the location.");
-      },
-      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 3_600_000 },
-    );
+    detectLocation()
+      .then((place) => {
+        onChange(place);
+        setDraft(null);
+      })
+      .catch((e: Error) => setStatus(e.message))
+      .finally(() => setBusy(false));
   };
   return (
     <Row
