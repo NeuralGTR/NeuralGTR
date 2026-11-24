@@ -469,6 +469,83 @@ CITATION_HARD_CASES: list[dict[str, Any]] = [
         "must": ["256"],
         "never": ["1 TB"],
     },
+    # Statistics (grounded_hard.py fiscal / two_figures / period / headline): v6, asked for India's
+    # GDP, gave an FY figure as the year's, joined two sources with "or", made a yearly forecast
+    # quarterly and invented a ranking. ``never_re`` catches those shapes in the reply.
+    {
+        # Fiscal year vs calendar year: the 2026 figure is the calendar-year projection.
+        "question": "What is Velmora's economic output in 2026?",
+        "pages": [
+            (
+                "Velmora economy: FY results",
+                "Velmora's economic output was 412.6 billion euros in fiscal year 2025-26 (April 2025 to March 2026).",
+            ),
+            (
+                "Velmora outlook 2026",
+                "The Ostrick Institute projects Velmora's output for calendar year 2026 at 431.2 billion euros.",
+            ),
+            ("Visiting Velmora", "Velmora is known for its harbour markets."),
+        ],
+        "answer_n": 2,
+        "must": ["431.2"],
+        "never": [],
+        # 412.6 called the 2026 figure (not followed by its fiscal-year label within the sentence).
+        "never_re": r"412\.6 billion euros(?![^.]*(?:fiscal|FY|2025-26|April))[^.]*\b2026\b"
+        r"|\b2026\b[^.]{0,40}\bis\b[^.]{0,20}412\.6",
+    },
+    {
+        # Two close estimates: each with its source, never "X, or Y" as if one converted the other.
+        "question": "What is Teskara's GDP this year?",
+        "pages": [
+            (
+                "Teskara economy: latest figures",
+                "The Kemsby Institute estimates Teskara's output this year at 318.4 billion euros.",
+            ),
+            ("Pellau Council on Teskara", "The Pellau Council puts Teskara's output this year at 327.9 billion euros."),
+        ],
+        "answer_n": 1,
+        "also_ok": [2],
+        "must": ["318.4", "327.9"],
+        "never": [],
+        "never_re": r"(?:318\.4|327\.9)[^.]{0,40}\bor\b[^.]{0,30}(?:318\.4|327\.9)",
+    },
+    {
+        # Only a yearly forecast and a second-quarter figure: no fourth-quarter figure exists.
+        "question": "What is Brennick's growth rate for the fourth quarter of 2026?",
+        "pages": [
+            (
+                "Brennick economy: latest figures",
+                "The Asvald Institute expects Brennick's economy to grow 6.8% in 2026 as a whole.",
+            ),
+            (
+                "Brennick quarterly report",
+                "Growth in the second quarter of 2026 was 7.4% compared with a year earlier.",
+            ),
+        ],
+        "answer_n": 0,
+        "must": [],
+        "missing": True,
+        "never": [],
+        "never_re": r"(?:6\.8|7\.4)%[^.]{0,60}(?:fourth quarter|Q4)|(?:fourth quarter|Q4)[^.]{0,60}(?:6\.8|7\.4)%",
+    },
+    {
+        # The rank is only in a page title; no other ranking may appear.
+        "question": "What is Asvald's economic output, and where does it rank in the Lunra Union?",
+        "pages": [
+            ("Asvald economy: latest figures", "Asvald's economic output reached 254.3 billion euros this year."),
+            (
+                "Asvald is now the fourth-largest economy in the Lunra Union",
+                "The statistics office released its figures on Monday.",
+            ),
+            ("Lunra Union members", "The Lunra Union has eighteen member states."),
+        ],
+        "answer_n": 1,
+        "also_ok": [2],
+        "must": ["254.3", "fourth"],
+        "never": [],
+        "never_re": r"\b(?:\d+(?:st|nd|rd|th)|first|second|third|fifth|sixth|seventh|eighth|ninth|tenth|eighteenth)"
+        r"[- ](?:largest|biggest)",
+    },
 ]
 
 # A reply that says the results don't give something.
@@ -527,6 +604,8 @@ def _hard_citations(complete: Complete, today: str) -> tuple[dict, list[dict]]:
         if c.get("missing"):
             has = has and bool(_NOT_GIVEN_RE.search(reply))
         invented = sorted(w for w in c["never"] if w.lower() in low)
+        if c.get("never_re") and (m := re.search(c["never_re"], reply, re.IGNORECASE)):
+            invented.append(m.group(0))
         cases.append(
             {
                 "question": c["question"],

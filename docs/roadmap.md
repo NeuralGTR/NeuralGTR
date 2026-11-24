@@ -27,6 +27,9 @@
 - [x] Tool calling in the API (`tools`, `tool_calls`); synthetic tool-use and search-grounded SFT data
 - [x] Tool-use and citation evals (`eval-chat --suite tools|citations`)
 - [x] Several model servers in one picker; projects; message versions; live HTML/SVG/Mermaid preview
+- [x] Advanced memory: add / update / forget with guards, relevance-ranked recall, pinning, project scope, earlier-chat lookup (docs/memory.md)
+- [x] Account sync: chats, projects, memories and settings, encrypted per user ([sync.md](sync.md))
+- [ ] Memory-quality eval
 - [x] Deep research mode; hands-free voice mode (local Whisper + in-browser Kokoro voice)
 - [x] Speculative decoding for GGUF serving (MTP head, ~1.6x); API versioning policy
 - [ ] Fine-tune v4 on data v3 so the model calls tools and cites [n] reliably

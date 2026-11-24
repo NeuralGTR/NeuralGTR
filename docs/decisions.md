@@ -700,6 +700,13 @@ in one list, or a phrase four times back to back, with code blocks exempt. It co
 normal replies and works with every model. The lasting fix is training data with long, varied
 lists, so the model learns to stop.
 
+Update (2026-11-24): v6 listed Palm Jumeirah restaurants with one name five times, the same
+description each time and only the floor number changed, and the guard missed it (lines differed
+by the number; labels were `**Name** -`, not `Name:`). Lines are now compared with numbers
+ignored, except when the number is in the item's label ("Week 2: run 4 km" is a real plan, not a
+repeat), and bold or dash labels count as labels. `skill_evals.loops` follows the same rules, and
+v8's list rows require distinct item names (model-versions.md E1).
+
 ## Admin console on its own host; services, not a full microservice split (2026-11-24)
 
 The admin panel lived at `/admin` inside the product: same host, same cookie, same process. A bug
@@ -729,3 +736,107 @@ one current version with an npm override (`npm audit` clean). Two bugs found and
 sign-in never set the session cookie, and the SSRF guard missed IPv4-in-IPv6 hex addresses
 (`::ffff:7f00:1`). Database migrations now take the write lock first, since two processes open the
 file. Details and open gaps: security.md.
+
+## Search results follow the asked year and the current month (2026-11-24)
+
+Asking for "2026" returned 2025 pages: the engines rank last year's well-linked pages high, the
+ranking counted any page from the last two years as fresh, and the query writer (a model that
+thinks it is its training year) rewrote "2026" as "2025". Now a year in the question is a hard
+preference in `rankHits` (pages about it rise, pages titled with other years or published before
+it sink), current questions favour this month and this year over older pages, and `parseQueries`
+replaces or drops years the query writer invented. Fixed in ranking and query parsing rather than
+in the grounding instructions, which stay identical to `grounded.py` so serving matches training.
+
+## Smaller search excerpt budget: 4,000 -> 1,500 characters (2026-11-24)
+
+With good 2026 sources in the prompt, gtr-1-9b-ft-chat v6 still answered "India's GDP as of Nov
+2026" with an invented "$1.79T, Q3 2024" citing a source that said $3.92T. Replaying the exact
+prompt: wrong at temperature 0 too; with the search snippets alone it copied $3.92T every time,
+and accuracy fell as the excerpt budget grew (search.md has the table). The fine-tune's grounded
+rows are short, so long page text is out of distribution. 1,500 keeps some page detail beyond the
+snippets while staying in the range where the year and order of magnitude were right. This is a
+serving workaround; the real fix is in training (v7's hard grounded rows), and the budget should be
+re-measured after it.
+
+## Memory: operations, guards and retrieval (2026-11-24)
+
+The first memory was an append-only list of up to 50 facts, all of it pasted into every system
+prompt. It could not handle a fact changing ("I moved to Berlin" left "lives in Paris" next to it),
+grew stale, and cost context on every reply whatever the topic. The new design (memory.md) follows
+current assistant products:
+
+- **The model proposes operations, the app applies them.** GTR sees the 30 memories most related
+  to the message, numbered (short numbers instead of ids), and answers add / update n / delete n.
+- **Structured output, not a free-form format.** Tested on gtr-1-9b-ft-chat v6: with a line format
+  (`ADD ...`) it answered in its own format, copied the prompt's example, or listed ten invented
+  facts. With a JSON schema in `response_format` (a grammar on llama-server) every answer parsed and
+  stayed short. The prompt still works on servers that ignore the schema.
+- **Guards in code, not in the prompt.** The same test showed v6 inventing facts ("is a nurse"
+  from a message about learning Japanese), updating the wrong memory, and deleting memory 1 when
+  asked to forget memory 2. So: a fact must be grounded in the user's words, updates and deletes
+  are matched by text as well as number, deletes need the user to have asked, pinned memories are
+  never touched, near-duplicates merge. A model mistake can still add a wrong fact (visible under
+  the reply, one click to remove) but can't silently erase one.
+- **Retrieval instead of the whole list,** but only when the list doesn't fit its budget: small
+  models do better with everything in view, so the selection only kicks in for large memories.
+  BM25 plus the existing embedding server, fused by reciprocal rank, the same setup as document
+  search; no new service.
+- **Earlier-chat lookup is triggered by phrasing,** not run on every message, so ordinary replies
+  carry no unrelated old passages (and no extra latency).
+- **Still in the browser.** Works for guests and with accounts off, and the server holds nothing
+  personal. Cross-device sync for accounts is the next step (roadmap).
+- **Visible.** "Memory updated" under the reply and a full editor in Settings: memory the user
+  can't see or fix is how assistants end up wrong about people.
+
+## v8 trains thinking (2026-11-24)
+
+Every fine-tune so far trained replies with an empty `<think></think>`, so the model can't think:
+with Think on it returned empty replies. The owner chose to fix this in v8 rather than hide the
+toggle. About 1,000 reasoning traces come from the HauhauCS base itself in thinking mode on
+coding and math prompts (self-distillation), kept only when the answer passes its tests or
+matches the key. No other model's outputs are used, so there's no licence or identity problem.
+Rows without a trace keep the empty block, so Think off stays a direct answer. Plan:
+model-versions.md, v8 section A4.
+
+## Statistics in search answers: training, eval and a figure check (2026-11-24)
+
+Asked for India's GDP "as of Nov 2026", v6 answered with real numbers in the wrong places: an
+FY26 figure credited to the IMF as 2026's, two sources joined as "$3.92 trillion, or $4.05
+trillion in US dollars", a yearly growth forecast called "Q4 2026", and a ranking of "18th" that
+no source gave (the cited headline said sixth). The hard grounded data used products only, so
+nothing taught fiscal vs calendar years, separate estimates or yearly vs quarterly figures. Three
+layers, because only training fixes it and training is weeks away:
+
+- **Training (v8):** four more `grounded_hard.py` scenarios on made-up economies (fiscal,
+  two_figures, period, headline). The hard row counts went up a third (mini 1,200 to 1,600) so
+  the first twelve keep about 100 rows each.
+- **Eval:** four hard citation cases with `never_re` patterns for those shapes, counted in
+  `citation_invented_rate`, so v7 is measured on them and v8 has a mark to beat.
+- **App, now:** one more grounded instruction (kept short: the 9B loses long instructions),
+  and a figure check that compares each cited sentence's numbers with the numbers its sources
+  showed the model. It's deterministic and works with any model. It only flags; it misses
+  wrong figures that happen to be in the source and can false-flag a figure written at another
+  scale (4,060 billion vs 4.06 trillion), so it says "not found" rather than "wrong".
+
+## Account sync: server-side encryption, last edit wins (2026-11-24)
+
+Signed-in people's chats, projects, memories and settings now sync to their account
+([sync.md](sync.md)). Choices:
+
+- **Server-side encryption at rest, not end-to-end** (owner's choice). Each user has their own
+  AES-256-GCM key, wrapped by `NEURALGTR_DATA_KEY`, as shared chats are. End-to-end (a key derived
+  from the password or held only by devices) would hide data from the server too, but a forgotten
+  password or admin reset would lose everything, the account export couldn't include it, and the
+  server already sees each message in plain text when it forwards it to the model. Per-user keys
+  keep rows bound to their owner and make a later move to end-to-end or key rotation per user
+  possible.
+- **One row per item, newest stamp wins.** Chats, projects, memories and settings are small,
+  separate documents, so item-level last-writer-wins with tombstones and a per-user revision
+  counter (the pattern of simple sync services) is enough; CRDTs or per-message merging would
+  add a lot of code for the rare case of editing one chat on two devices at the same moment.
+- **The browser stays the working copy.** The app keeps reading and writing `localStorage`, so it
+  works offline and for guests unchanged; sync runs beside it. Private chats never sync, shared
+  chats sync through sharing, and the location stays on each device.
+- **Sign-out clears the synced local copies**, so a shared computer doesn't show the last person's
+  chats; never-synced guest data is kept.
+

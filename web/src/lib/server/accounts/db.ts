@@ -7,8 +7,9 @@ import { DatabaseSync } from "node:sqlite";
 /**
  * The account database: one SQLite file (Node's built-in `node:sqlite`, no extra package),
  * `NEURALGTR_DB` (default `web/.data/neuralgtr.db`; `:memory:` in tests). It holds accounts,
- * sessions, invites, usage counters, admin settings, the audit log, and the chats people chose
- * to share (encrypted, docs/sharing.md); every other chat stays in the browser. Schema changes are numbered migrations below,
+ * sessions, invites, usage counters, admin settings, the audit log, the chats people chose
+ * to share (encrypted, docs/sharing.md), and signed-in users' synced chats, projects, memories and
+ * settings (encrypted per user, docs/sync.md). Schema changes are numbered migrations below,
  * tracked with SQLite's `user_version`; add a new one, never edit an old one.
  */
 
@@ -144,6 +145,24 @@ const MIGRATIONS: string[] = [
   // admin console sign-ins ('admin') are separate, so a product session never opens the console.
   `
   ALTER TABLE sessions ADD COLUMN surface TEXT NOT NULL DEFAULT 'app' CHECK (surface IN ('app', 'admin'));
+  `,
+  // 4: account sync (docs/sync.md): chats, projects, memories and settings, one encrypted row each.
+  // Each user's rows are encrypted with that user's own key (data_key), itself encrypted with
+  // NEURALGTR_DATA_KEY; deleting the user deletes the key and the rows.
+  `
+  ALTER TABLE users ADD COLUMN data_key TEXT;
+  ALTER TABLE users ADD COLUMN sync_rev INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE sync_items (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('conversation', 'project', 'memory', 'settings')),
+    id TEXT NOT NULL,
+    rev INTEGER NOT NULL,               -- the user's sync_rev when this row was written
+    stamp INTEGER NOT NULL,             -- when the client changed it (last edit wins)
+    deleted INTEGER NOT NULL DEFAULT 0, -- a deletion, kept so other devices delete it too
+    data TEXT NOT NULL DEFAULT '',      -- encrypted JSON; '' when deleted
+    PRIMARY KEY (user_id, kind, id)
+  );
+  CREATE INDEX sync_items_rev ON sync_items(user_id, rev);
   `,
 ];
 

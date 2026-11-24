@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { fitDocuments, messageContent, messageText } from "@/lib/attachments";
 import { codeToRun } from "@/lib/code-tool";
-import { MEMORY_HINT, memoryBlock, parseMemories } from "@/lib/memory";
 import { encodeWav } from "@/lib/wav";
 import type { ChatMessage } from "@/types/chat";
 
@@ -17,23 +16,6 @@ describe("code tool", () => {
     expect(codeToRun("```python\ndef f(x):\n    return x\n```")).toBeNull();
     expect(codeToRun("```js\nconsole.log(1)\n```")).toBeNull();
     expect(codeToRun("No code here.")).toBeNull();
-  });
-});
-
-describe("memory", () => {
-  it("only asks when the user talks about themselves", () => {
-    expect(MEMORY_HINT.test("My name is Sam and I work as a nurse")).toBe(true);
-    expect(MEMORY_HINT.test("Remember that I prefer metric units")).toBe(true);
-    expect(MEMORY_HINT.test("What is the capital of France?")).toBe(false);
-  });
-  it("parses new facts and skips known ones", () => {
-    const out = "- The user's name is Sam.\n- The user works as a nurse.\n* NONE\nsome chatter";
-    expect(parseMemories(out, ["The user's name is Sam."])).toEqual(["The user works as a nurse."]);
-    expect(parseMemories("NONE", [])).toEqual([]);
-  });
-  it("builds the system block", () => {
-    expect(memoryBlock([])).toBe("");
-    expect(memoryBlock([{ id: "1", text: "The user is Sam.", createdAt: 0 }])).toContain("- The user is Sam.");
   });
 });
 

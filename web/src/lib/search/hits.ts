@@ -50,6 +50,11 @@ export function hitDate(hit: Hit): string | undefined {
 
 const DAY = 86_400_000;
 
+/** Four-digit years (1900-2099) in a text, each once. */
+export function yearsIn(text: string): number[] {
+  return [...new Set((text.match(/\b(?:19|20)\d{2}\b/g) ?? []).map(Number))];
+}
+
 /** 1 for today, falling to 0 over `days`; undefined dates get 0. */
 function recency(date: string | undefined, today: string, days: number): number {
   if (!date) return 0;
@@ -70,9 +75,15 @@ function overlap(hit: Hit, words: string[]): number {
 
 /**
  * Orders hits by a blend of: where the engines ranked them (`rank`, 0 = best), how many of
- * the question's words their title and snippet contain, and, when the question is about
- * something current, how new they are. A stale page (dated over two years ago) on a fresh
- * question sinks. Returns the best `limit`, best first.
+ * the question's words their title and snippet contain, and the year and month they are from:
+ * - A question that names a year ("best phones 2026") wants pages about that year: a page that
+ *   mentions it rises; one whose title or URL names only other years, or that was published
+ *   before it, sinks. Engines often answer "2026" with last year's pages.
+ * - A question about something current wants this month's and this year's pages first: newer
+ *   pages rise, pages from this month and year get a bonus, and a page titled with a past year
+ *   ("best laptops of 2024") or dated over two years ago sinks.
+ * - Otherwise this year's pages get only a small tie-breaking bonus.
+ * Returns the best `limit`, best first.
  */
 export function rankHits<T extends Hit>(
   hits: { hit: T; rank: number }[],
@@ -82,13 +93,27 @@ export function rankHits<T extends Hit>(
   limit: number,
 ): T[] {
   const words = [...new Set(tokenize(question))];
-  const window = fresh === "news" ? 30 : 730;
+  const window = fresh === "news" ? 30 : 365;
+  const year = today.slice(0, 4);
+  const month = today.slice(0, 7);
+  const asked = yearsIn(question);
   const scored = hits.map(({ hit, rank }, i) => {
     const date = hitDate(hit);
+    const named = yearsIn(`${hit.title ?? ""} ${hit.url ?? ""}`);
+    const mentioned = yearsIn(`${hit.title ?? ""} ${hit.url ?? ""} ${hit.content ?? ""}`);
     let score = 1 / (1 + rank * 0.35) + 0.8 * overlap(hit, words);
+    if (asked.length) {
+      if (mentioned.some((y) => asked.includes(y))) score += 0.6;
+      else if (named.length || (date && Number(date.slice(0, 4)) < Math.min(...asked))) score -= 0.6;
+    }
     if (fresh) {
       score += (fresh === "news" ? 1.2 : 0.6) * recency(date, today, window);
+      if (date?.startsWith(month)) score += 0.3;
+      if (date?.startsWith(year)) score += 0.3;
+      if (!asked.length && named.length && Math.max(...named) < Number(year)) score -= 0.4;
       if (date && Date.parse(today) - Date.parse(date) > 2 * 365 * DAY) score -= 0.5;
+    } else if (!asked.length && date?.startsWith(year)) {
+      score += 0.1;
     }
     return { hit, score, i };
   });

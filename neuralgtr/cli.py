@@ -10,6 +10,10 @@ from pathlib import Path
 
 from .config import load_config
 
+# Names of the skill suites in neuralgtr/skill_evals.py (kept here so `--help` doesn't import it;
+# tests/test_skill_evals.py checks they match).
+SKILL_SUITE_NAMES = ["code", "math", "long-source", "helpers", "app-context", "language", "thinking", "lists"]
+
 
 def _cmd_info(a):
     from .model import NeuralGTR
@@ -62,6 +66,8 @@ def _cmd_eval_chat(a):
         run_tool_evals,
         run_visual_evals,
     )
+    from .skill_evals import SUITES as SKILL_SUITES
+    from .skill_evals import openai_ask
 
     complete = openai_complete(a.url, a.model, a.max_tokens)
     report: dict = {"summary": {}}
@@ -71,6 +77,9 @@ def _cmd_eval_chat(a):
         "citations": lambda: run_citation_evals(openai_complete(a.url, a.model, a.max_tokens, extra=GROUNDED_SAMPLING)),
         "visuals": lambda: run_visual_evals(openai_complete(a.url, a.model, max(a.max_tokens, 1500))),
     }
+    # v8 skill suites (neuralgtr/skill_evals.py): code, math, long sources, helpers, app context, ...
+    ask = openai_ask(a.url, a.model)
+    suites |= {name: (lambda fn=fn: fn(ask)) for name, fn in SKILL_SUITES.items()}
     for name in suites if a.suite == "all" else [a.suite]:
         part = suites[name]()
         report["summary"] |= part.pop("summary")
@@ -286,12 +295,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "eval-chat",
-        help="refusal, bias, identity, tool-use, citation and visual-answer evals against an OpenAI-compatible server",
+        help="behavior, tool, citation, visual and skill (code, math, long-source, helpers, ...) evals "
+        "against an OpenAI-compatible server",
     )
     p.add_argument("--url", default="http://127.0.0.1:8000")
     p.add_argument("--model", default=None)
     p.add_argument("--max-tokens", type=int, default=256)
-    p.add_argument("--suite", default="all", choices=["all", "behavior", "tools", "citations", "visuals"])
+    p.add_argument(
+        "--suite",
+        default="all",
+        choices=["all", "behavior", "tools", "citations", "visuals", *SKILL_SUITE_NAMES],
+        help="one suite, or all (the v8 skill suites are in neuralgtr/skill_evals.py)",
+    )
     p.add_argument("--out", default=None, help="write the full report (all replies) as JSON")
     p.set_defaults(fn=_cmd_eval_chat)
 

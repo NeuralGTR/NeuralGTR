@@ -1,13 +1,16 @@
 /** Prompts for the search layer: writing queries, and grounding the answer in sources. */
 
+import { NOW_PREFIX } from "@/lib/context";
 import type { SearchSource } from "@/types/chat";
+
+import { yearsIn } from "./hits";
 
 export const MAX_QUERIES = 3;
 
 export function queryPrompt(question: string, today: string): string {
   return [
     `Today is ${today}. Write up to ${MAX_QUERIES - 1} short web search queries that would find the information needed to answer the message below.`,
-    "Use the language of the message. Do not guess years or facts you are unsure of: for the latest or current things, search for them without a year.",
+    "Use the language of the message. If the message names a year, keep that exact year in the queries. Otherwise do not add years or facts you are unsure of: for the latest or current things, search for them without a year.",
     "One query per line, at most 10 words each, no numbering, no quotes, no explanation.",
     "",
     `Message: ${question}`,
@@ -21,18 +24,44 @@ const degenerate = (q: string) => {
 };
 
 /**
- * The search queries: the user's own words first (always relevant, never stale),
- * then the model's rewrites, minus duplicates and degenerate ones.
+ * A query's years, kept only where the conversation wrote them. The query writer tends to add
+ * the year it thinks it is (its training year), so "best phones 2026" came back as "best phones
+ * 2025". A year nobody wrote becomes the question's year when it names exactly one, else is dropped.
  */
-export function parseQueries(output: string, question: string): string[] {
+function fixYears(query: string, allowed: Set<number>, asked: number[]): string {
+  return query
+    .replace(/\b(?:19|20)\d{2}\b/g, (y) => (allowed.has(Number(y)) ? y : asked.length === 1 ? String(asked[0]) : ""))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * The search queries: the user's own words first (always relevant, never stale),
+ * then the model's rewrites, minus duplicates and degenerate ones. `context` is the
+ * earlier conversation (or text found so far): years it names may appear in rewrites.
+ * With `today`, the current year may too, unless the question names other years.
+ */
+export function parseQueries(output: string, question: string, context = "", today = ""): string[] {
   const first = question.replace(/\s+/g, " ").trim().slice(0, 200);
+  const asked = yearsIn(question);
+  // The user's date line (lib/context.ts) is not something the conversation said.
+  const said = context
+    .split("\n")
+    .filter((l) => !l.startsWith(NOW_PREFIX))
+    .join("\n");
+  const allowed = new Set([...asked, ...yearsIn(said)]);
+  if (today && !asked.length) allowed.add(Number(today.slice(0, 4)));
   const seen = new Set<string>([first.toLowerCase()]);
   const queries: string[] = [first];
   for (const raw of output.split("\n")) {
-    const q = raw
-      .replace(/^\s*(?:[-*•]|\d+[.)]|query\s*\d*:)\s*/i, "")
-      .replace(/^["'“]|["'”]$/g, "")
-      .trim();
+    const q = fixYears(
+      raw
+        .replace(/^\s*(?:[-*•]|\d+[.)]|query\s*\d*:)\s*/i, "")
+        .replace(/^["'“]|["'”]$/g, "")
+        .trim(),
+      allowed,
+      asked,
+    );
     if (q.length < 2 || q.length > 150 || degenerate(q) || /^(here|sure|queries)\b/i.test(q) || seen.has(q.toLowerCase()))
       continue;
     seen.add(q.toLowerCase());
@@ -98,6 +127,7 @@ export function groundedMessage(question: string, sources: SearchSource[], excer
     "",
     "Answer the question below directly and in full, using these results where they are relevant and your own knowledge otherwise.",
     "Your own knowledge may be out of date: for recent or current facts, trust the results over memory.",
+    "Give each figure with its own source and the period it covers (a fiscal year is not a calendar year; a yearly figure is not a quarterly one). Never merge figures from different sources into one, and cite a source only for what it actually says.",
     "Cite the sources you use inline as [1], [2] after the sentence they support. If the results disagree, say so and prefer the most recent. Do not list the sources again at the end.",
     "",
     `Question: ${question}`,

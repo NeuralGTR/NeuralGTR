@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { AdminStats, AdminUserDetail, AdminUserRow, Page } from "@/lib/accounts/types";
+import { exportSync } from "@/lib/server/sync/store";
 
 import { db } from "./db";
 import { auditEntries, getUser, listSessions, toPublic, usageSummary, utcDay, type UserRow } from "./store";
@@ -171,10 +172,11 @@ export function exportAccount(id: string) {
   if (!user) return null;
   return {
     exportedAt: new Date().toISOString(),
-    note: "Chats, projects and memories are stored in your browser, not on the server. Export them from Settings -> Your data.",
+    note: "Includes the chats, projects, memories and settings synced to your account (decrypted). Private chats are never synced; shared chats are in the sharing export.",
     account: { ...toPublic(user), dailyLimit: user.daily_limit, lastLoginAt: user.last_login_at, passwordChangedAt: user.password_changed_at },
     sessions: listSessions(id),
     usage: db().prepare("SELECT day, model, requests, prompt_tokens, completion_tokens FROM usage WHERE user_id = ? ORDER BY day").all(id),
     activity: auditEntries({ target: id, limit: 1000 }).items,
+    synced: exportSync(id),
   };
 }

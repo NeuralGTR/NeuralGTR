@@ -40,7 +40,7 @@ browser ──> /api/chat {web_search: "auto" | "on"}
               │ 4. fetch those pages in parallel (SSRF-guarded, 3.5 s timeout, 1.5 MB cap)
               │ 5. HTML -> text (reference lists dropped, table cells kept apart),
               │    split into passages, BM25-rank against the question
-              │ 6. each source's search snippet + its best passages (4,000-character
+              │ 6. each source's search snippet + its best passages (1,500-character
               │    budget) are put in front of the user's message, numbered, with its
               │    publication date when known and "cite as [n]" instructions
               │ 7. grounded sampling: DRY off, temperature at most 0.3, repeat_penalty 1.05
@@ -54,10 +54,21 @@ browser ──> /api/chat {web_search: "auto" | "on"}
 - For `news`, query 1 also runs with `categories=news&time_range=month`; for `recent`, with
   `time_range=year`. The normal queries still run, so a good older page isn't lost.
 - `rankHits` scores a pool of up to 15 candidates: the engines' position, the share of the
-  question's words in the title (and less in the snippet and URL), and for current questions a
-  bonus for newer pages (over 30 days for news, two years otherwise) and a penalty for pages
-  older than two years. The date is the engine's `publishedDate`, else a `/2025/03/14/` style
-  date in the URL.
+  question's words in the title (and less in the snippet and URL), and the page's year and month.
+  The date is the engine's `publishedDate`, else a `/2025/03/14/` style date in the URL.
+  - **A year in the question wins.** Engines often answer "best phones 2026" with last year's
+    pages. A page that mentions the asked year rises; one whose title or URL names only other
+    years, or that was published before the asked year, sinks.
+  - **Current questions get this month's and this year's pages first:** a bonus for newer pages
+    (over 30 days for news, a year otherwise), more for this month and this year, and a penalty
+    for a title with a past year ("best laptops of 2024") or a date over two years ago.
+  - Timeless questions keep the engines' order; this year's pages only win ties. A question
+    about the past ("the 1998 World Cup") is never pushed toward new pages.
+- **Query years stay the user's** (`parseQueries` in `lib/search/prompt.ts`). The query writer
+  adds the year it thinks it is (its training year), so "2026" came back as "2025". A year in a
+  rewrite that neither the question nor the earlier conversation wrote becomes the question's
+  year when it names one, and is dropped otherwise; the current year is allowed when the question
+  names none. The query prompts also say to keep the message's year.
 - Each source carries `Published: YYYY-MM-DD` when known, and the instructions say to prefer the
   most recent source when they disagree (`grounded.py` writes the same, so training matches).
 
@@ -93,6 +104,18 @@ browser ──> /api/chat {web_search: "auto" | "on"}
   order) and the rest dimmed, so a claim can be checked even when the model wrote no `[n]`
   (`SourceList` in `components/chat/search-sources.tsx`, `sourcesForReply` in
   `lib/search/citations.ts`).
+- **Figure check.** The server records the numbers in the text the model saw for each source
+  (`SearchSource.figures`: title, snippet and excerpts). After the reply, each sentence's figures
+  are looked up in the sources that sentence cites (a `[n]` after the full stop counts), allowing
+  for rounding (4.1 matches 4.06); years and bare counts under 10 are skipped. Figures no cited
+  source has are listed in red above the Sources button: "Not found in the cited sources: 3.92
+  and 4.05 [3]; 18th [5]" (`lib/search/verify.ts`, `FigureCheck` in `search-sources.tsx`). It
+  flags mixed-up or invented figures; it can't prevent them (that's the fine-tune's job).
+  Chats saved before the check have no recorded figures and aren't checked.
+- The grounded instructions also say to give each figure with its own source and period (fiscal
+  vs calendar year, yearly vs quarterly), never to merge figures from different sources, and to
+  cite a source only for what it says. `neuralgtr/grounded.py` keeps the same lines, and a test
+  checks the two match.
 - If search fails (SearXNG down, no results), the reply says so above the
   answer and the model answers from its own knowledge.
 
@@ -119,17 +142,29 @@ Then run the model server and the web UI as usual ([web.md](web.md)).
 | Variable (web server) | Default | Meaning |
 | --- | --- | --- |
 | `NEURALGTR_SEARXNG_URL` | `http://127.0.0.1:8888` | SearXNG instance |
-| `NEURALGTR_SEARCH_CHARS` | `4000` | characters of page excerpts given to the model (~1,000 tokens) |
+| `NEURALGTR_SEARCH_CHARS` | `1500` | characters of page excerpts given to the model (~400 tokens), on top of the snippets |
 | `NEURALGTR_SEARCH_PAGES` | `5` | result pages fetched and read per message |
 
-Keep `NEURALGTR_SEARCH_CHARS` well under the model's context window: with
-`llama-server -c 4096`, 4,000 characters plus the chat history and the reply fit.
+**Why 1,500.** More text is not better for a small model. Asked "what's India's GDP as of Nov
+2026", with good sources (all 2026, saying $3.92-4.15 trillion), gtr-1-9b-ft-chat v6 answered
+by budget, four tries each at temperature 0.3:
+
+| Excerpts | Prompt | Answers |
+| --- | --- | --- |
+| none (snippets only) | 2.6K chars | $3.92T, 3 of 3 (the sources' figure, right year) |
+| 1,000-2,000 | 3.0-4.2K | about $3.57T, right year |
+| 3,000 | 5.1K | $2.74T to $6.79T |
+| 4,000 (old default) | 6.4K | "$1.89T, first half of 2025", also at temperature 0 |
+
+Its grounded training rows use short excerpts, so long, noisy page text is out of distribution.
+Re-measure after each fine-tune and raise the budget for stronger models; keep it well under the
+model's context window.
 
 **Speed.** The model reads the excerpts before its first word. A 9B model on an M4 Mac reads
 about 170 tokens/s (a larger `-ub` batch gains only ~5%), so every 1,000 characters add
 about 1.5 s. With Search always on, the first word took 18.6 s (3.3 s writing queries, 2.6 s
 SearXNG, 2.4 s reading pages, 9 s reading 6,000 characters of excerpts); the defaults above
-(short first messages searched as typed, 4,000 characters, 3.5 s page timeout) cut that
+(short first messages searched as typed, a smaller excerpt budget, 3.5 s page timeout) cut that
 roughly in half. Raise the budget on faster hardware.
 
 `searxng/settings.yml` starts from SearXNG's defaults and changes only: JSON

@@ -56,7 +56,7 @@ sft:
   tool_examples: 2000  # Python tool calls for exact math; see neuralgtr/tooluse.py
   tool_offered_examples: 1500  # run_python offered but not needed (code requests, chat); see tooluse.py
   grounded_examples: 2000  # answer from search results with [n] citations; see neuralgtr/grounded.py
-  grounded_hard_examples: 1200  # 12 scenarios (similar names, gaps, conflicts, no results, false premises, ...); see neuralgtr/grounded_hard.py
+  grounded_hard_examples: 1600  # 16 scenarios (similar names, gaps, conflicts, no results, false premises, fiscal vs calendar year, ...); see neuralgtr/grounded_hard.py
   visual_examples: 1500  # quizzes, flashcards, tables, charts, diagrams in the web chat's formats; see neuralgtr/visuals.py
   batch_size: 16
   max_steps: 4000

@@ -1,6 +1,7 @@
 import type { ContentPart } from "@/lib/attachments";
 import { errorText } from "@/lib/api-errors";
 import { RUN_PYTHON_TOOL } from "@/lib/code-tool";
+import type { MemoryOp } from "@/lib/memory";
 import type { ChatSettings, FinishReason, Role, SearchInfo, ToolCall } from "@/types/chat";
 
 /** Extra tokens a reply may use for reasoning when Think is on. */
@@ -62,15 +63,15 @@ export async function fetchTitle(model: string, user: string, reply: string): Pr
   }
 }
 
-/** Asks GTR which facts in a message are worth remembering. Empty on any error. */
-export async function fetchMemories(model: string, message: string, known: string[]): Promise<string[]> {
+/** Asks GTR what to change in its memory after a message (lib/memory.ts). Empty on any error. */
+export async function fetchMemoryOps(model: string, message: string, known: string[], reply: string): Promise<MemoryOp[]> {
   try {
     const res = await fetch("/api/memory", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model, message, known }),
+      body: JSON.stringify({ model, message, known, reply }),
     });
-    return ((await res.json()) as { facts?: string[] }).facts ?? [];
+    return ((await res.json()) as { ops?: MemoryOp[] }).ops ?? [];
   } catch {
     return [];
   }

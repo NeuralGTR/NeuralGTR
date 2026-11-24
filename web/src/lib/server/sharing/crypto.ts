@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { dirname } from "node:path";
 
 /**
- * Encryption at rest for shared chats (docs/sharing.md#storage): AES-256-GCM, a fresh 96-bit IV
+ * Encryption at rest for shared chats (docs/sharing.md#storage) and synced account data (docs/sync.md): AES-256-GCM, a fresh 96-bit IV
  * per value, and the row it belongs to as associated data, so a value copied into another row
  * fails to decrypt. Stored as `v1.<base64url(iv | tag | ciphertext)>`.
  *
@@ -47,18 +47,22 @@ function loadKey(): Buffer {
   return cached.key;
 }
 
-export function encrypt(plain: string, context: string): string {
+export const encrypt = (plain: string, context: string) => encryptWith(loadKey(), plain, context);
+export const decrypt = (stored: string, context: string) => decryptWith(loadKey(), stored, context);
+
+/** `encrypt` with another 32-byte key (account sync uses a key per user, lib/server/sync/store.ts). */
+export function encryptWith(key: Buffer, plain: string, context: string): string {
   const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", loadKey(), iv);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
   cipher.setAAD(Buffer.from(context));
   const body = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
   return `v1.${Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64url")}`;
 }
 
-export function decrypt(stored: string, context: string): string {
+export function decryptWith(key: Buffer, stored: string, context: string): string {
   if (!stored.startsWith("v1.")) throw new Error("Unknown encrypted value format.");
   const raw = Buffer.from(stored.slice(3), "base64url");
-  const decipher = createDecipheriv("aes-256-gcm", loadKey(), raw.subarray(0, 12));
+  const decipher = createDecipheriv("aes-256-gcm", key, raw.subarray(0, 12));
   decipher.setAAD(Buffer.from(context));
   decipher.setAuthTag(raw.subarray(12, 28));
   return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");

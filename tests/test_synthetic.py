@@ -72,6 +72,17 @@ def test_grounded_message_matches_web_format():
     assert "\nURL: https://a.example/x\nPublished: 2026-11-20\nBody\n" in msg
 
 
+def test_grounded_instructions_match_web_app():
+    """Training rows see the exact instructions the web app sends (groundedMessage in prompt.ts)."""
+    from pathlib import Path
+
+    from neuralgtr.grounded import INSTRUCTIONS
+
+    ts = (Path(__file__).parent.parent / "web/src/lib/search/prompt.ts").read_text()
+    for line in INSTRUCTIONS:
+        assert f'"{line}"' in ts, line
+
+
 def test_offered_tool_conversations_offer_but_never_call():
     from neuralgtr.data import _export_row
     from neuralgtr.tooluse import TOOLS_OFFERED, offered_tool_conversations
@@ -103,7 +114,7 @@ def test_hard_grounded_conversations_stick_to_sources():
     convs = hard_grounded_conversations(len(names) * 5, seed=3)
     assert convs == hard_grounded_conversations(len(names) * 5, seed=3)
     assert convs != hard_grounded_conversations(len(names) * 5, seed=4)
-    unit_fig = r"\d[\d,.]*\s(?:km/h|mAh|km|kg|inches|euros|years)"
+    unit_fig = r"\d[\d,.]*\s(?:km/h|mAh|km|kg|inches|euros|years|billion euros)|\d[\d.]*%"
     for i, (user, answer) in enumerate(convs):
         name = names[i % len(names)]
         assert user["role"] == "user" and answer["role"] == "assistant"
@@ -137,6 +148,23 @@ def test_hard_grounded_conversations_stick_to_sources():
         if name == "list":
             rival = re.search(r"made by (.+?) \[\d+\], not", reply).group(1)
             assert rival not in reply.split("\n\n")[1]
+        if name == "fiscal":
+            # The fiscal-year figure is never given as the calendar year's.
+            fy = re.search(r"([\d.]+) billion euros for fiscal year", prompt).group(1)
+            first = reply.split("\n\n")[0]
+            assert ("fiscal year" in first) == (fy in first), first
+        if name == "two_figures":
+            assert not re.search(r"billion euros \[\d+\],? or ", reply) and " or " not in reply.split("\n\n")[0]
+            assert len(set(cited)) == 2
+        if name == "period":
+            if "fourth quarter" in question:
+                assert reply.startswith("The results don't give a figure for the fourth quarter")
+            yearly = re.search(r"grow ([\d.]+)% in", prompt).group(1)
+            assert re.search(rf"{re.escape(yearly)}% (?:growth for|over) \d{{4}} as a whole", reply)
+        if name == "headline":
+            rank = re.search(r"is now the (\w+)-largest", prompt).group(1)
+            assert f"the {rank}-largest" in reply and "don't mention" in reply
+            assert not re.search(r"\b\d+(?:st|nd|rd|th)\b", reply)
 
 
 def test_visual_conversations_are_right_and_parse():

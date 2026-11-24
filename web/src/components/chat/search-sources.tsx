@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 
-import { ChevronDownIcon, GlobeIcon } from "@/components/ui/icons";
+import { AlertIcon, ChevronDownIcon, GlobeIcon } from "@/components/ui/icons";
 import { sourcesForReply } from "@/lib/search/citations";
+import { unverifiedFigures, type UnverifiedFigure } from "@/lib/search/verify";
 import type { SearchInfo } from "@/types/chat";
 
 const host = (url: string) => {
@@ -91,8 +92,10 @@ export function SourceList({ content, search }: { content: string; search: Searc
   const list = sourcesForReply(content, search.sources ?? []);
   if (!list.length) return null;
   const hosts = [...new Set(list.map((s) => host(s.url)))].slice(0, 3);
+  const unverified = unverifiedFigures(content, search.sources ?? []);
   return (
     <div className="mt-1 text-sm">
+      {unverified.length > 0 && <FigureCheck items={unverified} />}
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -125,5 +128,31 @@ export function SourceList({ content, search }: { content: string; search: Searc
         </ol>
       )}
     </div>
+  );
+}
+
+/** "3.92 and 4.05 [3]; 18th [5]": figures grouped by the sources their sentence cites. */
+function describe(items: UnverifiedFigure[]): string {
+  const groups = new Map<string, string[]>();
+  for (const { figure, cited } of items) {
+    const key = cited.map((n) => `[${n}]`).join("");
+    groups.set(key, [...(groups.get(key) ?? []), figure]);
+  }
+  const and = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+  return [...groups].map(([cites, figs]) => `${and(figs)} ${cites}`).join("; ");
+}
+
+/**
+ * A warning under a search reply when some of its figures are not in the sources it cites
+ * (lib/search/verify.ts): the model may have mixed up sources or made the number up.
+ */
+function FigureCheck({ items }: { items: UnverifiedFigure[] }) {
+  return (
+    <p role="note" className="mb-1.5 flex items-start gap-1.5 text-xs text-danger">
+      <AlertIcon size={13} className="mt-px shrink-0" />
+      <span>
+        Not found in the cited sources: {describe(items)}. Check these figures against the pages below.
+      </span>
+    </p>
   );
 }

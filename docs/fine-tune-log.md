@@ -315,7 +315,7 @@ flashcards as a numbered `**Red**: Rojo` list; the budget "chart" as a markdown 
 matplotlib code; the flowcharts as a numbered list and ASCII art. Only the planets table and one
 options-without-answers quiz passed. The next run adds `visual_examples` (data.md) for this.
 
-## Planned for v8: lists that end, and identity beyond the name (2026-11-24)
+## Planned for v8: one big run (2026-11-24)
 
 Not started; the owner asked to set it up for the next run, not to do it yet.
 
@@ -335,6 +335,14 @@ Not started; the owner asked to set it up for the next run, not to do it yet.
   largest hosted models, can make mistakes; check its sources). Per AGENTS.md: no other company
   or model named in the data, and no commercial or ideological claims presented as fact.
   The answer compares with "larger hosted assistants" in general.
+
+- **Everything else, in one run.** The owner can't afford many short runs, so v8 is one long run
+  with every open fix. That covers long noisy sources, the asked year, coding and advanced work
+  (execution-verified code, math, reasoning traces for Think, multi-step tools, structured output,
+  long documents), the app's real system prompt, its helper tasks (titles, summaries, memory,
+  search plans, queries), balanced perspectives, other languages, and `MAX_SEQ_LEN` 4,096+.
+  The full plan, row counts, settings, evals and pre-run checks are in
+  [model-versions.md](model-versions.md#v8-plan-one-big-run).
 
 Eval: extend `eval-chat --suite identity` with these questions (purpose, abilities, comparison),
 scoring that the answer names GTR/NeuralGTR, states at least one real trade-off, and names no

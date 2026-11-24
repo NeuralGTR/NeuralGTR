@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
-  fetchMemories,
+  fetchMemoryOps,
   fetchModels,
   fetchTitle,
   RESEARCH_TOKENS,
@@ -14,12 +14,14 @@ import {
   type OutgoingMessage,
   type Usage,
 } from "@/lib/api-client";
+import { useAccountSync } from "@/hooks/use-account-sync";
 import { estimateTokens, messageContent, messageText } from "@/lib/attachments";
 import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/branches";
 import { applyEdit, canvasContext, editPrompt, extractEdit, withVersion } from "@/lib/canvas";
 import { MAX_CODE_ROUNDS, codeToRun, toolArguments, toolCallCode } from "@/lib/code-tool";
 import {
   createId,
+  DEFAULT_SETTINGS,
   loadConversations,
   loadMemories,
   loadProjects,
@@ -32,13 +34,37 @@ import {
   titleFrom,
 } from "@/lib/conversation-store";
 import { browserLocality, fitHistory, localityBlock, summaryBlock, summaryPrompt, unsummarized } from "@/lib/context";
-import { MAX_MEMORIES, MEMORY_HINT, memoryBlock } from "@/lib/memory";
+import {
+  applyMemoryOps,
+  CHAT_RECALL_HINT,
+  chatRecallBlock,
+  FORGET_HINT,
+  knownForWrite,
+  markUsed,
+  MEMORY_HINT,
+  memoryBlock,
+  memoriesFor,
+  pruneMemories,
+  recallChats,
+  selectMemories,
+} from "@/lib/memory";
 import { chooseModel } from "@/lib/model-choice";
 import { runPython } from "@/lib/python-runner";
 import { answerKeyComment, answerKeyPrompt, unansweredQuestions } from "@/lib/quiz";
-import { fitDocumentsHybrid } from "@/lib/retrieval";
+import { denseScores, fitDocumentsHybrid } from "@/lib/retrieval";
 import { VISUALS_MIN_CONTEXT, VISUALS_PROMPT, visualHint, visualRequest, visualSkipsSearch } from "@/lib/visuals";
-import type { Attachment, Branches, Canvas, ChatMessage, ChatSettings, Conversation, Memory, Project, ToolCall } from "@/types/chat";
+import type {
+  Attachment,
+  Branches,
+  Canvas,
+  ChatMessage,
+  ChatSettings,
+  Conversation,
+  Memory,
+  MemoryCategory,
+  Project,
+  ToolCall,
+} from "@/types/chat";
 
 import { useSharedSync } from "./use-shared-sync";
 
@@ -100,11 +126,15 @@ export function useChat(me: ChatIdentity | null = null) {
   const [activeId, setActiveId] = useState<string | null>(() => conversations[0]?.id ?? null);
   const [settings, setSettings] = useState<ChatSettings>(loadSettings);
   const [memories, setMemories] = useState<Memory[]>(loadMemories);
+  // The latest memories for async work that outlives a render (applying GTR's changes after a reply).
+  const memoriesRef = useRef(memories);
   const [projects, setProjects] = useState<Project[]>(loadProjects);
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  // The chat the running reply is being written into (it keeps going when you open another chat).
+  const streamConvRef = useRef<string | null>(null);
   const [queue, setQueue] = useState<QueuedMessage[]>([]);
   // True for a whole turn (reply, code runs, the replies after them), not just while text streams.
   const [replying, setReplying] = useState(false);
@@ -124,11 +154,11 @@ export function useChat(me: ChatIdentity | null = null) {
   }, [conversations]);
 
   // A private chat lasts until you leave it: once another chat is open, it is dropped
-  // (and a reply still streaming into it is stopped).
+  // (and a reply still streaming into it is stopped). Replies in other chats keep going.
   useEffect(() => {
     setConversations((list) => {
       if (!list.some((c) => c.private && c.id !== activeId)) return list;
-      abortRef.current?.abort();
+      if (list.some((c) => c.private && c.id !== activeId && c.id === streamConvRef.current)) abortRef.current?.abort();
       return list.filter((c) => !c.private || c.id === activeId);
     });
   }, [activeId]);
@@ -138,6 +168,7 @@ export function useChat(me: ChatIdentity | null = null) {
   }, [settings]);
 
   useEffect(() => {
+    memoriesRef.current = memories;
     saveMemories(memories);
   }, [memories]);
 
@@ -145,8 +176,56 @@ export function useChat(me: ChatIdentity | null = null) {
     saveProjects(projects);
   }, [projects]);
 
+  /** Another account signed in on this browser: its data comes from sync, the last one's is dropped. */
+  const resetLocal = useCallback(() => {
+    abortRef.current?.abort();
+    const conv = newConversation();
+    setConversations([conv]);
+    setActiveId(conv.id);
+    setProjects([]);
+    setMemories([]);
+    setSettings(DEFAULT_SETTINGS);
+  }, []);
+  const accountSync = useAccountSync({
+    meId: me?.id ?? null,
+    data: { conversations, projects, memories, settings },
+    setConversations,
+    setProjects,
+    setMemories,
+    setSettings,
+    resetLocal,
+    replying,
+    streamConvRef,
+  });
+
+
   const deleteMemory = useCallback((id: string) => setMemories((list) => list.filter((m) => m.id !== id)), []);
   const clearMemories = useCallback(() => setMemories([]), []);
+  /** A memory you add yourself in Settings (kept over GTR's own when there are too many). */
+  const addMemory = useCallback((text: string, category: MemoryCategory, projectId?: string) => {
+    const t = text.replace(/\s+/g, " ").trim().slice(0, 300);
+    if (!t) return;
+    const now = Date.now();
+    setMemories((list) =>
+      pruneMemories([...list, { id: createId(), text: t, category, source: "manual", createdAt: now, updatedAt: now, ...(projectId ? { projectId } : {}) }]),
+    );
+  }, []);
+  /** Edit, pin or rescope a memory. Editing the text makes it yours ("manual"). */
+  const updateMemory = useCallback((id: string, patch: Partial<Pick<Memory, "text" | "category" | "pinned" | "projectId">>) => {
+    setMemories((list) =>
+      list.map((m) => {
+        if (m.id !== id) return m;
+        const next = { ...m, ...patch };
+        if ("projectId" in patch && !patch.projectId) delete next.projectId;
+        if (patch.text !== undefined) {
+          const t = patch.text.replace(/\s+/g, " ").trim().slice(0, 300);
+          if (!t || t === m.text) next.text = m.text;
+          else Object.assign(next, { text: t, source: "manual", updatedAt: Date.now() });
+        }
+        return next;
+      }),
+    );
+  }, []);
 
   // The first model list of this visit drops a research model saved from an earlier one (lib/model-choice.ts).
   const modelsLoaded = useRef(false);
@@ -203,7 +282,6 @@ export function useChat(me: ChatIdentity | null = null) {
   const setPrivate = useCallback(
     (on: boolean) => {
       if (on) {
-        abortRef.current?.abort();
         const conv = newPrivateConversation();
         setConversations((list) => [conv, ...list]);
         setActiveId(conv.id);
@@ -285,6 +363,32 @@ export function useChat(me: ChatIdentity | null = null) {
         Math.max(4000, (context - settings.maxTokens) * 4 * 0.6),
       );
       const shared = conv?.shared;
+      // Memory (lib/memory.ts): pinned and identity facts plus the ones that match the recent
+      // turns, about 8% of the context; everything when it all fits. Private and shared chats
+      // neither use nor add to memory (it is one person's, and others would see it).
+      let memoryText = "";
+      let recalled = "";
+      if (!conv?.private && !shared) {
+        const recentText = history
+          .filter((m) => m.role === "user" && !m.codeRun)
+          .slice(-3)
+          .map((m) => m.content)
+          .join("\n");
+        if (settings.memory) {
+          const pool = memoriesFor(memories, conv?.projectId);
+          const memBudget = Math.max(600, Math.min(3000, context * 4 * 0.08));
+          const fits = pool.reduce((n, m) => n + m.text.length + 3, 0) <= memBudget;
+          const dense = fits ? null : await denseScores(pool.map((m) => m.text), question).catch(() => null);
+          const chosen = selectMemories(pool, `${question}\n${recentText}`, memBudget, dense);
+          memoryText = memoryBlock(chosen);
+          const ids = new Set(chosen.map((m) => m.id));
+          if (ids.size && !opts.resume) setMemories((list) => markUsed(list, ids));
+        }
+        // "Like we discussed last time": the best-matching passages from other saved chats.
+        if (settings.chatRecall && CHAT_RECALL_HINT.test(question)) {
+          recalled = chatRecallBlock(recallChats(conversations, question, Math.max(800, Math.min(4000, context * 4 * 0.1)), convId));
+        }
+      }
       const system = [
         settings.systemPrompt.trim(),
         // Today's date, the local time, time zone and where the user is (lib/context.ts).
@@ -298,7 +402,8 @@ export function useChat(me: ChatIdentity | null = null) {
         files.attachments?.length ? `Project files:\n\n${messageText(files)}` : "",
         conv?.canvas?.open ? canvasContext(conv.canvas) : "",
         // Private and shared chats neither use nor add to memory (it is one person's, and others would see it).
-        settings.memory && !conv?.private && !shared ? memoryBlock(memories) : "",
+        recalled,
+        memoryText,
       ]
         .filter(Boolean)
         .join("\n\n");
@@ -348,6 +453,7 @@ export function useChat(me: ChatIdentity | null = null) {
 
       const controller = new AbortController();
       abortRef.current = controller;
+      streamConvRef.current = convId;
       setIsStreaming(true);
       const patch = (fn: (m: ChatMessage) => ChatMessage) =>
         updateConversation(convId, (c) => ({
@@ -501,10 +607,34 @@ export function useChat(me: ChatIdentity | null = null) {
       const reply = await respond(active.id, [...active.messages, { ...userMsg, createdAt: Date.now() }], { title });
       const said = messageText({ content: userMsg.content });
       if (settings.memory && !active.private && !active.shared && reply.trim() && MEMORY_HINT.test(said)) {
-        void fetchMemories(settings.model, said, memories.map((m) => m.text)).then((facts) => {
-          if (!facts.length) return;
-          const now = Date.now();
-          setMemories((list) => [...list, ...facts.map((text) => ({ id: createId(), text, createdAt: now }))].slice(-MAX_MEMORIES));
+        // GTR proposes changes against the memories most related to the message; the app applies
+        // them with guards and notes them under the reply ("Memory updated").
+        const convId = active.id;
+        const projectId = active.projectId;
+        const known = knownForWrite(memoriesFor(memoriesRef.current, projectId), said);
+        void fetchMemoryOps(
+          settings.model,
+          said,
+          known.map((m) => m.text),
+          reply,
+        ).then((ops) => {
+          if (!ops.length) return;
+          const { memories: next, changes } = applyMemoryOps(memoriesRef.current, ops, known, {
+            said,
+            allowForget: FORGET_HINT.test(said),
+            projectId,
+            newId: createId,
+          });
+          if (!changes.length) return;
+          memoriesRef.current = next;
+          setMemories(next);
+          updateConversation(convId, (c) => {
+            const i = c.messages.findLastIndex((m) => m.role === "assistant" && !m.codeRun);
+            if (i < 0) return c;
+            const messages = [...c.messages];
+            messages[i] = { ...messages[i], memory: [...(messages[i].memory ?? []), ...changes] };
+            return { ...c, messages };
+          });
         });
       }
       // GTR names the chat from what it is about, after the first reply, or after a
@@ -519,7 +649,7 @@ export function useChat(me: ChatIdentity | null = null) {
       }
       return reply;
     },
-    [active, respond, settings.model, settings.memory, memories, updateConversation],
+    [active, respond, settings.model, settings.memory, updateConversation],
   );
 
   const busy = isStreaming || replying || (!!active?.shared && !!sync.typing);
@@ -732,6 +862,8 @@ export function useChat(me: ChatIdentity | null = null) {
     setSettings,
     memories,
     deleteMemory,
+    addMemory,
+    updateMemory,
     projects,
     saveProject,
     deleteProject,
@@ -747,6 +879,7 @@ export function useChat(me: ChatIdentity | null = null) {
     unqueue,
     send,
     sync,
+    accountSync,
     regenerate,
     switchBranch,
     editMessage,

@@ -76,7 +76,7 @@ describe("auto search decision", () => {
   it("reads the model's plan", () => {
     expect(parsePlan("NO_SEARCH", "q")).toBeNull();
     expect(parsePlan("", "q")).toBeNull();
-    expect(parsePlan("wagner group 2026\nwagner group africa", "Tell me about Wagner")).toEqual([
+    expect(parsePlan("wagner group 2026\nwagner group africa", "Tell me about Wagner", "", today)).toEqual([
       "Tell me about Wagner",
       "wagner group 2026",
       "wagner group africa",

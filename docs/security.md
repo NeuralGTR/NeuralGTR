@@ -11,6 +11,7 @@ the service layout is in [services.md](services.md).
 | Accounts and sessions | password guessing, stolen cookies, cross-site requests | scrypt, rate limits, httpOnly SameSite cookies, origin checks, two-step sign-in |
 | The admin console | anyone reaching it, a product bug or session used against it | own host and process, admin-only two-step sign-in, separate short sessions, IP allowlist, strict CSP |
 | Shared chats | reading them from the database or a backup | AES-256-GCM at rest (`NEURALGTR_DATA_KEY`), encrypted backups |
+| Synced chats, projects, memories | reading them from the database or a backup | AES-256-GCM per user key, itself encrypted with `NEURALGTR_DATA_KEY` ([sync.md](sync.md)) |
 | Private chats | the server reading them | they never leave the browser |
 | Model and GPU credits | someone else using the model servers | key on the Modal GPU, model servers on an internal network, per-account and per-IP limits |
 | The VM and its network | the app being used to reach internal services | SSRF guard on page fetching, network segmentation, containers without capabilities |
@@ -99,4 +100,4 @@ what such a request could reach (`web` can still reach `model`, `embed` and `sea
 
 Tell the owner directly rather than opening a public issue. Rotate `NEURALGTR_API_KEY` (Modal
 secret and `.env`) and sign everyone out (Admin → Users → Sign out everywhere) if a key or the
-database may have leaked. `NEURALGTR_DATA_KEY` can't be rotated without re-encrypting shared chats.
+database may have leaked. `NEURALGTR_DATA_KEY` can't be rotated without re-encrypting shared chats and every user's sync key.

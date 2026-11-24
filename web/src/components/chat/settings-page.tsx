@@ -14,10 +14,16 @@ import {
   SunIcon,
   TerminalIcon,
 } from "@/components/ui/icons";
+import type { AccountSync } from "@/hooks/use-account-sync";
+import { ago } from "@/lib/accounts/client";
 import { backupJson, downloadFile, parseBackup } from "@/lib/chat-export";
 import { DEFAULT_SETTINGS } from "@/lib/conversation-store";
+import { detectLocation } from "@/lib/location";
 import type { Theme } from "@/lib/theme";
-import type { ChatSettings, Conversation, Memory } from "@/types/chat";
+import type { ChatSettings, Conversation, Memory, MemoryCategory, Project } from "@/types/chat";
+
+import { MemorySettings, type MemoryPatch } from "./memory-settings";
+import { input, Row, secondaryBtn, Switch } from "./settings-controls";
 
 interface SettingsPageProps {
   open: boolean;
@@ -34,8 +40,13 @@ interface SettingsPageProps {
   onClearAll: () => void;
   onShowShortcuts: () => void;
   memories: Memory[];
+  projects: Project[];
+  onAddMemory: (text: string, category: MemoryCategory, projectId?: string) => void;
+  onUpdateMemory: (id: string, patch: MemoryPatch) => void;
   onDeleteMemory: (id: string) => void;
   onClearMemories: () => void;
+  /** Account sync (docs/sync.md); "off" when nobody is signed in. */
+  accountSync?: AccountSync;
 }
 
 type SectionId = "general" | "responses" | "tools" | "memory" | "voice" | "data";
@@ -55,9 +66,6 @@ const THEMES: { value: Theme; label: string; icon: ReactNode }[] = [
   { value: "dark", label: "Dark", icon: <MoonIcon size={18} /> },
 ];
 
-const input =
-  "w-full rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-muted";
-const secondaryBtn = "rounded-full border border-border px-4 py-2 text-sm whitespace-nowrap hover:bg-hover";
 
 /**
  * Settings as a full-screen page over the app. A native <dialog> opened with showModal()
@@ -84,42 +92,6 @@ export function SettingsPage(props: SettingsPageProps) {
       {/* Mounted only while open, so its local state (section, confirmations, drafts) resets on close. */}
       {open && <SettingsBody {...props} />}
     </dialog>
-  );
-}
-
-/** A title and hint on the left, the control on the right (stacked on phones). */
-function Row({ title, hint, children, stack }: { title: string; hint?: ReactNode; children: ReactNode; stack?: boolean }) {
-  return (
-    <div
-      className={`flex flex-col gap-3 border-b border-border py-5 last:border-0 ${
-        stack ? "" : "sm:flex-row sm:items-center sm:justify-between sm:gap-8"
-      }`}
-    >
-      <div className="min-w-0 sm:max-w-md">
-        <p className="text-[15px] font-medium">{title}</p>
-        {hint && <p className="mt-1 text-sm leading-5 text-muted">{hint}</p>}
-      </div>
-      <div className={stack ? "flex flex-col gap-3" : "flex shrink-0 flex-col gap-2 sm:items-end"}>{children}</div>
-    </div>
-  );
-}
-
-function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? "bg-accent" : "bg-border"}`}
-    >
-      <span
-        className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-background shadow-soft transition-transform ${
-          checked ? "translate-x-5" : ""
-        }`}
-      />
-    </button>
   );
 }
 
@@ -312,40 +284,16 @@ function SettingsBody(props: SettingsPageProps) {
           )}
 
           {section === "memory" && (
-            <>
-              <Row
-                title="Remember things about me"
-                hint="GTR remembers facts you tell it about yourself and uses them in every chat. Stored only in this browser."
-              >
-                <Switch checked={settings.memory} onChange={(v) => set("memory", v)} label="Remember things about me" />
-              </Row>
-              <Row title="What GTR remembers" hint={`${props.memories.length} saved`} stack>
-                {props.memories.length > 0 ? (
-                  <>
-                    <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
-                      {props.memories.map((m) => (
-                        <li key={m.id} className="flex items-start justify-between gap-4 px-4 py-3 text-sm">
-                          <span>{m.text}</span>
-                          <button
-                            type="button"
-                            onClick={() => props.onDeleteMemory(m.id)}
-                            aria-label={`Forget: ${m.text}`}
-                            className="shrink-0 text-xs text-muted hover:text-foreground"
-                          >
-                            Forget
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                    <button type="button" onClick={props.onClearMemories} className={`${secondaryBtn} self-start`}>
-                      Forget everything
-                    </button>
-                  </>
-                ) : (
-                  <p className="text-sm text-muted">Nothing remembered yet.</p>
-                )}
-              </Row>
-            </>
+            <MemorySettings
+              settings={settings}
+              set={set}
+              memories={props.memories}
+              projects={props.projects}
+              onAdd={props.onAddMemory}
+              onUpdate={props.onUpdateMemory}
+              onDelete={props.onDeleteMemory}
+              onClear={props.onClearMemories}
+            />
           )}
 
           {section === "voice" && (
@@ -359,6 +307,7 @@ function SettingsBody(props: SettingsPageProps) {
 
           {section === "data" && (
             <>
+              {props.accountSync && props.accountSync.status !== "off" && <SyncRow sync={props.accountSync} />}
               <Row title="Export chats" hint={`Download all ${saved.length} saved chats as a backup file.`}>
                 <button
                   type="button"
@@ -375,7 +324,7 @@ function SettingsBody(props: SettingsPageProps) {
                   Export all chats
                 </button>
               </Row>
-              <Row title="Import chats" hint="Chats are stored only in this browser. Bring them over from a backup file.">
+              <Row title="Import chats" hint="Bring chats over from a backup file.">
                 <button type="button" onClick={() => fileInput.current?.click()} className={secondaryBtn}>
                   Import chats…
                 </button>
@@ -396,7 +345,7 @@ function SettingsBody(props: SettingsPageProps) {
                   </p>
                 )}
               </Row>
-              <Row title="Delete all chats" hint="Removes every chat from this browser. This cannot be undone.">
+              <Row title="Delete all chats" hint={props.accountSync && props.accountSync.status !== "off" ? "Removes every chat from this browser and your account. This cannot be undone." : "Removes every chat from this browser. This cannot be undone."}>
                 {confirmClear ? (
                   <div className="flex gap-2">
                     <button type="button" onClick={() => setConfirmClear(false)} className="rounded-full px-4 py-2 text-sm hover:bg-hover">
@@ -441,30 +390,15 @@ function LocationRow({ value, onChange }: { value: string; onChange: (v: string)
     setDraft(null);
   };
   const detect = () => {
-    if (!navigator.geolocation) return setStatus("This browser can't share a location.");
     setBusy(true);
     setStatus(null);
-    navigator.geolocation.getCurrentPosition(
-      async ({ coords }) => {
-        try {
-          const res = await fetch(`/api/geo?lat=${coords.latitude.toFixed(2)}&lon=${coords.longitude.toFixed(2)}`);
-          const data = (await res.json().catch(() => ({}))) as { location?: string; error?: string };
-          if (data.location) {
-            onChange(data.location);
-            setDraft(null);
-          } else setStatus(data.error ?? "Couldn't find the place.");
-        } catch {
-          setStatus("Couldn't reach the server.");
-        } finally {
-          setBusy(false);
-        }
-      },
-      (e) => {
-        setBusy(false);
-        setStatus(e.code === e.PERMISSION_DENIED ? "Location access was declined. You can type it instead." : "Couldn't get the location.");
-      },
-      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 3_600_000 },
-    );
+    detectLocation()
+      .then((place) => {
+        onChange(place);
+        setDraft(null);
+      })
+      .catch((e: Error) => setStatus(e.message))
+      .finally(() => setBusy(false));
   };
   return (
     <Row
@@ -506,6 +440,32 @@ function LocationRow({ value, onChange }: { value: string; onChange: (v: string)
           contributors.
         </p>
       </div>
+    </Row>
+  );
+}
+
+/** Settings -> Your data: where account sync stands, and a button to sync now. */
+function SyncRow({ sync }: { sync: AccountSync }) {
+  const bytes = sync.usage?.bytes ?? 0;
+  const mb = sync.usage ? (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`) : null;
+  const state =
+    sync.status === "syncing"
+      ? "Syncing…"
+      : sync.status === "error"
+        ? `Couldn't sync: ${sync.error}`
+        : sync.lastSyncedAt
+          ? `Synced ${ago(sync.lastSyncedAt)}${mb ? ` · ${sync.usage!.items} items, ${mb}` : ""}`
+          : "Not synced yet.";
+  return (
+    <Row
+      title="Account sync"
+      hint={`Your chats, projects, memories and settings are saved to your account, encrypted, and kept the same on every device you sign in on. Private and shared chats are not included. ${state}${
+        sync.tooBig ? ` ${sync.tooBig} chat${sync.tooBig === 1 ? " is" : "s are"} too big to sync and stay only in this browser.` : ""
+      }`}
+    >
+      <button type="button" onClick={() => void sync.syncNow()} disabled={sync.status === "syncing"} className={`${secondaryBtn} disabled:opacity-40`}>
+        Sync now
+      </button>
     </Row>
   );
 }

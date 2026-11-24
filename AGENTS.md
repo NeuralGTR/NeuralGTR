@@ -141,10 +141,11 @@ neuralgtr/            Python package (the importable code)
   tools.py            tool (function) calling: Hermes-format rendering and parsing
   tooluse.py          synthetic run_python tool-use conversations for SFT
   grounded.py         synthetic search-grounded conversations (answers cite [n])
-  grounded_hard.py    harder grounded conversations, 12 scenarios (similar names, missing facts, conflicts, tables, ...)
+  grounded_hard.py    harder grounded conversations, 16 scenarios (similar names, missing facts, conflicts, tables, fiscal vs calendar year, ...)
   benchmarks.py       HellaSwag multiple-choice benchmark (`neuralgtr bench`)
   visuals.py          synthetic quiz / flashcard / table / chart / diagram conversations in the web chat's formats
   evals.py            refusal / bias / identity, tool-use, citation and visual-answer evals (`neuralgtr eval-chat --suite`)
+  skill_evals.py      v8 skill evals: code, math, long-source, helpers, app-context, language, thinking, lists (docs/model-versions.md#k)
   cli.py              `neuralgtr <command>` entry point
 web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/web.md#interface);
@@ -155,8 +156,9 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   public/brand/       NeuralGTR lockups (light/dark)
   src/components/     React components by feature (chat/, account/, admin/, share/), shared pieces in ui/
   src/hooks/          use-*.ts React hooks
-  src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md; hits.ts: freshness + hit ranking);
-                      code-tool.ts + python-runner.ts (in-browser Python), memory.ts, wav.ts,
+  src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md; hits.ts: freshness + hit ranking; verify.ts: reply figures vs cited sources);
+                      code-tool.ts + python-runner.ts (in-browser Python), memory.ts (memory: add/update/forget ops, retrieval,
+                      earlier-chat lookup; docs/memory.md), wav.ts,
                       canvas.ts (side editor GTR edits), retrieval.ts (hybrid BM25 + embedding document search),
                       branches.ts (message versions), loop-guard.ts (ends looping replies), preview.ts (HTML/SVG/Mermaid), chart.ts + quiz.ts + visuals.ts
                       (visual answers: charts, tables, quizzes, flashcards; components in components/chat/visuals/,
@@ -166,8 +168,9 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       lib/server/accounts/ (node:sqlite accounts, sessions, TOTP, usage, admin; NEURALGTR_ACCOUNTS,
                       NEURALGTR_ADMIN_EMAILS, NEURALGTR_DB), lib/accounts/ (shared types, validation), usage-meter.ts;
                       lib/server/sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY), lib/sharing/
-                      (types, client; docs/sharing.md); context.ts (date/time/location block, history fitting, summaries;
-                      docs/web.md#context), geo.ts (NEURALGTR_GEOCODER_URL), model-choice.ts (research models never
+                      (types, client; docs/sharing.md); lib/server/sync/ + lib/sync/ + api/sync + hooks/use-account-sync.ts
+                      (account sync: chats, projects, memories, settings encrypted per user; NEURALGTR_SYNC_*; docs/sync.md); context.ts (date/time/location block, history fitting, summaries;
+                      docs/web.md#context), geo.ts (NEURALGTR_GEOCODER_URL), location.ts (ask for the place when a message needs it), model-choice.ts (research models never
                       auto-picked; NEURALGTR_RESEARCH_MODELS, docs/web.md#research-models)
   src/types/          shared types
 searxng/              self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
@@ -177,7 +180,8 @@ deploy/               free hosting (docs/hosting.md): oracle/ (Docker Compose fo
                       modal/gtr_gpu.py (llama-server on a scale-to-zero L4, 8 batched replies); web/Dockerfile builds the web image
 .github/workflows/    CI: Python lint/format/tests, web lint/build
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
-scripts/kaggle/       Kaggle staging, pretrain and fine-tune notebook cells (docs/kaggle.md, docs/fine-tuning.md, run log in docs/fine-tune-log.md)
+scripts/kaggle/       Kaggle staging, pretrain and fine-tune notebook cells (docs/kaggle.md, docs/fine-tuning.md, run log in docs/fine-tune-log.md,
+                      version summary + needed changes in docs/model-versions.md)
 scripts/serve/       gguf.sh (llama-server for GGUF exports and third-party open models (ALIAS, docs/web.md#open-models): 32K context, thinking, tools, vision, MTP speculative decoding, DRY loop protection), whisper.sh (local speech-to-text), embed.sh (embedding model for document search),
                       loadtest.py (concurrent chats against any OpenAI-compatible server: first-token wait, tok/s)
 scripts/rent/         push / train / pull on a rented GPU machine (docs/rent-gpu.md); finetune-*.sh for the open-weight fine-tune
@@ -203,7 +207,7 @@ uv run neuralgtr serve   --checkpoint checkpoints/smoke-chat/model.pt
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --out data/sft-jsonl
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --max-examples 25000 --out data/sft-jsonl-v4   # 25K SmolTalk + 25K Hermes-3 + tool/offered/grounded examples
 scripts/rent/finetune-push.sh root@HOST PORT    # then finetune.sh on the machine, finetune-pull.sh back (docs/fine-tuning.md)
-uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json      # refusal/bias/identity + tools + citations + visuals (--suite to pick one)
+uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json      # refusal/bias/identity + tools + citations + visuals + v8 skill suites (--suite to pick one)
 uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 1000
 uv run neuralgtr export  --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out exports/gtr-1-nano-chat
 docker compose -f searxng/docker-compose.yml up -d   # SearXNG on 127.0.0.1:8888 for web search
@@ -231,6 +235,9 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   If you add a flag, config key, endpoint, or command, document it. If you change
   behavior, update the doc that describes it. Stale docs are treated as bugs.
 - New topics get a new file in `docs/` and a link from `docs/README.md`.
+- **Model versions:** when a fine-tune version is planned, started, finished or evaluated, or a
+  problem turns up that needs training to fix, update `docs/model-versions.md` (status table and
+  "Needed changes", with the version each fix is assigned to) in the same change.
 - Record notable decisions (why, not just what) in `docs/decisions.md`.
 
 ### No self-promotion

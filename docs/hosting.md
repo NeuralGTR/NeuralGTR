@@ -186,7 +186,7 @@ The same environment variables as local use (`web/.env.example`), plus:
 | `NEURALGTR_API_KEY` | bearer token sent to every model server |
 | `NEURALGTR_CONTENT_POLICY` | `no-explicit` for this channel; unset locally |
 | `NEURALGTR_ACCOUNTS` | `optional` (guests chat, accounts get usage and limits) or `required` (sign-in before chatting); [accounts.md](accounts.md) |
-| `NEURALGTR_DATA_KEY` | key for shared chats stored on the server ([sharing.md](sharing.md)); `setup.sh` writes one into `.env`. Losing it loses every shared chat, so the `.env` backup matters |
+| `NEURALGTR_DATA_KEY` | key for shared chats and synced account data on the server ([sharing.md](sharing.md), [sync.md](sync.md)); `setup.sh` writes one into `.env`. Losing it loses every shared chat and all synced data, so the `.env` backup matters |
 | `NEURALGTR_GEOCODER_URL` | city lookup for Settings → Location → Detect; OpenStreetMap's Nominatim by default (1 request a second, cached), `off` to turn it off |
 | `NEURALGTR_ADMIN_EMAILS` | your email, so you are the admin; set it before the URL is public, otherwise the first sign-up becomes admin |
 | `ADMIN_ALLOW_IPS` | addresses allowed to reach `admin.<domain>`, space-separated CIDRs (e.g. `203.0.113.7/32`); empty = everyone. Others get a 404 from Caddy |

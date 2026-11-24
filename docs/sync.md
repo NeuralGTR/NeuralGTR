@@ -1,0 +1,108 @@
+# Account sync
+
+When someone is signed in, their chats, projects, memories and settings are saved to their
+account, encrypted, and kept the same on every device they sign in on. Guests keep everything in
+the browser as before; signing in is still optional.
+
+Code: `web/src/lib/server/sync/store.ts` (encrypted store), `web/src/app/api/sync/route.ts`
+(route), `web/src/lib/sync/` (shared types and the browser-side logic),
+`web/src/hooks/use-account-sync.ts` (the sync loop, mounted by `use-chat.ts`), the
+**Account sync** row in Settings -> Your data.
+
+## What syncs
+
+| Item | Synced | Notes |
+| --- | --- | --- |
+| Saved chats | yes | with attachments, branches, canvas and memory notes, as stored |
+| Projects | yes | |
+| Memories | yes | [memory.md](memory.md) |
+| Settings | yes, except the location | the location stays per device (it is where that device is) |
+| Private chats | never | they are never saved anywhere |
+| Shared and group chats | no | they are already on the server ([sharing.md](sharing.md)) |
+| Empty chats | no | a "New chat" with no messages |
+
+## Encryption at rest
+
+Server-side encryption, the way shared chats are stored ([sharing.md](sharing.md)), with one
+more layer:
+
+- Each user gets their own random 256-bit key, made on first sync. It is stored in
+  `users.data_key`, encrypted with the server key (`NEURALGTR_DATA_KEY`, AES-256-GCM).
+- Each item is one row in `sync_items`, its JSON encrypted with the user's key (AES-256-GCM,
+  fresh IV each write). The associated data is `sync:<user>:<kind>:<id>`, so a row copied to
+  another user or item fails to decrypt.
+- Kind, id, revision and timestamps are plain so they can be queried; titles, messages and
+  memory text are not.
+- Deleting the account deletes its key and every row (foreign key cascade).
+
+This protects against reading the database file or a backup. It does not hide data from the
+running server: it must decrypt to serve the data back, and the same server already sees every
+message in plain text while it forwards it to the model. End-to-end encryption (a key only the
+user's devices hold) would stop the server from building the account export and would lose
+everything with a forgotten password; decisions.md, "Account sync", has the trade-off.
+
+## How it syncs
+
+Every item has a stamp: the time the browser saw it change. **The newest stamp wins**, per item.
+The server keeps a revision counter per user and records the revision at which each row was
+last written.
+
+Each cycle in the browser (`lib/sync/client.ts`):
+
+1. **Detect.** Hash each item's JSON and compare it with what the browser knows the server has.
+   A changed item is queued with the current time as its stamp; an item that disappeared is
+   queued as a deletion.
+2. **Pull.** `GET /api/sync?since=REV` returns everything written after `REV` (about 8 MB per
+   page, `more: true` for the next page). Each item is applied unless a queued local change is
+   newer. The chat a reply is streaming into is left alone until the reply ends.
+3. **Push.** `POST /api/sync {changes}` in batches of up to 4 MB (and 400 items). The server
+   refuses a change when it has a newer stamp for that item and returns its version, which the
+   browser applies.
+
+Deletions are kept as tombstones so every device deletes the item. A cycle runs right after
+sign-in, 3 seconds after local changes stop (at most 20 seconds after the first), every
+minute while the tab is visible, and when the tab gets focus. **Sync now** in Settings runs one.
+The browser's record (`neuralgtr.sync.v1` in `localStorage`) holds the revision, the hash and
+stamp of each item, and the queued changes; no content.
+
+On the first sync after signing in, everything already in the browser is uploaded, so chats from
+before the account are kept. If the browser holds another account's data (their session ended
+without signing out), it is cleared first and this account's data is pulled.
+
+## Signing out
+
+Signing out syncs once more, then removes the browser's local copies of chats, projects,
+memories and settings (they are in the account), so the next person on the computer doesn't see
+them. Data that never synced (a guest who never signed in) is left alone.
+
+## Limits
+
+| Setting | Default | Env |
+| --- | --- | --- |
+| One item (a chat with its attachments) | 10 MB | `NEURALGTR_SYNC_ITEM_MB` |
+| Everything one account syncs | 500 MB | `NEURALGTR_SYNC_QUOTA_MB` |
+| Requests | 240 per minute per account | |
+| Changes per push | 500 | |
+
+A chat over the item limit stays in that browser only, and Settings says how many. Going over the
+quota refuses the push with a message to delete some chats or attachments.
+
+## API
+
+| Route | Method | Body / query | Answer |
+| --- | --- | --- | --- |
+| `/api/sync` | GET | `?since=REV` | `{rev, items, more, usage: {items, bytes}}` |
+| `/api/sync` | POST | `{changes: SyncItem[]}` | `{rev, rejected}` |
+
+`SyncItem` is `{kind: "conversation"|"project"|"memory"|"settings", id, stamp, deleted?, data?}`.
+Both routes need a signed-in session (`userHandler`, the same origin checks as every account
+route) and answer 404 when accounts are off. The account export (`/api/account/export`) includes
+the synced data, decrypted, under `synced`.
+
+## Not yet
+
+- Merging edits to the same chat from two devices at once: the later save wins the whole chat.
+  Messages are append-mostly, so per-message merging is the next step if this bites.
+- Pushing changes to other open devices right away (server-sent events, as shared chats do);
+  today they pick them up within a minute or on focus.
+- Sending only the changed messages of a long chat instead of the whole chat.

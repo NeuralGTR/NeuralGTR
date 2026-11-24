@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/icons";
 import { canvasTitle, openCanvas } from "@/lib/canvas";
 import { linkCitations } from "@/lib/search/citations";
-import type { ChatMessage } from "@/types/chat";
+import type { ChatMessage, MemoryChange } from "@/types/chat";
 
 import { AttachmentChip } from "./attachment-chip";
 import { Markdown } from "./markdown";
@@ -264,6 +264,28 @@ function UserMessage({ message, busy, onEdit, onBranch, shared }: MessageBubbleP
   );
 }
 
+/** "Memory updated" under a reply: what GTR saved, changed or forgot (Settings -> Memory to manage). */
+function MemoryNote({ changes }: { changes: MemoryChange[] }) {
+  const verb = { added: "Saved", updated: "Updated", forgot: "Forgot" } as const;
+  return (
+    <details className="group/mem mt-1 text-xs text-muted">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1 select-none hover:text-foreground">
+        <BulbIcon size={13} /> Memory updated
+        <ChevronDownIcon size={12} className="transition-transform group-open/mem:rotate-180" />
+      </summary>
+      <ul className="mt-1.5 flex flex-col gap-1 border-l border-border pl-3">
+        {changes.map((c, i) => (
+          <li key={i}>
+            <span className="font-medium text-foreground/80">{verb[c.kind]}:</span>{" "}
+            <span className={c.kind === "forgot" ? "line-through" : ""}>{c.text}</span>
+          </li>
+        ))}
+        <li className="text-muted/80">Manage in Settings → Memory.</li>
+      </ul>
+    </details>
+  );
+}
+
 function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, onContinue, onBranch, speech, shared }: MessageBubbleProps) {
   const waiting = isStreaming && !message.content && !message.reasoning;
   const stats = message.stats;
@@ -286,6 +308,7 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
         <p className="text-muted italic">{message.search?.status === "stopped" ? "(stopped)" : "(empty reply)"}</p>
       )}
       {!isStreaming && message.content && message.search?.sources?.length ? <SourceList content={message.content} search={message.search} /> : null}
+      {!isStreaming && message.memory?.length ? <MemoryNote changes={message.memory} /> : null}
       {!isStreaming && isLast && message.finish === "length" && message.content && (!shared || shared.mine) && (
         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
           <span>Stopped at the max reply length.</span>

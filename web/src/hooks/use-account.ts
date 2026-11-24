@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api } from "@/lib/accounts/client";
+import { clearSyncedLocalData } from "@/lib/sync/client";
 import type { SessionInfo } from "@/lib/accounts/types";
 
 /** Who is signed in (null while loading), from /api/auth/session. */
@@ -26,6 +27,7 @@ export function useAccount() {
 
   const signOut = useCallback(async () => {
     await api("/api/auth/logout", { method: "POST", body: {} }).catch(() => {});
+    clearSyncedLocalData();
     window.location.replace("/");
   }, []);
 

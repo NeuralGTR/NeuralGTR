@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { CopyButton } from "@/components/ui/copy-button";
 import { DownloadIcon, MonitorIcon, SettingsIcon, SparkleIcon } from "@/components/ui/icons";
 import { ago, api, compact, deviceName } from "@/lib/accounts/client";
+import { clearSyncedLocalData } from "@/lib/sync/client";
 import type { AccountDetails, PublicUser } from "@/lib/accounts/types";
 import { PASSWORD_MIN } from "@/lib/accounts/validate";
 
@@ -51,6 +52,7 @@ export function AccountPage() {
 
   const signOut = async () => {
     await api("/api/auth/logout", { body: {} }).catch(() => {});
+    clearSyncedLocalData();
     window.location.replace("/");
   };
 
@@ -438,7 +440,7 @@ function DataSection({ user }: { user: PublicUser }) {
           Download
         </a>
       </Row>
-      <Row title="Delete account" hint="Deletes the account, its devices and usage for good. Chats in this browser are kept." stack>
+      <Row title="Delete account" hint="Deletes the account, its devices, usage and synced chats, projects and memories for good." stack>
         <form
           className="flex flex-col gap-3 sm:max-w-md"
           onSubmit={(e) => {
