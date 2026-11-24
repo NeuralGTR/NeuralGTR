@@ -6,12 +6,20 @@
  * figures of the sources that sentence cites. A figure none of them has (allowing for rounding) is
  * "unverified": v6 answered India's GDP with "$3.92 trillion … [3]" and "around 18th [5]" when
  * source 3 said $4.06T and source 5 said sixth. The check flags; it can't stop such answers.
+ *
+ * Names get the same check (`SearchSource.names`): a capitalised name in a cited sentence that
+ * none of its sources mention ("founded by Ada Brisk [2]" when page 2 names someone else) is
+ * flagged. And a list that names the same item twice is flagged (v6 listed Walmart and eBay twice
+ * under "single founder companies"). None of this can tell whether an item meets the question's
+ * condition; that needs the model's own reading of the sources (v8 trains it).
  */
 
 import type { SearchSource } from "@/types/chat";
 
 /** Most figures kept per source (a long table can hold hundreds). */
 const MAX_FIGURES = 300;
+/** Most names kept per source. */
+const MAX_NAMES = 400;
 
 const ORDINALS = [
   "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
@@ -56,6 +64,67 @@ export function sourceFigures(text: string): string[] {
   return [...seen];
 }
 
+// A capitalised word ("Walton", "eBay", "IMF", "Zürich"), with any possessive dropped.
+const NAME_RE = /(?<![\p{L}\p{N}])(\p{Lu}[\p{L}\p{M}]*|\p{Ll}\p{Lu}[\p{L}\p{M}]*)(?:['’]s)?(?![\p{L}\p{N}])/gu;
+
+// Capitalised for grammar, not because they're names: never checked.
+const COMMON = new Set(
+  (
+    "a an the this that these those it its i we you he she they my our your their there here " +
+    "and or but so yet if when while where which who what why how as at by for from in into of on " +
+    "to with without about after before since until than then also however although because " +
+    "according based most some many all each both other another every any no not yes one two three " +
+    "first second third last next new more less only just even still other overall note notes " +
+    "today yesterday tomorrow monday tuesday wednesday thursday friday saturday sunday january " +
+    "february march april may june july august september october november december founded " +
+    "source sources results result answer summary conclusion overview key total ok sure"
+  ).split(" "),
+);
+
+const nameKey = (w: string) => w.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "");
+
+/** The capitalised words in the text a model saw for one source, lowercased (stored with the source). */
+export function sourceNames(text: string): string[] {
+  const seen = new Set<string>();
+  for (const m of text.matchAll(NAME_RE)) {
+    const k = nameKey(m[1]);
+    if (k.length < 2 || COMMON.has(k)) continue;
+    seen.add(k);
+    if (seen.size >= MAX_NAMES) break;
+  }
+  return [...seen];
+}
+
+/**
+ * Runs of capitalised words in a sentence ("Sam Walton", "Ela Vost"), skipping grammar words. A
+ * single plain word at the start ("Despite", "Several") is skipped too, unless the sentence opens
+ * in bold (a list item's name) or the word is capitalised inside ("eBay", "IMF").
+ */
+function nameRuns(text: string, boldLead: boolean): string[][] {
+  const runs: { words: string[]; start: number }[] = [];
+  let end = -1;
+  for (const m of text.matchAll(NAME_RE)) {
+    const w = m[1];
+    const k = nameKey(w);
+    const last = runs.at(-1);
+    const joined = last?.words.length && /^[\s&-]*$/.test(text.slice(end, m.index));
+    end = m.index + m[0].length;
+    if (k.length < 2 || COMMON.has(k)) {
+      runs.push({ words: [], start: end });
+      continue;
+    }
+    if (joined) last!.words.push(w);
+    else runs.push({ words: [w], start: m.index });
+  }
+  return runs
+    .filter(({ words, start }) => {
+      if (!words.length) return false;
+      const initial = !/[\p{L}\p{N}]/u.test(text.slice(0, start));
+      return !initial || words.length > 1 || boldLead || /\p{Lu}/u.test(words[0].slice(1));
+    })
+    .map((r) => r.words);
+}
+
 /** A reply figure matches a source figure when equal at the reply's precision (4.1 ~ 4.06, 4 ~ 4.0). */
 const matches = (f: Figure, source: number) => source.toFixed(f.decimals) === f.value.toFixed(f.decimals);
 
@@ -83,7 +152,7 @@ function citedSentences(markdown: string): { text: string; cited: number[] }[] {
 }
 
 export interface UnverifiedFigure {
-  /** The figure as the reply wrote it. */
+  /** The figure or name as the reply wrote it. */
   figure: string;
   /** The sources its sentence cites, none of which has it. */
   cited: number[];
@@ -109,6 +178,70 @@ export function unverifiedFigures(markdown: string, sources: SearchSource[]): Un
       seen.add(key);
       out.push({ figure: f.text, cited });
     }
+  }
+  return out;
+}
+
+/**
+ * Names in cited sentences that none of the cited sources mention: each run of capitalised words
+ * ("Sam Walton") with a word no cited source has. Sources without recorded names are not checked.
+ */
+export function unverifiedNames(markdown: string, sources: SearchSource[]): UnverifiedFigure[] {
+  const byN = new Map(sources.filter((s) => s.names).map((s) => [s.n, s.names!]));
+  if (!byN.size) return [];
+  const out: UnverifiedFigure[] = [];
+  const seen = new Set<string>();
+  for (const s of citedSentences(markdown)) {
+    const cited = s.cited.filter((n) => byN.has(n));
+    if (!cited.length || cited.length < s.cited.length) continue;
+    const known = new Set(cited.flatMap((n) => byN.get(n)!));
+    const text = s.text.replace(CITE_RE, " ");
+    for (const run of nameRuns(text.replace(/\*\*|__/g, ""), /^\s*\*\*/.test(text))) {
+      if (run.every((w) => known.has(nameKey(w)))) continue;
+      const name = run.join(" ");
+      const key = `${name}|${cited.join(",")}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ figure: name, cited });
+    }
+  }
+  return out;
+}
+
+const LIST_ITEM = /^\s*(?:[-*+•]|\d{1,3}[.)])\s+(.*)$/;
+
+/** An item's name: its bold lead, or the words before " - ", ":", "," or " (" (at most six). */
+function itemName(item: string): string | null {
+  const bold = /^\*\*([^*]{2,60})\*\*/.exec(item.trim());
+  const lead = bold?.[1] ?? /^([^:,(–—]{2,60}?)(?:\s+[-–—]\s|:\s|,\s|\s\()/.exec(item.trim())?.[1];
+  if (!lead) return null;
+  const name = lead.replace(/\[\d{1,2}\]/g, "").replace(/[*_:.,\s-]+$/, "").trim();
+  return name && name.split(/\s+/).length <= 6 ? name : null;
+}
+
+/**
+ * Items one list names twice ("Walmart" as item 2 and item 7). A list runs until a heading or a
+ * paragraph that isn't part of an item; the same name in two separate lists is fine.
+ */
+export function repeatedItems(markdown: string): string[] {
+  const out: string[] = [];
+  let names = new Map<string, string>();
+  let inCode = false;
+  for (const line of markdown.split("\n")) {
+    if (/^\s*```/.test(line)) inCode = !inCode;
+    if (inCode) continue;
+    const item = LIST_ITEM.exec(line);
+    if (!item) {
+      if (/^\s*#/.test(line) || (/^\S/.test(line) && line.trim())) names = new Map();
+      continue;
+    }
+    if (/^\s{2,}/.test(line)) continue; // sub-items
+    const name = itemName(item[1]);
+    if (!name) continue;
+    const key = nameKey(name).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    if (names.has(key)) {
+      if (!out.includes(names.get(key)!)) out.push(names.get(key)!);
+    } else names.set(key, name);
   }
   return out;
 }

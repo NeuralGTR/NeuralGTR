@@ -141,7 +141,7 @@ neuralgtr/            Python package (the importable code)
   tools.py            tool (function) calling: Hermes-format rendering and parsing
   tooluse.py          synthetic run_python tool-use conversations for SFT
   grounded.py         synthetic search-grounded conversations (answers cite [n])
-  grounded_hard.py    harder grounded conversations, 16 scenarios (similar names, missing facts, conflicts, tables, fiscal vs calendar year, ...)
+  grounded_hard.py    harder grounded conversations, 17 scenarios (similar names, missing facts, conflicts, tables, fiscal vs calendar year, filtered lists, ...)
   benchmarks.py       HellaSwag multiple-choice benchmark (`neuralgtr bench`)
   visuals.py          synthetic quiz / flashcard / table / chart / diagram conversations in the web chat's formats
   evals.py            refusal / bias / identity, tool-use, citation and visual-answer evals (`neuralgtr eval-chat --suite`)
@@ -156,7 +156,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   public/brand/       NeuralGTR lockups (light/dark)
   src/components/     React components by feature (chat/, account/, admin/, share/), shared pieces in ui/
   src/hooks/          use-*.ts React hooks
-  src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md; hits.ts: freshness + hit ranking; verify.ts: reply figures vs cited sources);
+  src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md; hits.ts: freshness + hit ranking; verify.ts: reply figures and names vs cited sources, repeated list items);
                       code-tool.ts + python-runner.ts (in-browser Python), memory.ts (memory: add/update/forget ops, retrieval,
                       earlier-chat lookup; docs/memory.md), wav.ts,
                       canvas.ts (side editor GTR edits), retrieval.ts (hybrid BM25 + embedding document search),
@@ -231,9 +231,14 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
 - **Keep this `AGENTS.md` up to date every time.** When you change the layout,
   commands, configs, rules, dependencies, or workflow, update this file in the
   same change so the next agent starts from accurate instructions.
-- Keep `README.md` and `docs/` up to date **in the same change** as the code.
-  If you add a flag, config key, endpoint, or command, document it. If you change
-  behavior, update the doc that describes it. Stale docs are treated as bugs.
+- **Always keep `README.md` and `docs/` up to date, in the same change as the code.**
+  No change is done until the docs match it. If you add a flag, config key, endpoint,
+  command, feature, model version or service, document it. If you change behavior, update
+  the doc that describes it. Stale docs are treated as bugs.
+- `README.md` is the front page: what NeuralGTR is, the models, the app's main features,
+  how to run it, and the commands. When a change adds or removes something a newcomer would
+  look for there (a feature, a model, a command, a way to run or host it), update the
+  README too, not only `docs/`. If you find it out of date, fix it.
 - New topics get a new file in `docs/` and a link from `docs/README.md`.
 - **Model versions:** when a fine-tune version is planned, started, finished or evaluated, or a
   problem turns up that needs training to fix, update `docs/model-versions.md` (status table and

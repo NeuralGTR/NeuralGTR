@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { AlertIcon, ChevronDownIcon, GlobeIcon } from "@/components/ui/icons";
 import { sourcesForReply } from "@/lib/search/citations";
-import { unverifiedFigures, type UnverifiedFigure } from "@/lib/search/verify";
+import { repeatedItems, unverifiedFigures, unverifiedNames, type UnverifiedFigure } from "@/lib/search/verify";
 import type { SearchInfo } from "@/types/chat";
 
 const host = (url: string) => {
@@ -92,10 +92,12 @@ export function SourceList({ content, search }: { content: string; search: Searc
   const list = sourcesForReply(content, search.sources ?? []);
   if (!list.length) return null;
   const hosts = [...new Set(list.map((s) => host(s.url)))].slice(0, 3);
-  const unverified = unverifiedFigures(content, search.sources ?? []);
+  const unverified = [...unverifiedFigures(content, search.sources ?? []), ...unverifiedNames(content, search.sources ?? [])];
+  const repeated = repeatedItems(content);
   return (
     <div className="mt-1 text-sm">
       {unverified.length > 0 && <FigureCheck items={unverified} />}
+      {repeated.length > 0 && <RepeatCheck items={repeated} />}
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -131,28 +133,39 @@ export function SourceList({ content, search }: { content: string; search: Searc
   );
 }
 
-/** "3.92 and 4.05 [3]; 18th [5]": figures grouped by the sources their sentence cites. */
+const and = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+
+/** "3.92 and Sam Walton [3]; 18th [5]": figures and names grouped by the sources their sentence cites. */
 function describe(items: UnverifiedFigure[]): string {
   const groups = new Map<string, string[]>();
   for (const { figure, cited } of items) {
     const key = cited.map((n) => `[${n}]`).join("");
     groups.set(key, [...(groups.get(key) ?? []), figure]);
   }
-  const and = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
   return [...groups].map(([cites, figs]) => `${and(figs)} ${cites}`).join("; ");
 }
 
 /**
- * A warning under a search reply when some of its figures are not in the sources it cites
- * (lib/search/verify.ts): the model may have mixed up sources or made the number up.
+ * A warning under a search reply when some of its figures or names are not in the sources it
+ * cites (lib/search/verify.ts): the model may have mixed up sources or made them up.
  */
 function FigureCheck({ items }: { items: UnverifiedFigure[] }) {
   return (
     <p role="note" className="mb-1.5 flex items-start gap-1.5 text-xs text-danger">
       <AlertIcon size={13} className="mt-px shrink-0" />
       <span>
-        Not found in the cited sources: {describe(items)}. Check these figures against the pages below.
+        Not found in the cited sources: {describe(items)}. Check these against the pages below.
       </span>
+    </p>
+  );
+}
+
+/** A note under a search reply whose list names the same item more than once. */
+function RepeatCheck({ items }: { items: string[] }) {
+  return (
+    <p role="note" className="mb-1.5 flex items-start gap-1.5 text-xs text-muted">
+      <AlertIcon size={13} className="mt-px shrink-0" />
+      <span>Listed more than once: {and(items)}.</span>
     </p>
   );
 }

@@ -82,6 +82,8 @@ export interface SearchSource {
   published?: string;
   /** The numbers in the text the model saw for this source, for checking the reply's figures (lib/search/verify.ts). */
   figures?: string[];
+  /** The capitalised words (names) in that text, lowercased, for checking the reply's names. */
+  names?: string[];
 }
 
 /** Web search progress and results for one assistant reply. */

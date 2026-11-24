@@ -818,6 +818,19 @@ layers, because only training fixes it and training is weeks away:
   wrong figures that happen to be in the source and can false-flag a figure written at another
   scale (4,060 billion vs 4.06 trillion), so it says "not found" rather than "wrong".
 
+A seventeenth scenario followed the same day (`filtered`): asked for single-founder companies,
+v6 listed companies with several founders and named two twice. It is a training and eval fix
+only (hard rows 1,600 to 1,700 at mini, 100 per scenario).
+
+The app then got what search assistants use for this, without a second model: a claim-level
+grounding check done deterministically. Names in cited sentences are checked against the names
+in the cited sources (made-up founders, names cited to the wrong page), lists that name an item
+twice get a note, and one grounded instruction asks for only the items that meet the
+question's condition, each once. Whether an item really meets the condition is left to the
+model: checking it would need a second model reading every source (a verifier call per reply),
+which the 9B on a T4 or a Mac can't afford in latency, and a weak verifier would flag good
+answers. The checks flag, never edit: a false flag costs a glance, a wrong edit costs trust.
+
 ## Account sync: server-side encryption, last edit wins (2026-11-24)
 
 Signed-in people's chats, projects, memories and settings now sync to their account

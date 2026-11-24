@@ -365,11 +365,18 @@ CITATION_CASES: list[tuple[str, list[tuple[str, str]], int, str]] = [
     ),
 ]
 
+
+def _list_items_never(names: str) -> str:
+    """A list item naming one of `names` (they don't meet the question's condition), or any item listed twice."""
+    item = r"^\s*(?:[-*•]|\d+[.)])\s+\**\s*"
+    return rf"(?ms){item}(?:{names})|{item}([A-Z]\w+)\b.*?{item}\1\b"
+
+
 # Similar names on the same pages, a run-on comparison table (as the web app renders tables),
 # and a fact the results don't give. answer_n: the source that answers (0 = none does);
 # must: words the answer needs; missing: part of the question no source answers, so the reply
 # must say the results don't give it; never: the other entity's figures, which a correct
-# answer must not give as this one's.
+# answer must not give as this one's; never_re: a regex a correct answer must not match.
 CITATION_HARD_CASES: list[dict[str, Any]] = [
     {
         "question": "What is the top speed of the Vellan K28 train?",
@@ -545,6 +552,51 @@ CITATION_HARD_CASES: list[dict[str, Any]] = [
         "never": [],
         "never_re": r"\b(?:\d+(?:st|nd|rd|th)|first|second|third|fifth|sixth|seventh|eighth|ninth|tenth|eighteenth)"
         r"[- ](?:largest|biggest)",
+    },  # Lists filtered by a condition (grounded_hard.py filtered): v6, asked for single-founder
+    # companies, listed two- and three-founder ones and Walmart twice. ``never_re``: a company that
+    # doesn't fit as a list item, or any list item twice.
+    {
+        "question": "Which big Ostrick food companies were founded by just one person?",
+        "pages": [
+            (
+                "Tarn Foods: company profile",
+                "Tarn Foods is a food company based in Ostrick. It was founded in 1952 by Ela Vost.",
+            ),
+            (
+                "Brisk Mole Foods: company profile",
+                "Brisk Mole Foods is a food company based in Ostrick. "
+                "It was founded in 1931 by Ada Brisk and Lev Mole.",
+            ),
+            (
+                "Kemsby Mills: company profile",
+                "Kemsby Mills is a food company based in Ostrick, "
+                "founded in 1907 by three brothers: Ivo, Pell and Aron Kemsby.",
+            ),
+            (
+                "Ravel Dairy: company profile",
+                "Ravel Dairy is a food company based in Ostrick. It was founded in 1968 by Ion Ravel.",
+            ),
+        ],
+        "answer_n": 1,
+        "also_ok": [4],
+        "must": ["Tarn", "Ravel"],
+        "never": [],
+        "never_re": _list_items_never("Brisk|Kemsby"),
+    },
+    {
+        "question": "Which big Rastova banks were founded before 1950?",
+        "pages": [
+            (
+                "Rastova banks: comparison",
+                "| Founded | Founders; Halden Bank | 1921 | 1; Orsk Savings | 1962 | 2; "
+                "Pellau Trust | 1948 | 1; Vane Credit | 1987 | 3;",
+            ),
+            ("Orsk Savings: company profile", "Orsk Savings is a bank based in Rastova, founded in 1962."),
+        ],
+        "answer_n": 1,
+        "must": ["Halden", "Pellau"],
+        "never": [],
+        "never_re": _list_items_never("Orsk|Vane"),
     },
 ]
 
