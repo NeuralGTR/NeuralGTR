@@ -522,6 +522,9 @@ function ChatView() {
         conversations={chat.conversations}
         onImport={chat.importChats}
         memories={chat.memories}
+        projects={chat.projects}
+        onAddMemory={chat.addMemory}
+        onUpdateMemory={chat.updateMemory}
         onDeleteMemory={chat.deleteMemory}
         onClearMemories={chat.clearMemories}
         onShowShortcuts={() => {

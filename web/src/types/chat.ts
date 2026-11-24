@@ -33,11 +33,35 @@ export interface ToolCall {
   arguments: string;
 }
 
-/** A fact GTR remembers about the user across chats (stored in this browser only). */
+/** What a memory is about; picks what is always given to GTR and how Settings groups it (lib/memory.ts). */
+export type MemoryCategory = "identity" | "preference" | "work" | "project" | "relationship" | "other";
+
+/**
+ * A fact GTR remembers about the user across chats (stored in this browser only).
+ * Fields after `createdAt` are optional so memories saved before they existed still load.
+ */
 export interface Memory {
   id: string;
   text: string;
   createdAt: number;
+  /** Last time the text changed (GTR updated it, or you edited it). */
+  updatedAt?: number;
+  category?: MemoryCategory;
+  /** Always given to GTR, never changed or forgotten by GTR, never evicted. */
+  pinned?: boolean;
+  /** "manual": you added or edited it. "auto": GTR picked it up from a chat. */
+  source?: "auto" | "manual";
+  /** Only used in this project's chats; unset = every chat. */
+  projectId?: string;
+  /** Last time it was given to GTR, and how many replies it has been given to. */
+  lastUsedAt?: number;
+  uses?: number;
+}
+
+/** A change GTR made to its memory after a reply, shown under that reply. */
+export interface MemoryChange {
+  kind: "added" | "updated" | "forgot";
+  text: string;
 }
 
 /** How a reply was generated; shown under assistant messages. */
@@ -56,6 +80,8 @@ export interface SearchSource {
   snippet: string;
   /** Publication date (YYYY-MM-DD) when the search engine or the URL gives one. */
   published?: string;
+  /** The numbers in the text the model saw for this source, for checking the reply's figures (lib/search/verify.ts). */
+  figures?: string[];
 }
 
 /** Web search progress and results for one assistant reply. */
@@ -83,6 +109,8 @@ export interface ChatMessage {
   search?: SearchInfo;
   /** Assistant only: the model's reasoning when Think was on. */
   reasoning?: string;
+  /** Assistant only: what GTR saved, updated or forgot after this reply ("Memory updated"). */
+  memory?: MemoryChange[];
   /** User role, sent by the app: the result of running the code in the reply before it. */
   codeRun?: CodeRun;
   /** Assistant only: tools the model called in this turn. */
@@ -185,6 +213,8 @@ export interface ChatSettings {
   visuals: boolean;
   /** Remember facts about the user across chats. */
   memory: boolean;
+  /** When a message refers to an earlier chat ("like we discussed"), find it in the history and give GTR the relevant part. */
+  chatRecall: boolean;
   /** Deep research: several rounds of searching and a long, cited report (the composer's Research button). */
   research: boolean;
   /** Voice mode speaks with the natural Kokoro voice (in-browser); off uses the system voice. */

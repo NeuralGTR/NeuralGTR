@@ -1,3 +1,4 @@
+import { normalizeMemories } from "@/lib/memory";
 import type { ChatSettings, Conversation, Memory, Project } from "@/types/chat";
 
 const CONVERSATIONS_KEY = "neuralgtr.conversations.v1";
@@ -17,6 +18,7 @@ export const DEFAULT_SETTINGS: ChatSettings = {
   readLinks: true,
   visuals: true,
   memory: true,
+  chatRecall: true,
   research: false,
   naturalVoice: true,
   location: "",
@@ -61,7 +63,8 @@ export const saveConversations = (c: Conversation[]) => write(CONVERSATIONS_KEY,
 export const loadSettings = () => ({ ...DEFAULT_SETTINGS, ...read<Partial<ChatSettings>>(SETTINGS_KEY, {}) });
 export const saveSettings = (s: ChatSettings) => write(SETTINGS_KEY, s);
 
-export const loadMemories = () => read<Memory[]>(MEMORY_KEY, []);
+/** Memories, with defaults filled in for ones saved by older versions (same key: the format only gained optional fields). */
+export const loadMemories = () => normalizeMemories(read<Memory[]>(MEMORY_KEY, []));
 export const saveMemories = (m: Memory[]) => write(MEMORY_KEY, m);
 
 /** The chat moved into `projectId`'s project, or out of any project when it is undefined. Its place in history is kept. */

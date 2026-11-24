@@ -113,18 +113,21 @@ export async function askModel(
   model: string,
   prompt: string,
   signal: AbortSignal,
-  opts: { maxTokens?: number; temperature?: number } = {},
+  opts: { maxTokens?: number; temperature?: number; responseFormat?: unknown } = {},
 ): Promise<string> {
-  const res = await chatCompletions(
-    {
-      model,
-      messages: [{ role: "user", content: prompt }],
-      temperature: opts.temperature ?? 0,
-      max_tokens: opts.maxTokens ?? 80,
-      stream: false,
-    },
-    signal,
-  );
+  const body = {
+    model,
+    messages: [{ role: "user", content: prompt }],
+    temperature: opts.temperature ?? 0,
+    max_tokens: opts.maxTokens ?? 80,
+    stream: false,
+  };
+  let res = await chatCompletions(opts.responseFormat ? { ...body, response_format: opts.responseFormat } : body, signal);
+  // A server without structured output may reject `response_format`: ask again without it.
+  if (opts.responseFormat && !res.ok && res.status < 500) {
+    await res.body?.cancel();
+    res = await chatCompletions(body, signal);
+  }
   const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   return json.choices?.[0]?.message?.content ?? "";
 }

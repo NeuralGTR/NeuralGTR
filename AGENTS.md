@@ -156,7 +156,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/components/     React components by feature (chat/, account/, admin/, share/), shared pieces in ui/
   src/hooks/          use-*.ts React hooks
   src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md; hits.ts: freshness + hit ranking);
-                      code-tool.ts + python-runner.ts (in-browser Python), memory.ts, wav.ts,
+                      code-tool.ts + python-runner.ts (in-browser Python), memory.ts (memory: add/update/forget ops, retrieval,
+                      earlier-chat lookup; docs/memory.md), wav.ts,
                       canvas.ts (side editor GTR edits), retrieval.ts (hybrid BM25 + embedding document search),
                       branches.ts (message versions), loop-guard.ts (ends looping replies), preview.ts (HTML/SVG/Mermaid), chart.ts + quiz.ts + visuals.ts
                       (visual answers: charts, tables, quizzes, flashcards; components in components/chat/visuals/,

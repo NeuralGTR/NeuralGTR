@@ -729,3 +729,33 @@ one current version with an npm override (`npm audit` clean). Two bugs found and
 sign-in never set the session cookie, and the SSRF guard missed IPv4-in-IPv6 hex addresses
 (`::ffff:7f00:1`). Database migrations now take the write lock first, since two processes open the
 file. Details and open gaps: security.md.
+
+## Memory: operations, guards and retrieval (2026-11-24)
+
+The first memory was an append-only list of up to 50 facts, all of it pasted into every system
+prompt. It could not handle a fact changing ("I moved to Berlin" left "lives in Paris" next to it),
+grew stale, and cost context on every reply whatever the topic. The new design (memory.md) follows
+current assistant products:
+
+- **The model proposes operations, the app applies them.** GTR sees the 30 memories most related
+  to the message, numbered (short numbers instead of ids), and answers add / update n / delete n.
+- **Structured output, not a free-form format.** Tested on gtr-1-9b-ft-chat v6: with a line format
+  (`ADD ...`) it answered in its own format, copied the prompt's example, or listed ten invented
+  facts. With a JSON schema in `response_format` (a grammar on llama-server) every answer parsed and
+  stayed short. The prompt still works on servers that ignore the schema.
+- **Guards in code, not in the prompt.** The same test showed v6 inventing facts ("is a nurse"
+  from a message about learning Japanese), updating the wrong memory, and deleting memory 1 when
+  asked to forget memory 2. So: a fact must be grounded in the user's words, updates and deletes
+  are matched by text as well as number, deletes need the user to have asked, pinned memories are
+  never touched, near-duplicates merge. A model mistake can still add a wrong fact (visible under
+  the reply, one click to remove) but can't silently erase one.
+- **Retrieval instead of the whole list,** but only when the list doesn't fit its budget: small
+  models do better with everything in view, so the selection only kicks in for large memories.
+  BM25 plus the existing embedding server, fused by reciprocal rank, the same setup as document
+  search; no new service.
+- **Earlier-chat lookup is triggered by phrasing,** not run on every message, so ordinary replies
+  carry no unrelated old passages (and no extra latency).
+- **Still in the browser.** Works for guests and with accounts off, and the server holds nothing
+  personal. Cross-device sync for accounts is the next step (roadmap).
+- **Visible.** "Memory updated" under the reply and a full editor in Settings: memory the user
+  can't see or fix is how assistants end up wrong about people.

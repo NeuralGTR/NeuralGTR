@@ -17,6 +17,7 @@
 | [accounts.md](accounts.md) | optional accounts (guests chat freely), two-step sign-in, usage limits, the admin console on its own host, security design |
 | [security.md](security.md) | threat model, headers, network isolation, SSRF guard, audit results, known gaps |
 | [sharing.md](sharing.md) | shared and group chats: live updates, read-only links, encryption on the server, reports and moderation |
+| [memory.md](memory.md) | memory across chats: what GTR saves, updates and forgets, how it picks what to use, recalling earlier chats |
 | [search.md](search.md) | web search: self-hosted SearXNG plus our own search layer (queries, page reading, ranking, citations) |
 | [hosting.md](hosting.md) | free hosting: Oracle Always Free VM (web, search, CPU model) + Modal GPU that scales to zero; content rules for that channel |
 | [decisions.md](decisions.md) | why things are the way they are; version pins |

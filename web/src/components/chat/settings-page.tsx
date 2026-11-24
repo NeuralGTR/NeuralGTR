@@ -17,7 +17,10 @@ import {
 import { backupJson, downloadFile, parseBackup } from "@/lib/chat-export";
 import { DEFAULT_SETTINGS } from "@/lib/conversation-store";
 import type { Theme } from "@/lib/theme";
-import type { ChatSettings, Conversation, Memory } from "@/types/chat";
+import type { ChatSettings, Conversation, Memory, MemoryCategory, Project } from "@/types/chat";
+
+import { MemorySettings, type MemoryPatch } from "./memory-settings";
+import { input, Row, secondaryBtn, Switch } from "./settings-controls";
 
 interface SettingsPageProps {
   open: boolean;
@@ -34,6 +37,9 @@ interface SettingsPageProps {
   onClearAll: () => void;
   onShowShortcuts: () => void;
   memories: Memory[];
+  projects: Project[];
+  onAddMemory: (text: string, category: MemoryCategory, projectId?: string) => void;
+  onUpdateMemory: (id: string, patch: MemoryPatch) => void;
   onDeleteMemory: (id: string) => void;
   onClearMemories: () => void;
 }
@@ -55,9 +61,6 @@ const THEMES: { value: Theme; label: string; icon: ReactNode }[] = [
   { value: "dark", label: "Dark", icon: <MoonIcon size={18} /> },
 ];
 
-const input =
-  "w-full rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-muted";
-const secondaryBtn = "rounded-full border border-border px-4 py-2 text-sm whitespace-nowrap hover:bg-hover";
 
 /**
  * Settings as a full-screen page over the app. A native <dialog> opened with showModal()
@@ -84,42 +87,6 @@ export function SettingsPage(props: SettingsPageProps) {
       {/* Mounted only while open, so its local state (section, confirmations, drafts) resets on close. */}
       {open && <SettingsBody {...props} />}
     </dialog>
-  );
-}
-
-/** A title and hint on the left, the control on the right (stacked on phones). */
-function Row({ title, hint, children, stack }: { title: string; hint?: ReactNode; children: ReactNode; stack?: boolean }) {
-  return (
-    <div
-      className={`flex flex-col gap-3 border-b border-border py-5 last:border-0 ${
-        stack ? "" : "sm:flex-row sm:items-center sm:justify-between sm:gap-8"
-      }`}
-    >
-      <div className="min-w-0 sm:max-w-md">
-        <p className="text-[15px] font-medium">{title}</p>
-        {hint && <p className="mt-1 text-sm leading-5 text-muted">{hint}</p>}
-      </div>
-      <div className={stack ? "flex flex-col gap-3" : "flex shrink-0 flex-col gap-2 sm:items-end"}>{children}</div>
-    </div>
-  );
-}
-
-function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? "bg-accent" : "bg-border"}`}
-    >
-      <span
-        className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-background shadow-soft transition-transform ${
-          checked ? "translate-x-5" : ""
-        }`}
-      />
-    </button>
   );
 }
 
@@ -312,40 +279,16 @@ function SettingsBody(props: SettingsPageProps) {
           )}
 
           {section === "memory" && (
-            <>
-              <Row
-                title="Remember things about me"
-                hint="GTR remembers facts you tell it about yourself and uses them in every chat. Stored only in this browser."
-              >
-                <Switch checked={settings.memory} onChange={(v) => set("memory", v)} label="Remember things about me" />
-              </Row>
-              <Row title="What GTR remembers" hint={`${props.memories.length} saved`} stack>
-                {props.memories.length > 0 ? (
-                  <>
-                    <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
-                      {props.memories.map((m) => (
-                        <li key={m.id} className="flex items-start justify-between gap-4 px-4 py-3 text-sm">
-                          <span>{m.text}</span>
-                          <button
-                            type="button"
-                            onClick={() => props.onDeleteMemory(m.id)}
-                            aria-label={`Forget: ${m.text}`}
-                            className="shrink-0 text-xs text-muted hover:text-foreground"
-                          >
-                            Forget
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                    <button type="button" onClick={props.onClearMemories} className={`${secondaryBtn} self-start`}>
-                      Forget everything
-                    </button>
-                  </>
-                ) : (
-                  <p className="text-sm text-muted">Nothing remembered yet.</p>
-                )}
-              </Row>
-            </>
+            <MemorySettings
+              settings={settings}
+              set={set}
+              memories={props.memories}
+              projects={props.projects}
+              onAdd={props.onAddMemory}
+              onUpdate={props.onUpdateMemory}
+              onDelete={props.onDeleteMemory}
+              onClear={props.onClearMemories}
+            />
           )}
 
           {section === "voice" && (

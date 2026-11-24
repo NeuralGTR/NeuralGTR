@@ -90,9 +90,13 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   sympy load on import; 60 s limit), shown as a "Ran Python" card, and the output
   goes back to GTR to finish the answer (up to 3 rounds).
 - **Memory:** with Settings -> Memory on (default), when a message says something
-  lasting about you ("I'm a nurse", "call me Sam", "I prefer metric"), GTR
-  extracts short facts (`/api/memory`) and adds them to the system prompt of every
-  chat. Memories live in `localStorage`; Settings lists them with Forget buttons.
+  lasting about you ("I'm a nurse", "call me Sam", "I moved to Berlin"), GTR
+  adds, updates or forgets facts (`/api/memory`, with guards: pinned memories are
+  never changed, forgetting needs you to ask), and "Memory updated" under the reply
+  shows what changed. Each reply gets the pinned and identity memories plus the ones
+  that match the conversation. A message that refers to an earlier chat ("like we
+  discussed last time") gets the matching passages from your saved chats. Memories
+  live in `localStorage`. Details: [memory.md](memory.md).
 - **Web search:** GTR decides on its own when a message needs the web
   (Settings -> Automatic web search, on by default); the **Search** (globe)
   button forces a search for every message. The route handler searches
@@ -353,8 +357,8 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   phones). **General:** theme (system / light / dark), reconnect to the model server,
   keyboard shortcuts, reset settings to their defaults. **Responses:** temperature, max reply
   length (up to 8192 tokens), system prompt. **Tools:** automatic web search, read linked
-  pages, run Python. **Memory:** on or off, and the list of remembered facts (forget one or
-  all). **Voice:** natural voice. **Your data:** **export all chats** to a JSON backup,
+  pages, run Python. **Memory:** memory and earlier-chat lookup on or off, and every memory
+  grouped by category (add, edit, pin, scope to a project, forget, search, export). **Voice:** natural voice. **Your data:** **export all chats** to a JSON backup,
   **import** a backup (only chats not already present are added), delete all chats. On/off
   settings are switches; rows put the label on the left and the control on the right.
 - **Shortcuts** (⌘/ lists them; Ctrl on Windows/Linux): ⇧⌘O new chat, ⇧⌘P private chat on or off, ⌘K search,
@@ -388,10 +392,10 @@ web/src/
     api/chat/route.ts     POST proxy to /v1/chat/completions (streaming)
     api/models/route.ts   GET proxy to /v1/models (context length, vision)
     api/title/route.ts    POST: names a chat from what it is about
-    api/memory/route.ts   POST: extracts lasting facts about the user
+    api/memory/route.ts   POST: memory operations (add / update / forget) for a message
     api/transcribe/route.ts  GET: is local Whisper up; POST: WAV -> text
   components/chat/        chat UI (chat-app, sidebar, message-list, message-bubble,
-                          markdown, composer, model-picker, settings-page,
+                          markdown, composer, model-picker, settings-page, memory-settings,
                           search-dialog, shortcuts-dialog, project-dialog,
                           preview-panel, voice-mode, visuals/ (chart, table, diagram, quiz, callout), ...)
   components/ui/          shared building blocks: icons.tsx, copy-button.tsx, modal.tsx
