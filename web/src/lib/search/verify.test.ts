@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SearchSource } from "@/types/chat";
 
-import { sourceFigures, unverifiedFigures } from "./verify";
+import { repeatedItems, sourceFigures, sourceNames, unverifiedFigures, unverifiedNames } from "./verify";
 
 const src = (n: number, text: string): SearchSource => ({ n, title: `S${n}`, url: `https://s${n}.example/`, snippet: "", figures: sourceFigures(text) });
 
@@ -50,5 +50,48 @@ describe("unverifiedFigures", () => {
   it("checks a sentence against every source it cites", () => {
     expect(unverifiedFigures("Estimates are $4.06 trillion and $3.92 trillion [3][5].", sources)).toEqual([]);
     expect(unverifiedFigures("Estimates are $4.06 trillion and $5.5 trillion [3][5].", sources)).toEqual([{ figure: "5.5", cited: [3, 5] }]);
+  });
+});
+
+const named = (n: number, text: string): SearchSource => ({ n, title: `S${n}`, url: `https://s${n}.example/`, snippet: "", names: sourceNames(text) });
+
+describe("unverifiedNames", () => {
+  const sources = [
+    named(1, "Tarn Foods is a food company based in Ostrick. It was founded in 1952 by Ela Vost."),
+    named(2, "Brisk Mole Foods is a food company based in Ostrick. It was founded in 1931 by Ada Brisk and Lev Mole."),
+  ];
+
+  it("flags a name the cited source doesn't mention", () => {
+    const reply = "1. **Tarn Foods**, founded by Ela Vost in 1952 [1]\n2. **Brisk Mole Foods**, founded by Sam Walton [2]";
+    expect(unverifiedNames(reply, sources)).toEqual([{ figure: "Sam Walton", cited: [2] }]);
+  });
+
+  it("flags a name cited to the wrong source and a bold item name no source has", () => {
+    expect(unverifiedNames("Tarn Foods was founded by Ada Brisk [1].", sources)).toEqual([{ figure: "Ada Brisk", cited: [1] }]);
+    expect(unverifiedNames("- **Kemsby Mills**, founded in 1907 [1]", sources)).toEqual([{ figure: "Kemsby Mills", cited: [1] }]);
+  });
+
+  it("leaves grammar words, sentence openers and names in the sources alone", () => {
+    const good = "According to the results, Tarn Foods was founded by Ela Vost [1]. Despite that, Brisk Mole Foods is older [2]. However, both are in Ostrick [1][2].";
+    expect(unverifiedNames(good, sources)).toEqual([]);
+    expect(unverifiedNames("Tarn Foods's founder, Ela Vost, lives in Ostrick [1].", sources)).toEqual([]);
+  });
+
+  it("skips uncited sentences and sources saved without names", () => {
+    expect(unverifiedNames("Walmart was founded by Sam Walton.", sources)).toEqual([]);
+    expect(unverifiedNames("Founded by Sam Walton [1].", sources.map((s) => ({ ...s, names: undefined })))).toEqual([]);
+  });
+});
+
+describe("repeatedItems", () => {
+  it("finds items one list names twice", () => {
+    // v6 on "single founder companies" (2026-11-24): Walmart and eBay came up twice.
+    const reply = ["Here are some:", "1. **Walmart** - Sam Walton", "2. **eBay** - Pierre Omidyar", "3. Amazon - Jeff Bezos", "4. **Walmart** - again", "5. eBay: again"].join("\n");
+    expect(repeatedItems(reply)).toEqual(["Walmart", "eBay"]);
+  });
+
+  it("allows the same name in separate lists and in sub-items", () => {
+    const reply = ["## Best overall", "- **Nobu** - sushi", "- **Zuma** - izakaya", "", "## Best views", "- **Nobu** - sea view", "", "- **Ossiano**, underwater", "  - **Ossiano**, the tasting menu"].join("\n");
+    expect(repeatedItems(reply)).toEqual([]);
   });
 });

@@ -6,7 +6,7 @@ import { htmlToText } from "@/lib/search/html";
 import { autoDecision, parsePlan, planPrompt, searchAsTyped } from "@/lib/search/decide";
 import { pageExcerpt } from "@/lib/search/links";
 import { followUpPrompt, groundedMessage, linksMessage, parseQueries, queryPrompt, researchMessage, sourceText } from "@/lib/search/prompt";
-import { sourceFigures } from "@/lib/search/verify";
+import { sourceFigures, sourceNames } from "@/lib/search/verify";
 import { freshness, freshParams, hitDate, rankHits, type Freshness, type Hit } from "@/lib/search/hits";
 import { selectExcerpts } from "@/lib/search/rank";
 import { checkUrl, isPublicIp } from "@/lib/search/url-guard";
@@ -169,9 +169,12 @@ const toSources = (hits: SearxResult[], from = 1): SearchSource[] =>
     ...(hitDate(h) ? { published: hitDate(h) } : {}),
   }));
 
-/** Records the numbers each source showed the model, so the reply's figures can be checked (lib/search/verify.ts). */
+/** Records the numbers and names each source showed the model, so the reply can be checked (lib/search/verify.ts). */
 function withFigures(sources: SearchSource[], excerpts: string[]): SearchSource[] {
-  return sources.map((s, i) => ({ ...s, figures: sourceFigures(`${s.title}\n${sourceText(s.snippet, excerpts[i])}`) }));
+  return sources.map((s, i) => {
+    const text = `${s.title}\n${sourceText(s.snippet, excerpts[i])}`;
+    return { ...s, figures: sourceFigures(text), names: sourceNames(text) };
+  });
 }
 
 /** Each source's page text (its search snippet when the page can't be read). */

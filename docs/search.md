@@ -112,9 +112,23 @@ browser ──> /api/chat {web_search: "auto" | "on"}
   and 4.05 [3]; 18th [5]" (`lib/search/verify.ts`, `FigureCheck` in `search-sources.tsx`). It
   flags mixed-up or invented figures; it can't prevent them (that's the fine-tune's job).
   Chats saved before the check have no recorded figures and aren't checked.
+- **Name check.** The same for names, the way grounding checks score each cited claim against
+  its sources: the server also records each source's capitalised words (`SearchSource.names`),
+  and a run of capitalised words in a cited sentence that no cited source mentions ("founded by
+  Sam Walton [2]" when page 2 names other founders) joins the same red note. Grammar words,
+  months and a plain word that opens a sentence ("Despite", "Several") are skipped; a bold list
+  item's name is checked. It catches made-up names and names cited to the wrong page, not an
+  item that is in its source but doesn't meet the question's condition (only training fixes
+  that: the `filtered` scenario in `grounded_hard.py`).
+- **Repeated items.** A list that names the same item twice (v6 listed Walmart and eBay twice
+  under "single founder companies") gets a quiet note: "Listed more than once: Walmart and
+  eBay" (`repeatedItems`, `RepeatCheck`). The same name in two separate lists (under different
+  headings) or in a sub-item is fine. The loop guard doesn't stop on this: one repeat is not a
+  loop.
 - The grounded instructions also say to give each figure with its own source and period (fiscal
   vs calendar year, yearly vs quarterly), never to merge figures from different sources, and to
-  cite a source only for what it says. `neuralgtr/grounded.py` keeps the same lines, and a test
+  cite a source only for what it says, and when the question sets a condition (one founder, a
+  place, a year) to list only the items the results show meet it, each once. `neuralgtr/grounded.py` keeps the same lines, and a test
   checks the two match.
 - If search fails (SearXNG down, no results), the reply says so above the
   answer and the model answers from its own knowledge.

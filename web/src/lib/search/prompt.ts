@@ -128,6 +128,7 @@ export function groundedMessage(question: string, sources: SearchSource[], excer
     "Answer the question below directly and in full, using these results where they are relevant and your own knowledge otherwise.",
     "Your own knowledge may be out of date: for recent or current facts, trust the results over memory.",
     "Give each figure with its own source and the period it covers (a fiscal year is not a calendar year; a yearly figure is not a quarterly one). Never merge figures from different sources into one, and cite a source only for what it actually says.",
+    "When the question sets a condition (one founder, a place, a year), list only the items the results show meet it, each once.",
     "Cite the sources you use inline as [1], [2] after the sentence they support. If the results disagree, say so and prefer the most recent. Do not list the sources again at the end.",
     "",
     `Question: ${question}`,

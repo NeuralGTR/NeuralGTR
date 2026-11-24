@@ -96,7 +96,7 @@ the owner can't afford many short runs, so v8 is one long run with all of it
 | Tool answers below the mark (0.67 vs 0.75, v5) | v5 | multi-step and error-handling tool rows (A5) | v8 |
 | Deep research reports and linked-page answers never trained | all versions | research and links rows (B4, B5) | v8 |
 | Long lists that loop, including near-duplicate items (one name repeated, only a number changed: Palm Jumeirah restaurants, 2026-11-24) | v6 | long, varied lists that end, with distinct item names (E1); in the app now: the loop guard catches near-duplicates and `**Name** -` labels | v8 (app: done) |
-| Lists that ignore the question's condition: "single founder companies" listed companies with several founders, made up founders and repeated Walmart and eBay (2026-11-24) | v6 | filtered-list rows: only items that meet the condition, each once, the rest under "Not included" (B8); eval: two `CITATION_HARD_CASES` lists (a name listed once more is not a loop, so the app's loop guard leaves it) | v8 |
+| Lists that ignore the question's condition: "single founder companies" listed companies with several founders, made up founders and repeated Walmart and eBay (2026-11-24) | v6 | filtered-list rows: only items that meet the condition, each once, the rest under "Not included" (B8); eval: two `CITATION_HARD_CASES` lists; in the app now: condition line in the grounded instructions, name check and repeated-item note (`lib/search/verify.ts`) | v8 (app: done) |
 | No identity answers beyond the name (purpose, abilities, limits) | v6 | identity rows (F2) | v8 |
 | "Why choose NeuralGTR?" answered without facts | v6 | factual rows with honest trade-offs (F3) | v8 |
 | Quizzes, charts, diagrams in the wrong format | v6 | `visual_examples` (`visuals.py`) (E2) | v8 |
