@@ -9,7 +9,7 @@ The accounts database is SQLite on the container's local disk. It is restored fr
 once more on shutdown. Volumes have no file locking, so SQLite never runs on the volume itself;
 max_containers=1 keeps a single writer.
 
-One-time setup (draft, not yet verified with a real deploy):
+One-time setup (docs/hosting.md has the full steps; deploy gtr_gpu.py first for its URL):
 
     uvx modal volume create neuralgtr-data
     uvx modal secret create neuralgtr-web NEURALGTR_API_URLS='https://<gpu-url>#gtr-1-9b-ft-chat' \
@@ -61,7 +61,13 @@ def committed_source() -> str:
 image = (
     modal.Image.from_registry("node:26-bookworm-slim", add_python="3.12")
     .apt_install("git", "build-essential", "libxslt1-dev", "zlib1g-dev", "libffi-dev", "libssl-dev")
-    .pip_install("granian", "git+https://github.com/searxng/searxng.git")
+    # SearXNG's documented install: its requirements first, then the package without build
+    # isolation (its setup.py imports searx, which needs them).
+    .run_commands(
+        "git clone --depth 1 https://github.com/searxng/searxng.git /opt/searxng",
+        "pip install setuptools wheel granian -r /opt/searxng/requirements.txt",
+        "pip install --no-build-isolation /opt/searxng",
+    )
 )
 if modal.is_local():
     src = committed_source()

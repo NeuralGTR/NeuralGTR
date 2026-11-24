@@ -93,8 +93,27 @@ what such a request could reach (`web` can still reach `model`, `embed` and `sea
 - **Guests in `optional` mode** have per-minute limits but no daily limit (hosting.md).
 - **`neuralgtr serve`** (the Python API) has no key of its own; it listens on 127.0.0.1 by default.
   Put it behind a proxy with a key before exposing it.
-- **Secrets** live in `deploy/oracle/.env` on the VM. A secrets manager (Oracle Vault) would be
+- **Single host on Modal:** see [Modal-only hosting](#single-host).
+- **Secrets** live in the Modal secrets `neuralgtr-web` and `neuralgtr-api-key`, or in
+  `deploy/oracle/.env` on the VM. A secrets manager (Oracle Vault) would be
   the next step if more people get access to the VM.
+
+<a id="single-host"></a>
+## Modal-only hosting: one host
+
+On Modal ([hosting.md](hosting.md#modal-only)) the product and the admin console share one host
+(`NEURALGTR_SURFACE=all`), because Modal's free plan has no custom domains and a function exposes
+one port. What still holds there:
+
+- the console needs an admin account **with two-step sign-in** (`NEURALGTR_ADMIN_MFA=required`
+  is enforced on `all` too), and console sessions end after an hour idle;
+- origin checks, rate limits, the security headers and the strict policy on `/admin` pages;
+- SearXNG listens on 127.0.0.1 inside the container and the GPU only accepts the API key.
+
+What is lost compared with the Oracle split: a separate origin (a script injected into the chat
+runs on the same origin as `/admin`), a separate process and network for the console, and the
+Caddy IP allowlist. Before the site is shared widely, move to a host with its own domains
+(the Oracle setup or a custom domain) to get the split back.
 
 ## Reporting a problem
 

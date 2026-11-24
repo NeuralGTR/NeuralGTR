@@ -41,8 +41,8 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
 - **Optional accounts** with two-step sign-in, usage limits, encrypted sync of chats,
   projects, memories and settings, and an admin console on its own host
   ([docs/accounts.md](docs/accounts.md), [docs/sync.md](docs/sync.md)).
-- **Free hosting** on an Oracle Always Free VM, with a scale-to-zero GPU on Modal
-  ([docs/hosting.md](docs/hosting.md)).
+- **Free hosting** entirely on Modal (web app, search and a scale-to-zero GPU), or on an
+  Oracle Always Free VM with the GPU on Modal ([docs/hosting.md](docs/hosting.md)).
 
 ## Principles
 
@@ -133,6 +133,7 @@ Optional services: web search needs Docker for SearXNG
 | `deploy/oracle/setup.sh [DOMAIN]` | host everything on a free Oracle VM ([docs/hosting.md](docs/hosting.md)) |
 | `deploy/oracle/monitor.sh --status`, `deploy/oracle/backup.sh` | health checks and nightly backups on the VM |
 | `uvx modal deploy deploy/modal/gtr_gpu.py` | the GPU model on Modal, scaling to zero |
+| `uvx modal deploy deploy/modal/neuralgtr_web.py` | the web app and SearXNG on Modal, built from committed code ([docs/hosting.md](docs/hosting.md#modal-only)) |
 
 ## Documentation
 

@@ -62,7 +62,7 @@ introduce anything into NeuralGTR that works against them:
   filter only drops a conversation that mentions both sexual terms and minors;
   never widen it into a general sexual-content filter. Where a store's terms limit
   explicit content (e.g. App Store), handle it for that channel only and flag it.
-  The free hosting (Modal + Oracle, docs/hosting.md) does this with the deployment setting
+  The free hosting (Modal, or Modal + Oracle, docs/hosting.md) does this with the deployment setting
   `NEURALGTR_CONTENT_POLICY=no-explicit`; keep it a per-channel setting, never a model or data change.
 - **No bias.** Do not inject political, ideological, or commercial opinions into
   data, prompts, templates, or defaults. The model should present facts and
@@ -178,7 +178,9 @@ searxng/              self-hosted SearXNG for web search (docker-compose.yml, se
 deploy/               free hosting (docs/hosting.md): oracle/ (Docker Compose for web + admin console (admin.<domain>) + CPU model + embed
                       + SearXNG + Caddy on three networks (docs/services.md, docs/security.md), setup.sh,
                       monitor.sh health checks + alerts, backup.sh nightly database backups),
-                      modal/gtr_gpu.py (llama-server on a scale-to-zero L4, 8 batched replies); web/Dockerfile builds the web image
+                      modal/gtr_gpu.py (llama-server on a scale-to-zero L4, 8 batched replies),
+                      modal/neuralgtr_web.py (Modal-only hosting: web app + SearXNG in one CPU container, SQLite copied to a volume);
+                      web/Dockerfile builds the web image
 .github/workflows/    CI: Python lint/format/tests, web lint/build
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
 scripts/kaggle/       Kaggle staging, pretrain and fine-tune notebook cells (docs/kaggle.md, docs/fine-tuning.md, run log in docs/fine-tune-log.md,
@@ -218,6 +220,7 @@ deploy/oracle/monitor.sh --status               # on the VM: health, disk, memor
 deploy/oracle/backup.sh                         # on the VM: back up the database + .env now (cron: nightly); --restore FILE
 uv run scripts/serve/loadtest.py --url http://127.0.0.1:8090 --users 1,4,8   # how many chats at once, how fast
 uvx modal deploy deploy/modal/gtr_gpu.py        # the GPU model on Modal (secret + volume first, docs/hosting.md)
+uvx modal deploy deploy/modal/neuralgtr_web.py  # web app + SearXNG on Modal, from committed code (secret neuralgtr-web, docs/hosting.md#modal-only)
 scripts/serve/gguf.sh exports/gtr-1-9b-ft-chat-gguf 8090   # serve the fine-tune GGUF (CTX=32768, SPEC=draft-mtp, MMPROJ=none for text only)
 scripts/serve/whisper.sh                        # local Whisper on :8178 for the mic button
 scripts/serve/embed.sh                          # Qwen3-Embedding-0.6B on :8091 for document search (BM25 without it)

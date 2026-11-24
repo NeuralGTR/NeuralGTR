@@ -4,18 +4,21 @@ llama.cpp's OpenAI-compatible server on an NVIDIA L4 (24 GB), with the same sett
 scripts/serve/gguf.sh. It scales to zero: the first message after a quiet spell wakes it
 (about a minute while the model loads), and it shuts down SCALEDOWN seconds after the
 last request, so only chat time uses credits. The web app reaches it with
-NEURALGTR_API_URLS and the bearer key in the Modal secret `neuralgtr-api-key`; while it is
-waking, out of credits or down, the web app falls back to the CPU copy on the Oracle VM.
+NEURALGTR_API_URLS and the bearer key in the Modal secret `neuralgtr-api-key`. With the web
+app on Modal too (deploy/modal/neuralgtr_web.py) there is no CPU fallback: replies wait while
+the GPU wakes and fail once the credits run out. With the Oracle VM, the web app falls back to
+its CPU copy instead.
 
 One-time setup, from the repository root (no Python dependency: uvx runs the Modal CLI):
 
     uvx modal setup
-    uvx modal secret create neuralgtr-api-key NEURALGTR_API_KEY=<the key in deploy/oracle/.env>
+    uvx modal secret create neuralgtr-api-key NEURALGTR_API_KEY=<a long random key>
     uvx modal volume create neuralgtr-models
-    uvx modal volume put neuralgtr-models exports/qwen3.5-9b-hauhau-gguf/<file>.gguf /
-    MODEL_ID=qwen3.5-9b-hauhau MODEL_FILE=<file>.gguf uvx modal deploy deploy/modal/gtr_gpu.py
+    uvx modal volume put neuralgtr-models exports/gtr-1-9b-ft-chat-v6-gguf/gtr-1-9b-ft-chat-Q4_K_M.gguf /
+    MODEL_ID=gtr-1-9b-ft-chat MODEL_FILE=gtr-1-9b-ft-chat-Q4_K_M.gguf uvx modal deploy deploy/modal/gtr_gpu.py
 
-MODEL_ID must be the same id the Oracle CPU server uses (MODEL_ID in deploy/oracle/.env).
+With the Oracle VM, MODEL_ID must be the same id its CPU server uses (MODEL_ID in
+deploy/oracle/.env), and the key the one in that file.
 MMPROJ_FILE=<mmproj>.gguf (also put in the volume) turns on images.
 
 Many users at once: llama-server batches every running reply into the same GPU pass

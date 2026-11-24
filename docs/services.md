@@ -27,6 +27,14 @@ admin ── https ─────> Caddy ──> admin   (admin console)  admin
 Training (`neuralgtr train`, `sft`) and the Python API server (`neuralgtr serve`) run separately
 on whatever machine trains or serves; they are not part of the hosted stack.
 
+## On Modal only
+
+Without the Oracle VM ([hosting.md](hosting.md#modal-only)) the same pieces fold into two Modal
+apps: `neuralgtr-web` (one CPU container with the web app on its public port and SearXNG on
+127.0.0.1, `NEURALGTR_SURFACE=all`) and `neuralgtr` (the GPU). There is no CPU model, no
+embeddings server and no Caddy; Modal terminates HTTPS. The product/console split below then
+rests on sign-in alone ([security.md](security.md#single-host)).
+
 ## Product and admin console are separate
 
 Large products keep their staff tools away from the customer-facing app: a different host

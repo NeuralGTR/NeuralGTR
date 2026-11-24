@@ -877,3 +877,31 @@ Not done: multi-GPU fine-tuning (one GPU caps the recipe at about 70B in 4-bit),
 measure than refusal and length gaps, and any output check for the CSAM block (owner's call;
 see [model-spec.md](model-spec.md#known-gaps)).
 
+
+## Hosting on Modal only (2026-11-24)
+
+The owner can't get an Oracle Cloud account, so the free hosting needed a way without the VM.
+Modal already ran the GPU; the web app and SearXNG now run there too
+(`deploy/modal/neuralgtr_web.py`, [hosting.md](hosting.md#modal-only)). The Oracle setup stays as
+the alternative. Modal's terms were checked for the GPU on 2026-11-10 (no obscene material), so
+the web app keeps `NEURALGTR_CONTENT_POLICY=no-explicit`; pricing and limits were checked again
+on 2026-11-24.
+
+- **One CPU container for the web app and SearXNG.** A Modal function exposes one web port, and
+  SearXNG must not be public, so it listens on 127.0.0.1 next to the web app. Modal docs don't
+  mention musl, so the image is Debian Node (`node:26-bookworm-slim`), not the Alpine one in
+  `web/Dockerfile`.
+- **Built from committed code.** The image is built from `git archive HEAD`, not the working
+  tree, so work in progress in a shared checkout never ships.
+- **SQLite on local disk, copied to a volume.** Modal volumes are last-write-wins with no file
+  locking and commit in the background, which can corrupt a live SQLite file. The container
+  works on a local copy, writes a consistent copy (SQLite backup API) to the volume every
+  minute and on shutdown, and keeps 14 daily copies. `max_containers=1` keeps one writer. At
+  most a minute of writes is lost on a crash; Postgres would remove that, at the cost of
+  another service, and isn't needed at this size.
+- **One surface.** No custom domains on the free plan, so `/admin` lives on the product host
+  (`NEURALGTR_SURFACE=all`) with two-step sign-in required. This gives up the separate origin and
+  process of the Oracle design ([security.md](security.md#single-host)); a custom domain is the
+  production step, chosen by the owner for later ("ill switch when i actually go prod").
+- **No CPU fallback and no embeddings.** Both would need an always-on CPU container that the
+  credits can't cover; replies wait for the GPU to wake, and document search uses BM25 only.
