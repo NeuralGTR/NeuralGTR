@@ -374,16 +374,20 @@ A reply that hasn't started shows three soft dots. If it takes more than 2.5 sec
 line beside them says what is going on, so a slow start reads as work in progress rather than a
 slow app (`lib/wait-status.ts`, `WaitLine` in `message-bubble.tsx`):
 
-| After | Our servers | An external provider |
-| --- | --- | --- |
-| 2.5 s | Connecting to the model… | Waiting for *provider*… |
-| 7 s | Starting the GPU… (up to a minute after a quiet spell) | |
-| 20 s | | *provider* is taking a while… |
-| 30 s | Loading the model… | |
-| 75 s | Still starting… (stop and try again) | |
+| After | Our servers, GPU may be off | Our servers, answered < 100 s ago | An external provider |
+| --- | --- | --- | --- |
+| 2.5 s | Connecting to the model… (Reading your files… with attachments) | Working on it… (Reading your files… with attachments) | Waiting for *provider*… |
+| 7 s | Starting the GPU… (up to a minute after a quiet spell) | | |
+| 20 s | | | *provider* is taking a while… |
+| 30 s | Loading the model… | | |
+| 45 s | | Taking longer than usual… | |
+| 75 s | Still starting… (stop and try again) | | |
 
 The hosted GPU scales to zero after a quiet spell ([hosting.md](hosting.md)), which is what the
-GPU lines are for. The timer starts after a web search finishes (the search shows its own
+GPU lines are for. They show only when the GPU may really be off: the browser notes when our model
+last answered (`neuralgtr.model-active`, shared by tabs), and within 100 s of that (the GPU stays on
+120 s after a request) a slow start is the model reading a long prompt, such as a zip, so the line
+says that instead. The timer starts after a web search finishes (the search shows its own
 progress). While the app itself starts, the page shows the NeuralGTR mark, fading in only if
 starting takes more than a moment. The shimmer and the breathing mark are off under reduced motion.
 
@@ -527,7 +531,9 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   `opengraph-image.png` / `twitter-image.png` (Next.js file conventions), also black and white:
   a white N on a black tile, and the white lockup on black. A new lockup file gets a new file
   name (bump the `-v4`), so cached images do not show the old one.
-- **Start screen:** a new chat shows a plain greeting by time of day ("Good
+- **Start screen:** opening the app (a new tab or a reload) starts on a blank chat, not the last
+  chat you had open; your chats are in the sidebar (`withBlankChat` in `lib/conversation-store.ts`).
+  A new chat shows a plain greeting by time of day ("Good
   morning") over a grey second line, the composer under it, and four suggestion cards (two on
   phones); once a message is sent the composer moves to the bottom.
 - **Messages:** user messages are bubbles on the right (hover for the time sent);
@@ -544,7 +550,7 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   **Pinned** group, then history grouped by Today / Yesterday / Previous 7 days /
   Previous 30 days / Older (blank chats are hidden). Each chat's ⋯ menu has Pin,
   Rename (or double-click the title), Export as Markdown, and Delete (click again
-  to confirm). It collapses on desktop and is a drawer on phones.
+  on **Delete this chat**, tinted red, to confirm). It collapses on desktop and is a drawer on phones.
 - **Header:** model picker (lists the models of every configured server, with
   each model's context length and whether it reads images), the active
   project, and the **Private chat** toggle (incognito icon, ⇧⌘P).

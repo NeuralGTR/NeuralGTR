@@ -24,6 +24,7 @@ import {
   createId,
   DEFAULT_SETTINGS,
   loadConversations,
+  withBlankChat,
   loadMemories,
   loadProjects,
   loadSettings,
@@ -58,6 +59,7 @@ import { answerKeyComment, answerKeyPrompt, unansweredQuestions } from "@/lib/qu
 import { pruneFullTexts } from "@/lib/file-store";
 import { denseScores, fitDocumentsHybrid } from "@/lib/retrieval";
 import { VISUALS_MIN_CONTEXT, VISUALS_PROMPT, visualHint, visualRequest, visualSkipsSearch } from "@/lib/visuals";
+import { markModelActive } from "@/lib/wait-status";
 import type {
   Attachment,
   Branches,
@@ -124,11 +126,10 @@ export function useChat(me: ChatIdentity | null = null) {
   // Persisted state is read from localStorage in lazy initializers. ChatApp only
   // mounts this hook on the client (see use-is-client.ts), so there is no
   // server/client hydration mismatch.
-  const [conversations, setConversations] = useState<Conversation[]>(() => {
-    const stored = loadConversations();
-    return stored.length ? stored : [newConversation()];
-  });
-  const [activeId, setActiveId] = useState<string | null>(() => conversations[0]?.id ?? null);
+  // A new page opens on a blank chat, not the last one you had open (lib/conversation-store.ts).
+  const [start] = useState(() => withBlankChat(loadConversations(), () => newConversation()));
+  const [conversations, setConversations] = useState<Conversation[]>(start.list);
+  const [activeId, setActiveId] = useState<string | null>(start.openId);
   const [settings, setSettings] = useState<ChatSettings>(loadSettings);
   const [memories, setMemories] = useState<Memory[]>(loadMemories);
   // The latest memories for async work that outlives a render (applying GTR's changes after a reply).
@@ -579,6 +580,8 @@ export function useChat(me: ChatIdentity | null = null) {
 
       let first = 0;
       let chunks = 0;
+      // Our own model (not an external provider): its answers tell the wait line the GPU is on (lib/wait-status.ts).
+      const ours = !models.find((m) => m.id === settings.model)?.provider;
       let reply = prev?.content ?? "";
       let toolCalls: ToolCall[] = [];
       const finishStats = (usage: Usage | null) => {
@@ -614,17 +617,24 @@ export function useChat(me: ChatIdentity | null = null) {
               sendSettings,
               {
                 onReasoning: (delta) => {
-                  if (!first) first = performance.now();
+                  if (!first) {
+                    first = performance.now();
+                    if (ours) markModelActive();
+                  }
                   patch((m) => ({ ...m, reasoning: (m.reasoning ?? "") + delta }));
                 },
                 onDelta: (delta) => {
-                  if (!first) first = performance.now();
+                  if (!first) {
+                    first = performance.now();
+                    if (ours) markModelActive();
+                  }
                   chunks += 1;
                   reply += delta;
                   patch((m) => ({ ...m, content: m.content + delta }));
                 },
                 onSearch: (search) => patch((m) => ({ ...m, search })),
                 onFinish: (reason, usage, calls) => {
+                  if (ours) markModelActive();
                   toolCalls = calls;
                   patch((m) => ({ ...m, finish: reason, ...(calls.length ? { toolCalls: calls } : {}) }));
                   finishStats(usage);

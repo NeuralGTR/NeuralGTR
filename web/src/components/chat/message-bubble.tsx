@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/icons";
 import { canvasTitle, openCanvas } from "@/lib/canvas";
 import { linkCitations } from "@/lib/search/citations";
-import { waitStage } from "@/lib/wait-status";
+import { modelWarm, waitStage } from "@/lib/wait-status";
 import type { ChatMessage, MemoryChange } from "@/types/chat";
 
 import { AttachmentChip } from "./attachment-chip";
@@ -42,6 +42,8 @@ interface MessageBubbleProps {
   shared?: SharedBubble;
   /** The external provider this reply comes from (the wait line names it); unset for our own servers. */
   provider?: string;
+  /** The message this reply answers has attachments (the wait line says files are being read). */
+  files?: boolean;
 }
 
 export interface SharedBubble {
@@ -289,7 +291,7 @@ function MemoryNote({ changes }: { changes: MemoryChange[] }) {
   );
 }
 
-function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, onContinue, onBranch, speech, shared, provider }: MessageBubbleProps) {
+function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, onContinue, onBranch, speech, shared, provider, files }: MessageBubbleProps) {
   const waiting = isStreaming && !message.content && !message.reasoning;
   const stats = message.stats;
   const perSecond = stats && stats.ms > 0 ? (stats.tokens / stats.ms) * 1000 : 0;
@@ -301,7 +303,7 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
       {waiting ? (
         // Three soft dots stand in for the reply until its first words arrive; a slow start says why.
         // Timed from the end of a web search, which shows its own progress above.
-        <WaitLine key={message.search?.status === "searching" || message.search?.status === "reading" ? "search" : "model"} provider={provider} quiet={message.search?.status === "searching" || message.search?.status === "reading"} />
+        <WaitLine key={message.search?.status === "searching" || message.search?.status === "reading" ? "search" : "model"} provider={provider} files={files} quiet={message.search?.status === "searching" || message.search?.status === "reading"} />
       ) : message.content ? (
         <Markdown text={linkCitations(message.content, message.search?.sources ?? [])} streaming={isStreaming} />
       ) : isStreaming || message.toolCalls?.length ? null : (
@@ -372,16 +374,18 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
   );
 }
 
-/** The dots, then (after a few seconds) what is going on: connecting, starting the GPU, ... (lib/wait-status.ts). */
-function WaitLine({ provider, quiet }: { provider?: string; quiet: boolean }) {
+/** The dots, then (after a few seconds) what is going on: reading files, starting the GPU, ... (lib/wait-status.ts). */
+function WaitLine({ provider, files, quiet }: { provider?: string; files?: boolean; quiet: boolean }) {
   const [start] = useState(() => Date.now());
+  // Whether the GPU was on when this reply was asked for (our model answered a moment ago).
+  const [warm] = useState(() => !provider && modelWarm(start));
   const [now, setNow] = useState(start);
   useEffect(() => {
     if (quiet) return;
     const t = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(t);
   }, [quiet]);
-  const stage = quiet ? null : waitStage(now - start, provider);
+  const stage = quiet ? null : waitStage(now - start, { provider, warm, files });
   return (
     <div className="flex min-h-7 items-center gap-3" role="status" aria-live="polite" aria-label={stage?.title ?? "GTR is writing"}>
       <span className="flex items-center gap-1.5" aria-hidden>

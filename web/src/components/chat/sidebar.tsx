@@ -416,10 +416,10 @@ function ChatRow(props: ChatRowProps) {
                   role="menuitem"
                   onClick={run(onDelete)}
                   autoFocus
-                  className={`${item} bg-danger font-medium text-background hover:bg-danger hover:opacity-90`}
+                  className="flex w-full items-center gap-2.5 rounded-xl bg-danger/12 px-2.5 py-2 text-left text-sm font-medium text-danger hover:bg-danger/20"
                 >
                   <TrashIcon size={15} />
-                  {chat.shared?.role === "owner" ? "Delete for everyone" : chat.shared ? "Leave and delete" : "Click to confirm"}
+                  {chat.shared?.role === "owner" ? "Delete for everyone" : chat.shared ? "Leave and delete" : "Delete this chat"}
                 </button>
               ) : (
                 <button type="button" role="menuitem" onClick={() => setConfirmDelete(true)} className={`${item} text-danger`}>

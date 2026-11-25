@@ -171,7 +171,23 @@ export async function followReply(id: string, handlers: StreamHandlers, signal: 
 
 /** Reads a reply's OpenAI-style SSE chunks (plus NeuralGTR's search events) into `handlers`. */
 async function readReply(body: ReadableStream<Uint8Array<ArrayBuffer>>, handlers: StreamHandlers): Promise<void> {
-  const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+  // Read and decode directly, not through `pipeThrough(new TextDecoderStream())`: that pipe is a
+  // promise of its own, and when the fetch is aborted (stop, or deleting the chat) some browsers
+  // report its AbortError as unhandled even though the read below catches it.
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  try {
+    await readEvents(reader, decoder, handlers);
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+async function readEvents(
+  reader: ReadableStreamDefaultReader<Uint8Array<ArrayBuffer>>,
+  decoder: TextDecoder,
+  handlers: StreamHandlers,
+): Promise<void> {
   let buffer = "";
   let finish: FinishReason = null;
   let usage: Usage | null = null;
@@ -180,7 +196,7 @@ async function readReply(body: ReadableStream<Uint8Array<ArrayBuffer>>, handlers
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
-    buffer += value;
+    buffer += decoder.decode(value, { stream: true });
     const events = buffer.split("\n\n");
     buffer = events.pop() ?? "";
     for (const event of events) {

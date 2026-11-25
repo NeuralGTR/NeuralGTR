@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_SETTINGS, loadConversations, loadSettings, moveToProject, saveConversations, savePrivate } from "./conversation-store";
+import { DEFAULT_SETTINGS, loadConversations, loadSettings, moveToProject, saveConversations, savePrivate, withBlankChat } from "./conversation-store";
 
 describe("loadConversations", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -90,5 +90,31 @@ describe("loadSettings", () => {
     expect(load(256)).toBe(DEFAULT_SETTINGS.maxTokens);
     expect(DEFAULT_SETTINGS.maxTokens).toBe(4096);
     expect(load(1000)).toBe(1000);
+  });
+});
+
+describe("withBlankChat", () => {
+  const chat = (id: string, n: number, extra: object = {}) =>
+    ({ id, title: id, createdAt: 0, updatedAt: 0, messages: Array.from({ length: n }, (_, i) => ({ id: `${id}${i}`, role: "user", content: "x" })), ...extra }) as never;
+  const blank = () => chat("new", 0);
+
+  it("opens a new blank chat, not the last one", () => {
+    const { list, openId } = withBlankChat([chat("a", 2), chat("b", 1)], blank);
+    expect(openId).toBe("new");
+    expect(list.map((c) => c.id)).toEqual(["new", "a", "b"]);
+  });
+
+  it("reuses a blank chat outside any project", () => {
+    const { list, openId } = withBlankChat([chat("a", 2), chat("e", 0)], blank);
+    expect(openId).toBe("e");
+    expect(list).toHaveLength(2);
+  });
+
+  it("does not open a blank chat that sits in a project", () => {
+    expect(withBlankChat([chat("p", 0, { projectId: "x" })], blank).openId).toBe("new");
+  });
+
+  it("starts with one blank chat when there are none", () => {
+    expect(withBlankChat([], blank).list.map((c) => c.id)).toEqual(["new"]);
   });
 });

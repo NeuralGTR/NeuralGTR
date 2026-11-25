@@ -64,6 +64,18 @@ export const loadConversations = () =>
         }
       : c,
   );
+/**
+ * The chats a new page starts with: a blank chat is open, as in other chat apps, not the last
+ * chat you had open. An existing blank chat outside any project is reused; otherwise `blank()`
+ * makes one at the top. Returns the list and the id to open.
+ */
+export function withBlankChat(list: Conversation[], blank: () => Conversation): { list: Conversation[]; openId: string } {
+  const empty = list.find((c) => c.messages.length === 0 && !c.private && !c.projectId);
+  if (empty) return { list, openId: empty.id };
+  const conv = blank();
+  return { list: [conv, ...list], openId: conv.id };
+}
+
 /** Saves the chats, leaving out private ones: they never reach storage. */
 export const saveConversations = (c: Conversation[]) => write(CONVERSATIONS_KEY, c.filter((x) => !x.private));
 export const loadSettings = (): ChatSettings => {

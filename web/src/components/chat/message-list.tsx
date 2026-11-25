@@ -84,6 +84,8 @@ export function MessageList({
   };
 
   const last = messages[messages.length - 1];
+  // The latest reply answers a message with files: its wait line says they are being read.
+  const files = !!messages.findLast((m) => m.role === "user" && !m.codeRun)?.attachments?.length;
   return (
     <div className="relative min-h-0 flex-1">
       <div ref={scrollRef} onScroll={onScroll} className="h-full overflow-y-auto">
@@ -100,6 +102,7 @@ export function MessageList({
               onEdit={(text) => onEdit(m.id, text)}
               onBranch={(to) => onBranch(m.id, to)}
               provider={provider}
+              files={files && m.id === last.id}
               shared={
                 shared && {
                   // No author yet: written here and not on the server yet, so it is yours.
