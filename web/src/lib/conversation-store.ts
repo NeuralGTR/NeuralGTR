@@ -94,3 +94,14 @@ export function titleFrom(text: string): string {
   const t = text.trim().replace(/\s+/g, " ");
   return t.length > 40 ? `${t.slice(0, 40)}…` : t || "New chat";
 }
+
+/**
+ * A private chat kept as a normal one ("Save chat"): no longer private, so it is stored and
+ * listed, titled from its first message until GTR names it.
+ */
+export function savePrivate(c: Conversation, now = Date.now()): Conversation {
+  const { private: _private, ...rest } = c;
+  void _private;
+  const first = c.messages.find((m) => m.role === "user" && !m.codeRun);
+  return { ...rest, title: first ? titleFrom(first.content || (first.attachments ?? []).map((a) => a.name).join(", ")) : "New chat", updatedAt: now };
+}

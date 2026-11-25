@@ -46,18 +46,16 @@ interface Options {
   setSettings: Dispatch<SetStateAction<ChatSettings>>;
   /** Another account signed in on this browser: start from empty local data. */
   resetLocal: () => void;
-  /** While a reply runs, changes from other devices to the chat it is written into wait. */
-  replying: boolean;
-  streamConvRef: RefObject<string | null>;
+  /** Chats with a reply running: changes from other devices to them wait until it ends. */
+  replyingRef: RefObject<ReadonlySet<string>>;
 }
 
 /**
  * Keeps this browser's chats, projects, memories and settings in step with the signed-in account
  * (docs/sync.md). The server stores them encrypted; the newest edit of each item wins.
  */
-export function useAccountSync({ meId, data, setConversations, setProjects, setMemories, setSettings, resetLocal, replying, streamConvRef }: Options): AccountSync {
+export function useAccountSync({ meId, data, setConversations, setProjects, setMemories, setSettings, resetLocal, replyingRef }: Options): AccountSync {
   const dataRef = useRef(data);
-  const replyingRef = useRef(replying);
   const stateRef = useRef<SyncState | null>(null);
   const running = useRef(false);
   const again = useRef(false);
@@ -69,14 +67,13 @@ export function useAccountSync({ meId, data, setConversations, setProjects, setM
 
   useEffect(() => {
     dataRef.current = data;
-    replyingRef.current = replying;
   });
 
   /** Applies the server's items to local state (each list through an updater, so nothing queued is lost). */
   const apply = useCallback(
     (remote: SyncItem[]) => {
-      const busy = replyingRef.current ? streamConvRef.current : null;
-      const items = busy ? remote.filter((r) => !(r.kind === "conversation" && r.id === busy)) : remote;
+      const busy = replyingRef.current;
+      const items = busy.size ? remote.filter((r) => !(r.kind === "conversation" && busy.has(r.id))) : remote;
       if (!items.length) return;
       const state = stateRef.current!;
       const merged = mergeRemote(dataRef.current, state, items);
@@ -88,7 +85,7 @@ export function useAccountSync({ meId, data, setConversations, setProjects, setM
       setMemories(withList("memories"));
       setSettings(withList("settings"));
     },
-    [setConversations, setProjects, setMemories, setSettings, streamConvRef],
+    [setConversations, setProjects, setMemories, setSettings, replyingRef],
   );
 
   // A change made while a cycle ran gets another cycle right after (through a ref: no self-reference).

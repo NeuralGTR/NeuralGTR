@@ -31,6 +31,7 @@ import {
   saveMemories,
   saveProjects,
   saveSettings,
+  savePrivate,
   titleFrom,
 } from "@/lib/conversation-store";
 import { browserLocality, fitHistory, localityBlock, summaryBlock, summaryPrompt, unsummarized } from "@/lib/context";
@@ -135,14 +136,38 @@ export function useChat(me: ChatIdentity | null = null) {
   // The server's list plus models typed by hand in the picker.
   const models = useMemo(() => withCustomModels(listed, settings.customModels), [listed, settings.customModels]);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [isStreaming, setIsStreaming] = useState(false);
-  const abortRef = useRef<AbortController | null>(null);
-  // The chat the running reply is being written into (it keeps going when you open another chat).
-  const streamConvRef = useRef<string | null>(null);
+  // Replies run per chat: one keeps going when you open another chat (or a private one), and
+  // each chat has its own stop. `streamingIds`: text (or a code run) is streaming into the chat;
+  // `replyingIds`: a whole turn is running there (reply, code runs, the replies after them).
+  const aborts = useRef(new Map<string, AbortController>());
+  const [streamingIds, setStreamingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [replyingIds, setReplyingIds] = useState<ReadonlySet<string>>(() => new Set());
+  // The same turns, for account sync (changes from other devices to these chats wait).
+  const replyingRef = useRef(new Set<string>());
+  const isStreaming = !!activeId && streamingIds.has(activeId);
+  const replying = !!activeId && replyingIds.has(activeId);
   const [queue, setQueue] = useState<QueuedMessage[]>([]);
-  // True for a whole turn (reply, code runs, the replies after them), not just while text streams.
-  const [replying, setReplying] = useState(false);
   const meName = me?.name || "Me";
+  const toggleId = (set: ReadonlySet<string>, id: string, on: boolean) => {
+    const next = new Set(set);
+    if (on) next.add(id);
+    else next.delete(id);
+    return next;
+  };
+  /** Starts streaming into `convId`: its stop button aborts the returned controller. */
+  const beginStream = useCallback((convId: string) => {
+    const controller = new AbortController();
+    aborts.current.set(convId, controller);
+    setStreamingIds((s) => toggleId(s, convId, true));
+    return controller;
+  }, []);
+  const endStream = useCallback((convId: string, controller: AbortController) => {
+    if (aborts.current.get(convId) !== controller) return;
+    aborts.current.delete(convId);
+    setStreamingIds((s) => toggleId(s, convId, false));
+  }, []);
+  const abortChat = useCallback((convId: string) => aborts.current.get(convId)?.abort(), []);
+  const abortAll = useCallback(() => aborts.current.forEach((c) => c.abort()), []);
 
   /** A shared chat this browser can't reach any more was dropped: open a blank chat if it was the open one. */
   const onGone = useCallback((convId: string) => {
@@ -162,7 +187,7 @@ export function useChat(me: ChatIdentity | null = null) {
   useEffect(() => {
     setConversations((list) => {
       if (!list.some((c) => c.private && c.id !== activeId)) return list;
-      if (list.some((c) => c.private && c.id !== activeId && c.id === streamConvRef.current)) abortRef.current?.abort();
+      for (const c of list) if (c.private && c.id !== activeId) aborts.current.get(c.id)?.abort();
       return list.filter((c) => !c.private || c.id === activeId);
     });
   }, [activeId]);
@@ -182,14 +207,14 @@ export function useChat(me: ChatIdentity | null = null) {
 
   /** Another account signed in on this browser: its data comes from sync, the last one's is dropped. */
   const resetLocal = useCallback(() => {
-    abortRef.current?.abort();
+    abortAll();
     const conv = newConversation();
     setConversations([conv]);
     setActiveId(conv.id);
     setProjects([]);
     setMemories([]);
     setSettings(DEFAULT_SETTINGS);
-  }, []);
+  }, [abortAll]);
   const accountSync = useAccountSync({
     meId: me?.id ?? null,
     data: { conversations, projects, memories, settings },
@@ -198,8 +223,7 @@ export function useChat(me: ChatIdentity | null = null) {
     setMemories,
     setSettings,
     resetLocal,
-    replying,
-    streamConvRef,
+    replyingRef,
   });
 
 
@@ -272,7 +296,7 @@ export function useChat(me: ChatIdentity | null = null) {
   /** Opens a blank chat (in `projectId`'s project, if given). */
   const newChat = useCallback(
     (projectId?: string) => {
-      abortRef.current?.abort();
+      // A reply still running in the open chat keeps going in the background.
       // Reuse an existing empty chat instead of piling up blank ones.
       const empty = conversations.find((c) => c.messages.length === 0 && !c.private);
       if (empty) {
@@ -304,6 +328,23 @@ export function useChat(me: ChatIdentity | null = null) {
     [newChat],
   );
 
+  /**
+   * Keeps the open private chat as a normal chat: it is saved and listed from now on, and GTR
+   * names it. Memory is not filled in from what was said while it was private.
+   */
+  const saveChat = useCallback(() => {
+    if (!active?.private) return;
+    const saved = savePrivate(active);
+    updateConversation(active.id, (c) => ({ ...savePrivate(c), updatedAt: saved.updatedAt }));
+    const first = active.messages.find((m) => m.role === "user" && !m.codeRun);
+    const reply = active.messages.find((m) => m.role === "assistant" && m.content.trim());
+    if (first && reply && !active.named) {
+      void fetchTitle(helper, messageText(first), reply.content).then((named) => {
+        if (named) updateConversation(active.id, (c) => (c.title === saved.title && !c.named ? { ...c, title: named, named: true } : c));
+      });
+    }
+  }, [active, helper, updateConversation]);
+
   /** Creates or updates a project. */
   const saveProject = useCallback((project: Project) => {
     setProjects((list) => (list.some((p) => p.id === project.id) ? list.map((p) => (p.id === project.id ? project : p)) : [...list, project]));
@@ -317,6 +358,7 @@ export function useChat(me: ChatIdentity | null = null) {
 
   const deleteChat = useCallback(
     (id: string) => {
+      abortChat(id);
       setConversations((list) => {
         const rest = list.filter((c) => c.id !== id);
         const next = rest.length ? rest : [newConversation()];
@@ -324,17 +366,19 @@ export function useChat(me: ChatIdentity | null = null) {
         return next;
       });
     },
-    [activeId],
+    [activeId, abortChat],
   );
 
   const clearAll = useCallback(() => {
-    abortRef.current?.abort();
+    abortAll();
     const conv = newConversation();
     setConversations([conv]);
     setActiveId(conv.id);
-  }, []);
+  }, [abortAll]);
 
-  const stop = useCallback(() => abortRef.current?.abort(), []);
+  const stop = useCallback(() => {
+    if (activeId) abortChat(activeId);
+  }, [activeId, abortChat]);
 
   /**
    * Streams a reply into conversation `convId`. `history` ends with a user message
@@ -465,10 +509,7 @@ export function useChat(me: ChatIdentity | null = null) {
         ...(opts.noSearch || (visualSkipsSearch(visual) && !settings.webSearch) ? { webSearch: false, autoSearch: false, research: false } : {}),
       };
 
-      const controller = new AbortController();
-      abortRef.current = controller;
-      streamConvRef.current = convId;
-      setIsStreaming(true);
+      const controller = beginStream(convId);
       const patch = (fn: (m: ChatMessage) => ChatMessage) =>
         updateConversation(convId, (c) => ({
           ...c,
@@ -545,14 +586,13 @@ export function useChat(me: ChatIdentity | null = null) {
           patch((m) => ({ ...m, content: m.content || `⚠️ ${message}` }));
         }
       } finally {
-        setIsStreaming(false);
-        abortRef.current = null;
+        endStream(convId, controller);
       }
       const base = prev ? history.slice(0, -1) : history;
       const final: ChatMessage = { ...target, content: reply, ...(toolCalls.length ? { toolCalls } : {}) };
       return { reply, history: [...base, final], aborted: controller.signal.aborted, toolCalls };
     },
-    [settings, memories, models, projects, conversations, updateConversation, refreshModels, meName, helper],
+    [settings, memories, models, projects, conversations, updateConversation, refreshModels, meName, helper, beginStream, endStream],
   );
 
   /**
@@ -561,11 +601,13 @@ export function useChat(me: ChatIdentity | null = null) {
    */
   const respond = useCallback(
     async (convId: string, history: ChatMessage[], opts: { title?: string; resume?: boolean; branches?: Branches } = {}) => {
-      setReplying(true);
+      replyingRef.current.add(convId);
+      setReplyingIds((s) => toggleId(s, convId, true));
       try {
         return await respondTurn(convId, history, opts);
       } finally {
-        setReplying(false);
+        replyingRef.current.delete(convId);
+        setReplyingIds((s) => toggleId(s, convId, false));
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- respondTurn is defined right below and only uses these
@@ -588,12 +630,9 @@ export function useChat(me: ChatIdentity | null = null) {
           createdAt: Date.now(),
         };
         updateConversation(convId, (c) => ({ ...c, messages: [...c.messages, run], updatedAt: Date.now() }));
-        const controller = new AbortController();
-        abortRef.current = controller;
-        setIsStreaming(true);
+        const controller = beginStream(convId);
         const out = await runPython(code, controller.signal);
-        abortRef.current = null;
-        setIsStreaming(false);
+        endStream(convId, controller);
         const done: ChatMessage = { ...run, codeRun: { ...run.codeRun!, output: out.output, ok: out.ok, running: false } };
         updateConversation(convId, (c) => ({ ...c, messages: c.messages.map((m) => (m.id === run.id ? done : m)) }));
         // Stopped, or Python is unavailable (nothing for GTR to read back).
@@ -602,7 +641,7 @@ export function useChat(me: ChatIdentity | null = null) {
       }
       return result.reply;
     },
-    [complete, settings.codeTool, updateConversation],
+    [complete, settings.codeTool, updateConversation, beginStream, endStream],
   );
 
   /** Sends a message now (the caller made sure no reply is running). */
@@ -702,14 +741,14 @@ export function useChat(me: ChatIdentity | null = null) {
       if (!item) return;
       if (isStreaming || replying) {
         setQueue((q) => [item, ...q.filter((x) => x.id !== id)]);
-        abortRef.current?.abort();
+        abortChat(item.convId);
       } else {
         // Waiting on someone else's reply in a shared chat: go ahead anyway.
         setQueue((q) => q.filter((x) => x.id !== id));
         void deliver(item.text, item.attachments);
       }
     },
-    [queue, isStreaming, replying, deliver],
+    [queue, isStreaming, replying, deliver, abortChat],
   );
   const unqueue = useCallback((id: string) => setQueue((q) => q.filter((x) => x.id !== id)), []);
 
@@ -812,9 +851,7 @@ export function useChat(me: ChatIdentity | null = null) {
       const original = canvas.content;
       const setContent = (content: string) =>
         updateConversation(convId, (c) => (c.canvas ? { ...c, canvas: { ...c.canvas, content } } : c));
-      const controller = new AbortController();
-      abortRef.current = controller;
-      setIsStreaming(true);
+      const controller = beginStream(convId);
       let out = "";
       let error: string | null = null;
       try {
@@ -845,8 +882,7 @@ export function useChat(me: ChatIdentity | null = null) {
       } catch (e) {
         if (!controller.signal.aborted) error = e instanceof Error ? e.message : String(e);
       } finally {
-        setIsStreaming(false);
-        abortRef.current = null;
+        endStream(convId, controller);
       }
       const edit = extractEdit(out);
       if (error || controller.signal.aborted || !edit.trim()) {
@@ -858,7 +894,7 @@ export function useChat(me: ChatIdentity | null = null) {
       );
       return null;
     },
-    [active, isStreaming, settings, updateConversation],
+    [active, isStreaming, settings, updateConversation, beginStream, endStream],
   );
 
   return {
@@ -869,6 +905,7 @@ export function useChat(me: ChatIdentity | null = null) {
     conversations: conversations.filter((c) => !c.private).sort((a, b) => b.updatedAt - a.updatedAt),
     isPrivate: !!active?.private,
     setPrivate,
+    saveChat,
     active,
     activeId,
     setActiveId,

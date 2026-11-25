@@ -993,3 +993,15 @@ what still needs running or labeling is in [model-versions.md](model-versions.md
   with a ChatGPT or Claude subscription. OpenAI and Anthropic allow those sign-ins only in their own
   apps, and using them elsewhere can get users' accounts banned. No "Sign in with OpenRouter" either:
   not needed. Revisit only if a provider officially opens subscription sign-in to other apps.
+
+## Replies run per chat; private chats can be saved (2026-11-25)
+
+- **Per-chat replies:** opening a private chat (or a new chat) used to stop the reply still
+  running in the chat you left, because the app had one abort controller and one "busy" flag.
+  Now each chat has its own: a reply keeps running in the background, and each chat has its own
+  stop button and queue. This works the way the main chat apps do: leaving a chat doesn't cancel
+  its answer. A private chat's own reply still stops when you leave it, because the chat is
+  thrown away.
+- **Save chat:** a private chat can be kept as a normal one. Saving only applies from then on.
+  It doesn't add memories from the private part, because the user started that part on the
+  promise of "no memory".

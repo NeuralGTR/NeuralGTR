@@ -8,6 +8,7 @@ import {
   EditIcon,
   FolderIcon,
   IncognitoIcon,
+  SaveIcon,
   ShuffleIcon,
   ShareIcon,
   SidebarIcon,
@@ -425,6 +426,17 @@ function ChatView() {
           >
             <CanvasIcon size={18} />
           </button>
+          {isPrivate && !!chat.active?.messages.length && (
+            <button
+              type="button"
+              onClick={chat.saveChat}
+              title="Keep this chat: save it to your chats like a normal one"
+              className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
+            >
+              <SaveIcon size={16} />
+              <span className="hidden sm:inline">Save chat</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={togglePrivate}

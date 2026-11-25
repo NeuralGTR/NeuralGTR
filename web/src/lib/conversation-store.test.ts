@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { loadConversations, moveToProject, saveConversations } from "./conversation-store";
+import { loadConversations, moveToProject, saveConversations, savePrivate } from "./conversation-store";
 
 describe("loadConversations", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -54,5 +54,26 @@ describe("moveToProject", () => {
     const out = moveToProject(inP1);
     expect(out).toEqual(chat);
     expect("projectId" in out).toBe(false);
+  });
+});
+
+describe("savePrivate", () => {
+  it("turns a private chat into a normal one that is stored", () => {
+    const priv = {
+      id: "p1",
+      title: "Private chat",
+      updatedAt: 1,
+      private: true,
+      messages: [
+        { id: "m1", role: "user" as const, content: "Plan a trip to Japan in April" },
+        { id: "m2", role: "assistant" as const, content: "Sure." },
+      ],
+    };
+    const saved = savePrivate(priv, 5);
+    expect(saved.private).toBeUndefined();
+    expect(saved.title).toBe("Plan a trip to Japan in April");
+    expect(saved.updatedAt).toBe(5);
+    expect(saved.messages).toHaveLength(2);
+    expect(savePrivate({ ...priv, messages: [] }).title).toBe("New chat");
   });
 });

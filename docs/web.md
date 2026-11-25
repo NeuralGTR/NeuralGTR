@@ -399,8 +399,14 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   the history (or search, or a backup export), doesn't use memory and doesn't add
   to it, and isn't named by the model (no `/api/title` call). It is dropped as soon
   as another chat opens, and a reload or closed tab ends it (a reply still
-  streaming is stopped). The start screen and the line under the composer say it
-  is private. Messages still go through our route handlers to the model server,
+  streaming into it is stopped). The start screen and the line under the composer say it
+  is private. **Save chat** (next to Private, once it has messages) keeps it as a normal
+  chat: from then on it is saved, listed and named like any other (memory is not filled in
+  from what was said while it was private).
+- **Replies keep running in the background:** a reply goes on when you open another chat,
+  a new chat or a private chat, and you can send in that other chat at the same time. Each
+  chat has its own stop button and message queue; deleting a chat stops its reply. Account
+  sync holds back other devices' changes to a chat while a reply is running in it. Messages still go through our route handlers to the model server,
   which doesn't store them. With search on, search queries go to SearXNG and on to
   the search engines it uses, the same as in a normal chat.
 - **Composer:** attach files or a folder, Search, Research and Think toggles,
