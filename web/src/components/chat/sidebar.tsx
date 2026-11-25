@@ -141,11 +141,12 @@ export function Sidebar(props: SidebarProps) {
         <button
           type="button"
           onClick={props.onNew}
-          title="New chat (⇧⌘O)"
+          title="New chat (⌘O)"
           className="mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-hover"
         >
           <PlusIcon size={17} />
           New chat
+          <kbd className="ml-auto hidden font-sans text-xs font-normal text-muted md:inline">⌘O</kbd>
         </button>
         <button type="button" onClick={props.onSearch} className={rowBtn}>
           <SearchIcon size={17} />
@@ -299,7 +300,7 @@ function ChatRow(props: ChatRowProps) {
     };
     // A fixed menu would drift away from its row, so scrolling or resizing closes it.
     const onMove = (e: Event) => {
-      if (!menuRef.current?.contains(e.target as Node)) onMenu(false);
+      if (!(e.target instanceof Node && menuRef.current?.contains(e.target))) onMenu(false);
     };
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") {

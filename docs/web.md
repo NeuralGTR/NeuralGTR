@@ -582,7 +582,7 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   grouped by category (add, edit, pin, scope to a project, forget, search, export). **Voice:** natural voice. **Your data:** **export all chats** to a JSON backup,
   **import** a backup (only chats not already present are added), delete all chats. On/off
   settings are switches; rows put the label on the left and the control on the right.
-- **Shortcuts** (⌘/ lists them; Ctrl on Windows/Linux): ⇧⌘O new chat, ⇧⌘P private chat on or off, ⌘K search,
+- **Shortcuts** (⌘/ lists them; Ctrl on Windows/Linux): ⌘O new chat (⇧⌘O also works; browsers keep ⌘N for a new window), ⇧⌘P private chat on or off, ⌘K search,
   ⌘B toggle sidebar, ⌘/ shortcuts, Enter to send, Shift+Enter for a new line,
   Esc to stop a reply or close a dialog.
 - The view follows a streaming reply unless you scroll up; a button jumps back down.

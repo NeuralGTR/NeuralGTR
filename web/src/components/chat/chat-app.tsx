@@ -228,7 +228,8 @@ function ChatView() {
       } else if (e.key === "Escape" && isStreaming && !e.defaultPrevented && !document.querySelector("dialog[open]")) {
         // Esc stops the reply, unless it is closing a dialog, menu or edit box first.
         stop();
-      } else if (mod && e.shiftKey && e.key.toLowerCase() === "o") {
+      } else if (mod && !e.altKey && e.key.toLowerCase() === "o") {
+        // ⌘O (two keys; browsers keep ⌘N for a new window). ⇧⌘O still works.
         e.preventDefault();
         startNew();
       } else if (mod && e.shiftKey && e.key.toLowerCase() === "p") {
@@ -453,7 +454,7 @@ function ChatView() {
               >
                 <SidebarIcon />
               </button>
-              <button type="button" onClick={startNew} aria-label="New chat" title="New chat" className={`${iconBtn} hidden md:flex`}>
+              <button type="button" onClick={startNew} aria-label="New chat" title="New chat (⌘O)" className={`${iconBtn} hidden md:flex`}>
                 <EditIcon size={17} />
               </button>
             </>
