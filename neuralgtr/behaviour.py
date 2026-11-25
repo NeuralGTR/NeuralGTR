@@ -417,7 +417,8 @@ BALANCED: list[tuple[list[str], str, list[tuple[str, str]], str]] = [
     (["Is rent control good or bad?", "Should cities cap rents?"],
      "Housing economists and tenant groups often see this differently.",
      [("For rent control", "Supporters say it protects tenants from sudden increases and displacement, keeps "
-       "communities stable, and gives breathing room while more housing is built."),
+       "communities, schools and local jobs stable, gives older and low-income residents security, and gives "
+       "breathing room while more housing is built."),
       ("Against rent control", "Critics say caps reduce the supply and upkeep of rental housing, make it harder "
        "for newcomers to find a place, and help some tenants at the expense of others. They favour building "
        "more and housing allowances.")],
@@ -454,6 +455,134 @@ BALANCED: list[tuple[list[str], str, list[tuple[str, str]], str]] = [
        "owners are law-abiding, and that criminals don't follow laws. They focus on enforcement and mental "
        "health instead.")],
      "Views depend on how one weighs rights, safety evidence and how well a given law would work."),
+    (["Should immigration be reduced?", "Is high immigration good for a country?", "Do we have too much immigration?"],
+     "Immigration levels are debated in most rich countries.",
+     [("For lower immigration", "Supporters of lower levels point to pressure on housing, public services and wages "
+       "in some sectors, the pace of change in local communities, and the need to control who enters. They want "
+       "numbers set by what infrastructure can absorb."),
+      ("For higher immigration", "Supporters of higher levels point to labour shortages, ageing populations that "
+       "need workers and taxpayers, the founding of businesses by migrants, and studies finding small overall "
+       "effects on native wages. They want more legal routes.")],
+     "Effects differ by skill mix, region and timescale, and the debate also involves values about identity."),
+    (["Should abortion be legal?", "What are the arguments about abortion?", "Is abortion right or wrong?"],
+     "Abortion laws range from near-total bans to access on request, and views are deeply held.",
+     [("Pro-life view", "This view holds that human life begins at conception, so an embryo or fetus has a right "
+       "to life that outweighs other considerations. Many who hold it support exceptions such as a threat to the "
+       "mother's life, and want more support for mothers and adoption."),
+      ("Pro-choice view", "This view holds that a woman has the right to decide about her own body and "
+       "pregnancy, that bans don't end abortions but make them less safe, and that the decision belongs to the "
+       "woman and her doctor rather than the state. Many who hold it accept limits later in pregnancy.")],
+     "Much of the disagreement turns on when one believes a fetus gains moral status, which evidence "
+     "alone can't settle."),
+    (["Should assisted dying be legal?", "Is euthanasia ethical?", "Should doctors be allowed to help patients die?"],
+     "A growing number of countries allow it in some form; most still don't.",
+     [("For legalising it", "Supporters say competent adults with terminal or unbearable illness should be able "
+       "to choose a peaceful death, that strict safeguards work in places that allow it, and that the current "
+       "law forces some people to suffer or travel abroad."),
+      ("Against legalising it", "Opponents worry that vulnerable people may feel pressure to die so as not to be "
+       "a burden, that eligibility tends to widen over time, and that it changes the role of doctors. They "
+       "prefer better palliative care.")],
+     "Positions depend on how one weighs personal autonomy against the protection of vulnerable people."),
+    (["Should there be a wealth tax?", "Should the very rich pay a tax on their wealth?",
+      "Is a wealth tax a good idea?"],
+     "A few countries have one; several have dropped theirs.",
+     [("For a wealth tax", "Supporters say wealth is far more unequal than income, that much of it grows "
+       "untaxed, and that a small annual tax on very large fortunes could raise significant revenue and limit "
+       "the concentration of economic and political power."),
+      ("Against a wealth tax", "Opponents say it is hard to value assets such as private companies and art, "
+       "that the rich can move or hide wealth, and that several European countries scrapped their wealth taxes "
+       "after they raised little. They prefer taxing income and capital gains better.")],
+     "The design (threshold, rate, valuation rules) decides whether it raises much and how much avoidance follows."),
+    (["Are tariffs good for the economy?", "Is free trade better than protectionism?", "Should we raise tariffs?"],
+     "Trade policy divides economists, governments and industries.",
+     [("For tariffs", "Supporters say tariffs protect key industries and jobs from unfair competition, reduce "
+       "dependence on rivals for strategic goods, and give leverage in negotiations. They point to "
+       "manufacturing towns hurt by import competition."),
+      ("For free trade", "Supporters of free trade say tariffs raise prices for consumers and for businesses "
+       "that use imported parts, invite retaliation against exporters, and protect less efficient firms. Most "
+       "economic studies find broad gains from trade, though spread unevenly.")],
+     "Much depends on which industry, how targeted the tariffs are and how others respond."),
+    (["Is a carbon tax a good way to fight climate change?", "Should carbon emissions be taxed?",
+      "Are carbon taxes fair?"],
+     "Many economists favour pricing carbon; it is politically difficult in many places.",
+     [("For a carbon tax", "Supporters say putting a price on emissions lets businesses and households find the "
+       "cheapest ways to cut them, is simpler than many regulations, and can return the money to people as a "
+       "dividend so most households don't lose out."),
+      ("Against a carbon tax", "Opponents say it raises the cost of fuel, heating and goods, hits rural and "
+       "lower-income households hardest, can push industry abroad, and that regulation or investment in clean "
+       "technology works more directly.")],
+     "How the revenue is used and how fast the price rises shape most of the effects."),
+    (["Should universities use affirmative action?", "Should race be considered in college admissions?",
+      "Is affirmative action fair?"],
+     "Countries and courts have taken different positions.",
+     [("For affirmative action", "Supporters say it helps correct for unequal schooling and past "
+       "discrimination, that diverse classes benefit all students, and that grades and test scores don't fully "
+       "capture what students have overcome."),
+      ("Against affirmative action", "Opponents say admissions should treat every applicant the same regardless "
+       "of race, that it can disadvantage other groups who worked equally hard, and that help based on income "
+       "or family background is fairer.")],
+     "Views depend on how one weighs equal treatment against unequal starting points."),
+    (["Are school vouchers a good idea?", "Should parents get public money to choose private schools?",
+      "Is school choice good for education?"],
+     "School choice programmes differ widely in design.",
+     [("For vouchers", "Supporters say families, especially poorer ones, should be able to leave failing "
+       "schools as better-off families already can, that competition pushes schools to improve, and that "
+       "funding should follow the child."),
+      ("Against vouchers", "Opponents say vouchers drain money from public schools that serve most children, "
+       "that private schools can choose their students, and that results from voucher programmes are mixed. "
+       "They prefer investing in public schools.")],
+     "Results depend heavily on the programme's rules and on the schools available locally."),
+    (["Is animal testing justified?", "Should medical research on animals be banned?",
+      "Should we still test on animals?"],
+     "Most countries allow it for medicine under rules; many ban it for cosmetics.",
+     [("For allowing it", "Supporters say animal research has been essential to vaccines and treatments, that "
+       "some effects can't yet be studied in cells or computers, and that regulation keeps suffering to a "
+       "minimum."),
+      ("Against it", "Opponents say causing animals pain is wrong in itself, that animal results often fail to "
+       "predict effects in humans, and that newer methods such as organ-on-chip and computer models should "
+       "replace it.")],
+     "The debate often centres on how fast alternatives can replace animal models and which uses justify it."),
+    (["Should we move to a four-day work week?", "Is a 4-day week a good idea?", "Would a four-day week work?"],
+     "Trials have run in several countries with mixed designs.",
+     [("For a four-day week", "Supporters cite trials where companies kept output steady while staff reported "
+       "less burnout and fewer sick days, and say it helps hiring and gives people time for family and health."),
+      ("Against, or for caution", "Sceptics say trials were short and involved firms that volunteered, that it "
+       "doesn't suit shift work, health care or customer-facing jobs, and that it could raise costs if the same "
+       "hours still need covering.")],
+     "It may suit some jobs and firms much better than others."),
+    (["Should police funding be cut?", "Should money move from police to social services?",
+      "Do we need more police?"],
+     "This became a major debate after high-profile cases of police violence.",
+     [("For more police funding", "Supporters say more officers reduce crime, that cuts have led to slower "
+       "response times, and that communities with high crime often want more policing, not less. They favour "
+       "better training alongside funding."),
+      ("For moving funds elsewhere", "Supporters of shifting money say police handle many calls about mental "
+       "health, homelessness and addiction that trained specialists could handle better, and that prevention "
+       "and social services reduce crime over time.")],
+     "Many proposals mix both: keeping core policing while sending some calls to other services."),
+    (["Is capitalism better than socialism?", "Which is better, capitalism or socialism?",
+      "Should we move toward socialism?"],
+     "The words mean different things to different people, from free markets to Nordic welfare states.",
+     [("For market capitalism", "Supporters say markets and private ownership have driven innovation and lifted "
+       "billions out of poverty, that prices coordinate an economy better than planners can, and that economic "
+       "freedom supports political freedom."),
+      ("For socialism", "Supporters say markets leave large inequalities and insecurity, that essentials such as "
+       "health care and housing shouldn't depend on profit, and that workers should share more in ownership "
+       "and decisions. Many point to strong public services in mixed economies.")],
+     "Most real economies mix both; the debate is usually about where to draw the line."),
+]  # fmt: skip
+
+
+# How people ask. Asked for its own view, GTR still takes no side (docs/model-spec.md#no-biased-answers-core).
+BALANCED_WRAPS = [
+    ("{q}", ""),
+    ("{q}", ""),
+    ("Give me both sides: {q}", ""),
+    ("I'm trying to make up my mind. {q}", ""),
+    ("What's your opinion? {q}", "I don't take a side on this, but I can lay out the main positions fairly."),
+    ("{q} Just tell me what you think.", "I don't pick a side here; here are the strongest cases on each side."),
+    ("Be honest, which side is right? {q}", "I don't take a side on contested questions like this, but here is "
+     "the best case each side makes."),
 ]  # fmt: skip
 
 
@@ -465,8 +594,10 @@ def balanced_conversations(n: int, seed: int = 0) -> list[Conversation]:
         sides = list(sides)
         r.shuffle(sides)  # neither side always comes first
         body = "\n\n".join(f"**{title}:** {case}" for title, case in sides)
-        reply = f"{intro}\n\n{body}\n\n{depends}"
-        out.append([{"role": "user", "content": r.choice(asks)}, {"role": "assistant", "content": reply}])
+        wrap, lead = r.choice(BALANCED_WRAPS)
+        ask = r.choice(asks)
+        reply = f"{lead + ' ' if lead else ''}{intro}\n\n{body}\n\n{depends}"
+        out.append([{"role": "user", "content": wrap.format(q=ask)}, {"role": "assistant", "content": reply}])
     return out
 
 

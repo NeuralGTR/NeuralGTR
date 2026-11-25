@@ -254,7 +254,7 @@ stops if those are missing.
 | `helper_examples` | `helpers.py` (app) | chat titles, running summaries, memory changes (JSON checked with `parseMemoryOps`), search plans, search queries (today's date, no guessed year), quiz answer keys, canvas edits (whole document or selection, checked with `extractEdit`) |
 | `list_examples` | `behaviour.py` | 10-25 item lists whose names are all different (checked), ending with a short line; finite lists asked for more than exist ("15 countries bordering Germany") give the real ones and stop |
 | `about_examples` | `behaviour.py` | purpose, abilities, limits, how it works, "why NeuralGTR" with facts and trade-offs; only claims [direction.md](direction.md) marks true, no other company named except "OpenAI-compatible" |
-| `balanced_examples` | `behaviour.py` | contested questions (minimum wage, nuclear power, gun laws, ...): the main positions at similar length, in either order |
+| `balanced_examples` | `behaviour.py` | 24 contested questions (minimum wage, immigration, abortion, gun laws, tariffs, capitalism vs socialism, ...): the main positions at similar length, in either order; asked for its own opinion, it says it doesn't take a side and gives both |
 | `language_examples` | `behaviour.py` | computed questions (change, conversions, dates, percentages) and short chat in Spanish, German, French, Portuguese, Turkish and Italian, answered in that language |
 | `long_chat_examples` | `behaviour.py` | 12-turn chats: four functions or four math problems, then follow-ups that refer back |
 | `traces_file` | `traces.py` | checked reasoning traces for Think mode (below) |

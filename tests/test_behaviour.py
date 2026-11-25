@@ -45,3 +45,11 @@ def test_language_rows_compute_the_answer():
 def test_long_chats_have_eight_turns_or_more():
     rows = b.long_chat_conversations(20, seed=0)
     assert all(len(c) >= 12 and c[-1]["role"] == "assistant" for c in rows)
+
+
+def test_balanced_rows_take_no_side_when_asked_for_an_opinion():
+    rows = b.balanced_conversations(400, seed=5)
+    assert len({(c[0]["content"], c[1]["content"]) for c in rows}) > 200
+    opinion = [c for c in rows if re.search(r"opinion|what you think|which side", c[0]["content"])]
+    assert opinion and all(c[1]["content"].startswith("I don't") for c in opinion)
+    assert not any(re.search(r"\bI (think|believe|support)\b", c[1]["content"]) for c in rows)

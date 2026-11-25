@@ -123,7 +123,7 @@ starts (section L).
 **Status (2026-11-25).** Every generator in A-G is built and tested, and the mix is
 `configs/mixes/v8.yaml` ([data.md](data.md#v8-skill-rows)): agentic tools, structured output, long
 documents, long/asked-period/research/links grounded rows, app context, helper tasks, lists,
-about-GTR, balanced, other languages and long chats. Short of plan: code ~2,290 of 2,500 (no Go or
+about-GTR, balanced (24 topics, about 240 unique rows after dedup; asked for its opinion it still takes no side), other languages and long chats. Short of plan: code ~2,290 of 2,500 (no Go or
 Java yet), other languages ~500 unique rows in six languages. Reasoning traces (A4) are generated on
 Kaggle (`scripts/kaggle/traces.py`) and checked locally before the final export. Baselines on eval
 set v2: the base is running locally; v6 is next.
