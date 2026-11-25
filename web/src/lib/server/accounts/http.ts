@@ -68,7 +68,7 @@ export function clientOf(request: Request): Client {
   return { ip: ip.slice(0, 64), userAgent: request.headers.get("user-agent") ?? "" };
 }
 
-export function currentUser(request: Request): { user: UserRow; sessionId: string; method: string } | null {
+export async function currentUser(request: Request): Promise<{ user: UserRow; sessionId: string; method: string } | null> {
   if (accountsMode() === "off") return null;
   return userForSession(readCookie(request, SESSION_COOKIE), clientOf(request));
 }
@@ -191,8 +191,8 @@ export function handler(fn: (ctx: Ctx) => Promise<Response> | Response) {
 
 /** A route for signed-in users (401 otherwise). */
 export function userHandler(fn: (ctx: Authed) => Promise<Response> | Response) {
-  return handler((ctx) => {
-    const s = currentUser(ctx.request);
+  return handler(async (ctx) => {
+    const s = await currentUser(ctx.request);
     if (!s) throw new AccountError("Sign in first.", 401);
     return fn({ ...ctx, ...s });
   });
@@ -253,7 +253,7 @@ const noop = () => {};
  * - Other model routes get a looser per-minute limit (MODEL_ROUTE_PER_MINUTE).
  * Admins are never limited. With accounts off, the default rate limits still apply by IP.
  */
-export function gate(request: Request, opts: { count?: boolean; daily?: boolean } = {}): Gate | Response {
+export async function gate(request: Request, opts: { count?: boolean; daily?: boolean } = {}): Promise<Gate | Response> {
   const mode = accountsMode();
   let user: UserRow | null = null;
   if (mode !== "off") {
@@ -262,14 +262,14 @@ export function gate(request: Request, opts: { count?: boolean; daily?: boolean 
     } catch (e) {
       return errorResponse(e);
     }
-    const s = currentUser(request);
+    const s = await currentUser(request);
     if (!s && mode === "required") return json({ error: "Sign in to use NeuralGTR.", signIn: true }, { status: 401 });
     user = s?.user ?? null;
   }
   if (user?.role === "admin") return { user, release: noop };
   if (user && opts.count && opts.daily !== false) {
-    const limit = limitFor(user);
-    if (limit !== null && requestsToday(user.id) >= limit) {
+    const limit = await limitFor(user);
+    if (limit !== null && (await requestsToday(user.id)) >= limit) {
       return json(
         { error: `You have used today's ${limit} requests. The limit resets at midnight UTC.`, limit: true },
         { status: 429 },
@@ -277,7 +277,7 @@ export function gate(request: Request, opts: { count?: boolean; daily?: boolean 
     }
   }
   // Accounts off: no database to read settings from, so the defaults apply.
-  const settings = mode === "off" ? DEFAULT_SETTINGS : getSettings();
+  const settings = mode === "off" ? DEFAULT_SETTINGS : await getSettings();
   const key = user ? `u:${user.id}` : `ip:${clientOf(request).ip}`;
   if (!opts.count) {
     const wait = hit(`model:${key}`, MODEL_ROUTE_PER_MINUTE, 60_000);

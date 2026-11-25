@@ -2,7 +2,7 @@ import "server-only";
 
 import { keyHint, MAX_CONNECTIONS, normalizeConnection, PROVIDERS, type AccountConnection, type ResolvedConnection } from "@/lib/providers";
 
-import { db } from "../accounts/db";
+import { all, get, run } from "../accounts/db";
 import { AccountError, audit } from "../accounts/store";
 import { decryptWith, encryptWith } from "../sharing/crypto";
 import { userKey } from "../sync/store";
@@ -40,60 +40,73 @@ const toConnection = (r: Row): AccountConnection => ({
   createdAt: r.created_at,
 });
 
-const rows = (userId: string) =>
-  db().prepare("SELECT * FROM provider_keys WHERE user_id = ? ORDER BY created_at").all(userId) as unknown as Row[];
+const rows = (userId: string) => all<Row>("SELECT * FROM provider_keys WHERE user_id = ? ORDER BY created_at", userId);
 
 /** The account's connections, without keys. */
-export function listConnections(userId: string): AccountConnection[] {
-  return rows(userId).map(toConnection);
+export async function listConnections(userId: string): Promise<AccountConnection[]> {
+  return (await rows(userId)).map(toConnection);
 }
 
 /** Adds a connection (or replaces one with the same id). */
-export function saveConnection(userId: string, input: unknown, ip = ""): AccountConnection {
+export async function saveConnection(userId: string, input: unknown, ip = ""): Promise<AccountConnection> {
   let c: ReturnType<typeof normalizeConnection>;
   try {
     c = normalizeConnection(input, { requireKey: false });
   } catch (e) {
     throw new AccountError(e instanceof Error ? e.message : String(e));
   }
-  const existing = db().prepare("SELECT key, key_hint, headers, header_names FROM provider_keys WHERE user_id = ? AND id = ?").get(userId, c.id) as
-    | { key: string; key_hint: string; headers: string; header_names: string }
-    | undefined;
-  if (!existing && rows(userId).length >= MAX_CONNECTIONS) throw new AccountError(`You can connect up to ${MAX_CONNECTIONS} providers.`);
+  const existing = await get<{ key: string; key_hint: string; headers: string; header_names: string }>(
+    "SELECT key, key_hint, headers, header_names FROM provider_keys WHERE user_id = ? AND id = ?",
+    userId,
+    c.id,
+  );
+  if (!existing && (await rows(userId)).length >= MAX_CONNECTIONS) throw new AccountError(`You can connect up to ${MAX_CONNECTIONS} providers.`);
   if (!c.key && !existing && !PROVIDERS[c.kind].keyOptional) throw new AccountError(`Paste your ${PROVIDERS[c.kind].label} API key.`);
+  const userSecret = await userKey(userId);
   // Editing a connection without retyping the key keeps the saved one.
-  const key = c.key || !existing ? encryptWith(userKey(userId), c.key, context(userId, c.id)) : existing.key;
+  const key = c.key || !existing ? encryptWith(userSecret, c.key, context(userId, c.id)) : existing.key;
   const hint = c.key || !existing ? keyHint(c.key) : existing.key_hint;
   // Header values can be secrets too: encrypted like the key. `keepHeaders` keeps the saved ones.
   const keep = existing && (input as { keepHeaders?: unknown })?.keepHeaders === true;
-  const headers = keep ? existing.headers : encryptWith(userKey(userId), JSON.stringify(c.headers), context(userId, `${c.id}:headers`));
+  const headers = keep ? existing.headers : encryptWith(userSecret, JSON.stringify(c.headers), context(userId, `${c.id}:headers`));
   const headerNames = keep ? existing.header_names : JSON.stringify(Object.keys(c.headers));
-  db()
-    .prepare(
-      `INSERT INTO provider_keys (user_id, id, kind, label, base_url, models, key, key_hint, headers, header_names, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (user_id, id) DO UPDATE SET kind = excluded.kind, label = excluded.label, base_url = excluded.base_url,
-         models = excluded.models, key = excluded.key, key_hint = excluded.key_hint, headers = excluded.headers,
-         header_names = excluded.header_names`,
-    )
-    .run(userId, c.id, c.kind, c.label, c.baseUrl, JSON.stringify(c.models), key, hint, headers, headerNames, Date.now());
+  await run(
+    `INSERT INTO provider_keys (user_id, id, kind, label, base_url, models, key, key_hint, headers, header_names, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (user_id, id) DO UPDATE SET kind = excluded.kind, label = excluded.label, base_url = excluded.base_url,
+       models = excluded.models, key = excluded.key, key_hint = excluded.key_hint, headers = excluded.headers,
+       header_names = excluded.header_names`,
+    userId,
+    c.id,
+    c.kind,
+    c.label,
+    c.baseUrl,
+    JSON.stringify(c.models),
+    key,
+    hint,
+    headers,
+    headerNames,
+    Date.now(),
+  );
   // The audit log records that a provider was connected, never the key or the address's path.
-  audit(existing ? "provider.update" : "provider.add", { actor: userId, target: userId, ip, detail: { kind: c.kind, host: new URL(c.baseUrl).host } });
-  return listConnections(userId).find((x) => x.id === c.id)!;
+  await audit(existing ? "provider.update" : "provider.add", { actor: userId, target: userId, ip, detail: { kind: c.kind, host: new URL(c.baseUrl).host } });
+  return (await listConnections(userId)).find((x) => x.id === c.id)!;
 }
 
-export function deleteConnection(userId: string, id: string, ip = ""): void {
-  const res = db().prepare("DELETE FROM provider_keys WHERE user_id = ? AND id = ?").run(userId, id);
-  if (!res.changes) throw new AccountError("No such provider.", 404);
-  audit("provider.remove", { actor: userId, target: userId, ip });
+export async function deleteConnection(userId: string, id: string, ip = ""): Promise<void> {
+  if (!(await run("DELETE FROM provider_keys WHERE user_id = ? AND id = ?", userId, id))) throw new AccountError("No such provider.", 404);
+  await audit("provider.remove", { actor: userId, target: userId, ip });
 }
 
 /** The account's connections with their keys, for one model request. */
-export function accountConnections(userId: string): ResolvedConnection[] {
-  return rows(userId).map((r) => ({
+export async function accountConnections(userId: string): Promise<ResolvedConnection[]> {
+  const list = await rows(userId);
+  if (!list.length) return [];
+  const key = await userKey(userId);
+  return list.map((r) => ({
     ...toConnection(r),
-    key: decryptWith(userKey(userId), r.key, context(userId, r.id)),
-    headers: JSON.parse(decryptWith(userKey(userId), r.headers, context(userId, `${r.id}:headers`))) as Record<string, string>,
+    key: decryptWith(key, r.key, context(userId, r.id)),
+    headers: JSON.parse(decryptWith(key, r.headers, context(userId, `${r.id}:headers`))) as Record<string, string>,
     where: "account" as const,
   }));
 }

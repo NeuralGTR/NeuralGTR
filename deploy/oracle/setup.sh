@@ -36,6 +36,9 @@ fi
 # Key for shared chats (docs/sharing.md); added to an older .env too. Never change it afterwards.
 grep -q '^NEURALGTR_DATA_KEY=' .env || echo 'NEURALGTR_DATA_KEY=' >> .env
 grep -q '^NEURALGTR_DATA_KEY=.' .env || sed -i "s|^NEURALGTR_DATA_KEY=.*|NEURALGTR_DATA_KEY=$(openssl rand -hex 32)|" .env
+# Password of the Postgres accounts database (docs/accounts.md#database); added to an older .env too.
+grep -q '^POSTGRES_PASSWORD=' .env || echo 'POSTGRES_PASSWORD=' >> .env
+grep -q '^POSTGRES_PASSWORD=.' .env || sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
 # The secrets in .env are for this user only (and root, which Docker runs as).
 chmod 600 .env
 set -a && source .env && set +a
@@ -53,6 +56,13 @@ if [[ ! -f "models/$EMBED_FILE" ]]; then
 fi
 
 sudo docker compose up -d --build
+
+# An older install kept accounts in SQLite in the web-data volume: copy them into Postgres once,
+# then set the file aside (neuralgtr.db.moved). The copy refuses if Postgres already has accounts.
+if sudo docker compose exec -T web test -f /app/.data/neuralgtr.db; then
+  sudo docker compose exec -T web node --no-warnings scripts/sqlite-to-postgres.mts /app/.data/neuralgtr.db &&
+    sudo docker compose exec -T web mv /app/.data/neuralgtr.db /app/.data/neuralgtr.db.moved
+fi
 
 # Health checks every 5 minutes and a backup every night (docs/hosting.md#monitoring).
 command -v rclone >/dev/null || [[ -z "${BACKUP_REMOTE:-}" ]] || sudo apt-get install -y rclone

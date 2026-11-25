@@ -13,7 +13,7 @@ export const POST = userHandler(async ({ request, user, client }) => {
     case "setup":
       return json(await beginTotpSetup(user.id, b.password));
     case "enable":
-      return json({ recoveryCodes: enableTotp(user.id, b.code, client) });
+      return json({ recoveryCodes: await enableTotp(user.id, b.code, client) });
     case "disable":
       await disableTotp(user.id, b.password, client);
       return json({ ok: true });

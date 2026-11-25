@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 
 import { ID_PATTERN, SYNC_KINDS, type PullResponse, type PushResponse, type SyncItem, type SyncKind } from "@/lib/sync/types";
 
-import { db, transaction } from "../accounts/db";
+import { all, count, get, run, transaction } from "../accounts/db";
 import { AccountError } from "../accounts/store";
 import { decrypt, decryptWith, encrypt, encryptWith } from "../sharing/crypto";
 
@@ -27,15 +27,16 @@ const PUSH_MAX_ITEMS = 500;
 const keys = new Map<string, Buffer>();
 
 /** The user's data key, made on first use. */
-export function userKey(userId: string): Buffer {
+export async function userKey(userId: string): Promise<Buffer> {
   const hit = keys.get(userId);
   if (hit) return hit;
   const ctx = `user-key:${userId}`;
-  let row = db().prepare("SELECT data_key FROM users WHERE id = ?").get(userId) as { data_key: string | null } | undefined;
+  let row = await get<{ data_key: string | null }>("SELECT data_key FROM users WHERE id = ?", userId);
   if (!row) throw new AccountError("No such account.", 404);
   if (!row.data_key) {
-    db().prepare("UPDATE users SET data_key = ? WHERE id = ? AND data_key IS NULL").run(encrypt(randomBytes(32).toString("base64"), ctx), userId);
-    row = db().prepare("SELECT data_key FROM users WHERE id = ?").get(userId) as { data_key: string };
+    // Only the first writer's key sticks (`data_key IS NULL`); everyone then reads that one.
+    await run("UPDATE users SET data_key = ? WHERE id = ? AND data_key IS NULL", encrypt(randomBytes(32).toString("base64"), ctx), userId);
+    row = (await get<{ data_key: string }>("SELECT data_key FROM users WHERE id = ?", userId))!;
   }
   const key = Buffer.from(decrypt(row.data_key!, ctx), "base64");
   keys.set(userId, key);
@@ -58,32 +59,43 @@ interface Row {
   data: string;
 }
 
-function toItem(userId: string, r: Row): SyncItem {
+function toItem(key: Buffer, userId: string, r: Row): SyncItem {
   if (r.deleted) return { kind: r.kind, id: r.id, stamp: r.stamp, deleted: true };
-  return { kind: r.kind, id: r.id, stamp: r.stamp, data: JSON.parse(decryptWith(userKey(userId), r.data, context(userId, r.kind, r.id))) };
+  return { kind: r.kind, id: r.id, stamp: r.stamp, data: JSON.parse(decryptWith(key, r.data, context(userId, r.kind, r.id))) };
 }
 
-const currentRev = (userId: string) => (db().prepare("SELECT sync_rev FROM users WHERE id = ?").get(userId) as { sync_rev: number }).sync_rev;
+const currentRev = async (userId: string) => (await get<{ sync_rev: number }>("SELECT sync_rev FROM users WHERE id = ?", userId))!.sync_rev;
+
+/** Rows read per query while pulling (the 8 MB cap usually ends a pull first). */
+const PULL_BATCH = 100;
 
 /** Everything written after revision `since`, oldest first, up to about 8 MB. */
-export function pull(userId: string, since: number): PullResponse {
-  const rows = db()
-    .prepare("SELECT kind, id, rev, stamp, deleted, data FROM sync_items WHERE user_id = ? AND rev > ? ORDER BY rev")
-    .iterate(userId, Math.max(0, Math.floor(since) || 0)) as Iterable<Row>;
+export async function pull(userId: string, since: number): Promise<PullResponse> {
+  const key = await userKey(userId);
   const items: SyncItem[] = [];
   let size = 0;
-  let last = since;
+  let last = Math.max(0, Math.floor(since) || 0);
   let more = false;
-  for (const r of rows) {
-    if (items.length && size + r.data.length > PULL_MAX) {
-      more = true;
-      break;
+  // Read in batches rather than all at once, so a large account doesn't load every row into memory.
+  outer: for (;;) {
+    const rows = await all<Row>(
+      "SELECT kind, id, rev, stamp, deleted, data FROM sync_items WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ?",
+      userId,
+      last,
+      PULL_BATCH,
+    );
+    for (const r of rows) {
+      if (items.length && size + r.data.length > PULL_MAX) {
+        more = true;
+        break outer;
+      }
+      items.push(toItem(key, userId, r));
+      size += r.data.length;
+      last = r.rev;
     }
-    items.push(toItem(userId, r));
-    size += r.data.length;
-    last = r.rev;
+    if (rows.length < PULL_BATCH) break;
   }
-  return { rev: more ? last : Math.max(last, currentRev(userId)), items, more };
+  return { rev: more ? last : Math.max(last, await currentRev(userId)), items, more };
 }
 
 function validate(raw: unknown): SyncItem & { json: string } {
@@ -103,55 +115,65 @@ function validate(raw: unknown): SyncItem & { json: string } {
  * Saves changes. Each is kept unless the server already has a newer stamp for that item, in which
  * case it is refused and the newer version is returned. All or nothing; over quota refuses all.
  */
-export function push(userId: string, changes: unknown): PushResponse {
+export async function push(userId: string, changes: unknown): Promise<PushResponse> {
   if (!Array.isArray(changes)) throw new AccountError("changes must be a list.", 400);
   if (changes.length > PUSH_MAX_ITEMS) throw new AccountError(`At most ${PUSH_MAX_ITEMS} changes at a time.`, 400);
   const list = changes.map(validate);
-  const key = userKey(userId);
-  return transaction(() => {
-    const get = db().prepare("SELECT kind, id, rev, stamp, deleted, data FROM sync_items WHERE user_id = ? AND kind = ? AND id = ?");
-    const put = db().prepare(
-      `INSERT INTO sync_items (user_id, kind, id, rev, stamp, deleted, data) VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (user_id, kind, id) DO UPDATE SET rev = excluded.rev, stamp = excluded.stamp, deleted = excluded.deleted, data = excluded.data`,
-    );
-    let used = (db().prepare("SELECT COALESCE(SUM(LENGTH(data)), 0) AS n FROM sync_items WHERE user_id = ?").get(userId) as { n: number }).n;
-    let rev = currentRev(userId);
+  const key = await userKey(userId);
+  return transaction(async () => {
+    // The user's row is locked first, so two devices pushing at once take turns: revisions stay in
+    // order and the quota can't be passed by both together.
+    let rev = (await get<{ sync_rev: number }>("SELECT sync_rev FROM users WHERE id = ? FOR UPDATE", userId))!.sync_rev;
+    let used = await count("SELECT COALESCE(SUM(LENGTH(data)), 0) AS n FROM sync_items WHERE user_id = ?", userId);
     const rejected: SyncItem[] = [];
     for (const c of list) {
-      const old = get.get(userId, c.kind, c.id) as Row | undefined;
+      const old = await get<Row>("SELECT kind, id, rev, stamp, deleted, data FROM sync_items WHERE user_id = ? AND kind = ? AND id = ?", userId, c.kind, c.id);
       if (old && old.stamp > c.stamp) {
-        rejected.push(toItem(userId, old));
+        rejected.push(toItem(key, userId, old));
         continue;
       }
       const data = c.deleted ? "" : encryptWith(key, c.json, context(userId, c.kind, c.id));
       used += data.length - (old?.data.length ?? 0);
       if (used > QUOTA) throw new AccountError(`Your synced data would pass ${QUOTA / MB} MB. Delete some chats or attachments.`, 413);
-      put.run(userId, c.kind, c.id, ++rev, c.stamp, c.deleted ? 1 : 0, data);
+      await run(
+        `INSERT INTO sync_items (user_id, kind, id, rev, stamp, deleted, data) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (user_id, kind, id) DO UPDATE SET rev = excluded.rev, stamp = excluded.stamp, deleted = excluded.deleted, data = excluded.data`,
+        userId,
+        c.kind,
+        c.id,
+        ++rev,
+        c.stamp,
+        c.deleted ? 1 : 0,
+        data,
+      );
     }
-    db().prepare("UPDATE users SET sync_rev = ? WHERE id = ?").run(rev, userId);
+    await run("UPDATE users SET sync_rev = ? WHERE id = ?", rev, userId);
     return { rev, rejected };
   });
 }
 
 /** How much the user has synced (bytes as stored). */
-export function syncUsage(userId: string): { items: number; bytes: number } {
-  return db()
-    .prepare("SELECT COUNT(*) AS items, COALESCE(SUM(LENGTH(data)), 0) AS bytes FROM sync_items WHERE user_id = ? AND deleted = 0")
-    .get(userId) as { items: number; bytes: number };
+export async function syncUsage(userId: string): Promise<{ items: number; bytes: number }> {
+  return (await get<{ items: number; bytes: number }>(
+    "SELECT COUNT(*) AS items, COALESCE(SUM(LENGTH(data)), 0) AS bytes FROM sync_items WHERE user_id = ? AND deleted = 0",
+    userId,
+  ))!;
 }
 
 /** All of the user's synced data, decrypted (the account export). */
-export function exportSync(userId: string): Record<SyncKind, unknown[]> {
+export async function exportSync(userId: string): Promise<Record<SyncKind, unknown[]>> {
   const out: Record<SyncKind, unknown[]> = { conversation: [], project: [], memory: [], settings: [] };
-  const rows = db().prepare("SELECT kind, id, rev, stamp, deleted, data FROM sync_items WHERE user_id = ? AND deleted = 0 ORDER BY kind, id").all(userId) as unknown as Row[];
-  for (const r of rows) out[r.kind].push(toItem(userId, r).data);
+  const rows = await all<Row>("SELECT kind, id, rev, stamp, deleted, data FROM sync_items WHERE user_id = ? AND deleted = 0 ORDER BY kind, id", userId);
+  if (!rows.length) return out;
+  const key = await userKey(userId);
+  for (const r of rows) out[r.kind].push(toItem(key, userId, r).data);
   return out;
 }
 
 /** Deletes all of the user's synced data (the account keeps working; the next sync starts over). */
-export function clearSync(userId: string): void {
-  transaction(() => {
-    db().prepare("DELETE FROM sync_items WHERE user_id = ?").run(userId);
-    db().prepare("UPDATE users SET sync_rev = sync_rev + 1 WHERE id = ?").run(userId);
+export async function clearSync(userId: string): Promise<void> {
+  await transaction(async () => {
+    await run("DELETE FROM sync_items WHERE user_id = ?", userId);
+    await run("UPDATE users SET sync_rev = sync_rev + 1 WHERE id = ?", userId);
   });
 }

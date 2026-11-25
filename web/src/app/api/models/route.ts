@@ -8,7 +8,7 @@ import { withConnections } from "@/lib/server/providers/context";
  * provider connections (docs/providers.md). 502 only when there is nothing to chat with.
  */
 export async function GET(request: Request) {
-  const who = gate(request);
+  const who = await gate(request);
   if (who instanceof Response) return who;
   const { models, down } = await withConnections(request, who.user, listModels);
   if (!models.length) {

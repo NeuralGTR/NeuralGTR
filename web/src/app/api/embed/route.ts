@@ -10,7 +10,7 @@ const MAX_CHARS = 4000;
  * `/v1/embeddings`). 503 when it is not running: the browser then ranks by keywords only.
  */
 export async function POST(request: Request) {
-  const who = gate(request);
+  const who = await gate(request);
   if (who instanceof Response) return who;
   const { input } = (await request.json()) as { input?: unknown };
   if (!Array.isArray(input) || !input.length || input.length > MAX_INPUTS || !input.every((t) => typeof t === "string")) {

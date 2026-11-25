@@ -9,7 +9,7 @@ import { withConnections } from "@/lib/server/providers/context";
  * `{ops: []}` on any error. The browser applies them with its own guards.
  */
 export async function POST(request: Request) {
-  const who = gate(request);
+  const who = await gate(request);
   if (who instanceof Response) return who;
   return withConnections(request, who.user, () => handle(request));
 }

@@ -212,8 +212,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       docs/web.md#visual-answers), voice.ts + tts.ts
                       (voice mode); lib/server/models.ts routes each model id to its servers with fallback
                       (NEURALGTR_API_URLS, rules in lib/model-servers.ts); lib/content-policy.ts (hosted-channel setting);
-                      lib/server/accounts/ (node:sqlite accounts, sessions, TOTP, passkeys.ts WebAuthn via @simplewebauthn, usage, admin; NEURALGTR_ACCOUNTS,
-                      NEURALGTR_ADMIN_EMAILS, NEURALGTR_DB), lib/accounts/ (shared types, validation), usage-meter.ts;
+                      lib/server/accounts/ (Postgres: db.ts plain SQL via pg, PGlite locally and in tests, schema.ts migrations; accounts, sessions, TOTP, passkeys.ts WebAuthn via @simplewebauthn, usage, admin; NEURALGTR_ACCOUNTS,
+                      NEURALGTR_ADMIN_EMAILS, NEURALGTR_DATABASE_URL, NEURALGTR_DB), lib/accounts/ (shared types, validation), usage-meter.ts;
                       lib/server/sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY), lib/sharing/
                       (types, client; docs/sharing.md); lib/server/sync/ + lib/sync/ + api/sync + hooks/use-account-sync.ts
                       (account sync: chats, projects, memories, settings encrypted per user; NEURALGTR_SYNC_*; docs/sync.md); context.ts (date/time/location block, history fitting, summaries;
@@ -225,14 +225,15 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       encrypted account keys, openai.ts, anthropic.ts, endpoint.ts SSRF guard + NEURALGTR_LOCAL_PROVIDERS),
                       api/providers, components/chat/models-settings.tsx
   src/types/          shared types
+  scripts/            sqlite-to-postgres.mts (one-time copy of an old SQLite accounts file into Postgres)
 evals/real-search/    queries.txt: hand-written queries for the frozen real-search set (results go to data/evals/)
 searxng/              self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
-deploy/               free hosting (docs/hosting.md): oracle/ (Docker Compose for web + admin console (admin.<domain>) + CPU model + embed
-                      + SearXNG + Caddy on three networks (docs/services.md, docs/security.md), setup.sh,
-                      monitor.sh health checks + alerts, backup.sh nightly database backups),
+deploy/               free hosting (docs/hosting.md): oracle/ (Docker Compose for web + admin console (admin.<domain>) + Postgres + CPU model + embed
+                      + SearXNG + Caddy on four networks (docs/services.md, docs/security.md), setup.sh,
+                      monitor.sh health checks + alerts, backup.sh nightly pg_dump backups),
                       modal/gtr_gpu.py (llama-server on a scale-to-zero L4, A10G fallback, 8 batched replies; APP/LABEL run a
                       second, experimental open model next to GTR, `::fetch` downloads a GGUF into the volume),
-                      modal/neuralgtr_web.py (Modal-only hosting: web app + SearXNG in one CPU container, SQLite copied to a volume);
+                      modal/neuralgtr_web.py (Modal-only hosting: web app + SearXNG in one CPU container, accounts in a hosted Postgres via NEURALGTR_DATABASE_URL);
                       web/Dockerfile builds the web image
 .github/workflows/    CI: Python lint/format/tests, web lint/build
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
@@ -287,6 +288,7 @@ scripts/serve/whisper.sh                        # local Whisper on :8178 for the
 scripts/serve/embed.sh                          # Qwen3-Embedding-0.6B on :8091 for document search (BM25 without it)
 cd web && npm install && npm run dev             # web UI on :3000 (needs `serve` running)
 cd web && npm run lint && npm test && npm run build   # must pass before committing web changes
+cd web && NEURALGTR_DATABASE_URL=postgres://... node scripts/sqlite-to-postgres.mts .data/neuralgtr.db   # once: old SQLite accounts into Postgres
 ```
 
 Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.

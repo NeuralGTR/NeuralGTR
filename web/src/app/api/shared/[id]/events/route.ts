@@ -10,9 +10,9 @@ type P = { id: string };
  * EventSource reconnects by itself and then loads the chat again for anything it missed. A
  * member who is removed (or leaves) gets `removed` and the stream closes.
  */
-export const GET = userRoute<P>(({ request, user }, { id }) => {
+export const GET = userRoute<P>(async ({ request, user }, { id }) => {
   rateLimit(`share-events:${user.id}`, 120, 60_000);
-  getShared(id, user); // 404 / 410 unless you are in the chat
+  await getShared(id, user); // 404 / 410 unless you are in the chat
   const encoder = new TextEncoder();
   let cleanup = () => {};
   const stream = new ReadableStream<Uint8Array>({
@@ -36,9 +36,17 @@ export const GET = userRoute<P>(({ request, user }, { id }) => {
           send(e);
           return close();
         }
-        if (e.type === "members" && !isMember(id, user.id)) {
-          send({ type: "removed", reason: "" });
-          return close();
+        if (e.type === "members") {
+          // Checked against the database: was this account the one removed?
+          void isMember(id, user.id).then(
+            (still) => {
+              if (still) return send(e);
+              send({ type: "removed", reason: "" });
+              close();
+            },
+            () => send(e),
+          );
+          return;
         }
         send(e);
       });

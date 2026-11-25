@@ -10,5 +10,5 @@ type P = { id: string };
 export const PUT = userRoute<P>(async ({ request, user }, { id }) => {
   rateLimit(`share-write:${user.id}`, 1200, 60_000);
   const b = await body<{ messages?: unknown }>(request);
-  return json({ messages: putMessages(id, user, b.messages) });
+  return json({ messages: await putMessages(id, user, b.messages) });
 });

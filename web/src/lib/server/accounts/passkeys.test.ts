@@ -20,8 +20,8 @@ const client = { ip: "127.0.0.1", userAgent: "vitest" };
 const PW = "correct horse battery";
 const RP: RelyingParty = { rpID: "localhost", origins: ["http://localhost:3000"] };
 
-beforeEach(() => {
-  resetDatabaseForTests();
+beforeEach(async () => {
+  await resetDatabaseForTests();
   resetRateLimitsForTests();
   delete process.env.NEURALGTR_ADMIN_EMAILS;
   delete process.env.NEURALGTR_SURFACE;
@@ -142,14 +142,14 @@ describe("passkeys", () => {
   it("adds a passkey and signs in with it as a strong session", async () => {
     const { user, key, passkey, handle } = await enroll();
     expect(passkey).toMatchObject({ name: "Test laptop", lastUsedAt: null });
-    expect(toPublic(getUser(user.id)!).passkeys).toBe(1);
+    expect(toPublic((await getUser(user.id))!).passkeys).toBe(1);
     const s = await login(key, { userHandle: handle });
-    const session = userForSession(s.token)!;
+    const session = (await userForSession(s.token))!;
     expect(session.user.id).toBe(user.id);
     expect(session.method).toBe("passkey");
     expect(strongSession(session)).toBe(true);
-    expect(listSessions(user.id)[0].method).toBe("passkey");
-    expect(listPasskeys(user.id)[0].lastUsedAt).not.toBeNull();
+    expect((await listSessions(user.id))[0].method).toBe("passkey");
+    expect((await listPasskeys(user.id))[0].lastUsedAt).not.toBeNull();
   });
 
   it("rejects a cloned key (counter not going up), a wrong site, no user verification and another account's handle", async () => {
@@ -185,14 +185,14 @@ describe("passkeys", () => {
   it("follows the account rules: suspended accounts and removed passkeys can't sign in; deleting the account deletes them", async () => {
     const admin = await createUser({ email: "admin@x.io", password: PW }, client);
     const { user, key, passkey } = await enroll("u@x.io");
-    adminUpdateUser(user.id, { status: "suspended" }, admin.id, client);
+    await adminUpdateUser(user.id, { status: "suspended" }, admin.id, client);
     await expect(login(key)).rejects.toThrow(/suspended/);
-    adminUpdateUser(user.id, { status: "active" }, admin.id, client);
-    expect(deletePasskey(user.id, passkey.id, client)).toBe(true);
+    await adminUpdateUser(user.id, { status: "active" }, admin.id, client);
+    expect(await deletePasskey(user.id, passkey.id, client)).toBe(true);
     await expect(login(key)).rejects.toThrow(/didn't work/);
     const second = await enroll("v@x.io");
-    adminDeleteUser(second.user.id, admin.id, client);
-    expect(listPasskeys(second.user.id)).toEqual([]);
+    await adminDeleteUser(second.user.id, admin.id, client);
+    expect(await listPasskeys(second.user.id)).toEqual([]);
   });
 
   it("opens the admin console with a passkey, where a password alone is refused", async () => {
@@ -201,12 +201,12 @@ describe("passkeys", () => {
     process.env.NEURALGTR_SURFACE = "admin";
     await expect(signIn("admin@x.io", PW, client)).rejects.toThrow(/with your passkey/);
     const s = await login(key);
-    expect(userForSession(s.token)?.method).toBe("passkey");
+    expect((await userForSession(s.token))?.method).toBe("passkey");
     // A password-only session (where the console allows one) is not a strong session.
     process.env.NEURALGTR_ADMIN_MFA = "optional";
     const p = await signIn("admin@x.io", PW, client);
     if (p.kind !== "session") throw new Error("expected a session");
-    expect(strongSession(userForSession(p.token)!)).toBe(false);
+    expect(strongSession((await userForSession(p.token))!)).toBe(false);
   });
 
   it("binds passkeys to the configured RP ID and origins", async () => {

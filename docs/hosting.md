@@ -46,13 +46,14 @@ data are unchanged, and the CSAM block is always on everywhere. The owner chose 
 browser ── https ──> Modal web container (neuralgtr_web.py) ──> Modal L4 GPU (gtr_gpu.py)
                      ├─ web: Next.js on :3000 (the only public port)
                      ├─ SearXNG on 127.0.0.1:8888 (web search, not reachable from outside)
-                     └─ SQLite on local disk, copied to the volume neuralgtr-data every minute
+                     └─ accounts database: a hosted Postgres (NEURALGTR_DATABASE_URL)
 ```
 
 ### What runs where
 
 - **Web container** (`neuralgtr_web.py`, app `neuralgtr-web`): 1 CPU core and 2 GB, at most
-  one container (`max_containers=1`, so there is one database writer), stopped 15 minutes after
+  one container (`max_containers=1`: rate limits and shared-chat live updates are kept in its
+  memory), stopped 15 minutes after
   the last request. Its image is built from the **committed** code (`git archive HEAD web
   searxng`) at deploy time, so uncommitted work in the checkout never ships: commit first.
 - **SearXNG** runs in the same container with `searxng/settings.yml`, installed from its git
@@ -62,20 +63,20 @@ browser ── https ──> Modal web container (neuralgtr_web.py) ──> Moda
 
 ### Database
 
-The accounts database (accounts, sessions, usage, shared chats, synced data) is SQLite. Modal
-volumes have no file locking and commit in the background, so SQLite never runs on the volume:
+The accounts database (accounts, sessions, usage, shared chats, synced data) is Postgres
+([accounts.md](accounts.md#database)). The container's disk is thrown away when it stops, so the
+database lives with a hosted Postgres provider that has a free tier, such as Neon or Supabase:
+create a database there and put its connection string (with `sslmode=require`) in the secret as
+`NEURALGTR_DATABASE_URL`. The web app creates its tables on first start. Backups are the
+provider's (most free tiers keep a short restore window); `pg_dump "$URL" -Fc > neuralgtr.dump`
+makes your own copy. Check the provider's terms first, and keep in mind that it can read the
+account rows (emails, usage); shared chats and synced data stay encrypted with
+`NEURALGTR_DATA_KEY` ([decisions.md](decisions.md#postgres-for-the-account-database-2026-11-25)).
 
-- at start the container copies `/data/neuralgtr.db` from the volume `neuralgtr-data` to its
-  own disk (`/state/neuralgtr.db`) if there is one;
-- every 60 seconds it copies the live database back with SQLite's backup API (a consistent
-  copy even while it is being written), replaces the volume file in one step and commits;
-- it keeps one copy a day in `/data/backups/` for 14 days;
-- on a normal shutdown it backs up once more.
-
-A crash can lose at most the last minute of writes. To restore a day's copy:
-`uvx modal volume get neuralgtr-data backups/neuralgtr-<date>.db .`, then put it back as
-`neuralgtr.db` with `uvx modal volume put --force` while the web app is stopped
-(`uvx modal app stop neuralgtr-web`).
+An earlier Modal deploy kept SQLite on the volume `neuralgtr-data`. To move it:
+`uvx modal volume get neuralgtr-data neuralgtr.db .`, then
+`cd web && NEURALGTR_DATABASE_URL='postgres://...' node scripts/sqlite-to-postgres.mts ../neuralgtr.db`
+before the first deploy with the new secret. The volume can be deleted afterwards.
 
 ### Setup
 
@@ -100,15 +101,15 @@ uvx modal setup
    use the URL the deploy prints.
    `uvx modal secret list` doesn't show values, so keep the key: the web app needs the same one.
 
-2. The web app's secret and volume. Use the same API key as step 1, your own email for admin, and
-   two new random keys. Losing `NEURALGTR_DATA_KEY` loses every shared chat and all synced data,
-   so keep a copy somewhere safe:
+2. The web app's secret. Use the same API key as step 1, your own email for admin, the connection
+   string of your hosted Postgres ([Database](#database)), and two new random keys. Losing
+   `NEURALGTR_DATA_KEY` loses every shared chat and all synced data, so keep a copy somewhere safe:
 
    ```bash
-   uvx modal volume create neuralgtr-data
    uvx modal secret create neuralgtr-web \
      NEURALGTR_API_URLS='https://<workspace>--neuralgtr-gpu.modal.run#gtr-1-9b-ft-chat' \
      NEURALGTR_API_KEY=<the key from step 1> \
+     NEURALGTR_DATABASE_URL='postgres://<user>:<password>@<host>/<db>?sslmode=require' \
      NEURALGTR_DATA_KEY=$(openssl rand -hex 32) \
      SEARXNG_SECRET=$(openssl rand -hex 32) \
      NEURALGTR_ADMIN_EMAILS=<your email>
@@ -339,10 +340,9 @@ service, so they can't fill the disk.
 
 ## 4. Backups
 
-`deploy/oracle/backup.sh` runs nightly at 03:30 (and by hand any time). It copies the web
-app's database (`/app/.data/neuralgtr.db` on the `web-data` volume: accounts, settings, usage)
-while the site runs. It uses SQLite's `VACUUM INTO`, which gives a consistent snapshot even
-mid-write. Together with `.env` (the keys and secrets) it goes into
+`deploy/oracle/backup.sh` runs nightly at 03:30 (and by hand any time). It dumps the accounts
+database (the `db` Postgres container: accounts, settings, usage, shared chats, synced data) with
+`pg_dump` while the site runs, which gives a consistent snapshot even mid-write. Together with `.env` (the keys and secrets) it goes into
 `deploy/oracle/backups/neuralgtr-<time>.tar.gz`, and the last `BACKUP_KEEP_DAYS` (14) are kept.
 Models and images are not backed up; `setup.sh` downloads and builds them again.
 
@@ -352,7 +352,7 @@ Models and images are not backed up; `setup.sh` downloads and builds them again.
   dies with it. Oracle Object Storage is free up to 20 GB: run `rclone config` once (S3-compatible,
   with a customer secret key from the Oracle console), then set e.g. `BACKUP_REMOTE=oos:neuralgtr-backups`.
 - Restore: `deploy/oracle/backup.sh --restore backups/neuralgtr-<time>.tar.gz[.enc]`. It stops
-  the web app, puts the database back and starts it again. The archive's `env` file is not
+  the web app, puts the database back with `pg_restore --clean` and starts it again. The archive's `env` file is not
   restored automatically; copy it to `.env` yourself if the VM is new.
 
 ## Web app settings for hosting
@@ -365,6 +365,7 @@ The same environment variables as local use (`web/.env.example`), plus:
 | `NEURALGTR_API_KEY` | bearer token sent to every model server |
 | `NEURALGTR_CONTENT_POLICY` | `no-explicit` for this channel; unset locally |
 | `NEURALGTR_ACCOUNTS` | `optional` (guests chat, accounts get usage and limits) or `required` (sign-in before chatting); [accounts.md](accounts.md) |
+| `NEURALGTR_DATABASE_URL` | the Postgres accounts database ([accounts.md](accounts.md#database)); `docker-compose.yml` points it at the `db` container, Modal takes it from the secret |
 | `NEURALGTR_DATA_KEY` | key for shared chats and synced account data on the server ([sharing.md](sharing.md), [sync.md](sync.md)); `setup.sh` writes one into `.env`. Losing it loses every shared chat and all synced data, so the `.env` backup matters |
 | `NEURALGTR_GEOCODER_URL` | city lookup for Settings → Location → Detect; OpenStreetMap's Nominatim by default (1 request a second, cached), `off` to turn it off |
 | `NEURALGTR_ADMIN_EMAILS` | your email, so you are the admin; set it before the URL is public, otherwise the first sign-up becomes admin |
@@ -378,8 +379,10 @@ once; with your own domain add a DNS record for `admin.<domain>` pointing at the
 its certificate when the name resolves). Before the first visit: sign in on the product, turn
 on two-step sign-in in Account → Security, then sign in on the console.
 
-The accounts database is `/app/.data/neuralgtr.db` on the `web-data` Docker volume;
-`backup.sh` backs it up every night ([Backups](#4-backups)).
+The accounts database is Postgres in the `db` container (data in the `pg-data` volume, password
+`POSTGRES_PASSWORD` in `.env`, generated by `setup.sh`); `backup.sh` dumps it every night
+([Backups](#4-backups)). An install from before 2026-11-25 kept SQLite in the `web-data` volume:
+`setup.sh` copies it into Postgres once and renames the file to `neuralgtr.db.moved`.
 
 ## Not done yet
 

@@ -12,11 +12,12 @@ browser ── https ──> Caddy ──> web     (product: chat, account, shar
                        │                                       ──> embed (embeddings)
 admin ── https ─────> Caddy ──> admin   (admin console)  admin network (internal)
   (admin.example.com)                │
-                                     └── web-data volume (SQLite, shared with web)
+                       web, admin ───┴── data network (internal) ──> db (Postgres, pg-data volume)
 ```
 
 | Service | What it does | Reaches |
 | --- | --- | --- |
+| `db` | Postgres: accounts, usage, shared chats, synced data ([accounts.md](accounts.md#database)) | nothing (internal `data` network) |
 | `caddy` | HTTPS for both hosts, certificates, security headers, the admin IP allowlist | `web`, `admin`, Let's Encrypt |
 | `web` | the product: chat UI, account pages, sharing, the model and search proxies | `model`, `embed`, `searxng`, the Modal GPU, web pages (SSRF-guarded) |
 | `admin` | the admin console on `admin.<domain>`: users, invites, reports, audit log, settings | the database volume only |
@@ -63,8 +64,8 @@ What the split gives:
 - **Its own front door.** Caddy can limit `admin.<domain>` to your own addresses
   (`ADMIN_ALLOW_IPS`), and refuses `/admin` paths on the product host before they reach the app.
 
-Both containers share one SQLite database on the `web-data` volume (WAL mode allows several
-processes on one machine). `web` runs the migrations; `admin` starts after it.
+Both containers use one Postgres database, the `db` service, on an internal `data` network that
+only they join. Whichever starts first runs the migrations (an advisory lock keeps it to one).
 
 ## Why not more microservices
 
@@ -87,6 +88,6 @@ When to split further:
 
 | Trigger | Next step |
 | --- | --- |
-| More than one web replica (more traffic than one VM) | move SQLite to Postgres and the in-memory rate limits to Redis; then web replicas scale freely |
+| More than one web replica (more traffic than one VM) | move the in-memory rate limits to Redis and shared-chat live updates to Redis or Postgres `LISTEN/NOTIFY` (the database is already Postgres); then web replicas scale freely |
 | Search load hurts chat latency | run the search layer (`lib/search`, page fetching) as its own service |
 | Several teams or separate release cycles | an accounts service with its own API that `web` and `admin` call |

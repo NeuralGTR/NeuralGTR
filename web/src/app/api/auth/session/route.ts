@@ -4,11 +4,11 @@ import { getSettings, toPublic } from "@/lib/server/accounts/store";
 import { adminLink, appLink, surface } from "@/lib/surface";
 
 /** Who is signed in, and how accounts work on this server. The app asks this once on load. */
-export function GET(request: Request) {
+export async function GET(request: Request) {
   const mode = accountsMode();
   if (mode === "off") return json({ mode, user: null, signup: "closed", announcement: "", signupPromptEvery: 0 } satisfies SessionInfo);
-  const s = currentUser(request);
-  const settings = getSettings();
+  const s = await currentUser(request);
+  const settings = await getSettings();
   // The admin console's sign-in page offers no sign-up; accounts are made on the product.
   const console = surface() === "admin";
   return json({

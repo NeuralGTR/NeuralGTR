@@ -10,20 +10,22 @@ import { dirname } from "node:path";
  * fails to decrypt. Stored as `v1.<base64url(iv | tag | ciphertext)>`.
  *
  * The key is `NEURALGTR_DATA_KEY` (any long random string; setup.sh writes one into .env). Without
- * it, a key file next to the database is made once (`data.key`, mode 600), which keeps local
- * development working but sits on the same disk as the data, so set the variable on a server.
+ * it, a key file next to the local database is made once (`data.key`, mode 600), which keeps local
+ * development working but sits on the same disk as the data, so set the variable on a server
+ * (with a hosted Postgres, the key file would not even be kept when the server restarts).
  */
 
 let cached: { source: string; key: Buffer } | null = null;
 
+/** Next to the local database folder (`NEURALGTR_DB`, default `web/.data/pglite`): `web/.data/data.key`. */
 function keyFile(): string {
-  const dbPath = process.env.NEURALGTR_DB || `${process.cwd()}/.data/neuralgtr.db`;
+  const dbPath = process.env.NEURALGTR_DB || `${process.cwd()}/.data/pglite`;
   return `${dirname(dbPath)}/data.key`;
 }
 
 function loadKey(): Buffer {
   const env = process.env.NEURALGTR_DATA_KEY?.trim();
-  const inMemory = process.env.NEURALGTR_DB === ":memory:" || process.env.VITEST;
+  const inMemory = process.env.NEURALGTR_DB === "memory://" || process.env.VITEST;
   const source = env ? `env:${env}` : inMemory ? "memory" : `file:${keyFile()}`;
   if (cached?.source === source) return cached.key;
   let secret: string;

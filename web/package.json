@@ -11,12 +11,14 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
+    "@electric-sql/pglite": "^0.6.0",
     "@simplewebauthn/browser": "^14.0.0",
     "@simplewebauthn/server": "^14.1.0",
     "fflate": "^0.8.3",
     "katex": "^0.19.1",
     "next": "^16.4.6",
     "pdfjs-dist": "^6.5.438",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
@@ -29,6 +31,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^26.6.7",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.1",
     "@types/react-dom": "^19",
     "eslint": "^10.15.0",

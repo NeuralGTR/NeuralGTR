@@ -506,8 +506,8 @@ answers). Labs mix identity data in at a small share for the same reason.
   an audit log, never conversations, so admins can't read anyone's chats. Sync across
   devices would need end-to-end-encrypted storage and is a separate decision.
 - **`node:sqlite`, no new dependencies:** Node 26 ships SQLite. It is enough for one web
-  process on the free VM and needs no database server. Several replicas would need Postgres and
-  a shared rate-limit store.
+  process on the free VM and needs no database server. (Replaced by Postgres on 2026-11-25, see
+  [Postgres for the account database](#postgres-for-the-account-database-2026-11-25).)
 - **Standard choices, written by hand on Node's `crypto`:** scrypt password hashes, opaque
   session tokens stored as SHA-256, TOTP (RFC 6238) with recovery codes, NIST 800-63B password
   rules, Origin checks on writes, rate limits. No auth library, so there is nothing extra to
@@ -543,7 +543,7 @@ answers). Labs mix identity data in at a small share for the same reason.
   containers and sends alerts to `ALERT_URL` only when the state changes. An external dead
   man's switch (`HEARTBEAT_URL`) is the only thing that notices the VM itself is down.
   llama-server `--metrics` is on, for a dashboard later.
-- **Backups: SQLite `VACUUM INTO`, optional encryption and an off-VM copy.** A consistent
+- **Backups: a consistent snapshot (now `pg_dump`, before 2026-11-25 SQLite `VACUUM INTO`), optional encryption and an off-VM copy.** A consistent
   snapshot without stopping the site. Models are not backed up because they can be downloaded
   again. Off-VM storage (rclone, e.g. Oracle Object Storage free tier) is the owner's choice
   and account.
@@ -570,7 +570,7 @@ answers). Labs mix identity data in at a small share for the same reason.
 
 - **Why:** the owner asked for real-time chats with other people and GTR, stored on the server
   (owner's choice over browser-to-browser sync).
-- **Stored encrypted (AES-256-GCM) in the accounts SQLite database.** A copied database file or
+- **Stored encrypted (AES-256-GCM) in the accounts database** (SQLite then, Postgres since 2026-11-25). A copied database file or
   backup is unreadable without `NEURALGTR_DATA_KEY`. It is not end-to-end: the server has to read
   messages to send them to the model and to members, the way hosted chat products work.
 - **Each sender's browser writes its own reply,** so the reply counts against the sender's limits
@@ -902,12 +902,10 @@ on 2026-11-24.
   `web/Dockerfile`.
 - **Built from committed code.** The image is built from `git archive HEAD`, not the working
   tree, so work in progress in a shared checkout never ships.
-- **SQLite on local disk, copied to a volume.** Modal volumes are last-write-wins with no file
-  locking and commit in the background, which can corrupt a live SQLite file. The container
-  works on a local copy, writes a consistent copy (SQLite backup API) to the volume every
-  minute and on shutdown, and keeps 14 daily copies. `max_containers=1` keeps one writer. At
-  most a minute of writes is lost on a crash; Postgres would remove that, at the cost of
-  another service, and isn't needed at this size.
+- **SQLite on local disk, copied to a volume** (until 2026-11-25; now a hosted Postgres, see
+  [Postgres for the account database](#postgres-for-the-account-database-2026-11-25)). Modal
+  volumes are last-write-wins with no file locking, so the container worked on a local copy and
+  saved it to the volume every minute; a crash could lose that minute.
 - **One surface.** No custom domains on the free plan, so `/admin` lives on the product host
   (`NEURALGTR_SURFACE=all`) with two-step sign-in required. This gives up the separate origin and
   process of the Oracle design ([security.md](security.md#single-host)); a custom domain is the
@@ -1146,3 +1144,41 @@ kept only its first 100K characters (1.6% of that file).
   the device, like the chats themselves, and is pruned once no saved chat has the file.
 - **Embeddings cover at most 1,500 passages per question** (the best keyword matches) so a huge
   file doesn't send ~12K passages to the CPU embedding server on every message.
+
+## Postgres for the account database (2026-11-25)
+
+- **Why:** the owner asked to move the web app's database to "SQL with Postgres", what most
+  production apps use. SQLite tied the app to one disk: free hosts with an ephemeral disk (Modal's
+  web container, and most free app hosts) could only keep it by copying the file around, and the
+  Oracle setup shared one file between two containers.
+- **Plain SQL with the `pg` driver, no ORM (Prisma, Drizzle).** The queries were already
+  hand-written SQL; an ORM would add a generated client, its own migration tool and a build step
+  for no gain at this size. Large products mostly run SQL against Postgres or MySQL, with or
+  without an ORM; Postgres is the common default for new ones.
+- **PGlite for local development and tests.** The same Postgres engine as WebAssembly, in the
+  process: `npm run dev` and `npm test` need no database server, and CI stays offline. It is one
+  connection, so `db.ts` queues queries while a transaction runs. Servers use a real Postgres.
+- **One consolidated migration** recreates the last SQLite schema (migrations 1-7) in Postgres
+  types: `BIGINT` for millisecond times and counters (read back as JS numbers; every value is far
+  below 2^53), an identity column for the audit log, flags kept as 0/1 integers so the stores'
+  code didn't change meaning. Migrations run in a transaction under `pg_advisory_xact_lock`.
+- **Concurrency is now real**, since the pool runs requests in parallel where SQLite ran them one
+  at a time: sign-up locks the users table (first account becomes admin once), and invites, the
+  last-admin checks, shared chats, sync revisions, TOTP steps, recovery codes, reset links and
+  passkey challenges are claimed with row locks or conditional writes.
+- **Hosting:** the Oracle setup runs `postgres:19-alpine` on an internal `data` network that only
+  `web` and `admin` join, backed up nightly with `pg_dump`. Modal-only hosting takes
+  `NEURALGTR_DATABASE_URL` from its secret: a hosted Postgres with a free tier (e.g. Neon or
+  Supabase). **TODO (owner):** pick the provider, and read its terms of service and acceptable-use
+  policy before putting user data there (AGENTS.md, "Platform terms"); they have not been checked yet.
+- **Privacy:** on a third-party Postgres host the provider holds the account rows: emails, names,
+  password hashes, session hashes, usage counts and the audit log, readable to that provider.
+  Shared chats, synced data and provider keys stay encrypted with `NEURALGTR_DATA_KEY`, which the
+  database never sees. This keeps every promise in docs/direction.md (synced data encrypted per
+  user), but the provider is one more party with access to account metadata; the Oracle setup
+  avoids that by running Postgres on the VM.
+- **Still one web process:** rate limits and shared-chat live updates stay in memory, so Modal
+  keeps `max_containers=1` and Oracle one `web` container. Redis or `LISTEN/NOTIFY` is the step
+  when more replicas are needed.
+- **Moving data:** `web/scripts/sqlite-to-postgres.mts` copies an old SQLite file once (all or
+  nothing, refuses a non-empty target); the Oracle `setup.sh` runs it for an older install.

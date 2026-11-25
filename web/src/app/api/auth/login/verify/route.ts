@@ -7,7 +7,7 @@ export const POST = handler(async ({ request, client }) => {
   const challenge = readCookie(request, MFA_COOKIE);
   if (!challenge) throw new AccountError("That sign-in expired. Start again.", 401);
   const { code } = await body<{ code?: unknown }>(request);
-  const { token, user } = completeMfa(challenge, code, client);
+  const { token, user } = await completeMfa(challenge, code, client);
   const headers = new Headers();
   headers.append("Set-Cookie", sessionCookie(request, token));
   headers.append("Set-Cookie", clearCookie(request, MFA_COOKIE));

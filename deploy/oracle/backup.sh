@@ -5,9 +5,8 @@
 #   deploy/oracle/backup.sh                 # back up now
 #   deploy/oracle/backup.sh --restore FILE  # put a backup back (stops the web app meanwhile)
 #
-# What: the web app's database (accounts, settings, usage, shared chats), copied while the app
-# runs with SQLite's VACUUM INTO, which gives a consistent snapshot, and .env (the keys and
-# secrets). Not the models or images: setup.sh downloads and builds those again.
+# What: the accounts database (accounts, settings, usage, shared chats, synced data), dumped while
+# the app runs with pg_dump, which gives a consistent snapshot, and .env (the keys and secrets). Not the models or images: setup.sh downloads and builds those again.
 # Where: backups/neuralgtr-<time>.tar.gz here, the last BACKUP_KEEP_DAYS days (default 14).
 # BACKUP_PASSPHRASE encrypts each file (AES-256, openssl); BACKUP_REMOTE copies it off the VM
 # with rclone (e.g. Oracle Object Storage, free up to 20 GB: `rclone config` once, then
@@ -26,8 +25,8 @@ if [[ "${1:-}" == --restore ]]; then
   trap 'rm -rf "$work"' EXIT
   decrypt "$file" | tar -xz -C "$work"
   sudo docker compose stop web admin
-  sudo docker compose run --rm --no-deps -v "$work:/restore:ro" --entrypoint sh web \
-    -c 'cp /restore/neuralgtr.db "$NEURALGTR_DB" && rm -f "$NEURALGTR_DB-wal" "$NEURALGTR_DB-shm"'
+  sudo docker compose exec -T db pg_restore -U neuralgtr -d neuralgtr --clean --if-exists --no-owner \
+    <"$work/neuralgtr.dump"
   sudo docker compose up -d web admin
   echo "restored the database from $file; the .env from it is in the archive if you need it (not overwritten)"
   exit 0
@@ -37,19 +36,8 @@ stamp=$(date -u +%Y%m%d-%H%M%S)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# A consistent copy of the live database, made inside the web container (Node's built-in SQLite).
-sudo docker compose exec -T web node -e '
-  const { DatabaseSync } = require("node:sqlite");
-  const { existsSync, rmSync } = require("node:fs");
-  const src = process.env.NEURALGTR_DB, out = "/app/.data/backup.db";
-  if (!existsSync(src)) { console.error("no database yet at " + src); process.exit(0); }
-  rmSync(out, { force: true });
-  new DatabaseSync(src).exec(`VACUUM INTO '"'"'${out}'"'"'`);
-'
-if sudo docker compose exec -T web test -f /app/.data/backup.db; then
-  sudo docker compose cp web:/app/.data/backup.db "$work/neuralgtr.db"
-  sudo docker compose exec -T web rm -f /app/.data/backup.db
-fi
+# A consistent dump of the live database (custom format, for pg_restore).
+sudo docker compose exec -T db pg_dump -U neuralgtr -d neuralgtr -Fc >"$work/neuralgtr.dump"
 cp .env "$work/env"
 out="backups/neuralgtr-$stamp.tar.gz"
 tar -czf "$out" -C "$work" .

@@ -4,7 +4,7 @@ import { finishRegistration, listPasskeys, registrationOptions, relyingParty } f
 import { AccountError, requirePassword } from "@/lib/server/accounts/store";
 
 /** The account's passkeys (names and dates only). */
-export const GET = userHandler(({ user }) => json({ passkeys: listPasskeys(user.id) }));
+export const GET = userHandler(async ({ user }) => json({ passkeys: await listPasskeys(user.id) }));
 
 /**
  * Adds a passkey: `{action: "options", password}` (the password, so a borrowed session can't add its

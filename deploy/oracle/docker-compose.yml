@@ -6,13 +6,14 @@
 #
 # Services (docs/services.md): caddy (HTTPS, the only thing reachable from outside, 80/443),
 # web (the product), admin (the admin console on admin.<domain>, the same image with
-# NEURALGTR_SURFACE=admin), model and embed (llama-server), searxng (web search). Three networks
-# keep each service to what it needs (docs/security.md#network):
+# NEURALGTR_SURFACE=admin), db (Postgres, the accounts database), model and embed (llama-server),
+# searxng (web search). Four networks keep each service to what it needs (docs/security.md#network):
 #   edge    caddy, web, searxng   may reach the internet (certificates, web pages, the Modal GPU)
-#   admin   caddy, admin          internal: the console reaches nothing but its database volume
+#   admin   caddy, admin          internal: the console reaches nothing but the database
+#   data    web, admin, db        internal: only the two web containers reach Postgres
 #   models  web, model, embed     internal: the model servers can't reach the internet at all
 # monitor.sh (cron, every 5 min) restarts a service whose healthcheck fails; backup.sh (nightly)
-# copies the web app's database out of the web-data volume (docs/hosting.md#monitoring).
+# dumps the database with pg_dump (docs/hosting.md#monitoring).
 
 # Docker keeps container logs forever by default, which fills the disk: cap them at 3 x 10 MB.
 x-logging: &logging
@@ -28,8 +29,8 @@ x-hardened: &hardened
 x-accounts: &accounts
   NEURALGTR_ACCOUNTS: ${NEURALGTR_ACCOUNTS:-optional}
   NEURALGTR_ADMIN_EMAILS: ${NEURALGTR_ADMIN_EMAILS:-}
-  # The SQLite file lives on a volume so it survives rebuilds; both containers open it (WAL).
-  NEURALGTR_DB: /app/.data/neuralgtr.db
+  # Postgres in the db service (docs/accounts.md#database); setup.sh generates the password.
+  NEURALGTR_DATABASE_URL: postgres://neuralgtr:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/neuralgtr
   # Encrypts shared chats at rest (docs/sharing.md); setup.sh generates it.
   NEURALGTR_DATA_KEY: ${NEURALGTR_DATA_KEY:-}
   # Passkeys are bound to the main domain, so one made on the product also opens admin.<domain>.
@@ -69,9 +70,13 @@ services:
       NEURALGTR_SEARXNG_URL: http://searxng:8080
       NEURALGTR_EMBED_URL: http://embed:8080
       # No Whisper on the VM: the mic button falls back to the browser's own speech recognition.
-    volumes: ["web-data:/app/.data"]  # backup.sh copies the database out of it nightly
-    depends_on: [model, embed, searxng]
-    networks: [edge, models]
+    volumes: ["web-data:/app/.data"]  # an old SQLite file, if any, until setup.sh moves it to Postgres
+    depends_on:
+      db: { condition: service_healthy }
+      model: { condition: service_started }
+      embed: { condition: service_started }
+      searxng: { condition: service_started }
+    networks: [edge, models, data]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 60s
@@ -92,15 +97,36 @@ services:
       NEURALGTR_SURFACE: admin
       NEURALGTR_APP_URL: https://${DOMAIN}
       NEURALGTR_ADMIN_MFA: ${NEURALGTR_ADMIN_MFA:-required}
-    volumes: ["web-data:/app/.data"]
-    depends_on: [web]  # web runs the database migrations first
-    networks: [admin]
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [admin, data]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 60s
       timeout: 10s
       retries: 3
       start_period: 60s
+    logging: *logging
+
+  # The accounts database. Reachable only on the internal data network; the data stays in pg-data.
+  db:
+    image: docker.io/library/postgres:19-alpine
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]  # the entrypoint hands the data folder to postgres
+    environment:
+      POSTGRES_USER: neuralgtr
+      POSTGRES_DB: neuralgtr
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: ["pg-data:/var/lib/postgresql"]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "neuralgtr", "-d", "neuralgtr"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     logging: *logging
 
   model:
@@ -157,9 +183,12 @@ networks:
   edge:
   admin:
     internal: true
+  data:
+    internal: true
   models:
     internal: true
 
 volumes:
+  pg-data:
   web-data:
   caddy-data:

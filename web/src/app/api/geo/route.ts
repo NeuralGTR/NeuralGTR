@@ -12,7 +12,7 @@ const cache = new Map<string, string>();
 let nextSlot = 0;
 
 export async function GET(request: Request) {
-  const who = gate(request);
+  const who = await gate(request);
   if (who instanceof Response) return who;
   if (GEOCODER_URL === "off") return Response.json({ error: "Location detection is turned off on this server." }, { status: 404 });
   const url = new URL(request.url);

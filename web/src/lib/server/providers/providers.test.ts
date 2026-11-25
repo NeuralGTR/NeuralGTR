@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { encodeDeviceConnections, normalizeConnection, PROVIDERS_HEADER } from "@/lib/providers";
 
-import { db, resetDatabaseForTests } from "../accounts/db";
+import { all, resetDatabaseForTests } from "../accounts/db";
 import { resetRateLimitsForTests } from "../accounts/http";
 import { createUser, type UserRow } from "../accounts/store";
 import { resetKeyForTests } from "../sharing/crypto";
@@ -26,7 +26,7 @@ describe("OpenAI-compatible payloads", () => {
     chat_template_kwargs: { enable_thinking: true },
     provider_options: { service_tier: "flex", temperature: null },
   };
-  it("sends OpenAI only standard fields, with its token field name and the user's raw options", () => {
+  it("sends OpenAI only standard fields, with its token field name and the user's raw options", async () => {
     expect(openaiPayload({ kind: "openai" }, "gpt-x", body)).toEqual({
       messages: body.messages,
       stream: false,
@@ -35,7 +35,7 @@ describe("OpenAI-compatible payloads", () => {
       service_tier: "flex",
     });
   });
-  it("turns reasoning on for OpenRouter and passes everything to custom servers", () => {
+  it("turns reasoning on for OpenRouter and passes everything to custom servers", async () => {
     const or = openaiPayload({ kind: "openrouter" }, "x/y", { ...body, provider_options: undefined });
     expect(or).toMatchObject({ top_k: 40, reasoning: { enabled: true }, max_tokens: 100 });
     expect(openaiPayload({ kind: "openrouter" }, "x/y", { ...body, reasoning_effort: "low" }).reasoning).toEqual({ effort: "low" });
@@ -43,7 +43,7 @@ describe("OpenAI-compatible payloads", () => {
     expect(custom).toMatchObject({ top_k: 40, chat_template_kwargs: { enable_thinking: true } });
     expect(custom).not.toHaveProperty("provider_options");
   });
-  it("sends the stricter APIs only the fields their docs list", () => {
+  it("sends the stricter APIs only the fields their docs list", async () => {
     const extra = { ...body, seed: 7, parallel_tool_calls: true, frequency_penalty: 0.2, reasoning_effort: "low", provider_options: undefined };
     const ds = openaiPayload({ kind: "deepseek" }, "deepseek-chat", extra);
     expect(ds).toMatchObject({ max_tokens: 100, frequency_penalty: 0.2 });
@@ -53,7 +53,7 @@ describe("OpenAI-compatible payloads", () => {
     expect(openaiPayload({ kind: "gemini" }, "gemini-2.5-flash", extra)).toMatchObject({ reasoning_effort: "low", seed: 7 });
     expect(openaiPayload({ kind: "xai" }, "grok-4", extra)).not.toHaveProperty("reasoning_effort");
   });
-  it("keeps Gemini's chat models only", () => {
+  it("keeps Gemini's chat models only", async () => {
     expect(isGeminiChatModel("models/gemini-2.5-flash")).toBe(true);
     expect(isGeminiChatModel("models/gemini-embedding-001")).toBe(false);
     expect(isGeminiChatModel("models/imagen-4.0-generate-001")).toBe(false);
@@ -64,7 +64,7 @@ describe("OpenAI-compatible payloads", () => {
     expect(text).toContain('"reasoning_content":"hm"');
     expect(text).not.toContain('"reasoning":');
   });
-  it("never lets raw options replace the conversation", () => {
+  it("never lets raw options replace the conversation", async () => {
     expect(mergeOptions({ model: "a", messages: [1] }, { model: "b", messages: [], seed: 1 })).toEqual({ model: "a", messages: [1], seed: 1 });
   });
 });
@@ -78,7 +78,7 @@ describe("Anthropic translation", () => {
     { role: "tool", tool_call_id: "t1", content: "2" },
     { role: "tool", tool_call_id: "t2", content: "" },
   ];
-  it("moves system text out, maps images and tools, and starts with the user", () => {
+  it("moves system text out, maps images and tools, and starts with the user", async () => {
     const { system, messages: out } = toAnthropicMessages(messages);
     expect(system).toBe("Be brief.");
     expect(out[0].role).toBe("user");
@@ -94,7 +94,7 @@ describe("Anthropic translation", () => {
       { type: "tool_result", tool_use_id: "t2", content: "(no output)" },
     ]);
   });
-  it("sends no sampling fields, floors max_tokens and asks for thinking only with Think on", () => {
+  it("sends no sampling fields, floors max_tokens and asks for thinking only with Think on", async () => {
     const base = { messages: [{ role: "user", content: "hi" }], temperature: 0.7, top_p: 0.9, max_tokens: 24 };
     const off = anthropicParams("claude-x", base) as unknown as Record<string, unknown>;
     expect(off).not.toHaveProperty("temperature");
@@ -137,7 +137,7 @@ describe("Anthropic translation", () => {
     expect(deltas.at(-1)?.finish_reason).toBe("tool_calls");
     expect(chunks.at(-1)?.usage).toEqual({ prompt_tokens: 10, completion_tokens: 7, total_tokens: 17 });
   });
-  it("notes a refusal in a whole reply", () => {
+  it("notes a refusal in a whole reply", async () => {
     const out = toChatCompletion({
       id: "m1",
       model: "claude-x",
@@ -174,43 +174,43 @@ describe("account connections", () => {
   const client = { ip: "127.0.0.1", userAgent: "vitest" };
   let ana: UserRow;
   beforeEach(async () => {
-    resetDatabaseForTests();
+    await resetDatabaseForTests();
     resetRateLimitsForTests();
     resetKeyForTests();
     resetSyncKeysForTests();
     ana = await createUser({ email: "ana@x.io", name: "Ana", password: "correct horse battery" }, client);
   });
-  it("stores keys and header values encrypted and never lists them", () => {
-    const saved = saveConnection(ana.id, { kind: "openai", label: "Work", key: "sk-supersecret-9876", headers: "OpenAI-Organization: org-secret" });
+  it("stores keys and header values encrypted and never lists them", async () => {
+    const saved = await saveConnection(ana.id, { kind: "openai", label: "Work", key: "sk-supersecret-9876", headers: "OpenAI-Organization: org-secret" });
     expect(saved).toMatchObject({ label: "Work", keyHint: "9876", headerNames: ["OpenAI-Organization"] });
-    expect(JSON.stringify(listConnections(ana.id))).not.toContain("supersecret");
-    const raw = JSON.stringify(db().prepare("SELECT * FROM provider_keys").all());
+    expect(JSON.stringify((await listConnections(ana.id)))).not.toContain("supersecret");
+    const raw = JSON.stringify(await all("SELECT * FROM provider_keys"));
     expect(raw).not.toContain("supersecret");
     expect(raw).not.toContain("org-secret");
-    expect(accountConnections(ana.id)[0]).toMatchObject({ key: "sk-supersecret-9876", headers: { "OpenAI-Organization": "org-secret" }, where: "account" });
+    expect((await accountConnections(ana.id))[0]).toMatchObject({ key: "sk-supersecret-9876", headers: { "OpenAI-Organization": "org-secret" }, where: "account" });
   });
-  it("saves the newer presets to the account", () => {
-    for (const kind of ["deepseek", "gemini", "xai"] as const) saveConnection(ana.id, { kind, key: `sk-${kind}-0123456789` });
-    expect(listConnections(ana.id).map((c) => c.kind).sort()).toEqual(["deepseek", "gemini", "xai"]);
+  it("saves the newer presets to the account", async () => {
+    for (const kind of ["deepseek", "gemini", "xai"] as const) (await saveConnection(ana.id, { kind, key: `sk-${kind}-0123456789` }));
+    expect((await listConnections(ana.id)).map((c) => c.kind).sort()).toEqual(["deepseek", "gemini", "xai"]);
   });
-  it("keeps the key and headers on an edit that leaves them out, and deletes", () => {
-    const saved = saveConnection(ana.id, { kind: "openai", key: "sk-supersecret-9876", headers: "X-A: 1" });
-    saveConnection(ana.id, { id: saved.id, kind: "openai", label: "Renamed", key: "", keepHeaders: true });
-    expect(accountConnections(ana.id)[0]).toMatchObject({ label: "Renamed", key: "sk-supersecret-9876", headers: { "X-A": "1" } });
-    expect(() => saveConnection(ana.id, { kind: "openai" })).toThrow(/API key/);
-    deleteConnection(ana.id, saved.id);
-    expect(listConnections(ana.id)).toEqual([]);
+  it("keeps the key and headers on an edit that leaves them out, and deletes", async () => {
+    const saved = await saveConnection(ana.id, { kind: "openai", key: "sk-supersecret-9876", headers: "X-A: 1" });
+    await saveConnection(ana.id, { id: saved.id, kind: "openai", label: "Renamed", key: "", keepHeaders: true });
+    expect((await accountConnections(ana.id))[0]).toMatchObject({ label: "Renamed", key: "sk-supersecret-9876", headers: { "X-A": "1" } });
+    await expect(saveConnection(ana.id, { kind: "openai" })).rejects.toThrow(/API key/);
+    await deleteConnection(ana.id, saved.id);
+    expect(await listConnections(ana.id)).toEqual([]);
   });
-  it("puts the account's connections first and adds this device's", () => {
-    const saved = saveConnection(ana.id, { kind: "anthropic", key: "sk-ant-0123456789" });
+  it("puts the account's connections first and adds this device's", async () => {
+    const saved = await saveConnection(ana.id, { kind: "anthropic", key: "sk-ant-0123456789" });
     const dev = normalizeConnection({ kind: "custom", baseUrl: "https://my.example/v1" });
     const clash = { ...normalizeConnection({ kind: "custom", baseUrl: "https://other.example/v1" }), id: saved.id };
     const request = new Request("http://x/api/chat", { headers: { [PROVIDERS_HEADER]: encodeDeviceConnections([dev, clash]) } });
-    const conns = requestConnections(request, ana);
+    const conns = await requestConnections(request, ana);
     expect(conns.map((c) => [c.id, c.where])).toEqual([
       [saved.id, "account"],
       [dev.id, "device"],
     ]);
-    expect(requestConnections(request, null).map((c) => c.where)).toEqual(["device", "device"]);
+    expect((await requestConnections(request, null)).map((c) => c.where)).toEqual(["device", "device"]);
   });
 });

@@ -5,7 +5,7 @@ import { AccountError, requirePassword } from "@/lib/server/accounts/store";
 /** Renames a passkey (`{name}`). */
 export const PATCH = userRoute<{ id: string }>(async ({ request, user }, { id }) => {
   const b = await body<{ name?: unknown }>(request);
-  return json({ passkey: renamePasskey(user.id, id, b.name) });
+  return json({ passkey: await renamePasskey(user.id, id, b.name) });
 });
 
 /** Removes a passkey (password required). Remove it from the device or password manager too. */
@@ -13,6 +13,6 @@ export const DELETE = userRoute<{ id: string }>(async ({ request, user, client }
   rateLimit(`reauth:${user.id}`, 20, 15 * 60_000);
   const { password } = await body<{ password?: unknown }>(request);
   await requirePassword(user, password);
-  if (!deletePasskey(user.id, id, client)) throw new AccountError("That passkey is already removed.", 404);
+  if (!(await deletePasskey(user.id, id, client))) throw new AccountError("That passkey is already removed.", 404);
   return json({ ok: true });
 });

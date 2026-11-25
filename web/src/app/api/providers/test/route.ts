@@ -9,7 +9,7 @@ import { providerModels } from "@/lib/server/providers";
  * Works for guests too. The address goes through the SSRF guard like every provider request.
  */
 export async function POST(request: Request) {
-  const who = gate(request);
+  const who = await gate(request);
   if (who instanceof Response) return who;
   const b = await body<{ connection?: unknown; id?: unknown }>(request);
   return withConnections(request, who.user, async () => {

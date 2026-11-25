@@ -19,7 +19,9 @@ redirects to `/login`), and `web/src/lib/surface.ts` (product vs admin console, 
 | --- | --- | --- |
 | `NEURALGTR_ACCOUNTS` | `optional` | `off`: no accounts, and every account route answers 404. `optional`: guests chat freely and are invited now and then to sign up. `required`: chatting and the model routes need a signed-in account. |
 | `NEURALGTR_ADMIN_EMAILS` | unset | Comma-separated emails that are always admins (they become admin when they sign up). When unset, **the first account created becomes the admin**. |
-| `NEURALGTR_DB` | `web/.data/neuralgtr.db` | The SQLite file (`.data/` sits next to the app's working directory and is gitignored). |
+| `NEURALGTR_DATABASE_URL` | unset | A Postgres server, e.g. `postgres://user:pass@host/db?sslmode=require` ([Database](#database)). `DATABASE_URL` works too. |
+| `NEURALGTR_DB` | `web/.data/pglite` | Without a URL: the folder of the built-in Postgres (PGlite). `.data/` sits next to the app's working directory and is gitignored. |
+| `NEURALGTR_DATABASE_POOL` | `5` | Connections the web process keeps open to the Postgres server. |
 | `NEURALGTR_SURFACE` | `all` | `all`: product and admin console on one host (local). `app`: the product only. `admin`: the admin console only ([Admin console](#admin-console)). |
 | `NEURALGTR_ADMIN_URL` | unset | With `app`: where the "Admin panel" links go (e.g. `https://admin.example.com`). Unset: no link. |
 | `NEURALGTR_APP_URL` | unset | With `admin`: the product's address, for links back to it and for reset and invite links. |
@@ -27,8 +29,31 @@ redirects to `/login`), and `web/src/lib/surface.ts` (product vs admin console, 
 | `NEURALGTR_PASSKEY_RP_ID` | the request's host | The domain passkeys are bound to ([Passkeys](#passkeys)). Set it to the main domain (e.g. `example.com`) when the admin console runs on `admin.example.com`, so a passkey works on both. |
 | `NEURALGTR_PASSKEY_ORIGINS` | the request's own origin | Comma-separated page origins allowed to use passkeys (e.g. `https://example.com,https://admin.example.com`). Rarely needed: each host's own origin is used by default. |
 
-The database uses Node's built-in `node:sqlite` (WAL mode, foreign keys). Migrations run at
-startup and are tracked with `PRAGMA user_version`. Back up the file to keep the accounts.
+## Database
+
+Accounts, sessions, invites, usage, settings, the audit log, shared chats, synced data, provider
+keys and passkeys are kept in **Postgres**, with plain SQL (no ORM) through
+`web/src/lib/server/accounts/db.ts`:
+
+- **Servers** set `NEURALGTR_DATABASE_URL`: a hosted Postgres (Modal-only hosting), or the `db`
+  container of the Oracle setup ([hosting.md](hosting.md)). The `pg` driver keeps a small pool.
+- **Local development and tests** need nothing installed: without a URL the app runs
+  [PGlite](https://pglite.dev), the same Postgres compiled to WebAssembly, inside the process.
+  Its data is in `web/.data/pglite`; tests use `memory://`. PGlite serves one process only.
+
+The schema is in `schema.ts`: numbered migrations, run at startup inside a transaction under an
+advisory lock (so two processes starting together migrate once), tracked in `schema_version`.
+Add a migration at the end; never edit one that has run. Queries use `?` placeholders, numbered
+for Postgres by `toPositional`. `transaction(fn)` runs `fn` on one connection, and every query
+inside it, however deep, joins it. Rows that a check-then-write depends on are locked
+(`SELECT ... FOR UPDATE`, conditional `UPDATE`s, `DELETE ... RETURNING` for one-time challenges),
+so two requests at once can't both use a reset link, a recovery code or the last admin.
+
+**Moving from the SQLite file** used before 2026-11-25: `cd web && node scripts/sqlite-to-postgres.mts
+.data/neuralgtr.db` copies every table into the database `NEURALGTR_DATABASE_URL` names (or into the
+local PGlite folder without it; stop the dev server first). It refuses if the target already has
+accounts and copies all or nothing. Keep the same `NEURALGTR_DATA_KEY`, since encrypted columns
+are copied as they are. The Oracle `setup.sh` does this by itself for an older install.
 
 ## Guests and the sign-up prompt
 
@@ -257,8 +282,9 @@ gate first: 401 `{"signIn": true}` in `required` mode without a session, and 429
 
 ## Limits of this version
 
-- One web process: the rate limits are in memory, and SQLite is a local file. Running several
-  replicas would need a shared store (Redis, Postgres).
+- One web process: the rate limits and the live updates of shared chats are in memory. The
+  database is already Postgres, so several replicas would need only a shared store for those
+  (Redis, or Postgres `LISTEN/NOTIFY` for the updates).
 - No email: there is no verification email and no self-service "forgot password". Admins make
   reset links.
 - Sync is last-edit-wins per item, so editing the same chat on two devices at once keeps the

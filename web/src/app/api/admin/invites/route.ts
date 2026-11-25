@@ -1,10 +1,10 @@
 import { adminHandler, body, json } from "@/lib/server/accounts/http";
 import { createInvite, listInvites } from "@/lib/server/accounts/store";
 
-export const GET = adminHandler(() => json({ items: listInvites() }));
+export const GET = adminHandler(async () => json({ items: await listInvites() }));
 
 /** A new invite code: `{note, maxUses, days}` (days empty = never expires). */
 export const POST = adminHandler(async ({ request, user, client }) => {
   const b = await body<{ note?: unknown; maxUses?: unknown; days?: unknown }>(request);
-  return json(createInvite(user.id, b, client), { status: 201 });
+  return json(await createInvite(user.id, b, client), { status: 201 });
 });

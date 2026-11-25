@@ -42,10 +42,12 @@ and caps request bodies (100 MB on the product, 1 MB on the console). Next's `X-
 
 ## Network
 
-The hosted stack ([hosting.md](hosting.md)) has three Docker networks:
+The hosted stack ([hosting.md](hosting.md)) has four Docker networks:
 
 - `edge` (caddy, web, searxng): internet access, for certificates, search, page fetching and the GPU.
-- `admin` (caddy, admin), internal: the console can answer Caddy and read its database, nothing else.
+- `admin` (caddy, admin), internal: the console can answer Caddy and, through `data`, reach its database; nothing else.
+- `data` (web, admin, db), internal: only the two web containers reach Postgres, which has no
+  published port and a generated password (`POSTGRES_PASSWORD`).
 - `models` (web, model, embed), internal: the CPU model servers can't reach the internet, and
   nothing but `web` can reach them.
 

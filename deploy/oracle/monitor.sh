@@ -24,7 +24,7 @@ problems=()
 compose() { sudo docker compose "$@"; }
 
 # Containers: running, and healthy where a healthcheck is defined.
-for svc in caddy web admin model embed searxng; do
+for svc in caddy web admin db model embed searxng; do
   id=$(compose ps -q "$svc" 2>/dev/null)
   if [[ -z "$id" ]]; then
     problems+=("$svc: not running")

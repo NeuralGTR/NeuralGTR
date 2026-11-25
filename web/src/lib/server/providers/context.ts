@@ -16,8 +16,8 @@ import { accountConnections } from "./store";
 const store = new AsyncLocalStorage<ResolvedConnection[]>();
 
 /** This request's connections: the account's (when signed in), then this device's. */
-export function requestConnections(request: Request, user: Pick<UserRow, "id"> | null): ResolvedConnection[] {
-  const account = user ? safe(() => accountConnections(user.id)) : [];
+export async function requestConnections(request: Request, user: Pick<UserRow, "id"> | null): Promise<ResolvedConnection[]> {
+  const account = user ? await safe(() => accountConnections(user.id)) : [];
   const ids = new Set(account.map((c) => c.id));
   const device = decodeDeviceConnections(request.headers.get(PROVIDERS_HEADER))
     .filter((c) => !ids.has(c.id))
@@ -25,17 +25,17 @@ export function requestConnections(request: Request, user: Pick<UserRow, "id"> |
   return [...account, ...device];
 }
 
-function safe(fn: () => ResolvedConnection[]): ResolvedConnection[] {
+async function safe(fn: () => Promise<ResolvedConnection[]>): Promise<ResolvedConnection[]> {
   try {
-    return fn();
+    return await fn();
   } catch {
     // An account key that can't be decrypted (the server key changed) must not break GTR chats.
     return [];
   }
 }
 
-export function withConnections<T>(request: Request, user: Pick<UserRow, "id"> | null, fn: () => T): T {
-  return store.run(requestConnections(request, user), fn);
+export async function withConnections<T>(request: Request, user: Pick<UserRow, "id"> | null, fn: () => T | Promise<T>): Promise<T> {
+  return store.run(await requestConnections(request, user), fn);
 }
 
 export const currentConnections = (): ResolvedConnection[] => store.getStore() ?? [];

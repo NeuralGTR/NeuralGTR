@@ -5,13 +5,13 @@ import { deleteOwnAccount, listSessions, recoveryCodesLeft, toPublic, updateProf
 import { adminLink } from "@/lib/surface";
 
 /** The signed-in account: profile, devices, usage. */
-export const GET = userHandler(({ user, sessionId }) =>
+export const GET = userHandler(async ({ user, sessionId }) =>
   json({
     user: toPublic(user),
-    sessions: listSessions(user.id, sessionId),
-    usage: usageSummary(user),
+    sessions: await listSessions(user.id, sessionId),
+    usage: await usageSummary(user),
     recoveryCodesLeft: recoveryCodesLeft(user),
-    passkeys: listPasskeys(user.id),
+    passkeys: await listPasskeys(user.id),
     passwordChangedAt: user.password_changed_at,
     adminUrl: user.role === "admin" ? adminLink() : null,
   } satisfies AccountDetails),
@@ -20,7 +20,7 @@ export const GET = userHandler(({ user, sessionId }) =>
 /** Edits the profile (display name). Email changes go through /api/account/email. */
 export const PATCH = userHandler(async ({ request, user }) => {
   const b = await body<{ name?: unknown }>(request);
-  return json({ user: toPublic(updateProfile(user.id, b)) });
+  return json({ user: toPublic(await updateProfile(user.id, b)) });
 });
 
 /** Deletes the account for good (password required). */

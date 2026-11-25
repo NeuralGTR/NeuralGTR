@@ -8,6 +8,6 @@ import { createReport } from "@/lib/server/sharing/store";
 export const POST = handler(async ({ request, client }) => {
   rateLimit(`report:${client.ip}`, 20, 60 * 60_000);
   const b = await body(request);
-  const id = createReport(b, currentUser(request)?.user ?? null, client);
+  const id = await createReport(b, (await currentUser(request))?.user ?? null, client);
   return json({ ok: true, id }, { status: 201 });
 });

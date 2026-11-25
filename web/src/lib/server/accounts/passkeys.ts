@@ -15,7 +15,7 @@ import type { PasskeyInfo } from "@/lib/accounts/types";
 import { cleanName } from "@/lib/accounts/validate";
 
 import { newToken, sha256 } from "./crypto";
-import { db } from "./db";
+import { all, count, get, run } from "./db";
 import { AccountError, assertCanSignIn, audit, getUser, recentFailures, startSession, type Client, type UserRow } from "./store";
 
 /**
@@ -58,24 +58,30 @@ export function relyingParty(request: Request): RelyingParty {
 // ---------------------------------------------------------------- challenges
 
 /** Saves a one-time challenge; returns the cookie token that names it. */
-function saveChallenge(purpose: "register" | "login", challenge: string, userId: string | null): string {
+async function saveChallenge(purpose: "register" | "login", challenge: string, userId: string | null): Promise<string> {
   const token = newToken();
   const now = Date.now();
-  db().prepare("DELETE FROM auth_challenges WHERE expires_at < ?").run(now);
-  db()
-    .prepare("INSERT INTO auth_challenges (id, user_id, purpose, challenge, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)")
-    .run(sha256(token), userId, purpose, challenge, now, now + CHALLENGE_MS);
+  await run("DELETE FROM auth_challenges WHERE expires_at < ?", now);
+  await run(
+    "INSERT INTO auth_challenges (id, user_id, purpose, challenge, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+    sha256(token),
+    userId,
+    purpose,
+    challenge,
+    now,
+    now + CHALLENGE_MS,
+  );
   return token;
 }
 
 /** Takes (and deletes, so it works once) the challenge a cookie names. */
-function takeChallenge(token: unknown, purpose: "register" | "login", userId: string | null): string {
+async function takeChallenge(token: unknown, purpose: "register" | "login", userId: string | null): Promise<string> {
   if (typeof token !== "string" || !token) throw new AccountError("That passkey request expired. Try again.", 401);
-  const id = sha256(token);
-  const row = db().prepare("SELECT * FROM auth_challenges WHERE id = ?").get(id) as
-    | { user_id: string | null; purpose: string; challenge: string; expires_at: number }
-    | undefined;
-  db().prepare("DELETE FROM auth_challenges WHERE id = ?").run(id);
+  // DELETE ... RETURNING reads and removes it in one step, so it can be taken only once.
+  const row = await get<{ user_id: string | null; purpose: string; challenge: string; expires_at: number }>(
+    "DELETE FROM auth_challenges WHERE id = ? RETURNING user_id, purpose, challenge, expires_at",
+    sha256(token),
+  );
   if (!row || row.purpose !== purpose || row.user_id !== userId || row.expires_at < Date.now()) {
     throw new AccountError("That passkey request expired. Try again.", 401);
   }
@@ -107,23 +113,22 @@ const toInfo = (r: PasskeyRow): PasskeyInfo => ({
   backedUp: !!r.backed_up,
 });
 
-export function listPasskeys(userId: string): PasskeyInfo[] {
-  const rows = db().prepare("SELECT * FROM passkeys WHERE user_id = ? ORDER BY created_at").all(userId) as unknown as PasskeyRow[];
-  return rows.map(toInfo);
+export async function listPasskeys(userId: string): Promise<PasskeyInfo[]> {
+  return (await all<PasskeyRow>("SELECT * FROM passkeys WHERE user_id = ? ORDER BY created_at", userId)).map(toInfo);
 }
 
-export function deletePasskey(userId: string, id: string, client: Client): boolean {
-  const changed = Number(db().prepare("DELETE FROM passkeys WHERE user_id = ? AND id = ?").run(userId, id).changes) > 0;
-  if (changed) audit("account.passkey_remove", { actor: userId, target: userId, ip: client.ip });
+export async function deletePasskey(userId: string, id: string, client: Client): Promise<boolean> {
+  const changed = (await run("DELETE FROM passkeys WHERE user_id = ? AND id = ?", userId, id)) > 0;
+  if (changed) await audit("account.passkey_remove", { actor: userId, target: userId, ip: client.ip });
   return changed;
 }
 
-export function renamePasskey(userId: string, id: string, name: unknown): PasskeyInfo {
+export async function renamePasskey(userId: string, id: string, name: unknown): Promise<PasskeyInfo> {
   const clean = cleanName(name).slice(0, 60);
   if (!clean) throw new AccountError("Give the passkey a name.");
-  const changed = Number(db().prepare("UPDATE passkeys SET name = ? WHERE user_id = ? AND id = ?").run(clean, userId, id).changes);
+  const changed = await run("UPDATE passkeys SET name = ? WHERE user_id = ? AND id = ?", clean, userId, id);
   if (!changed) throw new AccountError("No such passkey.", 404);
-  return listPasskeys(userId).find((p) => p.id === id)!;
+  return (await listPasskeys(userId)).find((p) => p.id === id)!;
 }
 
 // ---------------------------------------------------------------- adding a passkey
@@ -136,7 +141,7 @@ export async function registrationOptions(
   user: UserRow,
   rp: RelyingParty,
 ): Promise<{ options: PublicKeyCredentialCreationOptionsJSON; token: string }> {
-  const existing = db().prepare("SELECT id, transports FROM passkeys WHERE user_id = ?").all(user.id) as { id: string; transports: string }[];
+  const existing = await all<{ id: string; transports: string }>("SELECT id, transports FROM passkeys WHERE user_id = ?", user.id);
   if (existing.length >= MAX_PASSKEYS) throw new AccountError(`You can keep up to ${MAX_PASSKEYS} passkeys. Remove one first.`, 409);
   const options = await generateRegistrationOptions({
     rpName: RP_NAME,
@@ -149,7 +154,7 @@ export async function registrationOptions(
     excludeCredentials: existing.map((c) => ({ id: c.id, transports: JSON.parse(c.transports) as string[] })),
     authenticatorSelection: { residentKey: "required", userVerification: "required" },
   });
-  return { options, token: saveChallenge("register", options.challenge, user.id) };
+  return { options, token: await saveChallenge("register", options.challenge, user.id) };
 }
 
 /** Checks the browser's answer and saves the passkey. `name` defaults to the device ("Chrome on macOS"). */
@@ -161,7 +166,7 @@ export async function finishRegistration(
   name: string,
   client: Client,
 ): Promise<PasskeyInfo> {
-  const challenge = takeChallenge(token, "register", user.id);
+  const challenge = await takeChallenge(token, "register", user.id);
   let verified;
   try {
     verified = await verifyRegistrationResponse({
@@ -176,15 +181,13 @@ export async function finishRegistration(
   }
   if (!verified.verified) throw new AccountError("That passkey couldn't be checked. Try again.");
   const { credential, credentialDeviceType, credentialBackedUp } = verified.registrationInfo;
-  if (db().prepare("SELECT 1 FROM passkeys WHERE id = ?").get(credential.id)) throw new AccountError("That passkey is already added.", 409);
-  const count = (db().prepare("SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?").get(user.id) as { n: number }).n;
-  if (count >= MAX_PASSKEYS) throw new AccountError(`You can keep up to ${MAX_PASSKEYS} passkeys. Remove one first.`, 409);
-  db()
-    .prepare(
+  if (await get("SELECT 1 FROM passkeys WHERE id = ?", credential.id)) throw new AccountError("That passkey is already added.", 409);
+  if ((await count("SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?", user.id)) >= MAX_PASSKEYS) {
+    throw new AccountError(`You can keep up to ${MAX_PASSKEYS} passkeys. Remove one first.`, 409);
+  }
+  await run(
       `INSERT INTO passkeys (id, user_id, public_key, counter, transports, name, device_type, backed_up, rp_id, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .run(
       credential.id,
       user.id,
       Buffer.from(credential.publicKey).toString("base64url"),
@@ -195,9 +198,11 @@ export async function finishRegistration(
       credentialBackedUp ? 1 : 0,
       rp.rpID,
       Date.now(),
-    );
-  audit("account.passkey_add", { actor: user.id, target: user.id, ip: client.ip, detail: { synced: credentialDeviceType === "multiDevice" } });
-  return listPasskeys(user.id).find((p) => p.id === credential.id)!;
+    ).catch((e: { code?: string }) => {
+      throw e?.code === "23505" ? new AccountError("That passkey is already added.", 409) : e;
+    });
+  await audit("account.passkey_add", { actor: user.id, target: user.id, ip: client.ip, detail: { synced: credentialDeviceType === "multiDevice" } });
+  return (await listPasskeys(user.id)).find((p) => p.id === credential.id)!;
 }
 
 // ---------------------------------------------------------------- signing in with a passkey
@@ -205,7 +210,7 @@ export async function finishRegistration(
 /** Options for `navigator.credentials.get` with no account named: the browser offers the passkeys it has for this site. */
 export async function authenticationOptions(rp: RelyingParty): Promise<{ options: PublicKeyCredentialRequestOptionsJSON; token: string }> {
   const options = await generateAuthenticationOptions({ rpID: rp.rpID, userVerification: "required" });
-  return { options, token: saveChallenge("login", options.challenge, null) };
+  return { options, token: await saveChallenge("login", options.challenge, null) };
 }
 
 const FAILED = "That passkey didn't work. Try again, or sign in with your password.";
@@ -221,17 +226,17 @@ export async function finishAuthentication(
   rp: RelyingParty,
   client: Client,
 ): Promise<{ token: string; user: UserRow }> {
-  const challenge = takeChallenge(token, "login", null);
+  const challenge = await takeChallenge(token, "login", null);
   const r = response as AuthenticationResponseJSON | null;
   const id = typeof r?.id === "string" ? r.id : "";
-  const row = id ? (db().prepare("SELECT * FROM passkeys WHERE id = ?").get(id) as PasskeyRow | undefined) : undefined;
+  const row = id ? await get<PasskeyRow>("SELECT * FROM passkeys WHERE id = ?", id) : undefined;
   if (!row) {
-    audit("auth.passkey_failed", { ip: client.ip, detail: { reason: "unknown passkey" } });
+    await audit("auth.passkey_failed", { ip: client.ip, detail: { reason: "unknown passkey" } });
     throw new AccountError(FAILED, 401);
   }
-  const user = getUser(row.user_id);
+  const user = await getUser(row.user_id);
   if (!user) throw new AccountError(FAILED, 401);
-  if (recentFailures(user.id, "auth.passkey_failed", 15 * 60_000) >= 20) {
+  if ((await recentFailures(user.id, "auth.passkey_failed", 15 * 60_000)) >= 20) {
     throw new AccountError("Too many failed passkey sign-ins for this account. Try again in 15 minutes.", 429, 15 * 60_000);
   }
   // A discoverable passkey says whose it is; it must be this account's.
@@ -260,17 +265,21 @@ export async function finishAuthentication(
     }
   }
   if (!ok || !info) {
-    audit("auth.passkey_failed", { target: user.id, ip: client.ip });
+    await audit("auth.passkey_failed", { target: user.id, ip: client.ip });
     throw new AccountError(FAILED, 401);
   }
   // The RP ID must be the one this server answers for now (a passkey from another site setup can't be used here).
   if (row.rp_id !== rp.rpID) {
-    audit("auth.passkey_failed", { target: user.id, ip: client.ip, detail: { reason: "other RP ID" } });
+    await audit("auth.passkey_failed", { target: user.id, ip: client.ip, detail: { reason: "other RP ID" } });
     throw new AccountError(FAILED, 401);
   }
-  assertCanSignIn(user, client, "passkey");
-  db()
-    .prepare("UPDATE passkeys SET counter = ?, backed_up = ?, last_used_at = ? WHERE id = ?")
-    .run(info.newCounter, info.credentialBackedUp ? 1 : 0, Date.now(), row.id);
-  return { token: startSession(user, client, "passkey"), user };
+  await assertCanSignIn(user, client, "passkey");
+  await run(
+    "UPDATE passkeys SET counter = ?, backed_up = ?, last_used_at = ? WHERE id = ?",
+    info.newCounter,
+    info.credentialBackedUp ? 1 : 0,
+    Date.now(),
+    row.id,
+  );
+  return { token: await startSession(user, client, "passkey"), user };
 }

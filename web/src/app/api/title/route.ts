@@ -5,7 +5,7 @@ import { withConnections } from "@/lib/server/providers/context";
 
 /** Asks the model for a short chat title from the first exchange. `{title: null}` means keep the old one. */
 export async function POST(request: Request) {
-  const who = gate(request);
+  const who = await gate(request);
   if (who instanceof Response) return who;
   return withConnections(request, who.user, () => handle(request));
 }

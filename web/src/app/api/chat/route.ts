@@ -57,7 +57,7 @@ export async function POST(request: Request) {
   // per-minute and concurrent limits still apply.
   const parsed = (await request.json().catch(() => null)) as ChatBody | null;
   if (!parsed || !Array.isArray(parsed.messages)) return Response.json({ error: "messages are required" }, { status: 400 });
-  const who = gate(request, { count: true, daily: !isExternalModel(parsed.model) });
+  const who = await gate(request, { count: true, daily: !isExternalModel(parsed.model) });
   if (who instanceof Response) return who;
   const { user, release } = who;
   try {
@@ -74,13 +74,13 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
     return Response.json({ error }, { status });
   };
   const { web_search, read_links, ...body } = parsed;
-  if (user) recordRequest(user.id, String(body.model ?? ""));
+  if (user) await recordRequest(user.id, String(body.model ?? ""));
   // The streaming slot is freed when the reply ends, fails or the browser goes away. A reply that
   // falls into a loop is ended there (lib/loop-guard.ts).
   const meter = (stream: ReadableStream<Uint8Array>) =>
     meterStream(stopLoops(stream), (u) => {
       release();
-      if (user && u) recordTokens(user.id, String(body.model ?? ""), u.prompt_tokens, u.completion_tokens);
+      if (user && u) recordTokens(user.id, String(body.model ?? ""), u.prompt_tokens, u.completion_tokens).catch(console.error);
     });
   // Hosting channels whose terms require it set NEURALGTR_CONTENT_POLICY (docs/hosting.md); unset locally.
   body.messages = applyPolicy(body.messages, CONTENT_POLICY);

@@ -3,10 +3,10 @@ import { adminHandler, body, json } from "@/lib/server/accounts/http";
 import { createResetToken, createUser, toPublic } from "@/lib/server/accounts/store";
 
 /** Accounts, filtered and paged: `?q=&role=&status=&sort=&page=`. */
-export const GET = adminHandler(({ request }) => {
+export const GET = adminHandler(async ({ request }) => {
   const p = new URL(request.url).searchParams;
   return json(
-    listUsers({
+    await listUsers({
       q: p.get("q") ?? undefined,
       role: p.get("role") ?? undefined,
       status: p.get("status") ?? undefined,
@@ -26,6 +26,6 @@ export const POST = adminHandler(async ({ request, user, client }) => {
     client,
     user.id,
   );
-  const reset = b.password ? null : createResetToken(created.id, user.id, client);
+  const reset = b.password ? null : await createResetToken(created.id, user.id, client);
   return json({ user: toPublic(created), ...(reset ? { resetToken: reset.token, expiresAt: reset.expiresAt } : {}) }, { status: 201 });
 });

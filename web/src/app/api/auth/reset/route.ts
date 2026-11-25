@@ -2,9 +2,9 @@ import { body, handler, json, rateLimit } from "@/lib/server/accounts/http";
 import { AccountError, resetPassword, resetTokenUser } from "@/lib/server/accounts/store";
 
 /** Checks a set-password link: which account it is for. */
-export const GET = handler(({ request, client }) => {
+export const GET = handler(async ({ request, client }) => {
   rateLimit(`reset:${client.ip}`, 30, 15 * 60_000);
-  const user = resetTokenUser(new URL(request.url).searchParams.get("token"));
+  const user = await resetTokenUser(new URL(request.url).searchParams.get("token"));
   if (!user) throw new AccountError("This link has expired or was already used. Ask an admin for a new one.", 410);
   return json({ email: user.email });
 });

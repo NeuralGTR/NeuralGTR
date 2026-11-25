@@ -41,5 +41,5 @@ yarn-error.log*
 next-env.d.ts
 !.env.example
 
-# account database (NEURALGTR_DB, docs/accounts.md)
+# local account database (PGlite in NEURALGTR_DB) and data key, docs/accounts.md
 /.data/
