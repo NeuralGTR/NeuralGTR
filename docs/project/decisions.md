@@ -1706,5 +1706,7 @@ The owner left the agent host's open questions to the project ([agent-host.md](.
 - **Device keys in the host, in the OS keychain.** Background turns work with every model, and the keys still never
   leave the user's machine.
 - **Turns outlive the window.** The app stays in the tray until running turns end; quitting from the tray stops them.
-- **Scheduled chats on the desktop only.** Running the loop on our server would put users' prompts on our machines,
-  against "private by default"; schedules needing the computer on is the smaller cost.
+- **Scheduled chats run on our servers** (owner's decision), so they work with the computer off; there is no
+  on-device option. Accounts only, stored encrypted like sync, capped per day, and the form says where it runs.
+  The owner's reasoning: someone who sets up a schedule has chosen to have it run for them, so it needn't be kept off
+  our machines. (The first version of this entry said desktop only; the owner changed it the same day.)

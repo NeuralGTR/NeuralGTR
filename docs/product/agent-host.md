@@ -33,8 +33,9 @@ The host runs on the user's machine, in a **utility process of the desktop app**
   in [direction.md](direction.md) changes.
 - **It's separate from the main process.** A crash or a hung model call in the loop can't take the window or the
   native dialogs down with it. The main process keeps its role as the only thing that touches the system.
-- **Not on our web server.** Chat-only automations (scheduled chats) run in the same desktop host, so the user's prompts
-  never run on our machines ([Decisions](#decisions)).
+- **Scheduled chats run on our web server.** A chat-only automation (a scheduled chat, no project) runs there, so it
+  runs while the computer is off ([Decisions](#decisions)). Code automations, which need the project's files, stay in
+  the desktop host.
 
 `runAgent` already takes everything from outside (`complete`, `runTool`, approvals, `inbox`, `notices`, `update`),
 so the loop itself barely changes. What moves is `sessions.ts`'s driver.
@@ -139,7 +140,10 @@ The owner left these to the project (2026-11-26); they were open questions in th
 2. **Closing the window:** a running turn keeps going. The app stays in the tray (dock on macOS) with a count of
    running turns and quits when the last one ends, unless the user quits from the tray, which stops them. Reopening
    the window subscribes from the last `seq`.
-3. **Scheduled chats:** they run in the desktop host only, on the user's machine. Our web server doesn't run the loop
-   for anyone. That keeps prompts and replies off our machines ([direction.md](direction.md)), at the cost of
-   schedules that need the computer on. This can be reopened if the web app ever needs automations without the
-   desktop app.
+3. **Scheduled chats run on NeuralGTR's servers**, so they run even when the user's computer is off. There's no
+   on-device option. They need an account, because the schedule lives on the server. The prompt and the replies are
+   stored like synced data ([sync.md](sync.md)): encrypted with the account's key, never used for training, and
+   deleted with the schedule. The schedule form says in one line that it runs on our servers, so the user knows where
+   it goes. Making a schedule is the user's choice to run it there, so no promise in [direction.md](direction.md)
+   changes. Each run counts against the account's usage limits and has a cap on runs per day, since server runs cost
+   GPU time (AGENTS.md: a cost note and a cap for every paid service).
