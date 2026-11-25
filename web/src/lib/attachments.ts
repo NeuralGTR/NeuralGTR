@@ -58,11 +58,136 @@ async function imageDataUrl(file: File): Promise<string> {
 const SKIP_DIRS = /(^|\/)(node_modules|\.git|\.next|dist|build|__pycache__|\.venv|venv|target)(\/|$)/;
 export const MAX_FOLDER_FILES = 200;
 
-/** The files of a picked folder worth reading: text, code and PDFs outside dependency folders. */
+/** Largest zip archive we open (its files still follow MAX_FILE_BYTES each and MAX_FOLDER_FILES in all). */
+export const MAX_ZIP_BYTES = 200 * 1024 * 1024;
+
+const IMAGE_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+
+export const isZip = (file: File) => extension(file.name) === "zip" || /^application\/(x-)?zip(-compressed)?$/.test(file.type);
+
+/** Whether a path inside a zip is worth reading: text, code, PDFs (and images when the model sees). */
+export function zipEntryWanted(path: string, opts: { images?: boolean } = {}): boolean {
+  if (path.endsWith("/") || path.startsWith("__MACOSX/") || SKIP_DIRS.test(path)) return false;
+  const name = path.split("/").pop() ?? "";
+  if (!name || name.startsWith(".")) return false;
+  const ext = extension(name);
+  return ext === "pdf" || TEXT_EXTENSIONS.has(ext) || (!!opts.images && ext in IMAGE_TYPES);
+}
+
+/**
+ * The files inside a zip archive, each with `webkitRelativePath` set to `archive.zip/path`, so the
+ * model sees where it came from. Skips the same folders as a folder upload, files over
+ * MAX_FILE_BYTES and anything that isn't text, code, PDF (or an image when `images`).
+ */
+export async function zipFiles(file: File, opts: { images?: boolean } = {}): Promise<File[]> {
+  if (file.size > MAX_ZIP_BYTES) throw new Error(`${file.name} is larger than ${MAX_ZIP_BYTES / 1024 / 1024} MB.`);
+  const { unzip } = await import("fflate");
+  const data = new Uint8Array(await file.arrayBuffer());
+  let kept = 0;
+  const entries = await new Promise<Record<string, Uint8Array>>((ok, fail) =>
+    unzip(
+      data,
+      {
+        filter: (f) => {
+          if (kept >= MAX_FOLDER_FILES || f.originalSize > MAX_FILE_BYTES || !zipEntryWanted(f.name, opts)) return false;
+          kept++;
+          return true;
+        },
+      },
+      (err, out) => (err ? fail(new Error(`${file.name} could not be opened as a zip archive.`)) : ok(out)),
+    ),
+  );
+  return Object.entries(entries).map(([path, bytes]) => {
+    const name = path.split("/").pop()!;
+    const ext = extension(name);
+    const type = ext === "pdf" ? "application/pdf" : (IMAGE_TYPES[ext] ?? "");
+    const inner = new File([bytes as Uint8Array<ArrayBuffer>], name, { type });
+    Object.defineProperty(inner, "webkitRelativePath", { value: `${file.name}/${path}` });
+    return inner;
+  });
+}
+
+/** Files read at once when many are attached together. */
+const READ_CONCURRENCY = 4;
+
+/**
+ * Reads many files (zip archives are opened and their files read) into attachments, a few at a time.
+ * Each attachment is handed to `onRead` as soon as it is ready; the problems come back as one
+ * user-facing message per file (unsupported type, too big, unreadable).
+ */
+export async function readAttachments(
+  files: Iterable<File>,
+  opts: { images?: boolean; onRead: (a: Attachment) => void; onStart?: (n: number) => void; onDone?: () => void },
+): Promise<string[]> {
+  const errors: string[] = [];
+  const queue: File[] = [];
+  for (const f of files) {
+    if (!isZip(f)) {
+      queue.push(f);
+      continue;
+    }
+    try {
+      const inner = await zipFiles(f, opts);
+      if (!inner.length) errors.push(`${f.name}: no text, code or PDF files inside.`);
+      queue.push(...inner);
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e));
+    }
+  }
+  opts.onStart?.(queue.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < queue.length) {
+      const file = queue[next++];
+      try {
+        opts.onRead(await readAttachment(file, opts));
+      } catch (e) {
+        errors.push(e instanceof Error ? e.message : String(e));
+      } finally {
+        opts.onDone?.();
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(READ_CONCURRENCY, queue.length) }, worker));
+  return errors;
+}
+
+/** One line for several read errors: the first in full, then how many more. */
+export const errorSummary = (errors: string[]) =>
+  errors.length <= 1 ? (errors[0] ?? null) : `${errors[0]} (and ${errors.length - 1} more file${errors.length > 2 ? "s" : ""} skipped)`;
+
+/**
+ * Files inside dropped folders (and dropped files), each with `webkitRelativePath` set to its path
+ * so `folderFiles` can skip dependency and build folders as it does for a picked folder.
+ */
+export async function droppedFiles(entries: FileSystemEntry[]): Promise<File[]> {
+  const out: File[] = [];
+  const walk = async (entry: FileSystemEntry, path: string): Promise<void> => {
+    if (out.length >= MAX_FOLDER_FILES * 4) return;
+    if (entry.isFile) {
+      const file = await new Promise<File>((ok, fail) => (entry as FileSystemFileEntry).file(ok, fail));
+      Object.defineProperty(file, "webkitRelativePath", { value: path + entry.name });
+      out.push(file);
+      return;
+    }
+    if (SKIP_DIRS.test(`${path}${entry.name}/`)) return;
+    const reader = (entry as FileSystemDirectoryEntry).createReader();
+    // readEntries returns the folder in batches; read until an empty batch.
+    for (;;) {
+      const batch = await new Promise<FileSystemEntry[]>((ok, fail) => reader.readEntries(ok, fail));
+      if (!batch.length) break;
+      for (const child of batch) await walk(child, `${path}${entry.name}/`);
+    }
+  };
+  for (const e of entries) await walk(e, "");
+  return out;
+}
+
+/** The files of a picked folder worth reading: text, code, PDFs and zip archives outside dependency folders. */
 export function folderFiles(files: File[]): File[] {
   return files
     .filter((f) => !SKIP_DIRS.test(f.webkitRelativePath) && !f.name.startsWith("."))
-    .filter((f) => f.type === "application/pdf" || extension(f.name) === "pdf" || isText(f))
+    .filter((f) => f.type === "application/pdf" || extension(f.name) === "pdf" || isText(f) || isZip(f))
     .slice(0, MAX_FOLDER_FILES);
 }
 
@@ -79,7 +204,7 @@ export async function readAttachment(file: File, opts: { images?: boolean } = {}
       throw new Error(`${file.name}: this model can't see images. Serve it with its vision file (scripts/serve/gguf.sh).`);
     return { id: createId(), name: file.name, size: file.size, kind: "image", text: "", truncated: false, dataUrl: await imageDataUrl(file) };
   }
-  if (!isPdf && !isText(file)) throw new Error(`${file.name}: unsupported file type. Attach images, text, code, or PDF files.`);
+  if (!isPdf && !isText(file)) throw new Error(`${file.name}: unsupported file type. Attach images, text, code, PDF or zip files.`);
 
   const raw = isPdf ? await pdfText(file) : await file.text();
   if (!raw.trim()) throw new Error(`${file.name} has no readable text${isPdf ? " (scanned PDFs are not supported yet)" : ""}.`);

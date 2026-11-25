@@ -31,7 +31,8 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
 - **Web search** through self-hosted SearXNG and our own search layer, with inline `[n]`
   citations, deep research reports and linked-page reading. Each answer's figures and names
   are checked against the sources it cites ([docs/search.md](docs/search.md)).
-- **Documents and projects:** hybrid BM25 + embedding search over uploaded files, project
+- **Documents and projects:** attach many files at once (text, code, PDFs, images, whole folders or zip archives),
+  hybrid BM25 + embedding search over them, project
   instructions, and a side editor (canvas) that GTR can edit.
 - **Memory** across chats: GTR saves, updates and forgets facts and can recall earlier chats
   ([docs/memory.md](docs/memory.md)).

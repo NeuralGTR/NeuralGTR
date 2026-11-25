@@ -117,6 +117,14 @@ policies conflict with the refusal-free goal. The fine-tune gets its own id and
 credits its base; it is not presented as built from scratch. Plan:
 `docs/plan-2026-q4.md`.
 
+## Zip attachments are opened in the browser with fflate (2026-11-25)
+
+People attach whole projects as zip archives. Like PDFs, a zip is opened in the browser, so the
+server still stores no files and nothing new reaches it: `fflate` (MIT, ~8 KB gzipped, no
+dependencies, the usual small browser zip library) unpacks only the entries worth reading (text,
+code, PDFs, images for vision models), with the folder-upload limits (200 files, 20 MB each, the
+same skipped folders) and a 200 MB cap on the archive. It is loaded only when a zip is attached.
+
 ## Attachments are converted to text in the browser (2026-11-09)
 
 GTR models are text-only, so attachments become text before they reach the

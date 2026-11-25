@@ -62,12 +62,19 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   The server stores only accounts, sessions and usage counts (optional accounts:
   [accounts.md](accounts.md)), plus the chats you choose to share, encrypted
   ([sharing.md](sharing.md)).
-- **Attachments:** the paperclip, drag and drop, or paste adds text, code and
-  PDF files (up to 20 MB, first 100K characters each). Files are converted to
+- **Attachments:** the paperclip, drag and drop, or paste adds text, code, PDF
+  and zip files (up to 20 MB, first 100K characters each), as many at a time as you
+  like and again before sending; they are read four at a time and problems are shown
+  in one line (the first, then how many more were skipped). A **zip archive** (up to
+  200 MB) is opened in the browser (`fflate`, MIT) and its text, code and PDF files
+  are attached (images too when the model sees), up to 200, skipping `node_modules`,
+  `.git`, build output, dotfiles and `__MACOSX`; each is named `archive.zip/path`
+  (`zipFiles` and `readAttachments` in `lib/attachments.ts`). Projects take zips the
+  same way. Files are converted to
   text in the browser (PDFs with `pdfjs-dist`; scanned PDFs have no text) and sent
   inside the user message as `<attachment name="...">...</attachment>` blocks
   before the typed text. The **folder** button attaches a whole folder (its text,
-  code and PDF files, up to 200, skipping `node_modules`, `.git` and build output;
+  code, PDF and zip files, up to 200, skipping `node_modules`, `.git` and build output;
   each file is named by its path). When attachments are bigger than about 60% of
   the model's context, GTR sends only the excerpts that best match the question,
   so long PDFs and folders can be chatted with. Excerpts are found by **hybrid

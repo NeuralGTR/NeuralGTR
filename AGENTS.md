@@ -328,6 +328,11 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   in another browser. Never type the owner's passwords; if a site asks for a login, ask the
   owner to sign in in their browser.
 
+### Worktrees
+- **Never create a git worktree on your own** (`git worktree add`, a worktree session or isolation
+  option). Work in the owner's checkout. If uncommitted changes from other work are mixed in and a
+  clean commit seems to need a separate checkout, ask the owner first.
+
 ### Dependencies
 - **Use the latest stable versions** of frameworks, modules, and packages
   (PyTorch, tokenizers, datasets, FastAPI, Python, etc.) unless there is a good,

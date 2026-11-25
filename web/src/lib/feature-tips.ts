@@ -52,8 +52,8 @@ export const TIPS: readonly Tip[] = [
     id: "attach",
     text: (c) =>
       c.vision
-        ? "Add images, files or a whole folder here, or paste and drop them into the box."
-        : "Add files or a whole folder here, or paste and drop them into the box.",
+        ? "Add images, files, a zip or a whole folder here, or paste and drop them into the box."
+        : "Add files, a zip or a whole folder here, or paste and drop them into the box.",
     when: (c) => c.composerFocused,
   },
   { id: "think", text: () => "Turn on Think for hard questions: GTR works it through before answering.", when: (c) => c.replies >= 1 },

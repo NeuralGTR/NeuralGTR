@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/icons";
 import { useDictation } from "@/hooks/use-dictation";
 import { useRecorder } from "@/hooks/use-recorder";
-import { MAX_FOLDER_FILES, estimateTokens, folderFiles, messageText, readAttachment } from "@/lib/attachments";
+import { MAX_FOLDER_FILES, errorSummary, estimateTokens, folderFiles, messageText, readAttachments } from "@/lib/attachments";
 import type { Attachment } from "@/types/chat";
 
 import { AttachmentChip } from "./attachment-chip";
@@ -125,23 +125,21 @@ export function Composer({
 
   const addFiles = async (files: Iterable<File>) => {
     setError(null);
-    for (const file of files) {
-      setReading((n) => n + 1);
-      try {
-        const a = await readAttachment(file, { images: vision });
-        setAttachments((list) => [...list, a]);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : String(e));
-      } finally {
-        setReading((n) => n - 1);
-      }
-    }
+    // Zip archives are opened and their files attached; many files are read a few at a time.
+    setReading((n) => n + 1);
+    const errors = await readAttachments(files, {
+      images: vision,
+      onStart: (count) => setReading((n) => n + count - 1),
+      onRead: (a) => setAttachments((list) => [...list, a]),
+      onDone: () => setReading((n) => n - 1),
+    });
+    setError(errorSummary(errors));
   };
 
   /** A picked folder: reads its text, code and PDF files (skipping dependency and build folders). */
   const addFolder = async (all: File[]) => {
     const files = folderFiles(all);
-    if (!files.length) return setError("No text, code or PDF files in that folder.");
+    if (!files.length) return setError("No text, code, PDF or zip files in that folder.");
     await addFiles(files);
     if (files.length === MAX_FOLDER_FILES) setError(`Read the first ${MAX_FOLDER_FILES} files of the folder.`);
   };
@@ -288,7 +286,7 @@ export function Composer({
             disabled={disabled}
             aria-label="Attach files"
             data-tip="attach"
-            title={vision ? "Attach images, text, code or PDF files" : "Attach text, code or PDF files"}
+            title={vision ? "Attach images, text, code, PDF or zip files" : "Attach text, code, PDF or zip files"}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
           >
             <PlusIcon size={20} />
@@ -298,7 +296,7 @@ export function Composer({
             onClick={() => folderInput.current?.click()}
             disabled={disabled}
             aria-label="Attach a folder"
-            title="Attach a folder (its text, code and PDF files)"
+            title="Attach a folder (its text, code, PDF and zip files)"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40 max-sm:hidden"
           >
             <FolderIcon size={18} />
@@ -356,7 +354,7 @@ export function Composer({
             type="file"
             multiple
             hidden
-            accept="image/*,.pdf,.txt,.md,.csv,.json,.jsonl,.yaml,.yml,.xml,.html,.py,.js,.ts,.tsx,.jsx,.java,.go,.rs,.c,.cpp,.h,.cs,.rb,.php,.sh,.sql,.swift,.kt,text/*,application/pdf,application/json"
+            accept="image/*,.zip,application/zip,.pdf,.txt,.md,.csv,.json,.jsonl,.yaml,.yml,.xml,.html,.py,.js,.ts,.tsx,.jsx,.java,.go,.rs,.c,.cpp,.h,.cs,.rb,.php,.sh,.sql,.swift,.kt,text/*,application/pdf,application/json"
             onChange={(e) => {
               void addFiles(Array.from(e.target.files ?? []));
               e.target.value = "";
