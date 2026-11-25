@@ -1,4 +1,4 @@
-import { NOW_PREFIX, PLACE_PREFIX } from "@/lib/context";
+import { NOW_PREFIX, PLACE_PREFIX } from "@/lib/chat/context";
 
 /**
  * Automatic search: decides per message whether GTR should search the web.

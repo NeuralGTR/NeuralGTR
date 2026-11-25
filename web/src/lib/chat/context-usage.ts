@@ -1,4 +1,4 @@
-import { estimateTokens, messageText } from "@/lib/attachments";
+import { estimateTokens, messageText } from "@/lib/chat/attachments";
 import type { ChatMessage } from "@/types/chat";
 
 /**

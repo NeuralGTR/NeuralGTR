@@ -1,8 +1,8 @@
 /**
  * Preload for the app window (sandboxed, CommonJS). Exposes only what the page needs: that it is in the
- * desktop app, the native menu commands (as `neuralgtr:<command>` window events, web/src/lib/desktop-app.ts),
+ * desktop app, the native menu commands (as `neuralgtr:<command>` window events, web/src/lib/desktop/desktop-app.ts),
  * and a fixed list of calls to the main process for NeuralGTR Code and local models
- * (web/src/lib/desktop-bridge.ts). No Node or Electron APIs reach the page; the main process checks every
+ * (web/src/lib/desktop/desktop-bridge.ts). No Node or Electron APIs reach the page; the main process checks every
  * call again.
  */
 // eslint-disable-next-line @typescript-eslint/no-require-imports

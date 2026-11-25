@@ -393,7 +393,7 @@ def run_long_source_evals(ask: Ask) -> dict:
 # --- Helper tasks (copies of the web app's prompts; tests/evals/test_skill_evals.py keeps them in sync) --
 
 
-def title_prompt(user: str, reply: str) -> str:  # web/src/lib/chat-title.ts titlePrompt
+def title_prompt(user: str, reply: str) -> str:  # web/src/lib/chat/chat-title.ts titlePrompt
     return "\n".join(
         [
             "Below is the start of a chat between a user and an assistant. Do NOT reply to the user. "
@@ -410,7 +410,7 @@ def title_prompt(user: str, reply: str) -> str:  # web/src/lib/chat-title.ts tit
     )
 
 
-def summary_prompt(previous: str, turns: list[tuple[str, str]]) -> str:  # web/src/lib/context.ts summaryPrompt
+def summary_prompt(previous: str, turns: list[tuple[str, str]]) -> str:  # web/src/lib/chat/context.ts summaryPrompt
     text = "\n\n".join(f"{who}: {t}" for who, t in turns)
     return "\n\n".join(
         x
@@ -427,7 +427,7 @@ def summary_prompt(previous: str, turns: list[tuple[str, str]]) -> str:  # web/s
     )
 
 
-def memory_prompt(message: str, known: list[str]) -> str:  # web/src/lib/memory.ts memoryPrompt
+def memory_prompt(message: str, known: list[str]) -> str:  # web/src/lib/chat/memory.ts memoryPrompt
     listed = "\n".join(f"{i}. {k}" for i, k in enumerate(known, 1)) if known else "(none)"
     return f"""You keep a memory of lasting facts about a user for future conversations. Given the known memories and the user's latest message, list the changes to make.
 
@@ -445,7 +445,7 @@ User's message: \"\"\"{message[:2000]}\"\"\"
 Answer with the JSON only."""  # noqa: E501
 
 
-# MEMORY_SCHEMA in web/src/lib/memory.ts: the app sends the memory call with structured output.
+# MEMORY_SCHEMA in web/src/lib/chat/memory.ts: the app sends the memory call with structured output.
 MEMORY_RESPONSE_FORMAT = {
     "response_format": {
         "type": "json_schema",
@@ -514,7 +514,7 @@ def query_prompt(question: str, today: str) -> str:  # web/src/lib/search/prompt
     )
 
 
-def answer_key_prompt(qs: list[tuple[str, list[str]]]) -> str:  # web/src/lib/quiz.ts answerKeyPrompt
+def answer_key_prompt(qs: list[tuple[str, list[str]]]) -> str:  # web/src/lib/visuals/quiz.ts answerKeyPrompt
     blocks = [
         "\n".join([f"{n}. {q}", *(f"{chr(65 + i)}) {o}" for i, o in enumerate(opts))])
         for n, (q, opts) in enumerate(qs, 1)
@@ -708,7 +708,7 @@ def run_helper_evals(ask: Ask, today: str = "2026-11-24") -> dict:
 
 
 def locality_block(now: dt.datetime, tz: str, offset: str, locale: str, location: str) -> str:
-    """``localityBlock`` in web/src/lib/context.ts, for a fixed moment."""
+    """``localityBlock`` in web/src/lib/chat/context.ts, for a fixed moment."""
     date = f"{now:%A}, {now:%B} {now.day}, {now.year}"
     lines = [
         f"Current date and time for the user: {date} ({now:%Y-%m-%d}), {now:%H:%M}, time zone {tz} (UTC{offset}). "
@@ -720,7 +720,7 @@ def locality_block(now: dt.datetime, tz: str, offset: str, locale: str, location
     return "\n".join(x for x in lines if x)
 
 
-def memory_block(facts: list[str]) -> str:  # web/src/lib/memory.ts memoryBlock
+def memory_block(facts: list[str]) -> str:  # web/src/lib/chat/memory.ts memoryBlock
     return (
         "What you know about the user from earlier conversations (use it when relevant, don't list it unprompted, "
         "and if the user says something that contradicts it, believe the user):\n" + "\n".join(f"- {f}" for f in facts)
@@ -916,7 +916,7 @@ def _item_label(raw: str) -> str | None:
 
 
 def loops(text: str) -> bool:
-    """As web/src/lib/loop-guard.ts treats it: the same item or line three times, the same long
+    """As web/src/lib/chat/loop-guard.ts treats it: the same item or line three times, the same long
     item three times with only its numbers changed (unless the label holds the number, as in
     ``Week 2: ...``), or the same label (``**Name** -``, ``Name:``, ``Name —``) four times."""
     prose = re.sub(r"```[\s\S]*?```", "", text)

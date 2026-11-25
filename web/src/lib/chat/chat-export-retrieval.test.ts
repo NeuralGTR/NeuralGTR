@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_EXCERPT_CHARS, fitDocuments } from "@/lib/attachments";
+import { MAX_EXCERPT_CHARS, fitDocuments } from "@/lib/chat/attachments";
 import type { ChatMessage } from "@/types/chat";
 
 /** A WhatsApp-style export: a name and timestamp on every short line, "idea" all over it. */

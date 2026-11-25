@@ -4,8 +4,8 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
 import { useIsDark } from "@/hooks/use-is-dark";
-import { inlineDocument, openPreview, type PreviewLang } from "@/lib/preview";
-import { downloadText } from "@/lib/visuals";
+import { inlineDocument, openPreview, type PreviewLang } from "@/lib/visuals/preview";
+import { downloadText } from "@/lib/visuals/visuals";
 
 import { toolBtn, VisualFrame } from "./visual-frame";
 

@@ -12,7 +12,7 @@
  * - A reply is spoken chunk by chunk while it is still being written (`createSpeaker`).
  */
 
-import { rms } from "@/lib/voice";
+import { rms } from "@/lib/voice/voice";
 
 export const KOKORO_URL = "https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js";
 export const KOKORO_MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX";

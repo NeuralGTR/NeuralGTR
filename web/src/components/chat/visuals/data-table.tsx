@@ -4,7 +4,7 @@ import { Children, cloneElement, isValidElement, useMemo, useState, type Compone
 
 import { CopyButton } from "@/components/ui/copy-button";
 import { ChevronDownIcon } from "@/components/ui/icons";
-import { chartableColumns, downloadText, isNumericColumn, sortRows, tableChart, tableCsv, tableTsv, type SortDir, type TableData } from "@/lib/visuals";
+import { chartableColumns, downloadText, isNumericColumn, sortRows, tableChart, tableCsv, tableTsv, type SortDir, type TableData } from "@/lib/visuals/visuals";
 
 import { ChartBlock } from "./chart-block";
 import { toolBtn, VisualFrame } from "./visual-frame";

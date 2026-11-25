@@ -1,7 +1,7 @@
 import "server-only";
 
 import { parsePolicy } from "@/lib/content-policy";
-import { parseServers } from "@/lib/model-servers";
+import { parseServers } from "@/lib/models/model-servers";
 
 /**
  * Model servers, comma-separated, in order of preference (`NEURALGTR_API_URLS`):

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { keyHint, MAX_CONNECTIONS, normalizeConnection, PROVIDERS, type AccountConnection, type ResolvedConnection } from "@/lib/providers";
+import { keyHint, MAX_CONNECTIONS, normalizeConnection, PROVIDERS, type AccountConnection, type ResolvedConnection } from "@/lib/models/providers";
 
 import { all, get, run } from "../accounts/db";
 import { AccountError, audit } from "../accounts/store";

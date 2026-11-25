@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react";
 
 import { CheckIcon, CloseIcon, EditIcon, PinIcon, PlusIcon, SearchIcon, TrashIcon } from "@/components/ui/icons";
-import { downloadFile } from "@/lib/chat-export";
-import { MAX_MEMORIES, MEMORY_CATEGORIES } from "@/lib/memory";
+import { downloadFile } from "@/lib/chat/chat-export";
+import { MAX_MEMORIES, MEMORY_CATEGORIES } from "@/lib/chat/memory";
 import type { ChatSettings, Memory, MemoryCategory, Project } from "@/types/chat";
 
 import { input, Row, secondaryBtn, Switch } from "./settings-controls";

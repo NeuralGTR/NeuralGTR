@@ -3,14 +3,14 @@
 // output: a JSON array of results. {"$date": "ISO"} in args becomes a Date.
 // Run: node --no-warnings --import ./register.mjs bridge.mjs
 const MODULES = {
-  context: "@/lib/context",
-  memory: "@/lib/memory",
-  title: "@/lib/chat-title",
+  context: "@/lib/chat/context",
+  memory: "@/lib/chat/memory",
+  title: "@/lib/chat/chat-title",
   search: "@/lib/search/prompt",
   decide: "@/lib/search/decide",
-  canvas: "@/lib/canvas",
-  visuals: "@/lib/visuals",
-  quiz: "@/lib/quiz",
+  canvas: "@/lib/chat/canvas",
+  visuals: "@/lib/visuals/visuals",
+  quiz: "@/lib/visuals/quiz",
 };
 
 const revive = (v) => {

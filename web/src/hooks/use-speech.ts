@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { speakableText } from "@/lib/voice";
+import { speakableText } from "@/lib/voice/voice";
 
 export { speakableText };
 

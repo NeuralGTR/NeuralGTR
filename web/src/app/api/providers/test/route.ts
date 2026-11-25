@@ -1,4 +1,4 @@
-import { ConnectionError, normalizeConnection, type ResolvedConnection } from "@/lib/providers";
+import { ConnectionError, normalizeConnection, type ResolvedConnection } from "@/lib/models/providers";
 import { body, gate } from "@/lib/server/accounts/http";
 import { withConnections, currentConnections } from "@/lib/server/providers/context";
 import { providerModels } from "@/lib/server/providers";

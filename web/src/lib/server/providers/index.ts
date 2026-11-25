@@ -1,6 +1,6 @@
 import "server-only";
 
-import { externalModelId, parseExternalId, type ProviderInfo, type ResolvedConnection } from "@/lib/providers";
+import { externalModelId, parseExternalId, type ProviderInfo, type ResolvedConnection } from "@/lib/models/providers";
 
 import { anthropicChat, anthropicModels } from "./anthropic";
 import { currentConnections } from "./context";

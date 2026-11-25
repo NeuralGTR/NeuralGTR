@@ -11,7 +11,7 @@ Conversations use the OpenAI message format (assistant ``tool_calls``, ``role:
 base model's own chat template (``apply_chat_template(..., tools=...)``), so the
 model learns its native tool-call syntax; our own models get the Hermes format
 from ``neuralgtr.serving.tools.render_messages``. The web app's code tool sends the same
-spec (``web/src/lib/code-tool.ts``).
+spec (``web/src/lib/chat/code-tool.ts``).
 """
 
 from __future__ import annotations

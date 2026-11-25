@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { fetchModels, type ModelInfo } from "@/lib/api-client";
-import { desktopCall, type CodeProject } from "@/lib/desktop-bridge";
-import { useDesktopCommands } from "@/lib/desktop-app";
+import { fetchModels, type ModelInfo } from "@/lib/chat/api-client";
+import { desktopCall, type CodeProject } from "@/lib/desktop/desktop-bridge";
+import { useDesktopCommands } from "@/lib/desktop/desktop-app";
 import { useLocalModels } from "@/hooks/use-local-models";
-import { onDeviceConnections } from "@/lib/device-providers";
-import { chooseModel } from "@/lib/model-choice";
+import { onDeviceConnections } from "@/lib/models/device-providers";
+import { chooseModel } from "@/lib/models/model-choice";
 import type { AgentItem } from "@/lib/agent/loop";
 import {
   answer,

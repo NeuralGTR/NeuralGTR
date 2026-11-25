@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
 import { CloseIcon, RefreshIcon } from "@/components/ui/icons";
-import { closePreview, previewDocument, usePreview } from "@/lib/preview";
+import { closePreview, previewDocument, usePreview } from "@/lib/visuals/preview";
 
 /**
  * Side panel that renders HTML, SVG or Mermaid from a reply. The frame is sandboxed

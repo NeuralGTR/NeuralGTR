@@ -1,5 +1,5 @@
-import type { ModelInfo } from "@/lib/api-client";
-import { externalModelId, isExternalModel, parseExternalId } from "@/lib/providers";
+import type { ModelInfo } from "@/lib/chat/api-client";
+import { externalModelId, isExternalModel, parseExternalId } from "@/lib/models/providers";
 
 /**
  * Per-model options (Settings → Models → a model's options), opencode-style: each model can have

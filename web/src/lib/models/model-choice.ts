@@ -1,4 +1,4 @@
-import type { ModelInfo } from "@/lib/api-client";
+import type { ModelInfo } from "@/lib/chat/api-client";
 
 /**
  * Which model a chat uses after the model list loads (docs/product/web.md#research-models).

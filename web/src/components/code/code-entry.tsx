@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import { useDesktopBridge } from "@/lib/desktop-bridge";
+import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 
 import { CodeWorkspace } from "./code-workspace";
 

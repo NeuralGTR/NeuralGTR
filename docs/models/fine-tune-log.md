@@ -324,7 +324,7 @@ options-without-answers quiz passed. The next run adds `visual_examples` (data.m
 Not started; the owner asked to set it up for the next run, not to do it yet.
 
 - **Long, varied lists that end.** v6 sometimes loops in a list ("- Text classification: ..."
-  dozens of times); the web app's loop guard (`lib/loop-guard.ts`) cuts it, but the model should
+  dozens of times); the web app's loop guard (`lib/chat/loop-guard.ts`) cuts it, but the model should
   learn to stop. Add SFT rows with long lists (10 to 25 items) where every item is different and
   the list closes with a short line, e.g. "list everything you can do", "50 baby names",
   "every country in South America". Pass mark: no loop in 20 long-list prompts with the

@@ -1,6 +1,6 @@
 /** Prompts for the search layer: writing queries, and grounding the answer in sources. */
 
-import { NOW_PREFIX } from "@/lib/context";
+import { NOW_PREFIX } from "@/lib/chat/context";
 import type { SearchSource } from "@/types/chat";
 
 import { yearsIn } from "./hits";

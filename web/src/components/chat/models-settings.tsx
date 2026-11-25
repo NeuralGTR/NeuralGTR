@@ -5,12 +5,12 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { AlertIcon, ChevronDownIcon, EditIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { hasProviderLogo, ProviderLogo } from "@/components/ui/provider-logos";
 
-import type { ModelInfo } from "@/lib/api-client";
-import { downloadFile } from "@/lib/chat-export";
-import { useDesktopBridge } from "@/lib/desktop-bridge";
-import { deviceConnections, setDeviceConnections } from "@/lib/device-providers";
-import { EFFORT_LEVELS, parseExtra, type ModelOptions } from "@/lib/model-options";
-import { deleteAccountConnection, listAccountConnections, saveAccountConnection, testConnection, type TestResult } from "@/lib/provider-api";
+import type { ModelInfo } from "@/lib/chat/api-client";
+import { downloadFile } from "@/lib/chat/chat-export";
+import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
+import { deviceConnections, setDeviceConnections } from "@/lib/models/device-providers";
+import { EFFORT_LEVELS, parseExtra, type ModelOptions } from "@/lib/models/model-options";
+import { deleteAccountConnection, listAccountConnections, saveAccountConnection, testConnection, type TestResult } from "@/lib/models/provider-api";
 import {
   ConnectionError,
   isExternalModel,
@@ -22,8 +22,8 @@ import {
   type AccountConnection,
   type DeviceConnection,
   type ProviderKind,
-} from "@/lib/providers";
-import { exportConfig, parseConfig } from "@/lib/workspace-config";
+} from "@/lib/models/providers";
+import { exportConfig, parseConfig } from "@/lib/models/workspace-config";
 import type { ChatSettings } from "@/types/chat";
 
 import { LocalModelsSettings } from "./local-models-settings";

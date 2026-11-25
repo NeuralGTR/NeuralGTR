@@ -1,4 +1,4 @@
-import { placeName, roundCoords } from "@/lib/geo";
+import { placeName, roundCoords } from "@/lib/chat/geo";
 import { gate } from "@/lib/server/accounts/http";
 import { GEOCODER_URL } from "@/lib/server/config";
 

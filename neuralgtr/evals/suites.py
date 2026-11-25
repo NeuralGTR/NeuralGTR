@@ -741,7 +741,7 @@ def score_hard_reply(c: dict, reply: str) -> dict:
 # --------------------------------------------------------------------------
 
 # (prompt, kind, check). Asked with no format hint, so they measure what the model does on its
-# own; the web app adds a hint (web/src/lib/visuals.ts), which only helps.
+# own; the web app adds a hint (web/src/lib/visuals/visuals.ts), which only helps.
 VISUAL_CASES: list[tuple[str, str, str]] = [
     ("quiz me on the multiplication table", "quiz", "arithmetic"),
     ("Give me 6 multiple choice questions on basic arithmetic", "quiz", "arithmetic"),

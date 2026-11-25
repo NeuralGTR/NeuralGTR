@@ -19,7 +19,7 @@ import {
   respell,
   selectMemories,
   similarity,
-} from "@/lib/memory";
+} from "@/lib/chat/memory";
 import type { Conversation, Memory } from "@/types/chat";
 
 const mem = (id: string, text: string, extra: Partial<Memory> = {}): Memory => ({ id, text, createdAt: 0, source: "auto", ...extra });

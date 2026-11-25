@@ -1,10 +1,10 @@
-import type { ContentPart } from "@/lib/attachments";
-import { errorText } from "@/lib/api-errors";
-import { RUN_PYTHON_TOOL } from "@/lib/code-tool";
-import type { MemoryOp } from "@/lib/memory";
-import { providerHeaders } from "@/lib/device-providers";
-import { requestFields } from "@/lib/model-options";
-import type { ProviderInfo } from "@/lib/providers";
+import type { ContentPart } from "@/lib/chat/attachments";
+import { errorText } from "@/lib/chat/api-errors";
+import { RUN_PYTHON_TOOL } from "@/lib/chat/code-tool";
+import type { MemoryOp } from "@/lib/chat/memory";
+import { providerHeaders } from "@/lib/models/device-providers";
+import { requestFields } from "@/lib/models/model-options";
+import type { ProviderInfo } from "@/lib/models/providers";
 import type { ChatSettings, FinishReason, Role, SearchInfo, ToolCall } from "@/types/chat";
 
 /** Extra tokens a reply may use for reasoning when Think is on. */

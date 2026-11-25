@@ -1,4 +1,4 @@
-import type { ModelOptions } from "@/lib/model-options";
+import type { ModelOptions } from "@/lib/models/model-options";
 
 export type Role = "system" | "user" | "assistant";
 

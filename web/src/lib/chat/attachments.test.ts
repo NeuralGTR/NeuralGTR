@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 
-import { MAX_FOLDER_FILES, contextOverflow, documentBudget, errorSummary, isZip, pastedFiles, readAttachments, shrinkFor, zipEntryWanted, zipFiles } from "@/lib/attachments";
+import { MAX_FOLDER_FILES, contextOverflow, documentBudget, errorSummary, isZip, pastedFiles, readAttachments, shrinkFor, zipEntryWanted, zipFiles } from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
 
 const zip = (name: string, files: Record<string, string>) =>

@@ -27,7 +27,7 @@ import {
   messageText,
   pastedFiles,
   readAttachments,
-} from "@/lib/attachments";
+} from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
 
 import { ActionMenu } from "./action-menu";

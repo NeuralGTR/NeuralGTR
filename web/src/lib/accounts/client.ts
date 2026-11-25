@@ -1,4 +1,4 @@
-import { errorText } from "@/lib/api-errors";
+import { errorText } from "@/lib/chat/api-errors";
 
 /** An error from our routes, with its HTTP status. */
 export class ApiError extends Error {

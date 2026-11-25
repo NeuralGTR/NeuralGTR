@@ -1,5 +1,5 @@
-import { normalizeMemories } from "@/lib/memory";
-import { cleanOptions, cleanCustomModels } from "@/lib/model-options";
+import { normalizeMemories } from "@/lib/chat/memory";
+import { cleanOptions, cleanCustomModels } from "@/lib/models/model-options";
 import type { ChatSettings, Conversation, Memory, Project } from "@/types/chat";
 
 const CONVERSATIONS_KEY = "neuralgtr.conversations.v1";

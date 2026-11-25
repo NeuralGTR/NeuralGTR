@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { desktopCall, onDesktopEvent } from "@/lib/desktop-bridge";
-import { watchLocalModels, type LocalStatus } from "@/lib/local-models";
+import { desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
+import { watchLocalModels, type LocalStatus } from "@/lib/models/local-models";
 import { DownloadIcon, FolderIcon, TrashIcon } from "@/components/ui/icons";
 
 const gb = (n: number) => `${(n / 1e9).toFixed(n >= 1e10 ? 0 : 1)} GB`;

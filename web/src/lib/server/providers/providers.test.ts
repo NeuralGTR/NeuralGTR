@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { encodeDeviceConnections, normalizeConnection, PROVIDERS_HEADER } from "@/lib/providers";
+import { encodeDeviceConnections, normalizeConnection, PROVIDERS_HEADER } from "@/lib/models/providers";
 
 import { all, resetDatabaseForTests } from "../accounts/db";
 import { resetRateLimitsForTests } from "../accounts/http";

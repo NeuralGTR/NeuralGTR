@@ -1,5 +1,5 @@
 import { CloseIcon, FileIcon } from "@/components/ui/icons";
-import { formatBytes } from "@/lib/attachments";
+import { formatBytes } from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
 
 interface AttachmentChipProps {

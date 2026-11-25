@@ -111,7 +111,7 @@ into a package when a second user of it exists.
 - `src/menu.ts`: the native menu bar and right-click menu. `src/preload.cts` exposes
   `window.neuralgtrDesktop`: `platform`, `call(channel, arg)` and `on(channel, fn)` for an allowlist of
   Code and local-model channels only, and turns menu items into `neuralgtr:<command>` page events
-  (`web/src/lib/desktop-app.ts`, `web/src/lib/desktop-bridge.ts`).
+  (`web/src/lib/desktop/desktop-app.ts`, `web/src/lib/desktop/desktop-bridge.ts`).
 - `src/code/`: the coding agent's tools, sandbox and checkpoints ([The coding agent](#the-coding-agent)).
 - `src/local-models.ts`: local models ([Local models](#local-models)).
 - `src/updates.ts`: auto-update ([Updates](#updates)).
@@ -160,7 +160,7 @@ The app should feel like a Mac app, not a web page in a frame:
 - **Menus** (`desktop/src/menu.ts`): the app menu (About, Check for Updates…, Settings ⌘,), File
   (New Chat ⌘N, New Private Chat, Search Chats ⌘K, Open Code ⌘⇧C), Edit, View (Toggle Sidebar ⌘B, zoom, full screen), Window, Help
   (Keyboard Shortcuts). Items for shortcuts the page already handles show their key without taking
-  it; clicks reach the page as `neuralgtr:<command>` events (`web/src/lib/desktop-app.ts`).
+  it; clicks reach the page as `neuralgtr:<command>` events (`web/src/lib/desktop/desktop-app.ts`).
 - **Right-click menu:** spelling suggestions, cut/copy/paste, open or copy a link, Look Up.
 - **No web-page behavior:** no rubber-band scrolling or pinch zoom, the arrow cursor on controls,
   no text selection on buttons, menus and the sidebar.
@@ -359,7 +359,7 @@ the provider supports it.
   chat template, reasoning split out), and waits until it answers `/health`. Needs llama.cpp
   (`brew install llama.cpp`) until a build bundles it.
 - A running model joins the model picker as one of this device's connections, **This Mac: name**
-  (`web/src/lib/local-models.ts`), so chats and Code use it like any other provider, and the note
+  (`web/src/lib/models/local-models.ts`), so chats and Code use it like any other provider, and the note
   under the box says it runs on this computer. Stopping it removes the connection.
 - **Remove** deletes a downloaded file, or only forgets a file the user added. Models stop when the
   app quits.

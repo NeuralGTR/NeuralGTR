@@ -1,4 +1,4 @@
-import type { ProviderKind } from "@/lib/providers";
+import type { ProviderKind } from "@/lib/models/providers";
 
 /**
  * Provider logos for bring-your-own-model (Settings → Models and the model picker), one colour so they

@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { transcribe, whisperAvailable } from "@/lib/transcribe";
-import { toWav16k } from "@/lib/wav";
+import { transcribe, whisperAvailable } from "@/lib/voice/transcribe";
+import { toWav16k } from "@/lib/voice/wav";
 
 /**
  * Voice input with the local Whisper server (nothing leaves this machine): records

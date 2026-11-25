@@ -4,8 +4,8 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
 import { useIsDark } from "@/hooks/use-is-dark";
-import { chartCsv, formatValue, niceTicks, parseChart, SERIES_COLORS, valueExtent, type ChartSpec } from "@/lib/chart";
-import { downloadText, fileSlug } from "@/lib/visuals";
+import { chartCsv, formatValue, niceTicks, parseChart, SERIES_COLORS, valueExtent, type ChartSpec } from "@/lib/visuals/chart";
+import { downloadText, fileSlug } from "@/lib/visuals/visuals";
 
 import { toolBtn, VisualFrame } from "./visual-frame";
 

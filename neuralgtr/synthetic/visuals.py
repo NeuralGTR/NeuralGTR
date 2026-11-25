@@ -1,6 +1,6 @@
 """Synthetic visual-answer conversations: teach the model the formats the web chat draws.
 
-The web app (``web/src/lib/quiz.ts``, ``chart.ts``, ``components/chat/visuals/``) turns
+The web app (``web/src/lib/visuals/quiz.ts``, ``chart.ts``, ``components/chat/visuals/``) turns
 parts of a reply into interactive visuals: lettered multiple-choice questions become a quiz,
 ``Front:``/``Back:`` pairs become flip cards, a ```chart block of JSON becomes a chart, a
 ```mermaid block becomes a diagram and a markdown table becomes a sortable table. Without
@@ -414,7 +414,7 @@ QUIZ_OUTROS = ["", "", "Tell me if you'd like harder questions or another round.
 
 
 def quiz_text(questions: list[Question]) -> str:
-    """Questions in the lettered format ``splitTextQuiz`` (web/src/lib/quiz.ts) draws."""
+    """Questions in the lettered format ``splitTextQuiz`` (web/src/lib/visuals/quiz.ts) draws."""
     blocks = []
     for k, (q, opts, ans, why) in enumerate(questions, 1):
         lines = [f"**{k}. {q}**", *(f"{LETTERS[j]}) {o}" for j, o in enumerate(opts))]

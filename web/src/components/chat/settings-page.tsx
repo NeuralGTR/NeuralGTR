@@ -16,13 +16,13 @@ import {
   TerminalIcon,
 } from "@/components/ui/icons";
 import type { AccountSync } from "@/hooks/use-account-sync";
-import type { ModelInfo } from "@/lib/api-client";
+import type { ModelInfo } from "@/lib/chat/api-client";
 import { ago } from "@/lib/accounts/client";
-import { backupJson, downloadFile, parseBackup } from "@/lib/chat-export";
-import { DEFAULT_SETTINGS } from "@/lib/conversation-store";
-import { detectLocation } from "@/lib/location";
+import { backupJson, downloadFile, parseBackup } from "@/lib/chat/chat-export";
+import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
+import { detectLocation } from "@/lib/chat/location";
 import type { Theme } from "@/lib/theme";
-import { SPEECH_LANGUAGES } from "@/lib/voice";
+import { SPEECH_LANGUAGES } from "@/lib/voice/voice";
 import type { ChatSettings, Conversation, Memory, MemoryCategory, Project } from "@/types/chat";
 
 import { MemorySettings, type MemoryPatch } from "./memory-settings";

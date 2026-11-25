@@ -1,4 +1,4 @@
-import { encodeDeviceConnections, normalizeConnection, PROVIDERS_HEADER, type DeviceConnection } from "@/lib/providers";
+import { encodeDeviceConnections, normalizeConnection, PROVIDERS_HEADER, type DeviceConnection } from "@/lib/models/providers";
 
 /**
  * Provider connections kept in this browser (docs/product/providers.md): the key stays in this device's

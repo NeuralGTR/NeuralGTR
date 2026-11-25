@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
-import { DESKTOP_SCRIPT } from "@/lib/desktop-app";
+import { DESKTOP_SCRIPT } from "@/lib/desktop/desktop-app";
 import { THEME_COLORS, THEME_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";

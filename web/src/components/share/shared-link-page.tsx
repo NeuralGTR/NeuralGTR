@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 
 import { Markdown } from "@/components/chat/markdown";
 import { DownloadIcon, FlagIcon, LogoLockup } from "@/components/ui/icons";
-import { downloadFile, fileSlug } from "@/lib/chat-export";
+import { downloadFile, fileSlug } from "@/lib/chat/chat-export";
 import { linkCitations } from "@/lib/search/citations";
 import type { SharedLinkView } from "@/lib/sharing/types";
 

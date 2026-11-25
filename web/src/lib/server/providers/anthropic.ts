@@ -2,7 +2,7 @@ import "server-only";
 
 import Anthropic from "@anthropic-ai/sdk";
 
-import type { ResolvedConnection } from "@/lib/providers";
+import type { ResolvedConnection } from "@/lib/models/providers";
 
 import { EndpointError, guardedFetch } from "./endpoint";
 import { EFFORTS, mergeOptions, providerError, type ChatBody, type ListedModel, type OpenAIMessage, type OpenAIPart } from "./shared";

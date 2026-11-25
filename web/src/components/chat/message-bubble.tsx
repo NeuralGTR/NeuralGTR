@@ -16,9 +16,9 @@ import {
   TerminalIcon,
   TrashIcon,
 } from "@/components/ui/icons";
-import { canvasTitle, openCanvas } from "@/lib/canvas";
+import { canvasTitle, openCanvas } from "@/lib/chat/canvas";
 import { linkCitations } from "@/lib/search/citations";
-import { modelWarm, waitStage } from "@/lib/wait-status";
+import { modelWarm, waitStage } from "@/lib/chat/wait-status";
 import type { ChatMessage, MemoryChange } from "@/types/chat";
 
 import { AttachmentChip } from "./attachment-chip";

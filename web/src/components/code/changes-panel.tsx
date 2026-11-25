@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { splitUnifiedDiff } from "@/lib/agent/diff";
-import { desktopCall, type CodeProject, type ToolRunResult } from "@/lib/desktop-bridge";
+import { desktopCall, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
 import { CloseIcon } from "@/components/ui/icons";
 
 import { UnifiedDiff } from "./diff-view";

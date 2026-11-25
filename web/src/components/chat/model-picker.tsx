@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { CheckIcon, ChevronDownIcon, LogoMark, PlusIcon } from "@/components/ui/icons";
 import { hasProviderLogo, ProviderLogo } from "@/components/ui/provider-logos";
-import type { ModelInfo } from "@/lib/api-client";
-import { customModelId, type ModelOptions } from "@/lib/model-options";
-import { isGtrFineTune, modelFamily, modelTags } from "@/lib/model-tags";
-import { modelName, type ProviderInfo } from "@/lib/providers";
+import type { ModelInfo } from "@/lib/chat/api-client";
+import { customModelId, type ModelOptions } from "@/lib/models/model-options";
+import { isGtrFineTune, modelFamily, modelTags } from "@/lib/models/model-tags";
+import { modelName, type ProviderInfo } from "@/lib/models/providers";
 
 interface ModelPickerProps {
   models: ModelInfo[];

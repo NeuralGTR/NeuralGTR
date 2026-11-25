@@ -1,8 +1,8 @@
 import "server-only";
 
-import { LOADING_WAIT_MS, isExperimentalModel, isLoadingModel, isResearchModel, routeTable, shouldFallback, smallestContext } from "@/lib/model-servers";
+import { LOADING_WAIT_MS, isExperimentalModel, isLoadingModel, isResearchModel, routeTable, shouldFallback, smallestContext } from "@/lib/models/model-servers";
 
-import { isExternalModel, type ProviderInfo } from "@/lib/providers";
+import { isExternalModel, type ProviderInfo } from "@/lib/models/providers";
 
 import { MODEL_API_KEY, MODEL_API_URL, MODEL_SERVERS, RESEARCH_MODELS } from "./config";
 import { externalContext, externalModels, notConnected, providerChat, resolveExternal } from "./providers";

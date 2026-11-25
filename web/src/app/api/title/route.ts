@@ -1,4 +1,4 @@
-import { cleanTitle, titlePrompt } from "@/lib/chat-title";
+import { cleanTitle, titlePrompt } from "@/lib/chat/chat-title";
 import { askModel } from "@/lib/server/models";
 import { gate } from "@/lib/server/accounts/http";
 import { withConnections } from "@/lib/server/providers/context";

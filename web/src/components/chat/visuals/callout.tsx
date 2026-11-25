@@ -2,7 +2,7 @@
 
 import { Children, cloneElement, isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
 
-import { calloutKind, type CalloutKind } from "@/lib/visuals";
+import { calloutKind, type CalloutKind } from "@/lib/visuals/visuals";
 
 interface HastNode {
   type: string;

@@ -14,12 +14,12 @@ import {
   type ModelInfo,
   type OutgoingMessage,
   type Usage,
-} from "@/lib/api-client";
+} from "@/lib/chat/api-client";
 import { useAccountSync } from "@/hooks/use-account-sync";
-import { contextOverflow, documentBudget, estimateTokens, messageContent, messageText, shrinkFor, withFullTexts } from "@/lib/attachments";
-import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/branches";
-import { applyEdit, canvasContext, editPrompt, extractEdit, withVersion } from "@/lib/canvas";
-import { MAX_CODE_ROUNDS, codeToRun, toolArguments, toolCallCode } from "@/lib/code-tool";
+import { contextOverflow, documentBudget, estimateTokens, messageContent, messageText, shrinkFor, withFullTexts } from "@/lib/chat/attachments";
+import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/chat/branches";
+import { applyEdit, canvasContext, editPrompt, extractEdit, withVersion } from "@/lib/chat/canvas";
+import { MAX_CODE_ROUNDS, codeToRun, toolArguments, toolCallCode } from "@/lib/chat/code-tool";
 import {
   createId,
   DEFAULT_SETTINGS,
@@ -35,8 +35,8 @@ import {
   saveSettings,
   savePrivate,
   titleFrom,
-} from "@/lib/conversation-store";
-import { browserLocality, fitHistory, localityBlock, summaryBlock, summaryPrompt, unsummarized } from "@/lib/context";
+} from "@/lib/chat/conversation-store";
+import { browserLocality, fitHistory, localityBlock, summaryBlock, summaryPrompt, unsummarized } from "@/lib/chat/context";
 import {
   applyMemoryOps,
   CHAT_RECALL_HINT,
@@ -50,16 +50,16 @@ import {
   pruneMemories,
   recallChats,
   selectMemories,
-} from "@/lib/memory";
-import { chooseModel } from "@/lib/model-choice";
-import { onDeviceConnections } from "@/lib/device-providers";
-import { helperModel, withCustomModels } from "@/lib/model-options";
-import { runPython } from "@/lib/python-runner";
-import { answerKeyComment, answerKeyPrompt, unansweredQuestions } from "@/lib/quiz";
-import { pruneFullTexts } from "@/lib/file-store";
-import { denseScores, fitDocumentsHybrid } from "@/lib/retrieval";
-import { VISUALS_MIN_CONTEXT, VISUALS_PROMPT, visualHint, visualRequest, visualSkipsSearch } from "@/lib/visuals";
-import { markModelActive } from "@/lib/wait-status";
+} from "@/lib/chat/memory";
+import { chooseModel } from "@/lib/models/model-choice";
+import { onDeviceConnections } from "@/lib/models/device-providers";
+import { helperModel, withCustomModels } from "@/lib/models/model-options";
+import { runPython } from "@/lib/chat/python-runner";
+import { answerKeyComment, answerKeyPrompt, unansweredQuestions } from "@/lib/visuals/quiz";
+import { pruneFullTexts } from "@/lib/chat/file-store";
+import { denseScores, fitDocumentsHybrid } from "@/lib/chat/retrieval";
+import { VISUALS_MIN_CONTEXT, VISUALS_PROMPT, visualHint, visualRequest, visualSkipsSearch } from "@/lib/visuals/visuals";
+import { markModelActive } from "@/lib/chat/wait-status";
 import type {
   Attachment,
   Branches,

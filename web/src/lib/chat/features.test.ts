@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { fitDocuments, messageContent, messageText } from "@/lib/attachments";
-import { codeToRun } from "@/lib/code-tool";
-import { encodeWav } from "@/lib/wav";
+import { fitDocuments, messageContent, messageText } from "@/lib/chat/attachments";
+import { codeToRun } from "@/lib/chat/code-tool";
+import { encodeWav } from "@/lib/voice/wav";
 import type { ChatMessage } from "@/types/chat";
 
 describe("code tool", () => {

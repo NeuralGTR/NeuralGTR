@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MERMAID_URL, previewDocument, previewLang } from "@/lib/preview";
+import { MERMAID_URL, previewDocument, previewLang } from "@/lib/visuals/preview";
 
 describe("preview", () => {
   it("knows which blocks can be previewed", () => {

@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { recognizerClass } from "@/hooks/use-dictation";
-import { openMic, type Mic } from "@/lib/mic";
-import { transcribe, whisperAvailable, type Transcript } from "@/lib/transcribe";
-import { createSpeaker, outputLevel, warmUpVoice, type Speaker } from "@/lib/tts";
-import { createEchoGate, createEndpointer, createSentenceStream, isNonSpeech, looksUnfinished, whisperPrompt } from "@/lib/voice";
-import { samplesToWav16k } from "@/lib/wav";
+import { openMic, type Mic } from "@/lib/voice/mic";
+import { transcribe, whisperAvailable, type Transcript } from "@/lib/voice/transcribe";
+import { createSpeaker, outputLevel, warmUpVoice, type Speaker } from "@/lib/voice/tts";
+import { createEchoGate, createEndpointer, createSentenceStream, isNonSpeech, looksUnfinished, whisperPrompt } from "@/lib/voice/voice";
+import { samplesToWav16k } from "@/lib/voice/wav";
 
 export type VoiceStatus = "off" | "starting" | "listening" | "hearing" | "transcribing" | "thinking" | "speaking";
 

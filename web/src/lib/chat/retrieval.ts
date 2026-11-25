@@ -5,7 +5,7 @@
  * plain BM25 (`fitDocuments`).
  */
 
-import { documentsOf, excerptBudget, fitDocuments, withExcerpts } from "@/lib/attachments";
+import { documentsOf, excerptBudget, fitDocuments, withExcerpts } from "@/lib/chat/attachments";
 import { focusPassages, fuseRanks, pickExcerpts, rankPassages, type Passage } from "@/lib/search/rank";
 import type { ChatMessage } from "@/types/chat";
 

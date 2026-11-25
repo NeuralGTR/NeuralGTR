@@ -118,9 +118,9 @@ Never set it on a server other people use.
 
 | Where | What |
 | --- | --- |
-| `web/src/lib/providers.ts` | shared types, presets, ids, validation, the device header format |
-| `web/src/lib/device-providers.ts` | connections kept in this browser |
-| `web/src/lib/model-options.ts`, `workspace-config.ts` | per-model options, helper model, the setup file |
+| `web/src/lib/models/providers.ts` | shared types, presets, ids, validation, the device header format |
+| `web/src/lib/models/device-providers.ts` | connections kept in this browser |
+| `web/src/lib/models/model-options.ts`, `workspace-config.ts` | per-model options, helper model, the setup file |
 | `web/src/lib/server/providers/` | `context.ts` (this request's connections, AsyncLocalStorage), `store.ts` (account storage), `openai.ts`, `anthropic.ts`, `endpoint.ts` (SSRF guard), `index.ts` (routing, model lists) |
 | `web/src/lib/server/models.ts` | `chatCompletions`, `askModel`, `listModels` route `ext:` ids to the user's provider |
 | `web/src/app/api/providers` | account connections (GET, POST, DELETE) and `test` |

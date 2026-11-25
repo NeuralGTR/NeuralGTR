@@ -1,6 +1,6 @@
-import { errorText } from "@/lib/api-errors";
-import { providerHeaders } from "@/lib/device-providers";
-import type { AccountConnection } from "@/lib/providers";
+import { errorText } from "@/lib/chat/api-errors";
+import { providerHeaders } from "@/lib/models/device-providers";
+import type { AccountConnection } from "@/lib/models/providers";
 
 /** The browser side of /api/providers (connections kept in the account; docs/product/providers.md). */
 

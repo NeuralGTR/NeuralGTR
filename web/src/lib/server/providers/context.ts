@@ -2,7 +2,7 @@ import "server-only";
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { decodeDeviceConnections, PROVIDERS_HEADER, type ResolvedConnection } from "@/lib/providers";
+import { decodeDeviceConnections, PROVIDERS_HEADER, type ResolvedConnection } from "@/lib/models/providers";
 
 import type { UserRow } from "../accounts/store";
 import { accountConnections } from "./store";

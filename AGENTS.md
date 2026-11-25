@@ -208,33 +208,51 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
   src/components/     React components by feature (chat/, account/, admin/, share/), shared pieces in ui/;
                       admin/ is the console (docs/product/admin.md): admin-app.tsx shell, sections/ one file per section, command-palette.tsx (Cmd+K)
   src/hooks/          use-*.ts React hooks
-  src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/product/search.md; hits.ts: freshness + hit ranking; verify.ts: reply figures and names vs cited sources, repeated list items);
-                      code-tool.ts + python-runner.ts (in-browser Python), memory.ts (memory: add/update/forget ops, retrieval,
-                      earlier-chat lookup; docs/product/memory.md), wav.ts,
-                      canvas.ts (side editor GTR edits), retrieval.ts (hybrid BM25 + embedding document search),
-                      file-store.ts (whole text of big attachments in IndexedDB, searched in full), attachment-text.ts (attached files vs typed text: links and queries only from the typed part),
-                      branches.ts (message versions), model-tags.ts (picker families + tags), wait-status.ts (what a slow reply start says), context-usage.ts (context meter count; components/chat/context-meter.tsx), components/chat/action-menu.tsx (the + and phone More menus), components/ui/provider-logos.tsx (provider logos, MIT, LobeHub Icons),
-                      agent/ (NeuralGTR Code's agent loop, run in the page: loop.ts, tools.ts schemas + permissions, prompt.ts (AGENTS.md first),
-                      sessions.ts IndexedDB store, diff.ts; components/code/ workspace, tool cards, changes panel), desktop-bridge.ts (calls to the
-                      desktop main process), local-models.ts (running local models as device connections),
-                      donate.ts (Donate dialog addresses), app-version.ts (build id, update card; api/version, docs/product/web.md#updates), choices.ts (```choices questions with clickable answers, docs/product/web.md#questions), loop-guard.ts (ends looping replies), feature-tips.ts (first-run tips; docs/product/web.md#tips), preview.ts (HTML/SVG/Mermaid), chart.ts + quiz.ts + visuals.ts
-                      (visual answers: charts, tables, quizzes, flashcards; components in components/chat/visuals/,
-                      docs/product/web.md#visual-answers), voice.ts (endpointer, echo gate, sentence stream, Whisper prompt/filter) + tts.ts (Kokoro in OPFS, streaming speaker)
-                      + mic.ts (16 kHz AudioWorklet mic) + vad.ts (Silero VAD in a worker) + transcribe.ts (voice mode, docs/product/web.md#voice-mode; api/models/wake starts the GPU); lib/server/replies.ts (background replies: run on without the browser, followable by id; api/chat/replies/[id], docs/product/web.md#background-replies); lib/server/models.ts routes each model id to its servers with fallback
-                      (NEURALGTR_API_URLS, rules in lib/model-servers.ts); lib/content-policy.ts (hosted-channel setting);
-                      lib/server/accounts/ (Postgres: db.ts plain SQL via pg, PGlite locally and in tests, schema.ts migrations; accounts, sessions (30 d idle, 90 d absolute, rotated on sign-in and security changes, `__Host-` cookies on HTTPS), TOTP, passkeys.ts WebAuthn via @simplewebauthn, breach.ts breached-password check (NEURALGTR_BREACH_CHECK), usage, admin; staff roles in lib/accounts/permissions.ts, checked by adminHandler; NEURALGTR_ACCOUNTS,
-                      NEURALGTR_ADMIN_EMAILS, NEURALGTR_DATABASE_URL, NEURALGTR_DB), lib/accounts/ (shared types, validation), usage-meter.ts;
-                      lib/server/sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY), lib/sharing/
-                      (types, client; docs/product/sharing.md); admin-routes.ts (console addresses), csv.ts (exports), health.ts + lib/server/health.ts
-                      (calls to our model/search/embedding servers counted per minute into the database for the System page; docs/product/admin.md#system-health); lib/server/sync/ + lib/sync/ + api/sync + hooks/use-account-sync.ts
-                      (account sync: chats, projects, memories, settings encrypted per user; NEURALGTR_SYNC_*; docs/product/sync.md); context.ts (date/time/location block, history fitting, summaries;
-                      docs/product/web.md#context), geo.ts (NEURALGTR_GEOCODER_URL), location.ts (ask for the place when a message needs it), model-choice.ts (research, experimental and external models never
-                      auto-picked; experimental = our servers' non-gtr ids, docs/product/web.md#experimental-models; NEURALGTR_RESEARCH_MODELS, docs/product/web.md#research-models);
-                      bring your own model (docs/product/providers.md): providers.ts (types, presets incl. DeepSeek/Gemini/xAI, validation), device-providers.ts
-                      (keys kept in the browser), model-options.ts (per-model options, helper model), provider-api.ts,
-                      workspace-config.ts (model setup file), lib/server/providers/ (context.ts AsyncLocalStorage, store.ts
-                      encrypted account keys, openai.ts, anthropic.ts, endpoint.ts SSRF guard + NEURALGTR_LOCAL_PROVIDERS),
-                      api/providers, components/chat/models-settings.tsx
+  src/lib/            logic by feature; small shared helpers at the top (surface.ts host rules, content-policy.ts hosted-channel
+                      setting, theme.ts, csv.ts exports, admin-routes.ts console addresses, health.ts, usage-meter.ts, donate.ts Donate
+                      dialog addresses, app-version.ts build id + update card (api/version, docs/product/web.md#updates),
+                      feature-tips.ts first-run tips (docs/product/web.md#tips))
+    chat/             conversation-store.ts, branches.ts (message versions), chat-title.ts, chat-export.ts, api-client.ts, api-errors.ts;
+                      context.ts (date/time/location block, history fitting, summaries; docs/product/web.md#context),
+                      context-usage.ts (context meter count; components/chat/context-meter.tsx), loop-guard.ts (ends looping replies),
+                      wait-status.ts (what a slow reply start says); attachments.ts, attachment-text.ts (attached files vs typed text:
+                      links and queries only from the typed part), file-store.ts (whole text of big attachments in IndexedDB, searched
+                      in full), retrieval.ts (hybrid BM25 + embedding document search); canvas.ts (side editor GTR edits);
+                      code-tool.ts + python-runner.ts (in-browser Python); memory.ts (add/update/forget ops, retrieval, earlier-chat
+                      lookup; docs/product/memory.md); location.ts (ask for the place when a message needs it), geo.ts (NEURALGTR_GEOCODER_URL)
+    models/           model-choice.ts (research, experimental and external models never auto-picked; experimental = our servers'
+                      non-gtr ids, docs/product/web.md#experimental-models; NEURALGTR_RESEARCH_MODELS, docs/product/web.md#research-models),
+                      model-tags.ts (picker families + tags), model-servers.ts (routing rules for NEURALGTR_API_URLS);
+                      bring your own model (docs/product/providers.md): providers.ts (types, presets incl. DeepSeek/Gemini/xAI, validation),
+                      device-providers.ts (keys kept in the browser), model-options.ts (per-model options, helper model), provider-api.ts,
+                      workspace-config.ts (model setup file), local-models.ts (running local models as device connections)
+    voice/            voice mode (docs/product/web.md#voice-mode): voice.ts (endpointer, echo gate, sentence stream, Whisper
+                      prompt/filter), tts.ts (Kokoro in OPFS, streaming speaker), mic.ts (16 kHz AudioWorklet mic), vad.ts (Silero VAD
+                      in a worker), transcribe.ts, wav.ts; api/models/wake starts the GPU
+    visuals/          visual answers (docs/product/web.md#visual-answers; components in components/chat/visuals/): chart.ts, quiz.ts,
+                      visuals.ts (charts, tables, quizzes, flashcards); choices.ts (```choices questions with clickable answers,
+                      docs/product/web.md#questions; also used server-side); preview.ts (HTML/SVG/Mermaid)
+    desktop/          desktop-bridge.ts (calls to the desktop main process), desktop-app.ts (native menu commands)
+    agent/            NeuralGTR Code's agent loop, run in the page: loop.ts, tools.ts schemas + permissions, prompt.ts (AGENTS.md
+                      first), sessions.ts IndexedDB store, diff.ts; UI in components/code/ (workspace, tool cards, changes panel)
+    search/           web search layer (docs/product/search.md): hits.ts freshness + hit ranking; verify.ts reply figures and names
+                      vs cited sources, repeated list items
+    accounts/, sharing/, sync/   shared types and browser clients; staff roles in accounts/permissions.ts (checked by adminHandler)
+    server/           server-only code: models.ts routes each model id to its servers with fallback (NEURALGTR_API_URLS);
+                      replies.ts background replies (run on without the browser, followable by id; api/chat/replies/[id],
+                      docs/product/web.md#background-replies); health.ts (calls to our model/search/embedding servers counted per
+                      minute into the database for the System page; docs/product/admin.md#system-health);
+                      accounts/ (Postgres: db.ts plain SQL via pg, PGlite locally and in tests, schema.ts migrations; accounts,
+                      sessions (30 d idle, 90 d absolute, rotated on sign-in and security changes, `__Host-` cookies on HTTPS), TOTP,
+                      passkeys.ts WebAuthn via @simplewebauthn, breach.ts breached-password check (NEURALGTR_BREACH_CHECK), usage,
+                      admin; NEURALGTR_ACCOUNTS, NEURALGTR_ADMIN_EMAILS, NEURALGTR_DATABASE_URL, NEURALGTR_DB);
+                      sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY; docs/product/sharing.md);
+                      sync/ (account sync: chats, projects, memories, settings encrypted per user; NEURALGTR_SYNC_*; api/sync,
+                      hooks/use-account-sync.ts; docs/product/sync.md); providers/ (context.ts AsyncLocalStorage, store.ts encrypted
+                      account keys, openai.ts, anthropic.ts, endpoint.ts SSRF guard + NEURALGTR_LOCAL_PROVIDERS; api/providers,
+                      components/chat/models-settings.tsx)
+                      Shared UI worth knowing: components/chat/action-menu.tsx (the + and phone More menus),
+                      components/ui/provider-logos.tsx (provider logos, MIT, LobeHub Icons)
   src/types/          shared types
   scripts/            sqlite-to-postgres.mts (one-time copy of an old SQLite accounts file into Postgres)
 desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/desktop.md): src/main.ts starts the web app's standalone

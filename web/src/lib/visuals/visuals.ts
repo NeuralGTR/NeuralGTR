@@ -3,7 +3,7 @@
  * draws (tables, charts, diagrams, callouts), and the table helpers behind the table
  * toolbar (sort, copy, CSV). Pure, so it is tested.
  */
-import { csvCell } from "@/lib/chart";
+import { csvCell } from "@/lib/visuals/chart";
 
 /**
  * Added to the system prompt when Settings -> Visual answers is on. It describes formats,

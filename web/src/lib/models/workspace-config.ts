@@ -1,5 +1,5 @@
-import { cleanOptions, type ModelOptions } from "@/lib/model-options";
-import { ConnectionError, MAX_CONNECTIONS, normalizeConnection, type ProviderConnection, type ProviderHeaders } from "@/lib/providers";
+import { cleanOptions, type ModelOptions } from "@/lib/models/model-options";
+import { ConnectionError, MAX_CONNECTIONS, normalizeConnection, type ProviderConnection, type ProviderHeaders } from "@/lib/models/providers";
 
 /**
  * The whole model setup as one JSON file, the way opencode keeps it in `opencode.json`:

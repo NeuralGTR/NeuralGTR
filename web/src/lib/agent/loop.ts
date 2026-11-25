@@ -6,8 +6,8 @@
  * desktop app's main process. Kept free of React so it can be tested with a fake model.
  */
 
-import type { StreamHandlers } from "@/lib/api-client";
-import type { ToolRunResult } from "@/lib/desktop-bridge";
+import type { StreamHandlers } from "@/lib/chat/api-client";
+import type { ToolRunResult } from "@/lib/desktop/desktop-bridge";
 
 import { toolsFor, type Mode } from "./tools";
 

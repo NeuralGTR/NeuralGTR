@@ -7,8 +7,8 @@
  * Each frame also gets a speech probability from Silero VAD (lib/vad.ts) once it has loaded.
  */
 
-import { loadVad, type Vad } from "@/lib/vad";
-import { rms } from "@/lib/voice";
+import { loadVad, type Vad } from "@/lib/voice/vad";
+import { rms } from "@/lib/voice/voice";
 
 /** Samples posted per message from the audio thread: 32 ms at 16 kHz. */
 const FRAME = 512;

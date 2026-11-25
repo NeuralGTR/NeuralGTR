@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_SETTINGS } from "@/lib/conversation-store";
+import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import type { Conversation } from "@/types/chat";
 
 import { detectChanges, emptyState, markPushed, mergeRemote, pushBatches, type LocalData } from "./client";

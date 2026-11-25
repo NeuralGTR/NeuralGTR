@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
 import { CheckIcon, CloseIcon, RefreshIcon, ShuffleIcon } from "@/components/ui/icons";
-import { isCorrect, parseFlashcards, parseQuiz, scoreLine, type Flashcards, type Quiz } from "@/lib/quiz";
+import { isCorrect, parseFlashcards, parseQuiz, scoreLine, type Flashcards, type Quiz } from "@/lib/visuals/quiz";
 
 import { toolBtn, VisualFrame } from "./visual-frame";
 

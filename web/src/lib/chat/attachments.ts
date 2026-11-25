@@ -1,5 +1,5 @@
-import { createId } from "@/lib/conversation-store";
-import { getFullText, putFullText } from "@/lib/file-store";
+import { createId } from "@/lib/chat/conversation-store";
+import { getFullText, putFullText } from "@/lib/chat/file-store";
 import { focusPassages, pickExcerpts, rankPassages } from "@/lib/search/rank";
 import type { Attachment, ChatMessage } from "@/types/chat";
 

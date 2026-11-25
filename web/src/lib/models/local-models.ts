@@ -1,8 +1,8 @@
 "use client";
 
-import { desktopBridge, desktopCall, onDesktopEvent } from "@/lib/desktop-bridge";
-import { deviceConnections, setDeviceConnections } from "@/lib/device-providers";
-import type { DeviceConnection } from "@/lib/providers";
+import { desktopBridge, desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
+import { deviceConnections, setDeviceConnections } from "@/lib/models/device-providers";
+import type { DeviceConnection } from "@/lib/models/providers";
 
 /**
  * Local models in NeuralGTR Desktop (docs/product/desktop.md#local-models): GGUF files that llama-server runs

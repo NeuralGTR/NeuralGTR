@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { contextShare } from "@/lib/context-usage";
+import { contextShare } from "@/lib/chat/context-usage";
 
 export interface ContextInfo {
   /** Tokens the chat takes now (lib/context-usage.ts). */

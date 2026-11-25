@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { StreamHandlers } from "@/lib/api-client";
+import type { StreamHandlers } from "@/lib/chat/api-client";
 
 import { diffLines, diffStats, hunks, splitUnifiedDiff } from "./diff";
 import { fitMessages, runAgent, toMessages, type AgentItem, type Todo } from "./loop";

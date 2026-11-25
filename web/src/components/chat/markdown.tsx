@@ -10,9 +10,9 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
 import { CopyButton } from "@/components/ui/copy-button";
-import { canvasTitle, openCanvas } from "@/lib/canvas";
-import { openPreview, previewLang } from "@/lib/preview";
-import { splitTextFlashcards, splitTextQuiz } from "@/lib/quiz";
+import { canvasTitle, openCanvas } from "@/lib/chat/canvas";
+import { openPreview, previewLang } from "@/lib/visuals/preview";
+import { splitTextFlashcards, splitTextQuiz } from "@/lib/visuals/quiz";
 
 import { Blockquote } from "./visuals/callout";
 import { ChartBlock } from "./visuals/chart-block";

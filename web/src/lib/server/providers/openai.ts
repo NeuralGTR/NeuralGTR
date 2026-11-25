@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { ResolvedConnection } from "@/lib/providers";
+import type { ResolvedConnection } from "@/lib/models/providers";
 
 import { guardedFetch } from "./endpoint";
 import { mergeOptions, providerError, type ChatBody, type ListedModel } from "./shared";

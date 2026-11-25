@@ -1,5 +1,5 @@
-import type { ModelInfo } from "@/lib/api-client";
-import { modelName } from "@/lib/providers";
+import type { ModelInfo } from "@/lib/chat/api-client";
+import { modelName } from "@/lib/models/providers";
 
 /**
  * What the model picker says about each model (docs/product/web.md#model-picker): which family it is in,

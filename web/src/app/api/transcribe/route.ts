@@ -1,6 +1,6 @@
 import { WHISPER_URL } from "@/lib/server/config";
 import { gate } from "@/lib/server/accounts/http";
-import { languageCode, speechText, type WhisperSegment } from "@/lib/voice";
+import { languageCode, speechText, type WhisperSegment } from "@/lib/voice/voice";
 
 /** Whether the local Whisper server is running (the composer then records audio instead of using the browser's recognizer). */
 export async function GET(request: Request) {

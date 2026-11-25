@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { ArrowUpIcon, CheckIcon } from "@/components/ui/icons";
-import { answerText, parseChoices, sendChoice, type Choices } from "@/lib/choices";
+import { answerText, parseChoices, sendChoice, type Choices } from "@/lib/visuals/choices";
 
 /**
  * A ```choices block (lib/choices.ts, docs/product/web.md#questions): GTR's question with answers to

@@ -1,4 +1,4 @@
-import { MEMORY_SCHEMA, memoryPrompt, parseMemoryOps } from "@/lib/memory";
+import { MEMORY_SCHEMA, memoryPrompt, parseMemoryOps } from "@/lib/chat/memory";
 import { askModel } from "@/lib/server/models";
 import { gate } from "@/lib/server/accounts/http";
 import { withConnections } from "@/lib/server/providers/context";

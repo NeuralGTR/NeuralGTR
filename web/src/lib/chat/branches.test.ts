@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { forkAt, forkBranches, switchBranch } from "@/lib/branches";
+import { forkAt, forkBranches, switchBranch } from "@/lib/chat/branches";
 import type { ChatMessage } from "@/types/chat";
 
 const msg = (id: string, role: ChatMessage["role"] = "user"): ChatMessage => ({ id, role, content: id });

@@ -1,21 +1,21 @@
-import { joinMessage, splitMessage } from "@/lib/attachment-text";
+import { joinMessage, splitMessage } from "@/lib/chat/attachment-text";
 import { applyPolicy } from "@/lib/content-policy";
-import { localityFacts } from "@/lib/context";
+import { localityFacts } from "@/lib/chat/context";
 import { gate, type Gate } from "@/lib/server/accounts/http";
 import { recordRequest, recordTokens } from "@/lib/server/accounts/store";
 import { CONTENT_POLICY, MODEL_API_URLS } from "@/lib/server/config";
 import { chatCompletions, modelContext } from "@/lib/server/models";
 import { withConnections } from "@/lib/server/providers/context";
-import { isExternalModel } from "@/lib/providers";
-import { stopLoops } from "@/lib/loop-guard";
+import { isExternalModel } from "@/lib/models/providers";
+import { stopLoops } from "@/lib/chat/loop-guard";
 import { follow, startReply, validReplyId } from "@/lib/server/replies";
 import { extractLinks } from "@/lib/search/links";
-import { answersChoices } from "@/lib/choices";
+import { answersChoices } from "@/lib/visuals/choices";
 import { skipForChat } from "@/lib/search/decide";
 import { groundedSampling } from "@/lib/search/prompt";
 import { deepResearch, planSearch, readLinks, webSearch, type SearchMode } from "@/lib/server/web-search";
 import { meterStream } from "@/lib/usage-meter";
-import { stripHint } from "@/lib/visuals";
+import { stripHint } from "@/lib/visuals/visuals";
 
 type Part = { type: string; text?: string; [key: string]: unknown };
 type Content = string | Part[];

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { NOW_PREFIX, PLACE_PREFIX } from "@/lib/context";
+import { NOW_PREFIX, PLACE_PREFIX } from "@/lib/chat/context";
 
 import { autoDecision, DIRECT_QUERY_CHARS, parsePlan, planPrompt, searchAsTyped, skipForChat } from "./decide";
 

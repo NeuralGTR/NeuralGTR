@@ -9,8 +9,8 @@
 
 import { useSyncExternalStore } from "react";
 
-import { streamCompletion } from "@/lib/api-client";
-import { desktopCall, type CodeProject, type ToolRunResult } from "@/lib/desktop-bridge";
+import { streamCompletion } from "@/lib/chat/api-client";
+import { desktopCall, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
 
 import { newId, runAgent, type AgentItem, type Todo } from "./loop";
 import { agentSystemPrompt } from "./prompt";

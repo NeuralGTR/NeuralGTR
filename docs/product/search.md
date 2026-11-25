@@ -34,7 +34,7 @@ conversation: the user's date and place and the last two turns, each as its star
 (where a reply that asks something puts its question). It is told that a message answering the
 assistant's question, picking one of its options or continuing the task needs no search, so "Rome"
 after "Which trip should I plan?" is an answer, not a lookup. A pick from a ` ```choices ` question
-([web.md](web.md#questions)) skips search outright (`answersChoices`, `lib/choices.ts`); an
+([web.md](web.md#questions)) skips search outright (`answersChoices`, `lib/visuals/choices.ts`); an
 answer typed under "Something else" goes to the model call. The prompt tells
 the model searching is slow, so when in doubt it should not search: on 2026-11-24 the v6 9B
 searched "quiz me on the multiplication table" before the quiz/teaching/math rules existed.
@@ -165,7 +165,7 @@ the passages that best match the message. Progress events carry `links: true`
 ### Attached files
 
 The route splits the last message into its `<attachment>` blocks and the typed text
-(`splitMessage`, `lib/attachment-text.ts`). Links and search queries come only from the
+(`splitMessage`, `lib/chat/attachment-text.ts`). Links and search queries come only from the
 typed text, so links inside an attached file (a chat export, a bookmarks list) are never
 fetched, and the file text is never sent as a search query. When sources are added, the
 attachment blocks stay in the message ahead of them, so the model still has the file.

@@ -4,9 +4,9 @@ import { useRef, useState } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
 import { ArrowUpIcon, CloseIcon, DownloadIcon, StopIcon, UndoIcon } from "@/components/ui/icons";
-import { QUICK_EDITS, canvasExtension, isCode, undo } from "@/lib/canvas";
-import { downloadFile, fileSlug } from "@/lib/chat-export";
-import { openPreview, previewLang } from "@/lib/preview";
+import { QUICK_EDITS, canvasExtension, isCode, undo } from "@/lib/chat/canvas";
+import { downloadFile, fileSlug } from "@/lib/chat/chat-export";
+import { openPreview, previewLang } from "@/lib/visuals/preview";
 import type { Canvas } from "@/types/chat";
 
 import { Markdown } from "./markdown";

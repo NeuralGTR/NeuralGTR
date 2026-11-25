@@ -6,7 +6,7 @@ from a generated record, so the target is known; JSON and YAML targets are parse
 compared with the record, and every regex is run against examples that must and must not match.
 
 **Long documents** (``document_conversations``): questions over long attachments as the app
-sends them (``<attachment name="...">`` blocks before the message, ``lib/attachments.ts``):
+sends them (``<attachment name="...">`` blocks before the message, ``lib/chat/attachments.ts``):
 handbooks, meeting notes, contracts and reports of 3,000-8,000 characters, built from sections
 with known facts. The answers find the right section (and say which), quote it exactly, extract
 several facts, compare two documents or summarise each section, and say when the document

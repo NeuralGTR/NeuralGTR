@@ -3,8 +3,8 @@
 import { useRef, useState } from "react";
 
 import { Modal } from "@/components/ui/modal";
-import { errorSummary, estimateTokens, readAttachments } from "@/lib/attachments";
-import { createId } from "@/lib/conversation-store";
+import { errorSummary, estimateTokens, readAttachments } from "@/lib/chat/attachments";
+import { createId } from "@/lib/chat/conversation-store";
 import type { Attachment, Project } from "@/types/chat";
 
 import { AttachmentChip } from "./attachment-chip";

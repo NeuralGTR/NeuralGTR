@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { ResolvedConnection } from "@/lib/providers";
+import type { ResolvedConnection } from "@/lib/models/providers";
 
 /** An OpenAI-style chat request as the app sends it (lib/api-client.ts). */
 export interface ChatBody {

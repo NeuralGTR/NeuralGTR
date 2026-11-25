@@ -705,7 +705,7 @@ gtr-1-9b-ft-chat sometimes falls into a list loop ("- Text classification: ..." 
 times). llama-server's DRY penalty is on, but its default sequence breakers (`\n`, `:`, `"`, `*`)
 reset the match at every list label, so it never sees the repeat. Dropping the breakers would
 also penalize the normal repetition in code and tables, so the web app ends a reply once it
-loops instead (`lib/loop-guard.ts`): the same long line three times, the same label four times
+loops instead (`lib/chat/loop-guard.ts`): the same long line three times, the same label four times
 in one list, or a phrase four times back to back, with code blocks exempt. It costs nothing on
 normal replies and works with every model. The lasting fix is training data with long, varied
 lists, so the model learns to stop.
@@ -1035,7 +1035,7 @@ what still needs running or labeling is in [model-versions.md](../models/model-v
 - **How tags are decided:** from facts we know, not guesses about each model: GTR has no refusal
   training; other models count as censored unless their name says refusals were removed; Filtered
   follows this deployment's content setting, or a provider known to run its own moderation
-  (OpenAI, Anthropic). Rules in `web/src/lib/model-tags.ts`.
+  (OpenAI, Anthropic). Rules in `web/src/lib/models/model-tags.ts`.
 - **Copy:** the welcome says "Low filtered", not "refusal-free" (docs/product/direction.md), and only uses
   privacy promises marked true there. "Open source" was left out: the code is proprietary (LICENSE),
   so the claim would be false until the owner changes the license.
@@ -1139,7 +1139,7 @@ kept only its first 100K characters (1.6% of that file).
   uploaded file are content, never fetched.
 - **Auto search skips messages with files.** A question sent with a file is about the file;
   the globe and Research still search on request.
-- **The whole file is kept in the browser** (IndexedDB, `lib/file-store.ts`) and searched,
+- **The whole file is kept in the browser** (IndexedDB, `lib/chat/file-store.ts`) and searched,
   rather than raising the 100K cap on what a message stores: saved chats live in localStorage
   (a few MB in all), so a 6 MB file there would stop every chat from saving. The copy stays on
   the device, like the chats themselves, and is pruned once no saved chat has the file.

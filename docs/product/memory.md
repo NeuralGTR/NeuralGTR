@@ -3,7 +3,7 @@
 GTR remembers lasting facts about the user across chats, keeps them current, and uses the ones
 that matter in each reply. It can also look up an earlier chat when the user refers to one. It
 lives in the browser (`localStorage`, key `neuralgtr.memory.v1`), like chats and settings; for a
-signed-in person it also syncs to their account, encrypted ([sync.md](sync.md)). Code: `web/src/lib/memory.ts`, `web/src/app/api/memory/route.ts`,
+signed-in person it also syncs to their account, encrypted ([sync.md](sync.md)). Code: `web/src/lib/chat/memory.ts`, `web/src/app/api/memory/route.ts`,
 `web/src/hooks/use-chat.ts`, Settings UI in `web/src/components/chat/memory-settings.tsx`.
 
 Private chats and shared (group) chats neither use memory nor add to it: memory is one person's,

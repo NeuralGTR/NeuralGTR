@@ -145,14 +145,14 @@ def _in_ts(text: str, ts: str) -> list[str]:
 @pytest.mark.parametrize(
     "text,ts_file",
     [
-        (se.title_prompt("XQX", "XQX"), "chat-title.ts"),
-        (se.summary_prompt("XQX", [("User", "XQX")]), "context.ts"),
-        (se.memory_prompt("XQX", ["XQX"]), "memory.ts"),
+        (se.title_prompt("XQX", "XQX"), "chat/chat-title.ts"),
+        (se.summary_prompt("XQX", [("User", "XQX")]), "chat/context.ts"),
+        (se.memory_prompt("XQX", ["XQX"]), "chat/memory.ts"),
         (se.plan_prompt("XQX", "XQX"), "search/decide.ts"),
         (se.query_prompt("XQX", "XQX"), "search/prompt.ts"),
-        (se.answer_key_prompt([("XQX", ["XQX", "XQX"])]), "quiz.ts"),
-        (se.memory_block(["XQX"]), "memory.ts"),
-        (se.locality_block(se.APP_NOW, "XQX", "XQX", "XQX", "").splitlines()[-1], "context.ts"),
+        (se.answer_key_prompt([("XQX", ["XQX", "XQX"])]), "visuals/quiz.ts"),
+        (se.memory_block(["XQX"]), "chat/memory.ts"),
+        (se.locality_block(se.APP_NOW, "XQX", "XQX", "XQX", "").splitlines()[-1], "chat/context.ts"),
     ],
 )
 def test_helper_prompts_match_the_web_app(text, ts_file):

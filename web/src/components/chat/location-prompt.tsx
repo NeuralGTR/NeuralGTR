@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { detectLocation } from "@/lib/location";
+import { detectLocation } from "@/lib/chat/location";
 
 import { input, secondaryBtn } from "./settings-controls";
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { messageText, withFullTexts } from "@/lib/attachments";
-import { putFullText } from "@/lib/file-store";
+import { messageText, withFullTexts } from "@/lib/chat/attachments";
+import { putFullText } from "@/lib/chat/file-store";
 import { extractLinks } from "@/lib/search/links";
 import type { Attachment } from "@/types/chat";
 

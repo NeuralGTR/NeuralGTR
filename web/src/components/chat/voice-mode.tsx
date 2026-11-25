@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { CloseIcon, WaveIcon } from "@/components/ui/icons";
 import type { VoiceStatus } from "@/hooks/use-voice-mode";
-import { onVoiceLoad, voiceLoad, type VoiceLoad } from "@/lib/tts";
-import { modelWarm, waitStage } from "@/lib/wait-status";
+import { onVoiceLoad, voiceLoad, type VoiceLoad } from "@/lib/voice/tts";
+import { modelWarm, waitStage } from "@/lib/chat/wait-status";
 
 interface VoiceModeProps {
   status: VoiceStatus;
