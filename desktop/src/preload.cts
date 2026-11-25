@@ -12,6 +12,7 @@ const CALLS = new Set([
   "code:info",
   "code:projects",
   "code:add-project",
+  "code:new-scratch",
   "code:remove-project",
   "code:set-network",
   "code:reveal",

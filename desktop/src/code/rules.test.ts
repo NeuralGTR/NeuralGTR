@@ -3,7 +3,19 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { PRIVATE_HOME_PATHS, ToolError, clip, commandEnv, numberLines, projectFolderAllowed, replaceExact, resolveInside, seatbeltProfile } from "./rules";
+import {
+  PRIVATE_HOME_PATHS,
+  SCRATCH_DIR,
+  ToolError,
+  clip,
+  commandEnv,
+  nextScratchName,
+  numberLines,
+  projectFolderAllowed,
+  replaceExact,
+  resolveInside,
+  seatbeltProfile,
+} from "./rules";
 
 describe("paths", () => {
   const root = "/Users/me/proj";
@@ -22,6 +34,13 @@ describe("paths", () => {
     expect(projectFolderAllowed("/", "/Users/me")).toBe(false);
     expect(projectFolderAllowed("/System/Library", "/Users/me")).toBe(false);
     expect(projectFolderAllowed("/usr/local/src", "/Users/me")).toBe(false);
+  });
+  it("names folder-less projects Untitled N, in an allowed folder the sandbox can read", () => {
+    expect(nextScratchName([])).toBe("Untitled 1");
+    expect(nextScratchName(["Untitled 1", "untitled 2", "notes"])).toBe("Untitled 3");
+    const dir = `/Users/me/${SCRATCH_DIR}/Untitled 1`;
+    expect(projectFolderAllowed(dir, "/Users/me")).toBe(true);
+    expect(PRIVATE_HOME_PATHS.some((p) => SCRATCH_DIR === p || SCRATCH_DIR.startsWith(p + "/"))).toBe(false);
   });
 });
 

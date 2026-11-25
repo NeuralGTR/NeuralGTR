@@ -232,8 +232,8 @@ the feed.
 
 ### Using it
 
-1. **Open folder…** picks a project. The home folder itself, the disk root and system folders are
-   refused (`projectFolderAllowed`).
+1. **Open folder…** picks a project, or **Start without a folder** makes a new one (see below). The
+   home folder itself, the disk root and system folders are refused (`projectFolderAllowed`).
 2. Each project has **sessions**; they keep running in the background while another one is open, and
    are kept in this app's storage (IndexedDB `neuralgtr-code`).
 3. Describe the task, pick a model (the same picker as chats; the line under the box says where the
@@ -245,6 +245,16 @@ the feed.
 5. **Changes** shows every file changed in the session as a diff, **Undo all changes in this
    session**, and **Commit all** with the user's own message (the agent never commits).
    **Rewind** under any message puts files back to before it and continues from there.
+
+### Starting without a folder
+
+**Start without a folder** (on the empty Code screen and in the sidebar) is for a script, a small app
+or a quick experiment when there is no project yet. The main process (`code:new-scratch`) makes a new
+empty folder, `~/NeuralGTR Code/Untitled N` (`nextScratchName`), adds it as a project and opens a
+session in it; the page never sends a path. It works like any other project: the same sandbox,
+checkpoints and **Show in Finder**. It sits in the home folder, not in the app's own data folder,
+because commands may not read that one (`PRIVATE_HOME_PATHS`). **Remove project** takes it off the
+list and keeps its files.
 
 ### Project instructions: AGENTS.md first
 

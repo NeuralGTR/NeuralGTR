@@ -33,6 +33,17 @@ export function projectFolderAllowed(dir: string, home: string): boolean {
   return !["/System", "/usr", "/bin", "/sbin", "/etc", "/private", "/Library", "/Applications"].some((p) => d === p || d.startsWith(p + "/"));
 }
 
+/** Where projects started without a folder live (docs/product/desktop.md#starting-without-a-folder). */
+export const SCRATCH_DIR = "NeuralGTR Code";
+
+/** The next free name for a project started without a folder: "Untitled 1", "Untitled 2", ... */
+export function nextScratchName(taken: string[]): string {
+  const used = new Set(taken.map((t) => t.toLowerCase()));
+  let n = 1;
+  while (used.has(`untitled ${n}`)) n++;
+  return `Untitled ${n}`;
+}
+
 /** Secrets under the home folder that commands may not read, even when they read other files there. */
 export const PRIVATE_HOME_PATHS = [
   ".ssh",

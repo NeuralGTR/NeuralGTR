@@ -52,6 +52,8 @@ export interface CodeProject {
   root: string;
   network: boolean;
   addedAt: number;
+  /** Started without a folder: lives in ~/NeuralGTR Code (docs/product/desktop.md#starting-without-a-folder). */
+  scratch?: boolean;
 }
 
 export interface EditResult {

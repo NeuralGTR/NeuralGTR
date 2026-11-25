@@ -10,7 +10,7 @@ import { ArrowLeftIcon, CodeIcon, MonitorIcon } from "@/components/ui/icons";
 
 const STEPS = [
   { title: "Download NeuralGTR for Mac", body: "One app with your chats and Code side by side. Windows and Linux come later." },
-  { title: "Open a project", body: "Pick a folder on your computer or clone a repository. The agent only works inside the folder you choose." },
+  { title: "Open a project", body: "Pick a folder on your computer, or start without one and it makes a new folder for you. The agent only works inside the project." },
   { title: "Describe the task", body: "Fix a bug, add a feature, write tests. It plans, edits files, runs your commands and tests, and shows every change as a diff." },
   { title: "Review and ship", body: "Accept or undo changes, rewind to any checkpoint, then commit or open a pull request with your own git setup." },
 ];

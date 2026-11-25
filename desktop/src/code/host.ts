@@ -10,14 +10,14 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 import { BrowserWindow, app, dialog, ipcMain, shell, type IpcMainInvokeEvent } from "electron";
 
 import { isAppUrl } from "../policy.js";
-import { ToolError, projectFolderAllowed } from "./rules.js";
+import { SCRATCH_DIR, ToolError, nextScratchName, projectFolderAllowed } from "./rules.js";
 import { Snapshots } from "./snapshots.js";
 import {
   editFile,
@@ -40,6 +40,8 @@ export interface StoredProject extends Project {
   id: string;
   name: string;
   addedAt: number;
+  /** Made by "Start without a folder", in ~/NeuralGTR Code. */
+  scratch?: boolean;
 }
 
 const file = () => path.join(app.getPath("userData"), "code-projects.json");
@@ -114,6 +116,25 @@ export function installCodeHost(): void {
     const existing = list.find((p) => p.root === root);
     if (existing) return existing;
     const p: StoredProject = { id: randomUUID(), root, name: path.basename(root), network: false, addedAt: Date.now() };
+    save([p, ...list]);
+    return p;
+  });
+
+  // Coding without picking a folder: a new empty folder in ~/NeuralGTR Code, made here, never a path from the page.
+  handle("code:new-scratch", async () => {
+    const base = path.join(os.homedir(), SCRATCH_DIR);
+    mkdirSync(base, { recursive: true });
+    const list = load();
+    let taken: string[] = list.map((p) => path.basename(p.root));
+    try {
+      taken = [...taken, ...readdirSync(base)];
+    } catch {
+      // only the list
+    }
+    const name = nextScratchName(taken);
+    const root = path.join(base, name);
+    mkdirSync(root);
+    const p: StoredProject = { id: randomUUID(), root, name, network: false, addedAt: Date.now(), scratch: true };
     save([p, ...list]);
     return p;
   });

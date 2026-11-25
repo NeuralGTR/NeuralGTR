@@ -143,8 +143,23 @@ export function CodeWorkspace() {
     }
   };
 
+  // Coding without a folder: the main process makes an empty one in ~/NeuralGTR Code and opens a session there.
+  const startScratch = async () => {
+    setError(null);
+    try {
+      const p = await desktopCall<CodeProject>("code:new-scratch");
+      setProjects((list) => [p, ...list]);
+      setProjectId(p.id);
+      setSessionId(createSession(p.id).id);
+      if (window.matchMedia("(max-width: 767px)").matches) setSidebar(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
   const removeProject = async (p: CodeProject) => {
-    if (!window.confirm(`Remove ${p.name} from NeuralGTR Code? Its sessions are deleted; the folder itself isn't touched.`)) return;
+    const where = p.scratch ? `its files stay in ${p.root}` : "the folder itself isn't touched";
+    if (!window.confirm(`Remove ${p.name} from NeuralGTR Code? Its sessions are deleted; ${where}.`)) return;
     for (const s of sessions) if (s.projectId === p.id) deleteSession(s.id);
     await desktopCall("code:remove-project", { project: p.id }).catch(() => undefined);
     setProjects((list) => list.filter((x) => x.id !== p.id));
@@ -205,6 +220,14 @@ export function CodeWorkspace() {
             >
               <FolderIcon size={17} />
               Open folder…
+            </button>
+            <button
+              type="button"
+              onClick={() => void startScratch()}
+              className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-hover"
+            >
+              <PlusIcon size={17} />
+              Start without a folder
             </button>
           </div>
           <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-3" aria-label="Projects">
@@ -270,6 +293,7 @@ export function CodeWorkspace() {
             sidebarOpen={sidebar}
             onOpenSidebar={() => setSidebar(true)}
             onOpen={() => void openFolder()}
+            onScratch={() => void startScratch()}
             error={error}
             hasProjects={projects.length > 0}
           />
@@ -398,12 +422,14 @@ function Empty({
   sidebarOpen,
   onOpenSidebar,
   onOpen,
+  onScratch,
   error,
   hasProjects,
 }: {
   sidebarOpen: boolean;
   onOpenSidebar: () => void;
   onOpen: () => void;
+  onScratch: () => void;
   error: string | null;
   hasProjects: boolean;
 }) {
@@ -420,13 +446,19 @@ function Empty({
         <span className="flex size-12 items-center justify-center rounded-xl border border-border bg-surface">
           <CodeIcon size={24} />
         </span>
-        <h1 className="text-2xl font-semibold tracking-tight">{hasProjects ? "Pick a project" : "Open a project"}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{hasProjects ? "Pick a project" : "What do you want to build?"}</h1>
         <p className="max-w-md text-sm text-muted">
-          Choose a folder on this computer. The agent reads and edits files only inside it, and runs commands in a sandbox limited to it.
+          Open a folder you already have, or start without one: NeuralGTR makes a new folder for it in NeuralGTR Code in your home folder. The agent reads
+          and edits files only inside the project, and runs commands in a sandbox limited to it.
         </p>
-        <button type="button" onClick={onOpen} className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground">
-          Open folder…
-        </button>
+        <div className="flex gap-2 max-sm:w-full max-sm:flex-col">
+          <button type="button" onClick={onScratch} className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground">
+            Start without a folder
+          </button>
+          <button type="button" onClick={onOpen} className="min-h-11 rounded-full border border-border px-5 text-sm font-medium hover:bg-hover">
+            Open folder…
+          </button>
+        </div>
         {error && <p className="text-sm text-danger">{error}</p>}
       </div>
     </>
@@ -523,8 +555,12 @@ function SessionView(props: {
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 py-6 sm:px-6">
           {!items.length && (
             <div className="py-16 text-center">
-              <h1 className="text-2xl font-semibold tracking-tight">What should we work on in {project.name}?</h1>
-              <p className="mt-2 text-sm text-muted">Fix a bug, add a feature, write tests, explain the code. It reads AGENTS.md first.</p>
+              <h1 className="text-2xl font-semibold tracking-tight">{project.scratch ? "What should we build?" : `What should we work on in ${project.name}?`}</h1>
+              <p className="mt-2 text-sm text-muted">
+                {project.scratch
+                  ? `A script, a small app, a quick experiment. Files go in ${project.name}, a new folder in NeuralGTR Code.`
+                  : "Fix a bug, add a feature, write tests, explain the code. It reads AGENTS.md first."}
+              </p>
             </div>
           )}
           {items.map((it, i) => (
