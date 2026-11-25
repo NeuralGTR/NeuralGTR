@@ -146,6 +146,12 @@ rest comes from the secret ([Web app settings](#web-app-settings-for-hosting)). 
 
 ### Credits
 
+**GPUs need a card on file** (checked 2026-11-25): without a payment method Modal refuses every
+GPU, L4 and T4 alike ("Please add a payment method to use L4 GPU functions"), even inside the free
+credits; CPU functions run without one. To stay within the credits with a card added, set a
+**Workspace budget** (Usage & Billing → Workspace budget) at the monthly credit amount, so usage
+stops there instead of being charged ([Modal: budgets](https://modal.com/docs/guide/budgets)).
+
 While awake, the web container costs about $0.06 an hour (1 core and 2 GB at Modal's CPU and
 memory prices) and the L4 about $0.80 an hour. The web container sleeps 15 minutes after the
 last visit and the GPU 5 minutes after the last reply, so $30 covers roughly 30 hours of chatting
