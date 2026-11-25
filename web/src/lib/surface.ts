@@ -5,7 +5,7 @@
  * - `app`: the product only (chat, account, sharing). `/admin` and `/api/admin` don't exist here.
  * - `admin`: the admin console only, on its own host (`admin.<domain>`): `/` is the console, plus
  *   sign-in and the admin API. Everything else is a 404. Admin sign-ins there are separate sessions
- *   with a short lifetime, and the account must have two-step sign-in on.
+ *   with a short lifetime, and they must be strong: a passkey or the two-step code, never a password alone.
  *
  * The hosted deployment runs the same image twice, once per surface, so a bug or a stolen
  * session on the product side can't reach the admin console (deploy/oracle/docker-compose.yml).
@@ -23,7 +23,7 @@ export const surface = (): Surface => parseSurface(process.env.NEURALGTR_SURFACE
 const isAdminPath = (p: string) => p === "/admin" || p.startsWith("/admin/") || p === "/api/admin" || p.startsWith("/api/admin/");
 
 /** Sign-in routes the admin console needs (no sign-up, no password reset page). */
-const ADMIN_AUTH = new Set(["/api/auth/session", "/api/auth/login", "/api/auth/login/verify", "/api/auth/logout"]);
+const ADMIN_AUTH = new Set(["/api/auth/session", "/api/auth/login", "/api/auth/login/verify", "/api/auth/passkey", "/api/auth/logout"]);
 
 /** Files every page needs: Next's assets, icons, brand images. */
 const isAsset = (p: string) =>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { AlertIcon, ChevronDownIcon, EditIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { hasProviderLogo, ProviderLogo } from "@/components/ui/provider-logos";
 
 import type { ModelInfo } from "@/lib/api-client";
 import { downloadFile } from "@/lib/chat-export";
@@ -230,7 +231,13 @@ export function ModelsSettings({ settings, onChange, models, signedIn, onModelsC
 
   const avatar = (kind: ProviderKind, text: string) => (
     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border text-sm font-semibold text-muted" aria-hidden>
-      {kind === "custom" ? "</>" : text.replace(/[^a-z0-9]/gi, "").charAt(0).toUpperCase()}
+      {hasProviderLogo(kind) ? (
+        <ProviderLogo kind={kind} size={18} className="text-foreground" />
+      ) : kind === "custom" ? (
+        "</>"
+      ) : (
+        text.replace(/[^a-z0-9]/gi, "").charAt(0).toUpperCase()
+      )}
     </span>
   );
   const iconBtn = "flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground";

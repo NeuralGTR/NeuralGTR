@@ -326,6 +326,7 @@ function Users({ onOpenUser }: { onOpenUser: (id: string) => void }) {
                         {u.role === "admin" && <Badge tone="strong">Admin</Badge>}
                         {u.status === "suspended" && <Badge tone="danger">Suspended</Badge>}
                         {u.twoFactor && <Badge>2FA</Badge>}
+{u.passkeys > 0 && <Badge>Passkey</Badge>}
                       </div>
                     </td>
                     <td className="py-2.5 pr-3 tabular-nums">
@@ -460,6 +461,7 @@ function UserPanel({ id, meId, onClose }: { id: string; meId: string; onClose: (
               {u.role === "admin" && <Badge tone="strong">Admin</Badge>}
               {u.status === "suspended" && <Badge tone="danger">Suspended</Badge>}
               {u.twoFactor && <Badge>2FA</Badge>}
+{u.passkeys > 0 && <Badge>Passkey</Badge>}
             </div>
           </div>
           {a.notice}
@@ -793,12 +795,15 @@ const ACTION_LABELS: Record<string, string> = {
   "account.2fa_enable": "Turned on two-step",
   "account.2fa_disable": "Turned off two-step",
   "account.recovery_codes": "New recovery codes",
+  "account.passkey_add": "Added a passkey",
+  "account.passkey_remove": "Removed a passkey",
   "account.sessions_revoke": "Signed out other devices",
   "account.session_revoke": "Signed out a device",
   "auth.login": "Signed in",
   "auth.login_failed": "Failed sign-in",
-  "auth.login_blocked": "Sign-in blocked (suspended)",
+  "auth.login_blocked": "Sign-in blocked",
   "auth.mfa_failed": "Wrong two-step code",
+  "auth.passkey_failed": "Failed passkey sign-in",
   "admin.user_create": "Admin added account",
   "admin.user_update": "Admin changed account",
   "admin.user_delete": "Admin deleted account",

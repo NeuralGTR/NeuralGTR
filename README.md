@@ -31,7 +31,8 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
 - **Web search** through self-hosted SearXNG and our own search layer, with inline `[n]`
   citations, deep research reports and linked-page reading. Each answer's figures and names
   are checked against the sources it cites ([docs/search.md](docs/search.md)).
-- **Documents and projects:** hybrid BM25 + embedding search over uploaded files, project
+- **Documents and projects:** attach many files at once (text, code, PDFs, images, whole folders or zip archives),
+  hybrid BM25 + embedding search over them, project
   instructions, and a side editor (canvas) that GTR can edit.
 - **Memory** across chats: GTR saves, updates and forgets facts and can recall earlier chats
   ([docs/memory.md](docs/memory.md)).
@@ -48,7 +49,7 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
 - **First-run tips:** small, game-style hints next to one feature at a time, shown when it
   becomes relevant; skip them any time ([docs/web.md#tips](docs/web.md#tips)).
 - **Shared and group chats** with read-only links ([docs/sharing.md](docs/sharing.md)).
-- **Optional accounts** with two-step sign-in, usage limits, encrypted sync of chats,
+- **Optional accounts** with passkeys, two-step sign-in, usage limits, encrypted sync of chats,
   projects, memories and settings, and an admin console on its own host
   ([docs/accounts.md](docs/accounts.md), [docs/sync.md](docs/sync.md)).
 - **Free hosting** entirely on Modal (web app, search and a scale-to-zero GPU), or on an
@@ -79,7 +80,7 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
 
 ## Quickstart
 
-Requires [uv](https://docs.astral.sh/uv/) (Python 3.12 is installed automatically) and, for
+Requires [uv](https://docs.astral.sh/uv/) (Python 3.15 is installed automatically) and, for
 the app, Node.js.
 
 ```bash

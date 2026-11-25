@@ -122,7 +122,7 @@ describe("accounts", () => {
 
   it("requires a TOTP or recovery code once two-step verification is on", async () => {
     const u = await createUser({ email: "a@x.io", password: PW }, client);
-    const { secret } = beginTotpSetup(u.id);
+    const { secret } = await beginTotpSetup(u.id, PW);
     // Enable with the previous step's code, so the current one is still unused for sign-in.
     const codes = enableTotp(u.id, hotp(secret, stepAt(Date.now()) - 1), client);
     expect(codes).toHaveLength(10);
@@ -137,6 +137,24 @@ describe("accounts", () => {
     expect(completeMfa(second.token, codes[0].toUpperCase(), client).user.id).toBe(u.id);
     const third = await signIn("a@x.io", PW, client);
     expect(() => completeMfa(third.token, codes[0], client)).toThrow(/not right/);
+  });
+
+  it("needs the password to start two-step setup", async () => {
+    const u = await createUser({ email: "a@x.io", password: PW }, client);
+    await expect(beginTotpSetup(u.id, "not my password")).rejects.toThrow(/password is not right/);
+  });
+
+  it("caps wrong two-step codes per account, across restarted sign-ins", async () => {
+    const u = await createUser({ email: "a@x.io", password: PW }, client);
+    const { secret } = await beginTotpSetup(u.id, PW);
+    enableTotp(u.id, hotp(secret, stepAt(Date.now()) - 1), client);
+    for (let i = 0; i < 10; i++) {
+      const c = await signIn("a@x.io", PW, { ...client, ip: `10.0.0.${i}` });
+      expect(() => completeMfa(c.token, "000000", client)).toThrow(/not right/);
+    }
+    const last = await signIn("a@x.io", PW, client);
+    // Even the right code waits now.
+    expect(() => completeMfa(last.token, hotp(secret, stepAt(Date.now())), client)).toThrow(/Too many wrong codes/);
   });
 
   it("resets a password with a one-time admin link", async () => {
@@ -198,7 +216,7 @@ describe("admin console host", () => {
 
   async function adminWithTotp() {
     const admin = await createUser({ email: "admin@x.io", password: PW }, client);
-    const { secret } = beginTotpSetup(admin.id);
+    const { secret } = await beginTotpSetup(admin.id, PW);
     const codes = enableTotp(admin.id, hotp(secret, stepAt(Date.now()) - 1), client);
     return { admin, secret, codes };
   }
@@ -208,7 +226,7 @@ describe("admin console host", () => {
     await createUser({ email: "user@x.io", password: PW }, client);
     onConsole();
     await expect(signIn("user@x.io", PW, client)).rejects.toThrow(/admins only/);
-    await expect(signIn("admin@x.io", PW, client)).rejects.toThrow(/two-step/);
+    await expect(signIn("admin@x.io", PW, client)).rejects.toThrow(/strong sign-in/);
     process.env.NEURALGTR_ADMIN_MFA = "optional";
     expect((await signIn("admin@x.io", PW, client)).kind).toBe("session");
     expect(admin.role).toBe("admin");

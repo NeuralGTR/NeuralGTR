@@ -64,7 +64,7 @@ Record the *why* behind notable choices here. Newest first.
 
 - **PyTorch.** Industry standard; runs on Apple Silicon (MPS) now and on NVIDIA GPUs
   (CUDA, DDP) for 100M+ without a rewrite.
-- **Python 3.12 pin** (`.python-version`). Newer Python releases may lack PyTorch wheels.
+- **Python 3.12 pin** (`.python-version`). Newer Python releases may lack PyTorch wheels. *Lifted 2026-11-25: PyTorch 2.15 ships 3.14 and 3.15 wheels; see "Update check 2026-11-25".*
   Revisit when PyTorch supports the latest Python. All other dependencies float to the
   latest stable release.
 - **Llama-style dense decoder.** Best-understood architecture at these sizes; every
@@ -116,6 +116,14 @@ serving it locally with llama.cpp. Apache-2.0 because other licenses' use
 policies conflict with the refusal-free goal. The fine-tune gets its own id and
 credits its base; it is not presented as built from scratch. Plan:
 `docs/plan-2026-q4.md`.
+
+## Zip attachments are opened in the browser with fflate (2026-11-25)
+
+People attach whole projects as zip archives. Like PDFs, a zip is opened in the browser, so the
+server still stores no files and nothing new reaches it: `fflate` (MIT, ~8 KB gzipped, no
+dependencies, the usual small browser zip library) unpacks only the entries worth reading (text,
+code, PDFs, images for vision models), with the folder-upload limits (200 files, 20 MB each, the
+same skipped folders) and a 200 MB cap on the archive. It is loaded only when a zip is attached.
 
 ## Attachments are converted to text in the browser (2026-11-09)
 
@@ -1053,3 +1061,68 @@ what still needs running or labeling is in [model-versions.md](model-versions.md
 - **Phones:** the composer can't hold the tools, model name, ring and send buttons in one row at
   375px, so on phones the model and ring take their own row. AGENTS.md now asks for phone-specific
   layouts and a 375px check on every UI change.
+- **Phone redesign (same day):** the owner found the phone view hard to read and kept mis-tapping.
+  Phones now follow the usual mobile chat pattern: the model is the header's title, secondary
+  actions go into a More menu, the tools into the "+" menu, the message box sits at the bottom,
+  and targets are at least 40px. The separate folder button looked the same as "+" and did nearly
+  the same thing, so there is one "Attach files" row; browsers can't pick files and folders in one
+  dialog, so folders are attached by dragging them onto the box. On every screen size, Search,
+  Research and Think also moved into the "+" menu and show as a chip only while on, and the
+  picker dropped its provider warning (Settings → Models shows it).
+- **Weekly update check:** the owner asked for a required weekly check that every dependency and
+  tool is on its latest stable release. AGENTS.md keeps the date of the last run; an agent that
+  finds it more than a week old asks the owner before running it.
+
+## Update check 2026-11-25
+
+The first weekly update check (AGENTS.md#dependencies), run with the owner's go-ahead.
+
+- **Python 3.12 -> 3.15** (`.python-version`; `requires-python` now `>=3.11,<3.16`). PyTorch 2.15
+  publishes cp314 and cp315 wheels, so the old reason for the pin is gone. All 201 tests pass on
+  3.15.2. Kaggle and rented machines use their own Python and are unaffected.
+- **Python packages:** `uv lock --upgrade` (FastAPI 0.165, datasets 5.2, ruff 0.17.6 and patch
+  releases; datasets no longer pulls in aiohttp).
+- **Web packages:** Next 16.4.6, React 19.3.1, ESLint 10, vitest 5.1.1, the Anthropic SDK 1.14 and
+  type packages. **TypeScript held at 5.9:** TypeScript 7 is out, but typescript-eslint (used by
+  eslint-config-next) refuses to run with it. Try again at the next check.
+- **Node:** CI and Docker already follow the current LTS (`lts/*`, `node:26`).
+- **Docker images** use rolling tags (`caddy:2`, `searxng:latest`, `llama.cpp:server`), so they
+  are current at each pull. **Modal images keep `add_python="3.12"`:** that Python only runs
+  Modal's own runtime, and changing it needs a test deploy.
+- **GitHub Actions:** setup-uv 10.3.3 -> 10.4.0; checkout and setup-node already on v7.
+- **Audits:** `npm audit` 0 vulnerabilities; `pip-audit` no known vulnerabilities.
+
+## Provider logos (2026-11-25)
+
+- **Owner's request:** show each provider's logo instead of a letter in Settings → Models and in the
+  picker's "Your own models" rows.
+- **Source and licence:** LobeHub Icons (`@lobehub/icons-static-svg` 1.106.0, MIT). Simple Icons
+  (CC0) was checked first but has no OpenAI or xAI logo, so one set is used for all six (OpenAI,
+  Anthropic, DeepSeek, Gemini, xAI, OpenRouter) to keep them consistent. Only the SVG paths are copied
+  into `web/src/components/ui/provider-logos.tsx`; no package is added. Custom servers keep `</>`.
+- **Trademarks:** the logos belong to their companies. They are used only to name the provider a
+  key connects to, in one colour, unaltered and at small size, which is the usual nominative use.
+  Check each company's brand guidelines before using them anywhere else (marketing, the store
+  listing).
+- **AGENTS.md** limits other AI companies' names to what the provider integration needs; these
+  logos are part of that integration and appear nowhere else.
+
+## Passkeys with SimpleWebAuthn (2026-11-25)
+
+- **Passkeys (WebAuthn) as an added sign-in, not a password replacement yet.** They are what the
+  major platforms now push (phishing-proof, nothing reusable on our side). Accounts keep their
+  password as the fallback and for confirming sensitive changes, so losing a device never locks
+  anyone out and no "account recovery without a password" flow is needed while there is no email.
+- **A passkey sign-in counts as strong** (skips the TOTP code, opens the admin console): every
+  ceremony requires user verification, so it is already two factors (the device and the
+  fingerprint, face or PIN). This matches how large sites treat passkeys.
+- **SimpleWebAuthn** (`@simplewebauthn/server` 14 and `/browser` 14, MIT) does the verification:
+  CBOR, COSE keys, attestation formats and signature checks are easy to get subtly wrong by hand,
+  and it is the most widely used maintained WebAuthn library for Node. Attestation is `none`
+  (we don't restrict which authenticators people use). The tests drive it with a software
+  authenticator, so the real verification path runs in CI.
+- **RP ID** defaults to the request's host; the Oracle deployment sets `NEURALGTR_PASSKEY_RP_ID`
+  to the main domain so one passkey works on the product and on `admin.<domain>`.
+- **Sessions record how they signed in** (`sessions.method`), so the admin console can require a
+  strong session rather than an account that merely has two-step turned on.
+

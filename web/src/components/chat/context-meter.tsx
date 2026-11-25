@@ -77,7 +77,7 @@ export function ContextMeter({ info, draft }: { info: ContextInfo; draft: number
         aria-expanded={open}
         aria-label={label}
         title={label}
-        className={`flex h-9 w-8 items-center justify-center rounded-full transition-colors hover:bg-hover ${tone}`}
+        className={`flex h-9 w-8 items-center justify-center rounded-full transition-colors @max-md:h-10 @max-md:w-9 hover:bg-hover ${tone}`}
       >
         <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden className="-rotate-90">
           <circle cx="9" cy="9" r={r} fill="none" stroke="var(--border)" strokeWidth="2.25" />

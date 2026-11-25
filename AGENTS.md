@@ -205,13 +205,13 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       code-tool.ts + python-runner.ts (in-browser Python), memory.ts (memory: add/update/forget ops, retrieval,
                       earlier-chat lookup; docs/memory.md), wav.ts,
                       canvas.ts (side editor GTR edits), retrieval.ts (hybrid BM25 + embedding document search),
-                      branches.ts (message versions), model-tags.ts (picker families + tags), wait-status.ts (what a slow reply start says), context-usage.ts (context meter count; components/chat/context-meter.tsx),
+                      branches.ts (message versions), model-tags.ts (picker families + tags), wait-status.ts (what a slow reply start says), context-usage.ts (context meter count; components/chat/context-meter.tsx), components/chat/action-menu.tsx (the + and phone More menus), components/ui/provider-logos.tsx (provider logos, MIT, LobeHub Icons),
                       donate.ts (Donate dialog addresses), loop-guard.ts (ends looping replies), feature-tips.ts (first-run tips; docs/web.md#tips), preview.ts (HTML/SVG/Mermaid), chart.ts + quiz.ts + visuals.ts
                       (visual answers: charts, tables, quizzes, flashcards; components in components/chat/visuals/,
                       docs/web.md#visual-answers), voice.ts + tts.ts
                       (voice mode); lib/server/models.ts routes each model id to its servers with fallback
                       (NEURALGTR_API_URLS, rules in lib/model-servers.ts); lib/content-policy.ts (hosted-channel setting);
-                      lib/server/accounts/ (node:sqlite accounts, sessions, TOTP, usage, admin; NEURALGTR_ACCOUNTS,
+                      lib/server/accounts/ (node:sqlite accounts, sessions, TOTP, passkeys.ts WebAuthn via @simplewebauthn, usage, admin; NEURALGTR_ACCOUNTS,
                       NEURALGTR_ADMIN_EMAILS, NEURALGTR_DB), lib/accounts/ (shared types, validation), usage-meter.ts;
                       lib/server/sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY), lib/sharing/
                       (types, client; docs/sharing.md); lib/server/sync/ + lib/sync/ + api/sync + hooks/use-account-sync.ts
@@ -250,7 +250,7 @@ data/ checkpoints/ tokenizers/ exports/ reports/   generated artifacts, gitignor
 ## Commands
 
 ```bash
-uv sync                                         # install (Python 3.12, pinned)
+uv sync                                         # install (Python 3.15, from .python-version)
 uv run pytest -q                                # all tests; must pass before any commit
 uv run ruff check . && uv run ruff format .     # lint + auto-format Python (CI enforces both)
 uv run neuralgtr info --config configs/gtr-1-nano.yaml
@@ -328,14 +328,30 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   in another browser. Never type the owner's passwords; if a site asks for a login, ask the
   owner to sign in in their browser.
 
+### Worktrees
+- **Never create a git worktree on your own** (`git worktree add`, a worktree session or isolation
+  option). Work in the owner's checkout. If uncommitted changes from other work are mixed in and a
+  clean commit seems to need a separate checkout, ask the owner first.
+
 ### Dependencies
 - **Use the latest stable versions** of frameworks, modules, and packages
   (PyTorch, tokenizers, datasets, FastAPI, Python, etc.) unless there is a good,
   documented reason not to. When pinning or holding back a version, write the
   reason in `docs/decisions.md`.
-- Current exception: Python is pinned to 3.12 via `.python-version` because
-  PyTorch does not yet ship wheels for the newest Python.
+- Current exceptions (reasons in `docs/decisions.md`, "Update check 2026-11-25"): TypeScript stays
+  on 5.x until typescript-eslint supports 7; the Modal images keep `add_python="3.12"` until a
+  newer one is tried in a deploy.
 - Manage dependencies with `uv` (`uv add`, `uv lock --upgrade`). Do not use pip directly.
+- **Weekly update check (required).** Every week, bring every framework, language, package and tool
+  to its latest stable release unless something forces otherwise (then record why in
+  `docs/decisions.md`): Python packages (`uv lock --upgrade`), web packages (`cd web && npm outdated`,
+  then `npm install <pkg>@latest`), Python and Node versions, the Docker images in `deploy/` and
+  `searxng/`, GitHub Action versions, and tools in `scripts/`. Then run every check (pytest, ruff,
+  web lint/test/build, `npm audit`, `pip-audit`) and fix what breaks.
+  - **Last update check: 2026-11-25.** Update this date after each run.
+  - At the start of every session, compare that date with today. If it is more than 7 days old (or
+    says never), tell the owner the check is due and **ask for permission before running it**;
+    run it as soon as they agree, in its own commit, and update the date.
 
 ### Code
 - Architecture changes go through `ModelConfig`; never hard-code sizes.
@@ -405,7 +421,7 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
 - Manage packages with `npm` in `web/` (latest stable versions, same rule as above).
 - **Design for phones on purpose (docs/web.md#phones).** Not everything fits or looks organized
   at phone width, so don't just shrink or hide the desktop layout: give phones their own arrangement
-  where needed (a second row, icons instead of labels, a different placement), never leave a control
+  where needed (a menu instead of a row of icons, a different placement, bigger touch targets), never leave a control
   that makes no sense alone (a lone dot, a cut-off label). Check every UI change at 375px wide in the
   browser: no overflow, no clipped menus, nothing the user needs hidden.
 

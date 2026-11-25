@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { AlertIcon, CheckIcon, ChevronDownIcon, LogoMark, PlusIcon } from "@/components/ui/icons";
+import { CheckIcon, ChevronDownIcon, LogoMark, PlusIcon } from "@/components/ui/icons";
+import { hasProviderLogo, ProviderLogo } from "@/components/ui/provider-logos";
 import type { ModelInfo } from "@/lib/api-client";
 import { customModelId, type ModelOptions } from "@/lib/model-options";
 import { isGtrFineTune, modelFamily, modelTags } from "@/lib/model-tags";
@@ -19,6 +20,8 @@ interface ModelPickerProps {
   onCustom?: (id: string) => void;
   /** Opens Settings → Models to connect a provider with the user's own key. */
   onConnect?: () => void;
+  /** "up" in the composer toolbar; "down" as the phone header's title (docs/web.md#phones). */
+  placement?: "up" | "down";
 }
 
 /** Above this many models a filter box appears (providers like OpenRouter list hundreds). */
@@ -32,12 +35,18 @@ export function shortTokens(n: number): string {
 const tag = "rounded-md bg-surface px-1.5 py-px text-[10.5px] leading-4 text-muted";
 const heading = "label px-2.5 pt-2.5 pb-1 text-[11px] text-muted";
 
-/** A model's little square: the GTR mark for our own models, a letter for everyone else's. */
+/** A model's little square: the GTR mark for our own models, the provider's logo for the user's own, a letter otherwise. */
 function Avatar({ m, provider }: { m: ModelInfo; provider?: ProviderInfo }) {
   if (modelFamily(m) === "gtr")
     return (
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-foreground text-background">
         <LogoMark size={15} />
+      </span>
+    );
+  if (provider && hasProviderLogo(provider.kind))
+    return (
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border">
+        <ProviderLogo kind={provider.kind} size={16} />
       </span>
     );
   const letter = (provider?.label ?? modelName(m.id)).replace(/[^a-z0-9]/gi, "").charAt(0).toUpperCase() || "?";
@@ -47,11 +56,11 @@ function Avatar({ m, provider }: { m: ModelInfo; provider?: ProviderInfo }) {
 /**
  * The model menu in the composer toolbar, opening upward, in three sections (docs/web.md#model-picker):
  * GTR Family (GTR FT and GTR models, research ones last), Non-GTR models (open models our servers
- * run as they are), and Your own models (the user's providers, with a button to connect one and a
- * note that NeuralGTR doesn't control them). Every row shows its tags (lib/model-tags.ts) under the
- * name. Picking a research or experimental model asks first, so nobody ends up on one by accident.
+ * run as they are), and Your own models (the user's providers, and a button that opens Settings →
+ * Models, where the warning about third-party providers sits). Every row shows its tags
+ * (lib/model-tags.ts) under the name. Picking a research or experimental model asks first, so nobody ends up on one by accident.
  */
-export function ModelPicker({ models, value, online, onChange, options = {}, onCustom, onConnect }: ModelPickerProps) {
+export function ModelPicker({ models, value, online, onChange, options = {}, onCustom, onConnect, placement = "up" }: ModelPickerProps) {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("");
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -164,33 +173,45 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
 
   return (
     // The menu is placed against the composer (its nearest positioned box), so it fits on phones.
-    <div ref={ref} className="min-w-0">
+    <div ref={ref} className={placement === "down" ? "flex min-w-0 justify-center" : "min-w-0"}>
       <button
         type="button"
         onClick={() => {
           setConfirm(null);
-          const box = ref.current?.closest("form") ?? ref.current;
-          if (box) setRoom(Math.max(200, Math.min(544, box.getBoundingClientRect().top - 16)));
+          if (placement === "down") {
+            const bottom = ref.current?.getBoundingClientRect().bottom ?? 0;
+            setRoom(Math.max(200, Math.min(544, window.innerHeight - bottom - 16)));
+          } else {
+            const box = ref.current?.closest("form") ?? ref.current;
+            if (box) setRoom(Math.max(200, Math.min(544, box.getBoundingClientRect().top - 16)));
+          }
           setOpen((v) => !v);
         }}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`Model: ${label}`}
         title={current?.research ? `${label} (research model)` : current?.experimental ? `${label} (experimental, not fine-tuned by NeuralGTR)` : current?.provider ? `Model: ${label} (via ${current.provider.label})` : `Model: ${label}`}
-        className="flex h-9 max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
+        className={
+          placement === "down"
+            ? "mx-auto flex h-10 max-w-full min-w-0 items-center gap-1.5 rounded-full px-3 text-[15px] font-medium transition-colors hover:bg-hover"
+            : "flex h-9 max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
+        }
       >
         {/* A dot only when something is wrong: the server is offline, or the list is still loading. */}
         {(loading || (!online && !current?.provider)) && (
           <span className={`h-2 w-2 shrink-0 rounded-full ${loading ? "animate-pulse bg-muted" : "bg-danger"}`} aria-hidden />
         )}
-        <span className={`max-w-32 min-w-0 truncate @max-md:max-w-60 ${loading ? "shimmer-text" : ""}`}>{label}</span>
+        <span className={`min-w-0 truncate ${placement === "down" ? "" : "max-w-32"} ${loading ? "shimmer-text" : ""}`}>{label}</span>
         {current?.provider && (
           <span className="label max-w-24 shrink-0 truncate rounded-full border border-border px-1.5 text-[11px] @max-3xl:hidden">{current.provider.label}</span>
         )}
         <ChevronDownIcon size={14} className="shrink-0" />
       </button>
       {open && (
-        <div className="animate-fade-up absolute right-2 bottom-full z-30 mb-1.5 flex w-[min(22rem,calc(100%-1rem))] flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-pop"
+        <div
+          className={`animate-fade-up absolute z-30 flex w-[min(22rem,calc(100%-1rem))] flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-pop ${
+            placement === "down" ? "inset-x-0 top-full mx-auto mt-1" : "right-2 bottom-full mb-1.5"
+          }`}
           style={{ maxHeight: room }}
         >
           {(models.length > FILTER_FROM || (onCustom && providers.length > 0)) && (
@@ -271,10 +292,6 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
                         <span className="truncate text-xs text-muted">OpenAI, Anthropic, DeepSeek, Gemini, xAI, OpenRouter…</span>
                       </span>
                     </button>
-                    <p className="mt-1 flex gap-2 rounded-xl bg-surface px-3 py-2 text-xs leading-5 text-muted">
-                      <AlertIcon size={14} className="mt-0.5 shrink-0" />
-                      <span>Chats with these go straight to that company with your key. NeuralGTR doesn&apos;t control what it sees, keeps or does.</span>
-                    </p>
                   </div>
                 )}
               </section>

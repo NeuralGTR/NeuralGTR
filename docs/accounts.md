@@ -1,14 +1,14 @@
 # Accounts and the admin panel
 
 The web app has optional accounts. Signing in gives a person a profile, the devices they are
-signed in on, two-step sign-in and a view of their own usage. It gives the owner an admin panel
+signed in on, passkeys, two-step sign-in and a view of their own usage. It gives the owner an admin panel
 with users, invites, an audit log and site settings. **Chatting never needs an account** in the
 default mode. Guests keep chats, memories and settings in the browser (`localStorage`). Signed-in
 people's chats, projects, memories and settings also sync to their account, encrypted with a key of
 their own ([sync.md](sync.md)); private chats never leave the browser.
 
-Code: `web/src/lib/server/accounts/` (database, store, admin queries, HTTP helpers, TOTP;
-server-only), `web/src/lib/accounts/` (types, validation, browser helpers),
+Code: `web/src/lib/server/accounts/` (database, store, admin queries, HTTP helpers, TOTP,
+passkeys; server-only), `web/src/lib/accounts/` (types, validation, browser helpers),
 `web/src/app/api/auth|account|admin/` (routes), `web/src/components/account/` and
 `web/src/components/admin/` (pages), `web/src/proxy.ts` (which routes each host serves, and
 redirects to `/login`), and `web/src/lib/surface.ts` (product vs admin console, [services.md](services.md)).
@@ -23,7 +23,9 @@ redirects to `/login`), and `web/src/lib/surface.ts` (product vs admin console, 
 | `NEURALGTR_SURFACE` | `all` | `all`: product and admin console on one host (local). `app`: the product only. `admin`: the admin console only ([Admin console](#admin-console)). |
 | `NEURALGTR_ADMIN_URL` | unset | With `app`: where the "Admin panel" links go (e.g. `https://admin.example.com`). Unset: no link. |
 | `NEURALGTR_APP_URL` | unset | With `admin`: the product's address, for links back to it and for reset and invite links. |
-| `NEURALGTR_ADMIN_MFA` | `required` with `admin`, else `optional` | Whether admin calls need two-step sign-in on the account. |
+| `NEURALGTR_ADMIN_MFA` | `required` with `admin`, else `optional` | Whether admin calls need a strong sign-in: a passkey or the two-step code, not a password alone. |
+| `NEURALGTR_PASSKEY_RP_ID` | the request's host | The domain passkeys are bound to ([Passkeys](#passkeys)). Set it to the main domain (e.g. `example.com`) when the admin console runs on `admin.example.com`, so a passkey works on both. |
+| `NEURALGTR_PASSKEY_ORIGINS` | the request's own origin | Comma-separated page origins allowed to use passkeys (e.g. `https://example.com,https://admin.example.com`). Rarely needed: each host's own origin is used by default. |
 
 The database uses Node's built-in `node:sqlite` (WAL mode, foreign keys). Migrations run at
 startup and are tracked with `PRAGMA user_version`. Back up the file to keep the accounts.
@@ -41,10 +43,13 @@ sign up every", 0 turns it off), a small card above the message box offers sign-
 - **Profile:** name and email. Changing the email needs the current password.
 - **Security:**
   - Changing the password needs the current one, and signs out every other device.
-  - Two-step sign-in uses an authenticator app (TOTP, RFC 6238, 30 s, 6 digits). Setup shows a
-    key and an `otpauth://` link. Turning it on gives 10 one-time recovery codes, and new codes
-    can be generated later.
-- **Devices:** every signed-in session, with its device and last-seen time. Each one can be
+  - **Passkeys** ([below](#passkeys)): add one or more, see when each was last used, remove them.
+    Adding or removing one needs the password.
+  - Two-step sign-in uses an authenticator app (TOTP, RFC 6238, 30 s, 6 digits). Starting setup
+    needs the password; setup shows a key and an `otpauth://` link. Turning it on gives 10
+    one-time recovery codes, and new codes can be generated later.
+- **Devices:** every signed-in session, with its device, last-seen time and how it signed in
+  (password, two-step code, recovery code or passkey). Each one can be
   signed out on its own, or all others at once.
 - **Usage:** requests and tokens per day for the last 30 days, by model, plus today's count
   against the daily limit.
@@ -54,6 +59,38 @@ sign up every", 0 turns it off), a small card above the message box offers sign-
   - **Delete account** needs the password and the email typed out. The last admin can't
     delete their own account.
 
+## Passkeys
+
+A passkey signs a person in with their device's fingerprint, face or PIN, or with a password
+manager (iCloud Keychain, Google Password Manager, 1Password, a security key...), instead of a
+typed password. It is WebAuthn: the device makes a key pair for this site, the server keeps only the
+public key, and each sign-in is a signature over a fresh challenge. So a passkey can't be phished
+(the browser only offers it on the right site), guessed, reused from another site's leak, or stolen
+from our database.
+
+- **Adding:** Account → Security → Passkeys → **Add a passkey**, confirm with the password, then
+  follow the browser's prompt. It is named after the device ("Chrome on macOS"). An account can
+  have up to 20; the same passkey can't be added twice.
+- **Signing in:** **Sign in with a passkey** on `/login`. No email is typed: the browser offers the
+  passkeys it holds for the site. Every passkey ceremony requires user verification (the
+  fingerprint, face or PIN), so a passkey sign-in is a **strong sign-in** on its own: it skips the
+  two-step code and opens the admin console.
+- **The password stays.** Accounts keep their password as the fallback (and for confirming
+  sensitive changes); passkeys are added on top. Losing every passkey just means signing in with
+  the password.
+- **Where they work:** a passkey is bound to a domain, the RP ID: the request's host by default,
+  or `NEURALGTR_PASSKEY_RP_ID`. The Oracle deployment sets it to `$DOMAIN`, so passkeys made on the
+  product also work on `admin.$DOMAIN`. Browsers allow passkeys only on `https://` addresses and on
+  `http://localhost`.
+- **Checks on every sign-in:** the challenge is one-time and lasts 5 minutes (`ngtr_passkey`
+  cookie, the database keeps only its hash); the origin and RP ID must match; user verification
+  must be set; the passkey's own user handle (the account id, never the email) must match its
+  account; and the signature counter must go up when the authenticator keeps one, which catches a
+  cloned key. The account rules are the same as for a password (suspended accounts are refused, the
+  console takes admins only). 20 failed passkey sign-ins for one account in 15 minutes pause them.
+- Verification uses SimpleWebAuthn (`@simplewebauthn/server` and `/browser`, MIT); see
+  [decisions.md](decisions.md).
+
 ## Admin console
 
 Hosted, the admin console runs on its own host, `admin.<domain>`, in its own container: the same
@@ -62,10 +99,12 @@ for `/admin` and `/api/admin/*`. Locally (`NEURALGTR_SURFACE` unset) it stays at
 
 On the console's host:
 
-- `/` is the console. Only `/login`, sign-in (`/api/auth/session|login|login/verify|logout`) and
+- `/` is the console. Only `/login`, sign-in (`/api/auth/session|login|login/verify|passkey|logout`) and
   `/api/admin/*` exist besides it; sign-up, password reset, chat and account pages are 404.
-- **Only admins** can sign in, and only with **two-step sign-in** on (turn it on at `/account` on
-  the product first). `NEURALGTR_ADMIN_MFA=optional` lifts that; don't on a public server.
+- **Only admins** can sign in, and only with a **strong sign-in**: a passkey, or the password plus
+  the two-step code (add either at `/account` on the product first). Each session records how it
+  signed in, and admin calls refuse a session that used a password alone.
+  `NEURALGTR_ADMIN_MFA=optional` lifts that; don't on a public server.
 - **Separate sessions:** a console sign-in is its own session, tagged `admin` in the database.
   The product's session cookie is not accepted there, nor the console's on the product (each host
   has its own cookie anyway). Console sessions end after **an hour without use** and **12 hours
@@ -153,7 +192,14 @@ Three limits apply to each chat message (`gate` in `web/src/lib/server/accounts/
   - Suspending an account, changing its password or resetting it ends its other sessions.
 - **Two-step sign-in:**
   - After the password step, a 10-minute `ngtr_mfa` cookie allows at most 5 code attempts.
+  - Per account, 10 wrong codes in 15 minutes pause the code step, across restarted sign-ins and
+    IPs, so knowing the password doesn't buy unlimited guesses at the 6 digits.
   - A time step that has been used once is rejected, and recovery codes work only once.
+  - Starting setup needs the password, so a borrowed session can't lock the owner out with an
+    authenticator of its own.
+- **Passkeys:** public keys only, one-time challenges, user verification required, counter checks
+  ([Passkeys](#passkeys)). Adding or removing one needs the password, so a borrowed session can't
+  plant a way back in.
 - **Cross-site writes:** every POST, PATCH and DELETE must come from the same origin, so a
   request from another site is refused (CSRF).
 - **Rate limits** (in memory, per web process):
@@ -162,12 +208,13 @@ Three limits apply to each chat message (`gate` in `web/src/lib/server/accounts/
   | --- | --- |
   | Sign-in | 30 per IP and 10 per email, every 15 minutes |
   | Sign-up | 5 per IP an hour |
-  | Two-step codes | 20 per IP every 15 minutes |
+  | Two-step codes | 20 per IP every 15 minutes, 10 wrong per account every 15 minutes |
+  | Passkey sign-in | 30 per IP every 15 minutes, 20 failed per account every 15 minutes |
   | Reset links | 30 per IP every 15 minutes |
   | Password checks on account changes | 10 to 20 per user every 15 minutes |
   | Admin calls | 600 a minute |
 
-- **Admin console:** its own host, admin-only two-step sign-in, separate short sessions
+- **Admin console:** its own host, admin-only strong sign-in (passkey or two-step), separate short sessions
   ([Admin console](#admin-console)).
 - **Redirects:** `src/proxy.ts` sends visitors without a session cookie from `/account` and
   `/admin` (and from `/` in `required` mode) to `/login`. The routes check the session
@@ -185,11 +232,14 @@ All JSON. Errors are `{"error": "..."}` with a 4xx status.
 | `/api/auth/signup` | POST | `{email, password, name?, invite?}` |
 | `/api/auth/login` | POST | `{email, password}` → signed in, or `{mfa: true}` |
 | `/api/auth/login/verify` | POST | `{code}` (TOTP or recovery code) |
+| `/api/auth/passkey` | POST | `{action: "options"}` → WebAuthn request options; `{action: "verify", response}` → signed in |
 | `/api/auth/logout` | POST | end this session |
 | `/api/auth/reset` | GET, POST | check a reset token; `{token, password}` sets the password |
 | `/api/account` | GET, PATCH, DELETE | details; `{name}`; delete with `{password}` (the page also asks for the email typed out) |
 | `/api/account/email`, `/password` | POST | change, with the current password |
-| `/api/account/2fa` | POST | `{action: setup\|enable\|disable\|recovery}` |
+| `/api/account/2fa` | POST | `{action: setup\|enable\|disable\|recovery}` (`setup`, `disable` and `recovery` take `{password}`) |
+| `/api/account/passkeys` | GET, POST | list; `{action: "options", password}` → WebAuthn creation options, `{action: "verify", response, name?}` saves |
+| `/api/account/passkeys/[id]` | PATCH, DELETE | rename `{name}`; remove with `{password}` |
 | `/api/account/sessions` | DELETE | sign out other devices (`/[id]` for one) |
 | `/api/account/export` | GET | JSON download |
 | `/api/admin/stats` | GET | overview numbers and series |

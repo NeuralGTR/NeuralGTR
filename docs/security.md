@@ -8,8 +8,8 @@ the service layout is in [services.md](services.md).
 
 | Asset | Threat | Main defenses |
 | --- | --- | --- |
-| Accounts and sessions | password guessing, stolen cookies, cross-site requests | scrypt, rate limits, httpOnly SameSite cookies, origin checks, two-step sign-in |
-| The admin console | anyone reaching it, a product bug or session used against it | own host and process, admin-only two-step sign-in, separate short sessions, IP allowlist, strict CSP |
+| Accounts and sessions | password guessing, phishing, stolen cookies, cross-site requests | scrypt, rate limits (per IP and per account), httpOnly SameSite cookies, origin checks, passkeys, two-step sign-in, password re-check before adding a sign-in method |
+| The admin console | anyone reaching it, a product bug or session used against it | own host and process, admin-only strong sign-in (passkey or two-step; a password-only session is refused), separate short sessions, IP allowlist, strict CSP |
 | Shared chats | reading them from the database or a backup | AES-256-GCM at rest (`NEURALGTR_DATA_KEY`), encrypted backups |
 | Synced chats, projects, memories | reading them from the database or a backup | AES-256-GCM per user key, itself encrypted with `NEURALGTR_DATA_KEY` ([sync.md](sync.md)) |
 | Private chats | the server reading them | they never leave the browser |
@@ -89,6 +89,21 @@ would change the request itself (`Host`, `Cookie`, `Content-Length`, ...) are re
 
 ## Checks done (2026-11-24)
 
+- **Account review (2026-11-25):** added passkeys ([accounts.md](accounts.md#passkeys)) and fixed
+  three gaps:
+  - **Fixed:** someone who knew a password could restart sign-in again and again to keep guessing
+    the 6-digit code (5 tries per attempt, limited only per IP and email). Now 10 wrong codes per
+    account in 15 minutes pause the code step, whatever the IP.
+  - **Fixed:** starting two-step setup needed no password, so a borrowed session could turn it on
+    with its own authenticator and lock the owner out. Setup, and adding or removing a passkey,
+    now ask for the password.
+  - **Fixed:** admin calls checked that the *account* had two-step on, not how the *session*
+    signed in. Sessions now record their method, and the console takes only passkey or two-step
+    sessions.
+  - `npm audit`: 0 vulnerabilities after adding `@simplewebauthn/server` and `/browser`.
+
+- **Dependency audit (2026-11-25, weekly update check):** `npm audit` 0 vulnerabilities; `pip-audit` no
+  known vulnerabilities.
 - **Dependency audit:** `npm audit` 0 vulnerabilities (KaTeX forced to the app's version with an
   npm `overrides` entry, since the math plugins pinned an older one); `pip-audit` on the Python
   lockfile: none known. Re-run both before releases.
@@ -120,7 +135,7 @@ On Modal ([hosting.md](hosting.md#modal-only)) the product and the admin console
 (`NEURALGTR_SURFACE=all`), because Modal's free plan has no custom domains and a function exposes
 one port. What still holds there:
 
-- the console needs an admin account **with two-step sign-in** (`NEURALGTR_ADMIN_MFA=required`
+- the console needs a **strong sign-in**, a passkey or two-step (`NEURALGTR_ADMIN_MFA=required`
   is enforced on `all` too), and console sessions end after an hour idle;
 - origin checks, rate limits, the security headers and the strict policy on `/admin` pages;
 - SearXNG listens on 127.0.0.1 inside the container and the GPU only accepts the API key.

@@ -7,9 +7,9 @@ import {
   BulbIcon,
   ClockIcon,
   CloseIcon,
-  FolderIcon,
   GlobeIcon,
   MicIcon,
+  PaperclipIcon,
   PlusIcon,
   SearchIcon,
   StopIcon,
@@ -17,11 +17,18 @@ import {
 } from "@/components/ui/icons";
 import { useDictation } from "@/hooks/use-dictation";
 import { useRecorder } from "@/hooks/use-recorder";
-import { MAX_FOLDER_FILES, estimateTokens, folderFiles, messageText, readAttachment } from "@/lib/attachments";
+import { MAX_FOLDER_FILES, droppedFiles, errorSummary, estimateTokens, folderFiles, messageText, readAttachments } from "@/lib/attachments";
 import type { Attachment } from "@/types/chat";
 
+import { ActionMenu } from "./action-menu";
 import { AttachmentChip } from "./attachment-chip";
 import { ContextMeter, type ContextInfo } from "./context-meter";
+
+const plusBtn =
+  "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground aria-expanded:bg-hover aria-expanded:text-foreground";
+/** A tool that is on: a tinted chip (icon and name; icon only on phones). Tapping it turns it off. */
+const toolBtn =
+  "flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-accent-soft px-3 text-sm font-medium text-accent-ink transition-colors @max-md:h-10 @max-md:w-10 @max-md:justify-center @max-md:px-0";
 
 interface ComposerProps {
   disabled: boolean;
@@ -94,7 +101,6 @@ export function Composer({
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const folderInput = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   // Voice typing appends to whatever was in the box when the mic was turned on.
   const dictationBase = useRef("");
@@ -120,28 +126,38 @@ export function Composer({
 
   // Sending while GTR replies is allowed: the message waits in the queue (use-chat.ts).
   const canSend = !disabled && reading === 0 && !recorder.transcribing && (!!text.trim() || attachments.length > 0);
+  const tools = [
+    ...(webSearch ? [{ label: "Search the web", hint: "Always search first", icon: GlobeIcon, onSelect: webSearch.toggle, on: webSearch.on }] : []),
+    ...(research ? [{ label: "Deep research", hint: "A long, cited report", icon: SearchIcon, onSelect: research.toggle, on: research.on }] : []),
+    ...(think ? [{ label: "Think", hint: "Slower, for hard questions", icon: BulbIcon, onSelect: think.toggle, on: think.on }] : []),
+  ];
+  const attachFiles = {
+    label: "Attach files",
+    hint: vision ? "Images, text, code, PDF or zip" : "Text, code, PDF or zip",
+    icon: PaperclipIcon,
+    onSelect: () => fileInput.current?.click(),
+    disabled,
+  };
   const tokens = estimateTokens(messageText({ content: text, attachments }));
   const tooLong = !!contextLength && attachments.length > 0 && tokens > contextLength;
 
   const addFiles = async (files: Iterable<File>) => {
     setError(null);
-    for (const file of files) {
-      setReading((n) => n + 1);
-      try {
-        const a = await readAttachment(file, { images: vision });
-        setAttachments((list) => [...list, a]);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : String(e));
-      } finally {
-        setReading((n) => n - 1);
-      }
-    }
+    // Zip archives are opened and their files attached; many files are read a few at a time.
+    setReading((n) => n + 1);
+    const errors = await readAttachments(files, {
+      images: vision,
+      onStart: (count) => setReading((n) => n + count - 1),
+      onRead: (a) => setAttachments((list) => [...list, a]),
+      onDone: () => setReading((n) => n - 1),
+    });
+    setError(errorSummary(errors));
   };
 
   /** A picked folder: reads its text, code and PDF files (skipping dependency and build folders). */
   const addFolder = async (all: File[]) => {
     const files = folderFiles(all);
-    if (!files.length) return setError("No text, code or PDF files in that folder.");
+    if (!files.length) return setError("No text, code, PDF or zip files in that folder.");
     await addFiles(files);
     if (files.length === MAX_FOLDER_FILES) setError(`Read the first ${MAX_FOLDER_FILES} files of the folder.`);
   };
@@ -175,7 +191,10 @@ export function Composer({
   const onDrop = (e: DragEvent<HTMLFormElement>) => {
     e.preventDefault();
     setDragging(false);
-    void addFiles(Array.from(e.dataTransfer.files));
+    // A dropped folder is read like a picked one; plain files go straight in.
+    const entries = Array.from(e.dataTransfer.items, (i) => i.webkitGetAsEntry?.()).filter((x): x is FileSystemEntry => !!x);
+    if (entries.some((x) => x.isDirectory)) void droppedFiles(entries).then(addFolder);
+    else void addFiles(Array.from(e.dataTransfer.files));
   };
 
   return (
@@ -280,30 +299,33 @@ export function Composer({
         />
         {/* The toolbar never spills out of the box: the left tools shrink to icons first (labels show
             only on wide composers, or while a tool is on), and the right side keeps its size. */}
-        <div className="flex items-center justify-between gap-2 px-3 pb-3 @max-md:flex-wrap @max-md:gap-y-1">
+        <div className="flex items-center justify-between gap-2 px-3 pb-3 @max-md:gap-1 @max-md:px-2.5 @max-md:pb-2.5">
           <div className="flex min-w-0 items-center gap-1 overflow-hidden @max-md:shrink-0">
-          <button
-            type="button"
-            onClick={() => fileInput.current?.click()}
-            disabled={disabled}
-            aria-label="Attach files"
-            data-tip="attach"
-            title={vision ? "Attach images, text, code or PDF files" : "Attach text, code or PDF files"}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
+          {/* One "+" for attaching (files or a folder). On phones it also holds the tools, which
+              show as small chips while on (docs/web.md#phones). */}
+          <ActionMenu
+            label="Attach and tools"
+            title={vision ? "Attach images, files or a folder; Search, Research, Think" : "Attach files or a folder; Search, Research, Think"}
+            tip="attach"
+            direction="up"
+            align="left"
+            className="@max-md:hidden"
+            buttonClassName={plusBtn}
+            items={[{ ...attachFiles, hint: "Or drag a folder into the box" }, ...tools]}
           >
             <PlusIcon size={20} />
-          </button>
-          <button
-            type="button"
-            onClick={() => folderInput.current?.click()}
-            disabled={disabled}
-            aria-label="Attach a folder"
-            title="Attach a folder (its text, code and PDF files)"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40 max-sm:hidden"
+          </ActionMenu>
+          <ActionMenu
+            label="Attach and tools"
+            direction="up"
+            align="left"
+            className="hidden @max-md:block"
+            buttonClassName={`${plusBtn} h-10 w-10`}
+            items={[attachFiles, ...tools]}
           >
-            <FolderIcon size={18} />
-          </button>
-          {webSearch && (
+            <PlusIcon size={21} />
+          </ActionMenu>
+          {webSearch?.on && (
             <button
               type="button"
               onClick={webSearch.toggle}
@@ -311,30 +333,26 @@ export function Composer({
               aria-label="Search the web"
               data-tip="search"
               title={webSearch.on ? "Always searching the web (click for automatic)" : "Always search the web before answering"}
-              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm transition-colors @max-3xl:px-2.5 ${
-                webSearch.on ? "bg-accent-soft font-medium text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
-              }`}
+              className={toolBtn}
             >
               <GlobeIcon size={17} />
-              <span className={webSearch.on ? "@max-md:hidden" : "@max-3xl:hidden"}>Search</span>
+              <span className="@max-md:hidden">Search</span>
             </button>
           )}
-          {research && (
+          {research?.on && (
             <button
               type="button"
               onClick={research.toggle}
               aria-pressed={research.on}
               aria-label="Deep research"
               title={research.on ? "Deep research is on (several searches, a long cited report)" : "Deep research: several searches and a long, cited report"}
-              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm transition-colors @max-3xl:px-2.5 ${
-                research.on ? "bg-accent-soft font-medium text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
-              }`}
+              className={toolBtn}
             >
               <SearchIcon size={16} />
-              <span className={research.on ? "@max-md:hidden" : "@max-3xl:hidden"}>Research</span>
+              <span className="@max-md:hidden">Research</span>
             </button>
           )}
-          {think && (
+          {think?.on && (
             <button
               type="button"
               onClick={think.toggle}
@@ -342,12 +360,10 @@ export function Composer({
               aria-label="Think before answering"
               data-tip="think"
               title={think.on ? "Thinking before answering (slower, better for hard questions)" : "Think before answering"}
-              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm transition-colors @max-3xl:px-2.5 ${
-                think.on ? "bg-accent-soft font-medium text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
-              }`}
+              className={toolBtn}
             >
               <BulbIcon size={17} />
-              <span className={think.on ? "@max-md:hidden" : "@max-3xl:hidden"}>Think</span>
+              <span className="@max-md:hidden">Think</span>
             </button>
           )}
           </div>
@@ -356,35 +372,17 @@ export function Composer({
             type="file"
             multiple
             hidden
-            accept="image/*,.pdf,.txt,.md,.csv,.json,.jsonl,.yaml,.yml,.xml,.html,.py,.js,.ts,.tsx,.jsx,.java,.go,.rs,.c,.cpp,.h,.cs,.rb,.php,.sh,.sql,.swift,.kt,text/*,application/pdf,application/json"
+            accept="image/*,.zip,application/zip,.pdf,.txt,.md,.csv,.json,.jsonl,.yaml,.yml,.xml,.html,.py,.js,.ts,.tsx,.jsx,.java,.go,.rs,.c,.cpp,.h,.cs,.rb,.php,.sh,.sql,.swift,.kt,text/*,application/pdf,application/json"
             onChange={(e) => {
               void addFiles(Array.from(e.target.files ?? []));
               e.target.value = "";
             }}
           />
-          <input
-            ref={(el) => {
-              folderInput.current = el;
-              // Folder picking is not in React's input props.
-              el?.setAttribute("webkitdirectory", "");
-            }}
-            type="file"
-            hidden
-            onChange={(e) => {
-              void addFolder(Array.from(e.target.files ?? []));
-              e.target.value = "";
-            }}
-          />
-          {/* Phones get their own layout: the model and context ring take a row of their own above the
-              tools, since one row can't hold the tools, the model name and the send buttons. */}
+          {/* On phones the model picker is the header's title (docs/web.md#phones); the ring stays here. */}
           {(context || modelPicker) && (
-            <div className="ml-auto flex min-w-0 items-center gap-1 @max-md:order-first @max-md:-mx-1 @max-md:basis-full @max-md:justify-between">
+            <div className="ml-auto flex min-w-0 items-center gap-1">
+              {context && <ContextMeter info={context} draft={tokens} />}
               {modelPicker}
-              {context && (
-                <div className="-order-1 @max-md:order-none">
-                  <ContextMeter info={context} draft={tokens} />
-                </div>
-              )}
             </div>
           )}
           <div className="flex shrink-0 items-center gap-1">
@@ -397,7 +395,7 @@ export function Composer({
               data-tip="mic"
               aria-pressed={micOn}
               title={micOn ? "Stop voice input" : recorder.available ? "Voice input (local Whisper)" : "Voice input"}
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40 ${
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40 @max-md:h-10 @max-md:w-10 ${
                 micOn ? "animate-pulse bg-accent-soft text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
               }`}
             >
@@ -411,7 +409,7 @@ export function Composer({
               disabled={disabled}
               aria-label="Voice mode"
               title="Voice mode: talk with GTR hands-free"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-foreground transition-colors hover:bg-accent-soft hover:text-accent-ink disabled:opacity-40"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-foreground transition-colors @max-md:h-10 @max-md:w-10 hover:bg-accent-soft hover:text-accent-ink disabled:opacity-40"
             >
               <WaveIcon size={18} />
             </button>
@@ -433,7 +431,7 @@ export function Composer({
               onClick={onStop}
               aria-label="Stop generating"
               title="Stop"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-85"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background @max-md:h-10 @max-md:w-10 transition-opacity hover:opacity-85"
             >
               <StopIcon size={16} />
             </button>
@@ -444,7 +442,10 @@ export function Composer({
                 disabled={!canSend}
                 aria-label="Send message"
                 title="Send"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground transition-opacity hover:opacity-85 disabled:bg-hover disabled:text-muted/70 disabled:opacity-100"
+                // On phones an empty box shows voice mode in this spot instead of a greyed-out send.
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground transition-opacity @max-md:h-10 @max-md:w-10 hover:opacity-85 disabled:bg-hover disabled:text-muted/70 disabled:opacity-100 ${
+                  onVoiceMode && !busy && !canSend ? "@max-md:hidden" : ""
+                }`}
               >
                 <ArrowUpIcon size={18} />
               </button>
