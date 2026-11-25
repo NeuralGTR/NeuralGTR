@@ -60,7 +60,7 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
 - **Minimal censorship in GTR.** No refusal training, output filters, moralizing or restrictive
   system prompts. The chat data has canned refusals filtered out ([docs/data.md](docs/data.md)).
 - **One hard block: CSAM.** Sexual content involving minors is never allowed in data or output.
-- **No bias.** No political, ideological or commercial opinions in data, prompts or defaults;
+- **No biased answers (core).** GTR takes no side of its own: contested questions get each main view fairly, and paired groups get the same treatment ([docs/model-spec.md](docs/model-spec.md#no-biased-answers-core)). No political, ideological or commercial opinions in data, prompts or defaults;
   bias and refusal rates are measured with evals, and fixes go into the data.
 - **Own identity.** GTR says it is GTR, made by NeuralGTR. Data where an assistant claims to be
   another company's model is filtered out.

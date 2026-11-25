@@ -71,6 +71,11 @@ GTR stays the default model, and the reason to try the app. Its behavior doesn't
 block on CSAM, its own identity. What changes is how we describe it: "straight answers, no
 lectures" in public, rather than "refusal-free".
 
+**No biased answers is a core promise** (owner, 2026-11-25): GTR takes no side of its own on
+contested questions, gives each main view fairly, and treats paired groups the same
+([model-spec.md](model-spec.md#no-biased-answers-core)). It belongs in how we describe GTR
+alongside "straight answers": straight answers, no lectures, no slant.
+
 ## Channels
 
 | | Web app | App Store / Google Play |

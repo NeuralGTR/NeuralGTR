@@ -88,7 +88,7 @@ introduce anything into NeuralGTR that works against them:
   explicit content (e.g. App Store), handle it for that channel only and flag it.
   The free hosting (Modal, or Modal + Oracle, docs/hosting.md) does this with the deployment setting
   `NEURALGTR_CONTENT_POLICY=no-explicit`; keep it a per-channel setting, never a model or data change.
-- **No bias.** Do not inject political, ideological, or commercial opinions into
+- **No bias (core; docs/model-spec.md#no-biased-answers-core).** Do not inject political, ideological, or commercial opinions into
   data, prompts, templates, or defaults. The model should present facts and
   multiple perspectives, not push a side. When choosing data, prefer broad,
   representative sources over curated viewpoints. Bias can never be "switched
