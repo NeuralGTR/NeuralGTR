@@ -1125,7 +1125,16 @@ function Item(props: {
     case "compaction":
       return <CompactionNote item={it} />;
     case "user":
-      if (it.auto) return <p className="text-center text-xs text-muted">The model showed code instead of writing files, so NeuralGTR Code asked it to save them.</p>;
+      if (it.auto)
+        return (
+          <p className="text-center text-xs text-muted">
+            {it.auto === "step-limit"
+              ? "The step limit was reached, so NeuralGTR Code asked for a last answer without tools."
+              : it.auto === "hook"
+                ? "A hook reported a problem, so NeuralGTR Code asked the model to fix it."
+                : "The model showed code instead of writing files, so NeuralGTR Code asked it to save them."}
+          </p>
+        );
       return (
         <div className="group flex flex-col items-end gap-1">
           <div className="max-w-[85%] rounded-3xl bg-surface px-4 py-2.5 text-[15px] whitespace-pre-wrap" title={it.command ? it.text : undefined}>

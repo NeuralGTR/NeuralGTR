@@ -819,7 +819,7 @@ export function useChat(me: ChatIdentity | null = null) {
             id: createId(),
             role: "user",
             content: "",
-            codeRun: { code: name === "run_python" ? "" : describeToolCall(name, {}), output: TOOL_LIMIT_NOTE, ok: false, toolCallId: call.id, tool: name === "run_python" ? undefined : name },
+            codeRun: { code: "Not run", output: TOOL_LIMIT_NOTE, ok: true, toolCallId: call.id, tool: name },
             createdAt: Date.now(),
           };
         });

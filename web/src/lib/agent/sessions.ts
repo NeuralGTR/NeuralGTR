@@ -463,7 +463,7 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
       }
       run = await runAgent({
         ...options,
-        items: [...run.items, ...notes, { kind: "user", id: newId(), text: `${r.feedback}\n\nA hook reported this when you finished. Fix it, then finish again.`, at: Date.now(), auto: true }],
+        items: [...run.items, ...notes, { kind: "user", id: newId(), text: `${r.feedback}\n\nA hook reported this when you finished. Fix it, then finish again.`, at: Date.now(), auto: "hook" }],
       });
     }
   } finally {

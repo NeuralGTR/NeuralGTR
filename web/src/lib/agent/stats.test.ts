@@ -16,7 +16,7 @@ describe("session stats", () => {
       tool("run_command", { exitCode: 1 }),
       tool("run_command", { status: "denied" }),
       tool("task"),
-      { kind: "user", id: "n", text: "save them", at: 2000, auto: true },
+      { kind: "user", id: "n", text: "save them", at: 2000, auto: "file-nudge" },
       { kind: "error", id: "e", text: "boom" },
     ]);
     expect(s).toMatchObject({ turns: 1, toolCalls: 6, reads: 1, edits: 2, filesChanged: 1, commands: 1, failedCommands: 1, subagents: 1, errors: 1, startedAt: 1000 });

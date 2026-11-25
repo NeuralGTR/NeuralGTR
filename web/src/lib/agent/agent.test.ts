@@ -342,7 +342,7 @@ describe("agent loop", () => {
     expect(wantsFileNudge(long, items)).toBe(true);
     const wrote: AgentItem[] = [...items, { kind: "tool", id: "t", callId: "c", name: "write_file", args: {}, status: "done", output: "" }];
     expect(wantsFileNudge(long, wrote)).toBe(false);
-    expect(wantsFileNudge(long, [...items, { kind: "user", id: "n", text: FILE_NUDGE, at: 0, auto: true }])).toBe(false);
+    expect(wantsFileNudge(long, [...items, { kind: "user", id: "n", text: FILE_NUDGE, at: 0, auto: "file-nudge" }])).toBe(false);
   });
 
   it("stops after the step limit", async () => {
@@ -382,6 +382,8 @@ describe("agent loop", () => {
     expect(seen[2].tools).toBeUndefined();
     expect(JSON.stringify(seen[2].messages)).toContain("tools are off now");
     expect(r.items.some((x) => x.kind === "assistant" && x.text === "Done: a. Left: b.")).toBe(true);
+    // Its own kind, so the transcript says why tools are off rather than the file-nudge line.
+    expect(r.items.some((x) => x.kind === "user" && x.auto === "step-limit")).toBe(true);
   });
 
   it("repairs a call another harness would make, and sends it back repaired", async () => {

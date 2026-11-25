@@ -25,9 +25,9 @@ export interface AgentToolCall {
 export type ToolStatus = "waiting" | "running" | "done" | "error" | "denied" | "stopped";
 
 export type AgentItem =
-  /** `auto`: sent by the app, not typed by the user (the file nudge below); shown as a note. */
+  /** `auto`: sent by the app, not typed by the user, and which note it is: shown as a line, never as their message. */
   /** `attachments`: files and images the user attached to the task (sent like a chat message's). */
-  | { kind: "user"; id: string; text: string; at: number; auto?: boolean; attachments?: Attachment[]; command?: string }
+  | { kind: "user"; id: string; text: string; at: number; auto?: "file-nudge" | "step-limit" | "hook"; attachments?: Attachment[]; command?: string }
   | {
       kind: "assistant";
       id: string;
@@ -417,7 +417,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
     if (!calls.length) {
       // Subagents (a fixed tool list) only read: no nudge to write files.
       if (!o.tools && mode !== "plan" && wantsFileNudge(text, items)) {
-        set([...items, { kind: "user", id: newId(), text: FILE_NUDGE, at: Date.now(), auto: true }]);
+        set([...items, { kind: "user", id: newId(), text: FILE_NUDGE, at: Date.now(), auto: "file-nudge" }]);
         continue;
       }
       return { items, end: "done" };
@@ -541,7 +541,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
   }
   // Out of steps: one more reply with tools off, so the user hears where it stands instead of a bare stop.
   if (!o.signal.aborted) {
-    set([...items, { kind: "user", id: newId(), text: STEP_LIMIT_NOTE(maxSteps), at: Date.now(), auto: true }]);
+    set([...items, { kind: "user", id: newId(), text: STEP_LIMIT_NOTE(maxSteps), at: Date.now(), auto: "step-limit" }]);
     const r = await step(null);
     if ("end" in r && r.end === "stopped") return { items, end: "stopped" };
   }
