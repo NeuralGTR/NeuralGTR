@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import {
   ArrowLeftIcon,
@@ -281,8 +282,11 @@ function ChatRow(props: ChatRowProps) {
   const canRename = chat.shared?.role !== "member";
   const ref = useRef<HTMLLIElement>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  // The menu opens upward when the scrolling list has no room for it below the row.
-  const [up, setUp] = useState(false);
+  // The menu is drawn in a portal with fixed coordinates so the scrolling list (and the
+  // phone drawer's transform) can't clip it; it opens below the row, above when there is
+  // no room below, and otherwise sits wherever it fits in the window.
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
   // The menu's second page: the projects this chat can move to.
   const [picking, setPicking] = useState(false);
   const targets = projects.filter((p) => p.id !== chat.projectId);
@@ -290,7 +294,12 @@ function ChatRow(props: ChatRowProps) {
   useEffect(() => {
     if (!menuOpen) return;
     const onDown = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onMenu(false);
+      const t = e.target as Node;
+      if (!ref.current?.contains(t) && !menuRef.current?.contains(t)) onMenu(false);
+    };
+    // A fixed menu would drift away from its row, so scrolling or resizing closes it.
+    const onMove = (e: Event) => {
+      if (!menuRef.current?.contains(e.target as Node)) onMenu(false);
     };
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -300,11 +309,30 @@ function ChatRow(props: ChatRowProps) {
     };
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey, true);
+    document.addEventListener("scroll", onMove, true);
+    window.addEventListener("resize", onMove);
     return () => {
       document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("scroll", onMove, true);
+      window.removeEventListener("resize", onMove);
     };
   }, [menuOpen, onMenu]);
+
+  // Place the menu against the row once its real height is known (it changes between pages).
+  useLayoutEffect(() => {
+    if (!menuOpen) return;
+    const row = ref.current?.getBoundingClientRect();
+    if (!row) return;
+    const h = menuRef.current?.offsetHeight ?? MENU_ROOM;
+    const gap = 4;
+    const edge = 8;
+    const vh = window.innerHeight;
+    let top = row.bottom + gap;
+    if (top + h > vh - edge) top = row.top - gap - h >= edge ? row.top - gap - h : Math.max(edge, vh - edge - h);
+    const right = Math.max(edge, window.innerWidth - row.right);
+    setPos((p) => (p && p.top === top && p.right === right ? p : { top, right }));
+  }, [menuOpen, picking, confirmDelete]);
 
   const item = "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm hover:bg-hover";
   const run = (fn: () => void) => () => {
@@ -335,9 +363,7 @@ function ChatRow(props: ChatRowProps) {
         onClick={() => {
           setConfirmDelete(false);
           setPicking(false);
-          const row = ref.current?.getBoundingClientRect();
-          const list = ref.current?.closest("nav")?.getBoundingClientRect();
-          if (row) setUp(row.bottom + MENU_ROOM > (list?.bottom ?? window.innerHeight) && row.top - MENU_ROOM > (list?.top ?? 0));
+          setPos(null);
           onMenu(!menuOpen);
         }}
         aria-label={`Options for ${chat.title}`}
@@ -350,12 +376,15 @@ function ChatRow(props: ChatRowProps) {
       >
         <MoreIcon size={16} />
       </button>
-      {menuOpen && (
-        <div
-          role="menu"
-          aria-label={`Options for ${chat.title}`}
-          className={`animate-fade-up absolute right-0 z-30 w-56 rounded-xl ${up ? "bottom-full mb-1" : "top-full mt-1"} border border-border bg-background p-1.5 shadow-pop`}
-        >
+      {menuOpen &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            aria-label={`Options for ${chat.title}`}
+            style={pos ? { top: pos.top, right: pos.right } : { top: 0, right: 0, visibility: "hidden" }}
+            className="animate-fade-up fixed z-50 max-h-[calc(100dvh-16px)] w-56 overflow-y-auto rounded-xl border border-border bg-background p-1.5 shadow-pop"
+          >
           {picking ? (
             <>
               <button type="button" role="menuitem" onClick={() => setPicking(false)} className={`${item} text-muted`} autoFocus>
@@ -429,8 +458,9 @@ function ChatRow(props: ChatRowProps) {
               )}
             </>
           )}
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </li>
   );
 }
