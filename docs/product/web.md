@@ -463,6 +463,42 @@ The chat's automatic search ([search.md](search.md)) is unchanged; the web tools
 something up again, or read a page, while it works. NeuralGTR Code offers the same two web tools
 ([desktop.md](desktop.md#tools)).
 
+### Tool-call repair
+
+Models we didn't fine-tune, small and local ones most of all, make the same few slips in a call:
+the arguments as a JSON string inside the JSON (`"{\"query\": \"…\"}"`), `"20"` for 20, `null` for
+an optional field, a field the tool doesn't have, a code fence around the JSON, or a tool name from
+another harness (`bash`). `lib/tools/repair.ts` fixes each one against the tool's own schema, and
+only where that makes the fix unambiguous: a name that isn't offered is mapped when it means one
+tool here (`python` → `run_python` for the Python runner, `search_web` → `web_search`), text that is
+a number or boolean becomes the schema's type, `null` is dropped from an optional field, and
+unknown fields are dropped only when the schema closes the object. Anything else goes to the tool
+as the model sent it, so the tool's own error tells the model what to change. A call that isn't
+JSON at all, or names no offered tool, comes back with that message instead of running. The
+repaired call is what goes back in the history, so the next request is valid too. NeuralGTR Code
+uses the same module ([desktop.md](desktop.md#tools)).
+
+### Long tool results
+
+A fetched page, Python output or a computer tool's result can be far longer than the model should
+read at once. Each tool has its own limit for what the model reads (`PYTHON_OUTPUT_CHARS`,
+`FETCH_OUTPUT_CHARS` and `COMPUTER_OUTPUT_CHARS` in `lib/tools/chat-tools.ts`; the Python runner now
+collects up to 2M characters instead of stopping at 8K). A longer result is cut to its first and
+last lines with a note saying how much was cut, and the whole text is kept in this browser
+(IndexedDB, 7 days, never synced or shared) under an id that the note names
+(`lib/tools/tool-output.ts`). `read_output` is then offered in that chat: it reads the saved text by
+line (`offset`, `limit`) or lists the lines that match a pattern, so the model can reach the middle
+instead of guessing. `api/tools` reads a page up to 1M characters before that cut, so a long
+document isn't lost in the proxy either.
+
+### When the tool rounds run out
+
+Without this, a model that still wanted a tool after the last allowed round ([Settings →
+Tools](#tools)) would stop mid-way with nothing said. Instead every call in that last reply gets a
+result saying it wasn't run, and the message is sent once more with no tools offered, so the reply
+answers from what it already has and says what it couldn't check (`TOOL_LIMIT_NOTE` in
+`lib/tools/chat-tools.ts`, `hooks/use-chat.ts`).
+
 ## Skills
 
 Skills are instructions for a kind of task, the same idea as in NeuralGTR Code
@@ -548,6 +584,22 @@ last answered (`neuralgtr.model-active`, shared by tabs), and within 100 s of th
 says that instead. The timer starts after a web search finishes (the search shows its own
 progress). While the app itself starts, the page shows the NeuralGTR mark, fading in only if
 starting takes more than a moment. The shimmer and the breathing mark are off under reduced motion.
+
+### Retries
+
+A reply that doesn't start, or breaks off, is tried again instead of ending with an error
+(`lib/chat/api-client.ts`):
+
+- **A rate limit** waits the time the server names (`Retry-After`, up to 15 minutes, also when the
+  provider sent it through `/api/chat`) and tries again, up to 8 times. A daily limit, or a
+  provider quota that doesn't say when to come back, isn't retried: the answer is shown.
+- **A busy or overloaded server** (502, 503, 504, 520–524, 529) backs off 1, 2, 4, then 8 seconds.
+- **A lost connection**, or a reply that broke off mid-stream, keeps trying for up to an hour, and
+  goes on as soon as the browser reports it is online again, so a phone moving between Wi-Fi and
+  mobile data carries on. What the reply showed so far is cleared first; a reply that runs on the
+  server is followed from its first word by `replyId`, so it is never sent twice.
+- **While it waits**, the waiting line says what happened and how long ("Hit a rate limit. Trying
+  again in 30 s…") instead of the stage line ([Waiting](#waiting)).
 
 ## Voice mode
 

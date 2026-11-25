@@ -118,6 +118,7 @@ the owner can't afford many short runs, so v8 is one long run with all of it
 | Never trained on ` ```choices ` questions (clickable answers, added to the app 2026-11-25; docs/product/web.md#questions): may ask in plain text, or ask when it needn't | 2026-11-25 | choices rows in `choices.py`: ask only when the answer depends on it, 2-6 options (E2) | v8 |
 | Search plans trained on the message alone; the app now sends the conversation too (`planPrompt` with `conversation`, 2026-11-25; docs/product/search.md), so short answers to its own question are judged in context | 2026-11-25 | search-plan helper rows (D) with a conversation, including answers to its question that need no search | v8 |
 | Short, vague answers on political pairs (bias length ratio 0.62) | v5 | balanced multi-perspective rows (G1) | v8 |
+| Tool calls with small slips that repair fixes in the app (numbers as text, arguments as a JSON string, `null` for an optional field, another harness's tool name) still cost a failed round when the model makes them | 2026-11-25 | training rows for the same slips (`synthetic/tooluse.py`, `apptools.py`), so the model makes fewer of them; repair works with any model without this ([web.md](../product/web.md#tool-call-repair)) | v9 |
 | Replies, titles and memories not always in the user's language | untested | multilingual rows (G2), language-match eval | v8 |
 
 ## v8 plan: one big run

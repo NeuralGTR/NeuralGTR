@@ -66,20 +66,22 @@ status page ([model-versions.md](../models/model-versions.md)).
 Items from the Code list below that chats need as well, for every model (2026-11-25). Where both have it,
 build it once in `web/src/lib/` and use it in both.
 
-- [ ] **Repair tool calls** in chats too (`web_search`, `fetch_url`, memory, skills, computer tools, `run_python`):
-      the same schema-based repair as Code, so small and local models stop failing on `"5"` for 5 or a JSON string
-- [ ] **Long tool results kept whole:** a fetched page, Python output or a terminal result cut for the model
-      but saved in full with the chat (IndexedDB, like big attachments), with a way for the model to read or
-      search the rest instead of losing the middle
+- [x] **Repair tool calls** in chats too (`web_search`, `fetch_url`, memory, skills, computer tools, `run_python`):
+      one schema-based repair shared with Code (`lib/tools/repair.ts`), so small and local models stop failing
+      on `"5"` for 5 or a JSON string (2026-11-25)
+- [x] **Long tool results kept whole:** a fetched page, Python output or a computer result cut for the model
+      but saved in full in this browser (IndexedDB, like big attachments), with `read_output` to read or
+      search the rest instead of losing the middle (`lib/tools/tool-output.ts`, 2026-11-25)
 - [x] **A structured chat summary:** instead of one free-form summary of about 250 words, a checkpoint the
       model updates (objective, requirements, decisions, files and sources, done, open), shared with Code's
       compaction (`lib/chat/checkpoint.ts`, 2026-11-25)
 - [ ] The chat summary written ahead of time (after a reply, before the chat outgrows the window), so a long
       chat never waits on it
-- [ ] **Retries that survive bad networks:** honour `Retry-After`, back off on server errors, and keep a
-      background reply trying while the network is down (a phone between Wi-Fi and mobile data), then carry on
-- [ ] **A last answer when tool rounds run out:** today the loop stops after the last allowed round, even
-      when the model still wanted a tool; give it one more turn with tools off to answer with what it has
+- [x] **Retries that survive bad networks:** honour `Retry-After` (up to 15 minutes), back off on busy
+      servers, and keep a reply going for up to an hour while the network is down (a phone between Wi-Fi and
+      mobile data), following a background reply by id (`lib/chat/api-client.ts`, 2026-11-25)
+- [x] **A last answer when tool rounds run out:** the last round's calls get a "not run" result and the
+      message is sent once more with tools off, so the model answers with what it has (2026-11-25)
 - [ ] **Steer a reply while it works:** a message sent during search, deep research or a tool loop goes into
       the running reply between rounds, as well as the existing queue and **Send now**
 - [ ] **Prompts per model family** for the chat system prompt, around one shared core
@@ -115,12 +117,16 @@ build it once in `web/src/lib/` and use it in both.
 What NeuralGTR Code still lacks next to the leading coding agents, roughly in order of value for
 the cost. Each item works with any model, not only GTR.
 
-- [ ] **Full tool output to a file.** Cut a long result at about 2,000 lines / 50 KB, save the whole output
-      in a file the agent can grep or read (kept 7 days), and give the model its path; today `clip` keeps the
-      head and tail of 30K characters and the middle is lost
-- [ ] **Repair tool calls** before they run, only where the tool's schema makes it unambiguous: arguments
+- [x] **Full tool output kept whole.** A result past about 2,000 lines / 50 KB is cut to its head and tail
+      for the model, and the whole text is kept in the browser for 7 days (IndexedDB) under an id the agent
+      reads with `read_output` (lines by offset, or the ones that match a pattern); the desktop side passes up
+      to 8M characters instead of clipping at 30K (`lib/tools/tool-output.ts`, 2026-11-25)
+- [x] **Repair tool calls** before they run, only where the tool's schema makes it unambiguous: arguments
       sent as a JSON string, numbers and booleans as text (`"20"`), `null` placeholders, unknown extra
-      fields, tool names from other harnesses (`bash` → `run_command`); add GTR training rows for the same slips
+      fields, tool names from other harnesses (`bash` → `run_command`); one module shared with chats
+      (`lib/tools/repair.ts`, 2026-11-25)
+- [ ] GTR training rows for the slips tool-call repair fixes, so the model makes fewer of them (v9; repair
+      works with any model without it)
 - [x] **Compaction** so a session can run for hours: a structured checkpoint (objective, requirements,
       decisions, files, done, open with the next move; the chat summary's format) that later passes update
       rather than rewrite; 15% of the window (at least 16K tokens) kept free; detail given up in steps
@@ -128,12 +134,15 @@ the cost. Each item works with any model, not only GTR.
 - [ ] Compaction written in the background before the limit, so a step never waits on it
 - [ ] **Long commands go to the background** when they pass their timeout instead of being killed, and the
       agent is told when a background command ends instead of polling `read_background`
-- [ ] **Retries for model calls:** exponential backoff, honour `Retry-After` up to 15 minutes, a separate
-      budget of up to an hour while the network is unreachable (DNS fails, no route), few retries after timeouts
+- [x] **Retries for model calls:** exponential backoff, `Retry-After` honoured up to 15 minutes, a separate
+      budget of up to an hour while the network is unreachable (DNS fails, no route), following a lost
+      background reply by id (`lib/chat/api-client.ts`, 2026-11-25)
+- [ ] A model call that never answers (a hung request) retried a few times before the error is shown
 - [ ] **Prompt rules:** treat unfamiliar files as the user's work, never revert changes the agent didn't make,
       no work beyond the request, subagents only when asked, the final answer leads with the outcome
 - [ ] **Messages sent mid-turn steer the task** (added to the running turn) instead of waiting or replacing it
-- [ ] **At the step limit,** one last turn with tools off that says what is done, what is left and what to do next
+- [x] **At the step limit,** one last turn with tools off that says what is done, what is left and what to do
+      next (`STEP_LIMIT_NOTE`, `lib/agent/loop.ts`, 2026-11-25)
 - [ ] **Saved approvals per project** for sandboxed commands (`npm test`, `git status *`), with wildcard rules
       and deny rules that always win; stored in the app's state, never in `.neuralgtr/`, and never for
       computer access, which keeps asking every time

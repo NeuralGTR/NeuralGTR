@@ -703,6 +703,25 @@ Any tool call that fails the same way a second time in one turn (same tool, same
 note that repeating it won't help; a third try of that exact call isn't run (`sameFailures` in
 `web/src/lib/agent/loop.ts`). Your next message starts the count again.
 
+Calls are repaired before they run, against the tool's own schema, with the same module chats use
+([web.md](web.md#tool-call-repair)): arguments sent as a JSON string, numbers and booleans written
+as text, `null` for an optional field, a field a closed schema doesn't have, another harness's tool
+name (`bash` → `run_command`). Only fixes the schema makes unambiguous are applied; anything else
+is the tool's error to report, and the repaired call is what the next request carries.
+
+Long results are kept whole. A command, `git_diff`, a background command's new output, an MCP
+tool's result and a computer command now come back up to 8M characters instead of being clipped at
+30K (`WHOLE_OUTPUT` in `desktop/src/code/rules.ts`); the page cuts what the model reads at about
+2,000 lines / 50 KB and keeps the whole text in the browser for 7 days with `read_output`, which
+reads lines by `offset` or lists the ones that match a pattern (`lib/tools/tool-output.ts`).
+`read_file` and `read_output` results are never cut and saved again.
+
+A model call that hits a rate limit, a busy server or a lost connection waits and tries again
+([Retries](web.md#retries)); a background reply that was lost is followed by its id, never sent
+twice. At the step limit, one more turn runs with tools off (`STEP_LIMIT_NOTE`,
+`web/src/lib/agent/loop.ts`) and says what is done, what is left and what to do next, instead of
+the session stopping.
+
 ### Permissions
 
 - Modes: **ask** (default: reads free, edits and commands asked), **auto-edit** (edits free,
