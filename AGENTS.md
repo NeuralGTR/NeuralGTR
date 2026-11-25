@@ -207,7 +207,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
   public/brand/       NeuralGTR lockups (light/dark)
   src/components/     React components by feature (chat/, account/, admin/, share/), shared pieces in ui/;
                       admin/ is the console (docs/product/admin.md): admin-app.tsx shell, sections/ one file per section, command-palette.tsx (Cmd+K)
-  src/hooks/          use-*.ts React hooks
+  src/hooks/          use-*.ts React hooks; use-chat.ts (conversations and replies) builds on use-memories.ts and use-models.ts
   src/lib/            logic by feature; small shared helpers at the top (surface.ts host rules, content-policy.ts hosted-channel
                       setting, theme.ts, csv.ts exports, admin-routes.ts console addresses, health.ts, usage-meter.ts, donate.ts Donate
                       dialog addresses, app-version.ts build id + update card (api/version, docs/product/web.md#updates),
@@ -242,7 +242,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       replies.ts background replies (run on without the browser, followable by id; api/chat/replies/[id],
                       docs/product/web.md#background-replies); health.ts (calls to our model/search/embedding servers counted per
                       minute into the database for the System page; docs/product/admin.md#system-health);
-                      accounts/ (Postgres: db.ts plain SQL via pg, PGlite locally and in tests, schema.ts migrations; accounts,
+                      accounts/ (Postgres: store.ts one import for core, users, auth (sign-in, sessions, TOTP), invites, usage and user-admin; db.ts plain SQL via pg, PGlite locally and in tests, schema.ts migrations; accounts,
                       sessions (30 d idle, 90 d absolute, rotated on sign-in and security changes, `__Host-` cookies on HTTPS), TOTP,
                       passkeys.ts WebAuthn via @simplewebauthn, breach.ts breached-password check (NEURALGTR_BREACH_CHECK), usage,
                       admin; NEURALGTR_ACCOUNTS, NEURALGTR_ADMIN_EMAILS, NEURALGTR_DATABASE_URL, NEURALGTR_DB);

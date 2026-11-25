@@ -3,7 +3,7 @@ import { withConnections } from "@/lib/server/providers/context";
 import { askModel } from "@/lib/server/models";
 
 /**
- * Folds older turns of a long chat into its running summary (lib/context.ts builds the prompt
+ * Folds older turns of a long chat into its running summary (lib/chat/context.ts builds the prompt
  * in the browser). `{summary: null}` when the model could not be reached: the browser then
  * drops the oldest turns without one.
  */

@@ -143,10 +143,10 @@ export const Markdown = memo(function Markdown({
 }: {
   text: string;
   streaming?: boolean;
-  /** A ```choices question in it can be answered (lib/choices.ts). */
+  /** A ```choices question in it can be answered (lib/visuals/choices.ts). */
   interactive?: boolean;
 }) {
-  // A quiz or flashcards written as lettered text (lib/quiz.ts) is drawn interactive, with the
+  // A quiz or flashcards written as lettered text (lib/visuals/quiz.ts) is drawn interactive, with the
   // reply's text before and after it as usual. Fenced blocks are handled in CodeBlock.
   const split = useMemo(() => {
     if (text.includes("```quiz") || text.includes("```flashcards")) return null;

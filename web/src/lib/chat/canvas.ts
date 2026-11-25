@@ -1,7 +1,7 @@
 /**
  * Canvas: a document or code file beside the chat. The user edits it directly and asks
  * GTR to edit all of it or just a selection; each GTR edit keeps the previous version.
- * Code blocks and replies open in it through a tiny request store (like lib/preview.ts).
+ * Code blocks and replies open in it through a tiny request store (like lib/visuals/preview.ts).
  */
 import { useSyncExternalStore } from "react";
 

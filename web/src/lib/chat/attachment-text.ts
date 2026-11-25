@@ -1,5 +1,5 @@
 /**
- * A user message as the app sends it (`messageText` in lib/attachments.ts): the attached
+ * A user message as the app sends it (`messageText` in lib/chat/attachments.ts): the attached
  * documents as `<attachment name="…">…</attachment>` blocks first, then what the user typed.
  * The server needs the two apart: links and search queries come only from what the user typed
  * (a chat export full of shared links is not a request to read them), and the documents must

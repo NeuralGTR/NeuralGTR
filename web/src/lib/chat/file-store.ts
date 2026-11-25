@@ -3,7 +3,7 @@
  *
  * A message keeps only the first `MAX_CHARS_PER_FILE` characters of a document (saved chats live
  * in localStorage, which holds a few MB in all). The whole text is kept here instead, so document
- * search (lib/retrieval.ts) can look through all of a 6 MB chat export, not just its opening.
+ * search (lib/chat/retrieval.ts) can look through all of a 6 MB chat export, not just its opening.
  * It never leaves the browser: it is not synced to the account or shared; other devices only
  * have the opening part. Texts of chats that are gone (deleted, private) are pruned on load.
  */

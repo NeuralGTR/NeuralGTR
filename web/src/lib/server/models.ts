@@ -168,7 +168,7 @@ export async function askModel(
     max_tokens: isExternalModel(model) ? Math.max(2048, opts.maxTokens ?? 80) : (opts.maxTokens ?? 80),
     stream: false,
     // Helper calls (titles, memory, search plans) never think: reasoning would eat their small budgets.
-    // The chat itself sends the user's Think toggle (lib/api-client.ts).
+    // The chat itself sends the user's Think toggle (lib/chat/api-client.ts).
     chat_template_kwargs: { enable_thinking: false },
   };
   let res = await chatCompletions(opts.responseFormat ? { ...body, response_format: opts.responseFormat } : body, signal);

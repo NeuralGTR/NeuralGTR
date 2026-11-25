@@ -433,7 +433,7 @@ function SettingsBody(props: SettingsPageProps) {
 }
 
 /**
- * Where the user is, so GTR can answer "weather tomorrow" or "near me" (lib/context.ts).
+ * Where the user is, so GTR can answer "weather tomorrow" or "near me" (lib/chat/context.ts).
  * Typed by hand, or found with Detect: the browser asks for the position, our server turns it
  * (rounded to about 1 km) into a city name with OpenStreetMap's geocoder, and only the name is kept.
  */

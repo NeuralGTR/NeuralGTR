@@ -12,7 +12,7 @@ export interface Attachment {
   text: string;
   /** `text` is only the opening part of the document. */
   truncated: boolean;
-  /** The whole text was kept in the browser it was attached in (lib/file-store.ts) and is searched there. */
+  /** The whole text was kept in the browser it was attached in (lib/chat/file-store.ts) and is searched there. */
   full?: boolean;
   /** Images only: the picture as a `data:image/jpeg` URL, scaled down to at most 1024 px. */
   dataUrl?: string;
@@ -38,7 +38,7 @@ export interface ToolCall {
   arguments: string;
 }
 
-/** What a memory is about; picks what is always given to GTR and how Settings groups it (lib/memory.ts). */
+/** What a memory is about; picks what is always given to GTR and how Settings groups it (lib/chat/memory.ts). */
 export type MemoryCategory = "identity" | "preference" | "work" | "project" | "relationship" | "other";
 
 /**
@@ -131,7 +131,7 @@ export interface ChatMessage {
   toolCalls?: ToolCall[];
   /** Unix ms when the message was created. */
   createdAt?: number;
-  /** First message of an edited or regenerated tail: every version of the tail from here (lib/branches.ts). */
+  /** First message of an edited or regenerated tail: every version of the tail from here (lib/chat/branches.ts). */
   branches?: Branches;
   /** Shared chats only (docs/product/sharing.md): who wrote it (unset while it is still only in this browser). */
   author?: { id: string | null; name: string };
@@ -146,7 +146,7 @@ export interface Branches {
   index: number;
 }
 
-/** A document or code file beside the chat that the user and GTR edit in place (lib/canvas.ts). */
+/** A document or code file beside the chat that the user and GTR edit in place (lib/chat/canvas.ts). */
 export interface Canvas {
   title: string;
   /** "markdown" for documents, else the code's language (python, html, ...). */
@@ -177,7 +177,7 @@ export interface Conversation {
   private?: boolean;
   /** A shared or group chat (docs/product/sharing.md): its id on the server and your role in it. */
   shared?: SharedInfo;
-  /** Long chats: a summary of the turns that no longer fit the model's context (lib/context.ts). */
+  /** Long chats: a summary of the turns that no longer fit the model's context (lib/chat/context.ts). */
   summary?: ChatSummary;
 }
 
@@ -241,7 +241,7 @@ export interface ChatSettings {
   tips: boolean;
   /** The model for titles, memory and chat summaries ("" = the chat's own model), like opencode's small model. */
   helperModel: string;
-  /** Per-model options by model id (lib/model-options.ts). */
+  /** Per-model options by model id (lib/models/model-options.ts). */
   modelOptions: Record<string, ModelOptions>;
   /** External model ids typed by hand in the picker (`ext:<connection>:<model>`), for models a provider doesn't list. */
   customModels: string[];

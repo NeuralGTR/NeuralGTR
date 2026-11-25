@@ -155,7 +155,7 @@ export const fileSlug = (title: string | undefined, fallback: string) =>
  * it answers "quiz me" with a plain list. When a message clearly asks for a visual, a short
  * hint in the formats this model writes reliably goes at the end of that message (only in
  * what is sent; the chat shows the message as typed). Quizzes and flashcards use lettered
- * text (splitTextQuiz / splitTextFlashcards in lib/quiz.ts draw it); charts and diagrams
+ * text (splitTextQuiz / splitTextFlashcards in lib/visuals/quiz.ts draw it); charts and diagrams
  * use their fenced blocks.
  */
 

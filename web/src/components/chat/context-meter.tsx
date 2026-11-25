@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { contextShare } from "@/lib/chat/context-usage";
 
 export interface ContextInfo {
-  /** Tokens the chat takes now (lib/context-usage.ts). */
+  /** Tokens the chat takes now (lib/chat/context-usage.ts). */
   used: number;
   /** `used` is the server's own count, not an estimate. */
   exact: boolean;
@@ -15,7 +15,7 @@ export interface ContextInfo {
   /** Where the chat goes: "NeuralGTR servers" or the provider's name. */
   where: string;
   messages: number;
-  /** Older turns are folded into a summary (lib/context.ts). */
+  /** Older turns are folded into a summary (lib/chat/context.ts). */
   summarized: boolean;
   /** The last reply: its length and speed. */
   lastReply?: { tokens: number; perSecond: number };

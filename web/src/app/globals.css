@@ -505,7 +505,7 @@
 }
 
 /* NeuralGTR Desktop (docs/product/desktop.md#native-feel): <html data-desktop="darwin|win32|linux"> is set
-   by lib/desktop-app.ts inside the app only. A native title bar, a translucent sidebar over the
+   by lib/desktop/desktop-app.ts inside the app only. A native title bar, a translucent sidebar over the
    window's vibrancy, no web-page behavior (rubber-band scrolling, hand cursors, selectable chrome). */
 html[data-desktop] {
   overscroll-behavior: none;

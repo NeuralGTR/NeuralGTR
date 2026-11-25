@@ -21,7 +21,7 @@ interface Tip {
 }
 
 /**
- * A ```chart block (lib/chart.ts) drawn as SVG: bar (grouped, stacked, horizontal), line,
+ * A ```chart block (lib/visuals/chart.ts) drawn as SVG: bar (grouped, stacked, horizontal), line,
  * area, pie/donut and scatter, with a legend, hover tooltips and a table view.
  */
 export function ChartBlock({ source, streaming }: { source: string; streaming: boolean }) {

@@ -1396,6 +1396,9 @@ rule is to read and follow it before anything else (owner, 2026-11-25).
   `evals.py` became `evals/suites.py`, so that no module shares its package's name.
 - **Web:** `web/src/lib` is grouped by feature (`chat/`, `models/`, `voice/`, `visuals/`,
   `desktop/`), the same split `lib/server/` already had. Small shared helpers stay at the top.
+- **Big files are split by concern:** the accounts store is one module per part behind
+  `store.ts` (so its callers keep one import), and `use-chat.ts` hands memories and the model list
+  to `use-memories.ts` and `use-models.ts`. No source file is over 1,000 lines.
 - **Docs** are in topic folders (`docs/README.md`), and SearXNG's config moved into
   `deploy/searxng/` next to the other deployment files.
 - **Community files** (CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, issue and PR templates,

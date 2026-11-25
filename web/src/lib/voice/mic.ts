@@ -4,7 +4,7 @@
  * browser's echo cancellation, noise suppression and gain control, captured as raw samples at
  * 16 kHz, what Whisper reads. No MediaRecorder: no compressing to Opus and decoding it again.
  * The last two minutes are kept, so a turn can start a little before speech was detected.
- * Each frame also gets a speech probability from Silero VAD (lib/vad.ts) once it has loaded.
+ * Each frame also gets a speech probability from Silero VAD (lib/voice/vad.ts) once it has loaded.
  */
 
 import { loadVad, type Vad } from "@/lib/voice/vad";

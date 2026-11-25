@@ -123,7 +123,7 @@ function ChatView() {
   const promptEvery = account.info && !account.info.user ? account.info.signupPromptEvery : 0;
   const { send: chatSend } = chat;
   // A message that needs the user's place ("near me", "weather tomorrow") while none is set
-  // waits here until they share one, type one or send it without (lib/location.ts).
+  // waits here until they share one, type one or send it without (lib/chat/location.ts).
   const [awaitingPlace, setAwaitingPlace] = useState<Parameters<typeof chatSend> | null>(null);
   const send = useCallback(
     (...args: Parameters<typeof chatSend>) => {
@@ -262,7 +262,7 @@ function ChatView() {
     return () => window.removeEventListener("keydown", onKey);
   }, [startNew, togglePrivate, toggleDesktop, desktopOpen, isDesktop, mobileOpen, stop, isStreaming]);
 
-  // The desktop app's native menus (File -> New Chat, View -> Toggle Sidebar, ...; lib/desktop-app.ts).
+  // The desktop app's native menus (File -> New Chat, View -> Toggle Sidebar, ...; lib/desktop/desktop-app.ts).
   const isDesktopApp = useIsDesktopApp();
   useLocalModels();
   const router = useRouter();

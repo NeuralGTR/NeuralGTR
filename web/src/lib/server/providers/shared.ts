@@ -2,7 +2,7 @@ import "server-only";
 
 import type { ResolvedConnection } from "@/lib/models/providers";
 
-/** An OpenAI-style chat request as the app sends it (lib/api-client.ts). */
+/** An OpenAI-style chat request as the app sends it (lib/chat/api-client.ts). */
 export interface ChatBody {
   model?: string;
   messages: OpenAIMessage[];

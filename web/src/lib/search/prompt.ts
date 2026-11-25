@@ -44,7 +44,7 @@ function fixYears(query: string, allowed: Set<number>, asked: number[]): string 
 export function parseQueries(output: string, question: string, context = "", today = ""): string[] {
   const first = question.replace(/\s+/g, " ").trim().slice(0, 200);
   const asked = yearsIn(question);
-  // The user's date line (lib/context.ts) is not something the conversation said.
+  // The user's date line (lib/chat/context.ts) is not something the conversation said.
   const said = context
     .split("\n")
     .filter((l) => !l.startsWith(NOW_PREFIX))

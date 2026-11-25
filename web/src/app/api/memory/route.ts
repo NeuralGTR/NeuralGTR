@@ -4,7 +4,7 @@ import { gate } from "@/lib/server/accounts/http";
 import { withConnections } from "@/lib/server/providers/context";
 
 /**
- * Asks the model what to change in the user's memory after a message (lib/memory.ts):
+ * Asks the model what to change in the user's memory after a message (lib/chat/memory.ts):
  * `{ops: [...]}` (add / update n / delete n) against the numbered `known` list.
  * `{ops: []}` on any error. The browser applies them with its own guards.
  */

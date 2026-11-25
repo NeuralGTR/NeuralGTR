@@ -60,7 +60,7 @@ export function autoDecision(message: string, today: string): Decision {
   const text = message.trim();
   if (text.includes("<attachment name=")) return NEEDS_WEB.test(text.split("</attachment>").at(-1) ?? "") ? "search" : "skip";
   if (text.length < 4 || (NO_WEB.test(text) && text.length < 60)) return "skip";
-  // The date, time and place are in the system prompt (lib/context.ts); pages would only confuse them.
+  // The date, time and place are in the system prompt (lib/chat/context.ts); pages would only confuse them.
   if (ABOUT_NOW.test(text) && text.length < 120) return "skip";
   if (SELF.test(text) && text.length < 120) return "skip";
   const year = Number(today.slice(0, 4));
@@ -111,7 +111,7 @@ export const DIRECT_QUERY_CHARS = 160;
  * query; rewriting it costs a model call (about 3 s on a laptop) before the search starts.
  * Earlier turns ("he", "that one") or a long message still get queries written by the model,
  * and so does a question about "here" or "now" (weather, near me, tonight), so the query
- * writer can add the user's place and date. The date and location lines alone (lib/context.ts)
+ * writer can add the user's place and date. The date and location lines alone (lib/chat/context.ts)
  * don't count as earlier turns.
  */
 export const searchAsTyped = (question: string, context: string) =>

@@ -1,36 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   fetchMemoryOps,
-  fetchModels,
   fetchTitle,
   RESEARCH_TOKENS,
   followReply,
   streamChat,
   summarize,
   THINK_TOKENS,
-  type ModelInfo,
-  type OutgoingMessage,
   type Usage,
 } from "@/lib/chat/api-client";
 import { useAccountSync } from "@/hooks/use-account-sync";
-import { contextOverflow, documentBudget, estimateTokens, messageContent, messageText, shrinkFor, withFullTexts } from "@/lib/chat/attachments";
+import { contextOverflow, documentBudget, estimateTokens, messageText, shrinkFor, withFullTexts } from "@/lib/chat/attachments";
 import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/chat/branches";
 import { applyEdit, canvasContext, editPrompt, extractEdit, withVersion } from "@/lib/chat/canvas";
-import { MAX_CODE_ROUNDS, codeToRun, toolArguments, toolCallCode } from "@/lib/chat/code-tool";
+import { MAX_CODE_ROUNDS, codeToRun, toolCallCode } from "@/lib/chat/code-tool";
 import {
   createId,
   DEFAULT_SETTINGS,
   loadConversations,
   withBlankChat,
-  loadMemories,
   loadProjects,
   loadSettings,
   moveToProject,
   saveConversations,
-  saveMemories,
   saveProjects,
   saveSettings,
   savePrivate,
@@ -47,13 +42,11 @@ import {
   MEMORY_HINT,
   memoryBlock,
   memoriesFor,
-  pruneMemories,
   recallChats,
   selectMemories,
 } from "@/lib/chat/memory";
-import { chooseModel } from "@/lib/models/model-choice";
-import { onDeviceConnections } from "@/lib/models/device-providers";
-import { helperModel, withCustomModels } from "@/lib/models/model-options";
+import { helperModel } from "@/lib/models/model-options";
+import { outgoing, withSpeakers } from "@/lib/chat/outgoing";
 import { runPython } from "@/lib/chat/python-runner";
 import { answerKeyComment, answerKeyPrompt, unansweredQuestions } from "@/lib/visuals/quiz";
 import { pruneFullTexts } from "@/lib/chat/file-store";
@@ -67,25 +60,14 @@ import type {
   ChatMessage,
   ChatSettings,
   Conversation,
-  Memory,
-  MemoryCategory,
   Project,
   ToolCall,
 } from "@/types/chat";
 
+import { useMemories } from "./use-memories";
+import { useModels } from "./use-models";
 import { useSharedSync } from "./use-shared-sync";
 
-/** A stored message as the model server receives it (OpenAI format, tool calls included). */
-function outgoing(m: ChatMessage): OutgoingMessage {
-  if (m.codeRun?.toolCallId) return { role: "tool", tool_call_id: m.codeRun.toolCallId, content: messageText(m) };
-  if (m.role === "assistant" && m.toolCalls?.length)
-    return {
-      role: "assistant",
-      content: m.content || null,
-      tool_calls: m.toolCalls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: toolArguments(c.name, c.arguments) } })),
-    };
-  return { role: m.role, content: messageContent(m) };
-}
 
 /** Context window assumed when the server doesn't report one. */
 const DEFAULT_CONTEXT = 32_768; // a model whose server doesn't report its context
@@ -106,15 +88,6 @@ export interface QueuedMessage {
   attachments: Attachment[];
 }
 
-/**
- * In a shared chat the model sees who said what: each person's message starts with their name
- * (your unsent ones with `selfName`). Other messages are unchanged.
- */
-export function withSpeakers(messages: ChatMessage[], selfName: string): ChatMessage[] {
-  return messages.map((m) =>
-    m.role === "user" && !m.codeRun && m.content ? { ...m, content: `${m.author?.name ?? selfName}: ${m.content}` } : m,
-  );
-}
 
 /** The signed-in person, for shared chats (null for guests). */
 export interface ChatIdentity {
@@ -126,16 +99,14 @@ export function useChat(me: ChatIdentity | null = null) {
   // Persisted state is read from localStorage in lazy initializers. ChatApp only
   // mounts this hook on the client (see use-is-client.ts), so there is no
   // server/client hydration mismatch.
-  // A new page opens on a blank chat, not the last one you had open (lib/conversation-store.ts).
+  // A new page opens on a blank chat, not the last one you had open (lib/chat/conversation-store.ts).
   const [start] = useState(() => withBlankChat(loadConversations(), () => newConversation()));
   const [conversations, setConversations] = useState<Conversation[]>(start.list);
   const [activeId, setActiveId] = useState<string | null>(start.openId);
   const [settings, setSettings] = useState<ChatSettings>(loadSettings);
-  const [memories, setMemories] = useState<Memory[]>(loadMemories);
-  // The latest memories for async work that outlives a render (applying GTR's changes after a reply).
-  const memoriesRef = useRef(memories);
+  const { memories, setMemories, memoriesRef, addMemory, updateMemory, deleteMemory, clearMemories } = useMemories();
   const [projects, setProjects] = useState<Project[]>(loadProjects);
-  // Once per load: drop the kept full texts of files no saved chat or project has (lib/file-store.ts).
+  // Once per load: drop the kept full texts of files no saved chat or project has (lib/chat/file-store.ts).
   const pruned = useRef(false);
   useEffect(() => {
     if (pruned.current) return;
@@ -143,10 +114,7 @@ export function useChat(me: ChatIdentity | null = null) {
     const keep = new Set([...conversations.flatMap((c) => c.messages), { attachments: projects.flatMap((p) => p.files ?? []) }].flatMap((m) => m.attachments?.map((a) => a.id) ?? []));
     void pruneFullTexts(keep);
   }, [conversations, projects]);
-  const [listed, setModels] = useState<ModelInfo[]>([]);
-  // The server's list plus models typed by hand in the picker.
-  const models = useMemo(() => withCustomModels(listed, settings.customModels), [listed, settings.customModels]);
-  const [serverError, setServerError] = useState<string | null>(null);
+  const { models, serverError, setServerError, refreshModels } = useModels(settings.customModels, setSettings);
   // Replies run per chat: one keeps going when you open another chat (or a private one), and
   // each chat has its own stop. `streamingIds`: text (or a code run) is streaming into the chat;
   // `replyingIds`: a whole turn is running there (reply, code runs, the replies after them).
@@ -208,11 +176,6 @@ export function useChat(me: ChatIdentity | null = null) {
   }, [settings]);
 
   useEffect(() => {
-    memoriesRef.current = memories;
-    saveMemories(memories);
-  }, [memories]);
-
-  useEffect(() => {
     saveProjects(projects);
   }, [projects]);
 
@@ -225,7 +188,7 @@ export function useChat(me: ChatIdentity | null = null) {
     setProjects([]);
     setMemories([]);
     setSettings(DEFAULT_SETTINGS);
-  }, [abortAll]);
+  }, [abortAll, setMemories]);
   const accountSync = useAccountSync({
     meId: me?.id ?? null,
     data: { conversations, projects, memories, settings },
@@ -238,59 +201,7 @@ export function useChat(me: ChatIdentity | null = null) {
   });
 
 
-  const deleteMemory = useCallback((id: string) => setMemories((list) => list.filter((m) => m.id !== id)), []);
-  const clearMemories = useCallback(() => setMemories([]), []);
-  /** A memory you add yourself in Settings (kept over GTR's own when there are too many). */
-  const addMemory = useCallback((text: string, category: MemoryCategory, projectId?: string) => {
-    const t = text.replace(/\s+/g, " ").trim().slice(0, 300);
-    if (!t) return;
-    const now = Date.now();
-    setMemories((list) =>
-      pruneMemories([...list, { id: createId(), text: t, category, source: "manual", createdAt: now, updatedAt: now, ...(projectId ? { projectId } : {}) }]),
-    );
-  }, []);
-  /** Edit, pin or rescope a memory. Editing the text makes it yours ("manual"). */
-  const updateMemory = useCallback((id: string, patch: Partial<Pick<Memory, "text" | "category" | "pinned" | "projectId">>) => {
-    setMemories((list) =>
-      list.map((m) => {
-        if (m.id !== id) return m;
-        const next = { ...m, ...patch };
-        if ("projectId" in patch && !patch.projectId) delete next.projectId;
-        if (patch.text !== undefined) {
-          const t = patch.text.replace(/\s+/g, " ").trim().slice(0, 300);
-          if (!t || t === m.text) next.text = m.text;
-          else Object.assign(next, { text: t, source: "manual", updatedAt: Date.now() });
-        }
-        return next;
-      }),
-    );
-  }, []);
 
-  // The first model list of this visit drops a research model saved from an earlier one (lib/model-choice.ts).
-  const modelsLoaded = useRef(false);
-  const applyModels = useCallback((list: ModelInfo[]) => {
-    setModels(list);
-    setServerError(list.length ? null : "No model loaded on the server.");
-    const firstLoad = !modelsLoaded.current && list.length > 0;
-    if (list.length) modelsLoaded.current = true;
-    setSettings((s) => {
-      const model = chooseModel(withCustomModels(list, s.customModels), s.model, firstLoad);
-      return model === s.model ? s : { ...s, model };
-    });
-  }, []);
-  const applyModelsError = useCallback((e: unknown) => setServerError(e instanceof Error ? e.message : String(e)), []);
-
-  const refreshModels = useCallback(
-    () => fetchModels().then(applyModels, applyModelsError),
-    [applyModels, applyModelsError],
-  );
-
-  // Ask the model server what it is serving once on mount, and again when this device's provider
-  // connections change (Settings → Models).
-  useEffect(() => {
-    fetchModels().then(applyModels, applyModelsError);
-    return onDeviceConnections(() => void fetchModels().then(applyModels, applyModelsError));
-  }, [applyModels, applyModelsError]);
 
   const active = conversations.find((c) => c.id === activeId) ?? null;
   // Titles, memory and summaries run on the helper model when one is set (Settings → Models).
@@ -461,7 +372,7 @@ export function useChat(me: ChatIdentity | null = null) {
 
       // Big documents (attachments and project files): keep the passages that answer the
       // latest question (about 60% of the context), by keywords and, with an embedding
-      // server running, by meaning (lib/retrieval.ts).
+      // server running, by meaning (lib/chat/retrieval.ts).
       const conv = conversations.find((c) => c.id === convId);
       const project = projects.find((p) => p.id === conv?.projectId);
       const projectFiles: ChatMessage = { id: "project", role: "user", content: "", attachments: project?.files ?? [] };
@@ -477,7 +388,7 @@ export function useChat(me: ChatIdentity | null = null) {
           documentBudget(context, settings.maxTokens, docScale),
         );
         const shared = conv?.shared;
-        // Memory (lib/memory.ts): pinned and identity facts plus the ones that match the recent
+        // Memory (lib/chat/memory.ts): pinned and identity facts plus the ones that match the recent
         // turns, about 8% of the context; everything when it all fits. Private and shared chats
         // neither use nor add to memory (it is one person's, and others would see it).
         let memoryText = "";
@@ -507,9 +418,9 @@ export function useChat(me: ChatIdentity | null = null) {
           settings.systemPrompt.trim(),
           // This model's own instructions (Settings → Models).
           settings.modelOptions[settings.model]?.systemPrompt?.trim() ?? "",
-          // Today's date, the local time, time zone and where the user is (lib/context.ts).
+          // Today's date, the local time, time zone and where the user is (lib/chat/context.ts).
           localityBlock(browserLocality(settings.location)),
-          // Tables, charts, diagrams, quizzes (lib/visuals.ts); skipped for small-context models.
+          // Tables, charts, diagrams, quizzes (lib/visuals/visuals.ts); skipped for small-context models.
           settings.visuals && context >= VISUALS_MIN_CONTEXT ? VISUALS_PROMPT : "",
           shared
             ? `This is a group chat with ${shared.members} people. Each user message starts with the name of the person who sent it; answer the latest one and address people by name when it helps.`
@@ -548,7 +459,7 @@ export function useChat(me: ChatIdentity | null = null) {
           ...(fullSystem ? [{ role: "system" as const, content: fullSystem }] : []),
           ...(shared ? withSpeakers(recent, meName) : recent).map(outgoing),
         ];
-        // "Quiz me", "draw a diagram": a format hint on the latest message (lib/visuals.ts),
+        // "Quiz me", "draw a diagram": a format hint on the latest message (lib/visuals/visuals.ts),
         // since small models follow one there far better than in the system prompt.
         const visual = settings.visuals && !settings.research ? visualRequest(question) : null;
         const lastOut = payload.at(-1);
@@ -580,7 +491,7 @@ export function useChat(me: ChatIdentity | null = null) {
 
       let first = 0;
       let chunks = 0;
-      // Our own model (not an external provider): its answers tell the wait line the GPU is on (lib/wait-status.ts).
+      // Our own model (not an external provider): its answers tell the wait line the GPU is on (lib/chat/wait-status.ts).
       const ours = !models.find((m) => m.id === settings.model)?.provider;
       let reply = prev?.content ?? "";
       let toolCalls: ToolCall[] = [];
@@ -604,7 +515,7 @@ export function useChat(me: ChatIdentity | null = null) {
       try {
         // Documents are cut to fit by an estimate of tokens per character; text far denser than
         // that (a chat export) can still overflow. Then build it again with documents cut by
-        // the overshoot the server reported, at most twice (lib/attachments.ts).
+        // the overshoot the server reported, at most twice (lib/chat/attachments.ts).
         for (let attempt = 0, docScale = 1; ; attempt++) {
           // The reply runs on the server to the end whatever happens to this tab; any tab can
           // follow it by this id until then (lib/server/replies.ts).
@@ -651,7 +562,7 @@ export function useChat(me: ChatIdentity | null = null) {
             ({ payload, sendSettings, visual } = await prepare(docScale));
           }
         }
-        // A quiz whose questions came without answers: ask for an answer key (lib/quiz.ts)
+        // A quiz whose questions came without answers: ask for an answer key (lib/visuals/quiz.ts)
         // while the reply still shows "Writing quiz…".
         if (visual === "quiz" && !controller.signal.aborted) {
           const missing = unansweredQuestions(reply);
@@ -690,7 +601,7 @@ export function useChat(me: ChatIdentity | null = null) {
       const final: ChatMessage = { ...target, content: reply, ...(toolCalls.length ? { toolCalls } : {}) };
       return { reply, history: [...base, final], aborted: controller.signal.aborted, toolCalls };
     },
-    [settings, memories, models, projects, conversations, updateConversation, refreshModels, meName, helper, beginStream, endStream],
+    [settings, memories, setMemories, models, setServerError, projects, conversations, updateConversation, refreshModels, meName, helper, beginStream, endStream],
   );
 
   /**
@@ -800,7 +711,7 @@ export function useChat(me: ChatIdentity | null = null) {
       }
       return reply;
     },
-    [active, respond, helper, settings.memory, updateConversation],
+    [active, respond, helper, settings.memory, updateConversation, memoriesRef, setMemories],
   );
 
   const busy = isStreaming || replying || (!!active?.shared && !!sync.typing);

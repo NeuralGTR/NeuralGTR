@@ -58,7 +58,7 @@ function Avatar({ m, provider }: { m: ModelInfo; provider?: ProviderInfo }) {
  * GTR Family (GTR FT and GTR models, research ones last), Non-GTR models (open models our servers
  * run as they are), and Your own models (the user's providers, and a button that opens Settings →
  * Models, where the warning about third-party providers sits). Every row shows its tags
- * (lib/model-tags.ts) under the name. Picking a research or experimental model asks first, so nobody ends up on one by accident.
+ * (lib/models/model-tags.ts) under the name. Picking a research or experimental model asks first, so nobody ends up on one by accident.
  */
 export function ModelPicker({ models, value, online, onChange, options = {}, onCustom, onConnect, placement = "up" }: ModelPickerProps) {
   const [open, setOpen] = useState(false);

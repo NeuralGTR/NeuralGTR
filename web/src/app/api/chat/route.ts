@@ -97,7 +97,7 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
   };
   if (user) await recordRequest(user.id, String(body.model ?? ""));
   // The streaming slot is freed when the reply ends, fails or the browser goes away. A reply that
-  // falls into a loop is ended there (lib/loop-guard.ts).
+  // falls into a loop is ended there (lib/chat/loop-guard.ts).
   const meter = (stream: ReadableStream<Uint8Array>) =>
     meterStream(stopLoops(stream), (u) => {
       release();
@@ -106,7 +106,7 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
   // Hosting channels whose terms require it set NEURALGTR_CONTENT_POLICY (docs/operations/hosting.md); unset locally.
   body.messages = applyPolicy(body.messages, CONTENT_POLICY);
   const last = body.messages.at(-1);
-  // Attached documents come first in the message, then what the user typed (lib/attachment-text.ts).
+  // Attached documents come first in the message, then what the user typed (lib/chat/attachment-text.ts).
   const { files, typed } = splitMessage(last ? textOf(last.content) : "");
   const asked: SearchMode | null =
     web_search === true || web_search === "on" ? "on" : web_search === "auto" || web_search === "research" ? web_search : null;
@@ -114,7 +114,7 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
   // ("that's not what the .txt says"): Auto doesn't search unless asked for the web outright
   // (On and Research still do). Earlier messages count: a follow-up rarely re-attaches the file.
   const hasDocuments = !!files || body.messages.some((m) => textOf(m.content).includes("<attachment name="));
-  // A pick from the question in GTR's last reply (lib/choices.ts) answers it; it is not a lookup.
+  // A pick from the question in GTR's last reply (lib/visuals/choices.ts) answers it; it is not a lookup.
   const lastReply = body.messages.findLast((m) => m.role === "assistant");
   const picked = last?.role === "user" && !!lastReply && answersChoices(typed, textOf(lastReply.content ?? ""));
   const mode = asked === "auto" && (skipForChat(typed, hasDocuments) || picked) ? null : asked;
@@ -141,7 +141,7 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
       const send = (event: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
       try {
         // Earlier turns help the query writer resolve "he", "that", etc.; the user's date and
-        // location (from the system prompt, lib/context.ts) resolve "today", "near me", "weather".
+        // location (from the system prompt, lib/chat/context.ts) resolve "today", "near me", "weather".
         const facts = localityFacts(textOf(body.messages.find((m) => m.role === "system")?.content ?? ""));
         const turns = body.messages
           .slice(0, -1)
@@ -152,7 +152,7 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
         const context = [facts, turns].filter(Boolean).join("\n");
         try {
           const progress = (info: unknown) => send({ neuralgtr: { search: info } });
-          // Format hints (lib/visuals.ts) are for the model, not the search query writer.
+          // Format hints (lib/visuals/visuals.ts) are for the model, not the search query writer.
           const question = stripHint(typed);
           if (mode !== "auto" && !links.length) progress({ status: "searching", research: mode === "research" });
           let result = null;

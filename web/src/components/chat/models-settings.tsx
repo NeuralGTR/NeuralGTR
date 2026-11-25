@@ -93,7 +93,7 @@ export function ModelsSettings({ settings, onChange, models, signedIn, onModelsC
   }, [signedIn]);
 
   const desktop = useDesktopBridge();
-  // Local models add and remove their own connections (lib/local-models.ts): show the new list.
+  // Local models add and remove their own connections (lib/models/local-models.ts): show the new list.
   const onLocalChanged = useCallback(() => {
     setDevice(deviceConnections());
     onModelsChanged();

@@ -5,7 +5,7 @@ import type { Attachment, ChatMessage } from "@/types/chat";
 
 /**
  * Largest file we read; the most characters a message keeps of one file (saved chats live in
- * localStorage); and the most we read and search through, kept in this browser (lib/file-store.ts).
+ * localStorage); and the most we read and search through, kept in this browser (lib/chat/file-store.ts).
  */
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 export const MAX_CHARS_PER_FILE = 100_000;
@@ -231,7 +231,7 @@ export async function readAttachment(file: File, opts: { images?: boolean } = {}
 
 /**
  * The history with each cut-off document's whole text put back, where this browser has it
- * (lib/file-store.ts). Only for searching the documents: the result is never saved.
+ * (lib/chat/file-store.ts). Only for searching the documents: the result is never saved.
  */
 export async function withFullTexts(history: ChatMessage[]): Promise<ChatMessage[]> {
   return Promise.all(
@@ -299,7 +299,7 @@ export function withExcerpts(history: ChatMessage[], excerpts: string[]): ChatMe
  * Chat with documents: when attached documents are too big for the model's context,
  * keeps only the passages that answer `question` (BM25, the same ranking as web
  * search), at most `budget` characters across all documents in the chat.
- * `lib/retrieval.ts` adds embeddings on top of this when an embedding server runs.
+ * `lib/chat/retrieval.ts` adds embeddings on top of this when an embedding server runs.
  */
 export function fitDocuments(history: ChatMessage[], question: string, budget: number): ChatMessage[] {
   const docs = documentsOf(history);

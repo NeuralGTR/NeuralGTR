@@ -43,7 +43,7 @@ export async function fetchModels(): Promise<ModelInfo[]> {
   return json.data ?? [];
 }
 
-/** Folds older turns into a long chat's running summary (lib/context.ts); null when it failed. */
+/** Folds older turns into a long chat's running summary (lib/chat/context.ts); null when it failed. */
 export async function summarize(model: string, prompt: string): Promise<string | null> {
   try {
     const res = await fetch("/api/summary", {
@@ -72,7 +72,7 @@ export async function fetchTitle(model: string, user: string, reply: string): Pr
   }
 }
 
-/** Asks GTR what to change in its memory after a message (lib/memory.ts). Empty on any error. */
+/** Asks GTR what to change in its memory after a message (lib/chat/memory.ts). Empty on any error. */
 export async function fetchMemoryOps(model: string, message: string, known: string[], reply: string): Promise<MemoryOp[]> {
   try {
     const res = await fetch("/api/memory", {
