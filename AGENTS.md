@@ -441,6 +441,9 @@ consistent:
 - **README.md** stays a front page: banner, one-line pitch, nav links, features grouped by area
   with a `→` link to the doc for each, models, principles, quickstart, commands (in collapsible
   groups) and a docs table. Details go in `docs/`, not the README.
+- **Roadmap:** keep `docs/project/roadmap.md` current in the same change: tick an item when the work
+  lands (split it if only part is done), add new planned work where it belongs, and mark items that were
+  replaced or dropped. A finished feature still shown as open, or planned work missing from it, is a stale doc.
 - **Model versions:** when a fine-tune version is planned, started, finished or evaluated, or a
   problem turns up that needs training to fix, update `docs/models/model-versions.md` (status table and
   "Needed changes", with the version each fix is assigned to) in the same change.
