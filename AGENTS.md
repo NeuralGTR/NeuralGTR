@@ -179,11 +179,14 @@ neuralgtr/            Python package (the importable code); tests/ mirrors its s
     grounded_hard.py  harder grounded conversations, 17 scenarios (similar names, missing facts, conflicts, tables, fiscal vs calendar year, filtered lists, ...)
     grounded_long.py  long noisy sources with decoys, asked-period, deep research and linked-page rows (v8 B)
     visuals.py        synthetic quiz / flashcard / table / chart / diagram conversations in the web chat's formats
+    choices.py        questions with clickable answers (```choices blocks) and the answer after the pick
     coding.py         execution-verified coding rows (write, fix, tests, refactor, explain, SQL, JS; v8 A1)
     code_bank.py      more Python coding tasks (everyday record work, larger programs; v8 A1)
     code_langs.py     C, C++, Rust, shell, TypeScript coding rows, built and run with the real toolchain (v8 A1)
     mathgen.py        worked math problems, every answer checked a second way (v8 A3)
     agentic.py        multi-step run_python: analysis, recovering from errors, testing code (v8 A5)
+    codeagent.py      NeuralGTR Code sessions: the app's agent prompt + tools (incl. git, multi_edit, background, ask_user, web), every call run in a sandboxed temp project (v8 A9)
+    apptools.py       chat rows for the app's tools: web_search/fetch_url, remember/forget/recall, computer access (v8)
     structured.py     JSON/YAML/CSV to a schema, tables, checked regexes, exact formats; long-document questions (v8 A6, A7)
     app_prompts.py    calls the web app's own prompt builders from Python (scripts/app-prompts/bridge.mjs; needs Node + web/node_modules)
     appctx.py         rows with the app's real system prompt: date, memory, canvas, project, group, summary (v8 C)
@@ -197,6 +200,7 @@ neuralgtr/            Python package (the importable code); tests/ mirrors its s
     stats.py          per-case scores, confidence intervals, merging samples, the gate's one-sided drop test
     gate.py           release gate: principle limits + no significant regressions vs baselines (`neuralgtr gate`, docs/models/model-spec.md)
     skill_evals.py    v8 skill evals: code, math, long-source, helpers, app-context, language, thinking, lists (docs/models/model-versions.md#k-evals)
+    agent_evals.py    NeuralGTR Code agent eval: writes files vs pastes, valid tool args, fixes pass tests, plan mode only reads, ask_user, chat tools
     general_evals.py  public benchmarks: MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, judge (`--suite general`, docs/models/evals.md)
     ifeval.py         IFEval instruction checkers (our own)
     real_search.py    frozen real-search test set: freeze SearXNG results once, label by hand (`freeze-search-set`)
@@ -244,12 +248,12 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       computer.ts (computer-access tools for Code and chats, docs/product/desktop.md#computer-access)
     tools/            tools any model can call (docs/product/web.md#tools): chat-tools.ts (which sets a chat gets + prompt lines),
                       web-tools.ts (web_search, fetch_url via api/tools), memory-tools.ts (remember, forget, recall)
-    search/           web search layer (docs/product/search.md): hits.ts freshness + hit ranking; verify.ts reply figures and names
-                      vs cited sources, repeated list items
-    accounts/, sharing/, sync/   shared types and browser clients; staff roles in accounts/permissions.ts (checked by adminHandler)
     agent/            NeuralGTR Code's agent loop, run in the page: loop.ts (+ read-only subagents, the task tool), tools.ts schemas + permissions, prompt.ts (AGENTS.md
                       first), instructions.ts (subfolder AGENTS.md added to tool results), commands.ts (slash commands + skills; docs/product/desktop.md#skills-and-slash-commands), sessions.ts IndexedDB store, diff.ts, files.ts (project path, files a turn saved), stats.ts (Inspector numbers); UI in components/code/
                       (workspace, tool cards, inspector.tsx with changes-view and files-panel: docs/product/desktop.md#inspector)
+    search/           web search layer (docs/product/search.md): hits.ts freshness + hit ranking; verify.ts reply figures and names
+                      vs cited sources, repeated list items
+    accounts/, sharing/, sync/   shared types and browser clients; staff roles in accounts/permissions.ts (checked by adminHandler)
     server/           server-only code: models.ts routes each model id to its servers with fallback (NEURALGTR_API_URLS);
                       replies.ts background replies (run on without the browser, followable by id; api/chat/replies/[id],
                       docs/product/web.md#background-replies); health.ts (calls to our model/search/embedding servers counted per

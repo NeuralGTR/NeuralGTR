@@ -245,9 +245,20 @@ def offered_tool_conversations(convs: list[list[dict]], n: int, seed: int = 0) -
     return out
 
 
+# A conversation's own tool list (on the first message; removed on export), for rows that
+# offer tools other than run_python, e.g. NeuralGTR Code's file and command tools (codeagent.py).
+ROW_TOOLS = "row_tools"
+
+
+def row_tools(msgs: list[dict]) -> list[dict]:
+    """The tools a tool conversation is rendered with: its own list, else ``run_python``."""
+    return (msgs[0].get(ROW_TOOLS) if msgs else None) or [RUN_PYTHON]
+
+
 def strip_offered(msgs: list[dict]) -> list[dict]:
-    if msgs and msgs[0].get(TOOLS_OFFERED):
-        return [{k: v for k, v in msgs[0].items() if k != TOOLS_OFFERED}, *msgs[1:]]
+    """The conversation without its markers (offered tools, own tool list)."""
+    if msgs and (TOOLS_OFFERED in msgs[0] or ROW_TOOLS in msgs[0]):
+        return [{k: v for k, v in msgs[0].items() if k not in (TOOLS_OFFERED, ROW_TOOLS)}, *msgs[1:]]
     return msgs
 
 
@@ -255,4 +266,6 @@ def is_tool_conversation(msgs: list[dict]) -> bool:
     """True when the conversation is rendered with the tool spec (it calls it, or it was offered)."""
     if not msgs:
         return False
-    return bool(msgs[0].get(TOOLS_OFFERED)) or any(m.get("tool_calls") or m["role"] == "tool" for m in msgs)
+    return bool(msgs[0].get(TOOLS_OFFERED) or msgs[0].get(ROW_TOOLS)) or any(
+        m.get("tool_calls") or m["role"] == "tool" for m in msgs
+    )

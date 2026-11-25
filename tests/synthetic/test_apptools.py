@@ -1,0 +1,47 @@
+"""Chat rows for the app's tools: balanced across scenarios, checked, no temp paths."""
+
+import collections
+import random
+
+import pytest
+
+from neuralgtr.synthetic import app_prompts
+from neuralgtr.synthetic import apptools as at
+
+needs_node = pytest.mark.skipif(not app_prompts.available(), reason="needs Node and web/node_modules")
+
+
+@needs_node
+def test_rows_balanced_checked_and_clean():
+    n = 200
+    rows = at.app_tool_conversations(n, seed=1, with_names=True)
+    assert len(rows) == n
+    counts = collections.Counter(name for name, _ in rows)
+    total = sum(w for w, _ in at.SCENARIOS.values())
+    for name, (w, _) in at.SCENARIOS.items():
+        assert abs(counts[name] - round(n * w / total)) <= 1, name
+    for name, row in rows:
+        assert at.check_row(row) == [], name
+        assert "ngtr-home-" not in str(row)
+        assert not any(c["function"]["name"] in at.UNTRAINED_TOOLS for m in row for c in m.get("tool_calls") or [])
+
+
+@needs_node
+def test_check_row_flags_bad_arguments():
+    row = at.whats_my_ip(random.Random(0))
+    row[2]["tool_calls"][0]["function"]["arguments"] = {"cmd": "curl ifconfig.me"}
+    problems = at.check_row(row)
+    assert any("unknown arguments" in p for p in problems) and any("misses arguments" in p for p in problems)
+
+
+def test_check_row_flags_unanswered_call():
+    row = [
+        {"role": "system", "content": "", at.ROW_TOOLS: [{"function": {"name": "notify", "parameters": {}}}]},
+        {"role": "user", "content": "x"},
+        {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [{"id": "call_1", "function": {"name": "notify", "arguments": {}}}],
+        },
+    ]
+    assert "tool call without a result" in at.check_row(row)

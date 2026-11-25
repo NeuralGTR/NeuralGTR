@@ -129,6 +129,9 @@ def eval_texts(real_set: str | Path | None = None) -> list[str]:
     out += [c["prompt"] for c in se.LONG_SOURCE_CASES] + [p for p, _ in se.LIST_PROMPTS]
     out += [p for _, p in se.LANGUAGE_CASES] + [p for _, p, _ in se.APP_CASES]
     out += [q for q, _ in se.PLAN_CASES] + list(se.QUERY_CASES) + [m for m, *_ in se.MEMORY_CASES]
+    from neuralgtr.evals.agent_evals import eval_texts as agent_texts
+
+    out += agent_texts()
     if real_set and Path(real_set).exists():
         for ln in Path(real_set).read_text().splitlines():
             if ln.strip():

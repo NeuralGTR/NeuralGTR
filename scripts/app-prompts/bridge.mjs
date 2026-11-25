@@ -11,6 +11,12 @@ const MODULES = {
   canvas: "@/lib/chat/canvas",
   visuals: "@/lib/visuals/visuals",
   quiz: "@/lib/visuals/quiz",
+  // NeuralGTR Code (neuralgtr/synthetic/codeagent.py): system prompt, tool schemas, the file nudge
+  agentPrompt: "@/lib/agent/prompt",
+  agentTools: "@/lib/agent/tools",
+  agentLoop: "@/lib/agent/loop",
+  // The chat's tools (neuralgtr/synthetic/apptools.py): web, memory and computer-access specs and prompt lines
+  chatTools: "@/lib/tools/chat-tools",
 };
 
 const revive = (v) => {

@@ -1,4 +1,4 @@
-# The v8 fine-tune's SFT mix (docs/models/model-versions.md#v8-plan-one-big-run, section I): about 18,500 rows.
+# The v8 fine-tune's SFT mix (docs/models/model-versions.md#v8-plan-one-big-run, section I): about 19,500 rows.
 # Overrides the base config's `sft:` section:
 #   uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --mix configs/mixes/v8.yaml \
 #     --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --out data/sft-jsonl-v8
@@ -19,6 +19,8 @@ math_examples: 1000
 tool_examples: 200  # one-call run_python
 agentic_examples: 600  # multi-step, errors, tests
 tool_offered_examples: 400
+code_agent_examples: 900  # app; NeuralGTR Code: file tools, commands, plans, git, web, ask_user, background (owner decision 2026-11-25)
+app_tool_examples: 500  # app; chat tools: web_search/fetch_url, remember/forget/recall, computer access (owner decision 2026-11-25)
 structured_examples: 200
 document_examples: 300
 # B: grounded (earlier 600 + hard 1,700 + long 1,200 + asked period 400 + research 300 + links 200)
@@ -30,11 +32,12 @@ research_examples: 300  # app
 links_examples: 200  # app
 # C, D: the app's context and helper tasks
 app_context_examples: 1050  # app
-helper_examples: 1500  # app; ~1,320 unique rows pass the app's parsers
+helper_examples: 1560  # app; ~1,370 unique rows pass the app's parsers (incl. deep-research follow-ups)
 app_system_share: 0.3  # app
 # E, F, G and long chats
 list_examples: 300
 visual_examples: 600
+choice_examples: 80  # ```choices questions (all unique ones)
 identity_examples: 400
 about_examples: 300
 balanced_examples: 300

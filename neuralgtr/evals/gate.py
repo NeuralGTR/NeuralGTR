@@ -56,6 +56,8 @@ LOWER_IS_BETTER = {
     "list_unfinished_rate",
     "real_search_invented_rate",
     "real_search_invalid_rate",
+    "agent_paste_rate",
+    "agent_plan_write_rate",
 }
 
 MIN_N = 100  # fewer cases than this: too few for a test, the fixed tolerance applies

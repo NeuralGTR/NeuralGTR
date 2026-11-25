@@ -154,6 +154,7 @@ class SFTConfig:
     grounded_examples: int = 0  # answer from web search results and cite them as [n]
     grounded_hard_examples: int = 0  # 17 hard grounding scenarios: stick to the sources (grounded_hard.py)
     visual_examples: int = 0  # quizzes, flashcards, tables, charts, diagrams the web chat draws (visuals.py)
+    choice_examples: int = 0  # ```choices questions the chat draws as buttons (choices.py; ~80 unique)
     code_examples: int = 0  # execution-verified coding rows: write, fix, tests, refactor, SQL, JS (coding.py)
     math_examples: int = 0  # worked math and reasoning problems, each answer checked twice (mathgen.py)
     # v8 rows (docs/models/model-versions.md#v8-plan-one-big-run). The ones marked "app" are built with the
@@ -166,6 +167,10 @@ class SFTConfig:
     research_examples: int = 0  # app: deep research reports in researchMessage's format (grounded_long.py)
     links_examples: int = 0  # app: linked pages, including unreadable ones (grounded_long.py)
     app_context_examples: int = 0  # app: date, memory, canvas, project, group, summary prompts (appctx.py)
+    # app: NeuralGTR Code's agent with its real system prompt and tools: file edits, commands, plans (codeagent.py)
+    code_agent_examples: int = 0
+    # app: the chat's own tools with their real specs: web search, memory, computer access (apptools.py)
+    app_tool_examples: int = 0
     helper_examples: int = 0  # app: titles, summaries, memory ops, search plans, queries, keys, edits (helpers.py)
     list_examples: int = 0  # long lists with distinct items that end; finite lists (behaviour.py)
     about_examples: int = 0  # purpose, abilities, limits, "why NeuralGTR" with true claims only (behaviour.py)

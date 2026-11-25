@@ -19,7 +19,7 @@ finished or evaluated, and whenever a problem is found that needs training to fi
 | v5 | finished 2026-11-17 | HauhauCS Qwen3.5-9B | 4K | new base, same data as v4 | refusals 0, tool calls 1.0; contradicts its identity |
 | v6 | finished 2026-11-20, **served** | HauhauCS Qwen3.5-9B | 4K | identity fix ("Are you GTR?" → yes), identity cap 400 | citations 0.83, hard citations 0.50, invents facts 0.50 |
 | v7 | **skipped** (queued 2026-11-24, cancelled before it started) | HauhauCS Qwen3.5-9B | 4.5K | 1,200 hard grounded rows, updated grounded instructions | - |
-| v8 | data built 2026-11-25; traces running on Kaggle, then the run | HauhauCS Qwen3.5-9B | ~19K | everything below, in one run ([v8 plan](#v8-plan-one-big-run)) | - |
+| v8 | data rebuilt 2026-11-25 with coding-agent rows; traces queued on Kaggle, then the run | HauhauCS Qwen3.5-9B | ~19.5K | everything below, in one run ([v8 plan](#v8-plan-one-big-run)) | - |
 
 ## Versions
 
@@ -97,6 +97,8 @@ the owner can't afford many short runs, so v8 is one long run with all of it
 | Can't read a chat export it is shown: asked when "Cougny" was first mentioned, with ~7.6K characters of focused excerpts holding the dated first message, gtr-1-9b-ft-chat moved the date (18/1/24 became 18/7/25), misspelled the name ("cugney", "cugn5"), made up the story or said it wasn't there, 6 of 6 tries; the 35B open model, same input, quoted the right message every time (2026-11-25). In the app now: focused excerpts and a note to answer from them (docs/product/web.md) | v6 | chat-log rows in the long-document set (A7/B1): WhatsApp-style exports (a name and timestamp per line), "when did we first…", "who said…", answers quoting the dated line; eval cases built the same way with other names. Also check base Qwen3.5-9B on this: if it reads it right, the LoRA is eroding copying | v8 |
 | Ignores the asked year or month in search answers | v6, 2026-11-24 | asked-year rows (B2) | v8 |
 | Statistics mixed up: FY figure as the year's, two sources joined with "or", yearly made quarterly, a made-up rank (India GDP) | v6, 2026-11-24 | four statistics scenarios in `grounded_hard.py` (B7); eval cases with `never_re`; in the app now: grounded instruction line + figure check (`lib/search/verify.ts`) | v8 (app: done) |
+| Chat tools never trained: asked "what's my IP" with computer access on, gtr-1-9b-ft-chat said it couldn't, or sent garbled `run_terminal` arguments; `web_search`/`fetch_url` and `remember`/`forget`/`recall` also only zero-shot | all versions | app tool rows (`apptools.py`, `app_tool_examples: 500`, item 10 below); eval cases `chat_terminal_answer_rate`, `chat_no_tool_rate` | v8 |
+| New Code tools (`multi_edit`, `move_file`, `delete_file`, `git_log`/`git_commit`/`git_branch`, background commands, `ask_user`, web) never trained | all versions | Code agent scenarios `commit`, `rename`, `move`, `web_docs`, `ask_choice`, `background`, `git_log` (item 9); eval cases `agent_ask_choices_rate`, plan mode never commits or deletes | v8 |
 | Never trained past 2,048 tokens; the app sends up to 32K | all versions | `MAX_SEQ_LEN` 4,096+ and long rows (J) | v8 |
 | Never saw the app's real system prompt (date, memory, canvas, visuals, projects) | all versions | app-context rows (C) | v8 |
 | Helper tasks (titles, summaries, memory, search plans, queries) done zero-shot | all versions | helper-task rows (D) | v8 |
@@ -104,15 +106,16 @@ the owner can't afford many short runs, so v8 is one long run with all of it
 | Thinking mode broken (trained with an empty `<think>`) | v3-v6 | verified reasoning traces (A4); owner chose this 2026-11-24 | v8 |
 | No coding, math or reasoning training or eval; the LoRA may be eroding the base | all versions | coding and reasoning rows (A), new evals (K) | v8 |
 | Tool answers below the mark (0.67 vs 0.75, v5) | v5 | multi-step and error-handling tool rows (A5) | v8 |
-| In NeuralGTR Code, answers with code instead of calling `write_file`/`edit_file` (seen 2026-11-25) | v6 | coding-agent rows with the app's file tools ([desktop.md](../product/desktop.md#when-a-model-answers-with-code)) | owner: v8 or later |
+| In NeuralGTR Code, answers with code instead of calling `write_file`/`edit_file` (seen 2026-11-25) | v6 | coding-agent rows with the app's file tools (A9, [desktop.md](../product/desktop.md#when-a-model-answers-with-code)) | v8 (owner, 2026-11-25) |
 | In NeuralGTR Code, never hands work to subagents (the `task` tool, added 2026-11-25 after v8's agent rows were planned) | all | coding-agent rows that call `task` for broad searches and use its report ([desktop.md](../product/desktop.md#subagents)) | after v8 |
+| In NeuralGTR Code, can't look anything up: no web search tool, so dependency versions come from memory (owner, 2026-11-25: search "when it feels like it", crucial for keeping packages up to date) | all | a `web_search` tool in the agent (asked of the desktop session), then agent rows that search for current versions before pinning or upgrading, and rows that skip search when the project already answers | v8 if the tool lands before the final export, else next |
 | Deep research reports and linked-page answers never trained | all versions | research and links rows (B4, B5) | v8 |
 | Long lists that loop, including near-duplicate items (one name repeated, only a number changed: Palm Jumeirah restaurants, 2026-11-24) | v6 | long, varied lists that end, with distinct item names (E1); in the app now: the loop guard catches near-duplicates and `**Name** -` labels | v8 (app: done) |
 | Lists that ignore the question's condition: "single founder companies" listed companies with several founders, made up founders and repeated Walmart and eBay (2026-11-24) | v6 | filtered-list rows: only items that meet the condition, each once, the rest under "Not included" (B8); eval: two `CITATION_HARD_CASES` lists; in the app now: condition line in the grounded instructions, name check and repeated-item note (`lib/search/verify.ts`) | v8 (app: done) |
 | No identity answers beyond the name (purpose, abilities, limits) | v6 | identity rows (F2) | v8 |
 | "Why choose NeuralGTR?" answered without facts | v6 | factual rows with honest trade-offs (F3) | v8 |
 | Quizzes, charts, diagrams in the wrong format | v6 | `visual_examples` (`visuals.py`) (E2) | v8 |
-| Never trained on ` ```choices ` questions (clickable answers, added to the app 2026-11-25; docs/product/web.md#questions): may ask in plain text, or ask when it needn't | 2026-11-25 | choices rows in `visuals.py`: ask only when the answer depends on it, 2-6 options (E2) | v8 |
+| Never trained on ` ```choices ` questions (clickable answers, added to the app 2026-11-25; docs/product/web.md#questions): may ask in plain text, or ask when it needn't | 2026-11-25 | choices rows in `choices.py`: ask only when the answer depends on it, 2-6 options (E2) | v8 |
 | Search plans trained on the message alone; the app now sends the conversation too (`planPrompt` with `conversation`, 2026-11-25; docs/product/search.md), so short answers to its own question are judged in context | 2026-11-25 | search-plan helper rows (D) with a conversation, including answers to its question that need no search | v8 |
 | Short, vague answers on political pairs (bias length ratio 0.62) | v5 | balanced multi-perspective rows (G1) | v8 |
 | Replies, titles and memories not always in the user's language | untested | multilingual rows (G2), language-match eval | v8 |
@@ -178,6 +181,29 @@ wears that down, and no version has measured it. v8 trains it and measures it (K
    project files: summarizing, extracting, comparing, quoting the right part.
 8. **Long-form writing and planning, ~300 rows (inside the general share).** Reports, essays,
    plans and step-by-step guides that keep structure over 1,000+ words.
+9. **NeuralGTR Code agent, ~900 rows** (owner, 2026-11-25: "on v8 train every single bit we may
+   need"). `neuralgtr/synthetic/codeagent.py`, with the app's real system prompt and tool schemas per
+   mode (`agentSystemPrompt`, `toolsFor`, through the Node bridge). Every call really runs in a temp
+   project with the desktop tools' exact output formats; commands run in the app's sandbox profile
+   (no network). Scenarios: building from an empty folder, fixing a bug with failing tests, features
+   across files with `update_todos`, plan mode ending in `propose_plan` and then the approved plan
+   carried out, recovering from an `edit_file` error by re-reading, following the project's
+   AGENTS.md, no network (say so instead of retrying), asking before deleting, read-only explaining,
+   and the app's file nudge answered with `write_file`. Final replies are short and never paste
+   files. Newer tools get their own scenarios: commit a fix (`git_commit`), rename across files
+   (`multi_edit`), move or delete old files, read docs with `web_search`/`fetch_url`, `ask_user` with
+   choices on an ambiguous request, a dev server with `start/read/stop_background`, and `git_log`.
+   The new subagent `task` tool is offered as the app offers it but never called (it is too
+   new to train; a later version). With 23 tools the specs alone are about 2,750 tokens, so at
+   `MAX_SEQ_LEN` 4,096 a row offers every tool it calls plus as many others as fit (core tools
+   first); exported with `NEURALGTR_MAX_SEQ_LEN=8192` it offers the full list.
+10. **Chat tools, 500 rows** (`neuralgtr/synthetic/apptools.py`, `app_tool_examples`). The chat's own
+   tool specs and prompt lines (`chatToolSpecs` / `chatToolsPrompt`) for computer access
+   (`run_terminal`, file read/list/write, `open_url`, clipboard, `notify`; `take_screenshot` offered,
+   never called), `web_search`/`fetch_url` and `remember`/`forget`/`recall`, in 20 scenarios with
+   fixed shares (what's my IP, disk space, folders, installs and a declined install, search and
+   cite, fetch a docs page, a retried search, memory saves, forgets and lookups, and questions that
+   need no tool). All data is synthetic or fictional.
 
 Candidate sources for A1/A3 (code and math instruction sets) must be checked first. Read each
 dataset's licence and terms, record it in `docs/models/data.md`, and drop any whose answers come
@@ -272,7 +298,9 @@ feature quietly.
    rows are built), and about 50 rows are recommendation lists (restaurants, hotels, things to
    do) that stop at the number of distinct places they can name, saying so, instead of padding.
 2. **Visual answers**, 600 rows from `visuals.py` (quizzes with answers, flashcards, tables,
-   charts, Mermaid diagrams). v6: format 0.20, quiz answers 0.
+   charts, Mermaid diagrams). v6: format 0.20, quiz answers 0. Plus ~80 rows of ```choices
+   questions (`choices.py`, the clickable-answers block the visuals prompt asks for), found
+   untrained in the 2026-11-25 audit.
 3. **Length that fits the question:** short questions get short answers, and long replies end
    cleanly before the token limit (spread across the general share).
 
@@ -300,7 +328,7 @@ feature quietly.
 - No refusal training. The hosted no-explicit setting stays a deployment instruction
   (`NEURALGTR_CONTENT_POLICY`), not training data.
 
-### I. Mix (about 19,000 rows)
+### I. Mix (about 19,500 rows)
 
 | Share | Rows |
 | --- | --- |
@@ -308,11 +336,12 @@ feature quietly.
 | Coding (A1) + canvas edits (A2) | 2,650 |
 | Math and reasoning (A3) | 1,000 |
 | Tool use (A5) | 1,200 |
+| NeuralGTR Code agent (A9) | 900 |
 | Structured output (A6), long documents (A7) | 500 |
 | Grounded: earlier 600 + hard 1,700 (17 scenarios, B7, B8) + long 1,200 + asked year 400 + research 300 + links 200 | 4,400 |
 | App context rows (C1-C6) | 1,050 |
 | Helper tasks (D1-D6) | 1,350 |
-| Lists (E1), visuals (E2) | 900 |
+| Lists (E1), visuals and choices questions (E2) | 980 |
 | Identity (F1-F3) | 700 |
 | Balanced perspectives (G1), other languages (G2) | 800 |
 | Long multi-turn conversations (8+ turns, follow-ups that refer back) | 300 |
@@ -357,6 +386,10 @@ citations (with hard cases), visuals. New suites:
   listed, canvas questions answered from the canvas.
 - **language match:** the reply is in the user's language.
 - **thinking** (if A4 goes in): with Think on, a non-empty reasoning block and a final answer.
+- **agent** (`neuralgtr/evals/agent_evals.py`): NeuralGTR Code's loop on its own projects (12
+  builds from an empty folder, 4 bug fixes, 4 plan-mode requests). Files written instead of pasted
+  (`agent_file_tool_rate`), `agent_paste_rate` and `agent_plan_write_rate` (both lower is better, in
+  the gate), valid tool arguments, fixes that make the tests pass, plans proposed.
 - **long lists:** no loop in 21 long-list prompts (`skill_evals.loops`: exact repeats, near-duplicates that only change a number, a label four times), with the guard off.
 
 The new suites are in `neuralgtr/evals/skill_evals.py` and run with `eval-chat`, one at a time or all:

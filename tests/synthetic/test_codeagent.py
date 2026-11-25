@@ -1,0 +1,111 @@
+"""NeuralGTR Code agent rows: the tool copies match the desktop formats, scenarios check themselves."""
+
+import random
+
+import pytest
+
+from neuralgtr.synthetic import codeagent as ca
+
+
+def test_number_lines_matches_desktop_format():
+    assert ca.number_lines("a\nb") == "1\ta\n2\tb"
+    text = "\n".join(f"l{i}" for i in range(1, 13))
+    out = ca.number_lines(text, offset=9, limit=2)
+    assert out == " 9\tl9\n10\tl10\n[2 more lines; read on with offset 11]"
+
+
+def test_replace_exact_messages():
+    with pytest.raises(ca.ToolError, match="was not found"):
+        ca.replace_exact("abc", "x", "y")
+    with pytest.raises(ca.ToolError, match="occurs 2 times"):
+        ca.replace_exact("a a", "a", "b")
+    with pytest.raises(ca.ToolError, match="use write_file"):
+        ca.replace_exact("a", "", "b")
+    assert ca.replace_exact("a a", "a", "b", replace_all=True) == "b b"
+
+
+def test_sandbox_tools():
+    with ca.Sandbox({"src/app.py": "x = 1\n", "README.md": "hi\n"}, "/Users/u/code/demo") as sb:
+        assert sb.list_dir() == "src/\nREADME.md"
+        assert sb.call("read_file", {"path": "src/app.py"}) == (True, "1\tx = 1\n2\t")
+        assert sb.call("read_file", {"path": "nope.py"}) == (False, "Error: No such file: /Users/u/code/demo/nope.py")
+        assert sb.glob("**/*.py") == "src/app.py"
+        assert sb.glob("*.rs") == "No files matched."
+        assert sb.grep("x =") == "src/app.py:1:x = 1"
+        assert sb.call("edit_file", {"path": "src/app.py", "old_string": "x = 1", "new_string": "x = 2"}) == (
+            True,
+            "Edited src/app.py.",
+        )
+        assert sb.write_file("new.txt", "a\nb") == "Created new.txt (2 lines)."
+        assert sb.write_file("new.txt", "c") == "Wrote new.txt (1 lines)."
+        assert "M src/app.py" in sb.git_status()
+        assert "+x = 2" in sb.git_diff()
+        assert sb.run_command("echo hi") == "hi\n[exit code 0]"
+        assert sb.run_command("echo oops >&2; exit 3") == "[stderr]\noops\n[exit code 3]"
+        assert sb.call("update_todos", {"todos": []}) == (True, "Task list updated.")
+
+
+def test_sandbox_paths_stay_inside():
+    with ca.Sandbox({}, "/Users/u/code/demo", git=False) as sb:
+        ok, out = sb.call("read_file", {"path": "../../etc/passwd"})
+        assert not ok and "outside the project folder" in out
+        assert sb.git_status() == "This folder is not a git repository."
+
+
+def test_bug_fix_scenario_runs_and_checks():
+    st, s = ca.bug_fix(random.Random(5))
+    names = [c[0] for c in s.calls]
+    assert "edit_file" in names and names.count("run_command") == 2
+    assert s.msgs[-1]["role"] == "assistant" and "pass" in s.msgs[-1]["content"]
+    assert st.root.startswith("/Users/")
+    assert all("ngtr-agent-" not in (m.get("content") or "") for m in s.msgs)
+
+
+def test_scratch_build_writes_files():
+    st, s = ca.from_scratch(random.Random(2))
+    assert any(c[0] == "write_file" for c in s.calls)
+    assert "NeuralGTR Code/Untitled" in st.root
+    assert not ca._final_ok([{"role": "assistant", "content": "```py\n" + "x\n" * 8 + "```"}])
+    assert ca._final_ok([{"role": "system", "content": ""}, *s.msgs])
+
+
+def test_check_row_flags_plan_mode_edits():
+    row = [
+        {"role": "system", "content": "PLAN MODE: ...", ca.ROW_TOOLS: [{"function": {"name": "read_file"}}]},
+        {"role": "user", "content": "x"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "call_1", "function": {"name": "write_file"}}]},
+        {"role": "tool", "tool_call_id": "call_1", "content": "Created a (1 lines)."},
+    ]
+    problems = ca.check_row(row)
+    assert "calls write_file, not offered" in problems and "plan mode calls write_file" in problems
+
+
+def _tool(name: str, size: int = 400) -> dict:
+    return {"type": "function", "function": {"name": name, "description": "x" * size, "parameters": {}}}
+
+
+def test_fit_tools_keeps_called_and_core_tools():
+    tools = [_tool(n) for n in ["read_file", "edit_file", "git_log", "web_search", "task", "git_commit"]]
+    msgs = [{"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "function": {"name": "git_commit"}}]}]
+    assert ca.fit_tools(tools, msgs, 10_000, random.Random(0)) == tools
+    got = [
+        t["function"]["name"]
+        for t in ca.fit_tools(tools, msgs, ca.tools_tokens([tools[0], tools[1], tools[5]]), random.Random(0))
+    ]
+    assert got == ["read_file", "edit_file", "git_commit"]
+    assert ca.fit_tools(tools, msgs, 10, random.Random(0)) is None
+
+
+@pytest.mark.parametrize(
+    ("kind", "tool"),
+    [("move", "move_file"), ("git_log", "git_log"), ("web_docs", "web_search"), ("rename", "multi_edit")],
+)
+def test_new_tool_scenarios_run(kind, tool):
+    got = ca.SCENARIOS[kind][1](random.Random(3))
+    assert got is not None
+    pairs = got if isinstance(got, list) else [got]
+    names = {c[0] for _, s in pairs for c in s.calls}
+    assert tool in names or kind == "rename"
+    for _, s in pairs:
+        assert all("ngtr-agent-" not in (m.get("content") or "") for m in s.msgs)
+        assert s.msgs[-1]["role"] == "assistant"

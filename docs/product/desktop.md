@@ -308,8 +308,10 @@ per user message and never in plan mode. It doesn't help `gtr-1-9b-ft-chat` (tes
 made no tool call even when asked directly, while the experimental Qwen3.5-35B wrote the file on its
 first reply), so while a GTR model is picked the line under the message box says GTR isn't trained
 to work on files yet and suggests another model (`agentReady` in `web/src/lib/agent/tools.ts`).
-The real fix is training (coding-agent rows,
-[model-versions.md](../models/model-versions.md#needed-changes)).
+The real fix is training: v8 trains on about 900 NeuralGTR Code sessions built with this prompt
+and these tools, each call really run (`neuralgtr/synthetic/codeagent.py`,
+[model-versions.md](../models/model-versions.md#needed-changes)), and the `agent` eval suite checks
+it writes files instead of pasting them ([evals.md](../models/evals.md)).
 
 ### Project instructions: AGENTS.md first
 
@@ -477,10 +479,10 @@ still go through the user's own `gh` or git remote, with computer access.
 - `git_commit` is asked every time, in every mode (the agent commits only when you asked for one), and
   `delete_file` unless the session is in full auto. Listing branches with `git_branch` is free; switching is
   asked like a command.
-
-### Computer access
 - Never runs outside the chosen folder without asking ([Computer access](#computer-access) asks for every
   call); never pushes to the default branch by itself.
+
+### Computer access
 
 Coding work often needs the rest of the computer: installing a tool with `brew` or `npm -g`, `git push`
 with your SSH key, a file in `~/Downloads`, a command in another folder. **Computer access** lets the model

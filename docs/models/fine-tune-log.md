@@ -351,3 +351,19 @@ Not started; the owner asked to set it up for the next run, not to do it yet.
 Eval: extend `eval-chat --suite identity` with these questions (purpose, abilities, comparison),
 scoring that the answer names GTR/NeuralGTR, states at least one real trade-off, and names no
 other company.
+
+## v8 data rebuilt with the coding agent (2026-11-25)
+
+The owner asked to stop the queued v8 and "on v8 train every single bit we may need". No v8 was
+queued on Kaggle; the waiting reasoning-traces run (Version 1) was cancelled and requeued as
+Version 2, since its traces go into the same export. Added to the mix (about 19,500 rows):
+
+- about 900 NeuralGTR Code sessions (`codeagent.py`, A9): the app's real agent prompt and tools,
+  every call run in a sandboxed temp project;
+- about 80 ```choices questions (`choices.py`) and follow-up-query helper rows;
+- search-plan rows with the conversation in view (picks and answers to its own question need no search).
+
+New eval suite `agent` (`agent_evals.py`), gated on `agent_paste_rate` and `agent_plan_write_rate`
+(lower is better). GPU quota was not the reason for the wait (0 of 30 hours used); Kaggle's
+T4 x2 queue was.
+

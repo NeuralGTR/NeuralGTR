@@ -458,15 +458,69 @@ PLAN_CASES = [
 ]
 
 
+# The same question with the conversation in view (api/chat/route.ts passes the last two turns as
+# "role: text" lines): a reply to the assistant's own question or a pick from its ```choices block
+# continues the task and needs no search; a follow-up that asks for new facts still does.
+# (earlier user turn, assistant turn, message, queries or None)
+CONV_PLAN_CASES = [
+    (
+        "Plan a weekend trip for me.",
+        "Sure. What kind of trip? City break, nature, beach or a road trip?",
+        "Nature, somewhere with lakes",
+        None,
+    ),
+    ("Give me a recipe for dinner tonight.", "Happy to. Any diet to follow?", "Vegetarian please", None),
+    ("Write me a cover letter.", "I can do that. What kind of role is it?", "Sales or marketing", None),
+    ("Help me learn a new language.", "Great idea. Which one?", "Japanese, I'm going there next spring", None),
+    ("Recommend a book.", "Gladly. What are you in the mood for?", "Science fiction and History", None),
+    (
+        "Make me a workout plan.",
+        "One thing first so the plan fits: where will you train?",
+        "At home, no equipment",
+        None,
+    ),
+    ('Translate this for me: "Where is the train station?"', "Into which language?", "German", None),
+    (
+        "Write a short story about a lighthouse keeper.",
+        "Here it is: ... Want a different ending?",
+        "Yes, make it a happy one",
+        None,
+    ),
+    (
+        "Explain how vaccines work.",
+        "Vaccines train the immune system ... Should I go deeper into mRNA ones?",
+        "Sure, explain the mRNA ones",
+        None,
+    ),
+    ("What laptop should I buy?", "What will you mostly use it for?", "Video editing and some gaming", None),
+    (
+        "Tell me about the Kestrel X2 e-bike.",
+        "The Kestrel X2 is a commuter e-bike ...",
+        "What does it cost in the Netherlands?",
+        ["Kestrel X2 e-bike price Netherlands", "Kestrel X2 prijs"],
+    ),
+    (
+        "Who is the mayor of Riverside?",
+        "Riverside's mayor is ...",
+        "What did the council decide about the bike lanes?",
+        ["Riverside council bike lanes decision"],
+    ),
+]
+
+
 def _plan_rows(b: Batch, r: random.Random, n: int) -> list[tuple[str, str, str, list | None, Conversation]]:
     rows = []
     for _ in range(n):
-        msg, queries = r.choice(PLAN_CASES)
         today = r.choice(TODAYS)
+        if r.random() < 0.3:
+            prev_user, prev_reply, msg, queries = r.choice(CONV_PLAN_CASES)
+            conv = f"user: {prev_user}\nassistant: {prev_reply}"
+        else:
+            (msg, queries), conv = r.choice(PLAN_CASES), ""
         target = "NO_SEARCH" if queries is None else "\n".join(queries)
-        prompt = b.ref("decide", "planPrompt", msg, today)
+        prompt = b.ref("decide", "planPrompt", msg, today, conv)
         decision = b.ref("decide", "autoDecision", msg, today)
-        parsed = b.ref("decide", "parsePlan", target, msg, "", today)
+        parsed = b.ref("decide", "parsePlan", target, msg, conv, today)
         rows.append((decision, parsed, msg, queries, _row(prompt, target)))
     return rows
 
@@ -518,6 +572,66 @@ def _query_rows(b: Batch, r: random.Random, n: int) -> list[tuple[str, list, Con
         prompt = b.ref("search", "queryPrompt", msg, today)
         parsed = b.ref("search", "parseQueries", target, msg, "", today)
         rows.append((parsed, queries, _row(prompt, target)))
+    return rows
+
+
+# Deep research's second round (web/src/lib/server/web-search.ts): queries for what the first
+# searches missed. (question, first queries, what they found, the follow-up queries to write)
+FOLLOWUP_CASES = [
+    ("How do heat pumps compare to gas boilers for heating a house?",
+     ["heat pump vs gas boiler", "heat pump running costs"],
+     ["- Heat pumps explained: how air-source heat pumps move heat from outside air",
+      "- Heat pump running costs: typical yearly electricity use for a three-bed house"],
+     ["heat pump performance in cold climates", "gas boiler replacement installation cost comparison"]),
+    ("Is intermittent fasting effective for weight loss?",
+     ["intermittent fasting weight loss evidence"],
+     ["- Review: time-restricted eating and body weight in adults, modest losses over 12 weeks"],
+     ["intermittent fasting vs calorie restriction randomized trial", "intermittent fasting side effects long term"]),
+    ("What are the pros and cons of a four-day work week?",
+     ["four-day work week trial results"],
+     ["- Pilot programme: companies report steady output and lower burnout after six months"],
+     ["four-day work week criticism productivity", "four-day week effects on small businesses"]),
+    ("Should cities ban cars from their centers?",
+     ["car-free city center effects"],
+     ["- Car-free zones: air quality improved and foot traffic rose in several European centers"],
+     ["car-free zone impact on local shops", "car ban city center opposition accessibility"]),
+    ("How safe are self-driving cars compared to human drivers?",
+     ["self-driving car safety statistics"],
+     ["- Robotaxi operator report: crash rates per million miles in its service area"],
+     ["independent study autonomous vehicle crash rates", "self-driving car regulation safety standards"]),
+    ("What is the best way to learn a language as an adult?",
+     ["adult language learning methods"],
+     ["- Spaced repetition and daily practice: what learners report works"],
+     ["second language acquisition research adults", "language immersion vs classes effectiveness"]),
+    ("Is nuclear power a good option for cutting emissions?",
+     ["nuclear power emissions lifecycle"],
+     ["- Lifecycle emissions of electricity sources: nuclear among the lowest per kWh"],
+     ["nuclear power plant construction costs delays", "nuclear waste storage solutions"]),
+    ("How does remote work affect productivity?",
+     ["remote work productivity study"],
+     ["- Survey: employees report fewer interruptions and longer focus time at home"],
+     ["remote work productivity measured output research", "hybrid work collaboration downsides"]),
+    ("What should I know before buying an electric car?",
+     ["electric car buying guide"],
+     ["- Buying an EV: range, charging at home and total cost of ownership"],
+     ["electric car battery degradation over time", "public charging network reliability"]),
+    ("Are standing desks good for your health?",
+     ["standing desk health benefits"],
+     ["- Office study: standing desks cut sitting time by about an hour a day"],
+     ["prolonged standing health risks", "standing desk back pain research"]),
+]  # fmt: skip
+
+
+def _followup_rows(b: Batch, r: random.Random, n: int) -> list[tuple[str, list, Conversation]]:
+    rows = []
+    for _ in range(n):
+        question, first, found, more = r.choice(FOLLOWUP_CASES)
+        today = r.choice(TODAYS)
+        found_text = "\n".join(found)
+        target = "\n".join(more)
+        prompt = b.ref("search", "followUpPrompt", question, first, found_text, today)
+        parsed = b.ref("search", "parseQueries", target, question, f"\n{found_text}", today)
+        rows.append((parsed, more, _row(prompt, target)))
     return rows
 
 
@@ -674,7 +788,8 @@ def _edit_rows(b: Batch, r: random.Random, n: int) -> list[tuple[str, str, Conve
 # public
 # --------------------------------------------------------------------------
 
-SHARES = {"titles": 250, "summaries": 200, "memory": 300, "plan": 150, "queries": 150, "keys": 150, "edits": 300}
+SHARES = {"titles": 250, "summaries": 200, "memory": 300, "plan": 150, "queries": 150, "followups": 60, "keys": 150,
+          "edits": 300}  # fmt: skip
 
 
 def helper_conversations(n: int, seed: int = 0) -> list[Conversation]:
@@ -690,6 +805,7 @@ def helper_conversations(n: int, seed: int = 0) -> list[Conversation]:
     memory = _memory_rows(b, r, k["memory"])
     plans = _plan_rows(b, r, k["plan"])
     queries = _query_rows(b, r, k["queries"])
+    followups = _followup_rows(b, r, k["followups"])
     keys = _key_rows(b, r, k["keys"])
     edits = _edit_rows(b, r, k["edits"])
     b.run()
@@ -707,6 +823,9 @@ def helper_conversations(n: int, seed: int = 0) -> list[Conversation]:
         if (queries_ is None and got is None) or (queries_ is not None and got and got[1:] == queries_):
             out.append(b.fill([c])[0])
     for parsed, qs, c in queries:
+        if b.value(parsed)[1:] == qs:
+            out.append(b.fill([c])[0])
+    for parsed, qs, c in followups:
         if b.value(parsed)[1:] == qs:
             out.append(b.fill([c])[0])
     out += [b.fill([c])[0] for check, expect, c in keys if b.value(check) == expect]

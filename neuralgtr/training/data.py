@@ -366,6 +366,21 @@ def sft_mix(cfg: Config) -> tuple[list[list[dict]], list[str], dict]:
 
         rows = agentic_conversations(s.agentic_examples, seed=seed)
         add("agentic", rows, "multi-step tool conversations", s.agentic_examples)
+    if s.code_agent_examples > 0:
+        from neuralgtr.synthetic.codeagent import code_agent_conversations
+
+        rows = code_agent_conversations(s.code_agent_examples, seed=seed)
+        add(
+            "code_agent",
+            rows,
+            "NeuralGTR Code agent conversations (file tools, commands, plans)",
+            s.code_agent_examples,
+        )
+    if s.app_tool_examples > 0:
+        from neuralgtr.synthetic.apptools import app_tool_conversations
+
+        rows = app_tool_conversations(s.app_tool_examples, seed=seed)
+        add("app_tools", rows, "chat conversations with the app's web, memory and computer tools", s.app_tool_examples)
     if s.tool_offered_examples > 0:
         from neuralgtr.synthetic.tooluse import offered_tool_conversations
 
@@ -376,6 +391,11 @@ def sft_mix(cfg: Config) -> tuple[list[list[dict]], list[str], dict]:
 
         rows = visual_conversations(s.visual_examples, seed=seed)
         add("visuals", rows, "visual-answer conversations (quizzes, charts, diagrams, ...)")
+    if s.choice_examples > 0:
+        from neuralgtr.synthetic.choices import choice_conversations
+
+        rows = choice_conversations(s.choice_examples, seed=seed)
+        add("choices", rows, "```choices questions with clickable answers")
     if s.code_examples > 0:
         from neuralgtr.synthetic.coding import code_conversations
 
@@ -474,7 +494,18 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
 
 # Rows that must stay as the app sends them: helper prompts have no system prompt, and a
 # tool row's first message may carry the offered-tools marker.
-_NO_APP_SYSTEM = {"helpers", "tools", "agentic", "tools_offered", "app_context", "identity", "about", "traces"}
+_NO_APP_SYSTEM = {
+    "helpers",
+    "tools",
+    "agentic",
+    "code_agent",
+    "app_tools",
+    "tools_offered",
+    "app_context",
+    "identity",
+    "about",
+    "traces",
+}
 
 
 def _with_app_system(convs: list, kinds: dict[int, str], share: float, seed: int) -> list:
@@ -547,13 +578,13 @@ def _split(convs: list, val_fraction: float) -> dict[str, list]:
 
 def _plain(msgs: list[dict]) -> list[dict[str, str]]:
     """Tool conversations as plain ChatML in the Hermes tool format (our own models)."""
-    from neuralgtr.synthetic.tooluse import RUN_PYTHON, is_tool_conversation, strip_offered
+    from neuralgtr.synthetic.tooluse import is_tool_conversation, row_tools, strip_offered
 
     if not is_tool_conversation(msgs):
         return msgs
     from neuralgtr.serving.tools import render_messages
 
-    return render_messages(strip_offered(msgs), [RUN_PYTHON])
+    return render_messages(strip_offered(msgs), row_tools(msgs))
 
 
 def prepare_sft(cfg: Config, val_fraction: float = 0.02) -> None:
@@ -577,13 +608,13 @@ def prepare_sft(cfg: Config, val_fraction: float = 0.02) -> None:
 
 
 def _export_row(msgs: list[dict], kind: str = "general") -> dict:
-    from neuralgtr.synthetic.tooluse import RUN_PYTHON, is_tool_conversation, strip_offered
+    from neuralgtr.synthetic.tooluse import is_tool_conversation, row_tools, strip_offered
 
     if not is_tool_conversation(msgs):
         return {"messages": msgs, "tools": "", "tool_messages": "", "kind": kind}
     return {
         "messages": _plain(msgs),
-        "tools": json.dumps([RUN_PYTHON], ensure_ascii=False),
+        "tools": json.dumps(row_tools(msgs), ensure_ascii=False),
         "tool_messages": json.dumps(strip_offered(msgs), ensure_ascii=False),
         "kind": kind,
     }

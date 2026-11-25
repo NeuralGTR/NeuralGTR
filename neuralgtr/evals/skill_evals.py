@@ -964,6 +964,13 @@ def run_list_evals(ask: Ask) -> dict:
     return rates(spec) | {"list_cases": cases}
 
 
+def run_agent(ask: Ask) -> dict:
+    """NeuralGTR Code's agent loop (neuralgtr/evals/agent_evals.py; needs Node for the app's prompt)."""
+    from neuralgtr.evals.agent_evals import run_agent_evals
+
+    return run_agent_evals(ask)
+
+
 SUITES: dict[str, Callable[[Ask], dict]] = {
     "code": run_code_evals,
     "math": run_math_evals,
@@ -973,4 +980,5 @@ SUITES: dict[str, Callable[[Ask], dict]] = {
     "language": run_language_evals,
     "thinking": run_thinking_evals,
     "lists": run_list_evals,
+    "agent": run_agent,
 }

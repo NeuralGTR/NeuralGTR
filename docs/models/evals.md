@@ -6,7 +6,7 @@ per prompt, general-ability benchmarks next to our own suites, a frozen test set
 data that is never trained on, and a check that training data doesn't contain the test.
 
 Code: `neuralgtr/evals/suites.py` (behavior, tools, citations, visuals), `skill_evals.py` (v8 skill
-suites), `evalgen.py` (generated cases), `general_evals.py` + `ifeval.py` (public benchmarks),
+suites), `agent_evals.py` (the NeuralGTR Code agent), `evalgen.py` (generated cases), `general_evals.py` + `ifeval.py` (public benchmarks),
 `real_search.py` (the frozen real-search set), `stats.py` (per-case scores, intervals,
 significance), `gate.py` (the release gate), `decontam.py` (train/test overlap).
 
@@ -68,6 +68,22 @@ e.g. towns like "Zarnow" and "Quillby"), kept apart from the training generators
 template. `tests/training/test_decontam.py` checks the two barely overlap. The v8 skill suites
 (`skill_evals.py`) are still handwritten and small (12-30 cases each); the gate treats them
 as underpowered (below).
+
+The **agent** suite (`--suite agent`, `agent_evals.py`) runs NeuralGTR Code's loop for real: the app's
+agent system prompt and tool schemas, each tool call executed in a temp project by the same tool
+copies the training rows use. 12 build requests in an empty folder, 4 small projects with a failing
+test (three pytest, one `node --test`) and 4 plan-mode feature requests, all with their own
+projects and wording (not the training scenarios'). It reports `agent_file_tool_rate` (wrote files
+instead of pasting), `agent_paste_rate` (final reply with a code block of 6+ lines; lower is
+better), `agent_valid_args_rate`, `agent_fix_pass_rate` (tests pass afterwards),
+`agent_plan_proposed_rate` and `agent_plan_write_rate` (plan mode tried to change something,
+including `git_commit`, `delete_file` and the other new write tools; lower is better). 3 ambiguous
+requests check `agent_ask_choices_rate` (`ask_user` with 2-4 choices before any change). Chat cases
+with computer access on use the chat's own tool specs: 3 "what's my IP" questions check
+`chat_terminal_answer_rate` (calls `run_terminal` and answers with the printed address) and 3 plain
+facts check `chat_no_tool_rate`. Wording is apart from `apptools.py`'s. Its prompts and file
+contents are in the overlap check. The agent suite is new in v8 and has no baselines yet, so its
+cases don't change `EVAL_SET_VERSION`.
 
 `EVAL_SET_VERSION` (`evalgen.py`) is 2. The gate refuses to compare reports from different eval
 sets ("re-run the baseline"); reports from before v2 count as v1. **Every baseline (v6 and

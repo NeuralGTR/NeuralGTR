@@ -14,7 +14,7 @@ from .config import load_config, load_mix
 
 # Names of the skill suites in neuralgtr/evals/skill_evals.py (kept here so `--help` doesn't import it;
 # tests/evals/test_skill_evals.py checks they match).
-SKILL_SUITE_NAMES = ["code", "math", "long-source", "helpers", "app-context", "language", "thinking", "lists"]
+SKILL_SUITE_NAMES = ["code", "math", "long-source", "helpers", "app-context", "language", "thinking", "lists", "agent"]
 
 
 def _cmd_info(a):
@@ -64,7 +64,8 @@ def _mix_ready(s) -> bool:
     from neuralgtr.synthetic.app_prompts import available
 
     app = (s.grounded_long_examples, s.grounded_period_examples, s.research_examples, s.links_examples,
-           s.app_context_examples, s.helper_examples, s.app_system_share)  # fmt: skip
+           s.app_context_examples, s.helper_examples, s.app_system_share, s.code_agent_examples,
+           s.app_tool_examples)  # fmt: skip
     return not any(app) or available()
 
 
@@ -85,13 +86,13 @@ def _suite_list(names: list[str]) -> list[str]:
 def _cmd_eval_chat(a):
     import json
 
+    from neuralgtr.evals import suites as evals
     from neuralgtr.evals.evalgen import EVAL_SET_VERSION
     from neuralgtr.evals.general_evals import DEFAULT_LIMITS, RUNNERS, load_rows
     from neuralgtr.evals.skill_evals import SUITES as SKILL_SUITES
     from neuralgtr.evals.skill_evals import openai_ask
     from neuralgtr.evals.stats import ci, merge_samples
     from neuralgtr.evals.suites import GROUNDED_SAMPLING, openai_chat, openai_complete
-    from neuralgtr.evals.suites import suites as evals
 
     evals.WORKERS = a.concurrency
     temperature = a.temperature if a.temperature is not None else (0.7 if a.samples > 1 else 0.0)
