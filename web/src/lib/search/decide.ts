@@ -74,7 +74,7 @@ export function planPrompt(question: string, today: string): string {
   return [
     `Today is ${today}. Decide whether answering the message below needs a web search.`,
     "Search for: current events, news, prices, sports, releases, anything that changes over time or happened recently, specific people, companies, products or places you may not know well, and exact facts you are not sure of.",
-    "Do not search for: anything about this conversation or the user's attached files, conversation, opinions, advice, creative writing, quizzes, games, teaching or practice, coding, math, translation, or well-known general knowledge that does not change.",
+    "Do not search for: conversation, opinions, advice, creative writing, quizzes, games, teaching or practice, coding, math, translation, or well-known general knowledge that does not change.",
     "Searching is slow, so when in doubt, do not search.",
     `If a search is needed, reply with up to ${MAX_QUERIES - 1} short search queries, one per line: keep any year the message names, and add no years you are unsure of. If not, reply exactly: NO_SEARCH`,
     "",
