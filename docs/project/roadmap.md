@@ -61,6 +61,36 @@ status page ([model-versions.md](../models/model-versions.md)).
 - [ ] Store builds: report button on replies, age rating, `no-explicit` for GTR
 - [ ] Owner: pricing, end-to-end encryption, explicit content on the web (age checks, payment processor)
 
+## Next: chats (see web.md)
+Items from the Code list below that chats need as well, for every model (2026-11-25). Where both have it,
+build it once in `web/src/lib/` and use it in both.
+
+- [ ] **Repair tool calls** in chats too (`web_search`, `fetch_url`, memory, skills, computer tools, `run_python`):
+      the same schema-based repair as Code, so small and local models stop failing on `"5"` for 5 or a JSON string
+- [ ] **Long tool results kept whole:** a fetched page, Python output or a terminal result cut for the model
+      but saved in full with the chat (IndexedDB, like big attachments), with a way for the model to read or
+      search the rest instead of losing the middle
+- [ ] **A structured chat summary:** instead of one free-form summary of about 250 words, a checkpoint the
+      model updates (what the user wants, their stated preferences and constraints, what was decided, open
+      questions, files and links that matter), written ahead of time so a long chat never waits on it
+- [ ] **Retries that survive bad networks:** honour `Retry-After`, back off on server errors, and keep a
+      background reply trying while the network is down (a phone between Wi-Fi and mobile data), then carry on
+- [ ] **A last answer when tool rounds run out:** today the loop stops after the last allowed round, even
+      when the model still wanted a tool; give it one more turn with tools off to answer with what it has
+- [ ] **Steer a reply while it works:** a message sent during search, deep research or a tool loop goes into
+      the running reply between rounds, as well as the existing queue and **Send now**
+- [ ] **Prompts per model family** for the chat system prompt, around one shared core
+- [ ] **MCP servers in chats** (desktop app first, the user's own servers), with OAuth sign-ins and input
+      forms, the way Code will have them
+- [ ] **Image and video generation** in chats with any provider that offers it (cost note and cap per AGENTS.md)
+- [ ] **Usage and cost per chat:** tokens and, for the user's own keys, the price from the model catalog,
+      with an optional cap per chat or per day
+- [ ] **Ask about part of a reply:** select text in a reply and comment on it or ask about it, quoted in the
+      next message
+- [ ] **Collapse long messages** and **side questions** that are answered without becoming part of the chat
+- [ ] **Scheduled chats:** a prompt that runs on a schedule ("every morning, the news on X") and leaves the
+      reply in a chat, with a cap on runs
+
 ## Next: NeuralGTR Code (see desktop.md)
 - [x] Coding agent in a folder: sandboxed commands, diffs, checkpoints, plan mode, read-only subagents, Inspector
 - [x] Computer access: terminal and files outside the project, asked in a native dialog every time ([desktop.md](../product/desktop.md#computer-access))
