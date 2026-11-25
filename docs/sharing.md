@@ -47,10 +47,10 @@ Sharing needs accounts ([accounts.md](accounts.md)); private chats can't be shar
   accounts database (`lib/server/accounts/db.ts` migrations, `lib/server/sharing/store.ts`).
 - Titles, messages and link tokens are encrypted with AES-256-GCM (`lib/server/sharing/crypto.ts`).
   Each value is bound to its chat (associated data), so a value can't be moved to another row.
-- **Key:** `NEURALGTR_DATA_KEY` (at least 32 characters; `deploy/oracle/setup.sh` makes one with
+- **Key:** `NEURALGTR_DATA_KEY` (at least 32 characters; make one with
   `openssl rand -hex 32`). Without it, a `data.key` file (mode 600) is created next to the
-  database, which is fine locally. **Losing the key loses every shared chat**, so keep it backed
-  up with the `.env` (`backup.sh` does).
+  database, which is fine locally. **Losing the key loses every shared chat**, so keep a copy
+  somewhere safe, apart from the database backups.
 - This protects a copied database file or backup. It is not end-to-end encryption: the server
   decrypts messages to send them to members and to the model, and admins can read reported chats.
 

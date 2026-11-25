@@ -1190,15 +1190,17 @@ kept only its first 100K characters (1.6% of that file).
 - **Modal GPU: 256K per chat (was 128K), 512K pool (was 256K).** 262,144 is all Qwen3.5-9B was
   trained to, so no chat is cut short below what the model can read. The q8_0 pool is about
   8.6 GB, which with the 5.6 GB model and compute buffers stays well inside the 24 GB L4 and
-  A10G. Not yet measured after a deploy: check `/slots` and `scripts/serve/loadtest.py`.
+  A10G. Deployed on 2026-11-25: `/slots` shows 8 slots at 262,144 and it answers; a load test
+  with long chats (`scripts/serve/loadtest.py`) is still to do.
 - **Mac (`gguf.sh`): 64K (was 32K), with the KV cache q8_0 by default.** q8_0 halves the cache at
   no measurable quality cost, so 64K needs the memory 32K at f16 did. The 64K out-of-memory
   failure with MTP (above) was at f16; this default is not yet tested on the 16 GB Mac.
   `CTX=32768` or `KV=f16` go back.
 - **Oracle CPU: 32K per chat (was 16K), 64K pool.** RAM is plentiful (24 GB); the limit is how
   slowly the CPU reads a long prompt, which only long chats pay.
-- **Experimental 35B-A3B on Modal: 64K per chat, 128K pool** (was 32K / 64K), in the documented
-  deploy command.
+- **Experimental 35B-A3B on Modal: its full 262K per chat, from a 262K pool** (was 32K / 64K).
+  Its KV cache is about 11 KB a token at q8_0, so the pool is under 3 GB next to the 18.7 GB model.
+  Deployed and checked on 2026-11-25 (`/slots`: 4 slots at 262,144; it answers).
 - **Models whose server reports no context** (some bring-your-own endpoints): the web app now
   assumes 32K (was 4K in the history fitter, 8K for page excerpts). Current models start at 32K
   or more; a server that is smaller answers with an error the user sees.
@@ -1207,3 +1209,15 @@ kept only its first 100K characters (1.6% of that file).
 - **Reply length: 4096 tokens by default (was 256).** 4096 is the usual default output budget of
   chat apps and APIs; 256 cut most answers off. A saved setting of exactly 256 (the old default,
   stored with every save) moves to the new default; the settings range stays 1-8192.
+
+## Oracle setup removed (2026-11-25)
+
+The Oracle Cloud VM hosting (`deploy/oracle/`: Docker Compose, Caddy, setup, monitor and backup
+scripts) is deleted. Only Modal is used: the web app and SearXNG in one Modal container, the
+model on Modal GPUs, the accounts database with a hosted Postgres provider (docs/hosting.md). An
+Oracle account was never set up, and keeping an unused second setup current (the compose file,
+its context settings, its docs) cost work on every change. What it had that Modal-only hosting
+lacks: a CPU fallback model, an embeddings server, the admin console on its own host and a
+Caddy IP allowlist (docs/security.md#single-host). `NEURALGTR_SURFACE` stays, so a host with its
+own domains can still split product and console; `web/Dockerfile` stays as a plain image for
+any Docker host. The setup is in git history if it is ever needed again.

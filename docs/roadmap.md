@@ -61,7 +61,6 @@
 - [x] Safetensors export (`neuralgtr export`) and safe checkpoint loading
 - [ ] Quantized inference (int8/int4) for local use
 - [x] Hosted serving: unified KV cache (full context per chat), 8 batched replies on Modal, load test
-- [x] Oracle VM: healthchecks with auto-restart, alerts + heartbeat, capped logs, nightly encrypted backups
 - [ ] Share links, export of a shared chat, live group chats (after accounts; stored server-side, owner-approved)
 - [ ] Concurrent users: export to the Hugging Face Llama format and serve with a
       standard inference engine (vLLM, llama.cpp) instead of hand-writing batching

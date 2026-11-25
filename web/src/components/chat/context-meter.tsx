@@ -128,12 +128,11 @@ export function ContextMeter({ info, draft }: { info: ContextInfo; draft: number
               </div>
             ))}
           </dl>
-          <p className="mt-3 text-[11px] leading-4 text-muted">
-            {info.summarized
-              ? "This chat outgrew the window, so its older messages are summarized and it keeps going."
-              : "When a chat outgrows the window, older messages are summarized so it keeps going."}
-            {info.exact ? "" : " Counts are estimates until the model reports its own."}
-          </p>
+          {info.summarized ? (
+            <p className="mt-3 text-[11px] leading-4 text-muted">
+              This chat outgrew the window, so its older messages are summarized and it keeps going.
+            </p>
+          ) : null}
         </div>
       )}
     </div>

@@ -7,8 +7,8 @@
  *   sign-in and the admin API. Everything else is a 404. Admin sign-ins there are separate sessions
  *   with a short lifetime, and they must be strong: a passkey or the two-step code, never a password alone.
  *
- * The hosted deployment runs the same image twice, once per surface, so a bug or a stolen
- * session on the product side can't reach the admin console (deploy/oracle/docker-compose.yml).
+ * A host with its own domains can run the same image twice, once per surface, so a bug or a stolen
+ * session on the product side can't reach the admin console (docs/services.md).
  */
 
 export type Surface = "all" | "app" | "admin";

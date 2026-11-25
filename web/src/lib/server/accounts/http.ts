@@ -43,7 +43,7 @@ export function readCookie(request: Request, name: string): string | undefined {
   return undefined;
 }
 
-/** HTTPS when the request (or the proxy in front, like Caddy) says so; `Secure` cookies need it. */
+/** HTTPS when the request (or the proxy in front, like Modal's) says so; `Secure` cookies need it. */
 const isHttps = (request: Request) =>
   new URL(request.url).protocol === "https:" || request.headers.get("x-forwarded-proto")?.split(",")[0].trim() === "https";
 
@@ -63,7 +63,7 @@ export const sessionCookie = (request: Request, token: string) => cookie(request
 export const clearCookie = (request: Request, name: string) => cookie(request, name, "", 0);
 
 export function clientOf(request: Request): Client {
-  // Behind Caddy (docs/hosting.md) the first X-Forwarded-For entry is the visitor.
+  // Behind a proxy (Modal's, docs/hosting.md) the first X-Forwarded-For entry is the visitor.
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || request.headers.get("x-real-ip") || "";
   return { ip: ip.slice(0, 64), userAgent: request.headers.get("user-agent") ?? "" };
 }

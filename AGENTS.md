@@ -86,7 +86,7 @@ introduce anything into NeuralGTR that works against them:
   filter only drops a conversation that mentions both sexual terms and minors;
   never widen it into a general sexual-content filter. Where a store's terms limit
   explicit content (e.g. App Store), handle it for that channel only and flag it.
-  The free hosting (Modal, or Modal + Oracle, docs/hosting.md) does this with the deployment setting
+  The free hosting (Modal, docs/hosting.md) does this with the deployment setting
   `NEURALGTR_CONTENT_POLICY=no-explicit`; keep it a per-channel setting, never a model or data change.
 - **No bias (core; docs/model-spec.md#no-biased-answers-core).** Do not inject political, ideological, or commercial opinions into
   data, prompts, templates, or defaults. The model should present facts and
@@ -228,10 +228,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   scripts/            sqlite-to-postgres.mts (one-time copy of an old SQLite accounts file into Postgres)
 evals/real-search/    queries.txt: hand-written queries for the frozen real-search set (results go to data/evals/)
 searxng/              self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
-deploy/               free hosting (docs/hosting.md): oracle/ (Docker Compose for web + admin console (admin.<domain>) + Postgres + CPU model + embed
-                      + SearXNG + Caddy on four networks (docs/services.md, docs/security.md), setup.sh,
-                      monitor.sh health checks + alerts, backup.sh nightly pg_dump backups),
-                      modal/gtr_gpu.py (llama-server on a scale-to-zero L4, A10G fallback, 8 batched replies; APP/LABEL run a
+deploy/               free hosting on Modal (docs/hosting.md, docs/services.md): modal/gtr_gpu.py (llama-server on a scale-to-zero L4, A10G fallback, 8 batched replies; APP/LABEL run a
                       second, experimental open model next to GTR, `::fetch` downloads a GGUF into the volume),
                       modal/neuralgtr_web.py (Modal-only hosting: web app + SearXNG in one CPU container, accounts in a hosted Postgres via NEURALGTR_DATABASE_URL);
                       web/Dockerfile builds the web image
@@ -277,9 +274,6 @@ uv run neuralgtr traces prompts && uv run neuralgtr traces check   # Think-mode 
 uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 1000
 uv run neuralgtr export  --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out exports/gtr-1-nano-chat
 docker compose -f searxng/docker-compose.yml up -d   # SearXNG on 127.0.0.1:8888 for web search
-deploy/oracle/setup.sh [DOMAIN]                 # on the Oracle VM: host everything (docs/hosting.md)
-deploy/oracle/monitor.sh --status               # on the VM: health, disk, memory, last backup (cron runs it every 5 min)
-deploy/oracle/backup.sh                         # on the VM: back up the database + .env now (cron: nightly); --restore FILE
 uv run scripts/serve/loadtest.py --url http://127.0.0.1:8090 --users 1,4,8   # how many chats at once, how fast
 uvx modal deploy deploy/modal/gtr_gpu.py        # the GPU model on Modal (secret + volume first, docs/hosting.md)
 uvx modal deploy deploy/modal/neuralgtr_web.py  # web app + SearXNG on Modal, from committed code (secret neuralgtr-web, docs/hosting.md#modal-only)
@@ -386,8 +380,8 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   action elsewhere: the product host (`NEURALGTR_SURFACE=app`) must not be able to reach it.
 - Every server-side fetch of a URL that a user, a page or the model chose goes through the SSRF guard
   (`checkUrl` + resolved-address check, as in `fetchPage`).
-- Keep the security headers (`web/next.config.ts`, `adminHeaders`, the Caddyfile) and the Docker
-  network split; loosen them only with a written reason in `docs/decisions.md`.
+- Keep the security headers (`web/next.config.ts`, `adminHeaders`) and the product/admin
+  surface split; loosen them only with a written reason in `docs/decisions.md`.
 - Never weaken sign-in, session, origin or rate-limit checks to make a feature work. Run `npm audit`
   and `pip-audit` before releases and record the result in docs/security.md.
 

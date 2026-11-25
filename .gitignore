@@ -23,11 +23,5 @@ wandb/
 .vscode/
 /reports/
 
-# Hosting secrets and model files (deploy/oracle/setup.sh)
-deploy/oracle/.env
-deploy/oracle/models/
+# Model files
 *.gguf
-
-# Oracle VM backups and monitor state (deploy/oracle/backup.sh, monitor.sh)
-deploy/oracle/backups/
-deploy/oracle/.monitor-state

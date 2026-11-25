@@ -1,4 +1,4 @@
-"""The web app and web search on Modal, so nothing needs Oracle (docs/hosting.md).
+"""The web app and web search on Modal (docs/hosting.md).
 
 One small CPU container runs the Next.js web app (public, on PORT) and SearXNG (127.0.0.1:8888,
 never public). The chat model is the GPU app in deploy/modal/gtr_gpu.py. The image is built

@@ -14,7 +14,7 @@ the service layout is in [services.md](services.md).
 | Synced chats, projects, memories | reading them from the database or a backup | AES-256-GCM per user key, itself encrypted with `NEURALGTR_DATA_KEY` ([sync.md](sync.md)) |
 | Private chats | the server reading them | they never leave the browser |
 | Model and GPU credits | someone else using the model servers | key on the Modal GPU, model servers on an internal network, per-account and per-IP limits |
-| The VM and its network | the app being used to reach internal services | SSRF guard on page fetching, network segmentation, containers without capabilities |
+| The hosting and its network | the app being used to reach internal services | SSRF guard on page fetching, SearXNG on 127.0.0.1 only, the GPU behind its API key |
 
 ## Headers
 
@@ -37,26 +37,15 @@ so their code can't touch the app, its cookies or its storage.
 The admin host adds a strict policy (`adminHeaders` in `web/src/lib/surface.ts`): scripts, styles,
 images and requests only from itself, no frames, plus `Cache-Control: no-store` and `noindex`.
 
-Caddy adds `Strict-Transport-Security` (one year) on both hosts, removes the `Server` header,
-and caps request bodies (100 MB on the product, 1 MB on the console). Next's `X-Powered-By` is off.
+Modal serves the site over HTTPS only. Next's `X-Powered-By` is off.
 
 ## Network
 
-The hosted stack ([hosting.md](hosting.md)) has four Docker networks:
-
-- `edge` (caddy, web, searxng): internet access, for certificates, search, page fetching and the GPU.
-- `admin` (caddy, admin), internal: the console can answer Caddy and, through `data`, reach its database; nothing else.
-- `data` (web, admin, db), internal: only the two web containers reach Postgres, which has no
-  published port and a generated password (`POSTGRES_PASSWORD`).
-- `models` (web, model, embed), internal: the CPU model servers can't reach the internet, and
-  nothing but `web` can reach them.
-
-Only Caddy publishes ports (80, 443). App containers run with every Linux capability dropped and
-`no-new-privileges`; the web image runs as the `node` user. `.env` is `chmod 600`.
-
-`ADMIN_ALLOW_IPS` relies on Caddy seeing the visitor's address. Docker keeps it for IPv4; if you
-reach the VM over IPv6 through Docker's userland proxy, Caddy sees the Docker gateway instead, so
-allow-list IPv4 addresses (or put the console behind a VPN such as Tailscale).
+On Modal ([hosting.md](hosting.md)) the web container has one public port, the web app's. SearXNG
+listens on 127.0.0.1 inside the same container, so only the web app reaches it. The GPU apps
+accept only requests carrying `NEURALGTR_API_KEY`, which only the web app has. The database is a
+hosted Postgres reached over TLS (`sslmode=require`) with its own password in the connection
+string. The web image built from `web/Dockerfile` runs as the `node` user.
 
 ## Server-side requests (SSRF)
 
@@ -121,14 +110,13 @@ would change the request itself (`Host`, `Cookie`, `Content-Length`, ...) are re
 ## Known gaps
 
 - **No email:** no verification email and no self-service password reset; admins hand out links.
-- **One web process per surface:** rate limits live in memory. Fine on one VM; replicas need Redis.
+- **One web process per surface:** rate limits live in memory. Fine with one container
+  (`max_containers=1`); replicas need Redis.
 - **Guests in `optional` mode** have per-minute limits but no daily limit (hosting.md).
 - **`neuralgtr serve`** (the Python API) has no key of its own; it listens on 127.0.0.1 by default.
   Put it behind a proxy with a key before exposing it.
 - **Single host on Modal:** see [Modal-only hosting](#single-host).
-- **Secrets** live in the Modal secrets `neuralgtr-web` and `neuralgtr-api-key`, or in
-  `deploy/oracle/.env` on the VM. A secrets manager (Oracle Vault) would be
-  the next step if more people get access to the VM.
+- **Secrets** live in the Modal secrets `neuralgtr-web` and `neuralgtr-api-key`.
 
 <a id="single-host"></a>
 ## Modal-only hosting: one host
@@ -142,10 +130,10 @@ one port. What still holds there:
 - origin checks, rate limits, the security headers and the strict policy on `/admin` pages;
 - SearXNG listens on 127.0.0.1 inside the container and the GPU only accepts the API key.
 
-What is lost compared with the Oracle split: a separate origin (a script injected into the chat
-runs on the same origin as `/admin`), a separate process and network for the console, and the
-Caddy IP allowlist. Before the site is shared widely, move to a host with its own domains
-(the Oracle setup or a custom domain) to get the split back.
+What is lost compared with running the console on its own host ([services.md](services.md)): a
+separate origin (a script injected into the chat runs on the same origin as `/admin`) and a
+separate process for the console. Before the site is shared widely, move to a host with its own
+domains (Modal's Team plan, or any Docker host with `web/Dockerfile`) to get the split back.
 
 ## Reporting a problem
 

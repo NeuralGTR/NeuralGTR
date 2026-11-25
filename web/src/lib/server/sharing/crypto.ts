@@ -9,7 +9,7 @@ import { dirname } from "node:path";
  * per value, and the row it belongs to as associated data, so a value copied into another row
  * fails to decrypt. Stored as `v1.<base64url(iv | tag | ciphertext)>`.
  *
- * The key is `NEURALGTR_DATA_KEY` (any long random string; setup.sh writes one into .env). Without
+ * The key is `NEURALGTR_DATA_KEY` (any long random string, e.g. `openssl rand -base64 48`). Without
  * it, a key file next to the local database is made once (`data.key`, mode 600), which keeps local
  * development working but sits on the same disk as the data, so set the variable on a server
  * (with a hosted Postgres, the key file would not even be kept when the server restarts).

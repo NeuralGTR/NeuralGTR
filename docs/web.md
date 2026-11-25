@@ -307,8 +307,9 @@ the share and "X of Y tokens", a bar, the model, where it runs (NeuralGTR server
 the number of messages, the longest reply allowed, the last reply's length and speed, and the draft
 being typed. The count (`lib/context-usage.ts`, tested in `context-usage.test.ts`) is exact when the
 server reported usage for the last reply (`prompt_tokens` + its reply, saved as `stats.prompt`) plus
-estimates for anything after it; otherwise every message is estimated and the card says "about". When
-a chat outgrows the window, older messages are summarized ([Context](#context)) and the card says so.
+estimates for anything after it; otherwise every message is estimated and the card says "about". Once a
+chat has outgrown the window and its older messages are summarized ([Context](#context)), the card
+says so; otherwise it shows no note.
 
 ## Phones
 

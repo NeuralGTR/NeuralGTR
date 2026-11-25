@@ -11,7 +11,7 @@ import { migrate, TABLES } from "./schema";
  * signed-in users' synced data (encrypted per user, docs/sync.md). The schema is in `schema.ts`.
  *
  * - `NEURALGTR_DATABASE_URL` (or `DATABASE_URL`): a Postgres server, e.g. a hosted one such as Neon
- *   or Supabase, or the `postgres` container of the Oracle setup. This is what servers use.
+ *   or Supabase, or a Postgres container. This is what servers use.
  * - Without it: PGlite, the same Postgres built into the process, stored in the folder
  *   `NEURALGTR_DB` (default `web/.data/pglite`; `memory://` keeps it in memory, as tests do). Local
  *   development needs nothing installed. PGlite serves one process only, so a server whose product

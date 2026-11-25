@@ -25,7 +25,7 @@
 | [sync.md](sync.md) | account sync: chats, projects, memories and settings on every device, encrypted per user on the server |
 | [memory.md](memory.md) | memory across chats: what GTR saves, updates and forgets, how it picks what to use, recalling earlier chats |
 | [search.md](search.md) | web search: self-hosted SearXNG plus our own search layer (queries, page reading, ranking, citations) |
-| [hosting.md](hosting.md) | free hosting: Oracle Always Free VM (web, search, CPU model) + Modal GPU that scales to zero; content rules for that channel |
+| [hosting.md](hosting.md) | free hosting on Modal: web app + search container, a GPU that scales to zero, hosted Postgres; content rules for that channel |
 | [decisions.md](decisions.md) | why things are the way they are; version pins |
 | [roadmap.md](roadmap.md) | what comes next |
 | [plan-2026-q4.md](plan-2026-q4.md) | zero-budget plan: free open-weight fine-tune, rented gtr-1-mini run, TRC |

@@ -35,8 +35,8 @@ Accounts, sessions, invites, usage, settings, the audit log, shared chats, synce
 keys and passkeys are kept in **Postgres**, with plain SQL (no ORM) through
 `web/src/lib/server/accounts/db.ts`:
 
-- **Servers** set `NEURALGTR_DATABASE_URL`: a hosted Postgres (Modal-only hosting), or the `db`
-  container of the Oracle setup ([hosting.md](hosting.md)). The `pg` driver keeps a small pool.
+- **Servers** set `NEURALGTR_DATABASE_URL`: a hosted Postgres such as Neon or Supabase
+  ([hosting.md](hosting.md#database)), or any Postgres server. The `pg` driver keeps a small pool.
 - **Local development and tests** need nothing installed: without a URL the app runs
   [PGlite](https://pglite.dev), the same Postgres compiled to WebAssembly, inside the process.
   Its data is in `web/.data/pglite`; tests use `memory://`. PGlite serves one process only.
@@ -53,7 +53,7 @@ so two requests at once can't both use a reset link, a recovery code or the last
 .data/neuralgtr.db` copies every table into the database `NEURALGTR_DATABASE_URL` names (or into the
 local PGlite folder without it; stop the dev server first). It refuses if the target already has
 accounts and copies all or nothing. Keep the same `NEURALGTR_DATA_KEY`, since encrypted columns
-are copied as they are. The Oracle `setup.sh` does this by itself for an older install.
+are copied as they are.
 
 ## Guests and the sign-up prompt
 
@@ -104,8 +104,8 @@ from our database.
   sensitive changes); passkeys are added on top. Losing every passkey just means signing in with
   the password.
 - **Where they work:** a passkey is bound to a domain, the RP ID: the request's host by default,
-  or `NEURALGTR_PASSKEY_RP_ID`. The Oracle deployment sets it to `$DOMAIN`, so passkeys made on the
-  product also work on `admin.$DOMAIN`. Browsers allow passkeys only on `https://` addresses and on
+  or `NEURALGTR_PASSKEY_RP_ID`. With the console on its own host, set it to the parent domain
+  (`example.com`), so passkeys made on the product also work on `admin.example.com`. Browsers allow passkeys only on `https://` addresses and on
   `http://localhost`.
 - **Checks on every sign-in:** the challenge is one-time and lasts 5 minutes (`ngtr_passkey`
   cookie, the database keeps only its hash); the origin and RP ID must match; user verification
@@ -118,11 +118,14 @@ from our database.
 
 ## Admin console
 
-Hosted, the admin console runs on its own host, `admin.<domain>`, in its own container: the same
-image with `NEURALGTR_SURFACE=admin` ([services.md](services.md)). The product host answers 404
-for `/admin` and `/api/admin/*`. Locally (`NEURALGTR_SURFACE` unset) it stays at `/admin`.
+On Modal, and locally (`NEURALGTR_SURFACE` unset or `all`), the console is `/admin` on the same
+host as the product, still with the strong sign-in and separate sessions below
+([security.md](security.md#single-host)). A host with its own domains can run it on
+`admin.<domain>` in its own container: the same image with `NEURALGTR_SURFACE=admin`
+([services.md](services.md)); the product host (`app`) then answers 404 for `/admin` and
+`/api/admin/*`.
 
-On the console's host:
+On the console's own host:
 
 - `/` is the console. Only `/login`, sign-in (`/api/auth/session|login|login/verify|passkey|logout`) and
   `/api/admin/*` exist besides it; sign-up, password reset, chat and account pages are 404.
@@ -135,8 +138,7 @@ On the console's host:
   has its own cookie anyway). Console sessions end after **an hour without use** and **12 hours
   after sign-in** at the latest, and at once if the account stops being an admin. They are listed
   among the account's devices as "Admin console".
-- Caddy can restrict the host to your own addresses (`ADMIN_ALLOW_IPS`, [hosting.md](hosting.md)),
-  and the page runs under a strict content policy ([security.md](security.md#headers)).
+- The page runs under a strict content policy ([security.md](security.md#headers)).
 - Reset and invite links the console makes point at the product (`NEURALGTR_APP_URL`).
 
 ## Admin panel (admins only)

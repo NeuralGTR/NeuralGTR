@@ -54,8 +54,7 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
   Postgres (built in for local use, nothing to install)
   ([docs/accounts.md](docs/accounts.md), [docs/sync.md](docs/sync.md)).
 - **Free hosting** entirely on Modal (web app, search and a scale-to-zero GPU, accounts in a
-  free hosted Postgres), or on an
-  Oracle Always Free VM with the GPU on Modal ([docs/hosting.md](docs/hosting.md)).
+  free hosted Postgres) ([docs/hosting.md](docs/hosting.md)).
 
 ## Principles
 
@@ -155,8 +154,6 @@ Optional services: web search needs Docker for SearXNG
 | `scripts/serve/whisper.sh [MODEL] [PORT]` | local Whisper speech-to-text for the mic button |
 | `uv run scripts/serve/loadtest.py --url U --users 1,4,8` | concurrent chats against a server: first-token wait, tokens per second |
 | `scripts/rent/finetune-push.sh HOST PORT` | send the fine-tune to a rented GPU ([docs/fine-tuning.md](docs/fine-tuning.md)) |
-| `deploy/oracle/setup.sh [DOMAIN]` | host everything on a free Oracle VM ([docs/hosting.md](docs/hosting.md)) |
-| `deploy/oracle/monitor.sh --status`, `deploy/oracle/backup.sh` | health checks and nightly backups on the VM |
 | `uvx modal deploy deploy/modal/gtr_gpu.py` | the GPU model on Modal, scaling to zero |
 | `uvx modal deploy deploy/modal/neuralgtr_web.py` | the web app and SearXNG on Modal, built from committed code ([docs/hosting.md](docs/hosting.md#modal-only)) |
 
