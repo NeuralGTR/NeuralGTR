@@ -11,6 +11,7 @@ import { messageContent, type ContentPart } from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
 import type { ToolRunResult } from "@/lib/desktop/desktop-bridge";
 
+import { compactSession, compactionMessage, lastCompaction, shouldCompact } from "./compaction";
 import { subagentTools, toolsFor, type McpToolInfo, type Mode, type ToolSpec } from "./tools";
 
 export interface AgentToolCall {
@@ -64,6 +65,11 @@ export type AgentItem =
       at: number;
       label: string;
     }
+  /**
+   * The work before it, folded into a checkpoint when the session neared the model's window
+   * (lib/agent/compaction.ts): sent in place of everything before it. `steps`: how many items it covers.
+   */
+  | { kind: "compaction"; id: string; at: number; status: "running" | "done" | "failed"; text: string; steps: number; error?: string }
   | { kind: "error"; id: string; text: string };
 
 export interface Todo {
@@ -95,12 +101,17 @@ export function draftPath(args: string): string | undefined {
 
 export const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
-/** The session as chat messages. Every tool call gets a result, also ones that never ran (stopped). */
+/**
+ * The session as chat messages. Every tool call gets a result, also ones that never ran (stopped). After a
+ * compaction only its checkpoint and what came later are sent.
+ */
 export function toMessages(items: readonly AgentItem[], system: string): Message[] {
   const out: Message[] = [{ role: "system", content: system }];
   const results = new Map<string, Extract<AgentItem, { kind: "tool" }>>();
   for (const it of items) if (it.kind === "tool") results.set(it.callId, it);
-  for (const it of items) {
+  const compacted = lastCompaction(items);
+  if (compacted >= 0) out.push({ role: "user", content: compactionMessage(items, compacted) });
+  for (const it of items.slice(compacted + 1)) {
     if (it.kind === "user") out.push({ role: "user", content: it.attachments?.length ? messageContent({ content: it.text, attachments: it.attachments }) : it.text });
     else if (it.kind === "assistant") {
       if (!it.text && !it.calls.length) continue;
@@ -149,13 +160,17 @@ export function toMessages(items: readonly AgentItem[], system: string): Message
  * bulk and the least needed later), then the oldest assistant texts. The system prompt, the user's
  * messages and the latest turn stay whole.
  */
+// An image counts as about 1,000 tokens' worth of characters, not its data URL's length.
+const contentChars = (c: Message["content"]) =>
+  typeof c === "string" ? c.length : (c ?? []).reduce((n, p) => n + (p.type === "text" ? p.text.length : 4000), 0);
+
+/** About how many characters the messages are, tool calls included. */
+export const messageChars = (messages: readonly Message[]) =>
+  messages.reduce((n, m) => n + contentChars(m.content) + (m.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 0);
+
 export function fitMessages(messages: Message[], budgetChars: number): Message[] {
   const out = messages.map((m) => ({ ...m }));
-  // An image counts as about 1,000 tokens' worth of characters, not its data URL's length.
-  const chars = (c: Message["content"]) =>
-    typeof c === "string" ? c.length : (c ?? []).reduce((n, p) => n + (p.type === "text" ? p.text.length : 4000), 0);
-  const size = () => out.reduce((n, m) => n + chars(m.content) + (m.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 0);
-  let total = size();
+  let total = messageChars(out);
   if (total <= budgetChars) return out;
   const lastUser = out.map((m) => m.role).lastIndexOf("user");
   for (const role of ["tool", "assistant"]) {
@@ -244,6 +259,8 @@ export interface RunOptions {
   tools?: ToolSpec[];
   /** Lets `task` calls run read-only subagents with this system prompt (`runSubagent`). */
   subagent?: { system: string; maxSteps?: number };
+  /** Fold the work into a checkpoint when the context nears the window (lib/agent/compaction.ts). */
+  compact?: boolean;
 }
 
 export type RunEnd = "done" | "plan" | "stopped" | "steps" | "error";
@@ -286,6 +303,10 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
     const mode = o.mode();
     const tools = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp });
     const offered = new Set(tools.map((t) => t.function.name));
+    if (o.compact && shouldCompact(items, messageChars(toMessages(items, o.system)), o.contextTokens)) {
+      items = await compactSession(items, o, set);
+      if (o.signal.aborted) return { items, end: "stopped" };
+    }
     const messages = fitMessages(toMessages(items, o.system), Math.max(8000, o.contextTokens * 3 - 12_000));
     const reply: Extract<AgentItem, { kind: "assistant" }> = {
       kind: "assistant",
@@ -524,6 +545,7 @@ export async function runSubagent(
     system: o.subagent.system,
     tools: subagentTools({ skills: o.skills, web: o.web }),
     subagent: undefined,
+    compact: false,
     maxSteps: o.subagent.maxSteps ?? 30,
     needsApproval: () => false,
     approve: async () => "deny",

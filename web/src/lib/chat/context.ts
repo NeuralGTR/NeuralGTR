@@ -1,10 +1,11 @@
 import { estimateTokens, messageText } from "@/lib/chat/attachments";
+import { checkpointBlock, checkpointPrompt } from "@/lib/chat/checkpoint";
 import type { ChatMessage, ChatSummary } from "@/types/chat";
 
 /**
  * What GTR knows beyond the chat itself (docs/product/web.md#context): the user's date, time, time
  * zone and locale from the browser, the location they set, and, for chats longer than the
- * model's context, a running summary of the turns that no longer fit. Pure, so it is tested.
+ * model's context, a running summary (a structured checkpoint) of the turns that no longer fit. Pure, so it is tested.
  */
 
 /** The facts lines start with these, so the search layer can pass them to the query writer. */
@@ -98,7 +99,10 @@ export function unsummarized(older: ChatMessage[], summary: ChatSummary | undefi
   return older.slice(at + 1);
 }
 
-/** The prompt that folds new older turns into the running summary. */
+/**
+ * The prompt that folds new older turns into the running summary: a structured checkpoint (objective,
+ * requirements, decisions, files and sources, done, open; lib/chat/checkpoint.ts), shared with Code's compaction.
+ */
 export function summaryPrompt(previous: string, turns: ChatMessage[], speakers = false): string {
   const text = turns
     .filter((m) => m.content || m.codeRun)
@@ -107,17 +111,8 @@ export function summaryPrompt(previous: string, turns: ChatMessage[], speakers =
       return `${who}: ${messageText(m).slice(0, 4000)}`;
     })
     .join("\n\n");
-  return [
-    "You keep a running summary of an earlier part of a conversation, so the assistant can continue it without the full text.",
-    "Keep every fact, name, number, decision, preference, open question and instruction the user gave; drop small talk. Write plain notes, at most about 250 words.",
-    previous ? `Summary so far:\n${previous}` : "",
-    `New part of the conversation:\n${text}`,
-    "Updated summary:",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  return checkpointPrompt(previous, text, "chat");
 }
 
 /** How the summary is given to the model. */
-export const summaryBlock = (s: string) =>
-  `Summary of the earlier part of this conversation (the full text no longer fits):\n${s.trim()}`;
+export const summaryBlock = (s: string) => checkpointBlock(s, "chat");

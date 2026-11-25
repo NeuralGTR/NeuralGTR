@@ -1657,3 +1657,15 @@ The `task` tool runs subagents in the page, on the session's model, with their o
   `web/src/lib/secure-context.ts`, and the copy button uses `copyText()`.
 - **Not taken:** commit and branch naming rules, framework-specific style rules, translation rules.
 - **Later:** move the root file's Web and Desktop sections into the area files.
+
+## 2026-11-25: One checkpoint format for chat summaries and Code compaction
+
+- **What:** a long chat's running summary and a long Code session's compaction are the same structured
+  checkpoint (objective, requirements, decisions, files and sources, done, open), built by one prompt in
+  `web/src/lib/chat/checkpoint.ts`. Each pass updates the previous checkpoint instead of rewriting it.
+- **Why:** free-form notes lost decisions and open items, and two formats would mean two things for GTR to
+  learn. Leading coding agents keep a sectioned checkpoint for the same reason. The reader is forgiving
+  (other heading styles, a reply with no sections kept as free-form notes), so models we didn't train still work.
+- **Compaction trigger:** 15% of the window, at least 16K tokens, kept free (at most half of a small window),
+  checked at the start of a step. It runs in the step for now; writing it in the background is on the roadmap.
+

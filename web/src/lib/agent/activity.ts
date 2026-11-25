@@ -69,6 +69,7 @@ export function sessionActivity(items: readonly AgentItem[], todos: readonly Tod
     const open = todos.filter((t) => t.status !== "completed").length;
     return { text: open ? `Paused, ${open} of ${todos.length} steps left` : "Done", tone: "idle" };
   }
+  if (items.some((it) => it.kind === "compaction" && it.status === "running")) return { text: "Summarizing earlier work", tone: "working" };
   // The newest thing in flight: a running tool, else the reply being written.
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i];

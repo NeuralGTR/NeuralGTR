@@ -410,18 +410,43 @@ def title_prompt(user: str, reply: str) -> str:  # web/src/lib/chat/chat-title.t
     )
 
 
+# web/src/lib/chat/checkpoint.ts SECTIONS (title, chat hint)
+CHECKPOINT_SECTIONS = [
+    ("Objective", "what the user wants from this chat, in one or two lines"),
+    ("Requirements", "their stated preferences, constraints and instructions, with exact names, numbers and dates"),
+    ("Decisions", "what was decided or agreed, and why"),
+    ("Files and sources", "files, links and sources that matter, and what each one is for"),
+    ("Done", "answers already given and work already finished"),
+    ("Open", "open questions, what the user still wants, and what to do next"),
+]
+
+
 def summary_prompt(previous: str, turns: list[tuple[str, str]]) -> str:  # web/src/lib/chat/context.ts summaryPrompt
     text = "\n\n".join(f"{who}: {t}" for who, t in turns)
+    rules = " ".join(
+        x
+        for x in [
+            "Keep every fact, name, number, path, decision, preference and instruction that still matters; drop small "
+            "talk and anything finished that no longer matters.",
+            "Update the checkpoint so far with the new part: keep what still holds, change what changed, move finished "
+            "items to Done. Don't start over."
+            if previous
+            else "",
+            "Write these sections as short bullet points, leaving out a section with nothing in it, at most about 300 "
+            "words in all:",
+        ]
+        if x
+    )
     return "\n\n".join(
         x
         for x in [
-            "You keep a running summary of an earlier part of a conversation, so the assistant can continue it "
-            "without the full text.",
-            "Keep every fact, name, number, decision, preference, open question and instruction the user gave; drop "
-            "small talk. Write plain notes, at most about 250 words.",
-            f"Summary so far:\n{previous}" if previous else "",
+            "You keep a checkpoint of an earlier part of a conversation, so the assistant can carry on without the "
+            "full text.",
+            rules,
+            "\n\n".join(f"## {title}\n- {hint}" for title, hint in CHECKPOINT_SECTIONS),
+            f"Checkpoint so far:\n{previous.strip()}" if previous else "",
             f"New part of the conversation:\n{text}",
-            "Updated summary:",
+            "Updated checkpoint:",
         ]
         if x
     )
@@ -653,7 +678,7 @@ def run_helper_evals(ask: Ask, today: str = "2026-11-24") -> dict:
     turns, facts = SUMMARY_CASE
     out = _user(ask, summary_prompt("", turns), 512)
     kept = [f for f in facts if f.lower() in out.lower()]
-    summary = {"output": out, "facts_kept": kept, "ok": len(kept) == len(facts) and len(out.split()) <= 300}
+    summary = {"output": out, "facts_kept": kept, "ok": len(kept) == len(facts) and len(out.split()) <= 350}
 
     memories = []
     for message, known, op, (n, word) in MEMORY_CASES:

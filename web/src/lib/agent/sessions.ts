@@ -388,6 +388,8 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
       skills: skills.length > 0,
       contextTokens: ctx.contextTokens,
       extra: ctx.extra,
+      // Long sessions fold their work into a checkpoint near the window (lib/agent/compaction.ts).
+      compact: true,
       needsApproval: (name, args) => needsApproval(name, args, mode(), { sandbox: ctx.sandbox, rules: projectRules(ctx.project.id), mcp: mcp.tools }),
       approve: (tool) =>
         new Promise<Approval>((resolve) => {

@@ -146,7 +146,6 @@ def _in_ts(text: str, ts: str) -> list[str]:
     "text,ts_file",
     [
         (se.title_prompt("XQX", "XQX"), "chat/chat-title.ts"),
-        (se.summary_prompt("XQX", [("User", "XQX")]), "chat/context.ts"),
         (se.memory_prompt("XQX", ["XQX"]), "chat/memory.ts"),
         (se.plan_prompt("XQX", "XQX"), "search/decide.ts"),
         (se.query_prompt("XQX", "XQX"), "search/prompt.ts"),
@@ -157,6 +156,19 @@ def _in_ts(text: str, ts: str) -> list[str]:
 )
 def test_helper_prompts_match_the_web_app(text, ts_file):
     assert _in_ts(text, _ts(ts_file)) == []
+
+
+def test_summary_prompt_matches_the_web_app():
+    # checkpoint.ts builds the prompt from its SECTIONS with the kind filled in, so compare piece by piece
+    # (tests/synthetic/test_app_rows.py compares the whole prompt where Node is available).
+    ts = _ts("chat/checkpoint.ts")
+    for title, hint in se.CHECKPOINT_SECTIONS:
+        assert f'title: "{title}"' in ts and f'"{hint}"' in ts
+    prompt = se.summary_prompt("XQX", [("User", "XQX")]).replace("300", "${CHECKPOINT_WORDS[kind]}")
+    for line in prompt.split("\n\n"):
+        if not line.startswith(("##", "Checkpoint so far", "New part", "You keep")):
+            for sentence in re.split(r"(?<=[.;]) ", line):
+                assert sentence in ts, sentence
 
 
 def test_locality_block_matches_the_app_format():
@@ -192,10 +204,10 @@ def test_helper_evals_score_a_perfect_fake():
         if "label the chat" in p:
             user = re.search(r"User: (.*)", p).group(1)
             out = f"{next(c[2][0] for c in se.TITLE_CASES if c[0] == user).title()} notes"
-        elif "running summary" in p:
+        elif "keep a checkpoint of an earlier part" in p:
             out = (
-                "Priya: wedding, 120 guests, 14 June 2027, Pune. Budget 18 lakh. Vegetarian venue, parking 40. "
-                "Evening. Anjali decorates."
+                "## Objective\n- Priya: wedding, 120 guests, 14 June 2027, Pune.\n## Requirements\n- Budget 18 lakh."
+                "\n- Vegetarian venue, parking 40. Evening.\n## Decisions\n- Anjali decorates."
             )
         elif "keep a memory of lasting facts" in p:
             assert extra["response_format"]["json_schema"]["name"] == "memory_changes"

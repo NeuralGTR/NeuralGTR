@@ -1,8 +1,8 @@
 """The app's helper calls as training rows (v8 plan D1-D6 and A2).
 
 Besides chatting, the web app asks the model for small jobs, each as one user message built by
-the app's own code (``web/src/lib``): a chat title (``titlePrompt``), a running summary
-(``summaryPrompt``), memory changes (``memoryPrompt``, JSON), whether to search (``planPrompt``),
+the app's own code (``web/src/lib``): a chat title (``titlePrompt``), a running summary as a
+structured checkpoint (``summaryPrompt``), memory changes (``memoryPrompt``, JSON), whether to search (``planPrompt``),
 search queries (``queryPrompt``), a quiz answer key (``answerKeyPrompt``) and canvas edits
 (``editPrompt``). Earlier versions often failed these formats. Here the prompts come from the app
 through ``app_prompts`` (so they can't drift), the targets are computed from known facts, and
@@ -211,8 +211,19 @@ def _title_rows(b: Batch, r: random.Random, n: int) -> list[tuple[str, str, Conv
 # --------------------------------------------------------------------------
 
 
-def _summary_scene(r: random.Random) -> tuple[list[dict], list[str], str]:
-    """A conversation whose facts are known, the notes that keep them, and an optional old summary."""
+# Section titles of web/src/lib/chat/checkpoint.ts SECTIONS.
+CHECKPOINT_TITLES = {
+    "objective": "Objective",
+    "requirements": "Requirements",
+    "decisions": "Decisions",
+    "sources": "Files and sources",
+    "done": "Done",
+    "open": "Open",
+}
+
+
+def _summary_scene(r: random.Random) -> tuple[list[dict], dict[str, list[str]], str]:
+    """A conversation whose facts are known and the checkpoint sections that keep them (lib/chat/checkpoint.ts)."""
     name = r.choice(NAMES)
     kind = r.choice(["trip", "project", "job", "recipe", "move"])
     if kind == "trip":
@@ -232,12 +243,15 @@ def _summary_scene(r: random.Random) -> tuple[list[dict], list[str], str]:
                 f"{hotel} fits if breakfast is included. Without a car, stay near the centre and use public transport.",
             ),  # fmt: skip
         ]
-        notes = [
-            f"- Trip: {nights} nights in {city}.",
-            f"- Budget: ${budget:,} total, flights included.",
-            f"- Hotel: {hotel}, breakfast must be included.",
-            "- No rental car: stay central, use public transport.",
-        ]
+        notes = {
+            "objective": [f"Plan a trip: {nights} nights in {city}."],
+            "requirements": [
+                f"Budget: ${budget:,} total, flights included.",
+                "Breakfast must be included.",
+                "No rental car.",
+            ],
+            "decisions": [f"Hotel: {hotel}, if breakfast is included.", "Stay central and use public transport."],
+        }
     elif kind == "project":
         tool = r.choice(["React", "Flask", "Django", "Svelte", "FastAPI"])
         deadline = r.choice(["Friday", "the 15th", "end of the month", "next Monday"])
@@ -253,13 +267,16 @@ def _summary_scene(r: random.Random) -> tuple[list[dict], list[str], str]:
             ),  # fmt: skip
             ("user", "Good. I still haven't decided how to handle reminders."),
         ]
-        notes = [
-            f"- Project: habit tracker in {tool}, due {deadline}.",
-            f"- Database: {db}.",
-            "- Data model agreed: users; habits (user_id, name, created_at); checkins (habit_id, date), unique on "
-            "(habit_id, date).",
-            "- Open question: how to handle reminders.",
-        ]
+        notes = {
+            "objective": [f"Build a habit tracker in {tool}, due {deadline}."],
+            "decisions": [
+                f"Database: {db}.",
+                "Data model: users; habits (user_id, name, created_at); checkins (habit_id, date), unique on "
+                "(habit_id, date).",
+            ],
+            "done": ["Data model designed."],
+            "open": ["How to handle reminders."],
+        }
     elif kind == "job":
         role = r.choice(["UX designer", "backend developer", "data analyst", "nurse practitioner", "project manager"])
         company = r.choice(["Northwind", "Brightpath", "Kestrel Labs", "Oakfield Health"])
@@ -274,11 +291,12 @@ def _summary_scene(r: random.Random) -> tuple[list[dict], list[str], str]:
             ),  # fmt: skip
             ("assistant", "For salary, research the range first and give a range rather than one number."),
         ]
-        notes = [
-            f"- {name}'s interview: {role} at {company}, on {date_}.",
-            "- Format: case/portfolio review, then culture chat with the team lead.",
-            "- Worried about salary questions; advice given: research the range, answer with a range.",
-        ]
+        notes = {
+            "objective": [f"Prepare {name} for an interview: {role} at {company}, on {date_}."],
+            "requirements": ["Format: case/portfolio review, then culture chat with the team lead."],
+            "done": ["Salary advice given: research the range, answer with a range."],
+            "open": ["Worried about salary questions."],
+        }
     elif kind == "recipe":
         guests = r.randint(4, 12)
         diet = r.choice(["vegetarian", "gluten-free", "dairy-free", "vegan"])
@@ -289,10 +307,11 @@ def _summary_scene(r: random.Random) -> tuple[list[dict], list[str], str]:
             ("user", f"One dish for everyone. I was thinking {dish}."),
             ("assistant", f"{dish[0].upper() + dish[1:]} can be made {diet}; I'll scale it to {guests} servings."),
         ]
-        notes = [
-            f"- Dinner on Saturday for {guests} people; one guest is {diet}.",
-            f"- Plan: one {diet} dish for everyone, {dish}, scaled to {guests} servings.",
-        ]
+        notes = {
+            "objective": [f"Cook dinner on Saturday for {guests} people."],
+            "requirements": [f"One guest is {diet}."],
+            "decisions": [f"One {diet} dish for everyone: {dish}, scaled to {guests} servings."],
+        }
     else:
         frm, to = r.sample(["Leeds", "Bristol", "Glasgow", "Cardiff", "Belfast", "Norwich"], 2)
         when = r.choice(["March", "June", "September", "next month"])
@@ -306,10 +325,11 @@ def _summary_scene(r: random.Random) -> tuple[list[dict], list[str], str]:
                 f"so check {to}'s admission deadlines for both.",
             ),  # fmt: skip
         ]
-        notes = [
-            f"- Moving from {frm} to {to} in {when}, with two kids (8 and 11) and a cat.",
-            f"- Current focus: schools; check {to}'s primary and secondary admission deadlines.",
-        ]
+        notes = {
+            "objective": [f"Move from {frm} to {to} in {when}, with two kids (8 and 11) and a cat."],
+            "decisions": ["Schools first."],
+            "open": [f"Check {to}'s primary and secondary admission deadlines."],
+        }
     msgs = [{"role": role, "content": text} for role, text in turns]
     return msgs, notes, kind
 
@@ -320,15 +340,20 @@ def _summary_rows(b: Batch, r: random.Random, n: int) -> list[Conversation]:
         msgs, notes, _kind = _summary_scene(r)
         previous = ""
         if r.random() < 0.35:
-            previous = r.choice(
+            # An earlier checkpoint to update: what still holds is kept (a preference, a finished task).
+            key, fact = r.choice(
                 [
-                    "- The user prefers short answers.",
-                    "- The user's name is " + r.choice(NAMES) + ".",
-                    "- Earlier: the user asked for help with a budget spreadsheet; done.",
+                    ("requirements", "The user prefers short answers."),
+                    ("requirements", "The user's name is " + r.choice(NAMES) + "."),
+                    ("done", "Helped with a budget spreadsheet."),
                 ]
             )
-            notes = [previous, *notes]
-        rows.append(_row(b.ref("context", "summaryPrompt", previous, msgs, False), "\n".join(notes)))
+            # Bridge results can't be another call's argument, so this one-line checkpoint is written here in
+            # formatCheckpoint's form (web/src/lib/chat/checkpoint.ts).
+            previous = f"## {CHECKPOINT_TITLES[key]}\n- {fact}"
+            notes = {**notes, key: [fact, *notes.get(key, [])]}
+        prompt = b.ref("context", "summaryPrompt", previous, msgs, False)
+        rows.append(_row(prompt, b.ref("checkpoint", "formatCheckpoint", notes)))
     return rows
 
 

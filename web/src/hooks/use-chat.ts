@@ -31,6 +31,7 @@ import {
   savePrivate,
   titleFrom,
 } from "@/lib/chat/conversation-store";
+import { cleanCheckpoint } from "@/lib/chat/checkpoint";
 import { browserLocality, fitHistory, localityBlock, summaryBlock, summaryPrompt, unsummarized } from "@/lib/chat/context";
 import {
   applyMemoryOps,
@@ -478,7 +479,7 @@ export function useChat(me: ChatIdentity | null = null) {
         if (older.length) {
           const fresh = unsummarized(older, summary);
           if (fresh === null || fresh.length) {
-            const text = await summarize(helper, summaryPrompt(fresh === null ? "" : (summary?.text ?? ""), fresh ?? older, !!shared));
+            const text = cleanCheckpoint(await summarize(helper, summaryPrompt(fresh === null ? "" : (summary?.text ?? ""), fresh ?? older, !!shared)));
             if (text) {
               summary = { text, upTo: older[older.length - 1].id };
               updateConversation(convId, (c) => ({ ...c, summary }));

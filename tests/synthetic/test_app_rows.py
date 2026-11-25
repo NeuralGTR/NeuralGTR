@@ -67,3 +67,33 @@ def test_helper_targets_pass_the_apps_parsers():
     assert memory and all("changes" in json.loads(c[1]["content"]) for c in memory)
     edits = [c for c in rows if c[1]["content"].startswith("```python\n")]
     assert edits
+
+
+def test_summary_rows_are_checkpoints_the_app_reads_back():
+    # Training targets and earlier checkpoints are in web/src/lib/chat/checkpoint.ts's form: its parser reads them
+    # back unchanged, so GTR learns exactly the shape the app keeps.
+    from neuralgtr.synthetic.helpers import CHECKPOINT_TITLES, helper_conversations
+
+    rows = helper_conversations(300, seed=1)
+    rows = [c for c in rows if "You keep a checkpoint of an earlier part" in c[0]["content"]]
+    assert rows
+    for c in rows:
+        target = c[1]["content"]
+        assert target.startswith("## Objective\n- ")
+        assert app_prompts.call("checkpoint", "cleanCheckpoint", target) == target
+    earlier = [c for c in rows if "Checkpoint so far:\n" in c[0]["content"]]
+    assert earlier
+    for c in earlier:
+        prev = c[0]["content"].split("Checkpoint so far:\n")[1].split("\n\nNew part")[0]
+        assert prev.split("\n")[0][3:] in CHECKPOINT_TITLES.values()
+        assert prev.split("\n- ")[1] in c[1]["content"]
+
+
+def test_helper_eval_summary_prompt_matches_the_app():
+    # skill_evals.py copies the app's summary prompt (evals run where Node isn't): it must stay the same.
+    from neuralgtr.evals.skill_evals import summary_prompt
+
+    for previous in ["", "## Objective\n- Plan a trip"]:
+        turns = [("User", "I'm planning 5 nights in Lisbon."), ("Assistant", "Nice.")]
+        msgs = [{"id": str(i), "role": who.lower(), "content": t} for i, (who, t) in enumerate(turns)]
+        assert summary_prompt(previous, turns) == app_prompts.call("context", "summaryPrompt", previous, msgs, False)

@@ -76,7 +76,8 @@ describe("unsummarized", () => {
 
   it("builds a prompt with the previous summary and names in group chats", () => {
     const p = summaryPrompt("Ada likes tea.", [msg("1", "user", 2, { author: { id: "a", name: "Ada" } })], true);
-    expect(p).toContain("Summary so far:\nAda likes tea.");
+    expect(p).toContain("Checkpoint so far:\nAda likes tea.");
+    expect(p).toContain("## Objective");
     expect(p).toContain("Ada: word word");
   });
 });

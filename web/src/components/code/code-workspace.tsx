@@ -1079,6 +1079,32 @@ function draftingLabel(d: { name: string; path?: string }): string {
   return `Preparing ${d.name}…`;
 }
 
+/**
+ * Where a long session's earlier work was folded into a checkpoint (lib/agent/compaction.ts): a line in the
+ * transcript, with the checkpoint itself one click away.
+ */
+function CompactionNote({ item }: { item: Extract<AgentItem, { kind: "compaction" }> }) {
+  if (item.status === "running")
+    return (
+      <p className="flex items-center justify-center gap-2 text-xs text-muted" aria-live="polite">
+        <span className="size-2 animate-pulse rounded-full bg-accent" aria-hidden />
+        Summarizing earlier work to make room…
+      </p>
+    );
+  if (item.status === "failed")
+    return <p className="text-center text-xs text-muted">Couldn’t summarize earlier work ({item.error}). Older tool outputs are shortened instead.</p>;
+  return (
+    <details className="rounded-xl border border-border px-3 py-2 text-xs text-muted">
+      <summary className="cursor-default">
+        Earlier work summarized to make room ({item.steps} {item.steps === 1 ? "step" : "steps"}); the model continues from this checkpoint
+      </summary>
+      <div className="mt-2 text-sm text-foreground">
+        <Markdown text={item.text} />
+      </div>
+    </details>
+  );
+}
+
 function Item(props: {
   item: AgentItem;
   prev?: AgentItem;
@@ -1096,6 +1122,8 @@ function Item(props: {
   switch (it.kind) {
     case "checkpoint":
       return null;
+    case "compaction":
+      return <CompactionNote item={it} />;
     case "user":
       if (it.auto) return <p className="text-center text-xs text-muted">The model showed code instead of writing files, so NeuralGTR Code asked it to save them.</p>;
       return (

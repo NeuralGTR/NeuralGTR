@@ -223,9 +223,15 @@ What GTR knows besides the chat itself (`lib/chat/context.ts`):
   get a search query written with your location (`localityFacts`, `lib/search/decide.ts`).
 - **Long chats:** the history sent is fitted to the model's context: context − reply tokens −
   search reserve − system prompt − a margin (`fitHistory`). Older turns that no longer fit are
-  folded into a running summary (`/api/summary`, at most about 250 words, saved with the chat as
-  `summary`), which goes into the system prompt, so facts and instructions from the start of a
-  long chat are kept. Editing an earlier message rebuilds the summary.
+  folded into a running summary (`/api/summary`, saved with the chat as `summary`), which goes into
+  the system prompt, so facts and instructions from the start of a long chat are kept. Editing an
+  earlier message rebuilds the summary.
+- **The summary is a checkpoint:** sections for the **Objective**, **Requirements** (preferences,
+  constraints, exact names and numbers), **Decisions**, **Files and sources**, **Done** and **Open**
+  (questions and next steps), at most about 300 words (`lib/chat/checkpoint.ts`, shared with
+  [Code's compaction](desktop.md#compaction)). Each update is given the checkpoint so far and keeps
+  what still holds instead of starting over. Any model can write it: `## Objective`, `**Goal:**` or
+  `Objective:` all count, and a reply with no sections is kept as free-form notes, as before.
 - **Context length:** the model's context comes from its server (`/v1/models`), or can be declared
   in `NEURALGTR_API_URLS` as `url#id@32768`. When several servers serve one model, the smallest
   context is used, so a reply that falls over to another server still fits.

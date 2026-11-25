@@ -4,6 +4,7 @@
 // Run: node --no-warnings --import ./register.mjs bridge.mjs
 const MODULES = {
   context: "@/lib/chat/context",
+  checkpoint: "@/lib/chat/checkpoint",
   memory: "@/lib/chat/memory",
   title: "@/lib/chat/chat-title",
   search: "@/lib/search/prompt",

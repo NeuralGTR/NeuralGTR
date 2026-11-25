@@ -3,9 +3,9 @@ import { withConnections } from "@/lib/server/providers/context";
 import { askModel } from "@/lib/server/models";
 
 /**
- * Folds older turns of a long chat into its running summary (lib/chat/context.ts builds the prompt
- * in the browser). `{summary: null}` when the model could not be reached: the browser then
- * drops the oldest turns without one.
+ * Folds older turns of a long chat into its running summary, a structured checkpoint (lib/chat/context.ts
+ * builds the prompt in the browser, lib/chat/checkpoint.ts reads the reply); a quiz's answer key uses it too.
+ * `{summary: null}` when the model could not be reached: the browser then drops the oldest turns without one.
  */
 export async function POST(request: Request) {
   const who = await gate(request);
@@ -20,7 +20,7 @@ async function handle(request: Request) {
   }
   try {
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]);
-    const out = await askModel(model, prompt.slice(0, 60_000), signal, { maxTokens: 500, temperature: 0.2 });
+    const out = await askModel(model, prompt.slice(0, 60_000), signal, { maxTokens: 1000, temperature: 0.2 });
     // Reasoning models may wrap their thinking in <think>; the summary is what follows.
     const text = out.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
     return Response.json({ summary: text || null });

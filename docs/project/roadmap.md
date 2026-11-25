@@ -71,9 +71,11 @@ build it once in `web/src/lib/` and use it in both.
 - [ ] **Long tool results kept whole:** a fetched page, Python output or a terminal result cut for the model
       but saved in full with the chat (IndexedDB, like big attachments), with a way for the model to read or
       search the rest instead of losing the middle
-- [ ] **A structured chat summary:** instead of one free-form summary of about 250 words, a checkpoint the
-      model updates (what the user wants, their stated preferences and constraints, what was decided, open
-      questions, files and links that matter), written ahead of time so a long chat never waits on it
+- [x] **A structured chat summary:** instead of one free-form summary of about 250 words, a checkpoint the
+      model updates (objective, requirements, decisions, files and sources, done, open), shared with Code's
+      compaction (`lib/chat/checkpoint.ts`, 2026-11-25)
+- [ ] The chat summary written ahead of time (after a reply, before the chat outgrows the window), so a long
+      chat never waits on it
 - [ ] **Retries that survive bad networks:** honour `Retry-After`, back off on server errors, and keep a
       background reply trying while the network is down (a phone between Wi-Fi and mobile data), then carry on
 - [ ] **A last answer when tool rounds run out:** today the loop stops after the last allowed round, even
@@ -119,10 +121,11 @@ the cost. Each item works with any model, not only GTR.
 - [ ] **Repair tool calls** before they run, only where the tool's schema makes it unambiguous: arguments
       sent as a JSON string, numbers and booleans as text (`"20"`), `null` placeholders, unknown extra
       fields, tool names from other harnesses (`bash` → `run_command`); add GTR training rows for the same slips
-- [ ] **Compaction** so a session can run for hours: a structured checkpoint (objective, requirements,
-      decisions, work done / active / blocked, next move, at most 15 relevant files, key context) that later
-      passes update rather than rewrite; keep 15% of the window (at least 16K tokens) free; give up detail in
-      steps (clip outputs, drop outputs, user messages only); write it in the background before the limit
+- [x] **Compaction** so a session can run for hours: a structured checkpoint (objective, requirements,
+      decisions, files, done, open with the next move; the chat summary's format) that later passes update
+      rather than rewrite; 15% of the window (at least 16K tokens) kept free; detail given up in steps
+      (clip outputs, drop outputs, messages only) (2026-11-25, [desktop.md](../product/desktop.md#compaction))
+- [ ] Compaction written in the background before the limit, so a step never waits on it
 - [ ] **Long commands go to the background** when they pass their timeout instead of being killed, and the
       agent is told when a background command ends instead of polling `read_background`
 - [ ] **Retries for model calls:** exponential backoff, honour `Retry-After` up to 15 minutes, a separate

@@ -273,8 +273,10 @@ feature quietly.
 
 1. **Chat titles** (`titlePrompt`), 250 rows: a 2-6 word label in the user's language,
    never a reply.
-2. **Running summaries** (`summaryPrompt`), 250 rows: every fact, name, number and decision
-   kept, under 250 words.
+2. **Running summaries** (`summaryPrompt`), 250 rows: the structured checkpoint
+   (`lib/chat/checkpoint.ts`: objective, requirements, decisions, files and sources, done, open),
+   every fact, name, number and decision kept, an earlier checkpoint updated rather than
+   rewritten.
 3. **Memory changes** (`memoryPrompt`), 300 rows: the JSON the app asks for
    (`{"changes": [{"op", "n", "category", "fact"}]}`, sent with `MEMORY_SCHEMA` as
    structured output), `{"changes": []}` for questions, one-off requests and moods, `update`

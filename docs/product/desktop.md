@@ -600,14 +600,38 @@ project paths and the computer-access question are not settings: they stay fixed
   tree in a separate git folder under the app's data (`<userData>/snapshots/`), never in the user's
   history; works in folders that aren't git repos. Restore removes files added since and puts the
   rest back.
-- **Context:** old tool output is shortened first when a long session nears the model's window
-  (`fitMessages`); every call the model made gets a result, even when it was stopped.
+- **Context:** a long session is compacted into a checkpoint before it reaches the model's window
+  ([Compaction](#compaction)); old tool output is shortened as well (`fitMessages`); every call the
+  model made gets a result, even when it was stopped.
 - **Prompt:** no identity claims (the user may pick an external model), the platform, the sandbox and
   network state, the mode, the date, and the project's `AGENTS.md`.
 
 Limits today: no language-server diagnostics, full-screen terminal programs,
 browser preview, per-session worktrees, images as input, or headless `neuralgtr` command yet; the
 [target](#target-as-capable-as-the-best-coding-agents) keeps them in scope.
+
+### Compaction
+
+So a session can run for hours, the work so far is folded into a **checkpoint** when the next call
+would bring it near the model's window (`web/src/lib/agent/compaction.ts`):
+
+- **When:** once the messages would leave less than 15% of the window free (at least 16K tokens,
+  at most half the window), at the start of a step, never in the middle of one.
+- **What it keeps:** the same sections as a long chat's summary ([web.md](web.md#context)):
+  objective, requirements, decisions, at most 15 files that matter, what is done, and what is open
+  or blocked with the next move, at most about 700 words (`lib/chat/checkpoint.ts`). After it, the
+  model gets the checkpoint, the user's own messages word for word and the latest step whole, in
+  place of everything before.
+- **Updated, not rewritten:** the next compaction is given the checkpoint so far and the work
+  since, and keeps what still holds.
+- **Fits itself:** the work since the last checkpoint is given up in steps until the prompt fits:
+  tool outputs clipped, then left out (the calls stay), then only the messages.
+- **In the transcript:** a line says **Summarizing earlier work…** while it runs, then
+  **Earlier work summarized** with the checkpoint one click away; the sidebar says
+  "Summarizing earlier work".
+- **Any model:** the reply is read forgivingly and kept as free-form notes when it has no
+  sections. When compaction fails (the model is down, writes nothing), the transcript says so and
+  the session goes on with old outputs shortened (`fitMessages`). Subagents don't compact.
 
 ### Subagents
 
@@ -755,7 +779,7 @@ restore to any snapshot, and commits only when the user asks or in full-auto mod
 ### Context
 
 A repo map from tree-sitter, project instruction files (`AGENTS.md` if present), the existing
-history fitting and summaries ([web.md](web.md#context)) for long tasks, and prompt caching where
+history fitting, the chat summary ([web.md](web.md#context)) and [compaction](#compaction) for long tasks, and prompt caching where
 the provider supports it.
 
 ## Local models
