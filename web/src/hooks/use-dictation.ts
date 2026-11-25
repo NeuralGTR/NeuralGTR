@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { isRecognizerOutage, recognizerFailed } from "@/lib/voice/transcribe";
+
 /** The parts of the Web Speech API recognizer we use (not in TypeScript's DOM types). */
 interface Recognizer {
   lang: string;
@@ -25,17 +27,21 @@ export function recognizerClass(): RecognizerCtor | null {
 /**
  * Voice typing with the browser's speech recognition. `onText(final, interim)` gets
  * the finished words of this session and the words still being recognized.
- * Some browsers (e.g. Chrome) send the audio to their vendor's speech service.
+ * Some browsers (e.g. Chrome) send the audio to their vendor's speech service. When that service can't be
+ * reached ("network"), `onOutage` is called: voice input then switches to Whisper in the browser
+ * (lib/voice/transcribe.ts).
  */
-export function useDictation(onText: (finalText: string, interim: string) => void) {
+export function useDictation(onText: (finalText: string, interim: string) => void, onOutage?: () => void) {
   const Ctor = recognizerClass();
   const [listening, setListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const rec = useRef<Recognizer | null>(null);
   const cb = useRef(onText);
+  const outage = useRef(onOutage);
   useEffect(() => {
     cb.current = onText;
-  }, [onText]);
+    outage.current = onOutage;
+  }, [onText, onOutage]);
 
   /** Stops listening; words still being recognized are delivered first. */
   const stop = useCallback(() => rec.current?.stop(), []);
@@ -67,8 +73,15 @@ export function useDictation(onText: (finalText: string, interim: string) => voi
       }
       cb.current(finalText, interim);
     };
-    r.onerror = (e) =>
+    r.onerror = (e) => {
+      if (isRecognizerOutage(e.error)) {
+        recognizerFailed();
+        outage.current?.();
+        setError("This browser's speech service can't be reached, so voice input now runs on this device. Tap the mic again (the first time loads the speech model).");
+        return;
+      }
       setError(e.error === "not-allowed" ? "Microphone access was blocked." : e.error === "no-speech" ? null : `Voice input error: ${e.error}`);
+    };
     r.onend = () => {
       rec.current = null;
       setListening(false);

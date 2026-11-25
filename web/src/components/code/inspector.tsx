@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { desktopCall, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
@@ -10,12 +10,10 @@ import {
   deleteSession,
   loadHooks,
   loadMcpServers,
-  projectRules,
   restartMcp,
   renameSession,
   setComputerAccess,
   setMode,
-  setProjectRules,
   stop,
   untrustHooks,
   untrustMcp,
@@ -23,6 +21,7 @@ import {
   type HookList,
   type McpServerList,
 } from "@/lib/agent/sessions";
+import { addRule, onRules, readRules, writeRules, type RuleKind } from "@/lib/agent/project-rules";
 import { ago, sessionStats } from "@/lib/agent/stats";
 import { MODES, type Mode } from "@/lib/agent/tools";
 import { CloseIcon, FolderIcon, TrashIcon, UndoIcon } from "@/components/ui/icons";
@@ -126,6 +125,75 @@ function Section({ title, children, aside }: { title: string; children: ReactNod
   );
 }
 
+const RULE_TEXT: Record<RuleKind, { title: string; empty: string; placeholder: string }> = {
+  allow: { title: "Allowed without asking", empty: "None yet. “Always allow” on a command adds it here.", placeholder: "npm test, git status *" },
+  deny: { title: "Never run", empty: "None. Blocked even in full auto.", placeholder: "git push, rm *" },
+};
+
+/**
+ * A project's allow or deny rules (lib/agent/project-rules.ts), with a field to add one. Words match as a prefix;
+ * `*` matches anything. They apply to sandboxed commands only; computer access always asks.
+ */
+function RuleList({ projectId, kind }: { projectId: string; kind: RuleKind }) {
+  const raw = useSyncExternalStore(onRules, () => JSON.stringify(readRules(projectId, kind)), () => "[]");
+  const rules = JSON.parse(raw) as string[];
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState(false);
+  const text = RULE_TEXT[kind];
+  const add = () => {
+    if (!draft.trim()) return;
+    if (addRule(projectId, kind, draft)) setDraft("");
+    else setError(true);
+  };
+  return (
+    <div className="mb-3 last:mb-0">
+      <p className="mb-1 text-sm">{text.title}</p>
+      {rules.length ? (
+        <ul className="flex flex-col gap-1">
+          {rules.map((r) => (
+            <li key={r} className="flex min-h-8 items-center gap-2">
+              <code className="min-w-0 flex-1 truncate font-mono text-[13px]">{r}</code>
+              <button
+                type="button"
+                aria-label={`Remove ${r}`}
+                onClick={() => writeRules(projectId, kind, rules.filter((x) => x !== r))}
+                className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground"
+              >
+                <CloseIcon size={13} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted">{text.empty}</p>
+      )}
+      <form
+        className="mt-1.5 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add();
+        }}
+      >
+        <input
+          value={draft}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setError(false);
+          }}
+          placeholder={text.placeholder}
+          aria-label={`Add to ${text.title.toLowerCase()}`}
+          aria-invalid={error}
+          className="min-h-9 min-w-0 flex-1 rounded-lg border border-border bg-transparent px-3 font-mono text-[13px] outline-none focus:border-foreground/40 aria-invalid:border-danger"
+        />
+        <button type="submit" disabled={!draft.trim()} className="min-h-9 shrink-0 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-foreground disabled:opacity-40">
+          Add
+        </button>
+      </form>
+      {error && <p className="mt-1 text-xs text-danger">A rule is a command, optionally with *; no ;, &amp;, |, $ or redirects, and not * alone.</p>}
+    </div>
+  );
+}
+
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex min-h-8 items-center gap-3 text-sm">
@@ -156,7 +224,6 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
   const stats = useMemo(() => sessionStats(session.items), [session.items]);
   const checkpoints = session.items.filter((it): it is Checkpoint => it.kind === "checkpoint");
   const [title, setTitle] = useState(session.title);
-  const [rules, setRules] = useState(() => projectRules(project.id));
   const [instructions, setInstructions] = useState<"yes" | "no" | null>(null);
   const [repo, setRepo] = useState<boolean | null>(null);
   const [hooks, setHooks] = useState<HookList | null>(null);
@@ -359,30 +426,9 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         )}
       </Section>
 
-      <Section title="Allowed commands">
-        {rules.length ? (
-          <ul className="flex flex-col gap-1">
-            {rules.map((r) => (
-              <li key={r} className="flex min-h-8 items-center gap-2">
-                <code className="min-w-0 flex-1 truncate font-mono text-[13px]">{r}</code>
-                <button
-                  type="button"
-                  aria-label={`Stop allowing ${r}`}
-                  onClick={() => {
-                    const next = rules.filter((x) => x !== r);
-                    setProjectRules(project.id, next);
-                    setRules(next);
-                  }}
-                  className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground"
-                >
-                  <CloseIcon size={13} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted">None. &ldquo;Always allow&rdquo; on a command adds it here, for this project.</p>
-        )}
+      <Section title="Command rules">
+        <RuleList projectId={project.id} kind="allow" />
+        <RuleList projectId={project.id} kind="deny" />
       </Section>
 
       <div className="px-4 py-4">

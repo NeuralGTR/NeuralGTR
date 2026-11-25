@@ -29,6 +29,7 @@ const CALLS = new Set([
   "code:skill-export",
   "code:tool",
   "code:abort",
+  "code:background-ended",
   "code:checkpoint",
   "code:restore",
   "code:diff-since",

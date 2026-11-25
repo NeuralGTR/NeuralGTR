@@ -4,10 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { recognizerClass } from "@/hooks/use-dictation";
 import { openMic, type Mic } from "@/lib/voice/mic";
-import { transcribe, whisperAvailable, type Transcript } from "@/lib/voice/transcribe";
+import { isRecognizerOutage, recognizerFailed, speechEngine, transcribeSamples, type Transcript } from "@/lib/voice/transcribe";
 import { createSpeaker, outputLevel, warmUpVoice, type Speaker } from "@/lib/voice/tts";
 import { createEchoGate, createEndpointer, createSentenceStream, isNonSpeech, looksUnfinished, whisperPrompt } from "@/lib/voice/voice";
-import { samplesToWav16k } from "@/lib/voice/wav";
 
 export type VoiceStatus = "off" | "starting" | "listening" | "hearing" | "transcribing" | "thinking" | "speaking";
 
@@ -41,7 +40,7 @@ function wake(model: string) {
   void fetch("/api/models/wake", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model }) }).catch(() => {});
 }
 
-/** One turn with the browser's recognizer (when local Whisper is not running). */
+/** One turn with the browser's recognizer (when neither Whisper engine is used, lib/voice/transcribe.ts). */
 function recognizeTurn(signal: AbortSignal, lang: string, onSpeech: () => void): Promise<Transcript | null> {
   const Ctor = recognizerClass();
   if (!Ctor) return Promise.reject(new Error("Voice input is not available in this browser."));
@@ -55,7 +54,15 @@ function recognizeTurn(signal: AbortSignal, lang: string, onSpeech: () => void):
       onSpeech();
       text = Array.from({ length: e.results.length }, (_, i) => e.results[i][0].transcript).join("");
     };
-    r.onerror = (e) => (e.error === "no-speech" || e.error === "aborted" ? null : reject(new Error(`Voice input error: ${e.error}`)));
+    r.onerror = (e) => {
+      if (e.error === "no-speech" || e.error === "aborted") return;
+      // The speech service is unreachable: the next session uses Whisper in the browser (lib/voice/transcribe.ts).
+      if (isRecognizerOutage(e.error)) {
+        recognizerFailed();
+        return reject(new Error("This browser's speech service can't be reached. Voice mode now runs speech recognition on this device: start it again."));
+      }
+      reject(new Error(`Voice input error: ${e.error}`));
+    };
     r.onend = () => resolve(signal.aborted ? null : { text: text.trim() });
     signal.addEventListener("abort", () => r.abort());
     r.start();
@@ -65,7 +72,7 @@ function recognizeTurn(signal: AbortSignal, lang: string, onSpeech: () => void):
 /**
  * Hands-free conversation the way the big voice assistants do it (docs/product/web.md#voice-mode):
  * the mic stays open for the whole session; when the user pauses, transcription starts at once
- * (local Whisper, else the browser's recognizer) and the turn ends after a short silence, or a
+ * (Whisper on the local server or in this browser, else the browser's recognizer) and the turn ends after a short silence, or a
  * little later when the words sound unfinished; the reply is spoken sentence by sentence while
  * it is still being written; talking over it stops it and starts the next turn.
  */
@@ -127,9 +134,9 @@ export function useVoiceMode(options: VoiceModeOptions) {
     opts.current.stopReply();
   }, []);
 
-  /** Records and transcribes one turn with Whisper. `bargeAt`: the mic position where the user cut into the reply. */
+  /** Records and transcribes one turn with Whisper (`engine`). `bargeAt`: the mic position where the user cut into the reply. */
   const whisperTurn = useCallback(
-    (mic: Mic, signal: AbortSignal, bargeAt: number | null): Promise<Transcript | null> =>
+    (mic: Mic, engine: "server" | "device", signal: AbortSignal, bargeAt: number | null): Promise<Transcript | null> =>
       new Promise((resolve, reject) => {
         const ep = createEndpointer();
         const preroll = Math.round(PREROLL_S * mic.rate);
@@ -143,7 +150,7 @@ export function useVoiceMode(options: VoiceModeOptions) {
         const run = (): Job => {
           const ctrl = new AbortController();
           const audio = mic.slice(turnStart, mic.position);
-          const promise = samplesToWav16k(audio, mic.rate).then((wav) => transcribe(wav, { language, prompt, signal: ctrl.signal }));
+          const promise = transcribeSamples(audio, mic.rate, { engine, language, prompt, signal: ctrl.signal });
           promise.catch(() => {});
           return { ctrl, promise };
         };
@@ -281,19 +288,20 @@ export function useVoiceMode(options: VoiceModeOptions) {
     wake(model);
     let mic: Mic | null = null;
     try {
-      const whisperUp = whisperAvailable();
+      const engineUp = speechEngine();
       mic = await openMic();
       if (s.signal.aborted) return;
       setDetail("Starting speech recognition…");
-      const whisper = await whisperUp;
+      const engine = await engineUp;
       setDetail(null);
       const m = mic;
       const unsubscribeLevel = m.onFrame((level) => emitLevel(statusRef.current === "speaking" ? Math.max(level, outputLevel()) : level));
       s.signal.addEventListener("abort", unsubscribeLevel);
       let bargeAt: number | null = null;
       while (!s.signal.aborted) {
-        const turn = whisper
-          ? await whisperTurn(m, s.signal, bargeAt)
+        const turn =
+          engine !== "browser"
+          ? await whisperTurn(m, engine, s.signal, bargeAt)
           : (setStatus("listening"), await recognizeTurn(s.signal, opts.current.language, () => setStatus("hearing")));
         bargeAt = null;
         if (!turn || s.signal.aborted) break;

@@ -32,7 +32,7 @@ export const COMPUTER_TOOLS = [
     function: {
       name: "run_terminal",
       description:
-        "Run a shell command (zsh) on the user's computer, as the user, with network: installs (brew, npm -g, pip), system info, git push, starting tools. The user approves each command in a dialog first. Use it only for what the user asked for.",
+        "Run a shell command (zsh) on the user's computer, as the user, with network, outside any sandbox: installs (brew, npm -g, pip), system info, git push, starting tools. The user must approve every call in a dialog, so use it only for what the user asked for and what other tools can't do. In NeuralGTR Code, never use it for work in the project: tests, builds, scripts and git status/diff/log go to run_command and the git tools, commits to git_commit.",
       parameters: obj(
         {
           command: str("The command line"),

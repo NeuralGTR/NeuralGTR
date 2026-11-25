@@ -14,7 +14,7 @@ const EVENTS: { id: CodeHook["event"]; label: string }[] = [
 ];
 
 const EXAMPLES: CodeHook[] = [
-  { event: "after_tool", tools: ["edit_file", "write_file", "multi_edit"], command: 'npx --no-install prettier --write "$NEURALGTR_FILE"' },
+  { event: "after_tool", tools: ["edit_file", "write_file", "multi_edit"], command: 'npx --no-install eslint "$NEURALGTR_FILE"' },
   { event: "turn_end", command: "npm test --silent" },
 ];
 
@@ -116,7 +116,7 @@ export function HooksEditor() {
           <input
             value={r.command}
             onChange={(e) => change(i, { command: e.target.value })}
-            placeholder='Command, e.g. npx prettier --write "$NEURALGTR_FILE"'
+            placeholder='Command, e.g. npx eslint "$NEURALGTR_FILE"'
             aria-label={`Hook ${i + 1}: command`}
             className={`${input} font-mono text-[13px]`}
           />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { citedNumbers, linkCitations, sourcesForReply } from "./citations";
+import { citedNumbers, linkCitations, sourcesForReply, stripCitations } from "./citations";
 import { decodeEntities, htmlToText } from "./html";
 import { groundedMessage, groundedSampling, parseQueries, sourceText } from "./prompt";
 import { looksLikeReferences, rankPassages, selectExcerpts, splitPassages } from "./rank";
@@ -127,6 +127,15 @@ describe("linkCitations", () => {
     expect(linkCitations("Fact [1]. Other [3]. `arr[2]`", sources)).toBe("Fact [[1]](https://a.example/x). Other [3]. `arr[2]`");
     expect(linkCitations("x [2](already) y", sources)).toBe("x [2](already) y");
     expect(linkCitations("```\nx[1]\n```", sources)).toBe("```\nx[1]\n```");
+  });
+});
+
+describe("stripCitations", () => {
+  it("drops known citation numbers and the space before them, outside code", () => {
+    expect(stripCitations("Projected $2,813 [1]. Costs differ [1], [2]. Both [1][2].", sources)).toBe("Projected $2,813. Costs differ. Both.");
+    expect(stripCitations("Unknown [7] stays. `arr[1]` stays.\n```\nx [2]\n```", sources)).toBe("Unknown [7] stays. `arr[1]` stays.\n```\nx [2]\n```");
+    expect(stripCitations("A link [1](https://x.example) stays", sources)).toBe("A link [1](https://x.example) stays");
+    expect(stripCitations("No sources [1].", [])).toBe("No sources [1].");
   });
 });
 

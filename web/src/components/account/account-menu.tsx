@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { ShieldIcon, SignOutIcon, UserIcon } from "@/components/ui/icons";
 import type { SessionInfo } from "@/lib/accounts/types";
 
 import { Avatar } from "./ui";
@@ -56,17 +57,22 @@ export function AccountMenu({ info, onSignOut }: { info: SessionInfo | null; onS
         {u.role === "admin" && <span className="text-[11px] text-muted">Admin</span>}
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 bottom-full left-0 z-50 mb-1 rounded-xl border border-border bg-background p-1.5 shadow-pop">
+        // A compact account menu, kept distinct from the message box's + menu (one-line items, plain icons).
+        <div role="menu" className="animate-fade-up absolute right-0 bottom-full left-0 z-50 mb-1.5 rounded-xl border border-border bg-background py-1 shadow-pop">
           <p className="truncate px-3 pt-1.5 pb-2 text-xs text-muted">{u.email}</p>
-          <Link role="menuitem" href="/account" className={rowBtn}>
+          <Link role="menuitem" href="/account" className={menuItem}>
+            <UserIcon size={16} />
             Account
           </Link>
           {u.role === "admin" && info.adminUrl && (
-            <a role="menuitem" href={info.adminUrl} className={rowBtn}>
+            <a role="menuitem" href={info.adminUrl} className={menuItem}>
+              <ShieldIcon size={16} />
               Admin panel
             </a>
           )}
-          <button role="menuitem" type="button" onClick={onSignOut} className={rowBtn}>
+          <div className="my-1 border-t border-border" />
+          <button role="menuitem" type="button" onClick={onSignOut} className={`${menuItem} text-danger hover:bg-danger/10`}>
+            <SignOutIcon size={16} />
             Sign out
           </button>
         </div>
@@ -74,6 +80,8 @@ export function AccountMenu({ info, onSignOut }: { info: SessionInfo | null; onS
     </div>
   );
 }
+
+const menuItem = "flex h-9 w-full items-center gap-2.5 px-3 text-left text-sm transition-colors hover:bg-hover max-md:h-11";
 
 /**
  * The optional sign-up prompt for guests: after every few messages (Admin -> Settings), a

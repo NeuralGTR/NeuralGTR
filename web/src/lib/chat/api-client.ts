@@ -7,6 +7,7 @@ import type { MemoryOp } from "@/lib/chat/memory";
 import { providerHeaders } from "@/lib/models/device-providers";
 import { requestFields } from "@/lib/models/model-options";
 import type { ProviderInfo } from "@/lib/models/providers";
+import { offeredModels } from "@/lib/models/model-choice";
 import type { ChatSettings, FinishReason, Role, SearchInfo, ToolCall } from "@/types/chat";
 
 /** Extra tokens a reply may use for reasoning when Think is on. */
@@ -40,7 +41,8 @@ export async function fetchModels(): Promise<ModelInfo[]> {
   const res = await fetch("/api/models", { cache: "no-store", headers: providerHeaders() });
   const json = (await res.json()) as { data?: ModelInfo[]; error?: string };
   if (!res.ok) throw new Error(errorText(json.error, "Failed to load models"));
-  return json.data ?? [];
+  // GTR is left out while it waits for v8 (lib/models/model-choice.ts `GTR_HIDDEN`).
+  return offeredModels(json.data ?? []);
 }
 
 /** Folds older turns into a long chat's running summary (lib/chat/context.ts); null when it failed. */
@@ -193,7 +195,9 @@ export async function streamCompletion(body: Record<string, unknown>, handlers: 
 /** A request that didn't get a reply: the HTTP status the server answered with, or no answer at all. */
 export type Failure =
   | { kind: "status"; status: number; /** Retry-After, in ms. */ retryAfter: number | null; /** Our limiter, or a provider's limit that said when to come back. */ rateLimit: boolean }
-  | { kind: "network"; offline: boolean };
+  | { kind: "network"; offline: boolean }
+  /** The request went out and nothing came back for too long (`FIRST_BYTE_MS`, `IDLE_MS`); `count` is how many times so far. */
+  | { kind: "stalled"; count: number };
 
 /** Statuses that mean "busy or briefly down" (a gateway, an overloaded provider), worth another try. */
 const TRANSIENT = new Set([502, 503, 504, 520, 521, 522, 523, 524, 529]);
@@ -203,6 +207,11 @@ const MAX_SERVER_RETRIES = 4;
 export const MAX_RETRY_AFTER_MS = 15 * 60_000;
 /** How long the app keeps trying while the network is down (a phone between Wi-Fi and mobile data, a train). */
 export const NETWORK_BUDGET_MS = 60 * 60_000;
+/** A reply that hasn't started after this long is treated as hung and sent again (a cold GPU starts well within it). */
+export const FIRST_BYTE_MS = 5 * 60_000;
+/** A reply that started and then sent nothing for this long is treated as hung. */
+export const IDLE_MS = 2 * 60_000;
+const MAX_STALL_RETRIES = 2;
 
 const backoff = (attempt: number) => Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
 
@@ -210,10 +219,12 @@ const backoff = (attempt: number) => Math.min(30_000, 1000 * 2 ** Math.min(attem
  * How long to wait before trying again (ms), or null to give up (docs/product/web.md#retries). Rate limits
  * wait the time the server names (up to 15 minutes); a daily limit or a provider quota without Retry-After
  * isn't retried. Gateway and overload errors back off (1, 2, 4, 8 s). A lost connection keeps trying for up
- * to an hour (`networkMs` is the time spent waiting on it so far). Anything else is an answer to show.
+ * to an hour (`networkMs` is the time spent waiting on it so far). A hung request is sent again twice.
+ * Anything else is an answer to show.
  */
 export function retryWait(f: Failure, attempt: number, networkMs = 0): number | null {
   if (f.kind === "network") return networkMs >= NETWORK_BUDGET_MS ? null : backoff(attempt);
+  if (f.kind === "stalled") return f.count <= MAX_STALL_RETRIES ? 1000 : null;
   if (f.retryAfter !== null && f.retryAfter > MAX_RETRY_AFTER_MS) return null;
   if (f.status === 429) {
     if (!f.rateLimit || attempt >= MAX_RATE_RETRIES) return null;
@@ -228,6 +239,7 @@ export function retryNote(f: Failure, ms: number): string {
   const secs = Math.max(1, Math.round(ms / 1000));
   const when = secs >= 90 ? `${Math.round(secs / 60)} min` : `${secs} s`;
   if (f.kind === "network") return f.offline ? "You're offline. It goes on when the connection is back." : `The connection dropped. Trying again in ${when}…`;
+  if (f.kind === "stalled") return "The model stopped answering. Trying again…";
   if (f.status === 429) return `Hit a rate limit. Trying again in ${when}…`;
   return `The model server is busy or briefly down. Trying again in ${when}…`;
 }
@@ -251,10 +263,13 @@ const offline = () => typeof navigator !== "undefined" && navigator.onLine === f
  * Sends a chat request and reads its reply, trying again on rate limits, busy servers and a lost connection
  * (`retryWait`). With a reply id the reply runs on the server whatever the connection does, so a retry first
  * follows it by id (from its start: `onRestart` drops what came) and only sends it again when the server
- * doesn't have it (the request never got there). Without one, the request is sent again.
+ * doesn't have it (the request never got there). Without one, the request is sent again, also when it hangs:
+ * nothing for `FIRST_BYTE_MS` before the reply starts, or for `IDLE_MS` once it has (a reply with an id runs on
+ * the server, which has its own limits).
  */
 async function postReply(payload: string, handlers: StreamHandlers, signal: AbortSignal, replyId?: string): Promise<void> {
   let networkMs = 0;
+  let stalls = 0;
   // Whether anything of the reply reached the handlers since the last start (then a retry starts it over).
   let got = false;
   const mark = <A extends unknown[]>(fn?: (...a: A) => void) => (fn ? (...a: A) => ((got = true), fn(...a)) : undefined);
@@ -268,6 +283,21 @@ async function postReply(payload: string, handlers: StreamHandlers, signal: Abor
   for (let attempt = 0; ; attempt++) {
     let failure: Failure;
     let lastError: string;
+    // This attempt's own stop: the user's stop, or the hang watchdog.
+    const attemptStop = new AbortController();
+    const stop = () => attemptStop.abort(signal.reason);
+    signal.addEventListener("abort", stop, { once: true });
+    let stalled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const watch = (ms: number) => {
+      if (replyId) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        stalled = true;
+        attemptStop.abort(new DOMException("No answer", "AbortError"));
+      }, ms);
+    };
+    watch(FIRST_BYTE_MS);
     try {
       // The reply may be running on the server already (the request got there, the answer didn't come back).
       const followed = attempt > 0 && replyId ? await followReply(replyId, reading, signal) : false;
@@ -277,21 +307,30 @@ async function postReply(payload: string, handlers: StreamHandlers, signal: Abor
         res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json", ...providerHeaders() },
-          signal,
+          signal: attemptStop.signal,
           body: payload,
         });
       } catch (e) {
         // A fetch that never got an answer rejects with a TypeError ("Failed to fetch", "Load failed").
-        throw signal.aborted || !(e instanceof TypeError) ? e : new ConnectionLost(e.message);
+        throw attemptStop.signal.aborted || !(e instanceof TypeError) ? e : new ConnectionLost(e.message);
       }
-      if (res.ok && res.body) return await readReply(res.body, reading);
+      if (res.ok && res.body) return await readReply(res.body, reading, () => watch(IDLE_MS));
       const err = (await res.json().catch(() => ({}))) as { error?: unknown; rateLimit?: boolean };
       failure = { kind: "status", status: res.status, retryAfter: retryAfterMs(res), rateLimit: !!err.rateLimit };
       lastError = errorText(err.error, `Request failed (${res.status})`);
     } catch (e) {
-      if (signal.aborted || !(e instanceof ConnectionLost)) throw e;
-      failure = { kind: "network", offline: offline() };
-      lastError = "Lost the connection to NeuralGTR, and it didn't come back. Check your network and send the message again.";
+      if (stalled && !signal.aborted) {
+        stalls++;
+        failure = { kind: "stalled", count: stalls };
+        lastError = `The model stopped answering and still didn't answer after ${stalls} tries. Send the message again, or pick another model.`;
+      } else {
+        if (signal.aborted || !(e instanceof ConnectionLost)) throw e;
+        failure = { kind: "network", offline: offline() };
+        lastError = "Lost the connection to NeuralGTR, and it didn't come back. Check your network and send the message again.";
+      }
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", stop);
     }
     const wait = retryWait(failure, attempt, networkMs);
     if (wait === null) throw new Error(lastError);
@@ -355,14 +394,14 @@ export async function followReply(id: string, handlers: StreamHandlers, signal: 
 }
 
 /** Reads a reply's OpenAI-style SSE chunks (plus NeuralGTR's search events) into `handlers`. */
-async function readReply(body: ReadableStream<Uint8Array<ArrayBuffer>>, handlers: StreamHandlers): Promise<void> {
+async function readReply(body: ReadableStream<Uint8Array<ArrayBuffer>>, handlers: StreamHandlers, onChunk?: () => void): Promise<void> {
   // Read and decode directly, not through `pipeThrough(new TextDecoderStream())`: that pipe is a
   // promise of its own, and when the fetch is aborted (stop, or deleting the chat) some browsers
   // report its AbortError as unhandled even though the read below catches it.
   const reader = body.getReader();
   const decoder = new TextDecoder();
   try {
-    await readEvents(reader, decoder, handlers);
+    await readEvents(reader, decoder, handlers, onChunk);
   } finally {
     reader.releaseLock();
   }
@@ -372,6 +411,8 @@ async function readEvents(
   reader: ReadableStreamDefaultReader<Uint8Array<ArrayBuffer>>,
   decoder: TextDecoder,
   handlers: StreamHandlers,
+  /** Called on every piece read (the hang watchdog). */
+  onChunk?: () => void,
 ): Promise<void> {
   let buffer = "";
   let finish: FinishReason = null;
@@ -389,6 +430,7 @@ async function readEvents(
     }
     const { value, done } = chunk;
     if (done) break;
+    onChunk?.();
     buffer += decoder.decode(value, { stream: true });
     const events = buffer.split("\n\n");
     buffer = events.pop() ?? "";

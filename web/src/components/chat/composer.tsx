@@ -132,13 +132,14 @@ export function Composer({
   const textRef = useRef<HTMLTextAreaElement>(null);
   // Voice typing appends to whatever was in the box when the mic was turned on.
   const dictationBase = useRef("");
+  // Whisper (the local server, or in this browser where the browser's recognizer can't work: the desktop app);
+  // else the browser's recognizer, until its speech service turns out unreachable (lib/voice/transcribe.ts).
+  const recorder = useRecorder((spoken) => setText((t) => (t.trim() ? `${t.trimEnd()} ${spoken}` : spoken)));
   const dictation = useDictation((finalText, interim) => {
     const base = dictationBase.current;
     const spoken = (finalText + interim).trim();
     setText(base && spoken ? `${base} ${spoken}` : base + spoken);
-  });
-  // Local Whisper (nothing leaves this machine) when its server runs; else the browser's recognizer.
-  const recorder = useRecorder((spoken) => setText((t) => (t.trim() ? `${t.trimEnd()} ${spoken}` : spoken)));
+  }, recorder.recheck);
   const micOn = recorder.available ? recorder.recording : dictation.listening;
   const toggleMic = () => {
     if (recorder.available) return recorder.recording ? recorder.stop() : void recorder.start();
@@ -494,7 +495,7 @@ export function Composer({
               aria-label={micOn ? "Stop voice input" : "Voice input"}
               data-tip="mic"
               aria-pressed={micOn}
-              title={micOn ? "Stop voice input" : recorder.available ? "Voice input (local Whisper)" : "Voice input"}
+              title={micOn ? "Stop voice input" : recorder.engine === "server" ? "Voice input (local Whisper)" : recorder.engine === "device" ? "Voice input (on this device)" : "Voice input"}
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40 @max-md:h-10 @max-md:w-10 ${
                 micOn ? "animate-pulse bg-accent-soft text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
               }`}
@@ -554,7 +555,7 @@ export function Composer({
           </div>
         </div>
       </div>
-      {(recorder.error || dictation.error) && (
+      {(recorder.error || (!recorder.recording && dictation.error)) && (
         <p role="alert" className="mt-2 px-2 text-xs text-danger">
           {recorder.error || dictation.error}
         </p>

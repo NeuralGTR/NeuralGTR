@@ -77,8 +77,14 @@ export function CodeSettingsSection() {
         <Switch checked={s.nestedInstructions} onChange={(v) => set({ nestedInstructions: v })} label="Subfolder instructions" />
       </Row>
       <Row
+        title="Format after edits"
+        hint="Run the project's own formatter on each file the agent writes: Prettier or Ruff when the project is set up for them, gofmt for Go, rustfmt in a Cargo project. Runs in the sandbox; projects without a formatter are left as they are."
+      >
+        <Switch checked={s.format} onChange={(v) => set({ format: v })} label="Format after edits" />
+      </Row>
+      <Row
         title="Hooks"
-        hint="Commands that run before or after the agent's tool calls, or when it ends a turn: format after every edit, block a command (exit code 2), run the tests before it says it's done. They run in the sandbox. A project's own hooks (.neuralgtr/hooks.json) run only after you approve them."
+        hint="Commands that run before or after the agent's tool calls, or when it ends a turn: format with a tool of your own, block a command (exit code 2), run the tests before it says it's done. They run in the sandbox. A project's own hooks (.neuralgtr/hooks.json) run only after you approve them."
       >
         <Switch checked={s.hooks} onChange={(v) => set({ hooks: v })} label="Hooks" />
       </Row>

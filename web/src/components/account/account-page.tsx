@@ -68,7 +68,7 @@ export function AccountPage() {
                 Admin panel
               </a>
             )}
-            <Button variant="ghost" onClick={signOut}>
+            <Button variant="danger" onClick={signOut}>
               Sign out
             </Button>
           </>

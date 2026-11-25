@@ -6,8 +6,8 @@ app that talks to the Python model server over its OpenAI-compatible API.
 ## Contents
 
 - **Basics:** [Run it](#run-it) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
-- **Models:** [Model picker](#model-picker) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter)
-- **Replies:** [Visual answers](#visual-answers) · [Tools](#tools) · [Skills](#skills) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Waiting](#waiting) · [Voice mode](#voice-mode)
+- **Models:** [Model picker](#model-picker) · [Model identity](#model-identity) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter)
+- **Replies:** [Visual answers](#visual-answers) · [Images for text-only models](#images-for-text-only-models) · [Tools](#tools) · [Skills](#skills) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode)
 - **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Updates](#updates)
 - **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
 
@@ -134,8 +134,11 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 - **Web search:** GTR decides on its own when a message needs the web
   (Settings → Automatic web search, on by default); the **Search** (globe)
   button forces a search for every message. The route handler searches
-  (SearXNG + our search layer) and grounds the reply in numbered sources, shown
-  above the reply with `[n]` citations linked. See [search.md](search.md).
+  (SearXNG + our search layer) and grounds the reply in numbered sources, listed
+  above and under the reply. The model still cites them as `[n]`, but the numbers are hidden in the reply and
+  in copied text, and the warnings about figures not found in the cited pages are off, unless
+  **Settings → Tools → Citation numbers** is on (off by default; then `[n]` link to their sources;
+  `stripCitations` / `linkCitations` in `lib/search/citations.ts`). See [search.md](search.md).
 - **Links:** when the text you type contains links (up to 3), GTR reads those pages before
   answering, instead of searching, and cites them as `[1]`, `[2]` ("Read 2 linked
   pages" above the reply). The pages are fetched by the route handler with the same
@@ -180,7 +183,7 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   copies most of the text. The canvas is saved with the chat (not for private chats).
 - **Voice mode:** the waveform button (shown when the message box is empty)
   starts a hands-free conversation: GTR listens, notices when you stop talking,
-  transcribes with local Whisper (or the browser's recognizer), answers, reads the reply
+  transcribes it ([Voice input](#voice-input)), answers, reads the reply
   aloud and listens again. Tap the circle to interrupt, End to stop. Details in
   [Voice mode](#voice-mode) below.
 - **Chat names:** a new chat is titled with the first words of its first
@@ -197,7 +200,8 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   list, as `Label:`, `**Label** -` or `Label —`; or a phrase repeating back to back) is ended there and
   finishes as a normal reply (`lib/chat/loop-guard.ts`, in `/api/chat`). Code blocks are exempt.
   The server's DRY penalty misses list loops because it resets at `:` and newlines.
-- No system prompt is added by default (see AGENTS.md: no restrictive prompts).
+- No restrictive system prompt is added (see AGENTS.md); every chat's prompt starts with the model's identity
+  ([Model identity](#model-identity)), then the user's own instructions.
 
 ## Context
 
@@ -242,7 +246,10 @@ The model menu sits in the message box's toolbar and opens upward; its height is
 room above the message box. On phones it is the header's title instead (see [Phones](#phones)). It has three sections, each a short label:
 
 - **GTR Family**: our own models. GTR FT models (fine-tuned by NeuralGTR from an open-weight
-  base, `-ft` in the id) first, then GTR built from scratch, research models last.
+  base, `-ft` in the id) first, then GTR built from scratch, research models last. **Hidden for now:**
+  until the v8 fine-tune is ready, `GTR_HIDDEN` in `lib/models/model-choice.ts` leaves every `gtr-*` model
+  out of the picker, Code and the defaults (`offeredModels`, applied to `/api/models` in the browser); set it
+  to `false` to bring them back ([model-versions.md](../models/model-versions.md)).
 - **Hosted open models**: open models made by others that NeuralGTR runs on its own servers as they are
   ([Hosted open models](#hosted-open-models)).
 - **Your own models**: the user's own providers ([providers.md](providers.md)), one group per
@@ -301,6 +308,17 @@ Settings → **Models** adds and tests providers (on this device or in the accou
 helper model for titles, memory and summaries, sets per-model options, and imports or exports the
 model setup file.
 
+## Model identity
+
+Models don't reliably know their own name, and none know they run inside NeuralGTR. So, like other agent apps,
+every chat and Code session's system prompt starts with who the model is and where it runs
+(`identityBlock` in `lib/models/identity.ts`): its real name, id and maker when we know them from `KNOWN` in
+`lib/models/model-strengths.ts` (else its id alone, never a guessed maker), the app (the chat, the chat in the
+desktop app, or NeuralGTR Code), and who serves it (NeuralGTR's servers, or the user's own connection by its
+label). Asked "which model are you?", a model answers with this instead of guessing. No fine-tuning is needed,
+so it works with any model. It is placed before the user's own instructions, which can override it. An external
+model is told its own name, never that it is GTR.
+
 ## Open models
 
 Any GGUF chat model from Hugging Face can sit in the picker next to GTR. The default third
@@ -323,8 +341,9 @@ Besides GTR, NeuralGTR hosts open models made by others on its own servers: any 
 id isn't a `gtr-*` id. They are full models on offer, not experiments. Each keeps its own name and maker, sits
 in the picker's **Hosted open models** section, and is tagged Not fine-tuned, since we run it as its maker
 (or the refusal-free build's author) ships it. Picking one needs no extra step, and a saved pick stays on the
-next visit. When no model was picked yet, a GTR model is chosen first (`chooseModel` in
-`lib/models/model-choice.ts`), then the first other model. The system prompt never tells them they are GTR.
+next visit. When no model was picked yet (or the saved one is gone), chats start on **Qwen3.6 35B** and Code on
+**Qwen3.8 27B** (`DEFAULTS` and `chooseModel` in `lib/models/model-choice.ts`), then a GTR model, then the first
+other model. The system prompt never tells them they are GTR.
 On Modal each one runs as its own scale-to-zero GPU app next to GTR
 ([hosting.md](../operations/hosting.md#more-open-models)). Five are served, from four families:
 Qwen3.6-35B-A3B, Qwen3.8-27B (the vision and computer-use pick), Gemma 4 26B-A4B, Mistral Small 3.2 24B and
@@ -438,6 +457,18 @@ Off with Settings → Visual answers, and never in Research mode.
   questions are only as good as the model's; the lasting fix is the visual-answer SFT data
   (`sft.visual_examples`, [data.md](../models/data.md#visual-answer-conversations)), measured by
   `eval-chat --suite visuals`.
+
+## Images for text-only models
+
+Some models can't read images (Qwen3.6 35B, gpt-oss and GTR on our servers run without a vision file, to keep
+their memory for long chats). Picking an image for one of our models that can't see still works: when the
+message is sent, our strongest model that reads images (Qwen3.8 27B, by the vision ranks of
+[Best for](#best-for)) describes each picture once, writing out all the text in it, and the chosen model gets
+that description in place of the picture, marked as written by another model (`lib/chat/image-describe.ts`,
+`messageContent` with `vision: false`). The description is kept with the message, so it isn't made again.
+This is only for models we serve: an image never goes to a server the chat's own model doesn't already go to,
+so the user's own providers and local models that can't see refuse images with "Pick a model marked Vision in
+the model picker". Code sessions do the same.
 
 ## Tools
 
@@ -598,8 +629,29 @@ A reply that doesn't start, or breaks off, is tried again instead of ending with
   goes on as soon as the browser reports it is online again, so a phone moving between Wi-Fi and
   mobile data carries on. What the reply showed so far is cleared first; a reply that runs on the
   server is followed from its first word by `replyId`, so it is never sent twice.
+- **A hung request**, one that gets nothing back for 5 minutes before the reply starts, or for 2
+  minutes once it has, is sent again, at most twice; then the error says the model stopped answering
+  (`FIRST_BYTE_MS`, `IDLE_MS`). This covers requests sent without a `replyId` (NeuralGTR Code's steps,
+  for example), since a reply with one runs on the server under that server's own limits.
 - **While it waits**, the waiting line says what happened and how long ("Hit a rate limit. Trying
   again in 30 s…") instead of the stage line ([Waiting](#waiting)).
+
+## Voice input
+
+The mic button in the message box, and voice mode, turn speech into text with one of three engines, best first
+(`speechEngine` in `lib/voice/transcribe.ts`):
+
+| Engine | When | Where the audio goes |
+| --- | --- | --- |
+| Local Whisper server | `scripts/serve/whisper.sh` is running (`/api/transcribe` answers) | this machine |
+| Whisper in the browser | in NeuralGTR Desktop, in a browser without speech recognition, or after the browser's recognizer failed with `network` | nowhere: it runs in a Web Worker (`lib/voice/whisper-web.ts`) |
+| The browser's recognizer | otherwise (Chrome, Safari, Edge) | the browser vendor's speech service |
+
+Whisper in the browser is Whisper base (multilingual, MIT) on Transformers.js from jsDelivr, with WebGPU when
+there is one and WebAssembly otherwise. The model (about 80 MB) downloads from Hugging Face the first time and is
+kept in the origin's private file system, like Kokoro. It is what makes voice work in the desktop app at all:
+Electron has no access to the speech service Chrome's recognizer uses, so that recognizer always fails there with
+"network". Noise Whisper writes out ("(crickets chirping)", "[BLANK_AUDIO]") is dropped, as on the server.
 
 ## Voice mode
 
@@ -673,7 +725,11 @@ A story request in the app went from end of speech to first sound in about 12 s:
   (`NEURALGTR_WHISPER_URL`, default `http://127.0.0.1:8178`). Nothing leaves the machine.
   `scripts/serve/whisper.sh` starts it with `-l auto -nlp -sns`: detect the language rather than
   translate to English, skip the slow per-token timing pass, and suppress non-speech tokens.
-  The hosted Modal app has no Whisper yet, so there voice uses the browser's recognizer.
+  The hosted Modal app has no Whisper server yet, so there voice uses the browser's recognizer (or Whisper in
+  the browser, below).
+- **Whisper in the browser** (when there is no Whisper server and the browser's recognizer can't be used, always
+  in NeuralGTR Desktop): the model runs in a Web Worker and the audio never leaves the device. Its library comes
+  from jsDelivr and the model from Hugging Face, the first time only ([Voice input](#voice-input)).
 - **Dictation** (fallback) uses the browser's `SpeechRecognition`. In Chrome this sends the
   audio to Google's speech service; Safari uses Apple's. The mic button only
   appears when the browser supports it, and nothing is recorded until you press it.

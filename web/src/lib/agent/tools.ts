@@ -21,12 +21,12 @@ export const MODES: { id: Mode; label: string; hint: string }[] = [
   {
     id: "auto-edit",
     label: "Auto-edit",
-    hint: "Edits freely, asks before commands",
+    hint: "Edits and runs commands in the sandbox without asking; asks before deletes and outside tools",
   },
   {
     id: "full-auto",
     label: "Full auto",
-    hint: "Edits and runs commands in the sandbox without asking",
+    hint: "Like Auto-edit, and also deletes files and uses outside (MCP) tools without asking",
   },
   {
     id: "plan",
@@ -148,7 +148,7 @@ export const TOOL_DEFS: ToolDef[] = [
     name: "run_command",
     kind: "exec",
     description:
-      "Run a shell command (bash) in the project folder: tests, builds, linters, scripts. Runs in a sandbox: it can write only inside the project and temp folders, and has no network unless the user turned it on. Output is cut when very long.",
+      "Run a shell command (bash) in the project folder: tests, builds, linters, scripts. Runs in a sandbox: it can write only inside the project and temp folders, and has no network unless the user turned it on. Output is cut when very long. A command still running at its timeout isn't killed: it moves to the background (read_background, stop_background) and you are told when it ends.",
     parameters: obj(
       {
         command: str("The command line"),
@@ -279,7 +279,7 @@ export const TOOL_DEFS: ToolDef[] = [
     name: "task",
     kind: "page",
     description:
-      "Hand a self-contained question to a subagent: a read-only helper with its own context that searches and reads the project, then returns a short report. Use it for broad searches across many files or for several independent questions (call it more than once in one reply and they run at the same time). It can't edit or run commands, and it doesn't see this conversation, so say everything it needs in the prompt. Do quick lookups yourself.",
+      "Hand a self-contained question to a subagent: a read-only helper with its own context that searches and reads the project, then returns a short report. Use it when the user asks for subagents or parallel research (call it more than once in one reply and they run at the same time). It can't edit or run commands, and it doesn't see this conversation, so say everything it needs in the prompt. Do quick lookups yourself.",
     parameters: obj(
       {
         description: str("What it looks into, in a few words (shown to the user)"),
@@ -377,6 +377,9 @@ export const subagentTools = (opts: { skills?: boolean; web?: boolean } = {}): T
 /** Tools that run in the page rather than the desktop app (the loop handles them, or `exec` sends them to our server). */
 export const isPageTool = (name: string) => toolKind(name) === "page";
 
+/** Characters that chain, redirect or substitute: an allow rule never covers a command that has them. */
+const CHAINING = /[;&|`$<>(){}\n]/;
+
 /**
  * The prefix a command is remembered by when the user allows it for the project: the program and its
  * first argument ("npm test", "pytest tests"), or just the program. Commands that chain or redirect are
@@ -384,21 +387,66 @@ export const isPageTool = (name: string) => toolKind(name) === "page";
  */
 export function commandRule(command: string): string | null {
   const c = command.trim();
-  if (!c || /[;&|`$<>(){}\n]/.test(c)) return null;
+  if (!c || CHAINING.test(c)) return null;
   const words = c.split(/\s+/);
   return words.slice(0, words[1] && !words[1].startsWith("-") ? 2 : 1).join(" ");
 }
 
+/**
+ * Whether a rule matches one simple command (docs/product/desktop.md#saved-approvals). A rule without `*` is a word
+ * prefix ("npm test" matches "npm test -- -u", not "npm testing"). With `*` it is a pattern: `*` matches any text, and
+ * a trailing " *" also matches nothing ("git status *" matches "git status" and "git status -s").
+ */
+export function ruleMatches(rule: string, command: string): boolean {
+  const r = rule.trim().replace(/\s+/g, " ");
+  const c = command.trim().replace(/\s+/g, " ");
+  if (!r) return false;
+  if (!r.includes("*")) return c === r || c.startsWith(r + " ");
+  const body = r.endsWith(" *") ? r.slice(0, -2) : r;
+  const re = body.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*");
+  return new RegExp(`^${re}${r.endsWith(" *") ? "( .*)?" : ""}$`).test(c);
+}
+
 export function ruleCovers(rules: readonly string[], command: string): boolean {
-  const c = command.trim();
-  if (/[;&|`$<>(){}\n]/.test(c)) return false;
-  return rules.some((r) => c === r || c.startsWith(r + " "));
+  if (CHAINING.test(command.trim())) return false;
+  return rules.some((r) => ruleMatches(r, command));
 }
 
 /**
- * Whether a tool call needs the user's OK first. Reads never do. Edits do in "ask" mode. Commands do
- * unless the mode is full auto with the sandbox on, or a project rule covers them (also only with the
- * sandbox: without it, every command is asked).
+ * The deny rule that matches any part of a command, or null. Unlike allow rules, a deny rule looks inside chains,
+ * pipes and substitutions ("npm test && git push" is caught by "git push"), and leading `VAR=value` settings are
+ * skipped. A convenience for keeping the agent off commands: the sandbox stays the boundary.
+ */
+export function deniedBy(rules: readonly string[], command: string): string | null {
+  if (!rules.length) return null;
+  const parts = command
+    .split(/;|&&|\|\||\||&|\n|`|\$\(|\)|\(/)
+    .map((p) => p.trim().replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+/, ""))
+    .filter(Boolean);
+  return rules.find((r) => parts.some((p) => ruleMatches(r, p))) ?? null;
+}
+
+/** A rule as the user typed it, cleaned, or null when it can't be one (empty, chaining characters, a lone `*`). */
+export function cleanRule(text: string): string | null {
+  const r = text.trim().replace(/\s+/g, " ");
+  if (!r || r.length > 200 || /[;&|`$<>(){}\n]/.test(r) || /^\*?$/.test(r.replace(/\s*\*\s*/g, "*"))) return null;
+  return r;
+}
+
+/** Tools that run a shell command from `args.command` (allow and deny rules apply to them). */
+export const COMMAND_TOOLS = new Set(["run_command", "start_background"]);
+
+/** Why a call is refused by the project's deny rules, or null. Applies in every mode, full auto included. */
+export function denyReason(name: string, args: Record<string, unknown>, deny: readonly string[]): string | null {
+  if (!COMMAND_TOOLS.has(name)) return null;
+  const rule = deniedBy(deny, String(args.command ?? ""));
+  return rule ? `Not run: the user blocked commands matching "${rule}" in this project. Do it another way, or ask the user.` : null;
+}
+
+/**
+ * Whether a tool call needs the user's OK first. Reads never do. Edits do in "ask" mode. Commands do in
+ * "ask" mode unless a project rule covers them; in auto-edit and full auto they run in the sandbox without
+ * asking. Without the sandbox, every command is asked, whatever the mode or rules.
  */
 export function needsApproval(
   name: string,
@@ -420,7 +468,7 @@ export function needsApproval(
   // Listing branches only reads.
   if (name === "git_branch" && !args.name) return false;
   if (!opts.sandbox) return true;
-  if (mode === "full-auto") return false;
+  if (mode !== "ask") return false;
   return !ruleCovers(opts.rules, String(args.command ?? ""));
 }
 

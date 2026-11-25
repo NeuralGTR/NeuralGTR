@@ -1669,3 +1669,19 @@ The `task` tool runs subagents in the page, on the session's model, with their o
 - **Compaction trigger:** 15% of the window, at least 16K tokens, kept free (at most half of a small window),
   checked at the start of a step. It runs in the step for now; writing it in the background is on the roadmap.
 
+## 2026-11-26: GTR hidden until v8, Qwen defaults, identity, image stand-ins, voice on device
+
+- **GTR hidden for now (owner's decision).** The served gtr-1-9b-ft-chat (v6) isn't good enough to offer, so
+  `GTR_HIDDEN` in `web/src/lib/models/model-choice.ts` drops `gtr-*` ids from the lists until v8 passes the gate.
+  Chats default to Qwen3.6 35B and Code to Qwen3.8 27B (owner's choice), by id pattern so a new quant keeps it.
+- **Model identity in the prompt, not the weights.** Like other agent apps, every chat and Code prompt starts
+  with the model's real name, maker and where it runs (`lib/models/identity.ts`). It works for every model with no
+  fine-tune, and an external model is never told it is GTR.
+- **Image stand-ins only between our own models.** For a hosted model without vision, our strongest vision model
+  describes the image. It is never done for the user's own providers or local models: the image would then go to
+  a server the chat's model doesn't, which the user didn't choose.
+- **Whisper in the browser.** Electron has no access to Chrome's speech service, so the recognizer always fails
+  with "network" in the desktop app. Whisper base (MIT) runs on Transformers.js (Apache-2.0, 3.7.1, jsDelivr) in a
+  Web Worker, model cached in OPFS like Kokoro. The audio stays on the device.
+- **Citation numbers off by default.** Readers copy answers straight out; `[n]` markers and the unverified-figure
+  warnings were noise for most. They are a setting now; sources are still listed with every searched reply.

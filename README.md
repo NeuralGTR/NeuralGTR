@@ -64,12 +64,16 @@ A Next.js chat app ([docs](docs/product/web.md)) that talks to any OpenAI-compat
 
 ### Voice, models and the details
 
-- **Voice mode:** local Whisper speech-to-text in your language, replies spoken while they are
-  written, and talking over a reply interrupts it. → [Voice mode](docs/product/web.md#voice-mode)
-- **Model picker** split into GTR Family, Hosted open models (Qwen, Gemma, Mistral, gpt-oss) and Your
+- **Voice mode:** local Whisper speech-to-text in your language (or Whisper in the browser, on the device,
+  where there is no server, as in the desktop app), replies spoken while they are written, and talking over a
+  reply interrupts it. → [Voice mode](docs/product/web.md#voice-mode), [Voice input](docs/product/web.md#voice-input)
+- **Models know who they are:** each chat tells the model its name, maker and that it runs in NeuralGTR, so
+  any model answers "which model are you?" correctly. → [Model identity](docs/product/web.md#model-identity)
+- **Model picker** split into GTR Family (hidden until v8), Hosted open models (Qwen, Gemma, Mistral, gpt-oss) and Your
   own models, with a one-line description of each, "Best for chat / coding / vision" badges and chips that
   rank the models for one use. Each model is tagged censored or not, filtered or not, and fine-tuned or not. → [Model picker](docs/product/web.md#model-picker)
-- **Image input**, a **context meter** showing how full the chat's window is, and a **loop guard**
+- **Image input** for every model we host (our vision model describes a picture for the ones that can't see,
+  → [Images for text-only models](docs/product/web.md#images-for-text-only-models)), a **context meter** showing how full the chat's window is, and a **loop guard**
   that ends replies stuck repeating.
 - **Clear waiting:** a slow start says what is happening ("Starting the GPU…") instead of an
   endless spinner. → [Waiting](docs/product/web.md#waiting)

@@ -267,10 +267,22 @@ tries) instead of ending the turn with "You're sending messages quickly"; the da
    says what is coming instead, such as "Writing index.html… · 2,400 characters".
 4. Every edit shows as a diff; commands show their output; a call that needs the user's OK waits
    with **Decline**, **Always allow** (a command prefix for this project, or all edits for the
-   session) and **Run**/**Allow**.
+   session; [saved approvals](#saved-approvals)) and **Run**/**Allow**.
+   While it works, the box stays open: a message sent then [steers the running turn](#steering).
 5. **Changes** (in the Inspector) shows every file changed in the session as a diff, **Undo all changes in this
    session**, and **Commit all** with the user's own message (the agent never commits).
    **Rewind** under any message puts files back to before it and continues from there.
+
+### Steering
+
+A message sent while the agent works doesn't wait for the turn to end: it shows in the transcript at
+once and is added to the running turn before the next model call (`RunOptions.inbox` in
+`web/src/lib/agent/loop.ts`), so the agent can change course mid-task ("use the existing helper
+instead"). One sent during the last step keeps the turn going to answer it; one that arrives as the
+turn ends (after a plan or a question, say) starts the next turn by itself. While it waits it shows as
+a dashed bubble, **Added before the next step**. Only plain text steers: attachments and `/` commands go
+with the next message. **Stop** ends the turn and drops messages it hadn't taken yet; a message sent
+after that is a new turn.
 
 ### Inspector
 
@@ -337,6 +349,11 @@ The agent **always reads `AGENTS.md` before doing anything else.** The app reads
 `AGENTS.md` fresh at the start of every message and puts it in the system prompt, and the prompt's
 first rule tells the agent to follow it (`web/src/lib/agent/prompt.ts`). Its rules win over the
 agent's own habits, except where they would break the sandbox or the user's latest message.
+
+Those habits, from the prompt: files and changes the agent didn't make are the user's work, so it
+leaves them alone and never reverts them; it does what was asked and no more, and mentions anything
+else it notices; it starts subagents only when the user asks; and its final answer leads with the
+outcome (done, partly done, or blocked and why) before what it changed and how it checked.
 
 `AGENTS.md` files in **subfolders** reach the model without it having to look for them: the first
 time a tool touches a file or folder below one (`read_file`, `edit_file`, `write_file`, `multi_edit`,
@@ -453,9 +470,27 @@ project. `$ARGUMENTS` in the body becomes what you type after the command (witho
 added at the end); an optional front-matter `description:` shows in the menu. A skill's or app
 command's name wins.
 
+### Formatters
+
+When a file tool (`write_file`, `edit_file`, `multi_edit`) writes a file, the project's own formatter
+runs on that file (`desktop/src/code/format.ts`), so the agent's code matches the project without a hook:
+
+| Files | Formatter | Runs when |
+| --- | --- | --- |
+| JS, TS, JSON, CSS, Markdown, HTML, YAML, Vue, Svelte | Prettier | the project has a Prettier config (`.prettierrc*`, `prettier.config.*`, a `prettier` key in `package.json`) and Prettier in its own `node_modules` |
+| Python | Ruff (`ruff format`) | `ruff.toml`, `.ruff.toml` or `[tool.ruff]` in `pyproject.toml`; Ruff from the project's `.venv` or the PATH |
+| Go | `gofmt -w` | `gofmt` is installed |
+| Rust | `rustfmt` with the crate's edition | a `Cargo.toml` at the root and `rustfmt` installed |
+
+It runs in the sandbox, without network, for at most 20 seconds. When it changed the file, the tool
+result tells the agent to read it again before editing the same lines, and the diff shows what is on
+disk; when it fails (a syntax error, say), its message is added to the result and the edit stays as
+written. **Settings → Code → Format after edits** turns it off; a formatter of your own still goes in a
+[hook](#hooks).
+
 ### Hooks
 
-Hooks run a command at fixed points of the agent's work: format or lint every file it edits, block a
+Hooks run a command at fixed points of the agent's work: lint every file it edits, block a
 command, run the tests before it says it is done (`desktop/src/code/hooks.ts`, run by `host.ts`).
 
 | Event | When | Exit code 2 | Other non-zero exit |
@@ -476,7 +511,7 @@ Exit 0 is silent. Hooks come from two files, read fresh before every call:
 ```json
 {
   "hooks": [
-    { "event": "after_tool", "tools": ["edit_file", "write_file", "multi_edit"], "command": "npx --no-install prettier --write \"$NEURALGTR_FILE\"" },
+    { "event": "after_tool", "tools": ["edit_file", "write_file", "multi_edit"], "command": "npx --no-install eslint \"$NEURALGTR_FILE\"" },
     { "event": "before_tool", "tools": ["git_*"], "command": "test \"$(git branch --show-current)\" != main || { echo 'Not on main.' >&2; exit 2; }" },
     { "event": "turn_end", "command": "npm test --silent", "timeout": 300 }
   ]
@@ -574,6 +609,7 @@ keeps running when you switch sessions or close the Inspector, and ends when you
 | Web search in Code | On | `web_search` and `fetch_url`. |
 | Checkpoints | On | A checkpoint before each message, for rewind. |
 | Subfolder instructions | On | A subfolder's `AGENTS.md` added to tool results. The root `AGENTS.md` is always read first. |
+| Format after edits | On | Run the project's own [formatter](#formatters) on files the agent writes. |
 | Hooks / your hooks | On / none | Run [hooks](#hooks); yours are edited here and saved to `~/.neuralgtr/hooks.json`. |
 | MCP servers / your servers | On / none | Offer tools from [MCP servers](#mcp-servers); yours are edited here, their secrets encrypted. |
 
@@ -615,8 +651,12 @@ browser preview, per-session worktrees, images as input, or headless `neuralgtr`
 So a session can run for hours, the work so far is folded into a **checkpoint** when the next call
 would bring it near the model's window (`web/src/lib/agent/compaction.ts`):
 
-- **When:** once the messages would leave less than 15% of the window free (at least 16K tokens,
-  at most half the window), at the start of a step, never in the middle of one.
+- **When:** written in the background from 80% of the limit on, while the agent keeps working
+  (`earlyCompactAtChars`), so a step usually never waits for it. The limit is where the messages would
+  leave less than 15% of the window free (at least 16K tokens, at most half the window); a step that
+  reaches it before the checkpoint is done waits for that one (or starts one), at the start of the step,
+  never in the middle of one. A checkpoint still being written when the turn ends lands before the turn
+  is over; **Stop** cancels it.
 - **What it keeps:** the same sections as a long chat's summary ([web.md](web.md#context)):
   objective, requirements, decisions, at most 15 files that matter, what is done, and what is open
   or blocked with the next move, at most about 700 words (`lib/chat/checkpoint.ts`). After it, the
@@ -637,8 +677,8 @@ would bring it near the model's window (`web/src/lib/agent/compaction.ts`):
 
 The `task` tool hands a self-contained question to a **subagent**: a fresh agent on the same model
 with its own context, which searches and reads the project and returns a short report. The main
-agent uses it for broad searches across many files or several independent questions; several
-`task` calls in one reply run at the same time, and the next step waits for all of them.
+agent uses it only when the user asks for subagents or parallel research, and otherwise searches
+itself; several `task` calls in one reply run at the same time, and the next step waits for all of them.
 
 - **Read-only:** a subagent gets only the reading tools (`read_file`, `list_dir`, `glob`, `grep`,
   `git_status`, `git_diff`), never edits, commands, task lists, plans or subagents of its own.
@@ -691,7 +731,7 @@ process, `desktop/src/code/tools.ts`):
 | --- | --- |
 | Read | `read_file`, `list_dir`, `glob`, `grep`, `git_status`, `git_diff`, `git_log`, `skill` ([skills](#skills-and-slash-commands)), `read_terminal` (your [terminal](#terminal)) |
 | Edit | `edit_file` (exact string replace, which smaller models handle best; the same text on both sides is reported as "no change needed", not a failure, so a model doesn't loop re-reading an edit it already made; when the text isn't found exactly, the usual slips are forgiven if the match is still unique: line numbers copied from `read_file`, CRLF, trailing spaces, other indentation (the new text takes the file's), `\n` written as an escape; otherwise the error shows the closest lines to copy from; `replaceExact` in `desktop/src/code/rules.ts`; every Code request turns the server's DRY repeat penalty off (`dry_multiplier: 0`), since it pushes the model away from text already in the context and so bends copied `old_string`s), `multi_edit` (several replacements in one file, all or none), `write_file`, `move_file`, `delete_file` (a file or an empty folder) |
-| Run | `run_command` (sandboxed, with a timeout; with **Network** off, a download or install that fails, or any failure that names a DNS or connect error, gets a note saying the network is off and retrying won't help, `networkBlocked` in `desktop/src/code/rules.ts`), `start_background` / `read_background` / `stop_background` (dev servers and watchers, same sandbox, at most 5, stopped when the app quits), `git_branch` (list, switch or create), `git_commit` |
+| Run | `run_command` (sandboxed, with a timeout; one still running at its timeout moves to the background instead of being killed, unless all 5 background slots are taken; with **Network** off, a download or install that fails, or any failure that names a DNS or connect error, gets a note saying the network is off and retrying won't help, `networkBlocked` in `desktop/src/code/rules.ts`), `start_background` / `read_background` / `stop_background` (dev servers and watchers, same sandbox, at most 5, stopped when the app quits), `git_branch` (list, switch or create), `git_commit` |
 | Web | `web_search`, `fetch_url`, run on our server like in chats ([web.md](web.md#tools)) |
 | The page | `update_todos`, `task` ([subagents](#subagents)), `propose_plan`, `ask_user` (a question with clickable choices; the turn ends and the answer comes as the next message) |
 
@@ -716,24 +756,53 @@ tool's result and a computer command now come back up to 8M characters instead o
 reads lines by `offset` or lists the ones that match a pattern (`lib/tools/tool-output.ts`).
 `read_file` and `read_output` results are never cut and saved again.
 
+When a background command ends (one started with `start_background`, or a command moved there at its
+timeout), the agent is told at its next step, once, with the exit code (`backgroundEnded` in
+`desktop/src/code/tools.ts`, asked for over `code:background-ended`), so it doesn't poll `read_background`.
+A command that ends while the agent is idle is reported with your next message.
+
 A model call that hits a rate limit, a busy server or a lost connection waits and tries again
 ([Retries](web.md#retries)), and the waiting line says what it is waiting for; a background reply
-that was lost is followed by its id, never sent twice. At the step limit, one more turn runs with
+that was lost is followed by its id, never sent twice. A call that hangs (no answer at all for 5
+minutes, or nothing more for 2 minutes once the reply has started) is cut off and sent again, twice at
+most, before the error is shown. At the step limit, one more turn runs with
 tools off (`STEP_LIMIT_NOTE`, `web/src/lib/agent/loop.ts`) and says what is done, what is left and
 what to do next, instead of the session stopping.
 
 ### Permissions
 
-- Modes: **ask** (default: reads free, edits and commands asked), **auto-edit** (edits free,
-  commands asked), **full auto** (inside the sandbox only).
-- "Allow for this project" rules, stored per project and shown in settings.
+- Modes: **ask** (default: reads free, edits and commands asked), **auto-edit** (edits and sandboxed
+  commands free; deletes and MCP tools that act asked), **full auto** (also deletes and MCP tools free; only with
+  the sandbox). Without the sandbox, every command is asked in every mode. Commits and
+  [computer access](#computer-access) are asked in every mode.
+- [Saved approvals](#saved-approvals): allow and deny rules per project, edited in the Inspector.
 - The sandbox: writes limited to the project folder and temp; network off by default for commands,
   with an allow list (package registries) the user can widen.
 - `git_commit` is asked every time, in every mode (the agent commits only when you asked for one), and
   `delete_file` unless the session is in full auto. Listing branches with `git_branch` is free; switching is
-  asked like a command.
+  asked like a command (so free in auto-edit and full auto).
 - Never runs outside the chosen folder without asking ([Computer access](#computer-access) asks for every
   call); never pushes to the default branch by itself.
+
+### Saved approvals
+
+Each project has two lists of command rules, in the Inspector under **Command rules**
+(`web/src/lib/agent/project-rules.ts`, matching in `web/src/lib/agent/tools.ts`):
+
+| List | What it does | Added by |
+| --- | --- | --- |
+| **Allowed without asking** | A sandboxed command it covers runs without the question, in any mode. Never covers a command that chains, pipes, redirects or substitutes. | **Always allow** on a command (its program and first word), or typed in |
+| **Never run** | A command with any part it matches (also inside `&&`, `;`, pipes and `$(…)`, after `VAR=value` settings) isn't run, in every mode including full auto; the agent is told it was blocked. Wins over the allow list. | Typed in |
+
+A rule without `*` matches as a word prefix (`npm test` covers `npm test -- -u`, not `npm testing`); `*`
+matches any text, and a trailing ` *` also matches nothing (`git status *` covers `git status` and
+`git status -s`). A rule can't contain `;`, `&`, `|`, `$`, redirects or be `*` alone.
+
+The rules apply to `run_command` and `start_background` only. They live in this app's own storage on
+this device, never in the project's `.neuralgtr/` folder, so a repository can't allow itself anything.
+Without the sandbox every command is still asked, and [computer access](#computer-access) asks every
+time whatever the rules say. Deny rules keep the agent off commands; they aren't a security boundary
+(a determined script could spell a command another way): the sandbox is.
 
 ### Computer access
 
@@ -763,6 +832,11 @@ main process, not the page, so nothing in the page (a prompt injection in a repo
 reply) can skip it, and no mode or "allow always" rule covers these calls. **Don't allow** is the default
 button. For reading, you can tick **Don't ask again for files in this folder until NeuralGTR quits**;
 commands and writes are asked every time.
+
+Because these calls are always asked, the agent is told (in its prompt and in `run_terminal`'s description) to
+use them only for what the project tools can't do: commands inside the project go through `run_command`
+(sandboxed, run without asking in **Auto-edit** and **Full auto**) and commits through `git_commit`, never `run_terminal` with a
+`cd` into the project. A model that ignores this gets the dialog, not a silent run.
 
 What stays blocked:
 

@@ -10,6 +10,10 @@ finished or evaluated, and whenever a problem is found that needs training to fi
 
 ## Status
 
+**GTR is hidden in the app until v8 is ready** (2026-11-26): the served v6 isn't good enough to offer, so the model
+picker, Code and the defaults leave `gtr-*` models out (`GTR_HIDDEN` in `web/src/lib/models/model-choice.ts`), and
+chats default to Qwen3.6 35B, Code to Qwen3.8 27B. Turn it back on when v8 passes the gate.
+
 | Version | Status | Base | Train rows | What changed | Result |
 | --- | --- | --- | --- | --- | --- |
 | v1 | cancelled (Kaggle outage) | Qwen3.5-9B | 20K | first run | - |

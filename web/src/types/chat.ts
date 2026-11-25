@@ -16,6 +16,10 @@ export interface Attachment {
   full?: boolean;
   /** Images only: the picture as a `data:image/jpeg` URL, scaled down to at most 1024 px. */
   dataUrl?: string;
+  /** Images only: what a vision model saw in it, sent instead of the picture to a model that can't see (lib/chat/image-describe.ts). */
+  description?: string;
+  /** Images only: the name of the model that wrote `description`. */
+  describedBy?: string;
   /** Folder uploads: the path inside the folder. */
   path?: string;
 }
@@ -250,6 +254,11 @@ export interface ChatSettings {
   toolRounds?: number;
   /** Read the pages of links pasted into a message before answering. */
   readLinks: boolean;
+  /**
+   * Show [n] citation numbers in search replies (and in copied text) and the warnings under them about figures not
+   * found in the cited sources. Off by default: replies read and copy clean; the Sources list always shows.
+   */
+  citations?: boolean;
   /** Tell GTR it can answer with tables, charts, diagrams, quizzes and flashcards (docs/product/web.md#visual-answers). */
   visuals: boolean;
   /** Remember facts about the user across chats. */

@@ -19,7 +19,7 @@ import {
   TrashIcon,
 } from "@/components/ui/icons";
 import { canvasTitle, openCanvas } from "@/lib/chat/canvas";
-import { linkCitations } from "@/lib/search/citations";
+import { linkCitations, stripCitations } from "@/lib/search/citations";
 import { modelWarm, waitStage } from "@/lib/chat/wait-status";
 import type { ChatMessage, MemoryChange } from "@/types/chat";
 
@@ -46,6 +46,8 @@ interface MessageBubbleProps {
   provider?: string;
   /** The message this reply answers has attachments (the wait line says files are being read). */
   files?: boolean;
+  /** Show [n] citations and the source checks; off shows and copies the reply without them (Settings → Tools). */
+  citations?: boolean;
 }
 
 export interface SharedBubble {
@@ -325,7 +327,11 @@ function MemoryNote({ changes }: { changes: MemoryChange[] }) {
   );
 }
 
-function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, onContinue, onBranch, speech, shared, provider, files }: MessageBubbleProps) {
+function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, onContinue, onBranch, speech, shared, provider, files, citations }: MessageBubbleProps) {
+  const sources = message.search?.sources ?? [];
+  // What is shown and copied: with its [n] citations linked, or without them (the default).
+  const shown = citations ? linkCitations(message.content, sources) : stripCitations(message.content, sources);
+  const copied = citations ? message.content : stripCitations(message.content, sources);
   const waiting = isStreaming && !message.content && !message.reasoning;
   const stats = message.stats;
   const perSecond = stats && stats.ms > 0 ? (stats.tokens / stats.ms) * 1000 : 0;
@@ -346,14 +352,14 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
         />
       ) : message.content ? (
         <Markdown
-          text={linkCitations(message.content, message.search?.sources ?? [])}
+          text={shown}
           streaming={isStreaming}
           interactive={isLast && !busy && (!shared || shared.mine)}
         />
       ) : isStreaming || message.toolCalls?.length ? null : (
         <p className="text-muted italic">{message.search?.status === "stopped" ? "(stopped)" : "(empty reply)"}</p>
       )}
-      {!isStreaming && message.content && message.search?.sources?.length ? <SourceList content={message.content} search={message.search} /> : null}
+      {!isStreaming && message.content && message.search?.sources?.length ? <SourceList content={message.content} search={message.search} checks={!!citations} /> : null}
       {!isStreaming && message.memory?.length ? <MemoryNote changes={message.memory} /> : null}
       {!isStreaming && isLast && message.finish === "length" && message.content && (!shared || shared.mine) && (
         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -377,7 +383,7 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
           }`}
         >
           <BranchSwitch message={message} busy={busy} onBranch={onBranch} />
-          {message.content && <CopyButton text={message.content} className={actionBtn} />}
+          {message.content && <CopyButton text={copied} className={actionBtn} />}
           {message.content && (
             <button
               type="button"

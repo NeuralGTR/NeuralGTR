@@ -1,5 +1,6 @@
 "use client";
 
+import { imageDescriber } from "@/lib/chat/image-describe";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -415,7 +416,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
       disabled={!!chat.serverError && chat.models.length === 0}
       isStreaming={chat.isStreaming}
       contextLength={chat.models.find((m) => m.id === chat.settings.model)?.context_length}
-      vision={chat.models.find((m) => m.id === chat.settings.model)?.vision}
+      // Images work with a model that can't see when one of our vision models can describe them (lib/chat/image-describe.ts).
+      vision={!!chat.models.find((m) => m.id === chat.settings.model)?.vision || !!imageDescriber(chat.models, chat.settings.model)}
       onSend={sendOrAsk}
       onStop={chat.stop}
       onVoiceMode={() => void voice.start()}
@@ -760,6 +762,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
               onEdit={chat.editMessage}
               onBranch={chat.switchBranch}
               provider={chat.models.find((m) => m.id === chat.settings.model)?.provider?.label}
+              citations={!!chat.settings.citations}
               shared={
                 chat.active?.shared && me
                   ? {

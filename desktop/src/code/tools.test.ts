@@ -3,10 +3,26 @@ import { mkdtempSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeF
 import os from "node:os";
 import path from "node:path";
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { pickFormatter } from "./format";
 import { Snapshots } from "./snapshots";
-import { editFile, globTool, grepTool, listDir, projectInstructions, readFileTool, runCommand, writeFileTool, type Project } from "./tools";
+import {
+  backgroundEnded,
+  backgroundTransition,
+  editFile,
+  globTool,
+  grepTool,
+  listDir,
+  projectInstructions,
+  readBackground,
+  readFileTool,
+  runCommand,
+  stopAllBackground,
+  writeFileTool,
+  type BackgroundState,
+  type Project,
+} from "./tools";
 
 let p: Project;
 beforeEach(() => {
@@ -70,15 +86,88 @@ describe("commands", () => {
     expect(r.output).toContain(p.root);
     expect(r.exitCode).toBe(3);
   });
-  it("stops at the timeout", async () => {
-    const r = await runCommand(p, { command: "sleep 5", timeout_ms: 1000 });
-    expect(r.output).toContain("timed out");
+  afterEach(() => stopAllBackground());
+  it("moves a command still running at its timeout to the background, and reports its end once", async () => {
+    const r = await runCommand(p, { command: "echo started; sleep 1.5; echo finished; exit 4", timeout_ms: 1000 });
+    expect(r.output).toContain("started");
+    const id = /moved to the background as (bg\d+)/.exec(r.output)?.[1];
+    expect(id).toBeDefined();
+    expect(r.exitCode).toBeUndefined();
+    expect(backgroundEnded(p)).toEqual([]);
+    await new Promise((done) => setTimeout(done, 1500));
+    expect(backgroundEnded(p)).toEqual([`Background command ${id} (echo started; sleep 1.5; echo finished; exit 4) exited with code 4.`]);
+    // Told once; its output stays readable.
+    expect(backgroundEnded(p)).toEqual([]);
+    expect((await readBackground(p, { id: id! })).output).toMatch(/finished\n\[exited with code 4\]/);
+    // Another project hears nothing about it.
+    expect(backgroundEnded({ root: "/elsewhere", network: false })).toEqual([]);
+  });
+  it("stops at the timeout when every background slot is taken", async () => {
+    await Promise.all(Array.from({ length: 5 }, () => runCommand(p, { command: "sleep 30", timeout_ms: 1000 })));
+    const r = await runCommand(p, { command: "sleep 30", timeout_ms: 1000 });
+    expect(r.output).toContain("timed out after 1 s");
+    expect(r.exitCode).toBe(-1);
   });
   it.runIf(process.platform === "darwin")("can't write outside the project on macOS", async () => {
     const target = path.join(os.homedir(), `ngtr-sandbox-test-${process.pid}`);
     const r = await runCommand(p, { command: `echo x > "${target}"` });
     expect(r.exitCode).not.toBe(0);
     expect(existsSync(target)).toBe(false);
+  });
+});
+
+describe("background command lifecycle", () => {
+  const running: BackgroundState = { status: "running" };
+  const exited: BackgroundState = { status: "exited", code: 2, told: false };
+  const told: BackgroundState = { status: "exited", code: 2, told: true };
+  it.each([
+    ["exit while running", running, { type: "exit", code: 2 }, exited],
+    ["a second exit keeps the first code", exited, { type: "exit", code: -1 }, exited],
+    ["told after it exited", exited, { type: "told" }, told],
+    ["told while running does nothing", running, { type: "told" }, running],
+    ["told twice does nothing", told, { type: "told" }, told],
+  ] as const)("%s", (_name, from, event, to) => {
+    const next = backgroundTransition(from, event);
+    expect(next).toEqual(to);
+    if (from === to) expect(next).toBe(from);
+  });
+});
+
+describe("formatters", () => {
+  const project = (files: Record<string, string>) => {
+    const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-fmt-")));
+    for (const [f, text] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+      writeFileSync(path.join(root, f), text, { mode: 0o755 });
+    }
+    return root;
+  };
+  const prettier = "node_modules/.bin/prettier";
+  const ruff = ".venv/bin/ruff";
+  it.each<[string, Record<string, string>, string, string | null]>([
+    ["prettier with a config file", { ".prettierrc": "{}", [prettier]: "" }, "src/a.tsx", "prettier"],
+    ["prettier from package.json", { "package.json": '{"prettier":{}}', [prettier]: "" }, "a.css", "prettier"],
+    ["prettier installed but not configured", { "package.json": "{}", [prettier]: "" }, "a.ts", null],
+    ["prettier configured but not installed in the project", { ".prettierrc": "{}" }, "a.ts", null],
+    ["ruff from pyproject", { "pyproject.toml": "[tool.ruff]\nline-length = 120\n", [ruff]: "" }, "pkg/m.py", "ruff"],
+    ["ruff from a sub-table", { "pyproject.toml": "[tool.ruff.lint]\n", [ruff]: "" }, "m.pyi", "ruff"],
+    ["python without ruff config", { "pyproject.toml": "[project]\n", [ruff]: "" }, "m.py", null],
+    ["a file no formatter covers", { ".prettierrc": "{}", [prettier]: "" }, "notes.txt", null],
+  ])("%s", (_name, files, file, want) => {
+    expect(pickFormatter(project(files), file)?.name ?? null).toBe(want);
+  });
+  const hasRustfmt = (() => {
+    try {
+      execFileSync("which", ["rustfmt"], { env: { PATH: `${process.env.PATH}:/opt/homebrew/bin:/usr/local/bin` } });
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  it.runIf(hasRustfmt)("gives rustfmt the crate's edition, and runs it only in a Cargo project", () => {
+    const root = project({ "Cargo.toml": '[package]\nname = "x"\nedition = "2024"\n' });
+    expect(pickFormatter(root, "src/main.rs")?.args).toEqual(["--edition", "2024"]);
+    expect(pickFormatter(project({}), "main.rs")).toBeNull();
   });
 });
 

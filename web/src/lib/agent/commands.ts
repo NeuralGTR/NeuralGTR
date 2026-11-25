@@ -118,8 +118,8 @@ interface AppCommand extends SlashCommand {
 const APP_COMMANDS: AppCommand[] = [
   { name: "plan", description: "Plan first: read only, then propose a plan", hint: "the task", kind: "app", run: (a) => (a ? { kind: "send", text: a, mode: "plan" } : { kind: "mode", mode: "plan" }) },
   { name: "ask", description: "Ask before edits and commands", kind: "app", run: () => ({ kind: "mode", mode: "ask" }) },
-  { name: "auto-edit", description: "Edit freely, ask before commands", kind: "app", run: () => ({ kind: "mode", mode: "auto-edit" }) },
-  { name: "full-auto", description: "Edit and run commands in the sandbox without asking", kind: "app", run: () => ({ kind: "mode", mode: "full-auto" }) },
+  { name: "auto-edit", description: "Edit and run sandboxed commands without asking", kind: "app", run: () => ({ kind: "mode", mode: "auto-edit" }) },
+  { name: "full-auto", description: "Also delete files and use MCP tools without asking", kind: "app", run: () => ({ kind: "mode", mode: "full-auto" }) },
   { name: "new", description: "Start a new session", kind: "app", run: () => ({ kind: "new" }) },
   { name: "skills", description: "Manage skills: create, edit, turn off, import, export", kind: "app", run: () => ({ kind: "skills" }) },
   { name: "import-skill", description: "Import a skill (.zip or folder)", kind: "app", run: () => ({ kind: "import-skill" }) },

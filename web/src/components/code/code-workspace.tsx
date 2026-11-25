@@ -8,6 +8,7 @@ import { desktopCall, type CodeProject } from "@/lib/desktop/desktop-bridge";
 import { useLocalModels } from "@/hooks/use-local-models";
 import { onDeviceConnections } from "@/lib/models/device-providers";
 import { chooseModel } from "@/lib/models/model-choice";
+import { imageDescriber } from "@/lib/chat/image-describe";
 import type { AgentItem } from "@/lib/agent/loop";
 import {
   answer,
@@ -22,8 +23,10 @@ import {
   loadCustom,
   loadSessions,
   rewind,
+  queuedMessages,
   send,
   setMode,
+  steer,
   stop,
   setSessionModel,
   useCodeState,
@@ -144,7 +147,7 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
         (list) => {
           setModels(list);
           setModelError(null);
-          setModelState((cur) => chooseModel(list, cur || readModel(), !cur));
+          setModelState((cur) => chooseModel(list, cur || readModel(), !cur, "code"));
         },
         (e: Error) => setModelError(e.message),
       );
@@ -254,6 +257,8 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
       ? {
           project,
           model,
+          modelInfo: selected,
+          describer: imageDescriber(models, model),
           contextTokens: selected?.context_length ?? 32_768,
           sandbox: info.sandbox,
           platform: info.platform,
@@ -630,7 +635,8 @@ function SessionView(props: {
   useEffect(() => input.current?.focus(), []);
 
   const selected = props.models.find((m) => m.id === props.model);
-  const vision = !!selected?.vision;
+  // Images also work with a model that can't see when one of our vision models can describe them.
+  const vision = !!selected?.vision || !!imageDescriber(props.models, props.model);
 
   const addFiles = async (files: File[]) => {
     if (!files.length) return;
@@ -664,7 +670,18 @@ function SessionView(props: {
 
   const submit = useCallback(async (typed?: string) => {
     const text = (typed ?? draft).trim();
-    if ((!text && !attachments.length) || props.running || !props.ctx || reading) return;
+    // While the agent works, a plain message is added to its turn before the next step (docs/product/desktop.md#steering).
+    if (props.running) {
+      if (!text) return;
+      if (attachments.length || text.startsWith("/")) return setAttachError("Attachments and / commands go with your next message, once this turn ends. Plain text is added to the task now.");
+      if (steer(session.id, text)) {
+        setDraft("");
+        setAttachError(null);
+        stick.current = true;
+      }
+      return;
+    }
+    if ((!text && !attachments.length) || !props.ctx || reading) return;
     const ctx = props.ctx;
     const go = (message: string, command?: string) => {
       setDraft("");
@@ -874,6 +891,15 @@ function SessionView(props: {
                 onApprovePlan={() => props.ctx && void approvePlan(session.id, props.ctx)}
               />
             ))}
+            {queuedMessages(session.id).map(
+              (q) =>
+                q.kind === "user" && (
+                  <div key={q.id} className="flex flex-col items-end gap-1">
+                    <div className="max-w-[85%] rounded-3xl border border-dashed border-border px-4 py-2.5 text-[15px] whitespace-pre-wrap text-muted">{q.text}</div>
+                    <span className="text-xs text-muted">Added before the next step</span>
+                  </div>
+                ),
+            )}
             {props.running && !props.pendingTool && items.at(-1)?.kind !== "assistant" && <p className="animate-pulse text-sm text-muted">Working…</p>}
             {!props.running && changed.length > 0 && <TurnFiles project={project} files={changed} />}
           </div>
@@ -959,7 +985,13 @@ function SessionView(props: {
               aria-autocomplete="list"
               aria-activedescendant={matches.length ? `slash-${matches[Math.min(menuIndex, matches.length - 1)]?.name}` : undefined}
               rows={2}
-              placeholder={session.mode === "plan" ? "Describe the task; it explores and proposes a plan first" : "Describe the task, or / for commands and skills"}
+              placeholder={
+                props.running
+                  ? "Add to the task: read before the next step"
+                  : session.mode === "plan"
+                    ? "Describe the task; it explores and proposes a plan first"
+                    : "Describe the task, or / for commands and skills"
+              }
               className="max-h-60 min-h-12 w-full resize-none bg-transparent text-[15px] outline-none placeholder:text-muted"
             />
             <div className="flex flex-wrap items-center gap-1">
@@ -999,14 +1031,27 @@ function SessionView(props: {
                 <ContextMeter info={meter} draft={Math.round(draft.length / 4)} />
                 <ModelPicker models={props.models} value={props.model} online={!props.modelError} onChange={props.onModel} />
                 {props.running ? (
-                  <button
-                    type="button"
-                    onClick={() => stop(session.id)}
-                    aria-label="Stop"
-                    className="flex size-9 items-center justify-center rounded-full bg-foreground text-background"
-                  >
-                    <StopIcon size={14} />
-                  </button>
+                  <>
+                    {draft.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => void submit()}
+                        aria-label="Add to the task"
+                        title="Add to the task: the agent reads it before its next step"
+                        className="flex size-9 items-center justify-center rounded-full border border-border text-foreground hover:bg-hover"
+                      >
+                        <ArrowUpIcon size={17} />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => stop(session.id)}
+                      aria-label="Stop"
+                      className="flex size-9 items-center justify-center rounded-full bg-foreground text-background"
+                    >
+                      <StopIcon size={14} />
+                    </button>
+                  </>
                 ) : (
                   <button
                     type="button"
@@ -1132,7 +1177,9 @@ function Item(props: {
               ? "The step limit was reached, so NeuralGTR Code asked for a last answer without tools."
               : it.auto === "hook"
                 ? "A hook reported a problem, so NeuralGTR Code asked the model to fix it."
-                : "The model showed code instead of writing files, so NeuralGTR Code asked it to save them."}
+                : it.auto === "background"
+                  ? it.text.replace(/^\(Sent by NeuralGTR Code, not the user\.\)\s*/, "").replace(/\s*Read the output with read_background.*$/, "")
+                  : "The model showed code instead of writing files, so NeuralGTR Code asked it to save them."}
           </p>
         );
       return (
@@ -1140,6 +1187,7 @@ function Item(props: {
           <div className="max-w-[85%] rounded-3xl bg-surface px-4 py-2.5 text-[15px] whitespace-pre-wrap" title={it.command ? it.text : undefined}>
             {it.command ? <span className="font-mono text-[14px]">{it.command}</span> : it.text}
           </div>
+          {it.steer && <span className="text-xs text-muted">Sent while it worked</span>}
           {props.prev?.kind === "checkpoint" && !props.running && (
             <button
               type="button"

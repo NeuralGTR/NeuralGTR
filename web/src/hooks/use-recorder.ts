@@ -2,16 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { transcribe, whisperAvailable } from "@/lib/voice/transcribe";
-import { toWav16k } from "@/lib/voice/wav";
+import { speechEngine, transcribeSamples } from "@/lib/voice/transcribe";
+import { toSamples16k } from "@/lib/voice/wav";
 
 /**
- * Voice input with the local Whisper server (nothing leaves this machine): records
- * the microphone, then sends the audio to /api/transcribe when the user stops.
- * `available` is false until the server answers, so callers can fall back.
+ * Voice input by recording (lib/voice/transcribe.ts): records the microphone, then transcribes it with the local
+ * Whisper server or with Whisper in this browser when the user stops; neither sends the audio to a speech
+ * service. `available` is false while the browser's live recognizer is the engine, so callers use that instead.
+ * `recheck` looks again (after the recognizer failed for good).
  */
 export function useRecorder(onText: (text: string) => void) {
-  const [available, setAvailable] = useState(false);
+  const [engine, setEngine] = useState<"server" | "device" | null>(null);
+  const available = engine !== null;
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -21,10 +23,11 @@ export function useRecorder(onText: (text: string) => void) {
     cb.current = onText;
   }, [onText]);
 
-  useEffect(() => {
+  const recheck = useCallback(() => {
     if (typeof MediaRecorder === "undefined") return;
-    void whisperAvailable().then(setAvailable);
+    void speechEngine().then((e) => setEngine(e === "browser" ? null : e));
   }, []);
+  useEffect(recheck, [recheck]);
 
   const start = useCallback(async () => {
     if (rec.current) return;
@@ -46,7 +49,7 @@ export function useRecorder(onText: (text: string) => void) {
       if (!chunks.length) return;
       setTranscribing(true);
       try {
-        const { text } = await transcribe(await toWav16k(new Blob(chunks, { type: r.mimeType })));
+        const { text } = await transcribeSamples(await toSamples16k(new Blob(chunks, { type: r.mimeType })), 16000, { engine: engine ?? "server" });
         if (text) cb.current(text);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
@@ -57,7 +60,7 @@ export function useRecorder(onText: (text: string) => void) {
     rec.current = r;
     r.start();
     setRecording(true);
-  }, []);
+  }, [engine]);
 
   const stop = useCallback(() => rec.current?.stop(), []);
 
@@ -72,5 +75,5 @@ export function useRecorder(onText: (text: string) => void) {
     setRecording(false);
   }, []);
 
-  return { available, recording, transcribing, error, start, stop, cancel };
+  return { available, engine, recording, transcribing, error, start, stop, cancel, recheck };
 }

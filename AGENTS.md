@@ -229,12 +229,12 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       context.ts (date/time/location block, history fitting, summaries; docs/product/web.md#context),
                       checkpoint.ts (the structured summary format + prompt, shared with Code compaction),
                       context-usage.ts (context meter count; components/chat/context-meter.tsx), loop-guard.ts (ends looping replies),
-                      wait-status.ts (what a slow reply start says); attachments.ts, attachment-text.ts (attached files vs typed text:
+                      wait-status.ts (what a slow reply start says); attachments.ts, image-describe.ts (our vision model describes images for our text-only models), attachment-text.ts (attached files vs typed text:
                       links and queries only from the typed part), file-store.ts (whole text of big attachments in IndexedDB, searched
                       in full), retrieval.ts (hybrid BM25 + embedding document search); canvas.ts (side editor GTR edits);
                       code-tool.ts + python-runner.ts (in-browser Python); memory.ts (add/update/forget ops, retrieval, earlier-chat
                       lookup; docs/product/memory.md); location.ts (ask for the place when a message needs it), geo.ts (NEURALGTR_GEOCODER_URL)
-    models/           model-choice.ts (GTR first by default; research and external models never auto-picked;
+    models/           identity.ts (who the model is and where it runs, first in every system prompt), model-choice.ts (default model per place, GTR hidden until v8 (GTR_HIDDEN); research and external models never auto-picked;
                       NEURALGTR_RESEARCH_MODELS, docs/product/web.md#research-models),
                       model-tags.ts (picker families + tags), model-strengths.ts (picker names, blurbs and "Best for chat/coding/vision" ranks,
                       docs/product/web.md#best-for), model-servers.ts (routing rules for NEURALGTR_API_URLS);
@@ -242,7 +242,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       device-providers.ts (keys kept in the browser), model-options.ts (per-model options, helper model), provider-api.ts,
                       workspace-config.ts (model setup file), local-models.ts (running local models as device connections)
     voice/            voice mode (docs/product/web.md#voice-mode): voice.ts (endpointer, echo gate, sentence stream, Whisper
-                      prompt/filter), tts.ts (Kokoro in OPFS, streaming speaker), mic.ts (16 kHz AudioWorklet mic), vad.ts (Silero VAD
+                      prompt/filter), tts.ts (Kokoro in OPFS, streaming speaker), whisper-web.ts (Whisper in a worker when there is no server or recognizer), mic.ts (16 kHz AudioWorklet mic), vad.ts (Silero VAD
                       in a worker), transcribe.ts, wav.ts; api/models/wake starts the GPU
     visuals/          visual answers (docs/product/web.md#visual-answers; components in components/chat/visuals/): chart.ts, quiz.ts,
                       visuals.ts (charts, tables, quizzes, flashcards); choices.ts (```choices questions with clickable answers,
@@ -254,7 +254,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       repair.ts (a model's tool call fixed against the tool's schema, shared with Code) + tool-output.ts
                       (long results cut for the model and kept whole for read_output),
                       skill-tools.ts (skills in chats: built-ins, the skill tool, /name; docs/product/web.md#skills) + skill-store.ts (browser skills) + skill-writer.ts (AI writes a skill, api/skill-draft)
-    agent/            NeuralGTR Code's agent loop, run in the page: loop.ts (+ read-only subagents, the task tool, tool-call repair, long outputs, one last turn at the step limit), compaction.ts (checkpoint near the window, docs/product/desktop.md#compaction), tools.ts schemas + permissions, prompt.ts (AGENTS.md
+    agent/            NeuralGTR Code's agent loop, run in the page: loop.ts (+ read-only subagents, the task tool, tool-call repair, long outputs, one last turn at the step limit), compaction.ts (checkpoint near the window, written in the background, docs/product/desktop.md#compaction), tools.ts schemas + permissions (allow/deny rule matching), project-rules.ts (saved command rules, docs/product/desktop.md#saved-approvals), prompt.ts (AGENTS.md
                       first), instructions.ts (subfolder AGENTS.md added to tool results), commands.ts (slash commands + built-in skills; docs/product/desktop.md#skills-and-slash-commands), skill-settings.ts (turned-off skills), code-settings.ts (Settings → Code, docs/product/desktop.md#settings), sessions.ts IndexedDB store, diff.ts, files.ts (project path, files a turn saved), stats.ts (Inspector numbers), terminal.ts (the Code terminal's page side, docs/product/desktop.md#terminal); UI in components/code/
                       (workspace, tool cards, inspector.tsx with changes-view, files-panel, terminal-panel and skills-panel: docs/product/desktop.md#inspector);
                       Settings → Skills and Code in components/chat/skills-settings.tsx, code-settings.tsx, hooks-settings.tsx, mcp-settings.tsx
@@ -282,7 +282,7 @@ desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/des
                       server (build/web, `npm run web`) in a utility process on loopback and opens a locked-down window;
                       src/policy.ts (window, link and permission rules, server env, update feed URL; tested); src/preload.cts
                       (allowlisted bridge: window.neuralgtrDesktop.call/on); src/code/ (NeuralGTR Code's tools: rules.ts paths,
-                      Seatbelt profile, command env; tools.ts files, grep, sandboxed commands and git; snapshots.ts checkpoints;
+                      Seatbelt profile, command env; tools.ts files, grep, sandboxed commands (past their timeout they move to the background) and git; format.ts the project's formatter after edits; snapshots.ts checkpoints;
                       host.ts IPC handlers, every call checks the sender; computer.ts computer-access tools, asked per call in a native dialog; skills.ts skills (list, load, save, delete, import, export), custom commands, subfolder AGENTS.md; hooks.ts hooks (before/after tool, turn end; project hooks approved per file in host.ts); trust.ts approvals of a project's hooks and MCP files; mcp.ts our MCP client (stdio, Streamable HTTP) + mcp-host.ts (which servers: yours, the project's .neuralgtr/mcp.json + .mcp.json; sandboxed with mcpProfile, secrets encrypted with safeStorage); terminal.ts the project's terminal (one sandboxed bash over pipes, read by the agent's read_terminal); zip.ts zip read/write for skills; extras.ts open_url, clipboard, screenshot, notify); src/local-models.ts + local-rules.ts (llama-server on
                       loopback, GGUF add/download from Hugging Face); src/updates.ts (autoUpdater, feed fixed at build time by
                       scripts/build-info.mjs; scripts/release-feed.mjs writes a release's feed); forge.config.js (packaging,

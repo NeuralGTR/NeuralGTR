@@ -87,13 +87,14 @@ export function SearchSources({ search }: { search: SearchInfo }) {
  * short; one click lists every numbered source with its link, so each claim can be checked.
  * Cited sources come first; the rest follow, dimmed.
  */
-export function SourceList({ content, search }: { content: string; search: SearchInfo }) {
+/** `checks`: the warnings about figures not found in the cited sources and repeated items (Settings → Tools → Citation numbers). */
+export function SourceList({ content, search, checks = false }: { content: string; search: SearchInfo; checks?: boolean }) {
   const [open, setOpen] = useState(false);
   const list = sourcesForReply(content, search.sources ?? []);
   if (!list.length) return null;
   const hosts = [...new Set(list.map((s) => host(s.url)))].slice(0, 3);
-  const unverified = [...unverifiedFigures(content, search.sources ?? []), ...unverifiedNames(content, search.sources ?? [])];
-  const repeated = repeatedItems(content);
+  const unverified = checks ? [...unverifiedFigures(content, search.sources ?? []), ...unverifiedNames(content, search.sources ?? [])] : [];
+  const repeated = checks ? repeatedItems(content) : [];
   return (
     <div className="mt-1 text-sm">
       {unverified.length > 0 && <FigureCheck items={unverified} />}

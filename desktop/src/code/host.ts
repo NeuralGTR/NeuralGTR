@@ -37,6 +37,7 @@ import { readZip } from "./zip.js";
 import { approveFile, forget, isTrusted } from "./trust.js";
 import { blocks, hookMatches, hookNote, hooksJson, loadHooks, parseHooks, runHook, userHooksPath, type Hook, type HookEvent } from "./hooks.js";
 import { callTool as callMcpTool, closeConnections, listServers, projectTools, saveUserServers, untrustProject } from "./mcp-host.js";
+import { formatFile } from "./format.js";
 import { Snapshots } from "./snapshots.js";
 import { closeTerminal, openTerminal, readTerminalTool, stopAllTerminals, terminalClear, terminalInput, terminalInterrupt, terminalState } from "./terminal.js";
 import {
@@ -46,6 +47,7 @@ import {
   gitLog,
   moveFile,
   multiEdit,
+  backgroundEnded,
   readBackground,
   startBackground,
   stopAllBackground,
@@ -311,8 +313,13 @@ export function installCodeHost(): void {
       const result = await tool(p, args, ctl.signal);
       const after = await runHooks(p, hooks, "after_tool", { tool: name, args, result: result.output.slice(0, 20_000) }, ctl.signal);
       for (const r of after) if (r.code !== 0) notes.push(hookNote(r));
-      // A formatter may have changed the file the tool just wrote: show the diff of what is there now.
-      if (after.length && result.edit && result.edit.after) {
+      // The project's formatter on a file the tool wrote (format.ts), unless turned off in Settings → Code.
+      if (a.format !== false && result.edit?.after) {
+        const note = await formatFile(p, result.edit.path);
+        if (note) notes.push(note);
+      }
+      // A formatter or hook may have changed the file the tool just wrote: show the diff of what is there now.
+      if (result.edit?.after) {
         try {
           result.edit = { ...result.edit, after: readFileSync(resolveInside(p.root, result.edit.path), "utf8") };
         } catch {
@@ -475,6 +482,8 @@ export function installCodeHost(): void {
     running.get(String(a.callId))?.abort();
     return true;
   });
+  // Background commands of a project that ended since the agent last heard (lines for the model, each once).
+  handle("code:background-ended", async (_e, a) => backgroundEnded(project(a.project)));
 
   handle("code:checkpoint", async (_e, a) => snaps.take(project(a.project).root, String(a.label ?? "checkpoint")));
   handle("code:restore", async (_e, a) => snaps.restore(project(a.project).root, String(a.id)));

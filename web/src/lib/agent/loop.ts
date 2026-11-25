@@ -13,7 +13,7 @@ import type { ToolRunResult } from "@/lib/desktop/desktop-bridge";
 import { repairToolCall } from "@/lib/tools/repair";
 import { CODE_OUTPUT_CHARS, CODE_OUTPUT_LINES, READ_OUTPUT_TOOL, isOutputTool, keepWhole, runOutputTool } from "@/lib/tools/tool-output";
 
-import { compactSession, compactionMessage, lastCompaction, shouldCompact } from "./compaction";
+import { compactAtChars, compactionMessage, lastCompaction, shouldCompact, startCompaction } from "./compaction";
 import { subagentTools, toolsFor, type McpToolInfo, type Mode, type ToolSpec } from "./tools";
 
 export interface AgentToolCall {
@@ -27,7 +27,8 @@ export type ToolStatus = "waiting" | "running" | "done" | "error" | "denied" | "
 export type AgentItem =
   /** `auto`: sent by the app, not typed by the user, and which note it is: shown as a line, never as their message. */
   /** `attachments`: files and images the user attached to the task (sent like a chat message's). */
-  | { kind: "user"; id: string; text: string; at: number; auto?: "file-nudge" | "step-limit" | "hook"; attachments?: Attachment[]; command?: string }
+  /** `steer`: typed while the agent was working and added to that turn (docs/product/desktop.md#steering). */
+  | { kind: "user"; id: string; text: string; at: number; auto?: "file-nudge" | "step-limit" | "hook" | "background"; attachments?: Attachment[]; command?: string; steer?: boolean }
   | {
       kind: "assistant";
       id: string;
@@ -111,14 +112,14 @@ export const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().
  * The session as chat messages. Every tool call gets a result, also ones that never ran (stopped). After a
  * compaction only its checkpoint and what came later are sent.
  */
-export function toMessages(items: readonly AgentItem[], system: string): Message[] {
+export function toMessages(items: readonly AgentItem[], system: string, vision?: boolean): Message[] {
   const out: Message[] = [{ role: "system", content: system }];
   const results = new Map<string, Extract<AgentItem, { kind: "tool" }>>();
   for (const it of items) if (it.kind === "tool") results.set(it.callId, it);
   const compacted = lastCompaction(items);
   if (compacted >= 0) out.push({ role: "user", content: compactionMessage(items, compacted) });
   for (const it of items.slice(compacted + 1)) {
-    if (it.kind === "user") out.push({ role: "user", content: it.attachments?.length ? messageContent({ content: it.text, attachments: it.attachments }) : it.text });
+    if (it.kind === "user") out.push({ role: "user", content: it.attachments?.length ? messageContent({ content: it.text, attachments: it.attachments }, { vision }) : it.text });
     else if (it.kind === "assistant") {
       if (!it.text && !it.calls.length) continue;
       out.push({
@@ -243,6 +244,8 @@ export interface RunOptions {
   /** Read at each step, so switching modes mid-task applies to the next call. */
   mode: () => Mode;
   contextTokens: number;
+  /** The model reads images; false sends attached images as their descriptions (lib/chat/image-describe.ts). */
+  vision?: boolean;
   maxSteps?: number;
   /** Extra request fields (the model's own options). */
   extra?: Record<string, unknown>;
@@ -267,6 +270,12 @@ export interface RunOptions {
   subagent?: { system: string; maxSteps?: number };
   /** Fold the work into a checkpoint when the context nears the window (lib/agent/compaction.ts). */
   compact?: boolean;
+  /** Messages the user sent while this turn runs, taken (and cleared) before each step (docs/product/desktop.md#steering). */
+  inbox?: () => AgentItem[];
+  /** Background commands that ended since the last call, one line each (desktop code:background-ended). */
+  notices?: () => Promise<string[]>;
+  /** Why a call may not run at all (a deny rule, docs/product/desktop.md#saved-approvals), or null. Checked before asking. */
+  blocked?: (name: string, args: Record<string, unknown>) => string | null;
 }
 
 export type RunEnd = "done" | "plan" | "stopped" | "steps" | "error";
@@ -290,11 +299,17 @@ function validTodos(v: unknown): Todo[] | null {
 export const STEP_LIMIT_NOTE = (n: number) =>
   `(Sent by NeuralGTR Code, not the user.) You have used all ${n} steps for this message, so tools are off now. Without calling tools, tell the user briefly: what is done, what is left, and what to do next (they can send a message to let you continue).`;
 
+/** What the app tells the agent when background commands it started have ended, so it needn't poll. */
+export const backgroundNote = (lines: readonly string[]) =>
+  `(Sent by NeuralGTR Code, not the user.) ${lines.join(" ")} Read the output with read_background if you need it.`;
+
 /** Tools whose output is a page of something the model can already read in parts: never cut and saved again. */
 const PAGED = new Set(["read_output", "read_file"]);
 
 export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end: RunEnd }> {
   let items = [...o.items];
+  // A checkpoint being written in the background (lib/agent/compaction.ts); the turn ends only after it settles.
+  let compacting: Promise<void> | null = null;
   const set = (next: AgentItem[]) => {
     items = next;
     o.update(items);
@@ -302,9 +317,30 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
   const patch = (id: string, change: Partial<AgentItem>) => set(items.map((it) => (it.id === id ? ({ ...it, ...change } as AgentItem) : it)));
   const maxSteps = o.maxSteps ?? 60;
 
+  const startCheckpoint = () => {
+    const c = startCompaction(items, o);
+    set([...items.slice(0, c.point), c.item, ...items.slice(c.point)]);
+    compacting = c.result.then((change) => {
+      // Null: stopped, so the unfinished checkpoint is taken out.
+      if (change) patch(c.item.id, change);
+      else set(items.filter((it) => it.id !== c.item.id));
+      compacting = null;
+    });
+  };
+  /** Adds what the user sent mid-turn; true when there was something. */
+  const takeInbox = () => {
+    const sent = o.inbox?.() ?? [];
+    if (sent.length) set([...items, ...sent]);
+    return sent.length > 0;
+  };
+  const takeNotices = async () => {
+    const lines = o.notices ? await o.notices().catch(() => [] as string[]) : [];
+    if (lines.length) set([...items, { kind: "user", id: newId(), text: backgroundNote(lines), at: Date.now(), auto: "background" }]);
+  };
+
   /** One model call: streams the reply into a new assistant item. Null when it failed or was stopped (`end` says which). */
   const step = async (tools: ToolSpec[] | null): Promise<{ text: string; calls: AgentToolCall[] } | { end: RunEnd }> => {
-    const messages = fitMessages(toMessages(items, o.system), Math.max(8000, o.contextTokens * 3 - 12_000));
+    const messages = fitMessages(toMessages(items, o.system, o.vision), Math.max(8000, o.contextTokens * 3 - 12_000));
     const reply: Extract<AgentItem, { kind: "assistant" }> = {
       kind: "assistant",
       id: newId(),
@@ -402,163 +438,181 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
     return { text, calls };
   };
 
-  for (let n = 0; n < maxSteps; n++) {
-    if (o.signal.aborted) return { items, end: "stopped" };
-    // Near the window: fold the work so far into a checkpoint before this step (lib/agent/compaction.ts).
-    if (o.compact && shouldCompact(items, messageChars(toMessages(items, o.system)), o.contextTokens)) {
-      items = await compactSession(items, o, set);
-      if (o.signal.aborted) return { items, end: "stopped" };
-    }
-    const mode = o.mode();
-    const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp });
-    // read_output once a result was cut and saved in this session.
-    const tools =
-      items.some((it) => it.kind === "tool" && it.outputId) && !base.some((t) => isOutputTool(t.function.name))
-        ? [...base, READ_OUTPUT_TOOL as unknown as ToolSpec]
-        : base;
-    const r = await step(tools);
-    if ("end" in r) return { items, end: r.end };
-    const { text, calls } = r;
-    if (!calls.length) {
-      // Subagents (a fixed tool list) only read: no nudge to write files.
-      if (!o.tools && mode !== "plan" && wantsFileNudge(text, items)) {
-        set([...items, { kind: "user", id: newId(), text: FILE_NUDGE, at: Date.now(), auto: "file-nudge" }]);
-        continue;
+  const drive = async (): Promise<RunEnd> => {
+    for (let n = 0; n < maxSteps; n++) {
+      if (o.signal.aborted) return "stopped";
+      takeInbox();
+      await takeNotices();
+      // Near the window: start a checkpoint in the background; past the limit, this step waits for it.
+      if (o.compact) {
+        const chars = () => messageChars(toMessages(items, o.system, o.vision));
+        if (!compacting && shouldCompact(items, chars(), o.contextTokens, true)) startCheckpoint();
+        if (compacting && chars() > compactAtChars(o.contextTokens)) await compacting;
+        if (o.signal.aborted) return "stopped";
       }
-      return { items, end: "done" };
-    }
+      const mode = o.mode();
+      const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp });
+      // read_output once a result was cut and saved in this session.
+      const tools =
+        items.some((it) => it.kind === "tool" && it.outputId) && !base.some((t) => isOutputTool(t.function.name))
+          ? [...base, READ_OUTPUT_TOOL as unknown as ToolSpec]
+          : base;
+      const r = await step(tools);
+      if ("end" in r) return r.end;
+      const { text, calls } = r;
+      if (!calls.length) {
+        // The user sent something while this reply was written: answer it in the same turn.
+        if (takeInbox()) continue;
+        // Subagents (a fixed tool list) only read: no nudge to write files.
+        if (!o.tools && mode !== "plan" && wantsFileNudge(text, items)) {
+          set([...items, { kind: "user", id: newId(), text: FILE_NUDGE, at: Date.now(), auto: "file-nudge" }]);
+          continue;
+        }
+        return "done";
+      }
 
-    // Subagents run alongside the other calls of the reply; the next model call waits for all of them.
-    const subagents: Promise<void>[] = [];
-    for (const call of calls) {
-      const fixed = repairToolCall(call, tools);
-      const args = fixed.ok ? fixed.args : {};
-      const tool: Extract<AgentItem, { kind: "tool" }> = {
-        kind: "tool",
-        id: newId(),
-        callId: call.id,
-        name: call.name,
-        args,
-        status: "running",
-        output: "",
-      };
-      if (o.signal.aborted) {
-        set([...items, { ...tool, status: "stopped" }]);
-        continue;
-      }
-      // Not JSON, or a tool the model wasn't offered (an edit in plan mode, a command from a subagent): never runs.
-      if (!fixed.ok) {
-        set([...items, { ...tool, status: "error", output: fixed.error }]);
-        continue;
-      }
-      if (call.name === "task") {
-        set([...items, { ...tool, sub: [] }]);
-        subagents.push(
-          runSubagent(o, args, call.id, (sub) => patch(tool.id, { sub })).then((r) =>
-            patch(tool.id, { status: o.signal.aborted ? "stopped" : r.ok ? "done" : "error", output: r.output }),
-          ),
-        );
-        continue;
-      }
-      if (call.name === "update_todos") {
-        const todos = validTodos(args.todos);
-        if (todos) o.onTodos(todos);
-        set([
-          ...items,
-          {
-            ...tool,
-            status: todos ? "done" : "error",
-            output: todos ? "Task list updated." : "todos must be a list of {content, status}.",
-          },
-        ]);
-        continue;
-      }
-      if (isOutputTool(call.name)) {
-        const out = await runOutputTool(args);
-        set([...items, { ...tool, status: out.ok ? "done" : "error", output: out.output }]);
-        continue;
-      }
-      if (call.name === "ask_user") {
-        const question = String(args.question ?? "").trim();
-        if (!question) {
-          set([...items, { ...tool, status: "error", output: "question is required." }]);
-          continue;
-        }
-        set([...items, { ...tool, status: "done", output: "The question is shown to the user. Their answer comes as the next message." }]);
-        return { items, end: "done" };
-      }
-      if (call.name === "propose_plan") {
-        const plan = String(args.plan ?? "").trim();
-        set([
-          ...items,
-          {
-            ...tool,
-            status: "done",
-            output: "The plan is shown to the user. Wait for their answer.",
-          },
-          { kind: "plan", id: newId(), plan, status: "proposed" },
-        ]);
-        return { items, end: "plan" };
-      }
-      const before = sameFailures(items, call.name, args);
-      if (before.length >= MAX_SAME_FAILURES) {
-        set([...items, { ...tool, status: "error", output: sameFailureStop(before.length) }]);
-        continue;
-      }
-      if (o.needsApproval(call.name, args)) {
-        set([...items, { ...tool, status: "waiting" }]);
-        const answer = await o.approve({ ...tool, status: "waiting" });
+      // Subagents run alongside the other calls of the reply; the next model call waits for all of them.
+      const subagents: Promise<void>[] = [];
+      for (const call of calls) {
+        const fixed = repairToolCall(call, tools);
+        const args = fixed.ok ? fixed.args : {};
+        const tool: Extract<AgentItem, { kind: "tool" }> = {
+          kind: "tool",
+          id: newId(),
+          callId: call.id,
+          name: call.name,
+          args,
+          status: "running",
+          output: "",
+        };
         if (o.signal.aborted) {
-          patch(tool.id, { status: "stopped" });
+          set([...items, { ...tool, status: "stopped" }]);
           continue;
         }
-        if (answer === "deny") {
-          patch(tool.id, { status: "denied", output: "Declined." });
+        // Not JSON, or a tool the model wasn't offered (an edit in plan mode, a command from a subagent): never runs.
+        if (!fixed.ok) {
+          set([...items, { ...tool, status: "error", output: fixed.error }]);
           continue;
         }
-        patch(tool.id, { status: "running" });
-      } else {
-        set([...items, tool]);
+        if (call.name === "task") {
+          set([...items, { ...tool, sub: [] }]);
+          subagents.push(
+            runSubagent(o, args, call.id, (sub) => patch(tool.id, { sub })).then((r) =>
+              patch(tool.id, { status: o.signal.aborted ? "stopped" : r.ok ? "done" : "error", output: r.output }),
+            ),
+          );
+          continue;
+        }
+        if (call.name === "update_todos") {
+          const todos = validTodos(args.todos);
+          if (todos) o.onTodos(todos);
+          set([
+            ...items,
+            {
+              ...tool,
+              status: todos ? "done" : "error",
+              output: todos ? "Task list updated." : "todos must be a list of {content, status}.",
+            },
+          ]);
+          continue;
+        }
+        if (isOutputTool(call.name)) {
+          const out = await runOutputTool(args);
+          set([...items, { ...tool, status: out.ok ? "done" : "error", output: out.output }]);
+          continue;
+        }
+        if (call.name === "ask_user") {
+          const question = String(args.question ?? "").trim();
+          if (!question) {
+            set([...items, { ...tool, status: "error", output: "question is required." }]);
+            continue;
+          }
+          set([...items, { ...tool, status: "done", output: "The question is shown to the user. Their answer comes as the next message." }]);
+          return "done";
+        }
+        if (call.name === "propose_plan") {
+          const plan = String(args.plan ?? "").trim();
+          set([
+            ...items,
+            {
+              ...tool,
+              status: "done",
+              output: "The plan is shown to the user. Wait for their answer.",
+            },
+            { kind: "plan", id: newId(), plan, status: "proposed" },
+          ]);
+          return "plan";
+        }
+        const refusal = o.blocked?.(call.name, args);
+        if (refusal) {
+          set([...items, { ...tool, status: "error", output: refusal }]);
+          continue;
+        }
+        const before = sameFailures(items, call.name, args);
+        if (before.length >= MAX_SAME_FAILURES) {
+          set([...items, { ...tool, status: "error", output: sameFailureStop(before.length) }]);
+          continue;
+        }
+        if (o.needsApproval(call.name, args)) {
+          set([...items, { ...tool, status: "waiting" }]);
+          const answer = await o.approve({ ...tool, status: "waiting" });
+          if (o.signal.aborted) {
+            patch(tool.id, { status: "stopped" });
+            continue;
+          }
+          if (answer === "deny") {
+            patch(tool.id, { status: "denied", output: "Declined." });
+            continue;
+          }
+          patch(tool.id, { status: "running" });
+        } else {
+          set([...items, tool]);
+        }
+        try {
+          const r = await o.exec(call.name, args, call.id);
+          const again = before.length > 0 && r.exitCode !== undefined && r.exitCode !== 0 && before.at(-1)?.output === r.output;
+          // A long result: its head and tail for the model, the whole of it saved for read_output.
+          const kept = PAGED.has(call.name) ? { output: r.output } : await keepWhole(r.output, newId, CODE_OUTPUT_CHARS, CODE_OUTPUT_LINES);
+          patch(tool.id, {
+            status: o.signal.aborted ? "stopped" : "done",
+            output: again ? `${kept.output}\n${SAME_FAILURE_NOTE}` : kept.output,
+            ...(kept.outputId ? { outputId: kept.outputId } : {}),
+            edit: r.edit,
+            exitCode: r.exitCode,
+            image: r.image,
+          });
+        } catch (e) {
+          const message = e instanceof Error ? e.message : String(e);
+          const again = before.length > 0 && before.at(-1)?.output === message;
+          patch(tool.id, {
+            status: o.signal.aborted ? "stopped" : "error",
+            output: again ? `${message}\n${SAME_FAILURE_NOTE}` : message,
+          });
+        }
       }
-      try {
-        const r = await o.exec(call.name, args, call.id);
-        const again = before.length > 0 && r.exitCode !== undefined && r.exitCode !== 0 && before.at(-1)?.output === r.output;
-        // A long result: its head and tail for the model, the whole of it saved for read_output.
-        const kept = PAGED.has(call.name) ? { output: r.output } : await keepWhole(r.output, newId, CODE_OUTPUT_CHARS, CODE_OUTPUT_LINES);
-        patch(tool.id, {
-          status: o.signal.aborted ? "stopped" : "done",
-          output: again ? `${kept.output}\n${SAME_FAILURE_NOTE}` : kept.output,
-          ...(kept.outputId ? { outputId: kept.outputId } : {}),
-          edit: r.edit,
-          exitCode: r.exitCode,
-          image: r.image,
-        });
-      } catch (e) {
-        const message = e instanceof Error ? e.message : String(e);
-        const again = before.length > 0 && before.at(-1)?.output === message;
-        patch(tool.id, {
-          status: o.signal.aborted ? "stopped" : "error",
-          output: again ? `${message}\n${SAME_FAILURE_NOTE}` : message,
-        });
-      }
+      await Promise.all(subagents);
     }
-    await Promise.all(subagents);
-  }
-  // Out of steps: one more reply with tools off, so the user hears where it stands instead of a bare stop.
-  if (!o.signal.aborted) {
-    set([...items, { kind: "user", id: newId(), text: STEP_LIMIT_NOTE(maxSteps), at: Date.now(), auto: "step-limit" }]);
-    const r = await step(null);
-    if ("end" in r && r.end === "stopped") return { items, end: "stopped" };
-  }
-  set([
-    ...items,
-    {
-      kind: "error",
-      id: newId(),
-      text: `Stopped after ${maxSteps} steps. Send a message to let it continue.`,
-    },
-  ]);
-  return { items, end: "steps" };
+    // Out of steps: one more reply with tools off, so the user hears where it stands instead of a bare stop.
+    if (!o.signal.aborted) {
+      set([...items, { kind: "user", id: newId(), text: STEP_LIMIT_NOTE(maxSteps), at: Date.now(), auto: "step-limit" }]);
+      const r = await step(null);
+      if ("end" in r && r.end === "stopped") return "stopped";
+    }
+    set([
+      ...items,
+      {
+        kind: "error",
+        id: newId(),
+        text: `Stopped after ${maxSteps} steps. Send a message to let it continue.`,
+      },
+    ]);
+    return "steps";
+  };
+
+  const end = await drive();
+  // A checkpoint still being written belongs to this session: wait for it (a stop ends it at once).
+  while (compacting) await compacting;
+  return { items, end };
 }
 
 /**

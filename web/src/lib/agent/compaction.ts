@@ -4,7 +4,9 @@
  * requirements, decisions, files, done, open; the same format and prompt as a long chat's summary,
  * lib/chat/checkpoint.ts). The checkpoint, the user's own messages and the latest step go to the model instead
  * of the whole transcript, and the next compaction updates the checkpoint rather than starting over, so a
- * session can run for hours. Works with any model: the reply is read forgivingly and kept as free-form notes
+ * session can run for hours. The checkpoint is started in the background a little before it is needed
+ * (`earlyCompactAtChars`), so the agent keeps working while it is written, and a step waits for it only when the
+ * session reaches the limit first. Works with any model: the reply is read forgivingly and kept as free-form notes
  * when it has no sections; when compaction fails the loop carries on shortening old outputs (`fitMessages`).
  */
 
@@ -21,8 +23,11 @@ export const reserveTokens = (contextTokens: number) => Math.min(Math.floor(cont
 /** About 3 characters a token, as `fitMessages` counts. */
 const CHARS_PER_TOKEN = 3;
 
-/** Compaction starts once the messages would pass this many characters. */
+/** Past this many characters the next step waits for a checkpoint (one being written, or a new one). */
 export const compactAtChars = (contextTokens: number) => (contextTokens - reserveTokens(contextTokens)) * CHARS_PER_TOKEN;
+
+/** Past this many characters (80% of `compactAtChars`) a checkpoint is started in the background while the agent works. */
+export const earlyCompactAtChars = (contextTokens: number) => Math.floor(compactAtChars(contextTokens) * 0.8);
 
 /** Fewer items than this since the last compaction (or failed try) and it waits: one huge output isn't worth a pass. */
 const MIN_NEW_ITEMS = 4;
@@ -32,9 +37,12 @@ export function lastCompaction(items: readonly AgentItem[]): number {
   return items.findLastIndex((it) => it.kind === "compaction" && it.status === "done");
 }
 
-/** Whether the next call should compact first: the messages near the window and enough happened since the last try. */
-export function shouldCompact(items: readonly AgentItem[], messageChars: number, contextTokens: number): boolean {
-  if (messageChars <= compactAtChars(contextTokens)) return false;
+/**
+ * Whether to compact now: the messages are past the threshold (`early`: the one a background checkpoint starts at,
+ * else the one a step waits at) and enough happened since the last try.
+ */
+export function shouldCompact(items: readonly AgentItem[], messageChars: number, contextTokens: number, early = false): boolean {
+  if (messageChars <= (early ? earlyCompactAtChars : compactAtChars)(contextTokens)) return false;
   const lastTry = items.findLastIndex((it) => it.kind === "compaction");
   return items.length - (lastTry + 1) >= MIN_NEW_ITEMS;
 }
@@ -126,37 +134,36 @@ export interface CompactOptions {
 }
 
 /**
- * Folds the work since the last compaction into an updated checkpoint, shown as a compaction item while it
- * runs. Returns the items with the finished (or failed) compaction in place; on a stop it is taken out.
+ * Starts folding the work since the last compaction into an updated checkpoint. Returns the compaction item (status
+ * "running") and where it goes, for the caller to put in place right away, and `result`: the change that finishes it
+ * (done with its text, or failed with the reason), or null when the session was stopped (take the item out). The
+ * items it covers are fixed when it starts, so the agent can keep working while it is written.
  */
-export async function compactSession(items: AgentItem[], o: CompactOptions, set: (items: AgentItem[]) => void): Promise<AgentItem[]> {
+export function startCompaction(
+  items: readonly AgentItem[],
+  o: CompactOptions,
+): { item: CompactionItem; point: number; result: Promise<Partial<CompactionItem> | null> } {
   const budget = Math.max(8000, Math.min(o.contextTokens * CHARS_PER_TOKEN * 0.6, 240_000));
   const prevAt = lastCompaction(items);
   const previous = prevAt >= 0 ? (items[prevAt] as CompactionItem).text : "";
   const point = compactionPoint(items, budget);
   const covered = items.slice(prevAt + 1, point);
-  const pending: CompactionItem = { kind: "compaction", id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36), at: Date.now(), status: "running", text: "", steps: covered.length };
-  const withItem = (c: CompactionItem) => [...items.slice(0, point), c, ...items.slice(point)];
-  set(withItem(pending));
-  let reply = "";
-  try {
-    const prompt = checkpointPrompt(previous, sessionTranscript(covered, budget - previous.length), "code");
-    await o.complete(
-      { model: o.model, messages: [{ role: "user", content: prompt }], temperature: 0.2, max_tokens: 2500, ...o.extra },
-      { onDelta: (t) => void (reply += t), onFinish: () => undefined },
-      o.signal,
-    );
-  } catch (e) {
-    if (o.signal.aborted) {
-      set(items);
-      return items;
+  const item: CompactionItem = { kind: "compaction", id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36), at: Date.now(), status: "running", text: "", steps: covered.length };
+  const result = (async (): Promise<Partial<CompactionItem> | null> => {
+    let reply = "";
+    try {
+      const prompt = checkpointPrompt(previous, sessionTranscript(covered, budget - previous.length), "code");
+      await o.complete(
+        { model: o.model, messages: [{ role: "user", content: prompt }], temperature: 0.2, max_tokens: 2500, ...o.extra },
+        { onDelta: (t) => void (reply += t), onFinish: () => undefined },
+        o.signal,
+      );
+    } catch (e) {
+      if (o.signal.aborted) return null;
+      return { status: "failed", error: e instanceof Error ? e.message : String(e) };
     }
-    const failed = withItem({ ...pending, status: "failed", error: e instanceof Error ? e.message : String(e) });
-    set(failed);
-    return failed;
-  }
-  const text = cleanCheckpoint(reply);
-  const done = withItem(text ? { ...pending, status: "done", text } : { ...pending, status: "failed", error: "The model wrote no checkpoint." });
-  set(done);
-  return done;
+    const text = cleanCheckpoint(reply);
+    return text ? { status: "done", text } : { status: "failed", error: "The model wrote no checkpoint." };
+  })();
+  return { item, point, result };
 }

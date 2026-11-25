@@ -47,6 +47,8 @@ import {
   recallChats,
   selectMemories,
 } from "@/lib/chat/memory";
+import { identityBlock } from "@/lib/models/identity";
+import { describeAttachments, imageDescriber } from "@/lib/chat/image-describe";
 import { helperModel } from "@/lib/models/model-options";
 import { outgoing, withSpeakers } from "@/lib/chat/outgoing";
 import { runPython } from "@/lib/chat/python-runner";
@@ -457,6 +459,8 @@ export function useChat(me: ChatIdentity | null = null) {
           }
         }
         const system = [
+          // Which model this is and where it runs (lib/models/identity.ts); the user's own prompts below can override it.
+          identityBlock(models.find((m) => m.id === settings.model) ?? settings.model, "chat", { desktop: !!desktopBridge() }),
           settings.systemPrompt.trim(),
           // This model's own instructions (Settings → Models).
           settings.modelOptions[settings.model]?.systemPrompt?.trim() ?? "",
@@ -500,13 +504,14 @@ export function useChat(me: ChatIdentity | null = null) {
           }
         }
         const fullSystem = [system, older.length && summary ? summaryBlock(summary.text) : ""].filter(Boolean).join("\n\n");
+        const vision = models.find((m) => m.id === settings.model)?.vision;
         const payload = [
           ...(fullSystem ? [{ role: "system" as const, content: fullSystem }] : []),
           // A screenshot can't go in a tool result (text only), so it follows as a user message with the image.
           ...(shared ? withSpeakers(recent, meName) : recent).flatMap((m) =>
             m.codeRun?.image
               ? [
-                  outgoing(m),
+                  outgoing(m, { vision }),
                   {
                     role: "user" as const,
                     content: [
@@ -515,7 +520,7 @@ export function useChat(me: ChatIdentity | null = null) {
                     ],
                   },
                 ]
-              : [outgoing(m)],
+              : [outgoing(m, { vision })],
           ),
         ];
         // "Quiz me", "draw a diagram": a format hint on the latest message (lib/visuals/visuals.ts),
@@ -544,6 +549,21 @@ export function useChat(me: ChatIdentity | null = null) {
         };
         return { payload, sendSettings, visual };
       };
+      // Images for a model that can't see: one of our vision models describes each once, and the
+      // description is kept on the message (lib/chat/image-describe.ts).
+      const describer = imageDescriber(models, settings.model);
+      if (describer && history.some((m) => m.attachments?.some((a) => a.kind === "image" && a.dataUrl && !a.description))) {
+        try {
+          const signal = AbortSignal.timeout(180_000);
+          history = await Promise.all(
+            history.map(async (m) => (m.attachments?.some((a) => a.kind === "image") ? { ...m, attachments: await describeAttachments(m.attachments, describer, signal) } : m)),
+          );
+          const byId = new Map(history.map((m) => [m.id, m]));
+          updateConversation(convId, (c) => ({ ...c, messages: c.messages.map((m) => (m.attachments && byId.get(m.id)?.attachments ? { ...m, attachments: byId.get(m.id)!.attachments } : m)) }));
+        } catch (e) {
+          setServerError(e instanceof Error ? e.message : String(e));
+        }
+      }
       let { payload, sendSettings, visual } = await prepare(1);
 
       const controller = beginStream(convId);

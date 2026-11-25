@@ -10,7 +10,9 @@
 import type { Attachment } from "@/types/chat";
 import { useSyncExternalStore } from "react";
 
-import { streamCompletion } from "@/lib/chat/api-client";
+import { streamCompletion, type ModelInfo } from "@/lib/chat/api-client";
+import { identityBlock } from "@/lib/models/identity";
+import { describeAttachments } from "@/lib/chat/image-describe";
 import { desktopCall, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
 
 import { allSkills, builtInSkill, type CustomList } from "./commands";
@@ -19,7 +21,8 @@ import { skillsOff } from "./skill-settings";
 import { shownInstructions, touchedPaths, withInstructions } from "./instructions";
 import { newId, runAgent, type AgentItem, type Todo } from "./loop";
 import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
-import { commandRule, isMcpTool, needsApproval, type McpToolInfo, type Mode } from "./tools";
+import { readRules, writeRules } from "./project-rules";
+import { commandRule, denyReason, isMcpTool, needsApproval, type McpToolInfo, type Mode } from "./tools";
 import { isComputerTool } from "@/lib/desktop/computer";
 import { isWebTool, runWebTool } from "@/lib/tools/web-tools";
 
@@ -52,6 +55,8 @@ export type Approval = "once" | "always" | "deny";
 interface RunState {
   abort: AbortController;
   pending: { toolId: string; resolve: (a: Approval) => void } | null;
+  /** Messages sent while the turn runs, not yet taken by the loop (docs/product/desktop.md#steering). */
+  queue: AgentItem[];
 }
 
 interface State {
@@ -209,31 +214,15 @@ export function setMode(id: string, mode: Mode): void {
   patch(id, mode === "plan" && s.mode !== "plan" ? { mode, workMode: s.mode } : { mode });
 }
 
-// ---- per-project command rules ("Allow for this project") ----
-
-const rulesKey = (projectId: string) => `neuralgtr.code.rules.${projectId}`;
-export function projectRules(projectId: string): string[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(rulesKey(projectId)) ?? "[]") as unknown;
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
-}
-export function setProjectRules(projectId: string, rules: string[]): void {
-  try {
-    localStorage.setItem(rulesKey(projectId), JSON.stringify([...new Set(rules)].slice(0, 100)));
-  } catch {
-    // storage blocked: rules last until the app closes
-  }
-  emit();
-}
-
 // ---- running ----
 
 export interface RunContext {
   project: CodeProject;
   model: string;
+  /** The model's listing (name, provider), for the prompt's identity lines (lib/models/identity.ts). */
+  modelInfo?: ModelInfo;
+  /** Describes attached images when the model can't see them (lib/chat/image-describe.ts). */
+  describer?: ModelInfo | null;
   contextTokens: number;
   sandbox: boolean;
   platform: string;
@@ -263,6 +252,21 @@ export function stop(id: string): void {
       if (sub.kind === "tool" && sub.status === "running") void desktopCall("code:abort", { callId: `${it.callId}/${sub.callId}` }).catch(() => undefined);
   }
 }
+
+/**
+ * A message sent while the agent works: added to the running turn before its next step (loop.ts `inbox`). Messages
+ * the turn ends without taking are sent as the next message. False when nothing is running (send it instead).
+ */
+export function steer(id: string, text: string): boolean {
+  const r = state.running[id];
+  if (!r || r.abort.signal.aborted || !text.trim()) return false;
+  setRun(id, { ...r, queue: [...r.queue, { kind: "user", id: newId(), text, at: Date.now(), steer: true }] });
+  return true;
+}
+
+/** Messages waiting to be added to the running turn, for the view. */
+export const queuedMessages = (id: string): readonly AgentItem[] => state.running[id]?.queue ?? NO_QUEUE;
+const NO_QUEUE: readonly AgentItem[] = [];
 
 /** The user's answer to the tool call waiting for approval. */
 export function answer(id: string, a: Approval): void {
@@ -318,7 +322,8 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
   const s0 = state.sessions[id];
   if (!s0 || state.running[id] || (!text.trim() && !attachments.length)) return;
   const abort = new AbortController();
-  setRun(id, { abort, pending: null });
+  setRun(id, { abort, pending: null, queue: [] });
+  let left: AgentItem[] = [];
   try {
     const items: AgentItem[] = [...s0.items];
     const prefs = codeSettings();
@@ -334,6 +339,14 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
           text: `No checkpoint for this turn (${e instanceof Error ? e.message : String(e)}). Rewind won't be available for it.`,
         });
       }
+    // Images for a model that can't see: described once by one of our vision models (lib/chat/image-describe.ts).
+    if (ctx.describer && attachments.some((a) => a.kind === "image")) {
+      try {
+        attachments = await describeAttachments(attachments, ctx.describer, AbortSignal.timeout(180_000));
+      } catch (e) {
+        items.push({ kind: "error", id: newId(), text: e instanceof Error ? e.message : String(e) });
+      }
+    }
     items.push({ kind: "user", id: newId(), text, at: Date.now(), ...(attachments.length ? { attachments } : {}), ...(command ? { command } : {}) });
     const title = s0.title === "New session" ? ((command ?? text).trim() || attachments.map((a) => a.name).join(", ")).replace(/\s+/g, " ").trim().slice(0, 60) : s0.title;
     patch(id, { items, title, model: ctx.model });
@@ -360,6 +373,7 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
     const options: Parameters<typeof runAgent>[0] = {
       items,
       system: agentSystemPrompt({
+        identity: identityBlock(ctx.modelInfo ?? ctx.model, "code"),
         projectName: ctx.project.name,
         root: ctx.project.root,
         platform: ctx.platform,
@@ -383,6 +397,7 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
       web: prefs.web,
       mcp: mcp.tools,
       model: ctx.model,
+      vision: ctx.modelInfo?.vision,
       mode,
       computer: () => state.sessions[id]?.computer !== false,
       skills: skills.length > 0,
@@ -390,7 +405,17 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
       extra: ctx.extra,
       // Long sessions fold their work into a checkpoint near the window (lib/agent/compaction.ts).
       compact: true,
-      needsApproval: (name, args) => needsApproval(name, args, mode(), { sandbox: ctx.sandbox, rules: projectRules(ctx.project.id), mcp: mcp.tools }),
+      needsApproval: (name, args) => needsApproval(name, args, mode(), { sandbox: ctx.sandbox, rules: readRules(ctx.project.id, "allow"), mcp: mcp.tools }),
+      // Deny rules always win: such a command never runs, whatever the mode or an allow rule says.
+      blocked: (name, args) => denyReason(name, args, readRules(ctx.project.id, "deny")),
+      inbox: () => {
+        const r = state.running[id];
+        if (!r?.queue.length) return [];
+        setRun(id, { ...r, queue: [] });
+        return r.queue;
+      },
+      // Background commands that ended, so the agent is told instead of polling read_background.
+      notices: () => desktopCall<string[]>("code:background-ended", { project: ctx.project.id }),
       approve: (tool) =>
         new Promise<Approval>((resolve) => {
           const r = state.running[id];
@@ -401,10 +426,11 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
               toolId: tool.id,
               resolve: (a) => {
                 if (a === "always") {
-                  if (isMcpTool(tool.name)) setProjectRules(ctx.project.id, [...projectRules(ctx.project.id), tool.name]);
+                  const allowed = readRules(ctx.project.id, "allow");
+                  if (isMcpTool(tool.name)) writeRules(ctx.project.id, "allow", [...allowed, tool.name]);
                   else if (tool.name === "run_command") {
                     const rule = commandRule(String(tool.args.command ?? ""));
-                    if (rule) setProjectRules(ctx.project.id, [...projectRules(ctx.project.id), rule]);
+                    if (rule) writeRules(ctx.project.id, "allow", [...allowed, rule]);
                   } else if (mode() === "ask") patch(id, { mode: "auto-edit" });
                 }
                 resolve(a);
@@ -429,7 +455,7 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
         }
         if (isComputerTool(name)) return desktopCall<ToolRunResult>("computer:tool", { project: ctx.project.id, name, args, callId });
         if (isMcpTool(name)) return desktopCall<ToolRunResult>("code:mcp-call", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks });
-        const r = await desktopCall<ToolRunResult>("code:tool", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks });
+        const r = await desktopCall<ToolRunResult>("code:tool", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks, format: prefs.format });
         // A subfolder's AGENTS.md, the first time the agent works below it. A subagent gets it too, but the main agent
         // hasn't seen it then, so it isn't marked as shown.
         const paths = prefs.nestedInstructions ? touchedPaths(name, args) : [];
@@ -467,8 +493,16 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
       });
     }
   } finally {
+    left = abort.signal.aborted ? [] : (state.running[id]?.queue ?? []);
     setRun(id, null);
   }
+  // Sent while the turn was ending (or while it waited on the user): the next message.
+  if (left.length)
+    await send(
+      id,
+      left.map((it) => (it.kind === "user" ? it.text : "")).join("\n\n"),
+      ctx,
+    );
 }
 
 /** Approves the proposed plan: back to the working mode, and the agent carries it out. */

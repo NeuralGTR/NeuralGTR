@@ -6,7 +6,7 @@
  * limits hold whatever the page asks for.
  */
 
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { glob, lstat, mkdir, readFile, readdir, realpath, rename, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -190,6 +190,33 @@ export async function tempDirs(): Promise<string[]> {
   return [...dirs];
 }
 
+/** The command's process, in the sandbox where there is one (bash -c in the project folder; its own process group). */
+async function spawnCommand(p: Project, command: string, stdin: "pipe" | "ignore") {
+  const realRoot = await realpath(p.root);
+  const env = commandEnv(process.env, p.root);
+  const [cmd, args] = sandboxAvailable()
+    ? ["/usr/bin/sandbox-exec", ["-p", seatbeltProfile({ root: realRoot, home: os.homedir(), tmp: await tempDirs(), network: p.network }), "/bin/bash", "-c", command]]
+    : process.platform === "win32"
+      ? ["cmd.exe", ["/d", "/s", "/c", command]]
+      : ["/bin/bash", ["-c", command]];
+  return spawn(cmd, args, { cwd: realRoot, env, detached: true, stdio: [stdin, "pipe", "pipe"] });
+}
+
+/** Ends a process group (a test runner's children too). */
+function killGroup(child: ChildProcess, signal: NodeJS.Signals): void {
+  try {
+    if (child.pid) process.kill(-child.pid, signal);
+  } catch {
+    child.kill(signal);
+  }
+}
+
+/**
+ * Runs a command and returns its output. One still running at its timeout isn't killed: it moves to the
+ * background (as if started with start_background) and the agent is told when it ends (`backgroundEnded`).
+ * Only when every background slot is taken is it ended at the timeout, as before. A stop ends it either way
+ * until it has moved.
+ */
 export async function runCommand(
   p: Project,
   a: { command: string; timeout_ms?: number },
@@ -197,21 +224,45 @@ export async function runCommand(
 ): Promise<ToolResult> {
   if (typeof a.command !== "string" || !a.command.trim()) throw new ToolError("command is empty.");
   const timeoutMs = Math.min(Math.max(a.timeout_ms ?? 120_000, 1000), 600_000);
-  const env = commandEnv(process.env, p.root);
-  const shell = "/bin/bash";
-  const realRoot = await realpath(p.root);
-  let r: RunResult;
-  if (sandboxAvailable()) {
-    const profile = seatbeltProfile({ root: realRoot, home: os.homedir(), tmp: await tempDirs(), network: p.network });
-    r = await run("/usr/bin/sandbox-exec", ["-p", profile, shell, "-c", a.command], { cwd: realRoot, env, timeoutMs, signal });
-  } else {
-    r = await run(process.platform === "win32" ? "cmd.exe" : shell, process.platform === "win32" ? ["/d", "/s", "/c", a.command] : ["-c", a.command], { cwd: realRoot, env, timeoutMs, signal });
+  const child = await spawnCommand(p, a.command, "pipe");
+  child.stdin?.end("");
+  let stdout = "";
+  let stderr = "";
+  const cap = (s: string, d: Buffer) => (s.length > 4_000_000 ? s : s + d.toString("utf8"));
+  const onOut = (d: Buffer) => (stdout = cap(stdout, d));
+  const onErr = (d: Buffer) => (stderr = cap(stderr, d));
+  child.stdout?.on("data", onOut);
+  child.stderr?.on("data", onErr);
+  const stop = () => killGroup(child, "SIGKILL");
+  signal?.addEventListener("abort", stop, { once: true });
+  const ended = await new Promise<{ code: number | null } | "timeout">((resolve, reject) => {
+    const timer = setTimeout(() => resolve("timeout"), timeoutMs);
+    child.on("error", (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code });
+    });
+  }).finally(() => signal?.removeEventListener("abort", stop));
+  const parts = [stdout.trimEnd(), stderr.trimEnd() ? `[stderr]\n${stderr.trimEnd()}` : ""].filter(Boolean);
+  const secs = Math.round(timeoutMs / 1000);
+  if (ended === "timeout") {
+    child.stdout?.off("data", onOut);
+    child.stderr?.off("data", onErr);
+    if (liveBackground() < MAX_BACKGROUND && !signal?.aborted) {
+      const b = adopt(p, a.command, child, "");
+      const so = clip(parts.join("\n") || "(no output yet)", WHOLE_OUTPUT);
+      return { output: `${so}\n[still running after ${secs} s: moved to the background as ${b.id}. You'll be told when it ends; read_background shows its new output, stop_background ends it.]` };
+    }
+    stop();
+    const text = clip(`${parts.join("\n") || "(no output)"}\n[timed out after ${secs} s]`, WHOLE_OUTPUT);
+    return { output: text, exitCode: -1 };
   }
-  const parts = [r.stdout.trimEnd(), r.stderr.trimEnd() ? `[stderr]\n${r.stderr.trimEnd()}` : ""].filter(Boolean);
-  const status = r.timedOut ? `[timed out after ${Math.round(timeoutMs / 1000)} s]` : `[exit code ${r.code}]`;
-  const text = clip(`${parts.join("\n") || "(no output)"}\n${status}`, WHOLE_OUTPUT);
-  const offline = sandboxAvailable() && !p.network && networkBlocked(a.command, text, r.timedOut || r.code !== 0);
-  return { output: offline ? `${text}\n${NETWORK_NOTE}` : text, exitCode: r.code ?? -1 };
+  const text = clip(`${parts.join("\n") || "(no output)"}\n[exit code ${ended.code}]`, WHOLE_OUTPUT);
+  const offline = sandboxAvailable() && !p.network && networkBlocked(a.command, text, ended.code !== 0);
+  return { output: offline ? `${text}\n${NETWORK_NOTE}` : text, exitCode: ended.code ?? -1 };
 }
 
 /**
@@ -354,6 +405,16 @@ export async function gitBranch(p: Project, a: { name?: string; create?: boolean
 // ---------------------------------------------------------------------------------------------
 // Background commands: dev servers and watchers, in the same sandbox as run_command
 
+/** A background command's lifecycle: running, then exited (and whether the agent has been told yet). */
+export type BackgroundState = { status: "running" } | { status: "exited"; code: number; told: boolean };
+export type BackgroundEvent = { type: "exit"; code: number } | { type: "told" };
+
+/** The one transition: an exit is kept once (a later error doesn't change the code); "told" only after an exit. */
+export function backgroundTransition(s: BackgroundState, e: BackgroundEvent): BackgroundState {
+  if (e.type === "exit") return s.status === "running" ? { status: "exited", code: e.code, told: false } : s;
+  return s.status === "exited" && !s.told ? { ...s, told: true } : s;
+}
+
 interface Background {
   id: string;
   root: string;
@@ -361,7 +422,7 @@ interface Background {
   output: string;
   /** How much of `output` the model has read. */
   read: number;
-  code: number | null;
+  state: BackgroundState;
   stop: () => void;
 }
 
@@ -369,34 +430,11 @@ const MAX_BACKGROUND = 5;
 const background = new Map<string, Background>();
 let backgroundSeq = 0;
 
-export async function startBackground(p: Project, a: { command: string }): Promise<ToolResult> {
-  if (typeof a.command !== "string" || !a.command.trim()) throw new ToolError("command is empty.");
-  const live = [...background.values()].filter((b) => b.code === null);
-  if (live.length >= MAX_BACKGROUND) throw new ToolError(`${MAX_BACKGROUND} background commands are already running. Stop one with stop_background first.`);
-  const realRoot = await realpath(p.root);
-  const env = commandEnv(process.env, p.root);
-  const [cmd, args] = sandboxAvailable()
-    ? ["/usr/bin/sandbox-exec", ["-p", seatbeltProfile({ root: realRoot, home: os.homedir(), tmp: await tempDirs(), network: p.network }), "/bin/bash", "-c", a.command]]
-    : process.platform === "win32"
-      ? ["cmd.exe", ["/d", "/s", "/c", a.command]]
-      : ["/bin/bash", ["-c", a.command]];
-  const child = spawn(cmd, args, { cwd: realRoot, env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
-  const id = `bg${++backgroundSeq}`;
-  const b: Background = {
-    id,
-    root: p.root,
-    command: a.command,
-    output: "",
-    read: 0,
-    code: null,
-    stop: () => {
-      try {
-        if (child.pid) process.kill(-child.pid, "SIGTERM");
-      } catch {
-        child.kill("SIGTERM");
-      }
-    },
-  };
+const liveBackground = () => [...background.values()].filter((b) => b.state.status === "running").length;
+
+/** Keeps a running process as a background command (start_background, or a command past its timeout). */
+function adopt(p: Project, command: string, child: ChildProcess, output: string): Background {
+  const b: Background = { id: `bg${++backgroundSeq}`, root: p.root, command, output, read: 0, state: { status: "running" }, stop: () => killGroup(child, "SIGTERM") };
   // Keep the last 200 KB: a server's log grows forever.
   const add = (d: Buffer) => {
     b.output += d.toString("utf8");
@@ -406,24 +444,46 @@ export async function startBackground(p: Project, a: { command: string }): Promi
       b.read = Math.max(0, b.read - cut);
     }
   };
-  child.stdout.on("data", add);
-  child.stderr.on("data", add);
-  child.on("close", (code) => (b.code = code ?? -1));
+  child.stdout?.on("data", add);
+  child.stderr?.on("data", add);
+  const exit = (code: number) => (b.state = backgroundTransition(b.state, { type: "exit", code }));
+  child.on("close", (code) => exit(code ?? -1));
   child.on("error", (e) => {
     b.output += `\n${e.message}`;
-    b.code = -1;
+    exit(-1);
   });
-  background.set(id, b);
+  background.set(b.id, b);
+  return b;
+}
+
+export async function startBackground(p: Project, a: { command: string }): Promise<ToolResult> {
+  if (typeof a.command !== "string" || !a.command.trim()) throw new ToolError("command is empty.");
+  if (liveBackground() >= MAX_BACKGROUND) throw new ToolError(`${MAX_BACKGROUND} background commands are already running. Stop one with stop_background first.`);
+  const b = adopt(p, a.command, await spawnCommand(p, a.command, "ignore"), "");
   // The first two seconds of output usually say whether it started (a port, or an error).
   await new Promise((r) => setTimeout(r, 2000));
-  return { output: `Started ${id}: ${a.command}\n${backgroundReport(b)}` };
+  return { output: `Started ${b.id}: ${a.command}\n${backgroundReport(b)}` };
 }
 
 function backgroundReport(b: Background): string {
   const fresh = b.output.slice(b.read);
   b.read = b.output.length;
-  const status = b.code === null ? "[still running]" : `[exited with code ${b.code}]`;
+  // The agent sees the exit here, so it isn't told again.
+  b.state = backgroundTransition(b.state, { type: "told" });
+  const status = b.state.status === "running" ? "[still running]" : `[exited with code ${b.state.code}]`;
   return `${clip(fresh.trimEnd() || "(no new output)", WHOLE_OUTPUT)}\n${status}`;
+}
+
+/** Background commands of this project that ended since the agent last heard, as lines; each is reported once. */
+export function backgroundEnded(p: Project): string[] {
+  const out: string[] = [];
+  for (const b of background.values()) {
+    const s = b.state;
+    if (b.root !== p.root || s.status !== "exited" || s.told) continue;
+    b.state = backgroundTransition(s, { type: "told" });
+    out.push(`Background command ${b.id} (${clip(b.command, 200)}) exited with code ${s.code}.`);
+  }
+  return out;
 }
 
 function ownBackground(p: Project, id: unknown): Background {
@@ -438,13 +498,13 @@ export async function readBackground(p: Project, a: { id: string }): Promise<Too
 
 export async function stopBackground(p: Project, a: { id: string }): Promise<ToolResult> {
   const b = ownBackground(p, a.id);
-  if (b.code === null) b.stop();
+  if (b.state.status === "running") b.stop();
   background.delete(b.id);
   return { output: `Stopped ${b.id} (${b.command}).` };
 }
 
 /** Ends every background command (the app is quitting). */
 export function stopAllBackground(): void {
-  for (const b of background.values()) if (b.code === null) b.stop();
+  for (const b of background.values()) if (b.state.status === "running") b.stop();
   background.clear();
 }

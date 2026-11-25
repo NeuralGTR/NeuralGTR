@@ -206,7 +206,7 @@ export async function readAttachment(file: File, opts: { images?: boolean } = {}
   const path = file.webkitRelativePath || undefined;
   if (file.type.startsWith("image/")) {
     if (!opts.images)
-      throw new Error(`${file.name}: this model can't see images. Serve it with its vision file (scripts/serve/gguf.sh).`);
+      throw new Error(`${file.name}: this model can't read images. Pick a model marked Vision in the model picker.`);
     return { id: createId(), name: file.name, size: file.size, kind: "image", text: "", truncated: false, dataUrl: await imageDataUrl(file) };
   }
   if (!isPdf && !isText(file)) throw new Error(`${file.name}: unsupported file type. Attach images, text, code, PDF or zip files.`);
@@ -269,11 +269,23 @@ export function messageText(m: Pick<ChatMessage, "content" | "attachments" | "co
 
 export type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 
-/** The OpenAI message content: a string, or text plus image parts when images are attached. */
-export function messageContent(m: Pick<ChatMessage, "content" | "attachments" | "codeRun">): string | ContentPart[] {
+/**
+ * The OpenAI message content: a string, or text plus image parts when images are attached. For a model that
+ * can't see (`vision: false`), images go as their descriptions (lib/chat/image-describe.ts) instead.
+ */
+export function messageContent(m: Pick<ChatMessage, "content" | "attachments" | "codeRun">, opts: { vision?: boolean } = {}): string | ContentPart[] {
   const text = messageText(m);
   const images = m.attachments?.filter((a) => a.kind === "image" && a.dataUrl) ?? [];
   if (!images.length) return text;
+  if (opts.vision === false) {
+    const described = images.map((a) => {
+      const name = a.name.replace(/"/g, "'");
+      return a.description
+        ? `<image name="${name}" described_by="${a.describedBy ?? "a vision model"}">\n${a.description}\n</image>`
+        : `<image name="${name}">(this model can't see images, and no description was made)</image>`;
+    });
+    return [...described, "The user attached the images above. You see a description of each, written by another model, not the picture itself.", text].filter(Boolean).join("\n\n");
+  }
   return [...images.map((a) => ({ type: "image_url" as const, image_url: { url: a.dataUrl! } })), { type: "text" as const, text }];
 }
 

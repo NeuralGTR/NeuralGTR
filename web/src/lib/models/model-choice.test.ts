@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chooseModel } from "./model-choice";
+import { chooseModel, GTR_HIDDEN, offeredModels } from "./model-choice";
 
 const list = [{ id: "gtr-1-nano-chat", research: true }, { id: "gtr-1-9b-ft-chat" }, { id: "gtr-1-mini-chat" }];
 
@@ -31,12 +31,22 @@ describe("chooseModel", () => {
     expect(chooseModel([ext, ...list], ext.id, true)).toBe(ext.id);
   });
 
-  it("keeps GTR the default over the other models we serve", () => {
-    const withOpen = [{ id: "qwen3.6-35b-a3b" }, ...list];
-    expect(chooseModel(withOpen, "", true)).toBe("gtr-1-9b-ft-chat");
+  it("defaults to Qwen3.6 35B for chats and Qwen3.8 27B for Code", () => {
+    const served = [{ id: "qwen3.8-27b" }, { id: "qwen3.6-35b-a3b" }, ...list];
+    expect(chooseModel(served, "", true)).toBe("qwen3.6-35b-a3b");
+    expect(chooseModel(served, "", true, "code")).toBe("qwen3.8-27b");
     // A saved pick of another model we serve stays, on a new visit too.
-    expect(chooseModel(withOpen, "qwen3.6-35b-a3b", true)).toBe("qwen3.6-35b-a3b");
-    // Another model before a research one when no GTR model is served.
+    expect(chooseModel(served, "gtr-1-9b-ft-chat", true)).toBe("gtr-1-9b-ft-chat");
+    // GTR next when the default isn't served, then any other model before a research one.
+    expect(chooseModel(list, "", true, "code")).toBe("gtr-1-9b-ft-chat");
     expect(chooseModel([{ id: "smoke-chat", research: true }, { id: "x" }], "", true)).toBe("x");
+  });
+});
+
+describe("offeredModels", () => {
+  it("leaves out our GTR models while they are hidden, never a provider's model", () => {
+    const ext = { id: "ext:abc123:gtr-like", provider: { id: "abc123", kind: "custom" as const, label: "Mine" } };
+    const ids = offeredModels([...list, { id: "qwen3.6-35b-a3b" }, ext]).map((m) => m.id);
+    expect(ids).toEqual(GTR_HIDDEN ? ["qwen3.6-35b-a3b", ext.id] : [...list.map((m) => m.id), "qwen3.6-35b-a3b", ext.id]);
   });
 });

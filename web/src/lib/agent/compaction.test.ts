@@ -127,3 +127,80 @@ describe("compaction in the loop", () => {
     expect(model.prompts).toEqual([]);
   });
 });
+
+describe("background compaction", () => {
+  it("is started before the limit and the agent keeps working while it is written", async () => {
+    let release!: () => void;
+    const released = new Promise<void>((r) => (release = r));
+    let started = false;
+    let stepsWhileRunning = 0;
+    let i = 0;
+    const complete = async (body: Record<string, unknown>, h: StreamHandlers) => {
+      if (!body.tools) {
+        started = true;
+        await released;
+        h.onDelta("## Objective\n- Fix the login bug\n## Done\n- Read files");
+        return h.onFinish("stop", null, []);
+      }
+      if (started) {
+        stepsWhileRunning++;
+        release();
+      }
+      i += 1;
+      if (i > 10) {
+        h.onDelta("All fixed.");
+        return h.onFinish("stop", null, []);
+      }
+      h.onFinish("stop", null, [{ id: `call${i}`, name: "read_file", arguments: JSON.stringify({ path: `f${i}.ts` }) }]);
+    };
+    const r = await runAgent({
+      items: [user("u", "Fix the login bug in auth.ts")],
+      system: "sys",
+      model: "m",
+      mode: () => "auto-edit",
+      // 40K tokens: the hard limit is 72K characters, a background checkpoint starts past 57.6K.
+      contextTokens: 40_000,
+      needsApproval: () => false,
+      approve: async () => "once",
+      exec: async (_n, args) => ({ output: `contents of ${String(args.path)}\n${"x".repeat(10_000)}` }),
+      onTodos: () => undefined,
+      update: () => undefined,
+      signal: new AbortController().signal,
+      complete,
+      compact: true,
+    });
+    expect(r.end).toBe("done");
+    expect(stepsWhileRunning).toBeGreaterThan(0);
+    expect(r.items.filter((it) => it.kind === "compaction").every((c) => c.kind === "compaction" && c.status === "done")).toBe(true);
+  });
+
+  it("is taken out when the session is stopped while it is written", async () => {
+    const ctl = new AbortController();
+    let i = 0;
+    const complete = async (body: Record<string, unknown>, h: StreamHandlers, signal: AbortSignal) => {
+      if (!body.tools) {
+        ctl.abort();
+        throw signal.reason ?? new Error("stopped");
+      }
+      i += 1;
+      h.onFinish("stop", null, [{ id: `call${i}`, name: "read_file", arguments: JSON.stringify({ path: `f${i}.ts` }) }]);
+    };
+    const r = await runAgent({
+      items: [user("u", "Fix it")],
+      system: "sys",
+      model: "m",
+      mode: () => "auto-edit",
+      contextTokens: 40_000,
+      needsApproval: () => false,
+      approve: async () => "once",
+      exec: async () => ({ output: "x".repeat(10_000) }),
+      onTodos: () => undefined,
+      update: () => undefined,
+      signal: ctl.signal,
+      complete,
+      compact: true,
+    });
+    expect(r.end).toBe("stopped");
+    expect(r.items.some((it) => it.kind === "compaction")).toBe(false);
+  });
+});

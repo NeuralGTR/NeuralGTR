@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+
+import { identityBlock } from "./identity";
+
+describe("identityBlock", () => {
+  it("names a model we know by its real name and maker, and where it runs", () => {
+    const text = identityBlock({ id: "qwen3.6-35b-a3b" }, "chat");
+    expect(text).toContain("Qwen3.6 35B (model id qwen3.6-35b-a3b), made by Qwen");
+    expect(text).toContain("the chat of NeuralGTR");
+    expect(text).toContain("served by NeuralGTR's servers");
+    expect(text).not.toMatch(/you are GTR/i);
+  });
+
+  it("calls GTR NeuralGTR's own model, and says Code runs in the desktop app", () => {
+    const text = identityBlock("gtr-1-9b-ft-chat", "code");
+    expect(text).toContain("GTR-1 9B (model id gtr-1-9b-ft-chat), NeuralGTR's own model");
+    expect(text).toContain("NeuralGTR Code");
+  });
+
+  it("names an unknown model of the user's own provider by its id only, with the connection", () => {
+    const text = identityBlock({ id: "ext:abc123:grok-9", provider: { id: "abc123", kind: "xai", label: "xAI" } }, "chat", { desktop: true });
+    expect(text).toContain("you are the model grok-9,");
+    expect(text).toContain("the user's own xAI connection");
+    expect(text).toContain("in its desktop app");
+    expect(text).not.toContain("made by");
+  });
+});

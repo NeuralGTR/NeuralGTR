@@ -1,0 +1,29 @@
+import type { ModelInfo } from "@/lib/chat/api-client";
+import { modelCard } from "@/lib/models/model-strengths";
+import { modelName } from "@/lib/models/providers";
+
+/**
+ * Who the model is and where it runs, told in the system prompt of every chat and Code session
+ * (docs/product/web.md#model-identity). Models don't reliably know their own name, and none of them
+ * know they run inside NeuralGTR, so like other agent apps we say it: the model's real name and id,
+ * the app, and who serves the request. Only facts the app knows: a model we have no card for is named
+ * by its id alone, with no guessed maker. An external model is told its own name, never that it is GTR.
+ */
+export function identityBlock(model: ModelInfo | string, where: "chat" | "code", opts: { desktop?: boolean } = {}): string {
+  const m: ModelInfo = typeof model === "string" ? { id: model } : model;
+  const id = modelName(m.id);
+  const card = modelCard(m);
+  const own = card?.maker === "NeuralGTR";
+  const who = card
+    ? `${card.title} (model id ${id}), ${own ? "NeuralGTR's own model" : `made by ${card.maker}`}`
+    : `the model ${id}`;
+  const app =
+    where === "code"
+      ? "NeuralGTR Code, the coding agent of NeuralGTR (a private AI workspace), in its desktop app"
+      : `the chat of NeuralGTR, a private AI workspace${opts.desktop ? ", in its desktop app" : ""}`;
+  const served = m.provider ? `the user's own ${m.provider.label} connection` : "NeuralGTR's servers";
+  return [
+    `About you: you are ${who}, running in ${app}. This conversation is served by ${served}.`,
+    "When asked which model you are or where you are running, say this plainly. Don't claim to be a different model, and don't say you are NeuralGTR itself: NeuralGTR is the app you run in.",
+  ].join(" ");
+}

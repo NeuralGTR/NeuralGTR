@@ -82,6 +82,14 @@ build it once in `web/src/lib/` and use it in both.
       mobile data), following a background reply by id (`lib/chat/api-client.ts`, 2026-11-25)
 - [x] **A last answer when tool rounds run out:** the last round's calls get a "not run" result and the
       message is sent once more with tools off, so the model answers with what it has (2026-11-25)
+- [x] **Models know who they are** without fine-tuning: name, maker and platform first in every system
+      prompt (`lib/models/identity.ts`, 2026-11-26)
+- [x] **Images for every hosted model:** our vision model describes images for our text-only models
+      (`lib/chat/image-describe.ts`, 2026-11-26)
+- [x] **Voice input in the desktop app:** Whisper in the browser when there is no Whisper server and the
+      browser's recognizer fails (`lib/voice/whisper-web.ts`, 2026-11-26)
+- [x] **Citation numbers off by default:** `[n]` and source checks behind **Settings → Tools → Citation
+      numbers** (2026-11-26)
 - [ ] **Steer a reply while it works:** a message sent during search, deep research or a tool loop goes into
       the running reply between rounds, as well as the existing queue and **Send now**
 - [ ] **Prompts per model family** for the chat system prompt, around one shared core
@@ -131,22 +139,23 @@ the cost. Each item works with any model, not only GTR.
       decisions, files, done, open with the next move; the chat summary's format) that later passes update
       rather than rewrite; 15% of the window (at least 16K tokens) kept free; detail given up in steps
       (clip outputs, drop outputs, messages only) (2026-11-25, [desktop.md](../product/desktop.md#compaction))
-- [ ] Compaction written in the background before the limit, so a step never waits on it
-- [ ] **Long commands go to the background** when they pass their timeout instead of being killed, and the
-      agent is told when a background command ends instead of polling `read_background`
+- [x] Compaction written in the background before the limit (from 80% of it), so a step waits only when the
+      limit comes first (2026-11-26, [desktop.md](../product/desktop.md#compaction))
+- [x] **Long commands go to the background** when they pass their timeout instead of being killed, and the
+      agent is told when a background command ends instead of polling `read_background` (2026-11-26)
 - [x] **Retries for model calls:** exponential backoff, `Retry-After` honoured up to 15 minutes, a separate
       budget of up to an hour while the network is unreachable (DNS fails, no route), following a lost
       background reply by id (`lib/chat/api-client.ts`, 2026-11-25)
-- [ ] A model call that never answers (a hung request) retried a few times before the error is shown
-- [ ] **Prompt rules:** treat unfamiliar files as the user's work, never revert changes the agent didn't make,
+- [x] A model call that never answers (a hung request) retried twice before the error is shown (2026-11-26)
+- [x] **Prompt rules:** treat unfamiliar files as the user's work, never revert changes the agent didn't make,
       no work beyond the request, subagents only when asked, the final answer leads with the outcome
-- [ ] **Messages sent mid-turn steer the task** (added to the running turn) instead of waiting or replacing it
+- [x] **Messages sent mid-turn steer the task** (added to the running turn) instead of waiting or replacing it
 - [x] **At the step limit,** one last turn with tools off that says what is done, what is left and what to do
       next (`STEP_LIMIT_NOTE`, `lib/agent/loop.ts`, 2026-11-25)
-- [ ] **Saved approvals per project** for sandboxed commands (`npm test`, `git status *`), with wildcard rules
+- [x] **Saved approvals per project** for sandboxed commands (`npm test`, `git status *`), with wildcard rules
       and deny rules that always win; stored in the app's state, never in `.neuralgtr/`, and never for
       computer access, which keeps asking every time
-- [ ] **Formatters after edits** found and run on their own (prettier, ruff, gofmt, rustfmt, ...), not only as a hook
+- [x] **Formatters after edits** found and run on their own (prettier, ruff, gofmt, rustfmt, ...), not only as a hook
 - [ ] **Prompts per model family** around one shared harness section, for families that work better with
       their own wording
 - [ ] **An `apply_patch` tool** (multi-file patches) next to `edit_file`, for models trained on it

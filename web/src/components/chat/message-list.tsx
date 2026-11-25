@@ -27,6 +27,8 @@ interface MessageListProps {
   shared?: SharedListMode;
   /** The external provider of the chat's model, for the wait line; unset for our own servers. */
   provider?: string;
+  /** Show [n] citations and source checks (Settings → Tools → Citation numbers). */
+  citations?: boolean;
 }
 
 /** Within this many pixels of the bottom counts as "at the bottom" (keeps following the stream). */
@@ -42,6 +44,7 @@ export function MessageList({
   onBranch,
   shared,
   provider,
+  citations,
 }: MessageListProps) {
   const speech = useSpeech();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -102,6 +105,7 @@ export function MessageList({
               onEdit={(text) => onEdit(m.id, text)}
               onBranch={(to) => onBranch(m.id, to)}
               provider={provider}
+              citations={citations}
               files={files && m.id === last.id}
               shared={
                 shared && {

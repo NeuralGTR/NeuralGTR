@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS: ChatSettings = {
   skills: true,
   readLinks: true,
   visuals: true,
+  citations: false,
   memory: true,
   chatRecall: true,
   research: false,

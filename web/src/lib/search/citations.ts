@@ -19,6 +19,26 @@ export function linkCitations(markdown: string, sources: SearchSource[]): string
     .join("");
 }
 
+/**
+ * The reply without its [n] citations (Settings → Tools → Citation numbers off, the default): clean to read and
+ * to copy. Only numbers of the given sources go, with the space before them and runs like "[3], [4]" or "[3][4]";
+ * other brackets and code stay as they are.
+ */
+export function stripCitations(markdown: string, sources: SearchSource[]): string {
+  if (!sources.length) return markdown;
+  const known = new Set(sources.map((s) => s.n));
+  return markdown
+    .split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/)
+    .map((part, i) =>
+      i % 2
+        ? part
+        : part.replace(/[ \t]*\[(\d{1,2})\](?:[ \t]*,?[ \t]*\[(\d{1,2})\])*(?![(:[])/g, (m) =>
+            [...m.matchAll(/\[(\d{1,2})\]/g)].every((x) => known.has(Number(x[1]))) ? "" : m,
+          ),
+    )
+    .join("");
+}
+
 /** The [n] numbers a reply cites, in the order it first cites them (code left out). */
 export function citedNumbers(markdown: string): number[] {
   const seen: number[] = [];

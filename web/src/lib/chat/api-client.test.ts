@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { MAX_RETRY_AFTER_MS, NETWORK_BUDGET_MS, retryWait, streamCompletion, type Failure, type StreamHandlers } from "./api-client";
+import { FIRST_BYTE_MS, MAX_RETRY_AFTER_MS, NETWORK_BUDGET_MS, retryWait, streamCompletion, type Failure, type StreamHandlers } from "./api-client";
 
 const status = (s: number, retryAfter: number | null = null, rateLimit = false): Failure => ({ kind: "status", status: s, retryAfter, rateLimit });
 const network: Failure = { kind: "network", offline: false };
@@ -71,5 +71,80 @@ describe("sending a reply again", () => {
   it("shows a request error at once", async () => {
     vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ error: "bad request" }), { status: 400 }));
     await expect(streamCompletion({}, { onDelta: () => undefined, onFinish: () => undefined }, new AbortController().signal)).rejects.toThrow("bad request");
+  });
+});
+
+/** A reply body that never sends anything (a hung request). */
+const hung = (signal?: AbortSignal | null) =>
+  new Response(
+    new ReadableStream({
+      start(c) {
+        signal?.addEventListener("abort", () => c.error(signal.reason), { once: true });
+      },
+    }),
+    { status: 200 },
+  );
+
+describe("a hung request", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  const handlers = (notes: (string | null)[]): StreamHandlers & { text: () => string } => {
+    let text = "";
+    return {
+      onDelta: (t) => (text += t),
+      onFinish: () => undefined,
+      onRestart: () => (text = ""),
+      onRetry: (n) => notes.push(n),
+      text: () => text,
+    };
+  };
+
+  it("is sent again after FIRST_BYTE_MS with no answer, and the second answer is used", async () => {
+    vi.useFakeTimers();
+    const answers: ((s?: AbortSignal | null) => Response)[] = [hung, () => sse({ choices: [{ delta: { content: "ok" }, finish_reason: "stop" }] })];
+    const fetch = vi.fn(async (_u: string, init?: RequestInit) => answers.shift()!(init?.signal));
+    vi.stubGlobal("fetch", fetch);
+    const notes: (string | null)[] = [];
+    const h = handlers(notes);
+    const done = streamCompletion({ model: "m", messages: [] }, h, new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(FIRST_BYTE_MS - 1000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.runAllTimersAsync();
+    await done;
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(h.text()).toBe("ok");
+    expect(notes[0]).toBe("The model stopped answering. Trying again…");
+  });
+
+  it("gives up after two retries with a plain error", async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async (_u: string, init?: RequestInit) => hung(init?.signal));
+    vi.stubGlobal("fetch", fetch);
+    const done = streamCompletion({ model: "m", messages: [] }, handlers([]), new AbortController().signal);
+    const result = expect(done).rejects.toThrow("stopped answering");
+    await vi.runAllTimersAsync();
+    await result;
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("is not retried when the user stops it", async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async (_u: string, init?: RequestInit) => hung(init?.signal));
+    vi.stubGlobal("fetch", fetch);
+    const ctl = new AbortController();
+    const done = streamCompletion({ model: "m", messages: [] }, handlers([]), ctl.signal);
+    const result = expect(done).rejects.toBeDefined();
+    await vi.advanceTimersByTimeAsync(1000);
+    ctl.abort();
+    await result;
+    await vi.runAllTimersAsync();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("table: retryWait for stalls", () => {
+    expect([1, 2, 3].map((count) => retryWait({ kind: "stalled", count }, 0))).toEqual([1000, 1000, null]);
   });
 });

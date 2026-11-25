@@ -25,6 +25,8 @@ export interface CodeSettings {
   nestedInstructions: boolean;
   /** Run hooks (docs/product/desktop.md#hooks): yours, and a project's once you approved them. */
   hooks: boolean;
+  /** Run the project's formatter (Prettier, Ruff, gofmt, rustfmt) on files the agent writes, where the project uses one. */
+  format: boolean;
   /** Offer tools from MCP servers (docs/product/desktop.md#mcp-servers): yours, and a project's once you approved them. */
   mcp: boolean;
   /** Your instructions for every project, sent after the project's AGENTS.md. */
@@ -41,6 +43,7 @@ export const DEFAULT_CODE_SETTINGS: CodeSettings = {
   checkpoints: true,
   nestedInstructions: true,
   hooks: true,
+  format: true,
   mcp: true,
   instructions: "",
 };
@@ -78,6 +81,7 @@ export function parseCodeSettings(raw: string | null): CodeSettings {
     checkpoints: bool("checkpoints"),
     nestedInstructions: bool("nestedInstructions"),
     hooks: bool("hooks"),
+    format: bool("format"),
     mcp: bool("mcp"),
     instructions: typeof v.instructions === "string" ? v.instructions.slice(0, 20_000) : d.instructions,
   };

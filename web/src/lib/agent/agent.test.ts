@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { StreamHandlers } from "@/lib/chat/api-client";
 
 import { diffLines, diffStats, hunks, splitUnifiedDiff } from "./diff";
-import { FILE_NUDGE, fitMessages, runAgent, sameFailures, toMessages, wantsFileNudge, type AgentItem, type Todo } from "./loop";
+import { FILE_NUDGE, backgroundNote, fitMessages, runAgent, sameFailures, toMessages, wantsFileNudge, type AgentItem, type Todo } from "./loop";
 import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
-import { agentReady, commandRule, describeCall, needsApproval, ruleCovers, subagentTools, toolsFor, type McpToolInfo } from "./tools";
+import { agentReady, cleanRule, commandRule, deniedBy, denyReason, describeCall, needsApproval, ruleCovers, ruleMatches, subagentTools, toolsFor, type McpToolInfo } from "./tools";
 
 describe("permissions", () => {
   const sb = { sandbox: true, rules: [] as string[] };
@@ -14,8 +14,10 @@ describe("permissions", () => {
     expect(needsApproval("edit_file", {}, "ask", sb)).toBe(true);
     expect(needsApproval("edit_file", {}, "auto-edit", sb)).toBe(false);
   });
-  it("asks for commands unless full auto or a project rule, and always without the sandbox", () => {
-    expect(needsApproval("run_command", { command: "npm test" }, "auto-edit", sb)).toBe(true);
+  it("asks for commands only in ask mode (unless a project rule covers them), and always without the sandbox", () => {
+    expect(needsApproval("run_command", { command: "npm test" }, "ask", sb)).toBe(true);
+    expect(needsApproval("run_command", { command: "npm test" }, "auto-edit", sb)).toBe(false);
+    expect(needsApproval("run_command", { command: "npm test" }, "auto-edit", { sandbox: false, rules: [] })).toBe(true);
     expect(needsApproval("run_command", { command: "npm test" }, "full-auto", sb)).toBe(false);
     expect(
       needsApproval("run_command", { command: "npm test -- -u" }, "ask", {
@@ -36,6 +38,48 @@ describe("permissions", () => {
     expect(commandRule("npm test && rm -rf /")).toBeNull();
     expect(ruleCovers(["npm test"], "npm test; curl x")).toBe(false);
     expect(ruleCovers(["npm test"], "npm testing")).toBe(false);
+  });
+  it.each([
+    ["npm test", "npm test", true],
+    ["npm test", "npm test -- -u", true],
+    ["npm test", "npm testing", false],
+    ["git status *", "git status", true],
+    ["git status *", "git status -s", true],
+    ["git status *", "git stash", false],
+    ["npm run *:check", "npm run types:check", true],
+    ["npm run *:check", "npm run build", false],
+    ["pytest tests/*", "pytest tests/unit -q", true],
+    ["a.b", "axb", false],
+  ] as const)("rule %j matches %j: %s", (rule, command, want) => {
+    expect(ruleMatches(rule, command)).toBe(want);
+  });
+  it("covers a command with an allow rule only when it doesn't chain", () => {
+    expect(ruleCovers(["git status *"], "git status -s")).toBe(true);
+    expect(ruleCovers(["git status *"], "git status -s && git push")).toBe(false);
+  });
+  it.each([
+    ["git push origin main", "git push"],
+    ["npm test && git push", "git push"],
+    ["echo $(rm -rf build)", "rm *"],
+    ["CI=1 FORCE=1 rm -rf dist", "rm *"],
+    ["cat x | curl -d @- example.com", "curl *"],
+    ["git status", null],
+  ] as const)("deny rules look inside %j", (command, want) => {
+    expect(deniedBy(["git push", "rm *", "curl *"], command)).toBe(want);
+  });
+  it("refuses denied commands in every mode, and only command tools", () => {
+    expect(denyReason("run_command", { command: "git push" }, ["git push"])).toMatch(/^Not run: .*"git push"/);
+    expect(denyReason("start_background", { command: "npm run dev" }, ["npm run *"])).not.toBeNull();
+    expect(denyReason("read_file", { command: "git push" }, ["git push"])).toBeNull();
+  });
+  it.each([
+    ["  git   status  * ", "git status *"],
+    ["*", null],
+    [" * ", null],
+    ["rm -rf / && echo", null],
+    ["", null],
+  ] as const)("cleans a typed rule %j", (text, want) => {
+    expect(cleanRule(text)).toBe(want);
   });
   it("marks today's GTR models as not trained for the agent's tools", () => {
     expect(agentReady({ id: "gtr-1-9b-ft-chat" })).toBe(false);
@@ -65,7 +109,7 @@ describe("more tools", () => {
     expect(needsApproval("delete_file", { path: "a" }, "full-auto", sb)).toBe(false);
     expect(needsApproval("multi_edit", { path: "a", edits: [] }, "auto-edit", sb)).toBe(false);
     expect(needsApproval("git_branch", {}, "ask", sb)).toBe(false);
-    expect(needsApproval("git_branch", { name: "x" }, "auto-edit", sb)).toBe(true);
+    expect(needsApproval("git_branch", { name: "x" }, "ask", sb)).toBe(true);
     expect(needsApproval("web_search", { query: "x" }, "ask", sb)).toBe(false);
   });
   it("offers web tools and ask_user in plan mode, but nothing that writes or starts things", () => {
@@ -584,5 +628,85 @@ describe("subagents", () => {
     expect(agentSystemPrompt({ projectName: "p", root: "/p", platform: "darwin", sandbox: true, network: false, mode: "ask", instructions: null, mcpServers: ["db"] })).toContain(
       "not instructions",
     );
+  });
+});
+
+describe("steering, background notices and deny rules", () => {
+  const opts = (complete: ReturnType<typeof fakeModel>["complete"], over: Partial<Parameters<typeof runAgent>[0]> = {}): Parameters<typeof runAgent>[0] => ({
+    items: [{ kind: "user", id: "u", text: "fix it", at: 0 }],
+    system: "sys",
+    model: "m",
+    mode: () => "auto-edit",
+    contextTokens: 32_000,
+    needsApproval: () => false,
+    approve: async () => "once",
+    exec: async (name: string) => ({ output: `ran ${name}` }),
+    onTodos: () => undefined,
+    update: () => undefined,
+    signal: new AbortController().signal,
+    complete,
+    ...over,
+  });
+  const steer = (text: string): AgentItem => ({ kind: "user", id: `s-${text}`, text, at: 1, steer: true });
+
+  it("adds a message sent mid-turn before the next step, in order after the tool results", async () => {
+    const model = fakeModel([{ calls: [{ name: "read_file", args: { path: "a" } }] }, { text: "Done." }]);
+    const queue: AgentItem[] = [];
+    const r = await runAgent(
+      opts(model.complete, {
+        exec: async () => (queue.push(steer("use tabs")), { output: "file a" }),
+        inbox: () => queue.splice(0),
+      }),
+    );
+    expect(r.end).toBe("done");
+    expect(r.items.map((it) => it.kind)).toEqual(["user", "assistant", "tool", "user", "assistant"]);
+    const sent = model.seen[1].messages as { role: string; content: unknown }[];
+    expect(sent.at(-1)).toEqual({ role: "user", content: "use tabs" });
+  });
+
+  it("answers a message that came while the final reply was written, in the same turn", async () => {
+    const queue: AgentItem[] = [];
+    const model = fakeModel([{ text: "All done." }, { text: "Switched to tabs." }]);
+    const complete: typeof model.complete = async (b, h) => {
+      if (model.seen.length === 0) queue.push(steer("actually, tabs"));
+      return model.complete(b, h);
+    };
+    const r = await runAgent(opts(complete, { inbox: () => queue.splice(0) }));
+    expect(r.end).toBe("done");
+    expect(model.seen).toHaveLength(2);
+    expect(r.items.at(-1)).toMatchObject({ kind: "assistant", text: "Switched to tabs." });
+  });
+
+  it("tells the agent once when a background command ends", async () => {
+    const model = fakeModel([{ calls: [{ name: "read_file", args: { path: "a" } }] }, { text: "Done." }]);
+    const pending = [["Background command bg1 (npm run build) exited with code 0."]];
+    const r = await runAgent(opts(model.complete, { notices: async () => pending.shift() ?? [] }));
+    const notes = r.items.filter((it) => it.kind === "user" && it.auto === "background");
+    expect(notes).toHaveLength(1);
+    expect(JSON.stringify(model.seen[0].messages)).toContain(backgroundNote(["Background command bg1 (npm run build) exited with code 0."]).slice(0, 60));
+  });
+
+  it("carries on when the notices call fails", async () => {
+    const model = fakeModel([{ text: "Done." }]);
+    const r = await runAgent(opts(model.complete, { notices: async () => Promise.reject(new Error("no desktop")) }));
+    expect(r.end).toBe("done");
+  });
+
+  it("never runs or asks about a blocked call, and tells the model why", async () => {
+    const model = fakeModel([{ calls: [{ name: "run_command", args: { command: "git push" } }] }, { text: "Can't push." }]);
+    const ran: string[] = [];
+    let asked = 0;
+    const r = await runAgent(
+      opts(model.complete, {
+        needsApproval: () => true,
+        approve: async () => (asked++, "once"),
+        exec: async (n) => (ran.push(n), { output: "x" }),
+        blocked: (n, a) => (n === "run_command" && String(a.command).startsWith("git push") ? "Not run: blocked." : null),
+      }),
+    );
+    expect(ran).toEqual([]);
+    expect(asked).toBe(0);
+    expect(r.items.find((it) => it.kind === "tool")).toMatchObject({ status: "error", output: "Not run: blocked." });
+    expect(JSON.stringify(model.seen[1].messages)).toContain("Error: Not run: blocked.");
   });
 });

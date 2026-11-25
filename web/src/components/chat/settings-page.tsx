@@ -328,6 +328,12 @@ function SettingsBody(props: SettingsPageProps) {
                 <Switch checked={settings.readLinks} onChange={(v) => set("readLinks", v)} label="Read linked pages" />
               </Row>
               <Row
+                title="Citation numbers"
+                hint="Show [1], [2] after facts in answers from the web, and a warning when a figure isn't found in the page it cites. Off keeps answers clean to read and copy; the Sources list under an answer always shows."
+              >
+                <Switch checked={!!settings.citations} onChange={(v) => set("citations", v)} label="Show citation numbers and source checks" />
+              </Row>
+              <Row
                 title="Visual answers"
                 hint="GTR answers with tables, charts, diagrams, quizzes and flashcards when they make things clearer. They always render; this tells GTR it can use them."
               >
