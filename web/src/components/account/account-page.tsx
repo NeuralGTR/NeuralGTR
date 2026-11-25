@@ -51,29 +51,10 @@ export function AccountPage() {
     void load();
   }, [load]);
 
-  const signOut = async () => {
-    await api("/api/auth/logout", { body: {} }).catch(() => {});
-    clearSyncedLocalData();
-    window.location.replace("/");
-  };
-
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
-      <PageHeader
-        title="Account"
-        right={
-          <>
-            {data?.adminUrl && (
-              <a href={data.adminUrl} className="rounded-full border border-border px-4 py-2 text-sm hover:bg-hover">
-                Admin panel
-              </a>
-            )}
-            <Button variant="danger" onClick={signOut}>
-              Sign out
-            </Button>
-          </>
-        }
-      />
+      {/* Admin panel and Sign out are in the sidebar's account menu, not repeated here. */}
+      <PageHeader title="Account" />
       <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col md:flex-row">
         <SectionNav sections={SECTIONS} value={section} onChange={setSection} label="Account sections" />
         <main className="min-h-0 flex-1 overflow-y-auto px-5 pb-10 sm:px-8 md:pt-6">
