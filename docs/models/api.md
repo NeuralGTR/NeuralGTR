@@ -105,7 +105,7 @@ curl http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/jso
 
 **Tool (function) calling.** Send OpenAI `tools` (and optionally `tool_choice: "none"` to
 turn them off for one request). The server renders them in the Hermes/Qwen format
-(`neuralgtr/tools.py`): the specs go into the system prompt inside `<tools>` tags, the
+(`neuralgtr/serving/tools.py`): the specs go into the system prompt inside `<tools>` tags, the
 model calls one with `<tool_call>{"name": ..., "arguments": {...}}</tool_call>`, and
 results come back as `role: "tool"` messages (rendered as `<tool_response>` user turns).
 A reply that calls tools has `finish_reason: "tool_calls"` and `message.tool_calls`

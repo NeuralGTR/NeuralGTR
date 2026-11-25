@@ -1,5 +1,5 @@
 // Calls the web app's own prompt builders, so SFT rows use exactly the prompts the app sends
-// (neuralgtr/app_prompts.py). Input on stdin: {"calls": [[module, function, args], ...]};
+// (neuralgtr/synthetic/app_prompts.py). Input on stdin: {"calls": [[module, function, args], ...]};
 // output: a JSON array of results. {"$date": "ISO"} in args becomes a Date.
 // Run: node --no-warnings --import ./register.mjs bridge.mjs
 const MODULES = {

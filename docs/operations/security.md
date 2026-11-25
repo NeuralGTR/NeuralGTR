@@ -13,6 +13,7 @@ the service layout is in [services.md](services.md).
 - [Checks done (2026-11-24)](#checks-done-2026-11-24)
 - [Known gaps](#known-gaps)
 - [Modal-only hosting: one host](#modal-only-hosting-one-host)
+- [Desktop app and NeuralGTR Code](#desktop-app-and-neuralgtr-code)
 - [Reporting a problem](#reporting-a-problem)
 
 ## What we protect, and from whom
@@ -177,6 +178,25 @@ What is lost compared with running the console on its own host ([services.md](se
 separate origin (a script injected into the chat runs on the same origin as `/admin`) and a
 separate process for the console. Before the site is shared widely, move to a host with its own
 domains (Modal's Team plan, or any Docker host with `web/Dockerfile`) to get the split back.
+
+## Desktop app and NeuralGTR Code
+
+The desktop app's own rules are in [desktop.md](../product/desktop.md#security). The coding agent
+adds a new risk: repo files, web pages and command output can carry instructions aimed at the
+agent. The boundary is not the model but the sandbox and the bridge:
+
+- the page reaches the main process only through allowlisted channels, each checking the sender;
+  projects are named by id and every path is resolved inside the project;
+- on macOS, commands and the app's git calls run under a Seatbelt profile: writes only in the
+  project and temp, no reads of key and credential folders, no network beyond loopback unless the
+  user allows it for that project; elsewhere every command is asked;
+- commands get an allowlisted environment, so provider keys and `NEURALGTR_*` values never reach
+  them;
+- the agent never commits; checkpoints live outside the user's repository.
+
+Known gap: the Seatbelt profile denies reads of a list of private folders rather than allowing only
+the project, because compilers and package managers read widely; a secret kept elsewhere in the home
+folder is readable by commands (though not sendable while the network is off).
 
 ## Reporting a problem
 

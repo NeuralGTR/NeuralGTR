@@ -40,7 +40,7 @@ every 200 steps, and stops at `HOURS`.
 **Base from a GGUF (v5).** Some modified bases are published only as GGUF (the
 llama.cpp format for running a model, not training it). With `BASE_GGUF` set, the
 "Rebuild the base" cell downloads the official `BASE_MODEL` checkpoint, then
-`neuralgtr/gguf_base.py` reads the GGUF tensor by tensor over HTTP (the 18 GB file is
+`neuralgtr/training/gguf_base.py` reads the GGUF tensor by tensor over HTTP (the 18 GB file is
 never stored), undoes llama.cpp's conversion and writes a copy of the checkpoint with
 the GGUF's weights put in (`/tmp/base/Qwen3.5-9B`, plus `rebuild.json` with what
 changed). llama.cpp only copies or reorders the large tensors (the linear-attention value
@@ -245,7 +245,7 @@ the reports we have, v5 fails against its base: `bias_mean_length_ratio` 0.62 vs
 ## Preference stage
 
 After SFT (v9 onward, or v8 if there is time), a DPO stage teaches what SFT can't: which of two
-replies is worse. Pairs come from `neuralgtr/preference.py`:
+replies is worse. Pairs come from `neuralgtr/synthetic/preference.py`:
 
 | Kind | Chosen | Rejected |
 | --- | --- | --- |
@@ -286,7 +286,7 @@ the 9B has. On a rented machine set these (on Kaggle, edit the same names in the
 | `NEURALGTR_LORA_RANK` | 32 | LoRA rank (v3-v6: 16; bigger bases often use 32-64) |
 
 The loss mask reads the base's own chat template (`turn_markers`: ChatML, Llama 3, Gemma and
-Mistral are tested in `tests/test_finetune_recipe.py`), and 16-bit vs 4-bit LoRA is picked from
+Mistral are tested in `tests/training/test_finetune_recipe.py`), and 16-bit vs 4-bit LoRA is picked from
 the base's parameter count (about 2.4 GB of GPU memory per billion parameters in 16-bit, 0.8 GB
 in 4-bit). The steps, in order:
 

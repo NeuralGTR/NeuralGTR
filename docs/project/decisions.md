@@ -403,7 +403,7 @@ SVG icons keep the bundle small.
 - **Why:** the eval above showed the unmodified HauhauCS Qwen3.5-9B beats fine-tune v3 on
   refusals, tools and bias and ties on citations; it only lacks GTR's identity. Fine-tuning
   it gives a model that is ours (GTR by NeuralGTR) without the base's refusals.
-- **Rebuilding trainable weights:** it is published only as GGUF, so `neuralgtr/gguf_base.py`
+- **Rebuilding trainable weights:** it is published only as GGUF, so `neuralgtr/training/gguf_base.py`
   undoes llama.cpp's conversion into a copy of the official Qwen3.5-9B checkpoint. We checked
   the conversion against llama.cpp's converter and the real files before writing it: the large
   tensors are copied or have their linear-attention value heads reordered (exactly invertible);
@@ -644,7 +644,7 @@ answers). Labs mix identity data in at a small share for the same reason.
 - **Limits:** non-math answers are only as accurate as the model. The lasting fix is synthetic
   quiz, flashcard, chart and diagram conversations in SFT data (like `tooluse.py`), so the next
   fine-tune writes these formats without hints.
-- **Then the data (same day):** `neuralgtr/visuals.py` writes quiz, flashcard, table, chart and
+- **Then the data (same day):** `neuralgtr/synthetic/visuals.py` writes quiz, flashcard, table, chart and
   diagram conversations in exactly those formats. Answers are computed or looked up from small
   tables of stable facts, never model-written, so the data can't teach wrong answers; charts and
   diagrams mostly draw what the user gives, so the model learns not to invent figures. The

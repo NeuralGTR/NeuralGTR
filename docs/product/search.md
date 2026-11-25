@@ -146,7 +146,7 @@ browser ──> /api/chat {web_search: "auto" | "on"}
 - The grounded instructions also say to give each figure with its own source and period (fiscal
   vs calendar year, yearly vs quarterly), never to merge figures from different sources, and to
   cite a source only for what it says, and when the question sets a condition (one founder, a
-  place, a year) to list only the items the results show meet it, each once. `neuralgtr/grounded.py` keeps the same lines, and a test
+  place, a year) to list only the items the results show meet it, each once. `neuralgtr/synthetic/grounded.py` keeps the same lines, and a test
   checks the two match.
 - If search fails (SearXNG down, no results), the reply says so above the
   answer and the model answers from its own knowledge.

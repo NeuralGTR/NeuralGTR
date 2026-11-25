@@ -3,7 +3,7 @@
 # Runs on any CUDA machine with room for the SFT'd model in 16-bit (24 GB+ for a 9B).
 # Inputs: the merged 16-bit SFT model (finetune.py's {OUT}/{MODEL_ID}, made on a rented machine)
 # and a dataset with train.jsonl / val.jsonl from `neuralgtr export-preference`.
-# The pairs never reward a refusal (neuralgtr/preference.py). docs/models/fine-tuning.md#preference-stage.
+# The pairs never reward a refusal (neuralgtr/synthetic/preference.py). docs/models/fine-tuning.md#preference-stage.
 
 # %% Settings
 import glob
@@ -119,7 +119,7 @@ if GRPO:
     from trl import GRPOConfig, GRPOTrainer  # noqa: E402
 
     try:
-        from neuralgtr.preference import format_reward, math_reward  # a machine with the repo
+        from neuralgtr.synthetic.preference import format_reward, math_reward  # a machine with the repo
     except ImportError:
         sys.path.insert(0, os.path.dirname(glob.glob(f"{DATA}/**/preference.py", recursive=True)[0]))
         from preference import format_reward, math_reward  # noqa: E402

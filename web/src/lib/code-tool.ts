@@ -9,7 +9,7 @@
 /** Rounds of run-and-answer per user message. */
 export const MAX_CODE_ROUNDS = 3;
 
-/** Same spec as RUN_PYTHON in neuralgtr/tooluse.py (what the fine-tune is trained on). */
+/** Same spec as RUN_PYTHON in neuralgtr/synthetic/tooluse.py (what the fine-tune is trained on). */
 export const RUN_PYTHON_TOOL = {
   type: "function",
   function: {

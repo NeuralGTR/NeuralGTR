@@ -1,7 +1,7 @@
 # Reasoning traces for Think mode (v8 plan A4), as Kaggle notebook cells ("# %%" blocks).
 # Accelerator "GPU T4 x2", Internet on. One llama-server per T4 runs the HauhauCS base in
 # thinking mode on our math and code prompts (about 1-2 GPU hours for ~965 prompts).
-# Input: a private dataset "neuralgtr-traces" with traces.py (neuralgtr/traces.py) and
+# Input: a private dataset "neuralgtr-traces" with traces.py (neuralgtr/synthetic/traces.py) and
 # prompts.jsonl (`uv run neuralgtr traces prompts`), and on a second session this notebook's
 # previous output (raw.jsonl is resumed). Output: raw.jsonl, checked back home with
 # `uv run neuralgtr traces check` (docs/models/fine-tuning.md#reasoning-traces).

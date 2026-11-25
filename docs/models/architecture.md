@@ -1,6 +1,6 @@
 # Architecture
 
-NeuralGTR is a **decoder-only transformer** (`neuralgtr/model.py`), the design used by
+NeuralGTR is a **decoder-only transformer** (`neuralgtr/modeling/transformer.py`), the design used by
 Llama 2/3, Mistral, and Qwen 2. Only `ModelConfig` changes between sizes.
 
 ```

@@ -357,7 +357,7 @@ citations (with hard cases), visuals. New suites:
 - **thinking** (if A4 goes in): with Think on, a non-empty reasoning block and a final answer.
 - **long lists:** no loop in 21 long-list prompts (`skill_evals.loops`: exact repeats, near-duplicates that only change a number, a label four times), with the guard off.
 
-The new suites are in `neuralgtr/skill_evals.py` and run with `eval-chat`, one at a time or all:
+The new suites are in `neuralgtr/evals/skill_evals.py` and run with `eval-chat`, one at a time or all:
 `uv run neuralgtr eval-chat --url URL --model ID --suite code --out reports/ID-code.json`
 (temperature 0; `thinking` turns `enable_thinking` on, the others send it off).
 

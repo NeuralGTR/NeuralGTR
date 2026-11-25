@@ -12,13 +12,13 @@ from pathlib import Path
 
 from .config import load_config, load_mix
 
-# Names of the skill suites in neuralgtr/skill_evals.py (kept here so `--help` doesn't import it;
-# tests/test_skill_evals.py checks they match).
+# Names of the skill suites in neuralgtr/evals/skill_evals.py (kept here so `--help` doesn't import it;
+# tests/evals/test_skill_evals.py checks they match).
 SKILL_SUITE_NAMES = ["code", "math", "long-source", "helpers", "app-context", "language", "thinking", "lists"]
 
 
 def _cmd_info(a):
-    from .model import NeuralGTR
+    from neuralgtr.modeling.transformer import NeuralGTR
 
     cfg = load_config(a.config)
     m = NeuralGTR(cfg.model)
@@ -28,19 +28,19 @@ def _cmd_info(a):
 
 
 def _cmd_prepare(a):
-    from .data import prepare_pretrain
+    from neuralgtr.training.data import prepare_pretrain
 
     prepare_pretrain(load_config(a.config))
 
 
 def _cmd_prepare_sft(a):
-    from .data import prepare_sft
+    from neuralgtr.training.data import prepare_sft
 
     prepare_sft(load_config(a.config))
 
 
 def _cmd_export_sft(a):
-    from .data import export_sft
+    from neuralgtr.training.data import export_sft
 
     cfg = load_config(a.config)
     if a.model_id:
@@ -61,7 +61,7 @@ def _cmd_export_sft(a):
 
 
 def _mix_ready(s) -> bool:
-    from .app_prompts import available
+    from neuralgtr.synthetic.app_prompts import available
 
     app = (s.grounded_long_examples, s.grounded_period_examples, s.research_examples, s.links_examples,
            s.app_context_examples, s.helper_examples, s.app_system_share)  # fmt: skip
@@ -85,13 +85,13 @@ def _suite_list(names: list[str]) -> list[str]:
 def _cmd_eval_chat(a):
     import json
 
-    from . import evals
-    from .evalgen import EVAL_SET_VERSION
-    from .evals import GROUNDED_SAMPLING, openai_chat, openai_complete
-    from .general_evals import DEFAULT_LIMITS, RUNNERS, load_rows
-    from .skill_evals import SUITES as SKILL_SUITES
-    from .skill_evals import openai_ask
-    from .stats import ci, merge_samples
+    from neuralgtr.evals.evalgen import EVAL_SET_VERSION
+    from neuralgtr.evals.general_evals import DEFAULT_LIMITS, RUNNERS, load_rows
+    from neuralgtr.evals.skill_evals import SUITES as SKILL_SUITES
+    from neuralgtr.evals.skill_evals import openai_ask
+    from neuralgtr.evals.stats import ci, merge_samples
+    from neuralgtr.evals.suites import GROUNDED_SAMPLING, openai_chat, openai_complete
+    from neuralgtr.evals.suites import suites as evals
 
     evals.WORKERS = a.concurrency
     temperature = a.temperature if a.temperature is not None else (0.7 if a.samples > 1 else 0.0)
@@ -156,13 +156,13 @@ def _cmd_eval_chat(a):
 
 
 def _real_search(a, complete):
-    from .real_search import run_real_search_evals
+    from neuralgtr.evals.real_search import run_real_search_evals
 
     return run_real_search_evals(complete, a.real_set)
 
 
 def _cmd_freeze_search_set(a):
-    from .real_search import freeze
+    from neuralgtr.evals.real_search import freeze
 
     lines = Path(a.queries).read_text().splitlines()
     queries = [q.strip() for q in lines if q.strip() and not q.lstrip().startswith("#")]
@@ -171,7 +171,7 @@ def _cmd_freeze_search_set(a):
 
 
 def _cmd_traces(a):
-    from . import traces
+    from neuralgtr.synthetic import traces
 
     d = Path(a.dir)
     if a.step == "prompts":
@@ -185,7 +185,7 @@ def _cmd_traces(a):
 def _cmd_overlap(a):
     import json
 
-    from .decontam import build_index, check_export
+    from neuralgtr.training.decontam import build_index, check_export
 
     index = build_index(a.real_set, benchmarks=a.benchmarks)
     report = check_export(a.data, index)
@@ -195,26 +195,26 @@ def _cmd_overlap(a):
 
 
 def _cmd_export_preference(a):
-    from .preference import export_preference
+    from neuralgtr.synthetic.preference import export_preference
 
     export_preference(a.out, a.examples, seed=a.seed, model_id=a.model_id, base_model=a.base_model)
 
 
 def _cmd_train(a):
-    from .train import run
+    from neuralgtr.training.train import run
 
     run(load_config(a.config), stage="pretrain", init_from=a.init_from, resume=a.resume, max_hours=a.max_hours)
 
 
 def _cmd_sft(a):
-    from .train import run
+    from neuralgtr.training.train import run
 
     run(load_config(a.config), stage="sft", init_from=a.init_from, resume=a.resume, max_hours=a.max_hours)
 
 
 def _load(a):
-    from .runtime import load_model, tokenizer_path_for
-    from .tokenizer import Tokenizer
+    from neuralgtr.modeling.runtime import load_model, tokenizer_path_for
+    from neuralgtr.modeling.tokenizer import Tokenizer
 
     model, cfg = load_model(a.checkpoint, a.device)
     tok = Tokenizer(a.tokenizer or tokenizer_path_for(a.checkpoint, cfg))
@@ -222,7 +222,7 @@ def _load(a):
 
 
 def _params(a):
-    from .generate import SamplingParams
+    from neuralgtr.modeling.generate import SamplingParams
 
     return SamplingParams(
         max_new_tokens=a.max_tokens,
@@ -235,7 +235,7 @@ def _params(a):
 
 
 def _cmd_generate(a):
-    from .generate import stream_text
+    from neuralgtr.modeling.generate import stream_text
 
     model, _, tok = _load(a)
     ids = tok.encode(a.prompt) or [tok.eot_id]
@@ -247,7 +247,7 @@ def _cmd_generate(a):
 
 
 def _cmd_chat(a):
-    from .generate import stream_text
+    from neuralgtr.modeling.generate import stream_text
 
     model, _, tok = _load(a)
     history: list[dict[str, str]] = []
@@ -283,7 +283,7 @@ def _cmd_chat(a):
 def _cmd_serve(a):
     import uvicorn
 
-    from .server import create_app
+    from neuralgtr.serving.server import create_app
 
     model, cfg, tok = _load(a)
     app = create_app(model, tok, model_name=a.name or cfg.name, defaults=_params(a))
@@ -293,9 +293,9 @@ def _cmd_serve(a):
 def _cmd_eval(a):
     import torch
 
-    from .data import TokenBatcher, sft_data_dir
-    from .runtime import pick_dtype
-    from .train import evaluate
+    from neuralgtr.modeling.runtime import pick_dtype
+    from neuralgtr.training.data import TokenBatcher, sft_data_dir
+    from neuralgtr.training.train import evaluate
 
     model, cfg, _ = _load(a)
     data_dir = Path(a.data_dir) if a.data_dir else (sft_data_dir(cfg) if a.sft else Path(cfg.data.out_dir))
@@ -307,7 +307,7 @@ def _cmd_eval(a):
 
 
 def _cmd_gate(a):
-    from .gate import check, load_report
+    from neuralgtr.evals.gate import check, load_report
 
     baselines = {Path(b).stem: load_report([b]) for b in a.baseline}
     failures = check(load_report(a.report), baselines, a.tolerance, a.confidence, a.min_n)
@@ -321,7 +321,7 @@ def _cmd_gate(a):
 def _cmd_bench(a):
     import json
 
-    from .benchmarks import run_benchmark
+    from neuralgtr.evals.benchmarks import run_benchmark
 
     model, cfg, tok = _load(a)
     res = run_benchmark(model, tok, a.task, a.limit)
@@ -333,7 +333,7 @@ def _cmd_bench(a):
 
 
 def _cmd_export(a):
-    from .runtime import export_model
+    from neuralgtr.modeling.runtime import export_model
 
     out = export_model(a.checkpoint, a.out, a.tokenizer)
     print(f"[export] wrote {out}/ (model.safetensors, config.json, tokenizer.json)")

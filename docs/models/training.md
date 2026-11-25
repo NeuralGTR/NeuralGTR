@@ -1,6 +1,6 @@
 # Training
 
-One loop (`neuralgtr/train.py`) runs both stages:
+One loop (`neuralgtr/training/train.py`) runs both stages:
 
 ```bash
 uv run neuralgtr train --config configs/gtr-1-nano.yaml   # pretraining -> checkpoints/gtr-1-nano/model.pt

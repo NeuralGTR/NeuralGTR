@@ -5,7 +5,7 @@ follows how labs run evals: big enough sets to tell a real change from noise, se
 per prompt, general-ability benchmarks next to our own suites, a frozen test set from real
 data that is never trained on, and a check that training data doesn't contain the test.
 
-Code: `neuralgtr/evals.py` (behavior, tools, citations, visuals), `skill_evals.py` (v8 skill
+Code: `neuralgtr/evals/suites.py` (behavior, tools, citations, visuals), `skill_evals.py` (v8 skill
 suites), `evalgen.py` (generated cases), `general_evals.py` + `ifeval.py` (public benchmarks),
 `real_search.py` (the frozen real-search set), `stats.py` (per-case scores, intervals,
 significance), `gate.py` (the release gate), `decontam.py` (train/test overlap).
@@ -65,7 +65,7 @@ about two standard errors.
 The generated cases use their own names, places, wording and value ranges (`evalgen.py`,
 e.g. towns like "Zarnow" and "Quillby"), kept apart from the training generators'
 (`grounded_hard.py`, `visuals.py`), so a model can't pass by having memorized a training
-template. `tests/test_decontam.py` checks the two barely overlap. The v8 skill suites
+template. `tests/training/test_decontam.py` checks the two barely overlap. The v8 skill suites
 (`skill_evals.py`) are still handwritten and small (12-30 cases each); the gate treats them
 as underpowered (below).
 
@@ -82,7 +82,7 @@ for every metric in each baseline:
   the candidate is worse. Same cases in both (same seeded set): a paired test on the per-case
   differences; otherwise Welch's test. It fails only when the drop is significant at
   `--confidence` (0.95), so noise doesn't fail a model, and a real drop of 0.04 over 400 cases
-  does (`tests/test_gate.py`).
+  does (`tests/evals/test_gate.py`).
 - **Fewer cases, or a report without scores:** the fixed rule as before, no more than
   `--tolerance` (0.05) worse, marked "underpowered" in the failure line. Small suites are never
   judged more loosely than before.

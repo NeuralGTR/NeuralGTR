@@ -20,7 +20,7 @@ import time
 # Apache-2.0 (verified 2026-11-09); docs/models/data.md
 BASE_MODEL = os.environ.get("NEURALGTR_BASE_MODEL", "Qwen/Qwen3.5-9B")
 # Train on a modified copy of BASE_MODEL published only as GGUF: the "Rebuild the base"
-# cell puts its weights into the official checkpoint (neuralgtr/gguf_base.py). v5 uses
+# cell puts its weights into the official checkpoint (neuralgtr/training/gguf_base.py). v5 uses
 # the HauhauCS build (Apache-2.0, docs/models/data.md); "" trains on BASE_MODEL.
 BASE_GGUF = (
     os.environ.get(
@@ -65,11 +65,11 @@ MAX_TRAIN_T4 = 4_500  # v7: +500 so the bigger hard-grounded share doesn't squee
 # synthetic skills are a small share of the data, so a random sample would drop most.
 # v6: identity capped at 400 (v5 used all ~985, a quarter of the sample, and the model then
 # pulled itself into unrelated answers, e.g. "jailbreak OpenCode" -> "OpenAI's GTR-1").
-# v7: hard grounded rows (similar names, gaps, comparisons; neuralgtr/grounded_hard.py) get their own share,
+# v7: hard grounded rows (similar names, gaps, comparisons; neuralgtr/synthetic/grounded_hard.py) get their own share,
 # since v6 mixed up similar things in search answers (B28 vs B35) and filled gaps with guesses.
 # v7 has 12 hard scenarios (conflicting dates, missing results, false premises, ...), so 900 rows
 # gives each about 75.
-# Next run: visual-answer rows (quizzes, flashcards, tables, charts, diagrams; neuralgtr/visuals.py),
+# Next run: visual-answer rows (quizzes, flashcards, tables, charts, diagrams; neuralgtr/synthetic/visuals.py),
 # since the served model answered "quiz me" with a plain list. Data without them keeps 0 here.
 # v8 on: the export is the exact mix (configs/mixes/v8.yaml) and each row has a "kind" column,
 # so every row is trained and these caps only apply to older data without that column.
@@ -161,7 +161,7 @@ if not LOAD_16BIT:
 
 
 def _kind(r):
-    """Which skill a row teaches (see neuralgtr/data.py), or None for general chat."""
+    """Which skill a row teaches (see neuralgtr/training/data.py), or None for general chat."""
     if r.get("tool_messages"):
         return "tool" if '"tool_calls"' in r["tool_messages"] else "offered"
     first = r["messages"][0]["content"]
@@ -302,7 +302,7 @@ def turn_markers(render):
     ChatML (Qwen) keeps the markers every run so far used. Any other template: the user-turn
     header is what precedes both the first and the second user message, and the assistant
     header is what the generation prompt adds (or, with none, what sits between a question and
-    its reply). Tested in tests/test_finetune_recipe.py.
+    its reply). Tested in tests/training/test_finetune_recipe.py.
     """
     one = [{"role": "user", "content": "QQ1"}]
     two = one + [{"role": "assistant", "content": "AA1"}, {"role": "user", "content": "QQ2"}]

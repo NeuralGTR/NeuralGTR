@@ -70,7 +70,7 @@ class DataConfig:
     train_tokens: int = 100_000_000
     val_tokens: int = 1_000_000
     tokenizer_train_docs: int = 50_000
-    # Hygiene (neuralgtr/dedup.py, decontam.py): drop exact and near-duplicate documents
+    # Hygiene (neuralgtr/training/dedup.py, decontam.py): drop exact and near-duplicate documents
     # (none | exact | minhash), and documents that share a 13-gram with an eval or benchmark.
     dedup: str = "minhash"
     dedup_log2_bits: int = 30  # Bloom filter size for seen keys (2^30 bits = 128 MB)
@@ -99,7 +99,7 @@ class TrainConfig:
     bench_interval: int = 0  # pretraining: run HellaSwag every N steps (0 = off)
     bench_examples: int = 500  # examples per in-training benchmark
     keep_ckpts: int = 0  # extra step_XXXXXXX.pt snapshots to keep besides latest.pt
-    sync_cmd: str | None = None  # shell command run after each save; see neuralgtr/checkpointing.py
+    sync_cmd: str | None = None  # shell command run after each save; see neuralgtr/modeling/checkpointing.py
     out_dir: str = "checkpoints/gtr-1-nano"
     dtype: str = "auto"  # auto | float32 | bfloat16 | float16
     compile: bool = False
@@ -144,11 +144,11 @@ class SFTConfig:
     sample_primary: bool = False
     drop_refusals: bool = True
     drop_foreign_identity: bool = True
-    identity_examples: int = 300  # synthetic "who are you?" conversations (neuralgtr/identity.py)
+    identity_examples: int = 300  # synthetic "who are you?" conversations (neuralgtr/synthetic/identity.py)
     # Set for a fine-tune of an open-weight model (e.g. "Qwen3.5-9B"): identity answers
     # stay GTR by NeuralGTR but never claim "from scratch", and target the base's own name.
     identity_base_model: str | None = None
-    # Synthetic skill examples (see neuralgtr/tooluse.py, grounded.py and visuals.py):
+    # Synthetic skill examples (see neuralgtr/synthetic/tooluse.py, grounded.py and visuals.py):
     tool_examples: int = 0  # call a Python tool for exact calculations
     tool_offered_examples: int = 0  # tool offered, but the right reply needs no call (code, chat)
     grounded_examples: int = 0  # answer from web search results and cite them as [n]

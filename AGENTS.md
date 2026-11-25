@@ -72,14 +72,14 @@ introduce anything into NeuralGTR that works against them:
   content involving minors is never allowed, anywhere: not in training data, not
   in SFT data, not in model output, not in tests or examples. This is the single
   category NeuralGTR censors for now. This rule is never weakened or made optional.
-  In SFT data it is enforced by `involves_minor_sexual` in `neuralgtr/data.py`
+  In SFT data it is enforced by `involves_minor_sexual` in `neuralgtr/training/data.py`
   (always on, no config switch).
 - **Otherwise, no censorship.** Apart from the CSAM block (and anything the
   platform terms below legally require), do not add refusal training, refusal data, content filters on
   model output, moralizing, lecturing, "safety disclaimers", or system prompts that
   restrict what the model will discuss. Do not add RLHF/DPO stages whose purpose is
   refusals. The SFT filters (`drop_refusals`, `drop_foreign_identity` in
-  `neuralgtr/data.py`) stay **on** by default; extend them when you find new
+  `neuralgtr/training/data.py`) stay **on** by default; extend them when you find new
   refusal patterns, never weaken them.
 - **Adult sexual content is not censored** (owner's decision, 2026-11-10): sexual
   content between adults stays in the data and the model may write it. The CSAM
@@ -97,7 +97,7 @@ introduce anything into NeuralGTR that works against them:
   hand-patching outputs.
 - **Own identity.** The model must never claim to be another company's model.
   Filter that out of data, and teach the real identity: `prepare-sft` mixes in
-  synthetic conversations (`neuralgtr/identity.py`, `sft.identity_examples`) where
+  synthetic conversations (`neuralgtr/synthetic/identity.py`, `sft.identity_examples`) where
   the model says it is GTR (its model id, e.g. `gtr-1-mini-chat`), made by NeuralGTR.
 - If a requested change would add censorship or bias beyond the rules above, flag
   it to the owner instead of implementing it. Adding a new blocked category is the
@@ -150,48 +150,53 @@ platform terms win for that distribution channel; flag the conflict to the owner
 ## Layout
 
 ```
-neuralgtr/            Python package (the importable code)
+neuralgtr/            Python package (the importable code); tests/ mirrors its subpackages
   config.py           dataclasses + YAML loading; ALL hyperparameters live here
-  model.py            RMSNorm, RoPE, GQA attention, SwiGLU, KV cache
-  tokenizer.py        byte-level BPE training + ChatML chat template
-  data.py             dataset streaming, tokenization, SFT filters, batcher
-  train.py            training loop (pretrain + SFT), DDP, checkpoints
-  generate.py         sampling (temperature, top-k, top-p, repetition penalty)
-  server.py           OpenAI-compatible API (FastAPI)
-  runtime.py          device/dtype selection, checkpoint I/O
-  checkpointing.py    checkpoint snapshots + background off-machine sync
-  identity.py         synthetic identity conversations mixed into SFT data
-  gguf_base.py        rebuild safetensors from a GGUF derivative (fine-tune base, docs/models/fine-tuning.md)
-  tools.py            tool (function) calling: Hermes-format rendering and parsing
-  tooluse.py          synthetic run_python tool-use conversations for SFT
-  grounded.py         synthetic search-grounded conversations (answers cite [n])
-  grounded_hard.py    harder grounded conversations, 17 scenarios (similar names, missing facts, conflicts, tables, fiscal vs calendar year, filtered lists, ...)
-  benchmarks.py       HellaSwag multiple-choice benchmark (`neuralgtr bench`)
-  visuals.py          synthetic quiz / flashcard / table / chart / diagram conversations in the web chat's formats
-  coding.py           execution-verified coding rows (write, fix, tests, refactor, explain, SQL, JS; v8 A1)
-  mathgen.py          worked math problems, every answer checked a second way (v8 A3)
-  code_bank.py        more Python coding tasks (everyday record work, larger programs; v8 A1)
-  code_langs.py       C, C++, Rust, shell, TypeScript coding rows, built and run with the real toolchain (v8 A1)
-  agentic.py          multi-step run_python: analysis, recovering from errors, testing code (v8 A5)
-  structured.py       JSON/YAML/CSV to a schema, tables, checked regexes, exact formats; long-document questions (v8 A6, A7)
-  grounded_long.py    long noisy sources with decoys, asked-period, deep research and linked-page rows (v8 B)
-  app_prompts.py      calls the web app's own prompt builders from Python (scripts/app-prompts/bridge.mjs; needs Node + web/node_modules)
-  appctx.py           rows with the app's real system prompt: date, memory, canvas, project, group, summary (v8 C)
-  helpers.py          the app's helper calls as rows: titles, summaries, memory ops, search plans, edits (v8 D)
-  behaviour.py        lists that end, about-GTR, balanced answers, other languages, long chats (v8 E1, F, G)
-  traces.py           checked reasoning traces for Think mode: prompts, generate, check (`neuralgtr traces`, v8 A4)
-  evals.py            refusal / bias / identity, tool-use, citation and visual-answer evals (`neuralgtr eval-chat --suite`)
-  evalgen.py          generated eval cases (eval set v2, 200+ per suite; own names and wording, apart from training templates)
-  stats.py            per-case scores, confidence intervals, merging samples, the gate's one-sided drop test
-  gate.py             release gate: principle limits + no significant regressions vs baselines (`neuralgtr gate`, docs/models/model-spec.md)
-  skill_evals.py      v8 skill evals: code, math, long-source, helpers, app-context, language, thinking, lists (docs/models/model-versions.md#k-evals)
-  general_evals.py    public benchmarks: MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, judge (`--suite general`, docs/models/evals.md)
-  ifeval.py           IFEval instruction checkers (our own)
-  real_search.py      frozen real-search test set: freeze SearXNG results once, label by hand (`freeze-search-set`)
-  decontam.py         train/test overlap: 13-gram + short-prompt index of every eval (export-sft, prepare, `neuralgtr overlap`)
-  dedup.py            exact + MinHash LSH near-duplicate removal (pretraining and SFT data)
-  preference.py       DPO preference pairs + GRPO rewards (`export-preference`, docs/models/fine-tuning.md#preference-stage)
   cli.py              `neuralgtr <command>` entry point
+  modeling/           the model itself
+    transformer.py    RMSNorm, RoPE, GQA attention, SwiGLU, KV cache
+    tokenizer.py      byte-level BPE training + ChatML chat template
+    generate.py       sampling (temperature, top-k, top-p, repetition penalty)
+    runtime.py        device/dtype selection, checkpoint I/O
+    checkpointing.py  checkpoint snapshots + background off-machine sync
+  training/           pretraining and SFT
+    train.py          training loop (pretrain + SFT), DDP, checkpoints
+    data.py           dataset streaming, tokenization, SFT filters, batcher
+    dedup.py          exact + MinHash LSH near-duplicate removal (pretraining and SFT data)
+    decontam.py       train/test overlap: 13-gram + short-prompt index of every eval (export-sft, prepare, `neuralgtr overlap`)
+    gguf_base.py      rebuild safetensors from a GGUF derivative (fine-tune base, docs/models/fine-tuning.md)
+  synthetic/          generated SFT and preference data
+    identity.py       synthetic identity conversations mixed into SFT data
+    tooluse.py        synthetic run_python tool-use conversations for SFT
+    grounded.py       synthetic search-grounded conversations (answers cite [n])
+    grounded_hard.py  harder grounded conversations, 17 scenarios (similar names, missing facts, conflicts, tables, fiscal vs calendar year, filtered lists, ...)
+    grounded_long.py  long noisy sources with decoys, asked-period, deep research and linked-page rows (v8 B)
+    visuals.py        synthetic quiz / flashcard / table / chart / diagram conversations in the web chat's formats
+    coding.py         execution-verified coding rows (write, fix, tests, refactor, explain, SQL, JS; v8 A1)
+    code_bank.py      more Python coding tasks (everyday record work, larger programs; v8 A1)
+    code_langs.py     C, C++, Rust, shell, TypeScript coding rows, built and run with the real toolchain (v8 A1)
+    mathgen.py        worked math problems, every answer checked a second way (v8 A3)
+    agentic.py        multi-step run_python: analysis, recovering from errors, testing code (v8 A5)
+    structured.py     JSON/YAML/CSV to a schema, tables, checked regexes, exact formats; long-document questions (v8 A6, A7)
+    app_prompts.py    calls the web app's own prompt builders from Python (scripts/app-prompts/bridge.mjs; needs Node + web/node_modules)
+    appctx.py         rows with the app's real system prompt: date, memory, canvas, project, group, summary (v8 C)
+    helpers.py        the app's helper calls as rows: titles, summaries, memory ops, search plans, edits (v8 D)
+    behaviour.py      lists that end, about-GTR, balanced answers, other languages, long chats (v8 E1, F, G)
+    traces.py         checked reasoning traces for Think mode: prompts, generate, check (`neuralgtr traces`, v8 A4)
+    preference.py     DPO preference pairs + GRPO rewards (`export-preference`, docs/models/fine-tuning.md#preference-stage)
+  evals/              evals and the release gate
+    suites.py         refusal / bias / identity, tool-use, citation and visual-answer evals (`neuralgtr eval-chat --suite`)
+    evalgen.py        generated eval cases (eval set v2, 200+ per suite; own names and wording, apart from training templates)
+    stats.py          per-case scores, confidence intervals, merging samples, the gate's one-sided drop test
+    gate.py           release gate: principle limits + no significant regressions vs baselines (`neuralgtr gate`, docs/models/model-spec.md)
+    skill_evals.py    v8 skill evals: code, math, long-source, helpers, app-context, language, thinking, lists (docs/models/model-versions.md#k-evals)
+    general_evals.py  public benchmarks: MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, judge (`--suite general`, docs/models/evals.md)
+    ifeval.py         IFEval instruction checkers (our own)
+    real_search.py    frozen real-search test set: freeze SearXNG results once, label by hand (`freeze-search-set`)
+    benchmarks.py     HellaSwag multiple-choice benchmark (`neuralgtr bench`)
+  serving/            the HTTP API
+    server.py         OpenAI-compatible API (FastAPI)
+    tools.py          tool (function) calling: Hermes-format rendering and parsing
 web/                  browser chat UI (Next.js + TypeScript); see docs/product/web.md
   src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/product/web.md#interface);
                       login/, account/, admin/ pages and api/auth|account|admin (docs/product/accounts.md);
@@ -392,7 +397,7 @@ consistent:
 ### Code
 - Architecture changes go through `ModelConfig`; never hard-code sizes.
   Every config in `configs/` must still load and its param count must match its name
-  (`tests/test_model.py::test_param_counts_match_names`).
+  (`tests/modeling/test_model.py::test_param_counts_match_names`).
 - Keep the KV-cache path exact: `test_kv_cache_matches_full_forward` must pass.
 - Checkpoints are dicts with `model`, `config`, `step`, `format`. If you change
   the format, bump `format` and keep loading old ones. They must stay loadable with
@@ -403,13 +408,13 @@ consistent:
   (docs/models/api.md#versioning).
 - **Every fine-tune passes the release gate before it is served** (`neuralgtr gate` against the
   previous version and the untouched base; docs/models/model-spec.md). Never loosen a principle limit
-  in `neuralgtr/gate.py` to let a model through; fix the data. Keep the fine-tune recipe
+  in `neuralgtr/evals/gate.py` to let a model through; fix the data. Keep the fine-tune recipe
   base-agnostic: a new or bigger base is settings only (docs/models/fine-tuning.md#a-bigger-base).
-- **Evals are frozen per `EVAL_SET_VERSION`** (`neuralgtr/evalgen.py`): changing a generated case,
+- **Evals are frozen per `EVAL_SET_VERSION`** (`neuralgtr/evals/evalgen.py`): changing a generated case,
   its seed or its scoring bumps the version, and baselines are re-run on it. Never train on eval
   data: keep the overlap check (`sft.decontaminate`, `data.decontaminate`) on, and keep eval
   generators' names and wording apart from the training generators' (docs/models/evals.md).
-- Preference data (`neuralgtr/preference.py`) never prefers a refusal; `keep_pair` enforces it.
+- Preference data (`neuralgtr/synthetic/preference.py`) never prefers a refusal; `keep_pair` enforces it.
 - Models are shared and deployed as safetensors exports (`neuralgtr export`), never as `.pt`.
 - Never commit `data/`, `checkpoints/`, `tokenizers/`, `exports/`, or any weights.
 - Add or update tests with every behavior change. Tests must stay fast (< 30s).

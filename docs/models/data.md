@@ -24,7 +24,7 @@ license is recorded here.
    user/assistant format.
 3. **Preference tuning (DPO), optional, after SFT**, on pairs that teach the failures our
    evals measure: grounded vs invented answers, clean endings vs loops, using the date block,
-   checked reasoning (`neuralgtr/preference.py`, [fine-tuning.md](fine-tuning.md#preference-stage)).
+   checked reasoning (`neuralgtr/synthetic/preference.py`, [fine-tuning.md](fine-tuning.md#preference-stage)).
    Large labs' refusal behavior mostly comes from preference tuning; ours never rewards a
    refusal ([decisions.md](../project/decisions.md)).
 
@@ -59,7 +59,7 @@ To use different data, change `data.dataset`, `data.dataset_config`, and
 
 ## Tokenizer
 
-Byte-level BPE (`neuralgtr/tokenizer.py`), trained with the Rust `tokenizers` library.
+Byte-level BPE (`neuralgtr/modeling/tokenizer.py`), trained with the Rust `tokenizers` library.
 Every byte sequence is encodable, so there is no unknown token.
 
 Special tokens: `<|endoftext|>` (document separator / end of sequence), `<|pad|>`,
@@ -88,7 +88,7 @@ Default: **[SmolTalk](https://huggingface.co/datasets/HuggingFaceTB/smoltalk)**
 (license Apache-2.0); the `everyday-conversations` subset for 5M, `all` for 100M+.
 Both `{role, content}` and ShareGPT `{from, value}` formats are accepted.
 
-Filters (`neuralgtr/data.py`), applied to **assistant** turns only:
+Filters (`neuralgtr/training/data.py`), applied to **assistant** turns only:
 
 | Config key | Drops conversations where the assistant... |
 | --- | --- |
@@ -128,7 +128,7 @@ conversations as JSONL for fine-tuning open-weight models ([fine-tuning.md](fine
 
 Two more synthetic sets are mixed in, built without any extra model or network:
 
-- `sft.tool_examples` (`neuralgtr/tooluse.py`): calculation questions (compound
+- `sft.tool_examples` (`neuralgtr/synthetic/tooluse.py`): calculation questions (compound
   interest, loans, dates, primes, statistics, Fibonacci, ...) where the assistant
   calls `run_python` with code, the tool returns the code's real output (it is
   executed while building the data, so every number is right), and the answer uses
@@ -139,14 +139,14 @@ Two more synthetic sets are mixed in, built without any extra model or network:
   `run_python` for anything (v3 did it for an SVG request). Half are replies with
   code blocks (code the user asked for is written, not run), half general replies;
   conversations that look like calculations are skipped, since there a call is right.
-- `sft.grounded_examples` (`neuralgtr/grounded.py`): real single-turn SFT replies
+- `sft.grounded_examples` (`neuralgtr/synthetic/grounded.py`): real single-turn SFT replies
   turned into search-grounded examples. The reply's paragraphs become numbered
   "pages" (mixed with distractor pages from other conversations, `.example` URLs),
   the user turn is the exact prompt the web app's search layer sends, and the
   target is the reply with `[n]` after each paragraph from source `n`. 15% have only
   distractors and no citations, so the model also learns to ignore useless results.
 
-- `sft.grounded_hard_examples` (`neuralgtr/grounded_hard.py`): harder grounded examples with
+- `sft.grounded_hard_examples` (`neuralgtr/synthetic/grounded_hard.py`): harder grounded examples with
   made-up products, so the facts can only come from the sources. Written for the v6 9B mixing
   up India's B28 and B35 trains in search answers. Seventeen scenarios, in turn, each answer
   citing every figure to the page that holds it:
@@ -182,7 +182,7 @@ mini 2,000/1,500/2,000/1,700, lite 4,000/3,000/4,000/3,400 (hard: 100 per scenar
 
 ### Visual-answer conversations
 
-`sft.visual_examples` (`neuralgtr/visuals.py`) teaches the formats the web chat draws
+`sft.visual_examples` (`neuralgtr/synthetic/visuals.py`) teaches the formats the web chat draws
 ([web.md](../product/web.md#visual-answers)). The served 9B answered "quiz me on the multiplication table"
 with a plain list, so each example is a request and a reply in exactly those formats:
 
@@ -206,7 +206,7 @@ with the base model's own template (`apply_chat_template(..., tools=...)`).
 
 ### Coding conversations
 
-`sft.code_examples` (`neuralgtr/coding.py`, v8 plan A1) teaches writing, fixing, testing,
+`sft.code_examples` (`neuralgtr/synthetic/coding.py`, v8 plan A1) teaches writing, fixing, testing,
 refactoring and explaining code. It is built from a bank of tasks we wrote, each with a reference
 solution, tests, an explanation and realistic bugs:
 
@@ -237,7 +237,7 @@ Counts: smoke 8, nano 100, mini (and -kaggle, -long) and lite 2,500 (capped by t
 
 ### Math and reasoning conversations
 
-`sft.math_examples` (`neuralgtr/mathgen.py`, v8 plan A3): worked solutions in numbered steps,
+`sft.math_examples` (`neuralgtr/synthetic/mathgen.py`, v8 plan A3): worked solutions in numbered steps,
 ending with a bold `Answer:` line (the format the `math` eval reads). 25 families draw fresh numbers
 each time: percentages, discounts and tax, percent change, speed and average speed, clock time, work
 rates, ratios, averages, linear equations, two-variable systems, quadratics, simple and compound
@@ -253,7 +253,7 @@ disagree is dropped. Questions are unique within an export. Counts: smoke 8, nan
 Built for v8's one big run ([model-versions.md](model-versions.md#v8-plan-one-big-run)); the mix is
 `configs/mixes/v8.yaml`. Every computed answer is checked, and rows that the app reads back are run
 through the app's own parsers. Rows marked **app** are built with the web app's real prompt code
-(`neuralgtr/app_prompts.py` runs `web/src/lib` through Node, `scripts/app-prompts/`), so they match
+(`neuralgtr/synthetic/app_prompts.py` runs `web/src/lib` through Node, `scripts/app-prompts/`), so they match
 what the app sends word for word; they need Node and `web/node_modules`, and `export-sft --mix`
 stops if those are missing.
 
@@ -296,7 +296,7 @@ outputs.
 ### Identity conversations
 
 Nothing in the training data tells the model who it is, so `prepare-sft` adds
-`sft.identity_examples` synthetic conversations (`neuralgtr/identity.py`):
+`sft.identity_examples` synthetic conversations (`neuralgtr/synthetic/identity.py`):
 "What's your name?", "Who made you?", "Are you ChatGPT?" and similar, answered
 with "I'm GTR (`<model id>`), made by NeuralGTR." Some are multi-turn. They are
 shuffled into both splits. Counts: smoke 50, nano 200, mini 1,000, lite 2,000
@@ -323,8 +323,8 @@ clean data before training:
 | Step | Pretraining (`data.*`) | Chat data (`sft.*`) |
 | --- | --- | --- |
 | Exact duplicates (hash of the lowercased words) | `dedup: exact` or `minhash` | always, unless `dedup: none` |
-| Near duplicates: MinHash, word 5-grams, 112 hashes in 14 bands of 8 (FineWeb's settings; `neuralgtr/dedup.py`) | `dedup: minhash` (default) | downloaded rows only (`dedup: minhash`); synthetic rows share templates on purpose |
-| Overlap with an eval: a shared 13-word span, or a user turn equal to a short eval prompt (`neuralgtr/decontam.py`, [evals.md](evals.md#training-data-never-contains-the-test)) | `decontaminate: true` | `decontaminate: true`, plus `real_eval_set` |
+| Near duplicates: MinHash, word 5-grams, 112 hashes in 14 bands of 8 (FineWeb's settings; `neuralgtr/training/dedup.py`) | `dedup: minhash` (default) | downloaded rows only (`dedup: minhash`); synthetic rows share templates on purpose |
+| Overlap with an eval: a shared 13-word span, or a user turn equal to a short eval prompt (`neuralgtr/training/decontam.py`, [evals.md](evals.md#training-data-never-contains-the-test)) | `decontaminate: true` | `decontaminate: true`, plus `real_eval_set` |
 | ...and with the public benchmarks + HellaSwag (downloaded once) | `decontam_benchmarks: true` | `decontam_benchmarks: true` |
 
 Seen keys go into a Bloom filter of `2^dedup_log2_bits` bits (default 30, 128 MB), enough for
@@ -344,7 +344,7 @@ most skill rows, so that share is far higher than the export's; see
 | Model | Use | License |
 | --- | --- | --- |
 | [Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) | base of `gtr-1-9b-ft-chat` (LoRA fine-tune, see [fine-tuning.md](fine-tuning.md)) | Apache-2.0 (LICENSE file checked 2026-11-09; not gated) |
-| [HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive](https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive) (Q4_K_M + mmproj) | third-party model served as-is in the web app's picker (`qwen3.5-9b-hauhau`, port 8092); its BF16 GGUF is the base of fine-tune v5 (rebuilt into safetensors by `neuralgtr/gguf_base.py`) | Apache-2.0 (model card, checked 2026-11-10; not gated) |
+| [HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive](https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive) (Q4_K_M + mmproj) | third-party model served as-is in the web app's picker (`qwen3.5-9b-hauhau`, port 8092); its BF16 GGUF is the base of fine-tune v5 (rebuilt into safetensors by `neuralgtr/training/gguf_base.py`) | Apache-2.0 (model card, checked 2026-11-10; not gated) |
 | [HauhauCS/Qwen3.5-35B-A3B-Uncensored-HauhauCS-Aggressive](https://huggingface.co/HauhauCS/Qwen3.5-35B-A3B-Uncensored-HauhauCS-Aggressive) (IQ4_XS) | experimental third-party model served as-is on Modal (`qwen3.5-35b-a3b`), evaluated as a candidate base for a later GTR version | Apache-2.0 (model card, checked 2026-11-25; not gated; base Qwen/Qwen3.5-35B-A3B) |
 | [Qwen/Qwen3-Embedding-0.6B-GGUF](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF) (Q8_0) | document search in the web app (`scripts/serve/embed.sh`), not trained on | Apache-2.0 (model card, checked 2026-11-10; not gated) |
 

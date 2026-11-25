@@ -2,7 +2,7 @@ import pytest
 import torch
 
 from neuralgtr.config import ModelConfig
-from neuralgtr.tokenizer import train_tokenizer
+from neuralgtr.modeling.tokenizer import train_tokenizer
 
 CORPUS = [
     "The quick brown fox jumps over the lazy dog.",
@@ -33,4 +33,4 @@ def _seed():
 def _no_lang_builds(request, monkeypatch):
     """Compiling the C/C++/Rust/Bash/TypeScript bank takes seconds; only tests marked lang_builds do it."""
     if "lang_builds" not in request.keywords:
-        monkeypatch.setattr("neuralgtr.code_langs.verify_lang_tasks", lambda: {})
+        monkeypatch.setattr("neuralgtr.synthetic.code_langs.verify_lang_tasks", lambda: {})

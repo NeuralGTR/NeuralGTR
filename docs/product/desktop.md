@@ -265,7 +265,7 @@ and sync). Your own provider keys and local models work without this.
 Same picker and rules as the web app: the app always shows which provider a task goes to, and
 external models follow their providers' rules. GTR can drive the agent only after it is trained
 for it: v8 needs multi-turn coding-agent conversations (edit files, run commands, read failing
-tests, fix, repeat). `neuralgtr/agentic.py` covers multi-step `run_python` today; the agent tools
+tests, fix, repeat). `neuralgtr/synthetic/agentic.py` covers multi-step `run_python` today; the agent tools
 above are not covered. The owner decides whether this goes into v8 before the big run
 ([model-versions.md](../models/model-versions.md)). Measure it with an agent eval suite (a small set of real
 repo tasks with tests) before GTR is offered as a coding model.

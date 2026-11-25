@@ -44,14 +44,14 @@ sft:
   max_examples: 20000
   drop_refusals: true
   drop_foreign_identity: true
-  identity_examples: 200  # synthetic "who are you?" chats; see neuralgtr/identity.py
-  tool_examples: 200  # Python tool calls for exact math; see neuralgtr/tooluse.py
+  identity_examples: 200  # synthetic "who are you?" chats; see neuralgtr/synthetic/identity.py
+  tool_examples: 200  # Python tool calls for exact math; see neuralgtr/synthetic/tooluse.py
   tool_offered_examples: 150  # run_python offered but not needed (code requests, chat); see tooluse.py
-  grounded_examples: 200  # answer from search results with [n] citations; see neuralgtr/grounded.py
-  grounded_hard_examples: 170  # 17 scenarios (similar names, gaps, conflicts, no results, false premises, fiscal vs calendar year, filtered lists, ...); see neuralgtr/grounded_hard.py
-  visual_examples: 150  # quizzes, flashcards, tables, charts, diagrams in the web chat's formats; see neuralgtr/visuals.py
-  code_examples: 100  # execution-verified coding rows (fewer if the task bank is smaller); see neuralgtr/coding.py
-  math_examples: 100  # worked math problems, each answer checked a second way; see neuralgtr/mathgen.py
+  grounded_examples: 200  # answer from search results with [n] citations; see neuralgtr/synthetic/grounded.py
+  grounded_hard_examples: 170  # 17 scenarios (similar names, gaps, conflicts, no results, false premises, fiscal vs calendar year, filtered lists, ...); see neuralgtr/synthetic/grounded_hard.py
+  visual_examples: 150  # quizzes, flashcards, tables, charts, diagrams in the web chat's formats; see neuralgtr/synthetic/visuals.py
+  code_examples: 100  # execution-verified coding rows (fewer if the task bank is smaller); see neuralgtr/synthetic/coding.py
+  math_examples: 100  # worked math problems, each answer checked a second way; see neuralgtr/synthetic/mathgen.py
   batch_size: 16
   max_steps: 250            # dataset is ~2.2K convs (~0.5M tokens); val loss rises after ~250 steps
   lr: 3.0e-4

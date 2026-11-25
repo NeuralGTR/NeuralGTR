@@ -19,7 +19,7 @@ data:
   text_field: text
   out_dir: data/gtr-1-32k-100bt
   train_tokens: 10000000000 # ~20 tokens/param
-  dedup_log2_bits: 33       # 1 GB Bloom filter for ~10M documents (neuralgtr/dedup.py)
+  dedup_log2_bits: 33       # 1 GB Bloom filter for ~10M documents (neuralgtr/training/dedup.py)
   val_tokens: 10000000
   tokenizer_train_docs: 300000
 
@@ -49,14 +49,14 @@ sft:
   max_examples: 1000000
   drop_refusals: true
   drop_foreign_identity: true
-  identity_examples: 2000  # synthetic "who are you?" chats; see neuralgtr/identity.py
-  tool_examples: 4000  # Python tool calls for exact math; see neuralgtr/tooluse.py
+  identity_examples: 2000  # synthetic "who are you?" chats; see neuralgtr/synthetic/identity.py
+  tool_examples: 4000  # Python tool calls for exact math; see neuralgtr/synthetic/tooluse.py
   tool_offered_examples: 3000  # run_python offered but not needed (code requests, chat); see tooluse.py
-  grounded_examples: 4000  # answer from search results with [n] citations; see neuralgtr/grounded.py
-  grounded_hard_examples: 3400  # 17 scenarios (similar names, gaps, conflicts, no results, false premises, fiscal vs calendar year, filtered lists, ...); see neuralgtr/grounded_hard.py
-  visual_examples: 3000  # quizzes, flashcards, tables, charts, diagrams in the web chat's formats; see neuralgtr/visuals.py
-  code_examples: 2500  # execution-verified coding rows (fewer if the task bank is smaller); see neuralgtr/coding.py
-  math_examples: 1000  # worked math problems, each answer checked a second way; see neuralgtr/mathgen.py
+  grounded_examples: 4000  # answer from search results with [n] citations; see neuralgtr/synthetic/grounded.py
+  grounded_hard_examples: 3400  # 17 scenarios (similar names, gaps, conflicts, no results, false premises, fiscal vs calendar year, filtered lists, ...); see neuralgtr/synthetic/grounded_hard.py
+  visual_examples: 3000  # quizzes, flashcards, tables, charts, diagrams in the web chat's formats; see neuralgtr/synthetic/visuals.py
+  code_examples: 2500  # execution-verified coding rows (fewer if the task bank is smaller); see neuralgtr/synthetic/coding.py
+  math_examples: 1000  # worked math problems, each answer checked a second way; see neuralgtr/synthetic/mathgen.py
   batch_size: 8
   max_steps: 8000
   lr: 5.0e-5

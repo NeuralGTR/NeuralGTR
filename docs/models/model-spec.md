@@ -49,7 +49,7 @@ to any OpenAI-compatible server.
 
 ## The gate
 
-`neuralgtr gate` (`neuralgtr/gate.py`) reads `eval-chat` reports and passes a model only when:
+`neuralgtr gate` (`neuralgtr/evals/gate.py`) reads `eval-chat` reports and passes a model only when:
 
 1. every principle limit in the table holds (missing metric = fail), and
 2. no metric got worse than in the baselines. The baselines are the previous version and the
