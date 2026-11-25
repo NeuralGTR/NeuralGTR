@@ -522,6 +522,11 @@ html[data-desktop] [data-titlebar] {
 html[data-desktop] [data-titlebar] :is(button, a, input, select, textarea, [role="button"], [role="combobox"]) {
   -webkit-app-region: no-drag;
 }
+/* Electron gives a drag region the click even when something is drawn over it, so a menu or popup that reaches
+   the top of the window (the model picker opening upward) must carve itself out, or its top row can't be clicked. */
+html[data-desktop] :is(.shadow-pop, [role="dialog"], [role="menu"], [role="listbox"]) {
+  -webkit-app-region: no-drag;
+}
 /* Room for the window's traffic lights on macOS: in the sidebar's top row, or in the chat's top
    row when the sidebar is closed or a drawer. */
 html[data-desktop="darwin"] [data-titlebar="sidebar"],
