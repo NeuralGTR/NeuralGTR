@@ -315,11 +315,62 @@ The real fix is training (coding-agent rows,
 
 The agent **always reads `AGENTS.md` before doing anything else.** The app reads the project's
 `AGENTS.md` fresh at the start of every message and puts it in the system prompt, and the prompt's
-first rule tells the agent to follow it, to read the `AGENTS.md` of any subfolder before working
-there, and, when the root has none, to look for one (`**/AGENTS.md`) before starting
-(`web/src/lib/agent/prompt.ts`). Its rules win over the agent's own habits, except where they would
-break the sandbox or the user's latest message. Only `AGENTS.md` is read: other tools' instruction
-files are not.
+first rule tells the agent to follow it (`web/src/lib/agent/prompt.ts`). Its rules win over the
+agent's own habits, except where they would break the sandbox or the user's latest message.
+
+`AGENTS.md` files in **subfolders** reach the model without it having to look for them: the first
+time a tool touches a file or folder below one (`read_file`, `edit_file`, `write_file`, `multi_edit`,
+`move_file`, `delete_file`, `list_dir`, `glob` or `grep` with a path), the app adds every `AGENTS.md`
+between the project root and that path to the tool's result, outermost first
+(`web/src/lib/agent/instructions.ts`, `nestedInstructions` in `desktop/src/code/skills.ts`). Each one
+is added once per session (a new session shows the current text). Subagents get them too. Where a subfolder's rules and the root's differ, the deeper one wins for files
+there. This works the same with any model, since it is plain text in a tool result. Only `AGENTS.md`
+is read: other tools' instruction files are not.
+
+### Skills and slash commands
+
+Type **/** in the composer for a menu of commands; arrows move, **Tab** (or **Enter**) picks, **Esc**
+closes. Every command ends as plain text the agent gets (the transcript shows what you typed), so they
+work with any model (`web/src/lib/agent/commands.ts`).
+
+| Command | What it does |
+| --- | --- |
+| `/init` | Writes (or improves) the project's `AGENTS.md` after exploring it. |
+| `/review [focus]` | Reviews the uncommitted changes and reports findings with `path:line`; changes nothing. |
+| `/test [which]` | Runs the tests and fixes what fails. |
+| `/fix [bug]` | Finds and fixes a bug (or, alone, whatever the project's checks report). |
+| `/explain [what]` | Explains part of the code; changes nothing. |
+| `/commit [message]` | Commits the changes with `git_commit` (still asked), in the style of `git_log`. |
+| `/plan [task]` | Switches to **Plan** mode, and starts the task if one follows. |
+| `/ask`, `/auto-edit`, `/full-auto` | Switches the permission mode. |
+| `/new` | Starts a new session in the same project. |
+
+**Custom commands** are Markdown files whose body is the prompt: `.neuralgtr/commands/<name>.md` or
+`.agents/commands/<name>.md` in the project, and `~/.neuralgtr/commands/<name>.md` for your own in every
+project. `$ARGUMENTS` in the body becomes what you type after the command (without it, that text is
+added at the end); an optional front-matter `description:` shows in the menu. A built-in's name wins.
+
+**Skills** are folders with a `SKILL.md`: front matter with `name` and `description`, then the
+instructions, plus any files the skill needs (templates, references, scripts). They are read from
+`.agents/skills/` and `.neuralgtr/skills/` in the project and from `~/.neuralgtr/skills/` and
+`~/.agents/skills/` in your home folder; the project's win on a name clash
+(`desktop/src/code/skills.ts`).
+
+```markdown
+---
+name: release
+description: Cut a release: bump the version, update CHANGELOG.md, tag it.
+---
+1. Read CHANGELOG.md and the commits since the last tag (git_log).
+2. ...
+```
+
+The system prompt lists each skill's name and description; when a task matches one, the agent loads
+it with the **`skill`** tool (offered only when there are skills, in every mode and to subagents) and
+follows it; `skill` with `file` reads one of the skill's own files. Each skill is also a slash
+command: `/release v2.1` tells the agent to load that skill and do the task. Skills and commands are
+read again at every message and whenever the menu opens, so new ones show without a restart. Only
+those folders are read, and a file that links out of its folder is skipped.
 
 ### What is built
 
@@ -406,7 +457,7 @@ process, `desktop/src/code/tools.ts`):
 
 | Group | Tools |
 | --- | --- |
-| Read | `read_file`, `list_dir`, `glob`, `grep`, `git_status`, `git_diff`, `git_log` |
+| Read | `read_file`, `list_dir`, `glob`, `grep`, `git_status`, `git_diff`, `git_log`, `skill` ([skills](#skills-and-slash-commands)) |
 | Edit | `edit_file` (exact string replace, which smaller models handle best), `multi_edit` (several replacements in one file, all or none), `write_file`, `move_file`, `delete_file` (a file or an empty folder) |
 | Run | `run_command` (sandboxed, with a timeout), `start_background` / `read_background` / `stop_background` (dev servers and watchers, same sandbox, at most 5, stopped when the app quits), `git_branch` (list, switch or create), `git_commit` |
 | Web | `web_search`, `fetch_url`, run on our server like in chats ([web.md](web.md#tools)) |
@@ -423,13 +474,13 @@ still go through the user's own `gh` or git remote, with computer access.
 - "Allow for this project" rules, stored per project and shown in settings.
 - The sandbox: writes limited to the project folder and temp; network off by default for commands,
   with an allow list (package registries) the user can widen.
-- Never runs outside the chosen folder without asking ([Computer access](#computer-access) asks for every
-  call); never pushes to the default branch by itself.
 - `git_commit` is asked every time, in every mode (the agent commits only when you asked for one), and
   `delete_file` unless the session is in full auto. Listing branches with `git_branch` is free; switching is
   asked like a command.
 
 ### Computer access
+- Never runs outside the chosen folder without asking ([Computer access](#computer-access) asks for every
+  call); never pushes to the default branch by itself.
 
 Coding work often needs the rest of the computer: installing a tool with `brew` or `npm -g`, `git push`
 with your SSH key, a file in `~/Downloads`, a command in another folder. **Computer access** lets the model

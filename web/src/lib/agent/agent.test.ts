@@ -97,8 +97,9 @@ describe("prompt", () => {
     expect(p).toContain("Use tabs.");
     expect(p).toMatch(/AGENTS\.md.*before doing anything else/);
   });
-  it("still asks to look for AGENTS.md when the root has none", () => {
-    expect(agentSystemPrompt({ ...base, instructions: null })).toMatch(/check for AGENTS\.md files first/);
+  it("says subfolder AGENTS.md files come with tool results, also when the root has none", () => {
+    expect(agentSystemPrompt({ ...base, instructions: "x" })).toMatch(/subfolder that has its own AGENTS\.md, it is added/);
+    expect(agentSystemPrompt({ ...base, instructions: null })).toMatch(/root has no AGENTS\.md.*added to that tool's result/);
   });
   it("makes no identity claims", () => {
     expect(agentSystemPrompt({ ...base, instructions: null })).not.toMatch(/you are (gtr|neuralgtr)\b/i);

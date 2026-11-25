@@ -1467,3 +1467,22 @@ The `task` tool runs subagents in the page, on the session's model, with their o
   call would otherwise have run, because edits weren't asked for outside **Ask first**.
 - **Not trained into GTR yet.** The v8 coding-agent rows cover the file tools, not `task`, because
   `task` arrived while v8's data was being built. A later version trains it.
+
+## 2026-11-25: NeuralGTR Code skills, slash commands and subfolder AGENTS.md
+
+- **Subfolder `AGENTS.md` arrives in tool results, not by asking the model to look.** Telling the model
+  to glob for `AGENTS.md` before working in a folder depended on it remembering to. Now the app adds
+  every `AGENTS.md` between the root and a path the moment a tool touches it, once per session, so any
+  model gets the folder's rules exactly when they matter, and the system prompt stays small.
+- **Skills load on demand.** Only each skill's name and description go in the system prompt; the
+  model calls `skill` to read the rest. This keeps the prompt short with many skills and works with
+  standard tool calling. The format (a folder with `SKILL.md`, `name` and `description` front matter)
+  and the `.agents/` folders match what other coding agents read, so a project's skills work across
+  tools; `.neuralgtr/` and `~/.neuralgtr/` are ours.
+- **Slash commands are text.** Each command becomes a prompt (or a mode switch), never a hidden code
+  path, so they behave the same with every model. Custom commands are Markdown prompts with
+  `$ARGUMENTS`.
+- **Only the named folders are read.** Skills and commands come from those folders only, and a file
+  whose real path leaves its folder is skipped, so a project can't use a skill to read files elsewhere.
+- **Not trained into GTR yet.** The `skill` tool and the commands' prompts get GTR training rows in the
+  next fine-tune after v8.

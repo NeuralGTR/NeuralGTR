@@ -242,14 +242,14 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       docs/product/web.md#questions; also used server-side); preview.ts (HTML/SVG/Mermaid)
     desktop/          desktop-bridge.ts (calls to the desktop main process), desktop-app.ts (native menu commands),
                       computer.ts (computer-access tools for Code and chats, docs/product/desktop.md#computer-access)
-    agent/            NeuralGTR Code's agent loop, run in the page: loop.ts (+ read-only subagents, the task tool), tools.ts schemas + permissions, prompt.ts (AGENTS.md
-                      first), sessions.ts IndexedDB store, diff.ts, files.ts (project path, files a turn saved), stats.ts (Inspector numbers); UI in components/code/
-                      (workspace, tool cards, inspector.tsx with changes-view and files-panel: docs/product/desktop.md#inspector)
     tools/            tools any model can call (docs/product/web.md#tools): chat-tools.ts (which sets a chat gets + prompt lines),
                       web-tools.ts (web_search, fetch_url via api/tools), memory-tools.ts (remember, forget, recall)
     search/           web search layer (docs/product/search.md): hits.ts freshness + hit ranking; verify.ts reply figures and names
                       vs cited sources, repeated list items
     accounts/, sharing/, sync/   shared types and browser clients; staff roles in accounts/permissions.ts (checked by adminHandler)
+    agent/            NeuralGTR Code's agent loop, run in the page: loop.ts (+ read-only subagents, the task tool), tools.ts schemas + permissions, prompt.ts (AGENTS.md
+                      first), instructions.ts (subfolder AGENTS.md added to tool results), commands.ts (slash commands + skills; docs/product/desktop.md#skills-and-slash-commands), sessions.ts IndexedDB store, diff.ts, files.ts (project path, files a turn saved), stats.ts (Inspector numbers); UI in components/code/
+                      (workspace, tool cards, inspector.tsx with changes-view and files-panel: docs/product/desktop.md#inspector)
     server/           server-only code: models.ts routes each model id to its servers with fallback (NEURALGTR_API_URLS);
                       replies.ts background replies (run on without the browser, followable by id; api/chat/replies/[id],
                       docs/product/web.md#background-replies); health.ts (calls to our model/search/embedding servers counted per
@@ -272,7 +272,7 @@ desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/des
                       src/policy.ts (window, link and permission rules, server env, update feed URL; tested); src/preload.cts
                       (allowlisted bridge: window.neuralgtrDesktop.call/on); src/code/ (NeuralGTR Code's tools: rules.ts paths,
                       Seatbelt profile, command env; tools.ts files, grep, sandboxed commands and git; snapshots.ts checkpoints;
-                      host.ts IPC handlers, every call checks the sender; computer.ts computer-access tools, asked per call in a native dialog; extras.ts open_url, clipboard, screenshot, notify); src/local-models.ts + local-rules.ts (llama-server on
+                      host.ts IPC handlers, every call checks the sender; computer.ts computer-access tools, asked per call in a native dialog; skills.ts skills, custom commands, subfolder AGENTS.md; extras.ts open_url, clipboard, screenshot, notify); src/local-models.ts + local-rules.ts (llama-server on
                       loopback, GGUF add/download from Hugging Face); src/updates.ts (autoUpdater, feed fixed at build time by
                       scripts/build-info.mjs; scripts/release-feed.mjs writes a release's feed); forge.config.js (packaging,
                       signing, notarization, fuses, zips for mac/win/linux); assets/ app icon (scripts/make-icon.py); Rust parts come in desktop/native/
@@ -527,7 +527,8 @@ consistent:
 - Computer access (terminal and files outside the project, docs/product/desktop.md#computer-access) is asked about in
   the main process's native dialog for every call (`computer:tool`); never move that question into the page, add an
   "always allow" for commands or writes, or let it reach `PRIVATE_HOME_PATHS` without the per-command credentials tick.
-- The agent reads the project's `AGENTS.md` before anything else (`web/src/lib/agent/prompt.ts`); keep that rule first.
+- The agent reads the project's `AGENTS.md` before anything else (`web/src/lib/agent/prompt.ts`), fresh every message; keep that rule
+  first. Subfolder `AGENTS.md` files are added to tool results when the agent touches files below them (`lib/agent/instructions.ts`).
 
 ### Licensing (needs owner review)
 - This code is **proprietary**: no one may use, copy, modify, or distribute it

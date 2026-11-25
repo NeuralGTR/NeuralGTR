@@ -1,0 +1,53 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
+import type { SlashCommand } from "@/lib/agent/commands";
+
+const TAG: Record<SlashCommand["kind"], string> = { "built-in": "", command: "Command", skill: "Skill" };
+
+/**
+ * The menu above the composer while a slash command is being typed (docs/product/desktop.md#skills-and-slash-commands).
+ * The composer keeps the focus and handles the keys (arrows, Tab or Enter to pick, Escape to close).
+ */
+export function SlashMenu({ items, active, onPick, onHover }: { items: SlashCommand[]; active: number; onPick: (c: SlashCommand) => void; onHover: (i: number) => void }) {
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    list.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [active]);
+  if (!items.length) return null;
+  return (
+    <ul
+      ref={list}
+      id="slash-menu"
+      role="listbox"
+      aria-label="Commands"
+      className="absolute inset-x-0 bottom-full z-20 mb-2 max-h-72 overflow-auto rounded-2xl border border-border bg-background p-1 shadow-[var(--shadow-soft)]"
+    >
+      {items.map((c, i) => (
+        <li
+          key={c.name}
+          id={`slash-${c.name}`}
+          data-i={i}
+          role="option"
+          aria-selected={i === active}
+          // Keep the focus in the textarea.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => onPick(c)}
+          onMouseMove={() => i !== active && onHover(i)}
+          className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-1.5 text-sm ${i === active ? "bg-hover" : ""}`}
+        >
+          <span className="shrink-0 font-mono text-[13px]">/{c.name}</span>
+          {c.hint && <span className="hidden shrink-0 text-xs text-muted sm:inline">{c.hint}</span>}
+          <span className="min-w-0 flex-1 truncate text-right text-xs text-muted sm:text-left">{c.description}</span>
+          {TAG[c.kind] && (
+            <span className="shrink-0 rounded-full border border-border px-2 text-[11px] text-muted">
+              {TAG[c.kind]}
+              {c.source === "user" ? " · yours" : ""}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}

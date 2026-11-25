@@ -55,6 +55,13 @@ const int = (description: string) => ({ type: "integer", description });
 
 export const TOOL_DEFS: ToolDef[] = [
   {
+    name: "skill",
+    kind: "read",
+    description:
+      "Load a skill: instructions (and files) for a kind of task, listed under Skills in the system prompt. Call it before doing a task a skill covers, then follow what it says. With file, read one of the skill's own files.",
+    parameters: obj({ name: str("The skill's name, as listed"), file: str("Optional: a file of the skill, as listed when you loaded it") }, ["name"]),
+  },
+  {
     name: "read_file",
     kind: "read",
     description: "Read a text file in the project. Returns numbered lines. Read a file before editing it.",
@@ -311,9 +318,11 @@ const spec = (t: ToolDef): ToolSpec => ({
  * The tools offered in a mode: plan mode reads only (and can propose its plan and ask subagents, which
  * only read too); the others can't propose a plan.
  */
-export function toolsFor(mode: Mode, opts: { computer?: boolean } = {}): ToolSpec[] {
+export function toolsFor(mode: Mode, opts: { computer?: boolean; skills?: boolean } = {}): ToolSpec[] {
   const own = TOOL_DEFS.filter((t) =>
-    mode === "plan"
+    t.name === "skill"
+      ? !!opts.skills
+      : mode === "plan"
       ? (t.kind === "read" && !BACKGROUND.has(t.name)) || ["propose_plan", "update_todos", "task", "ask_user", ...WEB].includes(t.name)
       : t.name !== "propose_plan",
   ).map(spec);
@@ -326,7 +335,8 @@ const BACKGROUND = new Set(["read_background", "stop_background"]);
 const WEB = ["web_search", "fetch_url"];
 
 /** A subagent's tools: reading the project and the web only (no edits, commands, task lists, plans or subagents of its own). */
-export const subagentTools = (): ToolSpec[] => TOOL_DEFS.filter((t) => (t.kind === "read" && !BACKGROUND.has(t.name)) || WEB.includes(t.name)).map(spec);
+export const subagentTools = (opts: { skills?: boolean } = {}): ToolSpec[] =>
+  TOOL_DEFS.filter((t) => (t.name === "skill" ? !!opts.skills : (t.kind === "read" && !BACKGROUND.has(t.name)) || WEB.includes(t.name))).map(spec);
 
 /** Tools that run in the page rather than the desktop app (the loop handles them, or `exec` sends them to our server). */
 export const isPageTool = (name: string) => toolKind(name) === "page";
@@ -406,6 +416,8 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
       return `Deleted ${s("path")}`;
     case "git_log":
       return "Read the git log";
+    case "skill":
+      return args.file ? `Read ${s("file")} from the skill ${s("name")}` : `Loaded the skill ${s("name")}`;
     case "git_branch":
       return args.name ? `${args.create ? "Created" : "Switched to"} branch ${s("name")}` : "Listed branches";
     case "git_commit":

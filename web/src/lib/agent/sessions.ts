@@ -13,6 +13,8 @@ import { useSyncExternalStore } from "react";
 import { streamCompletion } from "@/lib/chat/api-client";
 import { desktopCall, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
 
+import type { CustomList } from "./commands";
+import { shownInstructions, touchedPaths, withInstructions } from "./instructions";
 import { newId, runAgent, type AgentItem, type Todo } from "./loop";
 import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
 import { commandRule, needsApproval, type Mode } from "./tools";
@@ -267,8 +269,19 @@ export function answer(id: string, a: Approval): void {
   p.resolve(a);
 }
 
-/** Sends a message and runs the agent until it finishes, stops or proposes a plan. */
-export async function send(id: string, text: string, ctx: RunContext, attachments: Attachment[] = []): Promise<void> {
+/** The project's and user's skills and custom slash commands, read fresh (docs/product/desktop.md#skills-and-slash-commands). */
+export async function loadCustom(projectId: string): Promise<CustomList> {
+  return desktopCall<CustomList>("code:custom", { project: projectId }).catch(() => ({ skills: [], commands: [] }));
+}
+
+/** A custom slash command's prompt. */
+export const commandPrompt = (projectId: string, name: string) => desktopCall<string>("code:command", { project: projectId, name });
+
+/**
+ * Sends a message and runs the agent until it finishes, stops or proposes a plan. `command`: the slash
+ * command the user typed, shown in the transcript in place of the prompt it became.
+ */
+export async function send(id: string, text: string, ctx: RunContext, attachments: Attachment[] = [], command?: string): Promise<void> {
   const s0 = state.sessions[id];
   if (!s0 || state.running[id] || (!text.trim() && !attachments.length)) return;
   const abort = new AbortController();
@@ -279,14 +292,14 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
     try {
       const snapshot = await desktopCall<string>("code:checkpoint", {
         project: ctx.project.id,
-        label: text.slice(0, 80),
+        label: (command ?? text).slice(0, 80),
       });
       items.push({
         kind: "checkpoint",
         id: newId(),
         snapshot,
         at: Date.now(),
-        label: text.slice(0, 80),
+        label: (command ?? text).slice(0, 80),
       });
     } catch (e) {
       items.push({
@@ -295,14 +308,17 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
         text: `No checkpoint for this turn (${e instanceof Error ? e.message : String(e)}). Rewind won't be available for it.`,
       });
     }
-    items.push({ kind: "user", id: newId(), text, at: Date.now(), ...(attachments.length ? { attachments } : {}) });
-    const title = s0.title === "New session" ? (text.trim() || attachments.map((a) => a.name).join(", ")).replace(/\s+/g, " ").trim().slice(0, 60) : s0.title;
+    items.push({ kind: "user", id: newId(), text, at: Date.now(), ...(attachments.length ? { attachments } : {}), ...(command ? { command } : {}) });
+    const title = s0.title === "New session" ? ((command ?? text).trim() || attachments.map((a) => a.name).join(", ")).replace(/\s+/g, " ").trim().slice(0, 60) : s0.title;
     patch(id, { items, title, model: ctx.model });
 
-    // Read fresh every turn, so edits to AGENTS.md apply right away.
-    const instructions = await desktopCall<string | null>("code:instructions", {
-      project: ctx.project.id,
-    }).catch(() => null);
+    // Read fresh every turn, so edits to AGENTS.md and new skills apply right away.
+    const [instructions, custom] = await Promise.all([
+      desktopCall<string | null>("code:instructions", { project: ctx.project.id }).catch(() => null),
+      loadCustom(ctx.project.id),
+    ]);
+    // Subfolder AGENTS.md files already shown in this session; each is added to a tool result once.
+    const shown = shownInstructions(items);
     const mode = () => state.sessions[id]?.mode ?? "ask";
     await runAgent({
       items,
@@ -315,6 +331,7 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
         mode: mode(),
         instructions,
         computer: state.sessions[id]?.computer !== false,
+        skills: custom.skills,
       }),
       subagent: {
         system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions }),
@@ -322,6 +339,7 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
       model: ctx.model,
       mode,
       computer: () => state.sessions[id]?.computer !== false,
+      skills: custom.skills.length > 0,
       contextTokens: ctx.contextTokens,
       extra: ctx.extra,
       needsApproval: (name, args) =>
@@ -356,12 +374,18 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
           if (!r.ok) throw new Error(r.output.replace(/^Error: /, ""));
           return { output: r.output };
         }
-        return desktopCall<ToolRunResult>(isComputerTool(name) ? "computer:tool" : "code:tool", {
-          project: ctx.project.id,
-          name,
-          args,
-          callId,
-        });
+        if (isComputerTool(name)) return desktopCall<ToolRunResult>("computer:tool", { project: ctx.project.id, name, args, callId });
+        const r = await desktopCall<ToolRunResult>("code:tool", { project: ctx.project.id, name, args, callId });
+        // A subfolder's AGENTS.md, the first time the agent works below it. A subagent gets it too, but the main agent
+        // hasn't seen it then, so it isn't marked as shown.
+        const paths = touchedPaths(name, args);
+        if (!paths.length) return r;
+        const found = (
+          await Promise.all(
+            paths.map((path) => desktopCall<{ path: string; text: string }[]>("code:nested-instructions", { project: ctx.project.id, path }).catch(() => [])),
+          )
+        ).flat();
+        return { ...r, output: withInstructions(r.output, found, callId.includes("/") ? new Set(shown) : shown) };
       },
       onTodos: (todos) => patch(id, { todos }),
       complete: streamCompletion,
@@ -399,7 +423,7 @@ export async function rewind(id: string, itemId: string, project: CodeProject): 
   });
   const next = s.items[at + 1];
   patch(id, { items: s.items.slice(0, at), todos: [] });
-  return next?.kind === "user" ? next.text : "";
+  return next?.kind === "user" ? (next.command ?? next.text) : "";
 }
 
 /** The first checkpoint of a session: what "Review changes" compares against. */

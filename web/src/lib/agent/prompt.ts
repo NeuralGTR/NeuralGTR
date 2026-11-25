@@ -2,10 +2,13 @@
  * The system prompt of NeuralGTR Code's agent. It describes the job and the setting only: no identity
  * claims (an external model must never be told it is GTR, AGENTS.md), no topic limits and no lectures.
  * The project's AGENTS.md is read fresh at every turn and included in full as the project's own instructions; the
- * agent is told to read it (and any AGENTS.md in subfolders it works in) before doing anything else.
+ * agent is told to follow it before doing anything else. AGENTS.md files in subfolders are added to a tool's
+ * result the first time the agent touches a file below them (sessions.ts `withNestedInstructions`), so they
+ * reach any model without it having to look. The project's and user's skills are listed by name and description.
  * `subagentSystemPrompt` is the prompt of the read-only subagents the `task` tool starts.
  */
 
+import type { SkillInfo } from "./commands";
 import type { Mode } from "./tools";
 
 export interface PromptContext {
@@ -18,6 +21,8 @@ export interface PromptContext {
   instructions: string | null;
   /** Computer access on: the computer tools are offered too (docs/product/desktop.md#computer-access). */
   computer?: boolean;
+  /** Skills the agent can load with the skill tool. */
+  skills?: SkillInfo[];
   now?: Date;
 }
 
@@ -32,8 +37,8 @@ export function agentSystemPrompt(o: PromptContext): string {
     "",
     "How to work:",
     o.instructions?.trim()
-      ? "- Always start from the project's AGENTS.md (below): read and follow it before doing anything else. Before working in a subfolder, check it for its own AGENTS.md (glob **/AGENTS.md) and read that too."
-      : "- Always check for AGENTS.md files first (glob **/AGENTS.md) and read the ones that apply before doing anything else; the project root has none.",
+      ? "- Always start from the project's AGENTS.md (below): follow it before doing anything else. When you touch files in a subfolder that has its own AGENTS.md, it is added to that tool's result: follow it too for files there (the deeper one wins where they differ)."
+      : "- The project root has no AGENTS.md. When you touch files in a subfolder that has one, it is added to that tool's result: follow it for files there.",
     "- Look before you change: find the relevant files with grep/glob, and read a file before editing it.",
     "- Make focused changes with edit_file (exact text, unique match), or multi_edit for several changes to one file. Use write_file for new files, move_file to move or rename, delete_file to delete.",
     "- Do the work in the project with the tools: create files with write_file and change them with edit_file. Never answer with code for the user to copy and save; they see your changes as diffs.",
@@ -53,6 +58,12 @@ export function agentSystemPrompt(o: PromptContext): string {
     "",
     `Today is ${now.toISOString().slice(0, 10)}.`,
   ];
+  if (o.skills?.length)
+    lines.push(
+      "",
+      "Skills: instructions for kinds of tasks, from the project and the user. When a task matches one, load it with the skill tool first and follow it.",
+      ...o.skills.map((k) => `- ${k.name}: ${k.description || "(no description)"}`),
+    );
   if (o.mode === "plan")
     lines.push(
       "",
@@ -73,7 +84,7 @@ export function agentSystemPrompt(o: PromptContext): string {
  * A subagent's prompt: one task from the main agent, reading tools only, and a short report back. The
  * project's AGENTS.md comes along so it knows the layout and conventions.
  */
-export function subagentSystemPrompt(o: Omit<PromptContext, "mode" | "sandbox" | "network">): string {
+export function subagentSystemPrompt(o: Omit<PromptContext, "mode" | "sandbox" | "network" | "skills">): string {
   const now = o.now ?? new Date();
   const lines = [
     `You are a research subagent in NeuralGTR Code, working in the user's project "${o.projectName}" (${o.root}) on their own computer (${osName(o.platform)}).`,

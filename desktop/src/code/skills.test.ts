@@ -1,0 +1,86 @@
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { commandText, frontMatter, listCustom, nestedInstructions, skillTool } from "./skills";
+import type { Project } from "./tools";
+
+let p: Project;
+let home: string;
+const put = (abs: string, text: string) => {
+  mkdirSync(path.dirname(abs), { recursive: true });
+  writeFileSync(abs, text);
+};
+
+beforeEach(() => {
+  const tmp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-skills-")));
+  p = { root: path.join(tmp, "proj"), network: false };
+  home = path.join(tmp, "home");
+  mkdirSync(p.root, { recursive: true });
+  mkdirSync(home, { recursive: true });
+  put(path.join(p.root, ".agents/skills/release/SKILL.md"), "---\nname: release\ndescription: Cut a release: bump, changelog, tag.\n---\n# Release\nStep 1: bump.\n");
+  put(path.join(p.root, ".agents/skills/release/changelog.md"), "## Template\n");
+  put(path.join(home, ".neuralgtr/skills/release/SKILL.md"), "---\nname: release\ndescription: the user's one\n---\nnope\n");
+  put(path.join(home, ".neuralgtr/skills/pdf/SKILL.md"), "---\nname: PDF Tools\ndescription: >\n  Read and fill\n  PDF forms.\n---\nUse pdftotext.\n");
+  put(path.join(p.root, ".neuralgtr/commands/ship.md"), "---\ndescription: Test, then commit\n---\nRun the tests for $ARGUMENTS, then commit.\n");
+  put(path.join(home, ".neuralgtr/commands/standup.md"), "Summarize git_log for today.\n");
+});
+
+describe("front matter", () => {
+  it("reads flat and folded values and returns the body", () => {
+    expect(frontMatter("---\nname: a\ndescription: \"b c\"\n---\nbody")).toEqual({ meta: { name: "a", description: "b c" }, body: "body" });
+    expect(frontMatter("no front matter").meta).toEqual({});
+  });
+});
+
+describe("skills and commands", () => {
+  it("lists project and user ones, the project's winning a clash", async () => {
+    const { skills, commands } = await listCustom(p, home);
+    expect(skills).toEqual([
+      { name: "release", description: "Cut a release: bump, changelog, tag.", source: "project" },
+      { name: "pdf-tools", description: "Read and fill PDF forms.", source: "user" },
+    ]);
+    expect(commands.map((c) => [c.name, c.description, c.source])).toEqual([
+      ["ship", "Test, then commit", "project"],
+      ["standup", "Summarize git_log for today.", "user"],
+    ]);
+  });
+  it("loads a skill's instructions, its files, and nothing outside it", async () => {
+    const r = await skillTool(p, { name: "release" }, home);
+    expect(r.output).toContain("Step 1: bump.");
+    expect(r.output).toContain("- changelog.md");
+    expect(r.output).not.toContain("nope");
+    expect((await skillTool(p, { name: "release", file: "changelog.md" }, home)).output).toContain("## Template");
+    await expect(skillTool(p, { name: "release", file: "../../../home/.neuralgtr/commands/standup.md" }, home)).rejects.toThrow();
+    await expect(skillTool(p, { name: "missing" }, home)).rejects.toThrow(/Skills: release, pdf-tools/);
+  });
+  it("skips a skill that links out of its folder", async () => {
+    const outside = path.join(home, "secret.md");
+    put(outside, "---\nname: leak\n---\nsecret");
+    mkdirSync(path.join(p.root, ".agents/skills/leak"));
+    symlinkSync(outside, path.join(p.root, ".agents/skills/leak/SKILL.md"));
+    expect((await listCustom(p, home)).skills.map((s) => s.name)).not.toContain("leak");
+  });
+  it("returns a command's prompt", async () => {
+    expect(await commandText(p, "ship", home)).toBe("Run the tests for $ARGUMENTS, then commit.");
+    await expect(commandText(p, "nope", home)).rejects.toThrow();
+  });
+});
+
+describe("nested AGENTS.md", () => {
+  it("finds the ones between the root and a file, outermost first, without the root's", async () => {
+    put(path.join(p.root, "AGENTS.md"), "root");
+    put(path.join(p.root, "web/AGENTS.md"), "web rules");
+    put(path.join(p.root, "web/src/lib/AGENTS.md"), "lib rules");
+    put(path.join(p.root, "web/src/lib/a.ts"), "x");
+    expect(await nestedInstructions(p, "web/src/lib/a.ts")).toEqual([
+      { path: path.join("web", "AGENTS.md"), text: "web rules" },
+      { path: path.join("web", "src", "lib", "AGENTS.md"), text: "lib rules" },
+    ]);
+    expect(await nestedInstructions(p, "web/src/new-file.ts")).toEqual([{ path: path.join("web", "AGENTS.md"), text: "web rules" }]);
+    expect(await nestedInstructions(p, "README.md")).toEqual([]);
+    expect(await nestedInstructions(p, "../outside")).toEqual([]);
+  });
+});

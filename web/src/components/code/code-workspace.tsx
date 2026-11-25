@@ -14,9 +14,11 @@ import type { AgentItem } from "@/lib/agent/loop";
 import {
   answer,
   approvePlan,
+  commandPrompt,
   createSession,
   deleteSession,
   firstCheckpoint,
+  loadCustom,
   loadSessions,
   rewind,
   send,
@@ -34,6 +36,7 @@ import type { Attachment } from "@/types/chat";
 import { AttachmentChip } from "@/components/chat/attachment-chip";
 import { ContextMeter, type ContextInfo } from "@/components/chat/context-meter";
 import { MODES, agentReady, type Mode } from "@/lib/agent/tools";
+import { fillCommand, matchCommands, parseCommand, slashCommands, type CustomList, type SlashCommand } from "@/lib/agent/commands";
 import { Markdown } from "@/components/chat/markdown";
 import { WaitLine } from "@/components/chat/message-bubble";
 import { ModelPicker } from "@/components/chat/model-picker";
@@ -56,6 +59,7 @@ import {
 
 import { TurnFiles, reveal } from "./files-panel";
 import { Inspector, type InspectorTab } from "./inspector";
+import { SlashMenu } from "./slash-menu";
 import { ToolCard } from "./tool-card";
 
 const MODEL_KEY = "neuralgtr.code.model";
@@ -296,6 +300,7 @@ export function CodeWorkspace() {
             sandbox={info.sandbox}
             onNetwork={(on) => void setNetwork(project, on)}
             onDeleted={() => setSessionId(null)}
+            onNew={() => setSessionId(createSession(project.id, session.mode === "plan" ? (session.workMode ?? "ask") : session.mode).id)}
           />
         ) : project ? (
           <NoSession
@@ -499,6 +504,7 @@ function SessionView(props: {
   sandbox: boolean;
   onNetwork: (on: boolean) => void;
   onDeleted: () => void;
+  onNew: () => void;
 }) {
   const { session, project } = props;
   const [draft, setDraft] = useState("");
@@ -548,15 +554,54 @@ function SessionView(props: {
     if (errors.length) setAttachError(errorSummary(errors));
   };
 
-  const submit = useCallback(() => {
-    const text = draft.trim();
+  // Slash commands (lib/agent/commands.ts): the project's and user's own ones and skills, read again each time the menu opens.
+  const [custom, setCustom] = useState<CustomList | null>(null);
+  const [menuIndex, setMenuIndex] = useState(0);
+  const [menuClosed, setMenuClosed] = useState(false);
+  const commands = useMemo(() => slashCommands(custom, { sandbox: props.sandbox }), [custom, props.sandbox]);
+  const matches = menuClosed ? [] : matchCommands(draft, commands);
+  const slashOpen = draft.startsWith("/") && !draft.includes(" ");
+  useEffect(() => {
+    if (slashOpen) void loadCustom(project.id).then(setCustom);
+  }, [slashOpen, project.id]);
+  useEffect(() => void loadCustom(project.id).then(setCustom), [project.id]);
+  const pickCommand = (c: SlashCommand) => {
+    setDraft(`/${c.name} `);
+    setMenuIndex(0);
+    input.current?.focus();
+  };
+
+  const submit = useCallback(async (typed?: string) => {
+    const text = (typed ?? draft).trim();
     if ((!text && !attachments.length) || props.running || !props.ctx || reading) return;
-    setDraft("");
-    setAttachments([]);
-    setAttachError(null);
-    stick.current = true;
-    void send(session.id, text, props.ctx, attachments);
-  }, [draft, attachments, reading, props.running, props.ctx, session.id]);
+    const ctx = props.ctx;
+    const go = (message: string, command?: string) => {
+      setDraft("");
+      setAttachments([]);
+      setAttachError(null);
+      stick.current = true;
+      void send(session.id, message, ctx, attachments, command);
+    };
+    const action = parseCommand(text, custom);
+    if (!action) return go(text);
+    if (action.kind === "new") {
+      setDraft("");
+      return props.onNew();
+    }
+    if (action.kind === "mode") {
+      setDraft("");
+      return setMode(session.id, action.mode);
+    }
+    if (action.kind === "send") {
+      if (action.mode) setMode(session.id, action.mode);
+      return go(action.text, text);
+    }
+    try {
+      go(fillCommand(await commandPrompt(project.id, action.name), action.args), text);
+    } catch (e) {
+      setAttachError(e instanceof Error ? e.message : String(e));
+    }
+  }, [draft, attachments, reading, props, session.id, custom, project.id]);
 
   const doRewind = async (checkpointId: string) => {
     if (!window.confirm("Rewind to before this message? Files go back to how they were then, and the conversation from here on is removed.")) return;
@@ -747,10 +792,11 @@ function SessionView(props: {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              submit();
+              void submit();
             }}
             className={`relative rounded-3xl border bg-background px-4 pt-3 pb-2 shadow-[var(--shadow-soft)] ${dragging ? "border-accent" : "border-border"}`}
           >
+            <SlashMenu items={matches} active={Math.min(menuIndex, matches.length - 1)} onPick={pickCommand} onHover={setMenuIndex} />
             {(attachments.length > 0 || reading > 0) && (
               <div className="mb-2 flex flex-wrap gap-2">
                 {attachments.map((a) => (
@@ -762,7 +808,11 @@ function SessionView(props: {
             <textarea
               ref={input}
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setMenuIndex(0);
+                setMenuClosed(false);
+              }}
               onPaste={(e) => {
                 const files = [...e.clipboardData.files];
                 if (files.length) {
@@ -771,13 +821,38 @@ function SessionView(props: {
                 }
               }}
               onKeyDown={(e) => {
+                if (matches.length) {
+                  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setMenuIndex((i) => (i + (e.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length);
+                    return;
+                  }
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setMenuClosed(true);
+                    return;
+                  }
+                  const picked = matches[Math.min(menuIndex, matches.length - 1)];
+                  // Tab completes; Enter completes a command that takes text, and runs one that doesn't.
+                  if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (picked.hint || draft !== `/${picked.name}`))) {
+                    e.preventDefault();
+                    if (e.key === "Enter" && !picked.hint) void submit(`/${picked.name}`);
+                    else pickCommand(picked);
+                    return;
+                  }
+                }
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
-                  submit();
+                  void submit();
                 }
               }}
+              role="combobox"
+              aria-expanded={matches.length > 0}
+              aria-controls="slash-menu"
+              aria-autocomplete="list"
+              aria-activedescendant={matches.length ? `slash-${matches[Math.min(menuIndex, matches.length - 1)]?.name}` : undefined}
               rows={2}
-              placeholder={session.mode === "plan" ? "Describe the task; it explores and proposes a plan first" : "Describe the task"}
+              placeholder={session.mode === "plan" ? "Describe the task; it explores and proposes a plan first" : "Describe the task, or / for commands and skills"}
               className="max-h-60 min-h-12 w-full resize-none bg-transparent text-[15px] outline-none placeholder:text-muted"
             />
             <div className="flex flex-wrap items-center gap-1">
@@ -828,7 +903,7 @@ function SessionView(props: {
                 ) : (
                   <button
                     type="button"
-                    onClick={submit}
+                    onClick={() => void submit()}
                     disabled={(!draft.trim() && !attachments.length) || !props.ctx || reading > 0}
                     aria-label="Send"
                     className="flex size-9 items-center justify-center rounded-full bg-foreground text-background disabled:opacity-30"
@@ -918,7 +993,9 @@ function Item(props: {
       if (it.auto) return <p className="text-center text-xs text-muted">The model showed code instead of writing files, so NeuralGTR Code asked it to save them.</p>;
       return (
         <div className="group flex flex-col items-end gap-1">
-          <div className="max-w-[85%] rounded-3xl bg-surface px-4 py-2.5 text-[15px] whitespace-pre-wrap">{it.text}</div>
+          <div className="max-w-[85%] rounded-3xl bg-surface px-4 py-2.5 text-[15px] whitespace-pre-wrap" title={it.command ? it.text : undefined}>
+            {it.command ? <span className="font-mono text-[14px]">{it.command}</span> : it.text}
+          </div>
           {props.prev?.kind === "checkpoint" && !props.running && (
             <button
               type="button"

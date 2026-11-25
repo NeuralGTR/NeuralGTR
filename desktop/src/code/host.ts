@@ -20,6 +20,7 @@ import { isAppUrl } from "../policy.js";
 import { COMPUTER_TOOLS, computerTarget, runComputerTool } from "./computer.js";
 import { runExtraTool } from "./extras.js";
 import { EXTRA_TOOLS, SCRATCH_DIR, ToolError, approvalText, canPreview, isInside, nextScratchName, projectFolderAllowed, resolveInside } from "./rules.js";
+import { commandText, listCustom, nestedInstructions, skillTool } from "./skills.js";
 import { Snapshots } from "./snapshots.js";
 import {
   deleteFile,
@@ -80,6 +81,7 @@ function project(id: unknown): StoredProject {
 type Args = Record<string, unknown>;
 const TOOLS: Record<string, (p: Project, a: Args, signal: AbortSignal) => Promise<ToolResult>> = {
   read_file: (p, a) => readFileTool(p, a as { path: string }),
+  skill: (p, a) => skillTool(p, a as { name?: string; file?: string }),
   list_dir: (p, a) => listDir(p, a as { path?: string }),
   glob: (p, a) => globTool(p, a as { pattern: string }),
   grep: (p, a) => grepTool(p, a as { pattern: string }),
@@ -200,6 +202,11 @@ export function installCodeHost(): void {
   });
 
   handle("code:instructions", async (_e, a) => projectInstructions(project(a.project)));
+  // Skills and custom slash commands (docs/product/desktop.md#skills-and-slash-commands), read fresh each time.
+  handle("code:custom", async (_e, a) => listCustom(project(a.project)));
+  handle("code:command", async (_e, a) => commandText(project(a.project), String(a.name ?? "")));
+  // AGENTS.md files in the folders between the root and a path the agent touched.
+  handle("code:nested-instructions", async (_e, a) => nestedInstructions(project(a.project), String(a.path ?? "")));
 
   handle("code:tool", async (_e, a) => {
     const p = project(a.project);
