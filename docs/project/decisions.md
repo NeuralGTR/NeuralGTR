@@ -1597,3 +1597,15 @@ The `task` tool runs subagents in the page, on the session's model, with their o
   experimental was wrong. Honesty stays: each keeps its own name, the section says they run on our servers,
   the Not fine-tuned tag is in the tooltip, and they are never told they are GTR.
 - **Still:** GTR is the default when nothing was picked yet; research models keep their warning.
+
+## 2026-11-25: Tool steps have their own rate limit
+
+- **What:** a chat request whose last message is a tool result (the model going on with a reply; a Code turn
+  makes one per tool call) no longer counts against **messages per minute**. It has its own limit,
+  120 a minute per account or IP (`STEP_PER_MINUTE` in `web/src/lib/server/accounts/http.ts`). The
+  replies-at-once and daily limits apply as before, and the agent waits out a 429 and retries
+  (`rateLimitWait` in `web/src/lib/chat/api-client.ts`).
+- **Why (owner's decision):** with 20 messages a minute, a Code turn of quick `sed` and edit steps hit
+  "You're sending messages quickly" though the user had sent one message.
+- **Risk:** a client can fake a tool message to get the step limit. It is still capped at 120 a minute,
+  one-at-a-time streaming and the daily limit, so the looser limit costs little.

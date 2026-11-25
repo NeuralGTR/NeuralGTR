@@ -9,7 +9,7 @@ import { PGlite } from "@electric-sql/pglite";
 
 import { resetDatabaseForTests, toPositional } from "./db";
 import { MIGRATIONS, migrate } from "./schema";
-import { MODEL_ROUTE_PER_MINUTE, gate, json, resetRateLimitsForTests, type Gate } from "./http";
+import { MODEL_ROUTE_PER_MINUTE, STEP_PER_MINUTE, gate, json, resetRateLimitsForTests, type Gate } from "./http";
 import {
   ADMIN_IDLE_MS,
   ADMIN_MAX_MS,
@@ -360,6 +360,18 @@ describe("usage and limits", () => {
     const req = () => new Request("http://localhost/api/title", { method: "POST", headers: { "x-forwarded-for": "10.0.0.9" } });
     for (let i = 0; i < MODEL_ROUTE_PER_MINUTE; i++) expect(await gate(req())).toMatchObject({ user: null });
     expect(((await gate(req())) as Response).status).toBe(429);
+  });
+
+  it("gives tool steps their own looser per-minute limit, still held to replies at once", async () => {
+    await updateSettings({ perMinute: 2, concurrent: 1 });
+    const req = () => new Request("http://localhost/api/chat", { method: "POST", headers: { "x-forwarded-for": "10.0.0.7" } });
+    for (let i = 0; i < STEP_PER_MINUTE; i++) ((await gate(req(), { count: true, step: true })) as Gate).release();
+    expect(((await gate(req(), { count: true, step: true })) as Response).status).toBe(429);
+    // Steps don't use up the message limit: a new message still goes through.
+    const msg = (await gate(req(), { count: true })) as Gate;
+    expect(msg).toMatchObject({ user: null });
+    expect(((await gate(req(), { count: true, step: true })) as Response).status).toBe(429);
+    msg.release();
   });
 
   it("applies the default rate limits by IP with accounts off", async () => {

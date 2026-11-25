@@ -162,8 +162,10 @@ export function numberLines(text: string, offset = 1, limit = 2000): string {
  */
 export function replaceExact(text: string, oldStr: string, newStr: string, all = false): string {
   if (!oldStr) throw new ToolError("old_string is empty. To create a file, use write_file.");
-  if (oldStr === newStr) throw new ToolError("old_string and new_string are the same.");
   const count = text.split(oldStr).length - 1;
+  // old_string == new_string is usually an edit the model already made, read back: nothing to do, not a failure
+  // (failing it sent smaller models round a read-and-edit-again loop).
+  if (oldStr === newStr && count > 0) return text;
   if (count === 0) throw new ToolError("old_string was not found in the file. Read the file again and copy the text exactly, including indentation.");
   if (count > 1 && !all) throw new ToolError(`old_string occurs ${count} times. Add surrounding lines to make it unique, or set replace_all.`);
   return all ? text.split(oldStr).join(newStr) : text.replace(oldStr, () => newStr);

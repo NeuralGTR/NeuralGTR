@@ -240,6 +240,12 @@ Code's projects with **← Chats**) and the main column, without loading a new p
 (**Search Chats**) opens **Search sessions** above the project list (`CODE_NEW_EVENT`, `CODE_SEARCH_EVENT` in
 `code-workspace.tsx`). In chats both act on chats as before.
 
+Every tool step of a turn is one request to `/api/chat`. Steps have their own per-minute limit (120, apart
+from the messages-per-minute setting) and share the replies-at-once and daily limits with chats
+([Accounts](accounts.md#usage-and-limits)). When a quick run of steps reaches one, the step waits the
+`Retry-After` time and tries again (`streamCompletion`, `rateLimitWait` in `lib/chat/api-client.ts`, up to 6
+tries) instead of ending the turn with "You're sending messages quickly"; the daily limit is not retried.
+
 ### Using it
 
 1. **Open folder…** picks a project, or **Start without a folder** makes a new one (see below). The
@@ -619,7 +625,7 @@ process, `desktop/src/code/tools.ts`):
 | Group | Tools |
 | --- | --- |
 | Read | `read_file`, `list_dir`, `glob`, `grep`, `git_status`, `git_diff`, `git_log`, `skill` ([skills](#skills-and-slash-commands)), `read_terminal` (your [terminal](#terminal)) |
-| Edit | `edit_file` (exact string replace, which smaller models handle best), `multi_edit` (several replacements in one file, all or none), `write_file`, `move_file`, `delete_file` (a file or an empty folder) |
+| Edit | `edit_file` (exact string replace, which smaller models handle best; the same text on both sides is reported as "no change needed", not a failure, so a model doesn't loop re-reading an edit it already made), `multi_edit` (several replacements in one file, all or none), `write_file`, `move_file`, `delete_file` (a file or an empty folder) |
 | Run | `run_command` (sandboxed, with a timeout), `start_background` / `read_background` / `stop_background` (dev servers and watchers, same sandbox, at most 5, stopped when the app quits), `git_branch` (list, switch or create), `git_commit` |
 | Web | `web_search`, `fetch_url`, run on our server like in chats ([web.md](web.md#tools)) |
 | The page | `update_todos`, `task` ([subagents](#subagents)), `propose_plan`, `ask_user` (a question with clickable choices; the turn ends and the answer comes as the next message) |

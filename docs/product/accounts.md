@@ -239,6 +239,9 @@ Three limits apply to each chat message (`gate` in `web/src/lib/server/accounts/
 
 - A streaming slot is freed when the reply ends, fails, or the browser goes away. A slot that
   was never freed expires after 15 minutes.
+- A tool step (a chat request whose last message is a tool result: the model going on with a reply, one per
+  tool call in a Code turn) isn't a new message. It has its own limit of 120 a minute per account or IP
+  (`STEP_PER_MINUTE`, 429 `{"rateLimit": true}`); the daily and replies-at-once limits still apply.
 - The helper model routes (`/api/title`, `/memory`, `/embed`, `/transcribe`, `/models`) don't
   count as messages. They have a looser fixed limit of 300 requests a minute per account or IP.
 - Admins are never limited. With `NEURALGTR_ACCOUNTS=off`, the default per-minute and

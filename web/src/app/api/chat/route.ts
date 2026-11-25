@@ -61,7 +61,10 @@ export async function POST(request: Request) {
   // per-minute and concurrent limits still apply.
   const parsed = (await request.json().catch(() => null)) as ChatBody | null;
   if (!parsed || !Array.isArray(parsed.messages)) return Response.json({ error: "messages are required" }, { status: 400 });
-  const who = await gate(request, { count: true, daily: !isExternalModel(parsed.model) });
+  // A request that goes on after a tool result is a step of a reply already counted, not a new message
+  // (a Code turn makes one per tool call): it has its own looser per-minute limit (STEP_PER_MINUTE).
+  const step = parsed.messages.at(-1)?.role === "tool";
+  const who = await gate(request, { count: true, daily: !isExternalModel(parsed.model), step });
   if (who instanceof Response) return who;
   const { user, release } = who;
   try {

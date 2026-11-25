@@ -186,17 +186,47 @@ export async function streamChat(
  * proxy, provider headers and SSE parsing as `streamChat`, without the chat's settings.
  */
 export async function streamCompletion(body: Record<string, unknown>, handlers: StreamHandlers, signal: AbortSignal): Promise<void> {
-  const res = await fetch("/api/chat", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...providerHeaders() },
-    signal,
-    body: JSON.stringify({ stream: true, stream_options: { include_usage: true }, read_links: false, web_search: false, ...body }),
-  });
-  if (!res.ok || !res.body) {
-    const err = (await res.json().catch(() => ({}))) as { error?: unknown };
-    throw new Error(errorText(err.error, `Request failed (${res.status})`));
+  const payload = JSON.stringify({ stream: true, stream_options: { include_usage: true }, read_links: false, web_search: false, ...body });
+  // Every tool step of an agent turn is one request, so a quick run of steps can reach the per-minute or
+  // concurrent-reply limit. The limit stays as it is: the step waits the time the server names and tries again.
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...providerHeaders() },
+      signal,
+      body: payload,
+    });
+    if (res.ok && res.body) return readReply(res.body, handlers);
+    const err = (await res.json().catch(() => ({}))) as { error?: unknown; rateLimit?: boolean; concurrent?: boolean };
+    const wait = rateLimitWait(res, err, attempt);
+    if (wait === null) throw new Error(errorText(err.error, `Request failed (${res.status})`));
+    await sleep(wait, signal);
   }
-  await readReply(res.body, handlers);
+}
+
+/** Retries a rate-limited step for up to ~3 minutes in all; a daily limit (no `rateLimit`) is not retried. */
+const MAX_RATE_RETRIES = 6;
+
+/** How long to wait before retrying a 429 (ms), or null to give up. Exported for tests. */
+export function rateLimitWait(res: Pick<Response, "status" | "headers">, err: { rateLimit?: boolean }, attempt: number): number | null {
+  if (res.status !== 429 || !err.rateLimit || attempt >= MAX_RATE_RETRIES) return null;
+  const secs = Number(res.headers.get("Retry-After") ?? NaN);
+  return Math.min(60, Math.max(1, Number.isFinite(secs) ? secs : 5)) * 1000;
+}
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(signal.reason);
+    const t = setTimeout(() => {
+      signal.removeEventListener("abort", stop);
+      resolve();
+    }, ms);
+    const stop = () => {
+      clearTimeout(t);
+      reject(signal.reason);
+    };
+    signal.addEventListener("abort", stop, { once: true });
+  });
 }
 
 /** Stops a background reply on the server (the stop button). */

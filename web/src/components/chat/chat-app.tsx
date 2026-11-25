@@ -438,7 +438,9 @@ function ChatView({ initialView }: { initialView: AppView }) {
   );
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-background text-foreground">
+    // `relative` makes this box clip absolutely placed pieces too (screen-reader text, popovers): without it they
+    // escape `overflow-hidden`, sit where a long transcript would put them and make the whole window scroll.
+    <div className="relative flex h-dvh overflow-hidden bg-background text-foreground">
       {/* Sidebar: a light grey column with a hairline edge; the chat fills the rest. */}
       <div
         className={`fixed inset-y-0 left-0 z-40 w-[280px] transition-transform duration-200 md:static md:z-auto md:transition-[margin] ${

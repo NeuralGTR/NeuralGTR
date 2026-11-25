@@ -118,10 +118,14 @@ export async function grepTool(p: Project, a: { pattern: string; path?: string; 
   return { output: hits.length ? hits.join("\n") : "No matches." };
 }
 
+const NO_CHANGE = (file: string) =>
+  `No change needed: ${file} already has this text (old_string and new_string are the same). Go on with the next step; to change it, put the new text in new_string.`;
+
 export async function editFile(p: Project, a: { path: string; old_string: string; new_string: string; replace_all?: boolean }): Promise<ToolResult> {
   const abs = await safePath(p, a.path);
   const before = await readText(abs);
   const after = replaceExact(before, a.old_string, a.new_string, a.replace_all);
+  if (after === before) return { output: NO_CHANGE(rel(p, abs)) };
   await writeFile(abs, after);
   return { output: `Edited ${rel(p, abs)}.`, edit: { path: rel(p, abs), before, after } };
 }
@@ -268,6 +272,7 @@ export async function multiEdit(p: Project, a: { path: string; edits: { old_stri
       throw new ToolError(`Edit ${i + 1} of ${a.edits.length}: ${err instanceof Error ? err.message : String(err)} No edits were made.`);
     }
   });
+  if (after === before) return { output: NO_CHANGE(rel(p, abs)) };
   await writeFile(abs, after);
   return { output: `Edited ${rel(p, abs)} (${a.edits.length} ${a.edits.length === 1 ? "change" : "changes"}).`, edit: { path: rel(p, abs), before, after } };
 }

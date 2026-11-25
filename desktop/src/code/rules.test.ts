@@ -102,6 +102,10 @@ describe("text", () => {
     expect(() => replaceExact("abc", "", "y")).toThrow(ToolError);
     // $ patterns in the new text are kept literally.
     expect(replaceExact("x", "x", "$&$1")).toBe("$&$1");
+    // The same text on both sides is an edit already made: no change, not a failure (a missing one still fails).
+    expect(replaceExact("a b a", "b", "b")).toBe("a b a");
+    expect(replaceExact("a b a", "a", "a")).toBe("a b a");
+    expect(() => replaceExact("abc", "x", "x")).toThrow(/not found/);
   });
 });
 

@@ -205,6 +205,13 @@ export function resetRateLimitsForTests() {
 /** Requests a minute per account or guest IP on the helper model routes (titles, memory, embeddings, models). */
 export const MODEL_ROUTE_PER_MINUTE = 300;
 
+/**
+ * Requests a minute per account or guest IP for tool steps: a chat request whose last message is a tool result,
+ * i.e. the model going on with a reply it started (a Code turn makes one per tool call). They don't count as
+ * messages; the concurrent-reply and daily limits still apply (owner decision, docs/project/decisions.md).
+ */
+export const STEP_PER_MINUTE = 120;
+
 /** A 429 with Retry-After (whole seconds, at least 1). */
 export function tooMany(error: string, waitMs: number, extra: Record<string, unknown> = {}) {
   return json({ error, rateLimit: true, ...extra }, { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil(waitMs / 1000))) } });
@@ -345,10 +352,12 @@ const noop = () => {};
  *   to the per-minute and concurrent-reply limits (Admin -> Settings), keyed by account, or by
  *   IP for guests. The caller must call `release` when the reply ends. `daily: false` skips the
  *   daily limit (a model on the user's own provider key, docs/product/providers.md).
+ * - With `step` (the request goes on after a tool result), the per-minute limit is STEP_PER_MINUTE on its own
+ *   window instead of the message limit; the daily and concurrent limits are unchanged.
  * - Other model routes get a looser per-minute limit (MODEL_ROUTE_PER_MINUTE).
  * Admins are never limited. With accounts off, the default rate limits still apply by IP.
  */
-export async function gate(request: Request, opts: { count?: boolean; daily?: boolean } = {}): Promise<Gate | Response> {
+export async function gate(request: Request, opts: { count?: boolean; daily?: boolean; step?: boolean } = {}): Promise<Gate | Response> {
   const mode = accountsMode();
   let user: UserRow | null = null;
   if (mode !== "off") {
@@ -387,7 +396,13 @@ export async function gate(request: Request, opts: { count?: boolean; daily?: bo
     }
     release = slot;
   }
-  if (settings.perMinute > 0) {
+  if (opts.step) {
+    const wait = hit(`step:${key}`, STEP_PER_MINUTE, 60_000);
+    if (wait) {
+      release();
+      return tooMany("Too many tool steps. Please slow down.", wait);
+    }
+  } else if (settings.perMinute > 0) {
     const wait = hit(`chat:${key}`, settings.perMinute, 60_000);
     if (wait) {
       release();
