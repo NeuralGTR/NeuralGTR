@@ -37,6 +37,7 @@ twice, once per surface:
 | --- | --- | --- |
 | `all` (default) | everything on one host, `/admin` included | local development, Modal |
 | `app` | the product; `/admin` and `/api/admin/*` answer 404 | a product container on its own host |
+| `desktop` | the product only, like `app`, and only for the desktop app's own window (per-launch secret cookie, loopback host) | the server inside NeuralGTR Desktop ([desktop.md](desktop.md)) |
 | `admin` | `/` is the console (and its sections, `/users/<id>`, `/system`, ...), plus `/login`, sign-in and `/api/admin/*`; everything else 404 | a console container on `admin.<domain>` |
 
 What the split gives, when run on two hosts:

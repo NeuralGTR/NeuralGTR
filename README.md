@@ -58,6 +58,9 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
   health, Cmd+K search, CSV exports; [docs/admin.md](docs/admin.md)); accounts live in
   Postgres (built in for local use, nothing to install)
   ([docs/accounts.md](docs/accounts.md), [docs/sync.md](docs/sync.md)).
+- **NeuralGTR Desktop** (in progress): the workspace as a Mac app, with a **Code** section for a
+  coding agent that works on your own computer. The web app's sidebar has a Code page about it
+  ([docs/desktop.md](docs/desktop.md)).
 - **Free hosting** entirely on Modal (web app, search and a scale-to-zero GPU, accounts in a
   free hosted Postgres) ([docs/hosting.md](docs/hosting.md)).
 
@@ -159,6 +162,7 @@ Optional services: web search needs Docker for SearXNG
 | `scripts/serve/whisper.sh [MODEL] [PORT]` | local Whisper speech-to-text for the mic button |
 | `uv run scripts/serve/loadtest.py --url U --users 1,4,8` | concurrent chats against a server: first-token wait, tokens per second |
 | `scripts/rent/finetune-push.sh HOST PORT` | send the fine-tune to a rented GPU ([docs/fine-tuning.md](docs/fine-tuning.md)) |
+| `cd desktop && npm install && npm run web && npm start` | build the web app into the desktop app and run NeuralGTR Desktop ([docs/desktop.md](docs/desktop.md)) |
 | `uvx modal deploy deploy/modal/gtr_gpu.py` | the GPU model on Modal, scaling to zero |
 | `uvx modal deploy deploy/modal/neuralgtr_web.py` | the web app and SearXNG on Modal, built from committed code ([docs/hosting.md](docs/hosting.md#modal-only)) |
 

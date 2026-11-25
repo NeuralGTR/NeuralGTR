@@ -6,6 +6,9 @@
  * - `admin`: the admin console only, on its own host (`admin.<domain>`): `/` is the console, plus
  *   sign-in and the admin API. Everything else is a 404. Admin sign-ins there are separate sessions
  *   with a short lifetime, and they must be strong: a passkey or the two-step code, never a password alone.
+ * - `desktop`: the server inside the NeuralGTR Desktop app (docs/desktop.md). The product only, like
+ *   `app`, and it answers only the app's own window: a per-launch secret cookie and a loopback host
+ *   (`desktopRequestAllowed`), so other programs and web pages on the machine can't use it.
  *
  * A host with its own domains can run the same image twice, once per surface, so a bug or a stolen
  * session on the product side can't reach the admin console (docs/services.md).
@@ -13,14 +16,34 @@
 
 import { consoleRewrite } from "./admin-routes";
 
-export type Surface = "all" | "app" | "admin";
+export type Surface = "all" | "app" | "admin" | "desktop";
 
 export function parseSurface(raw: string | undefined): Surface {
   const v = raw?.trim().toLowerCase();
-  return v === "app" || v === "admin" ? v : "all";
+  return v === "app" || v === "admin" || v === "desktop" ? v : "all";
 }
 
 export const surface = (): Surface => parseSurface(process.env.NEURALGTR_SURFACE);
+
+/** Surfaces that serve the product only: the admin console and its API don't exist there. */
+export const productOnly = (s: Surface = surface()): boolean => s === "app" || s === "desktop";
+
+/** The cookie the desktop app sets on its window's session (desktop/src/main.ts). */
+export const DESKTOP_COOKIE = "ngtr_desktop";
+
+/**
+ * Whether a request reached the desktop server from the app's own window: the host is loopback (no DNS
+ * rebinding through another name) and the cookie holds this launch's secret (`NEURALGTR_DESKTOP_TOKEN`).
+ * The cookie is SameSite=Strict, so a web page elsewhere can't make the browser send it.
+ */
+export function desktopRequestAllowed(host: string | null, cookie: string | undefined, token = process.env.NEURALGTR_DESKTOP_TOKEN): boolean {
+  if (!token || token.length < 32 || !cookie || !host) return false;
+  if (!/^(127\.0\.0\.1|localhost):\d{1,5}$/.test(host)) return false;
+  if (cookie.length !== token.length) return false;
+  let diff = 0;
+  for (let i = 0; i < token.length; i++) diff |= token.charCodeAt(i) ^ cookie.charCodeAt(i);
+  return diff === 0;
+}
 
 const isAdminPath = (p: string) => p === "/admin" || p.startsWith("/admin/") || p === "/api/admin" || p.startsWith("/api/admin/");
 
@@ -28,7 +51,7 @@ const isAdminPath = (p: string) => p === "/admin" || p.startsWith("/admin/") || 
 const ADMIN_AUTH = new Set(["/api/auth/session", "/api/auth/login", "/api/auth/login/verify", "/api/auth/passkey", "/api/auth/logout"]);
 
 /** Files every page needs: Next's assets, icons, brand images. */
-const isAsset = (p: string) =>
+export const isAsset = (p: string) =>
   p.startsWith("/_next/") ||
   p.startsWith("/brand/") ||
   /^\/(favicon\.ico|icon\.png|apple-icon\.png|opengraph-image\.png|twitter-image\.png|robots\.txt)$/.test(p);
@@ -39,7 +62,7 @@ const isAsset = (p: string) =>
  */
 export function routeFor(s: Surface, pathname: string): { action: "serve" } | { action: "404" } | { action: "rewrite"; to: string } {
   if (s === "all") return { action: "serve" };
-  if (s === "app") return isAdminPath(pathname) ? { action: "404" } : { action: "serve" };
+  if (productOnly(s)) return isAdminPath(pathname) ? { action: "404" } : { action: "serve" };
   if (pathname === "/") return { action: "rewrite", to: "/admin" };
   const section = consoleRewrite(pathname);
   if (section) return { action: "rewrite", to: section };
@@ -54,6 +77,7 @@ export function routeFor(s: Surface, pathname: string): { action: "serve" } | { 
 export function adminLink(s: Surface = surface()): string | null {
   if (s === "all") return "/admin";
   if (s === "admin") return "/";
+  if (s === "desktop") return null;
   return process.env.NEURALGTR_ADMIN_URL?.trim().replace(/\/$/, "") || null;
 }
 

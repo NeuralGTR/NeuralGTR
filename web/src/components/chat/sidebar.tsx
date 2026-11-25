@@ -3,9 +3,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import Link from "next/link";
+
 import {
   ArrowLeftIcon,
   ChevronDownIcon,
+  CodeIcon,
   CloseIcon,
   DownloadIcon,
   EditIcon,
@@ -153,6 +156,11 @@ export function Sidebar(props: SidebarProps) {
           Search chats
           <kbd className="ml-auto hidden font-sans text-xs text-muted md:inline">⌘K</kbd>
         </button>
+        {/* Code: the coding agent lives in NeuralGTR Desktop (docs/desktop.md); this page explains it for now. */}
+        <Link href="/code" className={rowBtn}>
+          <CodeIcon size={17} />
+          Code
+        </Link>
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 pb-3" aria-label="Chat history">

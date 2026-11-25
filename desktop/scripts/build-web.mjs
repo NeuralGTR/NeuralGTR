@@ -1,0 +1,25 @@
+// Builds the web app (../web) as a Next.js standalone server and copies it to build/web, which the
+// desktop app runs in a utility process (src/main.ts) and bundles as a resource (forge.config.js).
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, rmSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const web = path.resolve(here, "..", "..", "web");
+const out = path.resolve(here, "..", "build", "web");
+
+execFileSync("npm", ["run", "build"], { cwd: web, stdio: "inherit", env: { ...process.env, NEXT_OUTPUT: "standalone" } });
+
+const standalone = path.join(web, ".next", "standalone");
+if (!existsSync(path.join(standalone, "server.js"))) throw new Error(`No standalone server at ${standalone}`);
+rmSync(out, { recursive: true, force: true });
+cpSync(standalone, out, { recursive: true });
+// The standalone output leaves out static assets and public/; the server expects them next to it.
+cpSync(path.join(web, ".next", "static"), path.join(out, ".next", "static"), { recursive: true });
+cpSync(path.join(web, "public"), path.join(out, "public"), { recursive: true });
+// Never ship local development data that the tracer may have picked up.
+rmSync(path.join(out, ".data"), { recursive: true, force: true });
+rmSync(path.join(out, ".env"), { force: true });
+rmSync(path.join(out, ".env.local"), { force: true });
+console.log(`web app -> ${out}`);

@@ -62,3 +62,24 @@ jobs:
         run: npm test
       - name: Build (includes typecheck)
         run: npm run build
+
+  desktop:
+    name: Desktop (lint, typecheck, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      # --ignore-scripts: no Electron binary download; lint, typecheck and tests don't need it.
+      - run: npm ci --ignore-scripts
+      - name: Lint and typecheck
+        run: npm run lint
+      - name: Unit tests
+        run: npm test

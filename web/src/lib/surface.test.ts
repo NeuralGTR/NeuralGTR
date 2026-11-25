@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { adminHeaders, adminLink, adminNeedsMfa, appLink, parseSurface, routeFor } from "./surface";
+import { adminHeaders, adminLink, adminNeedsMfa, appLink, desktopRequestAllowed, parseSurface, productOnly, routeFor } from "./surface";
 
 afterEach(() => {
   delete process.env.NEURALGTR_ADMIN_URL;
@@ -29,6 +29,27 @@ describe("surfaces", () => {
     for (const p of ["/account", "/api/chat", "/api/auth/signup", "/api/auth/reset", "/api/account", "/share/abc", "/api/models", "/api/geo"]) {
       expect(routeFor("admin", p)).toEqual({ action: "404" });
     }
+  });
+
+  it("serves the product only in the desktop app", () => {
+    expect(parseSurface("desktop")).toBe("desktop");
+    expect(productOnly("desktop")).toBe(true);
+    expect(productOnly("all")).toBe(false);
+    for (const p of ["/admin", "/api/admin/users"]) expect(routeFor("desktop", p)).toEqual({ action: "404" });
+    for (const p of ["/", "/api/chat", "/login"]) expect(routeFor("desktop", p)).toEqual({ action: "serve" });
+    process.env.NEURALGTR_ADMIN_URL = "https://admin.example.com";
+    expect(adminLink("desktop")).toBeNull();
+  });
+
+  it("answers only the desktop app's own window", () => {
+    const token = "a".repeat(43);
+    expect(desktopRequestAllowed("127.0.0.1:51234", token, token)).toBe(true);
+    expect(desktopRequestAllowed("localhost:51234", token, token)).toBe(true);
+    expect(desktopRequestAllowed("127.0.0.1:51234", "b".repeat(43), token)).toBe(false);
+    expect(desktopRequestAllowed("127.0.0.1:51234", undefined, token)).toBe(false);
+    expect(desktopRequestAllowed("evil.example:51234", token, token)).toBe(false);
+    expect(desktopRequestAllowed("127.0.0.1:51234", token, undefined)).toBe(false);
+    expect(desktopRequestAllowed("127.0.0.1:51234", "short", "short")).toBe(false);
   });
 
   it("links between the hosts", () => {

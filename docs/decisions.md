@@ -1271,3 +1271,26 @@ cheat sheets, NIST 800-63B) found these gaps, now closed:
 - **No new service.** The console stays the same image with `NEURALGTR_SURFACE=admin` on its own
   host (services.md); splitting it further would add a network hop and a second database for no
   gain at this size.
+
+## NeuralGTR Desktop on Electron (2026-11-25)
+
+The owner wants a desktop app with the chats and a full coding agent (docs/desktop.md). Chosen:
+**Electron with a TypeScript core, Rust only for CPU-heavy, operating-system or security-boundary
+parts** (repo search, file watching, the command sandbox; phase 2).
+
+- The app, its server logic and the agent are TypeScript on Node. Electron runs the existing Next.js
+  app and route handlers unchanged, with one browser engine on every platform.
+- Tauri would show the app in the system's engine (Safari's on macOS: voice, OPFS and the Python
+  runner re-tested) and need either a bundled Node sidecar or a Rust rewrite of the server logic.
+- Fully native means building every feature again per platform.
+- Large products with a web app ship Electron and add native code where it pays. The agent spends
+  its time waiting on models and commands, so it doesn't need Rust's speed (AGENTS.md: faster
+  languages only where profiling shows a bottleneck).
+
+Packaging with **Electron Forge** (Electron's own tool). Distribution outside the Mac App Store with
+Developer ID and notarization: the store's sandbox doesn't fit an agent that runs shell commands, and
+the App Store Review Guidelines then don't apply; the Apple Developer Program License Agreement
+does. Apple's developer news (2026) says notarization submissions for alternative distribution will
+require answering Apple's questions from September 2026; answer them when the first build is
+notarized. No DMG maker yet: `@electron-forge/maker-dmg` depends on `appdmg` and an `image-size`
+version with known high-severity advisories (npm audit); zip for now.

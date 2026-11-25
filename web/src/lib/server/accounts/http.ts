@@ -4,7 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 
 import { can, permissionsFor, type Permission, type StaffRole } from "@/lib/accounts/permissions";
 import type { AccountsMode } from "@/lib/accounts/types";
-import { adminNeedsMfa, surface } from "@/lib/surface";
+import { adminNeedsMfa, productOnly } from "@/lib/surface";
 
 import {
   AccountError,
@@ -295,7 +295,7 @@ const NO_PERMISSION = "Your staff role can't do that.";
 /**
  * A route for staff (docs/accounts.md#staff-roles), checked on the server for every call:
  * - signed in, staff (`role: admin`), and holding every permission in `perms` for its staff role;
- * - on the product host (`NEURALGTR_SURFACE=app`) admin routes don't exist (the proxy answers 404
+ * - on the product host (`NEURALGTR_SURFACE=app`) and in the desktop app admin routes don't exist (the proxy answers 404
  *   first; this is the second layer);
  * - where a strong admin sign-in is required, a session that signed in with a password alone is refused;
  * - rate limited per staff member.
@@ -304,7 +304,7 @@ const NO_PERMISSION = "Your staff role can't do that.";
 export function adminHandler(perms: Permission | Permission[], fn: (ctx: Staff) => Promise<Response> | Response) {
   const needed = Array.isArray(perms) ? perms : [perms];
   return userHandler((ctx) => {
-    if (surface() === "app") throw new AccountError("Not found.", 404);
+    if (productOnly()) throw new AccountError("Not found.", 404);
     const staffRole = staffRoleOf(ctx.user);
     if (!staffRole) throw new AccountError("Staff only.", 403);
     if (adminNeedsMfa() && !strongSession(ctx)) throw new AccountError(MFA_FIRST, 403);

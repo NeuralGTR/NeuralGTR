@@ -195,6 +195,7 @@ neuralgtr/            Python package (the importable code)
 web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/web.md#interface);
                       login/, account/, admin/ pages and api/auth|account|admin (docs/accounts.md);
+                      code/ (the Code page about NeuralGTR Desktop, docs/web.md#code-page);
                       share/[token] (read-only link page) and api/shared|share|reports (docs/sharing.md); api/summary, api/geo
   src/proxy.ts        keeps each host to its routes (NEURALGTR_SURFACE: product vs admin console, lib/surface.ts,
                       docs/services.md) and redirects /account, /admin (and / when accounts are required) to /login
@@ -228,6 +229,10 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       api/providers, components/chat/models-settings.tsx
   src/types/          shared types
   scripts/            sqlite-to-postgres.mts (one-time copy of an old SQLite accounts file into Postgres)
+desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/desktop.md): src/main.ts starts the web app's standalone
+                      server (build/web, `npm run web`) in a utility process on loopback and opens a locked-down window;
+                      src/policy.ts (window, link and permission rules, server env; tested); forge.config.js (packaging,
+                      signing, notarization, fuses); assets/ app icon (scripts/make-icon.py); Rust parts come in desktop/native/
 evals/real-search/    queries.txt: hand-written queries for the frozen real-search set (results go to data/evals/)
 searxng/              self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
 deploy/               free hosting on Modal (docs/hosting.md, docs/services.md): modal/gtr_gpu.py (llama-server on a scale-to-zero L4, A10G fallback, 8 batched replies; APP/LABEL run a
@@ -285,6 +290,8 @@ scripts/serve/embed.sh                          # Qwen3-Embedding-0.6B on :8091 
 cd web && npm install && npm run dev             # web UI on :3000 (needs `serve` running)
 cd web && npm run lint && npm test && npm run build   # must pass before committing web changes
 cd web && NEURALGTR_DATABASE_URL=postgres://... node scripts/sqlite-to-postgres.mts .data/neuralgtr.db   # once: old SQLite accounts into Postgres
+cd desktop && npm install && npm run web && npm start   # NeuralGTR Desktop: build the web app into it, then run it (docs/desktop.md)
+cd desktop && npm run lint && npm test                  # must pass before committing desktop changes
 ```
 
 Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
@@ -428,6 +435,15 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   where needed (a menu instead of a row of icons, a different placement, bigger touch targets), never leave a control
   that makes no sense alone (a lone dot, a cut-off label). Check every UI change at 375px wide in the
   browser: no overflow, no clipped menus, nothing the user needs hidden.
+
+### Desktop (`desktop/`, docs/desktop.md)
+- Electron with a TypeScript core; Rust only for CPU-heavy, OS-level or security-boundary parts (docs/decisions.md).
+- The window stays locked down: sandboxed renderer, context isolation, no Node in pages, no `<webview>`, links to
+  other sites open in the browser. Never loosen these or the fuses in `forge.config.js` without a written reason.
+- The bundled server runs with `NEURALGTR_SURFACE=desktop` and answers only the app's window (per-launch secret
+  cookie + loopback host, `desktopRequestAllowed`). Never expose it on another interface or drop the check.
+- Its environment starts empty (`serverEnv`): never pass the app's whole environment to it.
+- Shared UI lives in `web/`; the desktop app reuses it rather than copying it.
 
 ### Licensing (needs owner review)
 - This code is **proprietary**: no one may use, copy, modify, or distribute it

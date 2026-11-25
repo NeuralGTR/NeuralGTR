@@ -268,6 +268,14 @@ Off with Settings -> Visual answers, and never in Research mode.
   (`sft.visual_examples`, [data.md](data.md#visual-answer-conversations)), measured by
   `eval-chat --suite visuals`.
 
+## Code page
+
+The sidebar's **Code** entry (under New chat and Search chats) opens `/code`
+(`src/components/code/code-page.tsx`): what NeuralGTR Code is, how it works, and the Mac download.
+The coding agent itself runs in NeuralGTR Desktop ([desktop.md](desktop.md)); until the app is
+released the download button says "Coming soon". Claims on the page stay within
+[direction.md](direction.md).
+
 ## Message queue
 
 You can keep typing while GTR answers. **Queue** (the clock button, shown while a reply is

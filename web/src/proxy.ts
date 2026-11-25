@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { adminHeaders, routeFor, surface } from "@/lib/surface";
+import { DESKTOP_COOKIE, adminHeaders, desktopRequestAllowed, isAsset, routeFor, surface } from "@/lib/surface";
 
 /**
  * Runs before every page and route (docs/services.md, docs/accounts.md):
+ * 0. On the desktop surface, answers only the desktop app's own window (`desktopRequestAllowed`).
  * 1. Keeps each surface to its own routes (`NEURALGTR_SURFACE`): the product host answers 404 for
  *    the admin console and its API, and the admin host answers 404 for everything but the console,
  *    sign-in and the admin API.
@@ -15,6 +16,10 @@ import { adminHeaders, routeFor, surface } from "@/lib/surface";
 export function proxy(request: NextRequest) {
   const s = surface();
   const { pathname, search } = request.nextUrl;
+  // Public files (icons, brand images) need no secret: Next's image optimizer fetches them without the cookie.
+  if (s === "desktop" && !isAsset(pathname) && !desktopRequestAllowed(request.headers.get("host"), request.cookies.get(DESKTOP_COOKIE)?.value)) {
+    return new NextResponse("Forbidden", { status: 403, headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" } });
+  }
   const route = routeFor(s, pathname);
   if (route.action === "404") {
     return new NextResponse("Not found", { status: 404, headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" } });
