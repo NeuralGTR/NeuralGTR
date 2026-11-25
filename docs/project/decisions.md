@@ -1699,3 +1699,12 @@ The `task` tool runs subagents in the page, on the session's model, with their o
   that covers a few turns more than strictly needed; the turns it covers go as the summary.
 - **Steering in chats only between tool rounds.** Search and deep research run inside one server request, which the
   page can't add to mid-way; that part stays on the roadmap. Shared chats keep the plain queue.
+
+## 2026-11-26: Agent host decisions
+
+The owner left the agent host's open questions to the project ([agent-host.md](../product/agent-host.md#decisions)):
+- **Device keys in the host, in the OS keychain.** Background turns work with every model, and the keys still never
+  leave the user's machine.
+- **Turns outlive the window.** The app stays in the tray until running turns end; quitting from the tray stops them.
+- **Scheduled chats on the desktop only.** Running the loop on our server would put users' prompts on our machines,
+  against "private by default"; schedules needing the computer on is the smaller cost.

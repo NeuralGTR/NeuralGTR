@@ -1,6 +1,6 @@
 # Agent host
 
-Status: design, not built (2026-11-26). Waiting on the owner's answers to [Open questions](#open-questions).
+Status: design, not built yet (2026-11-26). Decisions made; building starts with [step 1](#steps).
 
 This page covers moving NeuralGTR Code's agent loop out of the page and into a long-lived **agent host**,
 plus the protocol that every client uses to drive it. Today a turn runs in the window
@@ -20,7 +20,7 @@ Several roadmap items need the loop to run without a window:
 - [Approvals with no window open](#approvals-with-no-window-open)
 - [Sessions on disk](#sessions-on-disk)
 - [Steps](#steps)
-- [Open questions](#open-questions)
+- [Decisions](#decisions)
 
 ## Where it runs
 
@@ -33,9 +33,8 @@ The host runs on the user's machine, in a **utility process of the desktop app**
   in [direction.md](direction.md) changes.
 - **It's separate from the main process.** A crash or a hung model call in the loop can't take the window or the
   native dialogs down with it. The main process keeps its role as the only thing that touches the system.
-- **The web server can host the same loop later.** A server-side host could run chat-only automations (scheduled
-  chats with web tools and no project). That's a separate decision, because it would run on our machines with the
-  user's prompts.
+- **Not on our web server.** Chat-only automations (scheduled chats) run in the same desktop host, so the user's prompts
+  never run on our machines ([Decisions](#decisions)).
 
 `runAgent` already takes everything from outside (`complete`, `runTool`, approvals, `inbox`, `notices`, `update`),
 so the loop itself barely changes. What moves is `sessions.ts`'s driver.
@@ -91,8 +90,8 @@ loopback address and the per-launch secret header (`desktopRequestAllowed`). Tha
 adapters, limits and the content setting on one path.
 
 The catch is **device keys**. A connection kept on **This device** lives in the page's `localStorage` and travels
-with each request. A host with no window has no page to take it from. The options are in
-[Open questions](#open-questions).
+with each request. A host with no window has no page to take it from. The answer is in
+[Decisions](#decisions).
 
 ## Approvals with no window open
 
@@ -129,17 +128,18 @@ step 4 is done; then the setting and every check that reads it are deleted.
 6. Then: automations, the paired phone (WebSocket with a pairing code, end-to-end between the two devices), and the
    SDK (the protocol plus a small typed client).
 
-## Open questions
+## Decisions
 
-These need the owner:
-1. **Device keys for the host.** Choose one:
-   - **(a)** The host may hold This-device connections, encrypted with the OS keychain (`safeStorage`, like MCP
-     secrets). They stay on the machine, never on our server, so the promise in [providers.md](providers.md#where-keys-are-kept)
-     still holds. The page stops sending them.
-   - **(b)** Background turns may use only Account and local models. Device-key models keep running in the window only.
+The owner left these to the project (2026-11-26); they were open questions in the first version of this page.
 
-   (a) is simpler for users; (b) changes nothing about where keys live.
-2. **Turns after the window closes.** May a running turn keep going after the last window closes? The app would stay
-   in the tray or dock until the turn ends, then quit. Or should closing the window always stop it?
-3. **Server-side host for chats.** May scheduled chats run on our web server (the user's prompt and the reply on our
-   machines, encrypted like sync)? Or only on the user's desktop?
+1. **Device keys:** the host may hold This-device connections, encrypted with the OS keychain (`safeStorage`, like MCP
+   secrets) in the app's data folder. They stay on the user's machine and never reach our server, so the promise in
+   [providers.md](providers.md#where-keys-are-kept) holds. The window hands them to the host when they change and
+   stops sending them with Code's requests. Background turns then work with every model the window can use.
+2. **Closing the window:** a running turn keeps going. The app stays in the tray (dock on macOS) with a count of
+   running turns and quits when the last one ends, unless the user quits from the tray, which stops them. Reopening
+   the window subscribes from the last `seq`.
+3. **Scheduled chats:** they run in the desktop host only, on the user's machine. Our web server doesn't run the loop
+   for anyone. That keeps prompts and replies off our machines ([direction.md](direction.md)), at the cost of
+   schedules that need the computer on. This can be reopened if the web app ever needs automations without the
+   desktop app.

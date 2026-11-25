@@ -172,7 +172,7 @@ the cost. Each item works with any model, not only GTR.
       (elicitation), and reading MCP resources
 - [ ] **The agent loop on the server side** (the desktop main process or the web server) so a turn keeps
       running when the window closes or reloads; needed for the terminal version, automations and phones.
-      Designed in [agent-host.md](../product/agent-host.md) (2026-11-26), waiting on the owner's open questions
+      Designed in [agent-host.md](../product/agent-host.md) (2026-11-26), decisions made; steps 1–6 to build
 - [ ] **A browser the agent can drive** for the user's dev server (open, click, screenshot), and terminals
       that survive an app restart
 - [ ] **Smaller UI pieces:** comment on selected code, collapse long messages, quieter transcripts, a diff
