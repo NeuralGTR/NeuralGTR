@@ -89,6 +89,42 @@ export function fitHistory(messages: ChatMessage[], budget: number): { older: Ch
   return { older: messages.slice(0, start), recent: messages.slice(start) };
 }
 
+/**
+ * `fitHistory`, using a summary written ahead of time (`summaryAhead`) when there is one: turns the summary already
+ * covers go as the summary rather than as they are, so the message doesn't wait for a new one. Only when some
+ * turns don't fit anyway; a chat that fits goes whole.
+ */
+export function splitHistory(messages: ChatMessage[], budget: number, summary: ChatSummary | undefined): { older: ChatMessage[]; recent: ChatMessage[] } {
+  const fit = fitHistory(messages, budget);
+  if (!fit.older.length || !summary) return fit;
+  const at = fit.recent.findIndex((m) => m.id === summary.upTo);
+  const next = fit.recent[at + 1];
+  // The kept part still starts at a real user turn, and the latest message always goes as it is.
+  if (at < 0 || !next || next.role !== "user" || next.codeRun) return fit;
+  return { older: [...fit.older, ...fit.recent.slice(0, at + 1)], recent: fit.recent.slice(at + 1) };
+}
+
+/** Share of the history budget past which the summary is written ahead, after a reply. */
+export const AHEAD_SHARE = 0.75;
+
+/**
+ * After a reply: the turns to fold into the summary now, in the background, so the next message never waits on it
+ * (docs/product/web.md#context). Null when the chat is still under `AHEAD_SHARE` of `budget` or the summary is current.
+ */
+export function summaryAhead(
+  messages: ChatMessage[],
+  budget: number,
+  summary: ChatSummary | undefined,
+): { previous: string; turns: ChatMessage[]; upTo: string } | null {
+  const { older } = fitHistory(messages, Math.floor(budget * AHEAD_SHARE));
+  if (!older.length) return null;
+  // Already summarized further than this (a bigger model's budget earlier): nothing to add.
+  if (summary && messages.findIndex((m) => m.id === summary.upTo) >= older.length) return null;
+  const fresh = unsummarized(older, summary);
+  if (fresh !== null && !fresh.length) return null;
+  return { previous: fresh === null ? "" : (summary?.text ?? ""), turns: fresh ?? older, upTo: older[older.length - 1].id };
+}
+
 /** The older turns not yet in `summary` (all of them without one, or when they changed). */
 export function unsummarized(older: ChatMessage[], summary: ChatSummary | undefined): ChatMessage[] | null {
   if (!older.length) return [];

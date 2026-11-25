@@ -1,6 +1,8 @@
 import "server-only";
 
+import { lookupModel } from "@/lib/models/catalog";
 import { externalModelId, parseExternalId, type ProviderInfo, type ResolvedConnection } from "@/lib/models/providers";
+import { modelCatalog } from "@/lib/server/catalog";
 
 import { anthropicChat, anthropicModels } from "./anthropic";
 import { currentConnections } from "./context";
@@ -44,13 +46,35 @@ const TTL = 5 * 60_000;
 
 const cacheKey = (c: ResolvedConnection) => `${c.kind}|${c.baseUrl}|${c.id}|${c.key.slice(-6)}`;
 
+/**
+ * A provider's listing with what the model catalog knows (docs/product/providers.md#model-catalog): the window the
+ * provider reports wins, the catalog fills it in when it doesn't; vision comes from the catalog when it lists the
+ * model (provider listings rarely say), and prices and the reply limit only from it.
+ */
+async function withCatalog(conn: ResolvedConnection, models: ListedModel[]): Promise<ListedModel[]> {
+  const catalog = await modelCatalog();
+  if (!catalog) return models;
+  return models.map((m) => {
+    const e = lookupModel(catalog, conn.kind, m.id);
+    if (!e) return m;
+    const context = m.context_length ?? e.context;
+    return {
+      ...m,
+      ...(context ? { context_length: context } : {}),
+      vision: e.vision ?? m.vision,
+      ...(e.output ? { max_output: e.output } : {}),
+      ...(e.pricing ? { pricing: e.pricing } : {}),
+    };
+  });
+}
+
 export async function providerModels(conn: ResolvedConnection, signal: AbortSignal): Promise<ListedModel[]> {
   // Models the user listed for the connection win: some endpoints have no /models, or too many.
-  if (conn.models.length) return conn.models.map((id) => ({ id, vision: conn.kind === "anthropic" }));
+  if (conn.models.length) return withCatalog(conn, conn.models.map((id) => ({ id, vision: conn.kind === "anthropic" })));
   const key = cacheKey(conn);
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.models;
-  const models = conn.kind === "anthropic" ? await anthropicModels(conn, signal) : await openaiModels(conn, signal);
+  const models = await withCatalog(conn, conn.kind === "anthropic" ? await anthropicModels(conn, signal) : await openaiModels(conn, signal));
   cache.set(key, { at: Date.now(), models });
   if (cache.size > 500) cache.delete(cache.keys().next().value!);
   return models;

@@ -1685,3 +1685,17 @@ The `task` tool runs subagents in the page, on the session's model, with their o
   Web Worker, model cached in OPFS like Kokoro. The audio stays on the device.
 - **Citation numbers off by default.** Readers copy answers straight out; `[n]` markers and the unverified-figure
   warnings were noise for most. They are a setting now; sources are still listed with every searched reply.
+
+## 2026-11-26: Model catalog from models.dev; summaries ahead; chat steering
+
+- **models.dev for external models' facts.** Context windows, reply limits, prices and vision of external models
+  come from models.dev's `api.json` instead of hand-written tables, which went stale with every release. It is an
+  open database under the MIT license, free, with no key or rate limit for the one daily download. The request
+  carries nothing about the user (it is the same file for everyone). A provider's own listing still wins for the
+  window, and a custom endpoint never gets another host's price. `NEURALGTR_MODEL_CATALOG_URL` points at a mirror or
+  turns it off. The connection presets (addresses, key pages) stay hand-written: the catalog has no adapter details.
+- **Chat summaries written ahead.** Code already started its checkpoint before the limit; chats now do the same after
+  each reply past 75% of the history budget, so the next message doesn't wait on a summary call. The cost is a summary
+  that covers a few turns more than strictly needed; the turns it covers go as the summary.
+- **Steering in chats only between tool rounds.** Search and deep research run inside one server request, which the
+  page can't add to mid-way; that part stays on the roadmap. Shared chats keep the plain queue.

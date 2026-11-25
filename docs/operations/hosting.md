@@ -293,6 +293,7 @@ The same environment variables as local use (`web/.env.example`), plus:
 | `NEURALGTR_ACCOUNTS` | `optional` (guests chat, accounts get usage and limits) or `required` (sign-in before chatting); [accounts.md](../product/accounts.md) |
 | `NEURALGTR_DATABASE_URL` | the Postgres accounts database ([accounts.md](../product/accounts.md#database)); on Modal it comes from the secret |
 | `NEURALGTR_DATA_KEY` | key for shared chats and synced account data on the server ([sharing.md](../product/sharing.md), [sync.md](../product/sync.md)); make one with `openssl rand -hex 32`. Losing it loses every shared chat and all synced data, so keep a copy somewhere safe |
+| `NEURALGTR_MODEL_CATALOG_URL` | where the model catalog comes from (context windows, prices, vision for external models); models.dev's `api.json` by default, fetched once a day, `off` to turn it off ([providers.md](../product/providers.md#model-catalog)) |
 | `NEURALGTR_GEOCODER_URL` | city lookup for Settings → Location → Detect; OpenStreetMap's Nominatim by default (1 request a second, cached), `off` to turn it off |
 | `NEURALGTR_ADMIN_EMAILS` | your email, so you are the admin; set it before the URL is public, otherwise the first sign-up becomes admin |
 | `NEURALGTR_ADMIN_MFA` | `required` (default): the console needs a strong sign-in, a passkey or the two-step code |

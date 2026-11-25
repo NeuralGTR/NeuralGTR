@@ -230,6 +230,11 @@ What GTR knows besides the chat itself (`lib/chat/context.ts`):
   folded into a running summary (`/api/summary`, saved with the chat as `summary`), which goes into
   the system prompt, so facts and instructions from the start of a long chat are kept. Editing an
   earlier message rebuilds the summary.
+- **Written ahead, so a long chat never waits:** after each reply, once the chat passes 75% of that
+  budget (`summaryAhead`, `AHEAD_SHARE`), the summary is updated in the background on the helper model.
+  The next message uses it as it is (`splitHistory`): turns it already covers go as the summary, even
+  when a few of them would still have fit. A message sent while that summary is still being written
+  waits for it rather than writing a second one. If it fails, the next message writes it as before.
 - **The summary is a checkpoint:** sections for the **Objective**, **Requirements** (preferences,
   constraints, exact names and numbers), **Decisions**, **Files and sources**, **Done** and **Open**
   (questions and next steps), at most about 300 words (`lib/chat/checkpoint.ts`, shared with
@@ -564,7 +569,14 @@ write a skill into the project.
 
 You can keep typing while GTR answers. **Queue** (the clock button, shown while a reply is
 streaming) or Enter puts the message in a queue above the message box; when the reply ends, the
-next one is sent on its own. Each queued item has **Send now**, which stops the current reply and
+next one is sent on its own.
+
+**Steering:** while a reply is using tools (searching the web, running Python, reading a page), the
+queued messages at the front of the queue join the reply before its next tool round, so the model can
+change course mid-task ("only sources from this year"). They show in the chat with **Sent while it
+worked** above them (`lib/chat/steer.ts`). Only plain text steers: a message with files or a `/skill`,
+and everything queued after it, waits for the reply to end. A reply with no tool round left sends the
+queue as before. Shared chats don't steer, since their queue also waits for other people's replies. Each queued item has **Send now**, which stops the current reply and
 sends that message at once, and an × that puts the text back in the box. The queue lives in
 `useChat` (`hooks/use-chat.ts`) and is not saved; in a shared chat it also waits while GTR is
 answering someone else.

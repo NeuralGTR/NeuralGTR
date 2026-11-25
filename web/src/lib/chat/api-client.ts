@@ -1,3 +1,4 @@
+import type { ModelPricing } from "@/lib/models/catalog";
 import type { ContentPart } from "@/lib/chat/attachments";
 import { errorText } from "@/lib/chat/api-errors";
 import { RUN_PYTHON_TOOL } from "@/lib/chat/code-tool";
@@ -28,6 +29,10 @@ export interface ModelInfo {
   provider?: ProviderInfo;
   /** This deployment's content setting applies to its chats (NEURALGTR_CONTENT_POLICY, lib/content-policy.ts). */
   filtered?: boolean;
+  /** External models, from the model catalog (docs/product/providers.md#model-catalog): the longest reply it writes. */
+  max_output?: number;
+  /** External models, from the model catalog: US dollars per million tokens. */
+  pricing?: ModelPricing;
 }
 
 export interface OutgoingMessage {

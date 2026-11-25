@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { BoltIcon, CheckIcon, ChevronDownIcon, ImageIcon, LogoMark, PlusIcon } from "@/components/ui/icons";
 import { hasMakerLogo, hasProviderLogo, MakerLogo, ProviderLogo } from "@/components/ui/provider-logos";
 import type { ModelInfo } from "@/lib/chat/api-client";
+import { priceLabel } from "@/lib/models/catalog";
 import { customModelId, type ModelOptions } from "@/lib/models/model-options";
 import { bestFor, isFast, modelCard, rankedFor, rankedStrengths, STRENGTHS, type Strength } from "@/lib/models/model-strengths";
 import { isGtrFineTune, modelFamily, modelTags } from "@/lib/models/model-tags";
@@ -140,6 +141,8 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
     const facts = [
       ...tags.filter((t) => t.label !== "No content filter" && t.label !== "Not fine-tuned"),
       ...(m.context_length ? [{ label: shortTokens(m.context_length), note: `Remembers about ${m.context_length.toLocaleString()} tokens of a chat` }] : []),
+      // External models: the provider's price, from the model catalog (lib/models/catalog.ts).
+      ...(m.pricing ? [priceLabel(m.pricing)] : []),
     ];
     const allTags = tags.map((t) => `${t.label}: ${t.note}`).join("\n");
     return (

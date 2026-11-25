@@ -64,3 +64,13 @@ export const EMBED_URL = (process.env.NEURALGTR_EMBED_URL ?? "http://127.0.0.1:8
  * identifying User-Agent, attribution; docs/project/decisions.md). Set to "off" to disable Detect.
  */
 export const GEOCODER_URL = (process.env.NEURALGTR_GEOCODER_URL ?? "https://nominatim.openstreetmap.org").replace(/\/$/, "");
+
+/**
+ * The model catalog's source (`NEURALGTR_MODEL_CATALOG_URL`, docs/product/providers.md#model-catalog): models.dev's open
+ * database of context windows, prices and capabilities. `off` turns it off (external models then show only what their
+ * provider lists).
+ */
+export const MODEL_CATALOG_URL = (() => {
+  const v = (process.env.NEURALGTR_MODEL_CATALOG_URL ?? "https://models.dev/api.json").trim();
+  return v === "off" ? "" : v;
+})();

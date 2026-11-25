@@ -154,7 +154,8 @@ GTR identity. This is the model the app serves today.
 - **Bring your own model.** An API key for OpenAI, Anthropic, DeepSeek, Gemini, xAI or
   OpenRouter, or any OpenAI-compatible server (Ollama, LM Studio, vLLM), with every app feature.
   Keys stay on the device or are encrypted in the account. That provider's own rules and data
-  policy then apply, and the app says so. → [Bring your own model](docs/product/providers.md)
+  policy then apply, and the app says so. Context windows, prices and vision come from the open
+  models.dev catalog. → [Bring your own model](docs/product/providers.md)
 - **Minimal censorship in GTR.** No refusal training, output filters, moralizing or restrictive
   system prompts. Canned refusals are filtered out of the chat data. → [Data](docs/models/data.md)
 - **One hard block: CSAM.** Sexual content involving minors is never allowed in data or output.
@@ -296,7 +297,7 @@ The full docs are in [docs/](docs/README.md), grouped by topic:
 
 | | |
 | --- | --- |
-| **[The app](docs/README.md#the-app)** | direction, web app, providers, search, memory, sharing, accounts, sync, admin, desktop |
+| **[The app](docs/README.md#the-app)** | direction, web app, providers, search, memory, sharing, accounts, sync, admin, desktop, agent host |
 | **[The models](docs/README.md#the-models)** | architecture, data, training, scaling, API, fine-tuning, model spec, evals, versions |
 | **[Compute](docs/README.md#compute)** | Kaggle, rented GPUs, TPU Research Cloud |
 | **[Operations](docs/README.md#operations)** | services, hosting, security |

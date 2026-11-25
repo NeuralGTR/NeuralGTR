@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { ModelPricing } from "@/lib/models/catalog";
 import type { ResolvedConnection } from "@/lib/models/providers";
 
 /** An OpenAI-style chat request as the app sends it (lib/chat/api-client.ts). */
@@ -33,6 +34,9 @@ export interface ListedModel {
   id: string;
   context_length?: number;
   vision: boolean;
+  /** From the model catalog (lib/models/catalog.ts): the longest reply, and US dollars per million tokens. */
+  max_output?: number;
+  pricing?: ModelPricing;
 }
 
 /**

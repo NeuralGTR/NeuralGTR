@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ChatMessage } from "@/types/chat";
 
-import { fitHistory, localityBlock, localityFacts, summaryPrompt, unsummarized, utcOffset } from "./context";
+import { fitHistory, localityBlock, localityFacts, splitHistory, summaryAhead, summaryPrompt, unsummarized, utcOffset } from "./context";
 import { placeName, roundCoords } from "./geo";
 
 const now = new Date("2026-11-24T11:05:00Z");
@@ -62,6 +62,41 @@ describe("fitHistory", () => {
   it("never starts at a tool result", () => {
     const withTool = [msg("1", "user", 300), msg("2", "assistant", 10), msg("3", "user", 100, { codeRun: { code: "1", output: "1", ok: true } }), msg("4", "assistant", 10), msg("5", "user", 10)];
     expect(fitHistory(withTool, 200).recent[0].id).toBe("5");
+  });
+});
+
+describe("summary written ahead", () => {
+  const chat = [msg("1", "user", 400), msg("2", "assistant", 400), msg("3", "user", 400), msg("4", "assistant", 400), msg("5", "user", 40)];
+
+  it("starts after a reply once the chat passes the ahead share, and not before", () => {
+    expect(summaryAhead(chat, 100_000, undefined)).toBeNull();
+    // About 2070 tokens: all of it fits 2100, but not 75% of it.
+    expect(fitHistory(chat, 2100).older).toEqual([]);
+    const work = summaryAhead(chat, 2100, undefined);
+    expect(work?.turns.map((m) => m.id)).toEqual(["1", "2"]);
+    expect(work?.upTo).toBe("2");
+    expect(work?.previous).toBe("");
+  });
+
+  it("adds only the new turns to a summary, and skips one that is current or further along", () => {
+    expect(summaryAhead(chat, 700, { text: "s", upTo: "2" })).toEqual({ previous: "s", turns: chat.slice(2, 4), upTo: "4" });
+    expect(summaryAhead(chat, 700, { text: "s", upTo: "4" })).toBeNull();
+    expect(summaryAhead(chat, 2100, { text: "s", upTo: "4" })).toBeNull();
+    expect(summaryAhead(chat, 2100, { text: "s", upTo: "gone" })?.previous).toBe("");
+  });
+
+  it("sends the turns a summary written ahead covers as that summary, so the message doesn't wait", () => {
+    // 1100 tokens keeps 3, 4, 5 as they are; a summary up to 4 (written ahead) covers more than needed.
+    expect(splitHistory(chat, 1100, { text: "s", upTo: "2" }).recent.map((m) => m.id)).toEqual(["3", "4", "5"]);
+    const ahead = splitHistory(chat, 1100, { text: "s", upTo: "4" });
+    expect(ahead.older.map((m) => m.id)).toEqual(["1", "2", "3", "4"]);
+    expect(ahead.recent.map((m) => m.id)).toEqual(["5"]);
+    expect(unsummarized(ahead.older, { text: "s", upTo: "4" })).toEqual([]);
+  });
+
+  it("sends a chat that fits whole, and never starts the kept part at a reply", () => {
+    expect(splitHistory(chat, 100_000, { text: "s", upTo: "4" }).older).toEqual([]);
+    expect(splitHistory(chat, 1100, { text: "s", upTo: "3" }).recent.map((m) => m.id)).toEqual(["3", "4", "5"]);
   });
 });
 

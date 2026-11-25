@@ -16,6 +16,7 @@ import {
 import { useAccountSync } from "@/hooks/use-account-sync";
 import { contextOverflow, documentBudget, estimateTokens, messageText, shrinkFor, withFullTexts } from "@/lib/chat/attachments";
 import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/chat/branches";
+import { steerable } from "@/lib/chat/steer";
 import { applyEdit, canvasContext, editPrompt, extractEdit, withVersion } from "@/lib/chat/canvas";
 import { MAX_CODE_ROUNDS, codeToRun } from "@/lib/chat/code-tool";
 import {
@@ -33,7 +34,7 @@ import {
   titleFrom,
 } from "@/lib/chat/conversation-store";
 import { cleanCheckpoint } from "@/lib/chat/checkpoint";
-import { browserLocality, fitHistory, localityBlock, summaryBlock, summaryPrompt, unsummarized } from "@/lib/chat/context";
+import { browserLocality, localityBlock, splitHistory, summaryAhead, summaryBlock, summaryPrompt, unsummarized } from "@/lib/chat/context";
 import {
   applyMemoryOps,
   CHAT_RECALL_HINT,
@@ -81,6 +82,7 @@ import type {
   Canvas,
   ChatMessage,
   ChatSettings,
+  ChatSummary,
   Conversation,
   Project,
   ToolCall,
@@ -165,6 +167,11 @@ export function useChat(me: ChatIdentity | null = null) {
   const isStreaming = !!activeId && streamingIds.has(activeId);
   const replying = !!activeId && replyingIds.has(activeId);
   const [queue, setQueue] = useState<QueuedMessage[]>([]);
+  // The queue as of now, for a running turn to take messages from between tool rounds (`takeSteers`).
+  const queueRef = useRef(queue);
+  useEffect(() => {
+    queueRef.current = queue;
+  }, [queue]);
   const meName = me?.name || "Me";
   const toggleId = (set: ReadonlySet<string>, id: string, on: boolean) => {
     const next = new Set(set);
@@ -253,6 +260,33 @@ export function useChat(me: ChatIdentity | null = null) {
   const updateConversation = useCallback((id: string, fn: (c: Conversation) => Conversation) => {
     setConversations((list) => list.map((c) => (c.id === id ? fn(c) : c)));
   }, []);
+
+  // Long chats (docs/product/web.md#context): what the last request of each chat sent, and the summary being written
+  // ahead of time after a reply, which the next message waits for only if it hasn't finished.
+  const lastSent = useRef(new Map<string, { fitted: ChatMessage[]; budget: number; summary: ChatSummary | undefined; shared: boolean }>());
+  const summaryJobs = useRef(new Map<string, Promise<ChatSummary | undefined>>());
+  /** After a turn: folds the turns that will soon not fit into the chat's summary, in the background. */
+  const summarizeAhead = useCallback(
+    (convId: string, reply: ChatMessage) => {
+      const sent = lastSent.current.get(convId);
+      if (!sent || summaryJobs.current.has(convId)) return;
+      const work = summaryAhead([...sent.fitted.filter((m) => m.id !== reply.id), reply], sent.budget, sent.summary);
+      if (!work) return;
+      const job = summarize(helper, summaryPrompt(work.previous, work.turns, sent.shared))
+        .then((out) => {
+          const text = cleanCheckpoint(out);
+          if (!text) return sent.summary;
+          const summary = { text, upTo: work.upTo };
+          updateConversation(convId, (c) => ({ ...c, summary }));
+          return summary;
+        })
+        // The next message writes the summary itself if this one failed.
+        .catch(() => sent.summary)
+        .finally(() => summaryJobs.current.delete(convId));
+      summaryJobs.current.set(convId, job);
+    },
+    [helper, updateConversation],
+  );
 
   // Background replies (lib/server/replies.ts): a reply still being written when this tab
   // opened (started in another tab, or before a reload) is followed here from its start.
@@ -491,8 +525,10 @@ export function useChat(me: ChatIdentity | null = null) {
         // Search results are added to the last message on the server.
         const searchTokens = settings.research ? Math.min(16_000, context * 2) / 4 : settings.webSearch || settings.autoSearch ? 1200 : 0;
         const budget = context - replyTokens - searchTokens - estimateTokens(system) - 600;
-        const { older, recent } = fitHistory(fitted, budget);
-        let summary = conv?.summary;
+        // A summary still being written ahead (after the last reply) is waited for rather than written twice.
+        const ahead = summaryJobs.current.get(convId);
+        let summary = ahead ? await ahead : conv?.summary;
+        const { older, recent } = splitHistory(fitted, budget, summary);
         if (older.length) {
           const fresh = unsummarized(older, summary);
           if (fresh === null || fresh.length) {
@@ -503,6 +539,7 @@ export function useChat(me: ChatIdentity | null = null) {
             } else if (fresh === null) summary = undefined;
           }
         }
+        lastSent.current.set(convId, { fitted, budget, summary, shared: !!shared });
         const fullSystem = [system, older.length && summary ? summaryBlock(summary.text) : ""].filter(Boolean).join("\n\n");
         const vision = models.find((m) => m.id === settings.model)?.vision;
         const payload = [
@@ -721,6 +758,16 @@ export function useChat(me: ChatIdentity | null = null) {
     async (convId: string, history: ChatMessage[], opts: { title?: string; resume?: boolean; branches?: Branches } = {}) => {
       let result = await complete(convId, history, opts);
       const conv = conversations.find((c) => c.id === convId);
+      // Messages queued while the turn works join it before the next tool round (lib/chat/steer.ts). Not in shared
+      // chats, where the queue also waits for other people's replies.
+      const takeSteers = (): ChatMessage[] => {
+        const taken = conv?.shared ? [] : steerable(queueRef.current, convId);
+        if (!taken.length) return [];
+        const ids = new Set(taken.map((q) => q.id));
+        queueRef.current = queueRef.current.filter((q) => !ids.has(q.id));
+        setQueue((q) => q.filter((x) => !ids.has(x.id)));
+        return taken.map((q) => ({ id: createId(), role: "user", content: q.text, createdAt: Date.now(), steer: true }));
+      };
       const set = toolsOf(settings, conv);
       // The tools this chat offers, as the model saw them: calls are repaired against them (lib/tools/repair.ts).
       const offered = () =>
@@ -803,7 +850,8 @@ export function useChat(me: ChatIdentity | null = null) {
           }
         }
         if (stopped) return result.reply;
-        result = await complete(convId, next, { noSearch: true });
+        const steers = takeSteers();
+        result = await complete(convId, [...next, ...steers], { noSearch: !steers.length });
       }
       // A python block at the end of the reply instead of a tool call (models without tool calling).
       for (; settings.codeTool && !result.toolCalls.length && pythonRounds < MAX_CODE_ROUNDS && !result.aborted; pythonRounds++) {
@@ -828,7 +876,8 @@ export function useChat(me: ChatIdentity | null = null) {
         updateConversation(convId, (c) => ({ ...c, messages: c.messages.map((m) => (m.id === run.id ? done : m)) }));
         // Stopped, or Python is unavailable (nothing for GTR to read back).
         if (controller.signal.aborted || out.unavailable) break;
-        result = await complete(convId, [...result.history, done], { noSearch: true });
+        const steers = takeSteers();
+        result = await complete(convId, [...result.history, done, ...steers], { noSearch: !steers.length });
       }
       // The rounds ran out while the model still wanted tools: every call gets a "not run" result, then one
       // more reply with tools off, so it answers with what it has instead of stopping mid-way.
@@ -846,9 +895,11 @@ export function useChat(me: ChatIdentity | null = null) {
         updateConversation(convId, (c) => ({ ...c, messages: [...c.messages, ...notes], updatedAt: Date.now() }));
         result = await complete(convId, [...result.history, ...notes], { noSearch: true, noTools: true });
       }
+      const last = result.history.at(-1);
+      if (!result.aborted && last) summarizeAhead(convId, last);
       return result.reply;
     },
-    [complete, settings, conversations, updateConversation, beginStream, endStream, memoriesRef, setMemories],
+    [complete, settings, conversations, updateConversation, beginStream, endStream, memoriesRef, setMemories, summarizeAhead],
   );
 
   /** Sends a message now (the caller made sure no reply is running). */

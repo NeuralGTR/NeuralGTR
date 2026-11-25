@@ -54,8 +54,8 @@ status page ([model-versions.md](../models/model-versions.md)).
 - [x] Custom endpoints (OpenRouter, Ollama, LM Studio) behind the SSRF guard; local addresses on self-hosted builds only
 - [x] Show which provider each chat goes to, with a note that its data policy applies
 - [x] Flexible setup: extra headers, per-model options and raw request fields, a helper model, a model setup file ([providers.md](../product/providers.md))
-- [ ] Model catalog from models.dev: context window, prices and capabilities for every provider's models, kept
-      current, instead of hand-written presets
+- [x] Model catalog from models.dev: context window, longest reply, prices and vision for external models, fetched
+      once a day, shown in the picker (`lib/models/catalog.ts`, [providers.md](../product/providers.md#model-catalog), 2026-11-26)
 - [ ] More provider adapters (Bedrock, Vertex, Azure) and prompt-cache keys per provider; sign-ins with
       a provider subscription only where that provider's terms allow it
 - [ ] Later: one-command self-hosting of GTR (GGUF exports published under a license the owner picks, `ollama run` / LM Studio steps, a one-line installer); needs the license decision first
@@ -75,8 +75,8 @@ build it once in `web/src/lib/` and use it in both.
 - [x] **A structured chat summary:** instead of one free-form summary of about 250 words, a checkpoint the
       model updates (objective, requirements, decisions, files and sources, done, open), shared with Code's
       compaction (`lib/chat/checkpoint.ts`, 2026-11-25)
-- [ ] The chat summary written ahead of time (after a reply, before the chat outgrows the window), so a long
-      chat never waits on it
+- [x] The chat summary written ahead of time (after a reply, past 75% of the window), so a long chat never waits
+      on it (`summaryAhead`, `lib/chat/context.ts`, 2026-11-26)
 - [x] **Retries that survive bad networks:** honour `Retry-After` (up to 15 minutes), back off on busy
       servers, and keep a reply going for up to an hour while the network is down (a phone between Wi-Fi and
       mobile data), following a background reply by id (`lib/chat/api-client.ts`, 2026-11-25)
@@ -90,8 +90,10 @@ build it once in `web/src/lib/` and use it in both.
       browser's recognizer fails (`lib/voice/whisper-web.ts`, 2026-11-26)
 - [x] **Citation numbers off by default:** `[n]` and source checks behind **Settings → Tools → Citation
       numbers** (2026-11-26)
-- [ ] **Steer a reply while it works:** a message sent during search, deep research or a tool loop goes into
-      the running reply between rounds, as well as the existing queue and **Send now**
+- [x] **Steer a reply between tool rounds:** plain queued messages join the running reply before its next tool
+      round (`lib/chat/steer.ts`, 2026-11-26)
+- [ ] **Steer search and deep research:** a message sent while the server searches or writes a report goes into
+      that run (the search runs inside one request on the server, so this needs a way to reach it mid-request)
 - [ ] **Prompts per model family** for the chat system prompt, around one shared core
 - [ ] **MCP servers in chats** (desktop app first, the user's own servers), with OAuth sign-ins and input
       forms, the way Code will have them
@@ -169,7 +171,8 @@ the cost. Each item works with any model, not only GTR.
 - [ ] **MCP:** OAuth sign-ins that stay signed in, connections shared between sessions, input forms
       (elicitation), and reading MCP resources
 - [ ] **The agent loop on the server side** (the desktop main process or the web server) so a turn keeps
-      running when the window closes or reloads; needed for the terminal version, automations and phones
+      running when the window closes or reloads; needed for the terminal version, automations and phones.
+      Designed in [agent-host.md](../product/agent-host.md) (2026-11-26), waiting on the owner's open questions
 - [ ] **A browser the agent can drive** for the user's dev server (open, click, screenshot), and terminals
       that survive an app restart
 - [ ] **Smaller UI pieces:** comment on selected code, collapse long messages, quieter transcripts, a diff

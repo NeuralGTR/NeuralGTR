@@ -259,6 +259,7 @@ function UserMessage({ message, busy, onEdit, onBranch, shared }: MessageBubbleP
   return (
     <div className="group flex flex-col items-end gap-1">
       <AuthorLabel shared={shared} align="end" />
+      {message.steer && <span className="px-1 text-xs text-muted">Sent while it worked</span>}
       {!!message.attachments?.length && (
         <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
           {message.attachments.map((a) => (

@@ -14,6 +14,7 @@ model list and headers. The model picker's "Connect your own API key" opens it.
 - [Where keys are kept](#where-keys-are-kept)
 - [What changes for a chat with an external model](#what-changes-for-a-chat-with-an-external-model)
 - [Anthropic adapter](#anthropic-adapter)
+- [Model catalog](#model-catalog)
 - [Flexible setup](#flexible-setup)
 - [Local models and the SSRF guard](#local-models-and-the-ssrf-guard)
 - [Code](#code)
@@ -89,6 +90,28 @@ one OpenAI-style stream:
   rejects either gets the request again without them.
 - `max_tokens` has a floor of 1024 (models that always think spend part of it thinking); helper
   calls with any external model get at least 2048.
+
+## Model catalog
+
+External models get their context window, longest reply, prices and whether they read images from
+[models.dev](https://models.dev), an open (MIT) database of providers' models, so these stay current
+without hand-written tables (`lib/models/catalog.ts`, fetched by `lib/server/catalog.ts`).
+
+- **What it changes:** chat summaries, Code's compaction and the context meter use the real window;
+  the picker's facts line shows it and the price, `$3 / $15` (US dollars per million tokens, in / out);
+  **Images** shows for models that read them.
+- **Which wins:** the window a provider's own listing reports (OpenRouter's does) wins; the catalog fills
+  it in when the listing doesn't say. Vision comes from the catalog when it lists the model.
+- **Matching:** by the provider's own catalog entry (OpenAI, Anthropic, DeepSeek, Google, xAI, OpenRouter;
+  Gemini's `models/` prefix is dropped). A custom endpoint's model is matched by bare id across the whole
+  catalog, for its window and capabilities only, never a price (another host's price isn't yours).
+  Ollama tags such as `qwen3:8b` aren't in it.
+- **Fetching:** the server downloads the database (about 7 MB) on first use and once a day, keeps the six
+  providers' models and a bare-id index in memory (about 0.5 MB), and waits at most 3 seconds for the first
+  copy. Nothing about the user goes with the request. When it can't be fetched, the last copy is used, or
+  none (models show what their provider lists) and it is tried again after five minutes.
+- **Setting:** `NEURALGTR_MODEL_CATALOG_URL` points at another copy of `api.json` (a mirror for a server
+  without internet), or `off` turns it off ([hosting.md](../operations/hosting.md)).
 
 ## Flexible setup
 

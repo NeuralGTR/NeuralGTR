@@ -226,7 +226,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       dialog addresses, app-version.ts build id + update card (api/version, docs/product/web.md#updates),
                       feature-tips.ts first-run tips (docs/product/web.md#tips))
     chat/             conversation-store.ts, branches.ts (message versions), chat-title.ts, chat-export.ts, api-client.ts, api-errors.ts;
-                      context.ts (date/time/location block, history fitting, summaries; docs/product/web.md#context),
+                      context.ts (date/time/location block, history fitting, summaries written ahead; docs/product/web.md#context),
+                      steer.ts (queued messages that join a running reply between tool rounds),
                       checkpoint.ts (the structured summary format + prompt, shared with Code compaction),
                       context-usage.ts (context meter count; components/chat/context-meter.tsx), loop-guard.ts (ends looping replies),
                       wait-status.ts (what a slow reply start says); attachments.ts, image-describe.ts (our vision model describes images for our text-only models), attachment-text.ts (attached files vs typed text:
@@ -236,6 +237,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       lookup; docs/product/memory.md); location.ts (ask for the place when a message needs it), geo.ts (NEURALGTR_GEOCODER_URL)
     models/           identity.ts (who the model is and where it runs, first in every system prompt), model-choice.ts (default model per place, GTR hidden until v8 (GTR_HIDDEN); research and external models never auto-picked;
                       NEURALGTR_RESEARCH_MODELS, docs/product/web.md#research-models),
+                      catalog.ts (models.dev catalog: windows, prices, vision of external models; server side lib/server/catalog.ts,
+                      NEURALGTR_MODEL_CATALOG_URL, docs/product/providers.md#model-catalog),
                       model-tags.ts (picker families + tags), model-strengths.ts (picker names, blurbs and "Best for chat/coding/vision" ranks,
                       docs/product/web.md#best-for), model-servers.ts (routing rules for NEURALGTR_API_URLS);
                       bring your own model (docs/product/providers.md): providers.ts (types, presets incl. DeepSeek/Gemini/xAI, validation),
@@ -307,7 +310,7 @@ scripts/serve/        gguf.sh (llama-server for GGUF exports and third-party ope
 scripts/rent/         push / train / pull on a rented GPU machine (docs/compute/rent-gpu.md); finetune-*.sh for the open-weight fine-tune
 tests/                pytest suite (fast, CPU + MPS), one folder per neuralgtr subpackage (modeling/, training/, ...)
 docs/                 documentation, by topic; index in docs/README.md (docs/README.md#contents)
-  product/            the app: direction, web, providers, search, memory, sharing, accounts, sync, admin, desktop
+  product/            the app: direction, web, providers, search, memory, sharing, accounts, sync, admin, desktop, agent-host
   models/             GTR: architecture, data, training, scaling, api, fine-tuning, model-spec, evals, model-versions, fine-tune-log
   compute/            where training runs: kaggle, rent-gpu, trc-application
   operations/         running it: services, hosting, security
