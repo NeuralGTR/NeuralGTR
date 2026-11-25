@@ -6,7 +6,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { Snapshots } from "./snapshots";
-import { editFile, globTool, grepTool, listDir, readFileTool, runCommand, writeFileTool, type Project } from "./tools";
+import { editFile, globTool, grepTool, listDir, projectInstructions, readFileTool, runCommand, writeFileTool, type Project } from "./tools";
 
 let p: Project;
 beforeEach(() => {
@@ -39,6 +39,27 @@ describe("file tools", () => {
     await expect(readFileTool(p, { path: "link/secret" })).rejects.toThrow(/outside/);
     await expect(writeFileTool(p, { path: "link/new", content: "x" })).rejects.toThrow(/outside/);
     await expect(globTool(p, { pattern: "../*" })).rejects.toThrow();
+  });
+});
+
+describe("project instructions", () => {
+  it("reads AGENTS.md, then your own .neuralgtr/AGENTS.local.md under its own heading", async () => {
+    expect(await projectInstructions(p)).toBeNull();
+    mkdirSync(path.join(p.root, ".neuralgtr"));
+    writeFileSync(path.join(p.root, ".neuralgtr", "AGENTS.local.md"), "Use pnpm.\n");
+    expect(await projectInstructions(p)).toMatch(/^\(No AGENTS\.md at the project root\.\)\n\n## The user's own instructions .*\n\nUse pnpm\.$/);
+    writeFileSync(path.join(p.root, "AGENTS.md"), "# Rules\nRun npm test.\n");
+    const text = (await projectInstructions(p)) ?? "";
+    expect(text.startsWith("# Rules\nRun npm test.")).toBe(true);
+    expect(text.indexOf("Use pnpm.")).toBeGreaterThan(text.indexOf("Run npm test."));
+  });
+  it("never follows a link out of the project", async () => {
+    const outside = mkdtempSync(path.join(os.tmpdir(), "ngtr-out-"));
+    writeFileSync(path.join(outside, "secret"), "s3cret");
+    mkdirSync(path.join(p.root, ".neuralgtr"));
+    symlinkSync(path.join(outside, "secret"), path.join(p.root, ".neuralgtr", "AGENTS.local.md"));
+    symlinkSync(path.join(outside, "secret"), path.join(p.root, "AGENTS.md"));
+    expect(await projectInstructions(p)).toBeNull();
   });
 });
 

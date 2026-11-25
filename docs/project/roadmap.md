@@ -6,7 +6,8 @@ status page ([model-versions.md](../models/model-versions.md)).
 ## Now: gtr-1-nano
 - [x] Architecture, tokenizer, data pipeline, training loop, SFT, CLI, API, tests
 - [x] Smoke run end to end on the M4 (prepare → train → SFT → chat/API)
-- [ ] CSAM filtering in pretraining/SFT data and a serving-time block (planned add-on)
+- [x] CSAM filter in SFT data (`involves_minor_sexual`, always on)
+- [ ] CSAM filter in pretraining data and a serving-time block
 - [x] Line-buffered CLI output so redirected logs update live
 - [ ] MPS throughput: profile attention/LM-head on MPS (currently ~24K tok/s)
 - [x] Full 5M pretraining run on the M4 (val loss 3.87, ~24K tok/s; see training.md)
@@ -35,13 +36,13 @@ status page ([model-versions.md](../models/model-versions.md)).
 - [ ] Memory-quality eval
 - [x] Deep research mode; hands-free voice mode (local Whisper + in-browser Kokoro voice)
 - [x] Speculative decoding for GGUF serving (MTP head, ~1.6x); API versioning policy
-- [ ] Fine-tune v4 on data v3 so the model calls tools and cites [n] reliably
+- [x] Fine-tunes that call tools and cite [n] (v4 superseded by v5; v6 served; v8 queued, [model-versions.md](../models/model-versions.md))
 
 ## Parallel: open-weight fine-tune (see plan-2026-q4.md)
 - [x] Owner: pick an Apache-2.0 base model and the fine-tune model id (Qwen3.5-9B → `gtr-1-9b-ft-chat`)
 - [x] `neuralgtr export-sft` (filtered chat data as JSONL) and `neuralgtr eval-chat`
 - [x] Export the chat data for it (`export-sft --model-id`, 295K conversations)
-- [ ] LoRA fine-tune (rented 24 GB+ GPU, or QLoRA on Kaggle), refusal/bias/identity evals, GGUF, local serving
+- [x] LoRA fine-tune (QLoRA on Kaggle), refusal/bias/identity evals, GGUF, local serving (v3-v6)
 - [x] Base-agnostic recipe (settings only, loss mask from the chat template) and a release gate ([model-spec.md](../models/model-spec.md))
 - [ ] A bigger base (27B-70B) on a rented 80 GB GPU; multi-GPU (FSDP) fine-tuning for bigger ones
 
@@ -178,7 +179,7 @@ the cost. Each item works with any model, not only GTR.
 - [x] Safetensors export (`neuralgtr export`) and safe checkpoint loading
 - [ ] Quantized inference (int8/int4) for local use
 - [x] Hosted serving: unified KV cache (full context per chat), 8 batched replies on Modal, load test
-- [ ] Share links, export of a shared chat, live group chats (after accounts; stored server-side, owner-approved)
+- [x] Share links, export of a shared chat, live group chats ([sharing.md](../product/sharing.md))
 - [ ] Concurrent users: export to the Hugging Face Llama format and serve with a
       standard inference engine (vLLM, llama.cpp) instead of hand-writing batching
 - [x] CI on GitHub Actions (ruff lint/format, pytest, web lint + build)

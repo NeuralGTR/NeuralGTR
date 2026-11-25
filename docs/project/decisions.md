@@ -1629,6 +1629,21 @@ The `task` tool runs subagents in the page, on the session's model, with their o
 - **Why:** one name for one agent, wherever it runs. The command can't be `neuralgtr`, which is already the
   Python training and serving CLI; `ngtr` is short, follows from the name, and clashes with no common tool.
 
+## 2026-11-25: One .neuralgtr folder for a project's Code files
+
+- **What:** everything NeuralGTR Code reads from a project apart from `AGENTS.md` lives in `.neuralgtr/`
+  (`skills/`, `commands/`, `hooks.json`, and now `mcp.json` and `AGENTS.local.md`), mirrored by `~/.neuralgtr/`
+  for your own (docs/product/desktop.md#the-neuralgtr-folder). `.neuralgtr/mcp.json` is merged with the root
+  `.mcp.json` and wins on a name; `AGENTS.local.md` holds your own instructions for one project, sent after
+  `AGENTS.md`.
+- **Why:** coding tools keep their project files in one dot folder (`.vscode/`, `.github/`), so a team can
+  commit them together and the root stays tidy. The shared files (`AGENTS.md`, `.mcp.json`, `.agents/`) stay
+  readable so a project doesn't need two copies.
+- **Not taken:** a project `settings.json` with permission rules. A file that comes with the repo must never
+  grant the app anything, so approvals, "Allow for this project" rules and sessions stay in the app's own
+  storage. Files that make the app run something (`hooks.json`, `mcp.json`) stay approval-gated per exact text.
+  A lone `.mcp.json` hashes as before, so its existing approvals still hold.
+
 ## 2026-11-25: Working rules for areas, lifecycles and tests
 
 - **What:** area rules in `web/AGENTS.md` and `desktop/AGENTS.md`

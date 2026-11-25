@@ -1,10 +1,11 @@
+import { createHash } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { McpClient, StdioTransport, mcpToolName, parseMcpConfig, parseServer, parseTools, serverHash, sseMessages, toolResult } from "./mcp.js";
+import { McpClient, StdioTransport, mcpToolName, parseMcpConfig, parseServer, parseTools, projectMcpConfig, serverHash, sseMessages, toolResult } from "./mcp.js";
 import { mcpProfile } from "./rules.js";
 
 // A tiny stdio MCP server: initialize, one tool that echoes, one that fails.
@@ -42,6 +43,26 @@ describe("mcp", () => {
     expect(() => parseServer("x", { command: "" })).toThrow(/command/);
     expect(() => parseMcpConfig("{}")).toThrow(/mcpServers/);
     expect(serverHash(servers.files)).not.toBe(serverHash(servers.remote));
+  });
+
+  it("merges a project's .neuralgtr/mcp.json and .mcp.json, the first winning on a name", () => {
+    const cfg = (o: Record<string, unknown>) => JSON.stringify({ mcpServers: o });
+    expect(projectMcpConfig([])).toBeNull();
+    const root = cfg({ files: { command: "root-files" }, db: { command: "db" } });
+    const only = projectMcpConfig([{ file: ".mcp.json", text: root }]);
+    // One file alone hashes as its text, so approvals of an existing .mcp.json still hold.
+    expect(only?.hash).toBe(createHash("sha256").update(root).digest("hex"));
+    const both = projectMcpConfig([
+      { file: ".neuralgtr/mcp.json", text: cfg({ files: { command: "ours" } }) },
+      { file: ".mcp.json", text: root },
+    ]);
+    expect(both?.files).toEqual([".neuralgtr/mcp.json", ".mcp.json"]);
+    expect(both?.servers.files).toMatchObject({ command: "ours" });
+    expect(both?.servers.db).toMatchObject({ command: "db" });
+    expect(both?.hash).not.toBe(only?.hash);
+    const bad = projectMcpConfig([{ file: ".neuralgtr/mcp.json", text: "{" }, { file: ".mcp.json", text: root }]);
+    expect(bad?.error).toMatch(/^\.neuralgtr\/mcp\.json is not valid JSON/);
+    expect(bad?.servers).toEqual({});
   });
 
   it("names tools within 64 characters, keeping long names unique", () => {

@@ -5,8 +5,9 @@
  * - Yours: saved in the app's data folder (`mcp-servers.json`), made in Settings → Code. Values of `env` and
  *   `headers` (tokens, keys) are encrypted with the system keychain (Electron safeStorage) and never go back to
  *   the page; it only sees their names.
- * - The project's: its `.mcp.json`. It comes from the repo, so its servers start only after the user approved
- *   that exact file in a native dialog (trust.ts); a changed file is asked about again.
+ * - The project's: its `.neuralgtr/mcp.json` and `.mcp.json` (PROJECT_MCP_FILES; the first wins on a name). They come
+ *   from the repo, so its servers start only after the user approved those exact files in a native dialog
+ *   (trust.ts); a changed file is asked about again.
  *
  * A local (stdio) server runs in the sandbox with `mcpProfile`: it may read what a command may read and use the
  * network (most servers fetch packages or call an API), but it writes only in the project, temp folders and
@@ -14,7 +15,6 @@
  * over http(s) with no credentials in the URL and no redirects (mcp.ts).
  */
 
-import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import os from "node:os";
@@ -23,7 +23,7 @@ import path from "node:path";
 import { app, safeStorage, type IpcMainInvokeEvent } from "electron";
 
 import { approveFile, forget, isTrusted } from "./trust.js";
-import { HttpTransport, McpClient, StdioTransport, mcpToolName, parseMcpConfig, parseServer, serverHash, withTimeout, type McpServer, type McpTool } from "./mcp.js";
+import { HttpTransport, McpClient, StdioTransport, PROJECT_MCP_FILES, mcpToolName, parseMcpConfig, parseServer, projectMcpConfig, serverHash, withTimeout, type McpServer, type McpTool, type ProjectMcp } from "./mcp.js";
 import { ToolError, commandEnv, mcpProfile } from "./rules.js";
 import { sandboxAvailable, tempDirs, type Project } from "./tools.js";
 
@@ -67,7 +67,7 @@ function readUser(): { servers: Stored; error?: string } {
     return { servers: {} };
   }
   try {
-    const raw = parseMcpConfig(text);
+    const raw = parseMcpConfig(text, "Your MCP servers");
     const servers: Stored = {};
     for (const [n, s] of Object.entries(raw))
       servers[n] = s.type === "stdio" ? { ...s, env: mapValues(s.env, unseal) } : { ...s, headers: mapValues(s.headers, unseal) };
@@ -110,20 +110,15 @@ export function saveUserServers(list: unknown): ServerView[] {
   return Object.entries(out).map(([n, s]) => view(n, s));
 }
 
-// ---------- the project's .mcp.json ----------
+// ---------- the project's MCP files ----------
 
-const projectFile = (root: string) => path.join(root, ".mcp.json");
-const textHash = (t: string) => createHash("sha256").update(t).digest("hex");
-
-async function readProject(root: string): Promise<{ servers: Stored; error?: string; hash: string } | null> {
-  const text = await readFile(projectFile(root), "utf8").catch(() => null);
-  if (text === null) return null;
-  if (text.length > 100_000) return { servers: {}, error: ".mcp.json is too big.", hash: "" };
-  try {
-    return { servers: parseMcpConfig(text), hash: textHash(text) };
-  } catch (e) {
-    return { servers: {}, error: e instanceof Error ? e.message : String(e), hash: textHash(text) };
+async function readProject(root: string): Promise<ProjectMcp | null> {
+  const found: { file: string; text: string }[] = [];
+  for (const file of PROJECT_MCP_FILES) {
+    const text = await readFile(path.join(root, file), "utf8").catch(() => null);
+    if (text !== null) found.push({ file, text });
   }
+  return projectMcpConfig(found);
 }
 
 /** For Settings and the Inspector: your servers and the project's, without secret values. */
@@ -221,7 +216,7 @@ export async function projectTools(e: IpcMainInvokeEvent | null, p: McpProject) 
       .join("\n");
     const ok = await approveFile(e, "mcp", p.id, proj.hash, {
       message: `Start the MCP servers in ${p.name}?`,
-      detail: `This project's .mcp.json adds these tool servers for the agent:\n\n${list.slice(0, 3000)}\n\nLocal servers run in the sandbox but may use the network. Only allow servers you trust. You'll be asked again if the file changes.`,
+      detail: `This project's ${proj.files.join(" and ")} ${proj.files.length > 1 ? "add" : "adds"} these tool servers for the agent:\n\n${list.slice(0, 3000)}\n\nLocal servers run in the sandbox but may use the network. Only allow servers you trust. You'll be asked again if ${proj.files.length > 1 ? "they change" : "the file changes"}.`,
       allow: "Start them",
     });
     if (ok) for (const [name, server] of Object.entries(proj.servers)) if (!servers.some((x) => x.name === name)) servers.push({ name, scope: "project", server });

@@ -280,7 +280,7 @@ desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/des
                       src/policy.ts (window, link and permission rules, server env, update feed URL; tested); src/preload.cts
                       (allowlisted bridge: window.neuralgtrDesktop.call/on); src/code/ (NeuralGTR Code's tools: rules.ts paths,
                       Seatbelt profile, command env; tools.ts files, grep, sandboxed commands and git; snapshots.ts checkpoints;
-                      host.ts IPC handlers, every call checks the sender; computer.ts computer-access tools, asked per call in a native dialog; skills.ts skills (list, load, save, delete, import, export), custom commands, subfolder AGENTS.md; hooks.ts hooks (before/after tool, turn end; project hooks approved per file in host.ts); trust.ts approvals of a project's hooks and .mcp.json; mcp.ts our MCP client (stdio, Streamable HTTP) + mcp-host.ts (which servers, sandboxed with mcpProfile, secrets encrypted with safeStorage); terminal.ts the project's terminal (one sandboxed bash over pipes, read by the agent's read_terminal); zip.ts zip read/write for skills; extras.ts open_url, clipboard, screenshot, notify); src/local-models.ts + local-rules.ts (llama-server on
+                      host.ts IPC handlers, every call checks the sender; computer.ts computer-access tools, asked per call in a native dialog; skills.ts skills (list, load, save, delete, import, export), custom commands, subfolder AGENTS.md; hooks.ts hooks (before/after tool, turn end; project hooks approved per file in host.ts); trust.ts approvals of a project's hooks and MCP files; mcp.ts our MCP client (stdio, Streamable HTTP) + mcp-host.ts (which servers: yours, the project's .neuralgtr/mcp.json + .mcp.json; sandboxed with mcpProfile, secrets encrypted with safeStorage); terminal.ts the project's terminal (one sandboxed bash over pipes, read by the agent's read_terminal); zip.ts zip read/write for skills; extras.ts open_url, clipboard, screenshot, notify); src/local-models.ts + local-rules.ts (llama-server on
                       loopback, GGUF add/download from Hugging Face); src/updates.ts (autoUpdater, feed fixed at build time by
                       scripts/build-info.mjs; scripts/release-feed.mjs writes a release's feed); forge.config.js (packaging,
                       signing, notarization, fuses, zips for mac/win/linux); assets/ app icon (scripts/make-icon.py); Rust parts come in desktop/native/
@@ -617,7 +617,11 @@ consistent:
   the main process's native dialog for every call (`computer:tool`); never move that question into the page, add an
   "always allow" for commands or writes, or let it reach `PRIVATE_HOME_PATHS` without the per-command credentials tick.
 - The agent reads the project's `AGENTS.md` before anything else (`web/src/lib/agent/prompt.ts`), fresh every message; keep that rule
-  first. Subfolder `AGENTS.md` files are added to tool results when the agent touches files below them (`lib/agent/instructions.ts`).
+  first. Then your own `.neuralgtr/AGENTS.local.md` for that project, if there is one. Subfolder `AGENTS.md` files are added to tool
+  results when the agent touches files below them (`lib/agent/instructions.ts`).
+- A project's Code files live in its `.neuralgtr/` folder (skills/, commands/, hooks.json, mcp.json, AGENTS.local.md; your own in
+  `~/.neuralgtr/`; docs/product/desktop.md#the-neuralgtr-folder). Never write the app's own state there (approvals, permissions,
+  sessions): a repo must not be able to grant itself anything. Files that make the app run something stay approval-gated (trust.ts).
 
 ### Licensing (needs owner review)
 - This code is **proprietary**: no one may use, copy, modify, or distribute it

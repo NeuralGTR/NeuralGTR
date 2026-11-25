@@ -251,10 +251,24 @@ export async function gitCommit(p: Project, message: string): Promise<ToolResult
   return { output: clip((r.stdout + "\n" + r.stderr).trim()), exitCode: r.code ?? -1 };
 }
 
-/** AGENTS.md at the project root, for the agent's instructions. */
+/** Your own instructions for one project, kept out of the repo (docs/product/desktop.md#the-neuralgtr-folder). */
+export const LOCAL_INSTRUCTIONS = ".neuralgtr/AGENTS.local.md";
+
+/**
+ * The agent's instructions for the project: AGENTS.md at the root, then yours for this project from
+ * `.neuralgtr/AGENTS.local.md` under a heading that says whose they are (they win where the two differ).
+ */
 export async function projectInstructions(p: Project): Promise<string | null> {
-  const text = await readText(path.join(p.root, "AGENTS.md")).catch(() => null);
-  return text ? clip(text, 40_000) : null;
+  // Through safePath, so a file that links out of the project (to ~/.ssh, say) is never read into the prompt.
+  const read = (rel: string) =>
+    safePath(p, rel)
+      .then(readText)
+      .then((t) => t.trim())
+      .catch(() => "");
+  const [shared, local] = await Promise.all([read("AGENTS.md"), read(LOCAL_INSTRUCTIONS)]);
+  if (!local) return shared ? clip(shared, 40_000) : null;
+  const mine = `## The user's own instructions for this project (${LOCAL_INSTRUCTIONS}, not in the repo; they win where they differ)\n\n${clip(local, 10_000)}`;
+  return `${shared ? clip(shared, 40_000) : "(No AGENTS.md at the project root.)"}\n\n${mine}`;
 }
 
 // ---------------------------------------------------------------------------------------------

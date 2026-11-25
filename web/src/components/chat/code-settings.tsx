@@ -89,7 +89,7 @@ export function CodeSettingsSection() {
       )}
       <Row
         title="MCP servers"
-        hint="Tools from Model Context Protocol servers: a database, an issue tracker, a browser. Local servers run in the sandbox with network access; tools that act (not only read) are asked about unless you chose full auto. A project's own servers (.mcp.json) start only after you approve them."
+        hint="Tools from Model Context Protocol servers: a database, an issue tracker, a browser. Local servers run in the sandbox with network access; tools that act (not only read) are asked about unless you chose full auto. A project's own servers (.neuralgtr/mcp.json or .mcp.json) start only after you approve them."
       >
         <Switch checked={s.mcp} onChange={(v) => set({ mcp: v })} label="MCP servers" />
       </Row>

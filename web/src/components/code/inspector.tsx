@@ -402,7 +402,7 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
   );
 }
 
-/** The project's hooks (docs/product/desktop.md#hooks): how many, whether you approved them, and yours. */
+/** MCP servers (docs/product/desktop.md#mcp-servers): yours, and the project's with whether you approved them. */
 function McpSummary({ list, onForget, onRestart }: { list: McpServerList | null; onForget: () => void; onRestart: () => void }) {
   if (!list) return <>…</>;
   const own = list.user.map((s) => s.name);
@@ -412,9 +412,9 @@ function McpSummary({ list, onForget, onRestart }: { list: McpServerList | null;
     <span className="flex flex-col gap-1">
       <span className="text-muted">
         {own.length ? `Yours: ${own.join(", ")}` : "None of yours (Settings → Code)"}
-        {p?.error ? "" : p ? `; ${p.servers.length} in .mcp.json, ${p.trusted ? "approved" : "asked about before they start"}` : ""}
+        {p?.error ? "" : p ? `; ${p.servers.length} in the project (.neuralgtr/mcp.json, .mcp.json), ${p.trusted ? "approved" : "asked about before they start"}` : ""}
       </span>
-      {p?.error && <span className="text-danger">.mcp.json: {p.error}</span>}
+      {p?.error && <span className="text-danger">{p.error}</span>}
       {p?.servers.map((s) => (
         <code key={s.name} className="block truncate text-[12px]" title={s.url ?? [s.command, ...(s.args ?? [])].join(" ")}>
           {s.name}: {s.url ?? [s.command, ...(s.args ?? [])].join(" ")}

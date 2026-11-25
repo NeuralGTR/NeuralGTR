@@ -55,19 +55,54 @@ export function parseServer(name: string, v: unknown): McpServer {
   return { type: "stdio", command: o.command.trim(), args: args as string[], env: strings(o.env) };
 }
 
-/** Servers from an `mcpServers` file (the common `.mcp.json` shape). Throws the first problem. */
-export function parseMcpConfig(text: string): Record<string, McpServer> {
+/** Servers from an `mcpServers` file (the common `.mcp.json` shape). Throws the first problem, naming `file`. */
+export function parseMcpConfig(text: string, file = ".mcp.json"): Record<string, McpServer> {
   let v: unknown;
   try {
     v = JSON.parse(text);
   } catch {
-    throw new ToolError(".mcp.json is not valid JSON.");
+    throw new ToolError(`${file} is not valid JSON.`);
   }
   const servers = v && typeof v === "object" ? (v as { mcpServers?: unknown }).mcpServers : undefined;
-  if (!servers || typeof servers !== "object" || Array.isArray(servers)) throw new ToolError('.mcp.json needs an "mcpServers" object.');
+  if (!servers || typeof servers !== "object" || Array.isArray(servers)) throw new ToolError(`${file} needs an "mcpServers" object.`);
   const entries = Object.entries(servers);
   if (entries.length > 20) throw new ToolError("At most 20 MCP servers.");
   return Object.fromEntries(entries.map(([name, s]) => [name, parseServer(name, s)]));
+}
+
+/**
+ * A project's MCP files, relative to its root, in the order they win on a name clash: the `.neuralgtr` folder
+ * (docs/product/desktop.md#the-neuralgtr-folder), then the common `.mcp.json` at the root.
+ */
+export const PROJECT_MCP_FILES = [".neuralgtr/mcp.json", ".mcp.json"] as const;
+
+export interface ProjectMcp {
+  servers: Record<string, McpServer>;
+  /** The first problem, naming its file; with one, no server of the project starts. */
+  error?: string;
+  /** What the user approves (trust.ts): every file's text. One file alone hashes as its text, as before. */
+  hash: string;
+  files: string[];
+}
+
+/** The project's servers from the MCP files that exist (`text` read from disk), merged; null when there are none. */
+export function projectMcpConfig(found: { file: string; text: string }[]): ProjectMcp | null {
+  if (!found.length) return null;
+  const hash = createHash("sha256")
+    .update(found.length === 1 ? found[0].text : found.map((f) => `${f.file}\0${f.text}`).join("\0"))
+    .digest("hex");
+  const files = found.map((f) => f.file);
+  const servers: Record<string, McpServer> = {};
+  try {
+    for (const f of found) {
+      if (f.text.length > 100_000) throw new ToolError(`${f.file} is too big.`);
+      for (const [name, s] of Object.entries(parseMcpConfig(f.text, f.file))) if (!(name in servers)) servers[name] = s;
+    }
+  } catch (e) {
+    return { servers: {}, error: e instanceof Error ? e.message : String(e), hash, files };
+  }
+  if (Object.keys(servers).length > 20) return { servers: {}, error: "At most 20 MCP servers.", hash, files };
+  return { servers, hash, files };
 }
 
 export const serverHash = (s: McpServer) => createHash("sha256").update(JSON.stringify(s)).digest("hex").slice(0, 16);

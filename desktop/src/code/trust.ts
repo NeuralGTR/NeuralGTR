@@ -1,6 +1,6 @@
 /**
  * Approvals of files that come with a project and make the app run commands: its hooks (.neuralgtr/hooks.json)
- * and MCP servers (.mcp.json). The user approves the exact file in a native dialog, here in the main process;
+ * and MCP servers (.neuralgtr/mcp.json, .mcp.json). The user approves the exact file in a native dialog, here in the main process;
  * the approval is stored as the file's hash per project, so any change is asked about again. "Don't run" holds
  * for that file until the app quits. docs/product/desktop.md#hooks, #mcp-servers
  */

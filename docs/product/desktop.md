@@ -347,6 +347,42 @@ is added once per session (a new session shows the current text). Subagents get 
 there. This works the same with any model, since it is plain text in a tool result. Only `AGENTS.md`
 is read: other tools' instruction files are not.
 
+**Your own instructions for one project** go in `.neuralgtr/AGENTS.local.md`: sent right after `AGENTS.md`
+under a heading that says they are yours (they win where the two differ), for rules you don't want in the repo
+(your branch names, a local database, how you like replies). Keep the file out of git (see
+[The .neuralgtr folder](#the-neuralgtr-folder)). **Settings → Code → Instructions for every project** is the same
+for all your projects. Neither file is read if it links out of the project.
+
+### The .neuralgtr folder
+
+Everything NeuralGTR Code reads from a project, apart from `AGENTS.md`, lives in one `.neuralgtr/` folder at the
+project root, and the same folder in your home holds your own versions for every project. It is plain files, so a
+team commits the project's folder and everyone gets the same skills, commands, hooks and servers. None of it is
+needed: the app makes the folder only when you save something there (a skill, for example).
+
+| Path | In the project (`.neuralgtr/`) | In your home (`~/.neuralgtr/`) | Read by |
+| --- | --- | --- | --- |
+| `skills/<name>/SKILL.md` | The project's [skills](#skills-and-slash-commands) | Yours, in every project and in chats | `desktop/src/code/skills.ts` |
+| `commands/<name>.md` | The project's [custom commands](#skills-and-slash-commands) | Yours, in every project | `skills.ts` |
+| `hooks.json` | The project's [hooks](#hooks), run once you approve the file | Yours (**Settings → Code → Your hooks**) | `hooks.ts` |
+| `mcp.json` | The project's [MCP servers](#mcp-servers), started once you approve the file | (yours are in **Settings → Code**) | `mcp-host.ts` |
+| `AGENTS.local.md` | Your own instructions for this project, not for the repo | (yours are in **Settings → Code**) | `tools.ts` |
+
+Files shared with other tools are read too, so a project doesn't need two copies: `AGENTS.md` at the root,
+`.mcp.json` at the root (merged with `.neuralgtr/mcp.json`, which wins on a name), and `.agents/skills/`,
+`.agents/commands/` and `~/.agents/skills/`. Other tools' own folders are not read.
+
+What the app keeps for itself (sessions, checkpoints, approvals, "Allow for this project" rules, your MCP
+secrets) is never written into the project: it stays in the app's storage and data folder, so a repo can't
+grant itself permissions. Files in `.neuralgtr/` that make the app run something (`hooks.json`, `mcp.json`) still
+need your approval of their exact text, and the agent editing one makes the app ask again.
+
+To keep your own files out of a shared repo, add this to the project's `.gitignore`:
+
+```gitignore
+.neuralgtr/*.local.*
+```
+
 ### Skills and slash commands
 
 Type **/** in the composer for a menu of skills and commands; arrows move, **Tab** (or **Enter**) picks,
@@ -468,9 +504,11 @@ a project gets and how they run.
   folder (`mcp-servers.json`); the values of `env` and `headers` (tokens, keys) are encrypted with the system
   keychain (Electron `safeStorage`) and never sent back to the page, which sees only their names. A name on its
   own line keeps its saved value.
-- **The project's:** `.mcp.json` at the project root, the common `mcpServers` shape. It comes with the repo, so its
-  servers start only after you approve that exact file in a native dialog, like [hooks](#hooks); a changed file
-  is asked about again. Where a name is in both, yours wins.
+- **The project's:** `.neuralgtr/mcp.json` and `.mcp.json` at the project root, both the common `mcpServers` shape
+  (`.neuralgtr/mcp.json` wins on a name; at most 20 servers in all). They come with the repo, so their servers
+  start only after you approve those exact files in a native dialog, like [hooks](#hooks); a changed file is asked
+  about again. A problem in either file (bad JSON, a bad server) is shown in **Inspector → Project** and starts
+  none of the project's servers. Where a name is in yours and the project's, yours wins.
 
 ```json
 {
@@ -530,7 +568,7 @@ keeps running when you switch sessions or close the Inspector, and ends when you
 | --- | --- | --- |
 | Permissions for new sessions | Ask first | The mode a new session starts in. |
 | Computer access in new sessions | On | Whether new sessions offer the computer tools (still asked about every time). |
-| Instructions for every project | none | Your own rules, sent after the project's `AGENTS.md` (which wins where they differ). |
+| Instructions for every project | none | Your own rules, sent after the project's `AGENTS.md` (which wins where they differ); for one project, use `.neuralgtr/AGENTS.local.md`. |
 | Steps per message | 60 | Model calls for one message before it stops and waits (5–300). |
 | Subagents / steps per subagent | On / 30 | The `task` tool, and how far one helper goes. |
 | Web search in Code | On | `web_search` and `fetch_url`. |
@@ -637,6 +675,10 @@ Plan mode gets the reading, web and page tools only; subagents get the reading a
 screenshot from computer access is sent to the model as an image after the tool results. Pull requests
 still go through the user's own `gh` or git remote, with computer access.
 
+Any tool call that fails the same way a second time in one turn (same tool, same arguments, same output) gets a
+note that repeating it won't help; a third try of that exact call isn't run (`sameFailures` in
+`web/src/lib/agent/loop.ts`). Your next message starts the count again.
+
 ### Permissions
 
 - Modes: **ask** (default: reads free, edits and commands asked), **auto-edit** (edits free,
@@ -675,10 +717,6 @@ asked in the same dialog; a notification isn't. Plan mode gets only the ones tha
 **Every call asks you first, in a native dialog from the app** (`computer:tool` in
 `desktop/src/code/host.ts`), showing the exact command and folder or the file. The dialog belongs to the
 main process, not the page, so nothing in the page (a prompt injection in a repo file or a web page, a bad
-Any tool call that fails the same way a second time in one turn (same tool, same arguments, same output) gets a
-note that repeating it won't help; a third try of that exact call isn't run (`sameFailures` in
-`web/src/lib/agent/loop.ts`). Your next message starts the count again.
-
 reply) can skip it, and no mode or "allow always" rule covers these calls. **Don't allow** is the default
 button. For reading, you can tick **Don't ask again for files in this folder until NeuralGTR quits**;
 commands and writes are asked every time.

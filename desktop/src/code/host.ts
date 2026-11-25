@@ -358,7 +358,7 @@ export function installCodeHost(): void {
     return true;
   });
 
-  // MCP servers (docs/product/desktop.md#mcp-servers): tools from yours and the project's approved .mcp.json.
+  // MCP servers (docs/product/desktop.md#mcp-servers): tools from yours and the project's approved .neuralgtr/mcp.json and .mcp.json.
   handle("code:mcp-tools", async (e, a) => projectTools(e, project(a.project)));
   handle("code:mcp-call", async (e, a) => {
     const p = project(a.project);
