@@ -1398,7 +1398,9 @@ rule is to read and follow it before anything else (owner, 2026-11-25).
   `desktop/`), the same split `lib/server/` already had. Small shared helpers stay at the top.
 - **Big files are split by concern:** the accounts store is one module per part behind
   `store.ts` (so its callers keep one import), and `use-chat.ts` hands memories and the model list
-  to `use-memories.ts` and `use-models.ts`. No source file is over 1,000 lines.
+  to `use-memories.ts` and `use-models.ts`. The only files still over 1,000 lines are the coding task
+  banks in `neuralgtr/synthetic/` (`coding.py`, `code_bank.py`, `code_langs.py`): they are mostly task data,
+  and moving it out waits until after the v8 run so its training data stays exactly the same.
 - **Docs** are in topic folders (`docs/README.md`), and SearXNG's config moved into
   `deploy/searxng/` next to the other deployment files.
 - **Community files** (CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, issue and PR templates,
