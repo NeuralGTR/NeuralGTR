@@ -15,7 +15,7 @@ One-time setup, from the repository root (no Python dependency: uvx runs the Mod
     uvx modal secret create neuralgtr-api-key NEURALGTR_API_KEY=<a long random key>
     uvx modal volume create neuralgtr-models
     uvx modal volume put neuralgtr-models exports/gtr-1-9b-ft-chat-v6-gguf/gtr-1-9b-ft-chat-Q4_K_M.gguf /
-    MODEL_ID=gtr-1-9b-ft-chat MODEL_FILE=gtr-1-9b-ft-chat-Q4_K_M.gguf uvx modal deploy deploy/modal/gtr_gpu.py
+    uvx modal deploy deploy/modal/gtr_gpu.py   # serves GTR; MODEL_ID=... MODEL_FILE=... for another model
 
 With the Oracle VM, MODEL_ID must be the same id its CPU server uses (MODEL_ID in
 deploy/oracle/.env), and the key the one in that file.
@@ -35,12 +35,12 @@ import subprocess
 import modal
 
 PORT = 8080
-SCALEDOWN = 300  # seconds of no requests before the GPU stops
+SCALEDOWN = 120  # seconds of no requests before the GPU stops (short: idle time is billed)
 
 # Read when deploying (`MODEL_ID=... uvx modal deploy ...`) and handed to the container.
 SETTINGS = {
-    "MODEL_ID": os.environ.get("MODEL_ID", "qwen3.5-9b-hauhau"),
-    "MODEL_FILE": os.environ.get("MODEL_FILE", "Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf"),
+    "MODEL_ID": os.environ.get("MODEL_ID", "gtr-1-9b-ft-chat"),
+    "MODEL_FILE": os.environ.get("MODEL_FILE", "gtr-1-9b-ft-chat-Q4_K_M.gguf"),
     "MMPROJ_FILE": os.environ.get("MMPROJ_FILE", ""),
     "CTX": os.environ.get("CTX", "131072"),  # longest single chat (the model was trained to 262,144)
     "KV_POOL": os.environ.get("KV_POOL", "262144"),  # tokens shared by all running replies (~4.3 GB)

@@ -92,7 +92,7 @@ uvx modal setup
    uvx modal secret create neuralgtr-api-key NEURALGTR_API_KEY=$(openssl rand -hex 32)
    uvx modal volume create neuralgtr-models
    uvx modal volume put neuralgtr-models exports/gtr-1-9b-ft-chat-v6-gguf/gtr-1-9b-ft-chat-Q4_K_M.gguf /
-   MODEL_ID=gtr-1-9b-ft-chat MODEL_FILE=gtr-1-9b-ft-chat-Q4_K_M.gguf uvx modal deploy deploy/modal/gtr_gpu.py
+   uvx modal deploy deploy/modal/gtr_gpu.py   # serves gtr-1-9b-ft-chat by default
    ```
 
    The deploy prints the GPU's URL, `https://<workspace>--neuralgtr-gpu.modal.run`.
@@ -156,7 +156,7 @@ stops there instead of being charged ([Modal: budgets](https://modal.com/docs/gu
 
 While awake, the web container costs about $0.06 an hour (1 core and 2 GB at Modal's CPU and
 memory prices) and the L4 about $0.80 an hour. The web container sleeps 15 minutes after the
-last visit and the GPU 5 minutes after the last reply, so $30 covers roughly 30 hours of chatting
+last visit and the GPU 2 minutes after the last reply, so $30 covers roughly 30 hours of chatting
 a month. Check Modal's pricing page; it changes.
 
 ### Custom domain later
@@ -248,8 +248,12 @@ uvx modal setup                                                     # log in onc
 uvx modal secret create neuralgtr-api-key NEURALGTR_API_KEY=<NEURALGTR_API_KEY from deploy/oracle/.env>
 uvx modal volume create neuralgtr-models
 uvx modal volume put neuralgtr-models <path>/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf /
-uvx modal deploy deploy/modal/gtr_gpu.py
+MODEL_ID=qwen3.5-9b-hauhau MODEL_FILE=Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf \
+  uvx modal deploy deploy/modal/gtr_gpu.py
 ```
+
+Without `MODEL_ID` and `MODEL_FILE` the deploy serves GTR (`gtr-1-9b-ft-chat-Q4_K_M.gguf`, which must
+be in the volume). Pass them on every redeploy of another model, or the GPU starts without one.
 
 `MODEL_ID`, `MODEL_FILE`, `MMPROJ_FILE` (images), `CTX`, `KV_POOL`, `PARALLEL` and `MAX_GPUS`
 (see below) can be set in front of `modal deploy`; `MODEL_ID` must be the same as on the VM, or fallback has nothing to fall
@@ -266,7 +270,7 @@ and run `sudo docker compose up -d`.
 How it spends credits: an L4 costs roughly $0.80 per hour of running time (check Modal's
 pricing page), so the free credits are a few dozen GPU-hours a month. The GPU only runs while
 chats come in: the first message after a quiet spell waits about a minute for it to start, and
-it stops 5 minutes after the last request (`SCALEDOWN` in `gtr_gpu.py`). `MAX_GPUS` (default 1)
+it stops 2 minutes after the last request (`SCALEDOWN` in `gtr_gpu.py`). `MAX_GPUS` (default 1)
 caps how many GPUs Modal may start under load; each one bills separately. Once the credits are
 used up Modal refuses requests and the web app answers from the CPU copy until next month. The
 server only accepts requests carrying the key (`llama-server --api-key`), which only the web
