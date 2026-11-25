@@ -19,6 +19,10 @@ uv run neuralgtr eval-chat --url URL --model ID --suite behavior citations --sam
 uv run neuralgtr gate --report reports/ID*.json --baseline reports/PREV*.json reports/BASE*.json
 ```
 
+A server that needs a key (the hosted GPU, docs/hosting.md) gets it from `NEURALGTR_API_KEY`, sent as
+`Authorization: Bearer`. Wake a scale-to-zero GPU with one request before a run: while it loads the
+model it answers 503.
+
 | Flag | Meaning |
 | --- | --- |
 | `--suite` | one or more of: `all` (our own suites), `general` (the public benchmarks), `everything`, or names: `behavior tools citations visuals code math long-source helpers app-context language thinking lists real-search mmlu-pro gsm8k math500 ifeval humaneval mbpp judge` |

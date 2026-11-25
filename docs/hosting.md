@@ -165,6 +165,25 @@ The site stays on `*.modal.run` for now. For production, give it its own domain:
 plan supports custom domains, or put the web app on another host (the Oracle setup below, or any
 VM with Docker) and keep the GPU on Modal.
 
+### A second model (experimental)
+
+A bigger open model can run next to GTR as its own Modal app and URL, listed in the picker as
+experimental (not fine-tuned by NeuralGTR, [web.md](web.md#experimental-models)). It scales to zero on
+its own, so it uses credits only while someone chats with it. The GGUF is downloaded on a Modal CPU
+straight into the volume (volume storage is free up to 1 TiB a month):
+
+```bash
+uvx modal run deploy/modal/gtr_gpu.py::fetch --url https://huggingface.co/HauhauCS/Qwen3.5-35B-A3B-Uncensored-HauhauCS-Aggressive/resolve/main/Qwen3.5-35B-A3B-Uncensored-HauhauCS-Aggressive-IQ4_XS.gguf --name Qwen3.5-35B-A3B-Uncensored-HauhauCS-Aggressive-IQ4_XS.gguf
+APP=neuralgtr-exp LABEL=neuralgtr-exp-gpu MODEL_ID=qwen3.5-35b-a3b \
+  MODEL_FILE=Qwen3.5-35B-A3B-Uncensored-HauhauCS-Aggressive-IQ4_XS.gguf CTX=32768 KV_POOL=65536 PARALLEL=4 \
+  uvx modal deploy deploy/modal/gtr_gpu.py
+```
+
+Qwen3.5-35B-A3B is a mixture of experts: 35B parameters, about 3B used per token, so it runs on the
+same 24 GB L4 (A10G fallback) at a similar speed to the 9B. IQ4_XS (18.7 GB) leaves room for a
+65K-token KV pool; vision is off to keep that room. Add its URL after GTR's in `NEURALGTR_API_URLS`
+(`https://<workspace>--neuralgtr-exp-gpu.modal.run#qwen3.5-35b-a3b@32768`), so GTR stays first.
+
 ### Check after the first deploy
 
 - **Client addresses:** per-IP guest limits read `X-Forwarded-For`
@@ -273,7 +292,8 @@ it off.
 
 How it spends credits: an L4 costs roughly $0.80 per hour of running time (check Modal's
 pricing page), so the free credits are a few dozen GPU-hours a month. The GPU only runs while
-chats come in: the first message after a quiet spell waits about a minute for it to start, and
+chats come in: the first message after a quiet spell waits about a minute for it to start (the web
+app waits up to 5 minutes for the model to load instead of failing, `LOADING_WAIT_MS`), and
 it stops 2 minutes after the last request (`SCALEDOWN` in `gtr_gpu.py`). `MAX_GPUS` (default 1)
 caps how many GPUs Modal may start under load; each one bills separately. Once the credits are
 used up Modal refuses requests and the web app answers from the CPU copy until next month. The

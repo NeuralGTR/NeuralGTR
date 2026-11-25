@@ -215,8 +215,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       lib/server/sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY), lib/sharing/
                       (types, client; docs/sharing.md); lib/server/sync/ + lib/sync/ + api/sync + hooks/use-account-sync.ts
                       (account sync: chats, projects, memories, settings encrypted per user; NEURALGTR_SYNC_*; docs/sync.md); context.ts (date/time/location block, history fitting, summaries;
-                      docs/web.md#context), geo.ts (NEURALGTR_GEOCODER_URL), location.ts (ask for the place when a message needs it), model-choice.ts (research and external models never
-                      auto-picked; NEURALGTR_RESEARCH_MODELS, docs/web.md#research-models);
+                      docs/web.md#context), geo.ts (NEURALGTR_GEOCODER_URL), location.ts (ask for the place when a message needs it), model-choice.ts (research, experimental and external models never
+                      auto-picked; experimental = our servers' non-gtr ids, docs/web.md#experimental-models; NEURALGTR_RESEARCH_MODELS, docs/web.md#research-models);
                       bring your own model (docs/providers.md): providers.ts (types, presets, validation), device-providers.ts
                       (keys kept in the browser), model-options.ts (per-model options, helper model), provider-api.ts,
                       workspace-config.ts (model setup file), lib/server/providers/ (context.ts AsyncLocalStorage, store.ts
@@ -228,7 +228,8 @@ searxng/              self-hosted SearXNG for web search (docker-compose.yml, se
 deploy/               free hosting (docs/hosting.md): oracle/ (Docker Compose for web + admin console (admin.<domain>) + CPU model + embed
                       + SearXNG + Caddy on three networks (docs/services.md, docs/security.md), setup.sh,
                       monitor.sh health checks + alerts, backup.sh nightly database backups),
-                      modal/gtr_gpu.py (llama-server on a scale-to-zero L4, 8 batched replies),
+                      modal/gtr_gpu.py (llama-server on a scale-to-zero L4, A10G fallback, 8 batched replies; APP/LABEL run a
+                      second, experimental open model next to GTR, `::fetch` downloads a GGUF into the volume),
                       modal/neuralgtr_web.py (Modal-only hosting: web app + SearXNG in one CPU container, SQLite copied to a volume);
                       web/Dockerfile builds the web image
 .github/workflows/    CI: Python lint/format/tests, web lint/build

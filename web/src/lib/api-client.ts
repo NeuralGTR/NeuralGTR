@@ -21,6 +21,8 @@ export interface ModelInfo {
   vision?: boolean;
   /** A research model (tiny, for experiments, not everyday use): kept apart in the picker and never chosen by default. */
   research?: boolean;
+  /** An open model on our servers that NeuralGTR hasn't fine-tuned: warned about in the picker and never chosen by default. */
+  experimental?: boolean;
   /** One of the user's own external models (docs/providers.md): which connection serves it. */
   provider?: ProviderInfo;
 }

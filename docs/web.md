@@ -293,6 +293,18 @@ on screen, not inert) and `components/chat/feature-tips.tsx` draws the coachmark
 a soft ring and the tip as its accessible description; the fade and the ring pulse are off under
 reduced motion. To add a tip, put `data-tip` on the control and an entry in `TIPS`.
 
+## Experimental models
+
+An open model on our own servers whose id isn't a `gtr-*` id is **experimental**: we run it as it
+is, NeuralGTR hasn't fine-tuned it, and it hasn't passed the release gate (`isExperimentalModel` in
+`lib/model-servers.ts`). The picker lists these models in their own "Experimental" group, with the note
+"not fine-tuned by NeuralGTR. Not GTR". Choosing one shows a warning first ("Use it anyway"), and the
+button shows an "Experimental" badge while one is in use. Like research models, they are never chosen
+by default and aren't carried over from an earlier visit, so GTR stays the default (`chooseModel`).
+The system prompt never tells them they are GTR. On Modal one runs as a second GPU app next to GTR
+([hosting.md](hosting.md#a-second-model-experimental)); the first one is Qwen3.5-35B-A3B-Uncensored,
+evaluated as a candidate base for a later GTR version.
+
 ## Research models
 
 Research models are listed in their own group: tiny models made to test training, not to chat with (`gtr-*-nano`, `smoke`, plus any ids

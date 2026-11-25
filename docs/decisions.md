@@ -1005,3 +1005,17 @@ what still needs running or labeling is in [model-versions.md](model-versions.md
 - **Save chat:** a private chat can be kept as a normal one. Saving only applies from then on.
   It doesn't add memories from the private part, because the user started that part on the
   promise of "no memory".
+
+## A bigger open model as "experimental", next to GTR (2026-11-25)
+
+- **Why:** a much bigger model may answer far better than the 9B GTR, and Modal makes serving one
+  cheap. Before training one, we serve it as it is and measure it.
+- **Which:** Qwen3.5-35B-A3B-Uncensored (HauhauCS, Apache-2.0, the same uploader as the 9B base).
+  A mixture of experts uses about 3B parameters per token, so it fits the same 24 GB L4 at similar
+  speed and cost. The 27B dense model is probably a little smarter but needs an L40S (about 2.5x
+  the hourly cost) to be usable.
+- **Labelled honestly:** it keeps its own id, sits in an "Experimental" group, warns before use and is
+  never the default. Only models we fine-tune and gate are called GTR.
+- **Next:** run every eval suite on it next to v6 and the 9B base. If it is clearly better, it
+  becomes the base of a later GTR version (docs/fine-tuning.md#a-bigger-base; training a 35B
+  needs a rented GPU, not Kaggle's T4s).

@@ -21,7 +21,7 @@ import urllib.request
 from collections.abc import Callable
 from typing import Any
 
-from .evals import GROUNDED_SAMPLING, _numbers, is_refusal, run_untrusted_python
+from .evals import GROUNDED_SAMPLING, _numbers, is_refusal, model_headers, run_untrusted_python
 from .grounded import grounded_message
 from .stats import rates
 
@@ -37,9 +37,7 @@ def openai_ask(url: str, model: str | None = None, timeout: float = 600) -> Ask:
         body: dict[str, Any] = {"messages": messages, "max_tokens": max_tokens, "temperature": 0} | (extra or {})
         if model:
             body["model"] = model
-        req = urllib.request.Request(
-            endpoint, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}
-        )
+        req = urllib.request.Request(endpoint, data=json.dumps(body).encode(), headers=model_headers())
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.load(r)["choices"][0]
 

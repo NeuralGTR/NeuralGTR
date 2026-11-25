@@ -28,8 +28,9 @@ function details(m: ModelInfo): string {
 
 /**
  * The model menu in the composer toolbar, opening upward. Everyday models are listed first.
- * Research models (tiny ones for experiments, docs/web.md#research-models) sit in their own
- * group, and picking one asks first, so nobody ends up chatting with one by accident.
+ * Research models (tiny ones for experiments, docs/web.md#research-models) and experimental ones
+ * (open models NeuralGTR serves without fine-tuning them, docs/web.md#experimental-models) sit in
+ * their own groups, and picking one asks first, so nobody ends up chatting with one by accident.
  */
 export function ModelPicker({ models, value, online, onChange, options = {}, onCustom }: ModelPickerProps) {
   const [open, setOpen] = useState(false);
@@ -59,7 +60,8 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
   const nameOf = (id: string) => options[id]?.alias ?? modelName(id);
   const q = filter.trim().toLowerCase();
   const shown = q ? models.filter((m) => `${m.id} ${nameOf(m.id)} ${m.provider?.label ?? ""}`.toLowerCase().includes(q)) : models;
-  const everyday = shown.filter((m) => !m.research && !m.provider);
+  const everyday = shown.filter((m) => !m.research && !m.experimental && !m.provider);
+  const experimental = shown.filter((m) => m.experimental && !m.provider);
   const research = shown.filter((m) => m.research && !m.provider);
   // The user's own providers, one group each, in the order they were added.
   const groups = [...new Map(shown.filter((m) => m.provider).map((m) => [m.provider!.id, m.provider!])).values()].map((p) => ({
@@ -84,7 +86,7 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
         type="button"
         role="option"
         aria-selected={m.id === value}
-        onClick={() => (m.research && m.id !== value ? setConfirm(m.id) : pick(m.id))}
+        onClick={() => ((m.research || m.experimental) && m.id !== value ? setConfirm(m.id) : pick(m.id))}
         className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-hover aria-selected:bg-accent-soft"
       >
         <span className="flex min-w-0 flex-1 flex-col">
@@ -97,10 +99,18 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
       </button>
       {confirm === m.id && (
         <div className="mx-1 mb-1 rounded-lg border border-border p-3 text-xs leading-5">
-          <p>
-            <span className="font-medium">{m.id}</span> is a research model: a few million parameters, made to test training,
-            not to chat with. Its answers are mostly wrong or nonsense.
-          </p>
+          {m.experimental ? (
+            <p>
+              <span className="font-medium">{m.id}</span> is experimental: an open model we run as it is, not fine-tuned by
+              NeuralGTR. It isn&apos;t GTR, hasn&apos;t passed our release checks, and may handle charts, citations and other
+              app features less reliably.
+            </p>
+          ) : (
+            <p>
+              <span className="font-medium">{m.id}</span> is a research model: a few million parameters, made to test training,
+              not to chat with. Its answers are mostly wrong or nonsense.
+            </p>
+          )}
           <div className="mt-2 flex justify-end gap-2">
             <button type="button" onClick={() => setConfirm(null)} className="rounded-full px-3 py-1.5 text-muted hover:bg-hover">
               Cancel
@@ -126,12 +136,13 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`Model: ${label}`}
-        title={current?.research ? `${label} (research model)` : current?.provider ? `Model: ${label} (via ${current.provider.label})` : `Model: ${label}`}
+        title={current?.research ? `${label} (research model)` : current?.experimental ? `${label} (experimental, not fine-tuned by NeuralGTR)` : current?.provider ? `Model: ${label} (via ${current.provider.label})` : `Model: ${label}`}
         className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
       >
-        <span className={`h-2 w-2 shrink-0 rounded-full ${online ? (current?.research ? "bg-muted" : "bg-accent") : "bg-danger"}`} aria-hidden />
+        <span className={`h-2 w-2 shrink-0 rounded-full ${online ? (current?.research || current?.experimental ? "bg-muted" : "bg-accent") : "bg-danger"}`} aria-hidden />
         <span className="max-w-36 truncate @max-md:hidden">{label}</span>
         {current?.research && <span className="label shrink-0 rounded-full border border-border px-1.5 text-[11px] @max-md:hidden">Research</span>}
+        {current?.experimental && <span className="label shrink-0 rounded-full border border-border px-1.5 text-[11px] @max-md:hidden">Experimental</span>}
         {current?.provider && (
           <span className="label max-w-24 shrink-0 truncate rounded-full border border-border px-1.5 text-[11px] @max-md:hidden">{current.provider.label}</span>
         )}
@@ -182,6 +193,16 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
               </ul>
             </div>
           ))}
+          {experimental.length > 0 && (
+            <>
+              <div className="my-1.5 border-t border-border" />
+              <p className="label px-3 pt-1 text-muted">Experimental</p>
+              <p className="px-3 pb-1 text-xs leading-5 text-muted">Open models run as they are, not fine-tuned by NeuralGTR. Not GTR.</p>
+              <ul role="listbox" aria-label="Experimental models">
+                {experimental.map(row)}
+              </ul>
+            </>
+          )}
           {research.length > 0 && (
             <>
               <div className="my-1.5 border-t border-border" />

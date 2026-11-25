@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { chooseModel } from "./model-choice";
 
-const list = [{ id: "gtr-1-nano-chat", research: true }, { id: "gtr-1-9b-ft-chat" }, { id: "other" }];
+const list = [{ id: "gtr-1-nano-chat", research: true }, { id: "gtr-1-9b-ft-chat" }, { id: "gtr-1-mini-chat" }];
 
 describe("chooseModel", () => {
   it("keeps the saved everyday model", () => {
-    expect(chooseModel(list, "other", true)).toBe("other");
+    expect(chooseModel(list, "gtr-1-mini-chat", true)).toBe("gtr-1-mini-chat");
   });
 
   it("never starts on a research model by itself", () => {
@@ -29,5 +29,15 @@ describe("chooseModel", () => {
     expect(chooseModel([ext, ...list], "", true)).toBe("gtr-1-9b-ft-chat");
     expect(chooseModel([ext], "", true)).toBe("");
     expect(chooseModel([ext, ...list], ext.id, true)).toBe(ext.id);
+  });
+
+  it("keeps GTR the default over experimental models", () => {
+    const withExp = [{ id: "qwen3.5-35b-a3b", experimental: true }, ...list];
+    expect(chooseModel(withExp, "", true)).toBe("gtr-1-9b-ft-chat");
+    // Saved from an earlier visit: back to GTR; picked during this visit: kept.
+    expect(chooseModel(withExp, "qwen3.5-35b-a3b", true)).toBe("gtr-1-9b-ft-chat");
+    expect(chooseModel(withExp, "qwen3.5-35b-a3b", false)).toBe("qwen3.5-35b-a3b");
+    // Experimental before research when nothing else is served.
+    expect(chooseModel([{ id: "smoke-chat", research: true }, { id: "x", experimental: true }], "", true)).toBe("x");
   });
 });

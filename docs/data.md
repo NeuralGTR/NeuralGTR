@@ -329,6 +329,7 @@ most skill rows, so that share is far higher than the export's; see
 | --- | --- | --- |
 | [Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) | base of `gtr-1-9b-ft-chat` (LoRA fine-tune, see [fine-tuning.md](fine-tuning.md)) | Apache-2.0 (LICENSE file checked 2026-11-09; not gated) |
 | [HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive](https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive) (Q4_K_M + mmproj) | third-party model served as-is in the web app's picker (`qwen3.5-9b-hauhau`, port 8092); its BF16 GGUF is the base of fine-tune v5 (rebuilt into safetensors by `neuralgtr/gguf_base.py`) | Apache-2.0 (model card, checked 2026-11-10; not gated) |
+| [HauhauCS/Qwen3.5-35B-A3B-Uncensored-HauhauCS-Aggressive](https://huggingface.co/HauhauCS/Qwen3.5-35B-A3B-Uncensored-HauhauCS-Aggressive) (IQ4_XS) | experimental third-party model served as-is on Modal (`qwen3.5-35b-a3b`), evaluated as a candidate base for a later GTR version | Apache-2.0 (model card, checked 2026-11-25; not gated; base Qwen/Qwen3.5-35B-A3B) |
 | [Qwen/Qwen3-Embedding-0.6B-GGUF](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF) (Q8_0) | document search in the web app (`scripts/serve/embed.sh`), not trained on | Apache-2.0 (model card, checked 2026-11-10; not gated) |
 
 Distributed weights must keep the base's LICENSE and say "fine-tuned from Qwen3.5-9B".

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isResearchModel, routeTable, shouldFallback, smallestContext } from "@/lib/model-servers";
+import { LOADING_WAIT_MS, isExperimentalModel, isLoadingModel, isResearchModel, routeTable, shouldFallback, smallestContext } from "@/lib/model-servers";
 
 import { isExternalModel, type ProviderInfo } from "@/lib/providers";
 
@@ -21,6 +21,8 @@ export interface ServedModel {
   vision: boolean;
   /** A research model (tiny, for experiments): the picker keeps it apart and never chooses it. */
   research: boolean;
+  /** An open model we serve without fine-tuning it (not a `gtr-*` id): the picker warns and never chooses it. */
+  experimental: boolean;
   /** Set on the user's own external models (docs/providers.md). */
   provider?: ProviderInfo;
 }
@@ -41,7 +43,7 @@ const authHeaders = (): Record<string, string> => (MODEL_API_KEY ? { Authorizati
 export async function listModels(): Promise<{ models: ServedModel[]; down: string[] }> {
   const [own, external] = await Promise.all([ownModels(), externalModels()]);
   return {
-    models: [...own.models, ...external.models.map((m) => ({ ...m, research: false }))],
+    models: [...own.models, ...external.models.map((m) => ({ ...m, research: false, experimental: false }))],
     down: [...own.down, ...external.down],
   };
 }
@@ -67,7 +69,8 @@ async function ownModels(): Promise<{ models: ServedModel[]; down: string[] }> {
   contexts.clear();
   for (const { data } of results) {
     for (const m of data ?? []) {
-      const seen = byId.get(m.id) ?? { id: m.id, vision: false, research: isResearchModel(m.id, RESEARCH_MODELS) };
+      const research = isResearchModel(m.id, RESEARCH_MODELS);
+      const seen = byId.get(m.id) ?? { id: m.id, vision: false, research, experimental: isExperimentalModel(m.id, research) };
       // n_ctx is what the server was started with; n_ctx_train only when it reports nothing else.
       const context_length = smallestContext([seen.context_length, m.context_length ?? m.meta?.n_ctx ?? m.meta?.n_ctx_train]);
       if (context_length) {
@@ -99,6 +102,8 @@ export async function modelContext(model: string): Promise<number | undefined> {
 /**
  * POST /v1/chat/completions for `body.model`: its first server, then the next one serving
  * the same id when a server is unreachable, overloaded or out of credits (`shouldFallback`).
+ * The last server is waited for while it loads its model (a GPU waking from zero), up to
+ * `LOADING_WAIT_MS`, so the first chat after a quiet spell is slow instead of failing.
  */
 export async function chatCompletions(body: { model?: string; [key: string]: unknown }, signal: AbortSignal): Promise<Response> {
   // The user's own provider (`ext:` ids): their connection of this request, never our servers.
@@ -115,12 +120,22 @@ export async function chatCompletions(body: { model?: string; [key: string]: unk
   for (const [i, url] of servers.entries()) {
     const last = i === servers.length - 1;
     try {
-      const res = await fetch(`${url}/v1/chat/completions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: payload,
-        signal,
-      });
+      const post = () =>
+        fetch(`${url}/v1/chat/completions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...authHeaders() },
+          body: payload,
+          signal,
+        });
+      let res = await post();
+      const until = Date.now() + LOADING_WAIT_MS;
+      while (last && res.status === 503 && Date.now() < until) {
+        if (!isLoadingModel(res.status, await res.clone().text())) break;
+        await res.body?.cancel();
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+        signal.throwIfAborted();
+        res = await post();
+      }
       if (last || !shouldFallback(res.status)) return res;
       await res.body?.cancel();
     } catch (e) {

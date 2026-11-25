@@ -54,7 +54,10 @@ GPUS = os.environ.get("GPUS", "L4,A10G").split(",")
 
 image = modal.Image.from_registry("ghcr.io/ggml-org/llama.cpp:server-cuda", add_python="3.12").entrypoint([])
 models = modal.Volume.from_name("neuralgtr-models")
-app = modal.App("neuralgtr")
+# APP and LABEL let a second model run beside GTR as its own app and URL
+# (https://<workspace>--<LABEL>.modal.run), e.g. an experimental open model (docs/hosting.md).
+app = modal.App(os.environ.get("APP", "neuralgtr"))
+LABEL = os.environ.get("LABEL", "neuralgtr-gpu")
 
 
 @app.function(
@@ -68,7 +71,7 @@ app = modal.App("neuralgtr")
     timeout=60 * 60,
 )
 @modal.concurrent(max_inputs=PARALLEL)
-@modal.web_server(PORT, startup_timeout=600, label="neuralgtr-gpu")
+@modal.web_server(PORT, startup_timeout=600, label=LABEL)
 def serve() -> None:
     args = [
         "/app/llama-server",
@@ -106,3 +109,18 @@ def serve() -> None:
     if os.environ.get("MMPROJ_FILE"):
         args += ["--mmproj", f"/models/{os.environ['MMPROJ_FILE']}"]
     subprocess.Popen(args)
+
+
+@app.function(image=image, volumes={"/models": models}, timeout=60 * 60)
+def fetch(url: str, name: str) -> None:
+    """Download a GGUF straight into the volume, on a CPU (no GPU billed, nothing goes through
+    this computer): `uvx modal run deploy/modal/gtr_gpu.py::fetch --url <huggingface resolve URL> --name <file>`."""
+    import shutil
+    import urllib.request
+
+    part = f"/models/{name}.part"
+    with urllib.request.urlopen(url) as res, open(part, "wb") as out:
+        shutil.copyfileobj(res, out, 16 << 20)
+    os.replace(part, f"/models/{name}")
+    models.commit()
+    print(f"{name}: {os.path.getsize(f'/models/{name}') / 1e9:.1f} GB")

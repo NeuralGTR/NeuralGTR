@@ -38,7 +38,7 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
 - **Tools and visual answers:** Python that runs in the browser, plus charts, tables,
   diagrams, quizzes and flashcards drawn in the chat.
 - **Voice mode** (local Whisper speech-to-text, text-to-speech), image input, a model picker
-  that can include other open models, and a loop guard that ends replies stuck repeating.
+  that can include other open models (marked experimental: not fine-tuned by us, never the default), and a loop guard that ends replies stuck repeating.
 - **First-run tips:** small, game-style hints next to one feature at a time, shown when it
   becomes relevant; skip them any time ([docs/web.md#tips](docs/web.md#tips)).
 - **Shared and group chats** with read-only links ([docs/sharing.md](docs/sharing.md)).

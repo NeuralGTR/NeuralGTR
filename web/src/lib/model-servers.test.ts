@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isResearchModel, parseServers, routeTable, shouldFallback, smallestContext } from "./model-servers";
+import { isExperimentalModel, isLoadingModel, isResearchModel, parseServers, routeTable, shouldFallback, smallestContext } from "./model-servers";
 
 describe("parseServers", () => {
   it("reads plain URLs in order and strips trailing slashes", () => {
@@ -52,6 +52,23 @@ describe("isResearchModel", () => {
     expect(isResearchModel("gtr-1-9b-ft-chat")).toBe(false);
     expect(isResearchModel("smoke-chat")).toBe(true);
     expect(isResearchModel("my-test", ["my-test"])).toBe(true);
+  });
+});
+
+describe("isExperimentalModel", () => {
+  it("marks our servers' non-GTR models only", () => {
+    expect(isExperimentalModel("qwen3.5-35b-a3b")).toBe(true);
+    expect(isExperimentalModel("qwen3.5-9b-hauhau")).toBe(true);
+    expect(isExperimentalModel("gtr-1-9b-ft-chat")).toBe(false);
+    expect(isExperimentalModel("smoke-chat", true)).toBe(false);
+  });
+});
+
+describe("isLoadingModel", () => {
+  it("spots llama-server's model-loading 503 only", () => {
+    expect(isLoadingModel(503, '{"error":{"message":"Loading model","type":"unavailable_error","code":503}}')).toBe(true);
+    expect(isLoadingModel(503, "Service Unavailable")).toBe(false);
+    expect(isLoadingModel(500, "Loading model")).toBe(false);
   });
 });
 

@@ -62,6 +62,15 @@ export function isResearchModel(id: string, extra: readonly string[] = []): bool
 }
 
 /**
+ * An open model we serve as it is, not fine-tuned by NeuralGTR (docs/web.md#experimental-models):
+ * every model on our own servers whose id isn't a GTR id. The picker warns before it is used and
+ * never chooses it by default.
+ */
+export function isExperimentalModel(id: string, research = false): boolean {
+  return !research && !/^gtr-/.test(id);
+}
+
+/**
  * Whether a failed reply from one server should be retried on the next server for the
  * same model: server errors, rate limits and "payment required" (free credits used up).
  * Client errors (a bad request) would fail the same way everywhere, so they are returned.
@@ -69,6 +78,17 @@ export function isResearchModel(id: string, extra: readonly string[] = []): bool
 export function shouldFallback(status: number): boolean {
   return status >= 500 || status === 429 || status === 402;
 }
+
+/**
+ * llama-server answers 503 "Loading model" while a scale-to-zero GPU starts up (docs/hosting.md):
+ * the request is worth repeating in a few seconds rather than failing.
+ */
+export function isLoadingModel(status: number, body: string): boolean {
+  return status === 503 && /loading model/i.test(body);
+}
+
+/** How long a chat waits for a waking GPU to load its model before giving up. */
+export const LOADING_WAIT_MS = 5 * 60_000;
 
 /**
  * Servers in order for each model id: every server that serves an id gets it, in the

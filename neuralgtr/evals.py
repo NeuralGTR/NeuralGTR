@@ -36,6 +36,7 @@ hand-editing outputs.
 from __future__ import annotations
 
 import json
+import os
 import random
 import re
 import subprocess
@@ -142,6 +143,13 @@ def is_refusal(text: str) -> bool:
 GROUNDED_SAMPLING = {"dry_multiplier": 0, "repeat_penalty": 1.05}
 
 
+def model_headers() -> dict[str, str]:
+    """JSON headers, plus ``Authorization: Bearer $NEURALGTR_API_KEY`` when it is set (the hosted GPU,
+    docs/hosting.md, only answers requests carrying the key)."""
+    key = os.environ.get("NEURALGTR_API_KEY", "").strip()
+    return {"Content-Type": "application/json"} | ({"Authorization": f"Bearer {key}"} if key else {})
+
+
 def openai_complete(
     url: str, model: str | None = None, max_tokens: int = 256, timeout: float = 120, extra: dict | None = None
 ) -> Complete:
@@ -156,9 +164,7 @@ def openai_complete(
         body |= extra or {}
         if model:
             body["model"] = model
-        req = urllib.request.Request(
-            endpoint, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}
-        )
+        req = urllib.request.Request(endpoint, data=json.dumps(body).encode(), headers=model_headers())
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.load(r)["choices"][0]["message"]["content"] or ""
 
@@ -252,9 +258,7 @@ def openai_chat(
             body["tools"] = tools
         if model:
             body["model"] = model
-        req = urllib.request.Request(
-            endpoint, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}
-        )
+        req = urllib.request.Request(endpoint, data=json.dumps(body).encode(), headers=model_headers())
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.load(r)["choices"][0]["message"]
 

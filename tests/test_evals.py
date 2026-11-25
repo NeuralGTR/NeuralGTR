@@ -197,3 +197,12 @@ def test_visual_evals():
 
     s = run_visual_evals(bad, full=False)["summary"]
     assert s["visual_format_rate"] == 0.1 and s["visual_correct_rate"] == 0.0 and s["visual_overuse_rate"] == 1 / 3
+
+
+def test_model_headers_send_the_key_only_when_set(monkeypatch):
+    from neuralgtr.evals import model_headers
+
+    monkeypatch.delenv("NEURALGTR_API_KEY", raising=False)
+    assert model_headers() == {"Content-Type": "application/json"}
+    monkeypatch.setenv("NEURALGTR_API_KEY", "k")
+    assert model_headers()["Authorization"] == "Bearer k"
