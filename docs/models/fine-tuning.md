@@ -325,4 +325,4 @@ Loop protection is on by default: DRY sampling (multiplier 0.8, base 1.75, allow
 last 4096 tokens) stops the model from repeating sentences or paragraphs, with Qwen3.5's
 recommended top-k 20 / top-p 0.8 / min-p 0. `DRY=0` turns DRY off; `DRY_BASE`,
 `DRY_ALLOWED`, `DRY_LAST_N`, `TOP_K`, `TOP_P` and `MIN_P` override the rest. A request's own
-sampling fields win (the web app's canvas edits send `dry_multiplier: 0`).
+sampling fields win (the web app's canvas edits and every NeuralGTR Code step send `dry_multiplier: 0`, since DRY bends text the model must copy exactly).

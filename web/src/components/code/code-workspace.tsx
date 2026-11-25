@@ -32,6 +32,7 @@ import {
 } from "@/lib/agent/sessions";
 import { displayPath, turnFiles } from "@/lib/agent/files";
 import { sessionStats } from "@/lib/agent/stats";
+import { sessionActivity } from "@/lib/agent/activity";
 import { errorSummary, readAttachments } from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
 import { AttachmentChip } from "@/components/chat/attachment-chip";
@@ -384,7 +385,7 @@ function ProjectGroup(props: {
   project: CodeProject;
   active: boolean;
   sessions: CodeSession[];
-  running: Record<string, unknown>;
+  running: Record<string, { pending: unknown } | undefined>;
   sessionId: string | null;
   onSelect: (id: string) => void;
   onNew: () => void;
@@ -457,10 +458,7 @@ function ProjectGroup(props: {
       </div>
       {props.sessions.map((s) => (
         <div key={s.id} className={`group flex items-center rounded-lg ${s.id === props.sessionId ? "bg-hover" : "hover:bg-hover"}`}>
-          <button type="button" onClick={() => props.onSelect(s.id)} className="flex min-h-9 min-w-0 flex-1 items-center gap-2 px-3 text-left text-sm">
-            {props.running[s.id] ? <span className="size-2 shrink-0 animate-pulse rounded-full bg-accent" aria-label="Running" /> : null}
-            <span className="truncate">{s.title}</span>
-          </button>
+          <SessionRow session={s} run={props.running[s.id]} onSelect={() => props.onSelect(s.id)} />
           <button
             type="button"
             onClick={() => window.confirm(`Delete “${s.title}”? Its changes to files stay.`) && props.onDelete(s.id)}
@@ -472,6 +470,30 @@ function ProjectGroup(props: {
         </div>
       ))}
     </section>
+  );
+}
+
+/**
+ * A session in the sidebar: its title and, while it runs or waits for you, what it is doing now
+ * (lib/agent/activity.ts), so several sessions on one project can be followed at a glance.
+ */
+function SessionRow({ session, run, onSelect }: { session: CodeSession; run: { pending: unknown } | undefined; onSelect: () => void }) {
+  const waiting = !!run?.pending;
+  const act = sessionActivity(session.items, session.todos, { running: !!run, waiting });
+  const live = !!run || act.tone === "waiting";
+  const dot = act.tone === "waiting" ? "bg-[#d97706]" : run ? "animate-pulse bg-accent" : "";
+  return (
+    <button type="button" onClick={onSelect} className="flex min-h-9 min-w-0 flex-1 items-center gap-2 px-3 py-1 text-left text-sm">
+      {dot ? <span className={`size-2 shrink-0 rounded-full ${dot}`} aria-hidden /> : null}
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate">{session.title}</span>
+        {live && (
+          <span className={`truncate text-xs ${act.tone === "waiting" ? "text-[#d97706]" : "text-muted"}`} aria-live="polite">
+            {act.text}
+          </span>
+        )}
+      </span>
+    </button>
   );
 }
 
@@ -1034,7 +1056,7 @@ function SessionView(props: {
               onNetwork={props.onNetwork}
               onRewind={(cp) => void doRewind(cp)}
               onUndoAll={async () => {
-                if (first) await rewind(session.id, first.id, project);
+                if (first) await rewind(session.id, first.id, project).catch((e: unknown) => window.alert(e instanceof Error ? e.message : String(e)));
               }}
               onDeleted={props.onDeleted}
             />

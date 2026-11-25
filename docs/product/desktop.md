@@ -251,7 +251,10 @@ tries) instead of ending the turn with "You're sending messages quickly"; the da
 1. **Open folder…** picks a project, or **Start without a folder** makes a new one (see below). The
    home folder itself, the disk root and system folders are refused (`projectFolderAllowed`).
 2. Each project has **sessions**; they keep running in the background while another one is open, and
-   are kept in this app's storage (IndexedDB `neuralgtr-code`).
+   are kept in this app's storage (IndexedDB `neuralgtr-code`). Several can run on one project at once:
+   while one runs or waits for you, the sidebar shows what it is doing under its title ("Running npm test",
+   "Editing lib/posts.ts", "Waiting for your OK" in amber; `lib/agent/activity.ts`). **Rewind** and **Undo all changes** are
+   refused while another session on the same project is running, so it can't undo that session's edits.
 3. Describe the task, pick a model (the same picker as chats; the line under the box says where the
    task goes; each session keeps its own model, also after a restart) and a mode: **Ask first**, **Auto-edit**, **Full auto** (only with the sandbox) or
    **Plan** (read-only; it ends with a plan to approve with **Approve and start**).
@@ -625,7 +628,7 @@ process, `desktop/src/code/tools.ts`):
 | Group | Tools |
 | --- | --- |
 | Read | `read_file`, `list_dir`, `glob`, `grep`, `git_status`, `git_diff`, `git_log`, `skill` ([skills](#skills-and-slash-commands)), `read_terminal` (your [terminal](#terminal)) |
-| Edit | `edit_file` (exact string replace, which smaller models handle best; the same text on both sides is reported as "no change needed", not a failure, so a model doesn't loop re-reading an edit it already made; when the text isn't found exactly, the usual slips are forgiven if the match is still unique: line numbers copied from `read_file`, CRLF, trailing spaces, other indentation (the new text takes the file's), `\n` written as an escape; otherwise the error shows the closest lines to copy from; `replaceExact` in `desktop/src/code/rules.ts`), `multi_edit` (several replacements in one file, all or none), `write_file`, `move_file`, `delete_file` (a file or an empty folder) |
+| Edit | `edit_file` (exact string replace, which smaller models handle best; the same text on both sides is reported as "no change needed", not a failure, so a model doesn't loop re-reading an edit it already made; when the text isn't found exactly, the usual slips are forgiven if the match is still unique: line numbers copied from `read_file`, CRLF, trailing spaces, other indentation (the new text takes the file's), `\n` written as an escape; otherwise the error shows the closest lines to copy from; `replaceExact` in `desktop/src/code/rules.ts`; every Code request turns the server's DRY repeat penalty off (`dry_multiplier: 0`), since it pushes the model away from text already in the context and so bends copied `old_string`s), `multi_edit` (several replacements in one file, all or none), `write_file`, `move_file`, `delete_file` (a file or an empty folder) |
 | Run | `run_command` (sandboxed, with a timeout), `start_background` / `read_background` / `stop_background` (dev servers and watchers, same sandbox, at most 5, stopped when the app quits), `git_branch` (list, switch or create), `git_commit` |
 | Web | `web_search`, `fetch_url`, run on our server like in chats ([web.md](web.md#tools)) |
 | The page | `update_todos`, `task` ([subagents](#subagents)), `propose_plan`, `ask_user` (a question with clickable choices; the turn ends and the answer comes as the next message) |

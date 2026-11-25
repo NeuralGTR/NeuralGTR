@@ -229,6 +229,8 @@ describe("agent loop", () => {
     expect(tool && tool.kind === "tool" && tool.output).toBe("ran read_file");
     // The second call carries the tool result.
     expect(JSON.stringify(model.seen[1].messages)).toContain("ran read_file");
+    // No DRY repeat penalty: it bent exact copies (old_string) away from the file's text.
+    expect(model.seen.every((b) => b.dry_multiplier === 0)).toBe(true);
   });
 
   it("ends the turn at ask_user and sends a screenshot back as an image", async () => {

@@ -36,6 +36,13 @@ export interface CodeSession {
   workMode?: Mode;
   /** The model the session last ran with; opening the session picks it again. */
   model?: string;
+  /**
+   * The project the session's tools work in, when it isn't `projectId`: its own git worktree
+   * (docs/product/desktop.md#worktrees). The session is still listed under `projectId`.
+   */
+  workProjectId?: string;
+  /** The worktree's branch, shown in the session's header. */
+  branch?: string;
   /** Computer access: terminal commands and files outside the project, each asked about in the app (docs/product/desktop.md#computer-access). */
   computer?: boolean;
 }
@@ -482,11 +489,18 @@ export async function rewind(id: string, itemId: string, project: CodeProject): 
   const at = s.items.findIndex((it) => it.id === itemId);
   const cp = s.items[at];
   if (!cp || cp.kind !== "checkpoint") return "";
+  // A checkpoint is the whole folder: restoring it while another session works there would undo that work too.
+  const busy = othersRunning(id, project.id);
+  if (busy.length) throw new Error(`“${busy[0].title}” is working in this folder. Stop it before rewinding, so its edits aren't undone too.`);
   await desktopCall<string[]>("code:restore", { project: project.id, id: cp.snapshot });
   const next = s.items[at + 1];
   patch(id, { items: s.items.slice(0, at), todos: [] });
   return next?.kind === "user" ? (next.command ?? next.text) : "";
 }
+
+/** Other sessions running in the same folder (the same project id: a worktree session has its own). */
+export const othersRunning = (id: string, projectId: string) =>
+  Object.values(state.sessions).filter((x) => x.id !== id && state.running[x.id] && (x.workProjectId ?? x.projectId) === projectId);
 
 /** The first checkpoint of a session: what "Review changes" compares against. */
 export const firstCheckpoint = (s: CodeSession) => s.items.find((it): it is Extract<AgentItem, { kind: "checkpoint" }> => it.kind === "checkpoint") ?? null;
@@ -548,7 +562,7 @@ export async function loadMcpTools(projectId: string): Promise<{ tools: McpToolI
 export const loadMcpServers = (projectId?: string) => desktopCall<McpServerList>("code:mcp-servers", { project: projectId });
 /** Saves your servers (encrypted values stay in the desktop app); throws the first problem. */
 export const saveMcpServers = (servers: McpServerInput[]) => desktopCall<McpServerView[]>("code:mcp-save-user", { servers });
-/** Forgets the approval of a project's .mcp.json and stops its servers. */
+/** Forgets the approval of a project's MCP files and stops its servers. */
 export const untrustMcp = (projectId: string) => desktopCall<boolean>("code:mcp-untrust", { project: projectId });
 /** Stops the servers (one project's, or all); they start again on the next message. */
 export const restartMcp = (projectId?: string) => desktopCall<boolean>("code:mcp-restart", { project: projectId });

@@ -67,6 +67,11 @@ status page ([model-versions.md](../models/model-versions.md)).
       and wait for or hand off to one another, so two sessions never edit the same files at once
 - [ ] A lead session that splits a task, starts helper sessions for the parts, and merges their results
 - [ ] Per-session worktrees (opt-in) so parallel sessions can work on separate branches and be merged after review
+- [ ] Every platform (owner, 2026-11-25): macOS on Apple silicon and Intel (separate or universal builds),
+      Windows (x64 and arm64), and Linux on every distribution and package format opencode supports
+      (check its current list when this starts), each with a working command sandbox
+- [ ] A terminal version of NeuralGTR Code: the same agent, tools and sandbox in a text interface run from a
+      command, for SSH sessions, scripts and CI (also covers headless mode); its name and command are the owner's call
 
 ## Later: gtr-1-lite and beyond
 - [ ] Multi-GPU DDP run; FSDP if memory requires it

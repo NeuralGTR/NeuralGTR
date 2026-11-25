@@ -289,6 +289,10 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           tools,
           temperature: 0.2,
           max_tokens: 8192,
+          // Edits copy text from the file exactly (old_string), and llama.cpp's DRY repeat penalty
+          // pushes the model off text already in the context, so copies came out wrong ("getpublisedPosts").
+          // Off for every step, as for canvas edits (use-chat.ts); external providers drop the field.
+          dry_multiplier: 0,
           ...o.extra,
         },
         {
