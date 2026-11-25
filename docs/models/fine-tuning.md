@@ -51,7 +51,7 @@ also stops if too few tensors match the official checkpoint (wrong base or mappi
 The vision tower and MTP head aren't in the text GGUF and are copied unchanged. On
 Kaggle, add `gguf_base.py` to the `neuralgtr-sft-jsonl` dataset; the cell finds it there.
 v5 uses this to fine-tune the HauhauCS build of Qwen3.5-9B
-([decisions.md](../project/decisions.md#gtr-v5-fine-tune-the-hauhaucs-base-2026-11-10)).
+([decisions.md](../project/decisions.md#2026-11-10-gtr-v5-fine-tune-the-hauhaucs-base)).
 
 **Which GPU.** Unsloth's Qwen3.5 guide says 16-bit LoRA on the 9B needs ~22 GB
 and advises against 4-bit QLoRA for Qwen3.5 (larger quantization error). The

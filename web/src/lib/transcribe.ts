@@ -1,5 +1,5 @@
 /**
- * Speech to text with the local Whisper server, through /api/transcribe (docs/product/web.md#voice-input).
+ * Speech to text with the local Whisper server, through /api/transcribe (docs/product/web.md#voice-mode).
  * The recording goes as a form with the language ("auto" detects it) and a prompt: the end of the
  * chat, so names and terms in it are heard right. Nothing goes in the URL.
  */

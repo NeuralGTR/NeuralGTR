@@ -14,7 +14,7 @@ Everything runs on Modal:
 [`web/Dockerfile`](../../web/Dockerfile) builds a plain image of the web app for any other Docker
 host. [services.md](services.md) explains the pieces; [security.md](security.md) the protections.
 An Oracle Cloud VM setup was removed on 2026-11-25 because only Modal is used
-([decisions.md](../project/decisions.md#oracle-setup-removed-2026-11-25)).
+([decisions.md](../project/decisions.md#2026-11-25-oracle-setup-removed)).
 
 ## Content rules for this channel
 
@@ -47,7 +47,7 @@ browser ── https ──> Modal web container (neuralgtr_web.py) ──> Moda
   memory), stopped 15 minutes after
   the last request. Its image is built from the **committed** code (`git archive HEAD web
   searxng`) at deploy time, so uncommitted work in the checkout never ships: commit first.
-- **SearXNG** runs in the same container with `searxng/settings.yml`, installed from its git
+- **SearXNG** runs in the same container with `deploy/searxng/settings.yml`, installed from its git
   repository at image build time (requirements first, then the package without build isolation,
   the way SearXNG's own docs install it).
 - **GPU** (`gtr_gpu.py`): unchanged, see [Modal GPU](#modal-gpu). Voice mode wakes it when it
@@ -66,7 +66,7 @@ create a database there and put its connection string (with `sslmode=require`) i
 provider's (most free tiers keep a short restore window); `pg_dump "$URL" -Fc > neuralgtr.dump`
 makes your own copy. Check the provider's terms first, and keep in mind that it can read the
 account rows (emails, usage); shared chats and synced data stay encrypted with
-`NEURALGTR_DATA_KEY` ([decisions.md](../project/decisions.md#postgres-for-the-account-database-2026-11-25)).
+`NEURALGTR_DATA_KEY` ([decisions.md](../project/decisions.md#2026-11-25-postgres-for-the-account-database)).
 
 An earlier Modal deploy kept SQLite on the volume `neuralgtr-data`. To move it:
 `uvx modal volume get neuralgtr-data neuralgtr.db .`, then

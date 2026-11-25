@@ -1,4 +1,4 @@
-# Local SearXNG for NeuralGTR web search:  docker compose -f searxng/docker-compose.yml up -d
+# Local SearXNG for NeuralGTR web search:  docker compose -f deploy/searxng/docker-compose.yml up -d
 # Listens on 127.0.0.1:8888 only (not exposed to the network).
 services:
   searxng:

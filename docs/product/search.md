@@ -105,7 +105,7 @@ browser ──> /api/chat {web_search: "auto" | "on"}
   grounded in the sources (0.50 to 0.67 correct). A small 9B still adds details of its own, so
   the citation eval stays the measure for the next fine-tune.
 
-- **SearXNG** (self-hosted, `searxng/`) is the metasearch engine: it queries
+- **SearXNG** (self-hosted, `deploy/searxng/`) is the metasearch engine: it queries
   Google, Brave, DuckDuckGo, Wikipedia and others and returns JSON. No API keys.
 - **Our search layer** (`web/src/lib/search/`, `web/src/lib/server/web-search.ts`)
   does everything on top: query writing, page fetching, text extraction,
@@ -178,7 +178,7 @@ searches (`skipForChat`, `lib/search/decide.ts`). The globe (On) and Research st
 ## Run it
 
 ```bash
-docker compose -f searxng/docker-compose.yml up -d     # SearXNG on 127.0.0.1:8888
+docker compose -f deploy/searxng/docker-compose.yml up -d     # SearXNG on 127.0.0.1:8888
 curl 'http://127.0.0.1:8888/search?q=test&format=json' # check: JSON results
 ```
 
@@ -212,7 +212,7 @@ SearXNG, 2.4 s reading pages, 9 s reading 6,000 characters of excerpts); the def
 (short first messages searched as typed, a smaller excerpt budget, 3.5 s page timeout) cut that
 roughly in half. Raise the budget on faster hardware.
 
-`searxng/settings.yml` starts from SearXNG's defaults and changes only: JSON
+`deploy/searxng/settings.yml` starts from SearXNG's defaults and changes only: JSON
 output on, `safe_search: 0` (no extra result filtering), the bot limiter off and
 the image proxy off (local single-user instance). The container listens on
 127.0.0.1 only; set a real `SEARXNG_SECRET` and turn the limiter on before

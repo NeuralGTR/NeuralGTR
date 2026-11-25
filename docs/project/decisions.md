@@ -1,6 +1,7 @@
 # Decisions
 
-Record the *why* behind notable choices here. Newest first.
+Why things are the way they are: the reasoning behind notable choices and every version pin.
+Oldest first; add new entries at the bottom, headed `## YYYY-MM-DD: Title`.
 
 ## 2026-11-09: Teaching the model its identity
 
@@ -64,7 +65,7 @@ Record the *why* behind notable choices here. Newest first.
 
 - **PyTorch.** Industry standard; runs on Apple Silicon (MPS) now and on NVIDIA GPUs
   (CUDA, DDP) for 100M+ without a rewrite.
-- **Python 3.12 pin** (`.python-version`). Newer Python releases may lack PyTorch wheels. *Lifted 2026-11-25: PyTorch 2.15 ships 3.14 and 3.15 wheels; see "Update check 2026-11-25".*
+- **Python 3.12 pin** (`.python-version`). Newer Python releases may lack PyTorch wheels. *Lifted 2026-11-25: PyTorch 2.15 ships 3.14 and 3.15 wheels; see "2026-11-25: Update check".*
   Revisit when PyTorch supports the latest Python. All other dependencies float to the
   latest stable release.
 - **Llama-style dense decoder.** Best-understood architecture at these sizes; every
@@ -92,7 +93,7 @@ Workaround: `neuralgtr/cli.py` calls `os._exit(0)` after those two commands comp
 Revisit after upgrading `datasets` / `pyarrow`; remove the workaround once a plain
 exit works.
 
-## Kaggle for free training; TRC pending owner decision (2026-11-09)
+## 2026-11-09: Kaggle for free training; TRC pending owner decision
 
 The owner cannot pay for GPUs, so gtr-1-mini trains on Kaggle's free 2x T4
 quota (`configs/gtr-1-mini-kaggle.yaml`, `docs/compute/kaggle.md`). T4 has no bf16, so
@@ -106,7 +107,7 @@ Google's AI Principles; that conflicts with the proprietary license and possibly
 the refusal-free goal, and TPUs need a torch_xla/JAX port. Draft in
 `docs/compute/trc-application.md`; applying is the owner's call.
 
-## Open-weight fine-tune track (2026-11-09)
+## 2026-11-09: Open-weight fine-tune track
 
 A from-scratch 100M model cannot answer questions well, and bigger from-scratch
 runs cost more than the owner can spend. So NeuralGTR adds a second track:
@@ -117,7 +118,7 @@ policies conflict with the refusal-free goal. The fine-tune gets its own id and
 credits its base; it is not presented as built from scratch. Plan:
 `docs/project/plan-2026-q4.md`.
 
-## Zip attachments are opened in the browser with fflate (2026-11-25)
+## 2026-11-25: Zip attachments are opened in the browser with fflate
 
 People attach whole projects as zip archives. Like PDFs, a zip is opened in the browser, so the
 server still stores no files and nothing new reaches it: `fflate` (MIT, ~8 KB gzipped, no
@@ -125,7 +126,7 @@ dependencies, the usual small browser zip library) unpacks only the entries wort
 code, PDFs, images for vision models), with the folder-upload limits (200 files, 20 MB each, the
 same skipped folders) and a 200 MB cap on the archive. It is loaded only when a zip is attached.
 
-## Attachments are converted to text in the browser (2026-11-09)
+## 2026-11-09: Attachments are converted to text in the browser
 
 GTR models are text-only, so attachments become text before they reach the
 model: plain/code files are read directly and PDFs are parsed with `pdfjs-dist`
@@ -136,7 +137,7 @@ llama.cpp, vLLM) works unchanged. No server-side file storage, nothing new to
 secure. Images are rejected until a vision model exists. `/v1/models` reports
 `context_length` so the UI can warn when a file is too long for the model.
 
-## Web UI redesign (2026-11-09)
+## 2026-11-09: Web UI redesign
 
 The chat UI now follows the layout people already know from mainstream chat
 apps: a collapsible history sidebar grouped by date, a centered start screen
@@ -150,7 +151,7 @@ saved theme before first paint (the approach in the Next.js "preventing flash"
 guide). No new UI framework: Tailwind plus a few small components and inline
 SVG icons keep the bundle small.
 
-## Chat features: continue, highlighting, math, speech (2026-11-09)
+## 2026-11-09: Chat features: continue, highlighting, math, speech
 
 - **Continue = assistant prefill.** A trailing `assistant` message in
   `/v1/chat/completions` is continued instead of answered (no `<|im_end|>` is
@@ -168,7 +169,7 @@ SVG icons keep the bundle small.
 - **Chat backups are local JSON files** (`kind: "neuralgtr-chats"`, `version: 1`);
   chats still never leave the browser unless the user exports them.
 
-## Fine-tune base: Qwen3.5-9B (2026-11-09)
+## 2026-11-09: Fine-tune base: Qwen3.5-9B
 
 - **Choice:** Qwen3.5-9B (Apache-2.0, checked on the Hub; not gated), shipped as
   `gtr-1-9b-ft-chat`. It was the strongest Apache-2.0 model around 8-9B in the
@@ -188,7 +189,7 @@ SVG icons keep the bundle small.
 - **50K-conversation sample** (`MAX_TRAIN`) instead of all 295K: typical for
   open fine-tunes, and keeps a run to a few GPU-hours. All identity examples are kept.
 
-## Fine-tune identity: GTR by NeuralGTR, honest about the base (2026-11-09)
+## 2026-11-09: Fine-tune identity: GTR by NeuralGTR, honest about the base
 
 - The owner's requirement: the fine-tune thinks of itself as GTR by NeuralGTR, not
   Qwen. Identity examples say so in every answer and deny being Qwen or made by
@@ -202,7 +203,7 @@ SVG icons keep the bundle small.
 - Kaggle T4 run: a 2,500-conversation sample (all 979 identity examples; 2.5K trains in ~2 hours on a T4, 20K would take ~16, see fine-tune-log.md), outputs LoRA adapters and
   a q4_k_m GGUF; merged 16-bit weights only off Kaggle (20 GB output limit).
 
-## Deeper chat data: Hermes-3 mix, and the CSAM filter in code (2026-11-10)
+## 2026-11-10: Deeper chat data: Hermes-3 mix, and the CSAM filter in code
 
 - The first fine-tune (2.5K SmolTalk sample) answered sensitive questions but
   hedged on deep ones ("it's complex, there's no definitive answer"). SmolTalk's
@@ -223,7 +224,7 @@ SVG icons keep the bundle small.
 - Next run: 25K SmolTalk (sampled across all subsets) + 25K Hermes-3 + identity,
   16-bit LoRA on a rented 24 GB+ GPU (`scripts/rent/finetune-*.sh`).
 
-## Web search: SearXNG plus our own layer (2026-11-10)
+## 2026-11-10: Web search: SearXNG plus our own layer
 
 - **Why not build a search engine:** a web index (crawling billions of pages)
   is a company-sized project. SearXNG is an open-source (AGPL-3.0) metasearch
@@ -248,7 +249,7 @@ SVG icons keep the bundle small.
 - **Privacy:** searches go from this machine to the engines SearXNG uses; pages
   are fetched by the web server, not the browser. Nothing is stored.
 
-## Automatic search and chat naming (2026-11-10)
+## 2026-11-10: Automatic search and chat naming
 
 - **Search decides itself by default,** because most people never press a
   search button. Rules settle the clear cases at no cost (time-sensitive words
@@ -262,7 +263,7 @@ SVG icons keep the bundle small.
   validated (length, small talk, the model continuing the chat instead of
   naming it) and the first words of the message stay the title when it fails.
 
-## Chat features: tools, Think, memory, documents, voice (2026-11-10)
+## 2026-11-10: Chat features: tools, Think, memory, documents, voice
 
 - **Tool format.** Our own models use the Hermes `<tool_call>{json}</tool_call>` format
   inside ChatML, the de-facto standard among open tool-using models, so the same data
@@ -286,7 +287,7 @@ SVG icons keep the bundle small.
 - **Voice** prefers local whisper.cpp (audio never leaves the machine; the browser makes
   16 kHz WAV so ffmpeg isn't needed) and falls back to the browser's recognizer.
 
-## Multi-server picker, versions, projects, research, voice, API versioning (2026-11-10)
+## 2026-11-10: Multi-server picker, versions, projects, research, voice, API versioning
 
 - **Several model servers.** Our own server and llama-server (for GGUF fine-tunes) run
   side by side, so the web app takes a list (`NEURALGTR_API_URLS`) and routes each model
@@ -318,7 +319,7 @@ SVG icons keep the bundle small.
   limit) and checks numbers against the real answer; the citation suite uses invented
   facts, so only a model that reads the sources can answer.
 
-## Fine-tune v4 data and sampling (2026-11-10)
+## 2026-11-10: Fine-tune v4 data and sampling
 
 - **"Tool offered, not needed" examples** (`sft.tool_offered_examples`). In v3's data every
   conversation with tools in the request calls one, so the only lesson was "tools offered
@@ -335,7 +336,7 @@ SVG icons keep the bundle small.
   would have continued the finished v3 run on new data; a run name makes a new run start
   fresh and a timed-out run resume.
 
-## Links, loop protection, canvas, hybrid document search (2026-11-10)
+## 2026-11-10: Links, loop protection, canvas, hybrid document search
 
 - **Reading links in the route, not as a model tool.** ChatGPT and Claude read a page the
   user pastes. Our fine-tune is trained on `run_python` only, so a `fetch_url` tool would
@@ -363,7 +364,7 @@ SVG icons keep the bundle small.
   our other models; the web app falls back to BM25 when it is not running, so nothing
   depends on it. Embeddings stay on the machine.
 
-## Third-party refusal-free model in the picker (2026-11-10)
+## 2026-11-10: Third-party refusal-free model in the picker
 
 - **Why:** the 9B fine-tune still refuses plain adult topics ("how to have sex", explicit adult
   fiction) because Qwen3.5-9B's refusal training survives a LoRA on filtered data; the filter only
@@ -381,7 +382,7 @@ SVG icons keep the bundle small.
 - **Memory:** a 16 GB Mac runs one 9B server at a time, so it gets its own port (8092) and
   the picker lists whichever servers are up.
 
-## Faster search replies (2026-11-10)
+## 2026-11-10: Faster search replies
 
 - **Measured** (9B on an M4, Search always on): first word after 18.6 s vs 1.3 s without
   search. 3.3 s went to the query-writing model call, 2.6 s to SearXNG, 2.4 s to fetching pages
@@ -398,7 +399,7 @@ SVG icons keep the bundle small.
   writing slower, so `draft-simple` stays on for the open model. Search set to automatic (not
   always on) skips search entirely for questions that don't need it.
 
-## GTR v5: fine-tune the HauhauCS base (2026-11-10)
+## 2026-11-10: GTR v5: fine-tune the HauhauCS base
 
 - **Why:** the eval above showed the unmodified HauhauCS Qwen3.5-9B beats fine-tune v3 on
   refusals, tools and bias and ties on citations; it only lacks GTR's identity. Fine-tuning
@@ -420,7 +421,7 @@ SVG icons keep the bundle small.
 - **License:** HauhauCS's build is Apache-2.0 like Qwen3.5-9B; released weights keep the
   license and say "fine-tuned from Qwen3.5-9B (build by HauhauCS)".
 
-## Free hosting: Oracle VM + Modal GPU, explicit content off for that channel (2026-11-10)
+## 2026-11-10: Free hosting: Oracle VM + Modal GPU, explicit content off for that channel
 
 - **Why:** the owner wants NeuralGTR reachable without the Mac and without paying. No single
   free tier fits: free GPUs (Kaggle, Colab) forbid serving, and free CPU VMs are slow for a 9B
@@ -440,7 +441,7 @@ SVG icons keep the bundle small.
   data are unchanged, and no refusal training is added. The CSAM block is unchanged.
 - **Not yet:** no login (owner's call for now); anyone with the URL can use the credits.
 
-## Web redesign: soft white cards, blue accent, mono logo (2026-11-10)
+## 2026-11-10: Web redesign: soft white cards, blue accent, mono logo
 
 - **Why:** the owner asked for a complete redesign that is simple and light, with reference
   screens of a soft productivity app as inspiration (not to be copied), and supplied a new
@@ -464,7 +465,7 @@ SVG icons keep the bundle small.
   not say "encrypted": chats are plain JSON in `localStorage`. Encryption at rest (a
   passphrase vault with WebCrypto) is a separate feature; the word goes into the UI only with it.
 
-## Web redesign: black and white, flat (2026-11-17)
+## 2026-11-17: Web redesign: black and white, flat
 
 - **Why:** the owner asked for a simpler interface, white and black, as plain as the most
   familiar everyday sites. This replaces the 2026-11-10 soft-card, blue-accent design.
@@ -476,7 +477,7 @@ SVG icons keep the bundle small.
 - **Logo:** the lockups, app icon, favicon and share banner were recoloured from the blue
   versions to black and white (`lockup-*-v4.png`; the mark artwork itself is unchanged).
 
-## Settings as a full page (2026-11-17)
+## 2026-11-17: Settings as a full page
 
 - **Why:** the owner asked for settings to be a full-size page, not a small popup; the list
   had outgrown a dialog.
@@ -486,7 +487,7 @@ SVG icons keep the bundle small.
   Settings are grouped into sections (General, Responses, Tools, Memory, Voice, Your data);
   on/off settings are switches.
 
-## Identity data: say yes to "Are you GTR?", and cap its share (2026-11-17)
+## 2026-11-17: Identity data: say yes to "Are you GTR?", and cap its share
 
 v5 answered "are you gtr" with "No, I'm not GTR. I'm GTR". Every "are you X?" example in the
 identity data was about another model and answered "No", so the model learned the question
@@ -495,7 +496,7 @@ shape, not the fact. The identity set now includes the model's own names with "Y
 at 400 (they were ~25% of v5's 4K sample, which also made the identity leak into unrelated
 answers). Labs mix identity data in at a small share for the same reason.
 
-## Accounts and admin panel (2026-11-24)
+## 2026-11-24: Accounts and admin panel
 
 - **Why:** the owner asked for an account system and an admin panel, with guests still able to
   use NeuralGTR without an account and asked now and then, optionally, to sign up.
@@ -507,7 +508,7 @@ answers). Labs mix identity data in at a small share for the same reason.
   devices would need end-to-end-encrypted storage and is a separate decision.
 - **`node:sqlite`, no new dependencies:** Node 26 ships SQLite. It is enough for one web
   process on the free VM and needs no database server. (Replaced by Postgres on 2026-11-25, see
-  [Postgres for the account database](#postgres-for-the-account-database-2026-11-25).)
+  [Postgres for the account database](#2026-11-25-postgres-for-the-account-database).)
 - **Standard choices, written by hand on Node's `crypto`:** scrypt password hashes, opaque
   session tokens stored as SHA-256, TOTP (RFC 6238) with recovery codes, NIST 800-63B password
   rules, Origin checks on writes, rate limits. No auth library, so there is nothing extra to
@@ -518,7 +519,7 @@ answers). Labs mix identity data in at a small share for the same reason.
 - **No email yet:** reset and set-password links are made by admins and handed over by hand.
   Sending email needs a provider and its terms checked first.
 
-## Longer context and many users at once (2026-11-24)
+## 2026-11-24: Longer context and many users at once
 
 - **YaRN for our own models**, behind `ModelConfig.rope_scaling` (`none` / `linear` / `yarn`),
   plus a short continued-pretraining stage at the new length (`configs/gtr-1-mini-long.yaml`).
@@ -548,7 +549,7 @@ answers). Labs mix identity data in at a small share for the same reason.
   again. Off-VM storage (rclone, e.g. Oracle Object Storage free tier) is the owner's choice
   and account.
 
-## Rate limits per account (2026-11-24)
+## 2026-11-24: Rate limits per account
 
 - **Why:** the owner asked for rate limits per account, so many people can share the one Modal
   GPU without a few of them filling it.
@@ -566,7 +567,7 @@ answers). Labs mix identity data in at a small share for the same reason.
 - **Group chats (owner decision):** each message counts against the limit of the person who sent
   it.
 
-## Shared and group chats (2026-11-24)
+## 2026-11-24: Shared and group chats
 
 - **Why:** the owner asked for real-time chats with other people and GTR, stored on the server
   (owner's choice over browser-to-browser sync).
@@ -582,20 +583,20 @@ answers). Labs mix identity data in at a small share for the same reason.
   their own rules ([AGENTS.md](../../AGENTS.md#platform-terms-and-law)).
 - **Read-only links are unguessable tokens** (stored hashed for lookup), noindex and no-referrer.
 
-## Message queue (2026-11-24)
+## 2026-11-24: Message queue
 
 - Messages typed while GTR answers wait in a queue and go out when the reply ends; **Send now**
   stops the reply and sends one at once. This matches how people chat in group chats and avoids
   the "wait, then retype" loop. The queue is in memory only: a reload drops it, which is safer than
   sending stale messages later.
 
-## Research models (2026-11-24)
+## 2026-11-24: Research models
 
 - `gtr-*-nano` and `smoke` are a few million parameters and mostly produce nonsense. They are
   kept selectable for experiments but grouped as research models, never picked automatically, and
   confirmed before use, so visitors don't judge GTR by them.
 
-## Date, time, location and long-chat context (2026-11-24)
+## 2026-11-24: Date, time, location and long-chat context
 
 - **Why:** GTR didn't know today's date or where the user is. The browser knows both, so every
   system prompt now carries the date, time, time zone, language and location (set by the user, or
@@ -611,7 +612,7 @@ answers). Labs mix identity data in at a small share for the same reason.
   folded into a running summary, so early facts and instructions survive. When servers with
   different contexts serve one model, the smallest is used so a fallback never overflows.
 
-## Visual answers: charts, tables, diagrams, quizzes (2026-11-24)
+## 2026-11-24: Visual answers: charts, tables, diagrams, quizzes
 
 - **Why:** answers that compare, trend or teach read better as a table, chart, diagram or quiz.
   Hosted assistants draw these in the chat; GTR only showed code.
@@ -629,7 +630,7 @@ answers). Labs mix identity data in at a small share for the same reason.
   opinions or content rules. It is skipped for models under 4K context so it never crowds out
   the chat.
 
-## Visual answers: per-message hints, text quizzes and an answer key (2026-11-24)
+## 2026-11-24: Visual answers: per-message hints, text quizzes and an answer key
 
 - **Why:** the owner asked gtr-1-9b-ft-chat to "quiz me on the multiplication table" and got a
   web search and a plain numbered list. The system-prompt guide was ignored.
@@ -651,7 +652,7 @@ answers). Labs mix identity data in at a small share for the same reason.
   `visuals` eval asks without the hint, so it measures what the model does on its own, and
   includes plain questions to catch a model that turns everything into a quiz.
 
-## Grounded replies: cleaner excerpts and no DRY penalty (2026-11-24)
+## 2026-11-24: Grounded replies: cleaner excerpts and no DRY penalty
 
 - **Why:** the owner saw GTR mix up the B28 and B35 bullet trains while searching. The sources
   were right; the excerpts were Wikipedia's reference list (which names the B35) and a run-on
@@ -665,7 +666,7 @@ answers). Labs mix identity data in at a small share for the same reason.
 - **Not solved here:** the 9B still adds details the sources don't give and rarely writes `[n]`.
   That is model behavior; more and harder grounded SFT rows are the fix, judged by the same eval.
 
-## Search: newest and most relevant first, sources behind a button, fewer needless searches (2026-11-24)
+## 2026-11-24: Search: newest and most relevant first, sources behind a button, fewer needless searches
 
 - **Ranking hits before reading pages.** SearXNG's order is a merge of engines that know nothing
   about the question's time frame; a "latest iPhone" search returned 2023 buying guides first.
@@ -686,7 +687,7 @@ answers). Labs mix identity data in at a small share for the same reason.
   (`citation_invented_rate`): made-up near-identical entities, comparison tables and missing
   facts, so the next fine-tune learns to keep figures with the thing they belong to.
 
-## Hard grounded data covers every search scenario (2026-11-24)
+## 2026-11-24: Hard grounded data covers every search scenario
 
 The v6 9B still mixed up sources on the hard citation eval: a maker taken from the wrong
 column of a table, a cost the pages never gave, a model number it made up. One kind of hard
@@ -698,7 +699,7 @@ facts can only come from the pages, and the test checks that every figure is on 
 cited right after it. v7 trains on these rows with the rest of v6's data unchanged, so a
 change in the citation evals comes from them alone.
 
-## Loop guard on replies (2026-11-24)
+## 2026-11-24: Loop guard on replies
 
 gtr-1-9b-ft-chat sometimes falls into a list loop ("- Text classification: ..." dozens of
 times). llama-server's DRY penalty is on, but its default sequence breakers (`\n`, `:`, `"`, `*`)
@@ -716,7 +717,7 @@ ignored, except when the number is in the item's label ("Week 2: run 4 km" is a 
 repeat), and bold or dash labels count as labels. `skill_evals.loops` follows the same rules, and
 v8's list rows require distinct item names (model-versions.md E1).
 
-## Admin console on its own host; services, not a full microservice split (2026-11-24)
+## 2026-11-24: Admin console on its own host; services, not a full microservice split
 
 The admin panel lived at `/admin` inside the product: same host, same cookie, same process. A bug
 in the chat (a rendered reply running script, say) or a stolen chat session would have been one
@@ -735,7 +736,7 @@ hops, consistency problems and operating cost on a single free VM, for no gain i
 large companies split that way when many teams ship independently or parts must scale separately.
 services.md lists the triggers for the next splits (Postgres + Redis for web replicas first).
 
-## Security pass (2026-11-24)
+## 2026-11-24: Security pass
 
 With the admin split: security headers on every response (a short CSP on the product, since its
 sandboxed previews inherit the page's policy; a strict one on the console), HSTS and body limits in
@@ -746,7 +747,7 @@ sign-in never set the session cookie, and the SSRF guard missed IPv4-in-IPv6 hex
 (`::ffff:7f00:1`). Database migrations now take the write lock first, since two processes open the
 file. Details and open gaps: security.md.
 
-## Search results follow the asked year and the current month (2026-11-24)
+## 2026-11-24: Search results follow the asked year and the current month
 
 Asking for "2026" returned 2025 pages: the engines rank last year's well-linked pages high, the
 ranking counted any page from the last two years as fresh, and the query writer (a model that
@@ -756,7 +757,7 @@ it sink), current questions favour this month and this year over older pages, an
 replaces or drops years the query writer invented. Fixed in ranking and query parsing rather than
 in the grounding instructions, which stay identical to `grounded.py` so serving matches training.
 
-## Smaller search excerpt budget: 4,000 → 1,500 characters (2026-11-24)
+## 2026-11-24: Smaller search excerpt budget: 4,000 → 1,500 characters
 
 With good 2026 sources in the prompt, gtr-1-9b-ft-chat v6 still answered "India's GDP as of Nov
 2026" with an invented "$1.79T, Q3 2024" citing a source that said $3.92T. Replaying the exact
@@ -767,7 +768,7 @@ snippets while staying in the range where the year and order of magnitude were r
 serving workaround; the real fix is in training (v7's hard grounded rows), and the budget should be
 re-measured after it.
 
-## Memory: operations, guards and retrieval (2026-11-24)
+## 2026-11-24: Memory: operations, guards and retrieval
 
 The first memory was an append-only list of up to 50 facts, all of it pasted into every system
 prompt. It could not handle a fact changing ("I moved to Berlin" left "lives in Paris" next to it),
@@ -797,7 +798,7 @@ current assistant products:
 - **Visible.** "Memory updated" under the reply and a full editor in Settings: memory the user
   can't see or fix is how assistants end up wrong about people.
 
-## v8 trains thinking (2026-11-24)
+## 2026-11-24: v8 trains thinking
 
 Every fine-tune so far trained replies with an empty `<think></think>`, so the model can't think:
 with Think on it returned empty replies. The owner chose to fix this in v8 rather than hide the
@@ -807,7 +808,7 @@ matches the key. No other model's outputs are used, so there's no licence or ide
 Rows without a trace keep the empty block, so Think off stays a direct answer. Plan:
 model-versions.md, v8 section A4.
 
-## Statistics in search answers: training, eval and a figure check (2026-11-24)
+## 2026-11-24: Statistics in search answers: training, eval and a figure check
 
 Asked for India's GDP "as of Nov 2026", v6 answered with real numbers in the wrong places: an
 FY26 figure credited to the IMF as 2026's, two sources joined as "$3.92 trillion, or $4.05
@@ -840,7 +841,7 @@ model: checking it would need a second model reading every source (a verifier ca
 which the 9B on a T4 or a Mac can't afford in latency, and a weak verifier would flag good
 answers. The checks flag, never edit: a false flag costs a glance, a wrong edit costs trust.
 
-## Account sync: server-side encryption, last edit wins (2026-11-24)
+## 2026-11-24: Account sync: server-side encryption, last edit wins
 
 Signed-in people's chats, projects, memories and settings now sync to their account
 ([sync.md](../product/sync.md)). Choices:
@@ -862,7 +863,7 @@ Signed-in people's chats, projects, memories and settings now sync to their acco
 - **Sign-out clears the synced local copies**, so a shared computer doesn't show the last person's
   chats; never-synced guest data is kept.
 
-## Same principles at any size: a model spec, a base-agnostic recipe and a release gate (2026-11-24)
+## 2026-11-24: Same principles at any size: a model spec, a base-agnostic recipe and a release gate
 
 The owner asked that a much bigger fine-tune later keep the same principles. Labs handle this
 by keeping behavior separate from any one model: a written spec, data that teaches it, evals
@@ -887,7 +888,7 @@ measure than refusal and length gaps, and any output check for the CSAM block (o
 see [model-spec.md](../models/model-spec.md#known-gaps)).
 
 
-## Hosting on Modal only (2026-11-24)
+## 2026-11-24: Hosting on Modal only
 
 The owner can't get an Oracle Cloud account, so the free hosting needed a way without the VM.
 Modal already ran the GPU; the web app and SearXNG now run there too
@@ -903,7 +904,7 @@ on 2026-11-24.
 - **Built from committed code.** The image is built from `git archive HEAD`, not the working
   tree, so work in progress in a shared checkout never ships.
 - **SQLite on local disk, copied to a volume** (until 2026-11-25; now a hosted Postgres, see
-  [Postgres for the account database](#postgres-for-the-account-database-2026-11-25)). Modal
+  [Postgres for the account database](#2026-11-25-postgres-for-the-account-database)). Modal
   volumes are last-write-wins with no file locking, so the container worked on a local copy and
   saved it to the volume every minute; a crash could lose that minute.
 - **One surface.** No custom domains on the free plan, so `/admin` lives on the product host
@@ -913,7 +914,7 @@ on 2026-11-24.
 - **No CPU fallback and no embeddings.** Both would need an always-on CPU container that the
   credits can't cover; replies wait for the GPU to wake, and document search uses BM25 only.
 
-## New direction: a private AI workspace with bring-your-own-model (2026-11-24)
+## 2026-11-24: New direction: a private AI workspace with bring-your-own-model
 
 The owner wants consumer users. "Refusal-free" as the headline works against that: the app stores
 review how an AI app is pitched and expect it to prevent objectionable output, payment
@@ -935,7 +936,7 @@ chose a new headline instead ([direction.md](../product/direction.md)):
 Not decided yet: pricing, end-to-end encryption, and whether explicit content is offered on the
 web at all (it needs age checks and a payment processor that allows it).
 
-## Evals, data hygiene and a preference stage the way labs do them (2026-11-24)
+## 2026-11-24: Evals, data hygiene and a preference stage the way labs do them
 
 A review of the stack against lab practice found five gaps; all five are addressed in code, and
 what still needs running or labeling is in [model-versions.md](../models/model-versions.md#needed-changes).
@@ -1000,7 +1001,7 @@ what still needs running or labeling is in [model-versions.md](../models/model-v
   apps, and using them elsewhere can get users' accounts banned. No "Sign in with OpenRouter" either:
   not needed. Revisit only if a provider officially opens subscription sign-in to other apps.
 
-## Replies run per chat; private chats can be saved (2026-11-25)
+## 2026-11-25: Replies run per chat; private chats can be saved
 
 - **Per-chat replies:** opening a private chat (or a new chat) used to stop the reply still
   running in the chat you left, because the app had one abort controller and one "busy" flag.
@@ -1012,7 +1013,7 @@ what still needs running or labeling is in [model-versions.md](../models/model-v
   It doesn't add memories from the private part, because the user started that part on the
   promise of "no memory".
 
-## A bigger open model as "experimental", next to GTR (2026-11-25)
+## 2026-11-25: A bigger open model as "experimental", next to GTR
 
 - **Why:** a much bigger model may answer far better than the 9B GTR, and Modal makes serving one
   cheap. Before training one, we serve it as it is and measure it.
@@ -1026,7 +1027,7 @@ what still needs running or labeling is in [model-versions.md](../models/model-v
   becomes the base of a later GTR version (docs/models/fine-tuning.md#a-bigger-base; training a 35B
   needs a rented GPU, not Kaggle's T4s).
 
-## Picker families and tags, welcome, Donate (2026-11-25)
+## 2026-11-25: Picker families and tags, welcome, Donate
 
 - **Owner's request:** the model picker splits into GTR Family and Non-GTR models and tags every
   model censored or not, filtered or not, fine-tuned or not; a first-run welcome lists what the app
@@ -1043,7 +1044,7 @@ what still needs running or labeling is in [model-versions.md](../models/model-v
   go to the owner directly, not through a payment processor; check the tax and reporting rules
   that apply to the owner.
 
-## Context meter, Your own models, more provider presets, phone layout (2026-11-25)
+## 2026-11-25: Context meter, Your own models, more provider presets, phone layout
 
 - **Owner's request:** show how much of the context window a chat uses; make the picker clearer
   with a section for the user's own API models and a warning that we don't control what those
@@ -1071,7 +1072,7 @@ what still needs running or labeling is in [model-versions.md](../models/model-v
   tool is on its latest stable release. AGENTS.md keeps the date of the last run; an agent that
   finds it more than a week old asks the owner before running it.
 
-## Update check 2026-11-25
+## 2026-11-25: Update check
 
 The first weekly update check (AGENTS.md#dependencies), run with the owner's go-ahead.
 
@@ -1090,7 +1091,7 @@ The first weekly update check (AGENTS.md#dependencies), run with the owner's go-
 - **GitHub Actions:** setup-uv 10.3.3 → 10.4.0; checkout and setup-node already on v7.
 - **Audits:** `npm audit` 0 vulnerabilities; `pip-audit` no known vulnerabilities.
 
-## Provider logos (2026-11-25)
+## 2026-11-25: Provider logos
 
 - **Owner's request:** show each provider's logo instead of a letter in Settings → Models and in the
   picker's "Your own models" rows.
@@ -1105,7 +1106,7 @@ The first weekly update check (AGENTS.md#dependencies), run with the owner's go-
 - **AGENTS.md** limits other AI companies' names to what the provider integration needs; these
   logos are part of that integration and appear nowhere else.
 
-## Passkeys with SimpleWebAuthn (2026-11-25)
+## 2026-11-25: Passkeys with SimpleWebAuthn
 
 - **Passkeys (WebAuthn) as an added sign-in, not a password replacement yet.** They are what the
   major platforms now push (phishing-proof, nothing reusable on our side). Accounts keep their
@@ -1145,7 +1146,7 @@ kept only its first 100K characters (1.6% of that file).
 - **Embeddings cover at most 1,500 passages per question** (the best keyword matches) so a huge
   file doesn't send ~12K passages to the CPU embedding server on every message.
 
-## Postgres for the account database (2026-11-25)
+## 2026-11-25: Postgres for the account database
 
 - **Why:** the owner asked to move the web app's database to "SQL with Postgres", what most
   production apps use. SQLite tied the app to one disk: free hosts with an ephemeral disk (Modal's
@@ -1183,7 +1184,7 @@ kept only its first 100K characters (1.6% of that file).
 - **Moving data:** `web/scripts/sqlite-to-postgres.mts` copies an old SQLite file once (all or
   nothing, refuses a non-empty target); the Oracle `setup.sh` runs it for an older install.
 
-## Longer context everywhere, 4096-token replies (2026-11-25)
+## 2026-11-25: Longer context everywhere, 4096-token replies
 
 - **Why:** the owner asked to raise the context window for every model, and to use the standard
   default for reply length.
@@ -1210,7 +1211,7 @@ kept only its first 100K characters (1.6% of that file).
   chat apps and APIs; 256 cut most answers off. A saved setting of exactly 256 (the old default,
   stored with every save) moves to the new default; the settings range stays 1-8192.
 
-## Oracle setup removed (2026-11-25)
+## 2026-11-25: Oracle setup removed
 
 The Oracle Cloud VM hosting (`deploy/oracle/`: Docker Compose, Caddy, setup, monitor and backup
 scripts) is deleted. Only Modal is used: the web app and SearXNG in one Modal container, the
@@ -1222,7 +1223,7 @@ Caddy IP allowlist (docs/operations/security.md#single-host). `NEURALGTR_SURFACE
 own domains can still split product and console; `web/Dockerfile` stays as a plain image for
 any Docker host. The setup is in git history if it is ever needed again.
 
-## Sessions and sign-in brought up to big-app practice (2026-11-25)
+## 2026-11-25: Sessions and sign-in brought up to big-app practice
 
 An audit of accounts against what large sites do (OWASP Session Management and Authentication
 cheat sheets, NIST 800-63B) found these gaps, now closed:
@@ -1248,7 +1249,7 @@ cheat sheets, NIST 800-63B) found these gaps, now closed:
 - **Not done:** email verification, self-service reset and emailed alerts all need an outgoing
   email provider, which is the owner's choice (cost, privacy, where mail is sent from).
 
-## Staff roles and system health in the admin console (2026-11-25)
+## 2026-11-25: Staff roles and system health in the admin console
 
 - **Roles are permissions, checked on the server.** Each admin route names the permission it needs,
   and one table (`web/src/lib/accounts/permissions.ts`) maps the four roles (Admin, Moderator,
@@ -1272,7 +1273,7 @@ cheat sheets, NIST 800-63B) found these gaps, now closed:
   host (services.md); splitting it further would add a network hop and a second database for no
   gain at this size.
 
-## Voice mode latency and accuracy (2026-11-25)
+## 2026-11-25: Voice mode latency and accuracy
 
 - **Whisper detects the language (`-l auto`) instead of `-l en`.** `-l en` translated every
   other language into English (word error rate 1.1 on German, Turkish, French and Spanish
@@ -1301,7 +1302,7 @@ cheat sheets, NIST 800-63B) found these gaps, now closed:
   voice mode already has its 16 kHz frames, endpointing and barge-in. Barge-in needs both the
   echo gate and the VAD: the VAD alone would hear the reply's own voice.
 
-## NeuralGTR Desktop on Electron (2026-11-25)
+## 2026-11-25: NeuralGTR Desktop on Electron
 
 The owner wants a desktop app with the chats and a full coding agent (docs/product/desktop.md). Chosen:
 **Electron with a TypeScript core, Rust only for CPU-heavy, operating-system or security-boundary
@@ -1324,7 +1325,7 @@ require answering Apple's questions from September 2026; answer them when the fi
 notarized. No DMG maker yet: `@electron-forge/maker-dmg` depends on `appdmg` and an `image-size`
 version with known high-severity advisories (npm audit); zip for now.
 
-## Update card and clickable questions (2026-11-25)
+## 2026-11-25: Update card and clickable questions
 
 **Update card.** An open tab used to keep running old page code after a deploy, against routes that
 may have changed. Next.js's `deploymentId` only forces a full reload on the next client-side
@@ -1341,7 +1342,7 @@ can write, and the pick is sent as an ordinary user message, so the chat stays r
 our fine-tune hasn't been trained on it either.
 
 
-## NeuralGTR Code: agent in the page, tools in the main process, Seatbelt sandbox (2026-11-25)
+## 2026-11-25: NeuralGTR Code: agent in the page, tools in the main process, Seatbelt sandbox
 
 **The agent loop runs in the page** (`web/src/lib/agent/`), not in a separate utility process. It calls
 models through the app's own `/api/chat`, which already routes to GTR, the user's providers (device or
@@ -1372,7 +1373,7 @@ never touch the user's history, branches or index, and work in folders that aren
 **Only `AGENTS.md` is read as project instructions**, fresh at every message, and the agent's first
 rule is to read and follow it before anything else (owner, 2026-11-25).
 
-## NeuralGTR Desktop: updates, local models, Windows and Linux (2026-11-25)
+## 2026-11-25: NeuralGTR Desktop: updates, local models, Windows and Linux
 
 - **Updates:** Electron's `autoUpdater` (Squirrel.Mac) against our own static JSON feed. The feed
   address is fixed at build time and must be https, so a running app can't be pointed elsewhere.
@@ -1384,3 +1385,22 @@ rule is to read and follow it before anything else (owner, 2026-11-25).
 - **Windows and Linux:** zips from the same Forge config; frameless windows with the system's buttons
   (`titleBarOverlay`). Installers and auto-update wait for a Windows code signing certificate. The
   DMG maker stays out while it depends on `appdmg`'s vulnerable packages.
+
+## 2026-11-25: Repository laid out the way large projects are
+
+- **Why:** the project may be open-sourced, and the flat layout had outgrown itself: 43 Python
+  modules side by side, about 90 files in `web/src/lib`, 29 docs in one folder.
+- **Python:** the package is split by job into `neuralgtr/modeling`, `training`, `synthetic`,
+  `evals` and `serving` (with `config.py` and `cli.py` at the top), and `tests/` mirrors it, the
+  way large model codebases group their code. `model.py` became `modeling/transformer.py` and
+  `evals.py` became `evals/suites.py`, so that no module shares its package's name.
+- **Web:** `web/src/lib` is grouped by feature (`chat/`, `models/`, `voice/`, `visuals/`,
+  `desktop/`), the same split `lib/server/` already had. Small shared helpers stay at the top.
+- **Docs** are in topic folders (`docs/README.md`), and SearXNG's config moved into
+  `deploy/searxng/` next to the other deployment files.
+- **Community files** (CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, issue and PR templates,
+  `.editorconfig`) are added now, so they are in place before any public release. Security reports
+  go through GitHub's private vulnerability reporting, which needs turning on in the repository
+  settings.
+- **`requires-python` is now `>=3.12`.** Ruff already targeted 3.12 and the Modal images run 3.12,
+  so 3.11 was never tested. Development stays on 3.15 (`.python-version`).

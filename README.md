@@ -212,7 +212,7 @@ cd web && npm install && npm run dev
 
 | Service | Start it with | Needed for |
 | --- | --- | --- |
-| SearXNG (Docker) | `docker compose -f searxng/docker-compose.yml up -d` | web search |
+| SearXNG (Docker) | `docker compose -f deploy/searxng/docker-compose.yml up -d` | web search |
 | Embedding model | `scripts/serve/embed.sh` | document search (BM25 only without it) |
 | Whisper | `scripts/serve/whisper.sh` | the mic button and voice mode |
 
@@ -294,7 +294,11 @@ The full docs are in [docs/](docs/README.md), grouped by topic:
 | **[Operations](docs/README.md#operations)** | services, hosting, security |
 | **[Project](docs/README.md#project)** | decisions, roadmap, plans |
 
-Contributor and agent rules are in [AGENTS.md](AGENTS.md).
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, where things go and the checks to run, and
+[AGENTS.md](AGENTS.md) for the full rules (they apply to people and AI coding agents alike).
+Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 

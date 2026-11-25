@@ -247,22 +247,24 @@ desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/des
                       scripts/build-info.mjs; scripts/release-feed.mjs writes a release's feed); forge.config.js (packaging,
                       signing, notarization, fuses, zips for mac/win/linux); assets/ app icon (scripts/make-icon.py); Rust parts come in desktop/native/
 evals/real-search/    queries.txt: hand-written queries for the frozen real-search set (results go to data/evals/)
-searxng/              self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
 deploy/               free hosting on Modal (docs/operations/hosting.md, docs/operations/services.md): modal/gtr_gpu.py (llama-server on a scale-to-zero L4, A10G fallback, 8 batched replies; APP/LABEL run a
                       second, experimental open model next to GTR, `::fetch` downloads a GGUF into the volume),
                       modal/neuralgtr_web.py (Modal-only hosting: web app + SearXNG in one CPU container, accounts in a hosted Postgres via NEURALGTR_DATABASE_URL);
                       web/Dockerfile builds the web image
-.github/workflows/    CI: Python lint/format/tests, web lint/build
+  searxng/            self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
+.github/workflows/    CI: Python lint/format/tests, web lint/test/build, desktop lint/test
+.github/ISSUE_TEMPLATE/, pull_request_template.md   issue forms and the PR checklist
+CONTRIBUTING.md, SECURITY.md, CODE_OF_CONDUCT.md, .editorconfig   community files for a public repo (keep them in line with this file)
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
 configs/mixes/        SFT data mixes for open-weight fine-tunes (`export-sft --mix`, e.g. v8.yaml; SFTConfig keys)
 scripts/readme/       screenshots.mjs (README banner + app screenshots into docs/images/, headless Chrome; banner.html; docs/product/web.md#readme-images)
 scripts/app-prompts/  Node bridge (bridge.mjs + loader hooks) that runs web/src/lib prompt code for app_prompts.py
 scripts/kaggle/       Kaggle staging, pretrain, fine-tune, preference (DPO/GRPO) and reasoning-trace (traces.py) notebook cells (docs/compute/kaggle.md, docs/models/fine-tuning.md, run log in docs/models/fine-tune-log.md,
                       version summary + needed changes in docs/models/model-versions.md)
-scripts/serve/       gguf.sh (llama-server for GGUF exports and third-party open models (ALIAS, docs/product/web.md#open-models): 64K context (q8_0 KV), thinking, tools, vision, MTP speculative decoding, DRY loop protection), whisper.sh (local speech-to-text), embed.sh (embedding model for document search),
+scripts/serve/        gguf.sh (llama-server for GGUF exports and third-party open models (ALIAS, docs/product/web.md#open-models): 64K context (q8_0 KV), thinking, tools, vision, MTP speculative decoding, DRY loop protection), whisper.sh (local speech-to-text), embed.sh (embedding model for document search),
                       loadtest.py (concurrent chats against any OpenAI-compatible server: first-token wait, tok/s)
 scripts/rent/         push / train / pull on a rented GPU machine (docs/compute/rent-gpu.md); finetune-*.sh for the open-weight fine-tune
-tests/                pytest suite (fast, CPU + MPS)
+tests/                pytest suite (fast, CPU + MPS), one folder per neuralgtr subpackage (modeling/, training/, ...)
 docs/                 documentation, by topic; index in docs/README.md (docs/README.md#contents)
   product/            the app: direction, web, providers, search, memory, sharing, accounts, sync, admin, desktop
   models/             GTR: architecture, data, training, scaling, api, fine-tuning, model-spec, evals, model-versions, fine-tune-log
@@ -300,7 +302,7 @@ uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --mix configs/mixes
 uv run neuralgtr traces prompts && uv run neuralgtr traces check   # Think-mode traces; generate runs on Kaggle (scripts/kaggle/traces.py)
 uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 1000
 uv run neuralgtr export  --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out exports/gtr-1-nano-chat
-docker compose -f searxng/docker-compose.yml up -d   # SearXNG on 127.0.0.1:8888 for web search
+docker compose -f deploy/searxng/docker-compose.yml up -d   # SearXNG on 127.0.0.1:8888 for web search
 uv run scripts/serve/loadtest.py --url http://127.0.0.1:8090 --users 1,4,8   # how many chats at once, how fast
 uvx modal deploy deploy/modal/gtr_gpu.py        # the GPU model on Modal (secret + volume first, docs/operations/hosting.md)
 uvx modal deploy deploy/modal/neuralgtr_web.py  # web app + SearXNG on Modal, from committed code (secret neuralgtr-web, docs/operations/hosting.md#modal-only)
@@ -387,7 +389,7 @@ consistent:
   (PyTorch, tokenizers, datasets, FastAPI, Python, etc.) unless there is a good,
   documented reason not to. When pinning or holding back a version, write the
   reason in `docs/project/decisions.md`.
-- Current exceptions (reasons in `docs/project/decisions.md`, "Update check 2026-11-25"): TypeScript stays
+- Current exceptions (reasons in `docs/project/decisions.md`, "2026-11-25: Update check"): TypeScript stays
   on 5.x until typescript-eslint supports 7; the Modal images keep `add_python="3.12"` until a
   newer one is tried in a deploy.
 - Manage dependencies with `uv` (`uv add`, `uv lock --upgrade`). Do not use pip directly.
@@ -395,7 +397,7 @@ consistent:
   to its latest stable release unless something forces otherwise (then record why in
   `docs/project/decisions.md`): Python packages (`uv lock --upgrade`), web packages (`cd web && npm outdated`,
   then `npm install <pkg>@latest`), Python and Node versions, the Docker images in `deploy/` and
-  `searxng/`, GitHub Action versions, and tools in `scripts/`. Then run every check (pytest, ruff,
+  `deploy/searxng/`, GitHub Action versions, and tools in `scripts/`. Then run every check (pytest, ruff,
   web lint/test/build, `npm audit`, `pip-audit`) and fix what breaks.
   - **Last update check: 2026-11-25.** Update this date after each run.
   - At the start of every session, compare that date with today. If it is more than 7 days old (or

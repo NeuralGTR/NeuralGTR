@@ -28,7 +28,7 @@ several serve the same id, the next takes over if one is unreachable or answers 
 402. A server that is down is skipped. `NEURALGTR_API_KEY` is sent to every server as a
 bearer token, and `url#model-id` declares a server's model instead of asking it; both are
 for hosting ([hosting.md](../operations/hosting.md)), as is `NEURALGTR_CONTENT_POLICY`. For web search, also start
-SearXNG: `docker compose -f searxng/docker-compose.yml up -d` ([search.md](search.md)).
+SearXNG: `docker compose -f deploy/searxng/docker-compose.yml up -d` ([search.md](search.md)).
 
 ## Stack
 

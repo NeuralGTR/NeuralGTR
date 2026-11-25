@@ -37,7 +37,7 @@ export const MODEL_API_KEY = process.env.NEURALGTR_API_KEY?.trim() || undefined;
 /** `NEURALGTR_CONTENT_POLICY`: `no-explicit` on a hosting channel that requires it, unset locally. */
 export const CONTENT_POLICY = parsePolicy(process.env.NEURALGTR_CONTENT_POLICY);
 
-/** SearXNG instance the web search layer queries (`searxng/docker-compose.yml`). */
+/** SearXNG instance the web search layer queries (`deploy/searxng/docker-compose.yml`). */
 export const SEARXNG_URL = (process.env.NEURALGTR_SEARXNG_URL ?? "http://127.0.0.1:8888").replace(/\/$/, "");
 
 /**

@@ -42,9 +42,11 @@ ENV = {
 
 
 def committed_source() -> str:
-    """web/ and searxng/ as of HEAD, unpacked into a temp dir (only when deploying)."""
+    """web/ and deploy/searxng/ as of HEAD, unpacked into a temp dir (only when deploying)."""
     out = tempfile.mkdtemp(prefix="neuralgtr-web-")
-    tar = subprocess.run(["git", "-C", str(ROOT), "archive", "HEAD", "web", "searxng"], check=True, capture_output=True)
+    tar = subprocess.run(
+        ["git", "-C", str(ROOT), "archive", "HEAD", "web", "deploy/searxng"], check=True, capture_output=True
+    )
     subprocess.run(["tar", "-x", "-C", out], input=tar.stdout, check=True)
     return out
 
@@ -66,7 +68,7 @@ if modal.is_local():
         "cd /src/web && npm ci && NEXT_OUTPUT=standalone npm run build",
         "mkdir -p /app && cp -r /src/web/.next/standalone/. /app/",
         "cp -r /src/web/.next/static /app/.next/static && cp -r /src/web/public /app/public",
-        "mkdir -p /etc/searxng && cp /src/searxng/settings.yml /etc/searxng/settings.yml",
+        "mkdir -p /etc/searxng && cp /src/deploy/searxng/settings.yml /etc/searxng/settings.yml",
     )
 
 app = modal.App("neuralgtr-web")

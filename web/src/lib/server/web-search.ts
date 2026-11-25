@@ -142,7 +142,7 @@ async function gather(
   const runs = [...(params ? [searx(queries[0], signal, params)] : []), ...queries.map((q) => searx(q, signal))];
   const settled = await Promise.allSettled(runs);
   if (settled.every((r) => r.status === "rejected")) {
-    throw new Error(`Search engine unreachable at ${SEARXNG_URL}. Start it with \`docker compose -f searxng/docker-compose.yml up -d\`.`);
+    throw new Error(`Search engine unreachable at ${SEARXNG_URL}. Start it with \`docker compose -f deploy/searxng/docker-compose.yml up -d\`.`);
   }
   // Each hit keeps its best position in any list; dedupe by URL.
   const lists = settled.map((r) => (r.status === "fulfilled" ? r.value : []));
