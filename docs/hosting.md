@@ -96,6 +96,8 @@ uvx modal setup
    ```
 
    The deploy prints the GPU's URL, `https://<workspace>--neuralgtr-gpu.modal.run`.
+   Modal may add the region to it, as in `https://<workspace>--neuralgtr-gpu.us-east.modal.run`;
+   use the URL the deploy prints.
    `uvx modal secret list` doesn't show values, so keep the key: the web app needs the same one.
 
 2. The web app's secret and volume. Use the same API key as step 1, your own email for admin, and
@@ -169,6 +171,9 @@ VM with Docker) and keep the GPU on Modal.
   (`web/src/lib/server/accounts/http.ts`). Sign in on `/admin` and check that the sessions list
   shows real addresses; if they are all empty, guests share one limit.
 - Run the load test against the GPU URL ([Modal GPU](#2-modal-gpu)) and record the numbers.
+- First numbers (2026-11-25, GTR v6 Q4_K_M on one L4, one chat): about 41 tok/s straight from the
+  GPU and about 31 tok/s through the web app. After the GPU had scaled to zero, the first
+  reply took about 10 s plus loading the model. A request without `NEURALGTR_API_KEY` gets 401.
 
 ## Oracle VM and Modal GPU
 
