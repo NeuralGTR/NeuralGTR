@@ -5,6 +5,7 @@ import type { Memory } from "@/types/chat";
 import { chatToolSet, chatToolSpecs, chatToolsPrompt, offeredTool } from "./chat-tools";
 import { MEMORY_TOOLS, runMemoryTool } from "./memory-tools";
 import { WEB_TOOLS, describeWebCall } from "./web-tools";
+import { SKILL_TOOL } from "./skill-tools";
 
 let n = 0;
 const opts = { newId: () => `m${++n}`, now: 1000 };
@@ -47,7 +48,7 @@ describe("memory tools", () => {
 describe("chat tool sets", () => {
   it("offers memory tools only where memory is used, and web tools only with search on", () => {
     const base = { computer: false, webSearch: false, autoSearch: true, research: false, memory: true, privateOrShared: false };
-    expect(chatToolSet(base)).toEqual({ computer: false, web: true, memory: true });
+    expect(chatToolSet(base)).toEqual({ computer: false, web: true, memory: true, skills: false });
     expect(chatToolSet({ ...base, privateOrShared: true }).memory).toBe(false);
     expect(chatToolSet({ ...base, autoSearch: false }).web).toBe(false);
     const set = chatToolSet(base);
@@ -55,7 +56,13 @@ describe("chat tool sets", () => {
     expect(offeredTool("remember", set)).toBe(true);
     expect(offeredTool("run_terminal", set)).toBe(false);
     expect(chatToolsPrompt(set)).toContain("web_search");
-    expect(chatToolsPrompt({ computer: false, web: false, memory: false })).toBe("");
+    expect(chatToolsPrompt({ computer: false, web: false, memory: false, skills: false })).toBe("");
+  });
+
+  it("offers the skill tool when there are skills", () => {
+    const set = chatToolSet({ computer: false, webSearch: false, autoSearch: false, research: false, memory: false, skills: true, privateOrShared: false });
+    expect(chatToolSpecs(set)).toEqual([SKILL_TOOL]);
+    expect(offeredTool("skill", set)).toBe(true);
   });
 
   it("describes web calls", () => {

@@ -231,7 +231,11 @@ the feed.
 
 ## The coding agent
 
-**NeuralGTR Code**, the app's `/code` page (**File → Open Code**, ⌘⇧C, or **Code** in the sidebar).
+**NeuralGTR Code**, the app's `/code` page (**File → Open Code**, ⌘⇧C, or **Code** in the sidebar). It
+opens in the same window shell as chats: the sidebar keeps its width, **Account**, **Donate** and
+**Settings**, and switching between chats and Code changes only what is in the sidebar's middle (chats, or
+Code's projects with **← Chats**) and the main column, without loading a new page
+(`components/chat/chat-app.tsx`; the address is `/code` or `/`, and Back works).
 
 ### Using it
 
@@ -266,6 +270,7 @@ a drawer on narrower ones; the button at the top right opens and closes it, reme
 | **Overview** | Status (working, waiting for you, done) with **Stop**; the model and where it sends the code; the permission mode as a choice with each mode's meaning; the project folder (**Show in Finder**), sandbox, a **Network** switch for commands, whether there is an AGENTS.md and a git repository; the session's name (editable), when it started, messages, tool calls (reads, edits), files saved, commands (failed ones in red), subagents, errors and a context bar; the task list; every checkpoint with **Rewind**; the project's always-allowed commands (remove one with ×); **Delete session**. |
 | **Files** | Every file in the project with a filter; see below. |
 | **Changes** | The session's changes as diffs, **Undo all changes in this session**, **Commit all**. |
+| **Skills** | Every skill (this project's, yours, built in) with an on/off switch; new, edit, delete, import and export ([Skills and slash commands](#skills-and-slash-commands)). |
 
 The header shows a status chip while the agent works or waits for an OK, and **Files** and **Changes**
 (with the number of files saved) open those tabs. Numbers come from `lib/agent/stats.ts`.
@@ -331,11 +336,18 @@ is read: other tools' instruction files are not.
 
 ### Skills and slash commands
 
-Type **/** in the composer for a menu of commands; arrows move, **Tab** (or **Enter**) picks, **Esc**
-closes. Every command ends as plain text the agent gets (the transcript shows what you typed), so they
-work with any model (`web/src/lib/agent/commands.ts`).
+Type **/** in the composer for a menu of skills and commands; arrows move, **Tab** (or **Enter**) picks,
+**Esc** closes. Every command ends as plain text the agent gets (the transcript shows what you typed), so
+they work with any model (`web/src/lib/agent/commands.ts`).
 
-| Command | What it does |
+**Skills** are instructions for a kind of task. The app ships some, projects and you add your own, and
+they are all the same thing: one list in the menu and in the system prompt, the agent loads one with the
+**`skill`** tool when a task fits, `/name task` runs one directly, and a project's or your own skill of the
+same name replaces a built-in. Any skill can be turned off (**Inspector → Skills** or **Settings →
+Skills**; kept on this device, `lib/agent/skill-settings.ts`): it leaves the menu and the prompt, and the
+`skill` tool won't load it.
+
+| Built-in skill | What it does |
 | --- | --- |
 | `/init` | Writes (or improves) the project's `AGENTS.md` after exploring it. |
 | `/review [focus]` | Reviews the uncommitted changes and reports findings with `path:line`; changes nothing. |
@@ -343,20 +355,23 @@ work with any model (`web/src/lib/agent/commands.ts`).
 | `/fix [bug]` | Finds and fixes a bug (or, alone, whatever the project's checks report). |
 | `/explain [what]` | Explains part of the code; changes nothing. |
 | `/commit [message]` | Commits the changes with `git_commit` (still asked), in the style of `git_log`. |
+| `/create-skill [what for]` | The agent writes a new skill for the project (`.neuralgtr/skills/<name>/SKILL.md`), asking what it is for if you didn't say. |
+
+| App command | What it does |
+| --- | --- |
 | `/plan [task]` | Switches to **Plan** mode, and starts the task if one follows. |
 | `/ask`, `/auto-edit`, `/full-auto` | Switches the permission mode. |
 | `/new` | Starts a new session in the same project. |
+| `/skills` | Opens **Inspector → Skills**. |
+| `/import-skill` | Imports a skill (a `.zip` or a folder with a `SKILL.md`) into the project. |
+| `/export-skill name` | Exports a skill as a `.zip`. |
 
-**Custom commands** are Markdown files whose body is the prompt: `.neuralgtr/commands/<name>.md` or
-`.agents/commands/<name>.md` in the project, and `~/.neuralgtr/commands/<name>.md` for your own in every
-project. `$ARGUMENTS` in the body becomes what you type after the command (without it, that text is
-added at the end); an optional front-matter `description:` shows in the menu. A built-in's name wins.
-
-**Skills** are folders with a `SKILL.md`: front matter with `name` and `description`, then the
+Your own skills are folders with a `SKILL.md`: front matter with `name` and `description`, then the
 instructions, plus any files the skill needs (templates, references, scripts). They are read from
 `.agents/skills/` and `.neuralgtr/skills/` in the project and from `~/.neuralgtr/skills/` and
 `~/.agents/skills/` in your home folder; the project's win on a name clash
-(`desktop/src/code/skills.ts`).
+(`desktop/src/code/skills.ts`). Your home-folder skills work in chats too
+([Skills in chats](web.md#skills)).
 
 ```markdown
 ---
@@ -367,25 +382,45 @@ description: Cut a release: bump the version, update CHANGELOG.md, tag it.
 2. ...
 ```
 
-The system prompt lists each skill's name and description; when a task matches one, the agent loads
-it with the **`skill`** tool (offered only when there are skills, in every mode and to subagents) and
-follows it; `skill` with `file` reads one of the skill's own files. Each skill is also a slash
-command: `/release v2.1` tells the agent to load that skill and do the task. Skills and commands are
-read again at every message and whenever the menu opens, so new ones show without a restart. Only
-those folders are read, and a file that links out of its folder is skipped.
+The system prompt lists each skill's name and description; the `skill` tool is offered only when there
+are skills, in every mode and to subagents; `skill` with `file` reads one of the skill's own files. Skills
+and commands are read again at every message and whenever the menu opens, so new ones show without a
+restart. Only those folders are read, and a file that links out of its folder is skipped.
 
-Planned (roadmap):
+**Managing skills.** **Inspector → Skills** (`components/code/skills-panel.tsx`) lists the project's,
+yours and the built-ins, each with an on/off switch: **New skill**, **Edit** (editing a built-in saves your
+own copy that replaces it), **Delete**, **Export** (a `.zip`, saved where you pick in a native dialog) and
+**Import .zip** / **Import folder**, into this project (`.neuralgtr/skills`) or all your projects
+(`~/.neuralgtr/skills`). **Settings → Skills** does the same for your own skills outside a project. The
+page never names a path: import and export go through the main process's native dialogs, an archive is
+checked before anything is written (no absolute paths, no `..`, at most 200 files and 5 MB, a `SKILL.md`
+required, an existing name refused), and delete only removes a folder directly inside a skills folder
+(`desktop/src/code/zip.ts`, `skills.ts`).
 
-- **Built-in commands become skills.** `/init`, `/review`, `/test` and the other built-ins that send a
-  prompt will be skills shipped with the app, in the same `SKILL.md` format, rather than a separate
-  kind of thing. A built-in, a project skill and your own skill then look and work the same way
-  (the menu, the `skill` tool, overriding one by name). The commands that act in the app (`/new`, the
-  modes) stay app actions.
-- **Make your own skills in the app.** **Settings → Skills** lists every skill (built-in, project,
-  yours), and lets you create one, edit it, turn one off, and **import** (a folder or a `.zip` with a
-  `SKILL.md`) or **export** one as a `.zip` to share.
-- **From the `/` menu too:** **Create a skill** (describe it, and the agent writes the `SKILL.md`
-  for you to review), **Import a skill** and **Export a skill**, without opening Settings.
+**Custom commands** are Markdown files whose body is the prompt: `.neuralgtr/commands/<name>.md` or
+`.agents/commands/<name>.md` in the project, and `~/.neuralgtr/commands/<name>.md` for your own in every
+project. `$ARGUMENTS` in the body becomes what you type after the command (without it, that text is
+added at the end); an optional front-matter `description:` shows in the menu. A skill's or app
+command's name wins.
+
+### Settings
+
+**Settings → Code** (`web/src/components/chat/code-settings.tsx`, stored on this device by
+`web/src/lib/agent/code-settings.ts`) holds Code's defaults; changes apply from the next message:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Permissions for new sessions | Ask first | The mode a new session starts in. |
+| Computer access in new sessions | On | Whether new sessions offer the computer tools (still asked about every time). |
+| Instructions for every project | none | Your own rules, sent after the project's `AGENTS.md` (which wins where they differ). |
+| Steps per message | 60 | Model calls for one message before it stops and waits (5–300). |
+| Subagents / steps per subagent | On / 30 | The `task` tool, and how far one helper goes. |
+| Web search in Code | On | `web_search` and `fetch_url`. |
+| Checkpoints | On | A checkpoint before each message, for rewind. |
+| Subfolder instructions | On | A subfolder's `AGENTS.md` added to tool results. The root `AGENTS.md` is always read first. |
+
+**Settings → Responses → Send with** (Enter, or ⌘/Ctrl+Enter) applies to Code's box too. The sandbox, the
+project paths and the computer-access question are not settings: they stay fixed in the desktop app.
 
 ### What is built
 
@@ -623,10 +658,10 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
    Left (owner): a signed and notarized build, the feed's storage, a DMG, sign-in and sync with the
    hosted service, hosted GTR by default.
 2. **Coding agent:** done: the Code workspace, tools, macOS sandbox, checkpoints, plan mode,
-   permissions, review and commit. Left: the rest of the
+   permissions, review and commit, skills (built in, made, imported and exported in the app),
+   Code in the chat shell, Settings → Code. Left: the rest of the
    [target](#target-as-capable-as-the-best-coding-agents) (MCP, hooks, terminal, LSP,
-   worktrees, pull requests, headless mode), and built-in commands as skills with skills made,
-   imported and exported in Settings and the `/` menu ([planned](#skills-and-slash-commands)).
+   worktrees, pull requests, headless mode).
 3. **Local models:** done: add, download, start, stop, remove; in the picker.
 4. **Windows and Linux:** done: zips, frameless windows with the system's buttons. Left: a command
    sandbox for each, installers, Windows code signing (certificate) and updates.

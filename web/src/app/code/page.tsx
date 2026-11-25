@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
-import { CodeEntry } from "@/components/code/code-entry";
-import { CodePage } from "@/components/code/code-page";
+import { ChatApp } from "@/components/chat/chat-app";
 
 export const metadata: Metadata = {
   title: "Code · NeuralGTR",
@@ -10,5 +9,6 @@ export const metadata: Metadata = {
 };
 
 export default function Code() {
-  return <CodeEntry fallback={<CodePage />} />;
+  // The same shell as chats (components/chat/chat-app.tsx): Code in NeuralGTR Desktop, the page about it in a browser.
+  return <ChatApp initialView="code" />;
 }

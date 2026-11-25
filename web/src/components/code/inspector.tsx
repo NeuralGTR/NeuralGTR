@@ -13,13 +13,15 @@ import { CloseIcon, FolderIcon, TrashIcon, UndoIcon } from "@/components/ui/icon
 
 import { ChangesView } from "./changes-view";
 import { FilesList, reveal } from "./files-panel";
+import { SkillsPanel } from "./skills-panel";
 
-export type InspectorTab = "overview" | "files" | "changes";
+export type InspectorTab = "overview" | "files" | "changes" | "skills";
 
 const TABS: { id: InspectorTab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "files", label: "Files" },
   { id: "changes", label: "Changes" },
+  { id: "skills", label: "Skills" },
 ];
 
 type Checkpoint = Extract<AgentItem, { kind: "checkpoint" }>;
@@ -80,6 +82,7 @@ export function Inspector(props: {
       </div>
       {props.tab === "overview" && <Overview {...props} />}
       {props.tab === "files" && <FilesList project={project} version={version} />}
+      {props.tab === "skills" && <SkillsPanel project={project} />}
       {props.tab === "changes" && (
         <ChangesView
           project={project}
@@ -113,7 +116,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (on: boolean) => void; label: string; disabled?: boolean }) {
+export function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (on: boolean) => void; label: string; disabled?: boolean }) {
   return (
     <button
       type="button"

@@ -23,6 +23,10 @@ export interface PromptContext {
   computer?: boolean;
   /** Skills the agent can load with the skill tool. */
   skills?: SkillInfo[];
+  /** The user's own instructions for every project (Settings → Code), after the project's. */
+  userInstructions?: string;
+  /** The task tool is offered (Settings → Code → Subagents). */
+  subagents?: boolean;
   now?: Date;
 }
 
@@ -77,6 +81,8 @@ export function agentSystemPrompt(o: PromptContext): string {
       o.instructions.trim(),
       "</project_instructions>",
     );
+  if (o.userInstructions?.trim())
+    lines.push("", "The user's own instructions for every project (the project's AGENTS.md comes first where they differ):", "<user_instructions>", o.userInstructions.trim(), "</user_instructions>");
   return lines.join("\n");
 }
 

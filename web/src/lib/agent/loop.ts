@@ -211,6 +211,8 @@ export interface RunOptions {
   computer?: () => boolean;
   /** The project has skills: the skill tool is offered (docs/product/desktop.md#skills-and-slash-commands). */
   skills?: boolean;
+  /** web_search and fetch_url offered (default on; Settings → Code). */
+  web?: boolean;
   /** A fixed tool list instead of the mode's (a subagent's). Calls to tools not offered never run. */
   tools?: ToolSpec[];
   /** Lets `task` calls run read-only subagents with this system prompt (`runSubagent`). */
@@ -255,7 +257,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
   for (let step = 0; step < maxSteps; step++) {
     if (o.signal.aborted) return { items, end: "stopped" };
     const mode = o.mode();
-    const tools = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills });
+    const tools = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent });
     const offered = new Set(tools.map((t) => t.function.name));
     const messages = fitMessages(toMessages(items, o.system), Math.max(8000, o.contextTokens * 3 - 12_000));
     const reply: Extract<AgentItem, { kind: "assistant" }> = {
@@ -481,7 +483,7 @@ export async function runSubagent(
     ...o,
     items: [{ kind: "user", id: newId(), text: prompt, at: Date.now() }],
     system: o.subagent.system,
-    tools: subagentTools({ skills: o.skills }),
+    tools: subagentTools({ skills: o.skills, web: o.web }),
     subagent: undefined,
     maxSteps: o.subagent.maxSteps ?? 30,
     needsApproval: () => false,

@@ -49,9 +49,10 @@ import { helperModel } from "@/lib/models/model-options";
 import { outgoing, withSpeakers } from "@/lib/chat/outgoing";
 import { runPython } from "@/lib/chat/python-runner";
 import { isComputerTool, parseArgs, runComputerTool, stopComputerTool } from "@/lib/desktop/computer";
-import { MAX_TOOL_ROUNDS, chatToolSet, chatToolsPrompt, describeToolCall, offeredTool, type ChatToolSet } from "@/lib/tools/chat-tools";
+import { chatToolSet, toolRounds, chatToolsPrompt, describeToolCall, offeredTool, type ChatToolSet } from "@/lib/tools/chat-tools";
 import { isMemoryTool, runMemoryTool } from "@/lib/tools/memory-tools";
 import { isWebTool, runWebTool } from "@/lib/tools/web-tools";
+import { chatSkills, isSkillTool, loadChatSkill, parseSkillCommand, ranSkillPrompt, skillsPrompt } from "@/lib/tools/skill-tools";
 import { desktopBridge } from "@/lib/desktop/desktop-bridge";
 import { answerKeyComment, answerKeyPrompt, unansweredQuestions } from "@/lib/visuals/quiz";
 import { pruneFullTexts } from "@/lib/chat/file-store";
@@ -106,6 +107,7 @@ function toolsOf(settings: ChatSettings, conv: Conversation | undefined): ChatTo
     autoSearch: settings.autoSearch,
     research: settings.research,
     memory: settings.memory,
+    skills: settings.skills,
     privateOrShared: !!conv?.private || !!conv?.shared,
   });
 }
@@ -400,6 +402,11 @@ export function useChat(me: ChatIdentity | null = null) {
       const context = models.find((m) => m.id === settings.model)?.context_length ?? DEFAULT_CONTEXT;
       // What the user typed, not the attached text: the files are what's being searched.
       const question = history.findLast((m) => m.role === "user" && !m.codeRun)?.content ?? "";
+      // Skills (lib/tools/skill-tools.ts): listed to the model, which loads one with the skill tool; a message
+      // starting with /name runs one, its instructions going in the system prompt.
+      const skillList = settings.skills ? await chatSkills().catch(() => []) : [];
+      const ran = parseSkillCommand(question, skillList);
+      const ranText = ran ? await loadChatSkill(ran.name).then((t) => ranSkillPrompt(ran.name, t), () => "") : "";
       // Everything sent, built for a share of the context for documents (`docScale`): built
       // again with less when the server says the request was too big (see the retry below).
       const prepare = async (docScale: number) => {
@@ -444,6 +451,8 @@ export function useChat(me: ChatIdentity | null = null) {
           // Tables, charts, diagrams, quizzes (lib/visuals/visuals.ts); skipped for small-context models.
           settings.visuals && context >= VISUALS_MIN_CONTEXT ? VISUALS_PROMPT : "",
           chatToolsPrompt(toolsOf(settings, conv)),
+          skillsPrompt(skillList),
+          ranText,
           shared
             ? `This is a group chat with ${shared.members} people. Each user message starts with the name of the person who sent it; answer the latest one and address people by name when it helps.`
             : "",
@@ -512,6 +521,7 @@ export function useChat(me: ChatIdentity | null = null) {
           ...settings,
           computerAccess: computerOn(settings, conv),
           memoryTools: toolsOf(settings, conv).memory,
+          skillsTool: skillList.length > 0,
           maxTokens: Math.max(settings.maxTokens, visualTokens),
           ...(opts.noSearch || (visualSkipsSearch(visual) && !settings.webSearch) ? { webSearch: false, autoSearch: false, research: false } : {}),
         };
@@ -665,7 +675,7 @@ export function useChat(me: ChatIdentity | null = null) {
     async (convId: string, history: ChatMessage[], opts: { title?: string; resume?: boolean; branches?: Branches } = {}) => {
       let result = await complete(convId, history, opts);
       // Web, memory and computer tools (lib/tools/chat-tools.ts); the desktop app asks before each computer call.
-      for (let round = 0; round < MAX_TOOL_ROUNDS && !result.aborted; round++) {
+      for (let round = 0; round < toolRounds(settings.toolRounds) && !result.aborted; round++) {
         const conv = conversations.find((c) => c.id === convId);
         const set = toolsOf(settings, conv);
         const calls = result.toolCalls.filter((c) => offeredTool(c.name, set));
@@ -686,6 +696,11 @@ export function useChat(me: ChatIdentity | null = null) {
           const controller = beginStream(convId);
           let out: { output: string; ok: boolean; image?: string };
           if (isWebTool(name)) out = await runWebTool(name, args, controller.signal);
+          else if (isSkillTool(name))
+            out = await loadChatSkill(String(args.name ?? ""), typeof args.file === "string" ? args.file : undefined).then(
+              (output) => ({ output, ok: true }),
+              (e: unknown) => ({ output: e instanceof Error ? e.message : String(e), ok: false }),
+            );
           else if (isMemoryTool(name)) {
             const r = runMemoryTool(name, args, memoriesRef.current, { newId: createId, projectId: conv?.projectId });
             if (r.memories) setMemories(r.memories);

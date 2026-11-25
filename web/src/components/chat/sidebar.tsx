@@ -52,6 +52,12 @@ interface SidebarProps {
   onClose: () => void;
   /** The account row (sign in / the signed-in person), above Settings. */
   account?: ReactNode;
+  /** Which part of the app is open: chats, or Code (its projects take the sidebar's middle part). */
+  view?: "chat" | "code";
+  /** Opens Code in the same window (no page load); without it, Code is a link. */
+  onCode?: () => void;
+  /** Receives the element Code renders its projects into while `view` is "code". */
+  codeSlot?: (el: HTMLElement | null) => void;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -157,14 +163,28 @@ export function Sidebar(props: SidebarProps) {
           Search chats
           <kbd className="ml-auto hidden font-sans text-xs text-muted md:inline">⌘K</kbd>
         </button>
-        {/* Code: the coding agent lives in NeuralGTR Desktop (docs/product/desktop.md); this page explains it for now. */}
-        <Link href="/code" className={rowBtn}>
-          <CodeIcon size={17} />
-          Code
-        </Link>
+        {/* Code: the coding agent in NeuralGTR Desktop (docs/product/desktop.md), opened in this same shell; in a browser, the page about it. */}
+        {props.onCode ? (
+          <button
+            type="button"
+            onClick={props.onCode}
+            aria-current={props.view === "code" ? "page" : undefined}
+            className={`${rowBtn} ${props.view === "code" ? activeRow : ""}`}
+          >
+            <CodeIcon size={17} />
+            Code
+          </button>
+        ) : (
+          <Link href="/code" className={rowBtn}>
+            <CodeIcon size={17} />
+            Code
+          </Link>
+        )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 pb-3" aria-label="Chat history">
+      {/* In NeuralGTR Desktop, Code's projects take the chat list's place; in a browser there are none, so the chats stay. */}
+      {props.view === "code" && props.codeSlot && <CodeSlot onSlot={props.codeSlot} className="min-h-0 flex-1 overflow-y-auto" />}
+      <nav className={`flex-1 overflow-y-auto px-3 pb-3 ${props.view === "code" && props.codeSlot ? "hidden" : ""}`} aria-label="Chat history">
         <section className="mt-2">
           <h3 className={`${groupLabel} flex items-center justify-between`}>
             Projects
@@ -473,4 +493,9 @@ function ChatRow(props: ChatRowProps) {
         )}
     </li>
   );
+}
+
+/** Where Code's project list goes (portaled in by components/code/code-workspace.tsx). */
+function CodeSlot({ onSlot, className }: { onSlot?: (el: HTMLElement | null) => void; className: string }) {
+  return <div ref={onSlot} className={className} />;
 }

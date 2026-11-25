@@ -1,12 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 
 import { fetchModels, type ModelInfo } from "@/lib/chat/api-client";
 import { desktopCall, type CodeProject } from "@/lib/desktop/desktop-bridge";
-import { useDesktopCommands } from "@/lib/desktop/desktop-app";
 import { useLocalModels } from "@/hooks/use-local-models";
 import { onDeviceConnections } from "@/lib/models/device-providers";
 import { chooseModel } from "@/lib/models/model-choice";
@@ -16,6 +14,9 @@ import {
   approvePlan,
   commandPrompt,
   createSession,
+  exportSkill,
+  importSkill,
+  skillInstructions,
   deleteSession,
   firstCheckpoint,
   loadCustom,
@@ -36,7 +37,8 @@ import type { Attachment } from "@/types/chat";
 import { AttachmentChip } from "@/components/chat/attachment-chip";
 import { ContextMeter, type ContextInfo } from "@/components/chat/context-meter";
 import { MODES, agentReady, type Mode } from "@/lib/agent/tools";
-import { fillCommand, matchCommands, parseCommand, slashCommands, type CustomList, type SlashCommand } from "@/lib/agent/commands";
+import { fillCommand, matchCommands, parseCommand, skillMessage, slashCommands, type CustomList, type SlashCommand } from "@/lib/agent/commands";
+import { onSkillsOff, skillsOff } from "@/lib/agent/skill-settings";
 import { Markdown } from "@/components/chat/markdown";
 import { WaitLine } from "@/components/chat/message-bubble";
 import { ModelPicker } from "@/components/chat/model-picker";
@@ -81,13 +83,27 @@ function destination(m: ModelInfo | undefined): string {
   return `Sends your task and the code it reads to ${m.provider.label}.`;
 }
 
+/** Where the workspace sits in the app's shell (components/chat/chat-app.tsx): the shared sidebar and its state. */
+export interface CodeShell {
+  /** The sidebar's middle part, where the projects list is rendered (a portal). */
+  navSlot: HTMLElement | null;
+  sidebarOpen: boolean;
+  openSidebar: () => void;
+  /** Closes the sidebar on phones after picking something. */
+  closeOnPhone: () => void;
+  /** Back to chats. */
+  onChats: () => void;
+  /** Send with Cmd/Ctrl+Enter (Settings → Responses → Send with). */
+  modEnter?: boolean;
+}
+
 /**
- * NeuralGTR Code inside the desktop app (docs/product/desktop.md#the-coding-agent): projects (folders the user
- * opened) and their sessions on the left, the session on the right. Sessions keep running in the background
- * while another one is open.
+ * NeuralGTR Code inside the desktop app (docs/product/desktop.md#the-coding-agent), shown in the same shell as
+ * chats (same sidebar, width, account, Donate and Settings): projects (folders the user opened) and their
+ * sessions in the sidebar, the session in the main column. Sessions keep running in the background while
+ * another one is open, and while chats are open.
  */
-export function CodeWorkspace() {
-  const router = useRouter();
+export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   const code = useCodeState();
   useLocalModels();
   const [info, setInfo] = useState<{ sandbox: boolean; platform: string }>({
@@ -100,8 +116,8 @@ export function CodeWorkspace() {
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [lastModel, setModelState] = useState("");
   const [modelError, setModelError] = useState<string | null>(null);
-  // Rendered only on the client (code-entry.tsx), so the width is known: phones start with the sidebar closed.
-  const [sidebar, setSidebar] = useState(() => window.matchMedia("(min-width: 768px)").matches);
+  const sidebar = shell.sidebarOpen;
+  const setSidebar = (open: boolean) => (open ? shell.openSidebar() : shell.closeOnPhone());
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -195,15 +211,6 @@ export function CodeWorkspace() {
     setProjects((list) => list.map((x) => (x.id === p.id ? updated : x)));
   };
 
-  useDesktopCommands(
-    useMemo(
-      () => ({
-        "new-chat": () => router.push("/"),
-        "toggle-sidebar": () => setSidebar((v) => !v),
-      }),
-      [router],
-    ),
-  );
 
   const selected = models.find((m) => m.id === model);
   const ctx: RunContext | null =
@@ -217,74 +224,68 @@ export function CodeWorkspace() {
         }
       : null;
 
-  return (
-    <div className="flex h-dvh overflow-hidden bg-background text-foreground">
-      {sidebar && (
-        <aside className="flex w-72 shrink-0 flex-col border-r border-border bg-sidebar max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:shadow-[var(--shadow)]">
-          <div data-titlebar="sidebar" className="flex h-16 shrink-0 items-center justify-end pr-3 pl-5">
-            <button type="button" onClick={() => setSidebar(false)} aria-label="Close sidebar" className={iconBtn}>
-              <SidebarIcon />
-            </button>
-          </div>
-          <div className="flex flex-col px-3 pb-2">
-            <Link href="/" className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm text-muted hover:bg-hover hover:text-foreground">
-              <ArrowLeftIcon size={17} />
-              Chats
-            </Link>
-            <button
-              type="button"
-              onClick={() => void openFolder()}
-              className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-hover"
-            >
-              <FolderIcon size={17} />
-              Open folder…
-            </button>
-            <button
-              type="button"
-              onClick={() => void startScratch()}
-              className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-hover"
-            >
-              <PlusIcon size={17} />
-              Start without a folder
-            </button>
-          </div>
-          <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-3" aria-label="Projects">
-            {projects.map((p) => (
-              <ProjectGroup
-                key={p.id}
-                project={p}
-                active={p.id === projectId}
-                sessions={sessions.filter((s) => s.projectId === p.id)}
-                running={code.running}
-                sessionId={sessionId}
-                onSelect={(sid) => {
-                  setProjectId(p.id);
-                  setSessionId(sid);
-                  if (window.matchMedia("(max-width: 767px)").matches) setSidebar(false);
-                }}
-                onNew={() => {
-                  setProjectId(p.id);
-                  setSessionId(createSession(p.id).id);
-                }}
-                onDelete={(sid) => {
-                  deleteSession(sid);
-                  if (sid === sessionId) setSessionId(null);
-                }}
-                onReveal={() => void desktopCall("code:reveal", { project: p.id })}
-                onNetwork={(on) => void setNetwork(p, on)}
-                onRemove={() => void removeProject(p)}
-              />
-            ))}
-          </nav>
-        </aside>
-      )}
-      {sidebar && (
-        <button type="button" aria-label="Close sidebar" className="fixed inset-0 z-20 bg-[var(--overlay)] md:hidden" onClick={() => setSidebar(false)} />
-      )}
+  const nav = (
+    <>
+      <div className="flex flex-col px-3 pb-2">
+        <button type="button" onClick={shell.onChats} className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm text-muted hover:bg-hover hover:text-foreground">
+          <ArrowLeftIcon size={17} />
+          Chats
+        </button>
+        <button
+          type="button"
+          onClick={() => void openFolder()}
+          className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-hover"
+        >
+          <FolderIcon size={17} />
+          Open folder…
+        </button>
+        <button
+          type="button"
+          onClick={() => void startScratch()}
+          className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-hover"
+        >
+          <PlusIcon size={17} />
+          Start without a folder
+        </button>
+      </div>
+      <nav className="px-3 pb-3" aria-label="Projects">
+        {projects.map((p) => (
+          <ProjectGroup
+            key={p.id}
+            project={p}
+            active={p.id === projectId}
+            sessions={sessions.filter((s) => s.projectId === p.id)}
+            running={code.running}
+            sessionId={sessionId}
+            onSelect={(sid) => {
+              setProjectId(p.id);
+              setSessionId(sid);
+              if (window.matchMedia("(max-width: 767px)").matches) setSidebar(false);
+            }}
+            onNew={() => {
+              setProjectId(p.id);
+              setSessionId(createSession(p.id).id);
+            }}
+            onDelete={(sid) => {
+              deleteSession(sid);
+              if (sid === sessionId) setSessionId(null);
+            }}
+            onReveal={() => void desktopCall("code:reveal", { project: p.id })}
+            onNetwork={(on) => void setNetwork(p, on)}
+            onRemove={() => void removeProject(p)}
+          />
+        ))}
+      </nav>
+    </>
+  );
 
+  return (
+    <>
+      {shell.navSlot && createPortal(nav, shell.navSlot)}
       <main className="flex min-w-0 flex-1 flex-col">
         {project && session ? (
           <SessionView
+            modEnter={shell.modEnter}
             key={session.id}
             session={session}
             project={project}
@@ -320,7 +321,7 @@ export function CodeWorkspace() {
           />
         )}
       </main>
-    </div>
+    </>
   );
 }
 
@@ -490,6 +491,7 @@ const INSPECTOR_KEY = "neuralgtr.code.inspector";
 const wide = () => window.matchMedia("(min-width: 1024px)").matches;
 
 function SessionView(props: {
+  modEnter?: boolean;
   session: CodeSession;
   project: CodeProject;
   running: boolean;
@@ -558,7 +560,8 @@ function SessionView(props: {
   const [custom, setCustom] = useState<CustomList | null>(null);
   const [menuIndex, setMenuIndex] = useState(0);
   const [menuClosed, setMenuClosed] = useState(false);
-  const commands = useMemo(() => slashCommands(custom, { sandbox: props.sandbox }), [custom, props.sandbox]);
+  const offText = useSyncExternalStore(onSkillsOff, () => [...skillsOff()].sort().join("\n"), () => "");
+  const commands = useMemo(() => slashCommands(custom, { sandbox: props.sandbox, off: new Set(offText ? offText.split("\n") : []) }), [custom, props.sandbox, offText]);
   const matches = menuClosed ? [] : matchCommands(draft, commands);
   const slashOpen = draft.startsWith("/") && !draft.includes(" ");
   useEffect(() => {
@@ -582,7 +585,8 @@ function SessionView(props: {
       stick.current = true;
       void send(session.id, message, ctx, attachments, command);
     };
-    const action = parseCommand(text, custom);
+    const off = skillsOff();
+    const action = parseCommand(text, custom, off);
     if (!action) return go(text);
     if (action.kind === "new") {
       setDraft("");
@@ -596,7 +600,19 @@ function SessionView(props: {
       if (action.mode) setMode(session.id, action.mode);
       return go(action.text, text);
     }
+    if (action.kind === "skills" || action.kind === "import-skill") {
+      setDraft("");
+      showInspector("skills");
+      if (action.kind === "import-skill") void importSkill(project.id, "project", "zip").then(() => loadCustom(project.id).then(setCustom), (e: Error) => setAttachError(e.message));
+      return;
+    }
     try {
+      if (action.kind === "export-skill") {
+        setDraft("");
+        await exportSkill(project.id, action.name);
+        return;
+      }
+      if (action.kind === "skill") return go(skillMessage(action.name, await skillInstructions(project.id, action.name, custom), action.args), text);
       go(fillCommand(await commandPrompt(project.id, action.name), action.args), text);
     } catch (e) {
       setAttachError(e instanceof Error ? e.message : String(e));
@@ -841,7 +857,7 @@ function SessionView(props: {
                     return;
                   }
                 }
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (!props.modEnter || e.metaKey || e.ctrlKey)) {
                   e.preventDefault();
                   void submit();
                 }

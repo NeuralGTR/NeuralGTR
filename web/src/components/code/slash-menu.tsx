@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 import type { SlashCommand } from "@/lib/agent/commands";
 
-const TAG: Record<SlashCommand["kind"], string> = { "built-in": "", command: "Command", skill: "Skill" };
+const tag = (c: SlashCommand) => (c.kind === "command" ? "Command" : c.kind === "skill" && c.source !== "built-in" ? "Skill" : "");
 
 /**
  * The menu above the composer while a slash command is being typed (docs/product/desktop.md#skills-and-slash-commands).
@@ -40,9 +40,9 @@ export function SlashMenu({ items, active, onPick, onHover }: { items: SlashComm
           <span className="shrink-0 font-mono text-[13px]">/{c.name}</span>
           {c.hint && <span className="hidden shrink-0 text-xs text-muted sm:inline">{c.hint}</span>}
           <span className="min-w-0 flex-1 truncate text-right text-xs text-muted sm:text-left">{c.description}</span>
-          {TAG[c.kind] && (
+          {tag(c) && (
             <span className="shrink-0 rounded-full border border-border px-2 text-[11px] text-muted">
-              {TAG[c.kind]}
+              {tag(c)}
               {c.source === "user" ? " · yours" : ""}
             </span>
           )}

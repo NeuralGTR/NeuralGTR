@@ -1486,3 +1486,30 @@ The `task` tool runs subagents in the page, on the session's model, with their o
   whose real path leaves its folder is skipped, so a project can't use a skill to read files elsewhere.
 - **Not trained into GTR yet.** The `skill` tool and the commands' prompts get GTR training rows in the
   next fine-tune after v8.
+
+## 2026-11-25: Skills everywhere, managed in the app; Code in the chat shell; Code settings
+
+- **Built-in commands are skills.** `/init`, `/review` and the other built-ins that send a prompt are now
+  skills shipped with the app (`BUILT_IN_SKILLS`): the same list, menu and `skill` tool as project and user
+  skills, replaceable by name and able to be turned off. Only the commands that act in the app (`/new`, the
+  modes, importing and exporting skills) stay app commands. One concept is simpler to learn, and a team can
+  change how `/review` works for their project without a code change.
+- **Skills in chats too.** Chats get their own built-ins (summarize, translate, proofread, explain-simply,
+  brainstorm) and your own skills: in NeuralGTR Desktop the same `~/.neuralgtr/skills` folders as Code, in a
+  browser skills kept in browser storage (the browser can't read your home folder). Project skills stay in
+  Code, since a chat has no project folder. It is a standard tool plus text, so it works with every model.
+- **Import and export with our own zip code.** The desktop app has no runtime dependencies, and Node's zlib
+  already has `deflateRaw`, `inflateRaw` and `crc32`, so a small reader and writer (no zip64, no
+  encryption) is enough for skill folders and adds no supply-chain risk. Archives are checked before
+  anything is written (no absolute paths or `..`, size and file caps, `SKILL.md` required), and paths come
+  only from native dialogs in the main process, never from the page.
+- **Code lives in the chat shell.** `/` and `/code` render the same `ChatApp`, so moving between them keeps
+  the sidebar, its width, Account, Donate and Settings, and doesn't load a new page. In a browser the chat
+  list stays in the sidebar (there are no projects there); in the desktop app Code's projects take its place.
+- **Settings → Code.** Code's defaults are settings, as the owner asked that everything be customizable:
+  the mode and computer access for new sessions, your own instructions for every project, step limits,
+  subagents, web tools, checkpoints and subfolder instructions. The sandbox, project paths and the
+  computer-access question are deliberately not settings; they stay fixed in the desktop app (AGENTS.md
+  security rules).
+- **Not trained into GTR yet.** The chat `skill` tool, the new built-ins and `/name` in chats get GTR
+  training rows in the next fine-tune after v8.

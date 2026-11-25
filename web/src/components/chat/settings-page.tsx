@@ -6,7 +6,9 @@ import {
   ArrowLeftIcon,
   BulbIcon,
   CanvasIcon,
+  CodeIcon,
   DownloadIcon,
+  FileIcon,
   MonitorIcon,
   MoonIcon,
   SettingsIcon,
@@ -22,11 +24,14 @@ import { backupJson, downloadFile, parseBackup } from "@/lib/chat/chat-export";
 import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import { detectLocation } from "@/lib/chat/location";
 import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
+import { MAX_TOOL_ROUNDS, MAX_TOOL_ROUNDS_LIMIT } from "@/lib/tools/chat-tools";
 import type { Theme } from "@/lib/theme";
 import { SPEECH_LANGUAGES } from "@/lib/voice/voice";
 import type { ChatSettings, Conversation, Memory, MemoryCategory, Project } from "@/types/chat";
 
+import { CodeSettingsSection } from "./code-settings";
 import { MemorySettings, type MemoryPatch } from "./memory-settings";
+import { SkillsSettings } from "./skills-settings";
 import { ModelsSettings } from "./models-settings";
 import { input, Row, secondaryBtn, Switch } from "./settings-controls";
 
@@ -69,17 +74,21 @@ interface SettingsPageProps {
 }
 
 export type SettingsSection = SectionId;
-type SectionId = "general" | "models" | "responses" | "tools" | "memory" | "voice" | "data";
+type SectionId = "general" | "models" | "responses" | "tools" | "skills" | "code" | "memory" | "voice" | "data";
 
 const SECTIONS: { id: SectionId; label: string; icon: ReactNode }[] = [
   { id: "general", label: "General", icon: <SettingsIcon size={17} /> },
   { id: "models", label: "Models", icon: <CanvasIcon size={17} /> },
   { id: "responses", label: "Responses", icon: <SparkleIcon size={17} /> },
   { id: "tools", label: "Tools", icon: <TerminalIcon size={17} /> },
+  { id: "skills", label: "Skills", icon: <FileIcon size={17} /> },
+  { id: "code", label: "Code", icon: <CodeIcon size={17} /> },
   { id: "memory", label: "Memory", icon: <BulbIcon size={17} /> },
   { id: "voice", label: "Voice", icon: <SpeakerIcon size={17} /> },
   { id: "data", label: "Your data", icon: <DownloadIcon size={17} /> },
 ];
+
+const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 const THEMES: { value: Theme; label: string; icon: ReactNode }[] = [
   { value: "system", label: "System", icon: <MonitorIcon size={18} /> },
@@ -173,7 +182,7 @@ function SettingsBody(props: SettingsPageProps) {
           aria-label="Settings sections"
           className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-3 py-2 md:w-60 md:flex-col md:overflow-visible md:border-b-0 md:px-4 md:py-6"
         >
-          {SECTIONS.map((s) => (
+          {SECTIONS.filter((s) => desktop || s.id !== "code").map((s) => (
             <button
               key={s.id}
               type="button"
@@ -280,6 +289,17 @@ function SettingsBody(props: SettingsPageProps) {
                   className={`${input} sm:w-40`}
                 />
               </Row>
+              <Row title="Send with" hint="Which key sends a message, in chats and in Code. The other one adds a new line.">
+                <select
+                  value={settings.sendKey ?? "enter"}
+                  onChange={(e) => set("sendKey", e.target.value as ChatSettings["sendKey"])}
+                  aria-label="Send with"
+                  className="max-w-44 rounded-lg border border-border bg-background px-2.5 py-2 text-sm outline-none focus:border-muted"
+                >
+                  <option value="enter">Enter</option>
+                  <option value="mod-enter">{isMac() ? "⌘ Enter" : "Ctrl Enter"}</option>
+                </select>
+              </Row>
               <Row title="System prompt" hint="Optional instructions sent at the start of every chat." stack>
                 <textarea
                   value={settings.systemPrompt}
@@ -314,6 +334,21 @@ function SettingsBody(props: SettingsPageProps) {
                 <Switch checked={settings.visuals} onChange={(v) => set("visuals", v)} label="Let GTR answer visually" />
               </Row>
               <Row
+                title={`Tool rounds per message · ${settings.toolRounds ?? MAX_TOOL_ROUNDS}`}
+                hint="How many rounds of tool calls (search, pages, memory, skills, computer) the model may make for one message before it has to answer."
+              >
+                <input
+                  type="range"
+                  min={1}
+                  max={MAX_TOOL_ROUNDS_LIMIT}
+                  step={1}
+                  value={settings.toolRounds ?? MAX_TOOL_ROUNDS}
+                  onChange={(e) => set("toolRounds", Number(e.target.value))}
+                  aria-label="Tool rounds per message"
+                  className="w-full accent-[var(--accent)] sm:w-64"
+                />
+              </Row>
+              <Row
                 title="Run Python"
                 hint="GTR writes Python and runs it in this browser (Pyodide, sandboxed) for exact math and data work, then answers with the result."
               >
@@ -329,6 +364,10 @@ function SettingsBody(props: SettingsPageProps) {
               )}
             </>
           )}
+
+          {section === "skills" && <SkillsSettings settings={settings} set={set} />}
+
+          {section === "code" && desktop && <CodeSettingsSection />}
 
           {section === "memory" && (
             <MemorySettings

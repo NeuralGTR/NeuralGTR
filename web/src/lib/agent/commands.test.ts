@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fillCommand, matchCommands, parseCommand, slashCommands, type CustomList } from "./commands";
+import { allSkills, builtInSkill, fillCommand, matchCommands, parseCommand, skillMessage, slashCommands, type CustomList } from "./commands";
 import { shownInstructions, touchedPaths, withInstructions } from "./instructions";
 import type { AgentItem } from "./loop";
 import { agentSystemPrompt } from "./prompt";
@@ -15,14 +15,17 @@ const custom: CustomList = {
 };
 
 describe("slash commands", () => {
-  it("lists built-ins, then custom commands, then skills, without duplicates", () => {
-    const all = slashCommands(custom);
+  it("lists skills (built-in, replaced by yours of the same name), then app commands, then custom commands", () => {
+    const withOwnReview: CustomList = { ...custom, skills: [...custom.skills, { name: "review", description: "our review", source: "project" }] };
+    const all = slashCommands(withOwnReview);
     const names = all.map((c) => c.name);
-    expect(names.slice(0, 3)).toEqual(["init", "review", "test"]);
+    expect(names[0]).toBe("init");
     expect(names.filter((n) => n === "review")).toHaveLength(1);
+    expect(all.find((c) => c.name === "review")).toMatchObject({ kind: "skill", source: "project", description: "our review" });
     expect(all.find((c) => c.name === "ship")?.kind).toBe("command");
-    expect(all.find((c) => c.name === "release")?.kind).toBe("skill");
+    expect(all.find((c) => c.name === "import-skill")?.kind).toBe("app");
     expect(slashCommands(null, { sandbox: false }).map((c) => c.name)).not.toContain("full-auto");
+    expect(slashCommands(custom, { off: new Set(["test", "release"]) }).map((c) => c.name)).not.toContain("test");
   });
   it("matches by prefix first, then by name or description, only while the name is typed", () => {
     const all = slashCommands(custom);
@@ -32,18 +35,25 @@ describe("slash commands", () => {
     expect(matchCommands("/test now", all)).toEqual([]);
     expect(matchCommands("fix it", all)).toEqual([]);
   });
-  it("turns built-ins into prompts or app actions", () => {
-    expect(parseCommand("/review the auth code", custom)).toMatchObject({ kind: "send", text: expect.stringMatching(/Don't change any files[\s\S]*Focus on: the auth code/) });
+  it("runs built-in and own skills the same way, and app commands in the app", () => {
+    expect(parseCommand("/review the auth code", custom)).toEqual({ kind: "skill", name: "review", args: "the auth code" });
+    expect(parseCommand("/release v2.1", custom)).toEqual({ kind: "skill", name: "release", args: "v2.1" });
+    expect(parseCommand("/review", null, new Set(["review"]))).toBeNull();
+    expect(parseCommand("/review", custom, new Set(["review"]))).toEqual({ kind: "custom", name: "review", args: "" });
     expect(parseCommand("/plan add dark mode", null)).toEqual({ kind: "send", text: "add dark mode", mode: "plan" });
     expect(parseCommand("/plan", null)).toEqual({ kind: "mode", mode: "plan" });
     expect(parseCommand("/new", null)).toEqual({ kind: "new" });
-    expect(parseCommand("/init", null)).toMatchObject({ kind: "send", text: expect.stringContaining("AGENTS.md") });
-  });
-  it("runs custom commands and skills, and leaves other text alone", () => {
+    expect(parseCommand("/export-skill release", null)).toEqual({ kind: "export-skill", name: "release" });
+    expect(parseCommand("/export-skill", null)).toEqual({ kind: "skills" });
     expect(parseCommand("/ship the parser", custom)).toEqual({ kind: "custom", name: "ship", args: "the parser" });
-    expect(parseCommand("/release v2.1", custom)).toMatchObject({ kind: "send", text: expect.stringMatching(/skill "release"[\s\S]*Task: v2\.1/) });
     expect(parseCommand("/unknown", custom)).toBeNull();
     expect(parseCommand("fix /etc/hosts", custom)).toBeNull();
+  });
+  it("puts a skill's instructions and the task in the message", () => {
+    const m = skillMessage("release", 'Skill "release". Follow these instructions:\n\nBump it.', "v2.1");
+    expect(m).toBe('Use the skill "release". Its instructions:\n\nBump it.\n\nTask: v2.1');
+    expect(builtInSkill("review", null)?.body).toMatch(/Don't change any files/);
+    expect(builtInSkill("review", { commands: [], skills: [{ name: "review", description: "", source: "user" }] })).toBeUndefined();
   });
   it("fills $ARGUMENTS, or adds the text at the end", () => {
     expect(fillCommand("Test $ARGUMENTS now", "web")).toBe("Test web now");
@@ -59,6 +69,10 @@ describe("skills", () => {
     expect(toolsFor("plan", { skills: true }).map((t) => t.function.name)).toContain("skill");
     expect(subagentTools({ skills: true }).map((t) => t.function.name)).toContain("skill");
     expect(describeCall("skill", { name: "release" })).toBe("Loaded the skill release");
+  });
+  it("has built-ins in the list, minus the ones turned off", () => {
+    expect(allSkills(null).map((s) => s.name)).toContain("create-skill");
+    expect(allSkills(custom, new Set(["init"])).map((s) => s.name)).not.toContain("init");
   });
   it("lists skills in the prompt", () => {
     const base = { projectName: "p", root: "/p", platform: "darwin", sandbox: true, network: false, mode: "ask" as const, instructions: null };

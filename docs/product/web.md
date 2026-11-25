@@ -7,7 +7,7 @@ app that talks to the Python model server over its OpenAI-compatible API.
 
 - **Basics:** [Run it](#run-it) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
 - **Models:** [Model picker](#model-picker) · [Open models](#open-models) · [Experimental models](#experimental-models) · [Research models](#research-models) · [Context meter](#context-meter)
-- **Replies:** [Visual answers](#visual-answers) · [Tools](#tools) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Waiting](#waiting) · [Voice mode](#voice-mode)
+- **Replies:** [Visual answers](#visual-answers) · [Tools](#tools) · [Skills](#skills) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Waiting](#waiting) · [Voice mode](#voice-mode)
 - **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Updates](#updates)
 - **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
 
@@ -109,7 +109,7 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   (`scripts/serve/gguf.sh` starts llama-server with thinking off). Helper calls (titles,
   memory, search plans, summaries; `askModel`) always send `enable_thinking: false`, so a
   server started with thinking on doesn't spend their small token budgets on reasoning.
-- **Code tool:** with Settings → Code on (default), requests carry a
+- **Code tool:** with Settings → Tools → **Run Python** on (default), requests carry a
   `run_python` tool. When GTR calls it (or ends a reply with a runnable
   ```python block), the code runs **in the browser** with Pyodide (CPython in
   WebAssembly, loaded from the jsDelivr CDN in a module worker; numpy, pandas and
@@ -402,12 +402,13 @@ Besides `run_python`, a chat offers the model tools it can call mid-reply. They 
 calls with clear descriptions, so they work with GTR, the user's own providers and local models alike
 (AGENTS.md: every feature works with models we didn't fine-tune). `lib/tools/chat-tools.ts` decides which
 sets a chat gets and writes their system-prompt lines; `hooks/use-chat.ts` runs the calls and sends the
-results back, up to 12 rounds per message.
+results back, up to 12 rounds per message (Settings → Tools → **Tool rounds per message**, 1–40).
 
 | Tools | Offered when | Runs where |
 | --- | --- | --- |
 | `web_search`, `fetch_url` | Search is on (**Search** or search-when-needed), not during deep research | Our server, `api/tools` (SearXNG and the SSRF-guarded page reader, `lib/server/web-search.ts`) |
 | `remember`, `forget`, `recall` | Memory is on, and the chat isn't private or shared | This browser's memory list ([Memory tools](memory.md#memory-tools)) |
+| `skill` | Skills in chats is on and there are skills ([Skills](#skills)) | This page (built-in and browser skills), or the desktop app (your `~/.neuralgtr/skills`) |
 | `run_terminal`, `read_computer_file`, `list_computer_dir`, `write_computer_file`, `open_url`, `read_clipboard`, `write_clipboard`, `take_screenshot`, `notify` | NeuralGTR Desktop with computer access on, not in shared chats | The desktop app, asked in a native dialog ([Computer access](desktop.md#computer-access)) |
 
 Each call shows as a card with a one-line summary ("Searched the web: …", "Remembered: …", "Ran in
@@ -418,6 +419,26 @@ shared as they are, while memory and computer calls keep only their summary (`sh
 The chat's automatic search ([search.md](search.md)) is unchanged; the web tools let a model look
 something up again, or read a page, while it works. NeuralGTR Code offers the same two web tools
 ([desktop.md](desktop.md#tools)).
+
+## Skills
+
+Skills are instructions for a kind of task, the same idea as in NeuralGTR Code
+([Skills and slash commands](desktop.md#skills-and-slash-commands)). The system prompt names each skill with
+its description; when a request fits one, the model loads it with the `skill` tool and follows it. Typing
+**/** in the message box opens a menu of skills (arrows, **Tab** or **Enter** to pick, **Esc** to close);
+a message that starts with `/name` runs that skill, its instructions going in that request's system prompt
+while the chat shows what you typed. Plain tool calling and text, so it works with any model
+(`lib/tools/skill-tools.ts`, `hooks/use-chat-skills.ts`).
+
+| Skills | Where they come from |
+| --- | --- |
+| Built in: `summarize`, `translate`, `proofread`, `explain-simply`, `brainstorm` | The app (`CHAT_SKILLS`) |
+| Yours, in a browser | **Settings → Skills**, kept in this browser (`lib/tools/skill-store.ts`); import a `SKILL.md`, download one to share |
+| Yours, in NeuralGTR Desktop | The `SKILL.md` folders in `~/.neuralgtr/skills` and `~/.agents/skills`, shared with Code; made, edited, imported (`.zip` or folder) and exported (`.zip`) in **Settings → Skills** |
+
+Your skill of the same name replaces a built-in (**Customize** on a built-in saves such a copy). Any skill
+can be turned off in **Settings → Skills**, which applies to chats and Code alike; **Skills in chats** turns
+the whole feature off for chats. A project's own skills stay in Code.
 
 ## Message queue
 
@@ -639,8 +660,10 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   arrow or Esc returns to the chat), with a section menu on the left (a row of tabs on
   phones). **General:** theme (system / light / dark), reconnect to the model server,
   keyboard shortcuts, reset settings to their defaults. **Responses:** temperature, max reply
-  length (4096 tokens by default, up to 8192), system prompt. **Tools:** automatic web search, read linked
-  pages, run Python. **Memory:** memory and earlier-chat lookup on or off, and every memory
+  length (4096 tokens by default, up to 8192), **Send with** (Enter, or ⌘/Ctrl+Enter, also in Code), system
+  prompt. **Tools:** automatic web search, read linked pages, visual answers, tool rounds per message, run
+  Python, computer access (desktop). **Skills:** skills in chats, your skills, the built-ins ([Skills](#skills)).
+  **Code** (desktop only): Code's defaults ([Settings](desktop.md#settings)). **Memory:** memory and earlier-chat lookup on or off, and every memory
   grouped by category (add, edit, pin, scope to a project, forget, search, export). **Voice:** natural voice, speech language. **Your data:** **export all chats** to a JSON backup,
   **import** a backup (only chats not already present are added), delete all chats. On/off
   settings are switches; rows put the label on the left and the control on the right.
@@ -716,11 +739,15 @@ The addresses live in `lib/donate.ts`.
 
 ## Code page
 
-The sidebar's **Code** entry (under New chat and Search chats) opens `/code`. In a browser it is a
-page about NeuralGTR Code (`src/components/code/code-page.tsx`): what it is, how it works, and the
-Mac download, which says "Coming soon" until the app is released. Inside NeuralGTR Desktop the same
-address is the coding agent itself (`src/components/code/code-workspace.tsx`, chosen by
-`code-entry.tsx` when the desktop bridge is there; [desktop.md](desktop.md#the-coding-agent)).
+The sidebar's **Code** entry (under New chat and Search chats) switches to `/code` inside the same shell as
+chats (`components/chat/chat-app.tsx`; `app/code/page.tsx` renders `ChatApp` with `initialView="code"`). The
+sidebar stays as it is, with the same width, **Account**, **Donate** and **Settings**; only the main column
+changes, without loading a page (`history.pushState`, and Back returns). In a browser the main column is a
+page about NeuralGTR Code (`src/components/code/code-page.tsx`, `embedded`): what it is, how it works, and
+the Mac download, which says "Coming soon" until the app is released; the chat list stays in the sidebar.
+Inside NeuralGTR Desktop it is the coding agent itself (`src/components/code/code-workspace.tsx`), whose
+projects take the chat list's place in the sidebar, with **← Chats** to go back
+([desktop.md](desktop.md#the-coding-agent)).
 Claims on the page stay within [direction.md](direction.md).
 
 ## Updates

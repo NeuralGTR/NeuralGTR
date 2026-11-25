@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -58,6 +57,10 @@ import { SearchDialog } from "./search-dialog";
 import { SettingsPage, type SettingsSection } from "./settings-page";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
+import { useChatSkills } from "@/hooks/use-chat-skills";
+import { CodePage } from "@/components/code/code-page";
+import { CodeWorkspace } from "@/components/code/code-workspace";
+import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { UpdateBanner } from "./update-banner";
 import { VoiceMode } from "./voice-mode";
 import { WelcomeDialog, WELCOME_KEY } from "./welcome-dialog";
@@ -76,11 +79,12 @@ function greeting(): string {
   return h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
-export function ChatApp() {
+/** `initialView`: "code" on /code, where NeuralGTR Code opens in this same shell (docs/product/web.md#code-page). */
+export function ChatApp({ initialView = "chat" }: { initialView?: AppView } = {}) {
   // Chat state lives in localStorage, so render only in the browser.
   const isClient = useIsClient();
   return isClient ? (
-    <ChatView />
+    <ChatView initialView={initialView} />
   ) : (
     // While the app starts: the mark, fading in only if starting takes a moment (no flash on fast loads).
     <div className="flex h-dvh items-center justify-center bg-background text-foreground" aria-busy="true" aria-label="Loading NeuralGTR">
@@ -110,7 +114,29 @@ function loadSidebarOpen(): boolean {
 const iconBtn =
   "flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground";
 
-function ChatView() {
+type AppView = "chat" | "code";
+
+const viewOf = (path: string): AppView => (path === "/code" || path.startsWith("/code/") ? "code" : "chat");
+
+function ChatView({ initialView }: { initialView: AppView }) {
+  // Chats and Code share this shell: switching keeps the sidebar (its width, account, Donate, Settings) and only
+  // swaps the middle of the sidebar and the main column. The address follows (/ or /code) without a page load.
+  const [view, setViewState] = useState<AppView>(initialView);
+  const [codeSlot, setCodeSlot] = useState<HTMLElement | null>(null);
+  const bridge = useDesktopBridge();
+  const goView = useCallback((next: AppView) => {
+    setViewState(next);
+    const path = next === "code" ? "/code" : "/";
+    if (window.location.pathname !== path) window.history.pushState(null, "", path);
+  }, []);
+  useEffect(() => {
+    const onPop = () => setViewState(viewOf(window.location.pathname));
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  useEffect(() => {
+    if (view === "code") document.title = "Code · NeuralGTR";
+  }, [view]);
   const account = useAccount();
   const user = account.info?.user ?? null;
   const me = useMemo(() => (user ? { id: user.id, name: user.name || user.email.split("@")[0] } : null), [user]);
@@ -217,9 +243,10 @@ function ChatView() {
 
   const { newChat } = chat;
   const startNew = useCallback(() => {
+    goView("chat");
     newChat();
     setMobileOpen(false);
-  }, [newChat]);
+  }, [newChat, goView]);
 
   const { stop, isStreaming, isPrivate, setPrivate } = chat;
   const togglePrivate = useCallback(() => {
@@ -265,7 +292,6 @@ function ChatView() {
   // The desktop app's native menus (File -> New Chat, View -> Toggle Sidebar, ...; lib/desktop/desktop-app.ts).
   const isDesktopApp = useIsDesktopApp();
   useLocalModels();
-  const router = useRouter();
   const desktopCommands = useMemo(
     () => ({
       "new-chat": startNew,
@@ -273,10 +299,10 @@ function ChatView() {
       search: () => setSearchOpen(true),
       settings: () => openSettings(),
       shortcuts: () => setShortcutsOpen(true),
-      code: () => router.push("/code"),
+      code: () => goView("code"),
       "toggle-sidebar": () => (isDesktop ? toggleDesktop(!desktopOpen) : setMobileOpen((v) => !v)),
     }),
-    [startNew, togglePrivate, openSettings, isDesktop, toggleDesktop, desktopOpen, router],
+    [startNew, togglePrivate, openSettings, isDesktop, toggleDesktop, desktopOpen, goView],
   );
   useDesktopCommands(desktopCommands);
 
@@ -361,8 +387,11 @@ function ChatView() {
           />
         </span>
   );
+  const chatSlash = useChatSkills(chat.settings.skills);
   const composer = (
     <Composer
+      slashCommands={chatSlash}
+      modEnter={chat.settings.sendKey === "mod-enter"}
       context={
         currentModel
           ? {
@@ -415,6 +444,7 @@ function ChatView() {
           conversations={chat.conversations}
           projects={chat.projects}
           onNewInProject={(id) => {
+            goView("chat");
             chat.newChat(id);
             setMobileOpen(false);
           }}
@@ -425,6 +455,7 @@ function ChatView() {
           activeId={chat.activeId}
           onSelect={(id) => {
             chat.setActiveId(id);
+            goView("chat");
             setMobileOpen(false);
           }}
           onNew={startNew}
@@ -459,6 +490,12 @@ function ChatView() {
             openSettings();
           }}
           onClose={() => (isDesktop ? toggleDesktop(false) : setMobileOpen(false))}
+          view={view}
+          onCode={() => {
+            goView("code");
+            if (!isDesktop) setMobileOpen(false);
+          }}
+          codeSlot={bridge ? setCodeSlot : undefined}
           account={<AccountMenu info={account.info} onSignOut={() => void chat.accountSync.syncNow().finally(account.signOut)} />}
         />
       </div>
@@ -473,278 +510,307 @@ function ChatView() {
 
       {/* Main column: flat and full height. A private chat gets a dashed line. */}
       {/* While the phone drawer is open, the page behind it is out of reach (modal drawer). */}
-      <main
-        className={`flex min-w-0 flex-1 flex-col overflow-hidden bg-background ${isPrivate ? "frame-private" : ""}`}
-        inert={!isDesktop && mobileOpen}
-      >
-        <header
-          data-titlebar="main"
-          data-sidebar-closed={desktopOpen ? undefined : ""}
-          className="relative flex h-16 shrink-0 items-center gap-1 px-3 max-sm:h-14 max-sm:px-2 sm:px-4"
-        >
-          <button
-            type="button"
-            onClick={() => setMobileOpen(true)}
-            aria-label="Open sidebar"
-            className={`${iconBtn} max-sm:h-10 max-sm:w-10 md:hidden`}
-          >
-            <SidebarIcon />
-          </button>
-          {isPhone && <div className="flex min-w-0 flex-1 justify-center">{picker("down")}</div>}
-          {!desktopOpen && (
-            <>
-              <button
-                type="button"
-                onClick={() => toggleDesktop(true)}
-                aria-label="Open sidebar"
-                title="Open sidebar (⌘B)"
-                className={`${iconBtn} hidden md:flex`}
-              >
+      {view === "code" ? (
+        bridge ? (
+          <CodeWorkspace
+            shell={{
+              navSlot: codeSlot,
+              sidebarOpen: sidebarVisible,
+              openSidebar: () => (isDesktop ? toggleDesktop(true) : setMobileOpen(true)),
+              closeOnPhone: () => setMobileOpen(false),
+              onChats: () => goView("chat"),
+              modEnter: chat.settings.sendKey === "mod-enter",
+            }}
+          />
+        ) : (
+          <main className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-background" inert={!isDesktop && mobileOpen}>
+            <header data-titlebar="main" data-sidebar-closed={desktopOpen ? undefined : ""} className="flex h-16 shrink-0 items-center px-3 sm:px-4">
+              <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open sidebar" className={`${iconBtn} md:hidden`}>
                 <SidebarIcon />
               </button>
-              {/* Only when there is a chat to leave: on an empty new chat it would do nothing. */}
-              {chat.active && (
-                <button type="button" onClick={startNew} aria-label="New chat" title="New chat (⌘O)" className={`${iconBtn} hidden md:flex`}>
-                  <PlusIcon size={18} />
+              {!desktopOpen && (
+                <button type="button" onClick={() => toggleDesktop(true)} aria-label="Open sidebar" title="Open sidebar (⌘B)" className={`${iconBtn} hidden md:flex`}>
+                  <SidebarIcon />
                 </button>
               )}
-            </>
-          )}
-          {activeProject && (
+            </header>
+            <CodePage embedded />
+          </main>
+        )
+      ) : (
+        <main
+          className={`flex min-w-0 flex-1 flex-col overflow-hidden bg-background ${isPrivate ? "frame-private" : ""}`}
+          inert={!isDesktop && mobileOpen}
+        >
+          <header
+            data-titlebar="main"
+            data-sidebar-closed={desktopOpen ? undefined : ""}
+            className="relative flex h-16 shrink-0 items-center gap-1 px-3 max-sm:h-14 max-sm:px-2 sm:px-4"
+          >
             <button
               type="button"
-              onClick={() => setProjectOpen(activeProject)}
-              title="Project settings"
-              className="flex min-w-0 items-center max-sm:hidden gap-1.5 rounded-full px-3 py-1.5 text-sm text-muted hover:bg-hover hover:text-foreground"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open sidebar"
+              className={`${iconBtn} max-sm:h-10 max-sm:w-10 md:hidden`}
             >
-              <FolderIcon size={15} />
-              <span className="max-w-40 truncate">{activeProject.name}</span>
+              <SidebarIcon />
             </button>
-          )}
-          {chat.active && !isPrivate && account.info && account.info.mode !== "off" && (
+            {isPhone && <div className="flex min-w-0 flex-1 justify-center">{picker("down")}</div>}
+            {!desktopOpen && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => toggleDesktop(true)}
+                  aria-label="Open sidebar"
+                  title="Open sidebar (⌘B)"
+                  className={`${iconBtn} hidden md:flex`}
+                >
+                  <SidebarIcon />
+                </button>
+                {/* Only when there is a chat to leave: on an empty new chat it would do nothing. */}
+                {chat.active && (
+                  <button type="button" onClick={startNew} aria-label="New chat" title="New chat (⌘O)" className={`${iconBtn} hidden md:flex`}>
+                    <PlusIcon size={18} />
+                  </button>
+                )}
+              </>
+            )}
+            {activeProject && (
+              <button
+                type="button"
+                onClick={() => setProjectOpen(activeProject)}
+                title="Project settings"
+                className="flex min-w-0 items-center max-sm:hidden gap-1.5 rounded-full px-3 py-1.5 text-sm text-muted hover:bg-hover hover:text-foreground"
+              >
+                <FolderIcon size={15} />
+                <span className="max-w-40 truncate">{activeProject.name}</span>
+              </button>
+            )}
+            {chat.active && !isPrivate && account.info && account.info.mode !== "off" && (
+              <button
+                type="button"
+                onClick={() => setShareFor(chat.active!.id)}
+                data-tip="share"
+                title={chat.active.shared ? "People in this chat, link, leave" : "Share this chat or chat together with others"}
+                className={`ml-auto flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors max-sm:hidden ${
+                  chat.active.shared ? "bg-accent-soft text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
+                }`}
+              >
+                {chat.active.shared ? <UsersIcon size={16} /> : <ShareIcon size={16} />}
+                <span className="hidden sm:inline">{chat.active.shared ? `Shared · ${chat.active.shared.members}` : "Share"}</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setShareFor(chat.active!.id)}
-              data-tip="share"
-              title={chat.active.shared ? "People in this chat, link, leave" : "Share this chat or chat together with others"}
-              className={`ml-auto flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors max-sm:hidden ${
-                chat.active.shared ? "bg-accent-soft text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
+              onClick={() => setDonateOpen(true)}
+              aria-label="Donate"
+              title="Support NeuralGTR with a donation"
+              className={`${chat.active && !isPrivate && account.info && account.info.mode !== "off" ? "" : "ml-auto"} flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm text-muted max-sm:hidden transition-colors hover:bg-hover hover:text-foreground`}
+            >
+              <HeartIcon size={16} />
+              <span className="hidden sm:inline">Donate</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleCanvas}
+              data-tip="canvas"
+              aria-pressed={!!chat.canvas?.open && !preview}
+              aria-label={chat.canvas ? (chat.canvas.open ? "Close canvas" : "Open canvas") : "New canvas"}
+              title={chat.canvas ? `Canvas: ${chat.canvas.title || canvasTitle(chat.canvas.content, chat.canvas.language)}` : "New canvas: a document GTR edits with you"}
+              className={`${iconBtn} max-sm:hidden ${chat.canvas?.open && !preview ? "bg-accent-soft text-accent-ink" : ""}`}
+            >
+              <CanvasIcon size={18} />
+            </button>
+            {isPrivate && !!chat.active?.messages.length && (
+              <button
+                type="button"
+                onClick={chat.saveChat}
+                title="Keep this chat: save it to your chats like a normal one"
+                className="flex h-9 items-center max-sm:hidden gap-1.5 rounded-full px-3 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
+              >
+                <SaveIcon size={16} />
+                <span className="hidden sm:inline">Save chat</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={togglePrivate}
+              aria-pressed={isPrivate}
+              aria-label={isPrivate ? "Turn off private chat" : "Private chat"}
+              title={isPrivate ? "Leave private chat (⌘⇧P)" : "Private chat: not saved, no memory (⌘⇧P)"}
+              className={`flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors max-sm:h-10 max-sm:w-10 max-sm:justify-center max-sm:px-0 ${isPrivate ? "" : "max-sm:hidden"} ${
+                isPrivate
+                  ? "border-transparent bg-accent-soft font-medium text-accent-ink"
+                  : "border-border text-muted hover:bg-hover hover:text-foreground"
               }`}
             >
-              {chat.active.shared ? <UsersIcon size={16} /> : <ShareIcon size={16} />}
-              <span className="hidden sm:inline">{chat.active.shared ? `Shared · ${chat.active.shared.members}` : "Share"}</span>
+              <IncognitoIcon size={16} />
+              <span className="hidden sm:inline">Private</span>
             </button>
+            {isPhone && (
+              <ActionMenu
+                label="More"
+                direction="down"
+                align="right"
+                buttonClassName={`${iconBtn} h-10 w-10 aria-expanded:bg-hover aria-expanded:text-foreground`}
+                items={[
+                  ...(chat.active && !isPrivate && account.info && account.info.mode !== "off"
+                    ? [{ label: chat.active.shared ? `Shared · ${chat.active.shared.members}` : "Share", icon: chat.active.shared ? UsersIcon : ShareIcon, onSelect: () => setShareFor(chat.active!.id) }]
+                    : []),
+                  ...(activeProject ? [{ label: activeProject.name, hint: "Project settings", icon: FolderIcon, onSelect: () => setProjectOpen(activeProject) }] : []),
+                  { label: chat.canvas?.open ? "Close canvas" : chat.canvas ? "Open canvas" : "New canvas", hint: "A document GTR edits with you", icon: CanvasIcon, onSelect: toggleCanvas },
+                  ...(isPrivate && chat.active?.messages.length ? [{ label: "Save chat", hint: "Keep it in your chats", icon: SaveIcon, onSelect: chat.saveChat }] : []),
+                  { label: "Private chat", hint: "Not saved, no memory", icon: IncognitoIcon, onSelect: togglePrivate, on: isPrivate },
+                  { label: "Donate", hint: "Keep NeuralGTR free", icon: HeartIcon, onSelect: () => setDonateOpen(true) },
+                ]}
+              >
+                <MoreIcon size={18} />
+              </ActionMenu>
+            )}
+            <button type="button" onClick={startNew} aria-label="New chat" className={`${iconBtn} max-sm:h-10 max-sm:w-10 md:hidden`}>
+              <EditIcon size={17} />
+            </button>
+          </header>
+
+          {!online && (
+            <div className="mx-auto mt-2 mb-2 flex w-full max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
+              <p className="min-w-0 flex-1 truncate rounded-full bg-surface px-4 py-2 text-sm text-muted" title={chat.serverError ?? ""}>
+                Can&apos;t reach the model server. {chat.serverError}
+              </p>
+              <button type="button" onClick={chat.refreshModels} className="shrink-0 rounded-full border border-border px-4 py-2 text-sm hover:bg-hover">
+                Retry
+              </button>
+            </div>
           )}
-          <button
-            type="button"
-            onClick={() => setDonateOpen(true)}
-            aria-label="Donate"
-            title="Support NeuralGTR with a donation"
-            className={`${chat.active && !isPrivate && account.info && account.info.mode !== "off" ? "" : "ml-auto"} flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm text-muted max-sm:hidden transition-colors hover:bg-hover hover:text-foreground`}
-          >
-            <HeartIcon size={16} />
-            <span className="hidden sm:inline">Donate</span>
-          </button>
-          <button
-            type="button"
-            onClick={toggleCanvas}
-            data-tip="canvas"
-            aria-pressed={!!chat.canvas?.open && !preview}
-            aria-label={chat.canvas ? (chat.canvas.open ? "Close canvas" : "Open canvas") : "New canvas"}
-            title={chat.canvas ? `Canvas: ${chat.canvas.title || canvasTitle(chat.canvas.content, chat.canvas.language)}` : "New canvas: a document GTR edits with you"}
-            className={`${iconBtn} max-sm:hidden ${chat.canvas?.open && !preview ? "bg-accent-soft text-accent-ink" : ""}`}
-          >
-            <CanvasIcon size={18} />
-          </button>
-          {isPrivate && !!chat.active?.messages.length && (
-            <button
-              type="button"
-              onClick={chat.saveChat}
-              title="Keep this chat: save it to your chats like a normal one"
-              className="flex h-9 items-center max-sm:hidden gap-1.5 rounded-full px-3 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
-            >
-              <SaveIcon size={16} />
-              <span className="hidden sm:inline">Save chat</span>
-            </button>
+
+          {(() => {
+            // Where this chat goes, whenever it isn't our own servers (docs/product/providers.md).
+            const provider = chat.models.find((m) => m.id === chat.settings.model)?.provider;
+            return (
+              provider && (
+                <div className="mx-auto mt-1 mb-1 w-full max-w-3xl px-4 sm:px-6">
+                  <p
+                    role="note"
+                    className="truncate text-center text-xs text-muted"
+                    title={`Messages, files and memory used in this chat are sent to ${provider.label} with your own key. Their data policy applies.`}
+                  >
+                    This chat goes to <span className="font-medium text-foreground/80">{provider.label}</span> with your key · their data
+                    policy applies
+                  </p>
+                </div>
+              )
+            );
+          })()}
+
+          {chat.sync.notice && (
+            <div className="mx-auto mt-1 mb-2 flex w-full max-w-3xl items-center gap-3 px-4 sm:px-6">
+              <p role="status" className="min-w-0 flex-1 rounded-xl border border-border px-4 py-2.5 text-sm leading-5">
+                {chat.sync.notice}
+              </p>
+              <button type="button" onClick={chat.sync.dismissNotice} className="shrink-0 rounded-full px-3 py-2 text-sm text-muted hover:bg-hover">
+                Dismiss
+              </button>
+            </div>
           )}
-          <button
-            type="button"
-            onClick={togglePrivate}
-            aria-pressed={isPrivate}
-            aria-label={isPrivate ? "Turn off private chat" : "Private chat"}
-            title={isPrivate ? "Leave private chat (⌘⇧P)" : "Private chat: not saved, no memory (⌘⇧P)"}
-            className={`flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors max-sm:h-10 max-sm:w-10 max-sm:justify-center max-sm:px-0 ${isPrivate ? "" : "max-sm:hidden"} ${
-              isPrivate
-                ? "border-transparent bg-accent-soft font-medium text-accent-ink"
-                : "border-border text-muted hover:bg-hover hover:text-foreground"
-            }`}
-          >
-            <IncognitoIcon size={16} />
-            <span className="hidden sm:inline">Private</span>
-          </button>
-          {isPhone && (
-            <ActionMenu
-              label="More"
-              direction="down"
-              align="right"
-              buttonClassName={`${iconBtn} h-10 w-10 aria-expanded:bg-hover aria-expanded:text-foreground`}
-              items={[
-                ...(chat.active && !isPrivate && account.info && account.info.mode !== "off"
-                  ? [{ label: chat.active.shared ? `Shared · ${chat.active.shared.members}` : "Share", icon: chat.active.shared ? UsersIcon : ShareIcon, onSelect: () => setShareFor(chat.active!.id) }]
-                  : []),
-                ...(activeProject ? [{ label: activeProject.name, hint: "Project settings", icon: FolderIcon, onSelect: () => setProjectOpen(activeProject) }] : []),
-                { label: chat.canvas?.open ? "Close canvas" : chat.canvas ? "Open canvas" : "New canvas", hint: "A document GTR edits with you", icon: CanvasIcon, onSelect: toggleCanvas },
-                ...(isPrivate && chat.active?.messages.length ? [{ label: "Save chat", hint: "Keep it in your chats", icon: SaveIcon, onSelect: chat.saveChat }] : []),
-                { label: "Private chat", hint: "Not saved, no memory", icon: IncognitoIcon, onSelect: togglePrivate, on: isPrivate },
-                { label: "Donate", hint: "Keep NeuralGTR free", icon: HeartIcon, onSelect: () => setDonateOpen(true) },
-              ]}
-            >
-              <MoreIcon size={18} />
-            </ActionMenu>
-          )}
-          <button type="button" onClick={startNew} aria-label="New chat" className={`${iconBtn} max-sm:h-10 max-sm:w-10 md:hidden`}>
-            <EditIcon size={17} />
-          </button>
-        </header>
 
-        {!online && (
-          <div className="mx-auto mt-2 mb-2 flex w-full max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
-            <p className="min-w-0 flex-1 truncate rounded-full bg-surface px-4 py-2 text-sm text-muted" title={chat.serverError ?? ""}>
-              Can&apos;t reach the model server. {chat.serverError}
-            </p>
-            <button type="button" onClick={chat.refreshModels} className="shrink-0 rounded-full border border-border px-4 py-2 text-sm hover:bg-hover">
-              Retry
-            </button>
-          </div>
-        )}
-
-        {(() => {
-          // Where this chat goes, whenever it isn't our own servers (docs/product/providers.md).
-          const provider = chat.models.find((m) => m.id === chat.settings.model)?.provider;
-          return (
-            provider && (
-              <div className="mx-auto mt-1 mb-1 w-full max-w-3xl px-4 sm:px-6">
-                <p
-                  role="note"
-                  className="truncate text-center text-xs text-muted"
-                  title={`Messages, files and memory used in this chat are sent to ${provider.label} with your own key. Their data policy applies.`}
-                >
-                  This chat goes to <span className="font-medium text-foreground/80">{provider.label}</span> with your key · their data
-                  policy applies
-                </p>
-              </div>
-            )
-          );
-        })()}
-
-        {chat.sync.notice && (
-          <div className="mx-auto mt-1 mb-2 flex w-full max-w-3xl items-center gap-3 px-4 sm:px-6">
-            <p role="status" className="min-w-0 flex-1 rounded-xl border border-border px-4 py-2.5 text-sm leading-5">
-              {chat.sync.notice}
-            </p>
-            <button type="button" onClick={chat.sync.dismissNotice} className="shrink-0 rounded-full px-3 py-2 text-sm text-muted hover:bg-hover">
-              Dismiss
-            </button>
-          </div>
-        )}
-
-        {account.info?.announcement && (
-          <div className="mx-auto mt-1 mb-2 w-full max-w-3xl px-4 sm:px-6">
-            <p role="status" className="rounded-xl border border-border px-4 py-2.5 text-sm leading-5 whitespace-pre-line">
-              {account.info.announcement}
-            </p>
-          </div>
-        )}
-
-        {/* One Composer at a fixed tree position, so a draft survives switching between the
-            start screen and a chat. The flexible blocks around it center it when empty. */}
-        {isEmpty ? (
-          // On phones the greeting sits mid-screen and the message box at the bottom, in thumb reach.
-          <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-end px-4 pb-7 max-sm:justify-center max-sm:pb-4 sm:px-6">
-            <div className="animate-fade-up px-1">
-              <h1 className="text-[28px] leading-[1.25] font-semibold tracking-[-0.02em] sm:text-[36px]">
-                <span className="block">{isPrivate ? "Private chat" : greeting()}</span>
-                <span className="mt-1 block text-muted/70">{isPrivate ? "Nothing here is saved." : "What’s on your mind?"}</span>
-              </h1>
-              <p className="mt-4 text-sm leading-6 text-muted">
-                {isPrivate
-                  ? "This chat does not use memory, and it is gone when you leave it or close the page."
-                  : account.info?.user
-                    ? "Free and private. Your history syncs to your account, encrypted."
-                    : isDesktopApp
-                      ? "Free and private. No account needed, and your history stays on this computer."
-                      : "Free and private. No account needed, and your history stays in this browser."}
+          {account.info?.announcement && (
+            <div className="mx-auto mt-1 mb-2 w-full max-w-3xl px-4 sm:px-6">
+              <p role="status" className="rounded-xl border border-border px-4 py-2.5 text-sm leading-5 whitespace-pre-line">
+                {account.info.announcement}
               </p>
             </div>
-          </div>
-        ) : (
-          <MessageList
-            conversationId={chat.activeId ?? ""}
-            messages={messages}
-            isStreaming={chat.isStreaming}
-            onRegenerate={chat.regenerate}
-            onContinue={chat.continueReply}
-            onEdit={chat.editMessage}
-            onBranch={chat.switchBranch}
-            provider={chat.models.find((m) => m.id === chat.settings.model)?.provider?.label}
-            shared={
-              chat.active?.shared && me
-                ? {
-                    meId: me.id,
-                    owner: chat.active.shared.role === "owner",
-                    onReport: (messageId) => setReportFor({ chatId: chat.active!.shared!.id, messageId }),
-                    onRemove: (messageId) => void chat.sync.removeMessage(chat.active!.id, messageId),
-                  }
-                : undefined
-            }
-          />
-        )}
-        <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4 max-sm:order-2 max-sm:px-3 max-sm:pb-3 sm:px-6">
-          {awaitingPlace && (
-            <LocationPrompt
-              message={awaitingPlace[0]}
-              onLocation={sendWithPlace}
-              onSkip={() => sendWithoutPlace(false)}
-              onNever={() => sendWithoutPlace(true)}
+          )}
+
+          {/* One Composer at a fixed tree position, so a draft survives switching between the
+              start screen and a chat. The flexible blocks around it center it when empty. */}
+          {isEmpty ? (
+            // On phones the greeting sits mid-screen and the message box at the bottom, in thumb reach.
+            <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-end px-4 pb-7 max-sm:justify-center max-sm:pb-4 sm:px-6">
+              <div className="animate-fade-up px-1">
+                <h1 className="text-[28px] leading-[1.25] font-semibold tracking-[-0.02em] sm:text-[36px]">
+                  <span className="block">{isPrivate ? "Private chat" : greeting()}</span>
+                  <span className="mt-1 block text-muted/70">{isPrivate ? "Nothing here is saved." : "What’s on your mind?"}</span>
+                </h1>
+                <p className="mt-4 text-sm leading-6 text-muted">
+                  {isPrivate
+                    ? "This chat does not use memory, and it is gone when you leave it or close the page."
+                    : account.info?.user
+                      ? "Free and private. Your history syncs to your account, encrypted."
+                      : isDesktopApp
+                        ? "Free and private. No account needed, and your history stays on this computer."
+                        : "Free and private. No account needed, and your history stays in this browser."}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <MessageList
+              conversationId={chat.activeId ?? ""}
+              messages={messages}
+              isStreaming={chat.isStreaming}
+              onRegenerate={chat.regenerate}
+              onContinue={chat.continueReply}
+              onEdit={chat.editMessage}
+              onBranch={chat.switchBranch}
+              provider={chat.models.find((m) => m.id === chat.settings.model)?.provider?.label}
+              shared={
+                chat.active?.shared && me
+                  ? {
+                      meId: me.id,
+                      owner: chat.active.shared.role === "owner",
+                      onReport: (messageId) => setReportFor({ chatId: chat.active!.shared!.id, messageId }),
+                      onRemove: (messageId) => void chat.sync.removeMessage(chat.active!.id, messageId),
+                    }
+                  : undefined
+              }
             />
           )}
-          <UpdateBanner busy={chat.isStreaming} />
-          {nudge && promptEvery > 0 && <SignupNudge signupOpen={account.info?.signup !== "closed"} onDismiss={dismissNudge} />}
-          {chat.sync.typing && (
-            <p role="status" className="mb-2 px-2 text-xs text-muted">
-              GTR is answering {chat.sync.typing}…
-            </p>
-          )}
-          {composer}
-          {!isEmpty && (
-            <p className="mt-2 text-center text-xs text-muted">
-              {isPrivate ? "Private chat: not saved, no memory. " : ""}GTR can make mistakes. Check important info.
-            </p>
-          )}
-        </div>
-        {isEmpty && (
-          // Phones: one row of suggestions above the message box, swiped sideways.
-          <div className="mx-auto w-full max-w-3xl flex-1 px-4 pb-6 max-sm:order-1 max-sm:flex-none max-sm:px-0 max-sm:pb-2 sm:px-6">
-            <div className="grid grid-cols-1 gap-3 max-sm:flex max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-3 max-sm:overflow-x-auto max-sm:px-3 max-sm:[scrollbar-width:none] sm:grid-cols-2">
-              {SUGGESTIONS.map((s) => (
-                <button
-                  key={s.label}
-                  type="button"
-                  onClick={() => sendOrAsk(s.text)}
-                  disabled={!online || chat.isStreaming}
-                  className="flex flex-col gap-2 rounded-2xl border border-border bg-background px-4 py-3.5 text-left transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-50 max-sm:w-[72%] max-sm:shrink-0 max-sm:snap-start max-sm:gap-1 max-sm:py-3"
-                >
-                  <span className="flex items-center gap-2 text-[13px] text-muted">
-                    <s.icon size={15} />
-                    {s.label}
-                  </span>
-                  <span className="text-[15px] leading-snug font-medium">{s.text}</span>
-                </button>
-              ))}
-            </div>
+          <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4 max-sm:order-2 max-sm:px-3 max-sm:pb-3 sm:px-6">
+            {awaitingPlace && (
+              <LocationPrompt
+                message={awaitingPlace[0]}
+                onLocation={sendWithPlace}
+                onSkip={() => sendWithoutPlace(false)}
+                onNever={() => sendWithoutPlace(true)}
+              />
+            )}
+            <UpdateBanner busy={chat.isStreaming} />
+            {nudge && promptEvery > 0 && <SignupNudge signupOpen={account.info?.signup !== "closed"} onDismiss={dismissNudge} />}
+            {chat.sync.typing && (
+              <p role="status" className="mb-2 px-2 text-xs text-muted">
+                GTR is answering {chat.sync.typing}…
+              </p>
+            )}
+            {composer}
+            {!isEmpty && (
+              <p className="mt-2 text-center text-xs text-muted">
+                {isPrivate ? "Private chat: not saved, no memory. " : ""}GTR can make mistakes. Check important info.
+              </p>
+            )}
           </div>
-        )}
-      </main>
+          {isEmpty && (
+            // Phones: one row of suggestions above the message box, swiped sideways.
+            <div className="mx-auto w-full max-w-3xl flex-1 px-4 pb-6 max-sm:order-1 max-sm:flex-none max-sm:px-0 max-sm:pb-2 sm:px-6">
+              <div className="grid grid-cols-1 gap-3 max-sm:flex max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-3 max-sm:overflow-x-auto max-sm:px-3 max-sm:[scrollbar-width:none] sm:grid-cols-2">
+                {SUGGESTIONS.map((s) => (
+                  <button
+                    key={s.label}
+                    type="button"
+                    onClick={() => sendOrAsk(s.text)}
+                    disabled={!online || chat.isStreaming}
+                    className="flex flex-col gap-2 rounded-2xl border border-border bg-background px-4 py-3.5 text-left transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-50 max-sm:w-[72%] max-sm:shrink-0 max-sm:snap-start max-sm:gap-1 max-sm:py-3"
+                  >
+                    <span className="flex items-center gap-2 text-[13px] text-muted">
+                      <s.icon size={15} />
+                      {s.label}
+                    </span>
+                    <span className="text-[15px] leading-snug font-medium">{s.text}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </main>
+      )}
       {chat.canvas?.open && !preview && (
         <CanvasPanel canvas={chat.canvas} busy={chat.isStreaming} onChange={setCanvas} onEdit={chat.editCanvas} onStop={chat.stop} />
       )}
@@ -814,7 +880,10 @@ function ChatView() {
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
         conversations={chat.conversations}
-        onSelect={(id) => chat.setActiveId(id)}
+        onSelect={(id) => {
+          chat.setActiveId(id);
+          goView("chat");
+        }}
       />
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <ShareDialog

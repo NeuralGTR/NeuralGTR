@@ -22,16 +22,20 @@ const FEATURES = [
   { title: "Built for real work", body: "Plan mode, parallel sessions, a terminal, test runs, project instructions (AGENTS.md), git and pull requests." },
 ];
 
-export function CodePage() {
+/** `embedded`: inside the app's shell (the sidebar is there), so no page frame or back link. */
+export function CodePage({ embedded = false }: { embedded?: boolean }) {
+  const Root = embedded ? "div" : "main";
   return (
-    <main className="min-h-dvh bg-background text-foreground">
-      <div className="mx-auto w-full max-w-3xl px-4 pt-6 pb-16 sm:px-6">
-        <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground">
-          <ArrowLeftIcon size={16} />
-          Back to chats
-        </Link>
+    <Root className={embedded ? "text-foreground" : "min-h-dvh bg-background text-foreground"}>
+      <div className={`mx-auto w-full max-w-3xl px-4 pb-16 sm:px-6 ${embedded ? "" : "pt-6"}`}>
+        {!embedded && (
+          <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground">
+            <ArrowLeftIcon size={16} />
+            Back to chats
+          </Link>
+        )}
 
-        <header className="mt-8 flex flex-col items-start gap-4">
+        <header className={`${embedded ? "mt-2" : "mt-8"} flex flex-col items-start gap-4`}>
           <span className="flex size-12 items-center justify-center rounded-xl border border-border bg-surface">
             <CodeIcon size={24} />
           </span>
@@ -86,6 +90,6 @@ export function CodePage() {
           </div>
         </section>
       </div>
-    </main>
+    </Root>
   );
 }

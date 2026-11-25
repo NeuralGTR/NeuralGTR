@@ -318,9 +318,11 @@ const spec = (t: ToolDef): ToolSpec => ({
  * The tools offered in a mode: plan mode reads only (and can propose its plan and ask subagents, which
  * only read too); the others can't propose a plan.
  */
-export function toolsFor(mode: Mode, opts: { computer?: boolean; skills?: boolean } = {}): ToolSpec[] {
+export function toolsFor(mode: Mode, opts: { computer?: boolean; skills?: boolean; web?: boolean; subagents?: boolean } = {}): ToolSpec[] {
   const own = TOOL_DEFS.filter((t) =>
-    t.name === "skill"
+    (opts.web === false && WEB.includes(t.name)) || (opts.subagents === false && t.name === "task")
+      ? false
+      : t.name === "skill"
       ? !!opts.skills
       : mode === "plan"
       ? (t.kind === "read" && !BACKGROUND.has(t.name)) || ["propose_plan", "update_todos", "task", "ask_user", ...WEB].includes(t.name)
@@ -335,8 +337,10 @@ const BACKGROUND = new Set(["read_background", "stop_background"]);
 const WEB = ["web_search", "fetch_url"];
 
 /** A subagent's tools: reading the project and the web only (no edits, commands, task lists, plans or subagents of its own). */
-export const subagentTools = (opts: { skills?: boolean } = {}): ToolSpec[] =>
-  TOOL_DEFS.filter((t) => (t.name === "skill" ? !!opts.skills : (t.kind === "read" && !BACKGROUND.has(t.name)) || WEB.includes(t.name))).map(spec);
+export const subagentTools = (opts: { skills?: boolean; web?: boolean } = {}): ToolSpec[] =>
+  TOOL_DEFS.filter((t) =>
+    t.name === "skill" ? !!opts.skills : WEB.includes(t.name) ? opts.web !== false : t.kind === "read" && !BACKGROUND.has(t.name),
+  ).map(spec);
 
 /** Tools that run in the page rather than the desktop app (the loop handles them, or `exec` sends them to our server). */
 export const isPageTool = (name: string) => toolKind(name) === "page";

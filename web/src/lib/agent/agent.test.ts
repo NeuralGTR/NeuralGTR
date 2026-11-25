@@ -442,12 +442,14 @@ describe("subagents", () => {
     expect(executed).toBe(false);
   });
 
-  it("fails a task without a prompt, or where subagents aren't on", async () => {
+  it("fails a task without a prompt, and doesn't offer or run one where subagents aren't on", async () => {
     const m = router([{ calls: [{ name: "task", args: { description: "x", prompt: "" } }] }, { text: "ok" }], {});
     const r = await runAgent(opts(m.complete));
     expect(r.items.find((x) => x.kind === "tool")).toMatchObject({ status: "error" });
     const m2 = router([{ calls: [{ name: "task", args: { description: "x", prompt: "X" } }] }, { text: "ok" }], {});
     const r2 = await runAgent(opts(m2.complete, { subagent: undefined }));
-    expect(r2.items.find((x) => x.kind === "tool")).toMatchObject({ status: "error", output: "Subagents aren't available here." });
+    expect(r2.items.find((x) => x.kind === "tool")).toMatchObject({ status: "error", output: expect.stringContaining("task isn't available") });
+    expect(toolsFor("ask", { subagents: false }).some((t) => t.function.name === "task")).toBe(false);
+    expect(toolsFor("ask", { web: false }).some((t) => t.function.name === "web_search")).toBe(false);
   });
 });

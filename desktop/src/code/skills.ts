@@ -11,12 +11,13 @@
  *   a subfolder's own instructions reach the model when it works there.
  */
 
-import { readFile, readdir, realpath, stat } from "node:fs/promises";
+import { mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
 import { ToolError, clip, isInside, resolveInside } from "./rules.js";
 import { readText, type Project, type ToolResult } from "./tools.js";
+import { writeZip, type ZipEntry } from "./zip.js";
 
 export type Source = "project" | "user";
 
@@ -194,4 +195,130 @@ export async function nestedInstructions(p: Project, rel: string): Promise<{ pat
     if (text.trim()) out.unshift({ path: path.relative(p.root, file), text: clip(text, 20_000) });
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Managing skills from the app: read one to edit, save, delete, import and export.
+
+export type Scope = "project" | "user";
+
+const MAX_SKILL_BYTES = 5_000_000;
+
+/** Where new skills of each scope are saved. */
+export const saveDir = (root: string, scope: Scope, home = os.homedir()) =>
+  scope === "project" ? path.join(root, ".neuralgtr", "skills") : path.join(home, ".neuralgtr", "skills");
+
+/** A skill's SKILL.md split up, for the editor. */
+export async function getSkill(p: Project, name: string, home?: string): Promise<SkillInfo & { body: string; files: string[] }> {
+  const s = (await findSkills(p.root, home)).find((x) => x.info.name === slug(name));
+  if (!s) throw new ToolError(`No skill "${name}".`);
+  const { body } = frontMatter(await readFile(path.join(s.where, "SKILL.md"), "utf8"));
+  return { ...s.info, body, files: await skillFiles(s.where) };
+}
+
+/** The text of a SKILL.md. */
+export function skillMarkdown(name: string, description: string, body: string): string {
+  const desc = description.replace(/\s+/g, " ").trim();
+  return `---\nname: ${name}\ndescription: ${JSON.stringify(desc)}\n---\n\n${body.trim()}\n`;
+}
+
+/**
+ * Saves a skill: an existing one of that name and scope is changed in place (wherever it lives), a new one
+ * goes in `.neuralgtr/skills/<name>/` (project) or `~/.neuralgtr/skills/<name>/` (yours). `previous`
+ * renames: the old folder is kept only when it's elsewhere.
+ */
+export async function saveSkill(
+  p: Project,
+  a: { scope: Scope; name: string; description: string; body: string; previous?: string },
+  home?: string,
+): Promise<SkillInfo> {
+  const name = slug(String(a.name ?? ""));
+  if (!NAME.test(name)) throw new ToolError("Give the skill a name: letters, numbers and dashes.");
+  if (!String(a.body ?? "").trim()) throw new ToolError("Write the skill's instructions.");
+  if (String(a.body).length > 200_000) throw new ToolError("The instructions are too long (200,000 characters at most).");
+  const scope: Scope = a.scope === "user" ? "user" : "project";
+  const all = await findSkills(p.root, home);
+  const mine = (n: string) => all.find((x) => x.info.name === n && x.info.source === scope);
+  const existing = mine(name) ?? (a.previous ? mine(slug(a.previous)) : undefined);
+  if (!existing && all.some((x) => x.info.name === name && x.info.source === scope)) throw new ToolError(`A skill named ${name} already exists.`);
+  let folder = existing?.where ?? path.join(saveDir(p.root, scope, home), name);
+  // A rename moves a folder named after the old name.
+  if (existing && existing.info.name !== name && path.basename(existing.where) === existing.info.name) {
+    const next = path.join(path.dirname(existing.where), name);
+    if (await stat(next).catch(() => null)) throw new ToolError(`A folder named ${name} already exists.`);
+    await rename(existing.where, next);
+    folder = next;
+  }
+  await mkdir(folder, { recursive: true });
+  await writeFile(path.join(folder, "SKILL.md"), skillMarkdown(name, String(a.description ?? ""), String(a.body)));
+  return { name, description: String(a.description ?? "").trim(), source: scope };
+}
+
+/** Deletes a skill's folder (only a folder directly inside one of the skill folders). */
+export async function deleteSkill(p: Project, name: string, scope: Scope, home?: string): Promise<void> {
+  const s = (await findSkills(p.root, home)).find((x) => x.info.name === slug(name) && x.info.source === scope);
+  if (!s) throw new ToolError(`No skill "${name}".`);
+  const dirs = searchDirs(p.root, home).skills.map((d) => d.dir);
+  if (!dirs.includes(path.dirname(s.where))) throw new ToolError("This skill can't be deleted from here.");
+  await rm(s.where, { recursive: true, force: true });
+}
+
+/** A skill folder's files for export (dot files and links skipped). */
+async function collect(folder: string, sub = "", out: ZipEntry[] = [], size = { n: 0 }): Promise<ZipEntry[]> {
+  for (const e of await readdir(path.join(folder, sub), { withFileTypes: true })) {
+    if (e.name.startsWith(".") || e.isSymbolicLink()) continue;
+    const rel = path.posix.join(sub, e.name);
+    if (e.isDirectory()) await collect(folder, rel, out, size);
+    else if (e.isFile()) {
+      const data = await readFile(path.join(folder, rel));
+      size.n += data.length;
+      if (size.n > MAX_SKILL_BYTES || out.length >= 200) throw new ToolError("The skill is too big to export (5 MB, 200 files at most).");
+      out.push({ name: rel, data });
+    }
+  }
+  return out;
+}
+
+/** A skill as a zip: its folder's files under a folder named after it. */
+export async function exportSkill(p: Project, name: string, home?: string): Promise<Buffer> {
+  const s = (await findSkills(p.root, home)).find((x) => x.info.name === slug(name));
+  if (!s) throw new ToolError(`No skill "${name}".`);
+  return writeZip((await collect(s.where)).map((e) => ({ name: `${s.info.name}/${e.name}`, data: e.data })));
+}
+
+/** Checks files from a zip or folder and finds the skill in them: the folder holding SKILL.md. */
+export function skillFromFiles(files: ZipEntry[]): { name: string; files: ZipEntry[] } {
+  const named = files.map((f) => ({ ...f, name: f.name.replaceAll("\\", "/") }));
+  for (const f of named)
+    if (path.posix.isAbsolute(f.name) || f.name.split("/").includes("..") || f.name.includes("\0")) throw new ToolError(`Unsafe path in the skill: ${f.name}`);
+  const clean = named.filter((f) => !f.name.split("/").some((part) => part.startsWith(".") || part === "__MACOSX"));
+  const skillMd = clean.filter((f) => f.name === "SKILL.md" || f.name.endsWith("/SKILL.md")).sort((x, y) => x.name.length - y.name.length)[0];
+  if (!skillMd) throw new ToolError("No SKILL.md found: a skill is a folder with a SKILL.md in it.");
+  const base = skillMd.name.slice(0, -"SKILL.md".length);
+  const { meta } = frontMatter(skillMd.data.toString("utf8"));
+  const name = slug(meta.name || base.split("/").filter(Boolean).at(-1) || "");
+  if (!NAME.test(name)) throw new ToolError("The skill has no usable name (front matter name:, letters, numbers and dashes).");
+  const inside = clean.filter((f) => f.name.startsWith(base)).map((f) => ({ name: f.name.slice(base.length), data: f.data }));
+  if (inside.reduce((n, f) => n + f.data.length, 0) > MAX_SKILL_BYTES || inside.length > 200) throw new ToolError("The skill is too big (5 MB, 200 files at most).");
+  return { name, files: inside };
+}
+
+/** Reads a skill folder chosen in the folder dialog. */
+export async function folderFiles(folder: string): Promise<ZipEntry[]> {
+  return collect(folder);
+}
+
+/** Installs an imported skill into the scope's skill folder; refuses to overwrite one that exists. */
+export async function installSkill(p: Project, scope: Scope, files: ZipEntry[], home?: string): Promise<SkillInfo> {
+  const { name, files: inside } = skillFromFiles(files);
+  const dir = saveDir(p.root, scope === "user" ? "user" : "project", home);
+  const folder = path.join(dir, name);
+  if (await stat(folder).catch(() => null)) throw new ToolError(`A skill named ${name} is already installed. Delete it first or rename the one you're importing.`);
+  for (const f of inside) {
+    const abs = resolveInside(folder, f.name);
+    await mkdir(path.dirname(abs), { recursive: true });
+    await writeFile(abs, f.data);
+  }
+  const { meta } = frontMatter(await readFile(path.join(folder, "SKILL.md"), "utf8"));
+  return { name, description: meta.description ?? "", source: scope === "user" ? "user" : "project" };
 }

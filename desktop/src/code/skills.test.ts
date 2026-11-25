@@ -1,10 +1,11 @@
-import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { commandText, frontMatter, listCustom, nestedInstructions, skillTool } from "./skills";
+import { commandText, deleteSkill, exportSkill, frontMatter, getSkill, installSkill, listCustom, nestedInstructions, saveSkill, skillFromFiles, skillTool } from "./skills";
+import { readZip, writeZip } from "./zip";
 import type { Project } from "./tools";
 
 let p: Project;
@@ -82,5 +83,50 @@ describe("nested AGENTS.md", () => {
     expect(await nestedInstructions(p, "web/src/new-file.ts")).toEqual([{ path: path.join("web", "AGENTS.md"), text: "web rules" }]);
     expect(await nestedInstructions(p, "README.md")).toEqual([]);
     expect(await nestedInstructions(p, "../outside")).toEqual([]);
+  });
+});
+
+describe("managing skills", () => {
+  it("creates, edits, renames and deletes a skill", async () => {
+    await saveSkill(p, { scope: "project", name: "Lint Fix", description: "Fix lint\nerrors", body: "Run the linter." }, home);
+    const file = path.join(p.root, ".neuralgtr/skills/lint-fix/SKILL.md");
+    expect(readFileSync(file, "utf8")).toBe('---\nname: lint-fix\ndescription: "Fix lint errors"\n---\n\nRun the linter.\n');
+    expect((await getSkill(p, "lint-fix", home)).body).toBe("Run the linter.");
+    await saveSkill(p, { scope: "project", name: "lint-all", description: "d", body: "b", previous: "lint-fix" }, home);
+    expect(existsSync(file)).toBe(false);
+    expect((await getSkill(p, "lint-all", home)).body).toBe("b");
+    await expect(saveSkill(p, { scope: "project", name: "x", description: "", body: " " }, home)).rejects.toThrow(/instructions/);
+    await deleteSkill(p, "lint-all", "project", home);
+    expect((await listCustom(p, home)).skills.map((s) => s.name)).not.toContain("lint-all");
+  });
+  it("saves your own skills in the home folder", async () => {
+    await saveSkill(p, { scope: "user", name: "notes", description: "d", body: "b" }, home);
+    expect(existsSync(path.join(home, ".neuralgtr/skills/notes/SKILL.md"))).toBe(true);
+  });
+  it("exports a zip that imports back", async () => {
+    const zip = await exportSkill(p, "release", home);
+    const files = readZip(zip);
+    expect(files.map((f) => f.name).sort()).toEqual(["release/SKILL.md", "release/changelog.md"]);
+    await deleteSkill(p, "release", "project", home);
+    const info = await installSkill(p, "project", files, home);
+    expect(info.name).toBe("release");
+    expect((await skillTool(p, { name: "release", file: "changelog.md" }, home)).output).toContain("## Template");
+    await expect(installSkill(p, "project", files, home)).rejects.toThrow(/already installed/);
+  });
+  it("refuses unsafe or empty archives", () => {
+    const md = Buffer.from("---\nname: a\n---\nx");
+    expect(() => skillFromFiles([{ name: "a/SKILL.md", data: md }, { name: "a/../../evil", data: md }])).toThrow(/Unsafe/);
+    expect(() => skillFromFiles([{ name: "/etc/SKILL.md", data: md }])).toThrow(/Unsafe/);
+    expect(() => skillFromFiles([{ name: "readme.md", data: md }])).toThrow(/No SKILL.md/);
+    expect(skillFromFiles([{ name: "__MACOSX/a/SKILL.md", data: md }, { name: "a/SKILL.md", data: md }, { name: "a/ref/x.md", data: md }])).toMatchObject({
+      name: "a",
+      files: [{ name: "SKILL.md" }, { name: "ref/x.md" }],
+    });
+  });
+  it("round-trips the zip format and rejects junk", () => {
+    const entries = [{ name: "a.txt", data: Buffer.from("hello ".repeat(100)) }, { name: "b/c.bin", data: Buffer.from([0, 1, 2, 255]) }];
+    expect(readZip(writeZip(entries))).toEqual(entries);
+    expect(() => readZip(Buffer.from("not a zip"))).toThrow(/isn't a zip/);
+    expect(() => readZip(writeZip(entries), 100)).toThrow(/too much/);
   });
 });

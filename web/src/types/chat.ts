@@ -232,6 +232,14 @@ export interface ChatSettings {
   computerAccess: boolean;
   /** Per request, set by use-chat (never saved): offer the memory tools (remember, forget, recall; docs/product/memory.md#memory-tools). */
   memoryTools?: boolean;
+  /** Per request, set by use-chat (never saved): offer the skill tool (there are skills to list). */
+  skillsTool?: boolean;
+  /** Skills in chats (docs/product/web.md#skills): list them to the model and run them with /name. */
+  skills: boolean;
+  /** Which key sends a message, in chats and Code ("enter", or "mod-enter" for Cmd/Ctrl+Enter); the other adds a line. */
+  sendKey?: "enter" | "mod-enter";
+  /** Rounds of tool calls per message (Settings → Tools; lib/tools/chat-tools.ts toolRounds). */
+  toolRounds?: number;
   /** Read the pages of links pasted into a message before answering. */
   readLinks: boolean;
   /** Tell GTR it can answer with tables, charts, diagrams, quizzes and flashcards (docs/product/web.md#visual-answers). */

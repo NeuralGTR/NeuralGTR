@@ -13,7 +13,9 @@ import { useSyncExternalStore } from "react";
 import { streamCompletion } from "@/lib/chat/api-client";
 import { desktopCall, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
 
-import type { CustomList } from "./commands";
+import { allSkills, builtInSkill, type CustomList } from "./commands";
+import { codeSettings } from "./code-settings";
+import { skillsOff } from "./skill-settings";
 import { shownInstructions, touchedPaths, withInstructions } from "./instructions";
 import { newId, runAgent, type AgentItem, type Todo } from "./loop";
 import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
@@ -98,12 +100,9 @@ function persist(id: string): void {
       const s = state.sessions[id];
       // Streaming flags aren't saved: a reloaded session isn't running.
       if (s)
-        void tx("readwrite", (st) =>
-          st.put({
-            ...s,
-            items: s.items.map((it) => (it.kind === "assistant" ? { ...it, streaming: false } : it)),
-          }),
-        ).catch(() => undefined);
+        void tx("readwrite", (st) => st.put({ ...s, items: s.items.map((it) => (it.kind === "assistant" ? { ...it, streaming: false } : it)) })).catch(
+          () => undefined,
+        );
     }, 600),
   );
 }
@@ -147,10 +146,7 @@ export function useCodeState(): State {
 }
 
 function put(s: CodeSession): void {
-  setState({
-    ...state,
-    sessions: { ...state.sessions, [s.id]: { ...s, updatedAt: Date.now() } },
-  });
+  setState({ ...state, sessions: { ...state.sessions, [s.id]: { ...s, updatedAt: Date.now() } } });
   persist(s.id);
 }
 
@@ -159,8 +155,9 @@ const patch = (id: string, change: Partial<CodeSession>) => {
   if (s) put({ ...s, ...change });
 };
 
-export function createSession(projectId: string, mode: Mode = "ask"): CodeSession {
+export function createSession(projectId: string, mode: Mode = codeSettings().defaultMode): CodeSession {
   const s: CodeSession = {
+    computer: codeSettings().computer,
     id: newId(),
     projectId,
     title: "New session",
@@ -274,6 +271,32 @@ export async function loadCustom(projectId: string): Promise<CustomList> {
   return desktopCall<CustomList>("code:custom", { project: projectId }).catch(() => ({ skills: [], commands: [] }));
 }
 
+/** A skill's instructions, for running it with /name: a built-in from the app, any other from the desktop app. */
+export async function skillInstructions(projectId: string, name: string, custom: CustomList | null): Promise<string> {
+  const built = builtInSkill(name, custom);
+  if (built) return built.body;
+  const r = await desktopCall<ToolRunResult>("code:tool", { project: projectId, name: "skill", args: { name } });
+  return r.output;
+}
+
+export type SkillScope = "project" | "user";
+export interface SkillDraft {
+  scope: SkillScope;
+  name: string;
+  description: string;
+  body: string;
+  previous?: string;
+}
+export const getSkill = (projectId: string | undefined, name: string) =>
+  desktopCall<{ name: string; description: string; source: SkillScope; body: string; files: string[] }>("code:skill-get", { project: projectId, name });
+export const saveSkill = (projectId: string | undefined, d: SkillDraft) => desktopCall<{ name: string }>("code:skill-save", { project: projectId, ...d });
+export const deleteSkill = (projectId: string | undefined, name: string, scope: SkillScope) => desktopCall<void>("code:skill-delete", { project: projectId, name, scope });
+/** Opens the native dialog; null when cancelled. */
+export const importSkill = (projectId: string | undefined, scope: SkillScope, kind: "zip" | "folder") =>
+  desktopCall<{ name: string } | null>("code:skill-import", { project: projectId, scope, kind });
+/** Opens the native save dialog; the saved path, or null when cancelled. */
+export const exportSkill = (projectId: string | undefined, name: string) => desktopCall<string | null>("code:skill-export", { project: projectId, name });
+
 /** A custom slash command's prompt. */
 export const commandPrompt = (projectId: string, name: string) => desktopCall<string>("code:command", { project: projectId, name });
 
@@ -288,26 +311,19 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
   setRun(id, { abort, pending: null });
   try {
     const items: AgentItem[] = [...s0.items];
-    // A checkpoint of the folder before this message (rewind goes back to it).
-    try {
-      const snapshot = await desktopCall<string>("code:checkpoint", {
-        project: ctx.project.id,
-        label: (command ?? text).slice(0, 80),
-      });
-      items.push({
-        kind: "checkpoint",
-        id: newId(),
-        snapshot,
-        at: Date.now(),
-        label: (command ?? text).slice(0, 80),
-      });
-    } catch (e) {
-      items.push({
-        kind: "error",
-        id: newId(),
-        text: `No checkpoint for this turn (${e instanceof Error ? e.message : String(e)}). Rewind won't be available for it.`,
-      });
-    }
+    const prefs = codeSettings();
+    // A checkpoint of the folder before this message (rewind goes back to it), unless turned off in Settings → Code.
+    if (prefs.checkpoints)
+      try {
+        const snapshot = await desktopCall<string>("code:checkpoint", { project: ctx.project.id, label: (command ?? text).slice(0, 80) });
+        items.push({ kind: "checkpoint", id: newId(), snapshot, at: Date.now(), label: (command ?? text).slice(0, 80) });
+      } catch (e) {
+        items.push({
+          kind: "error",
+          id: newId(),
+          text: `No checkpoint for this turn (${e instanceof Error ? e.message : String(e)}). Rewind won't be available for it.`,
+        });
+      }
     items.push({ kind: "user", id: newId(), text, at: Date.now(), ...(attachments.length ? { attachments } : {}), ...(command ? { command } : {}) });
     const title = s0.title === "New session" ? ((command ?? text).trim() || attachments.map((a) => a.name).join(", ")).replace(/\s+/g, " ").trim().slice(0, 60) : s0.title;
     patch(id, { items, title, model: ctx.model });
@@ -317,6 +333,8 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
       desktopCall<string | null>("code:instructions", { project: ctx.project.id }).catch(() => null),
       loadCustom(ctx.project.id),
     ]);
+    const off = skillsOff();
+    const skills = allSkills(custom, off);
     // Subfolder AGENTS.md files already shown in this session; each is added to a tool result once.
     const shown = shownInstructions(items);
     const mode = () => state.sessions[id]?.mode ?? "ask";
@@ -331,22 +349,25 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
         mode: mode(),
         instructions,
         computer: state.sessions[id]?.computer !== false,
-        skills: custom.skills,
+        skills,
+        userInstructions: prefs.instructions,
+        subagents: prefs.subagents,
       }),
-      subagent: {
-        system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions }),
-      },
+      subagent: prefs.subagents
+        ? {
+            system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions }),
+            maxSteps: prefs.subagentSteps,
+          }
+        : undefined,
+      maxSteps: prefs.maxSteps,
+      web: prefs.web,
       model: ctx.model,
       mode,
       computer: () => state.sessions[id]?.computer !== false,
-      skills: custom.skills.length > 0,
+      skills: skills.length > 0,
       contextTokens: ctx.contextTokens,
       extra: ctx.extra,
-      needsApproval: (name, args) =>
-        needsApproval(name, args, mode(), {
-          sandbox: ctx.sandbox,
-          rules: projectRules(ctx.project.id),
-        }),
+      needsApproval: (name, args) => needsApproval(name, args, mode(), { sandbox: ctx.sandbox, rules: projectRules(ctx.project.id) }),
       approve: (tool) =>
         new Promise<Approval>((resolve) => {
           const r = state.running[id];
@@ -374,11 +395,19 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
           if (!r.ok) throw new Error(r.output.replace(/^Error: /, ""));
           return { output: r.output };
         }
+        // Skills: a turned-off one isn't loaded, and a built-in (not replaced by the project's or user's own) comes from the app.
+        if (name === "skill") {
+          const want = String(args.name ?? "").toLowerCase();
+          if (off.has(want)) throw new Error(`The skill ${want} is turned off. Skills: ${skills.map((k) => k.name).join(", ")}.`);
+          const built = builtInSkill(want, custom);
+          if (built && !args.file) return { output: `Skill "${built.name}". Follow these instructions:\n\n${built.body}` };
+          if (built) throw new Error(`The built-in skill ${built.name} has no files.`);
+        }
         if (isComputerTool(name)) return desktopCall<ToolRunResult>("computer:tool", { project: ctx.project.id, name, args, callId });
         const r = await desktopCall<ToolRunResult>("code:tool", { project: ctx.project.id, name, args, callId });
         // A subfolder's AGENTS.md, the first time the agent works below it. A subagent gets it too, but the main agent
         // hasn't seen it then, so it isn't marked as shown.
-        const paths = touchedPaths(name, args);
+        const paths = prefs.nestedInstructions ? touchedPaths(name, args) : [];
         if (!paths.length) return r;
         const found = (
           await Promise.all(
@@ -417,10 +446,7 @@ export async function rewind(id: string, itemId: string, project: CodeProject): 
   const at = s.items.findIndex((it) => it.id === itemId);
   const cp = s.items[at];
   if (!cp || cp.kind !== "checkpoint") return "";
-  await desktopCall<string[]>("code:restore", {
-    project: project.id,
-    id: cp.snapshot,
-  });
+  await desktopCall<string[]>("code:restore", { project: project.id, id: cp.snapshot });
   const next = s.items[at + 1];
   patch(id, { items: s.items.slice(0, at), todos: [] });
   return next?.kind === "user" ? (next.command ?? next.text) : "";

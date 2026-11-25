@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS: ChatSettings = {
   think: false,
   codeTool: true,
   computerAccess: true,
+  skills: true,
   readLinks: true,
   visuals: true,
   memory: true,

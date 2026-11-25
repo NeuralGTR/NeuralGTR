@@ -30,6 +30,9 @@ import {
 } from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
 
+import { SlashMenu } from "@/components/code/slash-menu";
+import { matchCommands, type SlashCommand } from "@/lib/agent/commands";
+
 import { ActionMenu } from "./action-menu";
 import { AttachmentChip } from "./attachment-chip";
 import { ContextMeter, type ContextInfo } from "./context-meter";
@@ -41,6 +44,10 @@ const toolBtn =
   "flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-accent-soft px-3 text-sm font-medium text-accent-ink transition-colors @max-md:h-10 @max-md:w-10 @max-md:justify-center @max-md:px-0";
 
 interface ComposerProps {
+  /** Send with Cmd/Ctrl+Enter, Enter adding a line (Settings → Responses → Send with). */
+  modEnter?: boolean;
+  /** Skills to offer in the / menu (lib/tools/skill-tools.ts); none: no menu. */
+  slashCommands?: SlashCommand[];
   disabled: boolean;
   isStreaming: boolean;
   /** Model context window in tokens, if the server reports it. */
@@ -104,8 +111,19 @@ export function Composer({
   onSendNow,
   onUnqueue,
   modelPicker,
+  slashCommands,
+  modEnter = false,
 }: ComposerProps) {
   const [text, setText] = useState("");
+  // The / menu (skills, docs/product/web.md#skills): open while the box holds just "/name", until Escape.
+  const [slashActive, setSlashActive] = useState(0);
+  const [slashClosed, setSlashClosed] = useState<string | null>(null);
+  const slashItems = slashCommands && text !== slashClosed ? matchCommands(text, slashCommands) : [];
+  const pickSlash = (c: SlashCommand) => {
+    setText(`/${c.name} `);
+    setSlashActive(0);
+    textRef.current?.focus();
+  };
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [reading, setReading] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -185,7 +203,25 @@ export function Composer({
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (slashItems.length) {
+      const i = Math.min(slashActive, slashItems.length - 1);
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        setSlashActive((i + (e.key === "ArrowDown" ? 1 : slashItems.length - 1)) % slashItems.length);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setSlashClosed(text);
+        return;
+      }
+      if ((e.key === "Tab" || e.key === "Enter") && !e.shiftKey && !e.nativeEvent.isComposing) {
+        e.preventDefault();
+        pickSlash(slashItems[i]);
+        return;
+      }
+    }
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (!modEnter || e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       submit();
     }
@@ -269,6 +305,7 @@ export function Composer({
       onDrop={onDrop}
       className="@container relative w-full"
     >
+      <SlashMenu items={slashItems} active={Math.min(slashActive, Math.max(0, slashItems.length - 1))} onPick={pickSlash} onHover={setSlashActive} />
       {queue.length > 0 && (
         <ul aria-label="Queued messages" className="mb-2 flex flex-col gap-1.5">
           {queue.map((q, i) => (
@@ -336,9 +373,13 @@ export function Composer({
             // Typing takes over from voice input; otherwise the next result would overwrite it.
             if (dictation.listening) dictation.cancel();
             setText(e.target.value);
+            setSlashActive(0);
           }}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
+          aria-controls={slashItems.length ? "slash-menu" : undefined}
+          aria-autocomplete={slashCommands ? "list" : undefined}
+          aria-activedescendant={slashItems.length ? `slash-${slashItems[Math.min(slashActive, slashItems.length - 1)].name}` : undefined}
           rows={1}
           autoFocus={autoFocus}
           placeholder={

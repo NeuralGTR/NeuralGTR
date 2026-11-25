@@ -8,21 +8,24 @@
 import { COMPUTER_PROMPT, COMPUTER_TOOLS, describeComputerCall, isComputerTool } from "@/lib/desktop/computer";
 
 import { MEMORY_TOOLS, MEMORY_TOOLS_PROMPT, describeMemoryCall, isMemoryTool } from "./memory-tools";
+import { SKILL_TOOL, isSkillTool } from "./skill-tools";
 import { WEB_TOOLS, WEB_TOOLS_PROMPT, describeWebCall, isWebTool } from "./web-tools";
 
 export interface ChatToolSet {
   computer: boolean;
   web: boolean;
   memory: boolean;
+  /** The skill tool (lib/tools/skill-tools.ts); use-chat lists the skills in the prompt. */
+  skills: boolean;
 }
 
 /** Which tool sets a chat gets: web tools with search on (not during deep research, which searches itself), memory tools in chats that use memory. */
-export function chatToolSet(o: { computer: boolean; webSearch: boolean; autoSearch: boolean; research: boolean; memory: boolean; privateOrShared: boolean }): ChatToolSet {
-  return { computer: o.computer, web: (o.webSearch || o.autoSearch) && !o.research, memory: o.memory && !o.privateOrShared };
+export function chatToolSet(o: { computer: boolean; webSearch: boolean; autoSearch: boolean; research: boolean; memory: boolean; skills?: boolean; privateOrShared: boolean }): ChatToolSet {
+  return { computer: o.computer, web: (o.webSearch || o.autoSearch) && !o.research, memory: o.memory && !o.privateOrShared, skills: !!o.skills };
 }
 
 export function chatToolSpecs(set: ChatToolSet): unknown[] {
-  return [...(set.web ? WEB_TOOLS : []), ...(set.memory ? MEMORY_TOOLS : []), ...(set.computer ? COMPUTER_TOOLS : [])];
+  return [...(set.web ? WEB_TOOLS : []), ...(set.memory ? MEMORY_TOOLS : []), ...(set.computer ? COMPUTER_TOOLS : []), ...(set.skills ? [SKILL_TOOL] : [])];
 }
 
 /** The system-prompt lines for the offered sets. */
@@ -32,14 +35,20 @@ export function chatToolsPrompt(set: ChatToolSet): string {
 
 /** Whether a call is one of the offered tools (anything else, e.g. a tool from an earlier setting, is ignored). */
 export function offeredTool(name: string, set: ChatToolSet): boolean {
-  return (set.web && isWebTool(name)) || (set.memory && isMemoryTool(name)) || (set.computer && isComputerTool(name));
+  return (set.web && isWebTool(name)) || (set.memory && isMemoryTool(name)) || (set.computer && isComputerTool(name)) || (set.skills && isSkillTool(name));
 }
 
 export function describeToolCall(name: string, args: Record<string, unknown>, running = false): string {
   if (isWebTool(name)) return describeWebCall(name, args, running);
   if (isMemoryTool(name)) return describeMemoryCall(name, args);
+  if (isSkillTool(name)) return `Using the skill ${String(args.name ?? "")}${typeof args.file === "string" ? ` (${args.file})` : ""}`;
   return describeComputerCall(name, args, running);
 }
 
 /** Rounds of tool calls and answers per message (each round can have several calls). */
 export const MAX_TOOL_ROUNDS = 12;
+/** The most Settings → Tools allows. */
+export const MAX_TOOL_ROUNDS_LIMIT = 40;
+
+/** The rounds a chat may use (Settings → Tools, `toolRounds`), within 1 and the limit. */
+export const toolRounds = (n: number | undefined) => Math.max(1, Math.min(MAX_TOOL_ROUNDS_LIMIT, Math.round(n ?? MAX_TOOL_ROUNDS) || MAX_TOOL_ROUNDS));

@@ -105,13 +105,14 @@ export interface StreamHandlers {
 }
 
 /** The tools a chat request offers: Python, and computer access when it is on (use-chat turns it off where it doesn't apply). */
-export function chatTools(settings: Pick<ChatSettings, "codeTool" | "computerAccess" | "webSearch" | "autoSearch" | "research" | "memoryTools">): unknown[] {
+export function chatTools(settings: Pick<ChatSettings, "codeTool" | "computerAccess" | "webSearch" | "autoSearch" | "research" | "memoryTools" | "skillsTool">): unknown[] {
   const set = chatToolSet({
     computer: settings.computerAccess,
     webSearch: settings.webSearch,
     autoSearch: settings.autoSearch,
     research: settings.research,
     memory: !!settings.memoryTools,
+    skills: !!settings.skillsTool,
     privateOrShared: false,
   });
   return [...(settings.codeTool ? [RUN_PYTHON_TOOL] : []), ...chatToolSpecs(set)];

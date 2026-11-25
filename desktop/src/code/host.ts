@@ -20,7 +20,20 @@ import { isAppUrl } from "../policy.js";
 import { COMPUTER_TOOLS, computerTarget, runComputerTool } from "./computer.js";
 import { runExtraTool } from "./extras.js";
 import { EXTRA_TOOLS, SCRATCH_DIR, ToolError, approvalText, canPreview, isInside, nextScratchName, projectFolderAllowed, resolveInside } from "./rules.js";
-import { commandText, listCustom, nestedInstructions, skillTool } from "./skills.js";
+import {
+  commandText,
+  deleteSkill,
+  exportSkill,
+  folderFiles,
+  getSkill,
+  installSkill,
+  listCustom,
+  nestedInstructions,
+  saveSkill,
+  skillTool,
+  type Scope,
+} from "./skills.js";
+import { readZip } from "./zip.js";
 import { Snapshots } from "./snapshots.js";
 import {
   deleteFile,
@@ -203,8 +216,52 @@ export function installCodeHost(): void {
 
   handle("code:instructions", async (_e, a) => projectInstructions(project(a.project)));
   // Skills and custom slash commands (docs/product/desktop.md#skills-and-slash-commands), read fresh each time.
-  handle("code:custom", async (_e, a) => listCustom(project(a.project)));
+  // Without a project (chats, Settings → Skills) only your own skills count: ~/.neuralgtr/skills and ~/.agents/skills.
+  const skillHost = (a: Args): Project => (a.project ? project(a.project) : { root: path.join(app.getPath("userData"), "no-project"), network: false });
+  handle("code:custom", async (_e, a) => listCustom(skillHost(a)));
+  handle("code:skill-load", async (_e, a) => skillTool(skillHost(a), { name: String(a.name ?? ""), file: typeof a.file === "string" ? a.file : undefined }));
   handle("code:command", async (_e, a) => commandText(project(a.project), String(a.name ?? "")));
+  // Managing skills from the Inspector and the / menu. Import and export go through native dialogs, so the page
+  // never names a path; a project skill lands in the project's .neuralgtr/skills, yours in ~/.neuralgtr/skills.
+  const scopeOf = (a: Args): Scope => (a.scope === "user" || !a.project ? "user" : "project");
+  handle("code:skill-get", async (_e, a) => getSkill(skillHost(a), String(a.name ?? "")));
+  handle("code:skill-save", async (_e, a) =>
+    saveSkill(skillHost(a), {
+      scope: scopeOf(a),
+      name: String(a.name ?? ""),
+      description: String(a.description ?? ""),
+      body: String(a.body ?? ""),
+      previous: typeof a.previous === "string" ? a.previous : undefined,
+    }),
+  );
+  handle("code:skill-delete", async (_e, a) => deleteSkill(skillHost(a), String(a.name ?? ""), scopeOf(a)));
+  handle("code:skill-import", async (e, a) => {
+    const p = skillHost(a);
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const folder = a.kind === "folder";
+    const opts = {
+      title: folder ? "Import a skill folder" : "Import a skill",
+      properties: folder ? (["openDirectory"] as const) : (["openFile"] as const),
+      filters: folder ? undefined : [{ name: "Skill (.zip)", extensions: ["zip"] }],
+    };
+    const r = win ? await dialog.showOpenDialog(win, { ...opts, properties: [...opts.properties] }) : await dialog.showOpenDialog({ ...opts, properties: [...opts.properties] });
+    const chosen = r.filePaths[0];
+    if (r.canceled || !chosen) return null;
+    const files = folder ? await folderFiles(chosen) : readZip(readFileSync(chosen));
+    return installSkill(p, scopeOf(a), files);
+  });
+  handle("code:skill-export", async (e, a) => {
+    const p = skillHost(a);
+    const name = String(a.name ?? "");
+    const zip = await exportSkill(p, name);
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const opts = { title: "Export skill", defaultPath: path.join(app.getPath("downloads"), `${name}.zip`), filters: [{ name: "Zip", extensions: ["zip"] }] };
+    const r = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
+    if (r.canceled || !r.filePath) return null;
+    writeFileSync(r.filePath, zip);
+    shell.showItemInFolder(r.filePath);
+    return r.filePath;
+  });
   // AGENTS.md files in the folders between the root and a path the agent touched.
   handle("code:nested-instructions", async (_e, a) => nestedInstructions(project(a.project), String(a.path ?? "")));
 
