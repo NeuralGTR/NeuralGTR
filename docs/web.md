@@ -80,7 +80,7 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   end, not just its opening. That copy never leaves the browser (not synced or shared;
   other devices search the opening only) and is pruned on load once no saved chat or
   project has the file, so private chats' files go then. Excerpts are picked by what
-  the user **typed**, not by the attached text. The **+** menu attaches files; dragging a folder onto the box attaches the whole folder (its text,
+  the user **typed**, not by the attached text. The **+** menu attaches files; pasting files (⌘V / Ctrl+V) attaches them, in the box or anywhere on the page outside another field (`pastedFiles`, `isEditable` in `lib/attachments.ts`); dragging a folder onto the box attaches the whole folder (its text,
   code, PDF and zip files, up to 200, skipping `node_modules`, `.git` and build output;
   each file is named by its path). When attachments are bigger than about 60% of
   the model's context, GTR sends only the excerpts that best match the question,

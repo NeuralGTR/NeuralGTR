@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 
 import {
   ArrowUpIcon,
@@ -17,7 +17,17 @@ import {
 } from "@/components/ui/icons";
 import { useDictation } from "@/hooks/use-dictation";
 import { useRecorder } from "@/hooks/use-recorder";
-import { MAX_FOLDER_FILES, droppedFiles, errorSummary, estimateTokens, folderFiles, messageText, readAttachments } from "@/lib/attachments";
+import {
+  MAX_FOLDER_FILES,
+  droppedFiles,
+  errorSummary,
+  estimateTokens,
+  folderFiles,
+  isEditable,
+  messageText,
+  pastedFiles,
+  readAttachments,
+} from "@/lib/attachments";
 import type { Attachment } from "@/types/chat";
 
 import { ActionMenu } from "./action-menu";
@@ -182,11 +192,28 @@ export function Composer({
   };
 
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
-    if (e.clipboardData.files.length) {
+    const files = pastedFiles(e.clipboardData);
+    if (files.length) {
       e.preventDefault();
-      void addFiles(Array.from(e.clipboardData.files));
+      void addFiles(files);
     }
   };
+
+  // Files pasted anywhere on the page (not into another field) are attached too, so the
+  // message box needn't have focus first.
+  const onPagePaste = useEffectEvent((e: globalThis.ClipboardEvent) => {
+    if (e.defaultPrevented || isEditable(e.target)) return;
+    const files = pastedFiles(e.clipboardData);
+    if (!files.length) return;
+    e.preventDefault();
+    void addFiles(files);
+    textRef.current?.focus();
+  });
+  useEffect(() => {
+    if (disabled) return;
+    document.addEventListener("paste", onPagePaste);
+    return () => document.removeEventListener("paste", onPagePaste);
+  }, [disabled]);
 
   const onDrop = (e: DragEvent<HTMLFormElement>) => {
     e.preventDefault();

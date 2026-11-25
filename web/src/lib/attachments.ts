@@ -314,6 +314,25 @@ export function fitDocuments(history: ChatMessage[], question: string, budget: n
   );
 }
 
+/**
+ * The files in a paste: `files`, or the file items when a browser lists them only there
+ * (some browsers do for files copied in the Finder or Explorer).
+ */
+export function pastedFiles(data: DataTransfer | null): File[] {
+  if (!data) return [];
+  if (data.files.length) return Array.from(data.files);
+  return Array.from(data.items ?? [])
+    .filter((i) => i.kind === "file")
+    .map((i) => i.getAsFile())
+    .filter((f): f is File => !!f);
+}
+
+/** Whether a paste lands in something that takes text itself (a field, an editor), so the page leaves it alone. */
+export function isEditable(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || target.closest("input, textarea, select, [contenteditable='true'], [contenteditable='']") !== null;
+}
+
 /** Rough token estimate (~4 characters per token for English text). */
 export const estimateTokens = (text: string) => Math.ceil(text.length / 4);
 

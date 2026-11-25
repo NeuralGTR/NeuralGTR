@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 
-import { MAX_FOLDER_FILES, contextOverflow, documentBudget, errorSummary, isZip, readAttachments, shrinkFor, zipEntryWanted, zipFiles } from "@/lib/attachments";
+import { MAX_FOLDER_FILES, contextOverflow, documentBudget, errorSummary, isZip, pastedFiles, readAttachments, shrinkFor, zipEntryWanted, zipFiles } from "@/lib/attachments";
 import type { Attachment } from "@/types/chat";
 
 const zip = (name: string, files: Record<string, string>) =>
@@ -92,5 +92,19 @@ describe("context overflow", () => {
     expect(shrinkFor({ requested: 100, limit: 99 })).toBeLessThanOrEqual(0.85);
     expect(documentBudget(262144, 4096, scale)).toBeLessThan(documentBudget(262144, 4096));
     expect(documentBudget(2048, 4096)).toBe(4000);
+  });
+});
+
+describe("pastedFiles", () => {
+  const file = new File(["hi"], "a.txt", { type: "text/plain" });
+  it("reads files, or file items when only those list them", () => {
+    expect(pastedFiles({ files: [file], items: [] } as unknown as DataTransfer)).toEqual([file]);
+    const items = [
+      { kind: "string", getAsFile: () => null },
+      { kind: "file", getAsFile: () => file },
+    ];
+    expect(pastedFiles({ files: [], items } as unknown as DataTransfer)).toEqual([file]);
+    expect(pastedFiles({ files: [], items: [{ kind: "string", getAsFile: () => null }] } as unknown as DataTransfer)).toEqual([]);
+    expect(pastedFiles(null)).toEqual([]);
   });
 });
