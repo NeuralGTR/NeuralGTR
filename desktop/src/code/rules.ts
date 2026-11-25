@@ -138,6 +138,26 @@ export function commandEnv(inherited: Record<string, string | undefined>, root: 
 }
 
 /** Keeps the start and end of a long output (the end usually holds the error). */
+/** Errors that mean the host couldn't be reached (DNS, connect), as curl, git, npm, pip, cargo and others word them. */
+const NETWORK_ERROR =
+  /could not resolve host|couldn't resolve host|name ?resolution|failed to resolve|getaddrinfo|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ENETUNREACH|network is unreachable|temporary failure in name resolution|nodename nor servname|unable to access 'https?:|failed to connect to|curl: \((6|7)\)/i;
+/** Commands that only work with the network (downloads, installs, fetches). */
+const NETWORK_COMMAND =
+  /\b(curl|wget|ping|ssh|scp|rsync)\b|\b(npm|pnpm|yarn|bun)\s+(i|install|add|view|info|create|update|outdated|publish)\b|\bpip3?\s+(install|download)\b|\buv\s+(add|sync|pip|lock)\b|\bgit\s+(clone|fetch|pull|push|ls-remote)\b|\bcargo\s+(add|install|update|fetch)\b|\bgo\s+(get|install|mod)\b|\bbrew\s/;
+
+/**
+ * Whether a failed command most likely failed because the sandbox blocks the network: its output names a
+ * network error, or it is a download/install that failed or hung. The tool result then says so, since a
+ * model can't tell from "exit=6" or a timeout and tends to retry the same command (docs/product/desktop.md#tools).
+ */
+export function networkBlocked(command: string, output: string, failed: boolean): boolean {
+  if (!failed) return false;
+  return NETWORK_ERROR.test(output) || NETWORK_COMMAND.test(command);
+}
+
+export const NETWORK_NOTE =
+  "[The network is off for this project's commands (sandbox), so this can't work and retrying won't help. Don't run it again: do the task without it, or ask the user to turn on Network in the Inspector and say why.]";
+
 export function clip(text: string, max = 30_000): string {
   if (text.length <= max) return text;
   const head = Math.floor(max * 0.4);

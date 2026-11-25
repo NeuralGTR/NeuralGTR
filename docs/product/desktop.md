@@ -629,7 +629,7 @@ process, `desktop/src/code/tools.ts`):
 | --- | --- |
 | Read | `read_file`, `list_dir`, `glob`, `grep`, `git_status`, `git_diff`, `git_log`, `skill` ([skills](#skills-and-slash-commands)), `read_terminal` (your [terminal](#terminal)) |
 | Edit | `edit_file` (exact string replace, which smaller models handle best; the same text on both sides is reported as "no change needed", not a failure, so a model doesn't loop re-reading an edit it already made; when the text isn't found exactly, the usual slips are forgiven if the match is still unique: line numbers copied from `read_file`, CRLF, trailing spaces, other indentation (the new text takes the file's), `\n` written as an escape; otherwise the error shows the closest lines to copy from; `replaceExact` in `desktop/src/code/rules.ts`; every Code request turns the server's DRY repeat penalty off (`dry_multiplier: 0`), since it pushes the model away from text already in the context and so bends copied `old_string`s), `multi_edit` (several replacements in one file, all or none), `write_file`, `move_file`, `delete_file` (a file or an empty folder) |
-| Run | `run_command` (sandboxed, with a timeout), `start_background` / `read_background` / `stop_background` (dev servers and watchers, same sandbox, at most 5, stopped when the app quits), `git_branch` (list, switch or create), `git_commit` |
+| Run | `run_command` (sandboxed, with a timeout; with **Network** off, a download or install that fails, or any failure that names a DNS or connect error, gets a note saying the network is off and retrying won't help, `networkBlocked` in `desktop/src/code/rules.ts`), `start_background` / `read_background` / `stop_background` (dev servers and watchers, same sandbox, at most 5, stopped when the app quits), `git_branch` (list, switch or create), `git_commit` |
 | Web | `web_search`, `fetch_url`, run on our server like in chats ([web.md](web.md#tools)) |
 | The page | `update_todos`, `task` ([subagents](#subagents)), `propose_plan`, `ask_user` (a question with clickable choices; the turn ends and the answer comes as the next message) |
 
@@ -675,6 +675,10 @@ asked in the same dialog; a notification isn't. Plan mode gets only the ones tha
 **Every call asks you first, in a native dialog from the app** (`computer:tool` in
 `desktop/src/code/host.ts`), showing the exact command and folder or the file. The dialog belongs to the
 main process, not the page, so nothing in the page (a prompt injection in a repo file or a web page, a bad
+Any tool call that fails the same way a second time in one turn (same tool, same arguments, same output) gets a
+note that repeating it won't help; a third try of that exact call isn't run (`sameFailures` in
+`web/src/lib/agent/loop.ts`). Your next message starts the count again.
+
 reply) can skip it, and no mode or "allow always" rule covers these calls. **Don't allow** is the default
 button. For reading, you can tick **Don't ask again for files in this folder until NeuralGTR quits**;
 commands and writes are asked every time.

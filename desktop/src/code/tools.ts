@@ -12,7 +12,7 @@ import { glob, lstat, mkdir, readFile, readdir, realpath, rename, rmdir, stat, u
 import os from "node:os";
 import path from "node:path";
 
-import { ToolError, clip, commandEnv, isInside, numberLines, replaceExact, resolveInside, seatbeltProfile } from "./rules.js";
+import { NETWORK_NOTE, ToolError, clip, commandEnv, isInside, networkBlocked, numberLines, replaceExact, resolveInside, seatbeltProfile } from "./rules.js";
 
 export interface Project {
   root: string;
@@ -209,7 +209,9 @@ export async function runCommand(
   }
   const parts = [r.stdout.trimEnd(), r.stderr.trimEnd() ? `[stderr]\n${r.stderr.trimEnd()}` : ""].filter(Boolean);
   const status = r.timedOut ? `[timed out after ${Math.round(timeoutMs / 1000)} s]` : `[exit code ${r.code}]`;
-  return { output: clip(`${parts.join("\n") || "(no output)"}\n${status}`), exitCode: r.code ?? -1 };
+  const text = clip(`${parts.join("\n") || "(no output)"}\n${status}`);
+  const offline = sandboxAvailable() && !p.network && networkBlocked(a.command, text, r.timedOut || r.code !== 0);
+  return { output: offline ? `${text}\n${NETWORK_NOTE}` : text, exitCode: r.code ?? -1 };
 }
 
 /**

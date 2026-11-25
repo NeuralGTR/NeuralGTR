@@ -13,6 +13,7 @@ import {
   computerPath,
   computerProfile,
   isPrivatePath,
+  networkBlocked,
   clip,
   commandEnv,
   nextScratchName,
@@ -132,6 +133,19 @@ describe("text", () => {
 });
 
 it("has a home folder to test against", () => expect(os.homedir()).toBeTruthy());
+
+describe("network off", () => {
+  it("names a failure the blocked network caused, not other failures", () => {
+    expect(networkBlocked("curl -s https://registry.npmjs.org/react -o x; echo exit=$?", "exit=6\n[exit code 1]", true)).toBe(true);
+    expect(networkBlocked("make", "fatal: unable to access 'https://github.com/a/b/': Could not resolve host: github.com", true)).toBe(true);
+    expect(networkBlocked("npm view react version", "(no output)\n[timed out after 30 s]", true)).toBe(true);
+    expect(networkBlocked("pip3 install requests", "NameResolutionError(...)", true)).toBe(true);
+    expect(networkBlocked("npm test", "1 failing\n[exit code 1]", true)).toBe(false);
+    expect(networkBlocked("grep -r 'https://' src", "[exit code 1]", true)).toBe(false);
+    expect(networkBlocked("npx vitest run", "1 failed\n[exit code 1]", true)).toBe(false);
+    expect(networkBlocked("curl https://x.org", "ok", false)).toBe(false);
+  });
+});
 
 describe("computer access", () => {
   const home = "/Users/me";

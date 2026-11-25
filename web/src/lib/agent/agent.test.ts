@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { StreamHandlers } from "@/lib/chat/api-client";
 
 import { diffLines, diffStats, hunks, splitUnifiedDiff } from "./diff";
-import { FILE_NUDGE, fitMessages, runAgent, toMessages, wantsFileNudge, type AgentItem, type Todo } from "./loop";
+import { FILE_NUDGE, fitMessages, runAgent, sameFailures, toMessages, wantsFileNudge, type AgentItem, type Todo } from "./loop";
 import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
 import { agentReady, commandRule, describeCall, needsApproval, ruleCovers, subagentTools, toolsFor, type McpToolInfo } from "./tools";
 
@@ -231,6 +231,32 @@ describe("agent loop", () => {
     expect(JSON.stringify(model.seen[1].messages)).toContain("ran read_file");
     // No DRY repeat penalty: it bent exact copies (old_string) away from the file's text.
     expect(model.seen.every((b) => b.dry_multiplier === 0)).toBe(true);
+  });
+
+  it("says so when a call fails the same way again, and stops running it after that", async () => {
+    const curl = { name: "run_command", args: { command: "curl -s https://registry.npmjs.org/react" } };
+    const model = fakeModel([{ calls: [curl] }, { calls: [curl] }, { calls: [curl] }, { calls: [{ name: "run_command", args: { command: "ls" } }] }, { text: "No network." }]);
+    let runs = 0;
+    const { opts } = base({
+      complete: model.complete,
+      exec: async (_n: string, a: Record<string, unknown>) => (runs++, a.command === "ls" ? { output: "a", exitCode: 0 } : { output: "exit=6\n[exit code 1]", exitCode: 1 }),
+    });
+    const r = await runAgent(opts);
+    const tools = r.items.filter((x) => x.kind === "tool") as Extract<AgentItem, { kind: "tool" }>[];
+    expect(runs).toBe(3);
+    expect(tools[0].output).not.toContain("exact call");
+    expect(tools[1].output).toContain("You ran this exact call before");
+    expect(tools[2]).toMatchObject({ status: "error" });
+    expect(tools[2].output).toContain("already failed 2 times");
+    expect(r.end).toBe("done");
+  });
+
+  it("lets the user's next message start the count again, and never counts successes", () => {
+    const t = (exitCode: number): AgentItem => ({ kind: "tool", id: "t", callId: "c", name: "run_command", args: { command: "x" }, status: "done", output: "o", exitCode });
+    expect(sameFailures([t(1), t(1)], "run_command", { command: "x" })).toHaveLength(2);
+    expect(sameFailures([t(1), { kind: "user", id: "u", text: "try again", at: 0 }, t(1)], "run_command", { command: "x" })).toHaveLength(1);
+    expect(sameFailures([t(0), t(0)], "run_command", { command: "x" })).toHaveLength(0);
+    expect(sameFailures([t(1)], "run_command", { command: "y" })).toHaveLength(0);
   });
 
   it("ends the turn at ask_user and sends a screenshot back as an image", async () => {

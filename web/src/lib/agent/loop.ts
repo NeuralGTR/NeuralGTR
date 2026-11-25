@@ -190,6 +190,31 @@ export function wantsFileNudge(text: string, items: readonly AgentItem[]): boole
   return !since.some((it) => it.kind === "tool" && (it.name === "write_file" || it.name === "edit_file") && it.status === "done");
 }
 
+const callKey = (name: string, args: Record<string, unknown>) => `${name}\u0000${JSON.stringify(args, Object.keys(args).sort())}`;
+const failedTool = (it: AgentItem) => it.kind === "tool" && (it.status === "error" || (it.exitCode !== undefined && it.exitCode !== 0));
+
+/**
+ * Earlier failures of this exact call (same tool, same arguments) in the current turn, newest last. Models
+ * retry a failing command unchanged ("curl" with the network off, the same broken edit); the loop tells them
+ * the second time and stops running it after that (MAX_SAME_FAILURES).
+ */
+export function sameFailures(items: readonly AgentItem[], name: string, args: Record<string, unknown>): Extract<AgentItem, { kind: "tool" }>[] {
+  const key = callKey(name, args);
+  const out: Extract<AgentItem, { kind: "tool" }>[] = [];
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it.kind === "user" && !it.auto) break;
+    if (it.kind === "tool" && failedTool(it) && callKey(it.name, it.args) === key) out.unshift(it);
+  }
+  return out;
+}
+
+export const MAX_SAME_FAILURES = 2;
+export const SAME_FAILURE_NOTE =
+  "[You ran this exact call before and it failed the same way. Repeating it won't change the result: read the error, change the approach, or tell the user what is blocking you.]";
+export const sameFailureStop = (n: number) =>
+  `Not run: this exact call already failed ${n} times in this turn. Do something different, or tell the user what is blocking you and stop.`;
+
 export interface RunOptions {
   items: AgentItem[];
   system: string;
@@ -426,6 +451,11 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         ]);
         return { items, end: "plan" };
       }
+      const before = sameFailures(items, call.name, args);
+      if (before.length >= MAX_SAME_FAILURES) {
+        set([...items, { ...tool, status: "error", output: sameFailureStop(before.length) }]);
+        continue;
+      }
       if (o.needsApproval(call.name, args)) {
         set([...items, { ...tool, status: "waiting" }]);
         const answer = await o.approve({ ...tool, status: "waiting" });
@@ -443,17 +473,20 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
       }
       try {
         const r = await o.exec(call.name, args, call.id);
+        const again = before.length > 0 && r.exitCode !== undefined && r.exitCode !== 0 && before.at(-1)?.output === r.output;
         patch(tool.id, {
           status: o.signal.aborted ? "stopped" : "done",
-          output: r.output,
+          output: again ? `${r.output}\n${SAME_FAILURE_NOTE}` : r.output,
           edit: r.edit,
           exitCode: r.exitCode,
           image: r.image,
         });
       } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        const again = before.length > 0 && before.at(-1)?.output === message;
         patch(tool.id, {
           status: o.signal.aborted ? "stopped" : "error",
-          output: e instanceof Error ? e.message : String(e),
+          output: again ? `${message}\n${SAME_FAILURE_NOTE}` : message,
         });
       }
     }
