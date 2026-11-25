@@ -989,3 +989,7 @@ what still needs running or labeling is in [model-versions.md](model-versions.md
 - **opencode-style flexibility:** setup as data (a `neuralgtr.config/1` JSON file), a separate
   helper ("small") model, per-model options with raw request fields, and extra headers per
   connection. Raw fields can't replace the model, messages, tools or stream.
+- **No subscription sign-in** (owner, 2026-11-24): users connect with API keys, not by signing in
+  with a ChatGPT or Claude subscription. OpenAI and Anthropic allow those sign-ins only in their own
+  apps, and using them elsewhere can get users' accounts banned. No "Sign in with OpenRouter" either:
+  not needed. Revisit only if a provider officially opens subscription sign-in to other apps.

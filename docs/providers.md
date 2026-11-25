@@ -22,6 +22,14 @@ line: an organization id, a gateway's own key). **Test** lists the provider's mo
 Model ids are `ext:<connection id>:<model id>`. The picker shows them in a group per connection,
 with a filter box when the list is long; the composer shows the provider's name next to the model.
 
+**Any model id can be typed.** In the picker's box, type an id the provider doesn't list (a new
+release, a fine-tune, `org/model:free`) and pick "Use … with *connection*". Typed ids are kept in
+settings (`customModels`, at most 50) and offered again while their connection exists. The
+connection form's model field takes ids by hand too.
+
+Connections use API keys. Signing in with a ChatGPT or Claude subscription isn't offered: those
+providers allow it only in their own apps ([decisions.md](decisions.md)).
+
 ## Where keys are kept
 
 - **This device** (guests, and anyone who chooses it): in the browser's storage. The browser sends

@@ -19,23 +19,10 @@ import { ReportDialog } from "@/components/share/report-dialog";
 import { ShareDialog } from "@/components/share/share-dialog";
 import { AccountMenu, SignupNudge } from "@/components/account/account-menu";
 import { NUDGE_KEY, nudgeAfterSend } from "@/lib/accounts/client";
-import {
-  canvasTitle,
-  takeCanvasRequest,
-  useCanvasRequest,
-  withVersion,
-} from "@/lib/canvas";
-import {
-  conversationToMarkdown,
-  downloadFile,
-  fileSlug,
-} from "@/lib/chat-export";
+import { canvasTitle, takeCanvasRequest, useCanvasRequest, withVersion } from "@/lib/canvas";
+import { conversationToMarkdown, downloadFile, fileSlug } from "@/lib/chat-export";
 import { markSeen, normalizeSeen, type TipId } from "@/lib/feature-tips";
-import {
-  LOCATION_ASK_KEY,
-  LOCATION_SKIP_KEY,
-  shouldAskLocation,
-} from "@/lib/location";
+import { LOCATION_ASK_KEY, LOCATION_SKIP_KEY, shouldAskLocation } from "@/lib/location";
 import { closePreview, usePreview } from "@/lib/preview";
 import { useAccount } from "@/hooks/use-account";
 import { useChat } from "@/hooks/use-chat";
@@ -62,37 +49,15 @@ import { VoiceMode } from "./voice-mode";
 const SIDEBAR_KEY = "neuralgtr.sidebar";
 
 const SUGGESTIONS = [
-  {
-    label: "Explain",
-    icon: BulbIcon,
-    text: "Explain how a transformer language model works",
-  },
-  {
-    label: "Code",
-    icon: TerminalIcon,
-    text: "Write a Python function that parses a CSV file",
-  },
-  {
-    label: "Ideas",
-    icon: SparkleIcon,
-    text: "Give me three ideas for a weekend project",
-  },
-  {
-    label: "Surprise me",
-    icon: ShuffleIcon,
-    text: "Tell me something most people get wrong",
-  },
+  { label: "Explain", icon: BulbIcon, text: "Explain how a transformer language model works" },
+  { label: "Code", icon: TerminalIcon, text: "Write a Python function that parses a CSV file" },
+  { label: "Ideas", icon: SparkleIcon, text: "Give me three ideas for a weekend project" },
+  { label: "Surprise me", icon: ShuffleIcon, text: "Tell me something most people get wrong" },
 ];
 
 function greeting(): string {
   const h = new Date().getHours();
-  return h < 5
-    ? "Good evening"
-    : h < 12
-      ? "Good morning"
-      : h < 18
-        ? "Good afternoon"
-        : "Good evening";
+  return h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
 export function ChatApp() {
@@ -115,38 +80,23 @@ const iconBtn =
 function ChatView() {
   const account = useAccount();
   const user = account.info?.user ?? null;
-  const me = useMemo(
-    () =>
-      user
-        ? { id: user.id, name: user.name || user.email.split("@")[0] }
-        : null,
-    [user],
-  );
+  const me = useMemo(() => (user ? { id: user.id, name: user.name || user.email.split("@")[0] } : null), [user]);
   const chat = useChat(me);
   // Sharing (docs/sharing.md): which chat the share dialog is for, and what is being reported.
   const [shareFor, setShareFor] = useState<string | null>(null);
-  const [reportFor, setReportFor] = useState<{
-    chatId?: string;
-    messageId?: string;
-  } | null>(null);
+  const [reportFor, setReportFor] = useState<{ chatId?: string; messageId?: string } | null>(null);
   // Guests are offered (never required) an account every few messages (docs/accounts.md#guests).
   const [nudge, setNudge] = useState(false);
-  const promptEvery =
-    account.info && !account.info.user ? account.info.signupPromptEvery : 0;
+  const promptEvery = account.info && !account.info.user ? account.info.signupPromptEvery : 0;
   const { send: chatSend } = chat;
   // A message that needs the user's place ("near me", "weather tomorrow") while none is set
   // waits here until they share one, type one or send it without (lib/location.ts).
-  const [awaitingPlace, setAwaitingPlace] = useState<Parameters<
-    typeof chatSend
-  > | null>(null);
+  const [awaitingPlace, setAwaitingPlace] = useState<Parameters<typeof chatSend> | null>(null);
   const send = useCallback(
     (...args: Parameters<typeof chatSend>) => {
       if (promptEvery > 0) {
         try {
-          const r = nudgeAfterSend(
-            Number(window.localStorage.getItem(NUDGE_KEY)) || 0,
-            promptEvery,
-          );
+          const r = nudgeAfterSend(Number(window.localStorage.getItem(NUDGE_KEY)) || 0, promptEvery);
           window.localStorage.setItem(NUDGE_KEY, String(r.sinceLast));
           if (r.show) setNudge(true);
         } catch {
@@ -158,12 +108,8 @@ function ChatView() {
     [chatSend, promptEvery],
   );
   // Typed messages and suggestions (voice mode doesn't stop to ask: it uses `send`).
-  const sendOrAsk = (
-    text: string,
-    attachments: Parameters<typeof chatSend>[1] = [],
-  ) => {
-    if (!shouldAskLocation(chat.settings.location, text))
-      return void send(text, attachments);
+  const sendOrAsk = (text: string, attachments: Parameters<typeof chatSend>[1] = []) => {
+    if (!shouldAskLocation(chat.settings.location, text)) return void send(text, attachments);
     // A message already waiting goes first, as it is: only the newest one waits.
     if (awaitingPlace) void send(...awaitingPlace);
     setAwaitingPlace([text, attachments]);
@@ -235,12 +181,7 @@ function ChatView() {
       const mod = e.metaKey || e.ctrlKey;
       if (e.key === "Escape" && mobileOpen) {
         setMobileOpen(false);
-      } else if (
-        e.key === "Escape" &&
-        isStreaming &&
-        !e.defaultPrevented &&
-        !document.querySelector("dialog[open]")
-      ) {
+      } else if (e.key === "Escape" && isStreaming && !e.defaultPrevented && !document.querySelector("dialog[open]")) {
         // Esc stops the reply, unless it is closing a dialog, menu or edit box first.
         stop();
       } else if (mod && e.shiftKey && e.key.toLowerCase() === "o") {
@@ -268,16 +209,7 @@ function ChatView() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [
-    startNew,
-    togglePrivate,
-    toggleDesktop,
-    desktopOpen,
-    isDesktop,
-    mobileOpen,
-    stop,
-    isStreaming,
-  ]);
+  }, [startNew, togglePrivate, toggleDesktop, desktopOpen, isDesktop, mobileOpen, stop, isStreaming]);
 
   // "Open in canvas" from a code block or reply: the canvas takes the new content and
   // keeps what it had as a version (Undo brings it back).
@@ -288,30 +220,13 @@ function ChatView() {
     if (!r) return;
     closePreview();
     setCanvas((c) =>
-      c
-        ? {
-            ...withVersion(c, r.content),
-            title: r.title,
-            language: r.language,
-            open: true,
-          }
-        : { ...r, versions: [], open: true },
+      c ? { ...withVersion(c, r.content), title: r.title, language: r.language, open: true } : { ...r, versions: [], open: true },
     );
   }, [canvasRequest, setCanvas]);
   const preview = usePreview();
   const toggleCanvas = () => {
     closePreview();
-    setCanvas((c) =>
-      c
-        ? { ...c, open: !c.open || !!preview }
-        : {
-            title: "Untitled",
-            language: "markdown",
-            content: "",
-            versions: [],
-            open: true,
-          },
-    );
+    setCanvas((c) => (c ? { ...c, open: !c.open || !!preview } : { title: "Untitled", language: "markdown", content: "", versions: [], open: true }));
   };
 
   const voice = useVoiceMode(send, chat.settings.naturalVoice);
@@ -325,34 +240,20 @@ function ChatView() {
       })),
     [setSettings],
   );
-  const skipTips = useCallback(
-    () => setSettings((s) => ({ ...s, tips: false })),
-    [setSettings],
-  );
-  const replies =
-    chat.active?.messages.filter((m) => m.role === "assistant" && m.content)
-      .length ?? 0;
+  const skipTips = useCallback(() => setSettings((s) => ({ ...s, tips: false })), [setSettings]);
+  const replies = chat.active?.messages.filter((m) => m.role === "assistant" && m.content).length ?? 0;
   // Settings synced from an older version may not have the field yet.
-  const tipsSeen = useMemo(
-    () => normalizeSeen(chat.settings.tipsSeen),
-    [chat.settings.tipsSeen],
-  );
-  const savedChats = chat.conversations.filter(
-    (c) => c.messages.length > 0,
-  ).length;
+  const tipsSeen = useMemo(() => normalizeSeen(chat.settings.tipsSeen), [chat.settings.tipsSeen]);
+  const savedChats = chat.conversations.filter((c) => c.messages.length > 0).length;
   const online = !chat.serverError;
-  const activeProject = chat.projects.find(
-    (p) => p.id === chat.active?.projectId,
-  );
+  const activeProject = chat.projects.find((p) => p.id === chat.active?.projectId);
   const messages = chat.active?.messages ?? [];
   const isEmpty = messages.length === 0;
   const composer = (
     <Composer
       disabled={!!chat.serverError && chat.models.length === 0}
       isStreaming={chat.isStreaming}
-      contextLength={
-        chat.models.find((m) => m.id === chat.settings.model)?.context_length
-      }
+      contextLength={chat.models.find((m) => m.id === chat.settings.model)?.context_length}
       vision={chat.models.find((m) => m.id === chat.settings.model)?.vision}
       onSend={sendOrAsk}
       onStop={chat.stop}
@@ -360,18 +261,13 @@ function ChatView() {
       focusKey={chat.activeId ?? undefined}
       webSearch={{
         on: chat.settings.webSearch,
-        toggle: () =>
-          chat.setSettings((s) => ({ ...s, webSearch: !s.webSearch })),
+        toggle: () => chat.setSettings((s) => ({ ...s, webSearch: !s.webSearch })),
       }}
       research={{
         on: chat.settings.research,
-        toggle: () =>
-          chat.setSettings((s) => ({ ...s, research: !s.research })),
+        toggle: () => chat.setSettings((s) => ({ ...s, research: !s.research })),
       }}
-      think={{
-        on: chat.settings.think,
-        toggle: () => chat.setSettings((s) => ({ ...s, think: !s.think })),
-      }}
+      think={{ on: chat.settings.think, toggle: () => chat.setSettings((s) => ({ ...s, think: !s.think })) }}
       busy={chat.busy}
       queue={chat.queue}
       onSendNow={chat.sendNow}
@@ -388,10 +284,7 @@ function ChatView() {
               chat.setSettings((s) => ({
                 ...s,
                 model,
-                customModels: [
-                  ...s.customModels.filter((id) => id !== model),
-                  model,
-                ].slice(-50),
+                customModels: [...s.customModels.filter((id) => id !== model), model].slice(-50),
               }))
             }
           />
@@ -433,8 +326,7 @@ function ChatView() {
           onDelete={(id) => {
             // A shared chat: the owner deletes it for everyone, a member leaves it.
             const c = chat.conversations.find((x) => x.id === id);
-            if (c?.shared?.role === "owner")
-              void chat.sync.stopSharing(id).then(() => chat.deleteChat(id));
+            if (c?.shared?.role === "owner") void chat.sync.stopSharing(id).then(() => chat.deleteChat(id));
             else if (c?.shared) void chat.sync.leave(id);
             else chat.deleteChat(id);
           }}
@@ -443,12 +335,7 @@ function ChatView() {
           onMove={chat.moveChat}
           onExport={(id) => {
             const c = chat.conversations.find((x) => x.id === id);
-            if (c)
-              downloadFile(
-                `${fileSlug(c.title)}.md`,
-                conversationToMarkdown(c),
-                "text/markdown",
-              );
+            if (c) downloadFile(`${fileSlug(c.title)}.md`, conversationToMarkdown(c), "text/markdown");
           }}
           onShare={(id) => {
             setMobileOpen(false);
@@ -458,17 +345,8 @@ function ChatView() {
             setMobileOpen(false);
             setSettingsOpen(true);
           }}
-          onClose={() =>
-            isDesktop ? toggleDesktop(false) : setMobileOpen(false)
-          }
-          account={
-            <AccountMenu
-              info={account.info}
-              onSignOut={() =>
-                void chat.accountSync.syncNow().finally(account.signOut)
-              }
-            />
-          }
+          onClose={() => (isDesktop ? toggleDesktop(false) : setMobileOpen(false))}
+          account={<AccountMenu info={account.info} onSignOut={() => void chat.accountSync.syncNow().finally(account.signOut)} />}
         />
       </div>
       {mobileOpen && (
@@ -506,13 +384,7 @@ function ChatView() {
               >
                 <SidebarIcon />
               </button>
-              <button
-                type="button"
-                onClick={startNew}
-                aria-label="New chat"
-                title="New chat"
-                className={`${iconBtn} hidden md:flex`}
-              >
+              <button type="button" onClick={startNew} aria-label="New chat" title="New chat" className={`${iconBtn} hidden md:flex`}>
                 <EditIcon size={17} />
               </button>
             </>
@@ -528,54 +400,27 @@ function ChatView() {
               <span className="max-w-40 truncate">{activeProject.name}</span>
             </button>
           )}
-          {chat.active &&
-            !isPrivate &&
-            account.info &&
-            account.info.mode !== "off" && (
-              <button
-                type="button"
-                onClick={() => setShareFor(chat.active!.id)}
-                data-tip="share"
-                title={
-                  chat.active.shared
-                    ? "People in this chat, link, leave"
-                    : "Share this chat or chat together with others"
-                }
-                className={`ml-auto flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors ${
-                  chat.active.shared
-                    ? "bg-accent-soft text-accent-ink"
-                    : "text-muted hover:bg-hover hover:text-foreground"
-                }`}
-              >
-                {chat.active.shared ? (
-                  <UsersIcon size={16} />
-                ) : (
-                  <ShareIcon size={16} />
-                )}
-                <span className="hidden sm:inline">
-                  {chat.active.shared
-                    ? `Shared · ${chat.active.shared.members}`
-                    : "Share"}
-                </span>
-              </button>
-            )}
+          {chat.active && !isPrivate && account.info && account.info.mode !== "off" && (
+            <button
+              type="button"
+              onClick={() => setShareFor(chat.active!.id)}
+              data-tip="share"
+              title={chat.active.shared ? "People in this chat, link, leave" : "Share this chat or chat together with others"}
+              className={`ml-auto flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors ${
+                chat.active.shared ? "bg-accent-soft text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
+              }`}
+            >
+              {chat.active.shared ? <UsersIcon size={16} /> : <ShareIcon size={16} />}
+              <span className="hidden sm:inline">{chat.active.shared ? `Shared · ${chat.active.shared.members}` : "Share"}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={toggleCanvas}
             data-tip="canvas"
             aria-pressed={!!chat.canvas?.open && !preview}
-            aria-label={
-              chat.canvas
-                ? chat.canvas.open
-                  ? "Close canvas"
-                  : "Open canvas"
-                : "New canvas"
-            }
-            title={
-              chat.canvas
-                ? `Canvas: ${chat.canvas.title || canvasTitle(chat.canvas.content, chat.canvas.language)}`
-                : "New canvas: a document GTR edits with you"
-            }
+            aria-label={chat.canvas ? (chat.canvas.open ? "Close canvas" : "Open canvas") : "New canvas"}
+            title={chat.canvas ? `Canvas: ${chat.canvas.title || canvasTitle(chat.canvas.content, chat.canvas.language)}` : "New canvas: a document GTR edits with you"}
             className={`${chat.active && !isPrivate && account.info && account.info.mode !== "off" ? "" : "ml-auto"} ${iconBtn} ${chat.canvas?.open && !preview ? "bg-accent-soft text-accent-ink" : ""}`}
           >
             <CanvasIcon size={18} />
@@ -585,11 +430,7 @@ function ChatView() {
             onClick={togglePrivate}
             aria-pressed={isPrivate}
             aria-label={isPrivate ? "Turn off private chat" : "Private chat"}
-            title={
-              isPrivate
-                ? "Leave private chat (⌘⇧P)"
-                : "Private chat: not saved, no memory (⌘⇧P)"
-            }
+            title={isPrivate ? "Leave private chat (⌘⇧P)" : "Private chat: not saved, no memory (⌘⇧P)"}
             className={`flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors ${
               isPrivate
                 ? "border-transparent bg-accent-soft font-medium text-accent-ink"
@@ -599,29 +440,17 @@ function ChatView() {
             <IncognitoIcon size={16} />
             <span className="hidden sm:inline">Private</span>
           </button>
-          <button
-            type="button"
-            onClick={startNew}
-            aria-label="New chat"
-            className={`${iconBtn} md:hidden`}
-          >
+          <button type="button" onClick={startNew} aria-label="New chat" className={`${iconBtn} md:hidden`}>
             <EditIcon size={17} />
           </button>
         </header>
 
         {!online && (
           <div className="mx-auto mt-2 mb-2 flex w-full max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
-            <p
-              className="min-w-0 flex-1 truncate rounded-full bg-surface px-4 py-2 text-sm text-muted"
-              title={chat.serverError ?? ""}
-            >
+            <p className="min-w-0 flex-1 truncate rounded-full bg-surface px-4 py-2 text-sm text-muted" title={chat.serverError ?? ""}>
               Can&apos;t reach the model server. {chat.serverError}
             </p>
-            <button
-              type="button"
-              onClick={chat.refreshModels}
-              className="shrink-0 rounded-full border border-border px-4 py-2 text-sm hover:bg-hover"
-            >
+            <button type="button" onClick={chat.refreshModels} className="shrink-0 rounded-full border border-border px-4 py-2 text-sm hover:bg-hover">
               Retry
             </button>
           </div>
@@ -629,9 +458,7 @@ function ChatView() {
 
         {(() => {
           // Where this chat goes, whenever it isn't our own servers (docs/providers.md).
-          const provider = chat.models.find(
-            (m) => m.id === chat.settings.model,
-          )?.provider;
+          const provider = chat.models.find((m) => m.id === chat.settings.model)?.provider;
           return (
             provider && (
               <div className="mx-auto mt-1 mb-1 w-full max-w-3xl px-4 sm:px-6">
@@ -640,11 +467,8 @@ function ChatView() {
                   className="truncate text-center text-xs text-muted"
                   title={`Messages, files and memory used in this chat are sent to ${provider.label} with your own key. Their data policy applies.`}
                 >
-                  This chat goes to{" "}
-                  <span className="font-medium text-foreground/80">
-                    {provider.label}
-                  </span>{" "}
-                  with your key · their data policy applies
+                  This chat goes to <span className="font-medium text-foreground/80">{provider.label}</span> with your key · their data
+                  policy applies
                 </p>
               </div>
             )
@@ -653,17 +477,10 @@ function ChatView() {
 
         {chat.sync.notice && (
           <div className="mx-auto mt-1 mb-2 flex w-full max-w-3xl items-center gap-3 px-4 sm:px-6">
-            <p
-              role="status"
-              className="min-w-0 flex-1 rounded-xl border border-border px-4 py-2.5 text-sm leading-5"
-            >
+            <p role="status" className="min-w-0 flex-1 rounded-xl border border-border px-4 py-2.5 text-sm leading-5">
               {chat.sync.notice}
             </p>
-            <button
-              type="button"
-              onClick={chat.sync.dismissNotice}
-              className="shrink-0 rounded-full px-3 py-2 text-sm text-muted hover:bg-hover"
-            >
+            <button type="button" onClick={chat.sync.dismissNotice} className="shrink-0 rounded-full px-3 py-2 text-sm text-muted hover:bg-hover">
               Dismiss
             </button>
           </div>
@@ -671,10 +488,7 @@ function ChatView() {
 
         {account.info?.announcement && (
           <div className="mx-auto mt-1 mb-2 w-full max-w-3xl px-4 sm:px-6">
-            <p
-              role="status"
-              className="rounded-xl border border-border px-4 py-2.5 text-sm leading-5 whitespace-pre-line"
-            >
+            <p role="status" className="rounded-xl border border-border px-4 py-2.5 text-sm leading-5 whitespace-pre-line">
               {account.info.announcement}
             </p>
           </div>
@@ -686,14 +500,8 @@ function ChatView() {
           <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-end px-4 pb-7 sm:px-6">
             <div className="animate-fade-up px-1">
               <h1 className="text-[28px] leading-[1.25] font-semibold tracking-[-0.02em] sm:text-[36px]">
-                <span className="block">
-                  {isPrivate ? "Private chat" : greeting()}
-                </span>
-                <span className="mt-1 block text-muted/70">
-                  {isPrivate
-                    ? "Nothing here is saved."
-                    : "What’s on your mind?"}
-                </span>
+                <span className="block">{isPrivate ? "Private chat" : greeting()}</span>
+                <span className="mt-1 block text-muted/70">{isPrivate ? "Nothing here is saved." : "What’s on your mind?"}</span>
               </h1>
               <p className="mt-4 text-sm leading-6 text-muted">
                 {isPrivate
@@ -718,13 +526,8 @@ function ChatView() {
                 ? {
                     meId: me.id,
                     owner: chat.active.shared.role === "owner",
-                    onReport: (messageId) =>
-                      setReportFor({
-                        chatId: chat.active!.shared!.id,
-                        messageId,
-                      }),
-                    onRemove: (messageId) =>
-                      void chat.sync.removeMessage(chat.active!.id, messageId),
+                    onReport: (messageId) => setReportFor({ chatId: chat.active!.shared!.id, messageId }),
+                    onRemove: (messageId) => void chat.sync.removeMessage(chat.active!.id, messageId),
                   }
                 : undefined
             }
@@ -739,12 +542,7 @@ function ChatView() {
               onNever={() => sendWithoutPlace(true)}
             />
           )}
-          {nudge && promptEvery > 0 && (
-            <SignupNudge
-              signupOpen={account.info?.signup !== "closed"}
-              onDismiss={dismissNudge}
-            />
-          )}
+          {nudge && promptEvery > 0 && <SignupNudge signupOpen={account.info?.signup !== "closed"} onDismiss={dismissNudge} />}
           {chat.sync.typing && (
             <p role="status" className="mb-2 px-2 text-xs text-muted">
               GTR is answering {chat.sync.typing}…
@@ -753,8 +551,7 @@ function ChatView() {
           {composer}
           {!isEmpty && (
             <p className="mt-2 text-center text-xs text-muted">
-              {isPrivate ? "Private chat: not saved, no memory. " : ""}GTR can
-              make mistakes. Check important info.
+              {isPrivate ? "Private chat: not saved, no memory. " : ""}GTR can make mistakes. Check important info.
             </p>
           )}
         </div>
@@ -773,9 +570,7 @@ function ChatView() {
                     <s.icon size={15} />
                     {s.label}
                   </span>
-                  <span className="text-[15px] leading-snug font-medium">
-                    {s.text}
-                  </span>
+                  <span className="text-[15px] leading-snug font-medium">{s.text}</span>
                 </button>
               ))}
             </div>
@@ -783,17 +578,9 @@ function ChatView() {
         )}
       </main>
       {chat.canvas?.open && !preview && (
-        <CanvasPanel
-          canvas={chat.canvas}
-          busy={chat.isStreaming}
-          onChange={setCanvas}
-          onEdit={chat.editCanvas}
-          onStop={chat.stop}
-        />
+        <CanvasPanel canvas={chat.canvas} busy={chat.isStreaming} onChange={setCanvas} onEdit={chat.editCanvas} onStop={chat.stop} />
       )}
-      <PreviewPanel
-        dark={theme === "dark" || (theme === "system" && prefersDark)}
-      />
+      <PreviewPanel dark={theme === "dark" || (theme === "system" && prefersDark)} />
       {(voice.status !== "off" || voice.error) && (
         <VoiceMode
           status={voice.status}
@@ -819,12 +606,7 @@ function ChatView() {
         streaming={chat.isStreaming}
         paused={voice.status !== "off"}
       />
-      <ProjectDialog
-        project={projectOpen}
-        onSave={chat.saveProject}
-        onDelete={chat.deleteProject}
-        onClose={() => setProjectOpen(null)}
-      />
+      <ProjectDialog project={projectOpen} onSave={chat.saveProject} onDelete={chat.deleteProject} onClose={() => setProjectOpen(null)} />
       <SettingsPage
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
@@ -856,10 +638,7 @@ function ChatView() {
         conversations={chat.conversations}
         onSelect={(id) => chat.setActiveId(id)}
       />
-      <ShortcutsDialog
-        open={shortcutsOpen}
-        onClose={() => setShortcutsOpen(false)}
-      />
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <ShareDialog
         open={shareFor !== null}
         onClose={() => setShareFor(null)}
@@ -876,11 +655,7 @@ function ChatView() {
           if (c?.shared) setReportFor({ chatId: c.shared.id });
         }}
       />
-      <ReportDialog
-        open={reportFor !== null}
-        onClose={() => setReportFor(null)}
-        target={reportFor ?? {}}
-      />
+      <ReportDialog open={reportFor !== null} onClose={() => setReportFor(null)} target={reportFor ?? {}} />
     </div>
   );
 }

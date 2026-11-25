@@ -53,9 +53,7 @@ function write(key: string, value: unknown): void {
  */
 export const loadConversations = () =>
   read<Conversation[]>(CONVERSATIONS_KEY, []).map((c) =>
-    c.messages.some(
-      (m) => m.search?.status === "searching" || m.search?.status === "reading",
-    )
+    c.messages.some((m) => m.search?.status === "searching" || m.search?.status === "reading")
       ? {
           ...c,
           messages: c.messages.map((m) =>
@@ -67,33 +65,19 @@ export const loadConversations = () =>
       : c,
   );
 /** Saves the chats, leaving out private ones: they never reach storage. */
-export const saveConversations = (c: Conversation[]) =>
-  write(
-    CONVERSATIONS_KEY,
-    c.filter((x) => !x.private),
-  );
+export const saveConversations = (c: Conversation[]) => write(CONVERSATIONS_KEY, c.filter((x) => !x.private));
 export const loadSettings = (): ChatSettings => {
   const saved = read<Partial<ChatSettings>>(SETTINGS_KEY, {});
-  return {
-    ...DEFAULT_SETTINGS,
-    ...saved,
-    modelOptions: cleanOptions(saved.modelOptions),
-    helperModel: typeof saved.helperModel === "string" ? saved.helperModel : "",
-    customModels: cleanCustomModels(saved.customModels),
-  };
+  return { ...DEFAULT_SETTINGS, ...saved, modelOptions: cleanOptions(saved.modelOptions), helperModel: typeof saved.helperModel === "string" ? saved.helperModel : "", customModels: cleanCustomModels(saved.customModels) };
 };
 export const saveSettings = (s: ChatSettings) => write(SETTINGS_KEY, s);
 
 /** Memories, with defaults filled in for ones saved by older versions (same key: the format only gained optional fields). */
-export const loadMemories = () =>
-  normalizeMemories(read<Memory[]>(MEMORY_KEY, []));
+export const loadMemories = () => normalizeMemories(read<Memory[]>(MEMORY_KEY, []));
 export const saveMemories = (m: Memory[]) => write(MEMORY_KEY, m);
 
 /** The chat moved into `projectId`'s project, or out of any project when it is undefined. Its place in history is kept. */
-export function moveToProject(
-  c: Conversation,
-  projectId?: string,
-): Conversation {
+export function moveToProject(c: Conversation, projectId?: string): Conversation {
   const { projectId: _old, ...rest } = c;
   void _old;
   return projectId ? { ...rest, projectId } : rest;

@@ -50,6 +50,7 @@
 - [x] Custom endpoints (OpenRouter, Ollama, LM Studio) behind the SSRF guard; local addresses on self-hosted builds only
 - [x] Show which provider each chat goes to, with a note that its data policy applies
 - [x] Flexibility, the opencode way: extra headers, per-model options and raw request fields, a helper model, a model setup file ([providers.md](providers.md))
+- [ ] Later: one-command self-hosting of GTR (GGUF exports published under a license the owner picks, `ollama run` / LM Studio steps, a one-line installer); needs the license decision first
 - [ ] Store builds: report button on replies, age rating, `no-explicit` for GTR
 - [ ] Owner: pricing, end-to-end encryption, explicit content on the web (age checks, payment processor)
 
