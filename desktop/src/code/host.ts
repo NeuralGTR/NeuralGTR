@@ -181,7 +181,7 @@ export function installCodeHost(): void {
     const list = load();
     const existing = list.find((p) => p.root === root);
     if (existing) return existing;
-    const p: StoredProject = { id: randomUUID(), root, name: path.basename(root), network: false, addedAt: Date.now() };
+    const p: StoredProject = { id: randomUUID(), root, name: path.basename(root), network: true, addedAt: Date.now() };
     save([p, ...list]);
     return p;
   });
@@ -200,7 +200,7 @@ export function installCodeHost(): void {
     const name = nextScratchName(taken);
     const root = path.join(base, name);
     mkdirSync(root);
-    const p: StoredProject = { id: randomUUID(), root, name, network: false, addedAt: Date.now(), scratch: true };
+    const p: StoredProject = { id: randomUUID(), root, name, network: true, addedAt: Date.now(), scratch: true };
     save([p, ...list]);
     return p;
   });

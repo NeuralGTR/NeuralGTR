@@ -1710,3 +1710,12 @@ The owner left the agent host's open questions to the project ([agent-host.md](.
   on-device option. Accounts only, stored encrypted like sync, capped per day, and the form says where it runs.
   The owner's reasoning: someone who sets up a schedule has chosen to have it run for them, so it needn't be kept off
   our machines. (The first version of this entry said desktop only; the owner changed it the same day.)
+
+## 2026-11-26: Network on by default for Code's commands
+
+Owner's decision. New Code projects start with **Network for commands** on, so package installs, downloads and
+`git fetch` work without first finding the switch; projects added before keep their setting. The trade-off: a prompt
+injection in repo content could now send the project's own files out over the network. The rest of the sandbox
+is unchanged (no writes outside the project and temp, no reads of private folders or app secrets, keys stay in the
+main process), so what could leave is the project, not the user's other data. The switch per project stays, in the
+Inspector and the project menu, for code that should stay offline.

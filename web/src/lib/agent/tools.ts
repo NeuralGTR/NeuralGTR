@@ -148,7 +148,7 @@ export const TOOL_DEFS: ToolDef[] = [
     name: "run_command",
     kind: "exec",
     description:
-      "Run a shell command (bash) in the project folder: tests, builds, linters, scripts. Runs in a sandbox: it can write only inside the project and temp folders, and has no network unless the user turned it on. Output is cut when very long. A command still running at its timeout isn't killed: it moves to the background (read_background, stop_background) and you are told when it ends.",
+      "Run a shell command (bash) in the project folder: tests, builds, linters, scripts. Runs in a sandbox: it can write only inside the project and temp folders, and has network unless the user turned it off for the project. Output is cut when very long. A command still running at its timeout isn't killed: it moves to the background (read_background, stop_background) and you are told when it ends.",
     parameters: obj(
       {
         command: str("The command line"),

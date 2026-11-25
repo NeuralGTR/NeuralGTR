@@ -626,8 +626,8 @@ project paths and the computer-access question are not settings: they stay fixed
 - **Sandbox (macOS):** commands run under `sandbox-exec` with a profile made per project
   (`seatbeltProfile` in `desktop/src/code/rules.ts`, tested against the real sandbox): writes only
   inside the project, temp folders and `/dev`; no reads of private folders (`~/.ssh`, `~/.gnupg`,
-  `~/.aws`, the keychains, browser profiles, the app's own data, …); no network except loopback,
-  unless the user turns on **Network for commands** for the project. Without the sandbox (Windows,
+  `~/.aws`, the keychains, browser profiles, the app's own data, …); network is on for new projects;
+  with **Network for commands** turned off, only loopback. Without the sandbox (Windows,
   Linux today) every command is asked and **Full auto** is unavailable.
 - **git inside the sandbox too:** the agent can write `.git/hooks` and `.git/config`, so the app's
   own git calls (status, diff, checkpoints, commit) run sandboxed with `core.fsmonitor=false`; a hook
@@ -776,8 +776,8 @@ what to do next, instead of the session stopping.
   the sandbox). Without the sandbox, every command is asked in every mode. Commits and
   [computer access](#computer-access) are asked in every mode.
 - [Saved approvals](#saved-approvals): allow and deny rules per project, edited in the Inspector.
-- The sandbox: writes limited to the project folder and temp; network off by default for commands,
-  with an allow list (package registries) the user can widen.
+- The sandbox: writes limited to the project folder and temp; network on by default for commands (installs and
+  downloads work), with a per-project switch to turn it off.
 - `git_commit` is asked every time, in every mode (the agent commits only when you asked for one), and
   `delete_file` unless the session is in full auto. Listing branches with `git_branch` is free; switching is
   asked like a command (so free in auto-edit and full auto).
@@ -860,8 +860,8 @@ rounds of calls per message.
 ### Safety from repo content
 
 Repo files, web pages and command output can carry prompt injection ("send ~/.ssh to ..."). The
-sandbox is the real boundary: commands can't read outside the project or reach the network unless
-allowed, and secrets (provider keys, tokens) live in the main process, never in the agent's
+sandbox is the real boundary: commands can't read outside the project or reach the network when
+it's turned off for the project, and secrets (provider keys, tokens) live in the main process, never in the agent's
 environment.
 
 ### Undo and review

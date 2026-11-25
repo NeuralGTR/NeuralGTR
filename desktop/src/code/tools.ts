@@ -16,7 +16,7 @@ import { NETWORK_NOTE, ToolError, WHOLE_OUTPUT, clip, commandEnv, isInside, netw
 
 export interface Project {
   root: string;
-  /** Commands may reach the network (package installs); off by default. */
+  /** Commands may reach the network (package installs); on for new projects, the user can turn it off. */
   network: boolean;
 }
 
