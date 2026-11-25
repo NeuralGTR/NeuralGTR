@@ -10,7 +10,10 @@ export interface Attachment {
   kind: "text" | "pdf" | "image";
   /** Document text ("" for images). */
   text: string;
+  /** `text` is only the opening part of the document. */
   truncated: boolean;
+  /** The whole text was kept in the browser it was attached in (lib/file-store.ts) and is searched there. */
+  full?: boolean;
   /** Images only: the picture as a `data:image/jpeg` URL, scaled down to at most 1024 px. */
   dataUrl?: string;
   /** Folder uploads: the path inside the folder. */

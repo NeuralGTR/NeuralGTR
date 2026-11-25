@@ -3,7 +3,7 @@ import { formatBytes } from "@/lib/attachments";
 import type { Attachment } from "@/types/chat";
 
 interface AttachmentChipProps {
-  attachment: Pick<Attachment, "name" | "size" | "kind" | "truncated" | "dataUrl" | "path">;
+  attachment: Pick<Attachment, "name" | "size" | "kind" | "truncated" | "full" | "dataUrl" | "path">;
   onRemove?: () => void;
 }
 
@@ -43,7 +43,8 @@ export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
         </span>
         <span className="truncate text-[11px] text-muted">
           {kind} · {formatBytes(attachment.size)}
-          {attachment.truncated ? " · truncated" : ""}
+          {/* A cut-off file whose whole text this browser kept is still searched in full. */}
+          {attachment.truncated && !attachment.full ? " · truncated" : ""}
         </span>
       </span>
       {onRemove && (

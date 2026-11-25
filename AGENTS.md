@@ -205,6 +205,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       code-tool.ts + python-runner.ts (in-browser Python), memory.ts (memory: add/update/forget ops, retrieval,
                       earlier-chat lookup; docs/memory.md), wav.ts,
                       canvas.ts (side editor GTR edits), retrieval.ts (hybrid BM25 + embedding document search),
+                      file-store.ts (whole text of big attachments in IndexedDB, searched in full), attachment-text.ts (attached files vs typed text: links and queries only from the typed part),
                       branches.ts (message versions), model-tags.ts (picker families + tags), wait-status.ts (what a slow reply start says), context-usage.ts (context meter count; components/chat/context-meter.tsx), components/chat/action-menu.tsx (the + and phone More menus), components/ui/provider-logos.tsx (provider logos, MIT, LobeHub Icons),
                       donate.ts (Donate dialog addresses), loop-guard.ts (ends looping replies), feature-tips.ts (first-run tips; docs/web.md#tips), preview.ts (HTML/SVG/Mermaid), chart.ts + quiz.ts + visuals.ts
                       (visual answers: charts, tables, quizzes, flashcards; components in components/chat/visuals/,

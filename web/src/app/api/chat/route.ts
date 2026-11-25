@@ -1,3 +1,4 @@
+import { joinMessage, splitMessage } from "@/lib/attachment-text";
 import { applyPolicy } from "@/lib/content-policy";
 import { localityFacts } from "@/lib/context";
 import { gate, type Gate } from "@/lib/server/accounts/http";
@@ -84,10 +85,15 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
   // Hosting channels whose terms require it set NEURALGTR_CONTENT_POLICY (docs/hosting.md); unset locally.
   body.messages = applyPolicy(body.messages, CONTENT_POLICY);
   const last = body.messages.at(-1);
-  const mode: SearchMode | null =
+  // Attached documents come first in the message, then what the user typed (lib/attachment-text.ts).
+  const { files, typed } = splitMessage(last ? textOf(last.content) : "");
+  const asked: SearchMode | null =
     web_search === true || web_search === "on" ? "on" : web_search === "auto" || web_search === "research" ? web_search : null;
-  // Links the user pasted are read instead of searching (they named the source); deep research still searches.
-  const links = last?.role === "user" && read_links !== false && mode !== "research" ? extractLinks(textOf(last.content)) : [];
+  // A question sent with documents is about them: Auto doesn't search (On and Research still do).
+  const mode = asked === "auto" && files ? null : asked;
+  // Links the user typed are read instead of searching (they named the source); deep research still
+  // searches. Links inside attached files are content, never fetched.
+  const links = last?.role === "user" && read_links !== false && mode !== "research" ? extractLinks(typed) : [];
 
   if ((!mode && !links.length) || last?.role !== "user") {
     let upstream: Response;
@@ -126,7 +132,7 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
         try {
           const progress = (info: unknown) => send({ neuralgtr: { search: info } });
           // Format hints (lib/visuals.ts) are for the model, not the search query writer.
-          const question = stripHint(textOf(last.content));
+          const question = stripHint(typed);
           if (mode !== "auto" && !links.length) progress({ status: "searching", research: mode === "research" });
           let result = null;
           if (links.length) {
@@ -143,7 +149,7 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
           }
           if (result) {
             progress(result.info);
-            body.messages = [...body.messages.slice(0, -1), { ...last, content: withText(last.content, result.content) }];
+            body.messages = [...body.messages.slice(0, -1), { ...last, content: withText(last.content, joinMessage(files, result.content)) }];
             // Grounded replies copy facts from the sources: no DRY penalty, low temperature.
             if (result.info.sources?.length) Object.assign(body, groundedSampling(body.temperature));
           }

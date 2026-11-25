@@ -6,7 +6,7 @@
  */
 
 import { documentsOf, fitDocuments, withExcerpts } from "@/lib/attachments";
-import { fuseRanks, pickExcerpts, rankPassages } from "@/lib/search/rank";
+import { fuseRanks, pickExcerpts, rankPassages, type Passage } from "@/lib/search/rank";
 import type { ChatMessage } from "@/types/chat";
 
 /** Qwen3-Embedding is trained with an instruction on the query side only. */
@@ -65,6 +65,14 @@ export async function denseScores(passages: string[], query: string, signal?: Ab
   }
 }
 
+/** Most passages embedded per question. */
+export const MAX_DENSE = 1500;
+
+/** The passages worth embedding when there are too many: keyword matches first, best first. */
+export function densePool(passages: Passage[], max = MAX_DENSE): Passage[] {
+  return [...passages].sort((a, b) => b.score - a.score || a.doc - b.doc || a.index - b.index).slice(0, max);
+}
+
 /**
  * `fitDocuments` with hybrid ranking: when the chat's documents are bigger than `budget`
  * characters, keeps the passages that best answer `question` by keywords or by meaning.
@@ -81,7 +89,10 @@ export async function fitDocumentsHybrid(
     docs.map((a) => a.text),
     question,
   );
-  const dense = passages.length ? await denseScores(passages.map((p) => p.text), question, signal) : null;
+  // A huge file (a 6 MB chat export is ~12K passages) is embedded only where the keywords point:
+  // the best BM25 matches, then the rest by order, up to MAX_DENSE passages.
+  const pool = passages.length > MAX_DENSE ? densePool(passages) : passages;
+  const dense = pool.length ? await denseScores(pool.map((p) => p.text), question, signal) : null;
   if (!dense) return fitDocuments(history, question, budget);
-  return withExcerpts(history, pickExcerpts(docs.length, fuseRanks(passages, dense), budget));
+  return withExcerpts(history, pickExcerpts(docs.length, fuseRanks(pool, dense), budget));
 }

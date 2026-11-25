@@ -15,7 +15,7 @@ import {
   type Usage,
 } from "@/lib/api-client";
 import { useAccountSync } from "@/hooks/use-account-sync";
-import { estimateTokens, messageContent, messageText } from "@/lib/attachments";
+import { estimateTokens, messageContent, messageText, withFullTexts } from "@/lib/attachments";
 import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/branches";
 import { applyEdit, canvasContext, editPrompt, extractEdit, withVersion } from "@/lib/canvas";
 import { MAX_CODE_ROUNDS, codeToRun, toolArguments, toolCallCode } from "@/lib/code-tool";
@@ -54,6 +54,7 @@ import { onDeviceConnections } from "@/lib/device-providers";
 import { helperModel, withCustomModels } from "@/lib/model-options";
 import { runPython } from "@/lib/python-runner";
 import { answerKeyComment, answerKeyPrompt, unansweredQuestions } from "@/lib/quiz";
+import { pruneFullTexts } from "@/lib/file-store";
 import { denseScores, fitDocumentsHybrid } from "@/lib/retrieval";
 import { VISUALS_MIN_CONTEXT, VISUALS_PROMPT, visualHint, visualRequest, visualSkipsSearch } from "@/lib/visuals";
 import type {
@@ -132,6 +133,14 @@ export function useChat(me: ChatIdentity | null = null) {
   // The latest memories for async work that outlives a render (applying GTR's changes after a reply).
   const memoriesRef = useRef(memories);
   const [projects, setProjects] = useState<Project[]>(loadProjects);
+  // Once per load: drop the kept full texts of files no saved chat or project has (lib/file-store.ts).
+  const pruned = useRef(false);
+  useEffect(() => {
+    if (pruned.current) return;
+    pruned.current = true;
+    const keep = new Set([...conversations.flatMap((c) => c.messages), { attachments: projects.flatMap((p) => p.files ?? []) }].flatMap((m) => m.attachments?.map((a) => a.id) ?? []));
+    void pruneFullTexts(keep);
+  }, [conversations, projects]);
   const [listed, setModels] = useState<ModelInfo[]>([]);
   // The server's list plus models typed by hand in the picker.
   const models = useMemo(() => withCustomModels(listed, settings.customModels), [listed, settings.customModels]);
@@ -412,9 +421,10 @@ export function useChat(me: ChatIdentity | null = null) {
       const project = projects.find((p) => p.id === conv?.projectId);
       const projectFiles: ChatMessage = { id: "project", role: "user", content: "", attachments: project?.files ?? [] };
       const context = models.find((m) => m.id === settings.model)?.context_length ?? DEFAULT_CONTEXT;
-      const question = messageText(history.findLast((m) => m.role === "user" && !m.codeRun) ?? { content: "" });
+      // What the user typed, not the attached text: the files are what's being searched.
+      const question = history.findLast((m) => m.role === "user" && !m.codeRun)?.content ?? "";
       const [files, ...fitted] = await fitDocumentsHybrid(
-        [projectFiles, ...history],
+        await withFullTexts([projectFiles, ...history]),
         question,
         Math.max(4000, (context - settings.maxTokens) * 4 * 0.6),
       );

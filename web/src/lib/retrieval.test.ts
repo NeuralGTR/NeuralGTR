@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fuseRanks, type Passage } from "@/lib/search/rank";
 import type { ChatMessage } from "@/types/chat";
 
-import { cosine, fitDocumentsHybrid, queryText } from "./retrieval";
+import { cosine, densePool, fitDocumentsHybrid, queryText } from "./retrieval";
 
 const doc = (id: string, text: string) => ({ id, name: `${id}.txt`, size: text.length, kind: "text" as const, text, truncated: false });
 
@@ -52,5 +52,12 @@ describe("helpers", () => {
   it("adds the query instruction and computes cosine of unit vectors", () => {
     expect(queryText("x")).toMatch(/^Instruct: .*\nQuery: x$/);
     expect(cosine(Float32Array.from([1, 0]), Float32Array.from([0, 1]))).toBe(0);
+  });
+});
+
+describe("densePool", () => {
+  it("embeds only the best keyword matches of a huge file", () => {
+    const passages: Passage[] = Array.from({ length: 10 }, (_, index) => ({ doc: 0, index, text: `p${index}`, score: index === 7 ? 3 : index === 2 ? 1 : 0 }));
+    expect(densePool(passages, 3).map((p) => p.index)).toEqual([7, 2, 0]);
   });
 });

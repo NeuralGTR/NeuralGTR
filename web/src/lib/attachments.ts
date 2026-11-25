@@ -1,10 +1,15 @@
 import { createId } from "@/lib/conversation-store";
+import { getFullText, putFullText } from "@/lib/file-store";
 import { selectExcerpts } from "@/lib/search/rank";
 import type { Attachment, ChatMessage } from "@/types/chat";
 
-/** Largest file we read, and the most characters we keep from one file. */
+/**
+ * Largest file we read; the most characters a message keeps of one file (saved chats live in
+ * localStorage); and the most we read and search through, kept in this browser (lib/file-store.ts).
+ */
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 export const MAX_CHARS_PER_FILE = 100_000;
+export const MAX_FULL_CHARS = 20_000_000;
 
 const TEXT_EXTENSIONS = new Set(
   (
@@ -26,7 +31,7 @@ async function pdfText(file: File): Promise<string> {
   const doc = await task.promise;
   const pages: string[] = [];
   let chars = 0;
-  for (let i = 1; i <= doc.numPages && chars < MAX_CHARS_PER_FILE; i++) {
+  for (let i = 1; i <= doc.numPages && chars < MAX_FULL_CHARS; i++) {
     const content = await (await doc.getPage(i)).getTextContent();
     const text = content.items.map((item) => ("str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "")).join("");
     pages.push(text.replace(/[ \t]+/g, " ").replace(/ ?\n ?/g, "\n").trim());
@@ -206,18 +211,41 @@ export async function readAttachment(file: File, opts: { images?: boolean } = {}
   }
   if (!isPdf && !isText(file)) throw new Error(`${file.name}: unsupported file type. Attach images, text, code, PDF or zip files.`);
 
-  const raw = isPdf ? await pdfText(file) : await file.text();
+  const raw = (isPdf ? await pdfText(file) : await file.text()).slice(0, MAX_FULL_CHARS);
   if (!raw.trim()) throw new Error(`${file.name} has no readable text${isPdf ? " (scanned PDFs are not supported yet)" : ""}.`);
   const truncated = raw.length > MAX_CHARS_PER_FILE;
+  const id = createId();
+  // The message keeps the opening; the whole text stays in this browser for document search.
+  if (truncated) await putFullText(id, raw);
   return {
-    id: createId(),
+    id,
     name: file.name,
     size: file.size,
     kind: isPdf ? "pdf" : "text",
     text: truncated ? raw.slice(0, MAX_CHARS_PER_FILE) : raw,
     truncated,
+    ...(truncated ? { full: true } : {}),
     ...(path ? { path } : {}),
   };
+}
+
+/**
+ * The history with each cut-off document's whole text put back, where this browser has it
+ * (lib/file-store.ts). Only for searching the documents: the result is never saved.
+ */
+export async function withFullTexts(history: ChatMessage[]): Promise<ChatMessage[]> {
+  return Promise.all(
+    history.map(async (m) => {
+      if (!m.attachments?.some((a) => a.full)) return m;
+      const attachments = await Promise.all(
+        m.attachments.map(async (a) => {
+          const text = a.full ? await getFullText(a.id) : null;
+          return text ? { ...a, text, truncated: false } : a;
+        }),
+      );
+      return { ...m, attachments };
+    }),
+  );
 }
 
 /** What the model reads for code the app ran for it (the code tool). */

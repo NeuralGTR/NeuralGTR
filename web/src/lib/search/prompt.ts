@@ -145,7 +145,7 @@ export function linksMessage(question: string, sources: SearchSource[], excerpts
     "",
     blocks.join("\n\n"),
     "",
-    "Answer the message below using these pages. If a page could not be read, say so instead of guessing what it says.",
+    "Answer the message below using these pages, and any files attached above. If a page could not be read, say so instead of guessing what it says.",
     "Cite the pages you use inline as [1], [2] after the sentence they support. Do not list them again at the end.",
     "",
     `Message: ${question}`,

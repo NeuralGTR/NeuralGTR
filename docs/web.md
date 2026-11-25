@@ -63,7 +63,7 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   [accounts.md](accounts.md)), plus the chats you choose to share, encrypted
   ([sharing.md](sharing.md)).
 - **Attachments:** the paperclip, drag and drop, or paste adds text, code, PDF
-  and zip files (up to 20 MB, first 100K characters each), as many at a time as you
+  and zip files (up to 20 MB each), as many at a time as you
   like and again before sending; they are read four at a time and problems are shown
   in one line (the first, then how many more were skipped). A **zip archive** (up to
   200 MB) is opened in the browser (`fflate`, MIT) and its text, code and PDF files
@@ -73,7 +73,14 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   same way. Files are converted to
   text in the browser (PDFs with `pdfjs-dist`; scanned PDFs have no text) and sent
   inside the user message as `<attachment name="...">...</attachment>` blocks
-  before the typed text. The **+** menu attaches files; dragging a folder onto the box attaches the whole folder (its text,
+  before the typed text. A saved message keeps the first 100K characters of a file
+  (chats live in localStorage); a bigger file's **whole text** (up to 20M characters) is
+  kept in this browser's IndexedDB (`lib/file-store.ts`, `full: true` on the attachment)
+  and document search looks through all of it, so a 6 MB chat export is searched end to
+  end, not just its opening. That copy never leaves the browser (not synced or shared;
+  other devices search the opening only) and is pruned on load once no saved chat or
+  project has the file, so private chats' files go then. Excerpts are picked by what
+  the user **typed**, not by the attached text. The **+** menu attaches files; dragging a folder onto the box attaches the whole folder (its text,
   code, PDF and zip files, up to 200, skipping `node_modules`, `.git` and build output;
   each file is named by its path). When attachments are bigger than about 60% of
   the model's context, GTR sends only the excerpts that best match the question,
@@ -114,11 +121,12 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   button forces a search for every message. The route handler searches
   (SearXNG + our search layer) and grounds the reply in numbered sources, shown
   above the reply with `[n]` citations linked. See [search.md](search.md).
-- **Links:** when a message contains links (up to 3), GTR reads those pages before
+- **Links:** when the text you type contains links (up to 3), GTR reads those pages before
   answering, instead of searching, and cites them as `[1]`, `[2]` ("Read 2 linked
   pages" above the reply). The pages are fetched by the route handler with the same
   SSRF-guarded fetcher as search; a page that can't be read (login, bot block, not
-  HTML) is reported as such. Settings -> Links -> **Read linked pages** (on by default).
+  HTML) is reported as such. Links inside attached files are never fetched (a chat
+  export full of shared links is content, not a request). Settings -> Links -> **Read linked pages** (on by default).
 - **Deep research:** the **Research** button runs several rounds of search: GTR
   plans queries, reads the top pages, then writes follow-up queries for what the
   first round missed and reads those pages too (up to 12 sources). The reply is a

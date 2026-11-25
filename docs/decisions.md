@@ -1126,3 +1126,23 @@ The first weekly update check (AGENTS.md#dependencies), run with the owner's go-
 - **Sessions record how they signed in** (`sessions.method`), so the admin console can require a
   strong session rather than an account that merely has two-step turned on.
 
+
+## 2026-11-25: Attached files are content, searched in full
+
+A 6 MB WhatsApp export sent with "when did X come up in this" got three Facebook and dubizzle
+pages "read" and an invented answer: the server looked for links in the whole message (the file
+included), then replaced the message, file and all, with the link prompt, and used the file
+text as the question. The client also searched the file with the file text as the query, and
+kept only its first 100K characters (1.6% of that file).
+
+- **Links and queries come only from what the user typed** (`splitMessage`). Large assistants
+  fetch a link only when the user pastes it or the model decides it needs it; links inside an
+  uploaded file are content, never fetched.
+- **Auto search skips messages with files.** A question sent with a file is about the file;
+  the globe and Research still search on request.
+- **The whole file is kept in the browser** (IndexedDB, `lib/file-store.ts`) and searched,
+  rather than raising the 100K cap on what a message stores: saved chats live in localStorage
+  (a few MB in all), so a 6 MB file there would stop every chat from saving. The copy stays on
+  the device, like the chats themselves, and is pruned once no saved chat has the file.
+- **Embeddings cover at most 1,500 passages per question** (the best keyword matches) so a huge
+  file doesn't send ~12K passages to the CPU embedding server on every message.

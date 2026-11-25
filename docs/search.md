@@ -30,7 +30,8 @@ searches the message itself.
 
 ```
 browser ──> /api/chat {web_search: "auto" | "on"}
-              │ 0. "auto": decide whether to search (rules, then the model when unsure)
+              │ 0. "auto": decide whether to search (rules, then the model when unsure;
+              │    never when files are attached, see "Attached files")
               │ 1. the model writes 1-2 search queries; the user's own message is always query 1
               │    (a first message of up to 160 characters is searched as typed: no model call)
               │ 2. SearXNG /search?format=json for each query (plus a recent-only run of query 1
@@ -135,7 +136,7 @@ browser ──> /api/chat {web_search: "auto" | "on"}
 
 ## Links in a message
 
-A message with http(s) links (up to 3, `lib/search/links.ts`) skips search: the
+A message whose typed text has http(s) links (up to 3, `lib/search/links.ts`) skips search: the
 route reads those pages with the same fetcher (`readLinks` in `web-search.ts`) and
 grounds the reply in them (`linksMessage`), numbered `[1]`, `[2]`. Each page gets an
 equal share of up to half the model's context (16K characters at most): short pages
@@ -143,6 +144,16 @@ whole, long ones as their opening (what the page is about, for "summarize this")
 the passages that best match the message. Progress events carry `links: true`
 ("Reading 2 linked pages…"). Deep research still searches. The request field
 `read_links: false` (Settings -> Links) turns this off.
+
+### Attached files
+
+The route splits the last message into its `<attachment>` blocks and the typed text
+(`splitMessage`, `lib/attachment-text.ts`). Links and search queries come only from the
+typed text, so links inside an attached file (a chat export, a bookmarks list) are never
+fetched, and the file text is never sent as a search query. When sources are added, the
+attachment blocks stay in the message ahead of them, so the model still has the file.
+With Auto search, a message that has attached files doesn't search: the question is
+about the files. The globe (On) and Research still search.
 
 ## Run it
 
