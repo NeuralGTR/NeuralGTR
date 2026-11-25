@@ -5,8 +5,8 @@
  * plain BM25 (`fitDocuments`).
  */
 
-import { documentsOf, fitDocuments, withExcerpts } from "@/lib/attachments";
-import { fuseRanks, pickExcerpts, rankPassages, type Passage } from "@/lib/search/rank";
+import { documentsOf, excerptBudget, fitDocuments, withExcerpts } from "@/lib/attachments";
+import { focusPassages, fuseRanks, pickExcerpts, rankPassages, type Passage } from "@/lib/search/rank";
 import type { ChatMessage } from "@/types/chat";
 
 /** Qwen3-Embedding is trained with an instruction on the query side only. */
@@ -94,5 +94,5 @@ export async function fitDocumentsHybrid(
   const pool = passages.length > MAX_DENSE ? densePool(passages) : passages;
   const dense = pool.length ? await denseScores(pool.map((p) => p.text), question, signal) : null;
   if (!dense) return fitDocuments(history, question, budget);
-  return withExcerpts(history, pickExcerpts(docs.length, fuseRanks(pool, dense), budget));
+  return withExcerpts(history, pickExcerpts(docs.length, focusPassages(pool, dense, fuseRanks(pool, dense)), excerptBudget(budget)));
 }

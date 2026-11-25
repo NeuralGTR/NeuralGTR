@@ -1,6 +1,6 @@
 import { createId } from "@/lib/conversation-store";
 import { getFullText, putFullText } from "@/lib/file-store";
-import { selectExcerpts } from "@/lib/search/rank";
+import { focusPassages, pickExcerpts, rankPassages } from "@/lib/search/rank";
 import type { Attachment, ChatMessage } from "@/types/chat";
 
 /**
@@ -288,7 +288,7 @@ export function withExcerpts(history: ChatMessage[], excerpts: string[]): ChatMe
       ? {
           ...m,
           attachments: m.attachments.map((a) =>
-            byId.has(a.id) ? { ...a, text: byId.get(a.id) || "(no part of this file matches the question)", truncated: true } : a,
+            byId.has(a.id) ? { ...a, text: excerptText(byId.get(a.id) ?? ""), truncated: true } : a,
           ),
         }
       : m,
@@ -304,13 +304,26 @@ export function withExcerpts(history: ChatMessage[], excerpts: string[]): ChatMe
 export function fitDocuments(history: ChatMessage[], question: string, budget: number): ChatMessage[] {
   const docs = documentsOf(history);
   if (docs.reduce((n, a) => n + a.text.length, 0) <= budget) return history;
-  return withExcerpts(
-    history,
-    selectExcerpts(
-      docs.map((a) => a.text),
-      question,
-      budget,
-    ),
+  const passages = focusPassages(rankPassages(docs.map((a) => a.text), question));
+  return withExcerpts(history, pickExcerpts(docs.length, passages, excerptBudget(budget)));
+}
+
+/**
+ * Most characters of excerpts sent from documents too big to send whole. Far less than the
+ * context: a model finds an answer in a few dozen focused passages, and loses it (and starts
+ * making things up) in hundreds of thousands of tokens of loosely matching text.
+ */
+export const MAX_EXCERPT_CHARS = 60_000;
+export const excerptBudget = (budget: number) => Math.min(budget, MAX_EXCERPT_CHARS);
+
+/** A cut document as the model reads it: what it is looking at, then the excerpts in file order. */
+export function excerptText(excerpts: string): string {
+  if (!excerpts.trim())
+    return "[This file is too long to read whole, and no part of it matches the question. Say so; don't guess what it contains.]";
+  return (
+    "[This file is too long to read whole. Below are the parts that best match the question, in file order, separated by …. " +
+    "Answer from them, quote names and dates as written, and say so if they don't contain the answer.]\n" +
+    excerpts
   );
 }
 

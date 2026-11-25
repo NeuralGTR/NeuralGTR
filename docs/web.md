@@ -84,7 +84,16 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   code, PDF and zip files, up to 200, skipping `node_modules`, `.git` and build output;
   each file is named by its path). When attachments are bigger than about 60% of
   the model's context, GTR sends only the excerpts that best match the question,
-  so long PDFs and folders can be chatted with. Excerpts are found by **hybrid
+  so long PDFs, folders and chat exports can be chatted with. Only passages that
+  match strongly are sent (`focusPassages`, `lib/search/rank.ts`): a keyword score of
+  at least 30% of the best one, so a rare word such as a name decides and a common one
+  ("idea") alone doesn't; the top 12 by meaning when embeddings are on; and the three
+  earliest strong matches first ("when did we first talk about…"). At most 60,000
+  characters of excerpts are sent (`MAX_EXCERPT_CHARS`): a model finds an answer in a
+  few dozen focused passages and loses it, and starts making things up, in hundreds of
+  thousands of tokens of loosely matching text. The excerpts come with a note saying they
+  are parts of the file to answer from, and when nothing matches the model is told so
+  instead of being shown noise. Excerpts are found by **hybrid
   search** (`lib/retrieval.ts`): BM25 keyword scores fused with embedding
   similarity by reciprocal rank fusion, so a passage that answers the question in
   other words is found too. Embeddings come from `scripts/serve/embed.sh`

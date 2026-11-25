@@ -123,3 +123,39 @@ export function fuseRanks(passages: Passage[], dense: number[], k = 60): Passage
     score: (p.score > 0 ? 1 / (k + bm25[i] + 1) : 0) + 1 / (k + vec[i] + 1),
   }));
 }
+
+/** Share of the best keyword score a document passage needs to be sent at all. */
+export const MIN_SHARE = 0.3;
+/** Earliest strong matches always sent ("when did we first…"). */
+export const EARLIEST = 3;
+/** Best passages by meaning alone that are sent even without a strong keyword match. */
+export const DENSE_TOP = 12;
+
+/**
+ * The document passages worth sending for a question: those whose keyword score is near the
+ * best (a rare word like a name decides; a common one like "idea" alone doesn't), the top few
+ * by meaning (`dense`, one per passage) when embeddings are on, and the earliest strong matches
+ * ahead of the rest. `scored` is `passages` re-scored (e.g. `fuseRanks`), same order; its scores
+ * order the picking. Nothing comes back when nothing matches, so the model is told so rather
+ * than shown noise.
+ */
+export function focusPassages(passages: Passage[], dense?: number[] | null, scored: Passage[] = passages): Passage[] {
+  let top = 0;
+  for (const p of passages) if (p.score > top) top = p.score;
+  const strong = (i: number) => top > 0 && passages[i].score >= top * MIN_SHARE;
+  const keep = new Set<number>();
+  passages.forEach((_, i) => strong(i) && keep.add(i));
+  if (dense) {
+    const order = dense.map((_, i) => i).sort((a, b) => dense[b] - dense[a]);
+    for (const i of order.slice(0, DENSE_TOP)) keep.add(i);
+  }
+  const idx = [...keep];
+  const firsts = new Set(
+    idx
+      .filter(strong)
+      .sort((a, b) => passages[a].doc - passages[b].doc || passages[a].index - passages[b].index)
+      .slice(0, EARLIEST),
+  );
+  const best = idx.reduce((m, i) => Math.max(m, scored[i].score), 0);
+  return idx.map((i) => (firsts.has(i) ? { ...scored[i], score: best + 1 } : scored[i]));
+}

@@ -33,6 +33,25 @@ const PLAY =
 const SCHOOL =
   /\b(multiplication|times tables?|addition|subtraction|division|fractions?|equations?|algebra|geometry|calculus|derivatives?|integrals?|grammar|vocabulary|spelling|conjugat\w*|periodic table|photosynthesis)\b|\d+\s*[x×*+\-/^]\s*\d+/i;
 
+/** An explicit ask for the web, which wins even in a chat about the user's own files. */
+const EXPLICIT_WEB = /\b(search (the web|online|the internet|for)|look (it|this|that|them) up|google (it|this|that)|on the (web|internet)|online|latest news)\b/i;
+/**
+ * About the conversation or its files: a correction ("that's not what the .txt says"), a
+ * reference to an earlier reply or an attachment. The answer is in the chat, never on the web.
+ */
+const ABOUT_CHAT =
+  /\b(that'?s (not|wrong|incorrect)|(you'?re|you are|that is|it'?s) (wrong|incorrect|making (it|this|that|things) up)|not what|you (just )?said|your (answer|reply|last (message|answer))|(the|this|that|my) (\.?txt|pdf|file|files|chat|chats|document|doc|attachment|zip|export|transcript|conversation)|attached|in (the|this|that) (file|chat|txt|pdf|zip)|above)\b|\.(txt|pdf|zip|csv|docx?)\b/i;
+
+/**
+ * Whether Auto must not search: the message is about the chat or its files, or the chat has
+ * attached documents (`hasDocuments`) and the message doesn't ask for the web outright. A
+ * question about the user's files is answered from them, as big chat apps do.
+ */
+export function skipForChat(typed: string, hasDocuments: boolean): boolean {
+  if (EXPLICIT_WEB.test(typed)) return false;
+  return hasDocuments || ABOUT_CHAT.test(typed);
+}
+
 /** "What's the date today?", "what time is it here", "where am I": answered from the user's own date and place. */
 const ABOUT_NOW =
   /^(?!.*\b(in|at) (?!my\b)[a-z]).*\b(what('s| is)? (the |today's )?(date|day|time|year|month)|what day (is it|of the week)|which day|today's date|time is it|where am i|my (location|time ?zone|local time))\b/i;
@@ -55,7 +74,7 @@ export function planPrompt(question: string, today: string): string {
   return [
     `Today is ${today}. Decide whether answering the message below needs a web search.`,
     "Search for: current events, news, prices, sports, releases, anything that changes over time or happened recently, specific people, companies, products or places you may not know well, and exact facts you are not sure of.",
-    "Do not search for: conversation, opinions, advice, creative writing, quizzes, games, teaching or practice, coding, math, translation, or well-known general knowledge that does not change.",
+    "Do not search for: anything about this conversation or the user's attached files, conversation, opinions, advice, creative writing, quizzes, games, teaching or practice, coding, math, translation, or well-known general knowledge that does not change.",
     "Searching is slow, so when in doubt, do not search.",
     `If a search is needed, reply with up to ${MAX_QUERIES - 1} short search queries, one per line: keep any year the message names, and add no years you are unsure of. If not, reply exactly: NO_SEARCH`,
     "",

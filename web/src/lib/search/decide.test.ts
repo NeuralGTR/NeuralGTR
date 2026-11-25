@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { NOW_PREFIX, PLACE_PREFIX } from "@/lib/context";
 
-import { autoDecision, DIRECT_QUERY_CHARS, parsePlan, searchAsTyped } from "./decide";
+import { autoDecision, DIRECT_QUERY_CHARS, parsePlan, searchAsTyped, skipForChat } from "./decide";
 
 const today = "2026-11-10";
 
@@ -97,5 +97,19 @@ describe("searching as typed", () => {
     expect(searchAsTyped("How do vaccines train the immune system?", facts)).toBe(true);
     expect(searchAsTyped("weather tomorrow", facts)).toBe(false);
     expect(searchAsTyped("best pizza near me", "")).toBe(false);
+  });
+});
+
+describe("skipForChat", () => {
+  it("answers from the chat's files and from the chat itself", () => {
+    expect(skipForChat("that's not whats written in the .txt", false)).toBe(true);
+    expect(skipForChat("you said something else earlier", false)).toBe(true);
+    expect(skipForChat("who is mentioned most", true)).toBe(true);
+    expect(skipForChat("when did we first talk about cougny", true)).toBe(true);
+  });
+  it("still searches when asked for the web, or in a chat without files", () => {
+    expect(skipForChat("search the web for cougny", true)).toBe(false);
+    expect(skipForChat("latest news on the election", true)).toBe(false);
+    expect(skipForChat("who won the match yesterday", false)).toBe(false);
   });
 });

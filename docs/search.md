@@ -14,7 +14,7 @@ GTR can search the web before it answers, in two ways:
 | Rule result | Examples |
 | --- | --- |
 | search | "latest", "today", "current", news, prices, weather, scores, "who won", CEO / president / leader of, net worth, a year from last year on, "look it up" |
-| skip | greetings and small talk, questions about GTR itself ("what is your purpose", "who made you", "what can you do", "are you ChatGPT": its identity is in its training, and pages about "purpose" pulled it off topic), tasks the model does itself (write, translate, summarize, fix, code, make, plan, brainstorm, "give me 5 ideas"), quizzes, games, lessons and practice ("quiz me", "teach me", "let's play", "tell me a joke"), school math and grammar ("multiplication table", "7 x 8"), messages with attachments, questions about the user's own material ("my canvas", "this code", "my document") |
+| skip | greetings and small talk, questions about GTR itself ("what is your purpose", "who made you", "what can you do", "are you ChatGPT": its identity is in its training, and pages about "purpose" pulled it off topic), tasks the model does itself (write, translate, summarize, fix, code, make, plan, brainstorm, "give me 5 ideas"), quizzes, games, lessons and practice ("quiz me", "teach me", "let's play", "tell me a joke"), school math and grammar ("multiplication table", "7 x 8"), messages in a chat with attached files (unless they ask for the web outright), messages about the chat itself ("that's not what the .txt says"), questions about the user's own material ("my canvas", "this code", "my document") |
 | ask the model | everything else |
 
 When unsure, one short model call (`planPrompt`) either writes the search
@@ -152,8 +152,11 @@ The route splits the last message into its `<attachment>` blocks and the typed t
 typed text, so links inside an attached file (a chat export, a bookmarks list) are never
 fetched, and the file text is never sent as a search query. When sources are added, the
 attachment blocks stay in the message ahead of them, so the model still has the file.
-With Auto search, a message that has attached files doesn't search: the question is
-about the files. The globe (On) and Research still search.
+With Auto search, a chat with attached files (in any message, or project files) doesn't
+search: a follow-up rarely re-attaches the file, and the question is about the files. Nor
+does a message about the chat itself ("that's not what the .txt says", "you said…").
+Asking for the web outright ("search the web for…", "look it up", "latest news") still
+searches (`skipForChat`, `lib/search/decide.ts`). The globe (On) and Research still search.
 
 ## Run it
 

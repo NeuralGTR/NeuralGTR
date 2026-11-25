@@ -9,6 +9,7 @@ import { withConnections } from "@/lib/server/providers/context";
 import { isExternalModel } from "@/lib/providers";
 import { stopLoops } from "@/lib/loop-guard";
 import { extractLinks } from "@/lib/search/links";
+import { skipForChat } from "@/lib/search/decide";
 import { groundedSampling } from "@/lib/search/prompt";
 import { deepResearch, planSearch, readLinks, webSearch, type SearchMode } from "@/lib/server/web-search";
 import { meterStream } from "@/lib/usage-meter";
@@ -89,8 +90,11 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
   const { files, typed } = splitMessage(last ? textOf(last.content) : "");
   const asked: SearchMode | null =
     web_search === true || web_search === "on" ? "on" : web_search === "auto" || web_search === "research" ? web_search : null;
-  // A question sent with documents is about them: Auto doesn't search (On and Research still do).
-  const mode = asked === "auto" && files ? null : asked;
+  // A chat with attached documents is about them, and so is a message about the chat itself
+  // ("that's not what the .txt says"): Auto doesn't search unless asked for the web outright
+  // (On and Research still do). Earlier messages count: a follow-up rarely re-attaches the file.
+  const hasDocuments = !!files || body.messages.some((m) => textOf(m.content).includes("<attachment name="));
+  const mode = asked === "auto" && skipForChat(typed, hasDocuments) ? null : asked;
   // Links the user typed are read instead of searching (they named the source); deep research still
   // searches. Links inside attached files are content, never fetched.
   const links = last?.role === "user" && read_links !== false && mode !== "research" ? extractLinks(typed) : [];
