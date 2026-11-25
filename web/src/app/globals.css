@@ -503,3 +503,40 @@
 .prose-chat figure pre {
   margin: 0;
 }
+
+/* NeuralGTR Desktop (docs/desktop.md#native-feel): <html data-desktop="darwin|win32|linux"> is set
+   by lib/desktop-app.ts inside the app only. A native title bar, a translucent sidebar over the
+   window's vibrancy, no web-page behavior (rubber-band scrolling, hand cursors, selectable chrome). */
+html[data-desktop] {
+  overscroll-behavior: none;
+}
+html[data-desktop] body {
+  background: transparent;
+}
+html[data-desktop] .bg-sidebar {
+  background-color: color-mix(in srgb, var(--sidebar) 62%, transparent);
+}
+html[data-desktop] [data-titlebar] {
+  -webkit-app-region: drag;
+}
+html[data-desktop] [data-titlebar] :is(button, a, input, select, textarea, [role="button"], [role="combobox"]) {
+  -webkit-app-region: no-drag;
+}
+/* Room for the window's traffic lights on macOS: in the sidebar's top row, or in the chat's top
+   row when the sidebar is closed or a drawer. */
+html[data-desktop="darwin"] [data-titlebar="sidebar"],
+html[data-desktop="darwin"] [data-titlebar="main"][data-sidebar-closed] {
+  padding-left: 92px;
+}
+@media (max-width: 767px) {
+  html[data-desktop="darwin"] [data-titlebar="main"] {
+    padding-left: 92px;
+  }
+}
+html[data-desktop] :is(button, a, summary, label, [role="button"], [role="menuitem"], [role="tab"]) {
+  cursor: default;
+}
+html[data-desktop] :is(button, nav, aside, header, [role="menu"], [role="tablist"]) {
+  -webkit-user-select: none;
+  user-select: none;
+}

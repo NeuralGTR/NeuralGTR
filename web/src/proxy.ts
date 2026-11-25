@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { DESKTOP_COOKIE, adminHeaders, desktopRequestAllowed, isAsset, routeFor, surface } from "@/lib/surface";
+import { DESKTOP_HEADER, adminHeaders, desktopRequestAllowed, isAsset, routeFor, surface } from "@/lib/surface";
 
 /**
  * Runs before every page and route (docs/services.md, docs/accounts.md):
@@ -16,8 +16,8 @@ import { DESKTOP_COOKIE, adminHeaders, desktopRequestAllowed, isAsset, routeFor,
 export function proxy(request: NextRequest) {
   const s = surface();
   const { pathname, search } = request.nextUrl;
-  // Public files (icons, brand images) need no secret: Next's image optimizer fetches them without the cookie.
-  if (s === "desktop" && !isAsset(pathname) && !desktopRequestAllowed(request.headers.get("host"), request.cookies.get(DESKTOP_COOKIE)?.value)) {
+  // Public files (icons, brand images) need no secret: Next's image optimizer fetches them without the header.
+  if (s === "desktop" && !isAsset(pathname) && !desktopRequestAllowed(request.headers.get("host"), request.headers.get(DESKTOP_HEADER))) {
     return new NextResponse("Forbidden", { status: 403, headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" } });
   }
   const route = routeFor(s, pathname);

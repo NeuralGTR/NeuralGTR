@@ -7,7 +7,7 @@
  *   sign-in and the admin API. Everything else is a 404. Admin sign-ins there are separate sessions
  *   with a short lifetime, and they must be strong: a passkey or the two-step code, never a password alone.
  * - `desktop`: the server inside the NeuralGTR Desktop app (docs/desktop.md). The product only, like
- *   `app`, and it answers only the app's own window: a per-launch secret cookie and a loopback host
+ *   `app`, and it answers only the app's own window: a per-launch secret header and a loopback host
  *   (`desktopRequestAllowed`), so other programs and web pages on the machine can't use it.
  *
  * A host with its own domains can run the same image twice, once per surface, so a bug or a stolen
@@ -28,20 +28,21 @@ export const surface = (): Surface => parseSurface(process.env.NEURALGTR_SURFACE
 /** Surfaces that serve the product only: the admin console and its API don't exist there. */
 export const productOnly = (s: Surface = surface()): boolean => s === "app" || s === "desktop";
 
-/** The cookie the desktop app sets on its window's session (desktop/src/main.ts). */
-export const DESKTOP_COOKIE = "ngtr_desktop";
+/** The header the desktop app's main process adds to every request from its window (desktop/src/main.ts). */
+export const DESKTOP_HEADER = "x-neuralgtr-desktop";
 
 /**
  * Whether a request reached the desktop server from the app's own window: the host is loopback (no DNS
- * rebinding through another name) and the cookie holds this launch's secret (`NEURALGTR_DESKTOP_TOKEN`).
- * The cookie is SameSite=Strict, so a web page elsewhere can't make the browser send it.
+ * rebinding through another name) and the header holds this launch's secret (`NEURALGTR_DESKTOP_TOKEN`).
+ * Only the app's main process knows the secret: it serves the window from `neuralgtr://app` and adds
+ * the header when it forwards each request, so the page itself never sees it.
  */
-export function desktopRequestAllowed(host: string | null, cookie: string | undefined, token = process.env.NEURALGTR_DESKTOP_TOKEN): boolean {
-  if (!token || token.length < 32 || !cookie || !host) return false;
+export function desktopRequestAllowed(host: string | null, secret: string | null | undefined, token = process.env.NEURALGTR_DESKTOP_TOKEN): boolean {
+  if (!token || token.length < 32 || !secret || !host) return false;
   if (!/^(127\.0\.0\.1|localhost):\d{1,5}$/.test(host)) return false;
-  if (cookie.length !== token.length) return false;
+  if (secret.length !== token.length) return false;
   let diff = 0;
-  for (let i = 0; i < token.length; i++) diff |= token.charCodeAt(i) ^ cookie.charCodeAt(i);
+  for (let i = 0; i < token.length; i++) diff |= token.charCodeAt(i) ^ secret.charCodeAt(i);
   return diff === 0;
 }
 

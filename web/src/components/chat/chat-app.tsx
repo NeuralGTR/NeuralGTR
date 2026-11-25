@@ -25,6 +25,7 @@ import { AccountMenu, SignupNudge } from "@/components/account/account-menu";
 import { NUDGE_KEY, nudgeAfterSend } from "@/lib/accounts/client";
 import { estimateTokens } from "@/lib/attachments";
 import { contextUsage } from "@/lib/context-usage";
+import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop-app";
 import { modelName } from "@/lib/providers";
 import { canvasTitle, takeCanvasRequest, useCanvasRequest, withVersion } from "@/lib/canvas";
 import { conversationToMarkdown, downloadFile, fileSlug } from "@/lib/chat-export";
@@ -256,6 +257,21 @@ function ChatView() {
     return () => window.removeEventListener("keydown", onKey);
   }, [startNew, togglePrivate, toggleDesktop, desktopOpen, isDesktop, mobileOpen, stop, isStreaming]);
 
+  // The desktop app's native menus (File -> New Chat, View -> Toggle Sidebar, ...; lib/desktop-app.ts).
+  const isDesktopApp = useIsDesktopApp();
+  const desktopCommands = useMemo(
+    () => ({
+      "new-chat": startNew,
+      "private-chat": togglePrivate,
+      search: () => setSearchOpen(true),
+      settings: () => openSettings(),
+      shortcuts: () => setShortcutsOpen(true),
+      "toggle-sidebar": () => (isDesktop ? toggleDesktop(!desktopOpen) : setMobileOpen((v) => !v)),
+    }),
+    [startNew, togglePrivate, openSettings, isDesktop, toggleDesktop, desktopOpen],
+  );
+  useDesktopCommands(desktopCommands);
+
   // "Open in canvas" from a code block or reply: the canvas takes the new content and
   // keeps what it had as a version (Undo brings it back).
   const canvasRequest = useCanvasRequest();
@@ -433,7 +449,11 @@ function ChatView() {
         className={`flex min-w-0 flex-1 flex-col overflow-hidden bg-background ${isPrivate ? "frame-private" : ""}`}
         inert={!isDesktop && mobileOpen}
       >
-        <header className="relative flex h-16 shrink-0 items-center gap-1 px-3 max-sm:h-14 max-sm:px-2 sm:px-4">
+        <header
+          data-titlebar="main"
+          data-sidebar-closed={desktopOpen ? undefined : ""}
+          className="relative flex h-16 shrink-0 items-center gap-1 px-3 max-sm:h-14 max-sm:px-2 sm:px-4"
+        >
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
@@ -620,7 +640,9 @@ function ChatView() {
                   ? "This chat does not use memory, and it is gone when you leave it or close the page."
                   : account.info?.user
                     ? "Free and private. Your history syncs to your account, encrypted."
-                    : "Free and private. No account needed, and your history stays in this browser."}
+                    : isDesktopApp
+                      ? "Free and private. No account needed, and your history stays on this computer."
+                      : "Free and private. No account needed, and your history stays in this browser."}
               </p>
             </div>
           </div>

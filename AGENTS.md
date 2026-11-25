@@ -406,6 +406,7 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
     `ruff check`, `ruff format --check`, `pytest`.
   - **Web:** `npm ci`, `npm run lint`, `npm test` (vitest), `npm run build` (includes the TypeScript typecheck).
 - `main` is branch-protected: both CI jobs are required checks for pull requests,
+  - **Desktop:** `npm ci --ignore-scripts`, `npm run lint` (eslint + typecheck), `npm test` (vitest).
   and force-pushes and branch deletion are blocked. The owner (admin) can still
   push directly, so that path relies on running the checks locally first.
 - **CI must stay green.** Run the same checks locally before every commit (see
@@ -441,7 +442,7 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
 - The window stays locked down: sandboxed renderer, context isolation, no Node in pages, no `<webview>`, links to
   other sites open in the browser. Never loosen these or the fuses in `forge.config.js` without a written reason.
 - The bundled server runs with `NEURALGTR_SURFACE=desktop` and answers only the app's window (per-launch secret
-  cookie + loopback host, `desktopRequestAllowed`). Never expose it on another interface or drop the check.
+  header added by the main process + loopback host, `desktopRequestAllowed`). Never expose it on another interface or drop the check.
 - Its environment starts empty (`serverEnv`): never pass the app's whole environment to it.
 - Shared UI lives in `web/`; the desktop app reuses it rather than copying it.
 

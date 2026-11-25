@@ -131,7 +131,7 @@ export function Sidebar(props: SidebarProps) {
 
   return (
     <aside className="flex h-full w-full flex-col border-r border-border bg-sidebar">
-      <div className="flex h-16 items-center justify-between pr-3 pl-5">
+      <div data-titlebar="sidebar" className="flex h-16 items-center justify-between pr-3 pl-5">
         <div className="flex items-center">
           <LogoLockup height={20} />
         </div>

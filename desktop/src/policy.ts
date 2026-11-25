@@ -4,13 +4,27 @@
  * window may get, and the environment the bundled web server runs with. docs/desktop.md#security
  */
 
-/** True when `url` is a page of the app's own local server. */
-export function isAppUrl(url: string, appOrigin: string): boolean {
+/** The address the window loads the app from: a fixed origin, so its storage survives restarts (src/main.ts). */
+export const APP_SCHEME = "neuralgtr";
+export const APP_ORIGIN = `${APP_SCHEME}://app`;
+
+/**
+ * True when `url` is a page of the app. Compares scheme and host, not `URL.origin`, which is "null" for
+ * custom schemes and would match any of them.
+ */
+export function isAppUrl(url: string, appOrigin: string = APP_ORIGIN): boolean {
   try {
-    return new URL(url).origin === appOrigin;
+    const u = new URL(url);
+    const a = new URL(appOrigin);
+    return u.protocol === a.protocol && u.host === a.host;
   } catch {
     return false;
   }
+}
+
+/** A Location header from the local server, pointed back at the app's own address. */
+export function rewriteLocation(location: string, serverOrigin: string, appOrigin: string = APP_ORIGIN): string {
+  return location.startsWith(serverOrigin) ? appOrigin + location.slice(serverOrigin.length) : location;
 }
 
 /** Links leaving the app open in the user's browser, but only web and mail links: never file:, custom schemes or javascript:. */
@@ -74,4 +88,23 @@ export function serverEnv(opts: {
     NEURALGTR_ACCOUNTS: "off",
     NEURALGTR_DB: `${opts.dataDir}/pglite`,
   };
+}
+
+/**
+ * `NEURALGTR_*` settings from an env file (KEY=value lines, # comments, optional quotes). The desktop
+ * app reads `<userData>/neuralgtr.env`, and while developing also web/.env.local, so it reaches the same
+ * model servers as the web app (docs/desktop.md#models). Other keys are ignored.
+ */
+export function parseEnvFile(text: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const m = /^(?:export\s+)?(NEURALGTR_[A-Z0-9_]+)\s*=\s*(.*)$/.exec(line);
+    if (!m) continue;
+    let v = m[2];
+    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+    out[m[1]] = v;
+  }
+  return out;
 }

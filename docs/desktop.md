@@ -82,6 +82,13 @@ npm workspaces at the root so `web/` and `desktop/` import `packages/agent`. CI 
   `NEURALGTR_*` values the app was launched with, and the desktop settings (`src/policy.ts`):
   `NEURALGTR_SURFACE=desktop`, `NEURALGTR_LOCAL_PROVIDERS=1`, `NEURALGTR_ACCOUNTS=off`, the database
   under the app's data folder, and `NEURALGTR_DESKTOP_TOKEN`.
+- The window loads `neuralgtr://app/`, a privileged custom scheme the main process forwards to the
+  local server (`net.fetch`). The fixed origin keeps chats, settings and other browser storage across
+  launches, even though the server's port changes each time. Redirects are pointed back at
+  `neuralgtr://app`.
+- `src/menu.ts`: the native menu bar and right-click menu; `src/preload.cts` exposes only
+  `window.neuralgtrDesktop.platform` and turns menu items into `neuralgtr:<command>` page events
+  (`web/src/lib/desktop-app.ts`).
 - `src/policy.ts` (tested): which URLs stay in the window, which open in the browser, which
   permissions the window gets.
 - `forge.config.js`: bundle id `com.neuralgtr.desktop`, the web server as an extra resource, fuses,
@@ -95,19 +102,67 @@ Run it while developing:
 cd desktop && npm install && npm run web && npm start
 ```
 
-`npm run web` rebuilds the web app as a standalone server (rerun it after web changes). To point the
-app at a GTR server, launch it with `NEURALGTR_API_URLS` set, as for the web app. Signed builds:
+`npm run web` rebuilds the web app as a standalone server (rerun it after web changes). Model
+settings (`NEURALGTR_API_URLS`, `NEURALGTR_API_KEY`, ...) come from `<userData>/neuralgtr.env`, from
+`web/.env.local` while developing, or from the environment the app was launched with; only
+`NEURALGTR_*` keys are read. Signed builds:
 `APPLE_SIGN_IDENTITY="Developer ID Application: ..." APPLE_API_KEY=... APPLE_API_KEY_ID=...
 APPLE_API_ISSUER=... npm run make`.
+
+## Native feel
+
+The app should feel like a Mac app, not a web page in a frame:
+
+- **Title bar:** `hiddenInset` with the traffic lights in the sidebar's top row; the top rows of the
+  sidebar and the chat drag the window (`data-titlebar`, `-webkit-app-region`). The page leaves room
+  for the lights (`html[data-desktop="darwin"]` rules in `web/src/app/globals.css`).
+- **Vibrancy:** the sidebar is translucent over the window's `sidebar` material.
+- **Menus** (`desktop/src/menu.ts`): the app menu (About, Settings ⌘,), File (New Chat ⌘N, New
+  Private Chat, Search Chats ⌘K), Edit, View (Toggle Sidebar ⌘B, zoom, full screen), Window, Help
+  (Keyboard Shortcuts). Items for shortcuts the page already handles show their key without taking
+  it; clicks reach the page as `neuralgtr:<command>` events (`web/src/lib/desktop-app.ts`).
+- **Right-click menu:** spelling suggestions, cut/copy/paste, open or copy a link, Look Up.
+- **No web-page behavior:** no rubber-band scrolling or pinch zoom, the arrow cursor on controls,
+  no text selection on buttons, menus and the sidebar.
+- **Window state** (size, position, maximized) remembered in `<userData>/window-state.json`.
+- **Wording:** "stays on this computer" instead of "in this browser" (`useIsDesktopApp`).
+
+The page learns it is in the app from `window.neuralgtrDesktop` (the preload, `desktop/src/preload.cts`),
+which `DESKTOP_SCRIPT` turns into `<html data-desktop="<platform>">` before first paint.
+
+## Updates
+
+**Needed before the first public release.** An app downloaded outside the store must update
+itself; without it, every user stays on the first version they installed, security fixes included.
+
+Plan:
+
+- **Mechanism:** Electron's built-in `autoUpdater` (Squirrel.Mac on macOS, which only accepts
+  updates signed with the same Developer ID), or `electron-updater`. Squirrel.Mac needs the zip
+  that `npm run make` already produces.
+- **Feed:** the repo is private, so `update.electronjs.org` (public GitHub repos only) doesn't fit.
+  A static feed on our own storage (for example Cloudflare R2 or S3 behind our domain): a
+  `RELEASES.json` per channel listing the latest version and its zip. Publishing a release uploads
+  the signed, notarized zip and updates the feed (Forge's S3 publisher can do this).
+- **Behavior:** check at launch and every few hours, download in the background, then a small
+  "Restart to update" prompt; never restart mid-task. A "Check for Updates…" item in the app menu.
+  Channels: stable and beta.
+- **Safety:** the feed is HTTPS only; Squirrel checks the code signature before installing, so a
+  tampered zip is refused. Release notes shown from the feed.
+- **Privacy:** the update check sends only the app version and platform, no identifiers.
+- **Windows and Linux** (phase 4): Squirrel.Windows or NSIS with `electron-updater`; Linux through
+  AppImage updates or the distro package.
+
+Status: not built; the owner's signing details and a storage bucket are needed first.
 
 ## Security
 
 - **The local server answers only the app's window.** `web/src/lib/surface.ts`
   (`desktopRequestAllowed`): the host must be loopback (no DNS rebinding) and the request must carry
-  the `ngtr_desktop` cookie holding a 256-bit secret made fresh at each launch. The cookie is
-  HttpOnly and SameSite=Strict and is set on the window's own session, so other programs and web
+  the `x-neuralgtr-desktop` header holding a 256-bit secret made fresh at each launch. Only the main
+  process adds it, when it forwards the window's `neuralgtr://app` requests, so other programs and web
   pages on the machine get 403. Public images (icons, brand) are served without it, since Next's
-  image optimizer fetches them without cookies.
+  image optimizer fetches them itself.
 - **No admin console** on the desktop surface (`productOnly`): `/admin` and `/api/admin/*` are 404,
   and `adminHandler` refuses there as the second layer.
 - **Locked-down window:** sandboxed renderer, context isolation, no Node, no `<webview>`, no new
@@ -185,6 +240,13 @@ the provider supports it.
 
 ## Models
 
+The local server reads model servers and other `NEURALGTR_*` settings from
+`<userData>/neuralgtr.env` (`~/Library/Application Support/NeuralGTR/neuralgtr.env` on macOS),
+and while developing also from `web/.env.local`, so it reaches the same servers as the web app.
+Values from the shell win. For releases, hosted GTR must go through our hosted service, not
+straight to the GPU: the GPU's API key can't ship inside a downloadable app (planned with sign-in
+and sync). Your own provider keys and local models work without this.
+
 Same picker and rules as the web app: the app always shows which provider a task goes to, and
 external models follow their providers' rules. GTR can drive the agent only after it is trained
 for it: v8 needs multi-turn coding-agent conversations (edit files, run commands, read failing
@@ -218,8 +280,9 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
 ## Phases
 
 1. **Shell:** `desktop/` with the chat working, desktop surface, signed, notarized, auto-updating.
-   Done: the shell, the surface, the icon, packaging config. Left: a signed and notarized build,
-   auto-update, a DMG, sign-in and sync with the hosted service, a GTR server by default.
+   Done: the shell, the surface, the icon, packaging config, native feel. Left: a signed and
+   notarized build, the update system ([Updates](#updates)), a DMG, sign-in and sync with the
+   hosted service, hosted GTR by default.
 2. **Coding agent:** `packages/agent`, Rust search/watch module, sandbox helper, Code section, git
    and pull requests.
 3. **Local models:** download, start and manage llama-server from the app.

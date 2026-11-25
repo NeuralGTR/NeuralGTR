@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { isAppUrl, opensExternally, permissionAllowed, serverEnv } from "./policy";
+import { APP_ORIGIN, isAppUrl, opensExternally, parseEnvFile, permissionAllowed, rewriteLocation, serverEnv } from "./policy";
 
-const origin = "http://127.0.0.1:51234";
+const origin = APP_ORIGIN;
 
 describe("window rules", () => {
   it("keeps only the app's own pages in the window", () => {
     expect(isAppUrl(`${origin}/`, origin)).toBe(true);
     expect(isAppUrl(`${origin}/share/abc`, origin)).toBe(true);
     expect(isAppUrl("http://127.0.0.1:9999/", origin)).toBe(false);
+    expect(isAppUrl("other://app/", origin)).toBe(false);
+    expect(isAppUrl("neuralgtr://evil/", origin)).toBe(false);
+    expect(rewriteLocation("http://127.0.0.1:5000/login?x=1", "http://127.0.0.1:5000")).toBe("neuralgtr://app/login?x=1");
+    expect(rewriteLocation("https://example.com/", "http://127.0.0.1:5000")).toBe("https://example.com/");
     expect(isAppUrl("https://example.com/", origin)).toBe(false);
     expect(isAppUrl("not a url", origin)).toBe(false);
   });
@@ -45,5 +49,12 @@ describe("server environment", () => {
     expect(env.HOSTNAME).toBe("127.0.0.1");
     expect(env.PORT).toBe("51234");
     expect(env.NEURALGTR_DB).toBe("/data/pglite");
+  });
+});
+
+describe("env files", () => {
+  it("reads only NeuralGTR settings", () => {
+    const env = parseEnvFile('# comment\nNEURALGTR_API_URLS="https://a#gtr"\nexport NEURALGTR_API_KEY=k\nAWS_KEY=x\n\nbad line');
+    expect(env).toEqual({ NEURALGTR_API_URLS: "https://a#gtr", NEURALGTR_API_KEY: "k" });
   });
 });

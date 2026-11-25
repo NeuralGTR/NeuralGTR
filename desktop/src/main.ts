@@ -2,23 +2,35 @@
  * NeuralGTR Desktop, main process (docs/desktop.md).
  *
  * Starts the bundled web app (the Next.js standalone server from web/) in an Electron utility process on a
- * random loopback port, then shows it in a locked-down window. The server runs with
- * `NEURALGTR_SURFACE=desktop` and answers only requests carrying this launch's secret cookie, which is set
- * on the window's own session, so other programs and web pages on the machine can't use it.
+ * random loopback port, then shows it in a locked-down window at `neuralgtr://app`, a fixed origin so the
+ * page's storage (chats, settings) survives restarts. Every request from the window is forwarded to the
+ * server with this launch's secret header added here; the server (`NEURALGTR_SURFACE=desktop`) refuses
+ * anything without it, so other programs and web pages on the machine can't use it, and the page never
+ * sees the secret.
  */
 
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { BrowserWindow, app, dialog, session, shell, utilityProcess, type UtilityProcess } from "electron";
+import { BrowserWindow, app, dialog, nativeTheme, net, protocol, screen, session, shell, utilityProcess, type Rectangle, type UtilityProcess } from "electron";
 
-import { isAppUrl, opensExternally, permissionAllowed, serverEnv } from "./policy.js";
+import { installAppMenu, installContextMenu } from "./menu.js";
 
-const DESKTOP_COOKIE = "ngtr_desktop"; // web/src/lib/surface.ts
+import { APP_ORIGIN, APP_SCHEME, isAppUrl, opensExternally, parseEnvFile, permissionAllowed, rewriteLocation, serverEnv } from "./policy.js";
+
+const DESKTOP_HEADER = "x-neuralgtr-desktop"; // web/src/lib/surface.ts
+
+// neuralgtr://app behaves like an https origin: secure context (mic, storage), fetch, streaming replies.
+protocol.registerSchemesAsPrivileged([
+  { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true, codeCache: true } },
+]);
 const here = path.dirname(fileURLToPath(import.meta.url));
+
+// The menu bar and About panel say NeuralGTR, also while developing (the packaged app has it in its bundle).
+app.setName("NeuralGTR");
 
 let server: UtilityProcess | null = null;
 let quitting = false;
@@ -46,7 +58,7 @@ async function waitForServer(origin: string, token: string, timeoutMs = 30_000):
   while (Date.now() < until) {
     if (!server) throw new Error("The web server stopped while starting.");
     try {
-      const res = await fetch(`${origin}/`, { headers: { cookie: `${DESKTOP_COOKIE}=${token}` } });
+      const res = await fetch(`${origin}/`, { headers: { [DESKTOP_HEADER]: token } });
       if (res.status < 500) return;
     } catch {
       // not listening yet
@@ -56,6 +68,24 @@ async function waitForServer(origin: string, token: string, timeoutMs = 30_000):
   throw new Error("The web server didn't start in time.");
 }
 
+/**
+ * Model servers and other settings for the local server: `<userData>/neuralgtr.env`, and while
+ * developing web/.env.local too (the same servers as the web app). Values from the shell win.
+ */
+function envFileSettings(): Record<string, string> {
+  const files = [path.join(app.getPath("userData"), "neuralgtr.env")];
+  if (!app.isPackaged) files.unshift(path.join(here, "..", "..", "web", ".env.local"));
+  let out: Record<string, string> = {};
+  for (const f of files) {
+    try {
+      out = { ...out, ...parseEnvFile(readFileSync(f, "utf8")) };
+    } catch {
+      // no such file
+    }
+  }
+  return out;
+}
+
 function startServer(port: number, token: string): UtilityProcess {
   const script = serverScript();
   if (!existsSync(script)) throw new Error(`The web app isn't built (${script}). Run \`npm run web\` in desktop/.`);
@@ -63,7 +93,7 @@ function startServer(port: number, token: string): UtilityProcess {
   mkdirSync(dataDir, { recursive: true });
   const child = utilityProcess.fork(script, [], {
     cwd: path.dirname(script),
-    env: serverEnv({ port, token, dataDir, inherited: process.env }),
+    env: serverEnv({ port, token, dataDir, inherited: { ...envFileSettings(), ...process.env } }),
     serviceName: "NeuralGTR web server",
     stdio: "pipe",
   });
@@ -88,19 +118,85 @@ function lockDown(origin: string): void {
   ses.setPermissionCheckHandler((_wc, permission, requestingOrigin) => permissionAllowed(permission, requestingOrigin, origin));
 }
 
-async function createWindow(origin: string, token: string): Promise<void> {
-  const ses = session.fromPartition("persist:neuralgtr");
-  await ses.cookies.set({ url: origin, name: DESKTOP_COOKIE, value: token, httpOnly: true, sameSite: "strict", path: "/" });
+/** Where the window was last time (size, position, maximized), if it still fits on a screen. */
+const stateFile = () => path.join(app.getPath("userData"), "window-state.json");
+function loadWindowState(): (Partial<Rectangle> & { maximized?: boolean }) | null {
+  try {
+    const s = JSON.parse(readFileSync(stateFile(), "utf8")) as Rectangle & { maximized?: boolean };
+    const fits = screen.getAllDisplays().some((d) => {
+      const a = d.workArea;
+      return s.x >= a.x - 50 && s.y >= a.y - 50 && s.x + 200 <= a.x + a.width && s.y + 100 <= a.y + a.height;
+    });
+    return fits ? s : { width: s.width, height: s.height, maximized: s.maximized };
+  } catch {
+    return null;
+  }
+}
+function saveWindowState(win: BrowserWindow): void {
+  try {
+    writeFileSync(stateFile(), JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() }));
+  } catch {
+    // not worth bothering the user about
+  }
+}
 
+/** Serves neuralgtr://app from the local server, adding the secret header (the page never has it). */
+function serveApp(serverOrigin: string, token: string): void {
+  const ses = session.fromPartition("persist:neuralgtr");
+  ses.protocol.handle(APP_SCHEME, async (req) => {
+    const url = new URL(req.url);
+    if (url.host !== "app") return new Response("Not found", { status: 404 });
+    const headers = new Headers(req.headers);
+    // Browser-managed headers make net.fetch apply CORS (fonts failed); the window is the only client
+    // here, and the secret header below is the check that matters.
+    for (const h of [...headers.keys()]) if (h === "origin" || h === "referer" || h.startsWith("sec-fetch-")) headers.delete(h);
+    headers.set("x-forwarded-host", url.host);
+    headers.set(DESKTOP_HEADER, token);
+    const hasBody = req.method !== "GET" && req.method !== "HEAD";
+    let res: Response;
+    try {
+      res = await net.fetch(`${serverOrigin}${url.pathname}${url.search}`, {
+        method: req.method,
+        headers,
+        body: hasBody ? req.body : undefined,
+        redirect: "manual",
+        // Streams the request body (uploads) instead of buffering it.
+        ...(hasBody ? { duplex: "half" } : {}),
+      } as RequestInit);
+    } catch (err) {
+      // The page cancelled the request, or the server is restarting.
+      if (!app.isPackaged) console.warn(`[app] ${req.method} ${url.pathname} failed: ${err instanceof Error ? err.message : err}`);
+      return new Response("Bad gateway", { status: 502 });
+    }
+    const location = res.headers.get("location");
+    if (!location) return res;
+    const out = new Headers(res.headers);
+    out.set("location", rewriteLocation(location, serverOrigin));
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: out });
+  });
+}
+
+async function createWindow(origin: string): Promise<void> {
+  const ses = session.fromPartition("persist:neuralgtr");
+
+  const state = loadWindowState();
+  const mac = process.platform === "darwin";
   const win = new BrowserWindow({
-    width: 1280,
-    height: 840,
+    width: state?.width ?? 1280,
+    height: state?.height ?? 840,
+    x: state?.x,
+    y: state?.y,
     minWidth: 380,
     minHeight: 500,
     show: false,
     title: "NeuralGTR",
-    backgroundColor: "#0b0b0c",
+    // A native Mac window: the traffic lights sit in the sidebar's top row (the page leaves room for
+    // them, web/src/app/globals.css) and the sidebar shows the desktop through it (vibrancy).
+    ...(mac
+      ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 20, y: 25 }, vibrancy: "sidebar" as const, visualEffectState: "followWindow" as const, backgroundColor: "#00000000" }
+      : { backgroundColor: nativeTheme.shouldUseDarkColors ? "#212121" : "#ffffff" }),
     webPreferences: {
+      preload: path.join(here, "preload.cjs"),
       session: ses,
       sandbox: true,
       contextIsolation: true,
@@ -110,7 +206,12 @@ async function createWindow(origin: string, token: string): Promise<void> {
       spellcheck: true,
     },
   });
+  if (state?.maximized) win.maximize();
   win.once("ready-to-show", () => win.show());
+  win.on("close", () => saveWindowState(win));
+  // Pinch-zoom is a web page thing; View -> Zoom still works.
+  win.webContents.setVisualZoomLevelLimits(1, 1).catch(() => {});
+  installContextMenu(win.webContents);
 
   // Links to other sites open in the user's browser; the window only ever shows the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -131,13 +232,16 @@ async function start(): Promise<void> {
   if (!app.isPackaged && process.platform === "darwin") app.dock?.setIcon(path.join(here, "..", "assets", "icon.png"));
   const token = randomBytes(32).toString("base64url");
   const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
+  const serverOrigin = `http://127.0.0.1:${port}`;
+  const origin = APP_ORIGIN;
   server = startServer(port, token);
-  await waitForServer(origin, token);
+  await waitForServer(serverOrigin, token);
+  serveApp(serverOrigin, token);
   lockDown(origin);
-  await createWindow(origin, token);
+  installAppMenu();
+  await createWindow(origin);
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) void createWindow(origin, token);
+    if (BrowserWindow.getAllWindows().length === 0) void createWindow(origin);
   });
 }
 
