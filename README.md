@@ -52,7 +52,7 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
 - **Memory** across chats: GTR saves, updates and forgets facts and can recall earlier chats
   ([docs/memory.md](docs/memory.md)).
 - **Tools and visual answers:** Python that runs in the browser, plus charts, tables,
-  diagrams, quizzes and flashcards drawn in the chat.
+  diagrams, quizzes and flashcards drawn in the chat, and questions you answer with a click.
 - **Voice mode** (local Whisper speech-to-text, text-to-speech), image input, a model picker
   split into GTR Family, Non-GTR models and Your own models, a context meter showing how full the
   chat's window is, each tagged censored or not, filtered or not and

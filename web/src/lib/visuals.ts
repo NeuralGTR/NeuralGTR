@@ -24,6 +24,7 @@ export const VISUALS_PROMPT = `This chat renders rich formatting. When it makes 
 \`\`\`
   answer is the 0-based index of the correct option, or a list of indexes for select-all questions. Do not reveal the answers outside the block.
 - Flashcards: for memorising terms, words or facts, a fenced \`\`\`flashcards block: {"title": "Title", "cards": [{"front": "Term", "back": "Meaning"}]}.
+- Questions: when you need the user to choose before you can go on (which option, what level, what format), end the reply with a fenced \`\`\`choices block; the chat shows the options as buttons and sends the one picked as the user's reply: {"question": "Question?", "options": ["First", {"label": "Second", "description": "Short detail"}], "multi": false}. Ask only when the answer really depends on it, keep it to one question with 2 to 6 options, and set "multi": true when several can apply.
 - Callouts: a blockquote starting with [!NOTE], [!TIP], [!IMPORTANT], [!WARNING] or [!CAUTION] for a key point or caveat.
 - Math: LaTeX between \\( \\) inline or \\[ \\] for display.
 Explain in words too: a visual supports the answer, it does not replace it.`;

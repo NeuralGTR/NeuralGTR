@@ -16,12 +16,15 @@ import { splitTextFlashcards, splitTextQuiz } from "@/lib/quiz";
 
 import { Blockquote } from "./visuals/callout";
 import { ChartBlock } from "./visuals/chart-block";
+import { ChoicesBlock } from "./visuals/choices-block";
 import { DataTable } from "./visuals/data-table";
 import { DiagramBlock } from "./visuals/diagram-block";
 import { FlashcardsBlock, FlashcardsRunner, QuizBlock, QuizRunner, Writing } from "./visuals/quiz-block";
 
 /** Whether the reply is still streaming: visuals wait for complete code before drawing. */
 const Streaming = createContext(false);
+/** Whether a ```choices question can be answered (the last reply, nothing being written). */
+const Interactive = createContext(false);
 
 /** Minimal shape of a hast node (what react-markdown passes as `node`). */
 interface HastNode {
@@ -46,11 +49,13 @@ function CodeBlock({ children, node, ...props }: ComponentProps<"pre"> & { node?
   const text = code ? hastText(code).replace(/\n$/, "") : "";
   const preview = previewLang(lang, text);
   const streaming = useContext(Streaming);
+  const interactive = useContext(Interactive);
   // Visual answers (docs/web.md#visual-answers): these fences draw instead of showing code.
   const kind = (lang ?? "").toLowerCase();
   if (kind === "chart") return <ChartBlock source={text} streaming={streaming} />;
   if (kind === "quiz") return <QuizBlock source={text} streaming={streaming} />;
   if (kind === "flashcards") return <FlashcardsBlock source={text} streaming={streaming} />;
+  if (kind === "choices") return <ChoicesBlock source={text} streaming={streaming} interactive={interactive} />;
   if (preview === "mermaid" || preview === "svg") return <DiagramBlock lang={preview} code={text} streaming={streaming} />;
   return (
     <div className="my-4 overflow-hidden rounded-2xl border border-border bg-code">
@@ -131,7 +136,16 @@ const rehypePlugins: Options["rehypePlugins"] = [
  * visual answers: interactive tables, charts, diagrams, quizzes, flashcards and callouts.
  * Raw HTML is not rendered.
  */
-export const Markdown = memo(function Markdown({ text, streaming = false }: { text: string; streaming?: boolean }) {
+export const Markdown = memo(function Markdown({
+  text,
+  streaming = false,
+  interactive = false,
+}: {
+  text: string;
+  streaming?: boolean;
+  /** A ```choices question in it can be answered (lib/choices.ts). */
+  interactive?: boolean;
+}) {
   // A quiz or flashcards written as lettered text (lib/quiz.ts) is drawn interactive, with the
   // reply's text before and after it as usual. Fenced blocks are handled in CodeBlock.
   const split = useMemo(() => {
@@ -150,17 +164,19 @@ export const Markdown = memo(function Markdown({ text, streaming = false }: { te
     );
   return (
     <Streaming.Provider value={streaming}>
-      <div className="prose-chat">
-        {split ? (
-          <>
-            {md(split.before)}
-            {split.node ?? <Writing label={split.label} />}
-            {md(split.after)}
-          </>
-        ) : (
-          md(text)
-        )}
-      </div>
+      <Interactive.Provider value={interactive}>
+        <div className="prose-chat">
+          {split ? (
+            <>
+              {md(split.before)}
+              {split.node ?? <Writing label={split.label} />}
+              {md(split.after)}
+            </>
+          ) : (
+            md(text)
+          )}
+        </div>
+      </Interactive.Provider>
     </Streaming.Provider>
   );
 });

@@ -216,6 +216,7 @@ shared links, the API):
 | ` ```svg ` | An illustration, in the same sandboxed frame. |
 | ` ```quiz ` with JSON | An interactive quiz (`lib/quiz.ts`): one question at a time, single or select-all answers, **Check** with the explanation, a score at the end with the missed questions reviewed, **Try again**. |
 | ` ```flashcards ` with JSON | A deck: flip a card, **Got it** / **Still learning**, review the cards left, shuffle. |
+| ` ```choices ` with JSON | A question with answers to click ([Questions](#questions)). |
 | `> [!NOTE]` (also TIP, IMPORTANT, WARNING, CAUTION) | A labelled callout (GitHub alert syntax). |
 
 Chart JSON: `{"type": "bar", "title": "...", "x": ["A", "B"], "series": [{"name": "...", "data": [1, 2]}], "unit": "%"}`
@@ -237,6 +238,26 @@ The parsers accept the variants models tend to write (`labels`, `values`, number
 - Diagrams and SVG run in a sandboxed iframe (`allow-scripts`, no same-origin) with Mermaid's
   `securityLevel: "strict"`, so drawn code can't reach the app; the frame reports its height
   and the drawn SVG to the page by `postMessage`.
+
+### Questions
+
+When GTR needs the user to choose before it can go on (which option, what level, what format), it
+ends the reply with a ` ```choices ` block (`lib/choices.ts`, `components/chat/visuals/choices-block.tsx`):
+
+```json
+{"question": "Which city?", "options": ["Paris", {"label": "Rome", "description": "Short detail"}], "multi": false}
+```
+
+- The chat draws the question with one button per option (up to 12; duplicates dropped). Clicking
+  one sends its label as the user's next message, so the model reads a plain answer and any model
+  or API client can follow the chat. With `"multi": true` the options are ticked and **Send** sends
+  them in one line ("Paris and Rome").
+- **Something else…** opens a box for the user's own answer (`"other": false` hides it).
+- Only the last reply's question can be answered, and only while nothing is being written; on older
+  replies, in a shared chat by someone else, and in shared links it stays as a record of what was asked.
+  A message that needs the user's place still asks for it first (lib/location.ts).
+- `VISUALS_PROMPT` tells the model the format and to ask only when the answer really depends on it.
+  GTR has not been trained on it yet ([model-versions.md](model-versions.md#needed-changes)).
 
 ### Asking for a quiz, flashcards, a chart, a diagram or a table
 
@@ -267,6 +288,19 @@ Off with Settings -> Visual answers, and never in Research mode.
   questions are only as good as the model's; the lasting fix is the visual-answer SFT data
   (`sft.visual_examples`, [data.md](data.md#visual-answer-conversations)), measured by
   `eval-chat --suite visuals`.
+
+## Updates
+
+A tab opened before a deploy keeps running the old page code against the new server. Each
+`next build` bakes a new build id into both (`NEURALGTR_BUILD` in `next.config.ts`; set
+`NEURALGTR_BUILD_ID`, e.g. to the commit, when several servers run one deploy). The tab asks
+`GET /api/version` every 5 minutes and when it comes back into view (`hooks/use-update-check.ts`,
+`lib/app-version.ts`); when the id differs, a small card above the message box says
+"NeuralGTR was updated." with **Reload** (`components/chat/update-banner.tsx`).
+
+- It waits while a reply is being written, so nothing is cut off, and never reloads by itself.
+- The close button hides it until the next reload. Off in development (the dev server reloads code itself).
+- `/api/version` returns only the build id and reads nothing about the user.
 
 ## Code page
 

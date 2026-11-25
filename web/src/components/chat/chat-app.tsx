@@ -28,6 +28,7 @@ import { contextUsage } from "@/lib/context-usage";
 import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop-app";
 import { modelName } from "@/lib/providers";
 import { canvasTitle, takeCanvasRequest, useCanvasRequest, withVersion } from "@/lib/canvas";
+import { onChoice } from "@/lib/choices";
 import { conversationToMarkdown, downloadFile, fileSlug } from "@/lib/chat-export";
 import { markSeen, normalizeSeen, type TipId } from "@/lib/feature-tips";
 import { LOCATION_ASK_KEY, LOCATION_SKIP_KEY, shouldAskLocation } from "@/lib/location";
@@ -54,6 +55,7 @@ import { SearchDialog } from "./search-dialog";
 import { SettingsPage, type SettingsSection } from "./settings-page";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
+import { UpdateBanner } from "./update-banner";
 import { VoiceMode } from "./voice-mode";
 import { WelcomeDialog, WELCOME_KEY } from "./welcome-dialog";
 
@@ -284,6 +286,12 @@ function ChatView() {
       c ? { ...withVersion(c, r.content), title: r.title, language: r.language, open: true } : { ...r, versions: [], open: true },
     );
   }, [canvasRequest, setCanvas]);
+  // An answer picked in a reply's ```choices question goes out as the user's message.
+  const sendOrAskRef = useRef(sendOrAsk);
+  useEffect(() => {
+    sendOrAskRef.current = sendOrAsk;
+  });
+  useEffect(() => onChoice((text) => sendOrAskRef.current(text)), []);
   const preview = usePreview();
   const toggleCanvas = () => {
     closePreview();
@@ -677,6 +685,7 @@ function ChatView() {
               onNever={() => sendWithoutPlace(true)}
             />
           )}
+          <UpdateBanner busy={chat.isStreaming} />
           {nudge && promptEvery > 0 && <SignupNudge signupOpen={account.info?.signup !== "closed"} onDismiss={dismissNudge} />}
           {chat.sync.typing && (
             <p role="status" className="mb-2 px-2 text-xs text-muted">

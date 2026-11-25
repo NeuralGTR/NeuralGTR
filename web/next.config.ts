@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
+// A new id for every build (or NEURALGTR_BUILD_ID, e.g. a commit, so instances of one deploy agree).
+// It is baked into the page code and the server; an older tab sees /api/version answer with a
+// different one and offers a reload (src/lib/app-version.ts, docs/web.md#updates).
+const buildId = process.env.NEURALGTR_BUILD_ID || Date.now().toString(36);
+
 const nextConfig: NextConfig = {
+  env: { NEURALGTR_BUILD: buildId },
   // `NEXT_OUTPUT=standalone npm run build` makes a self-contained server for the Docker image (web/Dockerfile).
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   cacheComponents: true,

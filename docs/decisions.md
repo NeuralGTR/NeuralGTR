@@ -1294,3 +1294,20 @@ does. Apple's developer news (2026) says notarization submissions for alternativ
 require answering Apple's questions from September 2026; answer them when the first build is
 notarized. No DMG maker yet: `@electron-forge/maker-dmg` depends on `appdmg` and an `image-size`
 version with known high-severity advisories (npm audit); zip for now.
+
+## Update card and clickable questions (2026-11-25)
+
+**Update card.** An open tab used to keep running old page code after a deploy, against routes that
+may have changed. Next.js's `deploymentId` only forces a full reload on the next client-side
+navigation, which a single-page chat rarely makes, and would reload in the middle of a reply. So
+each build bakes its own id into the page and the server (`next.config.ts` `env`), the tab asks
+`/api/version` now and then, and a card offers **Reload**. It waits until no reply is being
+written and never reloads by itself: a reload mid-reply or mid-draft would lose work. The web
+`/api/*` routes stay unversioned (they serve only our own pages); the model server keeps `/v1`.
+
+**Clickable questions.** A ` ```choices ` fence, like the other visual answers: plain JSON any model
+can write, and the pick is sent as an ordinary user message, so the chat stays readable as text
+(exports, shared links, the API) and needs no new message type or tool call. A tool call
+(`ask_user`) was the other option; it would need tool support in every model the user brings, and
+our fine-tune hasn't been trained on it either.
+

@@ -305,7 +305,11 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
         // Timed from the end of a web search, which shows its own progress above.
         <WaitLine key={message.search?.status === "searching" || message.search?.status === "reading" ? "search" : "model"} provider={provider} files={files} quiet={message.search?.status === "searching" || message.search?.status === "reading"} />
       ) : message.content ? (
-        <Markdown text={linkCitations(message.content, message.search?.sources ?? [])} streaming={isStreaming} />
+        <Markdown
+          text={linkCitations(message.content, message.search?.sources ?? [])}
+          streaming={isStreaming}
+          interactive={isLast && !busy && (!shared || shared.mine)}
+        />
       ) : isStreaming || message.toolCalls?.length ? null : (
         <p className="text-muted italic">{message.search?.status === "stopped" ? "(stopped)" : "(empty reply)"}</p>
       )}

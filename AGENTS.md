@@ -209,7 +209,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       canvas.ts (side editor GTR edits), retrieval.ts (hybrid BM25 + embedding document search),
                       file-store.ts (whole text of big attachments in IndexedDB, searched in full), attachment-text.ts (attached files vs typed text: links and queries only from the typed part),
                       branches.ts (message versions), model-tags.ts (picker families + tags), wait-status.ts (what a slow reply start says), context-usage.ts (context meter count; components/chat/context-meter.tsx), components/chat/action-menu.tsx (the + and phone More menus), components/ui/provider-logos.tsx (provider logos, MIT, LobeHub Icons),
-                      donate.ts (Donate dialog addresses), loop-guard.ts (ends looping replies), feature-tips.ts (first-run tips; docs/web.md#tips), preview.ts (HTML/SVG/Mermaid), chart.ts + quiz.ts + visuals.ts
+                      donate.ts (Donate dialog addresses), app-version.ts (build id, update card; api/version, docs/web.md#updates), choices.ts (```choices questions with clickable answers, docs/web.md#questions), loop-guard.ts (ends looping replies), feature-tips.ts (first-run tips; docs/web.md#tips), preview.ts (HTML/SVG/Mermaid), chart.ts + quiz.ts + visuals.ts
                       (visual answers: charts, tables, quizzes, flashcards; components in components/chat/visuals/,
                       docs/web.md#visual-answers), voice.ts + tts.ts
                       (voice mode); lib/server/replies.ts (background replies: run on without the browser, followable by id; api/chat/replies/[id], docs/web.md#background-replies); lib/server/models.ts routes each model id to its servers with fallback
