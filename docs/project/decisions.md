@@ -1550,6 +1550,23 @@ The `task` tool runs subagents in the page, on the session's model, with their o
   sandboxed. Computer-access tools get no hooks: they are asked about every time anyway.
 - **turn_end is bounded:** a hook that keeps exiting 2 sends the agent back at most 3 times per message.
 
+## 2026-11-25: A terminal in NeuralGTR Code, over pipes
+
+- **No pseudo-terminal for now:** node-pty is a native module that has to be rebuilt for every Electron version
+  and signed with the app. A line-by-line shell over pipes covers what the terminal is for in a coding app
+  (running scripts, tests, git, package installs, reading errors) with plain Node. Full-screen programs (vim,
+  top, less) don't work; if users need them, node-pty plus a terminal emulator in the page is the next step.
+- **How commands end:** bash reads the user's lines from a separate pipe (fd 3) and runs each with `eval`, then
+  prints a marker with the exit code and folder. Stdin stays free for the running program, so a line typed while
+  a command runs is its input, and the marker can't be eaten by a command that reads stdin. `trap : INT` lets
+  Ctrl+C stop a command without ending the shell.
+- **Same sandbox as the agent's commands:** the shell starts under `seatbeltProfile` with the command environment
+  and the project's network setting, so the user's terminal can't be used to reach what the agent can't (and a
+  command pasted from a README runs with the same limits). The user's own unsandboxed terminal is their system
+  Terminal; computer access stays the only way for the agent to run outside the sandbox.
+- **The agent reads, never types:** `read_terminal` is a read tool, so it needs no approval. Typing into the user's
+  shell would bypass the per-command approval that `run_command` has.
+
 ## 2026-11-25: MCP servers in NeuralGTR Code
 
 - **Our own client, not the SDK:** the official TypeScript SDK pulls in a web framework and schema libraries for

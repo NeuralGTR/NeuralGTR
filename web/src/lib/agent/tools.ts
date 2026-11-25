@@ -223,6 +223,13 @@ export const TOOL_DEFS: ToolDef[] = [
     parameters: obj({ id: str("The id start_background returned") }, ["id"]),
   },
   {
+    name: "read_terminal",
+    kind: "read",
+    description:
+      "Read the last lines of the user's own terminal in this project (the Terminal tab), to see what they ran and its output, e.g. an error they mention. Read only: you can't type into it; run commands with run_command.",
+    parameters: obj({ lines: { type: "integer", description: "How many lines from the end (default 100, at most 500)" } }, []),
+  },
+  {
     name: "web_search",
     kind: "page",
     description: WEB_TOOLS[0].function.description,
@@ -465,6 +472,8 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
       return `Read output of ${s("id")}`;
     case "stop_background":
       return `Stopped ${s("id")}`;
+    case "read_terminal":
+      return "Read your terminal";
     case "ask_user":
       return s("question") || "Asked you a question";
     default:

@@ -43,6 +43,12 @@ const CALLS = new Set([
   "code:mcp-save-user",
   "code:mcp-untrust",
   "code:mcp-restart",
+  "code:terminal-open",
+  "code:terminal-state",
+  "code:terminal-input",
+  "code:terminal-interrupt",
+  "code:terminal-clear",
+  "code:terminal-close",
   "computer:tool",
   "local-models:status",
   "local-models:add-file",
@@ -52,7 +58,7 @@ const CALLS = new Set([
   "local-models:stop",
   "local-models:remove",
 ]);
-const EVENTS = new Set(["local-models:changed", "local-models:progress"]);
+const EVENTS = new Set(["local-models:changed", "local-models:progress", "code:terminal"]);
 
 contextBridge.exposeInMainWorld(
   "neuralgtrDesktop",

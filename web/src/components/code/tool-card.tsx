@@ -35,6 +35,7 @@ const ICON: Record<string, typeof FileIcon> = {
   git_branch: TerminalIcon,
   start_background: TerminalIcon,
   read_background: TerminalIcon,
+  read_terminal: TerminalIcon,
   stop_background: TerminalIcon,
   web_search: SearchIcon,
   fetch_url: SearchIcon,

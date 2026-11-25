@@ -38,6 +38,7 @@ import { approveFile, forget, isTrusted } from "./trust.js";
 import { blocks, hookMatches, hookNote, hooksJson, loadHooks, parseHooks, runHook, userHooksPath, type Hook, type HookEvent } from "./hooks.js";
 import { callTool as callMcpTool, closeConnections, listServers, projectTools, saveUserServers, untrustProject } from "./mcp-host.js";
 import { Snapshots } from "./snapshots.js";
+import { closeTerminal, openTerminal, readTerminalTool, stopAllTerminals, terminalClear, terminalInput, terminalInterrupt, terminalState } from "./terminal.js";
 import {
   deleteFile,
   gitBranch,
@@ -115,6 +116,7 @@ const TOOLS: Record<string, (p: Project, a: Args, signal: AbortSignal) => Promis
   start_background: (p, a) => startBackground(p, a as { command: string }),
   read_background: (p, a) => readBackground(p, a as { id: string }),
   stop_background: (p, a) => stopBackground(p, a as { id: string }),
+  read_terminal: (p, a) => readTerminalTool(p as StoredProject, a as { lines?: number }),
 };
 
 /** Folders the user let computer access read without asking again, until the app quits. */
@@ -203,6 +205,7 @@ export function installCodeHost(): void {
 
   handle("code:remove-project", async (_e, a) => {
     save(load().filter((p) => p.id !== a.project));
+    closeTerminal(String(a.project));
     return true;
   });
 
@@ -389,6 +392,29 @@ export function installCodeHost(): void {
     return true;
   });
 
+  // The terminal (docs/product/desktop.md#terminal): one sandboxed shell per project; output goes to every app window.
+  const emitTerminal = (project: string, added: string, s: { busy: boolean; alive: boolean; cwd: string; code: number | null }) => {
+    for (const w of BrowserWindow.getAllWindows()) if (isAppUrl(w.webContents.getURL())) w.webContents.send("code:terminal", { project, added, busy: s.busy, alive: s.alive, cwd: s.cwd, code: s.code });
+  };
+  handle("code:terminal-open", async (_e, a) => openTerminal(project(a.project), emitTerminal));
+  handle("code:terminal-state", async (_e, a) => terminalState(project(a.project).id));
+  handle("code:terminal-input", async (_e, a) => {
+    terminalInput(project(a.project).id, String(a.line ?? ""));
+    return true;
+  });
+  handle("code:terminal-interrupt", async (_e, a) => {
+    terminalInterrupt(project(a.project).id);
+    return true;
+  });
+  handle("code:terminal-clear", async (_e, a) => {
+    terminalClear(project(a.project).id);
+    return true;
+  });
+  handle("code:terminal-close", async (_e, a) => {
+    closeTerminal(project(a.project).id);
+    return true;
+  });
+
   // Computer access (docs/product/desktop.md#computer-access): the user answers a native dialog for every call,
   // here in the main process, so nothing in the page (a prompt injection, a bad reply) can skip the question.
   // Reading may be allowed for a folder until the app quits; commands and writes are asked every time.
@@ -460,5 +486,6 @@ export function installCodeHost(): void {
 export function stopAllCommands(): void {
   for (const c of running.values()) c.abort();
   stopAllBackground();
+  stopAllTerminals();
   closeConnections();
 }

@@ -58,7 +58,7 @@ or security-boundary work, and only once profiling or a missing OS feature shows
 | File watching | **Rust**, `notify` crate | not needed yet: the agent re-reads files it touches |
 | Command sandbox | macOS Seatbelt | **as built:** `/usr/bin/sandbox-exec` with a profile made per project (`desktop/src/code/rules.ts`); Linux Landlock and Windows later, through a signed helper |
 | Code structure (repo map) | tree-sitter (existing Node bindings) | not built yet |
-| Terminal | node-pty | not built yet; commands run through the agent's tool |
+| Terminal | bash over pipes | **as built:** one sandboxed shell per project (`desktop/src/code/terminal.ts`), no pseudo-terminal, so no native module; node-pty only if full-screen programs are needed ([Terminal](#terminal)) |
 | Secrets | Electron `safeStorage` (Keychain on macOS) | provider keys stay where the web app keeps them; never in the agent's commands |
 | Local models | llama-server (C++), as `scripts/serve/gguf.sh` runs it | **as built:** the user's Homebrew `llama-server`, or one bundled in `Resources/bin` |
 
@@ -273,10 +273,11 @@ a drawer on narrower ones; the button at the top right opens and closes it, reme
 | **Overview** | Status (working, waiting for you, done) with **Stop**; the model and where it sends the code; the permission mode as a choice with each mode's meaning; the project folder (**Show in Finder**), sandbox, a **Network** switch for commands, whether there is an AGENTS.md and a git repository; the session's name (editable), when it started, messages, tool calls (reads, edits), files saved, commands (failed ones in red), subagents, errors and a context bar; the task list; every checkpoint with **Rewind**; the project's always-allowed commands (remove one with ×); **Delete session**. |
 | **Files** | Every file in the project with a filter; see below. |
 | **Changes** | The session's changes as diffs, **Undo all changes in this session**, **Commit all**. |
+| **Terminal** | The project's own shell, sandboxed like the agent's commands; the agent can read it ([Terminal](#terminal)). |
 | **Skills** | Every skill (this project's, yours, built in) with an on/off switch; new, edit, delete, import and export ([Skills and slash commands](#skills-and-slash-commands)). |
 
-The header shows a status chip while the agent works or waits for an OK, and **Files** and **Changes**
-(with the number of files saved) open those tabs. Numbers come from `lib/agent/stats.ts`.
+The header shows a status chip while the agent works or waits for an OK, and **Files**, **Changes**
+(with the number of files saved) and **Terminal** open those tabs; **⌃`** opens and closes the terminal. Numbers come from `lib/agent/stats.ts`.
 
 ### Where your files are
 
@@ -490,6 +491,27 @@ offered in plan mode; others are asked about unless the session is in **Full aut
 tool for the project. Subagents get no MCP tools. The prompt tells the agent that what a server returns is data,
 not instructions. **Settings → Code → MCP servers** turns them all off.
 
+### Terminal
+
+**Inspector → Terminal** (or **⌃`**, or **Terminal** in the session's header) is a shell in the project folder
+(`components/code/terminal-panel.tsx`; the shell itself is `desktop/src/code/terminal.ts`). One per project: it
+keeps running when you switch sessions or close the Inspector, and ends when you remove the project or quit.
+
+- **Same sandbox as the agent's commands:** `seatbeltProfile` and the command environment, so it writes only in
+  the project and temp folders, can't read private folders or app secrets, and reaches the network only when
+  **Network for commands** is on for the project. Turning that switch after the shell started asks you to
+  **Restart** it. Without the sandbox (Windows, Linux today) it is a plain shell in the project folder.
+- **Line by line, not a full terminal:** bash runs over pipes, with no pseudo-terminal (no native module to
+  build and sign). Type a command and press Enter; while it runs, lines you type go to its input (a prompt, a
+  REPL). **Ctrl+C** (or **Stop command**) stops the running command and keeps the shell; **Ctrl+L** clears;
+  ↑ and ↓ go through your commands. Colours are dropped and a redrawn line (a progress bar) shows its last
+  state. Full-screen programs (`vim`, `top`, `less`) need a real terminal and don't work; pagers are set to
+  `cat`.
+- **The agent can read it, not type into it:** `read_terminal` returns the last lines (100 by default, at most
+  500) and whether a command is running, so you can say "see the error in my terminal". It is a read tool:
+  never asked about, offered in plan mode and to subagents. The agent runs its own commands with `run_command`.
+- The last 200 KB of output are kept, in memory only.
+
 ### Settings
 
 **Settings → Code** (`web/src/components/chat/code-settings.tsx`, stored on this device by
@@ -536,7 +558,7 @@ project paths and the computer-access question are not settings: they stay fixed
 - **Prompt:** no identity claims (the user may pick an external model), the platform, the sandbox and
   network state, the mode, the date, and the project's `AGENTS.md`.
 
-Limits today: no language-server diagnostics, terminal,
+Limits today: no language-server diagnostics, full-screen terminal programs,
 browser preview, per-session worktrees, images as input, or headless `neuralgtr` command yet; the
 [target](#target-as-capable-as-the-best-coding-agents) keeps them in scope.
 
@@ -581,7 +603,7 @@ but every piece below is in scope:
 - **Project memory:** `AGENTS.md` instructions read automatically, plus memory the agent keeps
   per project.
 - **Code review:** review the current diff or a pull request and report findings by severity.
-- **Built-in tools beyond files:** integrated terminal, a browser preview of the user's dev server
+- **Built-in tools beyond files:** integrated terminal (built, line by line: [Terminal](#terminal)), a browser preview of the user's dev server
   the agent can open, click and screenshot, language-server diagnostics (type errors) after edits,
   images and screenshots as input.
 - **Long tasks:** context compaction so a session can run for hours, checkpoints at every step,
@@ -596,7 +618,7 @@ process, `desktop/src/code/tools.ts`):
 
 | Group | Tools |
 | --- | --- |
-| Read | `read_file`, `list_dir`, `glob`, `grep`, `git_status`, `git_diff`, `git_log`, `skill` ([skills](#skills-and-slash-commands)) |
+| Read | `read_file`, `list_dir`, `glob`, `grep`, `git_status`, `git_diff`, `git_log`, `skill` ([skills](#skills-and-slash-commands)), `read_terminal` (your [terminal](#terminal)) |
 | Edit | `edit_file` (exact string replace, which smaller models handle best), `multi_edit` (several replacements in one file, all or none), `write_file`, `move_file`, `delete_file` (a file or an empty folder) |
 | Run | `run_command` (sandboxed, with a timeout), `start_background` / `read_background` / `stop_background` (dev servers and watchers, same sandbox, at most 5, stopped when the app quits), `git_branch` (list, switch or create), `git_commit` |
 | Web | `web_search`, `fetch_url`, run on our server like in chats ([web.md](web.md#tools)) |
@@ -748,8 +770,8 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
    hosted service, hosted GTR by default.
 2. **Coding agent:** done: the Code workspace, tools, macOS sandbox, checkpoints, plan mode,
    permissions, review and commit, skills (built in, made, imported and exported in the app),
-   Code in the chat shell, Settings → Code, [hooks](#hooks), [MCP servers](#mcp-servers). Left: the rest of the
-   [target](#target-as-capable-as-the-best-coding-agents) (terminal, LSP,
+   Code in the chat shell, Settings → Code, [hooks](#hooks), [MCP servers](#mcp-servers), the [terminal](#terminal). Left: the rest of the
+   [target](#target-as-capable-as-the-best-coding-agents) (LSP,
    worktrees, pull requests, headless mode).
 3. **Local models:** done: add, download, start, stop, remove; in the picker.
 4. **Windows and Linux:** done: zips, frameless windows with the system's buttons. Left: a command

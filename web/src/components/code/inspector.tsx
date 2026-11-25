@@ -30,13 +30,15 @@ import { CloseIcon, FolderIcon, TrashIcon, UndoIcon } from "@/components/ui/icon
 import { ChangesView } from "./changes-view";
 import { FilesList, reveal } from "./files-panel";
 import { SkillsPanel } from "./skills-panel";
+import { TerminalPanel } from "./terminal-panel";
 
-export type InspectorTab = "overview" | "files" | "changes" | "skills";
+export type InspectorTab = "overview" | "files" | "changes" | "terminal" | "skills";
 
 const TABS: { id: InspectorTab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "files", label: "Files" },
   { id: "changes", label: "Changes" },
+  { id: "terminal", label: "Terminal" },
   { id: "skills", label: "Skills" },
 ];
 
@@ -73,7 +75,7 @@ export function Inspector(props: {
       className="flex h-full w-full flex-col border-l border-border bg-background max-lg:shadow-[var(--shadow)] lg:w-[380px] lg:shrink-0"
     >
       <div data-titlebar="panel" className="flex h-16 shrink-0 items-center gap-1 border-b border-border px-3">
-        <div role="tablist" aria-label="Inspector" className="flex flex-1 gap-1">
+        <div role="tablist" aria-label="Inspector" className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none]">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -81,7 +83,7 @@ export function Inspector(props: {
               role="tab"
               aria-selected={props.tab === t.id}
               onClick={() => props.onTab(t.id)}
-              className={`min-h-9 rounded-full px-3 text-sm transition-colors ${props.tab === t.id ? "bg-hover font-medium text-foreground" : "text-muted hover:text-foreground"}`}
+              className={`min-h-9 shrink-0 rounded-full px-2.5 text-sm transition-colors ${props.tab === t.id ? "bg-hover font-medium text-foreground" : "text-muted hover:text-foreground"}`}
             >
               {t.label}
             </button>
@@ -98,6 +100,7 @@ export function Inspector(props: {
       </div>
       {props.tab === "overview" && <Overview {...props} />}
       {props.tab === "files" && <FilesList project={project} version={version} />}
+      {props.tab === "terminal" && <TerminalPanel key={project.id} project={project} />}
       {props.tab === "skills" && <SkillsPanel project={project} model={props.model?.id} />}
       {props.tab === "changes" && (
         <ChangesView

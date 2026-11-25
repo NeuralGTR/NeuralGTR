@@ -49,6 +49,7 @@ import {
   CodeIcon,
   EditIcon,
   FileIcon,
+  TerminalIcon,
   FolderIcon,
   GlobeIcon,
   MoreIcon,
@@ -584,6 +585,17 @@ function SessionView(props: {
       // not saved
     }
   };
+  // ⌃` opens and closes the terminal (docs/product/desktop.md#terminal).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === "`") {
+        e.preventDefault();
+        setInspector((t) => (t === "terminal" ? null : "terminal"));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -765,6 +777,9 @@ function SessionView(props: {
             <button type="button" onClick={() => showInspector("changes")} className={pill(inspector === "changes")}>
               <EditIcon size={14} /> Changes
               {stats.filesChanged > 0 && <span className="rounded-full bg-hover px-1.5 text-xs tabular-nums">{stats.filesChanged}</span>}
+            </button>
+            <button type="button" onClick={() => showInspector(inspector === "terminal" ? null : "terminal")} className={pill(inspector === "terminal")} title="Terminal (⌃`)">
+              <TerminalIcon size={14} /> Terminal
             </button>
           </div>
           <button
