@@ -53,6 +53,10 @@ status page ([model-versions.md](../models/model-versions.md)).
 - [x] Custom endpoints (OpenRouter, Ollama, LM Studio) behind the SSRF guard; local addresses on self-hosted builds only
 - [x] Show which provider each chat goes to, with a note that its data policy applies
 - [x] Flexibility, the opencode way: extra headers, per-model options and raw request fields, a helper model, a model setup file ([providers.md](../product/providers.md))
+- [ ] Model catalog from models.dev: context window, prices and capabilities for every provider's models, kept
+      current, instead of hand-written presets (opencode comparison, 2026-11-25)
+- [ ] More provider adapters (Bedrock, Vertex, Azure) and prompt-cache keys per provider; sign-ins with
+      a provider subscription only where that provider's terms allow it (opencode comparison, 2026-11-25)
 - [ ] Later: one-command self-hosting of GTR (GGUF exports published under a license the owner picks, `ollama run` / LM Studio steps, a one-line installer); needs the license decision first
 - [ ] Store builds: report button on replies, age rating, `no-explicit` for GTR
 - [ ] Owner: pricing, end-to-end encryption, explicit content on the web (age checks, payment processor)
@@ -72,6 +76,69 @@ status page ([model-versions.md](../models/model-versions.md)).
       (check its current list when this starts), each with a working command sandbox
 - [ ] A terminal version of NeuralGTR Code: the same agent, tools and sandbox in a text interface run from a
       command, for SSH sessions, scripts and CI (also covers headless mode); its name and command are the owner's call
+
+### From the opencode comparison (2026-11-25)
+What opencode (v2.4.1, read from source) does better than NeuralGTR Code, roughly in order of value for
+the cost. Each item works with any model, not only GTR.
+
+- [ ] **Full tool output to a file.** Cut a long result at about 2,000 lines / 50 KB, save the whole output
+      in a file the agent can grep or read (kept 7 days), and give the model its path; today `clip` keeps the
+      head and tail of 30K characters and the middle is lost
+- [ ] **Repair tool calls** before they run, only where the tool's schema makes it unambiguous: arguments
+      sent as a JSON string, numbers and booleans as text (`"20"`), `null` placeholders, unknown extra
+      fields, tool names from other harnesses (`bash` → `run_command`); add GTR training rows for the same slips
+- [ ] **Compaction** so a session can run for hours: a structured checkpoint (objective, requirements,
+      decisions, work done / active / blocked, next move, at most 15 relevant files, key context) that later
+      passes update rather than rewrite; keep 15% of the window (at least 16K tokens) free; give up detail in
+      steps (clip outputs, drop outputs, user messages only); write it in the background before the limit
+- [ ] **Long commands go to the background** when they pass their timeout instead of being killed, and the
+      agent is told when a background command ends instead of polling `read_background`
+- [ ] **Retries for model calls:** exponential backoff, honour `Retry-After` up to 15 minutes, a separate
+      budget of up to an hour while the network is unreachable (DNS fails, no route), few retries after timeouts
+- [ ] **Prompt rules:** treat unfamiliar files as the user's work, never revert changes the agent didn't make,
+      no work beyond the request, subagents only when asked, the final answer leads with the outcome
+- [ ] **Messages sent mid-turn steer the task** (added to the running turn) instead of waiting or replacing it
+- [ ] **At the step limit,** one last turn with tools off that says what is done, what is left and what to do next
+- [ ] **Saved approvals per project** for sandboxed commands (`npm test`, `git status *`), with wildcard rules
+      and deny rules that always win; stored in the app's state, never in `.neuralgtr/`, and never for
+      computer access, which keeps asking every time
+- [ ] **Formatters after edits** found and run on their own (prettier, ruff, gofmt, rustfmt, ...), not only as a hook
+- [ ] **Prompts per model family** around one shared harness section, for families that work better with
+      their own wording
+- [ ] **An `apply_patch` tool** (multi-file patches) next to `edit_file`, for models trained on it
+- [ ] **Goal mode:** `/goal <objective>` keeps working across turns until a judge says done, blocked or
+      paused, with a round limit and a stop after repeated stalls
+- [ ] **Subagents that edit** (in their own worktree), run in the background by default, with a depth limit
+- [ ] **Rewind to a message:** files and conversation go back together, and jump to an earlier prompt
+- [ ] **Find past work:** search across sessions (also as a tool the agent can call), changed files by turn,
+      read/unread marks, archiving finished sessions
+- [ ] **Automations:** agent runs on a schedule, in their own worktree, archived when done
+- [ ] **MCP:** OAuth sign-ins that stay signed in, connections shared between sessions, input forms
+      (elicitation), and reading MCP resources
+- [ ] **The agent loop on the server side** (the desktop main process or the web server) so a turn keeps
+      running when the window closes or reloads; needed for the terminal version, automations and phones
+- [ ] **A browser the agent can drive** for the user's dev server (open, click, screenshot), and terminals
+      that survive an app restart
+- [ ] **Smaller UI pieces:** comment on selected code, collapse long messages, quieter transcripts, a diff
+      docked beside the chat, side questions that don't interrupt the turn
+- [ ] **A protocol and SDK for the agent:** one documented API that the desktop app, the web app, the
+      terminal version and scripts all drive, so a session started in one can be watched and steered from another
+- [ ] **Paired devices:** follow and steer a Code session running on your computer from your phone, with a
+      phone-sized composer
+- [ ] **Installable web app** (PWA) for the chats and Code
+- [ ] **Plugins:** typed hook points in the loop (before/after a tool, permission, shell, session, model
+      request), and UI plugins with themes and slots, approval-gated like hooks and MCP files are today
+- [ ] **Code mode:** the model writes a short script that calls several tools at once, run in the sandbox,
+      instead of one tool call per step
+- [ ] **Image and video generation tools** the agent and chats can call, with any provider that offers them
+      (cost note and cap per AGENTS.md)
+- [ ] **A stronger review command:** take a commit, branch or pull request as well as the working tree, and
+      read each changed file in full before judging (compare with opencode's `review.txt`)
+- [ ] **Usage limits per session:** a cap on tokens and cost for a turn or a session, shown before it is reached
+- [ ] **Managed policy** for teams: an admin-set file that fixes permission rules, providers and tools on
+      every machine, which users can't loosen
+- [ ] **Language-server diagnostics after edits** (opencode doesn't have this either)
+- [ ] **Deeper tests** of the agent loop and tools: opencode has about 1,700 test files to our ~100
 
 ## Later: gtr-1-lite and beyond
 - [ ] Multi-GPU DDP run; FSDP if memory requires it
