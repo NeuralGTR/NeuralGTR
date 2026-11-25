@@ -2,7 +2,7 @@ import { cleanOptions, type ModelOptions } from "@/lib/models/model-options";
 import { ConnectionError, MAX_CONNECTIONS, normalizeConnection, type ProviderConnection, type ProviderHeaders } from "@/lib/models/providers";
 
 /**
- * The whole model setup as one JSON file, the way opencode keeps it in `opencode.json`:
+ * The whole model setup as one JSON file:
  * providers, the helper model and every model's options. Export it to move to another browser
  * or share a setup; keys are left out unless asked for. Import adds what it finds.
  */

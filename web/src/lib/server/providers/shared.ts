@@ -14,8 +14,7 @@ export interface ChatBody {
   reasoning_effort?: string;
   /**
    * NeuralGTR extension for external models: raw request fields from the model's options in
-   * Settings, merged into the provider's request last (the user's own call, like opencode's
-   * per-model `options`). Never sent to our own model servers.
+   * Settings, merged into the provider's request last (the user's own call). Never sent to our own model servers.
    */
   provider_options?: Record<string, unknown>;
   [key: string]: unknown;

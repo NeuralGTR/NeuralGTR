@@ -14,7 +14,7 @@ model list and headers. The model picker's "Connect your own API key" opens it.
 - [Where keys are kept](#where-keys-are-kept)
 - [What changes for a chat with an external model](#what-changes-for-a-chat-with-an-external-model)
 - [Anthropic adapter](#anthropic-adapter)
-- [Flexibility (the opencode way)](#flexibility-the-opencode-way)
+- [Flexible setup](#flexible-setup)
 - [Local models and the SSRF guard](#local-models-and-the-ssrf-guard)
 - [Code](#code)
 
@@ -90,12 +90,11 @@ one OpenAI-style stream:
 - `max_tokens` has a floor of 1024 (models that always think spend part of it thinking); helper
   calls with any external model get at least 2048.
 
-## Flexibility (the opencode way)
+## Flexible setup
 
-Like opencode's `opencode.json`, the whole setup is plain data the user owns:
+The whole setup is plain data the user owns:
 
-- **Helper model.** Titles, memory updates and chat summaries can run on a separate small model
-  (opencode's `small_model`), or on each chat's own model (the default).
+- **Helper model.** Titles, memory updates and chat summaries can run on a separate small model, or on each chat's own model (the default).
 - **Per-model options**, on top of Responses: a display name, temperature, top-p, max reply tokens,
   reasoning effort (low to max), instructions for that model only, and for external models **raw
   request fields** as JSON, merged into the provider's request last (`provider_options`; they can't

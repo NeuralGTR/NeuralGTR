@@ -52,7 +52,7 @@ status page ([model-versions.md](../models/model-versions.md)).
 - [x] Anthropic adapter, including tool calls (search, Python, visual answers)
 - [x] Custom endpoints (OpenRouter, Ollama, LM Studio) behind the SSRF guard; local addresses on self-hosted builds only
 - [x] Show which provider each chat goes to, with a note that its data policy applies
-- [x] Flexibility, the opencode way: extra headers, per-model options and raw request fields, a helper model, a model setup file ([providers.md](../product/providers.md))
+- [x] Flexible setup: extra headers, per-model options and raw request fields, a helper model, a model setup file ([providers.md](../product/providers.md))
 - [ ] Model catalog from models.dev: context window, prices and capabilities for every provider's models, kept
       current, instead of hand-written presets
 - [ ] More provider adapters (Bedrock, Vertex, Azure) and prompt-cache keys per provider; sign-ins with
@@ -72,8 +72,8 @@ status page ([model-versions.md](../models/model-versions.md)).
 - [ ] A lead session that splits a task, starts helper sessions for the parts, and merges their results
 - [ ] Per-session worktrees (opt-in) so parallel sessions can work on separate branches and be merged after review
 - [ ] Every platform (owner, 2026-11-25): macOS on Apple silicon and Intel (separate or universal builds),
-      Windows (x64 and arm64), and Linux on every distribution and package format opencode supports
-      (check its current list when this starts), each with a working command sandbox
+      Windows (x64 and arm64), and Linux on every common distribution and package format
+      (deb, rpm, AppImage, Flatpak, Snap, AUR; check the current list when this starts), each with a working command sandbox
 - [ ] A terminal version of NeuralGTR Code: the same agent, tools and sandbox in a text interface run from a
       command, for SSH sessions, scripts and CI (also covers headless mode). Named **NeuralGTR Code** like the app's,
       run as `ngtr` (owner, 2026-11-25)

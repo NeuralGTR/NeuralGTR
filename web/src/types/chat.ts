@@ -258,7 +258,7 @@ export interface ChatSettings {
   location: string;
   /** First-run feature tips next to their controls (docs/product/web.md#tips; Settings -> General -> Show tips). */
   tips: boolean;
-  /** The model for titles, memory and chat summaries ("" = the chat's own model), like opencode's small model. */
+  /** The model for titles, memory and chat summaries ("" = the chat's own model). */
   helperModel: string;
   /** Per-model options by model id (lib/models/model-options.ts). */
   modelOptions: Record<string, ModelOptions>;

@@ -2,7 +2,7 @@ import type { ModelInfo } from "@/lib/chat/api-client";
 import { externalModelId, isExternalModel, parseExternalId } from "@/lib/models/providers";
 
 /**
- * Per-model options (Settings → Models → a model's options), opencode-style: each model can have
+ * Per-model options (Settings → Models → a model's options): each model can have
  * its own temperature, reply length, reasoning effort, instructions and, for external models, raw
  * request fields merged into the provider's request. Unset fields fall back to the chat settings.
  */

@@ -1018,7 +1018,7 @@ what still needs running or labeling is in [model-versions.md](../models/model-v
   output filter the rules allow; whether to add it is the owner's decision
   ([model-spec.md](../models/model-spec.md#known-gaps)).
 
-## 2026-11-24: Bring your own model, the opencode way
+## 2026-11-24: Bring your own model
 
 - **Official SDK for Anthropic** (`@anthropic-ai/sdk`, MIT): its Messages API isn't OpenAI-compatible,
   so an adapter translates both ways and the rest of the app keeps one OpenAI-style stream. OpenAI,
@@ -1034,7 +1034,7 @@ what still needs running or labeling is in [model-versions.md](../models/model-v
   picks that model, which keeps the "honest about where a chat goes" promise in direction.md.
 - **No daily limit for external models:** the user's key pays. Per-minute and concurrent limits
   still protect the server.
-- **opencode-style flexibility:** setup as data (a `neuralgtr.config/1` JSON file), a separate
+- **Flexible setup:** setup as data (a `neuralgtr.config/1` JSON file), a separate
   helper ("small") model, per-model options with raw request fields, and extra headers per
   connection. Raw fields can't replace the model, messages, tools or stream.
 - **No subscription sign-in** (owner, 2026-11-24): users connect with API keys, not by signing in
@@ -1629,17 +1629,16 @@ The `task` tool runs subagents in the page, on the session's model, with their o
 - **Why:** one name for one agent, wherever it runs. The command can't be `neuralgtr`, which is already the
   Python training and serving CLI; `ngtr` is short, follows from the name, and clashes with no common tool.
 
-## 2026-11-25: Working rules borrowed from opencode
+## 2026-11-25: Working rules for areas, lifecycles and tests
 
-- **What:** from opencode's `AGENTS.md` files: area rules in `web/AGENTS.md` and `desktop/AGENTS.md`
+- **What:** area rules in `web/AGENTS.md` and `desktop/AGENTS.md`
   (each with a `CLAUDE.md` symlink), lifecycles as state machines (one union, a pure transition,
   attempt ids, every async path ends in a state), tests that protect a named contract through the real
   input format, validating once at the boundary, asking before speculative complexity (not for security
   boundaries), plain code, flags for risky work, experimental API parts, and the plain-HTTP rule.
-- **Why (owner's decision):** opencode is a large coding agent with a desktop app like ours, and these
-  rules target bugs we have too: double sends, stale results after switching chats, a UI stuck loading.
+- **Why (owner's decision):** these rules target bugs we have: double sends, stale results after switching chats, a UI stuck loading.
   The plain-HTTP rule found one: `createId()` called `crypto.randomUUID()`, which doesn't exist on a
   self-hosted app opened at a LAN address, so no chat could be made there. It now uses `uuid()` from
   `web/src/lib/secure-context.ts`, and the copy button uses `copyText()`.
-- **Not taken:** their commit and branch naming, Bun/Effect/Solid style rules, translation rules.
+- **Not taken:** commit and branch naming rules, framework-specific style rules, translation rules.
 - **Later:** move the root file's Web and Desktop sections into the area files.
