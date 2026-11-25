@@ -1,4 +1,4 @@
-/** Account sync (docs/sync.md): what the browser and /api/sync exchange. */
+/** Account sync (docs/product/sync.md): what the browser and /api/sync exchange. */
 
 export const SYNC_KINDS = ["conversation", "project", "memory", "settings"] as const;
 export type SyncKind = (typeof SYNC_KINDS)[number];

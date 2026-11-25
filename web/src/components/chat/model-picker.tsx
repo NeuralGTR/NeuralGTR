@@ -20,7 +20,7 @@ interface ModelPickerProps {
   onCustom?: (id: string) => void;
   /** Opens Settings → Models to connect a provider with the user's own key. */
   onConnect?: () => void;
-  /** "up" in the composer toolbar; "down" as the phone header's title (docs/web.md#phones). */
+  /** "up" in the composer toolbar; "down" as the phone header's title (docs/product/web.md#phones). */
   placement?: "up" | "down";
 }
 
@@ -54,7 +54,7 @@ function Avatar({ m, provider }: { m: ModelInfo; provider?: ProviderInfo }) {
 }
 
 /**
- * The model menu in the composer toolbar, opening upward, in three sections (docs/web.md#model-picker):
+ * The model menu in the composer toolbar, opening upward, in three sections (docs/product/web.md#model-picker):
  * GTR Family (GTR FT and GTR models, research ones last), Non-GTR models (open models our servers
  * run as they are), and Your own models (the user's providers, and a button that opens Settings →
  * Models, where the warning about third-party providers sits). Every row shows its tags

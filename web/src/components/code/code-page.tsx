@@ -4,8 +4,8 @@ import { ArrowLeftIcon, CodeIcon, MonitorIcon } from "@/components/ui/icons";
 
 /**
  * The web app's Code page (sidebar -> Code). The coding agent runs in NeuralGTR Desktop, on the user's own
- * computer (docs/desktop.md); until the app is released this page explains it. Only claims that are true
- * today or clearly marked as coming (docs/direction.md).
+ * computer (docs/product/desktop.md); until the app is released this page explains it. Only claims that are true
+ * today or clearly marked as coming (docs/product/direction.md).
  */
 
 const STEPS = [

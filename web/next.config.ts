@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 // A new id for every build (or NEURALGTR_BUILD_ID, e.g. a commit, so instances of one deploy agree).
 // It is baked into the page code and the server; an older tab sees /api/version answer with a
-// different one and offers a reload (src/lib/app-version.ts, docs/web.md#updates).
+// different one and offers a reload (src/lib/app-version.ts, docs/product/web.md#updates).
 const buildId = process.env.NEURALGTR_BUILD_ID || Date.now().toString(36);
 
 const nextConfig: NextConfig = {
@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
   // No dev-only Next.js badge: it sat over the sidebar's Settings row. Build errors still show the overlay.
   devIndicators: false,
   async headers() {
-    // Security headers on every response (docs/security.md#headers). The content policy is kept to
+    // Security headers on every response (docs/operations/security.md#headers). The content policy is kept to
     // directives the chat's sandboxed previews can live with: a srcdoc frame inherits the page's policy,
     // and a preview may load scripts from anywhere. The admin host adds a strict one (src/lib/surface.ts).
     const security = [
@@ -28,7 +28,7 @@ const nextConfig: NextConfig = {
       // The mic (voice input) and location (Settings -> Location) are asked for by our own pages only.
       { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(self), payment=(), usb=(), serial=(), bluetooth=()" },
     ];
-    // Shared chat links are private by obscurity: ask search engines never to list them (docs/sharing.md#links).
+    // Shared chat links are private by obscurity: ask search engines never to list them (docs/product/sharing.md#read-only-link).
     // no-referrer: links clicked inside a shared chat don't pass its secret URL on to other sites.
     const noindex = [
       { key: "X-Robots-Tag", value: "noindex, nofollow" },

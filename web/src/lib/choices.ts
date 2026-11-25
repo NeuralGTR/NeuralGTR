@@ -1,5 +1,5 @@
 /**
- * Questions with clickable answers (docs/web.md#questions). When GTR needs the user to pick
+ * Questions with clickable answers (docs/product/web.md#questions). When GTR needs the user to pick
  * before it goes on (which option, what level, what format), it writes a ```choices block:
  *
  *   {"question": "Which city?", "options": ["Paris", {"label": "Rome", "description": "..."}], "multi": false}

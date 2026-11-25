@@ -1,4 +1,4 @@
-# Production image of the web UI (docs/hosting.md). Build from web/:
+# Production image of the web UI (docs/operations/hosting.md). Build from web/:
 #   docker build -t neuralgtr-web web
 FROM node:26-alpine AS build
 WORKDIR /app

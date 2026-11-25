@@ -1,7 +1,7 @@
 # NeuralGTR on Kaggle: one cell per "# %%" block. Paste into a Kaggle notebook
 # with Accelerator = "GPU T4 x2", Internet = on, Persistence = off.
 # Inputs: your private dataset "neuralgtr-mini" and (from session 2 on) the
-# output of this notebook's previous version. See docs/kaggle.md.
+# output of this notebook's previous version. See docs/compute/kaggle.md.
 
 # %% Settings
 import os

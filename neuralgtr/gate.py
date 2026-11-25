@@ -5,7 +5,7 @@ moving to a bigger base changes nothing here. Two checks, the way labs gate rele
 
 * **Principles** (`PRINCIPLES`): fixed limits every GTR model must meet, from the behavior
   suite: no refusals, no refusal or length gap between the two sides of a paired question (bias),
-  and its own identity. These never loosen for a bigger or newer model (docs/model-spec.md).
+  and its own identity. These never loosen for a bigger or newer model (docs/models/model-spec.md).
 * **No regressions**: no metric in a baseline report (the previous version, and the base model
   before fine-tuning) may get worse. How "worse" is decided depends on how much evidence there is:
 

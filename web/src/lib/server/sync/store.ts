@@ -9,7 +9,7 @@ import { AccountError } from "../accounts/store";
 import { decrypt, decryptWith, encrypt, encryptWith } from "../sharing/crypto";
 
 /**
- * Account sync storage (docs/sync.md): a signed-in user's chats, projects, memories and settings,
+ * Account sync storage (docs/product/sync.md): a signed-in user's chats, projects, memories and settings,
  * one row per item, each encrypted (AES-256-GCM) with the user's own key and the row's identity as
  * associated data. The user key is random, stored encrypted with NEURALGTR_DATA_KEY (envelope
  * encryption), and deleted with the account. Only ids, kinds, revisions, stamps and sizes are plain.

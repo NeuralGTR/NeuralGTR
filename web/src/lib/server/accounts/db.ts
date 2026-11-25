@@ -6,9 +6,9 @@ import { mkdirSync } from "node:fs";
 import { MIGRATIONS, migrate, TABLES } from "./schema";
 
 /**
- * The account database: Postgres (docs/accounts.md#database). It holds accounts, sessions, invites,
- * usage counters, admin settings, the audit log, shared chats (encrypted, docs/sharing.md), and
- * signed-in users' synced data (encrypted per user, docs/sync.md). The schema is in `schema.ts`.
+ * The account database: Postgres (docs/product/accounts.md#database). It holds accounts, sessions, invites,
+ * usage counters, admin settings, the audit log, shared chats (encrypted, docs/product/sharing.md), and
+ * signed-in users' synced data (encrypted per user, docs/product/sync.md). The schema is in `schema.ts`.
  *
  * - `NEURALGTR_DATABASE_URL` (or `DATABASE_URL`): a Postgres server, e.g. a hosted one such as Neon
  *   or Supabase, or a Postgres container. This is what servers use.

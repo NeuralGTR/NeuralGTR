@@ -1,5 +1,5 @@
 /**
- * Copies an account database from the old SQLite file into Postgres, once (docs/accounts.md#database).
+ * Copies an account database from the old SQLite file into Postgres, once (docs/product/accounts.md#database).
  *
  *   cd web
  *   NEURALGTR_DATABASE_URL=postgres://... node scripts/sqlite-to-postgres.mts .data/neuralgtr.db

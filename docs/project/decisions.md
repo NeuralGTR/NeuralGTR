@@ -95,7 +95,7 @@ exit works.
 ## Kaggle for free training; TRC pending owner decision (2026-11-09)
 
 The owner cannot pay for GPUs, so gtr-1-mini trains on Kaggle's free 2x T4
-quota (`configs/gtr-1-mini-kaggle.yaml`, `docs/kaggle.md`). T4 has no bf16, so
+quota (`configs/gtr-1-mini-kaggle.yaml`, `docs/compute/kaggle.md`). T4 has no bf16, so
 the config uses fp16 with loss scaling, and per-GPU batch 8 with 32 accumulation
 steps keeps the 524,288 tokens/step of gtr-1-mini. `--max-hours` exists because
 Kaggle sessions stop at 12 h. Kaggle terms: one account per person, no mining,
@@ -104,7 +104,7 @@ quotas change; data and notebook stay private.
 TPU Research Cloud expects participants to share research publicly and to follow
 Google's AI Principles; that conflicts with the proprietary license and possibly
 the refusal-free goal, and TPUs need a torch_xla/JAX port. Draft in
-`docs/trc-application.md`; applying is the owner's call.
+`docs/compute/trc-application.md`; applying is the owner's call.
 
 ## Open-weight fine-tune track (2026-11-09)
 
@@ -115,7 +115,7 @@ using our refusal and foreign-identity filters plus identity conversations, and
 serving it locally with llama.cpp. Apache-2.0 because other licenses' use
 policies conflict with the refusal-free goal. The fine-tune gets its own id and
 credits its base; it is not presented as built from scratch. Plan:
-`docs/plan-2026-q4.md`.
+`docs/project/plan-2026-q4.md`.
 
 ## Zip attachments are opened in the browser with fflate (2026-11-25)
 
@@ -164,7 +164,7 @@ SVG icons keep the bundle small.
   while streaming. Single-`$` math is off so currency is not mangled.
 - **Speech uses browser APIs** (no new service or key): `speechSynthesis` for
   read aloud and `SpeechRecognition` for dictation. Dictation may send audio to
-  the browser vendor (Google in Chrome); documented in `docs/web.md`.
+  the browser vendor (Google in Chrome); documented in `docs/product/web.md`.
 - **Chat backups are local JSON files** (`kind: "neuralgtr-chats"`, `version: 1`);
   chats still never leave the browser unless the user exports them.
 
@@ -322,7 +322,7 @@ SVG icons keep the bundle small.
 
 - **"Tool offered, not needed" examples** (`sft.tool_offered_examples`). In v3's data every
   conversation with tools in the request calls one, so the only lesson was "tools offered
-  -> call". Labs' function-calling sets mix in irrelevant-tool cases for the same reason.
+  → call". Labs' function-calling sets mix in irrelevant-tool cases for the same reason.
   We re-use real SFT replies (half with code blocks, so "write me code" is answered with
   code, not executed) and skip calculation-like ones, where a call is right.
 - **Skill-first sampling in the notebook.** The synthetic sets are ~10% of the export; a
@@ -389,8 +389,8 @@ SVG icons keep the bundle small.
   hardware-bound: `-ub 1024/2048` gained ~5%).
 - **Changed:** a short first message (<= 160 characters, no earlier turns) is searched as typed,
   without the query-writing call; the user's message was always query 1 anyway, and follow-ups
-  that need pronouns resolved still get model-written queries. Excerpt budget 6,000 -> 4,000
-  characters (`NEURALGTR_SEARCH_CHARS`) and page timeout 6 s -> 3.5 s (slow pages fall back to
+  that need pronouns resolved still get model-written queries. Excerpt budget 6,000 → 4,000
+  characters (`NEURALGTR_SEARCH_CHARS`) and page timeout 6 s → 3.5 s (slow pages fall back to
   their search snippet).
 - **Result:** search done after 2-3.5 s instead of 9.2 s; first word after ~10 s instead of
   18.6 s. What is left is the model reading ~1,300-1,500 prompt tokens (excerpts, source list,
@@ -448,7 +448,7 @@ SVG icons keep the bundle small.
 - **What:** the sidebar sits on a pale backdrop and the chat, canvas and preview are white
   rounded cards; one blue accent with a pale tint for highlights; pills, large radii and soft
   shadows; a greeting by time of day; suggestion cards; three dots as the loading state
-  (docs/web.md#design). Layout, wording and features are unchanged.
+  (docs/product/web.md#design). Layout, wording and features are unchanged.
 - **Replaces** the lime on green-black look tried earlier the same day (never committed), and
   the coral look before it. Bricolage Grotesque is no longer loaded; Geist is the only typeface.
 - **Logo:** lockups, favicon, app icons and share images are generated from the owner's files
@@ -579,7 +579,7 @@ answers). Labs mix identity data in at a small share for the same reason.
   passes SSE through (`flush_interval -1`).
 - **Moderation without filters (owner decision):** reports, owner removal, and admin removal with an
   audit trail. No automatic content filtering of shared chats for now. App-store channels would need
-  their own rules ([AGENTS.md](../AGENTS.md#platform-terms-and-law)).
+  their own rules ([AGENTS.md](../../AGENTS.md#platform-terms-and-law)).
 - **Read-only links are unguessable tokens** (stored hashed for lookup), noindex and no-referrer.
 
 ## Message queue (2026-11-24)
@@ -661,7 +661,7 @@ answers). Labs mix identity data in at a small share for the same reason.
 - **Sampling:** DRY (on for all replies, against loops) also penalizes copying the prompt, so
   grounded replies turn it off, cap the temperature at 0.3 and use a light repeat penalty
   instead. Measured with `eval-chat --suite citations` at temperature 0 on gtr-1-9b-ft-chat v6:
-  answer rate 0.33 -> 0.67, correct 0.50 -> 0.67. Canvas edits already did the same.
+  answer rate 0.33 → 0.67, correct 0.50 → 0.67. Canvas edits already did the same.
 - **Not solved here:** the 9B still adds details the sources don't give and rarely writes `[n]`.
   That is model behavior; more and harder grounded SFT rows are the fix, judged by the same eval.
 
@@ -756,7 +756,7 @@ it sink), current questions favour this month and this year over older pages, an
 replaces or drops years the query writer invented. Fixed in ranking and query parsing rather than
 in the grounding instructions, which stay identical to `grounded.py` so serving matches training.
 
-## Smaller search excerpt budget: 4,000 -> 1,500 characters (2026-11-24)
+## Smaller search excerpt budget: 4,000 → 1,500 characters (2026-11-24)
 
 With good 2026 sources in the prompt, gtr-1-9b-ft-chat v6 still answered "India's GDP as of Nov
 2026" with an invented "$1.79T, Q3 2024" citing a source that said $3.92T. Replaying the exact
@@ -843,7 +843,7 @@ answers. The checks flag, never edit: a false flag costs a glance, a wrong edit 
 ## Account sync: server-side encryption, last edit wins (2026-11-24)
 
 Signed-in people's chats, projects, memories and settings now sync to their account
-([sync.md](sync.md)). Choices:
+([sync.md](../product/sync.md)). Choices:
 
 - **Server-side encryption at rest, not end-to-end** (owner's choice). Each user has their own
   AES-256-GCM key, wrapped by `NEURALGTR_DATA_KEY`, as shared chats are. End-to-end (a key derived
@@ -884,14 +884,14 @@ two pieces were tied to the 9B or missing:
 
 Not done: multi-GPU fine-tuning (one GPU caps the recipe at about 70B in 4-bit), a stronger bias
 measure than refusal and length gaps, and any output check for the CSAM block (owner's call;
-see [model-spec.md](model-spec.md#known-gaps)).
+see [model-spec.md](../models/model-spec.md#known-gaps)).
 
 
 ## Hosting on Modal only (2026-11-24)
 
 The owner can't get an Oracle Cloud account, so the free hosting needed a way without the VM.
 Modal already ran the GPU; the web app and SearXNG now run there too
-(`deploy/modal/neuralgtr_web.py`, [hosting.md](hosting.md#modal-only)). The Oracle setup stays as
+(`deploy/modal/neuralgtr_web.py`, [hosting.md](../operations/hosting.md#modal-only)). The Oracle setup stays as
 the alternative. Modal's terms were checked for the GPU on 2026-11-10 (no obscene material), so
 the web app keeps `NEURALGTR_CONTENT_POLICY=no-explicit`; pricing and limits were checked again
 on 2026-11-24.
@@ -908,7 +908,7 @@ on 2026-11-24.
   saved it to the volume every minute; a crash could lose that minute.
 - **One surface.** No custom domains on the free plan, so `/admin` lives on the product host
   (`NEURALGTR_SURFACE=all`) with two-step sign-in required. This gives up the separate origin and
-  process of the Oracle design ([security.md](security.md#single-host)); a custom domain is the
+  process of the Oracle design ([security.md](../operations/security.md#single-host)); a custom domain is the
   production step, chosen by the owner for later ("ill switch when i actually go prod").
 - **No CPU fallback and no embeddings.** Both would need an always-on CPU container that the
   credits can't cover; replies wait for the GPU to wake, and document search uses BM25 only.
@@ -918,7 +918,7 @@ on 2026-11-24.
 The owner wants consumer users. "Refusal-free" as the headline works against that: the app stores
 review how an AI app is pitched and expect it to prevent objectionable output, payment
 processors restrict adult-content businesses, and the word draws a small audience. The owner
-chose a new headline instead ([direction.md](direction.md)):
+chose a new headline instead ([direction.md](../product/direction.md)):
 
 - **Private by default.** Only promises that are true today go into copy, each with its status
   in direction.md. "We can't read your chats" is not one of them: sync uses server-side
@@ -938,7 +938,7 @@ web at all (it needs age checks and a payment processor that allows it).
 ## Evals, data hygiene and a preference stage the way labs do them (2026-11-24)
 
 A review of the stack against lab practice found five gaps; all five are addressed in code, and
-what still needs running or labeling is in [model-versions.md](model-versions.md#needed-changes).
+what still needs running or labeling is in [model-versions.md](../models/model-versions.md#needed-changes).
 
 - **Eval sets of 6-32 cases can't carry a 0.05 margin** (a 20-case rate is ±0.2 at 95%). Eval
   set v2 generates 200+ cases per suite from our own names and wording (`evalgen.py`), every
@@ -974,7 +974,7 @@ what still needs running or labeling is in [model-versions.md](model-versions.md
   rows and GPU hours, so it is the owner's call for v9, not changed here.
 - **Not changed:** the CSAM block is still enforced in data only. An output check would be the one
   output filter the rules allow; whether to add it is the owner's decision
-  ([model-spec.md](model-spec.md#known-gaps)).
+  ([model-spec.md](../models/model-spec.md#known-gaps)).
 
 ## 2026-11-24: Bring your own model, the opencode way
 
@@ -1023,7 +1023,7 @@ what still needs running or labeling is in [model-versions.md](model-versions.md
 - **Labelled honestly:** it keeps its own id, sits in an "Experimental" group, warns before use and is
   never the default. Only models we fine-tune and gate are called GTR.
 - **Next:** run every eval suite on it next to v6 and the 9B base. If it is clearly better, it
-  becomes the base of a later GTR version (docs/fine-tuning.md#a-bigger-base; training a 35B
+  becomes the base of a later GTR version (docs/models/fine-tuning.md#a-bigger-base; training a 35B
   needs a rented GPU, not Kaggle's T4s).
 
 ## Picker families and tags, welcome, Donate (2026-11-25)
@@ -1035,7 +1035,7 @@ what still needs running or labeling is in [model-versions.md](model-versions.md
   training; other models count as censored unless their name says refusals were removed; Filtered
   follows this deployment's content setting, or a provider known to run its own moderation
   (OpenAI, Anthropic). Rules in `web/src/lib/model-tags.ts`.
-- **Copy:** the welcome says "Low filtered", not "refusal-free" (docs/direction.md), and only uses
+- **Copy:** the welcome says "Low filtered", not "refusal-free" (docs/product/direction.md), and only uses
   privacy promises marked true there. "Open source" was left out: the code is proprietary (LICENSE),
   so the claim would be false until the owner changes the license.
 - **Donations:** every address is on BNB Smart Chain (BEP20), including BTC (BTCB), SOL and ETH as
@@ -1075,7 +1075,7 @@ what still needs running or labeling is in [model-versions.md](model-versions.md
 
 The first weekly update check (AGENTS.md#dependencies), run with the owner's go-ahead.
 
-- **Python 3.12 -> 3.15** (`.python-version`; `requires-python` now `>=3.11,<3.16`). PyTorch 2.15
+- **Python 3.12 → 3.15** (`.python-version`; `requires-python` now `>=3.11,<3.16`). PyTorch 2.15
   publishes cp314 and cp315 wheels, so the old reason for the pin is gone. All 201 tests pass on
   3.15.2. Kaggle and rented machines use their own Python and are unaffected.
 - **Python packages:** `uv lock --upgrade` (FastAPI 0.165, datasets 5.2, ruff 0.17.6 and patch
@@ -1087,7 +1087,7 @@ The first weekly update check (AGENTS.md#dependencies), run with the owner's go-
 - **Docker images** use rolling tags (`caddy:2`, `searxng:latest`, `llama.cpp:server`), so they
   are current at each pull. **Modal images keep `add_python="3.12"`:** that Python only runs
   Modal's own runtime, and changing it needs a test deploy.
-- **GitHub Actions:** setup-uv 10.3.3 -> 10.4.0; checkout and setup-node already on v7.
+- **GitHub Actions:** setup-uv 10.3.3 → 10.4.0; checkout and setup-node already on v7.
 - **Audits:** `npm audit` 0 vulnerabilities; `pip-audit` no known vulnerabilities.
 
 ## Provider logos (2026-11-25)
@@ -1174,7 +1174,7 @@ kept only its first 100K characters (1.6% of that file).
 - **Privacy:** on a third-party Postgres host the provider holds the account rows: emails, names,
   password hashes, session hashes, usage counts and the audit log, readable to that provider.
   Shared chats, synced data and provider keys stay encrypted with `NEURALGTR_DATA_KEY`, which the
-  database never sees. This keeps every promise in docs/direction.md (synced data encrypted per
+  database never sees. This keeps every promise in docs/product/direction.md (synced data encrypted per
   user), but the provider is one more party with access to account metadata; the Oracle setup
   avoids that by running Postgres on the VM.
 - **Still one web process:** rate limits and shared-chat live updates stay in memory, so Modal
@@ -1214,11 +1214,11 @@ kept only its first 100K characters (1.6% of that file).
 
 The Oracle Cloud VM hosting (`deploy/oracle/`: Docker Compose, Caddy, setup, monitor and backup
 scripts) is deleted. Only Modal is used: the web app and SearXNG in one Modal container, the
-model on Modal GPUs, the accounts database with a hosted Postgres provider (docs/hosting.md). An
+model on Modal GPUs, the accounts database with a hosted Postgres provider (docs/operations/hosting.md). An
 Oracle account was never set up, and keeping an unused second setup current (the compose file,
 its context settings, its docs) cost work on every change. What it had that Modal-only hosting
 lacks: a CPU fallback model, an embeddings server, the admin console on its own host and a
-Caddy IP allowlist (docs/security.md#single-host). `NEURALGTR_SURFACE` stays, so a host with its
+Caddy IP allowlist (docs/operations/security.md#single-host). `NEURALGTR_SURFACE` stays, so a host with its
 own domains can still split product and console; `web/Dockerfile` stays as a plain image for
 any Docker host. The setup is in git history if it is ever needed again.
 
@@ -1234,7 +1234,7 @@ cheat sheets, NIST 800-63B) found these gaps, now closed:
   (password, email, two-step, passkey removal) gives this device a new token and signs out the
   rest. Rotating in place (`UPDATE sessions SET id`) keeps the sign-in time, so rotation never
   extends the absolute lifetime.
-- **`__Host-` cookies on HTTPS.** With the console on a subdomain (docs/services.md), a cookie
+- **`__Host-` cookies on HTTPS.** With the console on a subdomain (docs/operations/services.md), a cookie
   set with `Domain=` by any sibling host could otherwise plant a session. The plain name is still
   read for 90 days so nobody is signed out by the change.
 - **Breached-password check with Pwned Passwords' range API.** NIST 800-63B asks for it. Only a
@@ -1272,9 +1272,38 @@ cheat sheets, NIST 800-63B) found these gaps, now closed:
   host (services.md); splitting it further would add a network hop and a second database for no
   gain at this size.
 
+## Voice mode latency and accuracy (2026-11-25)
+
+- **Whisper detects the language (`-l auto`) instead of `-l en`.** `-l en` translated every
+  other language into English (word error rate 1.1 on German, Turkish, French and Spanish
+  clips). Detection costs about 0.8 s per turn, so Settings has a Speech language to skip it;
+  Auto stays the default because a wrong fixed language is worse than a slower right one.
+- **`-nlp`:** verbose_json (needed for the no-speech probabilities that drop hallucinations)
+  otherwise adds about 1 s of per-token timing work we don't use.
+- **The chat as Whisper's prompt:** the last four messages, about 600 characters. It fixed
+  names from the conversation ("Kokoro") and costs nothing measurable.
+- **Speculative transcription at 300 ms of silence**, kept if no more speech follows, instead
+  of a longer silence wait: end-of-speech to transcript drops by about a second, at the cost of
+  an occasional wasted Whisper call.
+- **Kokoro on WebGPU only in fp32.** fp16 and q4f16 produced noise (checked by transcribing the
+  output). WebAssembly q8 is used only when its warm-up runs faster than 0.8x real time;
+  otherwise the system voice is better than a stuttering one.
+- **OPFS instead of the Cache API for the Kokoro model.** Chrome's Cache API rejects the 326 MB
+  file ("Unexpected internal error"), so it was downloaded on every page load. kokoro-js has no
+  cache option, so the worker wraps `caches.open("transformers-cache")` with an OPFS-backed
+  store; a later kokoro-js with its own cache setting should replace this.
+- **Silero VAD v6 decides speech, loudness is the fallback.** It is what most voice assistants
+  use, small (2.3 MB, MIT) and fast on WebAssembly (0.2 ms a frame). In noisy test clips it
+  removed every false start the energy endpointer had (11 of 11) and ended turns sooner. It
+  comes from jsDelivr like Kokoro (versioned URLs: `onnxruntime-web@1.31.1`, the model file from
+  `@ricky0123/vad-web@0.0.31`) rather than npm, so the WebAssembly files aren't bundled into the
+  app and nothing large is committed. Our own small runner is used instead of vad-web's because
+  voice mode already has its 16 kHz frames, endpointing and barge-in. Barge-in needs both the
+  echo gate and the VAD: the VAD alone would hear the reply's own voice.
+
 ## NeuralGTR Desktop on Electron (2026-11-25)
 
-The owner wants a desktop app with the chats and a full coding agent (docs/desktop.md). Chosen:
+The owner wants a desktop app with the chats and a full coding agent (docs/product/desktop.md). Chosen:
 **Electron with a TypeScript core, Rust only for CPU-heavy, operating-system or security-boundary
 parts** (repo search, file watching, the command sandbox; phase 2).
 

@@ -53,4 +53,4 @@ acceptable-use policy and terms before renting (AGENTS.md, "Platform terms").
    ```
 
 Optional safety net: set `train.sync_cmd` in the config to copy checkpoints to
-object storage after every save (see [training.md](training.md)).
+object storage after every save (see [training.md](../models/training.md)).

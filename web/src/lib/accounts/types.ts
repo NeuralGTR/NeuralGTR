@@ -1,5 +1,5 @@
 /**
- * Shapes the account and admin routes send to the browser (docs/accounts.md). Only what the
+ * Shapes the account and admin routes send to the browser (docs/product/accounts.md). Only what the
  * UI needs: never password hashes, TOTP secrets or session tokens.
  */
 
@@ -20,11 +20,11 @@ export interface PublicUser {
   name: string;
   /** `admin` = staff: may sign in to the admin console. `staffRole` says how much it may do there. */
   role: Role;
-  /** Null for everyone who is not staff (docs/accounts.md#staff-roles). */
+  /** Null for everyone who is not staff (docs/product/accounts.md#staff-roles). */
   staffRole: StaffRole | null;
   status: UserStatus;
   twoFactor: boolean;
-  /** How many passkeys the account has (docs/accounts.md#passkeys). */
+  /** How many passkeys the account has (docs/product/accounts.md#passkeys). */
   passkeys: number;
   createdAt: number;
 }
@@ -146,7 +146,7 @@ export interface AdminStats {
   users: { total: number; admins: number; suspended: number; twoFactor: number; new7d: number };
   active: { day: number; week: number; month: number };
   sessions: number;
-  /** Shared chats on the server and reports waiting for an admin (docs/sharing.md). */
+  /** Shared chats on the server and reports waiting for an admin (docs/product/sharing.md). */
   shared: { chats: number; openReports: number };
   requests: { today: number; week: number; month: number };
   tokens: { month: number };
@@ -187,7 +187,7 @@ export interface Page<T> {
   pageSize: number;
 }
 
-/** The Staff page (docs/admin.md#staff): everyone on staff, and who is signed in to the console. */
+/** The Staff page (docs/product/admin.md#staff): everyone on staff, and who is signed in to the console. */
 export interface StaffOverview {
   /** True when the console runs on its own host with its own sessions; false on one host. */
   separateHost: boolean;

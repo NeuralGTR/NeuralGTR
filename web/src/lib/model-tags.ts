@@ -2,7 +2,7 @@ import type { ModelInfo } from "@/lib/api-client";
 import { modelName } from "@/lib/providers";
 
 /**
- * What the model picker says about each model (docs/web.md#model-picker): which family it is in,
+ * What the model picker says about each model (docs/product/web.md#model-picker): which family it is in,
  * and three plain tags. GTR Family is our own models: GTR built from scratch and the GTR FT models
  * (fine-tuned by NeuralGTR from an open-weight base, `-ft` in the id). Everything else (open models
  * we serve as they are, the user's own providers) is a Non-GTR model.

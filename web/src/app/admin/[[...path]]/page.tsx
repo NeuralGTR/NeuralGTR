@@ -9,7 +9,7 @@ import { surface } from "@/lib/surface";
 export const metadata: Metadata = { title: "Admin · NeuralGTR", robots: { index: false } };
 
 /**
- * Every console address (docs/admin.md#links): `/admin`, `/admin/users`, `/admin/users/<id>`, ...
+ * Every console address (docs/product/admin.md#sections-and-links): `/admin`, `/admin/users`, `/admin/users/<id>`, ...
  * On the console's own host the proxy serves these at `/`, `/users`, `/users/<id>`.
  */
 export default function Page({ params }: { params: Promise<{ path?: string[] }> }) {

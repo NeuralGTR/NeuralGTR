@@ -1,5 +1,5 @@
 /**
- * Visual answers (docs/web.md#visual-answers): what GTR is told about the visuals the chat
+ * Visual answers (docs/product/web.md#visual-answers): what GTR is told about the visuals the chat
  * draws (tables, charts, diagrams, callouts), and the table helpers behind the table
  * toolbar (sort, copy, CSV). Pure, so it is tested.
  */

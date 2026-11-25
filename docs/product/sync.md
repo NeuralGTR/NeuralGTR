@@ -7,7 +7,17 @@ the browser as before; signing in is still optional.
 Code: `web/src/lib/server/sync/store.ts` (encrypted store), `web/src/app/api/sync/route.ts`
 (route), `web/src/lib/sync/` (shared types and the browser-side logic),
 `web/src/hooks/use-account-sync.ts` (the sync loop, mounted by `use-chat.ts`), the
-**Account sync** row in Settings -> Your data.
+**Account sync** row in Settings → Your data.
+
+## Contents
+
+- [What syncs](#what-syncs)
+- [Encryption at rest](#encryption-at-rest)
+- [How it syncs](#how-it-syncs)
+- [Signing out](#signing-out)
+- [Limits](#limits)
+- [API](#api)
+- [Not yet](#not-yet)
 
 ## What syncs
 

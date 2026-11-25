@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { dirname } from "node:path";
 
 /**
- * Encryption at rest for shared chats (docs/sharing.md#storage) and synced account data (docs/sync.md): AES-256-GCM, a fresh 96-bit IV
+ * Encryption at rest for shared chats (docs/product/sharing.md#storage-and-encryption) and synced account data (docs/product/sync.md): AES-256-GCM, a fresh 96-bit IV
  * per value, and the row it belongs to as associated data, so a value copied into another row
  * fails to decrypt. Stored as `v1.<base64url(iv | tag | ciphertext)>`.
  *

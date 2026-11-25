@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { DESKTOP_HEADER, adminHeaders, desktopRequestAllowed, isAsset, routeFor, surface } from "@/lib/surface";
 
 /**
- * Runs before every page and route (docs/services.md, docs/accounts.md):
+ * Runs before every page and route (docs/operations/services.md, docs/product/accounts.md):
  * 0. On the desktop surface, answers only the desktop app's own window (`desktopRequestAllowed`).
  * 1. Keeps each surface to its own routes (`NEURALGTR_SURFACE`): the product host answers 404 for
  *    the admin console and its API, and the admin host answers 404 for everything but the console,

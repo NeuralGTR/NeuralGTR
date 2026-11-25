@@ -1,7 +1,7 @@
 import { encodeDeviceConnections, normalizeConnection, PROVIDERS_HEADER, type DeviceConnection } from "@/lib/providers";
 
 /**
- * Provider connections kept in this browser (docs/providers.md): the key stays in this device's
+ * Provider connections kept in this browser (docs/product/providers.md): the key stays in this device's
  * storage and goes with each model request in a header; the server never stores it. Guests keep
  * their connections here; signed-in users choose between this and their account.
  */

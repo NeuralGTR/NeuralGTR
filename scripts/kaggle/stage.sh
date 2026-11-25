@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stage everything a Kaggle notebook needs into exports/kaggle/neuralgtr-mini/:
 # the code (no .git, no weights), the tokenizer, and the prepared pretrain + SFT data.
-# Upload that folder as a PRIVATE Kaggle dataset (see docs/kaggle.md).
+# Upload that folder as a PRIVATE Kaggle dataset (see docs/compute/kaggle.md).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 out=exports/kaggle/neuralgtr-mini

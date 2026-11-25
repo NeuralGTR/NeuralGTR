@@ -1,7 +1,7 @@
 import type { Permission } from "@/lib/accounts/permissions";
 
 /**
- * The admin console's addresses (docs/admin.md#links). Every section and account has its own URL
+ * The admin console's addresses (docs/product/admin.md#sections-and-links). Every section and account has its own URL
  * that can be bookmarked and shared between staff: `/admin/users/<id>` on one host, and
  * `admin.<domain>/users/<id>` on the console's own host, where the proxy rewrites it to the same page.
  */

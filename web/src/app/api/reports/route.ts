@@ -3,7 +3,7 @@ import { createReport } from "@/lib/server/sharing/store";
 
 /**
  * Reports a shared chat or one message in it to the admins: a member with `chatId`, or anyone
- * holding a read-only link with `token`. `{reason, details?, messageId?}` (docs/sharing.md#moderation).
+ * holding a read-only link with `token`. `{reason, details?, messageId?}` (docs/product/sharing.md#moderation).
  */
 export const POST = handler(async ({ request, client }) => {
   rateLimit(`report:${client.ip}`, 20, 60 * 60_000);

@@ -1,4 +1,4 @@
-# Accounts and the admin panel
+# Accounts
 
 The web app has optional accounts. Signing in gives a person a profile, the devices they are
 signed in on, passkeys, two-step sign-in and a view of their own usage. It gives the owner an admin panel
@@ -11,7 +11,22 @@ Code: `web/src/lib/server/accounts/` (database, store, admin queries, HTTP helpe
 passkeys; server-only), `web/src/lib/accounts/` (types, validation, browser helpers),
 `web/src/app/api/auth|account|admin/` (routes), `web/src/components/account/` and
 `web/src/components/admin/` (pages), `web/src/proxy.ts` (which routes each host serves, and
-redirects to `/login`), and `web/src/lib/surface.ts` (product vs admin console, [services.md](services.md)).
+redirects to `/login`), and `web/src/lib/surface.ts` (product vs admin console, [services.md](../operations/services.md)).
+
+## Contents
+
+- [Settings (environment)](#settings-environment)
+- [Database](#database)
+- [Guests and the sign-up prompt](#guests-and-the-sign-up-prompt)
+- [For each person (`/account`)](#for-each-person-account)
+- [Passkeys](#passkeys)
+- [Admin console](#admin-console)
+- [Staff roles](#staff-roles)
+- [Admin panel](#admin-panel)
+- [Usage and limits](#usage-and-limits)
+- [Security design](#security-design)
+- [API routes](#api-routes)
+- [Limits of this version](#limits-of-this-version)
 
 ## Settings (environment)
 
@@ -37,7 +52,7 @@ keys and passkeys are kept in **Postgres**, with plain SQL (no ORM) through
 `web/src/lib/server/accounts/db.ts`:
 
 - **Servers** set `NEURALGTR_DATABASE_URL`: a hosted Postgres such as Neon or Supabase
-  ([hosting.md](hosting.md#database)), or any Postgres server. The `pg` driver keeps a small pool.
+  ([hosting.md](../operations/hosting.md#database)), or any Postgres server. The `pg` driver keeps a small pool.
 - **Local development and tests** need nothing installed: without a URL the app runs
   [PGlite](https://pglite.dev), the same Postgres compiled to WebAssembly, inside the process.
   Its data is in `web/.data/pglite`; tests use `memory://`. PGlite serves one process only.
@@ -125,15 +140,15 @@ from our database.
   cloned key. The account rules are the same as for a password (suspended accounts are refused, the
   console takes admins only). 20 failed passkey sign-ins for one account in 15 minutes pause them.
 - Verification uses SimpleWebAuthn (`@simplewebauthn/server` and `/browser`, MIT); see
-  [decisions.md](decisions.md).
+  [decisions.md](../project/decisions.md).
 
 ## Admin console
 
 On Modal, and locally (`NEURALGTR_SURFACE` unset or `all`), the console is `/admin` on the same
 host as the product, still with the strong sign-in and separate sessions below
-([security.md](security.md#single-host)). A host with its own domains can run it on
+([security.md](../operations/security.md#single-host)). A host with its own domains can run it on
 `admin.<domain>` in its own container: the same image with `NEURALGTR_SURFACE=admin`
-([services.md](services.md)); the product host (`app`) then answers 404 for `/admin` and
+([services.md](../operations/services.md)); the product host (`app`) then answers 404 for `/admin` and
 `/api/admin/*`.
 
 On the console's own host:
@@ -150,7 +165,7 @@ On the console's own host:
   after sign-in** at the latest, and at once if the account stops being staff. Admins see who is signed in to the console, and
   can end a session, on the Staff page ([admin.md](admin.md#staff)). They are listed
   among the account's devices as "Admin console".
-- The page runs under a strict content policy ([security.md](security.md#headers)).
+- The page runs under a strict content policy ([security.md](../operations/security.md#headers)).
 - Reset and invite links the console makes point at the product (`NEURALGTR_APP_URL`).
 
 <a id="staff-roles"></a>
@@ -294,7 +309,7 @@ Three limits apply to each chat message (`gate` in `web/src/lib/server/accounts/
   `/admin` (and from `/` in `required` mode) to `/login`. The routes check the session
   themselves, so the proxy is only for convenience. The proxy also keeps each host to its own
   routes; `adminHandler` refuses admin calls on the product host as a second layer.
-- **Headers and the rest:** [security.md](security.md).
+- **Headers and the rest:** [security.md](../operations/security.md).
 
 ## API routes
 

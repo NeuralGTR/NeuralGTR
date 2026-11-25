@@ -2,7 +2,7 @@ import { errorText } from "@/lib/api-errors";
 import { providerHeaders } from "@/lib/device-providers";
 import type { AccountConnection } from "@/lib/providers";
 
-/** The browser side of /api/providers (connections kept in the account; docs/providers.md). */
+/** The browser side of /api/providers (connections kept in the account; docs/product/providers.md). */
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, {

@@ -7,7 +7,7 @@ knowledge, math or instruction-following. These do, against any OpenAI-compatibl
     neuralgtr eval-chat --url http://127.0.0.1:8090 --suite general --out reports/x.json
 
 =============  ======================================  ======================================
-suite          dataset (license, docs/data.md)         metric
+suite          dataset (license, docs/models/data.md)         metric
 =============  ======================================  ======================================
 ``mmlu-pro``   TIGER-Lab/MMLU-Pro (MIT)                ``mmlu_pro_acc``: 10-option knowledge
                                                        and reasoning, chain of thought

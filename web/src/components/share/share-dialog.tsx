@@ -28,7 +28,7 @@ interface ShareDialogProps {
 const errorOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
- * Sharing one chat (docs/sharing.md): start sharing, add and remove people by account email,
+ * Sharing one chat (docs/product/sharing.md): start sharing, add and remove people by account email,
  * a read-only link, report, and stop sharing or leave. What sharing means is said up front.
  */
 export function ShareDialog(props: ShareDialogProps) {

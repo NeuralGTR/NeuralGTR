@@ -34,10 +34,10 @@ const ICONS: Record<SectionId, ReactNode> = {
 };
 
 /**
- * The admin console (docs/admin.md): accounts, usage, reports about shared chats, invites, the audit
+ * The admin console (docs/product/admin.md): accounts, usage, reports about shared chats, invites, the audit
  * log, staff, system health and site settings. Private chats are not here: they never reach the server.
  *
- * Each section has its own address under `base` (bookmarkable, docs/admin.md#links); moving between
+ * Each section has its own address under `base` (bookmarkable, docs/product/admin.md#sections-and-links); moving between
  * them updates the address without reloading. Sections the staff role can't open are not shown, and
  * the API refuses them anyway.
  */

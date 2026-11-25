@@ -1,5 +1,5 @@
 /**
- * Ways to donate to NeuralGTR (the Donate dialog, docs/web.md#donate). Every crypto address here is
+ * Ways to donate to NeuralGTR (the Donate dialog, docs/product/web.md#donate). Every crypto address here is
  * on BNB Smart Chain (BEP20): coins sent on another network to it can be lost, so the dialog says so.
  */
 export interface DonateAddress {

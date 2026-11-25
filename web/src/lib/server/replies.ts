@@ -1,7 +1,7 @@
 import "server-only";
 
 /**
- * Replies that keep going without the browser (docs/web.md#background-replies). A reply's stream
+ * Replies that keep going without the browser (docs/product/web.md#background-replies). A reply's stream
  * is read to the end here whatever happens to the request that started it, and kept in memory,
  * so closing or reloading the tab, or opening the chat in another tab, never stops it: any tab
  * can follow it again (`follow`) from the start. Only the stop button ends one early (`stopReply`).

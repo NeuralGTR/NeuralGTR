@@ -1,4 +1,4 @@
-"""Self-distilled reasoning traces for Think mode (v8 plan A4, docs/model-versions.md).
+"""Self-distilled reasoning traces for Think mode (v8 plan A4, docs/models/model-versions.md).
 
 The base model, in thinking mode, answers our own math and code prompts; a trace is kept only
 if its answer is right (math: the same number as the twice-checked answer; code: the tests

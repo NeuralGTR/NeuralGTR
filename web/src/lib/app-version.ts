@@ -1,5 +1,5 @@
 /**
- * Which build of the web app this tab runs (docs/web.md#updates). Each `next build` bakes a new
+ * Which build of the web app this tab runs (docs/product/web.md#updates). Each `next build` bakes a new
  * id into both the page code and the server (`NEURALGTR_BUILD` in next.config.ts); a tab opened
  * before a deploy keeps the old id while /api/version answers with the new one, and the chat then
  * offers a reload. Without this an old tab keeps running old code against the new server.

@@ -27,7 +27,7 @@ class ModelConfig:
     ffn_hidden: int = 704  # SwiGLU inner width
     max_seq_len: int = 512
     rope_theta: float = 10000.0
-    # Context extension (docs/scaling.md#longer-context): "none", "linear" (position
+    # Context extension (docs/models/scaling.md#longer-context): "none", "linear" (position
     # interpolation) or "yarn" (NTK-by-parts + attention temperature, as Llama 3, Qwen and
     # DeepSeek use). rope_factor = new context / the context the model was pretrained at.
     rope_scaling: str = "none"
@@ -156,7 +156,7 @@ class SFTConfig:
     visual_examples: int = 0  # quizzes, flashcards, tables, charts, diagrams the web chat draws (visuals.py)
     code_examples: int = 0  # execution-verified coding rows: write, fix, tests, refactor, SQL, JS (coding.py)
     math_examples: int = 0  # worked math and reasoning problems, each answer checked twice (mathgen.py)
-    # v8 rows (docs/model-versions.md#v8-plan-one-big-run). The ones marked "app" are built with the
+    # v8 rows (docs/models/model-versions.md#v8-plan-one-big-run). The ones marked "app" are built with the
     # web app's own prompt code (app_prompts.py) and need Node + web/node_modules; without them they're skipped.
     agentic_examples: int = 0  # multi-step run_python: analysis, recovering from errors, tests (agentic.py)
     structured_examples: int = 0  # JSON/YAML/CSV to a schema, tables, checked regexes, exact formats (structured.py)

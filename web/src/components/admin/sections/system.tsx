@@ -17,7 +17,7 @@ const STATUS: Record<ServiceStatus, { label: string; tone: "plain" | "strong" | 
 const pct = (r: number) => (r === 0 ? "0%" : r < 0.001 ? "<0.1%" : `${(r * 100).toFixed(r < 0.1 ? 1 : 0)}%`);
 
 /**
- * System health (docs/admin.md#system-health): what the web app saw calling our model, search and
+ * System health (docs/product/admin.md#system-health): what the web app saw calling our model, search and
  * embedding servers, from counts it keeps in the database. The console never calls those servers.
  */
 export function System() {

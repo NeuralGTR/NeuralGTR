@@ -1,4 +1,4 @@
-# Hand-written queries for the frozen real-search set (neuralgtr/real_search.py, docs/evals.md).
+# Hand-written queries for the frozen real-search set (neuralgtr/real_search.py, docs/models/evals.md).
 # One per line; lines starting with # are skipped. Never copy users' chats here.
 # Mix: latest figures (the v6 failure), filtered lists, missing facts, fiscal vs calendar
 # years, similar names, recent events, comparisons, and plain lookups.

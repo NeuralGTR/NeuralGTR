@@ -1,5 +1,5 @@
 /**
- * Charts GTR writes as a fenced ```chart block of JSON (docs/web.md#visual-answers):
+ * Charts GTR writes as a fenced ```chart block of JSON (docs/product/web.md#visual-answers):
  *
  *   {"type": "bar", "title": "Revenue", "x": ["2023", "2024"],
  *    "series": [{"name": "EU", "data": [4.1, 5.3]}], "unit": "$B"}

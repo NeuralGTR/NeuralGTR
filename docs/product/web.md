@@ -1,7 +1,15 @@
-# Web chat UI
+# Web app
 
 `web/` is the browser chat interface for GTR models. It is a separate TypeScript
 app that talks to the Python model server over its OpenAI-compatible API.
+
+## Contents
+
+- **Basics:** [Run it](#run-it) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
+- **Models:** [Model picker](#model-picker) · [Open models](#open-models) · [Experimental models](#experimental-models) · [Research models](#research-models) · [Context meter](#context-meter)
+- **Replies:** [Visual answers](#visual-answers) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Waiting](#waiting) · [Voice mode](#voice-mode)
+- **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Updates](#updates)
+- **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
 
 ## Run it
 
@@ -19,24 +27,8 @@ request goes to the first server of the chosen model (`lib/server/models.ts`); w
 several serve the same id, the next takes over if one is unreachable or answers 5xx, 429 or
 402. A server that is down is skipped. `NEURALGTR_API_KEY` is sent to every server as a
 bearer token, and `url#model-id` declares a server's model instead of asking it; both are
-for hosting ([hosting.md](hosting.md)), as is `NEURALGTR_CONTENT_POLICY`. For web search, also start
+for hosting ([hosting.md](../operations/hosting.md)), as is `NEURALGTR_CONTENT_POLICY`. For web search, also start
 SearXNG: `docker compose -f searxng/docker-compose.yml up -d` ([search.md](search.md)).
-
-## Open models
-
-Any GGUF chat model from Hugging Face can sit in the picker next to GTR. The default third
-slot is [Qwen3.5-9B-Uncensored-HauhauCS-Aggressive](https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive)
-(Apache-2.0), a refusal-free build of the same Qwen3.5-9B base GTR is fine-tuned from, so it
-gets the same 64K context, tools and vision. Its GGUF has no MTP layers, so speculative decoding
-uses the small draft model in `exports/draft/` instead (about 18 tok/s on an M4):
-
-```bash
-SPEC=draft-simple ALIAS=qwen3.5-9b-hauhau scripts/serve/gguf.sh exports/qwen3.5-9b-hauhau-gguf 8092
-```
-
-The files (Q4_K_M + the `mmproj` vision encoder) go in `exports/qwen3.5-9b-hauhau-gguf/`.
-It is listed under its own name, not as GTR. A 16 GB Mac holds one 9B model at a time, so
-stop the GTR 9B server (:8090) while it runs; the picker only lists servers that are up.
 
 ## Stack
 
@@ -117,13 +109,13 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   (`scripts/serve/gguf.sh` starts llama-server with thinking off). Helper calls (titles,
   memory, search plans, summaries; `askModel`) always send `enable_thinking: false`, so a
   server started with thinking on doesn't spend their small token budgets on reasoning.
-- **Code tool:** with Settings -> Code on (default), requests carry a
+- **Code tool:** with Settings → Code on (default), requests carry a
   `run_python` tool. When GTR calls it (or ends a reply with a runnable
   ```python block), the code runs **in the browser** with Pyodide (CPython in
   WebAssembly, loaded from the jsDelivr CDN in a module worker; numpy, pandas and
   sympy load on import; 60 s limit), shown as a "Ran Python" card, and the output
   goes back to GTR to finish the answer (up to 3 rounds).
-- **Memory:** with Settings -> Memory on (default), when a message says something
+- **Memory:** with Settings → Memory on (default), when a message says something
   lasting about you ("I'm a nurse", "call me Sam", "I moved to Berlin"), GTR
   adds, updates or forgets facts (`/api/memory`, with guards: pinned memories are
   never changed, forgetting needs you to ask), and "Memory updated" under the reply
@@ -132,7 +124,7 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   discussed last time") gets the matching passages from your saved chats. Memories
   live in `localStorage`. Details: [memory.md](memory.md).
 - **Web search:** GTR decides on its own when a message needs the web
-  (Settings -> Automatic web search, on by default); the **Search** (globe)
+  (Settings → Automatic web search, on by default); the **Search** (globe)
   button forces a search for every message. The route handler searches
   (SearXNG + our search layer) and grounds the reply in numbered sources, shown
   above the reply with `[n]` citations linked. See [search.md](search.md).
@@ -141,7 +133,7 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   pages" above the reply). The pages are fetched by the route handler with the same
   SSRF-guarded fetcher as search; a page that can't be read (login, bot block, not
   HTML) is reported as such. Links inside attached files are never fetched (a chat
-  export full of shared links is content, not a request). Settings -> Links -> **Read linked pages** (on by default).
+  export full of shared links is content, not a request). Settings → Links → **Read linked pages** (on by default).
 - **Deep research:** the **Research** button runs several rounds of search: GTR
   plans queries, reads the top pages, then writes follow-up queries for what the
   first round missed and reads those pages too (up to 12 sources). The reply is a
@@ -149,10 +141,10 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   excerpts get up to half the model's context (16K characters at most), and the
   reply at least 3072 tokens. Progress shows as "Researching (round n)".
 - **Projects:** a project groups chats with shared instructions and files
-  (sidebar -> Projects -> New). Its instructions and files go into the system
+  (sidebar → Projects → New). Its instructions and files go into the system
   prompt of every chat in it; large files are cut to the excerpts that best match
   the question, like attachments. Projects live in `localStorage`. To move an
-  existing chat, open its `...` menu (in the history or inside a project) ->
+  existing chat, open its `...` menu (in the history or inside a project) →
   **Move to project**, pick a project or **New project...**, or **Remove from
   project** to put it back in the history (`moveToProject` in
   `lib/conversation-store.ts`).
@@ -179,12 +171,10 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   it. Edits run with the DRY repeat penalty off and a low temperature, since an edit
   copies most of the text. The canvas is saved with the chat (not for private chats).
 - **Voice mode:** the waveform button (shown when the message box is empty)
-  starts a hands-free conversation: GTR listens, notices when you stop talking
-  (loudness endpointer, about 1.2 s of silence, `lib/voice.ts`), transcribes with
-  local Whisper (or the browser's recognizer), answers, reads the reply aloud and
-  listens again. Tap the circle to interrupt, End to stop. The voice is Kokoro-82M
-  running in the browser (`lib/tts.ts`, WebGPU or WebAssembly in a worker; Settings
-  -> Voice mode -> Natural voice, off uses the system voice).
+  starts a hands-free conversation: GTR listens, notices when you stop talking,
+  transcribes with local Whisper (or the browser's recognizer), answers, reads the reply
+  aloud and listens again. Tap the circle to interrupt, End to stop. Details in
+  [Voice mode](#voice-mode) below.
 - **Chat names:** a new chat is titled with the first words of its first
   message, then GTR names it from what it is about (`/api/title`, a short model
   call after the reply, e.g. "Gold Price Today"). A chat that opens with small
@@ -201,147 +191,36 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   The server's DRY penalty misses list loops because it resets at `:` and newlines.
 - No system prompt is added by default (see AGENTS.md: no restrictive prompts).
 
-## Visual answers
+## Context
 
-Replies can carry visuals the chat draws, not just text (`components/chat/visuals/`,
-wired in `components/chat/markdown.tsx`). GTR writes them as plain markdown or fenced
-blocks, so any model can produce them and a reply still reads fine as text (exports,
-shared links, the API):
+What GTR knows besides the chat itself (`lib/context.ts`):
 
-| In the reply | Drawn as |
-| --- | --- |
-| A markdown table | An interactive table: click a header to sort (numbers as numbers, blanks last), filter rows (over 8 rows), **Copy** (tab-separated, pastes into a spreadsheet), **CSV**, and **Chart**, which plots one numeric column at a time against the first text column. Numeric columns are right-aligned. |
-| ` ```chart ` with JSON | A chart (`lib/chart.ts`): `bar` (grouped, `stacked`, `horizontal`), `line`, `area`, `pie`, `donut`, `scatter`; up to 8 series. Legend, hover tooltips, a **Table** view, Copy CSV, **CSV** and **SVG** downloads. |
-| ` ```mermaid ` | A diagram drawn inline (flowchart, sequence, timeline, mind map, state, ER, gantt, ...) in a sandboxed frame that grows to fit. **Code**, **Expand** (preview panel), **SVG** download. |
-| ` ```svg ` | An illustration, in the same sandboxed frame. |
-| ` ```quiz ` with JSON | An interactive quiz (`lib/quiz.ts`): one question at a time, single or select-all answers, **Check** with the explanation, a score at the end with the missed questions reviewed, **Try again**. |
-| ` ```flashcards ` with JSON | A deck: flip a card, **Got it** / **Still learning**, review the cards left, shuffle. |
-| ` ```choices ` with JSON | A question with answers to click ([Questions](#questions)). |
-| `> [!NOTE]` (also TIP, IMPORTANT, WARNING, CAUTION) | A labelled callout (GitHub alert syntax). |
-
-Chart JSON: `{"type": "bar", "title": "...", "x": ["A", "B"], "series": [{"name": "...", "data": [1, 2]}], "unit": "%"}`
-(optional `stacked`, `horizontal`, `xLabel`, `yLabel`; scatter `data` is `[[x, y], ...]`). Quiz JSON:
-`{"title": "...", "questions": [{"question": "...", "options": ["...", "..."], "answer": 1, "explanation": "..."}]}`
-(`answer` is a 0-based index, a letter, the option text, or a list for select-all; `true`/`false`
-without options makes a true/false question). Flashcards JSON: `{"title": "...", "cards": [{"front": "...", "back": "..."}]}`.
-The parsers accept the variants models tend to write (`labels`, `values`, number strings, `A)` prefixes).
-
-- **Settings -> Tools -> Visual answers** (on by default) adds a short guide to the system
-  prompt (`VISUALS_PROMPT` in `lib/visuals.ts`) saying when each visual helps and how to write
-  it. It describes formats only. Models with less than 4096 tokens of context don't get it.
-  The blocks always render, whatever the setting.
-- While a reply streams, a chart, quiz or diagram shows "Drawing…" until its block is complete;
-  tables become interactive once the reply ends.
-- Chart colours are a fixed categorical palette validated for colour-blind separation, with
-  separate light and dark steps; a pie folds slices past 8 into "Other". Text stays in the
-  theme's ink colours.
-- Diagrams and SVG run in a sandboxed iframe (`allow-scripts`, no same-origin) with Mermaid's
-  `securityLevel: "strict"`, so drawn code can't reach the app; the frame reports its height
-  and the drawn SVG to the page by `postMessage`.
-
-### Questions
-
-When GTR needs the user to choose before it can go on (which option, what level, what format), it
-ends the reply with a ` ```choices ` block (`lib/choices.ts`, `components/chat/visuals/choices-block.tsx`):
-
-```json
-{"question": "Which city?", "options": ["Paris", {"label": "Rome", "description": "Short detail"}], "multi": false}
-```
-
-- The chat draws the question with one button per option (up to 12; duplicates dropped). Clicking
-  one sends its label as the user's next message, so the model reads a plain answer and any model
-  or API client can follow the chat. With `"multi": true` the options are ticked and **Send** sends
-  them in one line ("Paris and Rome").
-- **Something else…** opens a box for the user's own answer (`"other": false` hides it).
-- Only the last reply's question can be answered, and only while nothing is being written; on older
-  replies, in a shared chat by someone else, and in shared links it stays as a record of what was asked.
-  A message that needs the user's place still asks for it first (lib/location.ts).
-- `VISUALS_PROMPT` tells the model the format and to ask only when the answer really depends on it.
-  GTR has not been trained on it yet ([model-versions.md](model-versions.md#needed-changes)).
-
-### Asking for a quiz, flashcards, a chart, a diagram or a table
-
-A guide in the system prompt is not enough for a 9B model: asked "quiz me on the multiplication
-table", it searched the web and answered with a plain list. So a message that clearly asks for a
-visual (`visualRequest` in `lib/visuals.ts`: "quiz", "test me", "flashcards", "diagram",
-"flowchart", "chart", "graph", "table", ...) gets a short format hint at its end, in the formats
-this model writes reliably. The hint goes only into what is sent (the chat shows the message as
-typed), inside `<format-hint>` tags that `/api/chat` strips before building a search query.
-Off with Settings -> Visual answers, and never in Research mode.
-
-- **Quizzes and flashcards are lettered text**, not JSON: `**1. Question?**`, `A) option`...,
-  `Answer: B`, `Explanation: ...`, and `Front:` / `Back:` pairs. `splitTextQuiz` and
-  `splitTextFlashcards` (`lib/quiz.ts`) find them in any reply (also "Question:", "Options:",
-  "Correct Answer: B) 20" layouts and Term/Definition pairs) and draw the interactive quiz or deck
-  in place of the text; the intro and anything after stay as text. While the reply streams the
-  quiz shows "Writing quiz…", so the answers never flash by.
-- **No automatic web search** for quiz and flashcard requests (the topic is almost always general
-  knowledge, and search results pull the reply into a cited answer). The Search button still
-  forces it. These replies get up to 1500 tokens, other visuals 800.
-- **Repairs:** repeated options are merged; an answer given as text wins over a wrong letter; an
-  arithmetic question ("What is 7 x 9?") is answered exactly by the app (no `eval`), and if no
-  option is right the last one is replaced with the right value. A question left with one option
-  is dropped.
-- **Answer key:** when questions still have no answer, the app asks the model once more for just
-  the letters (`answerKeyPrompt`, `/api/summary`, low temperature) and stores them at the end of
-  the reply as `<!-- answer-key: 3=B 5=A -->`, which markdown doesn't show. Answers to non-math
-  questions are only as good as the model's; the lasting fix is the visual-answer SFT data
-  (`sft.visual_examples`, [data.md](data.md#visual-answer-conversations)), measured by
-  `eval-chat --suite visuals`.
-
-## Updates
-
-A tab opened before a deploy keeps running the old page code against the new server. Each
-`next build` bakes a new build id into both (`NEURALGTR_BUILD` in `next.config.ts`; set
-`NEURALGTR_BUILD_ID`, e.g. to the commit, when several servers run one deploy). The tab asks
-`GET /api/version` every 5 minutes and when it comes back into view (`hooks/use-update-check.ts`,
-`lib/app-version.ts`); when the id differs, a small card above the message box says
-"NeuralGTR was updated." with **Reload** (`components/chat/update-banner.tsx`).
-
-- It waits while a reply is being written, so nothing is cut off, and never reloads by itself.
-- The close button hides it until the next reload. Off in development (the dev server reloads code itself).
-- `/api/version` returns only the build id and reads nothing about the user.
-
-## Code page
-
-The sidebar's **Code** entry (under New chat and Search chats) opens `/code`
-(`src/components/code/code-page.tsx`): what NeuralGTR Code is, how it works, and the Mac download.
-The coding agent itself runs in NeuralGTR Desktop ([desktop.md](desktop.md)); until the app is
-released the download button says "Coming soon". Claims on the page stay within
-[direction.md](direction.md).
-
-## Message queue
-
-You can keep typing while GTR answers. **Queue** (the clock button, shown while a reply is
-streaming) or Enter puts the message in a queue above the message box; when the reply ends, the
-next one is sent on its own. Each queued item has **Send now**, which stops the current reply and
-sends that message at once, and an × that puts the text back in the box. The queue lives in
-`useChat` (`hooks/use-chat.ts`) and is not saved; in a shared chat it also waits while GTR is
-answering someone else.
-
-## Background replies
-
-A reply keeps going when you leave it, the way big chat apps work: switch chats, open a new
-tab, reload, close the tab or the laptop, and the reply still runs to the end. Only the stop
-button (or deleting the chat, or leaving a private chat, which is dropped) ends one early.
-
-- The browser sends a random `reply_id` with each reply (`streamChat`, `lib/api-client.ts`).
-  `/api/chat` then reads the model's stream to the end on the server whatever happens to the
-  request, and keeps it in memory (`lib/server/replies.ts`): never written anywhere, dropped
-  10 minutes after the reply ends, at most 8 MB per reply and 500 replies, a one-hour cap per
-  reply. A signed-in user's replies can only be followed or stopped by that user; a guest's
-  only by whoever has the random id (their browser).
-- While it runs, the assistant message carries `replyId` (saved with the chat). A tab that
-  opens the chat meanwhile, or this tab after a reload, follows it from its first word
-  (`GET /api/chat/replies/[id]`, `followReply`; `use-chat.ts`). If the server no longer has it
-  (it ended over 10 minutes ago, or the server restarted), the message keeps what it had, or
-  says it was interrupted.
-- The stop button also stops it on the server (`DELETE /api/chat/replies/[id]`).
-- The follow-ups the browser runs after a reply (running Python for the code tool, a quiz's
-  answer key, memory updates) happen in the tab that sent it.
-- Replies live in the web server's memory, so they need the follow-up to reach the same
-  process: true locally and on Modal (`max_containers=1`, docs/hosting.md). Spread over
-  several web servers, it would need sticky sessions or a shared store.
+- **Date, time and place:** every request's system prompt starts with today's date (weekday and
+  ISO date), the local time, time zone with UTC offset and the browser's language, taken from the
+  browser. The location is what you set in Settings → General → **Location**: type a place, or
+  **Detect** (the browser's location, rounded to about 1 km, turned into a city name by `/api/geo`
+  with OpenStreetMap's Nominatim; "© OpenStreetMap contributors"). Unset, GTR is told the region
+  the time zone suggests, marked approximate. `NEURALGTR_GEOCODER_URL` sets another
+  Nominatim-compatible service; `off` turns Detect off. `/api/geo` keeps to Nominatim's usage
+  policy: one request a second for the whole server, cached answers, a generic User-Agent.
+- **Asking for the location:** when a typed message depends on where you are ("restaurants near
+  me", "weather tomorrow", "pharmacy open now") and no location is set, the message waits above the
+  composer with **Share location** (the browser asks for permission, then Detect as above), **Type a
+  place**, **Send without** (not asked again until the tab is closed) and **Don't ask again**
+  (remembered in this browser). Once a place is set the message is sent with it. Messages that name
+  a place ("weather in Paris") don't ask (`needsLocation`, `lib/location.ts`; the card is
+  `components/chat/location-prompt.tsx`). Voice mode never stops to ask.
+- **Search uses them:** questions about your own date, time or place ("what day is it") are not
+  searched, since the answer is already in the prompt. Local questions ("weather here", "near me")
+  get a search query written with your location (`localityFacts`, `lib/search/decide.ts`).
+- **Long chats:** the history sent is fitted to the model's context: context − reply tokens −
+  search reserve − system prompt − a margin (`fitHistory`). Older turns that no longer fit are
+  folded into a running summary (`/api/summary`, at most about 250 words, saved with the chat as
+  `summary`), which goes into the system prompt, so facts and instructions from the start of a
+  long chat are kept. Editing an earlier message rebuilds the summary.
+- **Context length:** the model's context comes from its server (`/v1/models`), or can be declared
+  in `NEURALGTR_API_URLS` as `url#id@32768`. When several servers serve one model, the smallest
+  context is used, so a reply that falls over to another server still fits.
 
 ## Model picker
 
@@ -380,6 +259,43 @@ Settings → **Models** adds and tests providers (on this device or in the accou
 helper model for titles, memory and summaries, sets per-model options, and imports or exports the
 model setup file.
 
+## Open models
+
+Any GGUF chat model from Hugging Face can sit in the picker next to GTR. The default third
+slot is [Qwen3.5-9B-Uncensored-HauhauCS-Aggressive](https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive)
+(Apache-2.0), a refusal-free build of the same Qwen3.5-9B base GTR is fine-tuned from, so it
+gets the same 64K context, tools and vision. Its GGUF has no MTP layers, so speculative decoding
+uses the small draft model in `exports/draft/` instead (about 18 tok/s on an M4):
+
+```bash
+SPEC=draft-simple ALIAS=qwen3.5-9b-hauhau scripts/serve/gguf.sh exports/qwen3.5-9b-hauhau-gguf 8092
+```
+
+The files (Q4_K_M + the `mmproj` vision encoder) go in `exports/qwen3.5-9b-hauhau-gguf/`.
+It is listed under its own name, not as GTR. A 16 GB Mac holds one 9B model at a time, so
+stop the GTR 9B server (:8090) while it runs; the picker only lists servers that are up.
+
+## Experimental models
+
+An open model on our own servers whose id isn't a `gtr-*` id is **experimental**: we run it as it
+is, NeuralGTR hasn't fine-tuned it, and it hasn't passed the release gate (`isExperimentalModel` in
+`lib/model-servers.ts`). The picker lists these models in their own "Experimental" group, with the note
+"not fine-tuned by NeuralGTR. Not GTR". Choosing one shows a warning first ("Use it anyway"), and the
+button shows an "Experimental" badge while one is in use. Like research models, they are never chosen
+by default and aren't carried over from an earlier visit, so GTR stays the default (`chooseModel`).
+The system prompt never tells them they are GTR. On Modal one runs as a second GPU app next to GTR
+([hosting.md](../operations/hosting.md#a-second-model-experimental)); the first one is Qwen3.5-35B-A3B-Uncensored,
+evaluated as a candidate base for a later GTR version.
+
+## Research models
+
+Research models are listed in their own group: tiny models made to test training, not to chat with (`gtr-*-nano`, `smoke`, plus any ids
+in `NEURALGTR_RESEARCH_MODELS`, comma-separated; `isResearchModel` in `lib/model-servers.ts`).
+Choosing one asks first ("Use it anyway"). GTR never picks a research model on its own: when the
+saved model is gone, or a research model was saved from an earlier visit, it switches to the first
+everyday model (`chooseModel` in `lib/model-choice.ts`). If only research models are served, one
+is used.
+
 ## Context meter
 
 A small ring in the message box (`components/chat/context-meter.tsx`) shows how full the model's
@@ -392,23 +308,126 @@ estimates for anything after it; otherwise every message is estimated and the ca
 chat has outgrown the window and its older messages are summarized ([Context](#context)), the card
 says so; otherwise it shows no note.
 
-## Phones
+## Visual answers
 
-Not everything fits a phone's width, so phones (under 640px) get their own layout rather than a
-squeezed desktop one, with 40px or larger touch targets:
+Replies can carry visuals the chat draws, not just text (`components/chat/visuals/`,
+wired in `components/chat/markdown.tsx`). GTR writes them as plain markdown or fenced
+blocks, so any model can produce them and a reply still reads fine as text (exports,
+shared links, the API):
 
-- **Header:** the sidebar button, the model picker as the title in the middle (its menu opens
-  downward), a **More** menu (Share, project, canvas, Save chat, Private chat, Donate) and New chat.
-  While a private chat is open its icon also shows in the header.
-- **Message box:** the same **+** menu as on wider screens (below); a tool that is on shows as an
-  icon chip next to it. On
-  the right: the context ring, the mic, and voice mode while the box is empty or Send once there is
-  something to send.
-- **Start screen:** the greeting sits mid-screen, the message box at the bottom in thumb reach, and
-  the suggestions are one sideways-scrolling row above it.
+| In the reply | Drawn as |
+| --- | --- |
+| A markdown table | An interactive table: click a header to sort (numbers as numbers, blanks last), filter rows (over 8 rows), **Copy** (tab-separated, pastes into a spreadsheet), **CSV**, and **Chart**, which plots one numeric column at a time against the first text column. Numeric columns are right-aligned. |
+| ` ```chart ` with JSON | A chart (`lib/chart.ts`): `bar` (grouped, `stacked`, `horizontal`), `line`, `area`, `pie`, `donut`, `scatter`; up to 8 series. Legend, hover tooltips, a **Table** view, Copy CSV, **CSV** and **SVG** downloads. |
+| ` ```mermaid ` | A diagram drawn inline (flowchart, sequence, timeline, mind map, state, ER, gantt, ...) in a sandboxed frame that grows to fit. **Code**, **Expand** (preview panel), **SVG** download. |
+| ` ```svg ` | An illustration, in the same sandboxed frame. |
+| ` ```quiz ` with JSON | An interactive quiz (`lib/quiz.ts`): one question at a time, single or select-all answers, **Check** with the explanation, a score at the end with the missed questions reviewed, **Try again**. |
+| ` ```flashcards ` with JSON | A deck: flip a card, **Got it** / **Still learning**, review the cards left, shuffle. |
+| ` ```choices ` with JSON | A question with answers to click ([Questions](#questions)). |
+| `> [!NOTE]` (also TIP, IMPORTANT, WARNING, CAUTION) | A labelled callout (GitHub alert syntax). |
 
-Check every UI change at 375px wide (no overflow, no clipped menus, nothing hidden that the user
-needs).
+Chart JSON: `{"type": "bar", "title": "...", "x": ["A", "B"], "series": [{"name": "...", "data": [1, 2]}], "unit": "%"}`
+(optional `stacked`, `horizontal`, `xLabel`, `yLabel`; scatter `data` is `[[x, y], ...]`). Quiz JSON:
+`{"title": "...", "questions": [{"question": "...", "options": ["...", "..."], "answer": 1, "explanation": "..."}]}`
+(`answer` is a 0-based index, a letter, the option text, or a list for select-all; `true`/`false`
+without options makes a true/false question). Flashcards JSON: `{"title": "...", "cards": [{"front": "...", "back": "..."}]}`.
+The parsers accept the variants models tend to write (`labels`, `values`, number strings, `A)` prefixes).
+
+- **Settings → Tools → Visual answers** (on by default) adds a short guide to the system
+  prompt (`VISUALS_PROMPT` in `lib/visuals.ts`) saying when each visual helps and how to write
+  it. It describes formats only. Models with less than 4096 tokens of context don't get it.
+  The blocks always render, whatever the setting.
+- While a reply streams, a chart, quiz or diagram shows "Drawing…" until its block is complete;
+  tables become interactive once the reply ends.
+- Chart colours are a fixed categorical palette validated for colour-blind separation, with
+  separate light and dark steps; a pie folds slices past 8 into "Other". Text stays in the
+  theme's ink colours.
+- Diagrams and SVG run in a sandboxed iframe (`allow-scripts`, no same-origin) with Mermaid's
+  `securityLevel: "strict"`, so drawn code can't reach the app; the frame reports its height
+  and the drawn SVG to the page by `postMessage`.
+
+### Questions
+
+When GTR needs the user to choose before it can go on (which option, what level, what format), it
+ends the reply with a ` ```choices ` block (`lib/choices.ts`, `components/chat/visuals/choices-block.tsx`):
+
+```json
+{"question": "Which city?", "options": ["Paris", {"label": "Rome", "description": "Short detail"}], "multi": false}
+```
+
+- The chat draws the question with one button per option (up to 12; duplicates dropped). Clicking
+  one sends its label as the user's next message, so the model reads a plain answer and any model
+  or API client can follow the chat. With `"multi": true` the options are ticked and **Send** sends
+  them in one line ("Paris and Rome").
+- **Something else…** opens a box for the user's own answer (`"other": false` hides it).
+- Only the last reply's question can be answered, and only while nothing is being written; on older
+  replies, in a shared chat by someone else, and in shared links it stays as a record of what was asked.
+  A message that needs the user's place still asks for it first (lib/location.ts).
+- `VISUALS_PROMPT` tells the model the format and to ask only when the answer really depends on it.
+  GTR has not been trained on it yet ([model-versions.md](../models/model-versions.md#needed-changes)).
+
+### Asking for a quiz, flashcards, a chart, a diagram or a table
+
+A guide in the system prompt is not enough for a 9B model: asked "quiz me on the multiplication
+table", it searched the web and answered with a plain list. So a message that clearly asks for a
+visual (`visualRequest` in `lib/visuals.ts`: "quiz", "test me", "flashcards", "diagram",
+"flowchart", "chart", "graph", "table", ...) gets a short format hint at its end, in the formats
+this model writes reliably. The hint goes only into what is sent (the chat shows the message as
+typed), inside `<format-hint>` tags that `/api/chat` strips before building a search query.
+Off with Settings → Visual answers, and never in Research mode.
+
+- **Quizzes and flashcards are lettered text**, not JSON: `**1. Question?**`, `A) option`...,
+  `Answer: B`, `Explanation: ...`, and `Front:` / `Back:` pairs. `splitTextQuiz` and
+  `splitTextFlashcards` (`lib/quiz.ts`) find them in any reply (also "Question:", "Options:",
+  "Correct Answer: B) 20" layouts and Term/Definition pairs) and draw the interactive quiz or deck
+  in place of the text; the intro and anything after stay as text. While the reply streams the
+  quiz shows "Writing quiz…", so the answers never flash by.
+- **No automatic web search** for quiz and flashcard requests (the topic is almost always general
+  knowledge, and search results pull the reply into a cited answer). The Search button still
+  forces it. These replies get up to 1500 tokens, other visuals 800.
+- **Repairs:** repeated options are merged; an answer given as text wins over a wrong letter; an
+  arithmetic question ("What is 7 x 9?") is answered exactly by the app (no `eval`), and if no
+  option is right the last one is replaced with the right value. A question left with one option
+  is dropped.
+- **Answer key:** when questions still have no answer, the app asks the model once more for just
+  the letters (`answerKeyPrompt`, `/api/summary`, low temperature) and stores them at the end of
+  the reply as `<!-- answer-key: 3=B 5=A -->`, which markdown doesn't show. Answers to non-math
+  questions are only as good as the model's; the lasting fix is the visual-answer SFT data
+  (`sft.visual_examples`, [data.md](../models/data.md#visual-answer-conversations)), measured by
+  `eval-chat --suite visuals`.
+
+## Message queue
+
+You can keep typing while GTR answers. **Queue** (the clock button, shown while a reply is
+streaming) or Enter puts the message in a queue above the message box; when the reply ends, the
+next one is sent on its own. Each queued item has **Send now**, which stops the current reply and
+sends that message at once, and an × that puts the text back in the box. The queue lives in
+`useChat` (`hooks/use-chat.ts`) and is not saved; in a shared chat it also waits while GTR is
+answering someone else.
+
+## Background replies
+
+A reply keeps going when you leave it, the way big chat apps work: switch chats, open a new
+tab, reload, close the tab or the laptop, and the reply still runs to the end. Only the stop
+button (or deleting the chat, or leaving a private chat, which is dropped) ends one early.
+
+- The browser sends a random `reply_id` with each reply (`streamChat`, `lib/api-client.ts`).
+  `/api/chat` then reads the model's stream to the end on the server whatever happens to the
+  request, and keeps it in memory (`lib/server/replies.ts`): never written anywhere, dropped
+  10 minutes after the reply ends, at most 8 MB per reply and 500 replies, a one-hour cap per
+  reply. A signed-in user's replies can only be followed or stopped by that user; a guest's
+  only by whoever has the random id (their browser).
+- While it runs, the assistant message carries `replyId` (saved with the chat). A tab that
+  opens the chat meanwhile, or this tab after a reload, follows it from its first word
+  (`GET /api/chat/replies/[id]`, `followReply`; `use-chat.ts`). If the server no longer has it
+  (it ended over 10 minutes ago, or the server restarted), the message keeps what it had, or
+  says it was interrupted.
+- The stop button also stops it on the server (`DELETE /api/chat/replies/[id]`).
+- The follow-ups the browser runs after a reply (running Python for the code tool, a quiz's
+  answer key, memory updates) happen in the tab that sent it.
+- Replies live in the web server's memory, so they need the follow-up to reach the same
+  process: true locally and on Modal (`max_containers=1`, docs/operations/hosting.md). Spread over
+  several web servers, it would need sticky sessions or a shared store.
 
 ## Waiting
 
@@ -425,7 +444,7 @@ slow app (`lib/wait-status.ts`, `WaitLine` in `message-bubble.tsx`):
 | 45 s | | Taking longer than usual… | |
 | 75 s | Still starting… (stop and try again) | | |
 
-The hosted GPU scales to zero after a quiet spell ([hosting.md](hosting.md)), which is what the
+The hosted GPU scales to zero after a quiet spell ([hosting.md](../operations/hosting.md)), which is what the
 GPU lines are for. They show only when the GPU may really be off: the browser notes when our model
 last answered (`neuralgtr.model-active`, shared by tabs), and within 100 s of that (the GPU stays on
 120 s after a request) a slow start is the model reading a long prompt, such as a zip, so the line
@@ -433,104 +452,82 @@ says that instead. The timer starts after a web search finishes (the search show
 progress). While the app itself starts, the page shows the NeuralGTR mark, fading in only if
 starting takes more than a moment. The shimmer and the breathing mark are off under reduced motion.
 
-## Welcome
+## Voice mode
 
-The first visit on a device opens a short welcome (`components/chat/welcome-dialog.tsx`): what
-NeuralGTR is and four points, Private, Unbiased, Low filtered and Community driven, then **Start
-chatting**. Its copy only uses promises [direction.md](direction.md) marks true. Closing it sets
-`neuralgtr.welcome` in the browser's storage, so it shows once per device; tips wait until it is
-closed.
+How a turn works, the way large chat apps' voice modes do it (`hooks/use-voice-mode.ts`,
+pure parts in `lib/voice.ts`, tested in `lib/voice.test.ts`):
 
-## Donate
+- **Opening is quick.** The mic, the speech recognizer check, the natural voice and the model
+  all start at once: `POST /api/models/wake` sends our GPU server a health request so a
+  scaled-to-zero Modal GPU starts booting while you talk (at most once per 30 s, never for an
+  external provider). The status line says what is still starting.
+- **Mic:** one stream for the whole session (`lib/mic.ts`), mono with the browser's echo
+  cancellation, noise suppression and gain control, captured at 16 kHz by an AudioWorklet. The
+  last 0.5 s before speech is kept, so the first syllable isn't cut off.
+- **End of speech:** Silero VAD v6 (`lib/vad.ts`, MIT, 2.3 MB, ONNX Runtime Web in a worker,
+  about 0.2 ms per 32 ms frame) gives every mic frame a speech probability, and the endpointer
+  (`createEndpointer`) counts speech from 0.5 and keeps it going down to 0.35: speech after
+  150 ms, the end after 800 ms without a voice. It tells a voice from a keyboard, a fan or a door,
+  which loudness can't: with a burst of typing, a rush of noise and a hum before each of 11 noisy
+  test clips, loudness started a turn on the noise 11 times, Silero 0 times, and Silero ended
+  turns about 0.75 s sooner (noise no longer counts as talking). Until it loads, or where it
+  can't run (no 16 kHz capture, e.g. Firefox; offline), the loudness endpointer with an adaptive
+  noise floor (3x the floor) decides. At 300 ms of silence the audio is already sent to Whisper; if you go on talking the
+  guess is dropped, if you don't the answer is usually back by the time the turn ends. A
+  transcript that sounds unfinished ("and…", "because", a trailing comma, in English, German,
+  French, Spanish, Turkish and Dutch) waits 1.2 s more for the rest of the thought.
+- **Recognition:** Whisper gets the language from Settings → Voice → Speech language (Auto by
+  default, detected per turn) and the last few messages as its prompt, so names and words from
+  the chat come out right. Segments Whisper itself marks as non-speech, and its well-known
+  hallucinations on noise ("Thank you.", "Subtitles by…"), are dropped (`speechText`).
+- **Speaking:** the reply is read sentence by sentence while it is still being written
+  (`createSentenceStream`: never cuts inside code, numbered lists, abbreviations or
+  decimals). With the natural voice the next sentence is synthesized while the current one plays.
+- **Barge-in:** with the natural voice, talking over the reply stops it and starts your turn.
+  An echo gate learns how much of the speaker reaches the mic, so the reply doesn't interrupt
+  itself, and the VAD must also hear a voice (a cough or a clatter doesn't cut in). With the system voice (which can't be measured) tap the circle instead.
+- **Natural voice:** Kokoro-82M in a Web Worker (`lib/tts.ts`). WebGPU runs it in fp32 (fp16
+  and q4f16 came out as noise in tests); otherwise WebAssembly q8, used only if this device
+  keeps up with real time. The model is kept in the origin private file system (OPFS), because
+  the Cache API refuses a file this big and the model was downloaded again on every page load.
+  Until it is ready, and for replies that aren't English, the system voice speaks.
+- **Waiting:** the status line says "Searching the web…" when Auto search runs first, and the
+  usual wait texts (`lib/wait-status.ts`) while the model starts.
 
-A **Donate** button sits in the chat header (a heart; the word shows from tablet width up) and in
-the sidebar above Settings. It opens a dialog (`components/chat/donate-dialog.tsx`) with crypto
-addresses (USDT, BTC, SOL and ETH, all on BNB Smart Chain (BEP20), with a warning that coins sent
-on another network can be lost) and Binance Pay (username and email), each with a Copy button.
-The addresses live in `lib/donate.ts`.
+Measured on an M4 MacBook (2026-11-25; local whisper.cpp large-v3-turbo, the 9B on a warm
+Modal L4; 22 test clips in 5 accents and 4 languages, clean and with noise at about 10 dB SNR):
 
-## Tips
-
-The first time someone uses the app, small hints point at one feature at a time, the way games
-do it: a coachmark next to the control with one short sentence, **Got it** and **Skip tips**. It
-never takes focus, so typing goes on; Esc, Got it or using the control itself closes it, and a
-closed tip never comes back. There is no tour on load: each tip waits until its feature is
-relevant, then shows after a short pause, at most three per visit with 30 seconds of quiet
-between them, and none while a reply is streaming, a dialog is open or voice mode is on.
-
-| Tip | Points at | Shows |
+| | Before | After |
 | --- | --- | --- |
-| attach | the + button | the first time the message box has focus (mentions images when the model reads them) |
-| think | Think | after the first reply |
-| model | the model menu | after the first reply |
-| search | Search | after the second reply |
-| memory | "Memory updated" under a reply | the first time GTR remembers something |
-| mic | the mic | after the second reply |
-| canvas | the canvas button | after the third reply, or once there are two chats |
-| share | Share (when accounts are on) | after the second reply |
-| projects | Projects -> + New in the sidebar | once there are two chats (on phones, when the drawer is open) |
-| settings | Settings in the sidebar | once there are three chats |
+| Word error rate, all clips | 0.53 (other languages were translated to English) | 0.009 |
+| Word error rate, English | 0.03 | 0.008 |
+| End of speech → transcript | 1.2 s wait + about 1.0 s | 0.8 s wait, transcript mostly ready (speculative); 1.1 s with a set language, 1.9 s on Auto |
+| Reply → first sound | after the whole reply was written | first sentence, about 1.0 s after its first words |
+| Natural voice ready | about 21 s on every page load (downloaded again) | 3.4 s on later loads (19.6 s the first time); the system voice speaks meanwhile |
 
-**Settings -> General -> Show tips** turns them off or back on (on again shows them all again).
-Skip tips turns them off. The switch and the seen list are settings (`tips`, `tipsSeen`), so they
-are stored in the browser and follow the account with synced settings ([sync.md](sync.md)). The
-order, conditions and pacing are in `lib/feature-tips.ts` (tested in `feature-tips.test.ts`); the
-hook `hooks/use-feature-tips.ts` finds each tip's control by its `data-tip="<id>"` attribute (only
-on screen, not inert) and `components/chat/feature-tips.tsx` draws the coachmark. The control gets
-a soft ring and the tip as its accessible description; the fade and the ring pulse are off under
-reduced motion. To add a tip, put `data-tip` on the control and an entry in `TIPS`.
+A story request in the app went from end of speech to first sound in about 12 s: transcript
+2 s, then 9 s to the reply's first words, mostly an automatic web search Auto shouldn't have run ("tell me a short story" now skips search,
+`lib/search/decide.ts`).
 
-## Experimental models
+### Privacy of speech features
 
-An open model on our own servers whose id isn't a `gtr-*` id is **experimental**: we run it as it
-is, NeuralGTR hasn't fine-tuned it, and it hasn't passed the release gate (`isExperimentalModel` in
-`lib/model-servers.ts`). The picker lists these models in their own "Experimental" group, with the note
-"not fine-tuned by NeuralGTR. Not GTR". Choosing one shows a warning first ("Use it anyway"), and the
-button shows an "Experimental" badge while one is in use. Like research models, they are never chosen
-by default and aren't carried over from an earlier visit, so GTR stays the default (`chooseModel`).
-The system prompt never tells them they are GTR. On Modal one runs as a second GPU app next to GTR
-([hosting.md](hosting.md#a-second-model-experimental)); the first one is Qwen3.5-35B-A3B-Uncensored,
-evaluated as a candidate base for a later GTR version.
-
-## Research models
-
-Research models are listed in their own group: tiny models made to test training, not to chat with (`gtr-*-nano`, `smoke`, plus any ids
-in `NEURALGTR_RESEARCH_MODELS`, comma-separated; `isResearchModel` in `lib/model-servers.ts`).
-Choosing one asks first ("Use it anyway"). GTR never picks a research model on its own: when the
-saved model is gone, or a research model was saved from an earlier visit, it switches to the first
-everyday model (`chooseModel` in `lib/model-choice.ts`). If only research models are served, one
-is used.
-
-## Context
-
-What GTR knows besides the chat itself (`lib/context.ts`):
-
-- **Date, time and place:** every request's system prompt starts with today's date (weekday and
-  ISO date), the local time, time zone with UTC offset and the browser's language, taken from the
-  browser. The location is what you set in Settings → General → **Location**: type a place, or
-  **Detect** (the browser's location, rounded to about 1 km, turned into a city name by `/api/geo`
-  with OpenStreetMap's Nominatim; "© OpenStreetMap contributors"). Unset, GTR is told the region
-  the time zone suggests, marked approximate. `NEURALGTR_GEOCODER_URL` sets another
-  Nominatim-compatible service; `off` turns Detect off. `/api/geo` keeps to Nominatim's usage
-  policy: one request a second for the whole server, cached answers, a generic User-Agent.
-- **Asking for the location:** when a typed message depends on where you are ("restaurants near
-  me", "weather tomorrow", "pharmacy open now") and no location is set, the message waits above the
-  composer with **Share location** (the browser asks for permission, then Detect as above), **Type a
-  place**, **Send without** (not asked again until the tab is closed) and **Don't ask again**
-  (remembered in this browser). Once a place is set the message is sent with it. Messages that name
-  a place ("weather in Paris") don't ask (`needsLocation`, `lib/location.ts`; the card is
-  `components/chat/location-prompt.tsx`). Voice mode never stops to ask.
-- **Search uses them:** questions about your own date, time or place ("what day is it") are not
-  searched, since the answer is already in the prompt. Local questions ("weather here", "near me")
-  get a search query written with your location (`localityFacts`, `lib/search/decide.ts`).
-- **Long chats:** the history sent is fitted to the model's context: context − reply tokens −
-  search reserve − system prompt − a margin (`fitHistory`). Older turns that no longer fit are
-  folded into a running summary (`/api/summary`, at most about 250 words, saved with the chat as
-  `summary`), which goes into the system prompt, so facts and instructions from the start of a
-  long chat are kept. Editing an earlier message rebuilds the summary.
-- **Context length:** the model's context comes from its server (`/v1/models`), or can be declared
-  in `NEURALGTR_API_URLS` as `url#id@32768`. When several servers serve one model, the smallest
-  context is used, so a reply that falls over to another server still fits.
+- **Read aloud** uses the browser's `speechSynthesis`, which runs on the device.
+- **Voice mode's natural voice** (Kokoro-82M, Apache-2.0) runs in the browser:
+  the `kokoro-js` library comes from jsDelivr and the model weights from Hugging
+  Face (`onnx-community/Kokoro-82M-v1.0-ONNX`; 330 MB fp32 for WebGPU, 90 MB q8
+  otherwise, downloaded once and kept in the origin private file system). Text never leaves the browser.
+- **Speech detection** (Silero VAD) runs in the browser; its library (`onnxruntime-web`) and
+  model come from jsDelivr. No audio is sent anywhere for it.
+- **Local Whisper** (preferred when running): the browser records 16 kHz WAV and
+  `/api/transcribe` forwards it, with the speech language and the last few messages as a prompt
+  (form fields, never the URL), to whisper.cpp's server on this machine
+  (`NEURALGTR_WHISPER_URL`, default `http://127.0.0.1:8178`). Nothing leaves the machine.
+  `scripts/serve/whisper.sh` starts it with `-l auto -nlp -sns`: detect the language rather than
+  translate to English, skip the slow per-token timing pass, and suppress non-speech tokens.
+  The hosted Modal app has no Whisper yet, so there voice uses the browser's recognizer.
+- **Dictation** (fallback) uses the browser's `SpeechRecognition`. In Chrome this sends the
+  audio to Google's speech service; Safari uses Apple's. The mic button only
+  appears when the browser supports it, and nothing is recorded until you press it.
 
 ## Interface
 
@@ -586,7 +583,7 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   resend, dropping later messages); replies also have **Read aloud** and the last
   one has **Regenerate**. Each reply shows its token count and speed (tok/s).
 - **Continue:** a reply that stopped at the max reply length shows **Continue**,
-  which asks the server to extend that same reply (see `docs/api.md`).
+  which asks the server to extend that same reply (see `docs/models/api.md`).
 - **Sidebar:** a **New chat** row and **Search chats** (⌘K, searches titles and message
   text). Projects, a
   **Pinned** group, then history grouped by Today / Yesterday / Previous 7 days /
@@ -621,7 +618,7 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   keyboard shortcuts, reset settings to their defaults. **Responses:** temperature, max reply
   length (4096 tokens by default, up to 8192), system prompt. **Tools:** automatic web search, read linked
   pages, run Python. **Memory:** memory and earlier-chat lookup on or off, and every memory
-  grouped by category (add, edit, pin, scope to a project, forget, search, export). **Voice:** natural voice. **Your data:** **export all chats** to a JSON backup,
+  grouped by category (add, edit, pin, scope to a project, forget, search, export). **Voice:** natural voice, speech language. **Your data:** **export all chats** to a JSON backup,
   **import** a backup (only chats not already present are added), delete all chats. On/off
   settings are switches; rows put the label on the left and the control on the right.
 - **Shortcuts** (⌘/ lists them; Ctrl on Windows/Linux): ⌘O new chat (⇧⌘O also works; browsers keep ⌘N for a new window), ⇧⌘P private chat on or off, ⌘K search,
@@ -629,7 +626,129 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   Esc to stop a reply or close a dialog.
 - The view follows a streaming reply unless you scroll up; a button jumps back down.
 
-### README images
+### Phones
+
+Not everything fits a phone's width, so phones (under 640px) get their own layout rather than a
+squeezed desktop one, with 40px or larger touch targets:
+
+- **Header:** the sidebar button, the model picker as the title in the middle (its menu opens
+  downward), a **More** menu (Share, project, canvas, Save chat, Private chat, Donate) and New chat.
+  While a private chat is open its icon also shows in the header.
+- **Message box:** the same **+** menu as on wider screens (below); a tool that is on shows as an
+  icon chip next to it. On
+  the right: the context ring, the mic, and voice mode while the box is empty or Send once there is
+  something to send.
+- **Start screen:** the greeting sits mid-screen, the message box at the bottom in thumb reach, and
+  the suggestions are one sideways-scrolling row above it.
+
+Check every UI change at 375px wide (no overflow, no clipped menus, nothing hidden that the user
+needs).
+
+### Welcome
+
+The first visit on a device opens a short welcome (`components/chat/welcome-dialog.tsx`): what
+NeuralGTR is and four points, Private, Unbiased, Low filtered and Community driven, then **Start
+chatting**. Its copy only uses promises [direction.md](direction.md) marks true. Closing it sets
+`neuralgtr.welcome` in the browser's storage, so it shows once per device; tips wait until it is
+closed.
+
+### Tips
+
+The first time someone uses the app, small hints point at one feature at a time, the way games
+do it: a coachmark next to the control with one short sentence, **Got it** and **Skip tips**. It
+never takes focus, so typing goes on; Esc, Got it or using the control itself closes it, and a
+closed tip never comes back. There is no tour on load: each tip waits until its feature is
+relevant, then shows after a short pause, at most three per visit with 30 seconds of quiet
+between them, and none while a reply is streaming, a dialog is open or voice mode is on.
+
+| Tip | Points at | Shows |
+| --- | --- | --- |
+| attach | the + button | the first time the message box has focus (mentions images when the model reads them) |
+| think | Think | after the first reply |
+| model | the model menu | after the first reply |
+| search | Search | after the second reply |
+| memory | "Memory updated" under a reply | the first time GTR remembers something |
+| mic | the mic | after the second reply |
+| canvas | the canvas button | after the third reply, or once there are two chats |
+| share | Share (when accounts are on) | after the second reply |
+| projects | Projects → + New in the sidebar | once there are two chats (on phones, when the drawer is open) |
+| settings | Settings in the sidebar | once there are three chats |
+
+**Settings → General → Show tips** turns them off or back on (on again shows them all again).
+Skip tips turns them off. The switch and the seen list are settings (`tips`, `tipsSeen`), so they
+are stored in the browser and follow the account with synced settings ([sync.md](sync.md)). The
+order, conditions and pacing are in `lib/feature-tips.ts` (tested in `feature-tips.test.ts`); the
+hook `hooks/use-feature-tips.ts` finds each tip's control by its `data-tip="<id>"` attribute (only
+on screen, not inert) and `components/chat/feature-tips.tsx` draws the coachmark. The control gets
+a soft ring and the tip as its accessible description; the fade and the ring pulse are off under
+reduced motion. To add a tip, put `data-tip` on the control and an entry in `TIPS`.
+
+### Donate
+
+A **Donate** button sits in the chat header (a heart; the word shows from tablet width up) and in
+the sidebar above Settings. It opens a dialog (`components/chat/donate-dialog.tsx`) with crypto
+addresses (USDT, BTC, SOL and ETH, all on BNB Smart Chain (BEP20), with a warning that coins sent
+on another network can be lost) and Binance Pay (username and email), each with a Copy button.
+The addresses live in `lib/donate.ts`.
+
+## Code page
+
+The sidebar's **Code** entry (under New chat and Search chats) opens `/code`
+(`src/components/code/code-page.tsx`): what NeuralGTR Code is, how it works, and the Mac download.
+The coding agent itself runs in NeuralGTR Desktop ([desktop.md](desktop.md)); until the app is
+released the download button says "Coming soon". Claims on the page stay within
+[direction.md](direction.md).
+
+## Updates
+
+A tab opened before a deploy keeps running the old page code against the new server. Each
+`next build` bakes a new build id into both (`NEURALGTR_BUILD` in `next.config.ts`; set
+`NEURALGTR_BUILD_ID`, e.g. to the commit, when several servers run one deploy). The tab asks
+`GET /api/version` every 5 minutes and when it comes back into view (`hooks/use-update-check.ts`,
+`lib/app-version.ts`); when the id differs, a small card above the message box says
+"NeuralGTR was updated." with **Reload** (`components/chat/update-banner.tsx`).
+
+- It waits while a reply is being written, so nothing is cut off, and never reloads by itself.
+- The close button hides it until the next reload. Off in development (the dev server reloads code itself).
+- `/api/version` returns only the build id and reads nothing about the user.
+
+## Layout and naming
+
+```
+web/src/
+  app/                    routes only (Next.js convention)
+    page.tsx              home page; renders <ChatApp />
+    layout.tsx            root layout, metadata, fonts
+    globals.css           Tailwind, light/dark design tokens, markdown styles
+    api/chat/route.ts     POST proxy to /v1/chat/completions (streaming)
+    api/models/route.ts   GET proxy to /v1/models (context length, vision)
+    api/title/route.ts    POST: names a chat from what it is about
+    api/memory/route.ts   POST: memory operations (add / update / forget) for a message
+    api/transcribe/route.ts  GET: is local Whisper up; POST: WAV (+ language, prompt) -> text
+    api/models/wake/route.ts POST: start our GPU server for a model (voice mode opening)
+  components/chat/        chat UI (chat-app, sidebar, message-list, message-bubble,
+                          markdown, composer, model-picker, settings-page, memory-settings,
+                          search-dialog, shortcuts-dialog, project-dialog,
+                          preview-panel, voice-mode, feature-tips (first-run tips),
+                          visuals/ (chart, table, diagram, quiz, callout), ...)
+  components/ui/          shared building blocks: icons.tsx, copy-button.tsx, modal.tsx
+  hooks/                  use-chat.ts (state + streaming), use-theme.ts, use-speech.ts,
+                          use-dictation.ts, use-recorder.ts, use-voice-mode.ts,
+                          use-media-query.ts, use-is-client.ts, use-feature-tips.ts
+  lib/                    framework-free helpers: api-client.ts, conversation-store.ts,
+                          attachments.ts, chat-export.ts, theme.ts,
+                          code-tool.ts, python-runner.ts, memory.ts, wav.ts,
+                          branches.ts (versions), feature-tips.ts (tips), preview.ts, chart.ts + quiz.ts + visuals.ts (visual answers), voice.ts, tts.ts, mic.ts, vad.ts, transcribe.ts
+  lib/server/             server-only modules (import "server-only"); models.ts
+                          routes each model id to its server
+  types/                  shared TypeScript types
+```
+
+- File and folder names are **kebab-case** (`message-list.tsx`); components are
+  **PascalCase** named exports (`MessageList`); hooks start with `use`.
+- Imports use the `@/` alias for `src/`.
+
+## README images
 
 The README's banner and screenshots are in `docs/images/` (`banner-dark.png` / `banner-light.png`,
 picked by the reader's theme on GitHub, and `app-*.png`). Regenerate them after a visible UI change
@@ -644,56 +763,6 @@ another server), draws the banner from `scripts/readme/banner.html` (the brand l
 a small network drawing, dark and light), then loads the app with sample chats put in
 `localStorage` and captures the desktop chat (dark), start screen and first-run welcome (light),
 and the phone start screen in both themes. No model is called; the chats shown are sample data.
-
-### Privacy of speech features
-
-- **Read aloud** uses the browser's `speechSynthesis`, which runs on the device.
-- **Voice mode's natural voice** (Kokoro-82M, Apache-2.0) runs in the browser:
-  the `kokoro-js` library comes from jsDelivr and the model weights from Hugging
-  Face (`onnx-community/Kokoro-82M-v1.0-ONNX`; 330 MB fp32 for WebGPU, 90 MB q8
-  otherwise, downloaded once and cached). Text never leaves the browser.
-- **Local Whisper** (preferred when running): the browser records, converts the
-  audio to 16 kHz WAV, and `/api/transcribe` forwards it to whisper.cpp's server
-  on this machine (`NEURALGTR_WHISPER_URL`, default `http://127.0.0.1:8178`).
-  Nothing leaves the machine.
-- **Dictation** (fallback) uses the browser's `SpeechRecognition`. In Chrome this sends the
-  audio to Google's speech service; Safari uses Apple's. The mic button only
-  appears when the browser supports it, and nothing is recorded until you press it.
-
-## Layout and naming
-
-```
-web/src/
-  app/                    routes only (Next.js convention)
-    page.tsx              home page; renders <ChatApp />
-    layout.tsx            root layout, metadata, fonts
-    globals.css           Tailwind, light/dark design tokens, markdown styles
-    api/chat/route.ts     POST proxy to /v1/chat/completions (streaming)
-    api/models/route.ts   GET proxy to /v1/models (context length, vision)
-    api/title/route.ts    POST: names a chat from what it is about
-    api/memory/route.ts   POST: memory operations (add / update / forget) for a message
-    api/transcribe/route.ts  GET: is local Whisper up; POST: WAV -> text
-  components/chat/        chat UI (chat-app, sidebar, message-list, message-bubble,
-                          markdown, composer, model-picker, settings-page, memory-settings,
-                          search-dialog, shortcuts-dialog, project-dialog,
-                          preview-panel, voice-mode, feature-tips (first-run tips),
-                          visuals/ (chart, table, diagram, quiz, callout), ...)
-  components/ui/          shared building blocks: icons.tsx, copy-button.tsx, modal.tsx
-  hooks/                  use-chat.ts (state + streaming), use-theme.ts, use-speech.ts,
-                          use-dictation.ts, use-recorder.ts, use-voice-mode.ts,
-                          use-media-query.ts, use-is-client.ts, use-feature-tips.ts
-  lib/                    framework-free helpers: api-client.ts, conversation-store.ts,
-                          attachments.ts, chat-export.ts, theme.ts,
-                          code-tool.ts, python-runner.ts, memory.ts, wav.ts,
-                          branches.ts (versions), feature-tips.ts (tips), preview.ts, chart.ts + quiz.ts + visuals.ts (visual answers), voice.ts, tts.ts
-  lib/server/             server-only modules (import "server-only"); models.ts
-                          routes each model id to its server
-  types/                  shared TypeScript types
-```
-
-- File and folder names are **kebab-case** (`message-list.tsx`); components are
-  **PascalCase** named exports (`MessageList`); hooks start with `use`.
-- Imports use the `@/` alias for `src/`.
 
 ## Checks
 

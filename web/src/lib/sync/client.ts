@@ -1,5 +1,5 @@
 /**
- * Account sync in the browser (docs/sync.md): pure functions the sync hook runs.
+ * Account sync in the browser (docs/product/sync.md): pure functions the sync hook runs.
  *
  * The browser keeps a record of what the server has (`SyncState.items`: a hash and stamp per item).
  * Each cycle:
@@ -8,7 +8,7 @@
  *  2. Pull: the server's changes since `rev`; `mergeRemote` applies them unless a pending local
  *     edit is newer.
  *  3. Push the pending changes; refused ones (the server had newer) are applied like pulled ones.
- * Private chats, shared chats (synced by sharing, docs/sharing.md) and empty chats never sync.
+ * Private chats, shared chats (synced by sharing, docs/product/sharing.md) and empty chats never sync.
  */
 
 import { ID_PATTERN, type SyncItem, type SyncKind } from "@/lib/sync/types";

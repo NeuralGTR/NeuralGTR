@@ -1,8 +1,18 @@
 # Fine-tuning an open-weight model (free, on Kaggle)
 
-The second NeuralGTR track (see [plan-2026-q4.md](plan-2026-q4.md)): take a
+The second NeuralGTR track (see [plan-2026-q4.md](../project/plan-2026-q4.md)): take a
 strong open-weight model with a permissive license, QLoRA fine-tune it on our
 refusal-filtered chat data plus GTR identity conversations, and serve it locally.
+
+## Contents
+
+- [1. Export the chat data (Mac)](#1-export-the-chat-data-mac)
+- [2. Train](#2-train)
+- [3. Evaluate](#3-evaluate)
+- [Preference stage](#preference-stage)
+- [A bigger base](#a-bigger-base)
+- [Naming and licensing](#naming-and-licensing)
+- [Serving the result](#serving-the-result)
 
 ## 1. Export the chat data (Mac)
 
@@ -22,7 +32,7 @@ model id in the identity answers is `--model-id` (default: the config's
 ## 2. Train
 
 Base: **Qwen3.5-9B** (Apache-2.0), shipped as **`gtr-1-9b-ft-chat`** (see
-[decisions.md](decisions.md)). `scripts/kaggle/finetune.py` holds the notebook
+[decisions.md](../project/decisions.md)). `scripts/kaggle/finetune.py` holds the notebook
 cells. It trains LoRA adapters with loss on assistant replies only, on a
 sample (`MAX_TRAIN`, 4,000 for v5; every identity example is kept), saves
 every 200 steps, and stops at `HOURS`.
@@ -41,7 +51,7 @@ also stops if too few tensors match the official checkpoint (wrong base or mappi
 The vision tower and MTP head aren't in the text GGUF and are copied unchanged. On
 Kaggle, add `gguf_base.py` to the `neuralgtr-sft-jsonl` dataset; the cell finds it there.
 v5 uses this to fine-tune the HauhauCS build of Qwen3.5-9B
-([decisions.md](decisions.md#gtr-v5-fine-tune-the-hauhaucs-base-2026-11-10)).
+([decisions.md](../project/decisions.md#gtr-v5-fine-tune-the-hauhaucs-base-2026-11-10)).
 
 **Which GPU.** Unsloth's Qwen3.5 guide says 16-bit LoRA on the 9B needs ~22 GB
 and advises against 4-bit QLoRA for Qwen3.5 (larger quantization error). The
@@ -54,7 +64,7 @@ notebook picks 16-bit when the GPU has >= 22 GB and falls back to QLoRA otherwis
 
 *Rented (recommended for the real model):* export the mix, rent a 24 GB+ GPU
 machine with a PyTorch/CUDA image, ~60 GB disk and your SSH key
-([rent-gpu.md](rent-gpu.md) has the provider notes), then from the Mac:
+([rent-gpu.md](../compute/rent-gpu.md) has the provider notes), then from the Mac:
 
 ```bash
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat \
@@ -73,17 +83,17 @@ until you do.
 
 *Kaggle (free):*
 
-1. kaggle.com -> **Datasets -> New Dataset**: upload `train.jsonl` and `val.jsonl`
+1. kaggle.com → **Datasets → New Dataset**: upload `train.jsonl` and `val.jsonl`
    from `data/sft-jsonl`, title `neuralgtr-sft-jsonl`, keep it **Private**.
    Uploaded so far (2026-11-09): `neuralgtr/neuralgtr-sft-jsonl`, a 20K-conversation
    sample with every identity example, split into parts under 10 MB
    (`train-00.jsonl` ... `val-00.jsonl`); the notebook reads any `train*` / `val*`
    JSONL (optionally gzipped) under `DATA`.
-2. **Code -> New Notebook**, name it `neuralgtr-finetune`. Settings: Accelerator
+2. **Code → New Notebook**, name it `neuralgtr-finetune`. Settings: Accelerator
    **GPU T4 x2**, **Internet on** (needs a phone-verified account). Add the dataset
    via **Add Input**.
 3. Paste each `# %%` block of `scripts/kaggle/finetune.py` into its own cell and
-   click **Save Version -> Save & Run All (Commit)**, so it runs in the background.
+   click **Save Version → Save & Run All (Commit)**, so it runs in the background.
 4. On a T4 it trains 4-bit QLoRA on a sample (`MAX_TRAIN_T4`; 4,000 for v5, ~3 hours)
    and stops before the 12-hour limit. The sample first keeps the skill rows
    (`SKILLS`, v5: every identity example, up to 600 tool calls, 600 "tool offered,
@@ -281,7 +291,7 @@ the base's parameter count (about 2.4 GB of GPU memory per billion parameters in
 in 4-bit). The steps, in order:
 
 1. **License and terms.** A permissive license (Apache-2.0, MIT); read it and the model card,
-   record it in [data.md](data.md) and [decisions.md](decisions.md).
+   record it in [data.md](data.md) and [decisions.md](../project/decisions.md).
 2. **Baseline the base first.** Serve it and run `eval-chat` (all suites) before any training.
    A base trained to refuse shows it in `refusal_rate`; prefer a refusal-free build of it (as v5
    did) over teaching refusals away with more data.
@@ -297,7 +307,7 @@ in 4-bit). The steps, in order:
 ## Naming and licensing
 
 - Use an Apache-2.0 (or similarly permissive) base; keep its LICENSE/NOTICE with
-  any weights you distribute, and record the base in `docs/data.md`.
+  any weights you distribute, and record the base in `docs/models/data.md`.
 - Recommended naming: our own product id (here `gtr-1-9b-ft-chat`), with the base
   model credited in the docs and model card ("fine-tuned from <base>"). Never
   describe a fine-tune as trained from scratch. Some licenses (e.g. Llama's)

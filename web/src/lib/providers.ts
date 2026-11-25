@@ -1,5 +1,5 @@
 /**
- * Bring your own model (docs/providers.md): connections to external AI providers, shared by the
+ * Bring your own model (docs/product/providers.md): connections to external AI providers, shared by the
  * browser and the server. A connection is a provider kind, a base URL and an API key; its models
  * show up in the picker as `ext:<connection id>:<model id>`, next to the GTR models.
  *

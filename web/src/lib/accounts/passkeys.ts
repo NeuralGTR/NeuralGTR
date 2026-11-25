@@ -11,7 +11,7 @@ import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequest
 import { api } from "./client";
 import type { PasskeyInfo, PublicUser } from "./types";
 
-/** Browser side of passkeys (docs/accounts.md#passkeys): the WebAuthn prompts, then our routes check the answer. */
+/** Browser side of passkeys (docs/product/accounts.md#passkeys): the WebAuthn prompts, then our routes check the answer. */
 
 export const passkeysSupported = () => typeof window !== "undefined" && browserSupportsWebAuthn();
 

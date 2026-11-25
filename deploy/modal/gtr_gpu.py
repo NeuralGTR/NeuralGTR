@@ -1,4 +1,4 @@
-"""The model on a Modal GPU that sleeps when nobody is chatting (docs/hosting.md).
+"""The model on a Modal GPU that sleeps when nobody is chatting (docs/operations/hosting.md).
 
 llama.cpp's OpenAI-compatible server on an NVIDIA L4 (24 GB), or an A10G when no L4 is free, with the same settings as
 scripts/serve/gguf.sh. It scales to zero: the first message after a quiet spell wakes it
@@ -51,7 +51,7 @@ GPUS = os.environ.get("GPUS", "L4,A10G").split(",")
 image = modal.Image.from_registry("ghcr.io/ggml-org/llama.cpp:server-cuda", add_python="3.12").entrypoint([])
 models = modal.Volume.from_name("neuralgtr-models")
 # APP and LABEL let a second model run beside GTR as its own app and URL
-# (https://<workspace>--<LABEL>.modal.run), e.g. an experimental open model (docs/hosting.md).
+# (https://<workspace>--<LABEL>.modal.run), e.g. an experimental open model (docs/operations/hosting.md).
 app = modal.App(os.environ.get("APP", "neuralgtr"))
 LABEL = os.environ.get("LABEL", "neuralgtr-gpu")
 

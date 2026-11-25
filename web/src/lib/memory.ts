@@ -1,5 +1,5 @@
 /**
- * Memory across chats (docs/memory.md): facts about the user, kept in this browser and given to GTR.
+ * Memory across chats (docs/product/memory.md): facts about the user, kept in this browser and given to GTR.
  *
  * The lifecycle, as in current assistant products:
  *  - **Write.** After a reply, a message that looks like it says something lasting (`MEMORY_HINT`)

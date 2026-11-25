@@ -1,5 +1,5 @@
 /**
- * Staff roles and what each may do in the admin console (docs/accounts.md#staff-roles). Shared by
+ * Staff roles and what each may do in the admin console (docs/product/accounts.md#staff-roles). Shared by
  * the admin routes (which enforce it) and the console (which hides what a role can't use).
  *
  * An account with `role: "admin"` is staff: it can sign in to the console. Its `staffRole` says how

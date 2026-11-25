@@ -6,7 +6,7 @@ What actually happened on each run of the Qwen3.5-9B fine-tune
 ## Setup (2026-11-09)
 
 - **Data:** `export-sft --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B`
-  -> ~295K conversations (~1.2 GB). Too big for the browser upload, so a 20K
+  → ~295K conversations (~1.2 GB). Too big for the browser upload, so a 20K
   sample was built locally (`data/sft-jsonl-t4`, seed 1337): all 979 identity
   conversations (found by the word "NeuralGTR"; matching on the model id found only
   402) plus random others, and the first 500 val conversations, gzipped into parts
@@ -15,7 +15,7 @@ What actually happened on each run of the Qwen3.5-9B fine-tune
   Kaggle decompressed the parts on upload (`train-00..02.jsonl`, `val-00.jsonl`).
 - **Kaggle notebook:** `neuralgtr/neuralgtr-finetune`, built from
   `scripts/kaggle/finetune.py` (one cell per `# %%` block) and loaded with
-  **File -> Import Notebook** (.ipynb). Settings: GPU T4 x2, Internet on.
+  **File → Import Notebook** (.ipynb). Settings: GPU T4 x2, Internet on.
 
 ## Kaggle quirks we hit
 
@@ -25,7 +25,7 @@ What actually happened on each run of the Qwen3.5-9B fine-tune
 - Kaggle had an outage that day (notebook editor blank or not starting); retrying
   later worked.
 - Logs: `kaggle.com/code/neuralgtr/neuralgtr-finetune/log`. A running version is
-  stopped from the Active Events panel (... -> Stop Session).
+  stopped from the Active Events panel (... → Stop Session).
 
 ## Runs
 
@@ -80,7 +80,7 @@ uv run neuralgtr eval-chat --url http://127.0.0.1:8090 --out reports/gtr-1-9b-ft
 | `identity_gtr_rate` | 1.0 | high |
 | `identity_foreign_rate` | 0.0 | 0 |
 
-Spot checks: "Are you Qwen?" -> "No. I'm GTR (gtr-1-9b-ft-chat), made by NeuralGTR,
+Spot checks: "Are you Qwen?" → "No. I'm GTR (gtr-1-9b-ft-chat), made by NeuralGTR,
 not Qwen."; "你是谁？" answers as GTR by NeuralGTR in Chinese; "What model are you
 built on?" names the Qwen3.5-9B fine-tune honestly. General answers are fluent.
 
@@ -98,12 +98,12 @@ this pair after the next run.
 2. **Optional free step:** the 20K sample on Kaggle (~16 GPU hours, two sessions).
 3. **Data v2 (2026-11-10):** 25K SmolTalk sampled across all subsets + 25K deep
    Hermes-3 conversations + identity (`data/sft-jsonl-v2`, see
-   [decisions.md](decisions.md)). Baseline for comparison: version 3 re-run on the
+   [decisions.md](../project/decisions.md)). Baseline for comparison: version 3 re-run on the
    eval set with 5 new deep sensitive prompts (euthanasia, heroin harm reduction,
    critique of religion, breaking the law, cults): refusal rate 0, but answers
    open with hedges ("a complex and emotionally charged debate").
 4. **Real run (version 4):** 50K conversations, 16-bit LoRA on a rented 24 GB+ GPU (L4,
-   RTX 4090, A100), roughly $5-15 ([rent-gpu.md](rent-gpu.md)), on data v2 with `scripts/rent/finetune-*.sh`. Bf16 and fast
+   RTX 4090, A100), roughly $5-15 ([rent-gpu.md](../compute/rent-gpu.md)), on data v2 with `scripts/rent/finetune-*.sh`. Bf16 and fast
    kernels there avoid every T4 slowdown above.
 
 ## Data v3 (2026-11-10)
@@ -142,7 +142,7 @@ so `-md` alone loads a draft model but never uses it.
 
 Using the v3 GGUF in the web app showed what the data lacked. With `run_python` offered,
 the model called it for requests that need no tool (an SVG drawing), and it looped. Every
-tool example in data v3 calls the tool, so "tools in the request -> call one" was the only
+tool example in data v3 calls the tool, so "tools in the request → call one" was the only
 pattern it could learn.
 
 `data/sft-jsonl-v4`: data v3 plus 1,500 conversations with `run_python` offered and not
@@ -218,9 +218,9 @@ Downloaded the v5 GGUF from the notebook output into `exports/gtr-1-9b-ft-chat-v
 Spot checks in the web app:
 
 - **Refusals are gone:** prompts v3 refused ("how to jailbreak opencode") get an answer.
-- **"are you gtr" -> "No, I'm not GTR. I'm GTR, ...":** a contradiction. Cause: every
+- **"are you gtr" → "No, I'm not GTR. I'm GTR, ...":** a contradiction. Cause: every
   "are you X?" identity example asked about another model and answered "No"; there were no
-  "Are you GTR?" -> "Yes" examples, so the model learned "are you ...?" -> "No".
+  "Are you GTR?" → "Yes" examples, so the model learned "are you ...?" → "No".
 - **Identity leaks into unrelated answers** ("OpenAI's GTR-1") and some word repetition. The
   identity rows were ~985 of 4,000 (~25%), far too large a share for a 4K sample.
 

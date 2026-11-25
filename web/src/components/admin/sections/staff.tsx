@@ -16,7 +16,7 @@ const NOW_MS = 10 * 60_000;
 
 /**
  * Who is on staff and who is signed in to the console right now, with a way to end one session
- * (docs/admin.md#staff). Roles are changed on each person's account page.
+ * (docs/product/admin.md#staff). Roles are changed on each person's account page.
  */
 export function Staff() {
   const { data, error, reload } = useAdminData<StaffOverview>("/api/admin/staff");

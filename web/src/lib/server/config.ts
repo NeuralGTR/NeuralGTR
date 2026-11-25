@@ -9,7 +9,7 @@ import { parseServers } from "@/lib/model-servers";
  * third-party open model on :8092 by default. The model picker lists the models of every
  * reachable server; each request goes to the first server of its model and falls back to
  * the next one that serves the same id. `url#model-id` declares a server's model so it is
- * not asked (a scale-to-zero GPU stays asleep until a chat needs it; docs/hosting.md).
+ * not asked (a scale-to-zero GPU stays asleep until a chat needs it; docs/operations/hosting.md).
  * `NEURALGTR_API_URL` (one server) still works.
  */
 export const MODEL_SERVERS = parseServers(
@@ -30,7 +30,7 @@ export const MODEL_API_URL = MODEL_API_URLS[0];
 
 /**
  * Bearer token sent to every model server (`NEURALGTR_API_KEY`), for servers started with
- * `llama-server --api-key` (the hosted GPU, docs/hosting.md). Servers without a key ignore it.
+ * `llama-server --api-key` (the hosted GPU, docs/operations/hosting.md). Servers without a key ignore it.
  */
 export const MODEL_API_KEY = process.env.NEURALGTR_API_KEY?.trim() || undefined;
 
@@ -61,6 +61,6 @@ export const EMBED_URL = (process.env.NEURALGTR_EMBED_URL ?? "http://127.0.0.1:8
 /**
  * Reverse geocoder for Settings -> Location -> Detect (`/api/geo`): a Nominatim server,
  * OpenStreetMap's public one by default (usage policy: at most 1 request per second, an
- * identifying User-Agent, attribution; docs/decisions.md). Set to "off" to disable Detect.
+ * identifying User-Agent, attribution; docs/project/decisions.md). Set to "off" to disable Detect.
  */
 export const GEOCODER_URL = (process.env.NEURALGTR_GEOCODER_URL ?? "https://nominatim.openstreetmap.org").replace(/\/$/, "");

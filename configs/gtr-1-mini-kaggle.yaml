@@ -1,7 +1,7 @@
 # GTR-1 Mini on Kaggle's free 2x T4 GPUs. Same model and data as gtr-1-mini.yaml;
 # only the training settings differ (T4 has no bf16 and 16 GB per GPU).
 # Run with: torchrun --nproc_per_node 2 -m neuralgtr.cli train --config configs/gtr-1-mini-kaggle.yaml --max-hours 11
-# Guide: docs/kaggle.md
+# Guide: docs/compute/kaggle.md
 name: gtr-1-mini
 tokenizer_path: tokenizers/gtr-1-32k/tokenizer.json
 
@@ -37,8 +37,8 @@ train:
   eval_interval: 250
   ckpt_interval: 200         # rented machines can vanish; lose at most ~200 steps
   keep_ckpts: 1                # Kaggle output space is limited
-  bench_interval: 500        # HellaSwag on 500 examples; see docs/training.md
-  # Copy checkpoints to durable storage after each save (pick one; see docs/training.md):
+  bench_interval: 500        # HellaSwag on 500 examples; see docs/models/training.md
+  # Copy checkpoints to durable storage after each save (pick one; see docs/models/training.md):
   # sync_cmd: "rclone copy {out_dir} r2:neuralgtr/{name}"
   sync_cmd: null
   out_dir: checkpoints/gtr-1-mini

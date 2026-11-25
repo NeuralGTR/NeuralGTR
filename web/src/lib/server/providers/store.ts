@@ -8,7 +8,7 @@ import { decryptWith, encryptWith } from "../sharing/crypto";
 import { userKey } from "../sync/store";
 
 /**
- * Provider connections kept in an account (docs/providers.md). The API key is encrypted
+ * Provider connections kept in an account (docs/product/providers.md). The API key is encrypted
  * (AES-256-GCM) with the user's own key, the one account sync uses, with the row's identity as
  * associated data. Listing never returns keys; only `resolvedConnections` decrypts them, for a
  * model request on the server.

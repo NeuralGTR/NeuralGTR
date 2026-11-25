@@ -4,7 +4,7 @@ import type { SharedEvent } from "@/lib/sharing/types";
 
 /**
  * Live updates for shared chats: an in-memory publish/subscribe per chat. The web app runs as one
- * Node process (docs/hosting.md), so no message broker is needed; running several would need one
+ * Node process (docs/operations/hosting.md), so no message broker is needed; running several would need one
  * (Postgres LISTEN/NOTIFY, or Redis pub/sub) in place of this file.
  */
 type Listener = (event: SharedEvent) => void;

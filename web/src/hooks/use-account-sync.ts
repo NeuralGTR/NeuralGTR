@@ -52,7 +52,7 @@ interface Options {
 
 /**
  * Keeps this browser's chats, projects, memories and settings in step with the signed-in account
- * (docs/sync.md). The server stores them encrypted; the newest edit of each item wins.
+ * (docs/product/sync.md). The server stores them encrypted; the newest edit of each item wins.
  */
 export function useAccountSync({ meId, data, setConversations, setProjects, setMemories, setSettings, resetLocal, replyingRef }: Options): AccountSync {
   const dataRef = useRef(data);

@@ -1,4 +1,4 @@
-# The v8 fine-tune's SFT mix (docs/model-versions.md#v8-plan-one-big-run, section I): about 18,500 rows.
+# The v8 fine-tune's SFT mix (docs/models/model-versions.md#v8-plan-one-big-run, section I): about 18,500 rows.
 # Overrides the base config's `sft:` section:
 #   uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --mix configs/mixes/v8.yaml \
 #     --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --out data/sft-jsonl-v8

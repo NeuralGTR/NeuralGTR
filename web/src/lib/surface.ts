@@ -1,17 +1,17 @@
 /**
- * Which part of NeuralGTR this web process serves (`NEURALGTR_SURFACE`, docs/services.md):
+ * Which part of NeuralGTR this web process serves (`NEURALGTR_SURFACE`, docs/operations/services.md):
  *
  * - `all` (default, local development): the product and the admin console on one host, as one app.
  * - `app`: the product only (chat, account, sharing). `/admin` and `/api/admin` don't exist here.
  * - `admin`: the admin console only, on its own host (`admin.<domain>`): `/` is the console, plus
  *   sign-in and the admin API. Everything else is a 404. Admin sign-ins there are separate sessions
  *   with a short lifetime, and they must be strong: a passkey or the two-step code, never a password alone.
- * - `desktop`: the server inside the NeuralGTR Desktop app (docs/desktop.md). The product only, like
+ * - `desktop`: the server inside the NeuralGTR Desktop app (docs/product/desktop.md). The product only, like
  *   `app`, and it answers only the app's own window: a per-launch secret header and a loopback host
  *   (`desktopRequestAllowed`), so other programs and web pages on the machine can't use it.
  *
  * A host with its own domains can run the same image twice, once per surface, so a bug or a stolen
- * session on the product side can't reach the admin console (docs/services.md).
+ * session on the product side can't reach the admin console (docs/operations/services.md).
  */
 
 import { consoleRewrite } from "./admin-routes";

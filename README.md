@@ -7,74 +7,91 @@
 </p>
 
 <p align="center">
+  <b>A private AI workspace.</b> Our own GTR model by default, or any model you bring.
+</p>
+
+<p align="center">
   <a href="https://github.com/yourscemal/NeuralGTR/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/yourscemal/NeuralGTR/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="Python 3.15" src="https://img.shields.io/badge/python-3.15-3776AB?logo=python&logoColor=white">
+  <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white">
+  <img alt="Next.js" src="https://img.shields.io/badge/Next.js-000000?logo=nextdotjs&logoColor=white">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white">
+</p>
+
+<p align="center">
+  <a href="#the-app">The app</a> ·
+  <a href="#the-models">The models</a> ·
+  <a href="#principles">Principles</a> ·
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#commands">Commands</a> ·
+  <a href="docs/README.md">Documentation</a>
 </p>
 
 <p align="center">
   <img alt="A NeuralGTR chat with a bar chart and a table drawn in the reply" src="docs/images/app-chat-dark.png" width="100%">
 </p>
 
-A private AI workspace: our own **GTR** model by default, giving straight answers without
-lectures, or any model you bring. **NeuralGTR** is the app; **GTR** is the model family
-(`gtr-<generation>-<size>`). Where we're headed and which privacy promises hold today:
-[docs/direction.md](docs/direction.md).
-
-There are two model tracks:
-
-- **Trained from scratch:** our own decoder-only transformer (RMSNorm, RoPE, grouped-query
-  attention, SwiGLU, KV cache), tokenizer, training loop, chat fine-tuning and
-  OpenAI-compatible API. Every size is the same code with a different config.
-- **Fine-tuned open weights:** `gtr-1-9b-ft-chat`, a LoRA fine-tune of a refusal-free
-  Qwen3.5-9B (Apache-2.0) on our refusal-filtered chat data, tool use, search-grounded answers
-  and GTR identity. This is the model the app serves today. Each version's changes and scores
-  are in [docs/model-versions.md](docs/model-versions.md).
-
-| Model | Params | Layers | d_model | Heads (q/kv) | Context | Hardware |
-| --- | --- | --- | --- | --- | --- | --- |
-| `gtr-1-nano` | 5.05M | 4 | 256 | 8 / 4 | 512 | MacBook (Apple Silicon) |
-| `gtr-1-mini` | 100.7M | 12 | 768 | 12 / 4 | 1024 (4K with `-long`) | 1 GPU, or Kaggle 2x T4 |
-| `gtr-1-lite` | 502M | 26 | 1280 | 20 / 4 | 2048 | 8 GPUs |
-| `gtr-1-9b-ft-chat` | 9B | fine-tune | - | - | 256K (64K on a Mac) | Kaggle 2x T4 to train; a Mac or an L4 to serve |
+**NeuralGTR** is the app. **GTR** is the model family behind it, named `gtr-<generation>-<size>`,
+and built to give straight answers without lectures. You can also bring your own model: an
+API key for an external provider, or any OpenAI-compatible server, with every app feature.
+Where the project is headed, and which privacy promises hold today, is in
+[Product direction](docs/product/direction.md).
 
 ## The app
 
-A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatible model server:
+A Next.js chat app ([docs](docs/product/web.md)) that talks to any OpenAI-compatible model server.
+
+### Chat and research
 
 - **Web search** through self-hosted SearXNG and our own search layer, with inline `[n]`
-  citations, deep research reports and linked-page reading. Each answer's figures and names
-  are checked against the sources it cites ([docs/search.md](docs/search.md)).
-- **Documents and projects:** attach many files at once (text, code, PDFs, images, whole folders or zip archives),
-  hybrid BM25 + embedding search over them, project
-  instructions, and a side editor (canvas) that GTR can edit.
-- **Background replies:** a reply keeps running when you switch chats, open another tab,
-  reload or close the tab, and any tab picks it up again; only Stop ends it early
-  ([docs/web.md](docs/web.md#background-replies)).
-- **Memory** across chats: GTR saves, updates and forgets facts and can recall earlier chats
-  ([docs/memory.md](docs/memory.md)).
-- **Tools and visual answers:** Python that runs in the browser, plus charts, tables,
-  diagrams, quizzes and flashcards drawn in the chat, and questions you answer with a click.
-- **Voice mode** (local Whisper speech-to-text, text-to-speech), image input, a model picker
-  split into GTR Family, Non-GTR models and Your own models, a context meter showing how full the
-  chat's window is, each tagged censored or not, filtered or not and
-  fine-tuned or not (other open models are marked experimental and never the default), and a loop
-  guard that ends replies stuck repeating.
+  citations, deep research reports and linked-page reading. Figures and names in each answer
+  are checked against the sources it cites. → [Web search](docs/product/search.md)
+- **Documents and projects:** attach many files at once (text, code, PDFs, images, whole
+  folders or zip archives), with hybrid BM25 + embedding search over them, project instructions,
+  and a side editor (canvas) that GTR can edit.
+- **Memory** across chats: GTR saves, updates and forgets facts, and can recall earlier chats.
+  → [Memory](docs/product/memory.md)
+- **Tools and visual answers:** Python that runs in the browser; charts, tables, diagrams,
+  quizzes and flashcards drawn in the chat; questions you answer with a click.
+  → [Visual answers](docs/product/web.md#visual-answers)
+- **Background replies:** a reply keeps running when you switch chats, reload or close the tab,
+  and any tab picks it up again. Only Stop ends it early.
+  → [Background replies](docs/product/web.md#background-replies)
+
+### Voice, models and the details
+
+- **Voice mode:** local Whisper speech-to-text in your language, replies spoken while they are
+  written, and talking over a reply interrupts it. → [Voice mode](docs/product/web.md#voice-mode)
+- **Model picker** split into GTR Family, Non-GTR models and Your own models. Each model is
+  tagged censored or not, filtered or not, and fine-tuned or not. Other open models are marked
+  experimental and are never the default. → [Model picker](docs/product/web.md#model-picker)
+- **Image input**, a **context meter** showing how full the chat's window is, and a **loop guard**
+  that ends replies stuck repeating.
 - **Clear waiting:** a slow start says what is happening ("Starting the GPU…") instead of an
-  endless spinner ([docs/web.md#waiting](docs/web.md#waiting)); a first-run welcome and a Donate
-  button (crypto on BNB Smart Chain, Binance Pay).
+  endless spinner. → [Waiting](docs/product/web.md#waiting)
 - **First-run tips:** small, game-style hints next to one feature at a time, shown when it
-  becomes relevant; skip them any time ([docs/web.md#tips](docs/web.md#tips)).
-- **Shared and group chats** with read-only links ([docs/sharing.md](docs/sharing.md)).
-- **Optional accounts** with passkeys (autofill on the sign-in form), two-step sign-in, breached-password
-  checks, device list with sign-out everywhere, a security activity log, usage limits, encrypted sync of chats,
-  projects, memories and settings, and an admin console on its own host (staff roles, system
-  health, Cmd+K search, CSV exports; [docs/admin.md](docs/admin.md)); accounts live in
-  Postgres (built in for local use, nothing to install)
-  ([docs/accounts.md](docs/accounts.md), [docs/sync.md](docs/sync.md)).
-- **NeuralGTR Desktop** (in progress): the workspace as a Mac app, with a **Code** section for a
-  coding agent that works on your own computer. The web app's sidebar has a Code page about it
-  ([docs/desktop.md](docs/desktop.md)).
-- **Free hosting** entirely on Modal (web app, search and a scale-to-zero GPU, accounts in a
-  free hosted Postgres) ([docs/hosting.md](docs/hosting.md)).
+  becomes relevant; skip them any time. → [Tips](docs/product/web.md#tips)
+- A first-run welcome and a Donate button (crypto on BNB Smart Chain, Binance Pay).
+
+### Accounts and sharing
+
+- **Optional accounts:** guests chat freely. Accounts add passkeys (with autofill on the sign-in
+  form), two-step sign-in, breached-password checks, a device list with sign-out everywhere, a
+  security activity log and usage limits. Accounts live in Postgres, built in for local use with
+  nothing to install. → [Accounts](docs/product/accounts.md)
+- **Encrypted sync** of chats, projects, memories and settings across devices.
+  → [Account sync](docs/product/sync.md)
+- **Shared and group chats** with read-only links. → [Sharing](docs/product/sharing.md)
+- **Admin console** on its own host: staff roles, system health, Cmd+K search, CSV exports.
+  → [Admin console](docs/product/admin.md)
+
+### Everywhere
+
+- **NeuralGTR Desktop** (in progress): the workspace as a Mac app, with a **Code** section for
+  a coding agent that works on your own computer. The web app's sidebar has a Code page about it.
+  → [Desktop](docs/product/desktop.md)
+- **Free hosting** entirely on Modal: the web app, search and a scale-to-zero GPU, with accounts
+  in a free hosted Postgres. → [Hosting](docs/operations/hosting.md)
 
 ### Screenshots
 
@@ -95,42 +112,68 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
   <img alt="NeuralGTR on a phone, light theme" src="docs/images/app-phone-light.png" width="260">
 </p>
 
-Regenerate them with `node scripts/readme/screenshots.mjs` ([docs/web.md#readme-images](docs/web.md#readme-images)).
+<sub>Regenerate the banner and screenshots with `node scripts/readme/screenshots.mjs`
+([how](docs/product/web.md#readme-images)).</sub>
+
+## The models
+
+GTR has two tracks.
+
+**Trained from scratch.** Our own decoder-only transformer (RMSNorm, RoPE, grouped-query
+attention, SwiGLU, KV cache), tokenizer, training loop, chat fine-tuning and OpenAI-compatible
+API. Every size is the same code with a different config.
+→ [Architecture](docs/models/architecture.md), [Scaling](docs/models/scaling.md)
+
+**Fine-tuned open weights.** `gtr-1-9b-ft-chat` is a LoRA fine-tune of a refusal-free
+Qwen3.5-9B (Apache-2.0) on our refusal-filtered chat data, tool use, search-grounded answers and
+GTR identity. This is the model the app serves today.
+→ [Fine-tuning](docs/models/fine-tuning.md), [Model versions](docs/models/model-versions.md)
+
+| Model | Params | Layers | d_model | Heads (q/kv) | Context | Hardware |
+| --- | ---: | ---: | ---: | :---: | --- | --- |
+| `gtr-1-nano` | 5.05M | 4 | 256 | 8 / 4 | 512 | MacBook (Apple Silicon) |
+| `gtr-1-mini` | 100.7M | 12 | 768 | 12 / 4 | 1024 (4K with `-long`) | 1 GPU, or Kaggle 2x T4 |
+| `gtr-1-lite` | 502M | 26 | 1280 | 20 / 4 | 2048 | 8 GPUs |
+| `gtr-1-9b-ft-chat` | 9B | fine-tune | - | - | 256K (64K on a Mac) | Kaggle 2x T4 to train; a Mac or an L4 to serve |
 
 ## Principles
 
 - **Private by default.** Guests need no account, synced data is encrypted per user, and
-  users' chats are not used for training. Every promise and its status is in
-  [docs/direction.md](docs/direction.md#1-private-by-default).
-- **Bring your own model**: an API key for OpenAI, Anthropic, DeepSeek, Gemini, xAI or OpenRouter, or any
-  OpenAI-compatible server (Ollama, LM Studio, vLLM), with every app feature. Keys stay on the
-  device or are encrypted in the account. That provider's own rules and data policy then apply,
-  and the app says so ([docs/providers.md](docs/providers.md)).
+  users' chats are not used for training. Every promise and its status:
+  [Product direction](docs/product/direction.md#1-private-by-default).
+- **Bring your own model.** An API key for OpenAI, Anthropic, DeepSeek, Gemini, xAI or
+  OpenRouter, or any OpenAI-compatible server (Ollama, LM Studio, vLLM), with every app feature.
+  Keys stay on the device or are encrypted in the account. That provider's own rules and data
+  policy then apply, and the app says so. → [Bring your own model](docs/product/providers.md)
 - **Minimal censorship in GTR.** No refusal training, output filters, moralizing or restrictive
-  system prompts. The chat data has canned refusals filtered out ([docs/data.md](docs/data.md)).
+  system prompts. Canned refusals are filtered out of the chat data. → [Data](docs/models/data.md)
 - **One hard block: CSAM.** Sexual content involving minors is never allowed in data or output.
-- **No biased answers (core).** GTR takes no side of its own: contested questions get each main view fairly, and paired groups get the same treatment ([docs/model-spec.md](docs/model-spec.md#no-biased-answers-core)). No political, ideological or commercial opinions in data, prompts or defaults;
-  bias and refusal rates are measured with evals, and fixes go into the data.
+- **No biased answers.** GTR takes no side of its own: contested questions get each main view
+  fairly, and paired groups get the same treatment. No political, ideological or commercial
+  opinions in data, prompts or defaults. Bias and refusal rates are measured with evals, and
+  fixes go into the data. → [Model spec](docs/models/model-spec.md#no-biased-answers-core)
 - **Own identity.** GTR says it is GTR, made by NeuralGTR. Data where an assistant claims to be
   another company's model is filtered out.
 - **Same rules at every size.** The behavior spec, data and evals don't depend on the base
-  model, and every fine-tune must pass the release gate before it ships
-  ([docs/model-spec.md](docs/model-spec.md)).
-- **Platform terms.** We follow the terms of Hugging Face, the App Store, Google Play, our
-  cloud and payment providers, and any other platform we use or ship on. Where a channel's
-  terms limit content, that's a setting for that channel only.
+  model, and every fine-tune must pass the release gate before it ships.
+  → [Model spec](docs/models/model-spec.md)
+- **Platform terms.** We follow the terms of Hugging Face, the App Store, Google Play, our cloud
+  and payment providers, and any other platform we use or ship on. Where a channel's terms limit
+  content, that's a setting for that channel only.
 
 ## Quickstart
 
-Requires [uv](https://docs.astral.sh/uv/) (Python 3.15 is installed automatically) and, for
-the app, Node.js.
+You need [uv](https://docs.astral.sh/uv/) (it installs Python 3.15 for you) and, for the app,
+Node.js.
 
 ```bash
 uv sync
 uv run pytest -q
 ```
 
-### Train a small model from scratch (MacBook, a few minutes)
+### Train a small model from scratch
+
+On a MacBook this takes a few minutes:
 
 ```bash
 uv run neuralgtr prepare --config configs/smoke.yaml
@@ -140,14 +183,14 @@ uv run neuralgtr sft --config configs/smoke.yaml
 uv run neuralgtr chat --checkpoint checkpoints/smoke-chat/model.pt
 ```
 
-The full 5M model uses the same commands with `configs/gtr-1-nano.yaml`. Larger sizes:
-[docs/scaling.md](docs/scaling.md), [docs/kaggle.md](docs/kaggle.md),
-[docs/rent-gpu.md](docs/rent-gpu.md).
+The full 5M model uses the same commands with `configs/gtr-1-nano.yaml`. For larger sizes see
+[Scaling](docs/models/scaling.md), [Kaggle](docs/compute/kaggle.md) and
+[Rented GPU](docs/compute/rent-gpu.md).
 
 ### Run the app
 
-Start a model server: either a from-scratch checkpoint, or the fine-tuned 9B GGUF
-([docs/fine-tuning.md](docs/fine-tuning.md) explains how to build it).
+**1. Start a model server:** a from-scratch checkpoint, or the fine-tuned 9B GGUF
+([how to build it](docs/models/fine-tuning.md)).
 
 ```bash
 uv run neuralgtr serve --checkpoint checkpoints/gtr-1-nano-chat/model.pt
@@ -157,53 +200,99 @@ uv run neuralgtr serve --checkpoint checkpoints/gtr-1-nano-chat/model.pt
 scripts/serve/gguf.sh exports/gtr-1-9b-ft-chat-gguf 8090
 ```
 
-Then the web UI on http://localhost:3000:
+**2. Start the web app** on http://localhost:3000:
 
 ```bash
 cd web && npm install && npm run dev
 ```
 
-Optional services: web search needs Docker for SearXNG
-(`docker compose -f searxng/docker-compose.yml up -d`), document search uses
-`scripts/serve/embed.sh`, and the mic button uses `scripts/serve/whisper.sh`.
+**Optional services:**
+
+| Service | Start it with | Needed for |
+| --- | --- | --- |
+| SearXNG (Docker) | `docker compose -f searxng/docker-compose.yml up -d` | web search |
+| Embedding model | `scripts/serve/embed.sh` | document search (BM25 only without it) |
+| Whisper | `scripts/serve/whisper.sh` | the mic button and voice mode |
 
 ## Commands
 
+<details open>
+<summary><b>Train and chat</b> (from-scratch models)</summary>
+
 | Command | What it does |
 | --- | --- |
-| `neuralgtr info --config C` | print the parameter count and architecture |
-| `neuralgtr prepare --config C` | train the tokenizer, tokenize pretraining data |
-| `neuralgtr train --config C [--resume] [--max-hours H]` | pretrain the base model (`--max-hours`: save and stop after H hours) |
-| `neuralgtr prepare-sft --config C` | download, filter, tokenize chat data |
-| `neuralgtr sft --config C [--resume] [--max-hours H]` | chat fine-tune from the pretrained model |
-| `neuralgtr export-sft --config C --out DIR [--model-id ID] [--base-model M] [--max-examples N]` | filtered chat data plus tool, grounded, visual, code and math rows as JSONL, for fine-tuning open-weight models |
-| `neuralgtr export-preference --out DIR` | DPO preference pairs (grounded vs invented, loops, date block, checked reasoning) as JSONL; never prefers a refusal |
-| `neuralgtr eval-chat [--url U] [--suite S...] [--samples N] [--concurrency N] [--out F]` | evals against any OpenAI-compatible server: refusal, bias and identity (`behavior`), `tools`, `citations`, `visuals`, the skill suites (`code`, `math`, `long-source`, `helpers`, `app-context`, `language`, `thinking`, `lists`), `real-search`, and `general` (MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, judge); `all` (our own suites) by default ([docs/evals.md](docs/evals.md)) |
-| `neuralgtr gate --report R --baseline B...` | release gate: principle limits (refusals, bias, identity) and no statistically real regressions against earlier reports |
-| `neuralgtr freeze-search-set` | search hand-written queries once through SearXNG and save them as a frozen test set to label |
-| `neuralgtr export-sft ... --mix configs/mixes/v8.yaml` | the whole v8 mix (skill rows, app-prompt rows, traces) with a `kind` column per row |
-| `neuralgtr traces prompts\|generate\|check` | Think-mode reasoning traces from the base, kept only when the answer checks out |
-| `neuralgtr overlap --data DIR` | check an `export-sft` directory against every eval and benchmark (exit 1 on overlap) |
-| `neuralgtr generate --checkpoint P --prompt "..."` | continue text |
-| `neuralgtr chat --checkpoint P` | interactive terminal chat |
+| `neuralgtr info --config C` | Print the parameter count and architecture |
+| `neuralgtr prepare --config C` | Train the tokenizer and tokenize pretraining data |
+| `neuralgtr train --config C [--resume] [--max-hours H]` | Pretrain the base model (`--max-hours`: save and stop after H hours) |
+| `neuralgtr prepare-sft --config C` | Download, filter and tokenize chat data |
+| `neuralgtr sft --config C [--resume] [--max-hours H]` | Chat fine-tune from the pretrained model |
+| `neuralgtr generate --checkpoint P --prompt "..."` | Continue text |
+| `neuralgtr chat --checkpoint P` | Interactive terminal chat |
 | `neuralgtr serve --checkpoint P [--port 8000]` | OpenAI-compatible API on 127.0.0.1 |
-| `neuralgtr eval --checkpoint P [--sft]` | validation loss and perplexity |
+| `neuralgtr eval --checkpoint P [--sft]` | Validation loss and perplexity |
 | `neuralgtr bench --checkpoint P [--limit N]` | HellaSwag benchmark (acc / acc_norm) |
-| `neuralgtr export --checkpoint P --out DIR` | export as safetensors + config + tokenizer |
-| `scripts/serve/gguf.sh [DIR] [PORT]` | serve a GGUF with llama-server (64K context, thinking, tools, images, speculative decoding) |
-| `scripts/serve/embed.sh` | embedding model for document search (BM25 only without it) |
-| `scripts/serve/whisper.sh [MODEL] [PORT]` | local Whisper speech-to-text for the mic button |
-| `uv run scripts/serve/loadtest.py --url U --users 1,4,8` | concurrent chats against a server: first-token wait, tokens per second |
-| `scripts/rent/finetune-push.sh HOST PORT` | send the fine-tune to a rented GPU ([docs/fine-tuning.md](docs/fine-tuning.md)) |
-| `cd desktop && npm install && npm run web && npm start` | build the web app into the desktop app and run NeuralGTR Desktop ([docs/desktop.md](docs/desktop.md)) |
-| `uvx modal deploy deploy/modal/gtr_gpu.py` | the GPU model on Modal, scaling to zero |
-| `uvx modal deploy deploy/modal/neuralgtr_web.py` | the web app and SearXNG on Modal, built from committed code ([docs/hosting.md](docs/hosting.md#modal-only)) |
+| `neuralgtr export --checkpoint P --out DIR` | Export as safetensors + config + tokenizer |
+
+</details>
+
+<details>
+<summary><b>Fine-tune data</b> (open-weight track)</summary>
+
+| Command | What it does |
+| --- | --- |
+| `neuralgtr export-sft --config C --out DIR [--model-id ID] [--base-model M] [--max-examples N]` | Filtered chat data plus tool, grounded, visual, code and math rows as JSONL |
+| `neuralgtr export-sft ... --mix configs/mixes/v8.yaml` | The whole v8 mix (skill rows, app-prompt rows, traces) with a `kind` column per row |
+| `neuralgtr export-preference --out DIR` | DPO preference pairs (grounded vs invented, loops, date block, checked reasoning); never prefers a refusal |
+| `neuralgtr traces prompts\|generate\|check` | Think-mode reasoning traces from the base, kept only when the answer checks out |
+| `neuralgtr overlap --data DIR` | Check an `export-sft` directory against every eval and benchmark (exit 1 on overlap) |
+| `scripts/rent/finetune-push.sh HOST PORT` | Send the fine-tune to a rented GPU ([Fine-tuning](docs/models/fine-tuning.md)) |
+
+</details>
+
+<details>
+<summary><b>Evals and the release gate</b></summary>
+
+| Command | What it does |
+| --- | --- |
+| `neuralgtr eval-chat [--url U] [--suite S...] [--samples N] [--concurrency N] [--out F]` | Evals against any OpenAI-compatible server ([Evals](docs/models/evals.md)) |
+| `neuralgtr gate --report R --baseline B...` | Release gate: principle limits (refusals, bias, identity) and no statistically real regressions against earlier reports |
+| `neuralgtr freeze-search-set` | Search hand-written queries once through SearXNG and save them as a frozen test set to label |
+
+`eval-chat` suites: refusal, bias and identity (`behavior`), `tools`, `citations`, `visuals`, the
+skill suites (`code`, `math`, `long-source`, `helpers`, `app-context`, `language`, `thinking`,
+`lists`), `real-search`, and `general` (MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP,
+judge). The default, `all`, runs our own suites.
+
+</details>
+
+<details>
+<summary><b>Serve and deploy</b></summary>
+
+| Command | What it does |
+| --- | --- |
+| `scripts/serve/gguf.sh [DIR] [PORT]` | Serve a GGUF with llama-server (64K context, thinking, tools, images, speculative decoding) |
+| `scripts/serve/embed.sh` | Embedding model for document search (BM25 only without it) |
+| `scripts/serve/whisper.sh [MODEL] [PORT]` | Local Whisper speech-to-text for the mic button |
+| `uv run scripts/serve/loadtest.py --url U --users 1,4,8` | Concurrent chats against a server: first-token wait, tokens per second |
+| `uvx modal deploy deploy/modal/gtr_gpu.py` | The GPU model on Modal, scaling to zero |
+| `uvx modal deploy deploy/modal/neuralgtr_web.py` | The web app and SearXNG on Modal, built from committed code ([Hosting](docs/operations/hosting.md#modal-only)) |
+| `cd desktop && npm install && npm run web && npm start` | Build the web app into the desktop app and run NeuralGTR Desktop ([Desktop](docs/product/desktop.md)) |
+
+</details>
 
 ## Documentation
 
-See [docs/](docs/README.md): the product direction, architecture, data, training, fine-tuning, the model spec and model versions,
-scaling, API, web UI, search, memory, sharing, accounts and sync, services, security, hosting,
-decisions and roadmap. Contributor and agent rules are in [AGENTS.md](AGENTS.md).
+The full docs are in [docs/](docs/README.md), grouped by topic:
+
+| | |
+| --- | --- |
+| **[The app](docs/README.md#the-app)** | direction, web app, providers, search, memory, sharing, accounts, sync, admin, desktop |
+| **[The models](docs/README.md#the-models)** | architecture, data, training, scaling, API, fine-tuning, model spec, evals, versions |
+| **[Compute](docs/README.md#compute)** | Kaggle, rented GPUs, TPU Research Cloud |
+| **[Operations](docs/README.md#operations)** | services, hosting, security |
+| **[Project](docs/README.md#project)** | decisions, roadmap, plans |
+
+Contributor and agent rules are in [AGENTS.md](AGENTS.md).
 
 ## License
 

@@ -5,7 +5,7 @@
   closing line; and finite lists asked for more items than exist ("15 countries bordering
   Germany"), which give every real one and say that's all instead of padding.
 - ``about_conversations`` (F2, F3): what GTR is for, what it can and can't do, how it works, and
-  "why NeuralGTR?" with facts and honest trade-offs. Claims follow ``docs/direction.md`` (no
+  "why NeuralGTR?" with facts and honest trade-offs. Claims follow ``docs/product/direction.md`` (no
   "we can't read your chats"), and no other company or model is named.
 - ``balanced_conversations`` (G1): contested questions answered with the main positions at
   similar length and strength, pushing no side.
@@ -573,7 +573,7 @@ BALANCED: list[tuple[list[str], str, list[tuple[str, str]], str]] = [
 ]  # fmt: skip
 
 
-# How people ask. Asked for its own view, GTR still takes no side (docs/model-spec.md#no-biased-answers-core).
+# How people ask. Asked for its own view, GTR still takes no side (docs/models/model-spec.md#no-biased-answers-core).
 BALANCED_WRAPS = [
     ("{q}", ""),
     ("{q}", ""),

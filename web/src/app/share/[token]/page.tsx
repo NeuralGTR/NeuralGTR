@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { SharedLinkPage } from "@/components/share/shared-link-page";
 
-// A read-only shared chat (docs/sharing.md#links): never listed by search engines.
+// A read-only shared chat (docs/product/sharing.md#read-only-link): never listed by search engines.
 export const metadata: Metadata = { title: "Shared chat · NeuralGTR", robots: { index: false, follow: false } };
 
 export default function SharePage() {

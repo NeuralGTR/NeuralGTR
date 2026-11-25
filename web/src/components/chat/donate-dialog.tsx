@@ -14,7 +14,7 @@ interface DonateDialogProps {
 
 const copyBtn = "shrink-0 rounded-full border border-border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-hover";
 
-/** Donations in crypto (docs/web.md#donate): pick a coin, copy the address, or use Binance Pay. */
+/** Donations in crypto (docs/product/web.md#donate): pick a coin, copy the address, or use Binance Pay. */
 export function DonateDialog({ open, onClose }: DonateDialogProps) {
   const [coin, setCoin] = useState(DONATE_ADDRESSES[0].coin);
   const chosen = DONATE_ADDRESSES.find((a) => a.coin === coin) ?? DONATE_ADDRESSES[0];

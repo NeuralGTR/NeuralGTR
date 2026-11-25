@@ -1,12 +1,24 @@
-# The admin console
+# Admin console
 
 The console is where staff look after NeuralGTR: accounts, usage, reports about shared chats,
 invites, the audit log, staff, system health and site settings. Private chats are not there:
 they never reach the server ([direction.md](direction.md)).
 
 Where it runs, and how sign-in works there (strong sign-in, separate sessions, its own host), is
-in [accounts.md](accounts.md#admin-console) and [services.md](services.md). This page is about
+in [accounts.md](accounts.md#admin-console) and [services.md](../operations/services.md). This page is about
 what is inside it.
+
+## Contents
+
+- [Staff roles](#staff-roles)
+- [Sections and links](#sections-and-links)
+- [Search: Cmd+K](#search-cmdk)
+- [Exports](#exports)
+- [Audit log](#audit-log)
+- [Staff](#staff)
+- [System health](#system-health)
+- [API](#api)
+- [Code](#code)
 
 ## Staff roles
 

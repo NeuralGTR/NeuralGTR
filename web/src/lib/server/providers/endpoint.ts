@@ -5,7 +5,7 @@ import { lookup } from "node:dns/promises";
 import { checkUrl, isPublicIp } from "@/lib/search/url-guard";
 
 /**
- * The SSRF guard for provider endpoints (docs/security.md): a base URL is chosen by the user, so
+ * The SSRF guard for provider endpoints (docs/operations/security.md): a base URL is chosen by the user, so
  * every request to it is checked like a page fetch: http(s) only, no credentials in the URL, and
  * the host must resolve only to public addresses. Redirects are refused (an API endpoint has no
  * reason to redirect, and following one would skip the check).

@@ -361,7 +361,7 @@ export function Composer({
         <div className="flex items-center justify-between gap-2 px-3 pb-3 @max-md:gap-1 @max-md:px-2.5 @max-md:pb-2.5">
           <div className="flex min-w-0 items-center gap-1 overflow-hidden @max-md:shrink-0">
           {/* One "+" for attaching (files or a folder). On phones it also holds the tools, which
-              show as small chips while on (docs/web.md#phones). */}
+              show as small chips while on (docs/product/web.md#phones). */}
           <ActionMenu
             label="Attach and tools"
             title={vision ? "Attach images, files or a folder; Search, Research, Think" : "Attach files or a folder; Search, Research, Think"}
@@ -437,7 +437,7 @@ export function Composer({
               e.target.value = "";
             }}
           />
-          {/* On phones the model picker is the header's title (docs/web.md#phones); the ring stays here. */}
+          {/* On phones the model picker is the header's title (docs/product/web.md#phones); the ring stays here. */}
           {(context || modelPicker) && (
             <div className="ml-auto flex min-w-0 items-center gap-1">
               {context && <ContextMeter info={context} draft={tokens} />}

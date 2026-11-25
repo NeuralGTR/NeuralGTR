@@ -14,7 +14,7 @@ interface Point {
   icon: ComponentType<IconProps>;
 }
 
-// Only promises docs/direction.md marks true.
+// Only promises docs/product/direction.md marks true.
 const POINTS: Point[] = [
   {
     title: "Private",
@@ -31,7 +31,7 @@ interface WelcomeDialogProps {
   onClose: () => void;
 }
 
-/** The first-run welcome (docs/web.md#welcome): what NeuralGTR stands for, shown once per device. */
+/** The first-run welcome (docs/product/web.md#welcome): what NeuralGTR stands for, shown once per device. */
 export function WelcomeDialog({ open, onClose }: WelcomeDialogProps) {
   return (
     <Modal open={open} onClose={onClose} title="Welcome to NeuralGTR" hideTitle className="w-[min(27rem,calc(100vw-2rem))]">

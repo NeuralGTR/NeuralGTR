@@ -8,6 +8,16 @@ Settings → **Models** holds everything below: a warning card, the connected pr
 Account or This device), a grid of providers to connect (each with its logo, `components/ui/provider-logos.tsx`), and a form with an Advanced part for the
 model list and headers. The model picker's "Connect your own API key" opens it.
 
+## Contents
+
+- [Providers](#providers)
+- [Where keys are kept](#where-keys-are-kept)
+- [What changes for a chat with an external model](#what-changes-for-a-chat-with-an-external-model)
+- [Anthropic adapter](#anthropic-adapter)
+- [Flexibility (the opencode way)](#flexibility-the-opencode-way)
+- [Local models and the SSRF guard](#local-models-and-the-ssrf-guard)
+- [Code](#code)
+
 ## Providers
 
 | Kind | Address | Notes |
@@ -34,7 +44,7 @@ settings (`customModels`, at most 50) and offered again while their connection e
 connection form's model field takes ids by hand too.
 
 Connections use API keys. Signing in with a ChatGPT or Claude subscription isn't offered: those
-providers allow it only in their own apps ([decisions.md](decisions.md)).
+providers allow it only in their own apps ([decisions.md](../project/decisions.md)).
 
 ## Where keys are kept
 
@@ -57,7 +67,7 @@ host only.
 - **Limits.** The daily request limit doesn't apply (the user's key pays). The per-minute and
   concurrent-reply limits still do.
 - **Content.** We add no filter and no system prompt naming GTR: the provider's own rules apply.
-  The hosting channel's content setting (`NEURALGTR_CONTENT_POLICY`, [hosting.md](hosting.md)) still
+  The hosting channel's content setting (`NEURALGTR_CONTENT_POLICY`, [hosting.md](../operations/hosting.md)) still
   applies, because it comes from the hosting and store terms, not from us.
 - **Errors** name the provider ("*name* didn't accept the API key …"). A rejected key is a 502, so it
   isn't mistaken for "sign in to NeuralGTR".

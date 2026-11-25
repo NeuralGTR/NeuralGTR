@@ -3,7 +3,7 @@ import { authenticationOptions, finishAuthentication, relyingParty } from "@/lib
 import { AccountError, toPublic } from "@/lib/server/accounts/store";
 
 /**
- * Passkey sign-in (docs/accounts.md#passkeys): `{action: "options"}` returns the options for
+ * Passkey sign-in (docs/product/accounts.md#passkeys): `{action: "options"}` returns the options for
  * `navigator.credentials.get` and a 5-minute challenge cookie; `{action: "verify", response}` checks
  * the browser's answer and signs in. A passkey is a strong sign-in, so no two-step code follows.
  */

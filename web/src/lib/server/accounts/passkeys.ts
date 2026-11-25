@@ -19,7 +19,7 @@ import { all, count, get, run } from "./db";
 import { AccountError, assertCanSignIn, audit, getUser, recentFailures, secureSessions, startSession, type Client, type UserRow } from "./store";
 
 /**
- * Passkeys (WebAuthn, docs/accounts.md#passkeys): sign in with the device's fingerprint, face or PIN,
+ * Passkeys (WebAuthn, docs/product/accounts.md#passkeys): sign in with the device's fingerprint, face or PIN,
  * or a password manager, instead of typing a password. The server keeps only each passkey's public
  * key; the private key never leaves the device. Every ceremony needs user verification, so a passkey
  * sign-in is a strong sign-in on its own (it skips the authenticator code and opens the admin console).

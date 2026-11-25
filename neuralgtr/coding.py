@@ -2547,7 +2547,7 @@ def _candidates(r: random.Random) -> dict[str, list[Callable[[random.Random], Co
 
 
 # At most this many rows per (task, kind), each worded differently: more copies of the same
-# solution teach the template rather than the skill (docs/data.md#hygiene).
+# solution teach the template rather than the skill (docs/models/data.md#hygiene-dedup-and-decontamination).
 REPEATS_PER_TASK = 3
 
 

@@ -5,16 +5,16 @@ Everything runs on Modal:
 
 | Piece | Where |
 | --- | --- |
-| Web app and SearXNG | one small Modal CPU container ([`deploy/modal/neuralgtr_web.py`](../deploy/modal/neuralgtr_web.py)) |
-| Model | a Modal L4 GPU (A10G when no L4 is free) that scales to zero ([`deploy/modal/gtr_gpu.py`](../deploy/modal/gtr_gpu.py)) |
+| Web app and SearXNG | one small Modal CPU container ([`deploy/modal/neuralgtr_web.py`](../../deploy/modal/neuralgtr_web.py)) |
+| Model | a Modal L4 GPU (A10G when no L4 is free) that scales to zero ([`deploy/modal/gtr_gpu.py`](../../deploy/modal/gtr_gpu.py)) |
 | Accounts database | a hosted Postgres with a free tier (e.g. Neon or Supabase) |
 | Address | `https://<workspace>--neuralgtr.modal.run` |
 | Cost | Modal's Starter credits (about $30 a month when this was written) |
 
-[`web/Dockerfile`](../web/Dockerfile) builds a plain image of the web app for any other Docker
+[`web/Dockerfile`](../../web/Dockerfile) builds a plain image of the web app for any other Docker
 host. [services.md](services.md) explains the pieces; [security.md](security.md) the protections.
 An Oracle Cloud VM setup was removed on 2026-11-25 because only Modal is used
-([decisions.md](decisions.md#oracle-setup-removed-2026-11-25)).
+([decisions.md](../project/decisions.md#oracle-setup-removed-2026-11-25)).
 
 ## Content rules for this channel
 
@@ -29,7 +29,7 @@ non-graphic replies on sexual topics, while sex education, health, relationships
 stay allowed (`web/src/lib/content-policy.ts`). This is a setting of this distribution channel
 only, as AGENTS.md requires: local use leaves it unset and stays refusal-free, the model and its
 data are unchanged, and the CSAM block is always on everywhere. The owner chose this on
-2026-11-10 (docs/decisions.md).
+2026-11-10 (docs/project/decisions.md).
 
 ## Modal only
 
@@ -50,19 +50,23 @@ browser ── https ──> Modal web container (neuralgtr_web.py) ──> Moda
 - **SearXNG** runs in the same container with `searxng/settings.yml`, installed from its git
   repository at image build time (requirements first, then the package without build isolation,
   the way SearXNG's own docs install it).
-- **GPU** (`gtr_gpu.py`): unchanged, see [Modal GPU](#modal-gpu).
+- **GPU** (`gtr_gpu.py`): unchanged, see [Modal GPU](#modal-gpu). Voice mode wakes it when it
+  opens (`/api/models/wake`), so the cold start overlaps the first thing you say.
+- **No Whisper:** voice input and voice mode use the browser's speech recognizer here (in Chrome
+  that is Google's service, docs/product/web.md#privacy-of-speech-features). The natural voice runs in
+  the browser and is unaffected.
 
 ### Database
 
 The accounts database (accounts, sessions, usage, shared chats, synced data) is Postgres
-([accounts.md](accounts.md#database)). The container's disk is thrown away when it stops, so the
+([accounts.md](../product/accounts.md#database)). The container's disk is thrown away when it stops, so the
 database lives with a hosted Postgres provider that has a free tier, such as Neon or Supabase:
 create a database there and put its connection string (with `sslmode=require`) in the secret as
 `NEURALGTR_DATABASE_URL`. The web app creates its tables on first start. Backups are the
 provider's (most free tiers keep a short restore window); `pg_dump "$URL" -Fc > neuralgtr.dump`
 makes your own copy. Check the provider's terms first, and keep in mind that it can read the
 account rows (emails, usage); shared chats and synced data stay encrypted with
-`NEURALGTR_DATA_KEY` ([decisions.md](decisions.md#postgres-for-the-account-database-2026-11-25)).
+`NEURALGTR_DATA_KEY` ([decisions.md](../project/decisions.md#postgres-for-the-account-database-2026-11-25)).
 
 An earlier Modal deploy kept SQLite on the volume `neuralgtr-data`. To move it:
 `uvx modal volume get neuralgtr-data neuralgtr.db .`, then
@@ -160,7 +164,7 @@ plan supports custom domains, or put the web app on another host (any VM with Do
 ### A second model (experimental)
 
 A bigger open model can run next to GTR as its own Modal app and URL, listed in the picker as
-experimental (not fine-tuned by NeuralGTR, [web.md](web.md#experimental-models)). It scales to zero on
+experimental (not fine-tuned by NeuralGTR, [web.md](../product/web.md#experimental-models)). It scales to zero on
 its own, so it uses credits only while someone chats with it. The GGUF is downloaded on a Modal CPU
 straight into the volume (volume storage is free up to 1 TiB a month):
 
@@ -234,7 +238,7 @@ NEURALGTR_API_KEY=<key> uv run scripts/serve/loadtest.py --url https://<workspac
 
 It prints the first-token wait and tokens per second per chat and in total at each level; if
 the 8-user first-token wait is too long, lower `PARALLEL` or raise `MAX_GPUS`. Per-account rate
-limits in the web app ([accounts.md](accounts.md)) keep one account from filling every slot.
+limits in the web app ([accounts.md](../product/accounts.md)) keep one account from filling every slot.
 Not yet measured on the L4: record the numbers here after the first deploy.
 
 ## Web app settings for hosting
@@ -246,19 +250,19 @@ The same environment variables as local use (`web/.env.example`), plus:
 | `NEURALGTR_API_URLS` | servers in order of preference; a model served by several is tried in that order, the next one taking over on a network error, a 5xx, 429 or 402 reply (`web/src/lib/model-servers.ts`). `url#id[;id]` declares a server's models instead of asking it, `url#id@32768` its context too (the smallest of a model's servers is used) |
 | `NEURALGTR_API_KEY` | bearer token sent to every model server |
 | `NEURALGTR_CONTENT_POLICY` | `no-explicit` for this channel; unset locally |
-| `NEURALGTR_ACCOUNTS` | `optional` (guests chat, accounts get usage and limits) or `required` (sign-in before chatting); [accounts.md](accounts.md) |
-| `NEURALGTR_DATABASE_URL` | the Postgres accounts database ([accounts.md](accounts.md#database)); on Modal it comes from the secret |
-| `NEURALGTR_DATA_KEY` | key for shared chats and synced account data on the server ([sharing.md](sharing.md), [sync.md](sync.md)); make one with `openssl rand -hex 32`. Losing it loses every shared chat and all synced data, so keep a copy somewhere safe |
+| `NEURALGTR_ACCOUNTS` | `optional` (guests chat, accounts get usage and limits) or `required` (sign-in before chatting); [accounts.md](../product/accounts.md) |
+| `NEURALGTR_DATABASE_URL` | the Postgres accounts database ([accounts.md](../product/accounts.md#database)); on Modal it comes from the secret |
+| `NEURALGTR_DATA_KEY` | key for shared chats and synced account data on the server ([sharing.md](../product/sharing.md), [sync.md](../product/sync.md)); make one with `openssl rand -hex 32`. Losing it loses every shared chat and all synced data, so keep a copy somewhere safe |
 | `NEURALGTR_GEOCODER_URL` | city lookup for Settings → Location → Detect; OpenStreetMap's Nominatim by default (1 request a second, cached), `off` to turn it off |
 | `NEURALGTR_ADMIN_EMAILS` | your email, so you are the admin; set it before the URL is public, otherwise the first sign-up becomes admin |
 | `NEURALGTR_ADMIN_MFA` | `required` (default): the console needs a strong sign-in, a passkey or the two-step code |
-| `NEURALGTR_PASSKEY_RP_ID` | the passkey domain; only needed when the product and admin console run on separate hosts under one domain ([accounts.md](accounts.md#passkeys)) |
+| `NEURALGTR_PASSKEY_RP_ID` | the passkey domain; only needed when the product and admin console run on separate hosts under one domain ([accounts.md](../product/accounts.md#passkeys)) |
 
 ## Not done yet
 
 - **Guests have no daily limit:** in `optional` mode anyone with the URL can chat. Guests are
-  held per IP to the per-minute and concurrent-reply limits ([accounts.md](accounts.md#usage-and-limits)),
+  held per IP to the per-minute and concurrent-reply limits ([accounts.md](../product/accounts.md#usage-and-limits)),
   but daily limits only cover signed-in accounts. Switch to `NEURALGTR_ACCOUNTS=required` before sharing the link
   widely, since every visitor spends the GPU credits.
 - Chats, projects and memory live in each visitor's browser, as locally; the server keeps
-  accounts, sessions, usage counts and the chats people share (encrypted, [sharing.md](sharing.md)).
+  accounts, sessions, usage counts and the chats people share (encrypted, [sharing.md](../product/sharing.md)).

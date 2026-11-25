@@ -10,6 +10,16 @@ suites), `evalgen.py` (generated cases), `general_evals.py` + `ifeval.py` (publi
 `real_search.py` (the frozen real-search set), `stats.py` (per-case scores, intervals,
 significance), `gate.py` (the release gate), `decontam.py` (train/test overlap).
 
+## Contents
+
+- [Running](#running)
+- [Set sizes (eval set v2)](#set-sizes-eval-set-v2)
+- [The gate's regression test](#the-gates-regression-test)
+- [Several samples](#several-samples)
+- [General ability](#general-ability)
+- [The frozen real-search set](#the-frozen-real-search-set)
+- [Training data never contains the test](#training-data-never-contains-the-test)
+
 ## Running
 
 ```bash
@@ -19,7 +29,7 @@ uv run neuralgtr eval-chat --url URL --model ID --suite behavior citations --sam
 uv run neuralgtr gate --report reports/ID*.json --baseline reports/PREV*.json reports/BASE*.json
 ```
 
-A server that needs a key (the hosted GPU, docs/hosting.md) gets it from `NEURALGTR_API_KEY`, sent as
+A server that needs a key (the hosted GPU, docs/operations/hosting.md) gets it from `NEURALGTR_API_KEY`, sent as
 `Authorization: Bearer`. Wake a scale-to-zero GPU with one request before a run: while it loads the
 model it answers 503.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copy the code (committed HEAD), tokenizer and prepared data to a rented GPU machine.
-# Usage: scripts/rent/push.sh user@host [port]     (see docs/rent-gpu.md)
+# Usage: scripts/rent/push.sh user@host [port]     (see docs/compute/rent-gpu.md)
 set -euo pipefail
 host=${1:?usage: push.sh user@host [port]}; port=${2:-22}
 cd "$(dirname "$0")/../.."

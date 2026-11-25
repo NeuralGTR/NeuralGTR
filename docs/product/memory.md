@@ -9,6 +9,17 @@ signed-in person it also syncs to their account, encrypted ([sync.md](sync.md)).
 Private chats and shared (group) chats neither use memory nor add to it: memory is one person's,
 and the other people in a group chat would see it.
 
+## Contents
+
+- [What a memory is](#what-a-memory-is)
+- [Writing: GTR proposes, the app applies](#writing-gtr-proposes-the-app-applies)
+- [Reading: the memories that matter, within a budget](#reading-the-memories-that-matter-within-a-budget)
+- [Forgetting when full](#forgetting-when-full)
+- [Recalling earlier chats](#recalling-earlier-chats)
+- [Settings → Memory](#settings--memory)
+- [Why this design](#why-this-design)
+- [Not yet](#not-yet)
+
 ## What a memory is
 
 ```ts
@@ -53,7 +64,7 @@ The fields after `createdAt` are optional, so memories saved before they existed
    - **Only what the user said.** More than half of a fact's content words must appear in the
      message (or, for an update, in the memory it replaces), allowing word endings and one-letter
      typos. "The user is a nurse." from "My name is Sam and I'm learning Japanese" is dropped.
-   - **Updates instead of duplicates.** A changed fact replaces the old one ("lives in Paris" ->
+   - **Updates instead of duplicates.** A changed fact replaces the old one ("lives in Paris" →
      "lives in Berlin"). An update aimed at an unrelated memory goes to the related one or becomes
      an addition; an addition that nearly repeats a memory (word overlap >= 0.75) merges into it.
    - **Forgetting needs the user.** A delete is applied only when the message asks to forget or
@@ -62,7 +73,7 @@ The fields after `createdAt` are optional, so memories saved before they existed
      with a related addition (delete "lives in Paris" + add "lives in Berlin") becomes an update.
    - **Pinned memories are yours.** GTR never updates or deletes them.
    - **Names as the user wrote them.** A capitalized word one letter off from one in the message
-     is re-spelled ("Misso" -> "Miso").
+     is re-spelled ("Misso" → "Miso").
    - **Project facts stay in the project.** A `project` fact said in a project chat is kept for
      that project only.
 4. What changed shows under the reply as **Memory updated** (expand to see Saved / Updated /
@@ -96,7 +107,7 @@ gets up to three passages from other saved chats, at most one per chat, about 10
 with BM25 against the message minus the recall phrase itself, and skips private chats, shared chats
 and the open chat. GTR is told to say it can't find the conversation when none of them fits.
 
-## Settings -> Memory
+## Settings → Memory
 
 - **Remember things about me** (on/off) and **Reference earlier chats** (on/off).
 - Every memory, grouped by category, with who saved it (you or GTR), its project scope and use

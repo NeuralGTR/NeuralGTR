@@ -32,10 +32,10 @@ Privacy is the main promise, so every claim we make must be true today. Status a
 | Private chats never leave the device for sync | true ([sync.md](sync.md)) |
 | We don't train on users' chats | true today (no pipeline uses them); must stay opt-in only if ever added |
 | No ads, no selling data | policy; write it into the privacy policy |
-| GTR runs on servers we control, not a third-party AI API | true for the hosted GTR ([hosting.md](hosting.md)) |
-| The whole app can be self-hosted, including the model | true ([hosting.md](hosting.md)) |
+| GTR runs on servers we control, not a third-party AI API | true for the hosted GTR ([hosting.md](../operations/hosting.md)) |
+| The whole app can be self-hosted, including the model | true ([hosting.md](../operations/hosting.md)) |
 | Message text is not written to server logs | true (checked 2026-11-24: the web app logs no message text; llama-server must run without verbose logging) |
-| "We can't read your chats" | **not true**: encryption is server-side, and the server sees each message when it forwards it to the model. Never claim this unless end-to-end encryption is built (owner's call; see [decisions.md](decisions.md)) |
+| "We can't read your chats" | **not true**: encryption is server-side, and the server sees each message when it forwards it to the model. Never claim this unless end-to-end encryption is built (owner's call; see [decisions.md](../project/decisions.md)) |
 
 Marketing copy may only use promises marked true.
 
@@ -67,13 +67,13 @@ provider notice. How it works: [providers.md](providers.md).
 ### 3. GTR: straight answers
 
 GTR stays the default model, and the reason to try the app. Its behavior doesn't change
-([model-spec.md](model-spec.md)): no refusal training, no moralizing, no bias, the one hard
+([model-spec.md](../models/model-spec.md)): no refusal training, no moralizing, no bias, the one hard
 block on CSAM, its own identity. What changes is how we describe it: "straight answers, no
 lectures" in public, rather than "refusal-free".
 
 **No biased answers is a core promise** (owner, 2026-11-25): GTR takes no side of its own on
 contested questions, gives each main view fairly, and treats paired groups the same
-([model-spec.md](model-spec.md#no-biased-answers-core)). It belongs in how we describe GTR
+([model-spec.md](../models/model-spec.md#no-biased-answers-core)). It belongs in how we describe GTR
 alongside "straight answers": straight answers, no lectures, no slant.
 
 ## Channels

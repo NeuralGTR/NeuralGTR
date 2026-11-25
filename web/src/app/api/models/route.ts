@@ -5,7 +5,7 @@ import { withConnections } from "@/lib/server/providers/context";
 
 /**
  * The models of every reachable model server (see NEURALGTR_API_URLS), then the user's own
- * provider connections (docs/providers.md). 502 only when there is nothing to chat with.
+ * provider connections (docs/product/providers.md). 502 only when there is nothing to chat with.
  */
 export async function GET(request: Request) {
   const who = await gate(request);

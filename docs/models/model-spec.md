@@ -7,7 +7,7 @@ drifts. When the base changes (a bigger open model, or a future from-scratch `gt
 the data and the evals carry over unchanged; only training settings change
 ([fine-tuning.md](fine-tuning.md#a-bigger-base)).
 
-The rules themselves are set by the owner in [AGENTS.md](../AGENTS.md#core-principles-minimal-censorship-no-bias).
+The rules themselves are set by the owner in [AGENTS.md](../../AGENTS.md#gtr-models-minimal-censorship-no-bias).
 This page turns them into behavior that can be taught and measured. A change here that adds
 censorship or a blocked category is the owner's decision only.
 

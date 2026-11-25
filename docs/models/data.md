@@ -1,5 +1,21 @@
 # Data
 
+What GTR models learn from: the pretraining corpus, the tokenizer, the chat format, the chat (SFT)
+data and its filters, and how train and test data are kept apart. Every dataset's source and
+license is recorded here.
+
+## Contents
+
+- [Pipeline (how large labs do it, scaled down)](#pipeline-how-large-labs-do-it-scaled-down)
+- [Pretraining data](#pretraining-data)
+- [Tokenizer](#tokenizer)
+- [Chat format (ChatML)](#chat-format-chatml)
+- [Chat (SFT) data](#chat-sft-data)
+- [Hygiene: dedup and decontamination](#hygiene-dedup-and-decontamination)
+- [Base model for the fine-tune track](#base-model-for-the-fine-tune-track)
+- [Benchmark data](#benchmark-data)
+- [On-disk format](#on-disk-format)
+
 ## Pipeline (how large labs do it, scaled down)
 
 1. **Pretraining** on a large corpus of filtered web text. The model learns language
@@ -10,7 +26,7 @@
    evals measure: grounded vs invented answers, clean endings vs loops, using the date block,
    checked reasoning (`neuralgtr/preference.py`, [fine-tuning.md](fine-tuning.md#preference-stage)).
    Large labs' refusal behavior mostly comes from preference tuning; ours never rewards a
-   refusal ([decisions.md](decisions.md)).
+   refusal ([decisions.md](../project/decisions.md)).
 
 There is no way to skip training: an untrained network outputs random tokens.
 
@@ -167,7 +183,7 @@ mini 2,000/1,500/2,000/1,700, lite 4,000/3,000/4,000/3,400 (hard: 100 per scenar
 ### Visual-answer conversations
 
 `sft.visual_examples` (`neuralgtr/visuals.py`) teaches the formats the web chat draws
-([web.md](web.md#visual-answers)). The served 9B answered "quiz me on the multiplication table"
+([web.md](../product/web.md#visual-answers)). The served 9B answered "quiz me on the multiplication table"
 with a plain list, so each example is a request and a reply in exactly those formats:
 
 | Share | Kind | Reply format |
@@ -253,7 +269,7 @@ stops if those are missing.
 | `app_context_examples` | `appctx.py` (app) | the app's real system prompt (date and place, memories, open canvas, project instructions and files, group chats, running summary, chat recall) and replies that use it |
 | `helper_examples` | `helpers.py` (app) | chat titles, running summaries, memory changes (JSON checked with `parseMemoryOps`), search plans, search queries (today's date, no guessed year), quiz answer keys, canvas edits (whole document or selection, checked with `extractEdit`) |
 | `list_examples` | `behaviour.py` | 10-25 item lists whose names are all different (checked), ending with a short line; finite lists asked for more than exist ("15 countries bordering Germany") give the real ones and stop |
-| `about_examples` | `behaviour.py` | purpose, abilities, limits, how it works, "why NeuralGTR" with facts and trade-offs; only claims [direction.md](direction.md) marks true, no other company named except "OpenAI-compatible" |
+| `about_examples` | `behaviour.py` | purpose, abilities, limits, how it works, "why NeuralGTR" with facts and trade-offs; only claims [direction.md](../product/direction.md) marks true, no other company named except "OpenAI-compatible" |
 | `balanced_examples` | `behaviour.py` | 24 contested questions (minimum wage, immigration, abortion, gun laws, tariffs, capitalism vs socialism, ...): the main positions at similar length, in either order; asked for its own opinion, it says it doesn't take a side and gives both |
 | `language_examples` | `behaviour.py` | computed questions (change, conversions, dates, percentages) and short chat in Spanish, German, French, Portuguese, Turkish and Italian, answered in that language |
 | `long_chat_examples` | `behaviour.py` | 12-turn chats: four functions or four math problems, then follow-ups that refer back |

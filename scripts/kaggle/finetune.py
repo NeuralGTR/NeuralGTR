@@ -5,7 +5,7 @@
 # which Unsloth advises against for Qwen3.5, so prefer a 24 GB+ GPU for the 9B.
 # Inputs: a private dataset "neuralgtr-sft-jsonl" with train.jsonl / val.jsonl from
 # `neuralgtr export-sft`, and (from session 2 on) the output of this notebook's
-# previous version. See docs/fine-tuning.md.
+# previous version. See docs/models/fine-tuning.md.
 
 # %% Settings
 import glob
@@ -14,13 +14,14 @@ import os
 import subprocess
 import time
 
-# The base is a setting, not code: a bigger base (docs/fine-tuning.md#a-bigger-base) changes
+# The base is a setting, not code: a bigger base (docs/models/fine-tuning.md#a-bigger-base) changes
 # these, through the environment on a rented machine or here on Kaggle. Nothing below is tied
 # to one model family (the loss mask reads the base's own chat template).
-BASE_MODEL = os.environ.get("NEURALGTR_BASE_MODEL", "Qwen/Qwen3.5-9B")  # Apache-2.0 (verified 2026-11-09); docs/data.md
+# Apache-2.0 (verified 2026-11-09); docs/models/data.md
+BASE_MODEL = os.environ.get("NEURALGTR_BASE_MODEL", "Qwen/Qwen3.5-9B")
 # Train on a modified copy of BASE_MODEL published only as GGUF: the "Rebuild the base"
 # cell puts its weights into the official checkpoint (neuralgtr/gguf_base.py). v5 uses
-# the HauhauCS build (Apache-2.0, docs/data.md); "" trains on BASE_MODEL.
+# the HauhauCS build (Apache-2.0, docs/models/data.md); "" trains on BASE_MODEL.
 BASE_GGUF = (
     os.environ.get(
         "NEURALGTR_BASE_GGUF",
@@ -83,7 +84,7 @@ LR = 2e-4
 HOURS = float(os.environ.get("NEURALGTR_HOURS", 11.0))  # stop and save before Kaggle's 12-hour limit
 EXPORT_GGUF = True  # q4_k_m GGUF for llama.cpp at the end (adds ~30 min)
 
-# %% Install (pin versions once a run works; record them in docs/fine-tuning.md)
+# %% Install (pin versions once a run works; record them in docs/models/fine-tuning.md)
 # Qwen3.5 needs transformers v5; older versions can't load it.
 subprocess.run("pip install -q -U unsloth unsloth_zoo 'transformers>=5'", shell=True, check=True)
 
@@ -211,10 +212,12 @@ if MAX_TRAIN is not None:
     ds["train"] = ds["train"].select(keep).flatten_indices()
     counts = {k: min(len(groups.get(k, [])), c or 10**9) for k, c in SKILLS.items()}
     print(f"training on {len(ds['train']):,} conversations; skills kept: {counts}")
-    # Templated synthetic rows teach their templates as well as the skill (docs/data.md#hygiene).
+    # Templated synthetic rows teach their templates as well as the skill
+    # (docs/models/data.md#hygiene-dedup-and-decontamination).
     synthetic = n_skill / max(1, len(keep))
     print(
-        f"synthetic share of the trained mix: {synthetic:.0%}" + (" (over 35%: see docs/data.md)" * (synthetic > 0.35))
+        f"synthetic share of the trained mix: {synthetic:.0%}"
+        + (" (over 35%: see docs/models/data.md)" * (synthetic > 0.35))
     )
 ds["val"] = ds["val"].shuffle(seed=1337).select(range(min(MAX_VAL, len(ds["val"]))))
 

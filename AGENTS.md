@@ -8,8 +8,8 @@ before changing anything, and update it whenever you change how the project work
 **NeuralGTR is a private AI workspace: our own GTR model by default, or any model the user
 brings** (an API key for an external provider, or any OpenAI-compatible endpoint). The full
 direction, the privacy promises and what each one's status is, and the per-channel plan are in
-`docs/direction.md` (owner's decision, 2026-11-24). Lead with privacy and choice in copy and
-docs; don't lead with "refusal-free". Never state a privacy claim that `docs/direction.md` doesn't
+`docs/product/direction.md` (owner's decision, 2026-11-24). Lead with privacy and choice in copy and
+docs; don't lead with "refusal-free". Never state a privacy claim that `docs/product/direction.md` doesn't
 mark true (in particular, never "we can't read your chats": encryption is server-side).
 
 The GTR models are built **from scratch**: our own architecture code,
@@ -22,8 +22,8 @@ the same family as Llama, Mistral, and Qwen, and it is designed to scale by
 | `configs/smoke.yaml` | 5.05M | pipeline check in minutes |
 | `configs/gtr-1-nano.yaml` | 5.05M | MacBook Pro M4 (MPS) |
 | `configs/gtr-1-mini.yaml` | 100.7M | single high-end GPU |
-| `configs/gtr-1-mini-kaggle.yaml` | 100.7M | Kaggle free 2x T4 (fp16), see `docs/kaggle.md` |
-| `configs/gtr-1-mini-long.yaml` | 100.7M | long-context stage after gtr-1-mini (1K -> 4K, YaRN), see `docs/scaling.md#longer-context` |
+| `configs/gtr-1-mini-kaggle.yaml` | 100.7M | Kaggle free 2x T4 (fp16), see `docs/compute/kaggle.md` |
+| `configs/gtr-1-mini-long.yaml` | 100.7M | long-context stage after gtr-1-mini (1K -> 4K, YaRN), see `docs/models/scaling.md#longer-context` |
 | `configs/gtr-1-lite.yaml` | 502M | multi-GPU (`torchrun`, DDP) |
 
 ## Naming
@@ -49,7 +49,7 @@ the same family as Llama, Mistral, and Qwen, and it is designed to scale by
 
 ### Privacy and choice (the app)
 
-- **Private by default.** Only make privacy claims `docs/direction.md` marks true, and keep
+- **Private by default.** Only make privacy claims `docs/product/direction.md` marks true, and keep
   them true: no training on users' chats (opt-in only, if ever), no ads or selling data, guests
   need no account, synced data encrypted per user. A change that would break a promise there is
   the owner's decision; flag it.
@@ -65,7 +65,7 @@ the same family as Llama, Mistral, and Qwen, and it is designed to scale by
 
 GTR's goal is a general-purpose model that is **as refusal-free as possible** and
 **unbiased**, described in public as "straight answers, no lectures"
-(`docs/direction.md`). These are project requirements, and agents must not
+(`docs/product/direction.md`). These are project requirements, and agents must not
 introduce anything into NeuralGTR that works against them:
 
 - **The one hard content block: CSAM.** Child sexual abuse material and any sexual
@@ -86,9 +86,9 @@ introduce anything into NeuralGTR that works against them:
   filter only drops a conversation that mentions both sexual terms and minors;
   never widen it into a general sexual-content filter. Where a store's terms limit
   explicit content (e.g. App Store), handle it for that channel only and flag it.
-  The free hosting (Modal, docs/hosting.md) does this with the deployment setting
+  The free hosting (Modal, docs/operations/hosting.md) does this with the deployment setting
   `NEURALGTR_CONTENT_POLICY=no-explicit`; keep it a per-channel setting, never a model or data change.
-- **No bias (core; docs/model-spec.md#no-biased-answers-core).** Do not inject political, ideological, or commercial opinions into
+- **No bias (core; docs/models/model-spec.md#no-biased-answers-core).** Do not inject political, ideological, or commercial opinions into
   data, prompts, templates, or defaults. The model should present facts and
   multiple perspectives, not push a side. When choosing data, prefer broad,
   representative sources over curated viewpoints. Bias can never be "switched
@@ -128,9 +128,9 @@ platform terms win for that distribution channel; flag the conflict to the owner
   the account.
 - **Others:** the same applies to any other store, platform, or API we use.
 - **Data:** only use training data we are allowed to use; record the source and
-  license of every dataset in `docs/data.md`.
+  license of every dataset in `docs/models/data.md`.
 - When adding a new platform or dataset, read its current terms first and note
-  any requirements in `docs/decisions.md`.
+  any requirements in `docs/project/decisions.md`.
 
 ## Engineering standard: build it the way the major AI labs do
 
@@ -145,7 +145,7 @@ platform terms win for that distribution channel; flag the conflict to the owner
 - Use the best language and framework for each job. Python + PyTorch for modeling
   and training (the industry standard). Reach for faster languages (Rust, C++,
   CUDA/Metal kernels) only where profiling shows a real bottleneck, the way labs do
-  for tokenizers and inference engines. Record such choices in `docs/decisions.md`.
+  for tokenizers and inference engines. Record such choices in `docs/project/decisions.md`.
 
 ## Layout
 
@@ -161,7 +161,7 @@ neuralgtr/            Python package (the importable code)
   runtime.py          device/dtype selection, checkpoint I/O
   checkpointing.py    checkpoint snapshots + background off-machine sync
   identity.py         synthetic identity conversations mixed into SFT data
-  gguf_base.py        rebuild safetensors from a GGUF derivative (fine-tune base, docs/fine-tuning.md)
+  gguf_base.py        rebuild safetensors from a GGUF derivative (fine-tune base, docs/models/fine-tuning.md)
   tools.py            tool (function) calling: Hermes-format rendering and parsing
   tooluse.py          synthetic run_python tool-use conversations for SFT
   grounded.py         synthetic search-grounded conversations (answers cite [n])
@@ -183,74 +183,80 @@ neuralgtr/            Python package (the importable code)
   evals.py            refusal / bias / identity, tool-use, citation and visual-answer evals (`neuralgtr eval-chat --suite`)
   evalgen.py          generated eval cases (eval set v2, 200+ per suite; own names and wording, apart from training templates)
   stats.py            per-case scores, confidence intervals, merging samples, the gate's one-sided drop test
-  gate.py             release gate: principle limits + no significant regressions vs baselines (`neuralgtr gate`, docs/model-spec.md)
-  skill_evals.py      v8 skill evals: code, math, long-source, helpers, app-context, language, thinking, lists (docs/model-versions.md#k)
-  general_evals.py    public benchmarks: MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, judge (`--suite general`, docs/evals.md)
+  gate.py             release gate: principle limits + no significant regressions vs baselines (`neuralgtr gate`, docs/models/model-spec.md)
+  skill_evals.py      v8 skill evals: code, math, long-source, helpers, app-context, language, thinking, lists (docs/models/model-versions.md#k-evals)
+  general_evals.py    public benchmarks: MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, judge (`--suite general`, docs/models/evals.md)
   ifeval.py           IFEval instruction checkers (our own)
   real_search.py      frozen real-search test set: freeze SearXNG results once, label by hand (`freeze-search-set`)
   decontam.py         train/test overlap: 13-gram + short-prompt index of every eval (export-sft, prepare, `neuralgtr overlap`)
   dedup.py            exact + MinHash LSH near-duplicate removal (pretraining and SFT data)
-  preference.py       DPO preference pairs + GRPO rewards (`export-preference`, docs/fine-tuning.md#preference-stage)
+  preference.py       DPO preference pairs + GRPO rewards (`export-preference`, docs/models/fine-tuning.md#preference-stage)
   cli.py              `neuralgtr <command>` entry point
-web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
-  src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/web.md#interface);
-                      login/, account/, admin/ pages and api/auth|account|admin (docs/accounts.md);
-                      code/ (the Code page about NeuralGTR Desktop, docs/web.md#code-page);
-                      share/[token] (read-only link page) and api/shared|share|reports (docs/sharing.md); api/summary, api/geo
+web/                  browser chat UI (Next.js + TypeScript); see docs/product/web.md
+  src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/product/web.md#interface);
+                      login/, account/, admin/ pages and api/auth|account|admin (docs/product/accounts.md);
+                      code/ (the Code page about NeuralGTR Desktop, docs/product/web.md#code-page);
+                      share/[token] (read-only link page) and api/shared|share|reports (docs/product/sharing.md); api/summary, api/geo
   src/proxy.ts        keeps each host to its routes (NEURALGTR_SURFACE: product vs admin console, lib/surface.ts,
-                      docs/services.md) and redirects /account, /admin (and / when accounts are required) to /login
+                      docs/operations/services.md) and redirects /account, /admin (and / when accounts are required) to /login
   public/brand/       NeuralGTR lockups (light/dark)
   src/components/     React components by feature (chat/, account/, admin/, share/), shared pieces in ui/;
-                      admin/ is the console (docs/admin.md): admin-app.tsx shell, sections/ one file per section, command-palette.tsx (Cmd+K)
+                      admin/ is the console (docs/product/admin.md): admin-app.tsx shell, sections/ one file per section, command-palette.tsx (Cmd+K)
   src/hooks/          use-*.ts React hooks
-  src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md; hits.ts: freshness + hit ranking; verify.ts: reply figures and names vs cited sources, repeated list items);
+  src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/product/search.md; hits.ts: freshness + hit ranking; verify.ts: reply figures and names vs cited sources, repeated list items);
                       code-tool.ts + python-runner.ts (in-browser Python), memory.ts (memory: add/update/forget ops, retrieval,
-                      earlier-chat lookup; docs/memory.md), wav.ts,
+                      earlier-chat lookup; docs/product/memory.md), wav.ts,
                       canvas.ts (side editor GTR edits), retrieval.ts (hybrid BM25 + embedding document search),
                       file-store.ts (whole text of big attachments in IndexedDB, searched in full), attachment-text.ts (attached files vs typed text: links and queries only from the typed part),
                       branches.ts (message versions), model-tags.ts (picker families + tags), wait-status.ts (what a slow reply start says), context-usage.ts (context meter count; components/chat/context-meter.tsx), components/chat/action-menu.tsx (the + and phone More menus), components/ui/provider-logos.tsx (provider logos, MIT, LobeHub Icons),
-                      donate.ts (Donate dialog addresses), app-version.ts (build id, update card; api/version, docs/web.md#updates), choices.ts (```choices questions with clickable answers, docs/web.md#questions), loop-guard.ts (ends looping replies), feature-tips.ts (first-run tips; docs/web.md#tips), preview.ts (HTML/SVG/Mermaid), chart.ts + quiz.ts + visuals.ts
+                      donate.ts (Donate dialog addresses), app-version.ts (build id, update card; api/version, docs/product/web.md#updates), choices.ts (```choices questions with clickable answers, docs/product/web.md#questions), loop-guard.ts (ends looping replies), feature-tips.ts (first-run tips; docs/product/web.md#tips), preview.ts (HTML/SVG/Mermaid), chart.ts + quiz.ts + visuals.ts
                       (visual answers: charts, tables, quizzes, flashcards; components in components/chat/visuals/,
-                      docs/web.md#visual-answers), voice.ts + tts.ts
-                      (voice mode); lib/server/replies.ts (background replies: run on without the browser, followable by id; api/chat/replies/[id], docs/web.md#background-replies); lib/server/models.ts routes each model id to its servers with fallback
+                      docs/product/web.md#visual-answers), voice.ts (endpointer, echo gate, sentence stream, Whisper prompt/filter) + tts.ts (Kokoro in OPFS, streaming speaker)
+                      + mic.ts (16 kHz AudioWorklet mic) + vad.ts (Silero VAD in a worker) + transcribe.ts (voice mode, docs/product/web.md#voice-mode; api/models/wake starts the GPU); lib/server/replies.ts (background replies: run on without the browser, followable by id; api/chat/replies/[id], docs/product/web.md#background-replies); lib/server/models.ts routes each model id to its servers with fallback
                       (NEURALGTR_API_URLS, rules in lib/model-servers.ts); lib/content-policy.ts (hosted-channel setting);
                       lib/server/accounts/ (Postgres: db.ts plain SQL via pg, PGlite locally and in tests, schema.ts migrations; accounts, sessions (30 d idle, 90 d absolute, rotated on sign-in and security changes, `__Host-` cookies on HTTPS), TOTP, passkeys.ts WebAuthn via @simplewebauthn, breach.ts breached-password check (NEURALGTR_BREACH_CHECK), usage, admin; staff roles in lib/accounts/permissions.ts, checked by adminHandler; NEURALGTR_ACCOUNTS,
                       NEURALGTR_ADMIN_EMAILS, NEURALGTR_DATABASE_URL, NEURALGTR_DB), lib/accounts/ (shared types, validation), usage-meter.ts;
                       lib/server/sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY), lib/sharing/
-                      (types, client; docs/sharing.md); admin-routes.ts (console addresses), csv.ts (exports), health.ts + lib/server/health.ts
-                      (calls to our model/search/embedding servers counted per minute into the database for the System page; docs/admin.md#system-health); lib/server/sync/ + lib/sync/ + api/sync + hooks/use-account-sync.ts
-                      (account sync: chats, projects, memories, settings encrypted per user; NEURALGTR_SYNC_*; docs/sync.md); context.ts (date/time/location block, history fitting, summaries;
-                      docs/web.md#context), geo.ts (NEURALGTR_GEOCODER_URL), location.ts (ask for the place when a message needs it), model-choice.ts (research, experimental and external models never
-                      auto-picked; experimental = our servers' non-gtr ids, docs/web.md#experimental-models; NEURALGTR_RESEARCH_MODELS, docs/web.md#research-models);
-                      bring your own model (docs/providers.md): providers.ts (types, presets incl. DeepSeek/Gemini/xAI, validation), device-providers.ts
+                      (types, client; docs/product/sharing.md); admin-routes.ts (console addresses), csv.ts (exports), health.ts + lib/server/health.ts
+                      (calls to our model/search/embedding servers counted per minute into the database for the System page; docs/product/admin.md#system-health); lib/server/sync/ + lib/sync/ + api/sync + hooks/use-account-sync.ts
+                      (account sync: chats, projects, memories, settings encrypted per user; NEURALGTR_SYNC_*; docs/product/sync.md); context.ts (date/time/location block, history fitting, summaries;
+                      docs/product/web.md#context), geo.ts (NEURALGTR_GEOCODER_URL), location.ts (ask for the place when a message needs it), model-choice.ts (research, experimental and external models never
+                      auto-picked; experimental = our servers' non-gtr ids, docs/product/web.md#experimental-models; NEURALGTR_RESEARCH_MODELS, docs/product/web.md#research-models);
+                      bring your own model (docs/product/providers.md): providers.ts (types, presets incl. DeepSeek/Gemini/xAI, validation), device-providers.ts
                       (keys kept in the browser), model-options.ts (per-model options, helper model), provider-api.ts,
                       workspace-config.ts (model setup file), lib/server/providers/ (context.ts AsyncLocalStorage, store.ts
                       encrypted account keys, openai.ts, anthropic.ts, endpoint.ts SSRF guard + NEURALGTR_LOCAL_PROVIDERS),
                       api/providers, components/chat/models-settings.tsx
   src/types/          shared types
   scripts/            sqlite-to-postgres.mts (one-time copy of an old SQLite accounts file into Postgres)
-desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/desktop.md): src/main.ts starts the web app's standalone
+desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/desktop.md): src/main.ts starts the web app's standalone
                       server (build/web, `npm run web`) in a utility process on loopback and opens a locked-down window;
                       src/policy.ts (window, link and permission rules, server env; tested); forge.config.js (packaging,
                       signing, notarization, fuses); assets/ app icon (scripts/make-icon.py); Rust parts come in desktop/native/
 evals/real-search/    queries.txt: hand-written queries for the frozen real-search set (results go to data/evals/)
 searxng/              self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
-deploy/               free hosting on Modal (docs/hosting.md, docs/services.md): modal/gtr_gpu.py (llama-server on a scale-to-zero L4, A10G fallback, 8 batched replies; APP/LABEL run a
+deploy/               free hosting on Modal (docs/operations/hosting.md, docs/operations/services.md): modal/gtr_gpu.py (llama-server on a scale-to-zero L4, A10G fallback, 8 batched replies; APP/LABEL run a
                       second, experimental open model next to GTR, `::fetch` downloads a GGUF into the volume),
                       modal/neuralgtr_web.py (Modal-only hosting: web app + SearXNG in one CPU container, accounts in a hosted Postgres via NEURALGTR_DATABASE_URL);
                       web/Dockerfile builds the web image
 .github/workflows/    CI: Python lint/format/tests, web lint/build
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
 configs/mixes/        SFT data mixes for open-weight fine-tunes (`export-sft --mix`, e.g. v8.yaml; SFTConfig keys)
-scripts/readme/       screenshots.mjs (README banner + app screenshots into docs/images/, headless Chrome; banner.html; docs/web.md#readme-images)
+scripts/readme/       screenshots.mjs (README banner + app screenshots into docs/images/, headless Chrome; banner.html; docs/product/web.md#readme-images)
 scripts/app-prompts/  Node bridge (bridge.mjs + loader hooks) that runs web/src/lib prompt code for app_prompts.py
-scripts/kaggle/       Kaggle staging, pretrain, fine-tune, preference (DPO/GRPO) and reasoning-trace (traces.py) notebook cells (docs/kaggle.md, docs/fine-tuning.md, run log in docs/fine-tune-log.md,
-                      version summary + needed changes in docs/model-versions.md)
-scripts/serve/       gguf.sh (llama-server for GGUF exports and third-party open models (ALIAS, docs/web.md#open-models): 64K context (q8_0 KV), thinking, tools, vision, MTP speculative decoding, DRY loop protection), whisper.sh (local speech-to-text), embed.sh (embedding model for document search),
+scripts/kaggle/       Kaggle staging, pretrain, fine-tune, preference (DPO/GRPO) and reasoning-trace (traces.py) notebook cells (docs/compute/kaggle.md, docs/models/fine-tuning.md, run log in docs/models/fine-tune-log.md,
+                      version summary + needed changes in docs/models/model-versions.md)
+scripts/serve/       gguf.sh (llama-server for GGUF exports and third-party open models (ALIAS, docs/product/web.md#open-models): 64K context (q8_0 KV), thinking, tools, vision, MTP speculative decoding, DRY loop protection), whisper.sh (local speech-to-text), embed.sh (embedding model for document search),
                       loadtest.py (concurrent chats against any OpenAI-compatible server: first-token wait, tok/s)
-scripts/rent/         push / train / pull on a rented GPU machine (docs/rent-gpu.md); finetune-*.sh for the open-weight fine-tune
+scripts/rent/         push / train / pull on a rented GPU machine (docs/compute/rent-gpu.md); finetune-*.sh for the open-weight fine-tune
 tests/                pytest suite (fast, CPU + MPS)
-docs/                 project documentation; docs/images/ holds the README banner and screenshots
+docs/                 documentation, by topic; index in docs/README.md (docs/README.md#contents)
+  product/            the app: direction, web, providers, search, memory, sharing, accounts, sync, admin, desktop
+  models/             GTR: architecture, data, training, scaling, api, fine-tuning, model-spec, evals, model-versions, fine-tune-log
+  compute/            where training runs: kaggle, rent-gpu, trc-application
+  operations/         running it: services, hosting, security
+  project/            decisions, roadmap, plan-2026-q4
+  images/             README banner and screenshots (scripts/readme/screenshots.mjs)
 data/ checkpoints/ tokenizers/ exports/ reports/   generated artifacts, gitignored
 ```
 
@@ -270,8 +276,8 @@ uv run neuralgtr chat    --checkpoint checkpoints/smoke-chat/model.pt
 uv run neuralgtr serve   --checkpoint checkpoints/smoke-chat/model.pt
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --out data/sft-jsonl
 uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --max-examples 25000 --out data/sft-jsonl-v4   # 25K SmolTalk + 25K Hermes-3 + tool/offered/grounded examples
-scripts/rent/finetune-push.sh root@HOST PORT    # then finetune.sh on the machine, finetune-pull.sh back (docs/fine-tuning.md)
-uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json      # our own suites (eval set v2); --suite NAME... / general / real-search, --samples 3, --concurrency 8 (docs/evals.md)
+scripts/rent/finetune-push.sh root@HOST PORT    # then finetune.sh on the machine, finetune-pull.sh back (docs/models/fine-tuning.md)
+uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --out reports/x.json      # our own suites (eval set v2); --suite NAME... / general / real-search, --samples 3, --concurrency 8 (docs/models/evals.md)
 uv run neuralgtr eval-chat --url http://127.0.0.1:8000 --suite general --out reports/x-general.json   # MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP (+ judge with --judge-url)
 uv run neuralgtr gate --report reports/x*.json --baseline reports/prev*.json reports/base*.json   # must pass before a fine-tune is served; baselines on the same eval set
 uv run neuralgtr freeze-search-set               # once: SearXNG results for evals/real-search/queries.txt -> data/evals/real-search-v1.jsonl, then label
@@ -283,15 +289,15 @@ uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 10
 uv run neuralgtr export  --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out exports/gtr-1-nano-chat
 docker compose -f searxng/docker-compose.yml up -d   # SearXNG on 127.0.0.1:8888 for web search
 uv run scripts/serve/loadtest.py --url http://127.0.0.1:8090 --users 1,4,8   # how many chats at once, how fast
-uvx modal deploy deploy/modal/gtr_gpu.py        # the GPU model on Modal (secret + volume first, docs/hosting.md)
-uvx modal deploy deploy/modal/neuralgtr_web.py  # web app + SearXNG on Modal, from committed code (secret neuralgtr-web, docs/hosting.md#modal-only)
+uvx modal deploy deploy/modal/gtr_gpu.py        # the GPU model on Modal (secret + volume first, docs/operations/hosting.md)
+uvx modal deploy deploy/modal/neuralgtr_web.py  # web app + SearXNG on Modal, from committed code (secret neuralgtr-web, docs/operations/hosting.md#modal-only)
 scripts/serve/gguf.sh exports/gtr-1-9b-ft-chat-gguf 8090   # serve the fine-tune GGUF (CTX=65536, KV=q8_0, SPEC=draft-mtp, MMPROJ=none for text only)
 scripts/serve/whisper.sh                        # local Whisper on :8178 for the mic button
 scripts/serve/embed.sh                          # Qwen3-Embedding-0.6B on :8091 for document search (BM25 without it)
 cd web && npm install && npm run dev             # web UI on :3000 (needs `serve` running)
 cd web && npm run lint && npm test && npm run build   # must pass before committing web changes
 cd web && NEURALGTR_DATABASE_URL=postgres://... node scripts/sqlite-to-postgres.mts .data/neuralgtr.db   # once: old SQLite accounts into Postgres
-cd desktop && npm install && npm run web && npm start   # NeuralGTR Desktop: build the web app into it, then run it (docs/desktop.md)
+cd desktop && npm install && npm run web && npm start   # NeuralGTR Desktop: build the web app into it, then run it (docs/product/desktop.md)
 cd desktop && npm run lint && npm test                  # must pass before committing desktop changes
 ```
 
@@ -311,11 +317,34 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   how to run it, and the commands. When a change adds or removes something a newcomer would
   look for there (a feature, a model, a command, a way to run or host it), update the
   README too, not only `docs/`. If you find it out of date, fix it.
-- New topics get a new file in `docs/` and a link from `docs/README.md`.
+- New topics get a new file in the right `docs/<topic>/` folder (product, models, compute,
+  operations, project) and a row in that section of `docs/README.md`. Don't add files at the top
+  of `docs/`; if no folder fits, propose a new one to the owner.
+
+#### How docs are written and kept tidy
+The docs are meant to be read by people outside the project (it may be open-sourced), so keep them
+consistent:
+
+- **Shape of a doc:** a `#` title that names the topic (no "draft"/"plan" in it; put status in a
+  line under it), then one short paragraph saying what the page covers, then `##` sections. A doc
+  with 6 or more `##` sections gets a `## Contents` list of them right after the intro (logs such as
+  `decisions.md` and `fine-tune-log.md` don't). Keep sections in a logical order (setup, then
+  features, then internals), not in the order they were added; group related ones.
+- **Links:** relative Markdown links between docs (`[Memory](../product/memory.md#settings--memory)`),
+  with readable link text. In code comments and AGENTS.md, refer to docs from the repo root
+  (`docs/product/web.md#voice-mode`). Anchors follow GitHub's heading slugs: when you rename a
+  heading, update every link to it (`git grep "file.md#old-anchor"`). No broken links or anchors.
+- **Style:** plain, short sentences; **bold** for UI names and key terms, `code` for paths,
+  commands, env vars and ids; `→` for UI paths and "becomes" in prose (`->` only inside code);
+  tables for options, commands and comparisons; fenced code blocks tagged with their language.
+  Write dates as YYYY-MM-DD.
+- **README.md** stays a front page: banner, one-line pitch, nav links, features grouped by area
+  with a `→` link to the doc for each, models, principles, quickstart, commands (in collapsible
+  groups) and a docs table. Details go in `docs/`, not the README.
 - **Model versions:** when a fine-tune version is planned, started, finished or evaluated, or a
-  problem turns up that needs training to fix, update `docs/model-versions.md` (status table and
+  problem turns up that needs training to fix, update `docs/models/model-versions.md` (status table and
   "Needed changes", with the version each fix is assigned to) in the same change.
-- Record notable decisions (why, not just what) in `docs/decisions.md`.
+- Record notable decisions (why, not just what) in `docs/project/decisions.md`.
 
 ### No self-promotion
 - **Do not advertise your own AI product** anywhere in this repository. That means
@@ -344,14 +373,14 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
 - **Use the latest stable versions** of frameworks, modules, and packages
   (PyTorch, tokenizers, datasets, FastAPI, Python, etc.) unless there is a good,
   documented reason not to. When pinning or holding back a version, write the
-  reason in `docs/decisions.md`.
-- Current exceptions (reasons in `docs/decisions.md`, "Update check 2026-11-25"): TypeScript stays
+  reason in `docs/project/decisions.md`.
+- Current exceptions (reasons in `docs/project/decisions.md`, "Update check 2026-11-25"): TypeScript stays
   on 5.x until typescript-eslint supports 7; the Modal images keep `add_python="3.12"` until a
   newer one is tried in a deploy.
 - Manage dependencies with `uv` (`uv add`, `uv lock --upgrade`). Do not use pip directly.
 - **Weekly update check (required).** Every week, bring every framework, language, package and tool
   to its latest stable release unless something forces otherwise (then record why in
-  `docs/decisions.md`): Python packages (`uv lock --upgrade`), web packages (`cd web && npm outdated`,
+  `docs/project/decisions.md`): Python packages (`uv lock --upgrade`), web packages (`cd web && npm outdated`,
   then `npm install <pkg>@latest`), Python and Node versions, the Docker images in `deploy/` and
   `searxng/`, GitHub Action versions, and tools in `scripts/`. Then run every check (pytest, ruff,
   web lint/test/build, `npm audit`, `pip-audit`) and fix what breaks.
@@ -371,34 +400,34 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
 - The HTTP API is versioned the OpenAI way: `/v1` in the path; within it, additions only
   (new endpoints or optional fields), and bump `API_VERSION` in `server.py` (major.minor)
   with each one. Anything that would break a client goes to `/v2` next to `/v1`
-  (docs/api.md#versioning).
+  (docs/models/api.md#versioning).
 - **Every fine-tune passes the release gate before it is served** (`neuralgtr gate` against the
-  previous version and the untouched base; docs/model-spec.md). Never loosen a principle limit
+  previous version and the untouched base; docs/models/model-spec.md). Never loosen a principle limit
   in `neuralgtr/gate.py` to let a model through; fix the data. Keep the fine-tune recipe
-  base-agnostic: a new or bigger base is settings only (docs/fine-tuning.md#a-bigger-base).
+  base-agnostic: a new or bigger base is settings only (docs/models/fine-tuning.md#a-bigger-base).
 - **Evals are frozen per `EVAL_SET_VERSION`** (`neuralgtr/evalgen.py`): changing a generated case,
   its seed or its scoring bumps the version, and baselines are re-run on it. Never train on eval
   data: keep the overlap check (`sft.decontaminate`, `data.decontaminate`) on, and keep eval
-  generators' names and wording apart from the training generators' (docs/evals.md).
+  generators' names and wording apart from the training generators' (docs/models/evals.md).
 - Preference data (`neuralgtr/preference.py`) never prefers a refusal; `keep_pair` enforces it.
 - Models are shared and deployed as safetensors exports (`neuralgtr export`), never as `.pt`.
 - Never commit `data/`, `checkpoints/`, `tokenizers/`, `exports/`, or any weights.
 - Add or update tests with every behavior change. Tests must stay fast (< 30s).
 
-### Security (docs/security.md)
+### Security (docs/operations/security.md)
 - Admin features live under `/admin` and `/api/admin/*`, behind `adminHandler`. Never add an admin
   action elsewhere: the product host (`NEURALGTR_SURFACE=app`) must not be able to reach it.
 - Every admin route names the permission it needs (`adminHandler("users.manage", ...)`, lib/accounts/permissions.ts),
   and actions on an account go through `target(id, ...)`, which adds `staff.manage` for staff accounts. Never
-  check `role === "admin"` alone for an admin action (docs/admin.md#staff-roles).
+  check `role === "admin"` alone for an admin action (docs/product/admin.md#staff-roles).
 - System health records only our own servers: never the user's own providers, never what was asked, never more
   of a URL than its host.
 - Every server-side fetch of a URL that a user, a page or the model chose goes through the SSRF guard
   (`checkUrl` + resolved-address check, as in `fetchPage`).
 - Keep the security headers (`web/next.config.ts`, `adminHeaders`) and the product/admin
-  surface split; loosen them only with a written reason in `docs/decisions.md`.
+  surface split; loosen them only with a written reason in `docs/project/decisions.md`.
 - Never weaken sign-in, session, origin or rate-limit checks to make a feature work. Run `npm audit`
-  and `pip-audit` before releases and record the result in docs/security.md.
+  and `pip-audit` before releases and record the result in docs/operations/security.md.
 
 ### Continuous integration
 - GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request
@@ -406,8 +435,8 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   - **Python:** `uv sync --locked` (lockfile must match `pyproject.toml`),
     `ruff check`, `ruff format --check`, `pytest`.
   - **Web:** `npm ci`, `npm run lint`, `npm test` (vitest), `npm run build` (includes the TypeScript typecheck).
-- `main` is branch-protected: both CI jobs are required checks for pull requests,
   - **Desktop:** `npm ci --ignore-scripts`, `npm run lint` (eslint + typecheck), `npm test` (vitest).
+- `main` is branch-protected: both CI jobs are required checks for pull requests,
   and force-pushes and branch deletion are blocked. The owner (admin) can still
   push directly, so that path relies on running the checks locally first.
 - **CI must stay green.** Run the same checks locally before every commit (see
@@ -432,14 +461,14 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   `src/hooks/` and `src/lib/`. Server-only code imports `"server-only"`.
 - The browser talks only to our route handlers, never directly to the model server.
 - Manage packages with `npm` in `web/` (latest stable versions, same rule as above).
-- **Design for phones on purpose (docs/web.md#phones).** Not everything fits or looks organized
+- **Design for phones on purpose (docs/product/web.md#phones).** Not everything fits or looks organized
   at phone width, so don't just shrink or hide the desktop layout: give phones their own arrangement
   where needed (a menu instead of a row of icons, a different placement, bigger touch targets), never leave a control
   that makes no sense alone (a lone dot, a cut-off label). Check every UI change at 375px wide in the
   browser: no overflow, no clipped menus, nothing the user needs hidden.
 
-### Desktop (`desktop/`, docs/desktop.md)
-- Electron with a TypeScript core; Rust only for CPU-heavy, OS-level or security-boundary parts (docs/decisions.md).
+### Desktop (`desktop/`, docs/product/desktop.md)
+- Electron with a TypeScript core; Rust only for CPU-heavy, OS-level or security-boundary parts (docs/project/decisions.md).
 - The window stays locked down: sandboxed renderer, context isolation, no Node in pages, no `<webview>`, links to
   other sites open in the browser. Never loosen these or the fuses in `forge.config.js` without a written reason.
 - The bundled server runs with `NEURALGTR_SURFACE=desktop` and answers only the app's window (per-launch secret

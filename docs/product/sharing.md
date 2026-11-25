@@ -4,6 +4,16 @@ A signed-in person can share a chat with other NeuralGTR accounts. Everyone in i
 messages live, can write, and GTR answers each message. A read-only link can also be turned on.
 Sharing needs accounts ([accounts.md](accounts.md)); private chats can't be shared.
 
+## Contents
+
+- [How it works](#how-it-works)
+- [Read-only link](#read-only-link)
+- [Storage and encryption](#storage-and-encryption)
+- [Moderation](#moderation)
+- [Limits](#limits)
+- [API routes](#api-routes)
+- [Privacy](#privacy)
+
 ## How it works
 
 - **Share:** the chat's `...` menu in the sidebar → **Share…**, or the **Share** button in the

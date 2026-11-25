@@ -19,7 +19,7 @@ interface Place {
 }
 
 /**
- * First-run feature tips (docs/web.md#tips): a small coachmark next to one control at a time, with
+ * First-run feature tips (docs/product/web.md#tips): a small coachmark next to one control at a time, with
  * "Got it" and "Skip tips". It never takes focus, so typing goes on; Esc or using the control closes
  * it, and the control's accessible description reads the tip to screen readers.
  */

@@ -1,4 +1,4 @@
-# SearXNG settings for NeuralGTR's web search (see docs/search.md).
+# SearXNG settings for NeuralGTR's web search (see docs/product/search.md).
 # Starts from SearXNG's defaults and only changes what the search layer needs.
 use_default_settings: true
 

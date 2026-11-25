@@ -1,8 +1,11 @@
 # Roadmap
 
+What's done, what's next, and what is worth checking later. Model versions have their own
+status page ([model-versions.md](../models/model-versions.md)).
+
 ## Now: gtr-1-nano
 - [x] Architecture, tokenizer, data pipeline, training loop, SFT, CLI, API, tests
-- [x] Smoke run end to end on the M4 (prepare -> train -> SFT -> chat/API)
+- [x] Smoke run end to end on the M4 (prepare → train → SFT → chat/API)
 - [ ] CSAM filtering in pretraining/SFT data and a serving-time block (planned add-on)
 - [x] Line-buffered CLI output so redirected logs update live
 - [ ] MPS throughput: profile attention/LM-head on MPS (currently ~24K tok/s)
@@ -13,50 +16,50 @@
 - [ ] Larger/more varied chat data so SFT can run longer without overfitting
 
 ## Next: gtr-1-mini
-- [x] Kaggle 2x T4 config + time-limited runs (`--max-hours`, docs/kaggle.md)
+- [x] Kaggle 2x T4 config + time-limited runs (`--max-hours`, docs/compute/kaggle.md)
 - [ ] Pretrain + SFT gtr-1-mini on Kaggle (free quota)
-- [ ] Owner: decide on TPU Research Cloud (docs/trc-application.md)
+- [ ] Owner: decide on TPU Research Cloud (docs/compute/trc-application.md)
 - [x] HellaSwag benchmark (`neuralgtr bench`) next to perplexity
 - [x] Frequent checkpoints, snapshots and off-machine sync (`keep_ckpts`, `sync_cmd`)
 - [x] Train the 32k tokenizer and tokenize 2B tokens + 294K chat conversations locally (4.5 GB)
 - [x] Bias and refusal evals: measure, don't hand-edit (`eval-chat`; extend the prompt sets)
 - [x] Web UI file attachments (text, code, PDF, folders; long ones by matching excerpts) and images (vision projector)
-- [x] Web search: self-hosted SearXNG + our own search layer with cited sources (docs/search.md)
+- [x] Web search: self-hosted SearXNG + our own search layer with cited sources (docs/product/search.md)
 - [x] Automatic search (GTR decides when to search) and model-written chat names
 - [x] Think toggle, in-browser Python code tool, memory across chats, local Whisper voice input
 - [x] Tool calling in the API (`tools`, `tool_calls`); synthetic tool-use and search-grounded SFT data
 - [x] Tool-use and citation evals (`eval-chat --suite tools|citations`)
 - [x] Several model servers in one picker; projects; message versions; live HTML/SVG/Mermaid preview
-- [x] Advanced memory: add / update / forget with guards, relevance-ranked recall, pinning, project scope, earlier-chat lookup (docs/memory.md)
-- [x] Account sync: chats, projects, memories and settings, encrypted per user ([sync.md](sync.md))
+- [x] Advanced memory: add / update / forget with guards, relevance-ranked recall, pinning, project scope, earlier-chat lookup (docs/product/memory.md)
+- [x] Account sync: chats, projects, memories and settings, encrypted per user ([sync.md](../product/sync.md))
 - [ ] Memory-quality eval
 - [x] Deep research mode; hands-free voice mode (local Whisper + in-browser Kokoro voice)
 - [x] Speculative decoding for GGUF serving (MTP head, ~1.6x); API versioning policy
 - [ ] Fine-tune v4 on data v3 so the model calls tools and cites [n] reliably
 
 ## Parallel: open-weight fine-tune (see plan-2026-q4.md)
-- [x] Owner: pick an Apache-2.0 base model and the fine-tune model id (Qwen3.5-9B -> `gtr-1-9b-ft-chat`)
+- [x] Owner: pick an Apache-2.0 base model and the fine-tune model id (Qwen3.5-9B → `gtr-1-9b-ft-chat`)
 - [x] `neuralgtr export-sft` (filtered chat data as JSONL) and `neuralgtr eval-chat`
 - [x] Export the chat data for it (`export-sft --model-id`, 295K conversations)
 - [ ] LoRA fine-tune (rented 24 GB+ GPU, or QLoRA on Kaggle), refusal/bias/identity evals, GGUF, local serving
-- [x] Base-agnostic recipe (settings only, loss mask from the chat template) and a release gate ([model-spec.md](model-spec.md))
+- [x] Base-agnostic recipe (settings only, loss mask from the chat template) and a release gate ([model-spec.md](../models/model-spec.md))
 - [ ] A bigger base (27B-70B) on a rented 80 GB GPU; multi-GPU (FSDP) fine-tuning for bigger ones
 
 ## Next: bring your own model (see direction.md)
-- [x] Owner: new direction, a private AI workspace with GTR by default or any model ([direction.md](direction.md))
+- [x] Owner: new direction, a private AI workspace with GTR by default or any model ([direction.md](../product/direction.md))
 - [x] Check that message text never reaches server logs, before any privacy copy claims it
 - [x] API keys for OpenAI-compatible providers: settings screen, keys encrypted per user, routing
 - [x] Anthropic adapter, including tool calls (search, Python, visual answers)
 - [x] Custom endpoints (OpenRouter, Ollama, LM Studio) behind the SSRF guard; local addresses on self-hosted builds only
 - [x] Show which provider each chat goes to, with a note that its data policy applies
-- [x] Flexibility, the opencode way: extra headers, per-model options and raw request fields, a helper model, a model setup file ([providers.md](providers.md))
+- [x] Flexibility, the opencode way: extra headers, per-model options and raw request fields, a helper model, a model setup file ([providers.md](../product/providers.md))
 - [ ] Later: one-command self-hosting of GTR (GGUF exports published under a license the owner picks, `ollama run` / LM Studio steps, a one-line installer); needs the license decision first
 - [ ] Store builds: report button on replies, age rating, `no-explicit` for GTR
 - [ ] Owner: pricing, end-to-end encryption, explicit content on the web (age checks, payment processor)
 
 ## Later: gtr-1-lite and beyond
 - [ ] Multi-GPU DDP run; FSDP if memory requires it
-- [x] RoPE scaling (YaRN / linear) and a long-context stage config (`gtr-1-mini-long`, 1K -> 4K)
+- [x] RoPE scaling (YaRN / linear) and a long-context stage config (`gtr-1-mini-long`, 1K → 4K)
 - [ ] Long-document data source for the long-context stage; larger data mix (code, math, multilingual)
 - [x] Safetensors export (`neuralgtr export`) and safe checkpoint loading
 - [ ] Quantized inference (int8/int4) for local use

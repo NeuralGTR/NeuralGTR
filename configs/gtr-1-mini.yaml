@@ -34,8 +34,8 @@ train:
   eval_interval: 250
   ckpt_interval: 200         # rented machines can vanish; lose at most ~200 steps
   keep_ckpts: 3
-  bench_interval: 500        # HellaSwag on 500 examples; see docs/training.md
-  # Copy checkpoints to durable storage after each save (pick one; see docs/training.md):
+  bench_interval: 500        # HellaSwag on 500 examples; see docs/models/training.md
+  # Copy checkpoints to durable storage after each save (pick one; see docs/models/training.md):
   # sync_cmd: "rclone copy {out_dir} r2:neuralgtr/{name}"
   sync_cmd: null
   out_dir: checkpoints/gtr-1-mini
@@ -57,7 +57,7 @@ sft:
   visual_examples: 1500  # quizzes, flashcards, tables, charts, diagrams in the web chat's formats; see neuralgtr/visuals.py
   code_examples: 2500  # execution-verified coding rows (fewer if the task bank is smaller); see neuralgtr/coding.py
   math_examples: 1000  # worked math problems, each answer checked a second way; see neuralgtr/mathgen.py
-  extra:  # deeper, refusal-free conversations (long, non-code replies); see docs/data.md
+  extra:  # deeper, refusal-free conversations (long, non-code replies); see docs/models/data.md
     - dataset: NousResearch/Hermes-3-Dataset  # Apache-2.0
       messages_field: conversations
       max_examples: 25000

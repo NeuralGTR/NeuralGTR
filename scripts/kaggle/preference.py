@@ -3,7 +3,7 @@
 # Runs on any CUDA machine with room for the SFT'd model in 16-bit (24 GB+ for a 9B).
 # Inputs: the merged 16-bit SFT model (finetune.py's {OUT}/{MODEL_ID}, made on a rented machine)
 # and a dataset with train.jsonl / val.jsonl from `neuralgtr export-preference`.
-# The pairs never reward a refusal (neuralgtr/preference.py). docs/fine-tuning.md#preference-stage.
+# The pairs never reward a refusal (neuralgtr/preference.py). docs/models/fine-tuning.md#preference-stage.
 
 # %% Settings
 import glob

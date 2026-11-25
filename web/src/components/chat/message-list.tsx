@@ -8,7 +8,7 @@ import type { ChatMessage } from "@/types/chat";
 
 import { MessageBubble } from "./message-bubble";
 
-/** Shared chats: who you are and what you may do (docs/sharing.md). */
+/** Shared chats: who you are and what you may do (docs/product/sharing.md). */
 export interface SharedListMode {
   meId: string;
   owner: boolean;

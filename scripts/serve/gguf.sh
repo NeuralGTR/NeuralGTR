@@ -12,7 +12,7 @@
 #   of it. The cache is q8_0 by default (KV=f16 for full precision), half the memory at no
 #   measurable quality cost, so 64K takes what 32K at f16 did. The MTP draft below reserves its
 #   own copy; if a 16 GB Mac runs out of GPU memory ("failed to process speculative batch"),
-#   use CTX=32768. For long documents: CTX=131072 SPEC=none MMPROJ=none (docs/scaling.md#longer-context).
+#   use CTX=32768. For long documents: CTX=131072 SPEC=none MMPROJ=none (docs/models/scaling.md#longer-context).
 # - Vision: if MODEL_DIR has a *mmproj*.gguf (the image encoder), images work too.
 #   MMPROJ=none serves text only.
 # - Thinking: off by default; the web UI's Think button turns it on per request

@@ -1,4 +1,4 @@
-// README banner and app screenshots (docs/web.md#readme-images).
+// README banner and app screenshots (docs/product/web.md#readme-images).
 // Needs Google Chrome and the web app running on :3000 (cd web && npm run dev).
 //   node scripts/readme/screenshots.mjs [--chrome PATH] [--url http://localhost:3000]
 // Writes docs/images/*.png. The chats shown are sample data put in localStorage of a

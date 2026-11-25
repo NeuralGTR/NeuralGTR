@@ -1,7 +1,7 @@
 /**
  * Passes a model server's SSE stream through unchanged while watching for the OpenAI
  * `usage` chunk (`stream_options.include_usage`), so per-account token counts can be kept
- * (docs/accounts.md#usage-and-limits). `onDone` runs once, when the stream ends or is cancelled,
+ * (docs/product/accounts.md#usage-and-limits). `onDone` runs once, when the stream ends or is cancelled,
  * with the last usage seen (null when the server sent none).
  */
 export interface StreamUsage {

@@ -17,7 +17,7 @@ browser ── https ──> Modal web container (neuralgtr_web.py)
 | `web` | the product and the admin console: chat UI, account pages, sharing, `/admin`, the model and search proxies | the GPU, SearXNG, the database, web pages (SSRF-guarded) |
 | SearXNG | web search (self-hosted metasearch), in the web container on 127.0.0.1 only | search engines |
 | Modal GPU | the chat model, scales to zero (`deploy/modal/gtr_gpu.py`); a second GPU app serves the experimental model | nothing but its key-protected API |
-| Postgres | accounts, usage, shared chats, synced data ([accounts.md](accounts.md#database)), with a hosted provider | nothing |
+| Postgres | accounts, usage, shared chats, synced data ([accounts.md](../product/accounts.md#database)), with a hosted provider | nothing |
 
 Modal terminates HTTPS. There is no CPU fallback model and no embeddings server (document search
 ranks by keywords). Training (`neuralgtr train`, `sft`) and the Python API server
@@ -37,7 +37,7 @@ twice, once per surface:
 | --- | --- | --- |
 | `all` (default) | everything on one host, `/admin` included | local development, Modal |
 | `app` | the product; `/admin` and `/api/admin/*` answer 404 | a product container on its own host |
-| `desktop` | the product only, like `app`, and only for the desktop app's own window (per-launch secret header, loopback host) | the server inside NeuralGTR Desktop ([desktop.md](desktop.md)) |
+| `desktop` | the product only, like `app`, and only for the desktop app's own window (per-launch secret header, loopback host) | the server inside NeuralGTR Desktop ([desktop.md](../product/desktop.md)) |
 | `admin` | `/` is the console (and its sections, `/users/<id>`, `/system`, ...), plus `/login`, sign-in and `/api/admin/*`; everything else 404 | a console container on `admin.<domain>` |
 
 What the split gives, when run on two hosts:
@@ -56,7 +56,7 @@ What the split gives, when run on two hosts:
 - **No access to the other servers.** The console's System page shows the model, search and
   embedding servers' error rates and response times, but the console never calls them: the
   product records each call as it makes it and writes the counts to the database, where the
-  console reads them ([admin.md](admin.md#system-health)).
+  console reads them ([admin.md](../product/admin.md#system-health)).
 
 Both surfaces use one Postgres database. Whichever starts first runs the migrations (an advisory
 lock keeps it to one).

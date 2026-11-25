@@ -38,7 +38,7 @@ interface MessageBubbleProps {
   onBranch: (to: number) => void;
   /** Read-aloud; omitted when the browser has no speech synthesis. */
   speech?: { speaking: boolean; toggle: () => void };
-  /** Shared chats (docs/sharing.md): names on other people's messages, Report and Remove instead of Edit and Regenerate. */
+  /** Shared chats (docs/product/sharing.md): names on other people's messages, Report and Remove instead of Edit and Regenerate. */
   shared?: SharedBubble;
   /** The external provider this reply comes from (the wait line names it); unset for our own servers. */
   provider?: string;

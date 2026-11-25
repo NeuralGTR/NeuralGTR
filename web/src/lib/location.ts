@@ -1,5 +1,5 @@
 /**
- * Asking for the user's location when a message needs it (docs/web.md#location). The location
+ * Asking for the user's location when a message needs it (docs/product/web.md#context). The location
  * itself is a setting (Settings -> Location) that lib/context.ts puts in the system prompt; this
  * file decides when a message would go wrong without it and finds it with the browser.
  */

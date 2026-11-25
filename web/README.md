@@ -1,6 +1,6 @@
 # NeuralGTR web
 
-Browser chat UI for GTR models. Full docs: [docs/web.md](../docs/web.md).
+Browser chat UI for GTR models. Full docs: [docs/product/web.md](../docs/product/web.md).
 
 ```bash
 npm install

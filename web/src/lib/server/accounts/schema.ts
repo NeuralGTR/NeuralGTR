@@ -1,5 +1,5 @@
 /**
- * The account database's schema (Postgres, docs/accounts.md#database): numbered migrations, applied
+ * The account database's schema (Postgres, docs/product/accounts.md#database): numbered migrations, applied
  * in order and tracked in `schema_version`. Add a new one at the end; never edit an old one once it
  * has run anywhere. No imports, so `scripts/sqlite-to-postgres.mts` can use it outside Next.
  *
@@ -27,7 +27,7 @@ export const MIGRATIONS: string[] = [
     password_changed_at BIGINT,
     last_login_at BIGINT,
     last_seen_at BIGINT,
-    -- account sync (docs/sync.md): the user's own key, encrypted with NEURALGTR_DATA_KEY
+    -- account sync (docs/product/sync.md): the user's own key, encrypted with NEURALGTR_DATA_KEY
     data_key TEXT,
     sync_rev BIGINT NOT NULL DEFAULT 0
   );
@@ -36,7 +36,7 @@ export const MIGRATIONS: string[] = [
     id TEXT PRIMARY KEY,                -- SHA-256 of the cookie token; the token itself is never stored
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     kind TEXT NOT NULL DEFAULT 'session' CHECK (kind IN ('session', 'mfa')),
-    -- product sign-ins ('app') and admin console sign-ins ('admin') are separate (docs/services.md)
+    -- product sign-ins ('app') and admin console sign-ins ('admin') are separate (docs/operations/services.md)
     surface TEXT NOT NULL DEFAULT 'app' CHECK (surface IN ('app', 'admin')),
     method TEXT NOT NULL DEFAULT '',    -- how it signed in: password, totp, recovery, passkey
     created_at BIGINT NOT NULL,
@@ -93,7 +93,7 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX audit_target ON audit(target_id);
   CREATE INDEX audit_at ON audit(at);
 
-  -- shared and group chats (docs/sharing.md): titles and messages are AES-256-GCM encrypted
+  -- shared and group chats (docs/product/sharing.md): titles and messages are AES-256-GCM encrypted
   -- (lib/server/sharing/crypto.ts); ids, membership and times are plain so they can be queried.
   CREATE TABLE shared_chats (
     id TEXT PRIMARY KEY,
@@ -148,7 +148,7 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX reports_status ON reports(status, created_at);
 
-  -- account sync (docs/sync.md): one row per item, encrypted with the user's own key
+  -- account sync (docs/product/sync.md): one row per item, encrypted with the user's own key
   CREATE TABLE sync_items (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     kind TEXT NOT NULL CHECK (kind IN ('conversation', 'project', 'memory', 'settings')),
@@ -161,7 +161,7 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX sync_items_rev ON sync_items(user_id, rev);
 
-  -- bring your own model (docs/providers.md): the key and headers are encrypted with the user's own
+  -- bring your own model (docs/product/providers.md): the key and headers are encrypted with the user's own
   -- key and never sent back to the browser. The kind is checked in code (normalizeConnection).
   CREATE TABLE provider_keys (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -178,7 +178,7 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (user_id, id)
   );
 
-  -- passkeys (WebAuthn, docs/accounts.md#passkeys): only the public key is stored
+  -- passkeys (WebAuthn, docs/product/accounts.md#passkeys): only the public key is stored
   CREATE TABLE passkeys (
     id TEXT PRIMARY KEY,                -- credential id (base64url)
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -203,7 +203,7 @@ export const MIGRATIONS: string[] = [
     expires_at BIGINT NOT NULL
   );
   `,
-  // 2: staff roles (docs/accounts.md#staff-roles) and service health (docs/admin.md#system-health).
+  // 2: staff roles (docs/product/accounts.md#staff-roles) and service health (docs/product/admin.md#system-health).
   `
   -- role 'admin' = staff (can open the console); staff_role says how much it may do there.
   ALTER TABLE users ADD COLUMN staff_role TEXT CHECK (staff_role IN ('admin', 'moderator', 'support', 'viewer'));

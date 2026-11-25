@@ -133,7 +133,7 @@ def fit_chat_prompt(tokenizer: Tokenizer, msgs: list[dict[str, str]], budget: in
 
 
 # Major.minor of the HTTP API: the major is the URL prefix (/v1); the minor goes up
-# with each backwards-compatible addition. See docs/api.md#versioning.
+# with each backwards-compatible addition. See docs/models/api.md#versioning.
 API_VERSION = "1.1"
 API_VERSION_HEADER = "X-NeuralGTR-API-Version"
 

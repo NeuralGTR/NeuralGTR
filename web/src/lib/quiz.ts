@@ -1,5 +1,5 @@
 /**
- * Interactive study blocks GTR writes (docs/web.md#visual-answers): a ```quiz block of
+ * Interactive study blocks GTR writes (docs/product/web.md#visual-answers): a ```quiz block of
  * multiple-choice questions and a ```flashcards block of cards. Parsing and scoring are
  * pure, so they are tested; quiz-block.tsx draws them.
  */

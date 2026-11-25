@@ -50,7 +50,7 @@ function CodeBlock({ children, node, ...props }: ComponentProps<"pre"> & { node?
   const preview = previewLang(lang, text);
   const streaming = useContext(Streaming);
   const interactive = useContext(Interactive);
-  // Visual answers (docs/web.md#visual-answers): these fences draw instead of showing code.
+  // Visual answers (docs/product/web.md#visual-answers): these fences draw instead of showing code.
   const kind = (lang ?? "").toLowerCase();
   if (kind === "chart") return <ChartBlock source={text} streaming={streaming} />;
   if (kind === "quiz") return <QuizBlock source={text} streaming={streaming} />;

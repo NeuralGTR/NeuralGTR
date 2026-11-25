@@ -14,7 +14,7 @@ interface ReportDialogProps {
   target: { chatId?: string; token?: string; messageId?: string };
 }
 
-/** Sends a report about a shared chat (or one message) to the admins (docs/sharing.md#moderation). */
+/** Sends a report about a shared chat (or one message) to the admins (docs/product/sharing.md#moderation). */
 export function ReportDialog({ open, onClose, target }: ReportDialogProps) {
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState("");

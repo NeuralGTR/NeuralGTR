@@ -4,7 +4,7 @@ import type { ChatMessage, Conversation, SharedInfo } from "@/types/chat";
 import { SHARED_MESSAGE_FIELDS, type SharedChatDetail, type SharedChatSummary, type SharedMessage } from "./types";
 
 /**
- * The browser side of shared chats (docs/sharing.md): calls to /api/shared and the pure merge
+ * The browser side of shared chats (docs/product/sharing.md): calls to /api/shared and the pure merge
  * rules the live sync uses. Messages you wrote are yours to send; everyone else's come from the
  * server and replace what this browser had.
  */

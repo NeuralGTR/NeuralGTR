@@ -188,7 +188,7 @@ export async function exportAccount(id: string) {
 
 // ---------------------------------------------------------------- staff
 
-/** Everyone on staff with their role, and every live console session (docs/admin.md#staff). */
+/** Everyone on staff with their role, and every live console session (docs/product/admin.md#staff). */
 export async function staffOverview(surface: "app" | "admin", currentSessionId: string): Promise<StaffOverview> {
   const now = Date.now();
   const staff = await all<UserRow>(`${USER_SELECT} WHERE u.role = 'admin' ORDER BY u.email`);

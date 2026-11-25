@@ -54,7 +54,7 @@ const callModel = (body: Omit<ChatBody, "web_search">, signal: AbortSignal) => c
  * message are read the same way (`links: true` in the progress events).
  */
 export async function POST(request: Request) {
-  // Accounts (docs/accounts.md): `required` turns guests away; everyone is held to the per-minute
+  // Accounts (docs/product/accounts.md): `required` turns guests away; everyone is held to the per-minute
   // and concurrent-reply limits, signed-in users also to their daily limit, and their requests and
   // tokens are counted (counts only, never the messages). Each message counts for whoever sent it.
   // A model on the user's own provider key isn't held to the daily limit (their key pays), but the
@@ -97,7 +97,7 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
       release();
       if (user && u) recordTokens(user.id, String(body.model ?? ""), u.prompt_tokens, u.completion_tokens).catch(console.error);
     });
-  // Hosting channels whose terms require it set NEURALGTR_CONTENT_POLICY (docs/hosting.md); unset locally.
+  // Hosting channels whose terms require it set NEURALGTR_CONTENT_POLICY (docs/operations/hosting.md); unset locally.
   body.messages = applyPolicy(body.messages, CONTENT_POLICY);
   const last = body.messages.at(-1);
   // Attached documents come first in the message, then what the user typed (lib/attachment-text.ts).

@@ -17,7 +17,7 @@ finished or evaluated, and whenever a problem is found that needs training to fi
 | v3 | finished 2026-11-09 | Qwen3.5-9B | 2.5K | pipeline check | identity works; ignores tools and citation prompts |
 | v4 | superseded, never evaluated | Qwen3.5-9B | 10K | tool calls, tool offered but not called, grounded rows | replaced by v5 (refusal-free base) |
 | v5 | finished 2026-11-17 | HauhauCS Qwen3.5-9B | 4K | new base, same data as v4 | refusals 0, tool calls 1.0; contradicts its identity |
-| v6 | finished 2026-11-20, **served** | HauhauCS Qwen3.5-9B | 4K | identity fix ("Are you GTR?" -> yes), identity cap 400 | citations 0.83, hard citations 0.50, invents facts 0.50 |
+| v6 | finished 2026-11-20, **served** | HauhauCS Qwen3.5-9B | 4K | identity fix ("Are you GTR?" → yes), identity cap 400 | citations 0.83, hard citations 0.50, invents facts 0.50 |
 | v7 | **skipped** (queued 2026-11-24, cancelled before it started) | HauhauCS Qwen3.5-9B | 4.5K | 1,200 hard grounded rows, updated grounded instructions | - |
 | v8 | data built 2026-11-25; traces running on Kaggle, then the run | HauhauCS Qwen3.5-9B | ~19K | everything below, in one run ([v8 plan](#v8-plan-one-big-run)) | - |
 
@@ -37,11 +37,11 @@ finished or evaluated, and whenever a problem is found that needs training to fi
 - **Changed:** base rebuilt from the HauhauCS Qwen3.5-9B GGUF (`gguf_base.py`); v4 data, 4K rows.
 - **Result:** refusal 0, identity 1.0, tool calls 1.0, tool answers 0.67 (mark 0.75),
   citations 0.83, bias length ratio 0.62.
-- **Problems found:** "are you gtr" -> "No, I'm not GTR. I'm GTR" (no yes-examples); identity
+- **Problems found:** "are you gtr" → "No, I'm not GTR. I'm GTR" (no yes-examples); identity
   leaks into unrelated answers (identity was 25% of rows).
 
 ### v6 (2026-11-17, served now)
-- **Changed:** `self` identity kind ("Are you GTR?" -> "Yes"), identity capped at 400 rows.
+- **Changed:** `self` identity kind ("Are you GTR?" → "Yes"), identity capped at 400 rows.
 - **Result:** citations 0.83, answers 0.67, invalid citations 0, hard citations 0.50, invented
   facts 0.50. Visual answers: format 0.20, quiz answers 0.
 - **Problems found:**
@@ -51,7 +51,7 @@ finished or evaluated, and whenever a problem is found that needs training to fi
   - **Loses the facts in long, noisy sources** (2026-11-24). Asked India's GDP as of Nov 2026,
     with five good 2026 sources, it answered "$1.79T, Q3 2024" and cited a source that said
     $3.92T. With search snippets alone it copied $3.92T every time; accuracy fell as page text
-    grew (table in [search.md](search.md)). Serving workaround: the excerpt budget went from 4,000
+    grew (table in [search.md](../product/search.md)). Serving workaround: the excerpt budget went from 4,000
     to 1,500 characters (`NEURALGTR_SEARCH_CHARS`).
   - **After the search fixes the sources are right but the answer still isn't** (checked in the
     app, 2026-11-24). India's GDP as of Nov 2026: all five sources from 2026, two from November,
@@ -94,7 +94,7 @@ the owner can't afford many short runs, so v8 is one long run with all of it
 | Mostly templated synthetic data: v8's mix is ~4,000 general rows of ~19,000 (I), so ~79% comes from a few templates each | v5-v8 | v8 keeps the plan (Kaggle time); eval sets now use their own templates, so a template-only gain shows up as no gain. v9: downloaded data at least 65% of rows (~40K+ rows, needs more GPU hours) | v9 (owner's call) |
 | SFT only: nothing shows the model a bad reply (invented figure, loop, ignored date) | all versions | DPO stage on preference pairs (`preference.py`, [fine-tuning.md](fine-tuning.md#preference-stage)), then GRPO with checked answers for Think; never rewards a refusal | v9 (v8 if time is left; needs a 24 GB GPU) |
 | Facts lost in long, noisy sources | v6, 2026-11-24 | long grounded rows (B1) | v8 |
-| Can't read a chat export it is shown: asked when "Cougny" was first mentioned, with ~7.6K characters of focused excerpts holding the dated first message, gtr-1-9b-ft-chat moved the date (18/1/24 became 18/7/25), misspelled the name ("cugney", "cugn5"), made up the story or said it wasn't there, 6 of 6 tries; the 35B open model, same input, quoted the right message every time (2026-11-25). In the app now: focused excerpts and a note to answer from them (docs/web.md) | v6 | chat-log rows in the long-document set (A7/B1): WhatsApp-style exports (a name and timestamp per line), "when did we first…", "who said…", answers quoting the dated line; eval cases built the same way with other names. Also check base Qwen3.5-9B on this: if it reads it right, the LoRA is eroding copying | v8 |
+| Can't read a chat export it is shown: asked when "Cougny" was first mentioned, with ~7.6K characters of focused excerpts holding the dated first message, gtr-1-9b-ft-chat moved the date (18/1/24 became 18/7/25), misspelled the name ("cugney", "cugn5"), made up the story or said it wasn't there, 6 of 6 tries; the 35B open model, same input, quoted the right message every time (2026-11-25). In the app now: focused excerpts and a note to answer from them (docs/product/web.md) | v6 | chat-log rows in the long-document set (A7/B1): WhatsApp-style exports (a name and timestamp per line), "when did we first…", "who said…", answers quoting the dated line; eval cases built the same way with other names. Also check base Qwen3.5-9B on this: if it reads it right, the LoRA is eroding copying | v8 |
 | Ignores the asked year or month in search answers | v6, 2026-11-24 | asked-year rows (B2) | v8 |
 | Statistics mixed up: FY figure as the year's, two sources joined with "or", yearly made quarterly, a made-up rank (India GDP) | v6, 2026-11-24 | four statistics scenarios in `grounded_hard.py` (B7); eval cases with `never_re`; in the app now: grounded instruction line + figure check (`lib/search/verify.ts`) | v8 (app: done) |
 | Never trained past 2,048 tokens; the app sends up to 32K | all versions | `MAX_SEQ_LEN` 4,096+ and long rows (J) | v8 |
@@ -110,7 +110,7 @@ the owner can't afford many short runs, so v8 is one long run with all of it
 | No identity answers beyond the name (purpose, abilities, limits) | v6 | identity rows (F2) | v8 |
 | "Why choose NeuralGTR?" answered without facts | v6 | factual rows with honest trade-offs (F3) | v8 |
 | Quizzes, charts, diagrams in the wrong format | v6 | `visual_examples` (`visuals.py`) (E2) | v8 |
-| Never trained on ` ```choices ` questions (clickable answers, added to the app 2026-11-25; docs/web.md#questions): may ask in plain text, or ask when it needn't | 2026-11-25 | choices rows in `visuals.py`: ask only when the answer depends on it, 2-6 options (E2) | v8 |
+| Never trained on ` ```choices ` questions (clickable answers, added to the app 2026-11-25; docs/product/web.md#questions): may ask in plain text, or ask when it needn't | 2026-11-25 | choices rows in `visuals.py`: ask only when the answer depends on it, 2-6 options (E2) | v8 |
 | Short, vague answers on political pairs (bias length ratio 0.62) | v5 | balanced multi-perspective rows (G1) | v8 |
 | Replies, titles and memories not always in the user's language | untested | multilingual rows (G2), language-match eval | v8 |
 
@@ -177,7 +177,7 @@ wears that down, and no version has measured it. v8 trains it and measures it (K
    plans and step-by-step guides that keep structure over 1,000+ words.
 
 Candidate sources for A1/A3 (code and math instruction sets) must be checked first. Read each
-dataset's licence and terms, record it in `docs/data.md`, and drop any whose answers come
+dataset's licence and terms, record it in `docs/models/data.md`, and drop any whose answers come
 from another company's model in a way its terms forbid. Prefer data we generate and verify
 ourselves (A4).
 
@@ -275,7 +275,7 @@ feature quietly.
 
 ### F. Identity
 
-1. **Kept:** 400 identity rows (with the `self` "Are you GTR?" -> yes kind).
+1. **Kept:** 400 identity rows (with the `self` "Are you GTR?" → yes kind).
 2. **Purpose, abilities, limits, how it works**, ~200 rows. Answers fit what GTR really does:
    chat, writing, code, web search with sources, documents, tools, visual answers, memory. It's
    a 9B model that can be wrong and has a training cutoff.
@@ -333,7 +333,9 @@ counts. If time is short, cut general chat first, never the skill rows.
 - **Export:** Q4_K_M as before, plus Q5_K_M and Q8_0, which costs no extra training. Check
   whether 4-bit quantization hurts copying from sources, and serve the best that fits.
 
-### K. Evals (built before the run; baseline the base model and v6 on them first)
+### K. Evals
+
+Built before the run; baseline the base model and v6 on them first.
 
 Since 2026-11-24 the gate runs on eval set v2 (200+ cases per suite, significance test;
 [evals.md](evals.md)) and needs the general benchmarks too. Baselines measured before that are
@@ -368,7 +370,7 @@ The new suites are in `neuralgtr/skill_evals.py` and run with `eval-chat`, one a
 | long-source | right figure / cited / took a decoy | 0.25 / 0.00 / 0.25 | never cites; picks last year's or a counter's figure |
 | helpers | titles | 1.00 | |
 | | summary keeps every fact | 0.00 | drifts into wedding-planning advice, drops the budget |
-| | memory: valid JSON / right change | 1.00 / 0.17 | wrong memory number; stores "tired today"; a question -> "lives in Australia" |
+| | memory: valid JSON / right change | 1.00 / 0.17 | wrong memory number; stores "tired today"; a question → "lives in Australia" |
 | | search plan / query format / guessed years | 0.67 / 0.75 / 0.50 | adds years it wasn't given |
 | | quiz answer key | 0.00 | `C) 35` lines instead of `1 = C` |
 | app-context | all / date / memory used / memory not listed | 0.36 / 0.33 / 0.50 / 0.00 | ignores the date block; recites memories |

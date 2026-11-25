@@ -428,7 +428,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=["all"],
         choices=["all", "general", "everything", *OWN_SUITE_NAMES, "real-search", *GENERAL_SUITE_NAMES],
         help="suites to run: all (our own), general (MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, judge), "
-        "everything, or names (docs/evals.md)",
+        "everything, or names (docs/models/evals.md)",
     )
     p.add_argument("--samples", type=int, default=1, help="answer every case this many times and average per case")
     p.add_argument("--temperature", type=float, default=None, help="default: 0, or 0.7 with --samples > 1")
@@ -477,7 +477,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--benchmarks", action="store_true", help="also the general benchmarks + HellaSwag (downloads)")
     p.set_defaults(fn=_cmd_overlap)
 
-    p = sub.add_parser("export-preference", help="DPO preference pairs as JSONL (docs/fine-tuning.md#preference-stage)")
+    p = sub.add_parser(
+        "export-preference", help="DPO preference pairs as JSONL (docs/models/fine-tuning.md#preference-stage)"
+    )
     p.add_argument("--out", required=True, help="output directory for train.jsonl / val.jsonl")
     p.add_argument("--examples", type=int, default=6000)
     p.add_argument("--seed", type=int, default=1337)
@@ -505,7 +507,7 @@ def build_parser() -> argparse.ArgumentParser:
 # Commands that stream from the Hugging Face Hub. After they finish, native
 # threads in the streaming stack can block interpreter shutdown indefinitely,
 # so these exit immediately once all output files are written and closed.
-# See docs/decisions.md ("Known issue: hang on exit after data prep").
+# See docs/project/decisions.md ("Known issue: hang on exit after data prep").
 _HARD_EXIT_COMMANDS = {"prepare", "prepare-sft", "export-sft", "bench", "eval-chat", "overlap"}
 
 

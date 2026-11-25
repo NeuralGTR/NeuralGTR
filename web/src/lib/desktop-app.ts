@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Running inside NeuralGTR Desktop (docs/desktop.md#native-feel). The app's preload script exposes
+ * Running inside NeuralGTR Desktop (docs/product/desktop.md#native-feel). The app's preload script exposes
  * `window.neuralgtrDesktop` and turns native menu items into `neuralgtr:<command>` window events.
  * `DESKTOP_SCRIPT` (inlined in the root layout) marks <html data-desktop="<platform>"> before first
  * paint, so the title bar and sidebar styles in globals.css never flash.

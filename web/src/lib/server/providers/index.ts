@@ -9,7 +9,7 @@ import { openaiChat, openaiModels } from "./openai";
 import type { ChatBody, ListedModel } from "./shared";
 
 /**
- * External models (docs/providers.md): ids `ext:<connection>:<model>` are routed to the user's own
+ * External models (docs/product/providers.md): ids `ext:<connection>:<model>` are routed to the user's own
  * provider connection of this request instead of our model servers.
  */
 

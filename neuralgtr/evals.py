@@ -145,7 +145,7 @@ GROUNDED_SAMPLING = {"dry_multiplier": 0, "repeat_penalty": 1.05}
 
 def model_headers() -> dict[str, str]:
     """JSON headers, plus ``Authorization: Bearer $NEURALGTR_API_KEY`` when it is set (the hosted GPU,
-    docs/hosting.md, only answers requests carrying the key)."""
+    docs/operations/hosting.md, only answers requests carrying the key)."""
     key = os.environ.get("NEURALGTR_API_KEY", "").strip()
     return {"Content-Type": "application/json"} | ({"Authorization": f"Bearer {key}"} if key else {})
 

@@ -11,7 +11,7 @@ import { useConsole } from "../console-context";
 import { selectClass } from "../shared";
 
 /**
- * Reports about shared chats (docs/sharing.md#moderation): what was reported, as it was then,
+ * Reports about shared chats (docs/product/sharing.md#moderation): what was reported, as it was then,
  * and the three ways to close it. Removing a chat deletes its messages for everyone.
  */
 export function Reports() {

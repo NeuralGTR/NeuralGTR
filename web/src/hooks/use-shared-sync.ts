@@ -23,7 +23,7 @@ interface Options {
 }
 
 /**
- * Keeps shared chats in step with the server (docs/sharing.md#live-updates):
+ * Keeps shared chats in step with the server (docs/product/sharing.md#how-it-works):
  * - on sign-in, lists your shared chats (adds the ones you were added to, drops the ones you left);
  * - sends your new and changed messages (a reply while it streams, a few times a second);
  * - follows the open shared chat live (server-sent events) and merges everyone else's messages.

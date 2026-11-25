@@ -19,7 +19,7 @@ import { all, count, databaseKind, get, run } from "./accounts/db";
 import { MIGRATIONS } from "./accounts/schema";
 
 /**
- * Records the web app's calls to our own model, search and embedding servers (docs/admin.md#system-health).
+ * Records the web app's calls to our own model, search and embedding servers (docs/product/admin.md#system-health).
  * Calls are counted in memory per service and minute and written to the database about every 30
  * seconds, one row per process and minute, with the recent failures (status or error code only).
  * The admin console reads them back (`healthReport`), so it never calls those servers itself.

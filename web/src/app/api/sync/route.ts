@@ -1,7 +1,7 @@
 import { body, json, rateLimit, userHandler } from "@/lib/server/accounts/http";
 import { pull, push, syncUsage } from "@/lib/server/sync/store";
 
-/** Account sync (docs/sync.md). GET ?since=REV: changes after that revision, and usage. */
+/** Account sync (docs/product/sync.md). GET ?since=REV: changes after that revision, and usage. */
 export const GET = userHandler(async ({ request, user }) => {
   rateLimit(`sync:${user.id}`, 240, 60_000);
   const since = Number(new URL(request.url).searchParams.get("since")) || 0;

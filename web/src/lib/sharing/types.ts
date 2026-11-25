@@ -1,6 +1,6 @@
 import type { ChatMessage } from "@/types/chat";
 
-/** Shared and group chats (docs/sharing.md): the shapes the routes send and the browser reads. */
+/** Shared and group chats (docs/product/sharing.md): the shapes the routes send and the browser reads. */
 
 export type SharedRole = "owner" | "member";
 
@@ -105,7 +105,7 @@ export const SHARED_MESSAGE_FIELDS = [
   "createdAt",
 ] as const;
 
-/** Limits (docs/sharing.md#limits). */
+/** Limits (docs/product/sharing.md#limits). */
 export const SHARE_LIMITS = {
   members: 20,
   chatsPerOwner: 200,

@@ -1,8 +1,8 @@
 /**
- * Service health (docs/admin.md#system-health): what the web app saw when it called our own
+ * Service health (docs/product/admin.md#system-health): what the web app saw when it called our own
  * model, search and embedding servers. The web app counts calls per minute (lib/server/health.ts)
  * and the admin console reads the counts from the database, so the console never needs network
- * access to those servers. The user's own providers (docs/providers.md) are never counted.
+ * access to those servers. The user's own providers (docs/product/providers.md) are never counted.
  *
  * This module is the shared part: types and the math that turns minute rows into a report.
  */

@@ -1,15 +1,15 @@
-"""The web app and web search on Modal (docs/hosting.md).
+"""The web app and web search on Modal (docs/operations/hosting.md).
 
 One small CPU container runs the Next.js web app (public, on PORT) and SearXNG (127.0.0.1:8888,
 never public). The chat model is the GPU app in deploy/modal/gtr_gpu.py. The image is built
 from the COMMITTED code (`git archive HEAD`), so uncommitted work in the checkout never ships.
 
 The accounts database is a hosted Postgres (NEURALGTR_DATABASE_URL in the secret, e.g. a free
-Neon database; docs/hosting.md#modal-only). The container keeps nothing on disk, so it can scale
+Neon database; docs/operations/hosting.md#modal-only). The container keeps nothing on disk, so it can scale
 to zero and come back with every account intact. max_containers=1 because rate limits and the
-live updates of shared chats are kept in the web process's memory (docs/accounts.md#database).
+live updates of shared chats are kept in the web process's memory (docs/product/accounts.md#database).
 
-One-time setup (docs/hosting.md has the full steps; deploy gtr_gpu.py first for its URL):
+One-time setup (docs/operations/hosting.md has the full steps; deploy gtr_gpu.py first for its URL):
 
     uvx modal secret create neuralgtr-web NEURALGTR_API_URLS='https://<gpu-url>#gtr-1-9b-ft-chat' \
         NEURALGTR_API_KEY=<same as neuralgtr-api-key> NEURALGTR_DATA_KEY=<random> \
@@ -33,9 +33,9 @@ ENV = {
     "NEXT_TELEMETRY_DISABLED": "1",
     "HOSTNAME": "0.0.0.0",
     "PORT": str(PORT),
-    "NEURALGTR_SURFACE": "all",  # no separate admin host on Modal (docs/security.md)
+    "NEURALGTR_SURFACE": "all",  # no separate admin host on Modal (docs/operations/security.md)
     "NEURALGTR_ADMIN_MFA": "required",
-    "NEURALGTR_CONTENT_POLICY": "no-explicit",  # Modal terms (docs/hosting.md)
+    "NEURALGTR_CONTENT_POLICY": "no-explicit",  # Modal terms (docs/operations/hosting.md)
     "NEURALGTR_ACCOUNTS": "optional",
     "NEURALGTR_SEARXNG_URL": "http://127.0.0.1:8888",
 }
@@ -87,7 +87,9 @@ class Web:
     @modal.enter()
     def start(self) -> None:
         if not os.environ.get("NEURALGTR_DATABASE_URL"):
-            raise RuntimeError("set NEURALGTR_DATABASE_URL in the neuralgtr-web secret (docs/hosting.md#modal-only)")
+            raise RuntimeError(
+                "set NEURALGTR_DATABASE_URL in the neuralgtr-web secret (docs/operations/hosting.md#modal-only)"
+            )
         searx_env = {**os.environ, "SEARXNG_SETTINGS_PATH": "/etc/searxng/settings.yml"}
         subprocess.Popen(
             ["granian", "--interface", "wsgi", "--host", "127.0.0.1", "--port", "8888", "searx.webapp:app"],

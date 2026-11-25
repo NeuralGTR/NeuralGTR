@@ -1,5 +1,5 @@
 /**
- * First-run feature tips (docs/web.md#tips): one small hint at a time, next to the control it is
+ * First-run feature tips (docs/product/web.md#tips): one small hint at a time, next to the control it is
  * about, shown when that feature first becomes relevant rather than as a tour on load. Seen tips
  * never come back; "Skip tips" (or Settings -> General -> Show tips) turns them all off.
  *

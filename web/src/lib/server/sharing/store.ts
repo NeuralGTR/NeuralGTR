@@ -26,7 +26,7 @@ import { decrypt, encrypt } from "./crypto";
 import { publish } from "./events";
 
 /**
- * Shared and group chats (docs/sharing.md). A chat someone shares is copied to the server, where
+ * Shared and group chats (docs/product/sharing.md). A chat someone shares is copied to the server, where
  * its title and messages are stored encrypted. The owner adds members by account email; every
  * member can read it live and add messages. Each message is written by the browser of the person
  * who sent it (their reply too, so it counts against their limits), and only they can change it.

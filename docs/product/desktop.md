@@ -1,10 +1,25 @@
-# NeuralGTR Desktop (plan, draft)
+# NeuralGTR Desktop
 
 Status: **phase 1 started** (2026-11-25): the Mac shell runs the web app locally with the
 `desktop` surface; signing, notarization and auto-update are configured but not yet run; the coding
 agent is not built. The web app's sidebar has a Code page about the app ([web.md](web.md#code-page)). The owner asked for a desktop app with a
 local coding agent; cloud coding (GitHub repos in a hosted sandbox) comes later and reuses the same
 agent core. Items marked *verify* must be checked against current sources before they are built.
+
+## Contents
+
+- [What it is](#what-it-is)
+- [Architecture](#architecture)
+- [What is built (phase 1)](#what-is-built-phase-1)
+- [Native feel](#native-feel)
+- [Updates](#updates)
+- [Security](#security)
+- [The coding agent](#the-coding-agent)
+- [Models](#models)
+- [Privacy](#privacy)
+- [Distribution](#distribution)
+- [Phases](#phases)
+- [Owner decisions (2026-11-25)](#owner-decisions-2026-11-25)
 
 ## What it is
 
@@ -47,7 +62,7 @@ Node. Tauri would mean the system browser engine (Safari's on macOS: voice, OPFS
 re-tested) plus either a bundled Node sidecar or a Rust rewrite of the server logic. Fully native
 means building every feature again per platform. Large products with a web app (VS Code, Slack,
 Discord, Notion, Figma) ship Electron and add native code where it pays. Record this in
-[decisions.md](decisions.md) when the work starts.
+[decisions.md](../project/decisions.md) when the work starts.
 
 ### Repo layout
 
@@ -63,7 +78,7 @@ npm workspaces at the root so `web/` and `desktop/` import `packages/agent`. CI 
 
 ### Changes in the web app
 
-- A `desktop` value for `NEURALGTR_SURFACE` ([services.md](services.md)): product routes only, no
+- A `desktop` value for `NEURALGTR_SURFACE` ([services.md](../operations/services.md)): product routes only, no
   admin console, and the Code section shown.
 - Local model servers allowed (`NEURALGTR_LOCAL_PROVIDERS=1` in the desktop build only); the hosted
   app stays locked down.
@@ -252,7 +267,7 @@ external models follow their providers' rules. GTR can drive the agent only afte
 for it: v8 needs multi-turn coding-agent conversations (edit files, run commands, read failing
 tests, fix, repeat). `neuralgtr/agentic.py` covers multi-step `run_python` today; the agent tools
 above are not covered. The owner decides whether this goes into v8 before the big run
-([model-versions.md](model-versions.md)). Measure it with an agent eval suite (a small set of real
+([model-versions.md](../models/model-versions.md)). Measure it with an agent eval suite (a small set of real
 repo tasks with tests) before GTR is offered as a coding model.
 
 ## Privacy
@@ -270,7 +285,7 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
   has the Apple Developer Program.
 - Outside the Mac App Store: its sandbox doesn't fit an agent that runs shell commands, and the App
   Store Review Guidelines then don't apply. The Apple Developer Program License Agreement still
-  does. *Verify* its current terms and record them in [decisions.md](decisions.md), as AGENTS.md
+  does. *Verify* its current terms and record them in [decisions.md](../project/decisions.md), as AGENTS.md
   requires for a new platform.
 - Every bundled executable (llama-server, the sandbox helper) signed and notarized with the app.
 - Auto-update from our own static feed (the repo is private). *Verify:* Electron Forge vs

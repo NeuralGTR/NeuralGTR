@@ -1,8 +1,8 @@
 /**
- * What the chat says while a reply hasn't started (docs/web.md#waiting). The first seconds show
+ * What the chat says while a reply hasn't started (docs/product/web.md#waiting). The first seconds show
  * only the three dots; after that a short line says what is going on, so a slow start reads as
  * work in progress rather than "the app is slow". Our hosted GPU scales to zero after a quiet
- * spell (docs/hosting.md), and its first reply then waits for the machine to start; but when our
+ * spell (docs/operations/hosting.md), and its first reply then waits for the machine to start; but when our
  * model answered a moment ago the GPU is still on, and a slow start is the model reading a long
  * prompt (a zip, big files, a long chat), so it says that instead.
  */

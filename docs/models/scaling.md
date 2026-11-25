@@ -1,4 +1,4 @@
-# Scaling: 5M -> 100M -> 500M and beyond
+# Scaling: 5M → 100M → 500M and beyond
 
 The code does not change between sizes; the config does.
 
@@ -45,7 +45,7 @@ the 100M model can be grown into the 500M one.
 
 Attention costs grow with the square of the context, so labs pretrain at a short length and
 extend it at the end with a short continued-pretraining stage at the new length (Llama 3:
-8K -> 128K; Qwen: 4K -> 32K and further with YaRN). NeuralGTR does the same through
+8K → 128K; Qwen: 4K → 32K and further with YaRN). NeuralGTR does the same through
 `ModelConfig`:
 
 | Key | Meaning |
@@ -79,7 +79,7 @@ the next data step, with its license checked and recorded in [data.md](data.md).
 
 The served open-weight models need none of this: Qwen3.5-9B was trained to 262,144 tokens.
 For how much of that each chat gets on the hosted servers, see
-[hosting.md](hosting.md#context). On a Mac, `scripts/serve/gguf.sh` uses `CTX` (default 64K)
+[hosting.md](../operations/hosting.md#context). On a Mac, `scripts/serve/gguf.sh` uses `CTX` (default 64K)
 with a q8_0 KV cache (half of f16, so the same memory 32K at f16 took). With MTP speculative
 decoding on, 64K at f16 ran out of GPU memory on a 16 GB M4 while other apps were open; if q8_0
 does too, `CTX=32768`. `CTX=131072 SPEC=none MMPROJ=none` trades speed and images for long documents.
@@ -88,4 +88,4 @@ does too, `CTX=32768`. `CTX=131072 SPEC=none MMPROJ=none` trades speed and image
 
 Beyond about 1B parameters, consider FSDP (sharded weights and optimizer state) and more
 aggressive GQA. Record such changes in
-[decisions.md](decisions.md) and add tests first.
+[decisions.md](../project/decisions.md) and add tests first.

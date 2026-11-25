@@ -47,4 +47,4 @@ At this size the embedding is ~40% of the model; at 500M it is ~8%. That is why
 
 Mixture-of-experts, sliding-window attention, multi-token prediction, and long-context
 RoPE scaling are deliberately out of scope until the dense model is validated. See
-[roadmap.md](roadmap.md).
+[roadmap.md](../project/roadmap.md).

@@ -47,7 +47,7 @@ use its measured `tok/s` to decide.
 
 1. Create a Kaggle account and **verify your phone number** (needed for GPUs
    and internet in notebooks).
-2. Create an API token (Kaggle -> Settings -> API -> Create New Token) and
+2. Create an API token (Kaggle → Settings → API → Create New Token) and
    install the CLI: `uv tool install kaggle`.
 3. Stage and upload the data as a **private** dataset (about 4.6 GB):
 
@@ -66,9 +66,9 @@ use its measured `tok/s` to decide.
    from `scripts/kaggle/notebook.py`.
 2. Settings: Accelerator **GPU T4 x2**, Internet **on**.
 3. Add input: your `neuralgtr-mini` dataset. From session 2 on, also add the
-   **output of this notebook's previous version** (Add Input -> Notebook
+   **output of this notebook's previous version** (Add Input → Notebook
    Output Files); it mounts at `/kaggle/input/neuralgtr-mini-train`.
-4. **Save Version -> Save & Run All (Commit).** This runs in the background
+4. **Save Version → Save & Run All (Commit).** This runs in the background
    (you can close the browser) and keeps `/kaggle/working` as the version's
    output. Interactive sessions do not save their output, so always commit.
 5. The run stops itself after `--max-hours 11`, writes

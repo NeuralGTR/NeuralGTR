@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copy the fine-tune notebook script and the exported chat data to a rented GPU machine.
-# Usage: scripts/rent/finetune-push.sh user@host [port] [data dir]   (see docs/fine-tuning.md)
+# Usage: scripts/rent/finetune-push.sh user@host [port] [data dir]   (see docs/models/fine-tuning.md)
 set -euo pipefail
 host=${1:?usage: finetune-push.sh user@host [port] [data dir]}; port=${2:-22}; data=${3:-data/sft-jsonl-v4}
 cd "$(dirname "$0")/../.."

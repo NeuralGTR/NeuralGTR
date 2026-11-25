@@ -1,5 +1,8 @@
 # Inference and API
 
+Two ways to use a trained checkpoint: from the terminal, or through an OpenAI-compatible HTTP
+server that the web app (and any OpenAI client) can talk to.
+
 ## CLI
 
 ```bash
@@ -57,7 +60,7 @@ Messages may use the `developer` role (treated as `system`) and either string or
 The server describes itself in OpenAPI, the standard format for HTTP APIs: `GET /openapi.json` is
 the schema (its `info.version` is the API version), and `/docs` (Swagger UI) and `/redoc` show it in
 a browser, where requests can also be tried. FastAPI builds them from the code, so they can't drift
-from it. The hosted GTR runs on llama-server (docs/hosting.md), which has no such page; its API is
+from it. The hosted GTR runs on llama-server (docs/operations/hosting.md), which has no such page; its API is
 the same OpenAI format. The web app's internal `/api/*` routes are not published this way.
 
 ### Versioning
@@ -119,7 +122,7 @@ turns it on; reasoning streams as `delta.reasoning_content`), native tool callin
 (`MMPROJ=none` for text only). Speculative decoding is on by default: the Qwen3.5-based
 fine-tune drafts tokens with its own multi-token-prediction head (`SPEC=draft-mtp`, 3 per
 step) and the full model verifies them, so output is unchanged and generation is about
-1.6x faster (M4: 17.3 -> 28.4 tok/s on the 9B Q4_K_M, with vision on).
+1.6x faster (M4: 17.3 → 28.4 tok/s on the 9B Q4_K_M, with vision on).
 `SPEC=draft-simple` uses a small same-family draft model from `exports/draft/` instead
 (Qwen3.5-0.8B: 27.5 tok/s); `SPEC=none` turns it off.
 

@@ -4,7 +4,7 @@ The web app (``web/src/lib/quiz.ts``, ``chart.ts``, ``components/chat/visuals/``
 parts of a reply into interactive visuals: lettered multiple-choice questions become a quiz,
 ``Front:``/``Back:`` pairs become flip cards, a ```chart block of JSON becomes a chart, a
 ```mermaid block becomes a diagram and a markdown table becomes a sortable table. Without
-examples a small model answers "quiz me" with a plain list (docs/decisions.md), so each
+examples a small model answers "quiz me" with a plain list (docs/project/decisions.md), so each
 example here is a request and a reply in exactly those formats.
 
 Every fact is generated or looked up here, never written by a model, so the answers are

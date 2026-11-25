@@ -6,7 +6,7 @@ import { ArrowUpIcon, CheckIcon } from "@/components/ui/icons";
 import { answerText, parseChoices, sendChoice, type Choices } from "@/lib/choices";
 
 /**
- * A ```choices block (lib/choices.ts, docs/web.md#questions): GTR's question with answers to
+ * A ```choices block (lib/choices.ts, docs/product/web.md#questions): GTR's question with answers to
  * click. Live only on the last reply while nothing is being written; on older replies it stays
  * as a record of what was asked.
  */

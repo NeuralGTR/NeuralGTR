@@ -1,5 +1,5 @@
 """Skill evals for the v8 fine-tune: coding, math, long sources, the web app's helper tasks and
-context, reply language, thinking, and long lists (docs/model-versions.md, v8 plan section K).
+context, reply language, thinking, and long lists (docs/models/model-versions.md, v8 plan section K).
 
 Same idea as ``evals.py``: small fixed prompt sets against any OpenAI-compatible server, so
 the HauhauCS base, v6, v7 and v8 compare on the same numbers::

@@ -35,7 +35,7 @@ train:
   eval_interval: 500
   ckpt_interval: 250
   keep_ckpts: 3
-  bench_interval: 500        # HellaSwag on 500 examples; see docs/training.md
+  bench_interval: 500        # HellaSwag on 500 examples; see docs/models/training.md
   # sync_cmd: "rclone copy {out_dir} r2:neuralgtr/{name}"
   sync_cmd: null
   out_dir: checkpoints/gtr-1-lite

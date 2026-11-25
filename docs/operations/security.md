@@ -1,17 +1,28 @@
 # Security
 
 How NeuralGTR protects its users, its admin console and its servers, what was checked, and what
-is still open. Accounts have their own detailed section ([accounts.md](accounts.md#security-design));
+is still open. Accounts have their own detailed section ([accounts.md](../product/accounts.md#security-design));
 the service layout is in [services.md](services.md).
+
+## Contents
+
+- [What we protect, and from whom](#what-we-protect-and-from-whom)
+- [Headers](#headers)
+- [Network](#network)
+- [Server-side requests (SSRF)](#server-side-requests-ssrf)
+- [Checks done (2026-11-24)](#checks-done-2026-11-24)
+- [Known gaps](#known-gaps)
+- [Modal-only hosting: one host](#modal-only-hosting-one-host)
+- [Reporting a problem](#reporting-a-problem)
 
 ## What we protect, and from whom
 
 | Asset | Threat | Main defenses |
 | --- | --- | --- |
 | Accounts and sessions | password guessing, phishing, stolen cookies, cross-site requests | scrypt, rate limits (per IP and per account), httpOnly SameSite cookies, origin checks, passkeys, two-step sign-in, password re-check before adding a sign-in method |
-| The admin console | anyone reaching it, a product bug or session used against it, a staff member doing more than their job | own host and process, staff-only strong sign-in (passkey or two-step; a password-only session is refused), separate short sessions, strict CSP, staff roles checked on every call (anything done to a staff account needs Admin), every action audited ([admin.md](admin.md#staff-roles)) |
+| The admin console | anyone reaching it, a product bug or session used against it, a staff member doing more than their job | own host and process, staff-only strong sign-in (passkey or two-step; a password-only session is refused), separate short sessions, strict CSP, staff roles checked on every call (anything done to a staff account needs Admin), every action audited ([admin.md](../product/admin.md#staff-roles)) |
 | Shared chats | reading them from the database or a backup | AES-256-GCM at rest (`NEURALGTR_DATA_KEY`), encrypted backups |
-| Synced chats, projects, memories | reading them from the database or a backup | AES-256-GCM per user key, itself encrypted with `NEURALGTR_DATA_KEY` ([sync.md](sync.md)) |
+| Synced chats, projects, memories | reading them from the database or a backup | AES-256-GCM per user key, itself encrypted with `NEURALGTR_DATA_KEY` ([sync.md](../product/sync.md)) |
 | Private chats | the server reading them | they never leave the browser |
 | Model and GPU credits | someone else using the model servers | key on the Modal GPU, model servers on an internal network, per-account and per-IP limits |
 | The hosting and its network | the app being used to reach internal services | SSRF guard on page fetching, SearXNG on 127.0.0.1 only, the GPU behind its API key |
@@ -76,12 +87,12 @@ user's own key, with the row's identity as associated data; they are never logge
 the browser (listings show the last four characters and the header names). Keys kept on the device
 arrive in a request header, are used for that request only and are never stored. Header names that
 would change the request itself (`Host`, `Cookie`, `Content-Length`, ...) are refused. Details:
-[providers.md](providers.md).
+[providers.md](../product/providers.md).
 
 ## Checks done (2026-11-24)
 
 - **Account and session review against big-app practice (2026-11-25)**
-  ([accounts.md](accounts.md#security-design)):
+  ([accounts.md](../product/accounts.md#security-design)):
   - **Fixed:** product sessions slid forever with use; now they also end 90 days after sign-in.
     The cookie lived 30 days from sign-in while the server slid the session, so an active session
     still ended at 30 days; the cookie now lasts the full 90 and the server decides earlier ends.
@@ -95,7 +106,7 @@ would change the request itself (`Host`, `Cookie`, `Content-Length`, ...) are re
     passkey autofill on the sign-in form.
   - Still missing: email (verification, self-service reset, email alerts). See [Known gaps](#known-gaps).
 
-- **Account review (2026-11-25):** added passkeys ([accounts.md](accounts.md#passkeys)) and fixed
+- **Account review (2026-11-25):** added passkeys ([accounts.md](../product/accounts.md#passkeys)) and fixed
   three gaps:
   - **Fixed:** someone who knew a password could restart sign-in again and again to keep guessing
     the 6-digit code (5 tries per attempt, limited only per IP and email). Now 10 wrong codes per

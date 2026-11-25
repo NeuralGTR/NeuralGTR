@@ -7,6 +7,19 @@ uv run neuralgtr train --config configs/gtr-1-nano.yaml   # pretraining -> check
 uv run neuralgtr sft   --config configs/gtr-1-nano.yaml   # SFT, initialized from the pretrained model.pt
 ```
 
+## Contents
+
+- [What the loop does](#what-the-loop-does)
+- [Logs](#logs)
+- [Resuming](#resuming)
+- [Checkpoints on rented machines](#checkpoints-on-rented-machines)
+- [Time-limited runs](#time-limited-runs)
+- [Benchmarks](#benchmarks)
+- [SFT specifics](#sft-specifics)
+- [What to expect at 5M](#what-to-expect-at-5m)
+- [Measured (MacBook Pro M4, 16 GB)](#measured-macbook-pro-m4-16-gb)
+- [Smoke config](#smoke-config)
+
 ## What the loop does
 
 | Feature | Details |
@@ -61,7 +74,7 @@ the directory back and run with `--resume`.
 `--max-hours H` (train and sft) saves `latest.pt` and exits cleanly once the run
 has used H hours, so a session with a hard limit (Kaggle: 12 h) never loses
 work. Continue in the next session with `--resume`. Under DDP all ranks agree
-on stopping. See [kaggle.md](kaggle.md).
+on stopping. See [kaggle.md](../compute/kaggle.md).
 
 ## Benchmarks
 
@@ -104,15 +117,15 @@ first examples come from an easier subset.
 | after pretraining | ~4-5 | grammatical but shallow text |
 | after SFT | lower on chat data | follows the turn format; answers will be simple |
 
-Treat these as rough targets; record real numbers in `docs/decisions.md` as runs complete.
+Treat these as rough targets; record real numbers in `docs/project/decisions.md` as runs complete.
 
 ## Measured (MacBook Pro M4, 16 GB)
 
 | Run | Throughput | Result |
 | --- | --- | --- |
-| smoke pretrain, 150 steps / 4.9M tokens | ~24K tok/s | val loss 9.0 -> 6.11 in ~3.5 min |
+| smoke pretrain, 150 steps / 4.9M tokens | ~24K tok/s | val loss 9.0 → 6.11 in ~3.5 min |
 | smoke SFT, 60 steps | ~16-20K tok/s | chat val loss 4.85 in ~1 min |
-| **gtr-1-nano** pretrain, 3000 steps / 98M tokens | ~24K tok/s | val loss 9.0 -> **3.87** in ~70 min |
+| **gtr-1-nano** pretrain, 3000 steps / 98M tokens | ~24K tok/s | val loss 9.0 → **3.87** in ~70 min |
 | **gtr-1-nano** SFT, 250 steps | ~24K tok/s | chat val loss **2.40** in ~3 min |
 
 SFT note: the `everyday-conversations` subset has only ~2.2K conversations (~0.5M tokens).

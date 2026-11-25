@@ -7,7 +7,7 @@ import { useUpdateCheck } from "@/hooks/use-update-check";
 
 /**
  * "NeuralGTR was updated" above the message box when a newer build is being served
- * (docs/web.md#updates). It waits while a reply is being written, so nothing is cut off, and
+ * (docs/product/web.md#updates). It waits while a reply is being written, so nothing is cut off, and
  * never reloads by itself: the user picks the moment.
  */
 export function UpdateBanner({ busy }: { busy: boolean }) {

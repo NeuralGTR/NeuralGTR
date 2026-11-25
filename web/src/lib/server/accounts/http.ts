@@ -128,7 +128,7 @@ export function rotatedHeaders(request: Request, token: string | undefined): Hea
 }
 
 export function clientOf(request: Request): Client {
-  // Behind a proxy (Modal's, docs/hosting.md) the first X-Forwarded-For entry is the visitor.
+  // Behind a proxy (Modal's, docs/operations/hosting.md) the first X-Forwarded-For entry is the visitor.
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || request.headers.get("x-real-ip") || "";
   return { ip: ip.slice(0, 64), userAgent: request.headers.get("user-agent") ?? "" };
 }
@@ -152,7 +152,7 @@ function checkOrigin(request: Request) {
   if (!host || new URL(origin).host !== host) throw new AccountError("Cross-site request blocked.", 403);
 }
 
-// In-memory sliding windows: one web process (docs/hosting.md), so no shared store is needed.
+// In-memory sliding windows: one web process (docs/operations/hosting.md), so no shared store is needed.
 const windows = new Map<string, number[]>();
 
 /** Counts a hit on `key` and returns 0, or, when `max` hits fell within `windowMs`, the ms to wait. */
@@ -293,7 +293,7 @@ type Staff = Authed & {
 const NO_PERMISSION = "Your staff role can't do that.";
 
 /**
- * A route for staff (docs/accounts.md#staff-roles), checked on the server for every call:
+ * A route for staff (docs/product/accounts.md#staff-roles), checked on the server for every call:
  * - signed in, staff (`role: admin`), and holding every permission in `perms` for its staff role;
  * - on the product host (`NEURALGTR_SURFACE=app`) and in the desktop app admin routes don't exist (the proxy answers 404
  *   first; this is the second layer);
@@ -344,7 +344,7 @@ const noop = () => {};
  * - With `count` (one chat message), signed-in users are held to their daily limit, and everyone
  *   to the per-minute and concurrent-reply limits (Admin -> Settings), keyed by account, or by
  *   IP for guests. The caller must call `release` when the reply ends. `daily: false` skips the
- *   daily limit (a model on the user's own provider key, docs/providers.md).
+ *   daily limit (a model on the user's own provider key, docs/product/providers.md).
  * - Other model routes get a looser per-minute limit (MODEL_ROUTE_PER_MINUTE).
  * Admins are never limited. With accounts off, the default rate limits still apply by IP.
  */

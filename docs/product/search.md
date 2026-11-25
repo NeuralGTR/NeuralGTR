@@ -2,10 +2,20 @@
 
 GTR can search the web before it answers, in two ways:
 
-- **Automatic (default):** GTR decides per message. Settings -> **Automatic web
+- **Automatic (default):** GTR decides per message. Settings → **Automatic web
   search** turns this off.
 - **Always:** the **Search** (globe) button in the composer searches for every
   message until you turn it off. It is saved with your settings.
+
+## Contents
+
+- [When GTR searches on its own](#when-gtr-searches-on-its-own)
+- [Pieces](#pieces)
+- [Links in a message](#links-in-a-message)
+- [Run it](#run-it)
+- [Safety of the fetcher](#safety-of-the-fetcher)
+- [Results so far (gtr-1-9b-ft-chat v3, 2026-11-10)](#results-so-far-gtr-1-9b-ft-chat-v3-2026-11-10)
+- [Tests](#tests)
 
 ## When GTR searches on its own
 
@@ -143,7 +153,7 @@ equal share of up to half the model's context (16K characters at most): short pa
 whole, long ones as their opening (what the page is about, for "summarize this") plus
 the passages that best match the message. Progress events carry `links: true`
 ("Reading 2 linked pages…"). Deep research still searches. The request field
-`read_links: false` (Settings -> Links) turns this off.
+`read_links: false` (Settings → Links) turns this off.
 
 ### Attached files
 
@@ -215,9 +225,9 @@ rebinding); pin the resolved address before running this as a public service.
 
 ## Results so far (gtr-1-9b-ft-chat v3, 2026-11-10)
 
-- "Who won the most recent Ballon d'Or?" -> Harry Kane, 2026 (the model's own
+- "Who won the most recent Ballon d'Or?" → Harry Kane, 2026 (the model's own
   knowledge said Messi 2023; the pages fixed it).
-- "What is the current price of Bitcoin?" -> a live price from CoinMarketCap,
+- "What is the current price of Bitcoin?" → a live price from CoinMarketCap,
   Yahoo Finance, CoinDesk, Coinbase and Binance.
 - The v3 model does not always write `[n]` citations and can repeat itself on
   long answers. Both are model quality, expected to improve with version 4.

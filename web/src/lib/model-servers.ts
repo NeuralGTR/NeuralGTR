@@ -52,7 +52,7 @@ export function smallestContext(values: (number | undefined)[]): number | undefi
 }
 
 /**
- * Research models (docs/web.md#research-models): tiny models for experiments with the
+ * Research models (docs/product/web.md#research-models): tiny models for experiments with the
  * training pipeline, not for everyday chat. `gtr-*-nano` and `smoke` (the pipeline check) ids always are; more can be listed
  * in `NEURALGTR_RESEARCH_MODELS` (comma-separated ids). The picker keeps them apart, warns
  * before using one and never picks one by itself.
@@ -62,7 +62,7 @@ export function isResearchModel(id: string, extra: readonly string[] = []): bool
 }
 
 /**
- * An open model we serve as it is, not fine-tuned by NeuralGTR (docs/web.md#experimental-models):
+ * An open model we serve as it is, not fine-tuned by NeuralGTR (docs/product/web.md#experimental-models):
  * every model on our own servers whose id isn't a GTR id. The picker warns before it is used and
  * never chooses it by default.
  */
@@ -80,7 +80,7 @@ export function shouldFallback(status: number): boolean {
 }
 
 /**
- * llama-server answers 503 "Loading model" while a scale-to-zero GPU starts up (docs/hosting.md):
+ * llama-server answers 503 "Loading model" while a scale-to-zero GPU starts up (docs/operations/hosting.md):
  * the request is worth repeating in a few seconds rather than failing.
  */
 export function isLoadingModel(status: number, body: string): boolean {

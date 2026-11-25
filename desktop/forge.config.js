@@ -1,4 +1,4 @@
-// Packaging, signing and notarization (docs/desktop.md#distribution).
+// Packaging, signing and notarization (docs/product/desktop.md#distribution).
 // Signing runs only when APPLE_SIGN_IDENTITY is set ("Developer ID Application: ..."); notarization only when
 // APPLE_API_KEY (path to the .p8 key), APPLE_API_KEY_ID and APPLE_API_ISSUER are set too. Without them the
 // build is unsigned, for local testing only.

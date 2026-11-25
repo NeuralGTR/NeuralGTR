@@ -4,7 +4,7 @@
 # Input: a private dataset "neuralgtr-traces" with traces.py (neuralgtr/traces.py) and
 # prompts.jsonl (`uv run neuralgtr traces prompts`), and on a second session this notebook's
 # previous output (raw.jsonl is resumed). Output: raw.jsonl, checked back home with
-# `uv run neuralgtr traces check` (docs/fine-tuning.md#reasoning-traces).
+# `uv run neuralgtr traces check` (docs/models/fine-tuning.md#reasoning-traces).
 
 # %% Settings
 import glob
@@ -18,7 +18,7 @@ import urllib.request
 GGUF = (
     "https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive/resolve/main/"
     "Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf"
-)  # Apache-2.0, docs/data.md
+)  # Apache-2.0, docs/models/data.md
 PARALLEL = 10  # replies batched per GPU
 CTX = 8192  # per reply: prompt + up to 6,000 tokens of thinking and answer
 OUT = "/kaggle/working"
