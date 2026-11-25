@@ -32,6 +32,8 @@ x-accounts: &accounts
   NEURALGTR_DB: /app/.data/neuralgtr.db
   # Encrypts shared chats at rest (docs/sharing.md); setup.sh generates it.
   NEURALGTR_DATA_KEY: ${NEURALGTR_DATA_KEY:-}
+  # Passkeys are bound to the main domain, so one made on the product also opens admin.<domain>.
+  NEURALGTR_PASSKEY_RP_ID: ${DOMAIN}
 
 services:
   caddy:

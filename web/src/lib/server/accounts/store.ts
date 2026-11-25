@@ -46,7 +46,8 @@ export const SESSION_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MFA_MINUTES = 10;
 /** Admin console sessions end after an hour without use, and 12 hours after sign-in at the latest. */
-export const MFA_FIRST = "The admin console needs two-step sign-in. Turn it on in your account (Security) on the main site first.";
+export const MFA_FIRST =
+  "The admin console needs a strong sign-in: a passkey or two-step verification. Add one in your account (Security) on the main site first.";
 export const ADMIN_IDLE_MS = 60 * 60_000;
 export const ADMIN_MAX_MS = 12 * 60 * 60_000;
 
@@ -86,8 +87,12 @@ export const toPublic = (u: UserRow): PublicUser => ({
   role: u.role,
   status: u.status,
   twoFactor: !!u.totp_secret,
+  passkeys: passkeyCount(u.id),
   createdAt: u.created_at,
 });
+
+export const passkeyCount = (userId: string) =>
+  (db().prepare("SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?").get(userId) as { n: number }).n;
 
 export const utcDay = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 10);
 
@@ -294,7 +299,8 @@ export async function changeEmail(userId: string, email: unknown, password: unkn
   return getUser(userId)!;
 }
 
-async function requirePassword(user: UserRow, password: unknown) {
+/** Re-authentication for sensitive changes: throws 403 unless `password` is the account's password. */
+export async function requirePassword(user: UserRow, password: unknown) {
   if (typeof password !== "string" || !(await verifyPassword(password, user.password_hash))) {
     throw new AccountError("That password is not right.", 403);
   }
@@ -345,6 +351,20 @@ export async function signIn(emailInput: unknown, password: unknown, client: Cli
     audit("auth.login_failed", { target: user?.id, ip: client.ip, detail: { email: email ?? String(emailInput).slice(0, 80) } });
     throw new AccountError("Wrong email or password.", 401);
   }
+  assertCanSignIn(user, client, "password");
+  if (needsRehash(user.password_hash)) {
+    db().prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(await hashPassword(password as string), user.id);
+  }
+  if (user.totp_secret) return { kind: "mfa", token: createSession(user.id, client, "mfa") };
+  return { kind: "session", token: startSession(user, client, "password"), user };
+}
+
+/**
+ * The account rules every sign-in method checks once it knows who is signing in: the account is
+ * active, and on the admin console it is an admin. A password alone never opens the console where a
+ * strong sign-in is required: that takes the two-step code (then `completeMfa`) or a passkey.
+ */
+export function assertCanSignIn(user: UserRow, client: Client, via: "password" | "passkey") {
   if (user.status !== "active") {
     audit("auth.login_blocked", { target: user.id, ip: client.ip });
     throw new AccountError(user.suspended_reason ? `This account is suspended: ${user.suspended_reason}` : "This account is suspended.", 403);
@@ -353,21 +373,20 @@ export async function signIn(emailInput: unknown, password: unknown, client: Cli
     audit("auth.login_blocked", { target: user.id, ip: client.ip, detail: { surface: "admin" } });
     throw new AccountError("This sign-in is for admins only.", 403);
   }
-  if (sessionSurface() === "admin" && adminNeedsMfa() && !user.totp_secret) {
+  if (via === "password" && sessionSurface() === "admin" && adminNeedsMfa() && !user.totp_secret) {
     audit("auth.login_blocked", { target: user.id, ip: client.ip, detail: { surface: "admin", reason: "no two-step sign-in" } });
-    throw new AccountError(MFA_FIRST, 403);
+    throw new AccountError(passkeyCount(user.id) ? "Sign in to the admin console with your passkey." : MFA_FIRST, 403);
   }
-  if (needsRehash(user.password_hash)) {
-    db().prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(await hashPassword(password as string), user.id);
-  }
-  if (user.totp_secret) return { kind: "mfa", token: createSession(user.id, client, "mfa") };
-  return { kind: "session", token: startSession(user, client, "password"), user };
 }
+
+/** Sign-in methods that are more than a password: the admin console accepts only these (`adminHandler`). */
+export const STRONG_METHODS = new Set(["totp", "recovery", "passkey"]);
 
 const DUMMY_HASH = "scrypt$32768$8$1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
-function startSession(user: UserRow, client: Client, method: string): string {
-  const token = createSession(user.id, client, "session");
+/** A new signed-in session (after every check passed); `method` is how: password, totp, recovery or passkey. */
+export function startSession(user: UserRow, client: Client, method: string): string {
+  const token = createSession(user.id, client, "session", method);
   db().prepare("UPDATE users SET last_login_at = ?, last_seen_at = ? WHERE id = ?").run(Date.now(), Date.now(), user.id);
   audit("auth.login", { actor: user.id, target: user.id, ip: client.ip, detail: { method } });
   return token;
@@ -385,6 +404,12 @@ export function completeMfa(challenge: string, code: unknown, client: Client): {
   }
   const user = getUser(row.user_id);
   if (!user || user.status !== "active" || !user.totp_secret) throw new AccountError("That sign-in expired. Start again.", 401);
+  // Per account, across challenges and IPs: someone who has the password can't keep restarting
+  // sign-in to guess codes (10 wrong codes in 15 minutes locks the second step for a while).
+  if (recentFailures(user.id, "auth.mfa_failed", 15 * 60_000) >= MFA_FAILS_MAX) {
+    db().prepare("DELETE FROM sessions WHERE id = ?").run(row.id);
+    throw new AccountError("Too many wrong codes for this account. Try again in 15 minutes.", 429, 15 * 60_000);
+  }
   const method = checkSecondFactor(user, code);
   if (!method) {
     db().prepare("UPDATE sessions SET attempts = attempts + 1 WHERE id = ?").run(row.id);
@@ -393,6 +418,17 @@ export function completeMfa(challenge: string, code: unknown, client: Client): {
   }
   db().prepare("DELETE FROM sessions WHERE id = ?").run(row.id);
   return { token: startSession(user, client, method), user };
+}
+
+const MFA_FAILS_MAX = 10;
+
+/** How many `action` entries the audit log has for an account within the last `windowMs`. */
+export function recentFailures(userId: string, action: string, windowMs: number): number {
+  return (
+    db().prepare("SELECT COUNT(*) AS n FROM audit WHERE target_id = ? AND action = ? AND at > ?").get(userId, action, Date.now() - windowMs) as {
+      n: number;
+    }
+  ).n;
 }
 
 /** "totp" or "recovery" when the code is good (and uses it up), else null. */
@@ -414,16 +450,16 @@ function checkSecondFactor(user: UserRow, code: unknown): string | null {
 
 // ---------------------------------------------------------------- sessions
 
-function createSession(userId: string, client: Client, kind: "session" | "mfa"): string {
+function createSession(userId: string, client: Client, kind: "session" | "mfa", method = ""): string {
   const token = newToken();
   const now = Date.now();
   const where = sessionSurface();
   const expires = now + (kind === "mfa" ? MFA_MINUTES * 60_000 : where === "admin" ? ADMIN_IDLE_MS : SESSION_DAYS * DAY_MS);
   db()
     .prepare(
-      "INSERT INTO sessions (id, user_id, kind, surface, created_at, last_seen_at, expires_at, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO sessions (id, user_id, kind, surface, created_at, last_seen_at, expires_at, ip, user_agent, method) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
-    .run(sha256(token), userId, kind, where, now, now, expires, client.ip, client.userAgent.slice(0, 300));
+    .run(sha256(token), userId, kind, where, now, now, expires, client.ip, client.userAgent.slice(0, 300), method);
   return token;
 }
 
@@ -433,12 +469,12 @@ function createSession(userId: string, client: Client, kind: "session" | "mfa"):
  * slide: each visit (at most every 5 minutes) pushes the expiry out, 30 days for the product and
  * an hour for the admin console (capped at 12 hours after sign-in, and only while still an admin).
  */
-export function userForSession(token: string | undefined, client?: Client): { user: UserRow; sessionId: string } | null {
+export function userForSession(token: string | undefined, client?: Client): { user: UserRow; sessionId: string; method: string } | null {
   if (!token) return null;
   const id = sha256(token);
   const where = sessionSurface();
   const row = db().prepare("SELECT * FROM sessions WHERE id = ? AND kind = 'session' AND surface = ?").get(id, where) as
-    | { user_id: string; created_at: number; expires_at: number; last_seen_at: number }
+    | { user_id: string; created_at: number; expires_at: number; last_seen_at: number; method: string }
     | undefined;
   const now = Date.now();
   if (!row) return null;
@@ -457,7 +493,7 @@ export function userForSession(token: string | undefined, client?: Client): { us
       .run(now, expires, client?.ip ?? "", id);
     db().prepare("UPDATE users SET last_seen_at = ? WHERE id = ?").run(now, user.id);
   }
-  return { user, sessionId: id };
+  return { user, sessionId: id, method: row.method };
 }
 
 export function endSession(token: string | undefined) {
@@ -475,6 +511,7 @@ export function listSessions(userId: string, currentId?: string): DeviceSession[
     expires_at: number;
     ip: string;
     user_agent: string;
+    method: string;
   }[];
   return rows.map((r) => ({
     // The row id is a hash of the token, so it is safe to hand out as the session's name.
@@ -485,6 +522,7 @@ export function listSessions(userId: string, currentId?: string): DeviceSession[
     ip: r.ip,
     userAgent: r.user_agent,
     admin: r.surface === "admin",
+    method: r.method || undefined,
     current: r.id === currentId,
   }));
 }
@@ -500,9 +538,11 @@ export function revokeSession(userId: string, sessionId: string): boolean {
 
 // ---------------------------------------------------------------- two-step verification
 
-export function beginTotpSetup(userId: string): { secret: string; uri: string } {
+/** Starts authenticator setup. Needs the password, so a borrowed session can't lock the owner out with its own app. */
+export async function beginTotpSetup(userId: string, password: unknown): Promise<{ secret: string; uri: string }> {
   const user = getUser(userId)!;
   if (user.totp_secret) throw new AccountError("Two-step verification is already on.", 409);
+  await requirePassword(user, password);
   const secret = newTotpSecret();
   db().prepare("UPDATE users SET totp_pending = ? WHERE id = ?").run(secret, userId);
   return { secret, uri: otpauthUri(secret, user.email) };
@@ -765,5 +805,6 @@ export function adminDeleteUser(targetId: string, actor: string, client: Client)
 export function sweepExpired() {
   const now = Date.now();
   db().prepare("DELETE FROM sessions WHERE expires_at < ?").run(now);
+  db().prepare("DELETE FROM auth_challenges WHERE expires_at < ?").run(now);
   db().prepare("DELETE FROM password_resets WHERE expires_at < ? OR used_at IS NOT NULL").run(now - DAY_MS);
 }

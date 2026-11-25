@@ -6,10 +6,11 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { LogoLockup } from "@/components/ui/icons";
 import { api, safeNext } from "@/lib/accounts/client";
+import { passkeyError, passkeysSupported, signInWithPasskey } from "@/lib/accounts/passkeys";
 import type { SessionInfo } from "@/lib/accounts/types";
 import { PASSWORD_MIN } from "@/lib/accounts/validate";
 
-import { Button, Field, Notice } from "./ui";
+import { Button, Field, KeyGlyph, Notice } from "./ui";
 
 type Step = "signin" | "signup" | "mfa" | "reset";
 
@@ -27,10 +28,13 @@ export function AuthPage() {
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [resetEmail, setResetEmail] = useState<string | null>(null);
+  const [canPasskey, setCanPasskey] = useState(false);
   const [form, setForm] = useState({ email: "", name: "", password: "", confirm: "", invite: params.get("invite") ?? "", code: "" });
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCanPasskey(passkeysSupported());
     api<SessionInfo>("/api/auth/session")
       .then((s) => {
         setInfo(s);
@@ -47,6 +51,18 @@ export function AuthPage() {
   const go = (s: Step) => {
     setStep(s);
     setError(null);
+  };
+
+  const passkey = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await signInWithPasskey();
+      window.location.replace(next);
+    } catch (err) {
+      setError(passkeyError(err));
+      setBusy(false);
+    }
   };
 
   const submit = async (e: FormEvent) => {
@@ -101,7 +117,7 @@ export function AuthPage() {
   const title = { signin: adminConsole ? "Admin console" : "Welcome back", signup: "Create your account", mfa: "Two-step verification", reset: "Set a new password" }[step];
   const subtitle = {
     signin: adminConsole
-      ? "Sign in with an admin account and its two-step code."
+      ? "Sign in with an admin account's passkey, or its password and two-step code."
       : "Sign in to keep your usage, devices and security in one place.",
     signup: "Free. Your chats, projects and memories sync across your devices, encrypted.",
     mfa: "Enter the 6-digit code from your authenticator app, or one of your recovery codes.",
@@ -156,6 +172,19 @@ export function AuthPage() {
         <Button type="submit" variant="primary" busy={busy} disabled={step === "reset" && !resetEmail} className="mt-1 py-2.5">
           {step === "signin" ? "Sign in" : step === "signup" ? "Create account" : step === "mfa" ? "Verify" : "Set password"}
         </Button>
+        {step === "signin" && canPasskey && (
+          <>
+            <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
+              <span className="h-px flex-1 bg-border" />
+              or
+              <span className="h-px flex-1 bg-border" />
+            </div>
+            <Button onClick={() => void passkey()} busy={busy} className="py-2.5">
+              <KeyGlyph />
+              Sign in with a passkey
+            </Button>
+          </>
+        )}
       </form>
 
       <div className="mt-6 flex flex-col gap-3 text-sm text-muted">

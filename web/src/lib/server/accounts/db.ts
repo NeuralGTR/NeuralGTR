@@ -203,6 +203,34 @@ const MIGRATIONS: string[] = [
   DROP TABLE provider_keys;
   ALTER TABLE provider_keys_new RENAME TO provider_keys;
   `,
+  // 7: passkeys (WebAuthn, docs/accounts.md#passkeys). Only the public key is stored; the private key
+  // never leaves the person's device or password manager. Challenges are one-time and short-lived, and
+  // each session records how it signed in (the admin console wants a strong method).
+  `
+  CREATE TABLE passkeys (
+    id TEXT PRIMARY KEY,                -- credential id (base64url)
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    public_key TEXT NOT NULL,           -- COSE public key (base64url)
+    counter INTEGER NOT NULL DEFAULT 0, -- signature counter, checked on every sign-in
+    transports TEXT NOT NULL DEFAULT '[]',
+    name TEXT NOT NULL DEFAULT '',
+    device_type TEXT NOT NULL DEFAULT 'singleDevice',
+    backed_up INTEGER NOT NULL DEFAULT 0,
+    rp_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    last_used_at INTEGER
+  );
+  CREATE INDEX passkeys_user ON passkeys(user_id);
+  CREATE TABLE auth_challenges (
+    id TEXT PRIMARY KEY,                -- SHA-256 of the cookie token
+    user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+    purpose TEXT NOT NULL CHECK (purpose IN ('register', 'login')),
+    challenge TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+  ALTER TABLE sessions ADD COLUMN method TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 const version = (db: DatabaseSync) => (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;

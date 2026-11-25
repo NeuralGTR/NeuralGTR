@@ -5,6 +5,7 @@ import { exportSync } from "@/lib/server/sync/store";
 
 import { db } from "./db";
 import { auditEntries, getUser, listSessions, toPublic, usageSummary, utcDay, type UserRow } from "./store";
+import { listPasskeys } from "./passkeys";
 
 /** Read-only queries behind the admin panel. Usage is counts only; chats are never on the server. */
 
@@ -175,6 +176,7 @@ export function exportAccount(id: string) {
     note: "Includes the chats, projects, memories and settings synced to your account (decrypted). Private chats are never synced; shared chats are in the sharing export.",
     account: { ...toPublic(user), dailyLimit: user.daily_limit, lastLoginAt: user.last_login_at, passwordChangedAt: user.password_changed_at },
     sessions: listSessions(id),
+    passkeys: listPasskeys(id),
     usage: db().prepare("SELECT day, model, requests, prompt_tokens, completion_tokens FROM usage WHERE user_id = ? ORDER BY day").all(id),
     activity: auditEntries({ target: id, limit: 1000 }).items,
     synced: exportSync(id),

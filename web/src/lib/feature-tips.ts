@@ -52,13 +52,13 @@ export const TIPS: readonly Tip[] = [
     id: "attach",
     text: (c) =>
       c.vision
-        ? "Add images, files, a zip or a whole folder here, or paste and drop them into the box."
-        : "Add files, a zip or a whole folder here, or paste and drop them into the box.",
+        ? "Add images, files, a zip or a folder here, or turn on Search, Research and Think."
+        : "Add files, a zip or a folder here, or turn on Search, Research and Think.",
     when: (c) => c.composerFocused,
   },
-  { id: "think", text: () => "Turn on Think for hard questions: GTR works it through before answering.", when: (c) => c.replies >= 1 },
+  { id: "think", text: () => "Think is on, so GTR works hard questions through first; tap it to turn it off.", when: (c) => c.replies >= 1 },
   { id: "model", text: () => "Switch models here, any time, even in the middle of a chat.", when: (c) => c.replies >= 1 },
-  { id: "search", text: () => "Search makes GTR check the web first and cite its sources.", when: (c) => c.replies >= 2 },
+  { id: "search", text: () => "Search is on, so GTR checks the web and cites its sources; tap it to turn it off.", when: (c) => c.replies >= 2 },
   // Its control is the "Memory updated" note, so it shows the first time GTR remembers something.
   { id: "memory", text: () => "GTR just remembered something: see and edit what it keeps in Settings → Memory.", when: () => true },
   { id: "mic", text: () => "Tap the mic to talk instead of typing.", when: (c) => c.replies >= 2 },

@@ -10,6 +10,7 @@ import {
   DEFAULT_SETTINGS,
   MFA_FIRST,
   SESSION_DAYS,
+  STRONG_METHODS,
   getSettings,
   limitFor,
   requestsToday,
@@ -31,6 +32,8 @@ export function accountsMode(): AccountsMode {
 
 export const SESSION_COOKIE = "ngtr_session";
 export const MFA_COOKIE = "ngtr_mfa";
+/** The one-time challenge of a passkey sign-in or setup (5 minutes). */
+export const PASSKEY_COOKIE = "ngtr_passkey";
 
 export function readCookie(request: Request, name: string): string | undefined {
   for (const part of (request.headers.get("cookie") ?? "").split(";")) {
@@ -65,7 +68,7 @@ export function clientOf(request: Request): Client {
   return { ip: ip.slice(0, 64), userAgent: request.headers.get("user-agent") ?? "" };
 }
 
-export function currentUser(request: Request): { user: UserRow; sessionId: string } | null {
+export function currentUser(request: Request): { user: UserRow; sessionId: string; method: string } | null {
   if (accountsMode() === "off") return null;
   return userForSession(readCookie(request, SESSION_COOKIE), clientOf(request));
 }
@@ -171,7 +174,7 @@ export async function body<T = Record<string, unknown>>(request: Request): Promi
 }
 
 type Ctx = { request: Request; client: Client };
-type Authed = Ctx & { user: UserRow; sessionId: string };
+type Authed = Ctx & { user: UserRow; sessionId: string; method: string };
 
 /** Wraps an account route: 404 when accounts are off, origin check, AccountError -> JSON error. */
 export function handler(fn: (ctx: Ctx) => Promise<Response> | Response) {
@@ -202,15 +205,24 @@ export function userRoute<P>(fn: (ctx: Authed, params: P) => Promise<Response> |
 }
 
 /**
+ * A strong session: signed in with a passkey or the two-step code. Sessions from before sign-in
+ * methods were recorded count when the account has two-step verification on, since sign-in asked
+ * for its code then too.
+ */
+export const strongSession = (s: { user: UserRow; method: string }) =>
+  STRONG_METHODS.has(s.method) || (!s.method && !!s.user.totp_secret);
+
+/**
  * A route for admins (403 for everyone else). Every admin call is also rate limited. On the
  * product host (`NEURALGTR_SURFACE=app`) admin routes don't exist (the proxy answers 404 first;
- * this is the second layer), and where admin two-step sign-in is required, an admin without it is refused.
+ * this is the second layer), and where a strong admin sign-in is required, a session that signed
+ * in with a password alone is refused.
  */
 export function adminHandler(fn: (ctx: Authed) => Promise<Response> | Response) {
   return userHandler((ctx) => {
     if (surface() === "app") throw new AccountError("Not found.", 404);
     if (ctx.user.role !== "admin") throw new AccountError("Admins only.", 403);
-    if (adminNeedsMfa() && !ctx.user.totp_secret) throw new AccountError(MFA_FIRST, 403);
+    if (adminNeedsMfa() && !strongSession(ctx)) throw new AccountError(MFA_FIRST, 403);
     rateLimit(`admin:${ctx.user.id}`, 600, 60_000);
     return fn(ctx);
   });

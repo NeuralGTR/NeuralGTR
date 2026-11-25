@@ -5,11 +5,12 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { CopyButton } from "@/components/ui/copy-button";
 import { DownloadIcon, MonitorIcon, SettingsIcon, SparkleIcon } from "@/components/ui/icons";
 import { ago, api, compact, deviceName } from "@/lib/accounts/client";
+import { addPasskey, passkeyError, passkeysSupported } from "@/lib/accounts/passkeys";
 import { clearSyncedLocalData } from "@/lib/sync/client";
-import type { AccountDetails, PublicUser } from "@/lib/accounts/types";
+import type { AccountDetails, PasskeyInfo, PublicUser } from "@/lib/accounts/types";
 import { PASSWORD_MIN } from "@/lib/accounts/validate";
 
-import { Avatar, Badge, Bars, Button, Field, Notice, PageHeader, Row, SectionNav, Stat } from "./ui";
+import { Avatar, Badge, Bars, Button, Field, KeyGlyph, Notice, PageHeader, Row, SectionNav, Stat } from "./ui";
 
 type SectionId = "profile" | "security" | "devices" | "usage" | "data";
 
@@ -123,6 +124,7 @@ function Profile({ user, onChange }: { user: PublicUser; onChange: () => void })
           <div className="flex flex-wrap gap-1.5">
             {user.role === "admin" && <Badge tone="strong">Admin</Badge>}
             {user.twoFactor && <Badge>2FA on</Badge>}
+            {user.passkeys > 0 && <Badge>Passkey</Badge>}
           </div>
         </div>
       </Row>
@@ -193,6 +195,7 @@ function Security({ data, onChange }: { data: AccountDetails; onChange: () => vo
   };
   return (
     <>
+      <Passkeys data={data} onChange={onChange} />
       <Row
         title="Password"
         hint={data.passwordChangedAt ? `Last changed ${ago(data.passwordChangedAt)}. Changing it signs out your other devices.` : "Not set yet."}
@@ -257,14 +260,22 @@ function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => v
       stack
     >
       {!on && !setup && (
-        <Button
-          variant="primary"
-          busy={a.busy}
-          className="self-start"
-          onClick={() => void a.run(async () => setSetup(await api<{ secret: string; uri: string }>("/api/account/2fa", { body: { action: "setup" } })))}
+        <form
+          className="flex flex-col gap-3 sm:max-w-md"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void a.run(async () => {
+              setSetup(await api<{ secret: string; uri: string }>("/api/account/2fa", { body: { action: "setup", password } }));
+              setPassword("");
+            });
+          }}
         >
-          Set up
-        </Button>
+          <Field label="Password (to set up two-step)" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          {a.notice}
+          <Button type="submit" variant="primary" busy={a.busy} disabled={!password} className="self-start">
+            Set up
+          </Button>
+        </form>
       )}
       {!on && setup && (
         <form
@@ -348,6 +359,117 @@ function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => v
   );
 }
 
+function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => void }) {
+  const a = useAction();
+  const [password, setPassword] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<PasskeyInfo | null>(null);
+  const [supported, setSupported] = useState(true);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSupported(passkeysSupported());
+  }, []);
+  const list = data.passkeys;
+  const close = () => {
+    setAdding(false);
+    setRemoving(null);
+    setPassword("");
+  };
+
+  const confirm = (e: FormEvent) => {
+    e.preventDefault();
+    void a.run(async () => {
+      if (removing) {
+        await api(`/api/account/passkeys/${encodeURIComponent(removing.id)}`, { method: "DELETE", body: { password } });
+        close();
+        onChange();
+        return `Removed "${removing.name}". Delete it from your device or password manager too.`;
+      }
+      try {
+        const p = await addPasskey(password);
+        close();
+        onChange();
+        return `Added "${p.name}". Next time, choose "Sign in with a passkey".`;
+      } catch (err) {
+        throw new Error(passkeyError(err));
+      }
+    });
+  };
+
+  return (
+    <Row
+      title="Passkeys"
+      hint={
+        list.length
+          ? "Sign in with your fingerprint, face or device PIN instead of a password. A passkey sign-in skips the two-step code: it already needs your device and you."
+          : "Sign in with your fingerprint, face or device PIN instead of typing a password. Passkeys can't be phished or leaked, since the private key never leaves your device or password manager."
+      }
+      stack
+    >
+      {list.length > 0 && (
+        <ul className="divide-y divide-border rounded-lg border border-border sm:max-w-md">
+          {list.map((p) => (
+            <li key={p.id} className="flex items-center justify-between gap-3 px-3.5 py-3">
+              <div className="min-w-0">
+                <p className="flex items-center gap-2 truncate text-sm font-medium">
+                  <KeyGlyph />
+                  <span className="truncate">{p.name}</span>
+                  {p.synced && <Badge>Synced</Badge>}
+                </p>
+                <p className="mt-0.5 text-xs text-muted">
+                  Added {new Date(p.createdAt).toLocaleDateString()} · {p.lastUsedAt ? `used ${ago(p.lastUsedAt)}` : "not used yet"}
+                </p>
+              </div>
+              <Button
+                variant="ghost"
+                className="shrink-0"
+                onClick={() => {
+                  setAdding(false);
+                  setRemoving(p);
+                }}
+              >
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!supported && <Notice kind="info">{"This browser can't use passkeys. Try a current Chrome, Safari, Edge or Firefox."}</Notice>}
+      {adding || removing ? (
+        <form className="flex flex-col gap-3 sm:max-w-md" onSubmit={confirm}>
+          <Field
+            label={removing ? `Password (to remove "${removing.name}")` : "Password (to add a passkey)"}
+            type="password"
+            autoComplete="current-password"
+            autoFocus
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          {a.notice}
+          <div className="flex gap-2">
+            <Button type="submit" variant={removing ? "danger" : "primary"} busy={a.busy} disabled={!password}>
+              {removing ? "Remove passkey" : "Continue"}
+            </Button>
+            <Button variant="ghost" onClick={close}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <>
+          {a.notice}
+          {supported && (
+            <Button variant={list.length ? "secondary" : "primary"} className="self-start" onClick={() => setAdding(true)}>
+              <KeyGlyph />
+              {list.length ? "Add another passkey" : "Add a passkey"}
+            </Button>
+          )}
+        </>
+      )}
+    </Row>
+  );
+}
+
 function Devices({ data, onChange }: { data: AccountDetails; onChange: () => void }) {
   const a = useAction();
   const others = data.sessions.filter((s) => !s.current).length;
@@ -379,6 +501,7 @@ function Devices({ data, onChange }: { data: AccountDetails; onChange: () => voi
               </p>
               <p className="mt-0.5 text-sm text-muted">
                 {s.ip || "Unknown IP"} · active {ago(s.lastSeenAt)} · signed in {new Date(s.createdAt).toLocaleDateString()}
+                {s.method && ` with ${METHOD_LABELS[s.method] ?? s.method}`}
               </p>
             </div>
             {!s.current && (
@@ -400,6 +523,13 @@ function Devices({ data, onChange }: { data: AccountDetails; onChange: () => voi
     </>
   );
 }
+
+const METHOD_LABELS: Record<string, string> = {
+  password: "a password",
+  totp: "a two-step code",
+  recovery: "a recovery code",
+  passkey: "a passkey",
+};
 
 function Usage({ data }: { data: AccountDetails }) {
   const u = data.usage;

@@ -10,6 +10,7 @@ import {
   HeartIcon,
   IncognitoIcon,
   LogoMark,
+  MoreIcon,
   SaveIcon,
   ShuffleIcon,
   ShareIcon,
@@ -38,6 +39,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { useVoiceMode } from "@/hooks/use-voice-mode";
 import type { Project } from "@/types/chat";
 
+import { ActionMenu } from "./action-menu";
 import { CanvasPanel } from "./canvas-panel";
 import { DonateDialog } from "./donate-dialog";
 import { Composer } from "./composer";
@@ -193,6 +195,8 @@ function ChatView() {
     } catch {}
   }, []);
   const isDesktop = useMediaQuery("(min-width: 768px)");
+  // Phones get their own header: the model is its title, the rest sits in a More menu (docs/web.md#phones).
+  const isPhone = useMediaQuery("(max-width: 639px)");
   const prefersDark = useMediaQuery("(prefers-color-scheme: dark)");
   const sidebarVisible = isDesktop ? desktopOpen : mobileOpen;
 
@@ -292,6 +296,26 @@ function ChatView() {
   const currentModel = chat.models.find((m) => m.id === chat.settings.model);
   const usage = contextUsage(messages, chat.active?.summary ? estimateTokens(chat.active.summary.text) : 0);
   const lastStats = messages.findLast((m) => m.role === "assistant" && m.stats)?.stats;
+  const picker = (placement: "up" | "down") => (
+        <span data-tip="model" className="contents">
+          <ModelPicker
+            placement={placement}
+            models={chat.models}
+            value={chat.settings.model}
+            online={online}
+            onChange={(model) => chat.setSettings((s) => ({ ...s, model }))}
+            options={chat.settings.modelOptions}
+            onConnect={() => openSettings("models")}
+            onCustom={(model) =>
+              chat.setSettings((s) => ({
+                ...s,
+                model,
+                customModels: [...s.customModels.filter((id) => id !== model), model].slice(-50),
+              }))
+            }
+          />
+        </span>
+  );
   const composer = (
     <Composer
       context={
@@ -329,25 +353,7 @@ function ChatView() {
       queue={chat.queue}
       onSendNow={chat.sendNow}
       onUnqueue={chat.unqueue}
-      modelPicker={
-        <span data-tip="model" className="contents">
-          <ModelPicker
-            models={chat.models}
-            value={chat.settings.model}
-            online={online}
-            onChange={(model) => chat.setSettings((s) => ({ ...s, model }))}
-            options={chat.settings.modelOptions}
-            onConnect={() => openSettings("models")}
-            onCustom={(model) =>
-              chat.setSettings((s) => ({
-                ...s,
-                model,
-                customModels: [...s.customModels.filter((id) => id !== model), model].slice(-50),
-              }))
-            }
-          />
-        </span>
-      }
+      modelPicker={isPhone ? undefined : picker("up")}
     />
   );
 
@@ -426,15 +432,16 @@ function ChatView() {
         className={`flex min-w-0 flex-1 flex-col overflow-hidden bg-background ${isPrivate ? "frame-private" : ""}`}
         inert={!isDesktop && mobileOpen}
       >
-        <header className="flex h-16 shrink-0 items-center gap-1 px-3 sm:px-4">
+        <header className="relative flex h-16 shrink-0 items-center gap-1 px-3 max-sm:h-14 max-sm:px-2 sm:px-4">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
             aria-label="Open sidebar"
-            className={`${iconBtn} md:hidden`}
+            className={`${iconBtn} max-sm:h-10 max-sm:w-10 md:hidden`}
           >
             <SidebarIcon />
           </button>
+          {isPhone && <div className="flex min-w-0 flex-1 justify-center">{picker("down")}</div>}
           {!desktopOpen && (
             <>
               <button
@@ -456,7 +463,7 @@ function ChatView() {
               type="button"
               onClick={() => setProjectOpen(activeProject)}
               title="Project settings"
-              className="flex min-w-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-muted hover:bg-hover hover:text-foreground"
+              className="flex min-w-0 items-center max-sm:hidden gap-1.5 rounded-full px-3 py-1.5 text-sm text-muted hover:bg-hover hover:text-foreground"
             >
               <FolderIcon size={15} />
               <span className="max-w-40 truncate">{activeProject.name}</span>
@@ -468,7 +475,7 @@ function ChatView() {
               onClick={() => setShareFor(chat.active!.id)}
               data-tip="share"
               title={chat.active.shared ? "People in this chat, link, leave" : "Share this chat or chat together with others"}
-              className={`ml-auto flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors ${
+              className={`ml-auto flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors max-sm:hidden ${
                 chat.active.shared ? "bg-accent-soft text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
               }`}
             >
@@ -481,7 +488,7 @@ function ChatView() {
             onClick={() => setDonateOpen(true)}
             aria-label="Donate"
             title="Support NeuralGTR with a donation"
-            className={`${chat.active && !isPrivate && account.info && account.info.mode !== "off" ? "" : "ml-auto"} flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground`}
+            className={`${chat.active && !isPrivate && account.info && account.info.mode !== "off" ? "" : "ml-auto"} flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm text-muted max-sm:hidden transition-colors hover:bg-hover hover:text-foreground`}
           >
             <HeartIcon size={16} />
             <span className="hidden sm:inline">Donate</span>
@@ -493,7 +500,7 @@ function ChatView() {
             aria-pressed={!!chat.canvas?.open && !preview}
             aria-label={chat.canvas ? (chat.canvas.open ? "Close canvas" : "Open canvas") : "New canvas"}
             title={chat.canvas ? `Canvas: ${chat.canvas.title || canvasTitle(chat.canvas.content, chat.canvas.language)}` : "New canvas: a document GTR edits with you"}
-            className={`${iconBtn} ${chat.canvas?.open && !preview ? "bg-accent-soft text-accent-ink" : ""}`}
+            className={`${iconBtn} max-sm:hidden ${chat.canvas?.open && !preview ? "bg-accent-soft text-accent-ink" : ""}`}
           >
             <CanvasIcon size={18} />
           </button>
@@ -502,7 +509,7 @@ function ChatView() {
               type="button"
               onClick={chat.saveChat}
               title="Keep this chat: save it to your chats like a normal one"
-              className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
+              className="flex h-9 items-center max-sm:hidden gap-1.5 rounded-full px-3 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
             >
               <SaveIcon size={16} />
               <span className="hidden sm:inline">Save chat</span>
@@ -514,7 +521,7 @@ function ChatView() {
             aria-pressed={isPrivate}
             aria-label={isPrivate ? "Turn off private chat" : "Private chat"}
             title={isPrivate ? "Leave private chat (⌘⇧P)" : "Private chat: not saved, no memory (⌘⇧P)"}
-            className={`flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors ${
+            className={`flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors max-sm:h-10 max-sm:w-10 max-sm:justify-center max-sm:px-0 ${isPrivate ? "" : "max-sm:hidden"} ${
               isPrivate
                 ? "border-transparent bg-accent-soft font-medium text-accent-ink"
                 : "border-border text-muted hover:bg-hover hover:text-foreground"
@@ -523,7 +530,27 @@ function ChatView() {
             <IncognitoIcon size={16} />
             <span className="hidden sm:inline">Private</span>
           </button>
-          <button type="button" onClick={startNew} aria-label="New chat" className={`${iconBtn} md:hidden`}>
+          {isPhone && (
+            <ActionMenu
+              label="More"
+              direction="down"
+              align="right"
+              buttonClassName={`${iconBtn} h-10 w-10 aria-expanded:bg-hover aria-expanded:text-foreground`}
+              items={[
+                ...(chat.active && !isPrivate && account.info && account.info.mode !== "off"
+                  ? [{ label: chat.active.shared ? `Shared · ${chat.active.shared.members}` : "Share", icon: chat.active.shared ? UsersIcon : ShareIcon, onSelect: () => setShareFor(chat.active!.id) }]
+                  : []),
+                ...(activeProject ? [{ label: activeProject.name, hint: "Project settings", icon: FolderIcon, onSelect: () => setProjectOpen(activeProject) }] : []),
+                { label: chat.canvas?.open ? "Close canvas" : chat.canvas ? "Open canvas" : "New canvas", hint: "A document GTR edits with you", icon: CanvasIcon, onSelect: toggleCanvas },
+                ...(isPrivate && chat.active?.messages.length ? [{ label: "Save chat", hint: "Keep it in your chats", icon: SaveIcon, onSelect: chat.saveChat }] : []),
+                { label: "Private chat", hint: "Not saved, no memory", icon: IncognitoIcon, onSelect: togglePrivate, on: isPrivate },
+                { label: "Donate", hint: "Keep NeuralGTR free", icon: HeartIcon, onSelect: () => setDonateOpen(true) },
+              ]}
+            >
+              <MoreIcon size={18} />
+            </ActionMenu>
+          )}
+          <button type="button" onClick={startNew} aria-label="New chat" className={`${iconBtn} max-sm:h-10 max-sm:w-10 md:hidden`}>
             <EditIcon size={17} />
           </button>
         </header>
@@ -580,7 +607,8 @@ function ChatView() {
         {/* One Composer at a fixed tree position, so a draft survives switching between the
             start screen and a chat. The flexible blocks around it center it when empty. */}
         {isEmpty ? (
-          <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-end px-4 pb-7 sm:px-6">
+          // On phones the greeting sits mid-screen and the message box at the bottom, in thumb reach.
+          <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-end px-4 pb-7 max-sm:justify-center max-sm:pb-4 sm:px-6">
             <div className="animate-fade-up px-1">
               <h1 className="text-[28px] leading-[1.25] font-semibold tracking-[-0.02em] sm:text-[36px]">
                 <span className="block">{isPrivate ? "Private chat" : greeting()}</span>
@@ -617,7 +645,7 @@ function ChatView() {
             }
           />
         )}
-        <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4 sm:px-6">
+        <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4 max-sm:order-2 max-sm:px-3 max-sm:pb-3 sm:px-6">
           {awaitingPlace && (
             <LocationPrompt
               message={awaitingPlace[0]}
@@ -640,15 +668,16 @@ function ChatView() {
           )}
         </div>
         {isEmpty && (
-          <div className="mx-auto w-full max-w-3xl flex-1 px-4 pb-6 sm:px-6">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          // Phones: one row of suggestions above the message box, swiped sideways.
+          <div className="mx-auto w-full max-w-3xl flex-1 px-4 pb-6 max-sm:order-1 max-sm:flex-none max-sm:px-0 max-sm:pb-2 sm:px-6">
+            <div className="grid grid-cols-1 gap-3 max-sm:flex max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-3 max-sm:overflow-x-auto max-sm:px-3 max-sm:[scrollbar-width:none] sm:grid-cols-2">
               {SUGGESTIONS.map((s) => (
                 <button
                   key={s.label}
                   type="button"
                   onClick={() => sendOrAsk(s.text)}
                   disabled={!online || chat.isStreaming}
-                  className="flex flex-col gap-2 rounded-2xl border border-border bg-background px-4 py-3.5 text-left transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-50 max-sm:nth-[n+3]:hidden"
+                  className="flex flex-col gap-2 rounded-2xl border border-border bg-background px-4 py-3.5 text-left transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-50 max-sm:w-[72%] max-sm:shrink-0 max-sm:snap-start max-sm:gap-1 max-sm:py-3"
                 >
                   <span className="flex items-center gap-2 text-[13px] text-muted">
                     <s.icon size={15} />

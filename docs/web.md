@@ -73,7 +73,7 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   same way. Files are converted to
   text in the browser (PDFs with `pdfjs-dist`; scanned PDFs have no text) and sent
   inside the user message as `<attachment name="...">...</attachment>` blocks
-  before the typed text. The **folder** button attaches a whole folder (its text,
+  before the typed text. The **+** menu attaches files; dragging a folder onto the box attaches the whole folder (its text,
   code, PDF and zip files, up to 200, skipping `node_modules`, `.git` and build output;
   each file is named by its path). When attachments are bigger than about 60% of
   the model's context, GTR sends only the excerpts that best match the question,
@@ -257,19 +257,18 @@ answering someone else.
 ## Model picker
 
 The model menu sits in the message box's toolbar and opens upward; its height is capped to the
-room above the message box. On phones the model name and the [context meter](#context-meter) take a
-row of their own above the tools (see [Phones](#phones)). It has three sections, each a short label:
+room above the message box. On phones it is the header's title instead (see [Phones](#phones)). It has three sections, each a short label:
 
 - **GTR Family**: our own models. GTR FT models (fine-tuned by NeuralGTR from an open-weight
   base, `-ft` in the id) first, then GTR built from scratch, research models last.
 - **Non-GTR models**: open models made by others that our servers run as they are
   ([experimental](#experimental-models)).
 - **Your own models**: the user's own providers ([providers.md](providers.md)), one group per
-  connection. Under it, "Connect your own API key" opens Settings → Models, with the warning that
+  connection. Under it, "Connect your own API key" opens Settings → Models, which carries the warning that
   chats with these go straight to that company with the user's key and NeuralGTR doesn't control
   what it sees, keeps or does.
 
-Each row shows an avatar (the GTR mark for our models, a letter for others), the name, the context
+Each row shows an avatar (the GTR mark for our models, the provider's logo for the user's own, a letter for others), the name, the context
 size (`131K`) and small chips: Research, Experimental, Images, then the three tags.
 
 Every model row carries three tags, each with a one-line tooltip (`lib/model-tags.ts`, tested in
@@ -305,10 +304,21 @@ a chat outgrows the window, older messages are summarized ([Context](#context)) 
 
 ## Phones
 
-Not everything fits a phone's width, so phones get their own layout rather than a squeezed desktop
-one: the message box's tools stay icons, the model name and context ring move to a row of their own,
-menus open within the screen, and dialogs stack labels above values. Check every UI change at 375px
-wide (no overflow, nothing hidden that the user needs).
+Not everything fits a phone's width, so phones (under 640px) get their own layout rather than a
+squeezed desktop one, with 40px or larger touch targets:
+
+- **Header:** the sidebar button, the model picker as the title in the middle (its menu opens
+  downward), a **More** menu (Share, project, canvas, Save chat, Private chat, Donate) and New chat.
+  While a private chat is open its icon also shows in the header.
+- **Message box:** the same **+** menu as on wider screens (below); a tool that is on shows as an
+  icon chip next to it. On
+  the right: the context ring, the mic, and voice mode while the box is empty or Send once there is
+  something to send.
+- **Start screen:** the greeting sits mid-screen, the message box at the bottom in thumb reach, and
+  the suggestions are one sideways-scrolling row above it.
+
+Check every UI change at 375px wide (no overflow, no clipped menus, nothing hidden that the user
+needs).
 
 ## Waiting
 
@@ -504,7 +514,7 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   sync holds back other devices' changes to a chat while a reply is running in it. Messages still go through our route handlers to the model server,
   which doesn't store them. With search on, search queries go to SearXNG and on to
   the search engines it uses, the same as in a normal chat.
-- **Composer:** attach files or a folder, Search, Research and Think toggles,
+- **Composer:** one **+** menu (`components/chat/action-menu.tsx`, 48px rows) with Attach files and the Search, Research and Think switches (a switch that is on shows as a chip next to it; tapping the chip turns it off); folders are attached by dragging them in,
   voice mode, and a mic
   button for **voice input**: local Whisper when its server runs
   (`scripts/serve/whisper.sh`, `/api/transcribe`), otherwise the browser's

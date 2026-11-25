@@ -369,7 +369,8 @@ The same environment variables as local use (`web/.env.example`), plus:
 | `NEURALGTR_GEOCODER_URL` | city lookup for Settings → Location → Detect; OpenStreetMap's Nominatim by default (1 request a second, cached), `off` to turn it off |
 | `NEURALGTR_ADMIN_EMAILS` | your email, so you are the admin; set it before the URL is public, otherwise the first sign-up becomes admin |
 | `ADMIN_ALLOW_IPS` | addresses allowed to reach `admin.<domain>`, space-separated CIDRs (e.g. `203.0.113.7/32`); empty = everyone. Others get a 404 from Caddy |
-| `NEURALGTR_ADMIN_MFA` | `required` (default): the console needs two-step sign-in on the admin account |
+| `NEURALGTR_ADMIN_MFA` | `required` (default): the console needs a strong sign-in, a passkey or the two-step code |
+| `NEURALGTR_PASSKEY_RP_ID` | set by `docker-compose.yml` to `$DOMAIN`, so passkeys made on the product also work on `admin.<domain>` ([accounts.md](accounts.md#passkeys)) |
 
 <a id="admin-console"></a>**Admin console:** `https://admin.<domain>`, a second container (`admin`)
 from the same image ([accounts.md](accounts.md#admin-console)). With sslip.io the name works at

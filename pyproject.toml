@@ -3,7 +3,7 @@ name = "neuralgtr"
 version = "0.1.0"
 description = "NeuralGTR: a decoder-only language model built from scratch."
 readme = "README.md"
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11,<3.16"
 license = { file = "LICENSE" }
 authors = [{ name = "Cemal Shabinas" }]
 dependencies = [

@@ -5,7 +5,7 @@ app feature: search, deep research, memory, documents, the Python tool, visual a
 editor, voice. The direction and the rules behind it are in [direction.md](direction.md).
 
 Settings → **Models** holds everything below: a warning card, the connected providers (each marked
-Account or This device), a grid of providers to connect, and a form with an Advanced part for the
+Account or This device), a grid of providers to connect (each with its logo, `components/ui/provider-logos.tsx`), and a form with an Advanced part for the
 model list and headers. The model picker's "Connect your own API key" opens it.
 
 ## Providers

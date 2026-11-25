@@ -18,7 +18,20 @@ export interface PublicUser {
   role: Role;
   status: UserStatus;
   twoFactor: boolean;
+  /** How many passkeys the account has (docs/accounts.md#passkeys). */
+  passkeys: number;
   createdAt: number;
+}
+
+/** A passkey on the account, as Settings shows it (never the key itself). */
+export interface PasskeyInfo {
+  id: string;
+  name: string;
+  createdAt: number;
+  lastUsedAt: number | null;
+  /** Synced by a password manager or platform (iCloud Keychain, Google Password Manager…), not tied to one device. */
+  synced: boolean;
+  backedUp: boolean;
 }
 
 export interface SessionInfo {
@@ -46,6 +59,8 @@ export interface DeviceSession {
   userAgent: string;
   /** A sign-in to the admin console (its own host), not to the product. */
   admin?: boolean;
+  /** How this session signed in: password, totp, recovery or passkey ("" or absent for older sessions). */
+  method?: string;
   current: boolean;
 }
 
@@ -69,6 +84,7 @@ export interface AccountDetails {
   sessions: DeviceSession[];
   usage: UsageSummary;
   recoveryCodesLeft: number;
+  passkeys: PasskeyInfo[];
   passwordChangedAt: number | null;
   /** Where this admin opens the admin console, or null (not an admin, or no link on this host). */
   adminUrl?: string | null;

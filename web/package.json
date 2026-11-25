@@ -10,13 +10,15 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.13.0",
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@simplewebauthn/browser": "^14.0.0",
+    "@simplewebauthn/server": "^14.1.0",
     "fflate": "^0.8.3",
     "katex": "^0.19.1",
-    "next": "16.4.5",
+    "next": "^16.4.6",
     "pdfjs-dist": "^6.5.438",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
     "rehype-highlight": "^7.0.2",
     "rehype-katex": "^7.0.1",
@@ -26,14 +28,14 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
-    "@types/node": "^26.6.6",
-    "@types/react": "^19",
+    "@types/node": "^26.6.7",
+    "@types/react": "^19.3.1",
     "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "16.4.5",
+    "eslint": "^10.15.0",
+    "eslint-config-next": "^16.4.6",
     "tailwindcss": "^4",
-    "typescript": "^5",
-    "vitest": "^5.1.0"
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.1"
   },
   "overrides": {
     "katex": "$katex"
