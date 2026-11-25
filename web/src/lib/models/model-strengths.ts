@@ -1,0 +1,88 @@
+import type { ModelInfo } from "@/lib/chat/api-client";
+import { modelName } from "@/lib/models/providers";
+
+/**
+ * What each model is best at, for the model picker (docs/product/web.md#best-for): chat, coding or
+ * vision. Scores are 0-10 relative ranks drawn from the makers' published benchmarks (coding:
+ * SWE-bench Pro/Verified, Terminal-Bench, LiveCodeBench; vision: OSWorld, AndroidWorld, screen
+ * reading; chat: knowledge and instruction following, plus how well it handles this app's features).
+ * Only models listed here are ranked; a model we don't know gets no "Best for" badge, never a guess.
+ * The badge is worked out from the models on offer right now, so it moves as models come and go.
+ */
+export type Strength = "chat" | "coding" | "vision";
+
+export const STRENGTHS: { id: Strength; label: string }[] = [
+  { id: "chat", label: "Chat" },
+  { id: "coding", label: "Coding" },
+  { id: "vision", label: "Vision" },
+];
+
+interface Known {
+  name: RegExp;
+  /** How the picker names it (an alias the user set still wins), who made it, and one line on what it is good at. */
+  title: string;
+  maker: string;
+  blurb: string;
+  chat: number;
+  coding: number;
+  vision: number;
+  /** A mixture of experts: few parameters per token, so it writes fast. */
+  fast?: boolean;
+}
+
+// Newest and biggest first within a family, so a longer id matches its own row.
+const KNOWN: Known[] = [
+  // OSWorld-Verified 84.3, AndroidWorld 81.9, SWE-bench Pro 61.7, LiveCodeBench v6 90.3 (model card).
+  { name: /qwen3\.8-27b/i, title: "Qwen3.8 27B", maker: "Qwen", blurb: "Strongest at code and at reading screens", chat: 8, coding: 10, vision: 10 },
+  // SWE-bench Verified 73.4, Pro 49.5; MMLU-Pro 85.2 (model card).
+  { name: /qwen3\.6-35b-a3b/i, title: "Qwen3.6 35B", maker: "Qwen", blurb: "Fast all-rounder with a long memory", chat: 9, coding: 8, vision: 7, fast: true },
+  { name: /qwen3\.5-35b-a3b/i, title: "Qwen3.5 35B", maker: "Qwen", blurb: "Fast all-rounder", chat: 8, coding: 7, vision: 6, fast: true },
+  // Tuned on this app's features (charts, quizzes, citations, tools); a 9B base.
+  { name: /^gtr-1-9b-ft/i, title: "GTR-1 9B", maker: "NeuralGTR", blurb: "Our own model, tuned for this app", chat: 8, coding: 5, vision: 5 },
+  { name: /qwen3\.5-9b/i, title: "Qwen3.5 9B", maker: "Qwen", blurb: "Small and quick", chat: 6, coding: 5, vision: 5 },
+  // SWE-bench Verified 17.4 but MMLU-Pro 82.6, LiveCodeBench 77.1 (Qwen3.6 card's comparison).
+  { name: /gemma-4-26b-a4b/i, title: "Gemma 4 26B", maker: "Google", blurb: "Fast, natural writer, good with images", chat: 8, coding: 5, vision: 7, fast: true },
+  { name: /gemma-4-31b/i, title: "Gemma 4 31B", maker: "Google", blurb: "Natural writer, good with images", chat: 8, coding: 6, vision: 8 },
+  { name: /mistral-small-3\.2/i, title: "Mistral Small 3.2", maker: "Mistral", blurb: "Steady, plain-spoken writer that reads images", chat: 7, coding: 5, vision: 6 },
+  { name: /gpt-oss-20b/i, title: "gpt-oss 20B", maker: "OpenAI", blurb: "Fast step-by-step reasoning, text only", chat: 6, coding: 6, vision: 0, fast: true },
+];
+
+function known(m: ModelInfo): Known | undefined {
+  const name = modelName(m.id);
+  return KNOWN.find((k) => k.name.test(name));
+}
+
+/** 0 when we don't know the model, or for vision when this server can't read images with it. */
+export function strengthScore(m: ModelInfo, s: Strength): number {
+  const k = known(m);
+  if (!k || m.research) return 0;
+  if (s === "vision" && !m.vision) return 0;
+  return k[s];
+}
+
+export const isFast = (m: ModelInfo) => !!known(m)?.fast;
+
+/** The picker's name, maker and one-line description of a model we know (none for others). */
+export function modelCard(m: ModelInfo): { title: string; maker: string; blurb: string } | undefined {
+  const k = known(m);
+  return k && { title: k.title, maker: k.maker, blurb: k.blurb };
+}
+
+/** For each strength, the model on offer that ranks highest (ties go to the one listed first). */
+export function bestFor(models: ModelInfo[]): Map<string, Strength[]> {
+  const out = new Map<string, Strength[]>();
+  for (const { id: s } of STRENGTHS) {
+    let top: ModelInfo | undefined;
+    for (const m of models) if (strengthScore(m, s) > (top ? strengthScore(top, s) : 0)) top = m;
+    if (top) out.set(top.id, [...(out.get(top.id) ?? []), s]);
+  }
+  return out;
+}
+
+/** The models that are ranked for a strength, best first. */
+export function rankedFor(models: ModelInfo[], s: Strength): ModelInfo[] {
+  return models.filter((m) => strengthScore(m, s) > 0).sort((a, b) => strengthScore(b, s) - strengthScore(a, s));
+}
+
+/** The strengths at least one model on offer is ranked for (the picker's filter shows only these). */
+export const rankedStrengths = (models: ModelInfo[]) => STRENGTHS.filter((s) => models.some((m) => strengthScore(m, s.id) > 0));

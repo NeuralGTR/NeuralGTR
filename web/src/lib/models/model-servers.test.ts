@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isExperimentalModel, isLoadingModel, isResearchModel, parseServers, routeTable, shouldFallback, smallestContext } from "./model-servers";
+import { isLoadingModel, isResearchModel, parseServers, routeTable, shouldFallback, smallestContext } from "./model-servers";
 
 describe("parseServers", () => {
   it("reads plain URLs in order and strips trailing slashes", () => {
@@ -16,6 +16,12 @@ describe("parseServers", () => {
   it("reads a declared context after @", () => {
     expect(parseServers("https://x.modal.run#gtr-1-9b-ft-chat@32768;other@x;third")).toEqual([
       { url: "https://x.modal.run", models: ["gtr-1-9b-ft-chat", "other", "third"], contexts: { "gtr-1-9b-ft-chat": 32768 } },
+    ]);
+  });
+
+  it("reads +vision after a declared model", () => {
+    expect(parseServers("https://x.modal.run#qwen3.8-27b@65536+vision;other")).toEqual([
+      { url: "https://x.modal.run", models: ["qwen3.8-27b", "other"], contexts: { "qwen3.8-27b": 65536 }, vision: ["qwen3.8-27b"] },
     ]);
   });
 
@@ -55,14 +61,6 @@ describe("isResearchModel", () => {
   });
 });
 
-describe("isExperimentalModel", () => {
-  it("marks our servers' non-GTR models only", () => {
-    expect(isExperimentalModel("qwen3.5-35b-a3b")).toBe(true);
-    expect(isExperimentalModel("qwen3.5-9b-hauhau")).toBe(true);
-    expect(isExperimentalModel("gtr-1-9b-ft-chat")).toBe(false);
-    expect(isExperimentalModel("smoke-chat", true)).toBe(false);
-  });
-});
 
 describe("isLoadingModel", () => {
   it("spots llama-server's model-loading 503 only", () => {

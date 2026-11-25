@@ -6,7 +6,8 @@
  * `#model-id[;model-id...]`: the web app then takes those as the server's models without
  * asking it, so listing models never wakes a server that scales to zero (a Modal GPU).
  * A declared id may end in `@tokens`, the context that server was started with
- * (`url#gtr-1-9b-ft-chat@32768`), so the app fits chats to it without asking. The fragment
+ * (`url#gtr-1-9b-ft-chat@32768`), so the app fits chats to it without asking, and `+vision`
+ * when that server reads images with it (`url#qwen3.8-27b@65536+vision`). The fragment
  * is never sent to the server.
  */
 export interface ModelServerEntry {
@@ -15,6 +16,8 @@ export interface ModelServerEntry {
   models?: string[];
   /** Declared context windows (tokens) of those models, by id. */
   contexts?: Record<string, number>;
+  /** Declared models the server reads images with (`+vision`). */
+  vision?: string[];
 }
 
 export function parseServers(value: string): ModelServerEntry[] {
@@ -26,10 +29,13 @@ export function parseServers(value: string): ModelServerEntry[] {
       const [url, fragment] = s.split("#", 2);
       const models: string[] = [];
       const contexts: Record<string, number> = {};
+      const vision: string[] = [];
       for (const part of fragment?.split(";") ?? []) {
-        const [id, ctx] = part.trim().split("@", 2);
+        const [spec, ...flags] = part.trim().split("+");
+        const [id, ctx] = spec.split("@", 2);
         if (!id) continue;
         models.push(id);
+        if (flags.includes("vision")) vision.push(id);
         const n = Number(ctx);
         if (ctx && Number.isInteger(n) && n > 0) contexts[id] = n;
       }
@@ -37,6 +43,7 @@ export function parseServers(value: string): ModelServerEntry[] {
         url: url.replace(/\/$/, ""),
         ...(models.length ? { models } : {}),
         ...(Object.keys(contexts).length ? { contexts } : {}),
+        ...(vision.length ? { vision } : {}),
       };
     });
 }
@@ -59,15 +66,6 @@ export function smallestContext(values: (number | undefined)[]): number | undefi
  */
 export function isResearchModel(id: string, extra: readonly string[] = []): boolean {
   return /^(gtr-\d+-nano|smoke)(-|$)/.test(id) || extra.includes(id);
-}
-
-/**
- * An open model we serve as it is, not fine-tuned by NeuralGTR (docs/product/web.md#experimental-models):
- * every model on our own servers whose id isn't a GTR id. The picker warns before it is used and
- * never chooses it by default.
- */
-export function isExperimentalModel(id: string, research = false): boolean {
-  return !research && !/^gtr-/.test(id);
 }
 
 /**

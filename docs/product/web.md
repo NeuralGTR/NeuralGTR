@@ -6,7 +6,7 @@ app that talks to the Python model server over its OpenAI-compatible API.
 ## Contents
 
 - **Basics:** [Run it](#run-it) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
-- **Models:** [Model picker](#model-picker) · [Open models](#open-models) · [Experimental models](#experimental-models) · [Research models](#research-models) · [Context meter](#context-meter)
+- **Models:** [Model picker](#model-picker) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter)
 - **Replies:** [Visual answers](#visual-answers) · [Tools](#tools) · [Skills](#skills) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Waiting](#waiting) · [Voice mode](#voice-mode)
 - **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Updates](#updates)
 - **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
@@ -229,30 +229,58 @@ room above the message box. On phones it is the header's title instead (see [Pho
 
 - **GTR Family**: our own models. GTR FT models (fine-tuned by NeuralGTR from an open-weight
   base, `-ft` in the id) first, then GTR built from scratch, research models last.
-- **Non-GTR models**: open models made by others that our servers run as they are
-  ([experimental](#experimental-models)).
+- **Hosted open models**: open models made by others that NeuralGTR runs on its own servers as they are
+  ([Hosted open models](#hosted-open-models)).
 - **Your own models**: the user's own providers ([providers.md](providers.md)), one group per
   connection. Under it, "Connect your own API key" opens Settings → Models, which carries the warning that
   chats with these go straight to that company with the user's key and NeuralGTR doesn't control
   what it sees, keeps or does.
 
-Each row shows an avatar (the GTR mark for our models, the provider's logo for the user's own, a letter for others), the name, the context
-size (`131K`) and small chips: Research, Experimental, Images, then the three tags.
+Each section heading has a short note on the right (made by NeuralGTR, on our servers, with your keys). Each
+row has three lines, so it reads at a glance:
 
-Every model row carries three tags, each with a one-line tooltip (`lib/models/model-tags.ts`, tested in
-`model-tags.test.ts`):
+1. An avatar (the GTR mark for our models, the provider's logo for the user's own, the maker's initial
+   otherwise), the model's name, and a "Best for …" pill when it ranks highest for a use ([Best for](#best-for)),
+   or a Research chip.
+2. One line on what it is good at ("Strongest at code and at reading screens"), and "via <provider>" for the
+   user's own models.
+3. A quiet facts line: **Images** (reads images) and **Fast** (a mixture of experts, which writes fast) with
+   small icons, then the tags that say something, then the context size (`262K`).
+
+Models we know get a readable name, maker and description from `KNOWN` in `lib/models/model-strengths.ts`
+(`qwen3.8-27b` shows as "Qwen3.8 27B"); the full id is the name's tooltip, and others show their id.
+A display name set in Settings → Models still wins.
+
+Every model has three tags, each with a one-line tooltip (`lib/models/model-tags.ts`, tested in
+`model-tags.test.ts`). The facts line shows Refusal-free or Censored, Filtered, and Fine-tuned; the common
+"No content filter" and "Not fine-tuned" are left to the line's tooltip, which lists all three:
 
 | Tag | Means |
 | --- | --- |
 | Refusal-free / Censored | GTR has no refusal training (the CSAM block is the one exception); other models are Censored unless their name says refusals were removed (`refusal-free`, `abliterated`, ...) |
 | Filtered / No content filter | Filtered when this deployment's content setting is on (`NEURALGTR_CONTENT_POLICY`, sent as `filtered` on each model by `/api/models`), or for OpenAI, Anthropic, DeepSeek and Gemini, which run their own moderation |
-| Fine-tuned / Not fine-tuned | fine-tuned by NeuralGTR (the GTR FT models); GTR from scratch and every Non-GTR model are Not fine-tuned |
+| Fine-tuned / Not fine-tuned | fine-tuned by NeuralGTR (the GTR FT models); GTR from scratch and every other model are Not fine-tuned |
+
+### Best for
+
+The picker shows which model on offer is best for **chat**, **coding** and **vision**
+(`lib/models/model-strengths.ts`, tested in `model-strengths.test.ts`). Each model we know has a 0-10 rank
+per use, drawn from its maker's published benchmarks (coding: SWE-bench, Terminal-Bench, LiveCodeBench;
+vision: OSWorld, AndroidWorld; chat: knowledge and instruction following, and how well it handles this
+app's features). The model that ranks highest among those on offer gets a "Best for coding" (etc.) chip, so
+the badges move as models come and go, including the user's own providers' models when their names match.
+Vision counts only when the server reads images with the model. A tie goes to the model listed first.
+Models we haven't ranked never get a badge.
+
+Chips at the top of the menu (**All**, **Chat**, **Coding**, **Vision**, only the uses some model is ranked
+for) (a segmented control) switch the list to one ranked list for that use, best first. A model ranked highest for
+more than one use gets one pill ("Best for coding & vision"). Add a new model's ranks to `KNOWN` in
+`model-strengths.ts` when it is served.
 
 Before the first model list arrives the button says "Loading models" with a soft shimmer instead
 of a model name. A dot shows next to the name only when something is wrong: pulsing while the list
 loads, red when the model server is offline. The button
-shows the provider's name, a filter box appears once there are more than 12 models, and a display
-name set in Settings → Models replaces the id. While an external model is picked, a line above the
+shows the provider's name, and a filter box appears once there are more than 12 models. While an external model is picked, a line above the
 chat says where it goes and that the provider's data policy applies.
 
 Settings → **Models** adds and tests providers (on this device or in the account), picks the
@@ -275,18 +303,18 @@ The files (Q4_K_M + the `mmproj` vision encoder) go in `exports/qwen3.5-9b-hauha
 It is listed under its own name, not as GTR. A 16 GB Mac holds one 9B model at a time, so
 stop the GTR 9B server (:8090) while it runs; the picker only lists servers that are up.
 
-## Experimental models
+## Hosted open models
 
-An open model on our own servers whose id isn't a `gtr-*` id is **experimental**: we run it as it
-is, NeuralGTR hasn't fine-tuned it, and it hasn't passed the release gate (`isExperimentalModel` in
-`lib/models/model-servers.ts`). The picker lists these models in their own "Experimental" group, with the note
-"not fine-tuned by NeuralGTR. Not GTR". Choosing one shows a warning first ("Use it anyway"), and the
-button shows an "Experimental" badge while one is in use. Like research models, they are never chosen
-by default and aren't carried over from an earlier visit, so GTR stays the default (`chooseModel`).
-The system prompt never tells them they are GTR. On Modal one runs as a second GPU app next to GTR
-([hosting.md](../operations/hosting.md#more-open-models-experimental)). Five are served, from four
-families: Qwen3.6-35B-A3B, Qwen3.8-27B (the vision and computer-use pick), Gemma 4 26B-A4B, Mistral Small
-3.2 24B and gpt-oss-20b, all refusal-free builds.
+Besides GTR, NeuralGTR hosts open models made by others on its own servers: any model on our servers whose
+id isn't a `gtr-*` id. They are full models on offer, not experiments. Each keeps its own name and maker, sits
+in the picker's **Hosted open models** section, and is tagged Not fine-tuned, since we run it as its maker
+(or the refusal-free build's author) ships it. Picking one needs no extra step, and a saved pick stays on the
+next visit. When no model was picked yet, a GTR model is chosen first (`chooseModel` in
+`lib/models/model-choice.ts`), then the first other model. The system prompt never tells them they are GTR.
+On Modal each one runs as its own scale-to-zero GPU app next to GTR
+([hosting.md](../operations/hosting.md#more-open-models)). Five are served, from four families:
+Qwen3.6-35B-A3B, Qwen3.8-27B (the vision and computer-use pick), Gemma 4 26B-A4B, Mistral Small 3.2 24B and
+gpt-oss-20b, all refusal-free builds.
 
 ## Research models
 

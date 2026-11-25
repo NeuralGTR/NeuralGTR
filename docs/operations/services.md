@@ -16,7 +16,7 @@ browser ── https ──> Modal web container (neuralgtr_web.py)
 | --- | --- | --- |
 | `web` | the product and the admin console: chat UI, account pages, sharing, `/admin`, the model and search proxies | the GPU, SearXNG, the database, web pages (SSRF-guarded) |
 | SearXNG | web search (self-hosted metasearch), in the web container on 127.0.0.1 only | search engines |
-| Modal GPU | the chat model, scales to zero (`deploy/modal/gtr_gpu.py`); a second GPU app serves the experimental model | nothing but its key-protected API |
+| Modal GPU | the chat model, scales to zero (`deploy/modal/gtr_gpu.py`); each hosted open model is its own GPU app | nothing but its key-protected API |
 | Postgres | accounts, usage, shared chats, synced data ([accounts.md](../product/accounts.md#database)), with a hosted provider | nothing |
 
 Modal terminates HTTPS. There is no CPU fallback model and no embeddings server (document search

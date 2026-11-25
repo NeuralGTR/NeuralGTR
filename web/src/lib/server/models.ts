@@ -1,6 +1,6 @@
 import "server-only";
 
-import { LOADING_WAIT_MS, isExperimentalModel, isLoadingModel, isResearchModel, routeTable, shouldFallback, smallestContext } from "@/lib/models/model-servers";
+import { LOADING_WAIT_MS, isLoadingModel, isResearchModel, routeTable, shouldFallback, smallestContext } from "@/lib/models/model-servers";
 
 import { isExternalModel, type ProviderInfo } from "@/lib/models/providers";
 
@@ -22,8 +22,6 @@ export interface ServedModel {
   vision: boolean;
   /** A research model (tiny, for experiments): the picker keeps it apart and never chooses it. */
   research: boolean;
-  /** An open model we serve without fine-tuning it (not a `gtr-*` id): the picker warns and never chooses it. */
-  experimental: boolean;
   /** Set on the user's own external models (docs/product/providers.md). */
   provider?: ProviderInfo;
 }
@@ -37,22 +35,28 @@ const authHeaders = (): Record<string, string> => (MODEL_API_KEY ? { Authorizati
 /**
  * The models of every reachable model server, normalized: `neuralgtr serve` reports
  * `context_length`, llama.cpp reports `meta.n_ctx` and `architecture.input_modalities`.
- * Servers with declared models (`url#id`, `url#id@context`) are not asked. An id served by
+ * Servers with declared models (`url#id`, `url#id@context`, `+vision`) are not asked. An id served by
  * several servers is listed once with the smallest context among them (any of them may take
  * a request) and vision if one of them reads images.
  */
 export async function listModels(): Promise<{ models: ServedModel[]; down: string[] }> {
   const [own, external] = await Promise.all([ownModels(), externalModels()]);
   return {
-    models: [...own.models, ...external.models.map((m) => ({ ...m, research: false, experimental: false }))],
+    models: [...own.models, ...external.models.map((m) => ({ ...m, research: false }))],
     down: [...own.down, ...external.down],
   };
 }
 
 async function ownModels(): Promise<{ models: ServedModel[]; down: string[] }> {
   const results = await Promise.all(
-    MODEL_SERVERS.map(async ({ url, models, contexts }) => {
-      if (models) return { url, data: models.map((id): UpstreamModel => ({ id, context_length: contexts?.[id] })) };
+    MODEL_SERVERS.map(async ({ url, models, contexts, vision }) => {
+      if (models)
+        return {
+          url,
+          data: models.map(
+            (id): UpstreamModel => ({ id, context_length: contexts?.[id], ...(vision?.includes(id) ? { architecture: { input_modalities: ["image"] } } : {}) }),
+          ),
+        };
       try {
         const res = await timed("model", url, () =>
           fetch(`${url}/v1/models`, {
@@ -73,7 +77,7 @@ async function ownModels(): Promise<{ models: ServedModel[]; down: string[] }> {
   for (const { data } of results) {
     for (const m of data ?? []) {
       const research = isResearchModel(m.id, RESEARCH_MODELS);
-      const seen = byId.get(m.id) ?? { id: m.id, vision: false, research, experimental: isExperimentalModel(m.id, research) };
+      const seen = byId.get(m.id) ?? { id: m.id, vision: false, research };
       // n_ctx is what the server was started with; n_ctx_train only when it reports nothing else.
       const context_length = smallestContext([seen.context_length, m.context_length ?? m.meta?.n_ctx ?? m.meta?.n_ctx_train]);
       if (context_length) {

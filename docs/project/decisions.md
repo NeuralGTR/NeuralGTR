@@ -1571,3 +1571,12 @@ The `task` tool runs subagents in the page, on the session's model, with their o
   and subagents get only read-only tools or none.
 
 
+## 2026-11-25: Hosted open models are not "experimental"
+
+- **What:** the open models NeuralGTR hosts next to GTR (Qwen, Gemma, Mistral, gpt-oss) lose the
+  "Experimental" label, the warning before use and the reset to GTR on a new visit. They sit in the picker's
+  **Hosted open models** section with a readable name, maker and one-line description.
+- **Why (owner's decision):** they are models NeuralGTR offers, just not from the GTR family, so calling them
+  experimental was wrong. Honesty stays: each keeps its own name, the section says they run on our servers,
+  the Not fine-tuned tag is in the tooltip, and they are never told they are GTR.
+- **Still:** GTR is the default when nothing was picked yet; research models keep their warning.

@@ -161,10 +161,10 @@ The site stays on `*.modal.run` for now. For production, give it its own domain:
 plan supports custom domains, or put the web app on another host (any VM with Docker, using
 `web/Dockerfile`) and keep the GPU on Modal.
 
-### More open models (experimental)
+### More open models
 
-Open models can run next to GTR, each as its own Modal app and URL, listed in the picker as
-experimental (not fine-tuned by NeuralGTR, [web.md](../product/web.md#experimental-models)). Each one
+Open models can run next to GTR, each as its own Modal app and URL, listed in the picker under
+Hosted open models (made by others, not fine-tuned by NeuralGTR, [web.md](../product/web.md#hosted-open-models)). Each one
 scales to zero on its own, so a model nobody is using costs nothing but its file in the volume
 (volume storage is free up to 1 TiB a month): the bill follows chat time, not the number of models.
 The first message to a sleeping model waits while it loads (about a minute). Every model must fit one
@@ -192,8 +192,9 @@ APP=neuralgtr-gemma LABEL=neuralgtr-gemma-gpu MODEL_ID=gemma-4-26b-a4b \
   uvx modal deploy deploy/modal/gtr_gpu.py
 ```
 
-Add each URL after GTR's in `NEURALGTR_API_URLS` with its id and context, so GTR stays first:
-`https://<workspace>--neuralgtr-gemma-gpu.modal.run#gemma-4-26b-a4b@32768`.
+Add each URL after GTR's in `NEURALGTR_API_URLS` with its id and context, and `+vision` when vision is
+on, so GTR stays first: `https://<workspace>--neuralgtr-gemma-gpu.modal.run#gemma-4-26b-a4b@32768+vision`.
+Then give it its ranks in `web/src/lib/models/model-strengths.ts` ([web.md](../product/web.md#best-for)).
 
 Notes per model:
 
@@ -207,6 +208,20 @@ Notes per model:
   extension.
 - **Gemma 4 26B-A4B** and **gpt-oss-20b** are mixtures of experts and fast. **Mistral Small 3.2** is
   dense; its full-attention KV cache is the biggest per token, so it gets two chats at a time.
+
+Measured on 2026-11-25 (one short reply on a warm L4, `llama-server` slots as listed above):
+
+| Model | Writing speed | Vision check |
+| --- | --- | --- |
+| Qwen3.6-35B-A3B | 111 tok/s | off |
+| Qwen3.8-27B | 27 tok/s | read a screenshot's heading and buttons correctly |
+| Gemma 4 26B-A4B | 89 tok/s | correct |
+| Mistral Small 3.2 24B | 31 tok/s | correct |
+| gpt-oss-20b | 100 tok/s | no vision |
+
+A cold start (GPU wake plus loading the file) took 1.5 to 4 minutes; the web app shows "Starting the GPU…"
+meanwhile. Asked who they are, the external models name their makers (Qwen, Google, Mistral, and ChatGPT for
+gpt-oss): they are never told they are GTR.
 
 ### Check after the first deploy
 
@@ -272,7 +287,7 @@ The same environment variables as local use (`web/.env.example`), plus:
 
 | Variable | What it does |
 | --- | --- |
-| `NEURALGTR_API_URLS` | servers in order of preference; a model served by several is tried in that order, the next one taking over on a network error, a 5xx, 429 or 402 reply (`web/src/lib/models/model-servers.ts`). `url#id[;id]` declares a server's models instead of asking it, `url#id@32768` its context too (the smallest of a model's servers is used) |
+| `NEURALGTR_API_URLS` | servers in order of preference; a model served by several is tried in that order, the next one taking over on a network error, a 5xx, 429 or 402 reply (`web/src/lib/models/model-servers.ts`). `url#id[;id]` declares a server's models instead of asking it, `url#id@32768` its context too (the smallest of a model's servers is used), `+vision` that it reads images (`url#id@65536+vision`) |
 | `NEURALGTR_API_KEY` | bearer token sent to every model server |
 | `NEURALGTR_CONTENT_POLICY` | `no-explicit` for this channel; unset locally |
 | `NEURALGTR_ACCOUNTS` | `optional` (guests chat, accounts get usage and limits) or `required` (sign-in before chatting); [accounts.md](../product/accounts.md) |

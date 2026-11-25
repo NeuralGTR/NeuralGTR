@@ -31,13 +31,12 @@ describe("chooseModel", () => {
     expect(chooseModel([ext, ...list], ext.id, true)).toBe(ext.id);
   });
 
-  it("keeps GTR the default over experimental models", () => {
-    const withExp = [{ id: "qwen3.5-35b-a3b", experimental: true }, ...list];
-    expect(chooseModel(withExp, "", true)).toBe("gtr-1-9b-ft-chat");
-    // Saved from an earlier visit: back to GTR; picked during this visit: kept.
-    expect(chooseModel(withExp, "qwen3.5-35b-a3b", true)).toBe("gtr-1-9b-ft-chat");
-    expect(chooseModel(withExp, "qwen3.5-35b-a3b", false)).toBe("qwen3.5-35b-a3b");
-    // Experimental before research when nothing else is served.
-    expect(chooseModel([{ id: "smoke-chat", research: true }, { id: "x", experimental: true }], "", true)).toBe("x");
+  it("keeps GTR the default over the other models we serve", () => {
+    const withOpen = [{ id: "qwen3.6-35b-a3b" }, ...list];
+    expect(chooseModel(withOpen, "", true)).toBe("gtr-1-9b-ft-chat");
+    // A saved pick of another model we serve stays, on a new visit too.
+    expect(chooseModel(withOpen, "qwen3.6-35b-a3b", true)).toBe("qwen3.6-35b-a3b");
+    // Another model before a research one when no GTR model is served.
+    expect(chooseModel([{ id: "smoke-chat", research: true }, { id: "x" }], "", true)).toBe("x");
   });
 });

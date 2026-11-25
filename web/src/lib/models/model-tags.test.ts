@@ -15,7 +15,7 @@ describe("model tags", () => {
   });
 
   it("marks everything else Non-GTR, even an external id that starts with gtr-", () => {
-    expect(modelFamily({ id: "qwen3.5-35b-a3b", experimental: true })).toBe("other");
+    expect(modelFamily({ id: "qwen3.5-35b-a3b" })).toBe("other");
     expect(modelFamily({ id: "ext:abc123:gtr-fake", provider: openai })).toBe("other");
   });
 
@@ -29,8 +29,8 @@ describe("model tags", () => {
   });
 
   it("tags other models by maker and provider", () => {
-    expect(labels({ id: "qwen3.5-35b-a3b", experimental: true })).toEqual(["Censored", "No content filter", "Not fine-tuned"]);
-    expect(labels({ id: "qwen3.5-35b-a3b", experimental: true })[0]).toBe("Refusal-free");
+    expect(labels({ id: "qwen3.5-35b-a3b" })).toEqual(["Censored", "No content filter", "Not fine-tuned"]);
+    expect(labels({ id: "qwen3.5-35b-a3b" })[0]).toBe("Refusal-free");
     expect(labels({ id: "ext:abc123:gpt-x", provider: openai })).toEqual(["Censored", "Filtered", "Not fine-tuned"]);
     expect(labels({ id: "ext:def456:llama", provider: custom })[1]).toBe("No content filter");
   });

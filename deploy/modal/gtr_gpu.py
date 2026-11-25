@@ -42,7 +42,7 @@ SETTINGS = {
     "KV_POOL": os.environ.get("KV_POOL", "524288"),  # tokens shared by all running replies (~8.6 GB)
     "PARALLEL": os.environ.get("PARALLEL", "8"),  # replies batched together on the GPU
     # Default sampling (a request's own values win). Qwen's non-thinking settings; other families
-    # take their makers' (docs/operations/hosting.md#more-open-models-experimental).
+    # take their makers' (docs/operations/hosting.md#more-open-models).
     "SAMPLING": os.environ.get("SAMPLING", "--top-k 20 --top-p 0.8 --min-p 0"),
 }
 PARALLEL = int(SETTINGS["PARALLEL"])
@@ -54,7 +54,7 @@ GPUS = os.environ.get("GPUS", "L4,A10G").split(",")
 image = modal.Image.from_registry("ghcr.io/ggml-org/llama.cpp:server-cuda", add_python="3.12").entrypoint([])
 models = modal.Volume.from_name("neuralgtr-models")
 # APP and LABEL let a second model run beside GTR as its own app and URL
-# (https://<workspace>--<LABEL>.modal.run), e.g. an experimental open model (docs/operations/hosting.md).
+# (https://<workspace>--<LABEL>.modal.run), e.g. another hosted open model (docs/operations/hosting.md).
 app = modal.App(os.environ.get("APP", "neuralgtr"))
 LABEL = os.environ.get("LABEL", "neuralgtr-gpu")
 

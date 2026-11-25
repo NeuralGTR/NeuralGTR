@@ -58,7 +58,7 @@ the same family as Llama, Mistral, and Qwen, and it is designed to scale by
   encrypted per user, never logged, never returned to the browser after saving. User-chosen
   endpoints go through the SSRF guard. The app always shows which provider a chat goes to.
 - **Every feature works with models we didn't fine-tune.** NeuralGTR is not only our GTR fine-tunes:
-  users connect their own providers, and we serve non-GTR open models too (experimental models). So
+  users connect their own providers, and we host non-GTR open models too (hosted open models, docs/product/web.md#hosted-open-models). So
   build app features (tools, visual answers, callouts, choices, memory, search, Code) to work with any
   capable model: standard OpenAI tool calling, clear tool descriptions and prompts, and forgiving
   parsing with fallbacks for common slips (e.g. a callout marker without its `>`). Fine-tuning makes
@@ -232,9 +232,10 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       in full), retrieval.ts (hybrid BM25 + embedding document search); canvas.ts (side editor GTR edits);
                       code-tool.ts + python-runner.ts (in-browser Python); memory.ts (add/update/forget ops, retrieval, earlier-chat
                       lookup; docs/product/memory.md); location.ts (ask for the place when a message needs it), geo.ts (NEURALGTR_GEOCODER_URL)
-    models/           model-choice.ts (research, experimental and external models never auto-picked; experimental = our servers'
-                      non-gtr ids, docs/product/web.md#experimental-models; NEURALGTR_RESEARCH_MODELS, docs/product/web.md#research-models),
-                      model-tags.ts (picker families + tags), model-servers.ts (routing rules for NEURALGTR_API_URLS);
+    models/           model-choice.ts (GTR first by default; research and external models never auto-picked;
+                      NEURALGTR_RESEARCH_MODELS, docs/product/web.md#research-models),
+                      model-tags.ts (picker families + tags), model-strengths.ts (picker names, blurbs and "Best for chat/coding/vision" ranks,
+                      docs/product/web.md#best-for), model-servers.ts (routing rules for NEURALGTR_API_URLS);
                       bring your own model (docs/product/providers.md): providers.ts (types, presets incl. DeepSeek/Gemini/xAI, validation),
                       device-providers.ts (keys kept in the browser), model-options.ts (per-model options, helper model), provider-api.ts,
                       workspace-config.ts (model setup file), local-models.ts (running local models as device connections)
@@ -283,8 +284,8 @@ desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/des
                       scripts/build-info.mjs; scripts/release-feed.mjs writes a release's feed); forge.config.js (packaging,
                       signing, notarization, fuses, zips for mac/win/linux); assets/ app icon (scripts/make-icon.py); Rust parts come in desktop/native/
 evals/real-search/    queries.txt: hand-written queries for the frozen real-search set (results go to data/evals/)
-deploy/               free hosting on Modal (docs/operations/hosting.md, docs/operations/services.md): modal/gtr_gpu.py (llama-server on a scale-to-zero L4, A10G fallback, 8 batched replies; APP/LABEL run a
-                      second, experimental open model next to GTR, `::fetch` downloads a GGUF into the volume),
+deploy/               free hosting on Modal (docs/operations/hosting.md, docs/operations/services.md): modal/gtr_gpu.py (llama-server on a scale-to-zero L4, A10G fallback, 8 batched replies; APP/LABEL run each
+                      hosted open model as its own app next to GTR, `::fetch` downloads a GGUF into the volume),
                       modal/neuralgtr_web.py (Modal-only hosting: web app + SearXNG in one CPU container, accounts in a hosted Postgres via NEURALGTR_DATABASE_URL);
                       web/Dockerfile builds the web image
   searxng/            self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
