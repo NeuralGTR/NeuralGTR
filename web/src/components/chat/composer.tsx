@@ -215,14 +215,47 @@ export function Composer({
     return () => document.removeEventListener("paste", onPagePaste);
   }, [disabled]);
 
+  /** Dropped files: a dropped folder is read like a picked one; plain files go straight in. */
+  const addDropped = (data: DataTransfer) => {
+    const entries = Array.from(data.items, (i) => i.webkitGetAsEntry?.()).filter((x): x is FileSystemEntry => !!x);
+    if (entries.some((x) => x.isDirectory)) void droppedFiles(entries).then(addFolder);
+    else void addFiles(Array.from(data.files));
+  };
+
   const onDrop = (e: DragEvent<HTMLFormElement>) => {
     e.preventDefault();
     setDragging(false);
-    // A dropped folder is read like a picked one; plain files go straight in.
-    const entries = Array.from(e.dataTransfer.items, (i) => i.webkitGetAsEntry?.()).filter((x): x is FileSystemEntry => !!x);
-    if (entries.some((x) => x.isDirectory)) void droppedFiles(entries).then(addFolder);
-    else void addFiles(Array.from(e.dataTransfer.files));
+    addDropped(e.dataTransfer);
   };
+
+  // Files dragged anywhere on the page are attached too (the box shows "Drop files to attach"),
+  // instead of the browser opening the file. Drops on the box itself are handled above.
+  const hasFiles = (e: globalThis.DragEvent) => !!e.dataTransfer?.types.includes("Files");
+  const onPageDrag = useEffectEvent((e: globalThis.DragEvent) => {
+    if (e.type === "dragleave") {
+      // Only when the drag leaves the window, not when it moves between elements.
+      if (!e.relatedTarget) setDragging(false);
+      return;
+    }
+    if (!hasFiles(e) || e.defaultPrevented) return;
+    e.preventDefault();
+    if (e.type === "dragover") {
+      e.dataTransfer!.dropEffect = "copy";
+      setDragging(true);
+    } else {
+      setDragging(false);
+      addDropped(e.dataTransfer!);
+      textRef.current?.focus();
+    }
+  });
+  useEffect(() => {
+    if (disabled) return;
+    const types = ["dragover", "dragleave", "drop"] as const;
+    for (const t of types) document.addEventListener(t, onPageDrag);
+    return () => {
+      for (const t of types) document.removeEventListener(t, onPageDrag);
+    };
+  }, [disabled]);
 
   return (
     <form
@@ -233,7 +266,6 @@ export function Composer({
           setDragging(true);
         }
       }}
-      onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
       className="@container relative w-full"
     >
