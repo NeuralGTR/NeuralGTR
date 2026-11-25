@@ -30,6 +30,14 @@ bearer token, and `url#model-id` declares a server's model instead of asking it;
 for hosting ([hosting.md](../operations/hosting.md)), as is `NEURALGTR_CONTENT_POLICY`. For web search, also start
 SearXNG: `docker compose -f deploy/searxng/docker-compose.yml up -d` ([search.md](search.md)).
 
+### Plain HTTP addresses
+
+The app also works when it's opened over plain HTTP at another address, such as a home server at
+`http://192.168.1.20:3000` or a Tailscale name. Browsers don't count those pages as secure, so they
+leave out some APIs; the app uses fallbacks (`web/src/lib/secure-context.ts`): ids from
+`crypto.getRandomValues` instead of `crypto.randomUUID`, and copying through a hidden text box when
+`navigator.clipboard` is missing. The microphone and passkeys still need HTTPS or `localhost`.
+
 ## Stack
 
 Next.js (App Router) + React + TypeScript + Tailwind CSS, the same stack most

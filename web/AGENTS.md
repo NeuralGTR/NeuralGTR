@@ -8,4 +8,49 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-Project rules live in the repository root [AGENTS.md](../AGENTS.md); they apply here too.
+# web/AGENTS.md
+
+Rules for the web app (`web/`), on top of the repository's [AGENTS.md](../AGENTS.md), which always
+applies (its **Web** section has the folder conventions). Read both before changing anything here.
+
+## Lifecycles are state machines
+
+Anything that moves through phases (a streaming reply, voice mode, a Code turn, sync, uploads, sign-in,
+an update check, connecting a provider) is an explicit state machine. Use this for new lifecycles and
+when you rework an old one; don't rewrite working code only to match.
+
+- **One union type is the truth.** Model the phases as one discriminated union (`status` tag) in its
+  own module next to the feature (`<feature>-machine.ts`). No booleans, nullable "in flight" fields or
+  counters beside it that also say what phase it's in. Data that exists only in one phase lives in that
+  phase's variant.
+- **One pure transition.** `transition(state, event)` over a closed event union returns the next state
+  (or `{ state, effects }`): no fetch, timers, `await` or `Date.now()` inside. An event that doesn't
+  apply returns the same state object.
+- **Only phases the user can see.** Merge phases nothing tells apart; a variation is a field, not a new
+  variant.
+- **The UI reads selectors.** Disabled, busy, spinner, error text and which panel shows come from pure
+  selectors of the state; components don't branch on side flags.
+- **Async work runs in a thin driver at the edge** (the hook). It turns effects into calls, dispatches
+  results back as events, owns timers and `AbortController`s, and cleans up with the component.
+- **Reject stale results.** Carry an attempt id in the state and in each result event, and ignore a
+  result whose id isn't current. On an identity change (another chat, model, account or project), start
+  a new attempt instead of carrying the old one's error or result forward.
+- **Claim work before the first `await`.** Leave `idle` in the same event that starts the work; a guard
+  checked before an `await` and set after it lets a second Enter or click through.
+- **Every async path ends in a state.** A failure, timeout or cancel is a transition, never a log line
+  or a silent `return`. A request that can hang gets a timeout, so the UI can't stay "Loading" forever.
+- **Test the pure transition.** Replay the bug's event sequence as a test that fails on the old logic,
+  then cover stale attempts and every exit (success, failure, timeout, cancel). Build events the way
+  production does; these tests need no DOM, timers or mocks.
+
+## Plain-HTTP pages
+
+A self-hosted app can be opened over plain HTTP at a LAN or Tailscale address
+(`http://192.168.x.x:3000`), where the page isn't a secure context. Browsers leave out secure-only APIs
+there, so calling them directly breaks the app.
+
+- Never call `crypto.randomUUID()` in browser code; use `uuid()` from `@/lib/secure-context`.
+- Copy with `copyText()` from the same module, not `navigator.clipboard` directly.
+- Guard any other secure-only API (`crypto.subtle`, service workers, the microphone, passkeys) and give
+  the user a working fallback or a plain message saying it needs HTTPS. Server code (`lib/server/`,
+  `app/api/`) isn't affected.

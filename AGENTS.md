@@ -208,7 +208,7 @@ neuralgtr/            Python package (the importable code); tests/ mirrors its s
   serving/            the HTTP API
     server.py         OpenAI-compatible API (FastAPI)
     tools.py          tool (function) calling: Hermes-format rendering and parsing
-web/                  browser chat UI (Next.js + TypeScript); see docs/product/web.md
+web/                  browser chat UI (Next.js + TypeScript); see docs/product/web.md; area rules in web/AGENTS.md
   src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/product/web.md#interface);
                       login/, account/, admin/ pages and api/auth|account|admin (docs/product/accounts.md);
                       code/ (ChatApp in its Code view: same shell as chats, docs/product/web.md#code-page);
@@ -220,7 +220,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
   src/components/     React components by feature (chat/, account/, admin/, share/), shared pieces in ui/;
                       admin/ is the console (docs/product/admin.md): admin-app.tsx shell, sections/ one file per section, command-palette.tsx (Cmd+K)
   src/hooks/          use-*.ts React hooks; use-chat.ts (conversations and replies) builds on use-memories.ts and use-models.ts
-  src/lib/            logic by feature; small shared helpers at the top (surface.ts host rules, content-policy.ts hosted-channel
+  src/lib/            logic by feature; small shared helpers at the top (surface.ts host rules, secure-context.ts uuid() and
+                      copyText() for plain-HTTP pages (web/AGENTS.md), content-policy.ts hosted-channel
                       setting, theme.ts, csv.ts exports, admin-routes.ts console addresses, health.ts, usage-meter.ts, donate.ts Donate
                       dialog addresses, app-version.ts build id + update card (api/version, docs/product/web.md#updates),
                       feature-tips.ts first-run tips (docs/product/web.md#tips))
@@ -382,6 +383,18 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
 - **Tell the owner what only they can do.** When a change needs a new or renamed env var, Modal secret,
   GitHub Actions secret or a console setting, say so at the end of the work: its exact name, where it
   goes and what value it expects. Never assume it exists already.
+- **Validate once, at the boundary.** Check unknown input (a request body, a model's tool arguments, an
+  IPC message, a config file, a provider's reply) where it enters, then pass typed values inward. Don't
+  re-check values a schema, constructor or type already guarantees.
+- **No speculative complexity without asking.** Before adding code for an unlikely race or edge case,
+  tell the owner the concrete failure, how likely it is and what the code costs, and get a yes. This
+  doesn't apply to security boundaries (sign-in, keys, the sandbox, the SSRF guard, computer access):
+  those always fail closed.
+- **Keep code plain.** Don't extract a helper that is used once unless it names a real concept or hides
+  a hard boundary. Comment non-obvious constraints and surprising behavior, not what the code plainly does.
+- **Risky work goes behind a flag.** A risky change, or a feature that lands over several changes, is
+  off by a setting or `NEURALGTR_*` variable until it's ready (say which in the commit). To ship it,
+  delete the flag and every check that reads it. Fixes, refactors, docs and tests don't get flags.
 
 ### Documentation is part of every change
 - **Keep this `AGENTS.md` up to date every time.** When you change the layout,
@@ -398,6 +411,10 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
 - New topics get a new file in the right `docs/<topic>/` folder (product, models, compute,
   operations, project) and a row in that section of `docs/README.md`. Don't add files at the top
   of `docs/`; if no folder fits, propose a new one to the owner.
+- **Area rules live next to the code.** This file holds what applies everywhere; rules for one folder go
+  in that folder's `AGENTS.md` (`web/AGENTS.md`, `desktop/AGENTS.md`), with a `CLAUDE.md` symlink beside
+  it, and this file's section for the folder points to it. NeuralGTR Code adds a subfolder's `AGENTS.md`
+  when it touches files there. Move a rule into an area file when it only matters there.
 - **Everything that refers to something stays current.** Code, docs, prompts, tool descriptions,
   tests, scripts and CI point at each other. When you rename or remove a file, route, setting, env
   var, tool, command, heading or config key, `git grep` the old name across the whole repo and update
@@ -502,6 +519,15 @@ consistent:
 - Models are shared and deployed as safetensors exports (`neuralgtr export`), never as `.pt`.
 - Never commit `data/`, `checkpoints/`, `tokenizers/`, `exports/`, or any weights.
 - Add or update tests with every behavior change. Tests must stay fast (< 30s).
+- **Every test protects a named contract and can fail.** Test the real code through the real input
+  format (the request a route gets, the IPC message the page sends, the text a model returns), not a
+  mock of it, and don't copy the logic under test into the test. Avoid mocks where a real value works.
+  Never add test-only parameters or exports to production code (use fake timers and stubbed globals).
+  No tests that only check a file or export is gone.
+- **The API marks what may still change.** A new `/v1` endpoint or field that isn't settled is marked
+  experimental in docs/models/api.md (and under an `experimental` key or path); it may change or go
+  without a `/v2` until it graduates, which is noted in the doc. Everything else follows the `/v1`
+  additions-only rule above.
 
 ### Security (docs/operations/security.md)
 - Admin features live under `/admin` and `/api/admin/*`, behind `adminHandler`. Never add an admin
@@ -557,6 +583,8 @@ consistent:
   (`[tool.ruff]` in `pyproject.toml`).
 
 ### Web (`web/`)
+- **More rules for this folder are in `web/AGENTS.md`** (lifecycles as state machines, plain-HTTP pages);
+  read it before changing `web/`.
 - TypeScript only, strict mode. Next.js App Router conventions; read the
   version-specific docs in `web/node_modules/next/dist/docs/` before using Next APIs.
 - File and folder names are kebab-case; components are PascalCase named exports;
@@ -572,6 +600,8 @@ consistent:
   browser: no overflow, no clipped menus, nothing the user needs hidden.
 
 ### Desktop (`desktop/`, docs/product/desktop.md)
+- **More rules for this folder are in `desktop/AGENTS.md`** (main-process lifecycles, IPC tests); read it
+  before changing `desktop/`.
 - Electron with a TypeScript core; Rust only for CPU-heavy, OS-level or security-boundary parts (docs/project/decisions.md).
 - The window stays locked down: sandboxed renderer, context isolation, no Node in pages, no `<webview>`, links to
   other sites open in the browser. Never loosen these or the fuses in `forge.config.js` without a written reason.

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { copyText } from "@/lib/secure-context";
+
 import { CheckIcon, CopyIcon } from "./icons";
 
 interface CopyButtonProps {
@@ -23,7 +25,7 @@ export function CopyButton({ text, label = "Copy", className = "", showText = fa
   return (
     <button
       type="button"
-      onClick={() => navigator.clipboard?.writeText(text).then(() => setCopied(true), () => {})}
+      onClick={() => copyText(text).then(() => setCopied(true), () => {})}
       aria-label={copied ? "Copied" : label}
       title={copied ? "Copied" : label}
       className={`inline-flex items-center gap-1.5 ${className}`}

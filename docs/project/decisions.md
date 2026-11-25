@@ -1621,3 +1621,18 @@ The `task` tool runs subagents in the page, on the session's model, with their o
   problems there; NeuralGTR's file covered docs and CI well but not how to verify and shape a change.
 - **Not taken:** exact Docker image pins (SearXNG still uses `:latest`; pinning needs its current tag
   picked first), per-language i18n rules, and the punctuation rules.
+
+## 2026-11-25: Working rules borrowed from opencode
+
+- **What:** from opencode's `AGENTS.md` files: area rules in `web/AGENTS.md` and `desktop/AGENTS.md`
+  (each with a `CLAUDE.md` symlink), lifecycles as state machines (one union, a pure transition,
+  attempt ids, every async path ends in a state), tests that protect a named contract through the real
+  input format, validating once at the boundary, asking before speculative complexity (not for security
+  boundaries), plain code, flags for risky work, experimental API parts, and the plain-HTTP rule.
+- **Why (owner's decision):** opencode is a large coding agent with a desktop app like ours, and these
+  rules target bugs we have too: double sends, stale results after switching chats, a UI stuck loading.
+  The plain-HTTP rule found one: `createId()` called `crypto.randomUUID()`, which doesn't exist on a
+  self-hosted app opened at a LAN address, so no chat could be made there. It now uses `uuid()` from
+  `web/src/lib/secure-context.ts`, and the copy button uses `copyText()`.
+- **Not taken:** their commit and branch naming, Bun/Effect/Solid style rules, translation rules.
+- **Later:** move the root file's Web and Desktop sections into the area files.

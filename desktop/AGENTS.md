@@ -1,0 +1,23 @@
+# desktop/AGENTS.md
+
+Rules for NeuralGTR Desktop (`desktop/`), on top of the repository's [AGENTS.md](../AGENTS.md), which
+always applies (its **Desktop** section has the security rules for the window, the server, the sandbox
+and computer access). Read both before changing anything here.
+
+## Lifecycles
+
+Main-process lifecycles (quitting, updates, the bundled server, local models, MCP servers, the
+terminal, background commands) follow the state-machine rules in [web/AGENTS.md](../web/AGENTS.md#lifecycles-are-state-machines):
+one union, a pure `transition`, a driver at the edge, and consumers (quit handlers, menus, IPC handlers,
+windows) that branch only on selectors of the machine. Use them for new lifecycles and when you rework one.
+
+## Tests
+
+- **Test IPC through the raw message the page sends**, through the real handler and its sender check,
+  not through a mock client. Test the refusals (wrong sender, a path outside the project, a missing
+  approval) as well as the happy path.
+- **Write contracts as tables.** Sandbox rules, path rules, IPC validation, approvals and packaging are
+  contracts: one table of cases across channels or paths, not one test per case.
+- Never add test-only parameters or exports to production modules (`now`, `delay`, a budget); use
+  vitest's fake timers and stubbed globals.
+- No tests that only check a file, export or feature is gone.

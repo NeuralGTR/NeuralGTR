@@ -1,6 +1,7 @@
 import { normalizeMemories } from "@/lib/chat/memory";
 import { cleanOptions, cleanCustomModels } from "@/lib/models/model-options";
 import type { ChatSettings, Conversation, Memory, Project } from "@/types/chat";
+import { uuid } from "@/lib/secure-context";
 
 const CONVERSATIONS_KEY = "neuralgtr.conversations.v1";
 const SETTINGS_KEY = "neuralgtr.settings.v1";
@@ -104,7 +105,7 @@ export const loadProjects = () => read<Project[]>(PROJECTS_KEY, []);
 export const saveProjects = (p: Project[]) => write(PROJECTS_KEY, p);
 
 export function createId(): string {
-  return crypto.randomUUID();
+  return uuid();
 }
 
 export function titleFrom(text: string): string {

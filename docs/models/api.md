@@ -74,6 +74,10 @@ goes up with each addition), and `/health` reports `api_version` and the package
 `server_version`. This is how OpenAI-compatible servers version (`/v1` in the
 path), so existing clients and SDKs keep working.
 
+**Experimental parts.** An endpoint or field that isn't settled yet is marked experimental here
+and named under an `experimental` key or path. It may change or go away without a `/v2` until
+it graduates, which this page notes. None are experimental today.
+
 The web app's own routes (`web/src/app/api/*`) are not versioned: they are internal
 to the app and ship together with the page that calls them.
 
