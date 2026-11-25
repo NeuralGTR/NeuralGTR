@@ -10,6 +10,7 @@ import { isExternalModel } from "@/lib/providers";
 import { stopLoops } from "@/lib/loop-guard";
 import { follow, startReply, validReplyId } from "@/lib/server/replies";
 import { extractLinks } from "@/lib/search/links";
+import { answersChoices } from "@/lib/choices";
 import { skipForChat } from "@/lib/search/decide";
 import { groundedSampling } from "@/lib/search/prompt";
 import { deepResearch, planSearch, readLinks, webSearch, type SearchMode } from "@/lib/server/web-search";
@@ -38,6 +39,11 @@ interface ChatBody {
 /** The text of a message (image parts dropped). */
 const textOf = (c: Content) => (typeof c === "string" ? c : c.map((p) => (p.type === "text" ? (p.text ?? "") : "")).join(""));
 /** The same content with its text replaced (image parts kept). */
+/**
+ * An earlier turn for the search planner: its start (the topic) and its end, where a reply that
+ * asks the user something puts its question, so a short answer to it reads as one.
+ */
+const clip = (t: string) => (t.length <= 400 ? t : `${t.slice(0, 120)} … ${t.slice(-280)}`);
 const withText = (c: Content, text: string): Content =>
   typeof c === "string" ? text : [...c.filter((p) => p.type !== "text"), { type: "text", text }];
 
@@ -108,7 +114,10 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
   // ("that's not what the .txt says"): Auto doesn't search unless asked for the web outright
   // (On and Research still do). Earlier messages count: a follow-up rarely re-attaches the file.
   const hasDocuments = !!files || body.messages.some((m) => textOf(m.content).includes("<attachment name="));
-  const mode = asked === "auto" && skipForChat(typed, hasDocuments) ? null : asked;
+  // A pick from the question in GTR's last reply (lib/choices.ts) answers it; it is not a lookup.
+  const lastReply = body.messages.findLast((m) => m.role === "assistant");
+  const picked = last?.role === "user" && !!lastReply && answersChoices(typed, textOf(lastReply.content ?? ""));
+  const mode = asked === "auto" && (skipForChat(typed, hasDocuments) || picked) ? null : asked;
   // Links the user typed are read instead of searching (they named the source); deep research still
   // searches. Links inside attached files are content, never fetched.
   const links = last?.role === "user" && read_links !== false && mode !== "research" ? extractLinks(typed) : [];
@@ -138,7 +147,7 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
           .slice(0, -1)
           .filter((m) => m.role !== "system")
           .slice(-2)
-          .map((m) => `${m.role}: ${textOf(m.content).slice(0, 300)}`)
+          .map((m) => `${m.role}: ${clip(textOf(m.content))}`)
           .join("\n");
         const context = [facts, turns].filter(Boolean).join("\n");
         try {

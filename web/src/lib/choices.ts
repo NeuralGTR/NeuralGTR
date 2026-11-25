@@ -61,6 +61,23 @@ export function answerText(picked: string[], other = ""): string {
   return `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}`;
 }
 
+/**
+ * Whether `message` is the user's pick from the ```choices question in `reply` (the assistant's
+ * last reply): one option's label, or several as `answerText` joins them. Auto search skips these;
+ * an answer typed under "Something else" is left to the search planner.
+ */
+export function answersChoices(message: string, reply: string): boolean {
+  const block = reply.match(/```choices[^\n]*\n([\s\S]*?)```/);
+  if (!block) return false;
+  const parsed = parseChoices(block[1]);
+  if (!parsed.ok) return false;
+  const labels = new Set(parsed.value.options.map((o) => o.label.toLowerCase()));
+  const text = message.trim().toLowerCase();
+  if (labels.has(text)) return true;
+  const parts = text.split(/, | and /);
+  return parts.length > 1 && parts.every((p) => labels.has(p.trim()));
+}
+
 const handlers = new Set<(text: string) => void>();
 
 /** Sends `text` as the user's reply, through the chat view's handler (`onChoice`). */

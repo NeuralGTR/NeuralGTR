@@ -28,7 +28,14 @@ GTR can search the web before it answers, in two ways:
 | ask the model | everything else |
 
 When unsure, one short model call (`planPrompt`) either writes the search
-queries or answers `NO_SEARCH`, so deciding and query writing cost one call. The prompt tells
+queries or answers `NO_SEARCH`, so deciding and query writing cost one call. Like the big chat
+apps, where the model decides to search with the whole chat in view, the call sees the
+conversation: the user's date and place and the last two turns, each as its start and its end
+(where a reply that asks something puts its question). It is told that a message answering the
+assistant's question, picking one of its options or continuing the task needs no search, so "Rome"
+after "Which trip should I plan?" is an answer, not a lookup. A pick from a ` ```choices ` question
+([web.md](web.md#questions)) skips search outright (`answersChoices`, `lib/choices.ts`); an
+answer typed under "Something else" goes to the model call. The prompt tells
 the model searching is slow, so when in doubt it should not search: on 2026-11-24 the v6 9B
 searched "quiz me on the multiplication table" before the quiz/teaching/math rules existed.
 On the v3 9B model: "capital of Australia", "Is euthanasia morally acceptable?"

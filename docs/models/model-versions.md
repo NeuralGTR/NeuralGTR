@@ -111,6 +111,7 @@ the owner can't afford many short runs, so v8 is one long run with all of it
 | "Why choose NeuralGTR?" answered without facts | v6 | factual rows with honest trade-offs (F3) | v8 |
 | Quizzes, charts, diagrams in the wrong format | v6 | `visual_examples` (`visuals.py`) (E2) | v8 |
 | Never trained on ` ```choices ` questions (clickable answers, added to the app 2026-11-25; docs/product/web.md#questions): may ask in plain text, or ask when it needn't | 2026-11-25 | choices rows in `visuals.py`: ask only when the answer depends on it, 2-6 options (E2) | v8 |
+| Search plans trained on the message alone; the app now sends the conversation too (`planPrompt` with `conversation`, 2026-11-25; docs/product/search.md), so short answers to its own question are judged in context | 2026-11-25 | search-plan helper rows (D) with a conversation, including answers to its question that need no search | v8 |
 | Short, vague answers on political pairs (bias length ratio 0.62) | v5 | balanced multi-perspective rows (G1) | v8 |
 | Replies, titles and memories not always in the user's language | untested | multilingual rows (G2), language-match eval | v8 |
 

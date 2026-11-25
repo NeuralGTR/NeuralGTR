@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { NOW_PREFIX, PLACE_PREFIX } from "@/lib/context";
 
-import { autoDecision, DIRECT_QUERY_CHARS, parsePlan, searchAsTyped, skipForChat } from "./decide";
+import { autoDecision, DIRECT_QUERY_CHARS, parsePlan, planPrompt, searchAsTyped, skipForChat } from "./decide";
 
 const today = "2026-11-10";
 
@@ -113,5 +113,20 @@ describe("skipForChat", () => {
     expect(skipForChat("search the web for cougny", true)).toBe(false);
     expect(skipForChat("latest news on the election", true)).toBe(false);
     expect(skipForChat("who won the match yesterday", false)).toBe(false);
+  });
+});
+
+describe("planPrompt", () => {
+  it("is unchanged without a conversation (training rows and the frozen eval use this form)", () => {
+    const p = planPrompt("Rome", "2026-11-25");
+    expect(p).not.toContain("Conversation so far");
+    expect(p.endsWith("\n\nMessage: Rome")).toBe(true);
+  });
+
+  it("shows the conversation and reads answers in it", () => {
+    const p = planPrompt("Rome", "2026-11-25", "assistant: Which trip should I plan? Paris, Rome or Tokyo");
+    expect(p).toContain("Conversation so far:\nassistant: Which trip should I plan?");
+    expect(p).toContain("answers a question the assistant just asked");
+    expect(p.endsWith("Message: Rome")).toBe(true);
   });
 });

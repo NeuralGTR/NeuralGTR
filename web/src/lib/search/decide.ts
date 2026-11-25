@@ -70,16 +70,31 @@ export function autoDecision(message: string, today: string): Decision {
   return "ask";
 }
 
-export function planPrompt(question: string, today: string): string {
-  return [
+/**
+ * The question to the model in unclear cases. Like the big chat apps, where the model decides to
+ * search with the whole chat in view, it sees the conversation so far (`conversation`: earlier turns,
+ * the user's date and place), so a short reply to its own question ("Rome", after "Which trip?")
+ * reads as an answer, not a lookup. Without a conversation the prompt is unchanged (training rows
+ * and the frozen eval in skill_evals.py use that form).
+ */
+export function planPrompt(question: string, today: string, conversation = ""): string {
+  const lines = [
     `Today is ${today}. Decide whether answering the message below needs a web search.`,
     "Search for: current events, news, prices, sports, releases, anything that changes over time or happened recently, specific people, companies, products or places you may not know well, and exact facts you are not sure of.",
     "Do not search for: conversation, opinions, advice, creative writing, quizzes, games, teaching or practice, coding, math, translation, or well-known general knowledge that does not change.",
+  ];
+  if (conversation.trim())
+    lines.push(
+      "Read the message as part of the conversation: if it answers a question the assistant just asked, picks one of its options or simply continues the task, it needs no search unless it asks for new facts.",
+    );
+  lines.push(
     "Searching is slow, so when in doubt, do not search.",
     `If a search is needed, reply with up to ${MAX_QUERIES - 1} short search queries, one per line: keep any year the message names, and add no years you are unsure of. If not, reply exactly: NO_SEARCH`,
     "",
-    `Message: ${question}`,
-  ].join("\n");
+  );
+  if (conversation.trim()) lines.push("Conversation so far:", conversation.trim().slice(-1200), "");
+  lines.push(`Message: ${question}`);
+  return lines.join("\n");
 }
 
 /** The model's plan: queries to search, or null for no search (`context` as for `parseQueries`). */

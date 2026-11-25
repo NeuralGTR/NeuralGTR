@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { answerText, onChoice, parseChoices, sendChoice } from "./choices";
+import { answersChoices, answerText, onChoice, parseChoices, sendChoice } from "./choices";
 
 describe("parseChoices", () => {
   it("reads strings and labelled options", () => {
@@ -50,5 +50,20 @@ describe("sendChoice", () => {
     off();
     sendChoice("Paris");
     expect(got).toEqual(["Rome"]);
+  });
+});
+
+describe("answersChoices", () => {
+  const reply = 'Sure.\n\n```choices\n{"question":"Which trip?","options":["Paris","Rome",{"label":"New York"}],"multi":true}\n```';
+  it("knows a pick from the last reply's question", () => {
+    expect(answersChoices("Rome", reply)).toBe(true);
+    expect(answersChoices(" new york ", reply)).toBe(true);
+    expect(answersChoices("Paris and Rome", reply)).toBe(true);
+    expect(answersChoices("Paris, Rome and New York", reply)).toBe(true);
+  });
+  it("leaves other messages to the search planner", () => {
+    expect(answersChoices("Rome weather next week", reply)).toBe(false);
+    expect(answersChoices("Paris and Berlin", reply)).toBe(false);
+    expect(answersChoices("Rome", "No question here.")).toBe(false);
   });
 });

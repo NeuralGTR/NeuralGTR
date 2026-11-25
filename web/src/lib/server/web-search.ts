@@ -59,7 +59,7 @@ export async function planSearch(
   if (decision === "skip") return null;
   if (decision === "search" && searchAsTyped(question, context)) return parseQueries("", question);
   try {
-    if (decision === "ask") return parsePlan(await ask(planPrompt(input, today), model, signal), question, context, today);
+    if (decision === "ask") return parsePlan(await ask(planPrompt(question.slice(-600), today, context), model, signal), question, context, today);
     return parseQueries(await ask(queryPrompt(input, today), model, signal), question, context, today);
   } catch (e) {
     if (signal.aborted) throw e;
