@@ -3,57 +3,51 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { recognizerClass } from "@/hooks/use-dictation";
-import { speak, warmUpVoice } from "@/lib/tts";
-import { createEndpointer, rms } from "@/lib/voice";
-import { toWav16k } from "@/lib/wav";
+import { openMic, type Mic } from "@/lib/mic";
+import { transcribe, whisperAvailable, type Transcript } from "@/lib/transcribe";
+import { createSpeaker, outputLevel, warmUpVoice, type Speaker } from "@/lib/tts";
+import { createEchoGate, createEndpointer, createSentenceStream, isNonSpeech, looksUnfinished, whisperPrompt } from "@/lib/voice";
+import { samplesToWav16k } from "@/lib/wav";
 
-export type VoiceStatus = "off" | "listening" | "hearing" | "transcribing" | "thinking" | "speaking";
+export type VoiceStatus = "off" | "starting" | "listening" | "hearing" | "transcribing" | "thinking" | "speaking";
 
-/** Records one turn: from the first word until the user stops talking. Resolves with the audio, or null when aborted. */
-async function recordTurn(signal: AbortSignal, onSpeech: () => void, onLevel: (l: number) => void): Promise<Blob | null> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-  const ctx = new AudioContext();
-  const analyser = ctx.createAnalyser();
-  analyser.fftSize = 2048;
-  ctx.createMediaStreamSource(stream).connect(analyser);
-  const rec = new MediaRecorder(stream);
-  const chunks: Blob[] = [];
-  rec.ondataavailable = (e) => chunks.push(e.data);
-  const ep = createEndpointer();
-  const block = new Float32Array(analyser.fftSize);
-  return new Promise((resolve) => {
-    let done = false;
-    const finish = (keep: boolean) => {
-      if (done) return;
-      done = true;
-      clearInterval(timer);
-      rec.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop());
-        void ctx.close();
-        resolve(keep && chunks.length ? new Blob(chunks, { type: rec.mimeType }) : null);
-      };
-      rec.stop();
-    };
-    const timer = setInterval(() => {
-      analyser.getFloatTimeDomainData(block);
-      const level = rms(block);
-      onLevel(level);
-      const ev = ep.push(level, performance.now());
-      if (ev === "speech") onSpeech();
-      if (ev === "end") finish(true);
-    }, 50);
-    signal.addEventListener("abort", () => finish(false));
-    rec.start();
-  });
+/** Audio kept from before speech was detected, so the first syllable isn't cut (detection takes 150 ms of sound). */
+const PREROLL_S = 0.5;
+/** When a transcript sounds cut off ("… and"), how much longer to wait for more. */
+const HOLD_MS = 1200;
+/** Barge-in needs this much talking over the reply, a little louder than normal speech detection. */
+const BARGE = { minSpeechMs: 250, minLevel: 0.03, factor: 4 };
+
+export interface VoiceModeOptions {
+  /** Sends a message; resolves with the whole reply. */
+  send: (text: string) => Promise<string | undefined>;
+  /** The reply being written right now (its message id and text so far), or null. Speech starts from it. */
+  live: { id: string; content: string } | null;
+  /** Stops the reply being written (the user cut in). */
+  stopReply: () => void;
+  naturalVoice: boolean;
+  /** "auto" or a language code (Settings -> Voice -> Speech language). */
+  language: string;
+  /** The chat's model, woken up when voice mode opens. */
+  model: string;
+  /** The chat so far, for Whisper's prompt. */
+  history: () => { role: string; content: string }[];
+}
+
+let lastWake = 0;
+function wake(model: string) {
+  if (!model || Date.now() - lastWake < 30_000) return;
+  lastWake = Date.now();
+  void fetch("/api/models/wake", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model }) }).catch(() => {});
 }
 
 /** One turn with the browser's recognizer (when local Whisper is not running). */
-function recognizeTurn(signal: AbortSignal, onSpeech: () => void): Promise<string> {
+function recognizeTurn(signal: AbortSignal, lang: string, onSpeech: () => void): Promise<Transcript | null> {
   const Ctor = recognizerClass();
   if (!Ctor) return Promise.reject(new Error("Voice input is not available in this browser."));
   return new Promise((resolve, reject) => {
     const r = new Ctor();
-    r.lang = navigator.language || "en-US";
+    r.lang = lang === "auto" ? navigator.language || "en-US" : lang;
     r.continuous = false;
     r.interimResults = true;
     let text = "";
@@ -62,48 +56,217 @@ function recognizeTurn(signal: AbortSignal, onSpeech: () => void): Promise<strin
       text = Array.from({ length: e.results.length }, (_, i) => e.results[i][0].transcript).join("");
     };
     r.onerror = (e) => (e.error === "no-speech" || e.error === "aborted" ? null : reject(new Error(`Voice input error: ${e.error}`)));
-    r.onend = () => resolve(text.trim());
+    r.onend = () => resolve(signal.aborted ? null : { text: text.trim() });
     signal.addEventListener("abort", () => r.abort());
     r.start();
   });
 }
 
-async function transcribe(audio: Blob): Promise<string> {
-  const wav = await toWav16k(audio);
-  const res = await fetch("/api/transcribe", { method: "POST", body: wav, headers: { "Content-Type": "audio/wav" } });
-  const json = (await res.json()) as { text?: string; error?: string };
-  if (!res.ok) throw new Error(json.error ?? "Transcription failed.");
-  return (json.text ?? "").trim();
-}
-
 /**
- * Hands-free conversation: listen until the user stops talking, transcribe (local
- * Whisper, else the browser's recognizer), send, read the reply aloud, listen again.
- * `send` returns the reply text.
+ * Hands-free conversation the way the big voice assistants do it (docs/product/web.md#voice-mode):
+ * the mic stays open for the whole session; when the user pauses, transcription starts at once
+ * (local Whisper, else the browser's recognizer) and the turn ends after a short silence, or a
+ * little later when the words sound unfinished; the reply is spoken sentence by sentence while
+ * it is still being written; talking over it stops it and starts the next turn.
  */
-export function useVoiceMode(send: (text: string) => Promise<string | undefined>, naturalVoice: boolean) {
-  const [status, setStatus] = useState<VoiceStatus>("off");
+export function useVoiceMode(options: VoiceModeOptions) {
+  const [status, setStatusState] = useState<VoiceStatus>("off");
+  const [detail, setDetail] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [heard, setHeard] = useState("");
-  const [level, setLevel] = useState(0);
+  const [since, setSince] = useState(0);
+  /** Whether talking over the reply stops it (the natural voice; the system voice can only be tapped). */
+  const [talkOver, setTalkOver] = useState(false);
+  const statusRef = useRef<VoiceStatus>("off");
+  const setStatus = useCallback((s: VoiceStatus) => {
+    statusRef.current = s;
+    setStatusState(s);
+    if (s === "thinking") setSince(Date.now());
+  }, []);
   const session = useRef<AbortController | null>(null);
   const speaking = useRef<AbortController | null>(null);
-  const sendRef = useRef(send);
+  const opts = useRef(options);
   useEffect(() => {
-    sendRef.current = send;
-  }, [send]);
+    opts.current = options;
+  }, [options]);
+
+  // Loudness for the overlay's circle, outside React state (30 readings a second).
+  const levelListeners = useRef(new Set<(l: number) => void>());
+  const onLevel = useCallback((cb: (l: number) => void) => {
+    levelListeners.current.add(cb);
+    return () => void levelListeners.current.delete(cb);
+  }, []);
+  const emitLevel = (l: number) => levelListeners.current.forEach((cb) => cb(l));
+
+  // The reply being spoken while it streams in.
+  const liveTurn = useRef<{ prevId: string | null; consumed: string; speaker: Speaker; stream: ReturnType<typeof createSentenceStream> } | null>(null);
+  useEffect(() => {
+    const lt = liveTurn.current;
+    const live = options.live;
+    if (!lt || !live || live.id === lt.prevId || !live.content.startsWith(lt.consumed)) return;
+    const delta = live.content.slice(lt.consumed.length);
+    if (!delta) return;
+    lt.consumed = live.content;
+    for (const chunk of lt.stream.push(delta)) lt.speaker.say(chunk);
+  }, [options.live]);
 
   const stop = useCallback(() => {
     session.current?.abort();
     session.current = null;
     speaking.current?.abort();
     setError(null);
+    setDetail(null);
     setStatus("off");
-    setLevel(0);
+    emitLevel(0);
+  }, [setStatus]);
+
+  /** Stops the reply (spoken and written) and listens again. */
+  const interrupt = useCallback(() => {
+    if (!speaking.current) return;
+    speaking.current.abort();
+    opts.current.stopReply();
   }, []);
 
-  /** Stops the reply being read aloud and listens again. */
-  const interrupt = useCallback(() => speaking.current?.abort(), []);
+  /** Records and transcribes one turn with Whisper. `bargeAt`: the mic position where the user cut into the reply. */
+  const whisperTurn = useCallback(
+    (mic: Mic, signal: AbortSignal, bargeAt: number | null): Promise<Transcript | null> =>
+      new Promise((resolve, reject) => {
+        const ep = createEndpointer();
+        const preroll = Math.round(PREROLL_S * mic.rate);
+        let turnStart = 0;
+        const { language, history } = opts.current;
+        const prompt = whisperPrompt(history());
+        type Job = { ctrl: AbortController; promise: Promise<Transcript> };
+        let job: Job | null = null;
+        let held: Job | null = null;
+        let closed = false;
+        const run = (): Job => {
+          const ctrl = new AbortController();
+          const audio = mic.slice(turnStart, mic.position);
+          const promise = samplesToWav16k(audio, mic.rate).then((wav) => transcribe(wav, { language, prompt, signal: ctrl.signal }));
+          promise.catch(() => {});
+          return { ctrl, promise };
+        };
+        const finish = (value: Transcript | null, err?: unknown) => {
+          if (closed) return;
+          closed = true;
+          unsubscribe();
+          signal.removeEventListener("abort", onAbort);
+          if (err) reject(err);
+          else resolve(value);
+        };
+        const onAbort = () => {
+          job?.ctrl.abort();
+          finish(null);
+        };
+        const end = async () => {
+          setStatus("transcribing");
+          const mine = (job ??= run());
+          // Talking again before the transcript is in continues the same turn.
+          ep.reopen();
+          let result: Transcript;
+          try {
+            result = await mine.promise;
+          } catch (e) {
+            if (job === mine && !signal.aborted) finish(null, e);
+            return;
+          }
+          if (job !== mine || closed) return;
+          if (isNonSpeech(result.text)) return finish({ text: "" });
+          if (held !== mine && looksUnfinished(result.text)) {
+            held = mine;
+            setStatus("hearing");
+            ep.closeAt(performance.now() + HOLD_MS);
+            return;
+          }
+          finish(result);
+        };
+        const unsubscribe = mic.onFrame((level, t, prob) => {
+          const ev = ep.push(level, t, prob);
+          if (ev === "speech") {
+            turnStart = Math.max(0, mic.position - preroll);
+            setStatus("hearing");
+            wake(opts.current.model);
+          } else if (ev === "pause") {
+            job = run();
+          } else if (ev === "resume") {
+            job?.ctrl.abort();
+            job = null;
+            setStatus("hearing");
+          } else if (ev === "end") {
+            void end();
+          }
+        });
+        signal.addEventListener("abort", onAbort);
+        if (bargeAt !== null) {
+          ep.startSpeech(performance.now());
+          turnStart = Math.max(0, bargeAt - preroll);
+          setStatus("hearing");
+        } else {
+          setStatus("listening");
+        }
+      }),
+    [setStatus],
+  );
+
+  /** Sends the turn and speaks the reply as it streams. Returns the mic position where the user cut in, or null. */
+  const reply = useCallback(
+    async (turn: Transcript, mic: Mic, signal: AbortSignal): Promise<number | null> => {
+      const { naturalVoice, language } = opts.current;
+      setStatus("thinking");
+      const talk = new AbortController();
+      speaking.current = talk;
+      const stopTalk = () => talk.abort();
+      signal.addEventListener("abort", stopTalk);
+      let playing = false;
+      const speaker = createSpeaker({
+        natural: naturalVoice,
+        lang: turn.language ?? (language !== "auto" ? language : undefined),
+        signal: talk.signal,
+        onStart: () => {
+          playing = true;
+          setStatus("speaking");
+        },
+      });
+      setTalkOver(speaker.engine === "natural");
+      const stream = createSentenceStream();
+      const lt = { prevId: opts.current.live?.id ?? null, consumed: "", speaker, stream };
+      liveTurn.current = lt;
+      // Barge-in, only over the natural voice: the system voice's loudness can't be measured, so
+      // its echo can't be told apart from the user (tap the circle to stop it instead).
+      let bargeAt: number | null = null;
+      const gate = createEchoGate();
+      const bep = createEndpointer(BARGE);
+      const unsubscribe = mic.onFrame((level, t, prob) => {
+        if (!playing || talk.signal.aborted || speaker.engine !== "natural") return;
+        // Both must agree: louder than the echo of the reply, and a voice (not a cough or a clatter).
+        const gated = gate.push(level, outputLevel());
+        if (bep.push(prob === undefined || prob >= 0.5 ? gated : 0, t) === "speech") {
+          bargeAt = mic.position - Math.round(((BARGE.minSpeechMs + 100) / 1000) * mic.rate);
+          talk.abort();
+          opts.current.stopReply();
+        }
+      });
+      try {
+        const final = await opts.current.send(turn.text);
+        liveTurn.current = null;
+        if (!talk.signal.aborted && final) {
+          const rest = final.startsWith(lt.consumed) ? final.slice(lt.consumed.length) : lt.consumed ? "" : final;
+          for (const chunk of [...stream.push(rest), ...stream.flush()]) speaker.say(chunk);
+        } else if (!talk.signal.aborted) {
+          for (const chunk of stream.flush()) speaker.say(chunk);
+        }
+        await speaker.end();
+      } finally {
+        liveTurn.current = null;
+        unsubscribe();
+        signal.removeEventListener("abort", stopTalk);
+        if (speaking.current === talk) speaking.current = null;
+      }
+      return bargeAt;
+    },
+    [setStatus],
+  );
 
   const start = useCallback(async () => {
     if (session.current) return;
@@ -111,48 +274,45 @@ export function useVoiceMode(send: (text: string) => Promise<string | undefined>
     session.current = s;
     setError(null);
     setHeard("");
+    setStatus("starting");
+    setDetail("Starting the microphone…");
+    const { naturalVoice, model } = opts.current;
     if (naturalVoice) warmUpVoice();
-    const whisper = await fetch("/api/transcribe")
-      .then((r) => r.json() as Promise<{ available?: boolean }>)
-      .then((j) => !!j.available && typeof MediaRecorder !== "undefined")
-      .catch(() => false);
+    wake(model);
+    let mic: Mic | null = null;
     try {
+      const whisperUp = whisperAvailable();
+      mic = await openMic();
+      if (s.signal.aborted) return;
+      setDetail("Starting speech recognition…");
+      const whisper = await whisperUp;
+      setDetail(null);
+      const m = mic;
+      const unsubscribeLevel = m.onFrame((level) => emitLevel(statusRef.current === "speaking" ? Math.max(level, outputLevel()) : level));
+      s.signal.addEventListener("abort", unsubscribeLevel);
+      let bargeAt: number | null = null;
       while (!s.signal.aborted) {
-        setStatus("listening");
-        let text: string;
-        if (whisper) {
-          const audio = await recordTurn(s.signal, () => setStatus("hearing"), setLevel);
-          setLevel(0);
-          if (!audio || s.signal.aborted) break;
-          setStatus("transcribing");
-          text = await transcribe(audio);
-        } else {
-          text = await recognizeTurn(s.signal, () => setStatus("hearing"));
-        }
-        if (s.signal.aborted) break;
-        // Whisper writes non-speech as "[BLANK_AUDIO]", "(music)" and the like.
-        if (!text || /^[[(].*[\])]$/.test(text)) continue;
-        setHeard(text);
-        setStatus("thinking");
-        const reply = await sendRef.current(text);
-        if (s.signal.aborted || !reply) continue;
-        setStatus("speaking");
-        const talk = new AbortController();
-        speaking.current = talk;
-        s.signal.addEventListener("abort", () => talk.abort());
-        await speak(reply, talk.signal, naturalVoice);
-        speaking.current = null;
+        const turn = whisper
+          ? await whisperTurn(m, s.signal, bargeAt)
+          : (setStatus("listening"), await recognizeTurn(s.signal, opts.current.language, () => setStatus("hearing")));
+        bargeAt = null;
+        if (!turn || s.signal.aborted) break;
+        if (!turn.text || isNonSpeech(turn.text)) continue;
+        setHeard(turn.text);
+        bargeAt = await reply(turn, m, s.signal);
       }
     } catch (e) {
       setError(e instanceof Error ? (e.name === "NotAllowedError" ? "Microphone access was blocked." : e.message) : String(e));
     } finally {
+      mic?.close();
       if (session.current === s) session.current = null;
+      setDetail(null);
       setStatus("off");
-      setLevel(0);
+      emitLevel(0);
     }
-  }, [naturalVoice]);
+  }, [setStatus, whisperTurn, reply]);
 
   useEffect(() => () => session.current?.abort(), []);
 
-  return { status, error, heard, level, start, stop, interrupt };
+  return { status, detail, error, heard, since, talkOver, onLevel, start, stop, interrupt };
 }

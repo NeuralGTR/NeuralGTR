@@ -22,11 +22,22 @@ import { backupJson, downloadFile, parseBackup } from "@/lib/chat-export";
 import { DEFAULT_SETTINGS } from "@/lib/conversation-store";
 import { detectLocation } from "@/lib/location";
 import type { Theme } from "@/lib/theme";
+import { SPEECH_LANGUAGES } from "@/lib/voice";
 import type { ChatSettings, Conversation, Memory, MemoryCategory, Project } from "@/types/chat";
 
 import { MemorySettings, type MemoryPatch } from "./memory-settings";
 import { ModelsSettings } from "./models-settings";
 import { input, Row, secondaryBtn, Switch } from "./settings-controls";
+
+/** A language code in the user's own language ("tr" -> "Turkish"), from the browser. */
+function languageLabel(code: string): string {
+  try {
+    const name = new Intl.DisplayNames([typeof navigator === "undefined" ? "en" : navigator.language], { type: "language" }).of(code);
+    return name ? name.charAt(0).toUpperCase() + name.slice(1) : code;
+  } catch {
+    return code;
+  }
+}
 
 interface SettingsPageProps {
   open: boolean;
@@ -50,7 +61,7 @@ interface SettingsPageProps {
   onUpdateMemory: (id: string, patch: MemoryPatch) => void;
   onDeleteMemory: (id: string) => void;
   onClearMemories: () => void;
-  /** Account sync (docs/sync.md); "off" when nobody is signed in. */
+  /** Account sync (docs/product/sync.md); "off" when nobody is signed in. */
   accountSync?: AccountSync;
   /** Every model listed, the user's own providers' included (Settings → Models). */
   models?: ModelInfo[];
@@ -323,12 +334,31 @@ function SettingsBody(props: SettingsPageProps) {
           )}
 
           {section === "voice" && (
-            <Row
-              title="Natural voice"
-              hint="The natural voice (Kokoro) runs in this browser; the first use downloads its model once (330 MB with WebGPU, 90 MB without). Off uses your system's voice."
-            >
-              <Switch checked={settings.naturalVoice} onChange={(v) => set("naturalVoice", v)} label="Natural voice" />
-            </Row>
+            <>
+              <Row
+                title="Natural voice"
+                hint="The natural voice (Kokoro) runs in this browser and speaks English; the first use downloads its model once (326 MB with WebGPU, 92 MB without), and your system's voice speaks until it is ready. Off, or for other languages, your system's voice speaks."
+              >
+                <Switch checked={settings.naturalVoice} onChange={(v) => set("naturalVoice", v)} label="Natural voice" />
+              </Row>
+              <Row
+                title="Speech language"
+                hint="What you speak in voice mode and with the mic, when local Whisper transcribes it. Auto-detect hears any language each turn; choosing yours makes each turn about a second faster."
+              >
+                <select
+                  value={settings.voiceLanguage || "auto"}
+                  onChange={(e) => set("voiceLanguage", e.target.value)}
+                  aria-label="Speech language"
+                  className="max-w-44 rounded-lg border border-border bg-background px-2.5 py-2 text-sm outline-none focus:border-muted"
+                >
+                  {SPEECH_LANGUAGES.map((code) => (
+                    <option key={code} value={code}>
+                      {code === "auto" ? "Auto-detect" : languageLabel(code)}
+                    </option>
+                  ))}
+                </select>
+              </Row>
+            </>
           )}
 
           {section === "data" && (

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { transcribe, whisperAvailable } from "@/lib/transcribe";
 import { toWav16k } from "@/lib/wav";
 
 /**
@@ -22,10 +23,7 @@ export function useRecorder(onText: (text: string) => void) {
 
   useEffect(() => {
     if (typeof MediaRecorder === "undefined") return;
-    fetch("/api/transcribe")
-      .then((r) => r.json() as Promise<{ available?: boolean }>)
-      .then((j) => setAvailable(!!j.available))
-      .catch(() => setAvailable(false));
+    void whisperAvailable().then(setAvailable);
   }, []);
 
   const start = useCallback(async () => {
@@ -33,7 +31,7 @@ export function useRecorder(onText: (text: string) => void) {
     setError(null);
     let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch {
       setError("Microphone access was blocked.");
       return;
@@ -48,11 +46,8 @@ export function useRecorder(onText: (text: string) => void) {
       if (!chunks.length) return;
       setTranscribing(true);
       try {
-        const wav = await toWav16k(new Blob(chunks, { type: r.mimeType }));
-        const res = await fetch("/api/transcribe", { method: "POST", body: wav, headers: { "Content-Type": "audio/wav" } });
-        const json = (await res.json()) as { text?: string; error?: string };
-        if (!res.ok) throw new Error(json.error ?? "Transcription failed.");
-        if (json.text) cb.current(json.text);
+        const { text } = await transcribe(await toWav16k(new Blob(chunks, { type: r.mimeType })));
+        if (text) cb.current(text);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       } finally {

@@ -24,7 +24,7 @@ export interface ServedModel {
   research: boolean;
   /** An open model we serve without fine-tuning it (not a `gtr-*` id): the picker warns and never chooses it. */
   experimental: boolean;
-  /** Set on the user's own external models (docs/providers.md). */
+  /** Set on the user's own external models (docs/product/providers.md). */
   provider?: ProviderInfo;
 }
 
@@ -180,4 +180,16 @@ export async function askModel(
   if (!res.ok) throw new Error(`model call failed: ${res.status}`);
   const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   return json.choices?.[0]?.message?.content ?? "";
+}
+
+/**
+ * Wakes the first server of `model` if it scales to zero (voice mode opening, the user starting
+ * to speak): any request starts a sleeping Modal GPU, and the model then loads while the user is
+ * still talking. Never waits for the answer; does nothing for the user's own providers.
+ */
+export async function wakeModel(model: string): Promise<void> {
+  if (!model || isExternalModel(model)) return;
+  const [url] = await modelServers(model);
+  if (!url) return;
+  void fetch(`${url}/health`, { headers: authHeaders(), cache: "no-store", signal: AbortSignal.timeout(10_000) }).catch(() => {});
 }

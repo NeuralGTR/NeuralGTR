@@ -28,7 +28,7 @@ const TASK =
   /^(write|rewrite|translate|summari[sz]e|fix|debug|refactor|explain this|implement|code|convert|format|proofread|calculate|solve|draft|compose|create|make|generate|brainstorm|outline|plan|design|rephrase|paraphrase|edit|improve|shorten|expand|list (some|a few|\d+)|give me (?:(?:some|a few|\d+|an?) )?(ideas?|examples?|tips|names|suggestions|exercises?|questions|practice|quiz|riddles?|jokes?))\b/i;
 /** Talking, playing and learning with GTR: quizzes, games, lessons, stories, practice. */
 const PLAY =
-  /\b(quiz me|test me|ask me|drill me|let'?s (play|practice|chat|talk|do|learn|start)|play (a game|with me|20 questions)|teach me|help me (learn|practice|study|understand|memori[sz]e|with my homework)|practice (my|with me)|flash ?cards?|tell me (a|another) (joke|story|riddle|fun fact)|role-?play|pretend|imagine|you are now|act as)\b/i;
+  /\b(quiz me|test me|ask me|drill me|let'?s (play|practice|chat|talk|do|learn|start)|play (a game|with me|20 questions)|teach me|help me (learn|practice|study|understand|memori[sz]e|with my homework)|practice (my|with me)|flash ?cards?|tell me (a|an|another)( (short|long|funny|scary|silly|bedtime|little|quick|good|new|true|kids'?))* (joke|story|stories|riddle|fun fact|poem|fairy tale)|role-?play|pretend|imagine|you are now|act as)\b/i;
 /** School-style math and timeless subjects the model knows. */
 const SCHOOL =
   /\b(multiplication|times tables?|addition|subtraction|division|fractions?|equations?|algebra|geometry|calculus|derivatives?|integrals?|grammar|vocabulary|spelling|conjugat\w*|periodic table|photosynthesis)\b|\d+\s*[x×*+\-/^]\s*\d+/i;

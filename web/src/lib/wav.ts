@@ -25,7 +25,8 @@ export function encodeWav(samples: Float32Array, sampleRate: number): Blob {
 
 /** Decodes any recording the browser made (webm/opus, mp4) and resamples it to 16 kHz mono WAV. */
 export async function toWav16k(recording: Blob): Promise<Blob> {
-  const decoded = await new AudioContext().decodeAudioData(await recording.arrayBuffer());
+  const ctx = new AudioContext();
+  const decoded = await ctx.decodeAudioData(await recording.arrayBuffer()).finally(() => void ctx.close());
   const rate = 16000;
   const offline = new OfflineAudioContext(1, Math.ceil(decoded.duration * rate), rate);
   const src = offline.createBufferSource();
@@ -33,4 +34,17 @@ export async function toWav16k(recording: Blob): Promise<Blob> {
   src.connect(offline.destination);
   src.start();
   return encodeWav((await offline.startRendering()).getChannelData(0), rate);
+}
+
+/** Raw samples at any rate as a 16 kHz mono WAV (voice mode's mic is already 16 kHz in most browsers). */
+export async function samplesToWav16k(samples: Float32Array, rate: number): Promise<Blob> {
+  if (rate === 16000) return encodeWav(samples, rate);
+  const offline = new OfflineAudioContext(1, Math.ceil((samples.length / rate) * 16000), 16000);
+  const buf = offline.createBuffer(1, samples.length, rate);
+  buf.copyToChannel(new Float32Array(samples), 0);
+  const src = offline.createBufferSource();
+  src.buffer = buf;
+  src.connect(offline.destination);
+  src.start();
+  return encodeWav((await offline.startRendering()).getChannelData(0), 16000);
 }

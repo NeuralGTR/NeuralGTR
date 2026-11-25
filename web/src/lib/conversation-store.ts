@@ -22,6 +22,7 @@ export const DEFAULT_SETTINGS: ChatSettings = {
   chatRecall: true,
   research: false,
   naturalVoice: true,
+  voiceLanguage: "auto",
   location: "",
   tips: true,
   tipsSeen: [],

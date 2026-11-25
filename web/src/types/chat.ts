@@ -133,7 +133,7 @@ export interface ChatMessage {
   createdAt?: number;
   /** First message of an edited or regenerated tail: every version of the tail from here (lib/branches.ts). */
   branches?: Branches;
-  /** Shared chats only (docs/sharing.md): who wrote it (unset while it is still only in this browser). */
+  /** Shared chats only (docs/product/sharing.md): who wrote it (unset while it is still only in this browser). */
   author?: { id: string | null; name: string };
   /** Shared chats only: its place in the chat on the server, and when it last changed there. */
   seq?: number;
@@ -175,7 +175,7 @@ export interface Conversation {
    * memory, and gone once you leave it.
    */
   private?: boolean;
-  /** A shared or group chat (docs/sharing.md): its id on the server and your role in it. */
+  /** A shared or group chat (docs/product/sharing.md): its id on the server and your role in it. */
   shared?: SharedInfo;
   /** Long chats: a summary of the turns that no longer fit the model's context (lib/context.ts). */
   summary?: ChatSummary;
@@ -223,7 +223,7 @@ export interface ChatSettings {
   codeTool: boolean;
   /** Read the pages of links pasted into a message before answering. */
   readLinks: boolean;
-  /** Tell GTR it can answer with tables, charts, diagrams, quizzes and flashcards (docs/web.md#visual-answers). */
+  /** Tell GTR it can answer with tables, charts, diagrams, quizzes and flashcards (docs/product/web.md#visual-answers). */
   visuals: boolean;
   /** Remember facts about the user across chats. */
   memory: boolean;
@@ -233,9 +233,11 @@ export interface ChatSettings {
   research: boolean;
   /** Voice mode speaks with the natural Kokoro voice (in-browser); off uses the system voice. */
   naturalVoice: boolean;
+  /** The language voice input expects ("auto" detects it every turn; a fixed one is about 0.8 s faster per turn). */
+  voiceLanguage: string;
   /** Where the user is, as they typed it or Detect found it ("" = unset; GTR then goes by the time zone). */
   location: string;
-  /** First-run feature tips next to their controls (docs/web.md#tips; Settings -> General -> Show tips). */
+  /** First-run feature tips next to their controls (docs/product/web.md#tips; Settings -> General -> Show tips). */
   tips: boolean;
   /** The model for titles, memory and chat summaries ("" = the chat's own model), like opencode's small model. */
   helperModel: string;

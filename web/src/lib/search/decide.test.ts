@@ -48,6 +48,8 @@ describe("auto search decision", () => {
       "Make a study plan for my exams",
       "what is 7 x 8",
       "Tell me a joke",
+      "Tell me a short story about a robot who learns to paint.",
+      "tell me a funny bedtime story",
     ]) {
       expect(autoDecision(q, today), q).toBe("skip");
     }

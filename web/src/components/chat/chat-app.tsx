@@ -112,10 +112,10 @@ function ChatView() {
   const user = account.info?.user ?? null;
   const me = useMemo(() => (user ? { id: user.id, name: user.name || user.email.split("@")[0] } : null), [user]);
   const chat = useChat(me);
-  // Sharing (docs/sharing.md): which chat the share dialog is for, and what is being reported.
+  // Sharing (docs/product/sharing.md): which chat the share dialog is for, and what is being reported.
   const [shareFor, setShareFor] = useState<string | null>(null);
   const [reportFor, setReportFor] = useState<{ chatId?: string; messageId?: string } | null>(null);
-  // Guests are offered (never required) an account every few messages (docs/accounts.md#guests).
+  // Guests are offered (never required) an account every few messages (docs/product/accounts.md#guests-and-the-sign-up-prompt).
   const [nudge, setNudge] = useState(false);
   const promptEvery = account.info && !account.info.user ? account.info.signupPromptEvery : 0;
   const { send: chatSend } = chat;
@@ -189,7 +189,7 @@ function ChatView() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [projectOpen, setProjectOpen] = useState<Project | "new" | null>(null);
   const [donateOpen, setDonateOpen] = useState(false);
-  // First visit on this device: the welcome (docs/web.md#welcome), before any tips.
+  // First visit on this device: the welcome (docs/product/web.md#welcome), before any tips.
   const [welcomeOpen, setWelcomeOpen] = useState(loadWelcome);
   const closeWelcome = useCallback(() => {
     setWelcomeOpen(false);
@@ -198,7 +198,7 @@ function ChatView() {
     } catch {}
   }, []);
   const isDesktop = useMediaQuery("(min-width: 768px)");
-  // Phones get their own header: the model is its title, the rest sits in a More menu (docs/web.md#phones).
+  // Phones get their own header: the model is its title, the rest sits in a More menu (docs/product/web.md#phones).
   const isPhone = useMediaQuery("(max-width: 639px)");
   const prefersDark = useMediaQuery("(prefers-color-scheme: dark)");
   const sidebarVisible = isDesktop ? desktopOpen : mobileOpen;
@@ -298,8 +298,22 @@ function ChatView() {
     setCanvas((c) => (c ? { ...c, open: !c.open || !!preview } : { title: "Untitled", language: "markdown", content: "", versions: [], open: true }));
   };
 
-  const voice = useVoiceMode(send, chat.settings.naturalVoice);
-  // First-run tips (docs/web.md#tips): seen ones and the on/off switch live in the synced settings.
+  // Voice mode speaks the reply while it is still being written (docs/product/web.md#voice-mode).
+  const streamingReply = chat.isStreaming ? chat.active?.messages.findLast((m) => m.role === "assistant") : undefined;
+  const liveId = streamingReply?.id;
+  const liveContent = streamingReply?.content;
+  const live = useMemo(() => (liveId !== undefined ? { id: liveId, content: liveContent ?? "" } : null), [liveId, liveContent]);
+  const activeMessages = chat.active?.messages;
+  const voice = useVoiceMode({
+    send,
+    live,
+    stopReply: chat.stop,
+    naturalVoice: chat.settings.naturalVoice,
+    language: chat.settings.voiceLanguage || "auto",
+    model: chat.settings.model,
+    history: () => activeMessages ?? [],
+  });
+  // First-run tips (docs/product/web.md#tips): seen ones and the on/off switch live in the synced settings.
   const { setSettings } = chat;
   const seeTip = useCallback(
     (id: TipId) =>
@@ -596,7 +610,7 @@ function ChatView() {
         )}
 
         {(() => {
-          // Where this chat goes, whenever it isn't our own servers (docs/providers.md).
+          // Where this chat goes, whenever it isn't our own servers (docs/product/providers.md).
           const provider = chat.models.find((m) => m.id === chat.settings.model)?.provider;
           return (
             provider && (
@@ -729,9 +743,16 @@ function ChatView() {
       {(voice.status !== "off" || voice.error) && (
         <VoiceMode
           status={voice.status}
+          detail={voice.detail}
           error={voice.error}
           heard={voice.heard}
-          level={voice.level}
+          since={voice.since}
+          provider={currentModel?.provider?.label}
+          searching={streamingReply?.search?.status === "searching" || streamingReply?.search?.status === "reading"}
+          answering={!!streamingReply?.content}
+          naturalVoice={chat.settings.naturalVoice}
+          talkOver={voice.talkOver}
+          onLevel={voice.onLevel}
           onInterrupt={voice.interrupt}
           onEnd={() => {
             voice.stop();
