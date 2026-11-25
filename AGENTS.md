@@ -357,6 +357,32 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
 
 ## Rules for agents
 
+### Working on a change
+- **Verify, don't assume.** A change that only compiles or type-checks isn't verified: run the test,
+  call the endpoint, drive the page, run the command. When fixing a bug, reproduce it first so the fix
+  is for the real cause, not a plausible one. When you report back, say plainly what you checked and
+  what you didn't.
+- **Fix the general weakness, not the one case.** A failure (from an eval, a user, a log, a fine-tune
+  sample) is a sample of a general weakness: fix it in the loop, the prompt's principles, a tool, the
+  parser or the data so every case like it gets better. Never add a prompt line, filter, check or
+  training row that names that one task, site, wording or answer, unless the thing is truly specific
+  (one provider's real quirk) and the change says why. The firm rules in Core principles stay firm.
+- **Changes fit in, never patched on.** Before changing anything, find the root cause and read how the
+  part works with what's around it: what calls it, what the prompt or doc already says on the subject,
+  which rule or tool already covers it. Then make the change where it belongs, in the style of what's
+  there: extend or reword what exists instead of stacking a new rule beside it, and never leave two
+  lines that say different things. If a fix can't be made without a side effect, say so rather than
+  shipping it.
+- **Handle failure paths.** Missing key, provider down, network off, a model that returns garbage, a
+  crashed server: the user always sees what happened and what to do next, in plain words.
+- **Never trust the client.** A hidden button or a check in the page is a convenience, not protection.
+  Every rule that guards an account, a key, money or someone's data (who may do it, how often, which
+  states it may move between) also holds on the server or in the desktop main process, since a second
+  tab, a double click or a direct request skips the UI.
+- **Tell the owner what only they can do.** When a change needs a new or renamed env var, Modal secret,
+  GitHub Actions secret or a console setting, say so at the end of the work: its exact name, where it
+  goes and what value it expects. Never assume it exists already.
+
 ### Documentation is part of every change
 - **Keep this `AGENTS.md` up to date every time.** When you change the layout,
   commands, configs, rules, dependencies, or workflow, update this file in the
@@ -372,6 +398,11 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
 - New topics get a new file in the right `docs/<topic>/` folder (product, models, compute,
   operations, project) and a row in that section of `docs/README.md`. Don't add files at the top
   of `docs/`; if no folder fits, propose a new one to the owner.
+- **Everything that refers to something stays current.** Code, docs, prompts, tool descriptions,
+  tests, scripts and CI point at each other. When you rename or remove a file, route, setting, env
+  var, tool, command, heading or config key, `git grep` the old name across the whole repo and update
+  or remove every hit in the same change. A prompt or tool description that names a feature, setting,
+  limit or screen changes when that thing changes, or it teaches the model something false.
 
 #### How docs are written and kept tidy
 The docs are meant to be read by people outside the project (it may be open-sourced), so keep them
@@ -436,6 +467,12 @@ consistent:
   then `npm install <pkg>@latest`), Python and Node versions, the Docker images in `deploy/` and
   `deploy/searxng/`, GitHub Action versions, and tools in `scripts/`. Then run every check (pytest, ruff,
   web lint/test/build, `npm audit`, `pip-audit`) and fix what breaks.
+  - In the same run, go through the same list against the code as it is now, even if nothing changed,
+    and fix what's stale: `README.md` (every feature listed still works as it says, every shipped one
+    is there), this file, `docs/README.md`'s index, the roadmap's statuses (`docs/project/roadmap.md`),
+    the privacy promises in `docs/product/direction.md` against what the app really does, the prices
+    of paid services in the docs, and the app's and agent's prompts and tool descriptions against the
+    features they name.
   - **Last update check: 2026-11-25.** Update this date after each run.
   - At the start of every session, compare that date with today. If it is more than 7 days old (or
     says never), tell the owner the check is due and **ask for permission before running it**;
@@ -480,6 +517,21 @@ consistent:
   surface split; loosen them only with a written reason in `docs/project/decisions.md`.
 - Never weaken sign-in, session, origin or rate-limit checks to make a feature work. Run `npm audit`
   and `pip-audit` before releases and record the result in docs/operations/security.md.
+- **Sensitive code gets a security review, not a feature review.** Sign-in, sessions, passkeys, staff
+  roles, provider keys, sync encryption, sharing, the SSRF guard, the Code sandbox and computer access:
+  think through how a change could be abused (a stolen session, a forged or replayed request, another
+  site's page, prompt injection, a race), fail closed, give the least access that works, and test the
+  refusals as well as the happy path.
+- **Internal tools keep the privacy promises too.** Before the admin console or a script shows,
+  exports or changes something about users that it didn't before, check that `docs/product/direction.md`'s
+  promises still hold. If they wouldn't, ask the owner whether to narrow the feature or change the
+  promise; never assume the promise will follow.
+- **Shipped migrations are immutable.** Account database changes are a new entry at the end of
+  `MIGRATIONS` (`web/src/lib/server/accounts/schema.ts`); never edit one that has shipped. A migration
+  that changes what existing rows mean carries a backfill so old data keeps its meaning.
+- **A cost note and a cap for every paid service.** A new thing that costs money per use (a GPU, a
+  hosted model, search, email) records its price in the docs (per unit, with where the price is set)
+  and has a limit in the service, so a loop, a bug or an abuser can't run up a bill.
 
 ### Continuous integration
 - GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request

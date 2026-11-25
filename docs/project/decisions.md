@@ -1609,3 +1609,15 @@ The `task` tool runs subagents in the page, on the session's model, with their o
   "You're sending messages quickly" though the user had sent one message.
 - **Risk:** a client can fake a tool message to get the step limit. It is still capped at 120 a minute,
   one-at-a-time streaming and the daily limit, so the looser limit costs little.
+
+## 2026-11-25: Working rules borrowed from the owner's other projects
+
+- **What:** `AGENTS.md` gets a **Working on a change** section (verify, don't assume; fix the general
+  weakness, not the one case; changes fit in, never patched on; failure paths; never trust the client;
+  tell the owner about secrets and env vars), a rule to `git grep` every renamed or removed name, a
+  wider weekly check (README, docs index, roadmap, privacy promises, prices, prompts), and security
+  rules for sensitive code, internal tools, shipped migrations and paid services.
+- **Why (owner's decision):** the owner's other repositories had these rules and they had caught real
+  problems there; NeuralGTR's file covered docs and CI well but not how to verify and shape a change.
+- **Not taken:** exact Docker image pins (SearXNG still uses `:latest`; pinning needs its current tag
+  picked first), per-language i18n rules, and the punctuation rules.

@@ -49,6 +49,8 @@ cd desktop && npm run lint && npm test
 
 And make sure that:
 
+- **It is verified, not assumed.** You ran it (the test, the endpoint, the page), and the pull
+  request says what you checked and what you didn't ([working on a change](AGENTS.md#working-on-a-change)).
 - **Tests cover the change.** Every behavior change adds or updates a test, and tests stay fast.
 - **Docs match the code.** If you add or change a feature, flag, command or endpoint, update
   the doc that describes it in the same pull request ([how docs are written](AGENTS.md#how-docs-are-written-and-kept-tidy)).
