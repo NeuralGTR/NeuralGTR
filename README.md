@@ -127,7 +127,7 @@ Optional services: web search needs Docker for SearXNG
 | `neuralgtr train --config C [--resume] [--max-hours H]` | pretrain the base model (`--max-hours`: save and stop after H hours) |
 | `neuralgtr prepare-sft --config C` | download, filter, tokenize chat data |
 | `neuralgtr sft --config C [--resume] [--max-hours H]` | chat fine-tune from the pretrained model |
-| `neuralgtr export-sft --config C --out DIR [--model-id ID] [--base-model M] [--max-examples N]` | filtered chat data plus tool, grounded and visual rows as JSONL, for fine-tuning open-weight models |
+| `neuralgtr export-sft --config C --out DIR [--model-id ID] [--base-model M] [--max-examples N]` | filtered chat data plus tool, grounded, visual, code and math rows as JSONL, for fine-tuning open-weight models |
 | `neuralgtr export-preference --out DIR` | DPO preference pairs (grounded vs invented, loops, date block, checked reasoning) as JSONL; never prefers a refusal |
 | `neuralgtr eval-chat [--url U] [--suite S...] [--samples N] [--concurrency N] [--out F]` | evals against any OpenAI-compatible server: refusal, bias and identity (`behavior`), `tools`, `citations`, `visuals`, the skill suites (`code`, `math`, `long-source`, `helpers`, `app-context`, `language`, `thinking`, `lists`), `real-search`, and `general` (MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, judge); `all` (our own suites) by default ([docs/evals.md](docs/evals.md)) |
 | `neuralgtr gate --report R --baseline B...` | release gate: principle limits (refusals, bias, identity) and no statistically real regressions against earlier reports |

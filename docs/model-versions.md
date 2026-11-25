@@ -132,10 +132,18 @@ wears that down, and no version has measured it. v8 trains it and measures it (K
    ("that fails with X", then a fix) and Python rows that run tests with `run_python`.
    **Only execution-verified code:** every row whose code can run is run against tests, and
    failing rows are dropped (how the major labs build code data).
+   **Built 2026-11-24** (`coding.py`, [data.md](data.md#coding-conversations)): write, fix,
+   tests, refactor, explain, two-turn follow-ups, SQL (run on SQLite) and JavaScript (run on
+   Node). **Short of the target:** the bank (48 Python, 8 SQL, 6 JS tasks) gives about 500 rows
+   at 3 uses per task; ~2,500 needs about five times as many tasks. Go, Rust, Java, C and shell
+   aren't covered yet, and `run_python` test rows belong with A5.
 2. **Canvas edits, ~150 rows**, in the app's exact `editPrompt` format (whole document, and
    "rewrite only the selected text, one code block").
 3. **Math and reasoning, ~1,000 rows.** Word problems, algebra, probability, unit conversions,
    logic puzzles, estimation. The final answer is checked; wrong rows are dropped.
+   **Built 2026-11-24** (`mathgen.py`, [data.md](data.md#math-and-reasoning-conversations)):
+   25 families, every answer computed twice; 1,000 unique rows. Not yet covered: estimation and
+   word-only logic puzzles.
 4. **Reasoning traces, ~1,000 rows (inside 1 and 3), so the Think toggle works.** Every version
    so far trained replies with an empty `<think></think>`, which makes the model non-thinking.
    With thinking on it returned empty replies (2026-11-24). Fix: *self-distillation*. Run the

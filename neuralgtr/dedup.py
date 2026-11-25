@@ -14,8 +14,8 @@ training. FineWeb's recipe, which this follows:
 The first copy is kept; later copies are dropped. Seen keys go into a Bloom filter (128 MB by
 default) instead of a Python set, so a 2B-token run (about 2M documents, 28M band keys) fits in
 memory; at that size the filter's false positives drop about 1 in 10,000 unique documents.
-Runs far beyond that (``gtr-1-lite``'s 10B tokens) should raise ``dedup_log2_bits`` (the lite config sets 33) or dedup offline
-with a dedicated tool (e.g. datatrove) first.
+Runs far beyond that (``gtr-1-lite``'s 10B tokens) should raise ``dedup_log2_bits`` (the lite config
+sets 33) or dedup offline with a dedicated tool (e.g. datatrove) first.
 """
 
 from __future__ import annotations

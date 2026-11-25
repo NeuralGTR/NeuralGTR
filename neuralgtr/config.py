@@ -154,6 +154,8 @@ class SFTConfig:
     grounded_examples: int = 0  # answer from web search results and cite them as [n]
     grounded_hard_examples: int = 0  # 17 hard grounding scenarios: stick to the sources (grounded_hard.py)
     visual_examples: int = 0  # quizzes, flashcards, tables, charts, diagrams the web chat draws (visuals.py)
+    code_examples: int = 0  # execution-verified coding rows: write, fix, tests, refactor, SQL, JS (coding.py)
+    math_examples: int = 0  # worked math and reasoning problems, each answer checked twice (mathgen.py)
     extra: list[SFTSource] = field(default_factory=list)  # more datasets in the mix; see SFTSource
     # Hygiene: exact copies are dropped everywhere; with "minhash", near-copies among the
     # downloaded conversations too (synthetic ones share templates on purpose).

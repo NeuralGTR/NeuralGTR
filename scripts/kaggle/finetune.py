@@ -68,7 +68,8 @@ MAX_TRAIN_T4 = 4_500  # v7: +500 so the bigger hard-grounded share doesn't squee
 # gives each about 75.
 # Next run: visual-answer rows (quizzes, flashcards, tables, charts, diagrams; neuralgtr/visuals.py),
 # since the served model answered "quiz me" with a plain list. Data without them keeps 0 here.
-SKILLS = {"identity": 400, "tool": 600, "offered": 600, "grounded": 400, "grounded_hard": 900, "visuals": 600}
+SKILLS = {"identity": 400, "tool": 600, "offered": 600, "grounded": 400, "grounded_hard": 900, "visuals": 600,
+          "code": 2500, "math": 1000}  # fmt: skip
 MAX_VAL = 500  # eval cost grows with this
 MAX_VAL_T4 = 200
 # Names this training run. Checkpoints from the previous notebook version are resumed
@@ -164,8 +165,17 @@ def _kind(r):
         return "grounded_hard" if any(h in first for h in hard) else "grounded"
     if any("NeuralGTR" in m["content"] for m in r["messages"]):
         return "identity"
-    # Replies the web chat draws as a quiz, deck, chart, diagram or (when asked for) a table.
     reply = "\n".join(m["content"] for m in r["messages"] if m["role"] == "assistant")
+    # Execution-verified code rows (coding.py) and checked math rows (mathgen.py).
+    code_marks = ("**How it works:**", "\n\nFixed version:\n\n", "These tests cover the normal case",
+                  "Same behaviour, cleaner code:", "CREATE TABLE customers (id INTEGER PRIMARY KEY")  # fmt: skip
+    if any(k in reply or k in first for k in code_marks) or reply.startswith(
+        ("```javascript\n", "This is a function `", "This is a class `")
+    ):
+        return "code"
+    if reply.rstrip().endswith("**") and "\n\n**Answer: " in reply:
+        return "math"
+    # Replies the web chat draws as a quiz, deck, chart, diagram or (when asked for) a table.
     if any(k in reply for k in ("### Quiz: ", "### Flashcards: ", "```chart\n", "```mermaid\n")):
         return "visuals"
     if "table" in first.lower() and "\n| ---" in reply:

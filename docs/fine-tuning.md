@@ -175,6 +175,13 @@ comparison or "latest figures" pages. Gate: `citation_invented_rate` below v6's 
 (`SKILLS["visuals"]`; data without them changes nothing). Gate: `visual_format_rate` and
 `quiz_answer_rate` above the current model's, `visual_overuse_rate` 0, the other evals no worse.
 
+**v8: code and math.** `export-sft` also writes `code_examples` and `math_examples` rows
+([data.md](data.md#coding-conversations)): every program is run and every answer is computed two
+ways before a row is kept. The notebook's `_kind` finds code rows by their reply markers
+(`**How it works:**`, `Fixed version:`, the SQL schema, a JavaScript block) and math rows by the
+closing `**Answer: …**`, and keeps up to `SKILLS["code"]` (2,500) and `SKILLS["math"]` (1,000).
+The code bank yields about 500 rows today; see model-versions.md (A1) for what is still missing.
+
 Compare with the untouched base model, and run the general benchmarks on both
 (`--suite general`: MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, and `judge` with
 `--judge-url` pointing at a different, stronger model) to confirm quality held. Fix problems in

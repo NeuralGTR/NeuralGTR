@@ -346,6 +346,17 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
 
         convs.extend(visual_conversations(s.visual_examples, seed=cfg.train.seed))
         print(f"[sft] added {s.visual_examples:,} visual-answer conversations (quizzes, charts, diagrams, ...)")
+    if s.code_examples > 0:
+        from .coding import code_conversations
+
+        code = code_conversations(s.code_examples, seed=cfg.train.seed)
+        convs.extend(code)
+        print(f"[sft] added {len(code):,} execution-verified coding conversations (asked for {s.code_examples:,})")
+    if s.math_examples > 0:
+        from .mathgen import math_conversations
+
+        convs.extend(math_conversations(s.math_examples, seed=cfg.train.seed))
+        print(f"[sft] added {s.math_examples:,} checked math conversations")
     if s.identity_examples > 0:
         from .identity import identity_conversations
 
@@ -369,6 +380,8 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
         "grounded_conversations": s.grounded_examples,
         "grounded_hard_conversations": s.grounded_hard_examples,
         "visual_conversations": s.visual_examples,
+        "code_conversations": s.code_examples,
+        "math_conversations": s.math_examples,
         "extra": extra_stats,
         "hygiene": hygiene,
     }

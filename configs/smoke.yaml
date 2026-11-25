@@ -53,6 +53,8 @@ sft:
   grounded_examples: 20  # answer from search results with [n] citations; see neuralgtr/grounded.py
   grounded_hard_examples: 17  # 17 scenarios (similar names, gaps, conflicts, no results, false premises, fiscal vs calendar year, filtered lists, ...); see neuralgtr/grounded_hard.py
   visual_examples: 12  # quizzes, flashcards, tables, charts, diagrams in the web chat's formats; see neuralgtr/visuals.py
+  code_examples: 8  # execution-verified coding rows (fewer if the task bank is smaller); see neuralgtr/coding.py
+  math_examples: 8  # worked math problems, each answer checked a second way; see neuralgtr/mathgen.py
   batch_size: 16
   max_steps: 60
   lr: 3.0e-4

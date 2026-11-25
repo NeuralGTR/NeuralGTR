@@ -188,6 +188,48 @@ Counts: smoke 12, nano 150, mini (and -kaggle, -long) 1,500, lite 3,000.
 `tool_messages` (JSON, empty for normal rows), so the fine-tune can render tool rows
 with the base model's own template (`apply_chat_template(..., tools=...)`).
 
+### Coding conversations
+
+`sft.code_examples` (`neuralgtr/coding.py`, v8 plan A1) teaches writing, fixing, testing,
+refactoring and explaining code. It is built from a bank of tasks we wrote, each with a reference
+solution, tests, an explanation and realistic bugs:
+
+| Kind | Row |
+| --- | --- |
+| write | a spec in, the solution and how it works out (sometimes with a quick check) |
+| fix | buggy code plus the real symptom (the exception or wrong result, captured by running it) in; the cause and the fixed code out |
+| tests | a function in, plain `assert` tests out; they pass on the function and fail on a known bug |
+| refactor | a clumsy but working version in, the clean one out |
+| explain | code in, a plain explanation out |
+| extend | two turns: the user adds a requirement, the reply updates the code |
+| sql | a query over a small schema, run against SQLite with the expected rows |
+| javascript | a function, run with Node's `assert` (skipped when Node isn't installed) |
+
+**Nothing is kept on trust.** Every program a row shows is run first in a separate isolated
+interpreter with a time limit: solutions and clumsy versions must pass the tests, each bug must
+really misbehave on its demo call (that output becomes the symptom in the prompt), and the tests
+must catch the bug. A task that fails any check makes no row of that kind. Each (task, kind) is
+used at most 3 times (`REPEATS_PER_TASK`, different wording each time), because more copies of
+one solution teach the template rather than the skill; so the bank, not the setting, limits the
+count. Today's bank (48 Python, 8 SQL and 6 JavaScript tasks) gives about 500 rows, against the
+~2,500 the v8 plan wants. Go, Rust, Java and C aren't in it yet because they can't be run here.
+Task names and wording are kept apart from the `code` eval; the overlap check drops anything close.
+`code_tasks()` gives the prompts with their tests for the self-distilled reasoning traces (A4).
+Counts: smoke 8, nano 100, mini (and -kaggle, -long) and lite 2,500 (capped by the bank).
+
+### Math and reasoning conversations
+
+`sft.math_examples` (`neuralgtr/mathgen.py`, v8 plan A3): worked solutions in numbered steps,
+ending with a bold `Answer:` line (the format the `math` eval reads). 25 families draw fresh numbers
+each time: percentages, discounts and tax, percent change, speed and average speed, clock time, work
+rates, ratios, averages, linear equations, two-variable systems, quadratics, simple and compound
+interest, unit conversions, areas, dice, coins, drawing without replacement, permutations and
+combinations, arithmetic series, mixtures, ages, unit prices, LCM schedules, weekdays and number
+sequences. Every answer is computed twice, the second time independently (brute-force enumeration,
+substitution back into the equation, a loop instead of a formula), and a problem whose two results
+disagree is dropped. Questions are unique within an export. Counts: smoke 8, nano 100, mini (and
+-kaggle, -long) and lite 1,000. `math_problems()` gives question and answer pairs for A4.
+
 ### Identity conversations
 
 Nothing in the training data tells the model who it is, so `prepare-sft` adds

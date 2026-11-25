@@ -168,6 +168,8 @@ neuralgtr/            Python package (the importable code)
   grounded_hard.py    harder grounded conversations, 17 scenarios (similar names, missing facts, conflicts, tables, fiscal vs calendar year, filtered lists, ...)
   benchmarks.py       HellaSwag multiple-choice benchmark (`neuralgtr bench`)
   visuals.py          synthetic quiz / flashcard / table / chart / diagram conversations in the web chat's formats
+  coding.py           execution-verified coding rows (write, fix, tests, refactor, explain, SQL, JS; v8 A1)
+  mathgen.py          worked math problems, every answer checked a second way (v8 A3)
   evals.py            refusal / bias / identity, tool-use, citation and visual-answer evals (`neuralgtr eval-chat --suite`)
   evalgen.py          generated eval cases (eval set v2, 200+ per suite; own names and wording, apart from training templates)
   stats.py            per-case scores, confidence intervals, merging samples, the gate's one-sided drop test
