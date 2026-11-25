@@ -241,7 +241,7 @@ configs/mixes/        SFT data mixes for open-weight fine-tunes (`export-sft --m
 scripts/app-prompts/  Node bridge (bridge.mjs + loader hooks) that runs web/src/lib prompt code for app_prompts.py
 scripts/kaggle/       Kaggle staging, pretrain, fine-tune, preference (DPO/GRPO) and reasoning-trace (traces.py) notebook cells (docs/kaggle.md, docs/fine-tuning.md, run log in docs/fine-tune-log.md,
                       version summary + needed changes in docs/model-versions.md)
-scripts/serve/       gguf.sh (llama-server for GGUF exports and third-party open models (ALIAS, docs/web.md#open-models): 32K context, thinking, tools, vision, MTP speculative decoding, DRY loop protection), whisper.sh (local speech-to-text), embed.sh (embedding model for document search),
+scripts/serve/       gguf.sh (llama-server for GGUF exports and third-party open models (ALIAS, docs/web.md#open-models): 64K context (q8_0 KV), thinking, tools, vision, MTP speculative decoding, DRY loop protection), whisper.sh (local speech-to-text), embed.sh (embedding model for document search),
                       loadtest.py (concurrent chats against any OpenAI-compatible server: first-token wait, tok/s)
 scripts/rent/         push / train / pull on a rented GPU machine (docs/rent-gpu.md); finetune-*.sh for the open-weight fine-tune
 tests/                pytest suite (fast, CPU + MPS)
@@ -283,7 +283,7 @@ deploy/oracle/backup.sh                         # on the VM: back up the databas
 uv run scripts/serve/loadtest.py --url http://127.0.0.1:8090 --users 1,4,8   # how many chats at once, how fast
 uvx modal deploy deploy/modal/gtr_gpu.py        # the GPU model on Modal (secret + volume first, docs/hosting.md)
 uvx modal deploy deploy/modal/neuralgtr_web.py  # web app + SearXNG on Modal, from committed code (secret neuralgtr-web, docs/hosting.md#modal-only)
-scripts/serve/gguf.sh exports/gtr-1-9b-ft-chat-gguf 8090   # serve the fine-tune GGUF (CTX=32768, SPEC=draft-mtp, MMPROJ=none for text only)
+scripts/serve/gguf.sh exports/gtr-1-9b-ft-chat-gguf 8090   # serve the fine-tune GGUF (CTX=65536, KV=q8_0, SPEC=draft-mtp, MMPROJ=none for text only)
 scripts/serve/whisper.sh                        # local Whisper on :8178 for the mic button
 scripts/serve/embed.sh                          # Qwen3-Embedding-0.6B on :8091 for document search (BM25 without it)
 cd web && npm install && npm run dev             # web UI on :3000 (needs `serve` running)

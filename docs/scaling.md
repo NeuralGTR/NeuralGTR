@@ -79,10 +79,10 @@ the next data step, with its license checked and recorded in [data.md](data.md).
 
 The served open-weight models need none of this: Qwen3.5-9B was trained to 262,144 tokens.
 For how much of that each chat gets on the hosted servers, see
-[hosting.md](hosting.md#context). On a Mac, `scripts/serve/gguf.sh` uses `CTX` (default 32K)
-and `KV=q8_0` halves the cache. With MTP speculative decoding on, 64K ran out of GPU memory on
-a 16 GB M4 while other apps were open; `CTX=131072 KV=q8_0 SPEC=none MMPROJ=none` trades speed
-and images for long documents.
+[hosting.md](hosting.md#context). On a Mac, `scripts/serve/gguf.sh` uses `CTX` (default 64K)
+with a q8_0 KV cache (half of f16, so the same memory 32K at f16 took). With MTP speculative
+decoding on, 64K at f16 ran out of GPU memory on a 16 GB M4 while other apps were open; if q8_0
+does too, `CTX=32768`. `CTX=131072 SPEC=none MMPROJ=none` trades speed and images for long documents.
 
 ## When to change the architecture
 

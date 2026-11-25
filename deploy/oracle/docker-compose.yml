@@ -136,10 +136,10 @@ services:
     networks: [models]
     volumes: ["./models:/models:ro"]
     # Same sampling and template settings as scripts/serve/gguf.sh. Each reply may use CTX tokens
-    # (16K keeps CPU prompt reading bearable) out of a pool shared by both slots (docs/hosting.md#context).
+    # (32K; the CPU reads long prompts slowly) out of a pool shared by both slots (docs/hosting.md#context).
     command: >-
       -m /models/${MODEL_FILE:?set MODEL_FILE in .env} --alias ${MODEL_ID:?set MODEL_ID in .env}
-      --host 0.0.0.0 --port 8080 -c ${KV_POOL:-32768} --kv-unified --kv-unified-per-slot ${CTX:-16384}
+      --host 0.0.0.0 --port 8080 -c ${KV_POOL:-65536} --kv-unified --kv-unified-per-slot ${CTX:-32768}
       -t ${THREADS:-4} --jinja --metrics
       --chat-template-kwargs '{"enable_thinking":false}' --reasoning-format deepseek
       --dry-multiplier 0.8 --dry-base 1.75 --dry-allowed-length 2 --dry-penalty-last-n 4096

@@ -106,7 +106,7 @@ the format from the synthetic `run_python` examples in SFT data (`sft.tool_examp
 [data.md](data.md)).
 
 **GGUF exports (llama-server).** `scripts/serve/gguf.sh [DIR] [PORT]` serves a GGUF export
-with llama.cpp's `llama-server` on the same API: 32K context (`CTX=16384` etc. to change),
+with llama.cpp's `llama-server` on the same API: 64K context with a q8_0 KV cache (`CTX=32768`, `KV=f16` etc. to change),
 thinking off by default (`chat_template_kwargs: {"enable_thinking": true}` per request
 turns it on; reasoning streams as `delta.reasoning_content`), native tool calling
 (`--jinja`), and image input when a `*mmproj*.gguf` vision projector sits next to the model

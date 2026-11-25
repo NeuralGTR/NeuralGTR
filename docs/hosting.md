@@ -176,14 +176,16 @@ straight into the volume (volume storage is free up to 1 TiB a month):
 ```bash
 uvx modal run deploy/modal/gtr_gpu.py::fetch --url https://huggingface.co/HauhauCS/Qwen3.5-35B-A3B-Uncensored-HauhauCS-Aggressive/resolve/main/Qwen3.5-35B-A3B-Uncensored-HauhauCS-Aggressive-IQ4_XS.gguf --name Qwen3.5-35B-A3B-Uncensored-HauhauCS-Aggressive-IQ4_XS.gguf
 APP=neuralgtr-exp LABEL=neuralgtr-exp-gpu MODEL_ID=qwen3.5-35b-a3b \
-  MODEL_FILE=Qwen3.5-35B-A3B-Uncensored-HauhauCS-Aggressive-IQ4_XS.gguf CTX=32768 KV_POOL=65536 PARALLEL=4 \
+  MODEL_FILE=Qwen3.5-35B-A3B-Uncensored-HauhauCS-Aggressive-IQ4_XS.gguf CTX=65536 KV_POOL=131072 PARALLEL=4 \
   uvx modal deploy deploy/modal/gtr_gpu.py
 ```
 
 Qwen3.5-35B-A3B is a mixture of experts: 35B parameters, about 3B used per token, so it runs on the
 same 24 GB L4 (A10G fallback) at a similar speed to the 9B. IQ4_XS (18.7 GB) leaves room for a
-65K-token KV pool; vision is off to keep that room. Add its URL after GTR's in `NEURALGTR_API_URLS`
-(`https://<workspace>--neuralgtr-exp-gpu.modal.run#qwen3.5-35b-a3b@32768`), so GTR stays first.
+131K-token KV pool (its KV cache, like the 9B's, lives only in the full-attention layers, about
+10 KB a token at q8_0); vision is off to keep that room. If it runs out of memory at start,
+halve both. Add its URL after GTR's in `NEURALGTR_API_URLS`
+(`https://<workspace>--neuralgtr-exp-gpu.modal.run#qwen3.5-35b-a3b@65536`), so GTR stays first.
 
 ### Check after the first deploy
 
@@ -245,8 +247,8 @@ Settings live in `deploy/oracle/.env` (see `.env.example`); after changing it ru
 **Model on the VM:** `MODEL_ID` / `MODEL_FILE` / `MODEL_URL`. The default is the third-party
 HauhauCS Qwen3.5-9B Q4_K_M (5.6 GB) from Hugging Face. To serve the GTR fine-tune instead,
 copy its GGUF into `deploy/oracle/models/` (e.g. `scp`), set `MODEL_ID=gtr-1-9b-ft-chat` and
-`MODEL_FILE` to its name. 16K context (`CTX`) by default, since the CPU reads prompts at only
-tens of tokens a second; search replies take noticeably longer than on the GPU. No images on
+`MODEL_FILE` to its name. 32K context per chat (`CTX`) by default, from a 64K pool (`KV_POOL`);
+the CPU reads prompts at only tens of tokens a second, so a long one takes minutes; search replies take noticeably longer than on the GPU. No images on
 the CPU (no mmproj) and no Whisper server: the mic button uses the browser's own recognizer.
 
 <a id="context"></a>**Context per chat:** llama-server splits `-c` evenly between its parallel
@@ -255,7 +257,7 @@ Both servers now use one shared pool (`--kv-unified`, `KV_POOL` tokens) from whi
 may take up to `CTX` (`--kv-unified-per-slot`). The web app reads that per-chat limit from
 `/v1/models` (`meta.n_ctx`) and sizes attachments and search results to it. A server declared
 with `url#id` in `NEURALGTR_API_URLS` (the Modal GPU) is never asked, so the limit comes from
-the CPU server (16K) even when the GPU answers; letting the declaration carry the context is
+the CPU server (32K) even when the GPU answers; letting the declaration carry the context is
 still to do.
 
 ## 2. Modal GPU
@@ -305,9 +307,9 @@ app has.
 llama-server's continuous batching puts every running reply into the same forward pass, so
 eight chats cost little more GPU time than one (decoding a 9B model is limited by memory
 bandwidth, not arithmetic). The replies share one KV-cache pool of `KV_POOL` tokens (default
-262,144, q8_0, about 4.3 GB on the 24 GB L4), and each may use up to `CTX` of it (default
-131,072; Qwen3.5-9B was trained to 262,144). The pool holds two chats at the full 128K, or
-one long document chat beside several short ones. What llama-server does when the pool is
+524,288, q8_0, about 8.6 GB of the 24 GB L4 next to the 5.6 GB model), and each may use up to
+`CTX` of it (default 262,144, everything Qwen3.5-9B was trained to). The pool holds two chats
+at the full 256K, or one long document chat beside several short ones. What llama-server does when the pool is
 completely full is not tested yet. Request number `PARALLEL+1` waits in Modal's queue. Measure it after each deploy:
 
 ```bash

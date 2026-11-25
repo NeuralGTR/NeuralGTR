@@ -27,7 +27,7 @@ SearXNG: `docker compose -f searxng/docker-compose.yml up -d` ([search.md](searc
 Any GGUF chat model from Hugging Face can sit in the picker next to GTR. The default third
 slot is [Qwen3.5-9B-Uncensored-HauhauCS-Aggressive](https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive)
 (Apache-2.0), a refusal-free build of the same Qwen3.5-9B base GTR is fine-tuned from, so it
-gets the same 32K context, tools and vision. Its GGUF has no MTP layers, so speculative decoding
+gets the same 64K context, tools and vision. Its GGUF has no MTP layers, so speculative decoding
 uses the small draft model in `exports/draft/` instead (about 18 tok/s on an M4):
 
 ```bash
@@ -531,7 +531,7 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   arrow or Esc returns to the chat), with a section menu on the left (a row of tabs on
   phones). **General:** theme (system / light / dark), reconnect to the model server,
   keyboard shortcuts, reset settings to their defaults. **Responses:** temperature, max reply
-  length (up to 8192 tokens), system prompt. **Tools:** automatic web search, read linked
+  length (4096 tokens by default, up to 8192), system prompt. **Tools:** automatic web search, read linked
   pages, run Python. **Memory:** memory and earlier-chat lookup on or off, and every memory
   grouped by category (add, edit, pin, scope to a project, forget, search, export). **Voice:** natural voice. **Your data:** **export all chats** to a JSON backup,
   **import** a backup (only chats not already present are added), delete all chats. On/off

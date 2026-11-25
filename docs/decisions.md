@@ -1182,3 +1182,28 @@ kept only its first 100K characters (1.6% of that file).
   when more replicas are needed.
 - **Moving data:** `web/scripts/sqlite-to-postgres.mts` copies an old SQLite file once (all or
   nothing, refuses a non-empty target); the Oracle `setup.sh` runs it for an older install.
+
+## Longer context everywhere, 4096-token replies (2026-11-25)
+
+- **Why:** the owner asked to raise the context window for every model, and to use the standard
+  default for reply length.
+- **Modal GPU: 256K per chat (was 128K), 512K pool (was 256K).** 262,144 is all Qwen3.5-9B was
+  trained to, so no chat is cut short below what the model can read. The q8_0 pool is about
+  8.6 GB, which with the 5.6 GB model and compute buffers stays well inside the 24 GB L4 and
+  A10G. Not yet measured after a deploy: check `/slots` and `scripts/serve/loadtest.py`.
+- **Mac (`gguf.sh`): 64K (was 32K), with the KV cache q8_0 by default.** q8_0 halves the cache at
+  no measurable quality cost, so 64K needs the memory 32K at f16 did. The 64K out-of-memory
+  failure with MTP (above) was at f16; this default is not yet tested on the 16 GB Mac.
+  `CTX=32768` or `KV=f16` go back.
+- **Oracle CPU: 32K per chat (was 16K), 64K pool.** RAM is plentiful (24 GB); the limit is how
+  slowly the CPU reads a long prompt, which only long chats pay.
+- **Experimental 35B-A3B on Modal: 64K per chat, 128K pool** (was 32K / 64K), in the documented
+  deploy command.
+- **Models whose server reports no context** (some bring-your-own endpoints): the web app now
+  assumes 32K (was 4K in the history fitter, 8K for page excerpts). Current models start at 32K
+  or more; a server that is smaller answers with an error the user sees.
+- **Our own small GTR models keep their trained context** (512 to 4K): context is a training
+  setting for them (`ModelConfig.max_seq_len`, YaRN stage), not a serving one.
+- **Reply length: 4096 tokens by default (was 256).** 4096 is the usual default output budget of
+  chat apps and APIs; 256 cut most answers off. A saved setting of exactly 256 (the old default,
+  stored with every save) moves to the new default; the settings range stays 1-8192.

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { loadConversations, moveToProject, saveConversations, savePrivate } from "./conversation-store";
+import { DEFAULT_SETTINGS, loadConversations, loadSettings, moveToProject, saveConversations, savePrivate } from "./conversation-store";
 
 describe("loadConversations", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -75,5 +75,20 @@ describe("savePrivate", () => {
     expect(saved.updatedAt).toBe(5);
     expect(saved.messages).toHaveLength(2);
     expect(savePrivate({ ...priv, messages: [] }).title).toBe("New chat");
+  });
+});
+
+describe("loadSettings", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("moves the old 256-token reply default to the new one, keeping other choices", () => {
+    const load = (maxTokens: number) => {
+      const store = new Map([["neuralgtr.settings.v1", JSON.stringify({ maxTokens })]]);
+      vi.stubGlobal("window", { localStorage: { getItem: (k: string) => store.get(k) ?? null } });
+      return loadSettings().maxTokens;
+    };
+    expect(load(256)).toBe(DEFAULT_SETTINGS.maxTokens);
+    expect(DEFAULT_SETTINGS.maxTokens).toBe(4096);
+    expect(load(1000)).toBe(1000);
   });
 });

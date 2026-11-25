@@ -6,12 +6,13 @@
 # - Model id: the GGUF's file name without the quant suffix; ALIAS=id overrides it (e.g. a
 #   third-party model: SPEC=draft-simple ALIAS=qwen3.5-9b-hauhau scripts/serve/gguf.sh exports/qwen3.5-9b-hauhau-gguf 8092).
 #   A 16 GB Mac holds one 9B model at a time: stop one server before starting another.
-# - Context: CTX tokens (default 32768; the model was trained to 262,144). Qwen3.5 keeps a
-#   KV cache only in every 4th layer (the rest is linear attention), about 32 KB per token,
-#   and parallel chats (slots picked automatically) share that one pool, each up to all of it.
-#   KV=q8_0 halves the cache. The MTP draft below reserves its own copy, so on a 16 GB Mac
-#   64K with MTP runs out of GPU memory; for long documents use e.g.
-#   CTX=131072 KV=q8_0 SPEC=none MMPROJ=none (docs/scaling.md#longer-context).
+# - Context: CTX tokens (default 65536; the model was trained to 262,144). Qwen3.5 keeps a
+#   KV cache only in every 4th layer (the rest is linear attention), about 32 KB per token
+#   at f16, and parallel chats (slots picked automatically) share that one pool, each up to all
+#   of it. The cache is q8_0 by default (KV=f16 for full precision), half the memory at no
+#   measurable quality cost, so 64K takes what 32K at f16 did. The MTP draft below reserves its
+#   own copy; if a 16 GB Mac runs out of GPU memory ("failed to process speculative batch"),
+#   use CTX=32768. For long documents: CTX=131072 SPEC=none MMPROJ=none (docs/scaling.md#longer-context).
 # - Vision: if MODEL_DIR has a *mmproj*.gguf (the image encoder), images work too.
 #   MMPROJ=none serves text only.
 # - Thinking: off by default; the web UI's Think button turns it on per request
@@ -37,7 +38,8 @@
 set -euo pipefail
 DIR="${1:-exports/gtr-1-9b-ft-chat-gguf}"
 PORT="${2:-8090}"
-CTX="${CTX:-32768}"
+CTX="${CTX:-65536}"
+KV="${KV:-q8_0}"
 MODEL=$(ls "$DIR"/*.gguf | grep -v mmproj | head -1)
 ID="${ALIAS:-$(basename "$MODEL" .gguf | sed -E 's/-(Q[0-9]_K(_[A-Z])?|F16|BF16|Q8_0)$//')}"
 ARGS=(-m "$MODEL" --port "$PORT" --alias "$ID" -c "$CTX" -ngl 99 --jinja --metrics
@@ -46,7 +48,7 @@ ARGS=(-m "$MODEL" --port "$PORT" --alias "$ID" -c "$CTX" -ngl 99 --jinja --metri
   --dry-penalty-last-n "${DRY_LAST_N:-4096}" --top-k "${TOP_K:-20}" --top-p "${TOP_P:-0.8}" --min-p "${MIN_P:-0}")
 MMPROJ="${MMPROJ:-$(ls "$DIR"/*mmproj*.gguf 2>/dev/null | head -1 || true)}"
 if [[ "$MMPROJ" == none ]]; then MMPROJ=""; fi
-if [[ -n "${KV:-}" && "$KV" != f16 ]]; then ARGS+=(-fa on -ctk "$KV" -ctv "$KV"); fi
+if [[ "$KV" != f16 ]]; then ARGS+=(-fa on -ctk "$KV" -ctv "$KV"); fi
 if [[ -n "$MMPROJ" ]]; then ARGS+=(--mmproj "$MMPROJ"); else echo "no mmproj in $DIR: text only" >&2; fi
 SPEC="${SPEC:-draft-mtp}"
 DRAFT="${DRAFT:-$(ls exports/draft/*.gguf 2>/dev/null | head -1 || true)}"

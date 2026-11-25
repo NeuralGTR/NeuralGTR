@@ -24,8 +24,8 @@ MMPROJ_FILE=<mmproj>.gguf (also put in the volume) turns on images.
 Many users at once: llama-server batches every running reply into the same GPU pass
 (continuous batching), PARALLEL replies at a time. All of them share one KV-cache pool of
 KV_POOL tokens (q8_0, about 17 KB per token for Qwen3.5-9B, whose KV cache lives only in its
-full-attention layers), and each reply may use up to CTX of it, so one long chat can take
-128K while seven short ones run beside it. scripts/serve/loadtest.py measures it.
+full-attention layers), and each reply may use up to CTX of it, so one chat can use the model's
+whole 256K while seven short ones run beside it. scripts/serve/loadtest.py measures it.
 MAX_GPUS > 1 lets Modal start more GPUs under load (each one bills on its own).
 """
 
@@ -42,8 +42,8 @@ SETTINGS = {
     "MODEL_ID": os.environ.get("MODEL_ID", "gtr-1-9b-ft-chat"),
     "MODEL_FILE": os.environ.get("MODEL_FILE", "gtr-1-9b-ft-chat-Q4_K_M.gguf"),
     "MMPROJ_FILE": os.environ.get("MMPROJ_FILE", ""),
-    "CTX": os.environ.get("CTX", "131072"),  # longest single chat (the model was trained to 262,144)
-    "KV_POOL": os.environ.get("KV_POOL", "262144"),  # tokens shared by all running replies (~4.3 GB)
+    "CTX": os.environ.get("CTX", "262144"),  # longest single chat: all the model was trained to
+    "KV_POOL": os.environ.get("KV_POOL", "524288"),  # tokens shared by all running replies (~8.6 GB)
     "PARALLEL": os.environ.get("PARALLEL", "8"),  # replies batched together on the GPU
 }
 PARALLEL = int(SETTINGS["PARALLEL"])

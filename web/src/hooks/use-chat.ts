@@ -85,7 +85,7 @@ function outgoing(m: ChatMessage): OutgoingMessage {
 }
 
 /** Context window assumed when the server doesn't report one. */
-const DEFAULT_CONTEXT = 4096;
+const DEFAULT_CONTEXT = 32_768; // a model whose server doesn't report its context
 
 function newConversation(projectId?: string): Conversation {
   return { id: createId(), title: "New chat", messages: [], updatedAt: Date.now(), ...(projectId ? { projectId } : {}) };

@@ -10,7 +10,7 @@ const PROJECTS_KEY = "neuralgtr.projects.v1";
 export const DEFAULT_SETTINGS: ChatSettings = {
   model: "",
   temperature: 0.7,
-  maxTokens: 256,
+  maxTokens: 4096, // the usual default reply budget of chat apps and APIs
   systemPrompt: "",
   webSearch: false,
   autoSearch: true,
@@ -68,6 +68,8 @@ export const loadConversations = () =>
 export const saveConversations = (c: Conversation[]) => write(CONVERSATIONS_KEY, c.filter((x) => !x.private));
 export const loadSettings = (): ChatSettings => {
   const saved = read<Partial<ChatSettings>>(SETTINGS_KEY, {});
+  // 256 was the default until 2026-11-25 and every save stored it, so it moves to the new default.
+  if (saved.maxTokens === 256) delete saved.maxTokens;
   return { ...DEFAULT_SETTINGS, ...saved, modelOptions: cleanOptions(saved.modelOptions), helperModel: typeof saved.helperModel === "string" ? saved.helperModel : "", customModels: cleanCustomModels(saved.customModels) };
 };
 export const saveSettings = (s: ChatSettings) => write(SETTINGS_KEY, s);

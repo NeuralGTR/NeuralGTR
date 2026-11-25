@@ -305,8 +305,8 @@ in 4-bit). The steps, in order:
 
 ## Serving the result
 
-`scripts/serve/gguf.sh exports/gtr-1-9b-ft-chat-gguf 8000` runs llama-server with a 32K
-context (it fits a 16 GB Mac at Q4_K_M), thinking available per request, native tool
+`scripts/serve/gguf.sh exports/gtr-1-9b-ft-chat-gguf 8000` runs llama-server with a 64K
+context (q8_0 KV cache, so it fits a 16 GB Mac at Q4_K_M; `CTX=32768` if memory runs out), thinking available per request, native tool
 calling, and image input when `mmproj-F16.gguf` (Qwen3.5-9B's vision projector, Apache-2.0,
 from the base model's GGUF repo) is in the same folder. The fine-tune does not change the
 vision tower, so the base model's projector works unchanged.

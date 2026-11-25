@@ -137,11 +137,11 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
           let result = null;
           if (links.length) {
             // Pages get about half the context (16K characters at most).
-            const ctx = (await modelContext(body.model)) ?? 8192;
+            const ctx = (await modelContext(body.model)) ?? 32_768;
             result = await readLinks(question, links, Math.min(16_000, ctx * 2), signal, progress);
           } else if (mode === "research") {
             // Excerpts get about half the context (16K characters at most).
-            const ctx = (await modelContext(body.model)) ?? 8192;
+            const ctx = (await modelContext(body.model)) ?? 32_768;
             result = await deepResearch(question, context, body.model, Math.min(16_000, ctx * 2), signal, progress);
           } else if (mode) {
             const queries = await planSearch(mode, question, context, body.model, signal);

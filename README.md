@@ -22,7 +22,7 @@ There are two model tracks:
 | `gtr-1-nano` | 5.05M | 4 | 256 | 8 / 4 | 512 | MacBook (Apple Silicon) |
 | `gtr-1-mini` | 100.7M | 12 | 768 | 12 / 4 | 1024 (4K with `-long`) | 1 GPU, or Kaggle 2x T4 |
 | `gtr-1-lite` | 502M | 26 | 1280 | 20 / 4 | 2048 | 8 GPUs |
-| `gtr-1-9b-ft-chat` | 9B | fine-tune | - | - | 32K | Kaggle 2x T4 to train; a Mac or an L4 to serve |
+| `gtr-1-9b-ft-chat` | 9B | fine-tune | - | - | 256K (64K on a Mac) | Kaggle 2x T4 to train; a Mac or an L4 to serve |
 
 ## The app
 
@@ -150,7 +150,7 @@ Optional services: web search needs Docker for SearXNG
 | `neuralgtr eval --checkpoint P [--sft]` | validation loss and perplexity |
 | `neuralgtr bench --checkpoint P [--limit N]` | HellaSwag benchmark (acc / acc_norm) |
 | `neuralgtr export --checkpoint P --out DIR` | export as safetensors + config + tokenizer |
-| `scripts/serve/gguf.sh [DIR] [PORT]` | serve a GGUF with llama-server (32K context, thinking, tools, images, speculative decoding) |
+| `scripts/serve/gguf.sh [DIR] [PORT]` | serve a GGUF with llama-server (64K context, thinking, tools, images, speculative decoding) |
 | `scripts/serve/embed.sh` | embedding model for document search (BM25 only without it) |
 | `scripts/serve/whisper.sh [MODEL] [PORT]` | local Whisper speech-to-text for the mic button |
 | `uv run scripts/serve/loadtest.py --url U --users 1,4,8` | concurrent chats against a server: first-token wait, tokens per second |
