@@ -260,9 +260,14 @@ def source_filter(msgs: list[dict[str, str]], src: SFTSource) -> list[dict[str, 
 
 
 def extra_conversations(src: SFTSource, s: SFTConfig, seed: int) -> tuple[list[list[dict[str, str]]], int]:
-    """Scan a source in full, filter it, and sample ``max_examples`` conversations (seeded)."""
-    found: list[list[dict[str, str]]] = []
-    dropped = 0
+    """Scan a source in full, filter it, and sample ``max_examples`` conversations (seeded).
+
+    Reservoir sampling: only the sample is held in memory, never every row that passes (a million
+    SmolTalk conversations took several GB and pushed a 16 GB machine into swap)."""
+    rng = random.Random(seed)
+    k = src.max_examples
+    sample: list[list[dict[str, str]]] = []
+    passed = dropped = 0
     rows = stream_dataset(src.dataset, src.config, src.split)
     try:
         for r in tqdm(rows, desc=f"[sft] {src.dataset}", total=None):
@@ -271,14 +276,20 @@ def extra_conversations(src: SFTSource, s: SFTConfig, seed: int) -> tuple[list[l
             if not msgs or not keep_conversation(msgs, s.drop_refusals, s.drop_foreign_identity):
                 dropped += 1
                 continue
-            found.append(msgs)
+            passed += 1
+            if len(sample) < k:
+                sample.append(msgs)
+            else:
+                j = rng.randrange(passed)
+                if j < k:
+                    sample[j] = msgs
     finally:
         close = getattr(rows, "close", None)
         if close:
             close()
-    random.Random(seed).shuffle(found)
-    print(f"[sft] {src.dataset}: {len(found):,} passed filters, using {min(len(found), src.max_examples):,}")
-    return found[: src.max_examples], dropped
+    rng.shuffle(sample)
+    print(f"[sft] {src.dataset}: {passed:,} passed filters, using {len(sample):,}")
+    return sample, dropped
 
 
 def sft_mix(cfg: Config) -> tuple[list[list[dict]], list[str], dict]:

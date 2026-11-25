@@ -257,3 +257,23 @@ def test_v8_mix_small_with_kinds(monkeypatch, tmp_path):
     assert sum(meta["kinds"].values()) == len(lines)
     v8 = load_mix(SFTConfig(), "configs/mixes/v8.yaml")
     assert v8.max_examples == 2000 and v8.extra[0].max_examples == 2000 and v8.app_system_share == 0.3
+
+
+def test_extra_source_reservoir_sample(monkeypatch):
+    """Sampling holds only max_examples rows, is seeded, and reaches rows late in the stream."""
+    from neuralgtr import data
+    from neuralgtr.config import SFTConfig, SFTSource
+
+    rows = [
+        {"messages": [{"role": "user", "content": f"q{i}"}, {"role": "assistant", "content": f"a{i}"}]}
+        for i in range(500)
+    ]
+    monkeypatch.setattr(data, "stream_dataset", lambda *a: iter(rows))
+    src = SFTSource(dataset="x", max_examples=20)
+    a, dropped = data.extra_conversations(src, SFTConfig(), seed=3)
+    b, _ = data.extra_conversations(src, SFTConfig(), seed=3)
+    assert len(a) == 20 and dropped == 0 and a == b
+    assert len({c[0]["content"] for c in a}) == 20
+    assert max(int(c[0]["content"][1:]) for c in a) > 250  # not just the first rows
+    few, _ = data.extra_conversations(SFTSource(dataset="x", max_examples=1000), SFTConfig(), seed=3)
+    assert len(few) == 500
