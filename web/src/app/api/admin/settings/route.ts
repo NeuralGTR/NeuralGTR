@@ -3,11 +3,11 @@ import { accountsMode, adminHandler, body, json } from "@/lib/server/accounts/ht
 import { audit, getSettings, updateSettings } from "@/lib/server/accounts/store";
 
 /** Site settings plus the server's fixed ones (from environment variables), shown read-only. */
-export const GET = adminHandler(async () =>
+export const GET = adminHandler("settings.view", async () =>
   json({ settings: await getSettings(), env: { mode: accountsMode(), adminEmails: Boolean(process.env.NEURALGTR_ADMIN_EMAILS?.trim()) } }),
 );
 
-export const PATCH = adminHandler(async ({ request, user, client }) => {
+export const PATCH = adminHandler("settings.manage", async ({ request, user, client }) => {
   const patch = await body<Partial<AdminSettings>>(request);
   const before = await getSettings();
   const settings = await updateSettings(patch);

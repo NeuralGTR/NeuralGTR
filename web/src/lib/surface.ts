@@ -11,6 +11,8 @@
  * session on the product side can't reach the admin console (docs/services.md).
  */
 
+import { consoleRewrite } from "./admin-routes";
+
 export type Surface = "all" | "app" | "admin";
 
 export function parseSurface(raw: string | undefined): Surface {
@@ -33,12 +35,14 @@ const isAsset = (p: string) =>
 
 /**
  * What a surface does with a path: `serve` it, answer `404`, or `rewrite` it to another path
- * (the admin host's `/` is the console page at `/admin`).
+ * (the admin host's `/` is the console page at `/admin`, and `/users/<id>` is `/admin/users/<id>`).
  */
 export function routeFor(s: Surface, pathname: string): { action: "serve" } | { action: "404" } | { action: "rewrite"; to: string } {
   if (s === "all") return { action: "serve" };
   if (s === "app") return isAdminPath(pathname) ? { action: "404" } : { action: "serve" };
   if (pathname === "/") return { action: "rewrite", to: "/admin" };
+  const section = consoleRewrite(pathname);
+  if (section) return { action: "rewrite", to: section };
   if (isAdminPath(pathname) || pathname === "/login" || ADMIN_AUTH.has(pathname) || isAsset(pathname)) return { action: "serve" };
   return { action: "404" };
 }

@@ -199,7 +199,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
   src/proxy.ts        keeps each host to its routes (NEURALGTR_SURFACE: product vs admin console, lib/surface.ts,
                       docs/services.md) and redirects /account, /admin (and / when accounts are required) to /login
   public/brand/       NeuralGTR lockups (light/dark)
-  src/components/     React components by feature (chat/, account/, admin/, share/), shared pieces in ui/
+  src/components/     React components by feature (chat/, account/, admin/, share/), shared pieces in ui/;
+                      admin/ is the console (docs/admin.md): admin-app.tsx shell, sections/ one file per section, command-palette.tsx (Cmd+K)
   src/hooks/          use-*.ts React hooks
   src/lib/            helpers; lib/server/ is server-only; lib/search/ is the web search layer (docs/search.md; hits.ts: freshness + hit ranking; verify.ts: reply figures and names vs cited sources, repeated list items);
                       code-tool.ts + python-runner.ts (in-browser Python), memory.ts (memory: add/update/forget ops, retrieval,
@@ -212,10 +213,11 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       docs/web.md#visual-answers), voice.ts + tts.ts
                       (voice mode); lib/server/models.ts routes each model id to its servers with fallback
                       (NEURALGTR_API_URLS, rules in lib/model-servers.ts); lib/content-policy.ts (hosted-channel setting);
-                      lib/server/accounts/ (Postgres: db.ts plain SQL via pg, PGlite locally and in tests, schema.ts migrations; accounts, sessions, TOTP, passkeys.ts WebAuthn via @simplewebauthn, usage, admin; NEURALGTR_ACCOUNTS,
+                      lib/server/accounts/ (Postgres: db.ts plain SQL via pg, PGlite locally and in tests, schema.ts migrations; accounts, sessions, TOTP, passkeys.ts WebAuthn via @simplewebauthn, usage, admin; staff roles in lib/accounts/permissions.ts, checked by adminHandler; NEURALGTR_ACCOUNTS,
                       NEURALGTR_ADMIN_EMAILS, NEURALGTR_DATABASE_URL, NEURALGTR_DB), lib/accounts/ (shared types, validation), usage-meter.ts;
                       lib/server/sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY), lib/sharing/
-                      (types, client; docs/sharing.md); lib/server/sync/ + lib/sync/ + api/sync + hooks/use-account-sync.ts
+                      (types, client; docs/sharing.md); admin-routes.ts (console addresses), csv.ts (exports), health.ts + lib/server/health.ts
+                      (calls to our model/search/embedding servers counted per minute into the database for the System page; docs/admin.md#system-health); lib/server/sync/ + lib/sync/ + api/sync + hooks/use-account-sync.ts
                       (account sync: chats, projects, memories, settings encrypted per user; NEURALGTR_SYNC_*; docs/sync.md); context.ts (date/time/location block, history fitting, summaries;
                       docs/web.md#context), geo.ts (NEURALGTR_GEOCODER_URL), location.ts (ask for the place when a message needs it), model-choice.ts (research, experimental and external models never
                       auto-picked; experimental = our servers' non-gtr ids, docs/web.md#experimental-models; NEURALGTR_RESEARCH_MODELS, docs/web.md#research-models);
@@ -378,6 +380,11 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
 ### Security (docs/security.md)
 - Admin features live under `/admin` and `/api/admin/*`, behind `adminHandler`. Never add an admin
   action elsewhere: the product host (`NEURALGTR_SURFACE=app`) must not be able to reach it.
+- Every admin route names the permission it needs (`adminHandler("users.manage", ...)`, lib/accounts/permissions.ts),
+  and actions on an account go through `target(id, ...)`, which adds `staff.manage` for staff accounts. Never
+  check `role === "admin"` alone for an admin action (docs/admin.md#staff-roles).
+- System health records only our own servers: never the user's own providers, never what was asked, never more
+  of a URL than its host.
 - Every server-side fetch of a URL that a user, a page or the model chose goes through the SSRF guard
   (`checkUrl` + resolved-address check, as in `fetchPage`).
 - Keep the security headers (`web/next.config.ts`, `adminHeaders`) and the product/admin

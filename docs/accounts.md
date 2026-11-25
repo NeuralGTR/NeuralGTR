@@ -129,19 +129,34 @@ On the console's own host:
 
 - `/` is the console. Only `/login`, sign-in (`/api/auth/session|login|login/verify|passkey|logout`) and
   `/api/admin/*` exist besides it; sign-up, password reset, chat and account pages are 404.
-- **Only admins** can sign in, and only with a **strong sign-in**: a passkey, or the password plus
+- **Only staff** ([staff roles](#staff-roles)) can sign in, and only with a **strong sign-in**: a passkey, or the password plus
   the two-step code (add either at `/account` on the product first). Each session records how it
   signed in, and admin calls refuse a session that used a password alone.
   `NEURALGTR_ADMIN_MFA=optional` lifts that; don't on a public server.
 - **Separate sessions:** a console sign-in is its own session, tagged `admin` in the database.
   The product's session cookie is not accepted there, nor the console's on the product (each host
   has its own cookie anyway). Console sessions end after **an hour without use** and **12 hours
-  after sign-in** at the latest, and at once if the account stops being an admin. They are listed
+  after sign-in** at the latest, and at once if the account stops being staff. Admins see who is signed in to the console, and
+  can end a session, on the Staff page ([admin.md](admin.md#staff)). They are listed
   among the account's devices as "Admin console".
 - The page runs under a strict content policy ([security.md](security.md#headers)).
 - Reset and invite links the console makes point at the product (`NEURALGTR_APP_URL`).
 
-## Admin panel (admins only)
+<a id="staff-roles"></a>
+
+## Staff roles
+
+Staff accounts have a role: **Admin** (everything), **Moderator** (reports, suspending accounts,
+the audit log, system health), **Support** (helping people with their accounts, invites, the audit
+log) or **Viewer** (read-only). The server checks the role on every admin call, and anything done
+to a staff account needs Admin too, so Support can't take over an admin's account. Details, and
+what each role can do: [admin.md](admin.md#staff-roles).
+
+## Admin panel
+
+What each section does, its address (`/admin/users/<id>` and so on, bookmarkable), the Cmd+K
+search, CSV exports, the Staff page and system health are in [admin.md](admin.md). In short:
+
 
 - **Overview:** totals (accounts, active today and in the last 7 days, new accounts, requests
   and tokens), 30-day charts, the models used, and the top users.
@@ -150,21 +165,25 @@ On the console's own host:
   - **Add account:** with or without a password. Without one, the panel shows a one-time
     set-password link, valid for 24 hours, to send to the person yourself.
   - Each user's panel shows usage and recent activity, and offers these actions:
-    - make or remove admin;
+    - make or remove staff, and change a staff role (Admins only);
     - set a per-user daily limit;
     - create a reset link;
     - turn off two-step sign-in;
     - sign out everywhere;
     - suspend with a reason, or restore;
     - delete (type the email to confirm).
-  - The last active admin can't be demoted, suspended or deleted.
+  - The last active Admin can't be demoted, suspended or deleted.
+  - Each account has its own page (`/admin/users/<id>`), and the list exports as CSV.
 - **Invites:** codes (`GTR-XXXX-XXXX`) with a note, a use count and an expiry, and a copyable
   link `/login?mode=signup&invite=CODE`. Each invite can be revoked.
 - **Reports:** reports of shared chats and messages ([sharing.md](sharing.md#moderation)), filtered
   by status. Each shows what was reported (a snapshot), the reason, the reporter and the owner, and
   offers Dismiss, Remove message or Remove chat with a note.
 - **Audit log:** sign-ins, failed sign-ins, password and email changes, two-step changes, and
-  every admin action, sharing (share, add or remove people, links, leave) and report decisions, with who did it and from which IP. Filter by event type.
+  every admin action (exports included), sharing (share, add or remove people, links, leave) and report decisions, with who did it and from which IP. Filter by event type and by who did it; export as CSV.
+- **Staff:** who is staff and who is signed in to the console now, with a way to end one session.
+- **System:** error rates, response times and recent errors for our model, search and embedding
+  servers, as the web app saw them; database size and schema version; web process uptime and memory.
 - **Settings:**
   - **Sign-up:** open, invite only, or closed. When closed, admins add accounts.
   - The guest prompt interval.
@@ -269,15 +288,7 @@ All JSON. Errors are `{"error": "..."}` with a 4xx status.
 | `/api/account/passkeys/[id]` | PATCH, DELETE | rename `{name}`; remove with `{password}` |
 | `/api/account/sessions` | DELETE | sign out other devices (`/[id]` for one) |
 | `/api/account/export` | GET | JSON download |
-| `/api/admin/stats` | GET | overview numbers and series |
-| `/api/admin/users` | GET, POST | list (`q, role, status, sort, page`); create |
-| `/api/admin/users/[id]` | GET, PATCH, DELETE | detail; role, status, limit, name, email, `disable2fa` |
-| `/api/admin/users/[id]/sessions` | DELETE | sign the user out everywhere |
-| `/api/admin/users/[id]/reset` | POST | new set-password link |
-| `/api/admin/invites` | GET, POST | list; create (`note, uses, days`); `/[code]` DELETE revokes |
-| `/api/admin/settings` | GET, PATCH | site settings |
-| `/api/admin/audit` | GET | `action, user, page` |
-| `/api/admin/reports` | GET | reports (`status`); `/[id]` POST resolves one ([sharing.md](sharing.md#api-routes)) |
+| `/api/admin/*` | | the console's API, each route with the permission it needs: [admin.md](admin.md#api) |
 
 The model routes (`/api/chat`, `/models`, `/title`, `/memory`, `/embed`, `/transcribe`) check the
 gate first: 401 `{"signIn": true}` in `required` mode without a session, and 429 over the limit.

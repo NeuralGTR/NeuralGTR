@@ -12,6 +12,7 @@ import type {
   UsageSummary,
   UserStatus,
 } from "@/lib/accounts/types";
+import { parseStaffRole, type StaffRole } from "@/lib/accounts/permissions";
 import { cleanName, normalizeEmail, passwordProblem } from "@/lib/accounts/validate";
 
 import {
@@ -61,6 +62,8 @@ export interface UserRow {
   name: string;
   password_hash: string;
   role: Role;
+  /** Set for staff (role 'admin'); NULL on an admin copied from before staff roles = full admin. */
+  staff_role: StaffRole | null;
   status: UserStatus;
   suspended_reason: string;
   totp_secret: string | null;
@@ -82,11 +85,16 @@ export interface Client {
   userAgent: string;
 }
 
+/** The staff role of an account, or null when it is not staff. */
+export const staffRoleOf = (u: Pick<UserRow, "role" | "staff_role">): StaffRole | null =>
+  u.role === "admin" ? (u.staff_role ?? "admin") : null;
+
 export const toPublic = (u: UserRow): PublicUser => ({
   id: u.id,
   email: u.email,
   name: u.name,
   role: u.role,
+  staffRole: staffRoleOf(u),
   status: u.status,
   twoFactor: !!u.totp_secret,
   passkeys: u.passkey_count ?? 0,
@@ -167,7 +175,13 @@ export async function audit(action: string, opts: { actor?: string | null; targe
   );
 }
 
-export async function auditEntries(opts: { target?: string; action?: string; limit?: number; offset?: number } = {}): Promise<{
+/**
+ * The audit log, newest first. `target`: entries by or about an account; `actor`: entries done by
+ * an account (its id or email); `action`: a prefix such as `auth.` or `admin.user_update`.
+ */
+export async function auditEntries(
+  opts: { target?: string; actor?: string; action?: string; limit?: number; offset?: number } = {},
+): Promise<{
   items: AuditEntry[];
   total: number;
 }> {
@@ -177,12 +191,17 @@ export async function auditEntries(opts: { target?: string; action?: string; lim
     where.push("(a.target_id = ? OR a.actor_id = ?)");
     args.push(opts.target, opts.target);
   }
+  if (opts.actor?.trim()) {
+    const who = opts.actor.trim();
+    where.push("(a.actor_id = ? OR ua.email = ?)");
+    args.push(who, normalizeEmail(who) ?? who);
+  }
   if (opts.action) {
-    where.push("a.action LIKE ?");
-    args.push(`${opts.action}%`);
+    where.push("a.action LIKE ? ESCAPE '\\'");
+    args.push(`${opts.action.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
   }
   const w = where.length ? `WHERE ${where.join(" AND ")}` : "";
-  const total = await count(`SELECT COUNT(*) AS n FROM audit a ${w}`, ...args);
+  const total = await count(`SELECT COUNT(*) AS n FROM audit a LEFT JOIN users ua ON ua.id = a.actor_id ${w}`, ...args);
   const rows = await all<{
     id: number;
     at: number;
@@ -231,13 +250,18 @@ export function adminEmails(): Set<string> {
   );
 }
 
-const activeAdmins = () => count("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND status = 'active'");
+/** Active full admins: the console must always keep one, so staff can still be managed. */
+const FULL_ADMIN = "role = 'admin' AND COALESCE(staff_role, 'admin') = 'admin'";
+const activeAdmins = () => count(`SELECT COUNT(*) AS n FROM users WHERE ${FULL_ADMIN} AND status = 'active'`);
+const isActiveFullAdmin = (u: UserRow) => staffRoleOf(u) === "admin" && u.status === "active";
 
 export interface CreateUserInput {
   email: unknown;
   name?: unknown;
   password?: unknown;
   role?: Role;
+  /** For staff: how much they may do in the console (default: viewer when an admin adds them). */
+  staffRole?: StaffRole;
   invite?: unknown;
 }
 
@@ -271,15 +295,18 @@ export async function createUser(input: CreateUserInput, client: Client, actor?:
       const admins = adminEmails();
       const users = await count("SELECT COUNT(*) AS n FROM users");
       const role: Role = input.role ?? (admins.has(email) || (admins.size === 0 && users === 0) ? "admin" : "user");
+      // The first account and NEURALGTR_ADMIN_EMAILS are full admins; staff an admin adds get what they chose.
+      const staffRole: StaffRole | null = role === "admin" ? (input.staffRole ?? (input.role ? "viewer" : "admin")) : null;
       const id = newId("usr");
       await run(
-        `INSERT INTO users (id, email, name, password_hash, role, created_at, updated_at, password_changed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO users (id, email, name, password_hash, role, staff_role, created_at, updated_at, password_changed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         email,
         name,
         passwordHash,
         role,
+        staffRole,
         now,
         now,
         input.password !== undefined ? now : null,
@@ -288,7 +315,7 @@ export async function createUser(input: CreateUserInput, client: Client, actor?:
         actor: actor ?? id,
         target: id,
         ip: client.ip,
-        detail: { role, ...(invite ? { invite } : {}) },
+        detail: { role, ...(staffRole ? { staffRole } : {}), ...(invite ? { invite } : {}) },
       });
       return (await getUser(id))!;
     });
@@ -360,7 +387,7 @@ async function setPassword(user: UserRow, password: unknown) {
 export async function deleteOwnAccount(userId: string, password: unknown, client: Client) {
   const user = (await getUser(userId))!;
   await requirePassword(user, password);
-  if (user.role === "admin" && user.status === "active" && (await activeAdmins()) <= 1) {
+  if (isActiveFullAdmin(user) && (await activeAdmins()) <= 1) {
     throw new AccountError("You are the only admin. Make someone else an admin first.", 409);
   }
   await run("DELETE FROM users WHERE id = ?", userId);
@@ -795,6 +822,7 @@ export async function usageSummary(user: UserRow, days = 30): Promise<UsageSumma
 
 export interface AdminPatch {
   role?: unknown;
+  staffRole?: unknown;
   status?: unknown;
   reason?: unknown;
   name?: unknown;
@@ -811,14 +839,24 @@ export async function adminUpdateUser(targetId: string, patch: AdminPatch, actor
     const user = await getUser(targetId);
     if (!user) throw new AccountError("No such account.", 404);
     const changes: Record<string, unknown> = {};
-    const losesAdmin =
-      user.role === "admin" && user.status === "active" && (patch.role === "user" || patch.status === "suspended");
-    if (losesAdmin && (await activeAdmins()) <= 1) throw new AccountError("That is the only active admin. Make someone else an admin first.", 409);
+    const role = patch.role ?? user.role;
+    if (role !== "user" && role !== "admin") throw new AccountError("Unknown role.");
+    let staffRole = role === "admin" ? (staffRoleOf(user) ?? "viewer") : null;
+    if (patch.staffRole !== undefined && role === "admin") {
+      staffRole = parseStaffRole(patch.staffRole);
+      if (!staffRole) throw new AccountError("Unknown staff role.");
+    }
+    const after: UserRow = { ...user, role: role as Role, staff_role: staffRole, status: (patch.status ?? user.status) as UserStatus };
+    if (isActiveFullAdmin(user) && !isActiveFullAdmin(after) && (await activeAdmins()) <= 1) {
+      throw new AccountError("That is the only active admin. Make someone else an admin first.", 409);
+    }
 
-    if (patch.role !== undefined && patch.role !== user.role) {
-      if (patch.role !== "user" && patch.role !== "admin") throw new AccountError("Unknown role.");
-      await run("UPDATE users SET role = ? WHERE id = ?", patch.role, targetId);
-      changes.role = patch.role;
+    if (role !== user.role || staffRole !== staffRoleOf(user)) {
+      await run("UPDATE users SET role = ?, staff_role = ? WHERE id = ?", role, staffRole, targetId);
+      if (role !== user.role) changes.role = role;
+      if (staffRole !== staffRoleOf(user)) changes.staffRole = staffRole;
+      // No longer staff: their console sessions end now (product sessions stay).
+      if (role === "user") await run("DELETE FROM sessions WHERE user_id = ? AND surface = 'admin'", targetId);
     }
     if (patch.status !== undefined && patch.status !== user.status) {
       if (patch.status !== "active" && patch.status !== "suspended") throw new AccountError("Unknown status.");
@@ -865,7 +903,7 @@ export async function adminDeleteUser(targetId: string, actor: string, client: C
     await run("SELECT id FROM users WHERE role = 'admin' FOR UPDATE");
     const user = await getUser(targetId);
     if (!user) throw new AccountError("No such account.", 404);
-    if (user.role === "admin" && user.status === "active" && (await activeAdmins()) <= 1) {
+    if (isActiveFullAdmin(user) && (await activeAdmins()) <= 1) {
       throw new AccountError("That is the only active admin.", 409);
     }
     await run("DELETE FROM users WHERE id = ?", targetId);

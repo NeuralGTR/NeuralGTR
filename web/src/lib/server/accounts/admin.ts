@@ -1,15 +1,19 @@
 import "server-only";
 
-import type { AdminStats, AdminUserDetail, AdminUserRow, Page } from "@/lib/accounts/types";
+import type { AdminStats, AdminUserDetail, AdminUserRow, Page, StaffOverview } from "@/lib/accounts/types";
 import { exportSync } from "@/lib/server/sync/store";
 
 import { all, count, get } from "./db";
-import { USER_SELECT, auditEntries, getUser, listSessions, toPublic, usageSummary, utcDay, type UserRow } from "./store";
+import { parseStaffRole } from "@/lib/accounts/permissions";
+
+import { USER_SELECT, auditEntries, getUser, listSessions, staffRoleOf, toPublic, usageSummary, utcDay, type UserRow } from "./store";
 import { listPasskeys } from "./passkeys";
 
 /** Read-only queries behind the admin panel. Usage is counts only; chats are never on the server. */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Most rows one CSV export holds. */
+export const EXPORT_MAX = 50_000;
 
 export async function adminStats(): Promise<AdminStats> {
   const now = Date.now();
@@ -92,6 +96,8 @@ export async function listUsers(opts: {
   sort?: string;
   page?: number;
   pageSize?: number;
+  /** Exports: every matching account (up to EXPORT_MAX), ignoring page and pageSize. */
+  all?: boolean;
 }): Promise<Page<AdminUserRow>> {
   const where: string[] = [];
   const args: (string | number)[] = [];
@@ -100,9 +106,13 @@ export async function listUsers(opts: {
     const like = `%${opts.q.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     args.push(like, like, opts.q.trim());
   }
+  // `admin` = all staff; a staff role picks one of them.
   if (opts.role === "admin" || opts.role === "user") {
     where.push("u.role = ?");
     args.push(opts.role);
+  } else if (parseStaffRole(opts.role)) {
+    where.push("u.role = 'admin' AND COALESCE(u.staff_role, 'admin') = ?");
+    args.push(opts.role!);
   }
   if (opts.status === "active" || opts.status === "suspended") {
     where.push("u.status = ?");
@@ -110,8 +120,8 @@ export async function listUsers(opts: {
   }
   if (opts.status === "2fa") where.push("u.totp_secret IS NOT NULL");
   const w = where.length ? `WHERE ${where.join(" AND ")}` : "";
-  const pageSize = Math.min(100, Math.max(1, opts.pageSize ?? 25));
-  const page = Math.max(1, opts.page ?? 1);
+  const pageSize = opts.all ? EXPORT_MAX : Math.min(100, Math.max(1, opts.pageSize ?? 25));
+  const page = opts.all ? 1 : Math.max(1, opts.page ?? 1);
   const total = await count(`SELECT COUNT(*) AS n FROM users u ${w}`, ...args);
   const rows = await all<UserRow & { requests_today: number; requests_total: number; tokens_total: number }>(
     `SELECT * FROM (
@@ -174,4 +184,60 @@ export async function exportAccount(id: string) {
     activity: (await auditEntries({ target: id, limit: 1000 })).items,
     synced: await exportSync(id),
   };
+}
+
+// ---------------------------------------------------------------- staff
+
+/** Everyone on staff with their role, and every live console session (docs/admin.md#staff). */
+export async function staffOverview(surface: "app" | "admin", currentSessionId: string): Promise<StaffOverview> {
+  const now = Date.now();
+  const staff = await all<UserRow>(`${USER_SELECT} WHERE u.role = 'admin' ORDER BY u.email`);
+  // On one host there are no separate console sessions: staff use their product sessions there.
+  const sessions = await all<{
+    id: string;
+    user_id: string;
+    email: string;
+    created_at: number;
+    last_seen_at: number;
+    expires_at: number;
+    ip: string;
+    user_agent: string;
+    method: string;
+  }>(
+    `SELECT s.*, u.email FROM sessions s JOIN users u ON u.id = s.user_id
+     WHERE s.kind = 'session' AND s.surface = ? AND s.expires_at > ? AND u.role = 'admin'
+     ORDER BY s.last_seen_at DESC`,
+    surface,
+    now,
+  );
+  return {
+    separateHost: surface === "admin",
+    staff: staff.map((u) => ({
+      ...toPublic(u),
+      staffRole: staffRoleOf(u)!,
+      lastSeenAt: u.last_seen_at,
+      sessions: sessions.filter((s) => s.user_id === u.id).length,
+    })),
+    sessions: sessions.map((s) => ({
+      id: s.id,
+      user: { id: s.user_id, email: s.email },
+      createdAt: s.created_at,
+      lastSeenAt: s.last_seen_at,
+      expiresAt: s.expires_at,
+      ip: s.ip,
+      userAgent: s.user_agent,
+      method: s.method || undefined,
+      current: s.id === currentSessionId,
+    })),
+  };
+}
+
+/** Ends one console session of a staff member; returns whose it was, or null when there was none. */
+export async function endStaffSession(sessionId: string, surface: "app" | "admin"): Promise<{ userId: string } | null> {
+  const row = await get<{ user_id: string }>(
+    `DELETE FROM sessions s USING users u WHERE s.id = ? AND s.surface = ? AND u.id = s.user_id AND u.role = 'admin' RETURNING s.user_id`,
+    sessionId,
+    surface,
+  );
+  return row ? { userId: row.user_id } : null;
 }

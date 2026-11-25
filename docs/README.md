@@ -19,6 +19,7 @@
 | [api.md](api.md) | CLI generation/chat and the OpenAI-compatible HTTP server |
 | [web.md](web.md) | the browser chat UI (Next.js + TypeScript) and how it talks to the API |
 | [services.md](services.md) | how the running system is split into services (product, admin console, models, search) and why not more |
+| [admin.md](admin.md) | the admin console: staff roles, bookmarkable sections, Cmd+K search, CSV exports, the Staff page, system health |
 | [accounts.md](accounts.md) | optional accounts (guests chat freely), two-step sign-in, usage limits, the admin console on its own host, security design |
 | [security.md](security.md) | threat model, headers, network isolation, SSRF guard, audit results, known gaps |
 | [sharing.md](sharing.md) | shared and group chats: live updates, read-only links, encryption on the server, reports and moderation |

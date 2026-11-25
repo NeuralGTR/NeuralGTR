@@ -1,9 +1,10 @@
+import { parseStaffRole } from "@/lib/accounts/permissions";
 import { listUsers } from "@/lib/server/accounts/admin";
 import { adminHandler, body, json } from "@/lib/server/accounts/http";
 import { createResetToken, createUser, toPublic } from "@/lib/server/accounts/store";
 
-/** Accounts, filtered and paged: `?q=&role=&status=&sort=&page=`. */
-export const GET = adminHandler(async ({ request }) => {
+/** Accounts, filtered and paged: `?q=&role=&status=&sort=&page=&pageSize=`. */
+export const GET = adminHandler("users.view", async ({ request }) => {
   const p = new URL(request.url).searchParams;
   return json(
     await listUsers({
@@ -17,12 +18,17 @@ export const GET = adminHandler(async ({ request }) => {
   );
 });
 
-/** Adds an account. Without a password, returns a set-password link for the admin to hand over. */
-export const POST = adminHandler(async ({ request, user, client }) => {
-  const b = await body<{ email?: unknown; name?: unknown; password?: unknown; role?: unknown }>(request);
-  const role = b.role === "admin" ? "admin" : "user";
+/**
+ * Adds an account: `{email, name, password?, staffRole?}`. A staff role (making it staff) needs
+ * `staff.manage`. Without a password, returns a set-password link for staff to hand over.
+ */
+export const POST = adminHandler("users.manage", async ({ request, user, client, require }) => {
+  const b = await body<{ email?: unknown; name?: unknown; password?: unknown; role?: unknown; staffRole?: unknown }>(request);
+  // `role: "admin"` (older clients) means a staff account; its role defaults to viewer.
+  const staffRole = parseStaffRole(b.staffRole) ?? (b.role === "admin" ? "viewer" : null);
+  if (staffRole) require("staff.manage");
   const created = await createUser(
-    { email: b.email, name: b.name, password: b.password === "" ? undefined : b.password, role },
+    { email: b.email, name: b.name, password: b.password === "" ? undefined : b.password, role: staffRole ? "admin" : "user", staffRole: staffRole ?? undefined },
     client,
     user.id,
   );

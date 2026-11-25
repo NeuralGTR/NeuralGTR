@@ -1,5 +1,6 @@
 import { EMBED_URL } from "@/lib/server/config";
 import { gate } from "@/lib/server/accounts/http";
+import { timed } from "@/lib/server/health";
 
 /** Most texts per request and characters per text (one passage is ~500). */
 const MAX_INPUTS = 128;
@@ -18,12 +19,18 @@ export async function POST(request: Request) {
   }
   let res: Response;
   try {
-    res = await fetch(`${EMBED_URL}/v1/embeddings`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "embed", input: input.map((t: string) => t.slice(0, MAX_CHARS)) }),
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]),
-    });
+    res = await timed(
+      "embedding",
+      EMBED_URL,
+      () =>
+        fetch(`${EMBED_URL}/v1/embeddings`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model: "embed", input: input.map((t: string) => t.slice(0, MAX_CHARS)) }),
+          signal: AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]),
+        }),
+      request.signal,
+    );
   } catch {
     return Response.json({ error: `Embedding server unreachable at ${EMBED_URL}` }, { status: 503 });
   }

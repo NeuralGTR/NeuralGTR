@@ -37,20 +37,25 @@ twice, once per surface:
 | --- | --- | --- |
 | `all` (default) | everything on one host, `/admin` included | local development, Modal |
 | `app` | the product; `/admin` and `/api/admin/*` answer 404 | a product container on its own host |
-| `admin` | `/` is the console, plus `/login`, sign-in and `/api/admin/*`; everything else 404 | a console container on `admin.<domain>` |
+| `admin` | `/` is the console (and its sections, `/users/<id>`, `/system`, ...), plus `/login`, sign-in and `/api/admin/*`; everything else 404 | a console container on `admin.<domain>` |
 
 What the split gives, when run on two hosts:
 
 - **Separate origins.** Browsers keep cookies and scripts per host, so a bug in the chat (say,
   injected script in a rendered reply) can't read or use the console's session, and the console
   never runs any of the chat's code.
-- **Separate sessions.** Sessions are tagged with the surface they were made on (database
-  migration 3). A product session is refused by the console and the other way round, so a stolen
+- **Separate sessions.** Sessions are tagged with the surface they were made on (the `sessions.surface`
+  column). A product session is refused by the console and the other way round, so a stolen
   chat cookie is worth nothing there. Console sessions end after an hour idle and 12 hours at most.
-- **Stronger sign-in.** Only admins can sign in to the console, and only with two-step sign-in on
+- **Stronger sign-in.** Only staff can sign in to the console, and only with two-step sign-in on
   (`NEURALGTR_ADMIN_MFA`, `required` on the hosted stack).
 - **Separate process.** A console container needs no model or search key; a crash or overload in
   the chat doesn't take the console down, and the other way round.
+
+- **No access to the other servers.** The console's System page shows the model, search and
+  embedding servers' error rates and response times, but the console never calls them: the
+  product records each call as it makes it and writes the counts to the database, where the
+  console reads them ([admin.md](admin.md#system-health)).
 
 Both surfaces use one Postgres database. Whichever starts first runs the migrations (an advisory
 lock keeps it to one).

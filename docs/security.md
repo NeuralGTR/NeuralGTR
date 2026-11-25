@@ -9,7 +9,7 @@ the service layout is in [services.md](services.md).
 | Asset | Threat | Main defenses |
 | --- | --- | --- |
 | Accounts and sessions | password guessing, phishing, stolen cookies, cross-site requests | scrypt, rate limits (per IP and per account), httpOnly SameSite cookies, origin checks, passkeys, two-step sign-in, password re-check before adding a sign-in method |
-| The admin console | anyone reaching it, a product bug or session used against it | own host and process, admin-only strong sign-in (passkey or two-step; a password-only session is refused), separate short sessions, IP allowlist, strict CSP |
+| The admin console | anyone reaching it, a product bug or session used against it, a staff member doing more than their job | own host and process, staff-only strong sign-in (passkey or two-step; a password-only session is refused), separate short sessions, strict CSP, staff roles checked on every call (anything done to a staff account needs Admin), every action audited ([admin.md](admin.md#staff-roles)) |
 | Shared chats | reading them from the database or a backup | AES-256-GCM at rest (`NEURALGTR_DATA_KEY`), encrypted backups |
 | Synced chats, projects, memories | reading them from the database or a backup | AES-256-GCM per user key, itself encrypted with `NEURALGTR_DATA_KEY` ([sync.md](sync.md)) |
 | Private chats | the server reading them | they never leave the browser |
@@ -106,6 +106,18 @@ would change the request itself (`Host`, `Cookie`, `Content-Length`, ...) are re
   refused by the console and the other way round; the console refuses admins without two-step
   sign-in and non-admins; cross-site writes get 403; the console page runs under its strict policy
   without errors.
+
+### Admin console (2026-11-25)
+
+- **Staff roles** are checked on the server for every admin route, by permission
+  (`adminHandler`); the console hiding a button is only convenience. Tests call the real routes as
+  each role (`web/src/lib/server/accounts/staff.test.ts`), including the takeover path: Support
+  can't change an admin's email or make a set-password link for an admin.
+- **CSV exports** defuse spreadsheet formulas (a leading apostrophe for cells starting with
+  `= + - @`) and are themselves audited.
+- **System health** keeps only counts, timings, the HTTP status or error code and our server's
+  host; never the error's own message (it can hold a URL with a search query), never the user's
+  own providers.
 
 ## Known gaps
 

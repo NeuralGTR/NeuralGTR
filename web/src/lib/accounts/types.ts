@@ -6,6 +6,9 @@
 /** `NEURALGTR_ACCOUNTS`: off (no accounts, the default), optional (guests can chat), required. */
 export type AccountsMode = "off" | "optional" | "required";
 
+import type { StaffRole } from "./permissions";
+
+export type { StaffRole };
 export type Role = "user" | "admin";
 export type UserStatus = "active" | "suspended";
 /** Who may create an account: anyone, only people with an invite code, or no one (admins add people). */
@@ -15,7 +18,10 @@ export interface PublicUser {
   id: string;
   email: string;
   name: string;
+  /** `admin` = staff: may sign in to the admin console. `staffRole` says how much it may do there. */
   role: Role;
+  /** Null for everyone who is not staff (docs/accounts.md#staff-roles). */
+  staffRole: StaffRole | null;
   status: UserStatus;
   twoFactor: boolean;
   /** How many passkeys the account has (docs/accounts.md#passkeys). */
@@ -119,6 +125,7 @@ export interface AdminUserDetail {
 }
 
 export interface AdminStats {
+  /** `admins` counts all staff. */
   users: { total: number; admins: number; suspended: number; twoFactor: number; new7d: number };
   active: { day: number; week: number; month: number };
   sessions: number;
@@ -161,4 +168,22 @@ export interface Page<T> {
   total: number;
   page: number;
   pageSize: number;
+}
+
+/** The Staff page (docs/admin.md#staff): everyone on staff, and who is signed in to the console. */
+export interface StaffOverview {
+  /** True when the console runs on its own host with its own sessions; false on one host. */
+  separateHost: boolean;
+  staff: (PublicUser & { staffRole: StaffRole; lastSeenAt: number | null; sessions: number })[];
+  sessions: {
+    id: string;
+    user: { id: string; email: string };
+    createdAt: number;
+    lastSeenAt: number;
+    expiresAt: number;
+    ip: string;
+    userAgent: string;
+    method?: string;
+    current: boolean;
+  }[];
 }

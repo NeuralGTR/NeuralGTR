@@ -13,6 +13,7 @@ import { checkUrl, isPublicIp } from "@/lib/search/url-guard";
 import type { SearchInfo, SearchSource } from "@/types/chat";
 
 import { SEARCH_CHARS, SEARCH_PAGES, SEARXNG_URL } from "./config";
+import { timed } from "./health";
 import { askModel } from "./models";
 
 /** Pages slower than this fall back to their search snippet; the reply waits on the slowest page. */
@@ -68,7 +69,7 @@ export async function planSearch(
 
 async function searx(query: string, signal: AbortSignal, extra: Record<string, string> = {}): Promise<SearxResult[]> {
   const url = `${SEARXNG_URL}/search?${new URLSearchParams({ q: query, format: "json", ...extra })}`;
-  const res = await fetch(url, { signal: timeout(signal, 10_000), headers: { Accept: "application/json" } });
+  const res = await timed("search", SEARXNG_URL, () => fetch(url, { signal: timeout(signal, 10_000), headers: { Accept: "application/json" } }), signal);
   if (!res.ok) throw new Error(`SearXNG returned ${res.status}`);
   return ((await res.json()) as { results?: SearxResult[] }).results ?? [];
 }

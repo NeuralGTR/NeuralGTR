@@ -2,6 +2,7 @@ import "server-only";
 
 import { unstable_rethrow } from "next/navigation";
 
+import { can, permissionsFor, type Permission, type StaffRole } from "@/lib/accounts/permissions";
 import type { AccountsMode } from "@/lib/accounts/types";
 import { adminNeedsMfa, surface } from "@/lib/surface";
 
@@ -12,7 +13,9 @@ import {
   SESSION_DAYS,
   STRONG_METHODS,
   getSettings,
+  getUser,
   limitFor,
+  staffRoleOf,
   requestsToday,
   userForSession,
   type Client,
@@ -212,26 +215,54 @@ export function userRoute<P>(fn: (ctx: Authed, params: P) => Promise<Response> |
 export const strongSession = (s: { user: UserRow; method: string }) =>
   STRONG_METHODS.has(s.method) || (!s.method && !!s.user.totp_secret);
 
+type Staff = Authed & {
+  staffRole: StaffRole;
+  /** Throws 403 unless this staff member has every one of `perms`. */
+  require: (...perms: Permission[]) => void;
+  /**
+   * The account an action is about (404 when there is none). Anything done to a staff account also
+   * needs `staff.manage`, so support can't take over an admin's account (lib/accounts/permissions.ts).
+   */
+  target: (id: string, ...perms: Permission[]) => Promise<UserRow>;
+};
+
+const NO_PERMISSION = "Your staff role can't do that.";
+
 /**
- * A route for admins (403 for everyone else). Every admin call is also rate limited. On the
- * product host (`NEURALGTR_SURFACE=app`) admin routes don't exist (the proxy answers 404 first;
- * this is the second layer), and where a strong admin sign-in is required, a session that signed
- * in with a password alone is refused.
+ * A route for staff (docs/accounts.md#staff-roles), checked on the server for every call:
+ * - signed in, staff (`role: admin`), and holding every permission in `perms` for its staff role;
+ * - on the product host (`NEURALGTR_SURFACE=app`) admin routes don't exist (the proxy answers 404
+ *   first; this is the second layer);
+ * - where a strong admin sign-in is required, a session that signed in with a password alone is refused;
+ * - rate limited per staff member.
+ * The handler gets `require` for permissions that depend on the request, and `target` for actions on an account.
  */
-export function adminHandler(fn: (ctx: Authed) => Promise<Response> | Response) {
+export function adminHandler(perms: Permission | Permission[], fn: (ctx: Staff) => Promise<Response> | Response) {
+  const needed = Array.isArray(perms) ? perms : [perms];
   return userHandler((ctx) => {
     if (surface() === "app") throw new AccountError("Not found.", 404);
-    if (ctx.user.role !== "admin") throw new AccountError("Admins only.", 403);
+    const staffRole = staffRoleOf(ctx.user);
+    if (!staffRole) throw new AccountError("Staff only.", 403);
     if (adminNeedsMfa() && !strongSession(ctx)) throw new AccountError(MFA_FIRST, 403);
     rateLimit(`admin:${ctx.user.id}`, 600, 60_000);
-    return fn(ctx);
+    const require = (...p: Permission[]) => {
+      if (!p.every((x) => can(staffRole, x))) throw new AccountError(NO_PERMISSION, 403);
+    };
+    require(...needed);
+    const target = async (id: string, ...p: Permission[]) => {
+      const user = await getUser(id);
+      if (!user) throw new AccountError("No such account.", 404);
+      require(...p.flatMap((x) => permissionsFor(x, staffRoleOf(user) !== null)));
+      return user;
+    };
+    return fn({ ...ctx, staffRole, require, target });
   });
 }
 
 /** Same as adminHandler, for dynamic routes (`/api/admin/users/[id]`). */
-export function adminRoute<P>(fn: (ctx: Authed, params: P) => Promise<Response> | Response) {
+export function adminRoute<P>(perms: Permission | Permission[], fn: (ctx: Staff, params: P) => Promise<Response> | Response) {
   return (request: Request, { params }: { params: Promise<P> }) =>
-    adminHandler(async (ctx) => fn(ctx, await params))(request);
+    adminHandler(perms, async (ctx) => fn(ctx, await params))(request);
 }
 
 export interface Gate {

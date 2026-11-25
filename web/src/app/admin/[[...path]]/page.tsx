@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+
+import { AdminApp } from "@/components/admin/admin-app";
+import { parseConsolePath } from "@/lib/admin-routes";
+import { surface } from "@/lib/surface";
+
+export const metadata: Metadata = { title: "Admin · NeuralGTR", robots: { index: false } };
+
+/**
+ * Every console address (docs/admin.md#links): `/admin`, `/admin/users`, `/admin/users/<id>`, ...
+ * On the console's own host the proxy serves these at `/`, `/users`, `/users/<id>`.
+ */
+export default function Page({ params }: { params: Promise<{ path?: string[] }> }) {
+  // The address is read per request, so the page renders behind a boundary.
+  return (
+    <Suspense fallback={<div className="h-dvh bg-background" />}>
+      <Console params={params} />
+    </Suspense>
+  );
+}
+
+async function Console({ params }: { params: Promise<{ path?: string[] }> }) {
+  const { path = [] } = await params;
+  const route = parseConsolePath(path);
+  if (!route) notFound();
+  return <AdminApp base={surface() === "admin" ? "" : "/admin"} initial={route} />;
+}

@@ -50,7 +50,8 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
   becomes relevant; skip them any time ([docs/web.md#tips](docs/web.md#tips)).
 - **Shared and group chats** with read-only links ([docs/sharing.md](docs/sharing.md)).
 - **Optional accounts** with passkeys, two-step sign-in, usage limits, encrypted sync of chats,
-  projects, memories and settings, and an admin console on its own host; accounts live in
+  projects, memories and settings, and an admin console on its own host (staff roles, system
+  health, Cmd+K search, CSV exports; [docs/admin.md](docs/admin.md)); accounts live in
   Postgres (built in for local use, nothing to install)
   ([docs/accounts.md](docs/accounts.md), [docs/sync.md](docs/sync.md)).
 - **Free hosting** entirely on Modal (web app, search and a scale-to-zero GPU, accounts in a

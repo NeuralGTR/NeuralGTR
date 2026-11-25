@@ -6,6 +6,7 @@ import { isExternalModel, type ProviderInfo } from "@/lib/providers";
 
 import { MODEL_API_KEY, MODEL_API_URL, MODEL_SERVERS, RESEARCH_MODELS } from "./config";
 import { externalContext, externalModels, notConnected, providerChat, resolveExternal } from "./providers";
+import { recordCall, timed } from "./health";
 import type { ChatBody } from "./providers/shared";
 
 interface UpstreamModel {
@@ -53,11 +54,13 @@ async function ownModels(): Promise<{ models: ServedModel[]; down: string[] }> {
     MODEL_SERVERS.map(async ({ url, models, contexts }) => {
       if (models) return { url, data: models.map((id): UpstreamModel => ({ id, context_length: contexts?.[id] })) };
       try {
-        const res = await fetch(`${url}/v1/models`, {
-          cache: "no-store",
-          headers: authHeaders(),
-          signal: AbortSignal.timeout(3000),
-        });
+        const res = await timed("model", url, () =>
+          fetch(`${url}/v1/models`, {
+            cache: "no-store",
+            headers: authHeaders(),
+            signal: AbortSignal.timeout(3000),
+          }),
+        );
         if (!res.ok) throw new Error(String(res.status));
         return { url, data: ((await res.json()) as { data?: UpstreamModel[] }).data ?? [] };
       } catch {
@@ -119,6 +122,8 @@ export async function chatCompletions(body: { model?: string; [key: string]: unk
   let failure: unknown;
   for (const [i, url] of servers.entries()) {
     const last = i === servers.length - 1;
+    // Time to the server's answer (headers, for a stream), waits for a waking GPU included.
+    const start = performance.now();
     try {
       const post = () =>
         fetch(`${url}/v1/chat/completions`, {
@@ -136,9 +141,11 @@ export async function chatCompletions(body: { model?: string; [key: string]: unk
         signal.throwIfAborted();
         res = await post();
       }
+      recordCall("model", { ms: performance.now() - start, status: res.status, url });
       if (last || !shouldFallback(res.status)) return res;
       await res.body?.cancel();
     } catch (e) {
+      if (!signal.aborted) recordCall("model", { ms: performance.now() - start, status: null, error: e, url });
       if (signal.aborted || last) throw e;
       failure = e;
     }

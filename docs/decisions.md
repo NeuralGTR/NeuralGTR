@@ -1221,3 +1221,27 @@ lacks: a CPU fallback model, an embeddings server, the admin console on its own 
 Caddy IP allowlist (docs/security.md#single-host). `NEURALGTR_SURFACE` stays, so a host with its
 own domains can still split product and console; `web/Dockerfile` stays as a plain image for
 any Docker host. The setup is in git history if it is ever needed again.
+
+## Staff roles and system health in the admin console (2026-11-25)
+
+- **Roles are permissions, checked on the server.** Each admin route names the permission it needs,
+  and one table (`web/src/lib/accounts/permissions.ts`) maps the four roles (Admin, Moderator,
+  Support, Viewer) to permissions. This is how larger products' staff tools work (role-based
+  access), and it keeps the check in one place instead of scattered `isAdmin` tests.
+- **Anything done to a staff account needs Admin.** Without it, Support's everyday powers (change an
+  email, make a set-password link) add up to taking over an admin's account.
+- **`role = 'admin'` still means staff; `staff_role` says how much.** Existing admins became Admins
+  in the migration, and a missing `staff_role` counts as Admin, so older data (and the SQLite copy
+  script) keep working. Someone newly made staff without a chosen role is a Viewer: least access
+  by default.
+- **Health goes through the database, not the network.** The product records each call to our
+  model, search and embedding servers as it makes it (counts and latency buckets per minute,
+  written about every 30 seconds); the console reads them. A console on its own host then needs no
+  route to those servers, and the numbers are what users actually got, not what a health probe
+  saw. Pinging the servers from the console was the alternative; it would have needed network
+  access the console shouldn't have, and it wouldn't show slow replies or errors users hit.
+  Latency is kept as bucket counts, so percentiles stay mergeable across processes and minutes
+  without storing every call.
+- **No new service.** The console stays the same image with `NEURALGTR_SURFACE=admin` on its own
+  host (services.md); splitting it further would add a network hop and a second database for no
+  gain at this size.

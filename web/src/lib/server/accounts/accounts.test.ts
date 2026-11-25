@@ -174,7 +174,7 @@ describe("accounts", () => {
     await expect(signIn("u@x.io", PW, client)).rejects.toThrow(/suspended: spam/);
     await expect(adminUpdateUser(admin.id, { role: "user" }, admin.id, client)).rejects.toThrow(/only active admin/);
     await expect(adminDeleteUser(admin.id, admin.id, client)).rejects.toThrow(/only active admin/);
-    await adminUpdateUser(u.id, { status: "active", role: "admin" }, admin.id, client);
+    await adminUpdateUser(u.id, { status: "active", role: "admin", staffRole: "admin" }, admin.id, client);
     await adminUpdateUser(admin.id, { role: "user" }, u.id, client);
     expect((await listUsers({ role: "admin" })).items.map((x) => x.email)).toEqual(["u@x.io"]);
   });
@@ -281,7 +281,7 @@ describe("admin console host", () => {
     const c3 = await signIn("admin@x.io", PW, client);
     const t3 = (await completeMfa(c3.token, codes[1], client)).token;
     const other = await createUser({ email: "second@x.io", password: PW }, client);
-    await adminUpdateUser(other.id, { role: "admin" }, admin.id, client);
+    await adminUpdateUser(other.id, { role: "admin", staffRole: "admin" }, admin.id, client);
     await adminUpdateUser(admin.id, { role: "user" }, other.id, client);
     expect(await userForSession(t3)).toBeNull();
   });
