@@ -3,7 +3,7 @@ import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdirSync } from "node:fs";
 
-import { migrate, TABLES } from "./schema";
+import { MIGRATIONS, migrate, TABLES } from "./schema";
 
 /**
  * The account database: Postgres (docs/accounts.md#database). It holds accounts, sessions, invites,
@@ -131,13 +131,27 @@ async function open(): Promise<Database> {
 }
 
 // One database per server process, kept across dev-server hot reloads.
-const g = globalThis as unknown as { __neuralgtrPostgres?: Promise<Database> };
+const g = globalThis as unknown as { __neuralgtrPostgres?: Promise<Database>; __neuralgtrSchema?: number };
 
 function database(): Promise<Database> {
-  g.__neuralgtrPostgres ??= open().catch((e) => {
+  const retry = (e: unknown): never => {
     g.__neuralgtrPostgres = undefined; // try again on the next request
     throw e;
-  });
+  };
+  if (!g.__neuralgtrPostgres) {
+    g.__neuralgtrPostgres = open().catch(retry);
+    g.__neuralgtrSchema = MIGRATIONS.length;
+  } else if (g.__neuralgtrSchema !== MIGRATIONS.length) {
+    // A hot reload brought code with new migrations into a process that opened the database
+    // before them (dev server): apply them now instead of failing on missing columns.
+    g.__neuralgtrSchema = MIGRATIONS.length;
+    g.__neuralgtrPostgres = g.__neuralgtrPostgres
+      .then(async (d) => {
+        await d.transaction((c) => migrate(c));
+        return d;
+      })
+      .catch(retry);
+  }
   return g.__neuralgtrPostgres;
 }
 
@@ -205,6 +219,7 @@ export const databaseKind = async () => (await database()).kind;
 export async function closeDatabase() {
   const d = g.__neuralgtrPostgres;
   g.__neuralgtrPostgres = undefined;
+  g.__neuralgtrSchema = undefined;
   if (d) await (await d).close();
 }
 
