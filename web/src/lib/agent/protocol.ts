@@ -1,0 +1,155 @@
+/**
+ * The agent protocol (docs/product/agent-host.md#the-protocol), experimental: the commands a client (the Code window,
+ * later `ngtr` and a paired phone) sends to the agent host, and the events the host sends back. Every message is plain
+ * JSON, so the same messages can cross a MessagePort, stdio or a socket. A client keeps its view of the sessions by
+ * folding events into it with `applyEvent`; it never changes sessions itself. Pure, so it is tested.
+ */
+
+import type { ModelInfo } from "@/lib/chat/api-client";
+import type { CodeProject } from "@/lib/desktop/desktop-bridge";
+import type { Attachment } from "@/types/chat";
+
+import type { AgentItem, Todo } from "./loop";
+import type { Mode } from "./tools";
+
+export const PROTOCOL = "agent-protocol/v1";
+
+export interface CodeSession {
+  id: string;
+  projectId: string;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  items: AgentItem[];
+  todos: Todo[];
+  mode: Mode;
+  /** The mode to go back to after a plan is approved. */
+  workMode?: Mode;
+  /** The model the session last ran with; opening the session picks it again. */
+  model?: string;
+  /**
+   * The project the session's tools work in, when it isn't `projectId`: its own git worktree
+   * (docs/product/desktop.md#worktrees). The session is still listed under `projectId`.
+   */
+  workProjectId?: string;
+  /** The worktree's branch, shown in the session's header. */
+  branch?: string;
+  /** Computer access: terminal commands and files outside the project, each asked about in the app (docs/product/desktop.md#computer-access). */
+  computer?: boolean;
+}
+
+export type Approval = "once" | "always" | "deny";
+
+/** What a turn needs from the window that started it: the project, the model and how to reach it. */
+export interface RunContext {
+  project: CodeProject;
+  model: string;
+  /** The model's listing (name, provider), for the prompt's identity lines (lib/models/identity.ts). */
+  modelInfo?: ModelInfo;
+  /** Describes attached images when the model can't see them (lib/chat/image-describe.ts). */
+  describer?: ModelInfo | null;
+  contextTokens: number;
+  sandbox: boolean;
+  platform: string;
+  extra?: Record<string, unknown>;
+}
+
+/** A running turn, as clients see it. */
+export interface RunView {
+  /** The tool call waiting for the user's answer. */
+  pending: { toolId: string } | null;
+  /** Messages sent while the turn runs, not yet taken by it (docs/product/desktop.md#steering). */
+  queue: AgentItem[];
+}
+
+/** Session fields a client may change with `session.set`. */
+export type SessionSettings = Partial<Pick<CodeSession, "title" | "model" | "computer" | "mode">>;
+
+export type HostCommand =
+  | { type: "session.create"; session: CodeSession }
+  | { type: "session.delete"; id: string }
+  | { type: "session.set"; id: string; set: SessionSettings }
+  | { type: "session.send"; id: string; text: string; ctx: RunContext; attachments?: Attachment[]; command?: string }
+  | { type: "session.steer"; id: string; text: string }
+  | { type: "session.stop"; id: string }
+  | { type: "session.answer"; id: string; approval: Approval }
+  | { type: "session.approve-plan"; id: string; ctx: RunContext }
+  | { type: "session.rewind"; id: string; itemId: string; project: CodeProject };
+
+/** What each command resolves to. */
+export interface HostResults {
+  "session.create": void;
+  "session.delete": void;
+  "session.set": void;
+  "session.send": void;
+  /** False when nothing is running: send the message instead. */
+  "session.steer": boolean;
+  "session.stop": void;
+  "session.answer": void;
+  "session.approve-plan": void;
+  /** The text of the message rewound to, for the composer. */
+  "session.rewind": string;
+}
+
+/**
+ * Events carry a `seq` that grows by one with each event the host sends. A client ignores one it already has, so a
+ * client that reconnects can be sent everything after the last `seq` it saw.
+ */
+export type HostEvent =
+  | { type: "sessions.loaded"; seq: number; sessions: CodeSession[] }
+  | { type: "session.put"; seq: number; session: CodeSession }
+  /** `items`: the session's items from index `from` on are replaced by these (the ones before are unchanged). */
+  | { type: "session.changed"; seq: number; id: string; change: Partial<Omit<CodeSession, "id" | "items">>; items?: { from: number; items: AgentItem[] } }
+  | { type: "session.deleted"; seq: number; id: string }
+  | { type: "run.changed"; seq: number; id: string; run: RunView | null };
+
+export interface HostView {
+  loaded: boolean;
+  sessions: Record<string, CodeSession>;
+  running: Record<string, RunView>;
+  seq: number;
+}
+
+export const emptyView = (): HostView => ({ loaded: false, sessions: {}, running: {}, seq: 0 });
+
+/** Where `next` first differs from `prev` (by reference: the loop keeps unchanged items as they are). */
+export function firstChange(prev: readonly AgentItem[], next: readonly AgentItem[]): number {
+  const n = Math.min(prev.length, next.length);
+  let i = 0;
+  while (i < n && prev[i] === next[i]) i++;
+  return i;
+}
+
+/** The client's view after `ev`. An event it already has (an older or equal `seq`) leaves the view as it is. */
+export function applyEvent(view: HostView, ev: HostEvent): HostView {
+  if (ev.seq <= view.seq) return view;
+  const seq = ev.seq;
+  switch (ev.type) {
+    case "sessions.loaded": {
+      const sessions = { ...view.sessions };
+      for (const s of ev.sessions) sessions[s.id] ??= s;
+      return { ...view, seq, loaded: true, sessions };
+    }
+    case "session.put":
+      return { ...view, seq, sessions: { ...view.sessions, [ev.session.id]: ev.session } };
+    case "session.changed": {
+      const s = view.sessions[ev.id];
+      if (!s) return { ...view, seq };
+      const items = ev.items ? [...s.items.slice(0, ev.items.from), ...ev.items.items] : s.items;
+      return { ...view, seq, sessions: { ...view.sessions, [ev.id]: { ...s, ...ev.change, items } } };
+    }
+    case "session.deleted": {
+      const { [ev.id]: _gone, ...sessions } = view.sessions;
+      const { [ev.id]: _run, ...running } = view.running;
+      void _gone;
+      void _run;
+      return { ...view, seq, sessions, running };
+    }
+    case "run.changed": {
+      const running = { ...view.running };
+      if (ev.run) running[ev.id] = ev.run;
+      else delete running[ev.id];
+      return { ...view, seq, running };
+    }
+  }
+}

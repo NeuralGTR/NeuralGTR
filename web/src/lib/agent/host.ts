@@ -1,0 +1,440 @@
+/**
+ * The agent host (docs/product/agent-host.md): owns NeuralGTR Code's sessions and runs their turns. Clients drive it
+ * only through protocol commands (`handle`) and see it only through protocol events (`subscribe`), so the same host
+ * can run in the page today and in a background process later. Everything outside it (the desktop app's tools, the
+ * model, settings, rules, storage) comes in through `HostEnv`; nothing here touches the window, React or storage.
+ */
+
+import type { ToolRunResult } from "@/lib/desktop/desktop-bridge";
+import { identityBlock } from "@/lib/models/identity";
+import { isComputerTool } from "@/lib/desktop/computer";
+import { isWebTool, type runWebTool } from "@/lib/tools/web-tools";
+import type { Attachment } from "@/types/chat";
+import type { ModelInfo } from "@/lib/chat/api-client";
+
+import { allSkills, builtInSkill, type CustomList } from "./commands";
+import type { CodeSettings } from "./code-settings";
+import { shownInstructions, touchedPaths, withInstructions } from "./instructions";
+import { newId, runAgent, type AgentItem, type RunOptions } from "./loop";
+import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
+import type { RuleKind } from "./project-rules";
+import {
+  firstChange,
+  type Approval,
+  type CodeSession,
+  type HostCommand,
+  type HostEvent,
+  type HostResults,
+  type RunContext,
+  type RunView,
+} from "./protocol";
+import { commandRule, denyReason, isMcpTool, needsApproval, type McpToolInfo } from "./tools";
+
+export interface HostEnv {
+  /** A call to the desktop app's main process (tools, checkpoints, MCP, hooks). */
+  call: <T>(channel: string, arg?: unknown) => Promise<T>;
+  /** One streamed model request. */
+  complete: RunOptions["complete"];
+  /** web_search and fetch_url (lib/tools/web-tools.ts). */
+  webTool: typeof runWebTool;
+  /** Describes images for a model that can't see them (lib/chat/image-describe.ts). */
+  describe: (attachments: Attachment[], describer: ModelInfo, signal: AbortSignal) => Promise<Attachment[]>;
+  /** Settings → Code, read fresh every turn. */
+  settings: () => CodeSettings;
+  /** Skills turned off in Settings → Skills. */
+  skillsOff: () => Set<string>;
+  /** Saved command rules per project (docs/product/desktop.md#saved-approvals). */
+  rules: { read: (projectId: string, kind: RuleKind) => string[]; write: (projectId: string, kind: RuleKind, rules: readonly string[]) => void };
+  store: { loadAll: () => Promise<CodeSession[]>; put: (s: CodeSession) => Promise<void>; delete: (id: string) => Promise<void> };
+}
+
+export interface AgentHost {
+  handle<C extends HostCommand>(cmd: C): Promise<HostResults[C["type"]]>;
+  subscribe(fn: (ev: HostEvent) => void): () => void;
+  /** Loads the saved sessions once (`sessions.loaded`). */
+  load(): Promise<void>;
+}
+
+interface Run {
+  abort: AbortController;
+  pending: { toolId: string; resolve: (a: Approval) => void } | null;
+  queue: AgentItem[];
+}
+
+/** How many times turn_end hooks may send the agent back to work for one message. */
+const TURN_END_ROUNDS = 3;
+
+/** A tool that was waiting or running (also inside a subagent) when the app closed didn't finish. */
+function unfinishedStopped(items: AgentItem[]): AgentItem[] {
+  return items.map((it) =>
+    it.kind !== "tool"
+      ? it
+      : {
+          ...it,
+          ...(it.status === "waiting" || it.status === "running" ? { status: "stopped" as const } : {}),
+          ...(it.sub ? { sub: unfinishedStopped(it.sub) } : {}),
+        },
+  );
+}
+
+export function createHost(env: HostEnv): AgentHost {
+  const sessions = new Map<string, CodeSession>();
+  const runs = new Map<string, Run>();
+  const listeners = new Set<(ev: HostEvent) => void>();
+  const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const mcpErrorsShown = new Map<string, string>();
+  let seq = 0;
+  let loading: Promise<void> | null = null;
+
+  // Events go out with the `seq` added here, so every event has one and they only ever grow.
+  type EventBody = HostEvent extends infer E ? (E extends HostEvent ? Omit<E, "seq"> : never) : never;
+  const emit = (ev: EventBody) => {
+    const full = { ...ev, seq: ++seq } as HostEvent;
+    for (const fn of listeners) fn(full);
+  };
+
+  const persist = (id: string) => {
+    clearTimeout(saveTimers.get(id));
+    saveTimers.set(
+      id,
+      setTimeout(() => {
+        saveTimers.delete(id);
+        const s = sessions.get(id);
+        // Streaming flags aren't saved: a reloaded session isn't running.
+        if (s) void env.store.put({ ...s, items: s.items.map((it) => (it.kind === "assistant" ? { ...it, streaming: false } : it)) }).catch(() => undefined);
+      }, 600),
+    );
+  };
+
+  const patch = (id: string, change: Partial<CodeSession>) => {
+    const s = sessions.get(id);
+    if (!s) return;
+    const { items, ...rest } = change;
+    const next = { ...s, ...change, updatedAt: Date.now() };
+    sessions.set(id, next);
+    const from = items ? firstChange(s.items, items) : 0;
+    emit({ type: "session.changed", id, change: { ...rest, updatedAt: next.updatedAt }, ...(items ? { items: { from, items: items.slice(from) } } : {}) });
+    persist(id);
+  };
+
+  const view = (r: Run): RunView => ({ pending: r.pending ? { toolId: r.pending.toolId } : null, queue: r.queue });
+  const setRun = (id: string, r: Run | null) => {
+    if (r) runs.set(id, r);
+    else runs.delete(id);
+    emit({ type: "run.changed", id, run: r ? view(r) : null });
+  };
+
+  const stop = (id: string) => {
+    const r = runs.get(id);
+    if (!r) return;
+    r.abort.abort();
+    r.pending?.resolve("deny");
+    // A command that is running ends too (its whole process group).
+    for (const it of sessions.get(id)?.items ?? []) {
+      if (it.kind !== "tool") continue;
+      if (it.status === "running") void env.call("code:abort", { callId: it.callId }).catch(() => undefined);
+      // A subagent's commands run under ids of their own (loop.ts runSubagent).
+      for (const sub of it.sub ?? [])
+        if (sub.kind === "tool" && sub.status === "running") void env.call("code:abort", { callId: `${it.callId}/${sub.callId}` }).catch(() => undefined);
+    }
+  };
+
+  const loadCustom = (projectId: string) => env.call<CustomList>("code:custom", { project: projectId }).catch(() => ({ skills: [], commands: [] }) as CustomList);
+
+  const loadMcpTools = async (projectId: string): Promise<{ tools: McpToolInfo[]; servers: string[]; errors: { name: string; error: string }[] }> => {
+    try {
+      const r = await env.call<{ servers: { name: string; tools: McpToolInfo[]; error: string | null }[] }>("code:mcp-tools", { project: projectId });
+      return {
+        tools: r.servers.flatMap((s) => s.tools),
+        servers: r.servers.filter((s) => s.tools.length).map((s) => s.name),
+        errors: r.servers.flatMap((s) => (s.error ? [{ name: s.name, error: s.error }] : [])),
+      };
+    } catch (e) {
+      return { tools: [], servers: [], errors: [{ name: "(all)", error: e instanceof Error ? e.message : String(e) }] };
+    }
+  };
+
+  /** Sends a message and runs the agent until it finishes, stops or proposes a plan. */
+  async function send(id: string, text: string, ctx: RunContext, attachments: Attachment[] = [], command?: string): Promise<void> {
+    const s0 = sessions.get(id);
+    if (!s0 || runs.has(id) || (!text.trim() && !attachments.length)) return;
+    const abort = new AbortController();
+    // Claimed before the first await, so a second send can't start another turn.
+    setRun(id, { abort, pending: null, queue: [] });
+    let left: AgentItem[] = [];
+    try {
+      const items: AgentItem[] = [...s0.items];
+      const prefs = env.settings();
+      // A checkpoint of the folder before this message (rewind goes back to it), unless turned off in Settings → Code.
+      if (prefs.checkpoints)
+        try {
+          const snapshot = await env.call<string>("code:checkpoint", { project: ctx.project.id, label: (command ?? text).slice(0, 80) });
+          items.push({ kind: "checkpoint", id: newId(), snapshot, at: Date.now(), label: (command ?? text).slice(0, 80) });
+        } catch (e) {
+          items.push({
+            kind: "error",
+            id: newId(),
+            text: `No checkpoint for this turn (${e instanceof Error ? e.message : String(e)}). Rewind won't be available for it.`,
+          });
+        }
+      // Images for a model that can't see: described once by one of our vision models (lib/chat/image-describe.ts).
+      if (ctx.describer && attachments.some((a) => a.kind === "image")) {
+        try {
+          attachments = await env.describe(attachments, ctx.describer, AbortSignal.timeout(180_000));
+        } catch (e) {
+          items.push({ kind: "error", id: newId(), text: e instanceof Error ? e.message : String(e) });
+        }
+      }
+      items.push({ kind: "user", id: newId(), text, at: Date.now(), ...(attachments.length ? { attachments } : {}), ...(command ? { command } : {}) });
+      const title = s0.title === "New session" ? ((command ?? text).trim() || attachments.map((a) => a.name).join(", ")).replace(/\s+/g, " ").trim().slice(0, 60) : s0.title;
+      patch(id, { items, title, model: ctx.model });
+
+      // Read fresh every turn, so edits to AGENTS.md and new skills apply right away.
+      const [instructions, custom] = await Promise.all([env.call<string | null>("code:instructions", { project: ctx.project.id }).catch(() => null), loadCustom(ctx.project.id)]);
+      const off = env.skillsOff();
+      const skills = allSkills(custom, off);
+      // Subfolder AGENTS.md files already shown in this session; each is added to a tool result once.
+      const shown = shownInstructions(items);
+      const mode = () => sessions.get(id)?.mode ?? "ask";
+      // MCP servers (docs/product/desktop.md#mcp-servers): started or reused by the desktop app; one that fails is
+      // reported once (until its error changes), the others still work.
+      const mcp = prefs.mcp ? await loadMcpTools(ctx.project.id) : { tools: [], servers: [], errors: [] };
+      const freshErrors = mcp.errors.filter((e) => mcpErrorsShown.get(`${ctx.project.id}:${e.name}`) !== e.error);
+      for (const e of mcp.errors) mcpErrorsShown.set(`${ctx.project.id}:${e.name}`, e.error);
+      if (freshErrors.length) {
+        items.push(...freshErrors.map((e): AgentItem => ({ kind: "error", id: newId(), text: `MCP server ${e.name} isn't available: ${e.error}` })));
+        patch(id, { items });
+      }
+      const options: RunOptions = {
+        items,
+        system: agentSystemPrompt({
+          identity: identityBlock(ctx.modelInfo ?? ctx.model, "code"),
+          projectName: ctx.project.name,
+          root: ctx.project.root,
+          platform: ctx.platform,
+          sandbox: ctx.sandbox,
+          network: ctx.project.network,
+          mode: mode(),
+          instructions,
+          computer: sessions.get(id)?.computer !== false,
+          skills,
+          userInstructions: prefs.instructions,
+          subagents: prefs.subagents,
+          mcpServers: mcp.servers,
+        }),
+        subagent: prefs.subagents
+          ? {
+              system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions }),
+              maxSteps: prefs.subagentSteps,
+            }
+          : undefined,
+        maxSteps: prefs.maxSteps,
+        web: prefs.web,
+        mcp: mcp.tools,
+        model: ctx.model,
+        vision: ctx.modelInfo?.vision,
+        mode,
+        computer: () => sessions.get(id)?.computer !== false,
+        skills: skills.length > 0,
+        contextTokens: ctx.contextTokens,
+        extra: ctx.extra,
+        // Long sessions fold their work into a checkpoint near the window (lib/agent/compaction.ts).
+        compact: true,
+        needsApproval: (name, args) => needsApproval(name, args, mode(), { sandbox: ctx.sandbox, rules: env.rules.read(ctx.project.id, "allow"), mcp: mcp.tools }),
+        // Deny rules always win: such a command never runs, whatever the mode or an allow rule says.
+        blocked: (name, args) => denyReason(name, args, env.rules.read(ctx.project.id, "deny")),
+        inbox: () => {
+          const r = runs.get(id);
+          if (!r?.queue.length) return [];
+          setRun(id, { ...r, queue: [] });
+          return r.queue;
+        },
+        // Background commands that ended, so the agent is told instead of polling read_background.
+        notices: () => env.call<string[]>("code:background-ended", { project: ctx.project.id }),
+        approve: (tool) =>
+          new Promise<Approval>((resolve) => {
+            const r = runs.get(id);
+            if (!r || abort.signal.aborted) return resolve("deny");
+            setRun(id, {
+              ...r,
+              pending: {
+                toolId: tool.id,
+                resolve: (a) => {
+                  if (a === "always") {
+                    const allowed = env.rules.read(ctx.project.id, "allow");
+                    if (isMcpTool(tool.name)) env.rules.write(ctx.project.id, "allow", [...allowed, tool.name]);
+                    else if (tool.name === "run_command") {
+                      const rule = commandRule(String(tool.args.command ?? ""));
+                      if (rule) env.rules.write(ctx.project.id, "allow", [...allowed, rule]);
+                    } else if (mode() === "ask") patch(id, { mode: "auto-edit" });
+                  }
+                  resolve(a);
+                },
+              },
+            });
+          }),
+        exec: async (name, args, callId) => {
+          // Web tools run on our server, like in chats (lib/tools/web-tools.ts).
+          if (isWebTool(name)) {
+            const r = await env.webTool(name, args, abort.signal);
+            if (!r.ok) throw new Error(r.output.replace(/^Error: /, ""));
+            return { output: r.output };
+          }
+          // Skills: a turned-off one isn't loaded, and a built-in (not replaced by the project's or user's own) comes from the app.
+          if (name === "skill") {
+            const want = String(args.name ?? "").toLowerCase();
+            if (off.has(want)) throw new Error(`The skill ${want} is turned off. Skills: ${skills.map((k) => k.name).join(", ")}.`);
+            const built = builtInSkill(want, custom);
+            if (built && !args.file) return { output: `Skill "${built.name}". Follow these instructions:\n\n${built.body}` };
+            if (built) throw new Error(`The built-in skill ${built.name} has no files.`);
+          }
+          if (isComputerTool(name)) return env.call<ToolRunResult>("computer:tool", { project: ctx.project.id, name, args, callId });
+          if (isMcpTool(name)) return env.call<ToolRunResult>("code:mcp-call", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks });
+          const r = await env.call<ToolRunResult>("code:tool", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks, format: prefs.format });
+          // A subfolder's AGENTS.md, the first time the agent works below it. A subagent gets it too, but the main agent
+          // hasn't seen it then, so it isn't marked as shown.
+          const paths = prefs.nestedInstructions ? touchedPaths(name, args) : [];
+          if (!paths.length) return r;
+          const found = (
+            await Promise.all(paths.map((path) => env.call<{ path: string; text: string }[]>("code:nested-instructions", { project: ctx.project.id, path }).catch(() => [])))
+          ).flat();
+          return { ...r, output: withInstructions(r.output, found, callId.includes("/") ? new Set(shown) : shown) };
+        },
+        onTodos: (todos) => patch(id, { todos }),
+        complete: env.complete,
+        update: (next) => patch(id, { items: next }),
+        signal: abort.signal,
+      };
+      let run = await runAgent(options);
+      // turn_end hooks (docs/product/desktop.md#hooks): one that exits 2 sends its output back and the agent goes on,
+      // at most TURN_END_ROUNDS times per message so a hook that always fails can't keep it running.
+      for (let round = 0; prefs.hooks && run.end === "done" && !abort.signal.aborted && round <= TURN_END_ROUNDS; round++) {
+        const last = [...run.items].reverse().find((it) => it.kind === "assistant");
+        const r = await env
+          .call<{ feedback: string | null; notes: string[] }>("code:hooks-turn-end", { project: ctx.project.id, reply: last?.kind === "assistant" ? last.text : "" })
+          .catch((e: unknown) => ({ feedback: null, notes: [`turn_end hooks didn't run: ${e instanceof Error ? e.message : String(e)}`] }));
+        const notes: AgentItem[] = r.notes.map((t) => ({ kind: "error", id: newId(), text: t }));
+        if (!r.feedback || round === TURN_END_ROUNDS) {
+          const stopped: AgentItem[] = r.feedback ? [{ kind: "error", id: newId(), text: `A turn_end hook still reports a problem after ${TURN_END_ROUNDS} rounds:\n${r.feedback}` }] : [];
+          if (notes.length || stopped.length) patch(id, { items: [...run.items, ...notes, ...stopped] });
+          break;
+        }
+        run = await runAgent({
+          ...options,
+          items: [...run.items, ...notes, { kind: "user", id: newId(), text: `${r.feedback}\n\nA hook reported this when you finished. Fix it, then finish again.`, at: Date.now(), auto: "hook" }],
+        });
+      }
+    } finally {
+      left = abort.signal.aborted ? [] : (runs.get(id)?.queue ?? []);
+      setRun(id, null);
+    }
+    // Sent while the turn was ending (or while it waited on the user): the next message.
+    if (left.length)
+      await send(
+        id,
+        left.map((it) => (it.kind === "user" ? it.text : "")).join("\n\n"),
+        ctx,
+      );
+  }
+
+  /** Other sessions running in the same folder (the same project id: a worktree session has its own). */
+  const othersRunning = (id: string, projectId: string) => [...sessions.values()].filter((x) => x.id !== id && runs.has(x.id) && (x.workProjectId ?? x.projectId) === projectId);
+
+  async function rewind(id: string, itemId: string, projectId: string): Promise<string> {
+    const s = sessions.get(id);
+    if (!s || runs.has(id)) return "";
+    const at = s.items.findIndex((it) => it.id === itemId);
+    const cp = s.items[at];
+    if (!cp || cp.kind !== "checkpoint") return "";
+    // A checkpoint is the whole folder: restoring it while another session works there would undo that work too.
+    const busy = othersRunning(id, projectId);
+    if (busy.length) throw new Error(`“${busy[0].title}” is working in this folder. Stop it before rewinding, so its edits aren't undone too.`);
+    await env.call<string[]>("code:restore", { project: projectId, id: cp.snapshot });
+    const next = s.items[at + 1];
+    patch(id, { items: s.items.slice(0, at), todos: [] });
+    return next?.kind === "user" ? (next.command ?? next.text) : "";
+  }
+
+  async function run(cmd: HostCommand): Promise<unknown> {
+    switch (cmd.type) {
+      case "session.create": {
+        const s = { ...cmd.session, updatedAt: Date.now() };
+        sessions.set(s.id, s);
+        emit({ type: "session.put", session: s });
+        persist(s.id);
+        return;
+      }
+      case "session.delete":
+        stop(cmd.id);
+        if (!sessions.delete(cmd.id)) return;
+        clearTimeout(saveTimers.get(cmd.id));
+        emit({ type: "session.deleted", id: cmd.id });
+        await env.store.delete(cmd.id).catch(() => undefined);
+        return;
+      case "session.set": {
+        const s = sessions.get(cmd.id);
+        if (!s) return;
+        const { title, model, computer, mode } = cmd.set;
+        const change: Partial<CodeSession> = {};
+        if (title !== undefined) {
+          const t = title.replace(/\s+/g, " ").trim().slice(0, 80);
+          if (t) change.title = t;
+        }
+        if (model !== undefined && model !== s.model) change.model = model;
+        if (computer !== undefined) change.computer = computer;
+        // Switching to plan mode remembers the mode to go back to when the plan is approved.
+        if (mode !== undefined) Object.assign(change, mode === "plan" && s.mode !== "plan" ? { mode, workMode: s.mode } : { mode });
+        if (Object.keys(change).length) patch(cmd.id, change);
+        return;
+      }
+      case "session.send":
+        return send(cmd.id, cmd.text, cmd.ctx, cmd.attachments, cmd.command);
+      case "session.steer": {
+        // Added to the running turn before its next step (loop.ts `inbox`); messages the turn ends without taking are
+        // sent as the next message.
+        const r = runs.get(cmd.id);
+        if (!r || r.abort.signal.aborted || !cmd.text.trim()) return false;
+        setRun(cmd.id, { ...r, queue: [...r.queue, { kind: "user", id: newId(), text: cmd.text, at: Date.now(), steer: true }] });
+        return true;
+      }
+      case "session.stop":
+        stop(cmd.id);
+        return;
+      case "session.answer": {
+        const r = runs.get(cmd.id);
+        if (!r?.pending) return;
+        const p = r.pending;
+        setRun(cmd.id, { ...r, pending: null });
+        p.resolve(cmd.approval);
+        return;
+      }
+      case "session.approve-plan": {
+        const s = sessions.get(cmd.id);
+        if (!s) return;
+        const workMode = s.workMode && s.workMode !== "plan" ? s.workMode : "ask";
+        const items = s.items.map((it) => (it.kind === "plan" && it.status === "proposed" ? { ...it, status: "approved" as const } : it));
+        patch(cmd.id, { items, mode: workMode });
+        return send(cmd.id, "The plan is approved. Carry it out now, step by step, and check your work.", cmd.ctx);
+      }
+      case "session.rewind":
+        return rewind(cmd.id, cmd.itemId, cmd.project.id);
+    }
+  }
+
+  return {
+    // `run` answers each command with its HostResults type; TypeScript can't follow that through the switch.
+    handle: (cmd) => run(cmd) as Promise<never>,
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    load() {
+      loading ??= (async () => {
+        const all = await env.store.loadAll().catch(() => []);
+        for (const s of all) if (!sessions.has(s.id)) sessions.set(s.id, { ...s, items: unfinishedStopped(s.items) });
+        emit({ type: "sessions.loaded", sessions: [...sessions.values()] });
+      })();
+      return loading;
+    },
+  };
+}

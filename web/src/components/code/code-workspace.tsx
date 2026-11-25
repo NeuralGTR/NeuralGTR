@@ -674,7 +674,7 @@ function SessionView(props: {
     if (props.running) {
       if (!text) return;
       if (attachments.length || text.startsWith("/")) return setAttachError("Attachments and / commands go with your next message, once this turn ends. Plain text is added to the task now.");
-      if (steer(session.id, text)) {
+      if (await steer(session.id, text)) {
         setDraft("");
         setAttachError(null);
         stick.current = true;

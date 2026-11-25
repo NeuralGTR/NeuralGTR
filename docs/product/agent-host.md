@@ -1,6 +1,6 @@
 # Agent host
 
-Status: design, not built yet (2026-11-26). Decisions made; building starts with [step 1](#steps).
+Status: step 1 built (2026-11-26): the protocol and a host that runs in the page. Steps 2–6 to build.
 
 This page covers moving NeuralGTR Code's agent loop out of the page and into a long-lived **agent host**,
 plus the protocol that every client uses to drive it. Today a turn runs in the window
@@ -61,27 +61,39 @@ transport:
 
 Every client is a view: two windows, or a window and a phone, can watch one session at the same time.
 
+The types are in `web/src/lib/agent/protocol.ts` and the host in `web/src/lib/agent/host.ts`. Everything outside
+the host (the desktop app's tools, the model, settings, rules, storage) comes in through one `HostEnv`, so the same
+host runs in the page today and in a utility process later.
+
 **Client → host (commands):**
 
-| Command | Fields |
+| Command | Fields | Answer |
+| --- | --- | --- |
+| `session.create` | the new session (id, project id, mode, computer access) | — |
+| `session.delete` | session id | — |
+| `session.set` | session id, any of title, model, mode, computer access | — |
+| `session.send` | session id, text, run context (project, model, window size, sandbox), attachments, command | when the turn ends |
+| `session.steer` | session id, text (added before the next step, as today) | false when nothing is running |
+| `session.stop` | session id | — |
+| `session.answer` | session id, decision (allow once, always, deny) | — |
+| `session.approve-plan` | session id, run context | when the turn ends |
+| `session.rewind` | session id, checkpoint item id, project | the rewound message's text |
+
+`session.subscribe` / `unsubscribe` (with the last `seq` the client has) come with step 2, when a client is in
+another process.
+
+**Host → client (events),** each with a `seq` that grows by one:
+
+| Event | What it carries |
 | --- | --- |
-| `session.create` | project id, mode, model |
-| `session.send` | session id, text, attachments, command |
-| `session.steer` | session id, text (added before the next step, as today) |
-| `session.stop` | session id |
-| `session.answer` | session id, approval id, decision (allow once, allow for the session, deny) |
-| `session.set` | session id, mode, model or computer access |
-| `session.rewind` | session id, item id |
-| `session.subscribe` / `unsubscribe` | session id, from (the last event seq the client has) |
+| `sessions.loaded` | the saved sessions, once |
+| `session.put` | a whole session (a new one) |
+| `session.changed` | changed fields, and the items from the first changed index on (a delta, not the whole list) |
+| `session.deleted` | session id |
+| `run.changed` | the running turn as clients see it (the call waiting for an answer, queued messages), or null when it ended |
 
-**Host → client (events):**
-- `items.added`, `items.patched` (each with a `seq`),
-- `todos`,
-- `approval.requested`, `approval.settled`,
-- `turn.started`, `turn.ended` (the `RunEnd`),
-- `error`.
-
-A client that reconnects sends the last `seq` it has and gets what it missed, so a phone that drops off Wi-Fi catches
+A client never changes a session itself: it folds events into its view with `applyEvent`, which ignores an event it
+already has. So a client that reconnects sends the last `seq` it has and gets what it missed, so a phone that drops off Wi-Fi catches
 up without a reload. Additions only within `v1`; a breaking change is `v2` next to it, the same rule as the HTTP API.
 
 ## Model calls and keys
@@ -112,12 +124,12 @@ stays.
 
 ## Steps
 
-Each step lands on its own. Steps 1–4 are behind a **Run Code in the background** setting (`codeHost`, off) until
-step 4 is done; then the setting and every check that reads it are deleted.
+Each step lands on its own. Step 1 changes nothing visible, so it has no setting. Steps 2–4 are behind a **Run Code
+in the background** setting (`codeHost`, off) until step 4 is done; then the setting and every check that reads it are deleted.
 
-1. **Protocol types and an in-page host.** The protocol's message types, plus a host that runs in the page behind
-   them. `sessions.ts` becomes a client of that host. Nothing visible changes, and the protocol gets tested with the
-   loop's existing fake-model tests.
+1. **Protocol types and an in-page host** (done, 2026-11-26). The protocol's message types, plus a host that runs in the page behind
+   them. `sessions.ts` becomes a client of that host. Nothing visible changes. `host.test.ts` drives the host with a
+   scripted model and a fake desktop app: turns, approvals, steering, stop, rewind, plan mode, loading.
 2. **The host in a utility process.** `web/src/lib/agent/` is bundled into `desktop/` (esbuild, like the web server
    build) and run with `utilityProcess.fork`. Tool calls go host → main over a `MessagePort`, checked like page calls
    today.
