@@ -132,6 +132,8 @@ Optional services: web search needs Docker for SearXNG
 | `neuralgtr eval-chat [--url U] [--suite S...] [--samples N] [--concurrency N] [--out F]` | evals against any OpenAI-compatible server: refusal, bias and identity (`behavior`), `tools`, `citations`, `visuals`, the skill suites (`code`, `math`, `long-source`, `helpers`, `app-context`, `language`, `thinking`, `lists`), `real-search`, and `general` (MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, judge); `all` (our own suites) by default ([docs/evals.md](docs/evals.md)) |
 | `neuralgtr gate --report R --baseline B...` | release gate: principle limits (refusals, bias, identity) and no statistically real regressions against earlier reports |
 | `neuralgtr freeze-search-set` | search hand-written queries once through SearXNG and save them as a frozen test set to label |
+| `neuralgtr export-sft ... --mix configs/mixes/v8.yaml` | the whole v8 mix (skill rows, app-prompt rows, traces) with a `kind` column per row |
+| `neuralgtr traces prompts\|generate\|check` | Think-mode reasoning traces from the base, kept only when the answer checks out |
 | `neuralgtr overlap --data DIR` | check an `export-sft` directory against every eval and benchmark (exit 1 on overlap) |
 | `neuralgtr generate --checkpoint P --prompt "..."` | continue text |
 | `neuralgtr chat --checkpoint P` | interactive terminal chat |

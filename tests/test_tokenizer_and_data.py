@@ -220,3 +220,40 @@ def test_sample_primary_scans_whole_dataset(monkeypatch):
     picked = sorted(int(c[0]["content"][1:]) for c in convs)
     assert len(picked) == 10 and max(picked) >= 10  # not just the first 10 rows
     assert stats["conversations"] == 10
+
+
+def test_v8_mix_small_with_kinds(monkeypatch, tmp_path):
+    """Every v8 generator at small counts; export rows carry their kind; the mix file loads."""
+    from neuralgtr import app_prompts, data
+    from neuralgtr.config import Config, SFTConfig, load_mix
+
+    rows = [
+        {"messages": [{"role": "user", "content": f"Explain topic {i} please."}, {"role": "assistant", "content": "x"}]}
+        for i in range(30)
+    ]
+    monkeypatch.setattr(data, "stream_dataset", lambda *a: iter(rows))
+    app = 6 if app_prompts.available() else 0
+    s = SFTConfig(
+        identity_examples=4, max_examples=30, decontam_benchmarks=False, dedup="none", math_examples=4,
+        agentic_examples=4, structured_examples=6, document_examples=3, list_examples=6, about_examples=3,
+        balanced_examples=3, language_examples=6, long_chat_examples=2, helper_examples=app * 2,
+        app_context_examples=app, grounded_long_examples=app // 3, links_examples=app // 3,
+        app_system_share=0.3 if app else 0.0,
+    )  # fmt: skip
+    out = data.export_sft(Config(name="gtr-test", sft=s), tmp_path, val_fraction=0.1)
+    lines = [json.loads(x) for f in ("train.jsonl", "val.jsonl") for x in (out / f).read_text().splitlines()]
+    kinds = {r["kind"] for r in lines}
+    assert {"general", "math", "agentic", "structured", "documents", "lists", "about", "long_chats"} <= kinds
+    agentic = [r for r in lines if r["kind"] == "agentic"]
+    msgs = json.loads(agentic[0]["tool_messages"])
+    call = next(m for m in msgs if m.get("tool_calls"))["tool_calls"][0]
+    assert call["id"] and isinstance(call["function"]["arguments"], dict)
+    assert any(m["role"] == "tool" and m["tool_call_id"] == call["id"] for m in msgs)
+    if app:
+        assert {"helpers", "app_context", "grounded_long"} <= kinds
+        helpers = [r for r in lines if r["kind"] == "helpers"]
+        assert all(r["messages"][0]["role"] == "user" for r in helpers)  # helpers never get a system prompt
+    meta = json.loads((out / "meta.json").read_text())
+    assert sum(meta["kinds"].values()) == len(lines)
+    v8 = load_mix(SFTConfig(), "configs/mixes/v8.yaml")
+    assert v8.max_examples == 2000 and v8.extra[0].max_examples == 2000 and v8.app_system_share == 0.3

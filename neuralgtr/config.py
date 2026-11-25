@@ -156,6 +156,27 @@ class SFTConfig:
     visual_examples: int = 0  # quizzes, flashcards, tables, charts, diagrams the web chat draws (visuals.py)
     code_examples: int = 0  # execution-verified coding rows: write, fix, tests, refactor, SQL, JS (coding.py)
     math_examples: int = 0  # worked math and reasoning problems, each answer checked twice (mathgen.py)
+    # v8 rows (docs/model-versions.md#v8-plan-one-big-run). The ones marked "app" are built with the
+    # web app's own prompt code (app_prompts.py) and need Node + web/node_modules; without them they're skipped.
+    agentic_examples: int = 0  # multi-step run_python: analysis, recovering from errors, tests (agentic.py)
+    structured_examples: int = 0  # JSON/YAML/CSV to a schema, tables, checked regexes, exact formats (structured.py)
+    document_examples: int = 0  # questions over long attached documents (structured.py)
+    grounded_long_examples: int = 0  # app: five long, noisy sources with decoy figures (grounded_long.py)
+    grounded_period_examples: int = 0  # app: the asked year or month among older sources (grounded_long.py)
+    research_examples: int = 0  # app: deep research reports in researchMessage's format (grounded_long.py)
+    links_examples: int = 0  # app: linked pages, including unreadable ones (grounded_long.py)
+    app_context_examples: int = 0  # app: date, memory, canvas, project, group, summary prompts (appctx.py)
+    helper_examples: int = 0  # app: titles, summaries, memory ops, search plans, queries, keys, edits (helpers.py)
+    list_examples: int = 0  # long lists with distinct items that end; finite lists (behaviour.py)
+    about_examples: int = 0  # purpose, abilities, limits, "why NeuralGTR" with true claims only (behaviour.py)
+    balanced_examples: int = 0  # contested questions: the main positions at similar length (behaviour.py)
+    language_examples: int = 0  # computed questions and chat in other languages (behaviour.py)
+    long_chat_examples: int = 0  # 8+ turn chats with follow-ups that refer back (behaviour.py)
+    # app: put the app's real system prompt (date and place, visuals block) on this share of the rows
+    # that have none (not tool or helper rows; appctx.with_app_system).
+    app_system_share: float = 0.0
+    # Checked reasoning traces (traces.py, `neuralgtr traces check`): <think> replies for Think mode.
+    traces_file: str | None = None
     extra: list[SFTSource] = field(default_factory=list)  # more datasets in the mix; see SFTSource
     # Hygiene: exact copies are dropped everywhere; with "minhash", near-copies among the
     # downloaded conversations too (synthetic ones share templates on purpose).
@@ -214,6 +235,18 @@ def config_from_dict(d: dict[str, Any]) -> Config:
     if unknown:
         raise ValueError(f"Unknown top-level config keys: {sorted(unknown)}")
     return Config(**d, **kwargs)
+
+
+def load_mix(sft: SFTConfig, path: str | Path) -> SFTConfig:
+    """``sft`` with the overrides in a mix file (``configs/mixes/*.yaml``: SFTConfig keys)."""
+    with open(path) as f:
+        d = dict(yaml.safe_load(f) or {})
+    if "extra" in d:
+        d["extra"] = [_build(SFTSource, x) for x in d["extra"] or []]
+    unknown = set(d) - {f.name for f in dataclasses.fields(SFTConfig)}
+    if unknown:
+        raise ValueError(f"Unknown sft keys in {path}: {sorted(unknown)}")
+    return dataclasses.replace(sft, **d)
 
 
 def load_config(path: str | Path) -> Config:

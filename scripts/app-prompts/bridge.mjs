@@ -1,0 +1,39 @@
+// Calls the web app's own prompt builders, so SFT rows use exactly the prompts the app sends
+// (neuralgtr/app_prompts.py). Input on stdin: {"calls": [[module, function, args], ...]};
+// output: a JSON array of results. {"$date": "ISO"} in args becomes a Date.
+// Run: node --no-warnings --import ./register.mjs bridge.mjs
+const MODULES = {
+  context: "@/lib/context",
+  memory: "@/lib/memory",
+  title: "@/lib/chat-title",
+  search: "@/lib/search/prompt",
+  decide: "@/lib/search/decide",
+  canvas: "@/lib/canvas",
+  visuals: "@/lib/visuals",
+  quiz: "@/lib/quiz",
+};
+
+const revive = (v) => {
+  if (Array.isArray(v)) return v.map(revive);
+  if (v && typeof v === "object") {
+    if (typeof v.$date === "string") return new Date(v.$date);
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, revive(x)]));
+  }
+  return v;
+};
+
+const plain = (v) => (v instanceof Map ? Object.fromEntries(v) : v instanceof Set ? [...v] : v);
+
+let input = "";
+for await (const chunk of process.stdin) input += chunk;
+const { calls } = JSON.parse(input);
+const loaded = {};
+const out = [];
+for (const [mod, name, args] of calls) {
+  if (!(mod in MODULES)) throw new Error(`unknown module ${mod}`);
+  loaded[mod] ??= await import(MODULES[mod]);
+  const f = loaded[mod][name];
+  if (f === undefined) throw new Error(`${mod}.${name} is not exported`);
+  out.push(plain(typeof f === "function" ? f(...revive(args ?? [])) : f));
+}
+process.stdout.write(JSON.stringify(out));

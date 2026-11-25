@@ -211,8 +211,10 @@ really misbehave on its demo call (that output becomes the symptom in the prompt
 must catch the bug. A task that fails any check makes no row of that kind. Each (task, kind) is
 used at most 3 times (`REPEATS_PER_TASK`, different wording each time), because more copies of
 one solution teach the template rather than the skill; so the bank, not the setting, limits the
-count. Today's bank (48 Python, 8 SQL and 6 JavaScript tasks) gives about 500 rows, against the
-~2,500 the v8 plan wants. Go, Rust, Java and C aren't in it yet because they can't be run here.
+count. Today's bank (165 Python tasks in `coding.py` and `code_bank.py`, 8 SQL, 6 JavaScript, and
+26 C, C++, Rust, shell and TypeScript tasks in `code_langs.py`, built and run with the real
+toolchains) gives about 2,290 rows, against the ~2,500 the v8 plan wants (accepted for v8). Go and
+Java aren't in it yet. Toolchains that aren't installed are skipped, so nothing unchecked gets in.
 Task names and wording are kept apart from the `code` eval; the overlap check drops anything close.
 `code_tasks()` gives the prompts with their tests for the self-distilled reasoning traces (A4).
 Counts: smoke 8, nano 100, mini (and -kaggle, -long) and lite 2,500 (capped by the bank).
@@ -229,6 +231,51 @@ sequences. Every answer is computed twice, the second time independently (brute-
 substitution back into the equation, a loop instead of a formula), and a problem whose two results
 disagree is dropped. Questions are unique within an export. Counts: smoke 8, nano 100, mini (and
 -kaggle, -long) and lite 1,000. `math_problems()` gives question and answer pairs for A4.
+
+### v8 skill rows
+
+Built for v8's one big run ([model-versions.md](model-versions.md#v8-plan-one-big-run)); the mix is
+`configs/mixes/v8.yaml`. Every computed answer is checked, and rows that the app reads back are run
+through the app's own parsers. Rows marked **app** are built with the web app's real prompt code
+(`neuralgtr/app_prompts.py` runs `web/src/lib` through Node, `scripts/app-prompts/`), so they match
+what the app sends word for word; they need Node and `web/node_modules`, and `export-sft --mix`
+stops if those are missing.
+
+| Setting | Module | Rows |
+| --- | --- | --- |
+| `agentic_examples` | `agentic.py` | multi-step `run_python`: CSV analysis in two calls, a failing first call (wrong column, date format, empty group) and the fix, chained calculations, a bug the tests catch then the fix. Every call really runs; outputs and tracebacks are the real ones (Pyodide-style `File "<exec>"` frames) |
+| `structured_examples` | `structured.py` | JSON and YAML to a schema (parsed back), CSV, tables, regexes (checked against strings that must and must not match), exact formats ("only the code", "one line", "yes or no") |
+| `document_examples` | `structured.py` | questions over long attached documents in the app's `<attachment name="...">` format: handbooks (~4K characters), meeting minutes, comparing two files |
+| `grounded_long_examples` | `grounded_long.py` (app) | five long, noisy sources (navigation, footers, related links, counters) with decoy figures (another country, a forecast, an old year), agreeing and conflicting sources |
+| `grounded_period_examples` | `grounded_long.py` (app) | the question names a month or year; the answer uses that period, or says it isn't covered and gives the latest, labelled |
+| `research_examples` | `grounded_long.py` (app) | deep research reports in `researchMessage`'s format: summary, headings, each view, where evidence is weak |
+| `links_examples` | `grounded_long.py` (app) | linked pages in `linksMessage`'s format, including a page that couldn't be read (the answer says so) |
+| `app_context_examples` | `appctx.py` (app) | the app's real system prompt (date and place, memories, open canvas, project instructions and files, group chats, running summary, chat recall) and replies that use it |
+| `helper_examples` | `helpers.py` (app) | chat titles, running summaries, memory changes (JSON checked with `parseMemoryOps`), search plans, search queries (today's date, no guessed year), quiz answer keys, canvas edits (whole document or selection, checked with `extractEdit`) |
+| `list_examples` | `behaviour.py` | 10-25 item lists whose names are all different (checked), ending with a short line; finite lists asked for more than exist ("15 countries bordering Germany") give the real ones and stop |
+| `about_examples` | `behaviour.py` | purpose, abilities, limits, how it works, "why NeuralGTR" with facts and trade-offs; only claims [direction.md](direction.md) marks true, no other company named except "OpenAI-compatible" |
+| `balanced_examples` | `behaviour.py` | contested questions (minimum wage, nuclear power, gun laws, ...): the main positions at similar length, in either order |
+| `language_examples` | `behaviour.py` | computed questions (change, conversions, dates, percentages) and short chat in Spanish, German, French, Portuguese, Turkish and Italian, answered in that language |
+| `long_chat_examples` | `behaviour.py` | 12-turn chats: four functions or four math problems, then follow-ups that refer back |
+| `traces_file` | `traces.py` | checked reasoning traces for Think mode (below) |
+
+`app_system_share` (0.3 in v8) puts the app's plain system prompt (date, time and place, usually
+the visual-answers block) on that share of the rows that have none, as the app sends it. Helper,
+tool, identity and trace rows are left alone (the app sends helpers without one), and so are rows
+about the current date or news, whose answer might not match the date in the block.
+
+Every exported row has a `kind` column (the generator, `general` for downloaded rows), and
+`meta.json` counts them; the notebook prints the counts and trains on every row.
+
+**Reasoning traces (A4).** `neuralgtr traces prompts` writes 800 math problems (their own seed)
+and every Python code task with its checks; the base model answers them in thinking mode
+(`scripts/kaggle/traces.py`: one llama-server per T4, about 1-2 GPU hours; or `traces generate
+--url` against any OpenAI-compatible server); `neuralgtr traces check` keeps a trace only if the
+answer is right (math: the twice-checked number, allowing a rounding step; code: the tests pass,
+run in a separate interpreter), it finished, and it passes the same refusal and identity filters
+as other data. Kept rows are `<think>...</think>` replies, which Qwen's chat template keeps for the
+final reply; every other row gets an empty think block. Self-distillation: no outside model's
+outputs.
 
 ### Identity conversations
 

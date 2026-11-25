@@ -170,6 +170,16 @@ neuralgtr/            Python package (the importable code)
   visuals.py          synthetic quiz / flashcard / table / chart / diagram conversations in the web chat's formats
   coding.py           execution-verified coding rows (write, fix, tests, refactor, explain, SQL, JS; v8 A1)
   mathgen.py          worked math problems, every answer checked a second way (v8 A3)
+  code_bank.py        more Python coding tasks (everyday record work, larger programs; v8 A1)
+  code_langs.py       C, C++, Rust, shell, TypeScript coding rows, built and run with the real toolchain (v8 A1)
+  agentic.py          multi-step run_python: analysis, recovering from errors, testing code (v8 A5)
+  structured.py       JSON/YAML/CSV to a schema, tables, checked regexes, exact formats; long-document questions (v8 A6, A7)
+  grounded_long.py    long noisy sources with decoys, asked-period, deep research and linked-page rows (v8 B)
+  app_prompts.py      calls the web app's own prompt builders from Python (scripts/app-prompts/bridge.mjs; needs Node + web/node_modules)
+  appctx.py           rows with the app's real system prompt: date, memory, canvas, project, group, summary (v8 C)
+  helpers.py          the app's helper calls as rows: titles, summaries, memory ops, search plans, edits (v8 D)
+  behaviour.py        lists that end, about-GTR, balanced answers, other languages, long chats (v8 E1, F, G)
+  traces.py           checked reasoning traces for Think mode: prompts, generate, check (`neuralgtr traces`, v8 A4)
   evals.py            refusal / bias / identity, tool-use, citation and visual-answer evals (`neuralgtr eval-chat --suite`)
   evalgen.py          generated eval cases (eval set v2, 200+ per suite; own names and wording, apart from training templates)
   stats.py            per-case scores, confidence intervals, merging samples, the gate's one-sided drop test
@@ -223,7 +233,9 @@ deploy/               free hosting (docs/hosting.md): oracle/ (Docker Compose fo
                       web/Dockerfile builds the web image
 .github/workflows/    CI: Python lint/format/tests, web lint/build
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
-scripts/kaggle/       Kaggle staging, pretrain, fine-tune and preference (DPO/GRPO) notebook cells (docs/kaggle.md, docs/fine-tuning.md, run log in docs/fine-tune-log.md,
+configs/mixes/        SFT data mixes for open-weight fine-tunes (`export-sft --mix`, e.g. v8.yaml; SFTConfig keys)
+scripts/app-prompts/  Node bridge (bridge.mjs + loader hooks) that runs web/src/lib prompt code for app_prompts.py
+scripts/kaggle/       Kaggle staging, pretrain, fine-tune, preference (DPO/GRPO) and reasoning-trace (traces.py) notebook cells (docs/kaggle.md, docs/fine-tuning.md, run log in docs/fine-tune-log.md,
                       version summary + needed changes in docs/model-versions.md)
 scripts/serve/       gguf.sh (llama-server for GGUF exports and third-party open models (ALIAS, docs/web.md#open-models): 32K context, thinking, tools, vision, MTP speculative decoding, DRY loop protection), whisper.sh (local speech-to-text), embed.sh (embedding model for document search),
                       loadtest.py (concurrent chats against any OpenAI-compatible server: first-token wait, tok/s)
@@ -256,6 +268,8 @@ uv run neuralgtr gate --report reports/x*.json --baseline reports/prev*.json rep
 uv run neuralgtr freeze-search-set               # once: SearXNG results for evals/real-search/queries.txt -> data/evals/real-search-v1.jsonl, then label
 uv run neuralgtr overlap --data data/sft-jsonl-v8   # export vs every eval (export-sft already drops overlaps)
 uv run neuralgtr export-preference --out data/preference   # DPO pairs; train with scripts/kaggle/preference.py
+uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --mix configs/mixes/v8.yaml --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --out data/sft-jsonl-v8   # the v8 mix (needs cd web && npm ci for app rows)
+uv run neuralgtr traces prompts && uv run neuralgtr traces check   # Think-mode traces; generate runs on Kaggle (scripts/kaggle/traces.py)
 uv run neuralgtr bench   --checkpoint checkpoints/gtr-1-nano/model.pt --limit 1000
 uv run neuralgtr export  --checkpoint checkpoints/gtr-1-nano-chat/model.pt --out exports/gtr-1-nano-chat
 docker compose -f searxng/docker-compose.yml up -d   # SearXNG on 127.0.0.1:8888 for web search

@@ -34,7 +34,8 @@ import sys
 import tempfile
 import textwrap
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import cache
 
 Conversation = list[dict[str, str]]
 
@@ -2075,7 +2076,7 @@ results = []
 for prog in json.load(sys.stdin):
     ns = {"__name__": "__task__"}
     out = {"ok": True, "value": None, "error": None}
-    signal.setitimer(signal.ITIMER_REAL, 3)
+    signal.setitimer(signal.ITIMER_REAL, prog.get("timeout", 3))
     try:
         exec(prog["code"], ns)
         if prog.get("expr"):
@@ -2091,7 +2092,7 @@ json.dump(results, sys.stdout)
 
 
 def run_programs(programs: list[dict]) -> list[dict]:
-    """Run ``{"code", "expr"?}`` programs in one isolated child interpreter; each gets a 3 s limit."""
+    """Run ``{"code", "expr"?, "timeout"?}`` programs in one isolated child interpreter (3 s each by default)."""
     if not programs:
         return []
     with tempfile.TemporaryDirectory() as tmp:
@@ -2101,7 +2102,7 @@ def run_programs(programs: list[dict]) -> list[dict]:
             capture_output=True,
             text=True,
             cwd=tmp,
-            timeout=30 + 3 * len(programs),
+            timeout=30 + sum(p.get("timeout", 3) for p in programs),
         )
     if p.returncode != 0:
         raise RuntimeError(f"code runner failed: {p.stderr[-2000:]}")
@@ -2165,6 +2166,135 @@ def verify_py_tasks(tasks: list[PyTask]) -> dict[str, Verified]:
             tests_catch_bug=catches,
             extension_ok=bool(t.extension) and by[(t.name, "extension", 0)]["ok"],
         )
+    return out
+
+
+# --------------------------------------------------------------------------
+# mutation bugs: realistic one-token mistakes, kept only when the tests catch them
+# --------------------------------------------------------------------------
+
+# (pattern, replacement, what goes wrong). Each is applied at one place in one line; the
+# explanation is about that exact line, so it is true of the mutant shown.
+_MUTATIONS: list[tuple[str, str, str]] = [
+    (r" >= ", " > ", "`>` leaves out a value exactly equal to the boundary; the condition needs `>=`."),
+    (r" > ", " >= ", "`>=` also lets in a value exactly equal to the boundary; it has to be strictly `>`."),
+    (r" <= ", " < ", "`<` leaves out a value exactly equal to the boundary; the condition needs `<=`."),
+    (r" < ", " <= ", "`<=` also lets in a value exactly equal to the boundary; it has to be strictly `<`."),
+    (r" \+ 1\b", "", "the `+ 1` is missing, so the value comes out one too small (an off-by-one error)."),
+    (r" - 1\b", "", "the `- 1` is missing, so the value comes out one too large (an off-by-one error)."),
+    (r"\bmax\(", "min(", "it calls `min` where it needs `max`."),
+    (r"\bmin\(", "max(", "it calls `max` where it needs `min`."),
+    (r" and ", " or ", "`or` accepts the case when either condition holds, but both have to hold (`and`)."),
+    (r" or ", " and ", "`and` requires both conditions, but either one is enough (`or`)."),
+    (r"reverse=True", "reverse=False", "the sort runs in ascending order; it needs `reverse=True` for largest first."),
+    (r"\.lower\(\)", "", "the `.lower()` call is missing, so upper- and lower-case text are treated as different."),
+    (r"\.strip\(\)", "", "the `.strip()` call is missing, so surrounding whitespace is kept."),
+    (r" \+= ", " = ", "`=` overwrites the running value on every pass instead of adding to it with `+=`."),
+    (r"\[-1\]", "[0]", "`[0]` takes the first element, but this needs the last one, `[-1]`."),
+    (r" // ", " / ", "`/` is true division and gives a float; this needs floor division, `//`."),
+    (r"\bnot ", "", "the `not` is missing, so the condition is inverted."),
+    (r"\.append\((\w+)\)", r".insert(0, \1)", "`insert(0, ...)` puts each item at the front, reversing the order."),
+    (
+        r", 0\) \+ ",
+        ", 1) + ",
+        "the default for a missing key is `1` instead of `0`, so every total starts one too high.",
+    ),
+]
+
+
+def _code_lines(code: str) -> list[int]:
+    """Indexes of lines that hold code (not the def line, a docstring or a comment)."""
+    out: list[int] = []
+    in_doc = False
+    for i, line in enumerate(code.splitlines()):
+        s = line.strip()
+        quotes = s.count('"""') + s.count("'''")
+        if in_doc or quotes:
+            if quotes == 1:
+                in_doc = not in_doc
+            continue
+        if not s or s.startswith(("#", "def ", "class ", "@")):
+            continue
+        out.append(i)
+    return out
+
+
+def _mutants(code: str) -> list[tuple[str, str, str]]:
+    """(mutant code, mutated line, why) for every single-place mutation that still parses."""
+    import ast
+    import re
+
+    lines = code.splitlines()
+    out: list[tuple[str, str, str]] = []
+    for i in _code_lines(code):
+        for pat, rep, why in _MUTATIONS:
+            for m in re.finditer(pat, lines[i]):
+                new = lines[i][: m.start()] + m.expand(rep) + lines[i][m.end() :]
+                mutant = "\n".join(lines[:i] + [new] + lines[i + 1 :]) + "\n"
+                try:
+                    ast.parse(mutant)
+                except SyntaxError:
+                    continue
+                out.append((mutant, new.strip(), why))
+    return out
+
+
+def _demo_calls(tests: tuple[str, ...]) -> list[str]:
+    """The call on the left of ``assert call == expected`` lines: what a user would try."""
+    import ast
+
+    calls: list[str] = []
+    for line in tests:
+        if "\n" in line:
+            continue
+        try:
+            node = ast.parse(line).body[0]
+        except SyntaxError:
+            continue
+        if isinstance(node, ast.Assert) and isinstance(node.test, ast.Compare):
+            left = node.test.left
+            if isinstance(left, ast.Call) and isinstance(node.test.ops[0], ast.Eq | ast.Is):
+                seg = ast.get_source_segment(line, left)
+                if seg:
+                    calls.append(seg)
+    return calls
+
+
+def mutation_bugs(tasks: list[PyTask], per_task: int = 2) -> dict[str, list[Bug]]:
+    """Up to ``per_task`` realistic bugs per task, each a one-token change of the solution that
+    the task's own tests catch and that a demo call shows (the row quotes that call's result)."""
+    cands: list[tuple[PyTask, str, str, str]] = []
+    for t in tasks:
+        if t.sig.startswith("class "):
+            continue
+        for mutant, line, why in _mutants(t.code):
+            cands.append((t, mutant, line, why))
+    # 1. The tests must catch the mutant (a short limit: a mutant may loop forever).
+    first = run_programs([{"code": m + "\n" + _tests(t), "timeout": 0.15} for t, m, _, _ in cands])
+    caught = [c for c, r in zip(cands, first, strict=True) if not r["ok"] and "TimeoutError" not in str(r["error"])]
+    # 2. A demo call where the mutant's result differs from the solution's.
+    progs, where = [], []
+    for k, (t, m, _, _) in enumerate(caught):
+        for call in _demo_calls(t.tests):
+            where.append((k, call))
+            progs.append({"code": m, "expr": call, "timeout": 0.15})
+            progs.append({"code": t.code, "expr": call, "timeout": 0.15})
+    res = run_programs(progs)
+    shown: dict[int, str] = {}
+    for j, (k, call) in enumerate(where):
+        bug, ref = res[2 * j], res[2 * j + 1]
+        if k in shown or not ref["ok"] or "TimeoutError" in str(bug["error"]):
+            continue
+        if not bug["ok"] or bug["value"] != ref["value"]:
+            shown[k] = call
+    out: dict[str, list[Bug]] = {}
+    used_rules: dict[str, set[str]] = {}
+    for k, (t, m, line, why) in enumerate(caught):
+        if k not in shown or len(out.get(t.name, [])) >= per_task or why in used_rules.get(t.name, set()):
+            continue
+        used_rules.setdefault(t.name, set()).add(why)
+        text = f"The problem is this line:\n\n{_py(line)}\n\n{why[0].upper() + why[1:]}"
+        out.setdefault(t.name, []).append(Bug(m, shown[k], text))
     return out
 
 
@@ -2346,23 +2476,44 @@ def _js_row(t: JsTask, r: random.Random) -> Conversation:
 
 # Kind -> share of the rows.
 KIND_SHARES = {
-    "write": 0.34,
+    "write": 0.3,
     "fix": 0.2,
-    "tests": 0.1,
-    "refactor": 0.06,
-    "explain": 0.08,
-    "extend": 0.04,
-    "sql": 0.1,
-    "javascript": 0.08,
+    "tests": 0.08,
+    "refactor": 0.05,
+    "explain": 0.07,
+    "extend": 0.03,
+    "sql": 0.07,
+    "javascript": 0.06,
+    "languages": 0.14,  # C, C++, Rust, Bash, TypeScript (code_langs.py)
 }
+
+
+@cache
+def all_py_tasks() -> tuple[PyTask, ...]:
+    """``PY_TASKS`` plus the ``code_bank`` tasks, each with its mutation bugs added (run once)."""
+    from .code_bank import bank_tasks
+
+    tasks = PY_TASKS + bank_tasks()
+    auto = mutation_bugs(tasks)
+    return tuple(replace(t, bugs=t.bugs + tuple(auto.get(t.name, ()))) for t in tasks)
+
+
+@cache
+def _checked_tasks() -> tuple[tuple[PyTask, Verified], ...]:
+    tasks = all_py_tasks()
+    checks = verify_py_tasks(list(tasks))
+    return tuple((t, checks[t.name]) for t in tasks)
+
+
+@cache
+def _other_checks() -> tuple[tuple[SqlTask, ...], tuple[JsTask, ...]]:
+    return tuple(s for s in SQL_TASKS if verify_sql(s)), tuple(j for j in JS_TASKS if verify_js(j))
 
 
 def _candidates(r: random.Random) -> dict[str, list[Callable[[random.Random], Conversation]]]:
     """Every verified row maker, by kind (unverifiable parts are left out here)."""
-    checks = verify_py_tasks(PY_TASKS)
     makers: dict[str, list[Callable[[random.Random], Conversation]]] = {k: [] for k in KIND_SHARES}
-    for t in PY_TASKS:
-        v = checks[t.name]
+    for t, v in _checked_tasks():
         if not v.solution_ok:
             continue
         makers["write"].append(lambda rr, t=t: _write_row(t, rr))
@@ -2376,12 +2527,22 @@ def _candidates(r: random.Random) -> dict[str, list[Callable[[random.Random], Co
             makers["tests"].append(lambda rr, t=t: _tests_row(t, rr))
         if v.extension_ok:
             makers["extend"].append(lambda rr, t=t: _extend_row(t, rr))
-    for s in SQL_TASKS:
-        if verify_sql(s):
-            makers["sql"].append(lambda rr, s=s: _sql_row(s, rr))
-    for j in JS_TASKS:
-        if verify_js(j):
-            makers["javascript"].append(lambda rr, j=j: _js_row(j, rr))
+    sqls, jss = _other_checks()
+    for s in sqls:
+        makers["sql"].append(lambda rr, s=s: _sql_row(s, rr))
+    for j in jss:
+        makers["javascript"].append(lambda rr, j=j: _js_row(j, rr))
+    from . import code_langs  # C, C++, Rust, Bash, TypeScript: built and run with the real toolchain
+
+    by_name = {t.name: t for t in code_langs.LANG_TASKS}
+    for name, res in code_langs.verify_lang_tasks().items():
+        t = by_name[name]
+        if not res.ok:
+            continue
+        makers["languages"].append(lambda rr, t=t: code_langs.write_row(t, rr))
+        makers["languages"].append(lambda rr, t=t: code_langs.explain_row(t, rr))
+        if res.bug_output:
+            makers["languages"].append(lambda rr, t=t, o=res.bug_output: code_langs.fix_row(t, o, rr))
     return makers
 
 
@@ -2432,4 +2593,4 @@ def code_capacity() -> int:
 def code_tasks() -> list[dict]:
     """Prompts with their checks, for self-distilled reasoning traces (A4): run the base on
     ``prompt``, append its code to ``tests`` and keep the trace only if that passes."""
-    return [{"name": t.name, "prompt": f"Write {_what(t)}.", "tests": _tests(t)} for t in PY_TASKS]
+    return [{"name": t.name, "prompt": f"Write {_what(t)}.", "tests": _tests(t)} for t in all_py_tasks()]

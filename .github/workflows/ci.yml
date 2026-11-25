@@ -25,6 +25,13 @@ jobs:
       - uses: astral-sh/setup-uv@v10.3.3  # no floating major tag; pin exact
         with:
           enable-cache: true
+      - uses: actions/setup-node@v7  # the app-prompt rows run web/src/lib through Node (app_prompts.py)
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Web modules for the prompt bridge
+        run: npm ci --prefix web
       - name: Install (lockfile must be up to date)
         run: uv sync --locked
       - name: Lint

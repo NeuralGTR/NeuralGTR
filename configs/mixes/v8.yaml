@@ -1,0 +1,42 @@
+# The v8 fine-tune's SFT mix (docs/model-versions.md#v8-plan-one-big-run, section I): about 18,500 rows.
+# Overrides the base config's `sft:` section:
+#   uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --mix configs/mixes/v8.yaml \
+#     --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --out data/sft-jsonl-v8
+# Rows marked "app" are built with the web app's own prompt code and need Node + web/node_modules
+# (`cd web && npm ci`); export-sft stops if they're missing rather than training without them.
+max_examples: 2000  # general chat (SmolTalk, sampled across subsets) ...
+sample_primary: true
+extra:  # ... + Hermes-3's long replies = ~4,000 general rows
+  - dataset: NousResearch/Hermes-3-Dataset  # Apache-2.0
+    messages_field: conversations
+    max_examples: 2000
+    min_reply_chars: 1200
+    drop_code: true
+    strip_short_system: true
+# A1-A7: coding (+ canvas edits in helpers), math, tools, structured output, documents
+code_examples: 2500  # ~2,290 from the bank: every task's checked uses
+math_examples: 1000
+tool_examples: 200  # one-call run_python
+agentic_examples: 600  # multi-step, errors, tests
+tool_offered_examples: 400
+structured_examples: 200
+document_examples: 300
+# B: grounded (earlier 600 + hard 1,700 + long 1,200 + asked period 400 + research 300 + links 200)
+grounded_examples: 600
+grounded_hard_examples: 1700
+grounded_long_examples: 1200  # app
+grounded_period_examples: 400  # app
+research_examples: 300  # app
+links_examples: 200  # app
+# C, D: the app's context and helper tasks
+app_context_examples: 1050  # app
+helper_examples: 1500  # app; ~1,320 unique rows pass the app's parsers
+app_system_share: 0.3  # app
+# E, F, G and long chats
+list_examples: 300
+visual_examples: 600
+identity_examples: 400
+about_examples: 300
+balanced_examples: 300
+language_examples: 650  # ~500 unique
+long_chat_examples: 300

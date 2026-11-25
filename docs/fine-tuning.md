@@ -180,7 +180,36 @@ comparison or "latest figures" pages. Gate: `citation_invented_rate` below v6's 
 ways before a row is kept. The notebook's `_kind` finds code rows by their reply markers
 (`**How it works:**`, `Fixed version:`, the SQL schema, a JavaScript block) and math rows by the
 closing `**Answer: …**`, and keeps up to `SKILLS["code"]` (2,500) and `SKILLS["math"]` (1,000).
-The code bank yields about 500 rows today; see model-versions.md (A1) for what is still missing.
+The code bank yields about 2,290 rows; see model-versions.md (A1) for what is still missing.
+
+**v8: the whole mix in one export.** From v8 on, the export *is* the training mix:
+
+```bash
+uv run neuralgtr traces prompts                       # once: data/traces/v8/prompts.jsonl
+# Kaggle notebook scripts/kaggle/traces.py (dataset neuralgtr-traces: traces.py + prompts.jsonl)
+uv run neuralgtr traces check                         # raw.jsonl from that notebook -> traces.jsonl
+uv run neuralgtr export-sft --config configs/gtr-1-mini.yaml --mix configs/mixes/v8.yaml \
+  --model-id gtr-1-9b-ft-chat --base-model Qwen3.5-9B --out data/sft-jsonl-v8
+```
+
+`--mix` overrides the config's `sft:` section with `configs/mixes/v8.yaml` (about 18,500 rows plus
+the traces; [data.md](data.md#v8-skill-rows)); it needs Node and `web/node_modules` for the rows
+built from the app's own prompt code. Each row carries a `kind` column; when the notebook sees it,
+it trains on every row and ignores `MAX_TRAIN` and `SKILLS`. v8 trains at `MAX_SEQ_LEN` 4,096 with
+LoRA rank 32 (the notebook's new defaults); a smoke run tries 8,192 first. Traces make v8 a
+thinking model: serve it with `enable_thinking` following the app's Think toggle.
+
+### Reasoning traces
+
+Think mode is taught with the base's own reasoning (self-distillation, no outside model): the
+base answers 800 math problems (their own seed, apart from the math rows) and every Python code
+task in thinking mode, and `traces check` keeps a trace only when the answer is right (the math
+answer matches the twice-checked one; the code passes its tests), it finished, and its reasoning is
+under 9,000 characters. Kept rows put the reasoning in `<think>…</think>` before the reply, which
+the chat template renders for the final turn. The generation runs on Kaggle
+(`scripts/kaggle/traces.py`, about 1-2 GPU hours on 2x T4, one llama-server per GPU); a second
+session with the first one's output as input resumes. After checking, set
+`traces_file: data/traces/v8/traces.jsonl` in the mix and export again.
 
 Compare with the untouched base model, and run the general benchmarks on both
 (`--suite general`: MMLU-Pro, GSM8K, MATH-500, IFEval, HumanEval, MBPP, and `judge` with
@@ -243,8 +272,8 @@ the 9B has. On a rented machine set these (on Kaggle, edit the same names in the
 | `NEURALGTR_BASE_MODEL` | `Qwen/Qwen3.5-9B` | Hugging Face repo of the base |
 | `NEURALGTR_BASE_GGUF` | the HauhauCS 9B build | a modified copy published only as GGUF; empty trains on the base itself |
 | `NEURALGTR_MODEL_ID` | `gtr-1-9b-ft-chat` | the shipped id; must match `export-sft --model-id` |
-| `NEURALGTR_MAX_SEQ_LEN` | 2048 | training length |
-| `NEURALGTR_LORA_RANK` | 16 | LoRA rank (bigger bases often use 32-64) |
+| `NEURALGTR_MAX_SEQ_LEN` | 4096 | training length (v3-v6: 2048) |
+| `NEURALGTR_LORA_RANK` | 32 | LoRA rank (v3-v6: 16; bigger bases often use 32-64) |
 
 The loss mask reads the base's own chat template (`turn_markers`: ChatML, Llama 3, Gemma and
 Mistral are tested in `tests/test_finetune_recipe.py`), and 16-bit vs 4-bit LoRA is picked from

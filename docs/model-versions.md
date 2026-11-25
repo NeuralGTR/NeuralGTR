@@ -19,7 +19,7 @@ finished or evaluated, and whenever a problem is found that needs training to fi
 | v5 | finished 2026-11-17 | HauhauCS Qwen3.5-9B | 4K | new base, same data as v4 | refusals 0, tool calls 1.0; contradicts its identity |
 | v6 | finished 2026-11-20, **served** | HauhauCS Qwen3.5-9B | 4K | identity fix ("Are you GTR?" -> yes), identity cap 400 | citations 0.83, hard citations 0.50, invents facts 0.50 |
 | v7 | **skipped** (queued 2026-11-24, cancelled before it started) | HauhauCS Qwen3.5-9B | 4.5K | 1,200 hard grounded rows, updated grounded instructions | - |
-| v8 | planned: **one big run** on free Kaggle 2x T4 | HauhauCS Qwen3.5-9B | ~19K | everything below, in one run ([v8 plan](#v8-plan-one-big-run)) | - |
+| v8 | data built 2026-11-25; traces running on Kaggle, then the run | HauhauCS Qwen3.5-9B | ~19K | everything below, in one run ([v8 plan](#v8-plan-one-big-run)) | - |
 
 ## Versions
 
@@ -118,7 +118,15 @@ the owner can't afford many short runs, so v8 is one long run with all of it
 gives 30 hours a week. v8 puts every open fix into a single run from the HauhauCS base, with
 all earlier skill rows kept (v6's data and the rows planned for v7 are part of the mix, so nothing learned before is
 dropped). To make one run enough, everything is built, checked and baselined **before** it
-starts (section L). Nothing in this plan is started yet.
+starts (section L).
+
+**Status (2026-11-25).** Every generator in A-G is built and tested, and the mix is
+`configs/mixes/v8.yaml` ([data.md](data.md#v8-skill-rows)): agentic tools, structured output, long
+documents, long/asked-period/research/links grounded rows, app context, helper tasks, lists,
+about-GTR, balanced, other languages and long chats. Short of plan: code ~2,290 of 2,500 (no Go or
+Java yet), other languages ~500 unique rows in six languages. Reasoning traces (A4) are generated on
+Kaggle (`scripts/kaggle/traces.py`) and checked locally before the final export. Baselines on eval
+set v2: the base is running locally; v6 is next.
 
 ### A. Coding and advanced work (owner, 2026-11-24: "proper coding and every advanced activity")
 

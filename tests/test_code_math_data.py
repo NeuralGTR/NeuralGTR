@@ -13,6 +13,7 @@ from neuralgtr.coding import (
     SQL_TASKS,
     Bug,
     PyTask,
+    all_py_tasks,
     code_conversations,
     code_tasks,
     node_available,
@@ -29,13 +30,15 @@ NOTEBOOK = Path(__file__).parent.parent / "scripts/kaggle/finetune.py"
 
 @pytest.fixture(scope="module")
 def checks():
-    return verify_py_tasks(PY_TASKS)
+    return verify_py_tasks(list(all_py_tasks()))
 
 
 def test_every_python_task_is_verified(checks):
-    names = [t.name for t in PY_TASKS]
+    tasks = all_py_tasks()
+    names = [t.name for t in tasks]
     assert len(names) == len(set(names))
-    for t in PY_TASKS:
+    assert len(tasks) > len(PY_TASKS) + 100  # the code_bank tasks are in
+    for t in tasks:
         v = checks[t.name]
         assert v.solution_ok, t.name
         assert not t.clumsy or v.clumsy_ok, t.name
@@ -43,6 +46,41 @@ def test_every_python_task_is_verified(checks):
         # Every bug really shows on its demo call, and the task's own tests catch it.
         assert all(v.bug_symptoms), (t.name, v.bug_symptoms)
         assert all(v.tests_catch_bug), t.name
+
+
+def test_mutation_bugs_are_caught_by_the_tests_and_explained():
+    from neuralgtr.coding import mutation_bugs
+
+    task = next(t for t in PY_TASKS if t.name == all_py_tasks()[0].name)
+    bugs = mutation_bugs([task])[task.name]
+    assert bugs
+    v = verify_py_tasks([PyTask(**{**task.__dict__, "bugs": tuple(bugs)})])[task.name]
+    assert all(v.tests_catch_bug)
+    for b in bugs:
+        assert b.code != task.code and b.why.startswith("The problem is this line:")
+        ast.parse(b.code)
+
+
+@pytest.mark.lang_builds
+def test_other_language_tasks_build_and_their_bugs_fail():
+    from neuralgtr import code_langs as L
+
+    langs = [lang for lang in L.LANGS if L.available(lang)]
+    if not langs:
+        pytest.skip("no compilers installed")
+    names = [t.name for t in L.LANG_TASKS]
+    assert len(names) == len(set(names))
+    # One task with a bug per installed language (the full bank takes longer; export-sft runs all of it).
+    picks = [next(t for t in L.LANG_TASKS if t.lang == lang and t.bug) for lang in langs]
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(len(picks)) as pool:
+        results = list(pool.map(L._check_one, picks))
+    for t, r in zip(picks, results, strict=True):
+        assert r.ok, t.name
+        assert r.bug_output and "/tmp" not in r.bug_output and "/var/folders" not in r.bug_output, t.name
+        conv = L.fix_row(t, r.bug_output, random.Random(0))
+        assert r.bug_output in conv[0]["content"] and t.code.rstrip() in conv[1]["content"]
 
 
 def test_verifier_rejects_wrong_code():
@@ -63,7 +101,11 @@ def test_verifier_rejects_wrong_code():
 
 def test_runner_isolates_errors_and_timeouts():
     out = run_programs(
-        [{"code": "x = 1", "expr": "x + 1"}, {"code": "raise KeyError('k')"}, {"code": "while True:\n    pass"}]
+        [
+            {"code": "x = 1", "expr": "x + 1"},
+            {"code": "raise KeyError('k')"},
+            {"code": "while True:\n    pass", "timeout": 0.3},
+        ]
     )
     assert out[0] == {"ok": True, "value": "2", "error": None}
     assert not out[1]["ok"] and out[1]["error"].startswith("KeyError")
@@ -100,13 +142,13 @@ def test_fix_rows_show_the_real_symptom():
     fixes = [c for c in convs if "Fixed version:" in c[1]["content"]]
     assert fixes
     for c in fixes:
-        assert "raises `" in c[0]["content"] or "but it should be `" in c[0]["content"]
+        assert "raises `" in c[0]["content"] or "but it should be `" in c[0]["content"] or "\n```\n" in c[0]["content"]
 
 
 def test_code_tasks_for_reasoning_traces_check_solutions():
     tasks = code_tasks()
-    assert len(tasks) == len(PY_TASKS)
-    by_name = {t.name: t for t in PY_TASKS}
+    assert len(tasks) == len(all_py_tasks())
+    by_name = {t.name: t for t in all_py_tasks()}
     results = run_programs([{"code": by_name[t["name"]].code + "\n" + t["tests"]} for t in tasks])
     assert all(r["ok"] for r in results)
 

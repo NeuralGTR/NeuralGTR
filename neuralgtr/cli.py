@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import json
 import math
+import os
 import sys
 from pathlib import Path
 
-from .config import load_config
+from .config import load_config, load_mix
 
 # Names of the skill suites in neuralgtr/skill_evals.py (kept here so `--help` doesn't import it;
 # tests/test_skill_evals.py checks they match).
@@ -47,11 +49,23 @@ def _cmd_export_sft(a):
     sft = {"identity_base_model": a.base_model} if a.base_model else {}
     if a.identity_examples is not None:
         sft["identity_examples"] = a.identity_examples
+    if a.mix:
+        cfg = dataclasses.replace(cfg, sft=load_mix(cfg.sft, a.mix))
+        if not _mix_ready(cfg.sft):
+            raise SystemExit("this mix has app rows: they need node and web/node_modules (cd web && npm ci)")
     if a.max_examples is not None:
         sft.update(max_examples=a.max_examples, sample_primary=True)
     if sft:
         cfg = dataclasses.replace(cfg, sft=dataclasses.replace(cfg.sft, **sft))
     export_sft(cfg, a.out)
+
+
+def _mix_ready(s) -> bool:
+    from .app_prompts import available
+
+    app = (s.grounded_long_examples, s.grounded_period_examples, s.research_examples, s.links_examples,
+           s.app_context_examples, s.helper_examples, s.app_system_share)  # fmt: skip
+    return not any(app) or available()
 
 
 GENERAL_SUITE_NAMES = ["mmlu-pro", "gsm8k", "math500", "ifeval", "humaneval", "mbpp", "judge"]
@@ -154,6 +168,18 @@ def _cmd_freeze_search_set(a):
     queries = [q.strip() for q in lines if q.strip() and not q.lstrip().startswith("#")]
     out = freeze(queries, a.out, a.searxng, fetch=not a.no_fetch, k=a.k)
     print(f"[freeze-search-set] {out}: label each row (must, never, missing, answer_n), then set labeled: true")
+
+
+def _cmd_traces(a):
+    from . import traces
+
+    d = Path(a.dir)
+    if a.step == "prompts":
+        print(f"[traces] {traces.write_prompts(d / 'prompts.jsonl', n_math=a.math):,} prompts -> {d / 'prompts.jsonl'}")
+    elif a.step == "generate":
+        traces.generate(d / "prompts.jsonl", d / "raw.jsonl", a.url, a.model, a.concurrency, os.environ.get("API_KEY"))
+    else:
+        print(json.dumps(traces.check(d / "prompts.jsonl", d / "raw.jsonl", d / "traces.jsonl"), indent=2))
 
 
 def _cmd_overlap(a):
@@ -348,6 +374,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--base-model", default=None, help="open-weight base being fine-tuned (e.g. Qwen3.5-9B)")
     p.add_argument("--identity-examples", type=int, default=None, help="override sft.identity_examples")
     p.add_argument("--max-examples", type=int, default=None, help="sample this many from the whole primary dataset")
+    p.add_argument("--mix", default=None, help="YAML of sft overrides, e.g. configs/mixes/v8.yaml")
     p.set_defaults(fn=_cmd_export_sft)
 
     for name, fn, help_ in [("train", _cmd_train, "pretrain the base model"), ("sft", _cmd_sft, "chat fine-tune")]:
@@ -434,6 +461,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--k", type=int, default=5, help="results per query")
     p.add_argument("--no-fetch", action="store_true", help="keep SearXNG snippets instead of reading the pages")
     p.set_defaults(fn=_cmd_freeze_search_set)
+
+    p = sub.add_parser("traces", help="reasoning traces for Think mode: prompts, generate (thinking on), check")
+    p.add_argument("step", choices=["prompts", "generate", "check"])
+    p.add_argument("--dir", default="data/traces/v8", help="holds prompts.jsonl, raw.jsonl, traces.jsonl")
+    p.add_argument("--math", type=int, default=800, help="math prompts (plus every Python code task)")
+    p.add_argument("--url", action="append", default=[], help="OpenAI-compatible server; repeat for several")
+    p.add_argument("--model", default="base")
+    p.add_argument("--concurrency", type=int, default=4, help="requests at once per server")
+    p.set_defaults(fn=_cmd_traces)
 
     p = sub.add_parser("overlap", help="check an export-sft directory against every eval (exit 1 on overlap)")
     p.add_argument("--data", required=True, help="directory with train.jsonl / val.jsonl")

@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import random
 import re
+from collections import Counter
 from collections.abc import Iterator
 from itertools import islice
 from pathlib import Path
@@ -280,12 +281,8 @@ def extra_conversations(src: SFTSource, s: SFTConfig, seed: int) -> tuple[list[l
     return found[: src.max_examples], dropped
 
 
-def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
-    """Download, filter and shuffle the SFT conversations, plus identity examples.
-
-    Shared by ``prepare-sft`` (our tokenizer, packed .bin files) and ``export-sft``
-    (JSONL for fine-tuning other models with their own tokenizer).
-    """
+def sft_mix(cfg: Config) -> tuple[list[list[dict]], list[str], dict]:
+    """The SFT conversations, the kind of each (``general`` for downloaded rows) and stats."""
     s = cfg.sft
     convs: list[list[dict[str, str]]] = []
     kept = dropped = 0
@@ -318,57 +315,122 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
         convs.extend(more)
         extra_stats.append({"dataset": src.dataset, "conversations": len(more), "dropped": more_dropped})
     n_downloaded = len(convs)
+    kinds: dict[int, str] = {}
 
+    def add(kind: str, rows: list, what: str, asked: int | None = None) -> None:
+        for c in rows:
+            kinds[id(c)] = kind
+        convs.extend(rows)
+        short = f" (asked for {asked:,})" if asked is not None and asked != len(rows) else ""
+        print(f"[sft] added {len(rows):,} {what}{short}")
+
+    seed = cfg.train.seed
+    model_id = cfg.name if cfg.name.endswith("-chat") else f"{cfg.name}-chat"
     if s.grounded_examples > 0:
         from .grounded import grounded_conversations
 
-        grounded = grounded_conversations(convs, s.grounded_examples, seed=cfg.train.seed)
-        convs.extend(grounded)
-        print(f"[sft] added {len(grounded):,} search-grounded conversations")
+        add("grounded", grounded_conversations(convs, s.grounded_examples, seed=seed), "search-grounded conversations")
     if s.grounded_hard_examples > 0:
         from .grounded_hard import hard_grounded_conversations
 
-        convs.extend(hard_grounded_conversations(s.grounded_hard_examples, seed=cfg.train.seed))
-        print(f"[sft] added {s.grounded_hard_examples:,} hard search-grounded conversations")
+        rows = hard_grounded_conversations(s.grounded_hard_examples, seed=seed)
+        add("grounded_hard", rows, "hard search-grounded conversations")
+    long_counts = {
+        "long": s.grounded_long_examples,
+        "asked": s.grounded_period_examples,
+        "research": s.research_examples,
+        "links": s.links_examples,
+    }
+    if any(long_counts.values()):
+        from .grounded_long import long_grounded_conversations
+
+        rows = long_grounded_conversations(long_counts, seed=seed)
+        add("grounded_long", rows, "long / asked-period / research / links conversations", sum(long_counts.values()))
     if s.tool_examples > 0:
         from .tooluse import tool_conversations
 
-        convs.extend(tool_conversations(s.tool_examples, seed=cfg.train.seed))
-        print(f"[sft] added {s.tool_examples:,} Python tool conversations")
+        add("tools", tool_conversations(s.tool_examples, seed=seed), "Python tool conversations")
+    if s.agentic_examples > 0:
+        from .agentic import agentic_conversations
+
+        rows = agentic_conversations(s.agentic_examples, seed=seed)
+        add("agentic", rows, "multi-step tool conversations", s.agentic_examples)
     if s.tool_offered_examples > 0:
         from .tooluse import offered_tool_conversations
 
-        offered = offered_tool_conversations(convs, s.tool_offered_examples, seed=cfg.train.seed)
-        convs.extend(offered)
-        print(f"[sft] added {len(offered):,} conversations with the tool offered but not needed")
+        offered = offered_tool_conversations(convs, s.tool_offered_examples, seed=seed)
+        add("tools_offered", offered, "conversations with the tool offered but not needed")
     if s.visual_examples > 0:
         from .visuals import visual_conversations
 
-        convs.extend(visual_conversations(s.visual_examples, seed=cfg.train.seed))
-        print(f"[sft] added {s.visual_examples:,} visual-answer conversations (quizzes, charts, diagrams, ...)")
+        rows = visual_conversations(s.visual_examples, seed=seed)
+        add("visuals", rows, "visual-answer conversations (quizzes, charts, diagrams, ...)")
     if s.code_examples > 0:
         from .coding import code_conversations
 
-        code = code_conversations(s.code_examples, seed=cfg.train.seed)
-        convs.extend(code)
-        print(f"[sft] added {len(code):,} execution-verified coding conversations (asked for {s.code_examples:,})")
+        code = code_conversations(s.code_examples, seed=seed)
+        add("code", code, "execution-verified coding conversations", s.code_examples)
     if s.math_examples > 0:
         from .mathgen import math_conversations
 
-        convs.extend(math_conversations(s.math_examples, seed=cfg.train.seed))
-        print(f"[sft] added {s.math_examples:,} checked math conversations")
+        add("math", math_conversations(s.math_examples, seed=seed), "checked math conversations")
+    if s.structured_examples > 0:
+        from .structured import structured_conversations
+
+        rows = structured_conversations(s.structured_examples, seed=seed)
+        add("structured", rows, "structured-output conversations", s.structured_examples)
+    if s.document_examples > 0:
+        from .structured import document_conversations
+
+        rows = document_conversations(s.document_examples, seed=seed)
+        add("documents", rows, "long-document conversations", s.document_examples)
+    if s.app_context_examples > 0:
+        from .appctx import app_context_conversations
+
+        rows = app_context_conversations(s.app_context_examples, seed=seed)
+        add("app_context", rows, "app-context conversations", s.app_context_examples)
+    if s.helper_examples > 0:
+        from .helpers import helper_conversations
+
+        rows = helper_conversations(s.helper_examples, seed=seed)
+        add("helpers", rows, "helper-task conversations", s.helper_examples)
+    if s.list_examples > 0:
+        from .behaviour import list_conversations
+
+        add("lists", list_conversations(s.list_examples, seed=seed), "list conversations", s.list_examples)
+    if s.balanced_examples > 0:
+        from .behaviour import balanced_conversations
+
+        add("balanced", balanced_conversations(s.balanced_examples, seed=seed), "balanced-perspective conversations")
+    if s.language_examples > 0:
+        from .behaviour import language_conversations
+
+        rows = language_conversations(s.language_examples, seed=seed)
+        add("languages", rows, "other-language conversations", s.language_examples)
+    if s.long_chat_examples > 0:
+        from .behaviour import long_chat_conversations
+
+        add("long_chats", long_chat_conversations(s.long_chat_examples, seed=seed), "long multi-turn conversations")
+    if s.traces_file:
+        from .traces import trace_conversations
+
+        add("traces", trace_conversations(s.traces_file), "conversations with a checked reasoning trace")
     if s.identity_examples > 0:
         from .identity import identity_conversations
 
-        model_id = cfg.name if cfg.name.endswith("-chat") else f"{cfg.name}-chat"
-        convs.extend(
-            identity_conversations(s.identity_examples, model_id, seed=cfg.train.seed, base_model=s.identity_base_model)
-        )
+        rows = identity_conversations(s.identity_examples, model_id, seed=seed, base_model=s.identity_base_model)
         base = f", fine-tune of {s.identity_base_model}" if s.identity_base_model else ""
-        print(f"[sft] added {s.identity_examples:,} identity conversations ({model_id}{base})")
+        add("identity", rows, f"identity conversations ({model_id}{base})")
+    if s.about_examples > 0:
+        from .behaviour import about_conversations
+
+        add("about", about_conversations(s.about_examples, model_id, seed=seed), "about-GTR conversations")
+    if s.app_system_share > 0:
+        convs = _with_app_system(convs, kinds, s.app_system_share, seed)
     convs, hygiene = sft_hygiene(convs, n_downloaded, s)
     # Shuffle so identity examples land in both splits and val is a fair sample.
-    random.Random(cfg.train.seed).shuffle(convs)
+    random.Random(seed).shuffle(convs)
+    row_kinds = [kinds.get(id(c), "general") for c in convs]
     stats = {
         "dataset": s.dataset,
         "dataset_config": s.dataset_config,
@@ -382,10 +444,42 @@ def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
         "visual_conversations": s.visual_examples,
         "code_conversations": s.code_examples,
         "math_conversations": s.math_examples,
+        "kinds": dict(sorted(Counter(row_kinds).items())),
         "extra": extra_stats,
         "hygiene": hygiene,
     }
+    return convs, row_kinds, stats
+
+
+def sft_conversations(cfg: Config) -> tuple[list[list[dict[str, str]]], dict]:
+    """Download, filter and shuffle the SFT conversations, plus the synthetic skill rows.
+
+    Shared by ``prepare-sft`` (our tokenizer, packed .bin files) and ``export-sft``
+    (JSONL for fine-tuning other models with their own tokenizer).
+    """
+    convs, _, stats = sft_mix(cfg)
     return convs, stats
+
+
+# Rows that must stay as the app sends them: helper prompts have no system prompt, and a
+# tool row's first message may carry the offered-tools marker.
+_NO_APP_SYSTEM = {"helpers", "tools", "agentic", "tools_offered", "app_context", "identity", "about", "traces"}
+
+
+def _with_app_system(convs: list, kinds: dict[int, str], share: float, seed: int) -> list:
+    from .appctx import with_app_system
+    from .tooluse import is_tool_conversation
+
+    idx = [i for i, c in enumerate(convs) if kinds.get(id(c)) not in _NO_APP_SYSTEM and not is_tool_conversation(c)]
+    done = with_app_system([convs[i] for i in idx], share, seed=seed)
+    out = list(convs)
+    for i, new in zip(idx, done, strict=True):
+        if new is not convs[i]:
+            kinds[id(new)] = kinds.get(id(convs[i]), "general")
+            out[i] = new
+    added = sum(1 for a, b in zip(convs, out, strict=True) if a is not b)
+    print(f"[sft] put the app's system prompt on {added:,} conversations")
+    return out
 
 
 def sft_hygiene(convs: list[list[dict]], n_downloaded: int, s: SFTConfig) -> tuple[list[list[dict]], dict]:
@@ -471,15 +565,16 @@ def prepare_sft(cfg: Config, val_fraction: float = 0.02) -> None:
     )
 
 
-def _export_row(msgs: list[dict]) -> dict:
+def _export_row(msgs: list[dict], kind: str = "general") -> dict:
     from .tooluse import RUN_PYTHON, is_tool_conversation, strip_offered
 
     if not is_tool_conversation(msgs):
-        return {"messages": msgs, "tools": "", "tool_messages": ""}
+        return {"messages": msgs, "tools": "", "tool_messages": "", "kind": kind}
     return {
         "messages": _plain(msgs),
         "tools": json.dumps([RUN_PYTHON], ensure_ascii=False),
         "tool_messages": json.dumps(strip_offered(msgs), ensure_ascii=False),
+        "kind": kind,
     }
 
 
@@ -489,18 +584,20 @@ def export_sft(cfg: Config, out_dir: str | Path, val_fraction: float = 0.02) -> 
     One ``{"messages": [{"role", "content"}, ...]}`` object per line: the format
     standard fine-tuning tools (TRL, Unsloth, Axolotl) read directly. Every row also
     has ``tools`` and ``tool_messages`` (JSON strings, empty except for tool-use
-    conversations): the fine-tune renders those with the base model's own template,
+    conversations) and ``kind`` (which generator made the row,
+    ``general`` for downloaded ones): the fine-tune renders those with the base model's own template,
     ``apply_chat_template(json.loads(tool_messages), tools=json.loads(tools))``.
     ``messages`` then holds the same conversation in the Hermes text format, for
     tools that don't read the extra columns. Strings keep the columns' schema fixed.
     """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    convs, stats = sft_conversations(cfg)
+    convs, kinds, stats = sft_mix(cfg)
+    kind_of = {id(c): k for c, k in zip(convs, kinds, strict=True)}
     for split, items in _split(convs, val_fraction).items():
         with open(out_dir / f"{split}.jsonl", "w") as f:
             for msgs in items:
-                f.write(json.dumps(_export_row(msgs), ensure_ascii=False) + "\n")
+                f.write(json.dumps(_export_row(msgs, kind_of[id(msgs)]), ensure_ascii=False) + "\n")
         print(f"[sft] {split}: {len(items):,} conversations -> {out_dir / f'{split}.jsonl'}")
     _write_meta(out_dir, kind="sft-jsonl", **stats)
     return out_dir

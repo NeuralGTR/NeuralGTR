@@ -47,8 +47,10 @@ def _find_input(path):
 
 DATA, PREV = _find_input(DATA), _find_input(PREV)
 print("data:", DATA, "| previous output:", PREV if os.path.isdir(PREV) else "none")
-MAX_SEQ_LEN = int(os.environ.get("NEURALGTR_MAX_SEQ_LEN", 2048))
-LORA_RANK = int(os.environ.get("NEURALGTR_LORA_RANK", 16))  # Unsloth's Qwen3.5 recipe
+# v8: 4,096 (v3-v6: 2,048), for long sources, documents and chats; the smoke test tries 8,192.
+MAX_SEQ_LEN = int(os.environ.get("NEURALGTR_MAX_SEQ_LEN", 4096))
+# v8: rank 32 (v3-v6: 16, Unsloth's Qwen3.5 recipe), for more skills in one adapter.
+LORA_RANK = int(os.environ.get("NEURALGTR_LORA_RANK", 32))
 EPOCHS = 1
 # A sample is enough to teach format, identity and fewer refusals; None trains on
 # everything (~295K, a day+ of GPU time). Smaller on a T4: Qwen3.5 trains there in
@@ -68,13 +70,15 @@ MAX_TRAIN_T4 = 4_500  # v7: +500 so the bigger hard-grounded share doesn't squee
 # gives each about 75.
 # Next run: visual-answer rows (quizzes, flashcards, tables, charts, diagrams; neuralgtr/visuals.py),
 # since the served model answered "quiz me" with a plain list. Data without them keeps 0 here.
+# v8 on: the export is the exact mix (configs/mixes/v8.yaml) and each row has a "kind" column,
+# so every row is trained and these caps only apply to older data without that column.
 SKILLS = {"identity": 400, "tool": 600, "offered": 600, "grounded": 400, "grounded_hard": 900, "visuals": 600,
           "code": 2500, "math": 1000}  # fmt: skip
 MAX_VAL = 500  # eval cost grows with this
 MAX_VAL_T4 = 200
 # Names this training run. Checkpoints from the previous notebook version are resumed
 # only when they belong to the same run; a new name starts a fresh run (new data).
-RUN = "v7"
+RUN = "v8"
 LR = 2e-4
 HOURS = float(os.environ.get("NEURALGTR_HOURS", 11.0))  # stop and save before Kaggle's 12-hour limit
 EXPORT_GGUF = True  # q4_k_m GGUF for llama.cpp at the end (adds ~30 min)
@@ -140,9 +144,10 @@ model = FastLanguageModel.get_peft_model(
 )
 
 # %% Data: render each conversation with the base model's own chat template.
-# Our replies have no reasoning, so Qwen3.5's template puts an empty
-# "<think>\n\n</think>" before the final reply: the fine-tune is a non-thinking
-# model and must be served with enable_thinking=False (same template as training).
+# v8 is a thinking model: replies with a verified reasoning trace start with
+# "<think>\n...\n</think>\n\n" (A4, scripts/kaggle/traces.py), which the template keeps for the
+# final reply; other replies get an empty "<think>\n\n</think>", so Think off still answers
+# directly. Serve v8 with enable_thinking set by the app's Think toggle.
 from datasets import load_dataset  # noqa: E402
 
 # Accepts train.jsonl / val.jsonl or split, gzipped parts (train-00.jsonl.gz, ...), at any depth under DATA.
@@ -183,6 +188,11 @@ def _kind(r):
     return None
 
 
+if "kind" in ds["train"].column_names:  # v8 on: the export is the mix; train on all of it
+    MAX_TRAIN = None
+    from collections import Counter  # noqa: E402
+
+    print(f"training on all {len(ds['train']):,} conversations:", dict(Counter(ds["train"]["kind"])))
 if MAX_TRAIN is not None:
     import random  # noqa: E402
 

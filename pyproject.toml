@@ -37,6 +37,7 @@ packages = ["neuralgtr"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["lang_builds: compiles and runs the C/C++/Rust/Bash/TypeScript code bank"]
 
 [tool.ruff]
 line-length = 120

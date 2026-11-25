@@ -27,3 +27,10 @@ def tokenizer(tmp_path_factory):
 @pytest.fixture(autouse=True)
 def _seed():
     torch.manual_seed(0)
+
+
+@pytest.fixture(autouse=True)
+def _no_lang_builds(request, monkeypatch):
+    """Compiling the C/C++/Rust/Bash/TypeScript bank takes seconds; only tests marked lang_builds do it."""
+    if "lang_builds" not in request.keywords:
+        monkeypatch.setattr("neuralgtr.code_langs.verify_lang_tasks", lambda: {})
