@@ -10,14 +10,14 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 import { BrowserWindow, app, dialog, ipcMain, shell, type IpcMainInvokeEvent } from "electron";
 
 import { isAppUrl } from "../policy.js";
-import { SCRATCH_DIR, ToolError, nextScratchName, projectFolderAllowed } from "./rules.js";
+import { SCRATCH_DIR, ToolError, canPreview, isInside, nextScratchName, projectFolderAllowed, resolveInside } from "./rules.js";
 import { Snapshots } from "./snapshots.js";
 import {
   editFile,
@@ -153,8 +153,25 @@ export function installCodeHost(): void {
     return p;
   });
 
+  // A file inside the project (by relative path, symlinks resolved), or a ToolError.
+  const projectFile = (a: Args): string => {
+    const root = project(a.project).root;
+    const abs = resolveInside(root, String(a.path ?? ""));
+    if (!existsSync(abs)) throw new ToolError(`${String(a.path)} doesn't exist.`);
+    if (!isInside(realpathSync(root), realpathSync(abs))) throw new ToolError(`${String(a.path)} points outside the project folder.`);
+    return abs;
+  };
+
   handle("code:reveal", async (_e, a) => {
-    shell.showItemInFolder(project(a.project).root);
+    shell.showItemInFolder(a.path ? projectFile(a) : project(a.project).root);
+    return true;
+  });
+
+  // Opens a page, image, PDF or text file in its default app (a written index.html in the browser). Never anything runnable.
+  handle("code:open", async (_e, a) => {
+    if (!canPreview(String(a.path ?? ""))) throw new ToolError("Only pages, images, PDFs and text files can be opened from here.");
+    const err = await shell.openPath(projectFile(a));
+    if (err) throw new ToolError(err);
     return true;
   });
 

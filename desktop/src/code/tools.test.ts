@@ -74,4 +74,12 @@ describe("checkpoints", () => {
     expect(existsSync(path.join(p.root, "made.txt"))).toBe(false);
     expect(readFileSync(path.join(p.root, "README.md"), "utf8")).toBe("# hi\n");
   });
+  it("rewinds a folder that was empty at the checkpoint", async () => {
+    const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-empty-")));
+    const snaps = new Snapshots(mkdtempSync(path.join(os.tmpdir(), "ngtr-snaps-")));
+    const id = await snaps.take(root, "before");
+    writeFileSync(path.join(root, "index.html"), "<p>x</p>");
+    await snaps.restore(root, id);
+    expect(existsSync(path.join(root, "index.html"))).toBe(false);
+  });
 });

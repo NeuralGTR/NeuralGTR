@@ -74,8 +74,12 @@ export class Snapshots {
       const abs = path.resolve(root, f);
       if (abs.startsWith(path.resolve(root) + path.sep)) await rm(abs, { force: true });
     }
-    const co = await gitIn(g, root, ["checkout", id, "--", "."]);
-    if (co.code !== 0) throw new Error(`Restore failed: ${co.err.trim()}`);
+    // A checkpoint of an empty folder (a new project) has no files to check out: removing the new ones is all.
+    const tree = await gitIn(g, root, ["ls-tree", "--name-only", id]);
+    if (tree.out.trim()) {
+      const co = await gitIn(g, root, ["checkout", id, "--", "."]);
+      if (co.code !== 0) throw new Error(`Restore failed: ${co.err.trim()}`);
+    }
     const changed = await gitIn(g, root, ["diff", "--name-only", "HEAD", id]);
     return [...new Set([...made, ...changed.out.split("\n").filter(Boolean)])];
   }

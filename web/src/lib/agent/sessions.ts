@@ -7,13 +7,14 @@
  * folder is taken before every message, so any turn can be rewound.
  */
 
+import type { Attachment } from "@/types/chat";
 import { useSyncExternalStore } from "react";
 
 import { streamCompletion } from "@/lib/chat/api-client";
 import { desktopCall, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
 
 import { newId, runAgent, type AgentItem, type Todo } from "./loop";
-import { agentSystemPrompt } from "./prompt";
+import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
 import { commandRule, needsApproval, type Mode } from "./tools";
 
 export interface CodeSession {
@@ -27,6 +28,8 @@ export interface CodeSession {
   mode: Mode;
   /** The mode to go back to after a plan is approved. */
   workMode?: Mode;
+  /** The model the session last ran with; opening the session picks it again. */
+  model?: string;
 }
 
 export type Approval = "once" | "always" | "deny";
@@ -99,14 +102,26 @@ function persist(id: string): void {
   );
 }
 
+/** A tool that was waiting or running (also inside a subagent) when the app closed didn't finish. */
+function unfinishedStopped(items: AgentItem[]): AgentItem[] {
+  return items.map((it) =>
+    it.kind !== "tool"
+      ? it
+      : {
+          ...it,
+          ...(it.status === "waiting" || it.status === "running" ? { status: "stopped" as const } : {}),
+          ...(it.sub ? { sub: unfinishedStopped(it.sub) } : {}),
+        },
+  );
+}
+
 let loading: Promise<void> | null = null;
 export function loadSessions(): Promise<void> {
   loading ??= (async () => {
     const all = ((await tx("readonly", (s) => s.getAll()).catch(() => [])) as CodeSession[]) ?? [];
     const sessions: Record<string, CodeSession> = { ...state.sessions };
     for (const s of all) {
-      // A tool that was waiting or running when the app closed didn't finish.
-      s.items = s.items.map((it) => (it.kind === "tool" && (it.status === "waiting" || it.status === "running") ? { ...it, status: "stopped" } : it));
+      s.items = unfinishedStopped(s.items);
       sessions[s.id] ??= s;
     }
     setState({ ...state, loaded: true, sessions });
@@ -162,6 +177,17 @@ export function deleteSession(id: string): void {
 }
 
 /** Switching to plan mode remembers the mode to go back to when the plan is approved. */
+/** Renames a session (the Inspector's title field). */
+export function renameSession(id: string, title: string): void {
+  const t = title.replace(/\s+/g, " ").trim().slice(0, 80);
+  if (t && state.sessions[id]) patch(id, { title: t });
+}
+
+/** Remembers the model picked in a session. */
+export function setSessionModel(id: string, model: string): void {
+  if (state.sessions[id] && state.sessions[id].model !== model) patch(id, { model });
+}
+
 export function setMode(id: string, mode: Mode): void {
   const s = state.sessions[id];
   if (!s) return;
@@ -215,7 +241,11 @@ export function stop(id: string): void {
   r.pending?.resolve("deny");
   // A command that is running ends too (its whole process group).
   for (const it of state.sessions[id]?.items ?? []) {
-    if (it.kind === "tool" && it.status === "running") void desktopCall("code:abort", { callId: it.callId }).catch(() => undefined);
+    if (it.kind !== "tool") continue;
+    if (it.status === "running") void desktopCall("code:abort", { callId: it.callId }).catch(() => undefined);
+    // A subagent's commands run under ids of their own (loop.ts runSubagent).
+    for (const sub of it.sub ?? [])
+      if (sub.kind === "tool" && sub.status === "running") void desktopCall("code:abort", { callId: `${it.callId}/${sub.callId}` }).catch(() => undefined);
   }
 }
 
@@ -229,9 +259,9 @@ export function answer(id: string, a: Approval): void {
 }
 
 /** Sends a message and runs the agent until it finishes, stops or proposes a plan. */
-export async function send(id: string, text: string, ctx: RunContext): Promise<void> {
+export async function send(id: string, text: string, ctx: RunContext, attachments: Attachment[] = []): Promise<void> {
   const s0 = state.sessions[id];
-  if (!s0 || state.running[id] || !text.trim()) return;
+  if (!s0 || state.running[id] || (!text.trim() && !attachments.length)) return;
   const abort = new AbortController();
   setRun(id, { abort, pending: null });
   try {
@@ -256,9 +286,9 @@ export async function send(id: string, text: string, ctx: RunContext): Promise<v
         text: `No checkpoint for this turn (${e instanceof Error ? e.message : String(e)}). Rewind won't be available for it.`,
       });
     }
-    items.push({ kind: "user", id: newId(), text, at: Date.now() });
-    const title = s0.title === "New session" ? text.replace(/\s+/g, " ").trim().slice(0, 60) : s0.title;
-    patch(id, { items, title });
+    items.push({ kind: "user", id: newId(), text, at: Date.now(), ...(attachments.length ? { attachments } : {}) });
+    const title = s0.title === "New session" ? (text.trim() || attachments.map((a) => a.name).join(", ")).replace(/\s+/g, " ").trim().slice(0, 60) : s0.title;
+    patch(id, { items, title, model: ctx.model });
 
     // Read fresh every turn, so edits to AGENTS.md apply right away.
     const instructions = await desktopCall<string | null>("code:instructions", {
@@ -276,6 +306,9 @@ export async function send(id: string, text: string, ctx: RunContext): Promise<v
         mode: mode(),
         instructions,
       }),
+      subagent: {
+        system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions }),
+      },
       model: ctx.model,
       mode,
       contextTokens: ctx.contextTokens,

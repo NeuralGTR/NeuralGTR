@@ -1,0 +1,348 @@
+"use client";
+
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+
+import type { ModelInfo } from "@/lib/chat/api-client";
+import { desktopCall, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
+import { displayPath } from "@/lib/agent/files";
+import type { AgentItem } from "@/lib/agent/loop";
+import { deleteSession, projectRules, renameSession, setMode, setProjectRules, stop, type CodeSession } from "@/lib/agent/sessions";
+import { ago, sessionStats } from "@/lib/agent/stats";
+import { MODES, type Mode } from "@/lib/agent/tools";
+import { CloseIcon, FolderIcon, TrashIcon, UndoIcon } from "@/components/ui/icons";
+
+import { ChangesView } from "./changes-view";
+import { FilesList, reveal } from "./files-panel";
+
+export type InspectorTab = "overview" | "files" | "changes";
+
+const TABS: { id: InspectorTab; label: string }[] = [
+  { id: "overview", label: "Overview" },
+  { id: "files", label: "Files" },
+  { id: "changes", label: "Changes" },
+];
+
+type Checkpoint = Extract<AgentItem, { kind: "checkpoint" }>;
+
+/**
+ * The right-hand Inspector of a Code session (docs/product/desktop.md#inspector): an overview of the session
+ * (status, model and where it sends the code, mode, project folder, sandbox and network, numbers, task list,
+ * checkpoints, allowed commands), the project's files and the session's changes. Docked on wide windows,
+ * a drawer on narrow ones.
+ */
+export function Inspector(props: {
+  tab: InspectorTab;
+  onTab: (t: InspectorTab) => void;
+  onClose: () => void;
+  session: CodeSession;
+  project: CodeProject;
+  running: boolean;
+  waiting: boolean;
+  sandbox: boolean;
+  model: ModelInfo | undefined;
+  destination: string;
+  contextTokens: number;
+  onNetwork: (on: boolean) => void;
+  onRewind: (checkpointId: string) => void;
+  onUndoAll: () => Promise<void>;
+  onDeleted: () => void;
+}) {
+  const { session, project } = props;
+  const version = session.updatedAt;
+  return (
+    <aside
+      aria-label="Inspector"
+      className="flex h-full w-full flex-col border-l border-border bg-background max-lg:shadow-[var(--shadow)] lg:w-[380px] lg:shrink-0"
+    >
+      <div data-titlebar="panel" className="flex h-16 shrink-0 items-center gap-1 border-b border-border px-3">
+        <div role="tablist" aria-label="Inspector" className="flex flex-1 gap-1">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={props.tab === t.id}
+              onClick={() => props.onTab(t.id)}
+              className={`min-h-9 rounded-full px-3 text-sm transition-colors ${props.tab === t.id ? "bg-hover font-medium text-foreground" : "text-muted hover:text-foreground"}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={props.onClose}
+          aria-label="Close inspector"
+          className="flex size-9 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground"
+        >
+          <CloseIcon size={17} />
+        </button>
+      </div>
+      {props.tab === "overview" && <Overview {...props} />}
+      {props.tab === "files" && <FilesList project={project} version={version} />}
+      {props.tab === "changes" && (
+        <ChangesView
+          project={project}
+          since={session.items.find((it): it is Checkpoint => it.kind === "checkpoint")?.snapshot ?? null}
+          onUndoAll={props.onUndoAll}
+          version={version}
+        />
+      )}
+    </aside>
+  );
+}
+
+function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+  return (
+    <section className="border-b border-border px-4 py-4">
+      <div className="mb-2.5 flex items-center gap-2">
+        <h3 className="flex-1 text-xs font-medium tracking-wide text-muted uppercase">{title}</h3>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex min-h-8 items-center gap-3 text-sm">
+      <span className="w-28 shrink-0 text-muted">{label}</span>
+      <span className="min-w-0 flex-1">{children}</span>
+    </div>
+  );
+}
+
+function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (on: boolean) => void; label: string; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!on)}
+      className={`relative h-6 w-10 shrink-0 rounded-full transition-colors disabled:opacity-40 ${on ? "bg-accent" : "bg-border"}`}
+    >
+      <span className={`absolute top-0.5 size-5 rounded-full bg-background shadow transition-[left] ${on ? "left-[18px]" : "left-0.5"}`} />
+    </button>
+  );
+}
+
+function Overview(props: Parameters<typeof Inspector>[0]) {
+  const { session, project } = props;
+  const stats = useMemo(() => sessionStats(session.items), [session.items]);
+  const checkpoints = session.items.filter((it): it is Checkpoint => it.kind === "checkpoint");
+  const [title, setTitle] = useState(session.title);
+  const [rules, setRules] = useState(() => projectRules(project.id));
+  const [instructions, setInstructions] = useState<"yes" | "no" | null>(null);
+  const [repo, setRepo] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    desktopCall<string | null>("code:instructions", { project: project.id }).then(
+      (t) => setInstructions(t?.trim() ? "yes" : "no"),
+      () => setInstructions(null),
+    );
+    desktopCall<ToolRunResult>("code:tool", { project: project.id, name: "git_status", args: {} }).then(
+      (r) => setRepo(!r.output.includes("not a git repository")),
+      () => setRepo(null),
+    );
+  }, [project.id]);
+
+  const share = props.contextTokens ? Math.min(1, stats.tokens / props.contextTokens) : 0;
+  const status = props.waiting ? "Waiting for your OK" : props.running ? "Working" : stats.turns ? "Done" : "Not started";
+  const dot = props.waiting ? "bg-[#d97706]" : props.running ? "animate-pulse bg-accent" : "bg-muted";
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <Section title="Status">
+        <div className="flex items-center gap-2.5">
+          <span className={`size-2.5 shrink-0 rounded-full ${dot}`} />
+          <span className="flex-1 text-sm font-medium">{status}</span>
+          {props.running && (
+            <button type="button" onClick={() => stop(session.id)} className="min-h-8 rounded-full border border-border px-3 text-sm hover:bg-hover">
+              Stop
+            </button>
+          )}
+        </div>
+        <div className="mt-3">
+          <Row label="Model">
+            <span className="block truncate font-mono text-[13px]" title={props.model?.id}>
+              {props.model?.id ?? "None picked"}
+            </span>
+          </Row>
+          <p className="mt-1 text-xs text-muted">{props.destination}</p>
+        </div>
+      </Section>
+
+      <Section title="Permissions">
+        <div className="flex flex-col gap-1" role="radiogroup" aria-label="Permissions">
+          {MODES.map((m) => {
+            const disabled = m.id === "full-auto" && !props.sandbox;
+            const on = session.mode === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                disabled={disabled}
+                onClick={() => setMode(session.id, m.id as Mode)}
+                className={`flex items-start gap-3 rounded-xl border px-3 py-2 text-left disabled:opacity-40 ${on ? "border-accent bg-accent-soft/40" : "border-border hover:bg-hover"}`}
+              >
+                <span className={`mt-1 size-3.5 shrink-0 rounded-full border-2 ${on ? "border-accent bg-accent" : "border-muted"}`} />
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium">{m.label}</span>
+                  <span className="block text-xs text-muted">{disabled ? "Needs the sandbox" : m.hint}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+
+      <Section title="Project">
+        <button
+          type="button"
+          onClick={() => void reveal(project)}
+          title="Show in Finder"
+          className="mb-2 flex w-full items-center gap-2 rounded-xl border border-border px-3 py-2 text-left hover:bg-hover"
+        >
+          <FolderIcon size={16} className="shrink-0 text-muted" />
+          <span className="min-w-0 flex-1 font-mono text-[13px] break-all">{displayPath(project.root)}</span>
+          <span className="shrink-0 text-xs text-muted">Show in Finder</span>
+        </button>
+        <Row label="Sandbox">{props.sandbox ? "On: commands write only in this folder" : "Off: every command is asked"}</Row>
+        <Row label="Network">
+          <span className="flex items-center gap-3">
+            <span className="flex-1 text-muted">{project.network ? "Commands can reach the internet" : "Off for commands"}</span>
+            <Switch on={project.network} onChange={props.onNetwork} label="Network for commands" disabled={!props.sandbox} />
+          </span>
+        </Row>
+        <Row label="AGENTS.md">{instructions === null ? "…" : instructions === "yes" ? "Found: read before every task" : "None at the root"}</Row>
+        <Row label="Git">{repo === null ? "…" : repo ? "A git repository" : "Not a git repository"}</Row>
+      </Section>
+
+      <Section title="Session">
+        <label className="mb-2 block">
+          <span className="sr-only">Session name</span>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={() => renameSession(session.id, title)}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            className="min-h-9 w-full rounded-lg border border-border bg-transparent px-3 text-sm outline-none focus:border-foreground/40"
+          />
+        </label>
+        <Row label="Started">{stats.startedAt ? ago(stats.startedAt) : "Not yet"}</Row>
+        <Row label="Messages">{stats.turns}</Row>
+        <Row label="Tool calls">
+          {stats.toolCalls}
+          {stats.toolCalls > 0 && <span className="text-muted"> · {stats.reads} reads, {stats.edits} edits</span>}
+        </Row>
+        <Row label="Files saved">{stats.filesChanged}</Row>
+        <Row label="Commands">
+          {stats.commands}
+          {stats.failedCommands > 0 && <span className="text-danger"> · {stats.failedCommands} failed</span>}
+        </Row>
+        {stats.subagents > 0 && <Row label="Subagents">{stats.subagents}</Row>}
+        {stats.errors > 0 && <Row label="Errors"><span className="text-danger">{stats.errors}</span></Row>}
+        <div className="mt-3">
+          <div className="mb-1 flex justify-between text-xs text-muted">
+            <span>Context</span>
+            <span className="tabular-nums">
+              about {stats.tokens.toLocaleString()}
+              {props.contextTokens ? ` of ${props.contextTokens.toLocaleString()} tokens` : " tokens"}
+            </span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-border">
+            <div className={`h-full rounded-full ${share > 0.85 ? "bg-danger" : "bg-accent"}`} style={{ width: `${Math.max(2, share * 100)}%` }} />
+          </div>
+          <p className="mt-1 text-xs text-muted">When it fills, the oldest tool output is shortened first.</p>
+        </div>
+      </Section>
+
+      {session.todos.length > 0 && (
+        <Section title="Task list">
+          <ul className="flex flex-col gap-1 text-sm">
+            {session.todos.map((t, i) => (
+              <li key={i} className={`flex items-center gap-2 ${t.status === "completed" ? "text-muted line-through" : t.status === "in_progress" ? "font-medium" : ""}`}>
+                <span className={`size-2 shrink-0 rounded-full ${t.status === "completed" ? "bg-muted" : t.status === "in_progress" ? "animate-pulse bg-accent" : "border border-muted"}`} />
+                {t.content}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      <Section title="Checkpoints">
+        {checkpoints.length ? (
+          <ul className="flex flex-col">
+            {checkpoints
+              .slice()
+              .reverse()
+              .map((c) => (
+                <li key={c.id} className="flex min-h-9 items-center gap-2 text-sm">
+                  <span className="min-w-0 flex-1 truncate" title={c.label}>
+                    {c.label}
+                  </span>
+                  <span className="shrink-0 text-xs text-muted">{ago(c.at)}</span>
+                  <button
+                    type="button"
+                    disabled={props.running}
+                    onClick={() => props.onRewind(c.id)}
+                    title="Put files back to before this message and continue from there"
+                    className="flex min-h-8 shrink-0 items-center gap-1 rounded-full px-2 text-xs text-muted hover:bg-hover hover:text-foreground disabled:opacity-40"
+                  >
+                    <UndoIcon size={12} /> Rewind
+                  </button>
+                </li>
+              ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted">Each message saves one, so you can go back.</p>
+        )}
+      </Section>
+
+      <Section title="Allowed commands">
+        {rules.length ? (
+          <ul className="flex flex-col gap-1">
+            {rules.map((r) => (
+              <li key={r} className="flex min-h-8 items-center gap-2">
+                <code className="min-w-0 flex-1 truncate font-mono text-[13px]">{r}</code>
+                <button
+                  type="button"
+                  aria-label={`Stop allowing ${r}`}
+                  onClick={() => {
+                    const next = rules.filter((x) => x !== r);
+                    setProjectRules(project.id, next);
+                    setRules(next);
+                  }}
+                  className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground"
+                >
+                  <CloseIcon size={13} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted">None. &ldquo;Always allow&rdquo; on a command adds it here, for this project.</p>
+        )}
+      </Section>
+
+      <div className="px-4 py-4">
+        <button
+          type="button"
+          onClick={() => {
+            if (!window.confirm(`Delete “${session.title}”? Its changes to files stay.`)) return;
+            deleteSession(session.id);
+            props.onDeleted();
+          }}
+          className="flex min-h-9 items-center gap-2 rounded-full px-3 text-sm text-danger hover:bg-hover"
+        >
+          <TrashIcon size={14} /> Delete session
+        </button>
+      </div>
+    </div>
+  );
+}

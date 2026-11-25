@@ -76,7 +76,7 @@ desktop/src/          main process: main.ts, menu.ts, policy.ts, preload.cts, up
                       local-models.ts + local-rules.ts, code/ (the agent's tools, sandbox, checkpoints)
 desktop/scripts/      build-web.mjs, build-info.mjs (update feed fixed at build time), release-feed.mjs
 web/src/lib/agent/    agent loop, tools' schemas and permissions, system prompt, sessions, diffs (tested)
-web/src/components/code/   the Code workspace: sessions, tool cards, diffs, changes panel
+web/src/components/code/   the Code workspace: sessions, tool cards, diffs, Inspector (overview, files, changes)
 desktop/native/       Rust, when a part needs it (nothing yet)
 ```
 
@@ -237,14 +237,49 @@ the feed.
 2. Each project has **sessions**; they keep running in the background while another one is open, and
    are kept in this app's storage (IndexedDB `neuralgtr-code`).
 3. Describe the task, pick a model (the same picker as chats; the line under the box says where the
-   task goes) and a mode: **Ask first**, **Auto-edit**, **Full auto** (only with the sandbox) or
+   task goes; each session keeps its own model, also after a restart) and a mode: **Ask first**, **Auto-edit**, **Full auto** (only with the sandbox) or
    **Plan** (read-only; it ends with a plan to approve with **Approve and start**).
+   **+** (or dropping files on the session, or pasting) attaches text, code, PDF and zip files, and
+   images when the model can see them; they go with the task the same way as in chats. The ring next to
+   the model is the chat's context meter (an estimate: the conversation, tool output and attachments).
+   While a reply hasn't started, the chat's wait line shows (dots, then "Starting the GPU…" or
+   "Waiting for <provider>…"), so a model that is slow to start doesn't look like a frozen app.
 4. Every edit shows as a diff; commands show their output; a call that needs the user's OK waits
    with **Decline**, **Always allow** (a command prefix for this project, or all edits for the
    session) and **Run**/**Allow**.
-5. **Changes** shows every file changed in the session as a diff, **Undo all changes in this
+5. **Changes** (in the Inspector) shows every file changed in the session as a diff, **Undo all changes in this
    session**, and **Commit all** with the user's own message (the agent never commits).
    **Rewind** under any message puts files back to before it and continues from there.
+
+### Inspector
+
+The panel on the right of a session (`components/code/inspector.tsx`; docked on windows 1024 px and wider,
+a drawer on narrower ones; the button at the top right opens and closes it, remembered per device). Tabs:
+
+| Tab | What it shows and does |
+| --- | --- |
+| **Overview** | Status (working, waiting for you, done) with **Stop**; the model and where it sends the code; the permission mode as a choice with each mode's meaning; the project folder (**Show in Finder**), sandbox, a **Network** switch for commands, whether there is an AGENTS.md and a git repository; the session's name (editable), when it started, messages, tool calls (reads, edits), files saved, commands (failed ones in red), subagents, errors and a context bar; the task list; every checkpoint with **Rewind**; the project's always-allowed commands (remove one with ×); **Delete session**. |
+| **Files** | Every file in the project with a filter; see below. |
+| **Changes** | The session's changes as diffs, **Undo all changes in this session**, **Commit all**. |
+
+The header shows a status chip while the agent works or waits for an OK, and **Files** and **Changes**
+(with the number of files saved) open those tabs. Numbers come from `lib/agent/stats.ts`.
+
+### Where your files are
+
+Code always shows where the project is, so the files are easy to find (`components/code/files-panel.tsx`,
+`lib/agent/files.ts`):
+
+- The session header shows the folder (`~/NeuralGTR Code/Untitled 1`; a click shows it in Finder); an
+  empty session shows it too, with the model, mode and command settings.
+- The Inspector's **Files** tab lists every file in the project; each has **Show in Finder**, and pages,
+  images, PDFs and text files also **Open** in their default app (an `index.html` opens in the browser).
+- After each turn that saved files, a card lists them (**new** or **changed**) with the folder and the
+  same buttons.
+
+The main process does the opening: `code:reveal` (the project, or one file in it) and `code:open`, which
+resolves the path inside the project (symlinks included) and opens only `.html`, `.htm`, `.svg`, images,
+`.pdf`, `.txt` and `.md` (`canPreview`), never scripts or apps that macOS would run.
 
 ### Starting without a folder
 
@@ -255,6 +290,21 @@ session in it; the page never sends a path. It works like any other project: the
 checkpoints and **Show in Finder**. It sits in the home folder, not in the app's own data folder,
 because commands may not read that one (`PRIVATE_HOME_PATHS`). **Remove project** takes it off the
 list and keeps its files.
+
+### When a model answers with code
+
+A model that isn't trained for agent tools (today's `gtr-1-9b-ft-chat` among them, since it only saw
+`run_python`) may answer "make a website" with code to copy instead of writing files. The prompt
+says to use `write_file` and `edit_file`. When a reply still shows a code block of 6 or more lines
+and nothing was written since the user's message, the loop sends one note asking it to save the
+files (`wantsFileNudge`, `FILE_NUDGE` in `web/src/lib/agent/loop.ts`). The note is stored as a user
+item marked `auto` and shown as a small line, never as the user's own words. It is sent at most once
+per user message and never in plan mode. It doesn't help `gtr-1-9b-ft-chat` (tested 2026-11-25: it
+made no tool call even when asked directly, while the experimental Qwen3.5-35B wrote the file on its
+first reply), so while a GTR model is picked the line under the message box says GTR isn't trained
+to work on files yet and suggests another model (`agentReady` in `web/src/lib/agent/tools.ts`).
+The real fix is training (coding-agent rows,
+[model-versions.md](../models/model-versions.md#needed-changes)).
 
 ### Project instructions: AGENTS.md first
 
@@ -271,7 +321,8 @@ files are not.
 - **Tools** (`desktop/src/code/tools.ts`): `read_file` (numbered lines, ranges), `list_dir`, `glob`,
   `grep` (ripgrep when installed), `edit_file` (exact string replace), `write_file`, `run_command`
   (sandboxed, timeout, the whole process group stopped on **Stop**), `git_status`, `git_diff`, plus
-  `update_todos` (the task list over the composer) and `propose_plan` (plan mode).
+  `update_todos` (the task list over the composer), `propose_plan` (plan mode) and `task`
+  ([subagents](#subagents)).
 - **Sandbox (macOS):** commands run under `sandbox-exec` with a profile made per project
   (`seatbeltProfile` in `desktop/src/code/rules.ts`, tested against the real sandbox): writes only
   inside the project, temp folders and `/dev`; no reads of private folders (`~/.ssh`, `~/.gnupg`,
@@ -290,9 +341,29 @@ files are not.
 - **Prompt:** no identity claims (the user may pick an external model), the platform, the sandbox and
   network state, the mode, the date, and the project's `AGENTS.md`.
 
-Limits today: no subagents, MCP, hooks, slash commands, language-server diagnostics, terminal,
+Limits today: no MCP, hooks, slash commands, language-server diagnostics, terminal,
 browser preview, per-session worktrees, images as input, or headless `neuralgtr` command yet; the
 [target](#target-as-capable-as-the-best-coding-agents) keeps them in scope.
+
+### Subagents
+
+The `task` tool hands a self-contained question to a **subagent**: a fresh agent on the same model
+with its own context, which searches and reads the project and returns a short report. The main
+agent uses it for broad searches across many files or several independent questions; several
+`task` calls in one reply run at the same time, and the next step waits for all of them.
+
+- **Read-only:** a subagent gets only the reading tools (`read_file`, `list_dir`, `glob`, `grep`,
+  `git_status`, `git_diff`), never edits, commands, task lists, plans or subagents of its own.
+  The loop runs only tools the model was offered (`runAgent` in `web/src/lib/agent/loop.ts`), so a
+  call to any other tool fails instead of running. That also covers an edit in plan mode. Because
+  it only reads, it is offered in every mode, plan mode too, and never asks for approval.
+- **Own context:** it sees its task and the project's `AGENTS.md`
+  (`subagentSystemPrompt` in `web/src/lib/agent/prompt.ts`), not the conversation. Only its last
+  reply goes back to the main agent; its tool output stays out of the main context. It stops after
+  30 steps and reports what it has.
+- **In the transcript:** the call shows as **Subagent: …** with its step count. Opened, it lists
+  the subagent's steps and then its report. **Stop** stops subagents too, along with their
+  commands' process groups.
 
 ### Target: as capable as the best coding agents
 
@@ -306,7 +377,8 @@ but every piece below is in scope:
 - **Plan mode:** the agent explores read-only and proposes a plan; the user approves or edits it
   before any change.
 - **Subagents:** the agent can hand searches, reviews or independent parts to sub-agents with
-  their own context, and get the results back.
+  their own context, and get the results back. Read-only research subagents are built
+  ([subagents](#subagents)); subagents that edit, in their own worktree, are next.
 - **Task list:** a live checklist of the agent's steps shown under its messages.
 - **Extensions:** MCP servers (tools and data from other apps), custom slash commands and
   reusable skills per project or per user, hooks (run a script before or after a tool call, e.g.
@@ -420,7 +492,7 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
    hosted service, hosted GTR by default.
 2. **Coding agent:** done: the Code workspace, tools, macOS sandbox, checkpoints, plan mode,
    permissions, review and commit. Left: the rest of the
-   [target](#target-as-capable-as-the-best-coding-agents) (subagents, MCP, hooks, terminal, LSP,
+   [target](#target-as-capable-as-the-best-coding-agents) (MCP, hooks, terminal, LSP,
    worktrees, pull requests, headless mode).
 3. **Local models:** done: add, download, start, stop, remove; in the picker.
 4. **Windows and Linux:** done: zips, frameless windows with the system's buttons. Left: a command

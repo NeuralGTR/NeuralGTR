@@ -22,18 +22,28 @@ import {
   send,
   setMode,
   stop,
+  setSessionModel,
   useCodeState,
   type CodeSession,
   type RunContext,
 } from "@/lib/agent/sessions";
-import { MODES, type Mode } from "@/lib/agent/tools";
+import { displayPath, turnFiles } from "@/lib/agent/files";
+import { sessionStats } from "@/lib/agent/stats";
+import { errorSummary, readAttachments } from "@/lib/chat/attachments";
+import type { Attachment } from "@/types/chat";
+import { AttachmentChip } from "@/components/chat/attachment-chip";
+import { ContextMeter, type ContextInfo } from "@/components/chat/context-meter";
+import { MODES, agentReady, type Mode } from "@/lib/agent/tools";
 import { Markdown } from "@/components/chat/markdown";
+import { WaitLine } from "@/components/chat/message-bubble";
 import { ModelPicker } from "@/components/chat/model-picker";
 import {
   ArrowLeftIcon,
   ArrowUpIcon,
   CheckIcon,
   CodeIcon,
+  EditIcon,
+  FileIcon,
   FolderIcon,
   GlobeIcon,
   MoreIcon,
@@ -44,7 +54,8 @@ import {
   UndoIcon,
 } from "@/components/ui/icons";
 
-import { ChangesPanel } from "./changes-panel";
+import { TurnFiles, reveal } from "./files-panel";
+import { Inspector, type InspectorTab } from "./inspector";
 import { ToolCard } from "./tool-card";
 
 const MODEL_KEY = "neuralgtr.code.model";
@@ -83,7 +94,7 @@ export function CodeWorkspace() {
   const [projectId, setProjectId] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
-  const [model, setModelState] = useState("");
+  const [lastModel, setModelState] = useState("");
   const [modelError, setModelError] = useState<string | null>(null);
   // Rendered only on the client (code-entry.tsx), so the width is known: phones start with the sidebar closed.
   const [sidebar, setSidebar] = useState(() => window.matchMedia("(min-width: 768px)").matches);
@@ -117,6 +128,7 @@ export function CodeWorkspace() {
 
   const setModel = (id: string) => {
     setModelState(id);
+    if (session) setSessionModel(session.id, id);
     try {
       localStorage.setItem(MODEL_KEY, id);
     } catch {
@@ -129,6 +141,8 @@ export function CodeWorkspace() {
   // The open session: the one picked if it belongs to this project, else the project's latest.
   const picked = sessionId ? code.sessions[sessionId] : undefined;
   const session = (picked?.projectId === projectId ? picked : sessions.find((s) => s.projectId === projectId)) ?? null;
+  // A session uses the model it last ran with (or was picked in), when that model is still offered; a new one the last pick.
+  const model = session?.model && models.some((m) => m.id === session.model) ? session.model : lastModel;
 
   const openFolder = async () => {
     setError(null);
@@ -280,6 +294,8 @@ export function CodeWorkspace() {
             onModel={setModel}
             modelError={modelError}
             sandbox={info.sandbox}
+            onNetwork={(on) => void setNetwork(project, on)}
+            onDeleted={() => setSessionId(null)}
           />
         ) : project ? (
           <NoSession
@@ -465,6 +481,9 @@ function Empty({
   );
 }
 
+const INSPECTOR_KEY = "neuralgtr.code.inspector";
+const wide = () => window.matchMedia("(min-width: 1024px)").matches;
+
 function SessionView(props: {
   session: CodeSession;
   project: CodeProject;
@@ -478,13 +497,35 @@ function SessionView(props: {
   onModel: (id: string) => void;
   modelError: string | null;
   sandbox: boolean;
+  onNetwork: (on: boolean) => void;
+  onDeleted: () => void;
 }) {
   const { session, project } = props;
   const [draft, setDraft] = useState("");
-  const [changes, setChanges] = useState(false);
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [reading, setReading] = useState(0);
+  const [attachError, setAttachError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  // The Inspector: docked open on wide windows unless the user closed it; a drawer on narrow ones.
+  const [inspector, setInspector] = useState<InspectorTab | null>(() => {
+    try {
+      return wide() && localStorage.getItem(INSPECTOR_KEY) !== "closed" ? "overview" : null;
+    } catch {
+      return wide() ? "overview" : null;
+    }
+  });
+  const showInspector = (tab: InspectorTab | null) => {
+    setInspector(tab);
+    try {
+      if (wide()) localStorage.setItem(INSPECTOR_KEY, tab ? "open" : "closed");
+    } catch {
+      // not saved
+    }
+  };
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const input = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const el = scroller.current;
@@ -492,13 +533,30 @@ function SessionView(props: {
   }, [session.items]);
   useEffect(() => input.current?.focus(), []);
 
+  const selected = props.models.find((m) => m.id === props.model);
+  const vision = !!selected?.vision;
+
+  const addFiles = async (files: File[]) => {
+    if (!files.length) return;
+    setAttachError(null);
+    const errors = await readAttachments(files, {
+      images: vision,
+      onStart: (n) => setReading((r) => r + n),
+      onDone: () => setReading((r) => r - 1),
+      onRead: (a) => setAttachments((list) => [...list, a]),
+    });
+    if (errors.length) setAttachError(errorSummary(errors));
+  };
+
   const submit = useCallback(() => {
     const text = draft.trim();
-    if (!text || props.running || !props.ctx) return;
+    if ((!text && !attachments.length) || props.running || !props.ctx || reading) return;
     setDraft("");
+    setAttachments([]);
+    setAttachError(null);
     stick.current = true;
-    void send(session.id, text, props.ctx);
-  }, [draft, props.running, props.ctx, session.id]);
+    void send(session.id, text, props.ctx, attachments);
+  }, [draft, attachments, reading, props.running, props.ctx, session.id]);
 
   const doRewind = async (checkpointId: string) => {
     if (!window.confirm("Rewind to before this message? Files go back to how they were then, and the conversation from here on is removed.")) return;
@@ -513,167 +571,326 @@ function SessionView(props: {
 
   const first = firstCheckpoint(session);
   const items = session.items;
-  const selected = props.models.find((m) => m.id === props.model);
   const lastPlan = [...items].reverse().find((it) => it.kind === "plan");
+  const changed = useMemo(() => turnFiles(items), [items]);
+  const stats = useMemo(() => sessionStats(items), [items]);
+  const waiting = !!props.pendingTool;
+  const where = destination(selected);
+  const status = waiting ? "Waiting for you" : props.running ? "Working" : null;
+
+  const meter: ContextInfo = {
+    used: stats.tokens,
+    exact: false,
+    contextLength: props.ctx?.contextTokens ?? selected?.context_length,
+    model: selected?.id ?? "No model",
+    where: selected?.provider?.label ?? "NeuralGTR servers",
+    messages: stats.turns,
+    summarized: false,
+    maxReply: 8192,
+  };
 
   return (
-    <>
-      <header
-        data-titlebar="main"
-        data-sidebar-closed={props.sidebarOpen ? undefined : ""}
-        className="flex h-16 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-4"
-      >
-        {!props.sidebarOpen && (
-          <button type="button" onClick={props.onOpenSidebar} aria-label="Open sidebar" className={iconBtn}>
-            <SidebarIcon />
-          </button>
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{session.title}</p>
-          <p className="truncate text-xs text-muted" title={project.root}>
-            {project.name}
-            {props.sandbox ? (project.network ? " · sandbox, network on" : " · sandbox, no network") : " · no sandbox: every command is asked"}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setChanges(true)}
-          className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-sm hover:bg-hover"
-        >
-          Changes
-        </button>
-      </header>
-
+    <div className="flex min-h-0 flex-1">
       <div
-        ref={scroller}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        className="relative flex min-w-0 flex-1 flex-col"
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          setDragging(true);
         }}
-        className="min-h-0 flex-1 overflow-y-auto"
+        onDragLeave={(e) => e.currentTarget.contains(e.relatedTarget as Node) || setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          void addFiles([...e.dataTransfer.files]);
+        }}
       >
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 py-6 sm:px-6">
-          {!items.length && (
-            <div className="py-16 text-center">
-              <h1 className="text-2xl font-semibold tracking-tight">{project.scratch ? "What should we build?" : `What should we work on in ${project.name}?`}</h1>
-              <p className="mt-2 text-sm text-muted">
-                {project.scratch
-                  ? `A script, a small app, a quick experiment. Files go in ${project.name}, a new folder in NeuralGTR Code.`
-                  : "Fix a bug, add a feature, write tests, explain the code. It reads AGENTS.md first."}
-              </p>
-            </div>
+        <header
+          data-titlebar="main"
+          data-sidebar-closed={props.sidebarOpen ? undefined : ""}
+          className="flex h-16 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-4"
+        >
+          {!props.sidebarOpen && (
+            <button type="button" onClick={props.onOpenSidebar} aria-label="Open sidebar" className={iconBtn}>
+              <SidebarIcon />
+            </button>
           )}
-          {items.map((it, i) => (
-            <Item
-              key={it.id}
-              item={it}
-              prev={items[i - 1]}
-              running={props.running}
-              pending={props.pendingTool === it.id}
-              isLastPlan={it === lastPlan}
-              onAnswer={(a) => answer(session.id, a)}
-              onRewind={(cp) => void doRewind(cp)}
-              onApprovePlan={() => props.ctx && void approvePlan(session.id, props.ctx)}
-            />
-          ))}
-          {props.running && !props.pendingTool && items.at(-1)?.kind !== "assistant" && <p className="animate-pulse text-sm text-muted">Working…</p>}
-        </div>
-      </div>
-
-      <div className="mx-auto w-full max-w-3xl px-4 pb-4 sm:px-6">
-        {session.todos.length > 0 && (
-          <ul className="mb-2 rounded-xl border border-border px-3 py-2 text-sm" aria-label="Task list">
-            {session.todos.map((t, i) => (
-              <li
-                key={i}
-                className={`flex items-center gap-2 py-0.5 ${t.status === "completed" ? "text-muted line-through" : t.status === "in_progress" ? "font-medium" : ""}`}
-              >
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 items-center gap-2">
+              <p className="truncate text-sm font-medium">{session.title}</p>
+              {status && (
                 <span
-                  className={`size-2 shrink-0 rounded-full ${t.status === "completed" ? "bg-muted" : t.status === "in_progress" ? "animate-pulse bg-accent" : "border border-muted"}`}
-                />
-                {t.content}
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="rounded-3xl border border-border bg-background px-4 pt-3 pb-2 shadow-[var(--shadow-soft)]">
-          <textarea
-            ref={input}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                submit();
-              }
-            }}
-            rows={2}
-            placeholder={session.mode === "plan" ? "Describe the task; it explores and proposes a plan first" : "Describe the task"}
-            className="max-h-60 min-h-12 w-full resize-none bg-transparent text-[15px] outline-none placeholder:text-muted"
-          />
-          <div className="flex flex-wrap items-center gap-1">
-            <select
-              value={session.mode}
-              onChange={(e) => setMode(session.id, e.target.value as Mode)}
-              aria-label="Permissions"
-              title={MODES.find((m) => m.id === session.mode)?.hint}
-              className="h-9 rounded-full bg-transparent px-2 text-sm text-muted hover:bg-hover hover:text-foreground"
-            >
-              {MODES.filter((m) => props.sandbox || m.id !== "full-auto").map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-            <div className="ml-auto flex items-center gap-1">
-              <ModelPicker models={props.models} value={props.model} online={!props.modelError} onChange={props.onModel} />
-              {props.running ? (
-                <button
-                  type="button"
-                  onClick={() => stop(session.id)}
-                  aria-label="Stop"
-                  className="flex size-9 items-center justify-center rounded-full bg-foreground text-background"
+                  className={`flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs ${waiting ? "bg-[#d97706]/15 text-[#b45309] dark:text-[#fbbf24]" : "bg-accent-soft text-accent-ink"}`}
                 >
-                  <StopIcon size={14} />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={submit}
-                  disabled={!draft.trim() || !props.ctx}
-                  aria-label="Send"
-                  className="flex size-9 items-center justify-center rounded-full bg-foreground text-background disabled:opacity-30"
-                >
-                  <ArrowUpIcon size={17} />
-                </button>
+                  <span className={`size-1.5 rounded-full ${waiting ? "bg-[#d97706]" : "animate-pulse bg-accent"}`} />
+                  {status}
+                </span>
               )}
             </div>
+            <button
+              type="button"
+              onClick={() => void reveal(project)}
+              title="Show in Finder"
+              className="flex max-w-full items-center gap-1 truncate text-xs text-muted hover:text-foreground"
+            >
+              <FolderIcon size={12} className="shrink-0" />
+              <span className="truncate font-mono">{displayPath(project.root)}</span>
+              <span className="shrink-0 max-sm:hidden">
+                {props.sandbox ? (project.network ? " · sandbox, network on" : " · sandbox, no network") : " · no sandbox"}
+              </span>
+            </button>
+          </div>
+          <div className="flex shrink-0 items-center gap-1 max-sm:hidden">
+            <button type="button" onClick={() => showInspector("files")} className={pill(inspector === "files")}>
+              <FileIcon size={14} /> Files
+            </button>
+            <button type="button" onClick={() => showInspector("changes")} className={pill(inspector === "changes")}>
+              <EditIcon size={14} /> Changes
+              {stats.filesChanged > 0 && <span className="rounded-full bg-hover px-1.5 text-xs tabular-nums">{stats.filesChanged}</span>}
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => showInspector(inspector ? null : "overview")}
+            aria-label={inspector ? "Close inspector" : "Open inspector"}
+            aria-pressed={!!inspector}
+            title="Inspector"
+            className={`${iconBtn} ${inspector ? "bg-hover text-foreground" : ""}`}
+          >
+            <SidebarIcon className="-scale-x-100" />
+          </button>
+        </header>
+
+        <div
+          ref={scroller}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          }}
+          className="min-h-0 flex-1 overflow-y-auto"
+        >
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 py-6 sm:px-6">
+            {!items.length && (
+              <div className="py-12 text-center">
+                <h1 className="text-2xl font-semibold tracking-tight">{project.scratch ? "What should we build?" : `What should we work on in ${project.name}?`}</h1>
+                <p className="mt-2 text-sm text-muted">
+                  {project.scratch
+                    ? "A script, a small app, a quick experiment. The agent saves its files in this project's folder:"
+                    : "Fix a bug, add a feature, write tests, explain the code. It reads AGENTS.md first, and works in:"}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void reveal(project)}
+                  title="Show in Finder"
+                  className="mt-3 inline-flex min-h-9 max-w-full items-center gap-2 rounded-full border border-border px-3 font-mono text-[13px] hover:bg-hover"
+                >
+                  <FolderIcon size={15} className="shrink-0 text-muted" />
+                  <span className="truncate">{displayPath(project.root)}</span>
+                </button>
+                <div className="mx-auto mt-8 grid max-w-xl gap-2 text-left sm:grid-cols-3">
+                  {[
+                    ["Model", selected?.id ?? "Pick one below"],
+                    ["Permissions", MODES.find((m) => m.id === session.mode)?.label ?? ""],
+                    ["Commands", props.sandbox ? (project.network ? "Sandbox, network on" : "Sandbox, no network") : "Asked one by one"],
+                  ].map(([k, v]) => (
+                    <div key={k} className="rounded-xl border border-border px-3 py-2">
+                      <p className="text-xs text-muted">{k}</p>
+                      <p className="truncate text-sm" title={v}>
+                        {v}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-4 text-xs text-muted">Attach files or images with + or by dropping them here. The Inspector (top right) shows everything about the session.</p>
+              </div>
+            )}
+            {items.map((it, i) => (
+              <Item
+                key={it.id}
+                item={it}
+                prev={items[i - 1]}
+                running={props.running}
+                pending={props.pendingTool === it.id}
+                provider={selected?.provider?.label}
+                isLastPlan={it === lastPlan}
+                onAnswer={(a) => answer(session.id, a)}
+                onRewind={(cp) => void doRewind(cp)}
+                onApprovePlan={() => props.ctx && void approvePlan(session.id, props.ctx)}
+              />
+            ))}
+            {props.running && !props.pendingTool && items.at(-1)?.kind !== "assistant" && <p className="animate-pulse text-sm text-muted">Working…</p>}
+            {!props.running && changed.length > 0 && <TurnFiles project={project} files={changed} />}
           </div>
         </div>
-        <p className="mt-2 px-2 text-center text-xs text-muted">
-          {props.modelError ? `Models unavailable: ${props.modelError}` : props.model ? destination(selected) : "Pick a model to start."}
-        </p>
+
+        <div className="mx-auto w-full max-w-3xl px-4 pb-4 sm:px-6">
+          {session.todos.length > 0 && (
+            <ul className="mb-2 rounded-xl border border-border px-3 py-2 text-sm" aria-label="Task list">
+              {session.todos.map((t, i) => (
+                <li
+                  key={i}
+                  className={`flex items-center gap-2 py-0.5 ${t.status === "completed" ? "text-muted line-through" : t.status === "in_progress" ? "font-medium" : ""}`}
+                >
+                  <span
+                    className={`size-2 shrink-0 rounded-full ${t.status === "completed" ? "bg-muted" : t.status === "in_progress" ? "animate-pulse bg-accent" : "border border-muted"}`}
+                  />
+                  {t.content}
+                </li>
+              ))}
+            </ul>
+          )}
+          {/* A positioned form: the model menu opens against it, as in the chat composer (model-picker.tsx). */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit();
+            }}
+            className={`relative rounded-3xl border bg-background px-4 pt-3 pb-2 shadow-[var(--shadow-soft)] ${dragging ? "border-accent" : "border-border"}`}
+          >
+            {(attachments.length > 0 || reading > 0) && (
+              <div className="mb-2 flex flex-wrap gap-2">
+                {attachments.map((a) => (
+                  <AttachmentChip key={a.id} attachment={a} onRemove={() => setAttachments((list) => list.filter((x) => x.id !== a.id))} />
+                ))}
+                {reading > 0 && <span className="self-center text-xs text-muted">Reading {reading}…</span>}
+              </div>
+            )}
+            <textarea
+              ref={input}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onPaste={(e) => {
+                const files = [...e.clipboardData.files];
+                if (files.length) {
+                  e.preventDefault();
+                  void addFiles(files);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+              rows={2}
+              placeholder={session.mode === "plan" ? "Describe the task; it explores and proposes a plan first" : "Describe the task"}
+              className="max-h-60 min-h-12 w-full resize-none bg-transparent text-[15px] outline-none placeholder:text-muted"
+            />
+            <div className="flex flex-wrap items-center gap-1">
+              <input
+                ref={picker}
+                type="file"
+                multiple
+                hidden
+                onChange={(e) => {
+                  void addFiles([...(e.target.files ?? [])]);
+                  e.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => picker.current?.click()}
+                aria-label="Attach files"
+                title={vision ? "Attach images, text, code, PDF or zip" : "Attach text, code, PDF or zip"}
+                className={iconBtn}
+              >
+                <PlusIcon size={18} />
+              </button>
+              <select
+                value={session.mode}
+                onChange={(e) => setMode(session.id, e.target.value as Mode)}
+                aria-label="Permissions"
+                title={MODES.find((m) => m.id === session.mode)?.hint}
+                className="h-9 rounded-full bg-transparent px-2 text-sm text-muted hover:bg-hover hover:text-foreground"
+              >
+                {MODES.filter((m) => props.sandbox || m.id !== "full-auto").map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+              <div className="ml-auto flex items-center gap-1">
+                <ContextMeter info={meter} draft={Math.round(draft.length / 4)} />
+                <ModelPicker models={props.models} value={props.model} online={!props.modelError} onChange={props.onModel} />
+                {props.running ? (
+                  <button
+                    type="button"
+                    onClick={() => stop(session.id)}
+                    aria-label="Stop"
+                    className="flex size-9 items-center justify-center rounded-full bg-foreground text-background"
+                  >
+                    <StopIcon size={14} />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={submit}
+                    disabled={(!draft.trim() && !attachments.length) || !props.ctx || reading > 0}
+                    aria-label="Send"
+                    className="flex size-9 items-center justify-center rounded-full bg-foreground text-background disabled:opacity-30"
+                  >
+                    <ArrowUpIcon size={17} />
+                  </button>
+                )}
+              </div>
+            </div>
+          </form>
+          <p className="mt-2 px-2 text-center text-xs text-muted">
+            {attachError ? (
+              <span className="text-danger">{attachError}</span>
+            ) : props.modelError ? (
+              `Models unavailable: ${props.modelError}`
+            ) : selected && !agentReady(selected) ? (
+              "GTR isn't trained to work on files yet: it answers with code instead. For now, pick another model, such as one under Non-GTR models or your own."
+            ) : props.model ? (
+              where
+            ) : (
+              "Pick a model to start."
+            )}
+          </p>
+        </div>
       </div>
 
-      {changes && (
-        <ChangesPanel
-          project={project}
-          since={first?.snapshot ?? null}
-          onClose={() => setChanges(false)}
-          onUndoAll={async () => {
-            if (first) await rewind(session.id, first.id, project);
-          }}
-        />
+      {inspector && (
+        <>
+          <button type="button" aria-label="Close inspector" className="fixed inset-0 z-30 bg-[var(--overlay)] lg:hidden" onClick={() => showInspector(null)} />
+          <div className="max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:w-full max-lg:max-w-md lg:flex">
+            <Inspector
+              tab={inspector}
+              onTab={showInspector}
+              onClose={() => showInspector(null)}
+              session={session}
+              project={project}
+              running={props.running}
+              waiting={waiting}
+              sandbox={props.sandbox}
+              model={selected}
+              destination={where}
+              contextTokens={meter.contextLength ?? 0}
+              onNetwork={props.onNetwork}
+              onRewind={(cp) => void doRewind(cp)}
+              onUndoAll={async () => {
+                if (first) await rewind(session.id, first.id, project);
+              }}
+              onDeleted={props.onDeleted}
+            />
+          </div>
+        </>
       )}
-    </>
+    </div>
   );
 }
+
+const pill = (on: boolean) =>
+  `flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors ${on ? "border-foreground/30 bg-hover" : "border-border hover:bg-hover"}`;
 
 function Item(props: {
   item: AgentItem;
   prev?: AgentItem;
   running: boolean;
   pending: boolean;
+  /** The external provider of the session's model, for the wait line; unset for our own servers. */
+  provider?: string;
   isLastPlan: boolean;
   onAnswer: (a: "once" | "always" | "deny") => void;
   onRewind: (checkpointId: string) => void;
@@ -684,6 +901,7 @@ function Item(props: {
     case "checkpoint":
       return null;
     case "user":
+      if (it.auto) return <p className="text-center text-xs text-muted">The model showed code instead of writing files, so NeuralGTR Code asked it to save them.</p>;
       return (
         <div className="group flex flex-col items-end gap-1">
           <div className="max-w-[85%] rounded-3xl bg-surface px-4 py-2.5 text-[15px] whitespace-pre-wrap">{it.text}</div>
@@ -708,6 +926,9 @@ function Item(props: {
               <p className="mt-1 whitespace-pre-wrap">{it.reasoning}</p>
             </details>
           )}
+          {/* A reply that hasn't started says why after a few seconds (a GPU starting, a busy provider),
+              so a long wait doesn't look like a frozen app. */}
+          {it.streaming && !it.text && !it.reasoning && <WaitLine provider={props.provider} quiet={false} />}
           {it.text && (
             <div className="text-[15px] leading-7">
               <Markdown text={it.text} streaming={it.streaming} />

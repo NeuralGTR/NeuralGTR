@@ -233,8 +233,9 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       visuals.ts (charts, tables, quizzes, flashcards); choices.ts (```choices questions with clickable answers,
                       docs/product/web.md#questions; also used server-side); preview.ts (HTML/SVG/Mermaid)
     desktop/          desktop-bridge.ts (calls to the desktop main process), desktop-app.ts (native menu commands)
-    agent/            NeuralGTR Code's agent loop, run in the page: loop.ts, tools.ts schemas + permissions, prompt.ts (AGENTS.md
-                      first), sessions.ts IndexedDB store, diff.ts; UI in components/code/ (workspace, tool cards, changes panel)
+    agent/            NeuralGTR Code's agent loop, run in the page: loop.ts (+ read-only subagents, the task tool), tools.ts schemas + permissions, prompt.ts (AGENTS.md
+                      first), sessions.ts IndexedDB store, diff.ts, files.ts (project path, files a turn saved), stats.ts (Inspector numbers); UI in components/code/
+                      (workspace, tool cards, inspector.tsx with changes-view and files-panel: docs/product/desktop.md#inspector)
     search/           web search layer (docs/product/search.md): hits.ts freshness + hit ranking; verify.ts reply figures and names
                       vs cited sources, repeated list items
     accounts/, sharing/, sync/   shared types and browser clients; staff roles in accounts/permissions.ts (checked by adminHandler)

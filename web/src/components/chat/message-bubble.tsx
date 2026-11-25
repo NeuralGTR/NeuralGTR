@@ -378,8 +378,11 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
   );
 }
 
-/** The dots, then (after a few seconds) what is going on: reading files, starting the GPU, ... (lib/chat/wait-status.ts). */
-function WaitLine({ provider, files, quiet }: { provider?: string; files?: boolean; quiet: boolean }) {
+/**
+ * The dots, then (after a few seconds) what is going on: reading files, starting the GPU, ... (lib/chat/wait-status.ts).
+ * Also used by NeuralGTR Code for a reply that hasn't started.
+ */
+export function WaitLine({ provider, files, quiet }: { provider?: string; files?: boolean; quiet: boolean }) {
   const [start] = useState(() => Date.now());
   // Whether the GPU was on when this reply was asked for (our model answered a moment ago).
   const [warm] = useState(() => !provider && modelWarm(start));

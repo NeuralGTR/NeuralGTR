@@ -1,6 +1,7 @@
 import { joinMessage, splitMessage } from "@/lib/chat/attachment-text";
 import { applyPolicy } from "@/lib/content-policy";
 import { localityFacts } from "@/lib/chat/context";
+import { contentText as textOf, withText, type Content } from "@/lib/chat/message-content";
 import { gate, type Gate } from "@/lib/server/accounts/http";
 import { recordRequest, recordTokens } from "@/lib/server/accounts/store";
 import { CONTENT_POLICY, MODEL_API_URLS } from "@/lib/server/config";
@@ -17,8 +18,6 @@ import { deepResearch, planSearch, readLinks, webSearch, type SearchMode } from 
 import { meterStream } from "@/lib/usage-meter";
 import { stripHint } from "@/lib/visuals/visuals";
 
-type Part = { type: string; text?: string; [key: string]: unknown };
-type Content = string | Part[];
 
 interface ChatBody {
   model: string;
@@ -36,16 +35,11 @@ interface ChatBody {
   [key: string]: unknown;
 }
 
-/** The text of a message (image parts dropped). */
-const textOf = (c: Content) => (typeof c === "string" ? c : c.map((p) => (p.type === "text" ? (p.text ?? "") : "")).join(""));
-/** The same content with its text replaced (image parts kept). */
 /**
  * An earlier turn for the search planner: its start (the topic) and its end, where a reply that
  * asks the user something puts its question, so a short answer to it reads as one.
  */
 const clip = (t: string) => (t.length <= 400 ? t : `${t.slice(0, 120)} … ${t.slice(-280)}`);
-const withText = (c: Content, text: string): Content =>
-  typeof c === "string" ? text : [...c.filter((p) => p.type !== "text"), { type: "text", text }];
 
 const unreachable = () =>
   `Model server unreachable at ${MODEL_API_URLS.join(", ")}. Start it with \`uv run neuralgtr serve\` or \`scripts/serve/gguf.sh\`.`;

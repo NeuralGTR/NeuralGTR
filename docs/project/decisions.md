@@ -1409,3 +1409,20 @@ rule is to read and follow it before anything else (owner, 2026-11-25).
   settings.
 - **`requires-python` is now `>=3.12`.** Ruff already targeted 3.12 and the Modal images run 3.12,
   so 3.11 was never tested. Development stays on 3.15 (`.python-version`).
+
+## 2026-11-25: NeuralGTR Code subagents start read-only
+
+The `task` tool runs subagents in the page, on the session's model, with their own context
+(docs/product/desktop.md#subagents).
+
+- **Read-only first.** Several writers in one folder would overwrite each other's edits, and keeping
+  them apart needs a worktree per subagent, which isn't built yet. Research and review already gain
+  the most from a fresh context: the bulky tool output stays out of the main agent's window. Subagents
+  that edit come with per-session worktrees.
+- **Several at once.** All `task` calls in one reply run at the same time, so a broad question can
+  be split into several.
+- **Only offered tools run.** The loop now refuses any call to a tool the model wasn't offered. This
+  is what keeps a subagent read-only, and it also closes a gap: in plan mode an invented `edit_file`
+  call would otherwise have run, because edits weren't asked for outside **Ask first**.
+- **Not trained into GTR yet.** The v8 coding-agent rows cover the file tools, not `task`, because
+  `task` arrived while v8's data was being built. A later version trains it.

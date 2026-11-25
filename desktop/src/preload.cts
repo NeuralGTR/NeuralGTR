@@ -16,6 +16,7 @@ const CALLS = new Set([
   "code:remove-project",
   "code:set-network",
   "code:reveal",
+  "code:open",
   "code:instructions",
   "code:tool",
   "code:abort",

@@ -7,6 +7,7 @@ import {
   PRIVATE_HOME_PATHS,
   SCRATCH_DIR,
   ToolError,
+  canPreview,
   clip,
   commandEnv,
   nextScratchName,
@@ -16,6 +17,13 @@ import {
   resolveInside,
   seatbeltProfile,
 } from "./rules";
+
+describe("opening files from Code", () => {
+  it("opens pages, images, PDFs and text only", () => {
+    for (const f of ["index.html", "a/B.HTM", "logo.svg", "shot.png", "doc.pdf", "notes.md", "log.txt"]) expect(canPreview(f)).toBe(true);
+    for (const f of ["run.command", "x.sh", "App.app", "s.terminal", "main.py", "app.js", "Makefile", "x.html.command"]) expect(canPreview(f)).toBe(false);
+  });
+});
 
 describe("paths", () => {
   const root = "/Users/me/proj";

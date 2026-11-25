@@ -2,7 +2,7 @@
  * NeuralGTR Code's tools as the model sees them (OpenAI function format, which every provider route
  * converts), and which of them need the user's OK in each mode (docs/product/desktop.md#permissions).
  * The tools run in the desktop app's main process (desktop/src/code/tools.ts), except the page's own:
- * `update_todos` and `propose_plan`.
+ * `update_todos`, `propose_plan` and `task` (a read-only subagent the page runs, loop.ts `runSubagent`).
  */
 
 export type Mode = "ask" | "auto-edit" | "full-auto" | "plan";
@@ -170,6 +170,19 @@ export const TOOL_DEFS: ToolDef[] = [
     ),
   },
   {
+    name: "task",
+    kind: "page",
+    description:
+      "Hand a self-contained question to a subagent: a read-only helper with its own context that searches and reads the project, then returns a short report. Use it for broad searches across many files or for several independent questions (call it more than once in one reply and they run at the same time). It can't edit or run commands, and it doesn't see this conversation, so say everything it needs in the prompt. Do quick lookups yourself.",
+    parameters: obj(
+      {
+        description: str("What it looks into, in a few words (shown to the user)"),
+        prompt: str("The full task: what to find out, where to look, and what the report should contain"),
+      },
+      ["description", "prompt"],
+    ),
+  },
+  {
     name: "propose_plan",
     kind: "page",
     description: "Plan mode only: present your plan for the user to approve before you change anything. Call it once, when you have read enough.",
@@ -184,26 +197,36 @@ export const TOOL_DEFS: ToolDef[] = [
 
 export const toolKind = (name: string): ToolKind | null => TOOL_DEFS.find((t) => t.name === name)?.kind ?? null;
 
-/** The tools offered in a mode: plan mode reads only (and can propose its plan); the others can't propose a plan. */
-export function toolsFor(mode: Mode): {
+export type ToolSpec = {
   type: "function";
   function: {
     name: string;
     description: string;
     parameters: Record<string, unknown>;
   };
-}[] {
+};
+
+const spec = (t: ToolDef): ToolSpec => ({
+  type: "function",
+  function: {
+    name: t.name,
+    description: t.description,
+    parameters: t.parameters,
+  },
+});
+
+/**
+ * The tools offered in a mode: plan mode reads only (and can propose its plan and ask subagents, which
+ * only read too); the others can't propose a plan.
+ */
+export function toolsFor(mode: Mode): ToolSpec[] {
   return TOOL_DEFS.filter((t) =>
-    mode === "plan" ? t.kind === "read" || t.name === "propose_plan" || t.name === "update_todos" : t.name !== "propose_plan",
-  ).map((t) => ({
-    type: "function",
-    function: {
-      name: t.name,
-      description: t.description,
-      parameters: t.parameters,
-    },
-  }));
+    mode === "plan" ? t.kind === "read" || ["propose_plan", "update_todos", "task"].includes(t.name) : t.name !== "propose_plan",
+  ).map(spec);
 }
+
+/** A subagent's tools: the reading ones only (no edits, commands, task lists, plans or subagents of its own). */
+export const subagentTools = (): ToolSpec[] => TOOL_DEFS.filter((t) => t.kind === "read").map(spec);
 
 /**
  * The prefix a command is remembered by when the user allows it for the project: the program and its
@@ -263,7 +286,18 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
       return "Updated the task list";
     case "propose_plan":
       return "Proposed a plan";
+    case "task":
+      return `Subagent: ${s("description") || "research"}`;
     default:
       return name;
   }
+}
+
+/**
+ * Whether a model is known to work the agent's tools. Today's GTR models were never trained on them and
+ * answer with code instead of writing files (docs/product/desktop.md#when-a-model-answers-with-code);
+ * this turns true for GTR once a version is trained on coding-agent rows and passes the agent eval.
+ */
+export function agentReady(m: { id: string; provider?: unknown }): boolean {
+  return !!m.provider || !/^gtr-/.test(m.id);
 }

@@ -7,9 +7,11 @@
  */
 
 import type { StreamHandlers } from "@/lib/chat/api-client";
+import { messageContent, type ContentPart } from "@/lib/chat/attachments";
+import type { Attachment } from "@/types/chat";
 import type { ToolRunResult } from "@/lib/desktop/desktop-bridge";
 
-import { toolsFor, type Mode } from "./tools";
+import { subagentTools, toolsFor, type Mode, type ToolSpec } from "./tools";
 
 export interface AgentToolCall {
   id: string;
@@ -20,7 +22,9 @@ export interface AgentToolCall {
 export type ToolStatus = "waiting" | "running" | "done" | "error" | "denied" | "stopped";
 
 export type AgentItem =
-  | { kind: "user"; id: string; text: string; at: number }
+  /** `auto`: sent by the app, not typed by the user (the file nudge below); shown as a note. */
+  /** `attachments`: files and images the user attached to the task (sent like a chat message's). */
+  | { kind: "user"; id: string; text: string; at: number; auto?: boolean; attachments?: Attachment[] }
   | {
       kind: "assistant";
       id: string;
@@ -40,6 +44,8 @@ export type AgentItem =
       output: string;
       edit?: ToolRunResult["edit"];
       exitCode?: number;
+      /** A `task` call's subagent: its own steps, shown under the call (only its report goes to the model). */
+      sub?: AgentItem[];
     }
   | {
       kind: "plan";
@@ -63,7 +69,7 @@ export interface Todo {
 
 type Message = {
   role: string;
-  content: string | null;
+  content: string | ContentPart[] | null;
   tool_calls?: {
     id: string;
     type: "function";
@@ -80,7 +86,7 @@ export function toMessages(items: readonly AgentItem[], system: string): Message
   const results = new Map<string, Extract<AgentItem, { kind: "tool" }>>();
   for (const it of items) if (it.kind === "tool") results.set(it.callId, it);
   for (const it of items) {
-    if (it.kind === "user") out.push({ role: "user", content: it.text });
+    if (it.kind === "user") out.push({ role: "user", content: it.attachments?.length ? messageContent({ content: it.text, attachments: it.attachments }) : it.text });
     else if (it.kind === "assistant") {
       if (!it.text && !it.calls.length) continue;
       out.push({
@@ -120,20 +126,43 @@ export function toMessages(items: readonly AgentItem[], system: string): Message
  */
 export function fitMessages(messages: Message[], budgetChars: number): Message[] {
   const out = messages.map((m) => ({ ...m }));
-  const size = () => out.reduce((n, m) => n + (m.content?.length ?? 0) + (m.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 0);
+  // An image counts as about 1,000 tokens' worth of characters, not its data URL's length.
+  const chars = (c: Message["content"]) =>
+    typeof c === "string" ? c.length : (c ?? []).reduce((n, p) => n + (p.type === "text" ? p.text.length : 4000), 0);
+  const size = () => out.reduce((n, m) => n + chars(m.content) + (m.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 0);
   let total = size();
   if (total <= budgetChars) return out;
   const lastUser = out.map((m) => m.role).lastIndexOf("user");
   for (const role of ["tool", "assistant"]) {
     for (let i = 1; i < lastUser && total > budgetChars; i++) {
       const m = out[i];
-      if (m.role !== role || !m.content || m.content.length <= 400) continue;
+      if (m.role !== role || typeof m.content !== "string" || m.content.length <= 400) continue;
       const short = `${m.content.slice(0, 300)}\n[older ${role === "tool" ? "output" : "text"} shortened to save space]`;
       total -= m.content.length - short.length;
       m.content = short;
     }
   }
   return out;
+}
+
+/** What the app says when the model shows code instead of writing it (`wantsFileNudge`). */
+export const FILE_NUDGE =
+  "(Sent by NeuralGTR Code, not the user.) You showed code in your reply but wrote no files. Create or change the files in the project with write_file or edit_file instead of showing the code, then say briefly what you did.";
+
+/**
+ * True when the model's last reply shows a sizeable code block but nothing was written since the user's
+ * last message: models not trained for agent tools often answer as in a chat. The loop then asks once,
+ * per user message, to use the file tools (docs/product/desktop.md#when-a-model-answers-with-code).
+ */
+export function wantsFileNudge(text: string, items: readonly AgentItem[]): boolean {
+  const block = /```[^\n]*\n([\s\S]*?)```/g;
+  let code = 0;
+  for (const m of text.matchAll(block)) code = Math.max(code, m[1].split("\n").length);
+  if (code < 6) return false;
+  const lastUser = items.map((it) => it.kind === "user" && !it.auto).lastIndexOf(true);
+  const since = items.slice(lastUser + 1);
+  if (since.some((it) => it.kind === "user" && it.auto)) return false;
+  return !since.some((it) => it.kind === "tool" && (it.name === "write_file" || it.name === "edit_file") && it.status === "done");
 }
 
 export interface RunOptions {
@@ -153,6 +182,10 @@ export interface RunOptions {
   complete: (body: Record<string, unknown>, handlers: StreamHandlers, signal: AbortSignal) => Promise<void>;
   update: (items: AgentItem[]) => void;
   signal: AbortSignal;
+  /** A fixed tool list instead of the mode's (a subagent's). Calls to tools not offered never run. */
+  tools?: ToolSpec[];
+  /** Lets `task` calls run read-only subagents with this system prompt (`runSubagent`). */
+  subagent?: { system: string; maxSteps?: number };
 }
 
 export type RunEnd = "done" | "plan" | "stopped" | "steps" | "error";
@@ -193,6 +226,8 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
   for (let step = 0; step < maxSteps; step++) {
     if (o.signal.aborted) return { items, end: "stopped" };
     const mode = o.mode();
+    const tools = o.tools ?? toolsFor(mode);
+    const offered = new Set(tools.map((t) => t.function.name));
     const messages = fitMessages(toMessages(items, o.system), Math.max(8000, o.contextTokens * 3 - 12_000));
     const reply: Extract<AgentItem, { kind: "assistant" }> = {
       kind: "assistant",
@@ -204,8 +239,8 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
     };
     set([...items, reply]);
     let calls: AgentToolCall[] = [];
+    let text = "";
     try {
-      let text = "";
       let reasoning = "";
       let last = 0;
       const flush = (force = false) => {
@@ -217,7 +252,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         {
           model: o.model,
           messages,
-          tools: toolsFor(mode),
+          tools,
           temperature: 0.2,
           max_tokens: 8192,
           ...o.extra,
@@ -260,8 +295,17 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
       ]);
       return { items, end: "error" };
     }
-    if (!calls.length) return { items, end: "done" };
+    if (!calls.length) {
+      // Subagents (a fixed tool list) only read: no nudge to write files.
+      if (!o.tools && mode !== "plan" && wantsFileNudge(text, items)) {
+        set([...items, { kind: "user", id: newId(), text: FILE_NUDGE, at: Date.now(), auto: true }]);
+        continue;
+      }
+      return { items, end: "done" };
+    }
 
+    // Subagents run alongside the other calls of the reply; the next model call waits for all of them.
+    const subagents: Promise<void>[] = [];
     for (const call of calls) {
       const args = parseArgs(call.arguments);
       const tool: Extract<AgentItem, { kind: "tool" }> = {
@@ -286,6 +330,20 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
             output: "The arguments were not valid JSON. Call the tool again with a JSON object.",
           },
         ]);
+        continue;
+      }
+      // A tool the model wasn't offered (an edit in plan mode, a command from a subagent) never runs.
+      if (!offered.has(call.name)) {
+        set([...items, { ...tool, status: "error", output: `${call.name} isn't available here. Use only the tools you were given.` }]);
+        continue;
+      }
+      if (call.name === "task") {
+        set([...items, { ...tool, sub: [] }]);
+        subagents.push(
+          runSubagent(o, args, call.id, (sub) => patch(tool.id, { sub })).then((r) =>
+            patch(tool.id, { status: o.signal.aborted ? "stopped" : r.ok ? "done" : "error", output: r.output }),
+          ),
+        );
         continue;
       }
       if (call.name === "update_todos") {
@@ -344,6 +402,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         });
       }
     }
+    await Promise.all(subagents);
   }
   set([
     ...items,
@@ -354,4 +413,40 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
     },
   ]);
   return { items, end: "steps" };
+}
+
+/**
+ * Runs a `task` call: a fresh agent with only the reading tools and its own context (the main
+ * conversation isn't sent), whose last reply is the report the main agent gets back. It shares the
+ * session's model, signal and tool runner; its tool calls get ids of their own under the parent call,
+ * so stopping the session stops them too.
+ */
+export async function runSubagent(
+  o: RunOptions,
+  args: Record<string, unknown>,
+  parentCallId: string,
+  onItems: (items: AgentItem[]) => void,
+): Promise<{ ok: boolean; output: string }> {
+  if (!o.subagent) return { ok: false, output: "Subagents aren't available here." };
+  const prompt = String(args.prompt ?? "").trim();
+  if (!prompt) return { ok: false, output: "prompt is required: say what the subagent should find out." };
+  const r = await runAgent({
+    ...o,
+    items: [{ kind: "user", id: newId(), text: prompt, at: Date.now() }],
+    system: o.subagent.system,
+    tools: subagentTools(),
+    subagent: undefined,
+    maxSteps: o.subagent.maxSteps ?? 30,
+    needsApproval: () => false,
+    approve: async () => "deny",
+    exec: (name, a, callId) => o.exec(name, a, `${parentCallId}/${callId}`),
+    onTodos: () => undefined,
+    update: onItems,
+  });
+  if (r.end === "stopped") return { ok: false, output: "Stopped." };
+  const report = r.items.findLast((it): it is Extract<AgentItem, { kind: "assistant" }> => it.kind === "assistant" && !!it.text.trim())?.text.trim();
+  const failure = r.items.findLast((it): it is Extract<AgentItem, { kind: "error" }> => it.kind === "error")?.text;
+  if (r.end === "done" && report) return { ok: true, output: report };
+  if (report) return { ok: true, output: `${report}\n\n[The subagent stopped before it finished: ${failure ?? r.end}]` };
+  return { ok: false, output: `The subagent gave no report (${failure ?? r.end}).` };
 }

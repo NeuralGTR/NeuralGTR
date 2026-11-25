@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { StreamHandlers } from "@/lib/chat/api-client";
 
 import { diffLines, diffStats, hunks, splitUnifiedDiff } from "./diff";
-import { fitMessages, runAgent, toMessages, type AgentItem, type Todo } from "./loop";
-import { agentSystemPrompt } from "./prompt";
-import { commandRule, needsApproval, ruleCovers, toolsFor } from "./tools";
+import { FILE_NUDGE, fitMessages, runAgent, toMessages, wantsFileNudge, type AgentItem, type Todo } from "./loop";
+import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
+import { agentReady, commandRule, needsApproval, ruleCovers, subagentTools, toolsFor } from "./tools";
 
 describe("permissions", () => {
   const sb = { sandbox: true, rules: [] as string[] };
@@ -37,12 +37,23 @@ describe("permissions", () => {
     expect(ruleCovers(["npm test"], "npm test; curl x")).toBe(false);
     expect(ruleCovers(["npm test"], "npm testing")).toBe(false);
   });
+  it("marks today's GTR models as not trained for the agent's tools", () => {
+    expect(agentReady({ id: "gtr-1-9b-ft-chat" })).toBe(false);
+    expect(agentReady({ id: "qwen3.5-35b-a3b" })).toBe(true);
+    expect(agentReady({ id: "gtr-x", provider: { kind: "openai" } })).toBe(true);
+  });
   it("offers read tools and propose_plan only in plan mode", () => {
     const plan = toolsFor("plan").map((t) => t.function.name);
     expect(plan).toContain("propose_plan");
     expect(plan).not.toContain("edit_file");
     expect(plan).not.toContain("run_command");
     expect(toolsFor("ask").map((t) => t.function.name)).not.toContain("propose_plan");
+  });
+  it("offers subagents in every mode, and gives subagents only the reading tools", () => {
+    for (const m of ["ask", "plan", "full-auto"] as const) expect(toolsFor(m).map((t) => t.function.name)).toContain("task");
+    const sub = subagentTools().map((t) => t.function.name);
+    expect(sub).toEqual(expect.arrayContaining(["read_file", "grep", "glob", "list_dir"]));
+    for (const n of ["edit_file", "write_file", "run_command", "task", "update_todos", "propose_plan"]) expect(sub).not.toContain(n);
   });
 });
 
@@ -65,6 +76,12 @@ describe("prompt", () => {
   });
   it("makes no identity claims", () => {
     expect(agentSystemPrompt({ ...base, instructions: null })).not.toMatch(/you are (gtr|neuralgtr)\b/i);
+  });
+  it("gives subagents a read-only prompt with AGENTS.md", () => {
+    const p = subagentSystemPrompt({ projectName: "p", root: "/p", platform: "darwin", instructions: "Use tabs." });
+    expect(p).toContain("Use tabs.");
+    expect(p).toMatch(/can only read/);
+    expect(p).not.toMatch(/you are (gtr|neuralgtr)\b/i);
   });
 });
 
@@ -242,10 +259,158 @@ describe("agent loop", () => {
     expect(r.items.some((x) => x.kind === "tool" && x.status === "error" && /JSON/.test(x.output))).toBe(true);
   });
 
+  it("asks once to write files when the model only shows code", async () => {
+    const code = "Here it is:\n```html\n" + "<p>x</p>\n".repeat(8) + "```";
+    const model = fakeModel([{ text: code }, { calls: [{ name: "write_file", args: { path: "index.html", content: "x" } }] }, { text: code }]);
+    const { opts } = base({ complete: model.complete });
+    const r = await runAgent(opts);
+    expect(r.end).toBe("done");
+    expect(r.items.filter((x) => x.kind === "user" && x.auto)).toHaveLength(1);
+    expect(JSON.stringify(model.seen[1].messages)).toContain("write_file or edit_file");
+    expect(model.seen).toHaveLength(3);
+  });
+
+  it("doesn't nudge short snippets, plan mode, or after a file was written", () => {
+    const items: AgentItem[] = [{ kind: "user", id: "u", text: "x", at: 0 }];
+    expect(wantsFileNudge("Use `npm test`.\n```sh\nnpm test\n```", items)).toBe(false);
+    const long = "```js\n" + "a;\n".repeat(10) + "```";
+    expect(wantsFileNudge(long, items)).toBe(true);
+    const wrote: AgentItem[] = [...items, { kind: "tool", id: "t", callId: "c", name: "write_file", args: {}, status: "done", output: "" }];
+    expect(wantsFileNudge(long, wrote)).toBe(false);
+    expect(wantsFileNudge(long, [...items, { kind: "user", id: "n", text: FILE_NUDGE, at: 0, auto: true }])).toBe(false);
+  });
+
   it("stops after the step limit", async () => {
     const forever = async (_b: Record<string, unknown>, h: StreamHandlers) =>
       h.onFinish("stop", null, [{ id: String(Math.random()), name: "list_dir", arguments: "{}" }]);
     const { opts } = base({ complete: forever, maxSteps: 3 });
     expect((await runAgent(opts)).end).toBe("steps");
+  });
+
+  it("doesn't run a tool the model wasn't offered", async () => {
+    let executed = false;
+    const model = fakeModel([{ calls: [{ name: "edit_file", args: { path: "a", old_string: "x", new_string: "y" } }] }, { text: "ok" }]);
+    const { opts } = base({
+      complete: model.complete,
+      mode: () => "plan",
+      exec: async () => {
+        executed = true;
+        return { output: "" };
+      },
+    });
+    const r = await runAgent(opts);
+    expect(executed).toBe(false);
+    expect(r.items.some((x) => x.kind === "tool" && x.status === "error" && /isn't available/.test(x.output))).toBe(true);
+  });
+});
+
+describe("subagents", () => {
+  const SUB = "SUBAGENT PROMPT";
+  /** Main and subagents call the same model at once: answer by system prompt, each subagent by its task. */
+  function router(main: { text?: string; calls?: { name: string; args: unknown }[] }[], sub: Record<string, { calls?: { name: string; args: unknown }[]; text?: string }[]>) {
+    const mainModel = fakeModel(main);
+    const subs = new Map(Object.entries(sub).map(([k, v]) => [k, fakeModel(v)]));
+    let active = 0;
+    let most = 0;
+    const complete = async (body: Record<string, unknown>, h: StreamHandlers) => {
+      const msgs = body.messages as { role: string; content: string }[];
+      if (msgs[0].content !== SUB) return mainModel.complete(body, h);
+      active++;
+      most = Math.max(most, active);
+      await new Promise((r) => setTimeout(r, 5));
+      active--;
+      return subs.get(msgs[1].content)!.complete(body, h);
+    };
+    return { complete, main: mainModel, subs, most: () => most };
+  }
+
+  const opts = (complete: Parameters<typeof runAgent>[0]["complete"], over: Partial<Parameters<typeof runAgent>[0]> = {}) => ({
+    items: [{ kind: "user", id: "u", text: "where is auth?", at: 0 }] as AgentItem[],
+    system: "sys",
+    model: "m",
+    mode: () => "ask" as const,
+    contextTokens: 32_000,
+    needsApproval: () => true,
+    approve: async () => "deny" as const,
+    exec: async (name: string) => ({ output: `ran ${name}` }),
+    onTodos: () => undefined,
+    update: () => undefined,
+    signal: new AbortController().signal,
+    complete,
+    subagent: { system: SUB },
+    ...over,
+  });
+
+  it("runs a read-only subagent and hands its report back", async () => {
+    const m = router(
+      [{ calls: [{ name: "task", args: { description: "find auth", prompt: "Find the auth code." } }] }, { text: "Auth is in src/auth.ts." }],
+      { "Find the auth code.": [{ calls: [{ name: "grep", args: { pattern: "auth" } }] }, { text: "Found it: src/auth.ts:12." }] },
+    );
+    const ids: string[] = [];
+    const r = await runAgent(
+      opts(m.complete, {
+        exec: async (name, _a, callId) => {
+          ids.push(callId);
+          return { output: `ran ${name}` };
+        },
+      }),
+    );
+    expect(r.end).toBe("done");
+    const task = r.items.find((x) => x.kind === "tool" && x.name === "task");
+    expect(task).toMatchObject({ status: "done", output: "Found it: src/auth.ts:12." });
+    expect(task?.kind === "tool" && task.sub?.some((s) => s.kind === "tool" && s.name === "grep" && s.status === "done")).toBe(true);
+    // Its reads never ask (approval is only for the main agent's edits and commands), and run under the parent call.
+    expect(ids).toEqual(["call1_0/call1_0"]);
+    // The subagent saw only its task and the reading tools; the main agent got only the report.
+    const subBody = m.subs.get("Find the auth code.")!.seen[0];
+    expect((subBody.messages as unknown[]).length).toBe(2);
+    expect((subBody.tools as { function: { name: string } }[]).map((t) => t.function.name)).not.toContain("write_file");
+    expect(JSON.stringify(m.main.seen[1].messages)).toContain("Found it: src/auth.ts:12.");
+    expect(JSON.stringify(m.main.seen[1].messages)).not.toContain("ran grep");
+  });
+
+  it("runs several subagents at the same time", async () => {
+    const m = router(
+      [
+        {
+          calls: [
+            { name: "task", args: { description: "a", prompt: "A?" } },
+            { name: "task", args: { description: "b", prompt: "B?" } },
+          ],
+        },
+        { text: "Both done." },
+      ],
+      { "A?": [{ text: "A is here." }], "B?": [{ text: "B is there." }] },
+    );
+    const r = await runAgent(opts(m.complete));
+    expect(m.most()).toBe(2);
+    const outputs = r.items.filter((x) => x.kind === "tool").map((x) => x.kind === "tool" && x.output);
+    expect(outputs).toEqual(["A is here.", "B is there."]);
+  });
+
+  it("never lets a subagent edit, even if it tries", async () => {
+    let executed = false;
+    const m = router(
+      [{ calls: [{ name: "task", args: { description: "x", prompt: "X" } }] }, { text: "ok" }],
+      { X: [{ calls: [{ name: "write_file", args: { path: "a", content: "b" } }] }, { text: "Couldn't write." }] },
+    );
+    await runAgent(
+      opts(m.complete, {
+        exec: async () => {
+          executed = true;
+          return { output: "" };
+        },
+      }),
+    );
+    expect(executed).toBe(false);
+  });
+
+  it("fails a task without a prompt, or where subagents aren't on", async () => {
+    const m = router([{ calls: [{ name: "task", args: { description: "x", prompt: "" } }] }, { text: "ok" }], {});
+    const r = await runAgent(opts(m.complete));
+    expect(r.items.find((x) => x.kind === "tool")).toMatchObject({ status: "error" });
+    const m2 = router([{ calls: [{ name: "task", args: { description: "x", prompt: "X" } }] }, { text: "ok" }], {});
+    const r2 = await runAgent(opts(m2.complete, { subagent: undefined }));
+    expect(r2.items.find((x) => x.kind === "tool")).toMatchObject({ status: "error", output: "Subagents aren't available here." });
   });
 });

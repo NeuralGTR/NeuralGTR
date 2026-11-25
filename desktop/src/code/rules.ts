@@ -26,6 +26,15 @@ export function isInside(root: string, abs: string): boolean {
   return a === r || a.startsWith(r.endsWith(path.sep) ? r : r + path.sep);
 }
 
+/**
+ * Files the app may open in their default app from Code ("Open" on a written file): pages, images, PDFs and
+ * plain text only. Never scripts, apps or anything macOS would run (.command, .app, .sh, .terminal, ...).
+ */
+const PREVIEWABLE = new Set([".html", ".htm", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".txt", ".md"]);
+export function canPreview(rel: string): boolean {
+  return PREVIEWABLE.has(path.extname(rel).toLowerCase());
+}
+
 /** Folders a project may never be: the whole disk, the home folder itself, system folders. */
 export function projectFolderAllowed(dir: string, home: string): boolean {
   const d = path.resolve(dir);
