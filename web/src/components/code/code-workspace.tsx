@@ -222,6 +222,8 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   const newRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     newRef.current = () => {
+      // An open session that has nothing in it yet is already a new one: reuse it rather than pile up empty ones.
+      if (session && session.projectId === project?.id && !session.items.length) return;
       if (project) setSessionId(createSession(project.id).id);
       else void startScratch();
     };
