@@ -1,6 +1,6 @@
 """The model on a Modal GPU that sleeps when nobody is chatting (docs/hosting.md).
 
-llama.cpp's OpenAI-compatible server on an NVIDIA L4 (24 GB), with the same settings as
+llama.cpp's OpenAI-compatible server on an NVIDIA L4 (24 GB), or an A10G when no L4 is free, with the same settings as
 scripts/serve/gguf.sh. It scales to zero: the first message after a quiet spell wakes it
 (about a minute while the model loads), and it shuts down SCALEDOWN seconds after the
 last request, so only chat time uses credits. The web app reaches it with
@@ -48,6 +48,9 @@ SETTINGS = {
 }
 PARALLEL = int(SETTINGS["PARALLEL"])
 MAX_GPUS = int(os.environ.get("MAX_GPUS", "1"))
+# First free one wins: Modal sometimes has no L4 to spare, and the A10G (also 24 GB, a little
+# dearer per hour) runs the same settings. GPUS=L4 turns the fallback off.
+GPUS = os.environ.get("GPUS", "L4,A10G").split(",")
 
 image = modal.Image.from_registry("ghcr.io/ggml-org/llama.cpp:server-cuda", add_python="3.12").entrypoint([])
 models = modal.Volume.from_name("neuralgtr-models")
@@ -56,7 +59,7 @@ app = modal.App("neuralgtr")
 
 @app.function(
     image=image,
-    gpu="L4",
+    gpu=GPUS,
     volumes={"/models": models},
     secrets=[modal.Secret.from_name("neuralgtr-api-key")],
     env=SETTINGS,

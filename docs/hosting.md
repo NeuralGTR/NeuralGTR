@@ -7,7 +7,7 @@ There are two ways:
 | --- | --- | --- |
 | Accounts needed | Modal | Oracle Cloud and Modal |
 | Web app, SearXNG | one small Modal CPU container | Oracle Always Free ARM VM (4 OCPU, 24 GB) |
-| Model | Modal L4 GPU, scales to zero | the same GPU, plus a slow CPU copy on the VM as fallback |
+| Model | Modal L4 GPU (A10G when no L4 is free), scales to zero | the same GPU, plus a slow CPU copy on the VM as fallback |
 | Document search | keyword only (BM25) | keywords plus embeddings |
 | Admin console | `/admin` on the same host, two-step sign-in required | its own host, `admin.<domain>` |
 | Address | `https://<workspace>--neuralgtr.modal.run` | your own domain or `<ip>.sslip.io` |
@@ -266,6 +266,10 @@ NEURALGTR_API_URLS=https://<workspace>--neuralgtr-gpu.modal.run#qwen3.5-9b-hauha
 ```
 
 and run `sudo docker compose up -d`.
+
+**GPU type:** an L4, or an A10G (also 24 GB, roughly $1.10 an hour) when Modal has no L4 free;
+without the fallback, chats wait until an L4 frees up. `GPUS=L4` in front of `modal deploy` turns
+it off.
 
 How it spends credits: an L4 costs roughly $0.80 per hour of running time (check Modal's
 pricing page), so the free credits are a few dozen GPU-hours a month. The GPU only runs while
