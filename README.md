@@ -34,6 +34,9 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
 - **Documents and projects:** attach many files at once (text, code, PDFs, images, whole folders or zip archives),
   hybrid BM25 + embedding search over them, project
   instructions, and a side editor (canvas) that GTR can edit.
+- **Background replies:** a reply keeps running when you switch chats, open another tab,
+  reload or close the tab, and any tab picks it up again; only Stop ends it early
+  ([docs/web.md](docs/web.md#background-replies)).
 - **Memory** across chats: GTR saves, updates and forgets facts and can recall earlier chats
   ([docs/memory.md](docs/memory.md)).
 - **Tools and visual answers:** Python that runs in the browser, plus charts, tables,

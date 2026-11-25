@@ -277,6 +277,30 @@ sends that message at once, and an × that puts the text back in the box. The qu
 `useChat` (`hooks/use-chat.ts`) and is not saved; in a shared chat it also waits while GTR is
 answering someone else.
 
+## Background replies
+
+A reply keeps going when you leave it, the way big chat apps work: switch chats, open a new
+tab, reload, close the tab or the laptop, and the reply still runs to the end. Only the stop
+button (or deleting the chat, or leaving a private chat, which is dropped) ends one early.
+
+- The browser sends a random `reply_id` with each reply (`streamChat`, `lib/api-client.ts`).
+  `/api/chat` then reads the model's stream to the end on the server whatever happens to the
+  request, and keeps it in memory (`lib/server/replies.ts`): never written anywhere, dropped
+  10 minutes after the reply ends, at most 8 MB per reply and 500 replies, a one-hour cap per
+  reply. A signed-in user's replies can only be followed or stopped by that user; a guest's
+  only by whoever has the random id (their browser).
+- While it runs, the assistant message carries `replyId` (saved with the chat). A tab that
+  opens the chat meanwhile, or this tab after a reload, follows it from its first word
+  (`GET /api/chat/replies/[id]`, `followReply`; `use-chat.ts`). If the server no longer has it
+  (it ended over 10 minutes ago, or the server restarted), the message keeps what it had, or
+  says it was interrupted.
+- The stop button also stops it on the server (`DELETE /api/chat/replies/[id]`).
+- The follow-ups the browser runs after a reply (running Python for the code tool, a quiz's
+  answer key, memory updates) happen in the tab that sent it.
+- Replies live in the web server's memory, so they need the follow-up to reach the same
+  process: true locally and on Modal (`max_containers=1`, docs/hosting.md). Spread over
+  several web servers, it would need sticky sessions or a shared store.
+
 ## Model picker
 
 The model menu sits in the message box's toolbar and opens upward; its height is capped to the

@@ -8,6 +8,7 @@ import { chatCompletions, modelContext } from "@/lib/server/models";
 import { withConnections } from "@/lib/server/providers/context";
 import { isExternalModel } from "@/lib/providers";
 import { stopLoops } from "@/lib/loop-guard";
+import { follow, startReply, validReplyId } from "@/lib/server/replies";
 import { extractLinks } from "@/lib/search/links";
 import { skipForChat } from "@/lib/search/decide";
 import { groundedSampling } from "@/lib/search/prompt";
@@ -29,6 +30,8 @@ interface ChatBody {
   web_search?: SearchMode | boolean;
   /** NeuralGTR extension: read the pages linked in the last user message first (default true). */
   read_links?: boolean;
+  /** NeuralGTR extension: keep the reply going without the browser, followable by this id (lib/server/replies.ts). */
+  reply_id?: string;
   [key: string]: unknown;
 }
 
@@ -74,7 +77,18 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
     release();
     return Response.json({ error }, { status });
   };
-  const { web_search, read_links, ...body } = parsed;
+  const { web_search, read_links, reply_id, ...body } = parsed;
+  // Background replies (lib/server/replies.ts): with a reply id the reply runs to the end here
+  // whatever the browser does, and only the stop button (DELETE /api/chat/replies/[id]) ends it.
+  const replyId = validReplyId(reply_id) ? reply_id : null;
+  const stopper = new AbortController();
+  const signal = replyId ? stopper.signal : request.signal;
+  const owner = user?.id ?? null;
+  const respond = (stream: ReadableStream<Uint8Array>, type = "text/event-stream") => {
+    const headers = { "Content-Type": type, "Cache-Control": "no-cache, no-transform" };
+    if (replyId && startReply(replyId, owner, stream, stopper)) return new Response(follow(replyId, owner), { headers });
+    return new Response(stream, { headers });
+  };
   if (user) await recordRequest(user.id, String(body.model ?? ""));
   // The streaming slot is freed when the reply ends, fails or the browser goes away. A reply that
   // falls into a loop is ended there (lib/loop-guard.ts).
@@ -102,23 +116,17 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
   if ((!mode && !links.length) || last?.role !== "user") {
     let upstream: Response;
     try {
-      upstream = await callModel(body, request.signal);
+      upstream = await callModel(body, signal);
     } catch {
       return fail(unreachable(), 502);
     }
     if (!upstream.ok || !upstream.body) {
       return fail(await upstream.text(), upstream.status || 502);
     }
-    return new Response(meter(upstream.body), {
-      headers: {
-        "Content-Type": upstream.headers.get("Content-Type") ?? "text/event-stream",
-        "Cache-Control": "no-cache, no-transform",
-      },
-    });
+    return respond(meter(upstream.body), upstream.headers.get("Content-Type") ?? "text/event-stream");
   }
 
   const encoder = new TextEncoder();
-  const signal = request.signal;
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (event: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
@@ -191,5 +199,5 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
     },
     cancel: release,
   });
-  return new Response(stream, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform" } });
+  return respond(stream);
 }

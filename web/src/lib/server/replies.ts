@@ -1,0 +1,132 @@
+import "server-only";
+
+/**
+ * Replies that keep going without the browser (docs/web.md#background-replies). A reply's stream
+ * is read to the end here whatever happens to the request that started it, and kept in memory,
+ * so closing or reloading the tab, or opening the chat in another tab, never stops it: any tab
+ * can follow it again (`follow`) from the start. Only the stop button ends one early (`stopReply`).
+ *
+ * Kept in this server's memory only, never written anywhere, and dropped soon after the reply
+ * ends (`KEEP_MS`). Each reply is reachable by its id, a random UUID the browser makes, and,
+ * for a signed-in user, only by that user.
+ */
+
+/** How long a finished reply stays to be picked up by a tab that missed the end. */
+export const KEEP_MS = 10 * 60_000;
+/** Longest a reply may run before it is stopped (a stuck model server). */
+export const MAX_RUN_MS = 60 * 60_000;
+/** Most bytes kept of one reply; past that its followers are cut off (the start is gone). */
+export const MAX_BYTES = 8 * 1024 * 1024;
+/** Most replies held at once; the oldest finished ones go first. */
+export const MAX_REPLIES = 500;
+
+interface Run {
+  owner: string | null;
+  chunks: Uint8Array[];
+  bytes: number;
+  done: boolean;
+  /** Bytes past MAX_BYTES were not kept: no one can follow from the start any more. */
+  overflow: boolean;
+  stop: AbortController;
+  listeners: Set<() => void>;
+  endedAt: number;
+}
+
+const runs = new Map<string, Run>();
+
+export const validReplyId = (id: unknown): id is string => typeof id === "string" && /^[A-Za-z0-9-]{16,64}$/.test(id);
+
+function prune(now = Date.now()) {
+  for (const [id, r] of runs) if (r.done && now - r.endedAt > KEEP_MS) runs.delete(id);
+  if (runs.size <= MAX_REPLIES) return;
+  const finished = [...runs].filter(([, r]) => r.done).sort((a, b) => a[1].endedAt - b[1].endedAt);
+  for (const [id] of finished.slice(0, runs.size - MAX_REPLIES)) runs.delete(id);
+}
+
+/**
+ * Starts keeping reply `id`: `source` is read to the end here, whoever is listening. `stop` is the
+ * controller the reply's upstream calls use; `stopReply` (or MAX_RUN_MS) aborts it. Returns false
+ * when the id is taken.
+ */
+export function startReply(id: string, owner: string | null, source: ReadableStream<Uint8Array>, stop: AbortController): boolean {
+  prune();
+  if (runs.has(id)) return false;
+  const run: Run = { owner, chunks: [], bytes: 0, done: false, overflow: false, stop, listeners: new Set(), endedAt: 0 };
+  runs.set(id, run);
+  const notify = () => run.listeners.forEach((fn) => fn());
+  const timer = setTimeout(() => stop.abort(), MAX_RUN_MS);
+  void (async () => {
+    const reader = source.getReader();
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (run.bytes + value.byteLength > MAX_BYTES) run.overflow = true;
+        else {
+          run.chunks.push(value);
+          run.bytes += value.byteLength;
+        }
+        notify();
+      }
+    } catch {
+      // The upstream failed or was stopped: what came so far is the reply.
+    } finally {
+      clearTimeout(timer);
+      run.done = true;
+      run.endedAt = Date.now();
+      notify();
+    }
+  })();
+  return true;
+}
+
+/** Reply `id` from its first byte, then live until it ends; null when it is unknown or not `owner`'s. */
+export function follow(id: string, owner: string | null): ReadableStream<Uint8Array> | null {
+  const run = runs.get(id);
+  if (!run || (run.owner && run.owner !== owner) || run.overflow) return null;
+  let sent = 0;
+  let wake: (() => void) | null = null;
+  const listener = () => {
+    const w = wake;
+    wake = null;
+    w?.();
+  };
+  const leave = () => run.listeners.delete(listener);
+  return new ReadableStream<Uint8Array>({
+    start() {
+      run.listeners.add(listener);
+    },
+    async pull(controller) {
+      for (;;) {
+        if (run.overflow) {
+          leave();
+          return controller.error(new Error("This reply is too long to follow."));
+        }
+        if (sent < run.chunks.length) return controller.enqueue(run.chunks[sent++]);
+        if (run.done) {
+          leave();
+          return controller.close();
+        }
+        await new Promise<void>((resolve) => (wake = resolve));
+      }
+    },
+    // The browser went away; the reply keeps going.
+    cancel() {
+      leave();
+    },
+  });
+}
+
+/** Stops reply `id` (the stop button). True when there was one to stop. */
+export function stopReply(id: string, owner: string | null): boolean {
+  const run = runs.get(id);
+  if (!run || (run.owner && run.owner !== owner)) return false;
+  run.stop.abort();
+  return true;
+}
+
+/** Whether reply `id` is still being written (for tests and the status endpoint). */
+export const replyRunning = (id: string) => runs.get(id)?.done === false;
+
+/** Forget every reply (tests). */
+export const resetReplies = () => runs.clear();

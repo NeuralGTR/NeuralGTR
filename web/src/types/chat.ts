@@ -122,6 +122,11 @@ export interface ChatMessage {
   memory?: MemoryChange[];
   /** User role, sent by the app: the result of running the code in the reply before it. */
   codeRun?: CodeRun;
+  /**
+   * Assistant only: set while the reply is being written on the server (lib/server/replies.ts),
+   * so a tab opened meanwhile, or this one after a reload, follows it there instead of showing it cut off.
+   */
+  replyId?: string;
   /** Assistant only: tools the model called in this turn. */
   toolCalls?: ToolCall[];
   /** Unix ms when the message was created. */

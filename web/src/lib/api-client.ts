@@ -92,7 +92,7 @@ export interface Usage {
   total_tokens: number;
 }
 
-interface StreamHandlers {
+export interface StreamHandlers {
   onDelta: (text: string) => void;
   /** Reasoning text (Think mode), streamed before the answer. */
   onReasoning?: (text: string) => void;
@@ -141,8 +141,37 @@ export async function streamChat(
     const err = (await res.json().catch(() => ({}))) as { error?: unknown };
     throw new Error(errorText(err.error, `Request failed (${res.status})`));
   }
+  // A background reply (reply_id) runs on without this tab; the stop button ends it on the server too.
+  if (typeof extra.reply_id === "string") {
+    const id = extra.reply_id;
+    signal.addEventListener("abort", () => void stopReply(id), { once: true });
+  }
+  await readReply(res.body, handlers);
+}
 
-  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+/** Stops a background reply on the server (the stop button). */
+export const stopReply = (id: string) =>
+  fetch(`/api/chat/replies/${encodeURIComponent(id)}`, { method: "DELETE", keepalive: true }).catch(() => undefined);
+
+/**
+ * Follows a background reply from its start (another tab, or after a reload): the same events
+ * as `streamChat`. Returns false when the server no longer has it (it ended a while ago, or
+ * the server restarted).
+ */
+export async function followReply(id: string, handlers: StreamHandlers, signal: AbortSignal): Promise<boolean> {
+  const res = await fetch(`/api/chat/replies/${encodeURIComponent(id)}`, { signal });
+  if (res.status === 404) return false;
+  if (!res.ok || !res.body) {
+    const err = (await res.json().catch(() => ({}))) as { error?: unknown };
+    throw new Error(errorText(err.error, `Request failed (${res.status})`));
+  }
+  await readReply(res.body, handlers);
+  return true;
+}
+
+/** Reads a reply's OpenAI-style SSE chunks (plus NeuralGTR's search events) into `handlers`. */
+async function readReply(body: ReadableStream<Uint8Array<ArrayBuffer>>, handlers: StreamHandlers): Promise<void> {
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   let finish: FinishReason = null;
   let usage: Usage | null = null;

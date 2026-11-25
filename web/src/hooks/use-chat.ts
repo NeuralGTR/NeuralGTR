@@ -7,6 +7,7 @@ import {
   fetchModels,
   fetchTitle,
   RESEARCH_TOKENS,
+  followReply,
   streamChat,
   summarize,
   THINK_TOKENS,
@@ -302,6 +303,49 @@ export function useChat(me: ChatIdentity | null = null) {
     setConversations((list) => list.map((c) => (c.id === id ? fn(c) : c)));
   }, []);
 
+  // Background replies (lib/server/replies.ts): a reply still being written when this tab
+  // opened (started in another tab, or before a reload) is followed here from its start.
+  const followed = useRef(new Set<string>());
+  useEffect(() => {
+    for (const c of conversations) {
+      const m = c.messages.at(-1);
+      if (m?.role !== "assistant" || !m.replyId || followed.current.has(m.replyId) || aborts.current.has(c.id)) continue;
+      const replyId = m.replyId;
+      followed.current.add(replyId);
+      const patch = (fn: (x: ChatMessage) => ChatMessage) =>
+        updateConversation(c.id, (cv) => ({ ...cv, messages: cv.messages.map((x) => (x.id === m.id ? fn(x) : x)) }));
+      const controller = beginStream(c.id);
+      // The server sends the reply from its first word: start the message over.
+      patch((x) => ({ ...x, content: "", reasoning: undefined }));
+      void followReply(
+        replyId,
+        {
+          onDelta: (d) => patch((x) => ({ ...x, content: x.content + d })),
+          onReasoning: (d) => patch((x) => ({ ...x, reasoning: (x.reasoning ?? "") + d })),
+          onSearch: (search) => patch((x) => ({ ...x, search })),
+          onFinish: (reason, _usage, calls) => patch((x) => ({ ...x, finish: reason, ...(calls.length ? { toolCalls: calls } : {}) })),
+        },
+        controller.signal,
+      )
+        .then((found) => {
+          if (!found)
+            patch((x) => ({
+              ...x,
+              content: x.content || m.content || "⚠️ This reply was interrupted before it finished. Regenerate it to try again.",
+            }));
+        })
+        .catch((e) => {
+          if (!controller.signal.aborted) patch((x) => ({ ...x, content: x.content || `⚠️ ${e instanceof Error ? e.message : String(e)}` }));
+        })
+        .finally(() => {
+          patch((x) => ({ ...x, replyId: undefined }));
+          endStream(c.id, controller);
+        });
+    }
+    // Only replies already running when the tab opens or a chat arrives; new ones stream here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversations.length]);
+
   /** Opens a blank chat (in `projectId`'s project, if given). */
   const newChat = useCallback(
     (projectId?: string) => {
@@ -559,6 +603,11 @@ export function useChat(me: ChatIdentity | null = null) {
         // that (a chat export) can still overflow. Then build it again with documents cut by
         // the overshoot the server reported, at most twice (lib/attachments.ts).
         for (let attempt = 0, docScale = 1; ; attempt++) {
+          // The reply runs on the server to the end whatever happens to this tab; any tab can
+          // follow it by this id until then (lib/server/replies.ts).
+          const replyId = createId();
+          followed.current.add(replyId);
+          patch((m) => ({ ...m, replyId }));
           try {
             await streamChat(
               payload,
@@ -582,6 +631,7 @@ export function useChat(me: ChatIdentity | null = null) {
                 },
               },
               controller.signal,
+              { reply_id: replyId },
             );
             break;
           } catch (e) {
@@ -622,6 +672,8 @@ export function useChat(me: ChatIdentity | null = null) {
           patch((m) => ({ ...m, content: m.content || `⚠️ ${message}` }));
         }
       } finally {
+        // Done here, so no other tab needs to follow it (an open one finishes on its own).
+        patch((m) => ({ ...m, replyId: undefined }));
         endStream(convId, controller);
       }
       const base = prev ? history.slice(0, -1) : history;
