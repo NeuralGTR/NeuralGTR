@@ -1,0 +1,147 @@
+/**
+ * The agent host in NeuralGTR Desktop's background process (docs/product/agent-host.md#where-it-runs). The main
+ * process starts it with `utilityProcess.fork` and talks to it over the process's message port:
+ * - the window's protocol commands come in, and the host's events go out, through the main process;
+ * - the host's calls to the desktop app's tools go to the main process, which runs them with the same handlers and
+ *   checks as the window's calls (desktop/src/code/agent-host.ts);
+ * - model and web-tool requests go to the bundled web server on loopback, with this launch's secret header and the
+ *   This-device connections the main process keeps (decrypted there with the OS keychain), like the window's own.
+ *
+ * Settings, turned-off skills and saved command rules live in the window's storage; the window sends them here when
+ * they change, and a rule the host saves ("Always") goes back to the window to be stored.
+ */
+
+import path from "node:path";
+
+import { streamCompletion } from "@/lib/chat/api-client";
+import { describeAttachments } from "@/lib/chat/image-describe";
+import { PROVIDERS_HEADER } from "@/lib/models/providers";
+import { DESKTOP_HEADER } from "@/lib/surface";
+import { runWebTool } from "@/lib/tools/web-tools";
+
+import { DEFAULT_CODE_SETTINGS, type CodeSettings } from "../code-settings";
+import { createHost, type AgentHost } from "../host";
+import type { RuleKind } from "../project-rules";
+import type { HostCommand, HostEvent } from "../protocol";
+import { fileStore } from "./file-store";
+
+/** What the window keeps and the host reads. */
+export interface HostConfig {
+  settings: CodeSettings;
+  skillsOff: string[];
+  rules: Record<string, { allow: string[]; deny: string[] }>;
+}
+
+/** Main process -> host. */
+export type ToHost =
+  | { t: "init"; origin: string; token: string; dir: string; providers: string | null }
+  | { t: "command"; id: number; cmd: HostCommand }
+  | { t: "snapshot"; id: number }
+  | { t: "config"; config: HostConfig }
+  | { t: "providers"; value: string | null }
+  | { t: "called"; id: number; ok: true; value: unknown }
+  | { t: "called"; id: number; ok: false; error: string };
+
+/** Host -> main process. */
+export type FromHost =
+  | { t: "reply"; id: number; ok: true; value: unknown }
+  | { t: "reply"; id: number; ok: false; error: string }
+  | { t: "event"; ev: HostEvent }
+  | { t: "call"; id: number; channel: string; arg: unknown }
+  | { t: "rules"; projectId: string; kind: RuleKind; rules: string[] };
+
+/** Electron's `process.parentPort` in a utility process. */
+export interface Port {
+  on(event: "message", fn: (e: { data: unknown }) => void): void;
+  postMessage(message: FromHost): void;
+}
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export function startHostProcess(port: Port): void {
+  let host: AgentHost | null = null;
+  let config: HostConfig = { settings: DEFAULT_CODE_SETTINGS, skillsOff: [], rules: {} };
+  let providers: string | null = null;
+  const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+  let nextCall = 0;
+
+  const call = <T>(channel: string, arg?: unknown) =>
+    new Promise<T>((resolve, reject) => {
+      const id = ++nextCall;
+      pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
+      port.postMessage({ t: "call", id, channel, arg });
+    });
+
+  const reply = (id: number, work: () => Promise<unknown>) =>
+    void work().then(
+      (value) => port.postMessage({ t: "reply", id, ok: true, value }),
+      (e: unknown) => port.postMessage({ t: "reply", id, ok: false, error: message(e) }),
+    );
+
+  function init(m: Extract<ToHost, { t: "init" }>): void {
+    providers = m.providers;
+    // The page's request code uses paths on its own server ("/api/chat"); here they go to the bundled server, with
+    // the secret it requires. Only those requests get it: a full URL to anywhere else goes out as it is.
+    const send = globalThis.fetch.bind(globalThis);
+    globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+      if (typeof input !== "string" || !input.startsWith("/")) return send(input, init);
+      const headers = new Headers(init?.headers);
+      headers.set(DESKTOP_HEADER, m.token);
+      if (providers) headers.set(PROVIDERS_HEADER, providers);
+      return send(`${m.origin}${input}`, { ...init, headers });
+    };
+    host = createHost({
+      call,
+      complete: streamCompletion,
+      webTool: runWebTool,
+      describe: describeAttachments,
+      settings: () => config.settings,
+      skillsOff: () => new Set(config.skillsOff),
+      rules: {
+        read: (projectId, kind) => config.rules[projectId]?.[kind] ?? [],
+        write: (projectId, kind, list) => {
+          const rules = [...new Set(list)].slice(0, 100);
+          const was = config.rules[projectId] ?? { allow: [], deny: [] };
+          config = { ...config, rules: { ...config.rules, [projectId]: { ...was, [kind]: rules } } };
+          port.postMessage({ t: "rules", projectId, kind, rules });
+        },
+      },
+      store: fileStore(path.join(m.dir, "code-sessions")),
+    });
+    host.subscribe((ev) => port.postMessage({ t: "event", ev }));
+  }
+
+  port.on("message", (e) => {
+    const m = e.data as ToHost;
+    switch (m.t) {
+      case "init":
+        if (!host) init(m);
+        return;
+      case "config":
+        config = m.config;
+        return;
+      case "providers":
+        providers = m.value;
+        return;
+      case "called": {
+        const p = pending.get(m.id);
+        pending.delete(m.id);
+        if (m.ok) p?.resolve(m.value);
+        else p?.reject(new Error(m.error));
+        return;
+      }
+      case "command":
+        return reply(m.id, async () => {
+          if (!host) throw new Error("The agent host isn't ready.");
+          await host.load();
+          return host.handle(m.cmd);
+        });
+      case "snapshot":
+        return reply(m.id, async () => {
+          if (!host) throw new Error("The agent host isn't ready.");
+          await host.load();
+          return host.snapshot();
+        });
+    }
+  });
+}

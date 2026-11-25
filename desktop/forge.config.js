@@ -21,7 +21,7 @@ export default {
     appCategoryType: "public.app-category.productivity",
     asar: true,
     // The web server runs from outside the asar archive (a utility process needs real files).
-    extraResource: ["build/web"],
+    extraResource: ["build/web", "build/agent-host"],
     ignore: [/^\/(src|scripts|build|out|assets)\//, /^\/(tsconfig\.json|eslint\.config\.js|vitest\.config\.ts|forge\.config\.js)$/, /\.map$/],
     extendInfo: {
       NSMicrophoneUsageDescription: "NeuralGTR uses the microphone when you talk to it (voice input and voice mode).",

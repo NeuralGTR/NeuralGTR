@@ -4,8 +4,9 @@
  * NeuralGTR Code's sessions (docs/product/desktop.md#the-coding-agent): many at once, each tied to a project
  * folder, running in the background while you look at another one. The page is a client of the agent host
  * (lib/agent/host.ts, docs/product/agent-host.md): it sends protocol commands and keeps its view by folding the
- * host's events into it. Sessions are kept in this app's IndexedDB (they stay on this computer). A checkpoint of
- * the folder is taken before every message, so any turn can be rewound.
+ * host's events into it. The host runs in this page, or in the desktop app's background process when Settings → Code
+ * → Run Code in the background is on (then turns outlive the window). Sessions stay on this computer: in IndexedDB,
+ * or in the app's data folder. A checkpoint of the folder is taken before every message, so any turn can be rewound.
  */
 
 import type { Attachment } from "@/types/chat";
@@ -13,16 +14,18 @@ import { useSyncExternalStore } from "react";
 
 import { streamCompletion } from "@/lib/chat/api-client";
 import { describeAttachments } from "@/lib/chat/image-describe";
-import { desktopCall, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
+import { desktopBridge, desktopCall, onDesktopEvent, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
+import { onDeviceConnections, providerHeaders } from "@/lib/models/device-providers";
+import { PROVIDERS_HEADER } from "@/lib/models/providers";
 import { runWebTool } from "@/lib/tools/web-tools";
 
 import { builtInSkill, type CustomList } from "./commands";
-import { codeSettings } from "./code-settings";
-import { skillsOff } from "./skill-settings";
-import { createHost } from "./host";
+import { codeSettings, onCodeSettings } from "./code-settings";
+import { onSkillsOff, skillsOff } from "./skill-settings";
+import { createHost, type AgentHost } from "./host";
 import { newId, type AgentItem } from "./loop";
-import { readRules, writeRules } from "./project-rules";
-import { applyEvent, emptyView, type Approval, type CodeSession, type HostView, type RunContext } from "./protocol";
+import { onRules, readRules, writeRules, type RuleKind } from "./project-rules";
+import { applyEvent, emptyView, type Approval, type CodeSession, type HostEvent, type HostView, type RunContext } from "./protocol";
 import type { Mode } from "./tools";
 
 export type { Approval, CodeSession, RunContext } from "./protocol";
@@ -58,31 +61,116 @@ async function tx(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReques
 
 // ---- the host and this page's view of it ----
 
-const host = createHost({
-  call: desktopCall,
-  complete: streamCompletion,
-  webTool: runWebTool,
-  describe: describeAttachments,
-  settings: codeSettings,
-  skillsOff,
-  rules: { read: readRules, write: writeRules },
-  store: {
-    loadAll: async () => ((await tx("readonly", (s) => s.getAll())) as CodeSession[] | undefined) ?? [],
-    put: async (s) => void (await tx("readwrite", (st) => st.put(s))),
-    delete: async (id) => void (await tx("readwrite", (st) => st.delete(id))),
-  },
-});
+/** What the page needs from a host, wherever it runs. */
+type Link = Pick<AgentHost, "handle" | "load">;
 
 let view: HostView = emptyView();
 const listeners = new Set<() => void>();
-host.subscribe((ev) => {
-  const next = applyEvent(view, ev);
+const setView = (next: HostView) => {
   if (next === view) return;
   view = next;
   listeners.forEach((fn) => fn());
-});
+};
 
-export const loadSessions = (): Promise<void> => host.load();
+/** The host in this page (turns stop when the window closes). Sessions in IndexedDB. */
+function pageLink(): Link {
+  const host = createHost({
+    call: desktopCall,
+    complete: streamCompletion,
+    webTool: runWebTool,
+    describe: describeAttachments,
+    settings: codeSettings,
+    skillsOff,
+    rules: { read: readRules, write: writeRules },
+    store: {
+      loadAll: loadSaved,
+      put: async (s) => void (await tx("readwrite", (st) => st.put(s))),
+      delete: async (id) => void (await tx("readwrite", (st) => st.delete(id))),
+    },
+  });
+  host.subscribe((ev) => setView(applyEvent(view, ev)));
+  return host;
+}
+
+const loadSaved = async () => ((await tx("readonly", (s) => s.getAll()).catch(() => [])) as CodeSession[] | undefined) ?? [];
+const IMPORTED = "neuralgtr.code.imported";
+
+/**
+ * The host in the desktop app's background process (Settings → Code → Run Code in the background,
+ * docs/product/agent-host.md): commands and events go through the main process. Settings, turned-off skills, saved
+ * rules and This-device connections live in this window, so they are sent over whenever they change.
+ */
+function backgroundLink(): Link {
+  // Events that come before the snapshot are kept and applied on top of it.
+  let early: HostEvent[] | null = [];
+  let loading: Promise<void> | null = null;
+  onDesktopEvent("agent:event", (data) => {
+    const ev = data as HostEvent;
+    if (early) early.push(ev);
+    else setView(applyEvent(view, ev));
+  });
+  // The background process restarted (it crashed): its turns ended; take a fresh snapshot.
+  onDesktopEvent("agent:reset", () => {
+    early = [];
+    loading = null;
+    setView(emptyView());
+    void load();
+  });
+  // A rule the agent saved ("Always") is stored here, with the others.
+  onDesktopEvent("agent:rules", (data) => {
+    const r = data as { projectId: string; kind: RuleKind; rules: string[] };
+    writeRules(r.projectId, r.kind, r.rules);
+  });
+
+  const pushConfig = async () => {
+    const projects = await desktopCall<CodeProject[]>("code:projects").catch(() => []);
+    const rules = Object.fromEntries(projects.map((p) => [p.id, { allow: readRules(p.id, "allow"), deny: readRules(p.id, "deny") }]));
+    await desktopCall("agent:config", { settings: codeSettings(), skillsOff: [...skillsOff()], rules }).catch(() => undefined);
+  };
+  const pushProviders = () => desktopCall("agent:providers", { value: providerHeaders()[PROVIDERS_HEADER] ?? null }).catch(() => undefined);
+  onCodeSettings(() => void pushConfig());
+  onSkillsOff(() => void pushConfig());
+  onRules(() => void pushConfig());
+  onDeviceConnections(() => void pushProviders());
+
+  const load = () =>
+    (loading ??= (async () => {
+      await Promise.all([pushConfig(), pushProviders()]);
+      // Sessions this window kept before the background host: copied over once (they stay in IndexedDB too).
+      let imported = false;
+      try {
+        imported = localStorage.getItem(IMPORTED) === "1";
+      } catch {
+        // storage blocked: try the copy (it skips sessions the host has)
+      }
+      if (!imported) {
+        const saved = await loadSaved();
+        if (saved.length) await desktopCall("agent:command", { type: "sessions.import", sessions: saved });
+        try {
+          localStorage.setItem(IMPORTED, "1");
+        } catch {
+          // asked again next time; harmless
+        }
+      }
+      const snap = await desktopCall<HostView>("agent:snapshot");
+      const pending = early ?? [];
+      early = null;
+      setView(pending.reduce(applyEvent, { ...snap, loaded: true }));
+    })());
+
+  return {
+    handle: (cmd) => {
+      // A new session shows at once; the host's session.put replaces it moments later.
+      if (cmd.type === "session.create") setView({ ...view, sessions: { ...view.sessions, [cmd.session.id]: cmd.session } });
+      return desktopCall("agent:command", cmd);
+    },
+    load,
+  };
+}
+
+const link: Link = desktopBridge() && codeSettings().background ? backgroundLink() : pageLink();
+
+export const loadSessions = (): Promise<void> => link.load();
 
 export function useCodeState(): HostView {
   return useSyncExternalStore(
@@ -108,53 +196,53 @@ export function createSession(projectId: string, mode: Mode = codeSettings().def
     todos: [],
     mode,
   };
-  void host.handle({ type: "session.create", session: s });
+  void link.handle({ type: "session.create", session: s });
   return s;
 }
 
-export const deleteSession = (id: string) => void host.handle({ type: "session.delete", id });
+export const deleteSession = (id: string) => void link.handle({ type: "session.delete", id });
 /** Renames a session (the Inspector's title field). */
-export const renameSession = (id: string, title: string) => void host.handle({ type: "session.set", id, set: { title } });
+export const renameSession = (id: string, title: string) => void link.handle({ type: "session.set", id, set: { title } });
 /** Remembers the model picked in a session. */
-export const setSessionModel = (id: string, model: string) => void host.handle({ type: "session.set", id, set: { model } });
+export const setSessionModel = (id: string, model: string) => void link.handle({ type: "session.set", id, set: { model } });
 /** Turns computer access on or off for a session; it applies from the next step. */
-export const setComputerAccess = (id: string, on: boolean) => void host.handle({ type: "session.set", id, set: { computer: on } });
+export const setComputerAccess = (id: string, on: boolean) => void link.handle({ type: "session.set", id, set: { computer: on } });
 /** Switching to plan mode remembers the mode to go back to when the plan is approved. */
-export const setMode = (id: string, mode: Mode) => void host.handle({ type: "session.set", id, set: { mode } });
+export const setMode = (id: string, mode: Mode) => void link.handle({ type: "session.set", id, set: { mode } });
 
 // ---- running ----
 
 export const isRunning = (id: string) => !!view.running[id];
-export const stop = (id: string) => void host.handle({ type: "session.stop", id });
+export const stop = (id: string) => void link.handle({ type: "session.stop", id });
 
 /**
  * A message sent while the agent works: added to the running turn before its next step (loop.ts `inbox`). Messages
  * the turn ends without taking are sent as the next message. False when nothing is running (send it instead).
  */
-export const steer = (id: string, text: string) => host.handle({ type: "session.steer", id, text });
+export const steer = (id: string, text: string) => link.handle({ type: "session.steer", id, text });
 
 /** Messages waiting to be added to the running turn, for the view. */
 export const queuedMessages = (id: string): readonly AgentItem[] => view.running[id]?.queue ?? NO_QUEUE;
 const NO_QUEUE: readonly AgentItem[] = [];
 
 /** The user's answer to the tool call waiting for approval. */
-export const answer = (id: string, approval: Approval) => void host.handle({ type: "session.answer", id, approval });
+export const answer = (id: string, approval: Approval) => void link.handle({ type: "session.answer", id, approval });
 
 /**
  * Sends a message and runs the agent until it finishes, stops or proposes a plan. `command`: the slash
  * command the user typed, shown in the transcript in place of the prompt it became.
  */
 export const send = (id: string, text: string, ctx: RunContext, attachments: Attachment[] = [], command?: string) =>
-  host.handle({ type: "session.send", id, text, ctx, attachments, command });
+  link.handle({ type: "session.send", id, text, ctx, attachments, command });
 
 /** Approves the proposed plan: back to the working mode, and the agent carries it out. */
-export const approvePlan = (id: string, ctx: RunContext) => host.handle({ type: "session.approve-plan", id, ctx });
+export const approvePlan = (id: string, ctx: RunContext) => link.handle({ type: "session.approve-plan", id, ctx });
 
 /**
  * Rewinds a session to before the message after checkpoint `itemId`: the folder goes back to that
  * checkpoint and the conversation from there on is removed. Returns that message's text (for the composer).
  */
-export const rewind = (id: string, itemId: string, project: CodeProject) => host.handle({ type: "session.rewind", id, itemId, project });
+export const rewind = (id: string, itemId: string, project: CodeProject) => link.handle({ type: "session.rewind", id, itemId, project });
 
 /** The first checkpoint of a session: what "Review changes" compares against. */
 export const firstCheckpoint = (s: CodeSession) => s.items.find((it): it is Extract<AgentItem, { kind: "checkpoint" }> => it.kind === "checkpoint") ?? null;

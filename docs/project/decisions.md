@@ -1719,3 +1719,14 @@ injection in repo content could now send the project's own files out over the ne
 is unchanged (no writes outside the project and temp, no reads of private folders or app secrets, keys stay in the
 main process), so what could leave is the project, not the user's other data. The switch per project stays, in the
 Inspector and the project menu, for code that should stay offline.
+
+## 2026-11-26: Agent host in a utility process: esbuild, and This-device keys in the main process
+
+Steps 2 and 3 of the [agent host](../product/agent-host.md), behind Settings → Code → **Run Code in the background**.
+The host is bundled with **esbuild** (a new desktop dev dependency): one fast, widely used bundler that turns the
+web app's TypeScript into a single Node file, without a second build of the web app. Turns need the user's
+This-device connections without the window, so the window hands them to the main process, which keeps them
+encrypted with the OS keychain (`safeStorage`, `code-providers.bin`) and passes them only to the host; without a
+keychain they are kept in memory only. The host's tool calls go through the same handlers and checks as the
+window's, limited to an allowlist (`HOST_CHANNELS` in `desktop/src/code/host.ts`), and it starts with an empty
+environment like the web server.

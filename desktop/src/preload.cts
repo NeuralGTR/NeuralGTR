@@ -51,6 +51,10 @@ const CALLS = new Set([
   "code:terminal-clear",
   "code:terminal-close",
   "computer:tool",
+  "agent:command",
+  "agent:snapshot",
+  "agent:config",
+  "agent:providers",
   "local-models:status",
   "local-models:add-file",
   "local-models:download",
@@ -59,7 +63,7 @@ const CALLS = new Set([
   "local-models:stop",
   "local-models:remove",
 ]);
-const EVENTS = new Set(["local-models:changed", "local-models:progress", "code:terminal"]);
+const EVENTS = new Set(["local-models:changed", "local-models:progress", "code:terminal", "agent:event", "agent:rules", "agent:reset"]);
 
 contextBridge.exposeInMainWorld(
   "neuralgtrDesktop",

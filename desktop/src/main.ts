@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 
 import { BrowserWindow, app, dialog, nativeTheme, net, protocol, screen, session, shell, utilityProcess, type Rectangle, type UtilityProcess } from "electron";
 
+import { installAgentHost } from "./code/agent-host.js";
 import { installCodeHost, stopAllCommands } from "./code/host.js";
 import { installLocalModels, stopLocalModels } from "./local-models.js";
 import { installAppMenu, installContextMenu } from "./menu.js";
@@ -36,6 +37,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 app.setName("NeuralGTR");
 
 let server: UtilityProcess | null = null;
+let agentHost: { stop: () => void } | null = null;
 let quitting = false;
 
 /** A free loopback port, picked by the OS. */
@@ -249,6 +251,7 @@ async function start(): Promise<void> {
   lockDown(origin);
   installAppMenu();
   installCodeHost();
+  agentHost = installAgentHost({ origin: serverOrigin, token });
   installLocalModels();
   installUpdates();
   await createWindow(origin);
@@ -275,6 +278,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on("before-quit", () => {
     quitting = true;
+    agentHost?.stop();
     stopAllCommands();
     stopLocalModels();
     server?.kill();

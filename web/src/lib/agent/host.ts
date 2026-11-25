@@ -25,6 +25,7 @@ import {
   type HostCommand,
   type HostEvent,
   type HostResults,
+  type HostView,
   type RunContext,
   type RunView,
 } from "./protocol";
@@ -53,6 +54,8 @@ export interface AgentHost {
   subscribe(fn: (ev: HostEvent) => void): () => void;
   /** Loads the saved sessions once (`sessions.loaded`). */
   load(): Promise<void>;
+  /** Everything a client that attaches now needs (a window opened while turns run); events after `seq` follow. */
+  snapshot(): HostView;
 }
 
 interface Run {
@@ -85,6 +88,7 @@ export function createHost(env: HostEnv): AgentHost {
   const mcpErrorsShown = new Map<string, string>();
   let seq = 0;
   let loading: Promise<void> | null = null;
+  let loaded = false;
 
   // Events go out with the `seq` added here, so every event has one and they only ever grow.
   type EventBody = HostEvent extends infer E ? (E extends HostEvent ? Omit<E, "seq"> : never) : never;
@@ -418,6 +422,18 @@ export function createHost(env: HostEnv): AgentHost {
       }
       case "session.rewind":
         return rewind(cmd.id, cmd.itemId, cmd.project.id);
+      case "sessions.import": {
+        let added = 0;
+        for (const raw of cmd.sessions) {
+          if (sessions.has(raw.id)) continue;
+          const s = { ...raw, items: unfinishedStopped(raw.items) };
+          sessions.set(s.id, s);
+          emit({ type: "session.put", session: s });
+          await env.store.put(s).catch(() => undefined);
+          added++;
+        }
+        return added;
+      }
     }
   }
 
@@ -428,10 +444,17 @@ export function createHost(env: HostEnv): AgentHost {
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
+    snapshot: () => ({
+      loaded,
+      sessions: Object.fromEntries(sessions),
+      running: Object.fromEntries([...runs].map(([id, r]) => [id, view(r)])),
+      seq,
+    }),
     load() {
       loading ??= (async () => {
         const all = await env.store.loadAll().catch(() => []);
         for (const s of all) if (!sessions.has(s.id)) sessions.set(s.id, { ...s, items: unfinishedStopped(s.items) });
+        loaded = true;
         emit({ type: "sessions.loaded", sessions: [...sessions.values()] });
       })();
       return loading;

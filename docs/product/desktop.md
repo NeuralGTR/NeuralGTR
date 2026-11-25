@@ -612,6 +612,7 @@ keeps running when you switch sessions or close the Inspector, and ends when you
 | Format after edits | On | Run the project's own [formatter](#formatters) on files the agent writes. |
 | Hooks / your hooks | On / none | Run [hooks](#hooks); yours are edited here and saved to `~/.neuralgtr/hooks.json`. |
 | MCP servers / your servers | On / none | Offer tools from [MCP servers](#mcp-servers); yours are edited here, their secrets encrypted. |
+| Run Code in the background | Off | Being tested: turns run in a background process instead of the window, and sessions are kept in the app's data folder ([agent host](agent-host.md)). Applies the next time Code opens. |
 
 **Settings → Responses → Send with** (Enter, or ⌘/Ctrl+Enter) applies to Code's box too. The sandbox, the
 project paths and the computer-access question are not settings: they stay fixed in the desktop app.

@@ -1,6 +1,7 @@
 # Agent host
 
-Status: step 1 built (2026-11-26): the protocol and a host that runs in the page. Steps 2–6 to build.
+Status: steps 1–3 built (2026-11-26): the protocol, the host in the page or in a background process (behind a
+setting), and sessions on disk. Steps 4–6 to build.
 
 This page covers moving NeuralGTR Code's agent loop out of the page and into a long-lived **agent host**,
 plus the protocol that every client uses to drive it. Today a turn runs in the window
@@ -117,23 +118,34 @@ When a tool needs an answer and no client is attached:
 
 ## Sessions on disk
 
-Each session is a JSON-lines file of events in the app's data folder, written by the host. It is never written to the
-project's `.neuralgtr/`, because a repo must not be able to grant itself anything. The current IndexedDB sessions are
-copied over once, on the first start with the host. Big tool outputs (`keepWhole`) move with them. The 7-day limit
-stays.
+With the background host, each session is one JSON file in `code-sessions/` in the app's data folder, written by the
+host (`web/src/lib/agent/node/file-store.ts`): written to a temporary file and renamed into place, so a crash leaves the
+previous version, and only files named by a session id are read. Nothing is written to the project's `.neuralgtr/`,
+because a repo must not be able to grant itself anything. The window's IndexedDB sessions are copied over once, the
+first time Code opens with the setting on; they stay in IndexedDB too, so turning the setting off shows them as they
+were then. Big tool outputs (`keepWhole`, for `read_output`) stay in the host's memory for now, so they last until the
+app quits rather than 7 days.
 
 ## Steps
 
-Each step lands on its own. Step 1 changes nothing visible, so it has no setting. Steps 2–4 are behind a **Run Code
-in the background** setting (`codeHost`, off) until step 4 is done; then the setting and every check that reads it are deleted.
+Each step lands on its own. Step 1 changes nothing visible, so it has no setting. Steps 2–4 are behind Settings → Code
+→ **Run Code in the background** (`background` in `code-settings.ts`, off) until step 4 is done; then the setting and
+every check that reads it are deleted.
 
 1. **Protocol types and an in-page host** (done, 2026-11-26). The protocol's message types, plus a host that runs in the page behind
    them. `sessions.ts` becomes a client of that host. Nothing visible changes. `host.test.ts` drives the host with a
    scripted model and a fake desktop app: turns, approvals, steering, stop, rewind, plan mode, loading.
-2. **The host in a utility process.** `web/src/lib/agent/` is bundled into `desktop/` (esbuild, like the web server
-   build) and run with `utilityProcess.fork`. Tool calls go host → main over a `MessagePort`, checked like page calls
-   today.
-3. **Sessions on disk** and the one-time copy from IndexedDB.
+2. **The host in a utility process** (done, 2026-11-26). `desktop/scripts/build-agent.mjs` bundles
+   `web/src/lib/agent/node/host-main.ts` with esbuild into `build/agent-host/host.cjs`, and
+   `desktop/src/code/agent-host.ts` runs it with `utilityProcess.fork` (empty environment). The window's commands
+   (`agent:command`, `agent:snapshot`) and the host's events (`agent:event`) go through the main process. The host's
+   tool calls go to the main process over the process's port and run through `callFromHost`: the same handlers and
+   checks as the window's calls, limited to an allowlist of the calls a turn needs. Model and web-tool requests go to
+   the bundled server with the launch's secret header, which is added only to requests for that server. The window
+   sends its settings, turned-off skills, saved rules (`agent:config`) and This-device connections (`agent:providers`,
+   kept encrypted with `safeStorage` in `code-providers.bin`) when they change. A rule the host saves comes back to the
+   window (`agent:rules`). If the process dies, windows get `agent:reset` and take a fresh snapshot from a new one.
+3. **Sessions on disk** and the one-time copy from IndexedDB (done, 2026-11-26; see [Sessions on disk](#sessions-on-disk)).
 4. **Turns that survive the window.** Closing the window keeps running turns; the tray or dock shows them; reopening
    subscribes from the last `seq`.
 5. **`ngtr`**: a Node CLI that speaks the protocol over stdio to a host it starts. On a machine without the desktop

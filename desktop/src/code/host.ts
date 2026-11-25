@@ -127,8 +127,42 @@ const readAllowed = new Set<string>();
 /** Running tool calls, so the page's stop button can end a long command. */
 const running = new Map<string, AbortController>();
 
-function fromApp(e: IpcMainInvokeEvent): void {
+export function fromApp(e: IpcMainInvokeEvent): void {
   if (!isAppUrl(e.senderFrame?.url ?? "")) throw new Error("Not allowed.");
+}
+
+/**
+ * The window a dialog belongs to: the one that made the call, or for a call from the agent host (no window of its
+ * own) the focused app window, else none (the dialog then stands alone).
+ */
+const windowOf = (e: IpcMainInvokeEvent | null) => (e ? BrowserWindow.fromWebContents(e.sender) : (BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? null));
+
+/**
+ * The calls the agent host (docs/product/agent-host.md) may make: the ones a turn needs, nothing that picks folders,
+ * opens dialogs of its own or changes settings. Each runs the same handler, with the same checks, as the window's.
+ */
+const HOST_CHANNELS = new Set([
+  "code:tool",
+  "code:mcp-tools",
+  "code:mcp-call",
+  "computer:tool",
+  "code:abort",
+  "code:background-ended",
+  "code:checkpoint",
+  "code:restore",
+  "code:custom",
+  "code:instructions",
+  "code:nested-instructions",
+  "code:hooks-turn-end",
+]);
+type Handler = (e: IpcMainInvokeEvent | null, arg: Args) => Promise<unknown>;
+const handlers = new Map<string, Handler>();
+
+/** A call from the agent host, answered like a window's: { ok, value } or { ok: false, error }. */
+export function callFromHost(channel: string, arg: unknown): Promise<{ ok: true; value: unknown } | { ok: false; error: string }> {
+  const fn = HOST_CHANNELS.has(channel) ? handlers.get(channel) : undefined;
+  if (!fn) return Promise.resolve({ ok: false, error: "Not allowed." });
+  return guarded(() => fn(null, (arg && typeof arg === "object" ? arg : {}) as Args));
 }
 
 /** Errors the page should show as text, not as a crash. */
@@ -141,7 +175,7 @@ async function guarded<T>(fn: () => Promise<T>): Promise<{ ok: true; value: T } 
 }
 
 /** The hooks that apply to a project now: yours, plus the project's when the user approved that exact file (trust.ts). */
-async function activeHooks(e: IpcMainInvokeEvent, p: StoredProject): Promise<Hook[]> {
+async function activeHooks(e: IpcMainInvokeEvent | null, p: StoredProject): Promise<Hook[]> {
   const files = await loadHooks(p.root);
   const proj = files.project;
   if (!proj || proj.error || !proj.hooks.length) return files.user;
@@ -162,17 +196,19 @@ async function runHooks(p: StoredProject, hooks: Hook[], event: HookEvent, paylo
 
 export function installCodeHost(): void {
   const snaps = new Snapshots(path.join(app.getPath("userData"), "snapshots"));
-  const handle = (channel: string, fn: (e: IpcMainInvokeEvent, arg: Args) => Promise<unknown>) =>
+  const handle = (channel: string, fn: Handler) => {
+    handlers.set(channel, fn);
     ipcMain.handle(channel, (e, arg: unknown) => {
       fromApp(e);
       return guarded(() => fn(e, (arg && typeof arg === "object" ? arg : {}) as Args));
     });
+  };
 
   handle("code:info", async () => ({ sandbox: sandboxAvailable(), platform: process.platform }));
   handle("code:projects", async () => load());
 
   handle("code:add-project", async (e) => {
-    const win = BrowserWindow.fromWebContents(e.sender);
+    const win = windowOf(e);
     const opts = { title: "Open a project folder", buttonLabel: "Open", properties: ["openDirectory", "createDirectory"] as ("openDirectory" | "createDirectory")[] };
     const picked = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
     if (picked.canceled || !picked.filePaths[0]) return null;
@@ -265,7 +301,7 @@ export function installCodeHost(): void {
   handle("code:skill-delete", async (_e, a) => deleteSkill(skillHost(a), String(a.name ?? ""), scopeOf(a)));
   handle("code:skill-import", async (e, a) => {
     const p = skillHost(a);
-    const win = BrowserWindow.fromWebContents(e.sender);
+    const win = windowOf(e);
     const folder = a.kind === "folder";
     const opts = {
       title: folder ? "Import a skill folder" : "Import a skill",
@@ -282,7 +318,7 @@ export function installCodeHost(): void {
     const p = skillHost(a);
     const name = String(a.name ?? "");
     const zip = await exportSkill(p, name);
-    const win = BrowserWindow.fromWebContents(e.sender);
+    const win = windowOf(e);
     const opts = { title: "Export skill", defaultPath: path.join(app.getPath("downloads"), `${name}.zip`), filters: [{ name: "Zip", extensions: ["zip"] }] };
     const r = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
     if (r.canceled || !r.filePath) return null;
@@ -433,7 +469,7 @@ export function installCodeHost(): void {
     if (EXTRA_TOOLS.has(name)) {
       if (name !== "notify") {
         const { message, detail } = approvalText(name, args, "");
-        const win = BrowserWindow.fromWebContents(e.sender);
+        const win = windowOf(e);
         const opts = { type: "warning" as const, message, detail, buttons: ["Allow", "Don't allow"], defaultId: 1, cancelId: 1, noLink: true };
         const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
         if (r.response !== 0) throw new ToolError("The user didn't allow this. Ask them what to do instead.");
@@ -452,7 +488,7 @@ export function installCodeHost(): void {
         : name === "run_terminal" && sandboxAvailable()
           ? "Let this command use my keys and credentials (~/.ssh, ~/.aws, ...)"
           : undefined;
-      const win = BrowserWindow.fromWebContents(e.sender);
+      const win = windowOf(e);
       const opts = {
         type: "warning" as const,
         message,

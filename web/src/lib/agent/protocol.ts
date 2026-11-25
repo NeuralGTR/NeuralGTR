@@ -74,7 +74,9 @@ export type HostCommand =
   | { type: "session.stop"; id: string }
   | { type: "session.answer"; id: string; approval: Approval }
   | { type: "session.approve-plan"; id: string; ctx: RunContext }
-  | { type: "session.rewind"; id: string; itemId: string; project: CodeProject };
+  | { type: "session.rewind"; id: string; itemId: string; project: CodeProject }
+  /** Sessions saved somewhere else (the page's IndexedDB, before the host kept them): added unless the host has them. */
+  | { type: "sessions.import"; sessions: CodeSession[] };
 
 /** What each command resolves to. */
 export interface HostResults {
@@ -89,6 +91,8 @@ export interface HostResults {
   "session.approve-plan": void;
   /** The text of the message rewound to, for the composer. */
   "session.rewind": string;
+  /** How many sessions were added. */
+  "sessions.import": number;
 }
 
 /**

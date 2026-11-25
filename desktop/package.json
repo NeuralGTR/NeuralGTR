@@ -10,7 +10,7 @@
   "author": "Cemal Shabinas",
   "scripts": {
     "postinstall": "install-electron",
-    "build": "tsc -p tsconfig.json && node scripts/build-info.mjs",
+    "build": "tsc -p tsconfig.json && node scripts/build-info.mjs && node scripts/build-agent.mjs",
     "web": "node scripts/build-web.mjs",
     "start": "npm run build && electron .",
     "lint": "eslint . && tsc -p tsconfig.json --noEmit",
@@ -27,6 +27,7 @@
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.10",
     "electron": "^45.5.0",
+    "esbuild": "^0.28.2",
     "eslint": "^10.15.0",
     "globals": "^17.14.0",
     "typescript": "^5.9.3",
