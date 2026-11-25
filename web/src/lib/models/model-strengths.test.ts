@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+
+import { bestFor, isFast, rankedFor, rankedStrengths, strengthScore } from "./model-strengths";
+
+const gtr = { id: "gtr-1-9b-ft-chat" };
+const qwen27 = { id: "qwen3.8-27b", experimental: true, vision: true };
+const qwen35 = { id: "qwen3.6-35b-a3b", experimental: true };
+const gemma = { id: "gemma-4-26b-a4b", experimental: true, vision: true };
+const oss = { id: "gpt-oss-20b", experimental: true };
+const all = [gtr, qwen35, qwen27, gemma, oss];
+
+describe("model strengths", () => {
+  it("picks the best model on offer for each strength", () => {
+    const best = bestFor(all);
+    expect(best.get("qwen3.6-35b-a3b")).toEqual(["chat"]);
+    expect(best.get("qwen3.8-27b")).toEqual(["coding", "vision"]);
+    expect(best.has("gtr-1-9b-ft-chat")).toBe(false);
+  });
+
+  it("moves the badge when the best model is gone", () => {
+    const best = bestFor([gtr, gemma, oss]);
+    expect(best.get("gemma-4-26b-a4b")).toEqual(["chat", "vision"]);
+    expect(best.get("gpt-oss-20b")).toEqual(["coding"]);
+  });
+
+  it("counts vision only when the server reads images with the model", () => {
+    expect(strengthScore({ ...qwen27, vision: false }, "vision")).toBe(0);
+    expect(rankedFor(all, "vision").map((m) => m.id)).toEqual(["qwen3.8-27b", "gemma-4-26b-a4b"]);
+  });
+
+  it("never ranks unknown or research models", () => {
+    expect(strengthScore({ id: "some-new-model" }, "chat")).toBe(0);
+    expect(strengthScore({ id: "qwen3.8-27b", research: true }, "coding")).toBe(0);
+    expect(bestFor([{ id: "some-new-model" }]).size).toBe(0);
+    expect(rankedStrengths([{ id: "some-new-model" }])).toEqual([]);
+  });
+
+  it("matches the user's own providers by the model's name", () => {
+    expect(strengthScore({ id: "ext:abc123:qwen3.8-27b", provider: { id: "abc123", kind: "custom", label: "Ollama" } }, "coding")).toBe(10);
+  });
+
+  it("marks mixture-of-experts models fast", () => {
+    expect(isFast(qwen35)).toBe(true);
+    expect(isFast(qwen27)).toBe(false);
+  });
+});

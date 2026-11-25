@@ -404,6 +404,44 @@ project. `$ARGUMENTS` in the body becomes what you type after the command (witho
 added at the end); an optional front-matter `description:` shows in the menu. A skill's or app
 command's name wins.
 
+### Hooks
+
+Hooks run a command at fixed points of the agent's work: format or lint every file it edits, block a
+command, run the tests before it says it is done (`desktop/src/code/hooks.ts`, run by `host.ts`).
+
+| Event | When | Exit code 2 | Other non-zero exit |
+| --- | --- | --- | --- |
+| `before_tool` | before a matching tool call | blocks the call; the hook's output is the tool result | the call runs; the output is added to its result |
+| `after_tool` | after a matching tool call | the output is added to the result | the output is added to the result |
+| `turn_end` | when the agent ends its turn | the output goes back to the agent, which goes on (at most 3 times per message) | shown in the transcript |
+
+Exit 0 is silent. Hooks come from two files, read fresh before every call:
+
+- **Yours:** `~/.neuralgtr/hooks.json`, edited in **Settings → Code → Your hooks** (with examples), used in
+  every project.
+- **The project's:** `.neuralgtr/hooks.json`. It comes with the repo, so its hooks run only after you approve
+  that exact file in a native dialog (the main process remembers the file's hash per project; a changed file is
+  asked about again, and **Don't run** holds until the app quits). **Inspector → Project → Hooks** shows them and
+  **Ask again before they run** forgets the approval.
+
+```json
+{
+  "hooks": [
+    { "event": "after_tool", "tools": ["edit_file", "write_file", "multi_edit"], "command": "npx --no-install prettier --write \"$NEURALGTR_FILE\"" },
+    { "event": "before_tool", "tools": ["git_*"], "command": "test \"$(git branch --show-current)\" != main || { echo 'Not on main.' >&2; exit 2; }" },
+    { "event": "turn_end", "command": "npm test --silent", "timeout": 300 }
+  ]
+}
+```
+
+`tools` lists tool names (`*` wildcards; every tool when left out); `timeout` is in seconds (60 by default,
+600 at most); at most 30 hooks per file. A hook gets the call as JSON on stdin (`event`, `tool`, `args`, and
+`result` after a tool or the agent's last `reply` at turn end) and `$NEURALGTR_TOOL`, `$NEURALGTR_FILE` (the
+path the call is about), `$NEURALGTR_FILE_ABS` and `$NEURALGTR_PROJECT_DIR`. After a formatter changed the
+file, the diff shows what is on disk. Hooks run like the agent's commands: in the sandbox, in the project
+folder, with the command environment (no app secrets) and the project's network setting. They don't run for
+computer-access tools, and **Settings → Code → Hooks** turns them all off.
+
 ### Settings
 
 **Settings → Code** (`web/src/components/chat/code-settings.tsx`, stored on this device by
@@ -419,6 +457,7 @@ command's name wins.
 | Web search in Code | On | `web_search` and `fetch_url`. |
 | Checkpoints | On | A checkpoint before each message, for rewind. |
 | Subfolder instructions | On | A subfolder's `AGENTS.md` added to tool results. The root `AGENTS.md` is always read first. |
+| Hooks / your hooks | On / none | Run [hooks](#hooks); yours are edited here and saved to `~/.neuralgtr/hooks.json`. |
 
 **Settings → Responses → Send with** (Enter, or ⌘/Ctrl+Enter) applies to Code's box too. The sandbox, the
 project paths and the computer-access question are not settings: they stay fixed in the desktop app.
@@ -660,8 +699,8 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
    hosted service, hosted GTR by default.
 2. **Coding agent:** done: the Code workspace, tools, macOS sandbox, checkpoints, plan mode,
    permissions, review and commit, skills (built in, made, imported and exported in the app),
-   Code in the chat shell, Settings → Code. Left: the rest of the
-   [target](#target-as-capable-as-the-best-coding-agents) (MCP, hooks, terminal, LSP,
+   Code in the chat shell, Settings → Code, [hooks](#hooks). Left: the rest of the
+   [target](#target-as-capable-as-the-best-coding-agents) (MCP, terminal, LSP,
    worktrees, pull requests, headless mode).
 3. **Local models:** done: add, download, start, stop, remove; in the picker.
 4. **Windows and Linux:** done: zips, frameless windows with the system's buttons. Left: a command

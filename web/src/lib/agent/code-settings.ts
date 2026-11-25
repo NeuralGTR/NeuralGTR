@@ -23,6 +23,8 @@ export interface CodeSettings {
   checkpoints: boolean;
   /** Add a subfolder's AGENTS.md to tool results the first time the agent works below it. */
   nestedInstructions: boolean;
+  /** Run hooks (docs/product/desktop.md#hooks): yours, and a project's once you approved them. */
+  hooks: boolean;
   /** Your instructions for every project, sent after the project's AGENTS.md. */
   instructions: string;
 }
@@ -36,6 +38,7 @@ export const DEFAULT_CODE_SETTINGS: CodeSettings = {
   web: true,
   checkpoints: true,
   nestedInstructions: true,
+  hooks: true,
   instructions: "",
 };
 
@@ -71,6 +74,7 @@ export function parseCodeSettings(raw: string | null): CodeSettings {
     web: bool("web"),
     checkpoints: bool("checkpoints"),
     nestedInstructions: bool("nestedInstructions"),
+    hooks: bool("hooks"),
     instructions: typeof v.instructions === "string" ? v.instructions.slice(0, 20_000) : d.instructions,
   };
 }

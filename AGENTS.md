@@ -252,7 +252,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
     agent/            NeuralGTR Code's agent loop, run in the page: loop.ts (+ read-only subagents, the task tool), tools.ts schemas + permissions, prompt.ts (AGENTS.md
                       first), instructions.ts (subfolder AGENTS.md added to tool results), commands.ts (slash commands + built-in skills; docs/product/desktop.md#skills-and-slash-commands), skill-settings.ts (turned-off skills), code-settings.ts (Settings → Code, docs/product/desktop.md#settings), sessions.ts IndexedDB store, diff.ts, files.ts (project path, files a turn saved), stats.ts (Inspector numbers); UI in components/code/
                       (workspace, tool cards, inspector.tsx with changes-view, files-panel and skills-panel: docs/product/desktop.md#inspector);
-                      Settings → Skills and Code in components/chat/skills-settings.tsx, code-settings.tsx
+                      Settings → Skills and Code in components/chat/skills-settings.tsx, code-settings.tsx, hooks-settings.tsx
     search/           web search layer (docs/product/search.md): hits.ts freshness + hit ranking; verify.ts reply figures and names
                       vs cited sources, repeated list items
     accounts/, sharing/, sync/   shared types and browser clients; staff roles in accounts/permissions.ts (checked by adminHandler)
@@ -278,7 +278,7 @@ desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/des
                       src/policy.ts (window, link and permission rules, server env, update feed URL; tested); src/preload.cts
                       (allowlisted bridge: window.neuralgtrDesktop.call/on); src/code/ (NeuralGTR Code's tools: rules.ts paths,
                       Seatbelt profile, command env; tools.ts files, grep, sandboxed commands and git; snapshots.ts checkpoints;
-                      host.ts IPC handlers, every call checks the sender; computer.ts computer-access tools, asked per call in a native dialog; skills.ts skills (list, load, save, delete, import, export), custom commands, subfolder AGENTS.md; zip.ts zip read/write for skills; extras.ts open_url, clipboard, screenshot, notify); src/local-models.ts + local-rules.ts (llama-server on
+                      host.ts IPC handlers, every call checks the sender; computer.ts computer-access tools, asked per call in a native dialog; skills.ts skills (list, load, save, delete, import, export), custom commands, subfolder AGENTS.md; hooks.ts hooks (before/after tool, turn end; project hooks approved per file in host.ts); zip.ts zip read/write for skills; extras.ts open_url, clipboard, screenshot, notify); src/local-models.ts + local-rules.ts (llama-server on
                       loopback, GGUF add/download from Hugging Face); src/updates.ts (autoUpdater, feed fixed at build time by
                       scripts/build-info.mjs; scripts/release-feed.mjs writes a release's feed); forge.config.js (packaging,
                       signing, notarization, fuses, zips for mac/win/linux); assets/ app icon (scripts/make-icon.py); Rust parts come in desktop/native/

@@ -5,6 +5,7 @@ import { useState, useSyncExternalStore } from "react";
 import { DEFAULT_CODE_SETTINGS, STEP_LIMITS, codeSettings, onCodeSettings, resetCodeSettings, setCodeSettings, type CodeSettings } from "@/lib/agent/code-settings";
 import { MODES } from "@/lib/agent/tools";
 
+import { HooksEditor } from "./hooks-settings";
 import { Row, Switch, input, secondaryBtn } from "./settings-controls";
 
 const key = () => JSON.stringify(codeSettings());
@@ -74,6 +75,17 @@ export function CodeSettingsSection() {
       <Row title="Subfolder instructions" hint="When the agent works in a folder with its own AGENTS.md, add it to what the agent sees (once per session). The project's root AGENTS.md is always read first.">
         <Switch checked={s.nestedInstructions} onChange={(v) => set({ nestedInstructions: v })} label="Subfolder instructions" />
       </Row>
+      <Row
+        title="Hooks"
+        hint="Commands that run before or after the agent's tool calls, or when it ends a turn: format after every edit, block a command (exit code 2), run the tests before it says it's done. They run in the sandbox. A project's own hooks (.neuralgtr/hooks.json) run only after you approve them."
+      >
+        <Switch checked={s.hooks} onChange={(v) => set({ hooks: v })} label="Hooks" />
+      </Row>
+      {s.hooks && (
+        <Row title="Your hooks" hint="Used in every project, saved to ~/.neuralgtr/hooks.json. A hook gets the call as JSON on stdin, and $NEURALGTR_TOOL and $NEURALGTR_FILE." stack>
+          <HooksEditor />
+        </Row>
+      )}
       <Row title="Reset Code settings" hint="Put every setting on this page back to its default. Sessions, projects and skills are kept.">
         <button type="button" onClick={resetCodeSettings} className={secondaryBtn}>
           Reset

@@ -1534,3 +1534,19 @@ The `task` tool runs subagents in the page, on the session's model, with their o
   docs/product/direction.md promises hosted models run on servers we control.
 - **Same rules as before:** experimental group, warning before use, never the default, never called
   GTR; the hosted channel's `no-explicit` setting applies to them too.
+
+## 2026-11-25: Hooks in NeuralGTR Code
+
+- **Three events, exit code 2 means stop:** `before_tool`, `after_tool` and `turn_end`, the shape the leading
+  coding agents use, so hooks written for them carry over with small changes. JSON on stdin plus a few
+  `NEURALGTR_*` variables.
+- **Same sandbox as the agent's commands:** a hook is a command, so it gets the Seatbelt profile, the command
+  environment and the project's network setting. Hooks add no new power, only new moments to run.
+- **Project hooks need approval of the exact file:** `.neuralgtr/hooks.json` comes from the repo (or the
+  agent can write it), and running it silently would skip the permission mode. The main process asks in a
+  native dialog and stores the file's hash; any change is asked about again.
+- **Your hooks are saved from Settings:** `~/.neuralgtr/hooks.json` is written by the main process after it
+  checks the list (`parseHooks`). The page can only save a list that passes those checks; the hooks still run
+  sandboxed. Computer-access tools get no hooks: they are asked about every time anyway.
+- **turn_end is bounded:** a hook that keeps exiting 2 sends the agent back at most 3 times per message.
+

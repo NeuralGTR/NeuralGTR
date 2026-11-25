@@ -34,6 +34,7 @@ import {
   type Scope,
 } from "./skills.js";
 import { readZip } from "./zip.js";
+import { blocks, hookMatches, hookNote, hooksJson, loadHooks, parseHooks, runHook, userHooksPath, type Hook, type HookEvent } from "./hooks.js";
 import { Snapshots } from "./snapshots.js";
 import {
   deleteFile,
@@ -114,6 +115,22 @@ const TOOLS: Record<string, (p: Project, a: Args, signal: AbortSignal) => Promis
   stop_background: (p, a) => stopBackground(p, a as { id: string }),
 };
 
+/**
+ * Project hooks the user approved (docs/product/desktop.md#hooks): project id -> the hash of the hooks.json they
+ * approved. A changed file is asked about again. "Don't run" is remembered per file until the app quits.
+ */
+const trustFile = () => path.join(app.getPath("userData"), "code-hooks-trust.json");
+function trusted(): Record<string, string> {
+  try {
+    const v = JSON.parse(readFileSync(trustFile(), "utf8")) as unknown;
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+const declinedHooks = new Set<string>();
+const askingHooks = new Map<string, Promise<boolean>>();
+
 /** Folders the user let computer access read without asking again, until the app quits. */
 const readAllowed = new Set<string>();
 
@@ -131,6 +148,48 @@ async function guarded<T>(fn: () => Promise<T>): Promise<{ ok: true; value: T } 
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
+}
+
+/**
+ * The hooks that apply to a project now: yours, plus the project's when the user approved that exact file
+ * (asked once per file in a native dialog; one question at a time even when several tools run at once).
+ */
+async function activeHooks(e: IpcMainInvokeEvent, p: StoredProject): Promise<Hook[]> {
+  const files = await loadHooks(p.root);
+  const own = files.user;
+  const proj = files.project;
+  if (!proj || proj.error || !proj.hooks.length) return own;
+  const key = `${p.id}:${proj.hash}`;
+  if (trusted()[p.id] === proj.hash) return [...own, ...proj.hooks];
+  if (declinedHooks.has(key)) return own;
+  let asking = askingHooks.get(key);
+  if (!asking) {
+    asking = (async () => {
+      const win = BrowserWindow.fromWebContents(e.sender);
+      const list = proj.hooks.map((h) => `• ${h.event}${h.tools ? ` (${h.tools.join(", ")})` : ""}: ${h.command}`).join("\n");
+      const opts = {
+        type: "warning" as const,
+        message: `Run the hooks in ${p.name}?`,
+        detail: `This project's .neuralgtr/hooks.json runs these commands around the agent's work:\n\n${list.slice(0, 3000)}\n\nThey run in the sandbox, like the agent's commands. Only allow hooks you trust. You'll be asked again if the file changes.`,
+        buttons: ["Run them", "Don't run"],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+      };
+      const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+      if (r.response === 0) writeFileSync(trustFile(), JSON.stringify({ ...trusted(), [p.id]: proj.hash }, null, 2));
+      else declinedHooks.add(key);
+      return r.response === 0;
+    })().finally(() => askingHooks.delete(key));
+    askingHooks.set(key, asking);
+  }
+  return (await asking) ? [...own, ...proj.hooks] : own;
+}
+
+async function runHooks(p: StoredProject, hooks: Hook[], event: HookEvent, payload: Record<string, unknown>, signal?: AbortSignal) {
+  const out = [];
+  for (const h of hooks) if (hookMatches(h, event, typeof payload.tool === "string" ? payload.tool : undefined)) out.push(await runHook(p, h, event, payload, signal));
+  return out;
 }
 
 export function installCodeHost(): void {
@@ -265,7 +324,7 @@ export function installCodeHost(): void {
   // AGENTS.md files in the folders between the root and a path the agent touched.
   handle("code:nested-instructions", async (_e, a) => nestedInstructions(project(a.project), String(a.path ?? "")));
 
-  handle("code:tool", async (_e, a) => {
+  handle("code:tool", async (e, a) => {
     const p = project(a.project);
     const name = String(a.name);
     const tool = TOOLS[name];
@@ -273,11 +332,65 @@ export function installCodeHost(): void {
     const callId = typeof a.callId === "string" ? a.callId : randomUUID();
     const ctl = new AbortController();
     running.set(callId, ctl);
+    const args = (a.args && typeof a.args === "object" ? a.args : {}) as Args;
     try {
-      return await tool(p, (a.args && typeof a.args === "object" ? a.args : {}) as Args, ctl.signal);
+      // Hooks (docs/product/desktop.md#hooks), unless turned off in Settings → Code. Exit code 2 before a call blocks it.
+      const hooks = a.hooks === false ? [] : await activeHooks(e, p);
+      const notes: string[] = [];
+      for (const r of await runHooks(p, hooks, "before_tool", { tool: name, args }, ctl.signal)) {
+        if (blocks(r)) throw new ToolError(`A hook blocked this call.\n${hookNote(r)}`);
+        if (r.code !== 0) notes.push(hookNote(r));
+      }
+      const result = await tool(p, args, ctl.signal);
+      const after = await runHooks(p, hooks, "after_tool", { tool: name, args, result: result.output.slice(0, 20_000) }, ctl.signal);
+      for (const r of after) if (r.code !== 0) notes.push(hookNote(r));
+      // A formatter may have changed the file the tool just wrote: show the diff of what is there now.
+      if (after.length && result.edit && result.edit.after) {
+        try {
+          result.edit = { ...result.edit, after: readFileSync(resolveInside(p.root, result.edit.path), "utf8") };
+        } catch {
+          // keep the tool's own view
+        }
+      }
+      return notes.length ? { ...result, output: `${result.output}\n\n${notes.join("\n\n")}` } : result;
     } finally {
       running.delete(callId);
     }
+  });
+
+  // turn_end hooks, when the agent ends its turn. One that exits 2 sends its output back to the agent, which goes on.
+  handle("code:hooks-turn-end", async (e, a) => {
+    const p = project(a.project);
+    const runs = await runHooks(p, await activeHooks(e, p), "turn_end", { reply: String(a.reply ?? "").slice(0, 20_000) });
+    const blocked = runs.filter(blocks);
+    return {
+      feedback: blocked.length ? blocked.map(hookNote).join("\n\n") : null,
+      notes: runs.filter((r) => r.code !== 0 && !blocks(r)).map(hookNote),
+    };
+  });
+
+  // Hooks for Settings → Code (yours, saved to ~/.neuralgtr/hooks.json) and the Inspector (a project's, read only here).
+  handle("code:hooks", async (_e, a) => {
+    const p = a.project ? project(a.project) : null;
+    const files = await loadHooks(p?.root ?? null);
+    return {
+      user: files.user,
+      userError: files.userError ?? null,
+      project: files.project ? { hooks: files.project.hooks, error: files.project.error ?? null, trusted: !!p && trusted()[p.id] === files.project.hash } : null,
+    };
+  });
+  handle("code:hooks-save-user", async (_e, a) => {
+    const hooks = parseHooks(JSON.stringify({ hooks: Array.isArray(a.hooks) ? a.hooks : [] }));
+    mkdirSync(path.dirname(userHooksPath()), { recursive: true });
+    writeFileSync(userHooksPath(), hooksJson(hooks));
+    return hooks;
+  });
+  // Forgets the approval of a project's hooks, so they're asked about again.
+  handle("code:hooks-untrust", async (_e, a) => {
+    const t = trusted();
+    delete t[String(a.project)];
+    writeFileSync(trustFile(), JSON.stringify(t, null, 2));
+    return true;
   });
 
   // Computer access (docs/product/desktop.md#computer-access): the user answers a native dialog for every call,

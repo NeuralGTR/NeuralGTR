@@ -6,7 +6,19 @@ import type { ModelInfo } from "@/lib/chat/api-client";
 import { desktopCall, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
 import { displayPath } from "@/lib/agent/files";
 import type { AgentItem } from "@/lib/agent/loop";
-import { deleteSession, projectRules, renameSession, setComputerAccess, setMode, setProjectRules, stop, type CodeSession } from "@/lib/agent/sessions";
+import {
+  deleteSession,
+  loadHooks,
+  projectRules,
+  renameSession,
+  setComputerAccess,
+  setMode,
+  setProjectRules,
+  stop,
+  untrustHooks,
+  type CodeSession,
+  type HookList,
+} from "@/lib/agent/sessions";
 import { ago, sessionStats } from "@/lib/agent/stats";
 import { MODES, type Mode } from "@/lib/agent/tools";
 import { CloseIcon, FolderIcon, TrashIcon, UndoIcon } from "@/components/ui/icons";
@@ -140,6 +152,7 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
   const [rules, setRules] = useState(() => projectRules(project.id));
   const [instructions, setInstructions] = useState<"yes" | "no" | null>(null);
   const [repo, setRepo] = useState<boolean | null>(null);
+  const [hooks, setHooks] = useState<HookList | null>(null);
 
   useEffect(() => {
     desktopCall<string | null>("code:instructions", { project: project.id }).then(
@@ -150,6 +163,7 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
       (r) => setRepo(!r.output.includes("not a git repository")),
       () => setRepo(null),
     );
+    loadHooks(project.id).then(setHooks, () => setHooks(null));
   }, [project.id]);
 
   const share = props.contextTokens ? Math.min(1, stats.tokens / props.contextTokens) : 0;
@@ -232,6 +246,9 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         </Row>
         <Row label="AGENTS.md">{instructions === null ? "…" : instructions === "yes" ? "Found: read before every task" : "None at the root"}</Row>
         <Row label="Git">{repo === null ? "…" : repo ? "A git repository" : "Not a git repository"}</Row>
+        <Row label="Hooks">
+          <HooksSummary hooks={hooks} onForget={() => void untrustHooks(project.id).then(() => loadHooks(project.id).then(setHooks, () => setHooks(null)))} />
+        </Row>
       </Section>
 
       <Section title="Session">
@@ -249,7 +266,12 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         <Row label="Messages">{stats.turns}</Row>
         <Row label="Tool calls">
           {stats.toolCalls}
-          {stats.toolCalls > 0 && <span className="text-muted"> · {stats.reads} reads, {stats.edits} edits</span>}
+          {stats.toolCalls > 0 && (
+            <span className="text-muted">
+              {" "}
+              · {stats.reads} reads, {stats.edits} edits
+            </span>
+          )}
         </Row>
         <Row label="Files saved">{stats.filesChanged}</Row>
         <Row label="Commands">
@@ -257,7 +279,11 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
           {stats.failedCommands > 0 && <span className="text-danger"> · {stats.failedCommands} failed</span>}
         </Row>
         {stats.subagents > 0 && <Row label="Subagents">{stats.subagents}</Row>}
-        {stats.errors > 0 && <Row label="Errors"><span className="text-danger">{stats.errors}</span></Row>}
+        {stats.errors > 0 && (
+          <Row label="Errors">
+            <span className="text-danger">{stats.errors}</span>
+          </Row>
+        )}
         <div className="mt-3">
           <div className="mb-1 flex justify-between text-xs text-muted">
             <span>Context</span>
@@ -277,8 +303,13 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         <Section title="Task list">
           <ul className="flex flex-col gap-1 text-sm">
             {session.todos.map((t, i) => (
-              <li key={i} className={`flex items-center gap-2 ${t.status === "completed" ? "text-muted line-through" : t.status === "in_progress" ? "font-medium" : ""}`}>
-                <span className={`size-2 shrink-0 rounded-full ${t.status === "completed" ? "bg-muted" : t.status === "in_progress" ? "animate-pulse bg-accent" : "border border-muted"}`} />
+              <li
+                key={i}
+                className={`flex items-center gap-2 ${t.status === "completed" ? "text-muted line-through" : t.status === "in_progress" ? "font-medium" : ""}`}
+              >
+                <span
+                  className={`size-2 shrink-0 rounded-full ${t.status === "completed" ? "bg-muted" : t.status === "in_progress" ? "animate-pulse bg-accent" : "border border-muted"}`}
+                />
                 {t.content}
               </li>
             ))}
@@ -355,5 +386,32 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         </button>
       </div>
     </div>
+  );
+}
+
+/** The project's hooks (docs/product/desktop.md#hooks): how many, whether you approved them, and yours. */
+function HooksSummary({ hooks, onForget }: { hooks: HookList | null; onForget: () => void }) {
+  if (!hooks) return <>…</>;
+  const own = hooks.user.length ? `${hooks.user.length} of yours` : "";
+  const p = hooks.project;
+  if (!p) return <>{own ? `${own} (Settings → Code)` : "None"}</>;
+  if (p.error) return <span className="text-danger">.neuralgtr/hooks.json: {p.error}</span>;
+  return (
+    <span className="flex flex-col gap-1">
+      <span className="text-muted">
+        {p.hooks.length} in .neuralgtr/hooks.json, {p.trusted ? "approved" : "asked about before they first run"}
+        {own ? `; ${own}` : ""}
+      </span>
+      {p.hooks.map((h, i) => (
+        <code key={i} className="block truncate text-[12px]" title={h.command}>
+          {h.event}: {h.command}
+        </code>
+      ))}
+      {p.trusted && (
+        <button type="button" onClick={onForget} className="self-start text-xs text-muted underline hover:text-foreground">
+          Ask again before they run
+        </button>
+      )}
+    </span>
   );
 }

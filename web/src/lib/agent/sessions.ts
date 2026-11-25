@@ -304,6 +304,9 @@ export const commandPrompt = (projectId: string, name: string) => desktopCall<st
  * Sends a message and runs the agent until it finishes, stops or proposes a plan. `command`: the slash
  * command the user typed, shown in the transcript in place of the prompt it became.
  */
+/** How many times turn_end hooks may send the agent back to work for one message. */
+const TURN_END_ROUNDS = 3;
+
 export async function send(id: string, text: string, ctx: RunContext, attachments: Attachment[] = [], command?: string): Promise<void> {
   const s0 = state.sessions[id];
   if (!s0 || state.running[id] || (!text.trim() && !attachments.length)) return;
@@ -338,7 +341,7 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
     // Subfolder AGENTS.md files already shown in this session; each is added to a tool result once.
     const shown = shownInstructions(items);
     const mode = () => state.sessions[id]?.mode ?? "ask";
-    await runAgent({
+    const options: Parameters<typeof runAgent>[0] = {
       items,
       system: agentSystemPrompt({
         projectName: ctx.project.name,
@@ -404,7 +407,7 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
           if (built) throw new Error(`The built-in skill ${built.name} has no files.`);
         }
         if (isComputerTool(name)) return desktopCall<ToolRunResult>("computer:tool", { project: ctx.project.id, name, args, callId });
-        const r = await desktopCall<ToolRunResult>("code:tool", { project: ctx.project.id, name, args, callId });
+        const r = await desktopCall<ToolRunResult>("code:tool", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks });
         // A subfolder's AGENTS.md, the first time the agent works below it. A subagent gets it too, but the main agent
         // hasn't seen it then, so it isn't marked as shown.
         const paths = prefs.nestedInstructions ? touchedPaths(name, args) : [];
@@ -420,7 +423,27 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
       complete: streamCompletion,
       update: (next) => patch(id, { items: next }),
       signal: abort.signal,
-    });
+    };
+    let run = await runAgent(options);
+    // turn_end hooks (docs/product/desktop.md#hooks): one that exits 2 sends its output back and the agent goes on,
+    // at most TURN_END_ROUNDS times per message so a hook that always fails can't keep it running.
+    for (let round = 0; prefs.hooks && run.end === "done" && !abort.signal.aborted && round <= TURN_END_ROUNDS; round++) {
+      const last = [...run.items].reverse().find((it) => it.kind === "assistant");
+      const r = await desktopCall<{ feedback: string | null; notes: string[] }>("code:hooks-turn-end", {
+        project: ctx.project.id,
+        reply: last?.kind === "assistant" ? last.text : "",
+      }).catch((e: unknown) => ({ feedback: null, notes: [`turn_end hooks didn't run: ${e instanceof Error ? e.message : String(e)}`] }));
+      const notes: AgentItem[] = r.notes.map((text) => ({ kind: "error", id: newId(), text }));
+      if (!r.feedback || round === TURN_END_ROUNDS) {
+        const stop: AgentItem[] = r.feedback ? [{ kind: "error", id: newId(), text: `A turn_end hook still reports a problem after ${TURN_END_ROUNDS} rounds:\n${r.feedback}` }] : [];
+        if (notes.length || stop.length) patch(id, { items: [...run.items, ...notes, ...stop] });
+        break;
+      }
+      run = await runAgent({
+        ...options,
+        items: [...run.items, ...notes, { kind: "user", id: newId(), text: `${r.feedback}\n\nA hook reported this when you finished. Fix it, then finish again.`, at: Date.now(), auto: true }],
+      });
+    }
   } finally {
     setRun(id, null);
   }
@@ -454,3 +477,22 @@ export async function rewind(id: string, itemId: string, project: CodeProject): 
 
 /** The first checkpoint of a session: what "Review changes" compares against. */
 export const firstCheckpoint = (s: CodeSession) => s.items.find((it): it is Extract<AgentItem, { kind: "checkpoint" }> => it.kind === "checkpoint") ?? null;
+
+/** A hook (docs/product/desktop.md#hooks), as in hooks.json. */
+export interface CodeHook {
+  event: "before_tool" | "after_tool" | "turn_end";
+  tools?: string[];
+  command: string;
+  timeout?: number;
+}
+export interface HookList {
+  user: CodeHook[];
+  userError: string | null;
+  project: { hooks: CodeHook[]; error: string | null; trusted: boolean } | null;
+}
+/** Your hooks, and a project's when one is given. */
+export const loadHooks = (projectId?: string) => desktopCall<HookList>("code:hooks", { project: projectId });
+/** Saves your hooks to ~/.neuralgtr/hooks.json; throws the first problem (checked in the desktop app). */
+export const saveUserHooks = (hooks: CodeHook[]) => desktopCall<CodeHook[]>("code:hooks-save-user", { hooks });
+/** Forgets the approval of a project's hooks: they're asked about again before they next run. */
+export const untrustHooks = (projectId: string) => desktopCall<boolean>("code:hooks-untrust", { project: projectId });
