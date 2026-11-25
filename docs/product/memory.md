@@ -17,6 +17,7 @@ and the other people in a group chat would see it.
 - [Forgetting when full](#forgetting-when-full)
 - [Recalling earlier chats](#recalling-earlier-chats)
 - [Settings → Memory](#settings--memory)
+- [Memory tools](#memory-tools)
 - [Why this design](#why-this-design)
 - [Not yet](#not-yet)
 
@@ -114,6 +115,21 @@ and the open chat. GTR is told to say it can't find the conversation when none o
   count. **Pin**, **edit** (text, category, project), and **forget** each one; **add** your own;
   **search** when there are many; **export** as JSON; **forget everything** (asks to confirm).
 
+## Memory tools
+
+Besides the operations above, a chat that uses memory offers the model three tools
+(`lib/tools/memory-tools.ts`), so it can act when the user asks it directly, with any model that does
+tool calling:
+
+| Tool | What it does |
+| --- | --- |
+| `remember` `{fact, category}` | Saves a fact (category guessed when missing). A near copy of an existing memory (the same similarity test as the operations) updates it only when the new text says more; a pinned memory is never changed. The list is pruned as usual when full. |
+| `forget` `{fact}` | Removes the best match (BM25 plus word similarity). A pinned memory is refused: only you can change it, in Settings. |
+| `recall` `{query}` | Returns up to 8 matching memories; changes nothing. |
+
+They are not offered in private or shared chats, and project memories stay in their project. When a chat
+is shared, a memory call keeps its summary but not its output.
+
 ## Why this design
 
 See decisions.md, "Memory: operations, guards and retrieval". In short: it is how current
@@ -123,7 +139,7 @@ encrypted for people who sign in.
 
 ## Not yet
 
-- A `remember` tool the model can call mid-reply, once the fine-tune has tool-use data for it.
+- GTR training rows for the memory tools (v8, `neuralgtr/synthetic/apptools.py`); other models use them already.
 - Memory-operation rows in the fine-tune data. v6 follows the schema but misses some facts (it
   skipped "My name is Sam" and "keep answers short") and sometimes invents or mis-numbers them;
   the guards stop the damage, but only training fixes recall.

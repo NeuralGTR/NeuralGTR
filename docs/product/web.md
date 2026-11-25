@@ -7,7 +7,7 @@ app that talks to the Python model server over its OpenAI-compatible API.
 
 - **Basics:** [Run it](#run-it) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
 - **Models:** [Model picker](#model-picker) · [Open models](#open-models) · [Experimental models](#experimental-models) · [Research models](#research-models) · [Context meter](#context-meter)
-- **Replies:** [Visual answers](#visual-answers) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Waiting](#waiting) · [Voice mode](#voice-mode)
+- **Replies:** [Visual answers](#visual-answers) · [Tools](#tools) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Waiting](#waiting) · [Voice mode](#voice-mode)
 - **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Updates](#updates)
 - **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
 
@@ -395,6 +395,29 @@ Off with Settings → Visual answers, and never in Research mode.
   questions are only as good as the model's; the lasting fix is the visual-answer SFT data
   (`sft.visual_examples`, [data.md](../models/data.md#visual-answer-conversations)), measured by
   `eval-chat --suite visuals`.
+
+## Tools
+
+Besides `run_python`, a chat offers the model tools it can call mid-reply. They are plain OpenAI tool
+calls with clear descriptions, so they work with GTR, the user's own providers and local models alike
+(AGENTS.md: every feature works with models we didn't fine-tune). `lib/tools/chat-tools.ts` decides which
+sets a chat gets and writes their system-prompt lines; `hooks/use-chat.ts` runs the calls and sends the
+results back, up to 12 rounds per message.
+
+| Tools | Offered when | Runs where |
+| --- | --- | --- |
+| `web_search`, `fetch_url` | Search is on (**Search** or search-when-needed), not during deep research | Our server, `api/tools` (SearXNG and the SSRF-guarded page reader, `lib/server/web-search.ts`) |
+| `remember`, `forget`, `recall` | Memory is on, and the chat isn't private or shared | This browser's memory list ([Memory tools](memory.md#memory-tools)) |
+| `run_terminal`, `read_computer_file`, `list_computer_dir`, `write_computer_file`, `open_url`, `read_clipboard`, `write_clipboard`, `take_screenshot`, `notify` | NeuralGTR Desktop with computer access on, not in shared chats | The desktop app, asked in a native dialog ([Computer access](desktop.md#computer-access)) |
+
+Each call shows as a card with a one-line summary ("Searched the web: …", "Remembered: …", "Ran in
+Terminal: …") that opens to its output. A screenshot is shown in its card and sent to the model as an image
+in a message after the tool result (tool results are text only). In a shared chat or link, web results are
+shared as they are, while memory and computer calls keep only their summary (`shareableField`).
+
+The chat's automatic search ([search.md](search.md)) is unchanged; the web tools let a model look
+something up again, or read a page, while it works. NeuralGTR Code offers the same two web tools
+([desktop.md](desktop.md#tools)).
 
 ## Message queue
 

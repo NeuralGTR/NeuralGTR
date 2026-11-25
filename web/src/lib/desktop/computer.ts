@@ -10,7 +10,17 @@ import { desktopCall, type ToolRunResult } from "./desktop-bridge";
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: "object", properties, required, additionalProperties: false });
 const str = (description: string) => ({ type: "string", description });
 
-export const COMPUTER_TOOL_NAMES = ["run_terminal", "read_computer_file", "list_computer_dir", "write_computer_file"] as const;
+export const COMPUTER_TOOL_NAMES = [
+  "run_terminal",
+  "read_computer_file",
+  "list_computer_dir",
+  "write_computer_file",
+  "open_url",
+  "read_clipboard",
+  "write_clipboard",
+  "take_screenshot",
+  "notify",
+] as const;
 export type ComputerToolName = (typeof COMPUTER_TOOL_NAMES)[number];
 
 export const isComputerTool = (name: string): name is ComputerToolName => (COMPUTER_TOOL_NAMES as readonly string[]).includes(name);
@@ -57,7 +67,50 @@ export const COMPUTER_TOOLS = [
       parameters: obj({ path: str("Full path"), content: str("The full file content") }, ["path", "content"]),
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "open_url",
+      description: "Open a web page (http or https) in the user's default browser. The user approves it first.",
+      parameters: obj({ url: str("The full URL") }, ["url"]),
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "read_clipboard",
+      description: "Read the text on the user's clipboard (when they say they copied something). The user approves it first.",
+      parameters: obj({}, []),
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "write_clipboard",
+      description: "Put text on the user's clipboard so they can paste it. The user approves it first.",
+      parameters: obj({ text: str("The text to copy") }, ["text"]),
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "take_screenshot",
+      description: "Take a screenshot of the user's main screen and look at it (when they ask about what's on their screen). The user approves it first.",
+      parameters: obj({}, []),
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "notify",
+      description: "Show the user a desktop notification, e.g. when a long task they asked about is done.",
+      parameters: obj({ title: str("Short title"), body: str("One or two sentences") }, ["title"]),
+    },
+  },
 ] as const;
+
+/** Extras that change something or act for the user: not offered in Code's plan mode. */
+export const ACTING_COMPUTER_TOOLS: readonly string[] = ["run_terminal", "write_computer_file", "open_url", "write_clipboard", "notify"];
 
 /** Runs one call in the desktop app (after the user's OK there). A refusal or error comes back as the tool's text. */
 export async function runComputerTool(name: ComputerToolName, args: Record<string, unknown>, opts: { callId?: string; project?: string } = {}): Promise<ToolRunResult & { ok: boolean }> {
@@ -94,6 +147,16 @@ export function describeComputerCall(name: string, args: Record<string, unknown>
       return `${running ? "Listing" : "Listed"} ${s("path")}`;
     case "write_computer_file":
       return `${running ? "Writing" : "Wrote"} ${s("path")}`;
+    case "open_url":
+      return `${running ? "Opening" : "Opened"} ${s("url")}`;
+    case "read_clipboard":
+      return running ? "Reading the clipboard" : "Read the clipboard";
+    case "write_clipboard":
+      return running ? "Copying to the clipboard" : "Copied to the clipboard";
+    case "take_screenshot":
+      return running ? "Taking a screenshot" : "Took a screenshot";
+    case "notify":
+      return `${running ? "Notifying" : "Notified"}: ${s("title")}`;
     default:
       return name;
   }
@@ -104,4 +167,4 @@ export const MAX_COMPUTER_ROUNDS = 12;
 
 /** The chat's system-prompt line when computer access is on. */
 export const COMPUTER_PROMPT =
-  "Computer access is on: you are running in the NeuralGTR desktop app on the user's own computer, and you can use run_terminal, read_computer_file, list_computer_dir and write_computer_file when the user asks for something on their computer (a command, a file, a folder). The user approves each call in a dialog. Use full paths (~/... is the home folder). Don't use these tools for questions you can answer without the computer.";
+  "Computer access is on: you are running in the NeuralGTR desktop app on the user's own computer, and you can use run_terminal, read_computer_file, list_computer_dir and write_computer_file when the user asks for something on their computer (a command, a file, a folder), plus open_url, read_clipboard, write_clipboard, take_screenshot and notify. The user approves each call in a dialog. Use full paths (~/... is the home folder). Don't use these tools for questions you can answer without the computer.";

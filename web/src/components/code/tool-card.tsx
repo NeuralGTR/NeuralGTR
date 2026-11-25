@@ -28,7 +28,29 @@ const ICON: Record<string, typeof FileIcon> = {
   read_computer_file: FileIcon,
   list_computer_dir: FileIcon,
   write_computer_file: EditIcon,
+  multi_edit: EditIcon,
+  move_file: EditIcon,
+  delete_file: EditIcon,
+  git_commit: TerminalIcon,
+  git_branch: TerminalIcon,
+  start_background: TerminalIcon,
+  read_background: TerminalIcon,
+  stop_background: TerminalIcon,
+  web_search: SearchIcon,
+  fetch_url: SearchIcon,
+  ask_user: SparkleIcon,
 };
+
+/** What the approval row asks, per tool. */
+function approvalQuestion(name: string, isCommand: boolean): string {
+  if (isCommand || name === "start_background") return "Run this command?";
+  if (name === "write_file") return "Write this file?";
+  if (name === "delete_file") return "Delete this?";
+  if (name === "move_file") return "Move this?";
+  if (name === "git_commit") return "Make this commit?";
+  if (name === "git_branch") return "Switch branch?";
+  return "Make this edit?";
+}
 
 const STATUS: Partial<Record<ToolItem["status"], string>> = {
   waiting: "Waiting for you",
@@ -43,7 +65,38 @@ const STATUS: Partial<Record<ToolItem["status"], string>> = {
  * (open by default), commands their output, subagents (`task`) their steps and report. A call waiting for
  * the user's OK shows the approval buttons.
  */
-export function ToolCard({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Approval) => void }) {
+export function ToolCard({ item, onAnswer, onChoose }: { item: ToolItem; onAnswer?: (a: Approval) => void; onChoose?: (answer: string) => void }) {
+  if (item.name === "ask_user" && item.status === "done") return <AskCard item={item} onChoose={onChoose} />;
+  return <ToolCardInner item={item} onAnswer={onAnswer} />;
+}
+
+/** ask_user: the question, and its choices as buttons while it is the open question. */
+function AskCard({ item, onChoose }: { item: ToolItem; onChoose?: (answer: string) => void }) {
+  const choices = Array.isArray(item.args.choices) ? item.args.choices.map(String).filter(Boolean).slice(0, 6) : [];
+  return (
+    <div className="rounded-2xl border border-border p-4">
+      <p className="text-[15px] leading-7">{String(item.args.question ?? "")}</p>
+      {choices.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {choices.map((c) => (
+            <button
+              key={c}
+              type="button"
+              disabled={!onChoose}
+              onClick={() => onChoose?.(c)}
+              className="min-h-10 rounded-full border border-border px-4 text-left text-sm enabled:hover:bg-hover disabled:opacity-60"
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      )}
+      {onChoose && <p className="mt-2 text-xs text-muted">{choices.length ? "Pick one, or reply below." : "Reply below."}</p>}
+    </div>
+  );
+}
+
+function ToolCardInner({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Approval) => void }) {
   const isEdit = !!item.edit;
   const isCommand = item.name === "run_command" || item.name === "run_terminal";
   const [open, setOpen] = useState(isEdit || item.status === "waiting");
@@ -93,6 +146,10 @@ export function ToolCard({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Ap
             <EditDiff before={String(item.args.old_string ?? "")} after={String(item.args.new_string ?? "")} />
           )}
           {item.sub && <SubagentSteps steps={steps} />}
+          {item.image && (
+            // eslint-disable-next-line @next/next/no-img-element -- a data URL from the desktop app
+            <img src={item.image} alt="Screenshot" className="max-h-80 w-full object-contain" />
+          )}
           {item.edit ? (
             <EditDiff before={item.edit.before} after={item.edit.after} />
           ) : item.sub && item.output && item.status === "done" ? (
@@ -106,11 +163,11 @@ export function ToolCard({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Ap
       )}
       {item.status === "waiting" && onAnswer && (
         <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2.5">
-          <span className="mr-auto text-sm">{isCommand ? "Run this command?" : item.name === "write_file" ? "Write this file?" : "Make this edit?"}</span>
+          <span className="mr-auto text-sm">{approvalQuestion(item.name, isCommand)}</span>
           <button type="button" onClick={() => onAnswer("deny")} className="min-h-9 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-foreground">
             Decline
           </button>
-          {(!isCommand || rule) && (
+          {((!isCommand && item.kind === "tool" && ["edit_file", "write_file", "multi_edit", "move_file"].includes(item.name)) || rule) && (
             <button
               type="button"
               onClick={() => onAnswer("always")}
@@ -121,7 +178,7 @@ export function ToolCard({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Ap
             </button>
           )}
           <button type="button" onClick={() => onAnswer("once")} className="min-h-9 rounded-full bg-accent px-4 text-sm font-medium text-accent-foreground">
-            {isCommand ? "Run" : "Allow"}
+            {isCommand || item.name === "start_background" ? "Run" : "Allow"}
           </button>
         </div>
       )}

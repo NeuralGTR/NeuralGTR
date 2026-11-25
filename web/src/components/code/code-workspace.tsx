@@ -572,6 +572,9 @@ function SessionView(props: {
   const first = firstCheckpoint(session);
   const items = session.items;
   const lastPlan = [...items].reverse().find((it) => it.kind === "plan");
+  // The open ask_user question: its choices stay clickable until something comes after it.
+  const tail = items.at(-1);
+  const openAsk = tail?.kind === "tool" && tail.name === "ask_user" ? tail : undefined;
   const changed = useMemo(() => turnFiles(items), [items]);
   const stats = useMemo(() => sessionStats(items), [items]);
   const waiting = !!props.pendingTool;
@@ -713,6 +716,7 @@ function SessionView(props: {
                 pending={props.pendingTool === it.id}
                 provider={selected?.provider?.label}
                 isLastPlan={it === lastPlan}
+                onChoose={it === openAsk && !props.running && props.ctx ? (text) => props.ctx && void send(session.id, text, props.ctx, []) : undefined}
                 onAnswer={(a) => answer(session.id, a)}
                 onRewind={(cp) => void doRewind(cp)}
                 onApprovePlan={() => props.ctx && void approvePlan(session.id, props.ctx)}
@@ -901,6 +905,7 @@ function Item(props: {
   /** The external provider of the session's model, for the wait line; unset for our own servers. */
   provider?: string;
   isLastPlan: boolean;
+  onChoose?: (answer: string) => void;
   onAnswer: (a: "once" | "always" | "deny") => void;
   onRewind: (checkpointId: string) => void;
   onApprovePlan: () => void;
@@ -954,7 +959,7 @@ function Item(props: {
         </div>
       );
     case "tool":
-      return <ToolCard item={it} onAnswer={props.pending ? props.onAnswer : undefined} />;
+      return <ToolCard item={it} onAnswer={props.pending ? props.onAnswer : undefined} onChoose={props.onChoose} />;
     case "plan":
       return (
         <div className="rounded-2xl border border-border p-4">

@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+
+import type { Memory } from "@/types/chat";
+
+import { chatToolSet, chatToolSpecs, chatToolsPrompt, offeredTool } from "./chat-tools";
+import { MEMORY_TOOLS, runMemoryTool } from "./memory-tools";
+import { WEB_TOOLS, describeWebCall } from "./web-tools";
+
+let n = 0;
+const opts = { newId: () => `m${++n}`, now: 1000 };
+const mem = (text: string, extra: Partial<Memory> = {}): Memory => ({ id: text, text, createdAt: 0, ...extra });
+
+describe("memory tools", () => {
+  it("remembers a new fact once", () => {
+    const r = runMemoryTool("remember", { fact: "Lives in Lisbon", category: "identity" }, [], opts);
+    expect(r.ok).toBe(true);
+    expect(r.memories?.map((m) => [m.text, m.category])).toEqual([["Lives in Lisbon", "identity"]]);
+    const again = runMemoryTool("remember", { fact: "Lives in Lisbon" }, r.memories!, opts);
+    expect(again.memories).toBeUndefined();
+    expect(again.output).toContain("Already remembered");
+  });
+
+  it("forgets the best match, but never a pinned one", () => {
+    const list = [mem("Has a dog called Rex"), mem("Works as a nurse", { pinned: true })];
+    const r = runMemoryTool("forget", { fact: "the dog" }, list, opts);
+    expect(r.memories?.map((m) => m.text)).toEqual(["Works as a nurse"]);
+    const pinned = runMemoryTool("forget", { fact: "works as a nurse" }, list, opts);
+    expect(pinned.ok).toBe(false);
+    expect(pinned.memories).toBeUndefined();
+    expect(runMemoryTool("forget", { fact: "quantum chromodynamics" }, list, opts).memories).toBeUndefined();
+  });
+
+  it("recalls matching facts without changing anything", () => {
+    const list = [mem("Has a dog called Rex"), mem("Works as a nurse")];
+    const r = runMemoryTool("recall", { query: "dog" }, list, opts);
+    expect(r.output).toBe("- Has a dog called Rex");
+    expect(r.memories).toBeUndefined();
+  });
+
+  it("keeps project memories to their project", () => {
+    const list = [mem("Uses Postgres", { projectId: "p1" })];
+    expect(runMemoryTool("recall", { query: "Postgres" }, list, { ...opts, projectId: "p2" }).output).toContain("Nothing");
+    expect(runMemoryTool("recall", { query: "Postgres" }, list, { ...opts, projectId: "p1" }).output).toContain("Uses Postgres");
+  });
+});
+
+describe("chat tool sets", () => {
+  it("offers memory tools only where memory is used, and web tools only with search on", () => {
+    const base = { computer: false, webSearch: false, autoSearch: true, research: false, memory: true, privateOrShared: false };
+    expect(chatToolSet(base)).toEqual({ computer: false, web: true, memory: true });
+    expect(chatToolSet({ ...base, privateOrShared: true }).memory).toBe(false);
+    expect(chatToolSet({ ...base, autoSearch: false }).web).toBe(false);
+    const set = chatToolSet(base);
+    expect(chatToolSpecs(set)).toHaveLength(WEB_TOOLS.length + MEMORY_TOOLS.length);
+    expect(offeredTool("remember", set)).toBe(true);
+    expect(offeredTool("run_terminal", set)).toBe(false);
+    expect(chatToolsPrompt(set)).toContain("web_search");
+    expect(chatToolsPrompt({ computer: false, web: false, memory: false })).toBe("");
+  });
+
+  it("describes web calls", () => {
+    expect(describeWebCall("web_search", { query: "rust 2026" })).toBe("Searched the web: rust 2026");
+    expect(describeWebCall("fetch_url", { url: "https://a.b" }, true)).toBe("Reading https://a.b");
+  });
+});

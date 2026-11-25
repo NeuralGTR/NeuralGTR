@@ -75,7 +75,7 @@ async function searx(query: string, signal: AbortSignal, extra: Record<string, s
 }
 
 /** Fetches a public web page as text (and its title), re-checking every redirect hop against the SSRF guard. */
-async function fetchPage(raw: string, signal: AbortSignal): Promise<{ title: string; text: string } | null> {
+async function fetchPage(raw: string, signal: AbortSignal, timeoutMs = PAGE_TIMEOUT_MS): Promise<{ title: string; text: string } | null> {
   let target = raw;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const url = checkUrl(target);
@@ -84,7 +84,7 @@ async function fetchPage(raw: string, signal: AbortSignal): Promise<{ title: str
     if (!addrs.length || !addrs.every((a) => isPublicIp(a.address))) return null;
     const res = await fetch(url, {
       redirect: "manual",
-      signal: timeout(signal, PAGE_TIMEOUT_MS),
+      signal: timeout(signal, timeoutMs),
       headers: { "User-Agent": USER_AGENT, Accept: "text/html,text/plain;q=0.9" },
     });
     if (res.status >= 300 && res.status < 400) {
@@ -275,4 +275,38 @@ export async function readLinks(
     p?.text.trim() ? pageExcerpt(p.text, per, (rest, budget) => selectExcerpts([rest], question, budget)[0]) : "",
   );
   return { info: { status: "done", links: true, sources: withFigures(sources, excerpts) }, content: linksMessage(question, sources, excerpts, today) };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The web tools a model calls itself (lib/tools/web-tools.ts, api/tools): plain text results.
+
+/** `web_search`: the top results for one query, numbered, with their snippets and dates. */
+export async function searchTool(query: string, signal: AbortSignal, limit = 8): Promise<string> {
+  const q = query.trim().slice(0, 300);
+  if (!q) throw new Error("query is empty.");
+  let hits: SearxResult[];
+  try {
+    hits = await searx(q, signal);
+  } catch {
+    throw new Error(`Search engine unreachable at ${SEARXNG_URL}. Start it with \`docker compose -f deploy/searxng/docker-compose.yml up -d\`.`);
+  }
+  const seen = new Set<string>();
+  const top = hits.filter((h) => h.url && checkUrl(h.url) && !seen.has(urlKey(h.url)) && seen.add(urlKey(h.url))).slice(0, limit);
+  if (!top.length) return `No results for "${q}".`;
+  return top
+    .map((h, i) => {
+      const date = hitDate(h);
+      return `[${i + 1}] ${(h.title || h.url || "").trim()}\n${h.url}${date ? ` (${date})` : ""}\n${(h.content ?? "").trim().slice(0, 400)}`;
+    })
+    .join("\n\n");
+}
+
+/** `fetch_url`: a public page as text (SSRF-guarded like every fetch here), cut to `maxChars`. */
+export async function fetchTool(url: string, signal: AbortSignal, maxChars = 20_000): Promise<string> {
+  if (!checkUrl(url)) throw new Error("Only public http(s) addresses can be read.");
+  const page = await fetchPage(url, signal, 15_000).catch(() => null);
+  if (!page || !page.text.trim()) throw new Error(`Couldn't read ${url} (not a public text or HTML page, or it didn't answer).`);
+  const text = page.text.replace(/\n{3,}/g, "\n\n").trim();
+  const cut = text.length > maxChars ? `${text.slice(0, maxChars)}\n[page cut at ${maxChars} characters]` : text;
+  return `${page.title ? `Title: ${page.title}\n` : ""}URL: ${url}\n\n${cut}`;
 }

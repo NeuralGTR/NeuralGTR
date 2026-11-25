@@ -14,6 +14,8 @@ import {
   SpeakerIcon,
   StopIcon,
   TerminalIcon,
+  GlobeIcon,
+  SparkleIcon,
   TrashIcon,
 } from "@/components/ui/icons";
 import { canvasTitle, openCanvas } from "@/lib/chat/canvas";
@@ -99,19 +101,27 @@ function CodeRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
 }
 
 /** A computer-access call (docs/product/desktop.md#computer-access): what ran or was read, and its output. */
+/** A tool call other than Python (web, memory, computer access; docs/product/web.md#tools): its summary, opening to its output. */
 function ComputerRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
+  const web = run.tool === "web_search" || run.tool === "fetch_url";
+  const memory = run.tool === "remember" || run.tool === "forget" || run.tool === "recall";
+  const Icon = web ? GlobeIcon : memory ? SparkleIcon : TerminalIcon;
   return (
     <details className="group/run rounded-2xl border border-border text-sm" open={!run.ok && !run.running}>
       <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-muted select-none hover:text-foreground">
-        <TerminalIcon size={15} className="shrink-0" />
+        <Icon size={15} className="shrink-0" />
         <span className={`min-w-0 flex-1 truncate ${run.tool === "run_terminal" ? "font-mono text-[13px]" : ""}`}>{run.code}</span>
         {run.running ? (
-          <span className="shrink-0 animate-pulse text-xs">Asking you…</span>
+          <span className="shrink-0 animate-pulse text-xs">{web || memory || run.tool === "notify" ? "Working…" : "Asking you…"}</span>
         ) : (
           !run.ok && <span className="shrink-0 text-xs text-danger">Failed</span>
         )}
         <span className="shrink-0 text-xs group-open/run:hidden">Show</span>
       </summary>
+      {!run.running && run.image && (
+        // eslint-disable-next-line @next/next/no-img-element -- a data URL from the desktop app
+        <img src={run.image} alt="Screenshot" className="max-h-80 w-full border-t border-border object-contain" />
+      )}
       {!run.running && (
         <pre className={`max-h-80 overflow-auto border-t border-border px-4 py-3 font-mono text-xs leading-5 whitespace-pre-wrap ${run.ok ? "" : "text-danger"}`}>
           {run.output || "(no output)"}

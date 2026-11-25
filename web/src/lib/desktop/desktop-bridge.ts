@@ -66,4 +66,6 @@ export interface ToolRunResult {
   output: string;
   edit?: EditResult;
   exitCode?: number;
+  /** take_screenshot: the screen as a data URL, sent to the model as an image. */
+  image?: string;
 }

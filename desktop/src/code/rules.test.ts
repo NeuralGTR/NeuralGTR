@@ -8,6 +8,7 @@ import {
   SCRATCH_DIR,
   ToolError,
   approvalText,
+  openableUrl,
   canPreview,
   computerPath,
   computerProfile,
@@ -136,5 +137,20 @@ describe("computer access", () => {
   it("says exactly what will run", () => {
     expect(approvalText("run_terminal", { command: "brew install jq" }, "/Users/me").detail).toContain("brew install jq");
     expect(approvalText("write_computer_file", { content: "a\nb" }, "/Users/me/x.txt").detail).toContain("2 lines");
+  });
+});
+
+describe("desktop extras", () => {
+  it("opens only plain http(s) pages", () => {
+    expect(openableUrl("https://example.com/a?b=1")).toBe("https://example.com/a?b=1");
+    expect(openableUrl("file:///etc/passwd")).toBeNull();
+    expect(openableUrl("javascript:alert(1)")).toBeNull();
+    expect(openableUrl("https://user:pw@example.com")).toBeNull();
+    expect(openableUrl("not a url")).toBeNull();
+  });
+  it("says what each extra does in the dialog", () => {
+    expect(approvalText("open_url", { url: "https://example.com" }, "").detail).toBe("https://example.com");
+    expect(approvalText("take_screenshot", {}, "").message).toContain("screenshot");
+    expect(approvalText("read_clipboard", {}, "").message).toContain("clipboard");
   });
 });

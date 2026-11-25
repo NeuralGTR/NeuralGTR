@@ -48,7 +48,10 @@ import {
 import { helperModel } from "@/lib/models/model-options";
 import { outgoing, withSpeakers } from "@/lib/chat/outgoing";
 import { runPython } from "@/lib/chat/python-runner";
-import { COMPUTER_PROMPT, MAX_COMPUTER_ROUNDS, describeComputerCall, isComputerTool, parseArgs, runComputerTool, stopComputerTool, type ComputerToolName } from "@/lib/desktop/computer";
+import { isComputerTool, parseArgs, runComputerTool, stopComputerTool } from "@/lib/desktop/computer";
+import { MAX_TOOL_ROUNDS, chatToolSet, chatToolsPrompt, describeToolCall, offeredTool, type ChatToolSet } from "@/lib/tools/chat-tools";
+import { isMemoryTool, runMemoryTool } from "@/lib/tools/memory-tools";
+import { isWebTool, runWebTool } from "@/lib/tools/web-tools";
 import { desktopBridge } from "@/lib/desktop/desktop-bridge";
 import { answerKeyComment, answerKeyPrompt, unansweredQuestions } from "@/lib/visuals/quiz";
 import { pruneFullTexts } from "@/lib/chat/file-store";
@@ -93,6 +96,18 @@ export interface QueuedMessage {
 /** Computer access applies in NeuralGTR Desktop, when it is on, and never in a shared chat (others would see local files). */
 function computerOn(settings: ChatSettings, conv: Conversation | undefined): boolean {
   return settings.computerAccess && !!desktopBridge() && !conv?.shared;
+}
+
+/** The tools a chat offers (lib/tools/chat-tools.ts): memory tools only where memory is used (not private or shared chats). */
+function toolsOf(settings: ChatSettings, conv: Conversation | undefined): ChatToolSet {
+  return chatToolSet({
+    computer: computerOn(settings, conv),
+    webSearch: settings.webSearch,
+    autoSearch: settings.autoSearch,
+    research: settings.research,
+    memory: settings.memory,
+    privateOrShared: !!conv?.private || !!conv?.shared,
+  });
 }
 
 /** The signed-in person, for shared chats (null for guests). */
@@ -428,7 +443,7 @@ export function useChat(me: ChatIdentity | null = null) {
           localityBlock(browserLocality(settings.location)),
           // Tables, charts, diagrams, quizzes (lib/visuals/visuals.ts); skipped for small-context models.
           settings.visuals && context >= VISUALS_MIN_CONTEXT ? VISUALS_PROMPT : "",
-          computerOn(settings, conv) ? COMPUTER_PROMPT : "",
+          chatToolsPrompt(toolsOf(settings, conv)),
           shared
             ? `This is a group chat with ${shared.members} people. Each user message starts with the name of the person who sent it; answer the latest one and address people by name when it helps.`
             : "",
@@ -464,7 +479,21 @@ export function useChat(me: ChatIdentity | null = null) {
         const fullSystem = [system, older.length && summary ? summaryBlock(summary.text) : ""].filter(Boolean).join("\n\n");
         const payload = [
           ...(fullSystem ? [{ role: "system" as const, content: fullSystem }] : []),
-          ...(shared ? withSpeakers(recent, meName) : recent).map(outgoing),
+          // A screenshot can't go in a tool result (text only), so it follows as a user message with the image.
+          ...(shared ? withSpeakers(recent, meName) : recent).flatMap((m) =>
+            m.codeRun?.image
+              ? [
+                  outgoing(m),
+                  {
+                    role: "user" as const,
+                    content: [
+                      { type: "text" as const, text: "(Sent by the app, not the user.) The screenshot from take_screenshot:" },
+                      { type: "image_url" as const, image_url: { url: m.codeRun.image } },
+                    ],
+                  },
+                ]
+              : [outgoing(m)],
+          ),
         ];
         // "Quiz me", "draw a diagram": a format hint on the latest message (lib/visuals/visuals.ts),
         // since small models follow one there far better than in the system prompt.
@@ -482,6 +511,7 @@ export function useChat(me: ChatIdentity | null = null) {
         const sendSettings = {
           ...settings,
           computerAccess: computerOn(settings, conv),
+          memoryTools: toolsOf(settings, conv).memory,
           maxTokens: Math.max(settings.maxTokens, visualTokens),
           ...(opts.noSearch || (visualSkipsSearch(visual) && !settings.webSearch) ? { webSearch: false, autoSearch: false, research: false } : {}),
         };
@@ -634,30 +664,43 @@ export function useChat(me: ChatIdentity | null = null) {
   const respondTurn = useCallback(
     async (convId: string, history: ChatMessage[], opts: { title?: string; resume?: boolean; branches?: Branches } = {}) => {
       let result = await complete(convId, history, opts);
-      // Computer access (docs/product/desktop.md#computer-access): the desktop app asks before each call.
-      for (let round = 0; round < MAX_COMPUTER_ROUNDS && !result.aborted; round++) {
-        const calls = result.toolCalls.filter((c) => isComputerTool(c.name));
-        if (!calls.length || !computerOn(settings, conversations.find((c) => c.id === convId))) break;
+      // Web, memory and computer tools (lib/tools/chat-tools.ts); the desktop app asks before each computer call.
+      for (let round = 0; round < MAX_TOOL_ROUNDS && !result.aborted; round++) {
+        const conv = conversations.find((c) => c.id === convId);
+        const set = toolsOf(settings, conv);
+        const calls = result.toolCalls.filter((c) => offeredTool(c.name, set));
+        if (!calls.length) break;
         let history = result.history;
         let stopped = false;
         for (const call of calls) {
-          const name = call.name as ComputerToolName;
+          const name = call.name;
           const args = parseArgs(call.arguments);
           const run: ChatMessage = {
             id: createId(),
             role: "user",
             content: "",
-            codeRun: { code: describeComputerCall(name, args), output: "", ok: true, running: true, toolCallId: call.id, tool: name },
+            codeRun: { code: describeToolCall(name, args), output: "", ok: true, running: true, toolCallId: call.id, tool: name },
             createdAt: Date.now(),
           };
           updateConversation(convId, (c) => ({ ...c, messages: [...c.messages, run], updatedAt: Date.now() }));
           const controller = beginStream(convId);
-          const onAbort = () => void stopComputerTool(call.id);
-          controller.signal.addEventListener("abort", onAbort, { once: true });
-          const out = await runComputerTool(name, args, { callId: call.id });
-          controller.signal.removeEventListener("abort", onAbort);
+          let out: { output: string; ok: boolean; image?: string };
+          if (isWebTool(name)) out = await runWebTool(name, args, controller.signal);
+          else if (isMemoryTool(name)) {
+            const r = runMemoryTool(name, args, memoriesRef.current, { newId: createId, projectId: conv?.projectId });
+            if (r.memories) setMemories(r.memories);
+            out = r;
+          } else if (isComputerTool(name)) {
+            const onAbort = () => void stopComputerTool(call.id);
+            controller.signal.addEventListener("abort", onAbort, { once: true });
+            out = await runComputerTool(name, args, { callId: call.id });
+            controller.signal.removeEventListener("abort", onAbort);
+          } else out = { output: `${name} isn't available.`, ok: false };
           endStream(convId, controller);
-          const done: ChatMessage = { ...run, codeRun: { ...run.codeRun!, output: out.output, ok: out.ok, running: false } };
+          const done: ChatMessage = {
+            ...run,
+            codeRun: { ...run.codeRun!, output: out.output, ok: out.ok, running: false, ...(out.image ? { image: out.image } : {}) },
+          };
           updateConversation(convId, (c) => ({ ...c, messages: c.messages.map((m) => (m.id === run.id ? done : m)) }));
           history = [...history, done];
           if (controller.signal.aborted) stopped = true;
@@ -689,7 +732,7 @@ export function useChat(me: ChatIdentity | null = null) {
       }
       return result.reply;
     },
-    [complete, settings, conversations, updateConversation, beginStream, endStream],
+    [complete, settings, conversations, updateConversation, beginStream, endStream, memoriesRef, setMemories],
   );
 
   /** Sends a message now (the caller made sure no reply is running). */

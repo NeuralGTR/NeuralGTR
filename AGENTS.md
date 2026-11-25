@@ -57,6 +57,13 @@ the same family as Llama, Mistral, and Qwen, and it is designed to scale by
   OpenAI-compatible endpoint, and every app feature should work with them. Keys are secrets:
   encrypted per user, never logged, never returned to the browser after saving. User-chosen
   endpoints go through the SSRF guard. The app always shows which provider a chat goes to.
+- **Every feature works with models we didn't fine-tune.** NeuralGTR is not only our GTR fine-tunes:
+  users connect their own providers, and we serve non-GTR open models too (experimental models). So
+  build app features (tools, visual answers, callouts, choices, memory, search, Code) to work with any
+  capable model: standard OpenAI tool calling, clear tool descriptions and prompts, and forgiving
+  parsing with fallbacks for common slips (e.g. a callout marker without its `>`). Fine-tuning makes
+  GTR better at a feature; it is never the only thing that makes the feature work. When you add a
+  feature, check it with a non-GTR model too, and add GTR training rows for it in the next fine-tune.
 - **External models follow their providers' rules.** The GTR principles below describe our
   models. Don't add filters to external models, don't try to get around their providers'
   policies, and never tell an external model it is GTR.
@@ -201,7 +208,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
   src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/product/web.md#interface);
                       login/, account/, admin/ pages and api/auth|account|admin (docs/product/accounts.md);
                       code/ (the Code page about NeuralGTR Desktop, docs/product/web.md#code-page);
-                      share/[token] (read-only link page) and api/shared|share|reports (docs/product/sharing.md); api/summary, api/geo
+                      share/[token] (read-only link page) and api/shared|share|reports (docs/product/sharing.md); api/summary, api/geo;
+                      api/tools (web_search / fetch_url for the model, SSRF-guarded)
   src/proxy.ts        keeps each host to its routes (NEURALGTR_SURFACE: product vs admin console, lib/surface.ts,
                       docs/operations/services.md) and redirects /account, /admin (and / when accounts are required) to /login
   public/brand/       NeuralGTR lockups (light/dark)
@@ -237,6 +245,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
     agent/            NeuralGTR Code's agent loop, run in the page: loop.ts (+ read-only subagents, the task tool), tools.ts schemas + permissions, prompt.ts (AGENTS.md
                       first), sessions.ts IndexedDB store, diff.ts, files.ts (project path, files a turn saved), stats.ts (Inspector numbers); UI in components/code/
                       (workspace, tool cards, inspector.tsx with changes-view and files-panel: docs/product/desktop.md#inspector)
+    tools/            tools any model can call (docs/product/web.md#tools): chat-tools.ts (which sets a chat gets + prompt lines),
+                      web-tools.ts (web_search, fetch_url via api/tools), memory-tools.ts (remember, forget, recall)
     search/           web search layer (docs/product/search.md): hits.ts freshness + hit ranking; verify.ts reply figures and names
                       vs cited sources, repeated list items
     accounts/, sharing/, sync/   shared types and browser clients; staff roles in accounts/permissions.ts (checked by adminHandler)
@@ -262,7 +272,7 @@ desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/des
                       src/policy.ts (window, link and permission rules, server env, update feed URL; tested); src/preload.cts
                       (allowlisted bridge: window.neuralgtrDesktop.call/on); src/code/ (NeuralGTR Code's tools: rules.ts paths,
                       Seatbelt profile, command env; tools.ts files, grep, sandboxed commands and git; snapshots.ts checkpoints;
-                      host.ts IPC handlers, every call checks the sender; computer.ts computer-access tools, asked per call in a native dialog); src/local-models.ts + local-rules.ts (llama-server on
+                      host.ts IPC handlers, every call checks the sender; computer.ts computer-access tools, asked per call in a native dialog; extras.ts open_url, clipboard, screenshot, notify); src/local-models.ts + local-rules.ts (llama-server on
                       loopback, GGUF add/download from Hugging Face); src/updates.ts (autoUpdater, feed fixed at build time by
                       scripts/build-info.mjs; scripts/release-feed.mjs writes a release's feed); forge.config.js (packaging,
                       signing, notarization, fuses, zips for mac/win/linux); assets/ app icon (scripts/make-icon.py); Rust parts come in desktop/native/

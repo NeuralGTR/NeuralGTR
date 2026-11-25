@@ -29,8 +29,10 @@ export interface CodeRun {
   running?: boolean;
   /** Set when the model called the tool (sent back as a `tool` message); unset for the plain-code fallback. */
   toolCallId?: string;
-  /** A computer-access call (run_terminal, read_computer_file, ...) instead of Python; `code` is its one-line summary. */
+  /** A tool call other than Python (web, memory or computer access, docs/product/web.md#tools); `code` is its one-line summary. */
   tool?: string;
+  /** take_screenshot: the screen as a data URL, sent to the model as an image after the tool result. */
+  image?: string;
 }
 
 /** A function call the model made (OpenAI format, arguments as a JSON string). */
@@ -225,9 +227,11 @@ export interface ChatSettings {
   codeTool: boolean;
   /**
    * NeuralGTR Desktop only: let the model run terminal commands and read, list and write files on this computer
-   * (docs/product/desktop.md#computer-access). Off by default; the app asks before every call. Never in shared chats.
+   * (docs/product/desktop.md#computer-access). On by default; the app asks before every call. Never in shared chats.
    */
   computerAccess: boolean;
+  /** Per request, set by use-chat (never saved): offer the memory tools (remember, forget, recall; docs/product/memory.md#memory-tools). */
+  memoryTools?: boolean;
   /** Read the pages of links pasted into a message before answering. */
   readLinks: boolean;
   /** Tell GTR it can answer with tables, charts, diagrams, quizzes and flashcards (docs/product/web.md#visual-answers). */

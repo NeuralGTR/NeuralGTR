@@ -17,6 +17,7 @@ import { newId, runAgent, type AgentItem, type Todo } from "./loop";
 import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
 import { commandRule, needsApproval, type Mode } from "./tools";
 import { isComputerTool } from "@/lib/desktop/computer";
+import { isWebTool, runWebTool } from "@/lib/tools/web-tools";
 
 export interface CodeSession {
   id: string;
@@ -348,13 +349,20 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
             },
           });
         }),
-      exec: (name, args, callId) =>
-        desktopCall<ToolRunResult>(isComputerTool(name) ? "computer:tool" : "code:tool", {
+      exec: async (name, args, callId) => {
+        // Web tools run on our server, like in chats (lib/tools/web-tools.ts).
+        if (isWebTool(name)) {
+          const r = await runWebTool(name, args, abort.signal);
+          if (!r.ok) throw new Error(r.output.replace(/^Error: /, ""));
+          return { output: r.output };
+        }
+        return desktopCall<ToolRunResult>(isComputerTool(name) ? "computer:tool" : "code:tool", {
           project: ctx.project.id,
           name,
           args,
           callId,
-        }),
+        });
+      },
       onTodos: (todos) => patch(id, { todos }),
       complete: streamCompletion,
       update: (next) => patch(id, { items: next }),

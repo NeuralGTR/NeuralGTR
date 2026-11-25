@@ -18,9 +18,20 @@ import { BrowserWindow, app, dialog, ipcMain, shell, type IpcMainInvokeEvent } f
 
 import { isAppUrl } from "../policy.js";
 import { COMPUTER_TOOLS, computerTarget, runComputerTool } from "./computer.js";
-import { SCRATCH_DIR, ToolError, approvalText, canPreview, isInside, nextScratchName, projectFolderAllowed, resolveInside } from "./rules.js";
+import { runExtraTool } from "./extras.js";
+import { EXTRA_TOOLS, SCRATCH_DIR, ToolError, approvalText, canPreview, isInside, nextScratchName, projectFolderAllowed, resolveInside } from "./rules.js";
 import { Snapshots } from "./snapshots.js";
 import {
+  deleteFile,
+  gitBranch,
+  gitCommitTool,
+  gitLog,
+  moveFile,
+  multiEdit,
+  readBackground,
+  startBackground,
+  stopAllBackground,
+  stopBackground,
   editFile,
   gitCommit,
   gitDiff,
@@ -77,6 +88,15 @@ const TOOLS: Record<string, (p: Project, a: Args, signal: AbortSignal) => Promis
   run_command: (p, a, signal) => runCommand(p, a as { command: string }, signal),
   git_status: (p) => gitStatus(p),
   git_diff: (p, a) => gitDiff(p, a as { staged?: boolean }),
+  multi_edit: (p, a) => multiEdit(p, a as { path: string; edits: { old_string: string; new_string: string }[] }),
+  move_file: (p, a) => moveFile(p, a as { from: string; to: string }),
+  delete_file: (p, a) => deleteFile(p, a as { path: string }),
+  git_log: (p, a) => gitLog(p, a as { count?: number }),
+  git_commit: (p, a) => gitCommitTool(p, a as { message: string }),
+  git_branch: (p, a) => gitBranch(p, a as { name?: string; create?: boolean }),
+  start_background: (p, a) => startBackground(p, a as { command: string }),
+  read_background: (p, a) => readBackground(p, a as { id: string }),
+  stop_background: (p, a) => stopBackground(p, a as { id: string }),
 };
 
 /** Folders the user let computer access read without asking again, until the app quits. */
@@ -203,6 +223,17 @@ export function installCodeHost(): void {
     const name = String(a.name);
     if (!COMPUTER_TOOLS.has(name)) throw new ToolError(`Unknown tool ${name}.`);
     const args = (a.args && typeof a.args === "object" ? a.args : {}) as Args;
+    // The desktop extras act on no path; all but notify are asked about too.
+    if (EXTRA_TOOLS.has(name)) {
+      if (name !== "notify") {
+        const { message, detail } = approvalText(name, args, "");
+        const win = BrowserWindow.fromWebContents(e.sender);
+        const opts = { type: "warning" as const, message, detail, buttons: ["Allow", "Don't allow"], defaultId: 1, cancelId: 1, noLink: true };
+        const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+        if (r.response !== 0) throw new ToolError("The user didn't allow this. Ask them what to do instead.");
+      }
+      return runExtraTool(name, args);
+    }
     const fallback = a.project ? project(a.project).root : os.homedir();
     const target = await computerTarget(name, args, fallback);
     const reading = name === "read_computer_file" || name === "list_computer_dir";
@@ -255,4 +286,5 @@ export function installCodeHost(): void {
 /** Stops every running agent command (the app is quitting). */
 export function stopAllCommands(): void {
   for (const c of running.values()) c.abort();
+  stopAllBackground();
 }

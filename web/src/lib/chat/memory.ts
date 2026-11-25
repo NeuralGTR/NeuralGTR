@@ -89,7 +89,7 @@ export function similarity(a: string, b: string): number {
   for (const t of x) if (y.has(t)) both++;
   return both / (x.size + y.size - both);
 }
-const DUPLICATE = 0.75;
+export const DUPLICATE = 0.75;
 
 /** How much a memory is worth keeping when there are too many: yours over GTR's, used and recent over idle. */
 export function retention(m: Memory, now: number): number {

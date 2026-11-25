@@ -193,7 +193,31 @@ export function approvalText(name: string, a: Record<string, unknown>, where: st
     }
     case "list_computer_dir":
       return { message: "Let it see what's in this folder?", detail: where };
+    case "open_url":
+      return { message: "Open this page in your browser?", detail: s("url") };
+    case "read_clipboard":
+      return { message: "Let it read your clipboard?", detail: "What you copied last is sent to the model you chose." };
+    case "write_clipboard": {
+      const t = s("text");
+      return { message: "Copy this to your clipboard?", detail: t.length > 400 ? `${t.slice(0, 400)}…` : t };
+    }
+    case "take_screenshot":
+      return { message: "Let it take a screenshot of your screen?", detail: "The picture is sent to the model you chose." };
     default:
       return { message: "Let it read this file?", detail: `${where}\n\nThe file's text is sent to the model you chose.` };
+  }
+}
+
+/** Computer-access tools that act on no path: the desktop extras (docs/product/desktop.md#computer-access). */
+export const EXTRA_TOOLS = new Set(["open_url", "read_clipboard", "write_clipboard", "take_screenshot", "notify"]);
+
+/** A URL `open_url` may open: http(s) only, no credentials in it. */
+export function openableUrl(raw: unknown): string | null {
+  try {
+    const u = new URL(String(raw ?? ""));
+    if ((u.protocol !== "https:" && u.protocol !== "http:") || u.username || u.password) return null;
+    return u.toString();
+  } catch {
+    return null;
   }
 }

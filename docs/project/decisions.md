@@ -138,6 +138,27 @@ for commands by a macOS sandbox profile (`computerProfile`: writes and network a
 unless the user ticks "use my credentials" for that one command, since `git push` over SSH and `docker`
 need them. Shared chats never get the tools, and shares never carry their output.
 
+## 2026-11-25: Tools in chats and Code that work with any model
+
+The owner asked for as many tools as the app can offer, in chats and in NeuralGTR Code, and for GTR
+training rows for them too. Chats gain web search and page reading (`web_search`, `fetch_url`, run on our
+server through `api/tools` with the SSRF guard), memory tools (`remember`, `forget`, `recall`) and desktop
+extras (`open_url`, clipboard, `take_screenshot`, `notify`). Code gains `multi_edit`, `move_file`,
+`delete_file`, `git_log`, `git_branch`, `git_commit`, background commands, `ask_user` and the web tools.
+
+All of them are plain OpenAI tool calls with descriptive schemas, not a GTR-only format, because users
+bring their own providers and we serve non-GTR models too (AGENTS.md: every feature works with models we
+didn't fine-tune). GTR gets rows for them in v8 (`neuralgtr/synthetic/apptools.py`, `codeagent.py`).
+
+Safety choices: the desktop extras that act or read something private go through the same native
+dialog as the other computer tools (a notification doesn't). `open_url` takes only http(s) URLs without
+credentials. `git_commit` is asked about in every mode (the agent commits only when the user asks; before
+this, commits were only the user's button), and `delete_file` is asked about unless the session is in full
+auto. It deletes one file or an empty folder, never a tree. Background commands run in the same sandbox as
+`run_command`, at most 5, stopped when the app quits. Memory tools never change pinned memories and aren't
+offered in private or shared chats. Shares keep web results but drop memory and computer outputs and
+screenshots.
+
 ## 2026-11-25: Zip attachments are opened in the browser with fflate
 
 People attach whole projects as zip archives. Like PDFs, a zip is opened in the browser, so the

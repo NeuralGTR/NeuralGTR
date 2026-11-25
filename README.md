@@ -51,9 +51,10 @@ A Next.js chat app ([docs](docs/product/web.md)) that talks to any OpenAI-compat
   and a side editor (canvas) that GTR can edit.
 - **Memory** across chats: GTR saves, updates and forgets facts, and can recall earlier chats.
   → [Memory](docs/product/memory.md)
-- **Tools and visual answers:** Python that runs in the browser; charts, tables, diagrams,
-  quizzes and flashcards drawn in the chat; questions you answer with a click.
-  → [Visual answers](docs/product/web.md#visual-answers)
+- **Tools and visual answers:** Python that runs in the browser; tools any model can call (web
+  search and page reading, remember / forget / recall); charts, tables, diagrams, quizzes and
+  flashcards drawn in the chat; questions you answer with a click.
+  → [Tools](docs/product/web.md#tools) · [Visual answers](docs/product/web.md#visual-answers)
 - **Background replies:** a reply keeps running when you switch chats, reload or close the tab,
   and any tab picks it up again. Only Stop ends it early.
   → [Background replies](docs/product/web.md#background-replies)
@@ -89,7 +90,7 @@ A Next.js chat app ([docs](docs/product/web.md)) that talks to any OpenAI-compat
 
 - **NeuralGTR Desktop** (runs from source, not released yet): the workspace as a Mac app (Windows
   and Linux zips too), with **NeuralGTR Code**, a coding agent that works in a folder on your own
-  computer, or in a new one it makes for you (sandboxed commands, diffs, checkpoints, plan mode, read-only subagents, attachments, an Inspector with files, changes and session details; it reads `AGENTS.md` first), **computer access** for Code and chats (terminal commands and files anywhere, each one asked in a dialog, keys stay blocked), and
+  computer, or in a new one it makes for you (sandboxed commands and background servers, diffs, git commits and branches, web search, checkpoints, plan mode, read-only subagents, questions with clickable answers, attachments, an Inspector with files, changes and session details; it reads `AGENTS.md` first), **computer access** for Code and chats (terminal commands, files anywhere, clipboard, screenshots, opening links and notifications, each one asked in a dialog, keys stay blocked), and
   **local models** run with llama.cpp. The web app's sidebar has a Code page about it.
   → [Desktop](docs/product/desktop.md)
 - **Free hosting** entirely on Modal: the web app, search and a scale-to-zero GPU, with accounts

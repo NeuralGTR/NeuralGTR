@@ -8,7 +8,7 @@
 
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { glob, mkdir, readFile, readdir, realpath, stat, writeFile } from "node:fs/promises";
+import { glob, lstat, mkdir, readFile, readdir, realpath, rename, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -26,7 +26,8 @@ export interface EditResult {
   after: string;
 }
 
-export type ToolResult = { output: string; edit?: EditResult; exitCode?: number };
+/** `image`: a picture for the model (a screenshot), as a data URL. */
+export type ToolResult = { output: string; edit?: EditResult; exitCode?: number; image?: string };
 
 const MAX_FILE = 2_000_000;
 const SKIP_DIRS = new Set([".git", "node_modules", ".next", "dist", "build", "target", ".venv", "venv", "__pycache__", ".cache"]);
@@ -235,7 +236,7 @@ export async function gitDiff(p: Project, a: { staged?: boolean; path?: string }
   return { output: clip(r.stdout.trim() || "No changes.") };
 }
 
-/** Commits everything with the user's message; only the user's own button calls this (never the model). */
+/** Commits everything with the user's message, from the app's own Commit button (the model's commits go through `gitCommitTool`, always asked). */
 export async function gitCommit(p: Project, message: string): Promise<ToolResult> {
   if (!message.trim()) throw new ToolError("Write a commit message.");
   const add = await git(p, ["add", "-A"]);
@@ -248,4 +249,181 @@ export async function gitCommit(p: Project, message: string): Promise<ToolResult
 export async function projectInstructions(p: Project): Promise<string | null> {
   const text = await readText(path.join(p.root, "AGENTS.md")).catch(() => null);
   return text ? clip(text, 40_000) : null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// More file and git tools (docs/product/desktop.md#tools)
+
+/** Several exact replacements in one file, all or none (one bad edit leaves the file unchanged). */
+export async function multiEdit(p: Project, a: { path: string; edits: { old_string: string; new_string: string; replace_all?: boolean }[] }): Promise<ToolResult> {
+  if (!Array.isArray(a.edits) || !a.edits.length) throw new ToolError("edits must be a list of {old_string, new_string}.");
+  const abs = await safePath(p, a.path);
+  const before = await readText(abs);
+  let after = before;
+  a.edits.forEach((e, i) => {
+    if (!e || typeof e.old_string !== "string" || typeof e.new_string !== "string") throw new ToolError(`Edit ${i + 1} needs old_string and new_string.`);
+    try {
+      after = replaceExact(after, e.old_string, e.new_string, e.replace_all);
+    } catch (err) {
+      throw new ToolError(`Edit ${i + 1} of ${a.edits.length}: ${err instanceof Error ? err.message : String(err)} No edits were made.`);
+    }
+  });
+  await writeFile(abs, after);
+  return { output: `Edited ${rel(p, abs)} (${a.edits.length} ${a.edits.length === 1 ? "change" : "changes"}).`, edit: { path: rel(p, abs), before, after } };
+}
+
+/** Moves or renames a file or folder inside the project; never over an existing path. */
+export async function moveFile(p: Project, a: { from: string; to: string }): Promise<ToolResult> {
+  const from = await safePath(p, a.from);
+  const to = await safePath(p, a.to);
+  if (!existsSync(from)) throw new ToolError(`No such file or folder: ${a.from}`);
+  if (existsSync(to)) throw new ToolError(`${a.to} already exists. Pick another name, or delete it first.`);
+  if (rel(p, from) === ".") throw new ToolError("The project folder itself can't be moved.");
+  await mkdir(path.dirname(to), { recursive: true });
+  await rename(from, to);
+  return { output: `Moved ${rel(p, from)} to ${rel(p, to)}.` };
+}
+
+/** Deletes a file, or an empty folder. A folder with files in it is refused (delete its files first, or ask the user). */
+export async function deleteFile(p: Project, a: { path: string }): Promise<ToolResult> {
+  const abs = await safePath(p, a.path);
+  if (rel(p, abs) === ".") throw new ToolError("The project folder itself can't be deleted.");
+  const s = await lstat(abs).catch(() => null);
+  if (!s) throw new ToolError(`No such file or folder: ${a.path}`);
+  if (s.isDirectory()) {
+    if ((await readdir(abs)).length) throw new ToolError(`${a.path} is a folder with files in it. Delete the files first, or ask the user.`);
+    await rmdir(abs);
+    return { output: `Deleted the empty folder ${rel(p, abs)}.` };
+  }
+  const before = s.isFile() ? await readText(abs).catch(() => "") : "";
+  await unlink(abs);
+  return { output: `Deleted ${rel(p, abs)}.`, edit: { path: rel(p, abs), before, after: "" } };
+}
+
+export async function gitLog(p: Project, a: { count?: number; path?: string }): Promise<ToolResult> {
+  const n = Math.min(Math.max(Number(a.count) || 15, 1), 100);
+  const args = ["log", "--no-color", `-n${n}`, "--date=short", "--pretty=format:%h %ad %an  %s"];
+  if (a.path) args.push("--", rel(p, await safePath(p, a.path)));
+  const r = await git(p, args);
+  if (r.code !== 0) return { output: r.stderr.includes("does not have any commits") ? "No commits yet." : clip(r.stderr) };
+  return { output: r.stdout.trim() || "No commits." };
+}
+
+/** The model's commit, when the user asked for one (always asked about in the app): the given files, or everything. */
+export async function gitCommitTool(p: Project, a: { message: string; paths?: string[] }): Promise<ToolResult> {
+  if (typeof a.message !== "string" || !a.message.trim()) throw new ToolError("Write a commit message.");
+  const paths = Array.isArray(a.paths) && a.paths.length ? await Promise.all(a.paths.map(async (x) => rel(p, await safePath(p, String(x))))) : null;
+  const add = await git(p, ["add", ...(paths ? ["--", ...paths] : ["-A"])]);
+  if (add.code !== 0) return { output: clip(add.stderr), exitCode: add.code ?? -1 };
+  const r = await git(p, ["commit", "-m", a.message]);
+  return { output: clip((r.stdout + "\n" + r.stderr).trim()), exitCode: r.code ?? -1 };
+}
+
+/** Lists branches, or switches to one (`create` makes it first). */
+export async function gitBranch(p: Project, a: { name?: string; create?: boolean }): Promise<ToolResult> {
+  if (!a.name) {
+    const r = await git(p, ["branch", "--no-color", "--list"]);
+    return { output: r.code === 0 ? r.stdout.trim() || "No branches yet." : clip(r.stderr) };
+  }
+  if (!/^[\w./-]{1,100}$/.test(a.name) || a.name.startsWith("-") || a.name.includes("..")) throw new ToolError("That isn't a valid branch name.");
+  const r = await git(p, ["switch", ...(a.create ? ["-c"] : []), a.name]);
+  return { output: clip((r.stdout + "\n" + r.stderr).trim() || `On ${a.name}.`), exitCode: r.code ?? -1 };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Background commands: dev servers and watchers, in the same sandbox as run_command
+
+interface Background {
+  id: string;
+  root: string;
+  command: string;
+  output: string;
+  /** How much of `output` the model has read. */
+  read: number;
+  code: number | null;
+  stop: () => void;
+}
+
+const MAX_BACKGROUND = 5;
+const background = new Map<string, Background>();
+let backgroundSeq = 0;
+
+export async function startBackground(p: Project, a: { command: string }): Promise<ToolResult> {
+  if (typeof a.command !== "string" || !a.command.trim()) throw new ToolError("command is empty.");
+  const live = [...background.values()].filter((b) => b.code === null);
+  if (live.length >= MAX_BACKGROUND) throw new ToolError(`${MAX_BACKGROUND} background commands are already running. Stop one with stop_background first.`);
+  const realRoot = await realpath(p.root);
+  const env = commandEnv(process.env, p.root);
+  const [cmd, args] = sandboxAvailable()
+    ? ["/usr/bin/sandbox-exec", ["-p", seatbeltProfile({ root: realRoot, home: os.homedir(), tmp: await tempDirs(), network: p.network }), "/bin/bash", "-c", a.command]]
+    : process.platform === "win32"
+      ? ["cmd.exe", ["/d", "/s", "/c", a.command]]
+      : ["/bin/bash", ["-c", a.command]];
+  const child = spawn(cmd, args, { cwd: realRoot, env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+  const id = `bg${++backgroundSeq}`;
+  const b: Background = {
+    id,
+    root: p.root,
+    command: a.command,
+    output: "",
+    read: 0,
+    code: null,
+    stop: () => {
+      try {
+        if (child.pid) process.kill(-child.pid, "SIGTERM");
+      } catch {
+        child.kill("SIGTERM");
+      }
+    },
+  };
+  // Keep the last 200 KB: a server's log grows forever.
+  const add = (d: Buffer) => {
+    b.output += d.toString("utf8");
+    if (b.output.length > 200_000) {
+      const cut = b.output.length - 200_000;
+      b.output = b.output.slice(cut);
+      b.read = Math.max(0, b.read - cut);
+    }
+  };
+  child.stdout.on("data", add);
+  child.stderr.on("data", add);
+  child.on("close", (code) => (b.code = code ?? -1));
+  child.on("error", (e) => {
+    b.output += `\n${e.message}`;
+    b.code = -1;
+  });
+  background.set(id, b);
+  // The first two seconds of output usually say whether it started (a port, or an error).
+  await new Promise((r) => setTimeout(r, 2000));
+  return { output: `Started ${id}: ${a.command}\n${backgroundReport(b)}` };
+}
+
+function backgroundReport(b: Background): string {
+  const fresh = b.output.slice(b.read);
+  b.read = b.output.length;
+  const status = b.code === null ? "[still running]" : `[exited with code ${b.code}]`;
+  return `${clip(fresh.trimEnd() || "(no new output)", 20_000)}\n${status}`;
+}
+
+function ownBackground(p: Project, id: unknown): Background {
+  const b = background.get(String(id ?? ""));
+  if (!b || b.root !== p.root) throw new ToolError(`No background command ${String(id)} in this project. Start one with start_background.`);
+  return b;
+}
+
+export async function readBackground(p: Project, a: { id: string }): Promise<ToolResult> {
+  return { output: backgroundReport(ownBackground(p, a.id)) };
+}
+
+export async function stopBackground(p: Project, a: { id: string }): Promise<ToolResult> {
+  const b = ownBackground(p, a.id);
+  if (b.code === null) b.stop();
+  background.delete(b.id);
+  return { output: `Stopped ${b.id} (${b.command}).` };
+}
+
+/** Ends every background command (the app is quitting). */
+export function stopAllBackground(): void {
+  for (const b of background.values()) if (b.code === null) b.stop();
+  background.clear();
 }

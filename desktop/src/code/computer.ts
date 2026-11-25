@@ -14,7 +14,7 @@ import path from "node:path";
 import { ToolError, clip, commandEnv, computerPath, computerProfile, isPrivatePath, numberLines } from "./rules.js";
 import { readText, run, sandboxAvailable, type ToolResult } from "./tools.js";
 
-export const COMPUTER_TOOLS = new Set(["run_terminal", "read_computer_file", "list_computer_dir", "write_computer_file"]);
+export const COMPUTER_TOOLS = new Set(["run_terminal", "read_computer_file", "list_computer_dir", "write_computer_file", "open_url", "read_clipboard", "write_clipboard", "take_screenshot", "notify"]);
 
 /** The path a call acts on (the command's folder for run_terminal), checked; symlinks are followed before the secrets check. */
 export async function computerTarget(name: string, a: Record<string, unknown>, fallbackCwd: string): Promise<string> {

@@ -33,8 +33,18 @@ describe("computer access", () => {
   });
 
   it("adds the tools to a chat request when on", () => {
-    expect(names(chatTools({ codeTool: true, computerAccess: false }) as never)).toEqual(["run_python"]);
-    expect(names(chatTools({ codeTool: false, computerAccess: true }) as never)).toEqual([...COMPUTER_TOOL_NAMES]);
+    const off = { webSearch: false, autoSearch: false, research: false };
+    expect(names(chatTools({ codeTool: true, computerAccess: false, ...off }) as never)).toEqual(["run_python"]);
+    expect(names(chatTools({ codeTool: false, computerAccess: true, ...off }) as never)).toEqual([...COMPUTER_TOOL_NAMES]);
+    expect(names(chatTools({ codeTool: false, computerAccess: false, ...off, autoSearch: true, memoryTools: true }) as never)).toEqual([
+      "web_search",
+      "fetch_url",
+      "remember",
+      "forget",
+      "recall",
+    ]);
+    // Deep research searches on its own.
+    expect(names(chatTools({ codeTool: false, computerAccess: false, ...off, autoSearch: true, research: true }) as never)).toEqual([]);
   });
 
   it("describes calls and reads their arguments", () => {
@@ -51,6 +61,10 @@ describe("computer access", () => {
     const run: ChatMessage = { id: "r", role: "user", content: "", codeRun: { code: "Read ~/secret.txt", output: "the text", ok: true, toolCallId: "c", tool: "read_computer_file" } };
     expect(pushable(run).codeRun?.output).not.toContain("the text");
     expect(pushable(run).codeRun?.code).toBe("Read ~/secret.txt");
+    const shot: ChatMessage = { id: "s", role: "user", content: "", codeRun: { code: "Took a screenshot", output: "ok", ok: true, tool: "take_screenshot", image: "data:x" } };
+    expect(pushable(shot).codeRun?.image).toBeUndefined();
+    const web: ChatMessage = { id: "w", role: "user", content: "", codeRun: { code: "Searched", output: "[1] a", ok: true, tool: "web_search" } };
+    expect(pushable(web).codeRun?.output).toBe("[1] a");
     const py: ChatMessage = { id: "p", role: "user", content: "", codeRun: { code: "print(1)", output: "1", ok: true } };
     expect(pushable(py).codeRun?.output).toBe("1");
   });

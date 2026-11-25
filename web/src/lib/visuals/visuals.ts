@@ -132,6 +132,43 @@ export function calloutKind(firstText: string): CalloutKind | null {
   return m ? (m[1].toLowerCase() as CalloutKind) : null;
 }
 
+/**
+ * A GitHub alert written without its blockquote ("[!NOTE] Text" on its own line, which models often
+ * do) becomes one ("> [!NOTE]\n> Text"), so it draws as a callout instead of showing the marker.
+ * The marker's paragraph (up to a blank line) goes into the quote; code blocks are left alone.
+ */
+export function quoteBareCallouts(text: string): string {
+  if (!/\[!(note|tip|important|warning|caution)\]/i.test(text)) return text;
+  const lines = text.split("\n");
+  const out: string[] = [];
+  let fence: string | null = null;
+  let quoting = false;
+  for (const line of lines) {
+    const f = line.match(/^\s*(`{3,}|~{3,})/);
+    if (f && (!fence || line.trim().startsWith(fence))) fence = fence ? null : f[1];
+    if (fence !== null || f) {
+      quoting = false;
+      out.push(line);
+      continue;
+    }
+    const m = line.match(/^\s*\[!(note|tip|important|warning|caution)\]\s*(.*)$/i);
+    if (m) {
+      if (out.length && out[out.length - 1].trim() && !out[out.length - 1].startsWith(">")) out.push("");
+      out.push(`> [!${m[1].toUpperCase()}]`);
+      if (m[2]) out.push(`> ${m[2]}`);
+      quoting = true;
+      continue;
+    }
+    if (quoting && line.trim() && !line.startsWith(">")) {
+      out.push(`> ${line}`);
+      continue;
+    }
+    quoting = false;
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
 /** Saves text as a file in the browser. */
 export function downloadText(name: string, text: string, type = "text/plain") {
   const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));

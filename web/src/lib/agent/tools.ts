@@ -7,7 +7,8 @@
  * desktop app asks the user about itself, in a native dialog, before each call.
  */
 
-import { COMPUTER_TOOLS, describeComputerCall, isComputerTool } from "@/lib/desktop/computer";
+import { ACTING_COMPUTER_TOOLS, COMPUTER_TOOLS, describeComputerCall, isComputerTool } from "@/lib/desktop/computer";
+import { WEB_TOOLS, describeWebCall, isWebTool } from "@/lib/tools/web-tools";
 
 export type Mode = "ask" | "auto-edit" | "full-auto" | "plan";
 
@@ -150,6 +151,93 @@ export const TOOL_DEFS: ToolDef[] = [
     ),
   },
   {
+    name: "multi_edit",
+    kind: "edit",
+    description:
+      "Several exact replacements in one file, applied in order, all or none: if one old_string doesn't match, nothing changes. Each old_string must occur once unless replace_all is true. Use it instead of several edit_file calls on the same file.",
+    parameters: obj(
+      {
+        path: str("File path relative to the project"),
+        edits: {
+          type: "array",
+          items: obj({ old_string: str("Exact text to replace"), new_string: str("Replacement text"), replace_all: { type: "boolean" } }, ["old_string", "new_string"]),
+        },
+      },
+      ["path", "edits"],
+    ),
+  },
+  {
+    name: "move_file",
+    kind: "edit",
+    description: "Move or rename a file or folder in the project. Fails if the destination exists.",
+    parameters: obj({ from: str("Current path"), to: str("New path") }, ["from", "to"]),
+  },
+  {
+    name: "delete_file",
+    kind: "edit",
+    description: "Delete a file, or an empty folder, in the project. Asked about unless the session is in full auto.",
+    parameters: obj({ path: str("Path relative to the project") }, ["path"]),
+  },
+  {
+    name: "git_log",
+    kind: "read",
+    description: "Show recent commits (hash, date, author, subject), optionally only those touching a path.",
+    parameters: obj({ count: int("How many (default 15, max 100)"), path: str("Only commits touching this path") }),
+  },
+  {
+    name: "git_branch",
+    kind: "exec",
+    description: "List branches (no name), or switch to a branch (name; create: true makes it first).",
+    parameters: obj({ name: str("Branch to switch to"), create: { type: "boolean" } }),
+  },
+  {
+    name: "git_commit",
+    kind: "exec",
+    description: "Commit changes, only when the user asked for a commit. Stages the given paths (or everything) and commits with the message. Always asked about.",
+    parameters: obj({ message: str("The commit message"), paths: { type: "array", items: { type: "string" }, description: "Files to commit (default: all changes)" } }, ["message"]),
+  },
+  {
+    name: "start_background",
+    kind: "exec",
+    description:
+      "Start a long-running command in the background (dev server, watcher) in the same sandbox as run_command. Returns an id and its first output. Read more with read_background; stop it with stop_background when you are done.",
+    parameters: obj({ command: str("The command line") }, ["command"]),
+  },
+  {
+    name: "read_background",
+    kind: "read",
+    description: "Read the new output of a background command since you last read it, and whether it is still running.",
+    parameters: obj({ id: str("The id start_background returned") }, ["id"]),
+  },
+  {
+    name: "stop_background",
+    kind: "read",
+    description: "Stop a background command.",
+    parameters: obj({ id: str("The id start_background returned") }, ["id"]),
+  },
+  {
+    name: "web_search",
+    kind: "page",
+    description: WEB_TOOLS[0].function.description,
+    parameters: WEB_TOOLS[0].function.parameters as unknown as Record<string, unknown>,
+  },
+  {
+    name: "fetch_url",
+    kind: "page",
+    description: WEB_TOOLS[1].function.description,
+    parameters: WEB_TOOLS[1].function.parameters as unknown as Record<string, unknown>,
+  },
+  {
+    name: "ask_user",
+    kind: "page",
+    description:
+      "Ask the user a question when you need their decision to go on (which approach, a missing detail). Give 2-4 short choices when the answer is one of a few options; the user can also type their own. Your turn ends here; their answer comes as the next message.",
+    parameters: obj(
+      { question: str("The question, one or two sentences"), choices: { type: "array", items: { type: "string" }, description: "2-4 short answers to pick from" } },
+      ["question"],
+    ),
+  },
+  {
     name: "update_todos",
     kind: "page",
     description:
@@ -225,15 +313,23 @@ const spec = (t: ToolDef): ToolSpec => ({
  */
 export function toolsFor(mode: Mode, opts: { computer?: boolean } = {}): ToolSpec[] {
   const own = TOOL_DEFS.filter((t) =>
-    mode === "plan" ? t.kind === "read" || ["propose_plan", "update_todos", "task"].includes(t.name) : t.name !== "propose_plan",
+    mode === "plan"
+      ? (t.kind === "read" && !BACKGROUND.has(t.name)) || ["propose_plan", "update_todos", "task", "ask_user", ...WEB].includes(t.name)
+      : t.name !== "propose_plan",
   ).map(spec);
-  // Plan mode only reads, so it gets the reading ones (still asked about in the app).
-  const computer = COMPUTER_TOOLS.filter((t) => mode !== "plan" || !t.function.name.startsWith("run_") && !t.function.name.startsWith("write_"));
+  // Plan mode only reads, so it gets the computer tools that only look (still asked about in the app).
+  const computer = COMPUTER_TOOLS.filter((t) => mode !== "plan" || !ACTING_COMPUTER_TOOLS.includes(t.function.name));
   return opts.computer ? [...own, ...(computer as unknown as ToolSpec[])] : own;
 }
 
-/** A subagent's tools: the reading ones only (no edits, commands, task lists, plans or subagents of its own). */
-export const subagentTools = (): ToolSpec[] => TOOL_DEFS.filter((t) => t.kind === "read").map(spec);
+const BACKGROUND = new Set(["read_background", "stop_background"]);
+const WEB = ["web_search", "fetch_url"];
+
+/** A subagent's tools: reading the project and the web only (no edits, commands, task lists, plans or subagents of its own). */
+export const subagentTools = (): ToolSpec[] => TOOL_DEFS.filter((t) => (t.kind === "read" && !BACKGROUND.has(t.name)) || WEB.includes(t.name)).map(spec);
+
+/** Tools that run in the page rather than the desktop app (the loop handles them, or `exec` sends them to our server). */
+export const isPageTool = (name: string) => toolKind(name) === "page";
 
 /**
  * The prefix a command is remembered by when the user allows it for the project: the program and its
@@ -263,7 +359,12 @@ export function needsApproval(name: string, args: Record<string, unknown>, mode:
   if (isComputerTool(name)) return false;
   const kind = toolKind(name);
   if (kind === "read" || kind === "page" || kind === null) return false;
+  // A commit is always the user's call; a delete too, unless they chose full auto.
+  if (name === "git_commit") return true;
+  if (name === "delete_file") return mode !== "full-auto";
   if (kind === "edit") return mode === "ask";
+  // Listing branches only reads.
+  if (name === "git_branch" && !args.name) return false;
   if (!opts.sandbox) return true;
   if (mode === "full-auto") return false;
   return !ruleCovers(opts.rules, String(args.command ?? ""));
@@ -297,8 +398,28 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
       return "Proposed a plan";
     case "task":
       return `Subagent: ${s("description") || "research"}`;
+    case "multi_edit":
+      return `Edited ${s("path")}`;
+    case "move_file":
+      return `Moved ${s("from")} to ${s("to")}`;
+    case "delete_file":
+      return `Deleted ${s("path")}`;
+    case "git_log":
+      return "Read the git log";
+    case "git_branch":
+      return args.name ? `${args.create ? "Created" : "Switched to"} branch ${s("name")}` : "Listed branches";
+    case "git_commit":
+      return `Commit: ${s("message").split("\n")[0]}`;
+    case "start_background":
+      return `Started in background: ${s("command")}`;
+    case "read_background":
+      return `Read output of ${s("id")}`;
+    case "stop_background":
+      return `Stopped ${s("id")}`;
+    case "ask_user":
+      return s("question") || "Asked you a question";
     default:
-      return isComputerTool(name) ? describeComputerCall(name, args) : name;
+      return isComputerTool(name) ? describeComputerCall(name, args) : isWebTool(name) ? describeWebCall(name, args) : name;
   }
 }
 

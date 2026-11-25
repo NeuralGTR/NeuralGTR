@@ -1,7 +1,7 @@
 import type { ContentPart } from "@/lib/chat/attachments";
 import { errorText } from "@/lib/chat/api-errors";
 import { RUN_PYTHON_TOOL } from "@/lib/chat/code-tool";
-import { COMPUTER_TOOLS } from "@/lib/desktop/computer";
+import { chatToolSet, chatToolSpecs } from "@/lib/tools/chat-tools";
 import type { MemoryOp } from "@/lib/chat/memory";
 import { providerHeaders } from "@/lib/models/device-providers";
 import { requestFields } from "@/lib/models/model-options";
@@ -105,8 +105,16 @@ export interface StreamHandlers {
 }
 
 /** The tools a chat request offers: Python, and computer access when it is on (use-chat turns it off where it doesn't apply). */
-export function chatTools(settings: Pick<ChatSettings, "codeTool" | "computerAccess">): unknown[] {
-  return [...(settings.codeTool ? [RUN_PYTHON_TOOL] : []), ...(settings.computerAccess ? COMPUTER_TOOLS : [])];
+export function chatTools(settings: Pick<ChatSettings, "codeTool" | "computerAccess" | "webSearch" | "autoSearch" | "research" | "memoryTools">): unknown[] {
+  const set = chatToolSet({
+    computer: settings.computerAccess,
+    webSearch: settings.webSearch,
+    autoSearch: settings.autoSearch,
+    research: settings.research,
+    memory: !!settings.memoryTools,
+    privateOrShared: false,
+  });
+  return [...(settings.codeTool ? [RUN_PYTHON_TOOL] : []), ...chatToolSpecs(set)];
 }
 
 /** Streams a chat completion from the proxy, parsing OpenAI-style SSE chunks. */

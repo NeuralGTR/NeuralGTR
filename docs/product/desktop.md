@@ -401,11 +401,20 @@ but every piece below is in scope:
 
 ### Tools
 
-Read file, list, glob and grep search (Rust module), edit (exact string replace, which smaller
-models handle best), write file, run command (in the sandbox helper), background processes (dev
-servers, watchers), a plan/todo tool, git (status, diff, commit, branch), and pull requests through
-the user's own `gh` or git remote. Web search and page reading reuse the existing search layer
-([search.md](search.md)).
+The agent's tools (`web/src/lib/agent/tools.ts`; the file, git and command ones run in the main
+process, `desktop/src/code/tools.ts`):
+
+| Group | Tools |
+| --- | --- |
+| Read | `read_file`, `list_dir`, `glob`, `grep`, `git_status`, `git_diff`, `git_log` |
+| Edit | `edit_file` (exact string replace, which smaller models handle best), `multi_edit` (several replacements in one file, all or none), `write_file`, `move_file`, `delete_file` (a file or an empty folder) |
+| Run | `run_command` (sandboxed, with a timeout), `start_background` / `read_background` / `stop_background` (dev servers and watchers, same sandbox, at most 5, stopped when the app quits), `git_branch` (list, switch or create), `git_commit` |
+| Web | `web_search`, `fetch_url`, run on our server like in chats ([web.md](web.md#tools)) |
+| The page | `update_todos`, `task` ([subagents](#subagents)), `propose_plan`, `ask_user` (a question with clickable choices; the turn ends and the answer comes as the next message) |
+
+Plan mode gets the reading, web and page tools only; subagents get the reading and web tools. A
+screenshot from computer access is sent to the model as an image after the tool results. Pull requests
+still go through the user's own `gh` or git remote, with computer access.
 
 ### Permissions
 
@@ -416,6 +425,9 @@ the user's own `gh` or git remote. Web search and page reading reuse the existin
   with an allow list (package registries) the user can widen.
 - Never runs outside the chosen folder without asking ([Computer access](#computer-access) asks for every
   call); never pushes to the default branch by itself.
+- `git_commit` is asked every time, in every mode (the agent commits only when you asked for one), and
+  `delete_file` unless the session is in full auto. Listing branches with `git_branch` is free; switching is
+  asked like a command.
 
 ### Computer access
 
@@ -432,7 +444,12 @@ is no separate switch to flip first.
 
 The model gets four tools: `run_terminal` (a zsh command, in a folder you can name; the project folder
 in Code, your home folder in chat), `read_computer_file`, `list_computer_dir` and `write_computer_file`
-(full paths, `/...` or `~/...`).
+(full paths, `/...` or `~/...`). Five more act on the desktop (`desktop/src/code/extras.ts`): `open_url`
+(http or https only, no credentials in the URL, in your default browser), `read_clipboard` and
+`write_clipboard` (text), `take_screenshot` (the main screen, sent to the model as an image; macOS asks for
+Screen Recording the first time) and `notify` (a desktop notification, at most 5 a minute). The first four are
+asked in the same dialog; a notification isn't. Plan mode gets only the ones that look
+(`read_computer_file`, `list_computer_dir`, `read_clipboard`, `take_screenshot`).
 
 **Every call asks you first, in a native dialog from the app** (`computer:tool` in
 `desktop/src/code/host.ts`), showing the exact command and folder or the file. The dialog belongs to the

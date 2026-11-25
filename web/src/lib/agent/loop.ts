@@ -46,6 +46,8 @@ export type AgentItem =
       output: string;
       edit?: ToolRunResult["edit"];
       exitCode?: number;
+      /** take_screenshot's image (a data URL): sent to the model in a message after the tool results. */
+      image?: string;
       /** A `task` call's subagent: its own steps, shown under the call (only its report goes to the model). */
       sub?: AgentItem[];
     }
@@ -127,6 +129,16 @@ export function toMessages(items: readonly AgentItem[], system: string): Message
                 : r.output;
         out.push({ role: "tool", tool_call_id: c.id, content });
       }
+      // Tool results are text only in the OpenAI format, so a screenshot follows as a user message with the image.
+      const images = it.calls.map((c) => results.get(c.id)).filter((r) => r?.status === "done" && r.image);
+      if (images.length)
+        out.push({
+          role: "user",
+          content: [
+            { type: "text", text: "(Sent by the app, not the user.) The screenshot from take_screenshot:" },
+            ...images.map((r) => ({ type: "image_url" as const, image_url: { url: r!.image! } })),
+          ],
+        });
     }
   }
   return out;
@@ -382,6 +394,15 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         ]);
         continue;
       }
+      if (call.name === "ask_user") {
+        const question = String(args.question ?? "").trim();
+        if (!question) {
+          set([...items, { ...tool, status: "error", output: "question is required." }]);
+          continue;
+        }
+        set([...items, { ...tool, status: "done", output: "The question is shown to the user. Their answer comes as the next message." }]);
+        return { items, end: "done" };
+      }
       if (call.name === "propose_plan") {
         const plan = String(args.plan ?? "").trim();
         set([
@@ -417,6 +438,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           output: r.output,
           edit: r.edit,
           exitCode: r.exitCode,
+          image: r.image,
         });
       } catch (e) {
         patch(tool.id, {

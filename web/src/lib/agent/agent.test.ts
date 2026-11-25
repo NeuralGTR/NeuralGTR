@@ -57,6 +57,32 @@ describe("permissions", () => {
   });
 });
 
+describe("more tools", () => {
+  const sb = { sandbox: true, rules: [] as string[] };
+  it("always asks before a commit, and before a delete unless full auto", () => {
+    for (const m of ["ask", "auto-edit", "full-auto"] as const) expect(needsApproval("git_commit", { message: "x" }, m, sb)).toBe(true);
+    expect(needsApproval("delete_file", { path: "a" }, "auto-edit", sb)).toBe(true);
+    expect(needsApproval("delete_file", { path: "a" }, "full-auto", sb)).toBe(false);
+    expect(needsApproval("multi_edit", { path: "a", edits: [] }, "auto-edit", sb)).toBe(false);
+    expect(needsApproval("git_branch", {}, "ask", sb)).toBe(false);
+    expect(needsApproval("git_branch", { name: "x" }, "auto-edit", sb)).toBe(true);
+    expect(needsApproval("web_search", { query: "x" }, "ask", sb)).toBe(false);
+  });
+  it("offers web tools and ask_user in plan mode, but nothing that writes or starts things", () => {
+    const plan = toolsFor("plan").map((t) => t.function.name);
+    expect(plan).toEqual(expect.arrayContaining(["web_search", "fetch_url", "ask_user", "git_log"]));
+    for (const n of ["multi_edit", "delete_file", "move_file", "git_commit", "git_branch", "start_background", "stop_background"]) expect(plan).not.toContain(n);
+    const planComputer = toolsFor("plan", { computer: true }).map((t) => t.function.name);
+    expect(planComputer).toContain("take_screenshot");
+    for (const n of ["run_terminal", "open_url", "write_clipboard", "notify"]) expect(planComputer).not.toContain(n);
+  });
+  it("lets subagents search the web but not stop background commands", () => {
+    const sub = subagentTools().map((t) => t.function.name);
+    expect(sub).toEqual(expect.arrayContaining(["web_search", "fetch_url", "git_log"]));
+    for (const n of ["ask_user", "stop_background", "read_background", "multi_edit"]) expect(sub).not.toContain(n);
+  });
+});
+
 describe("prompt", () => {
   const base = {
     projectName: "p",
@@ -202,6 +228,16 @@ describe("agent loop", () => {
     expect(tool && tool.kind === "tool" && tool.output).toBe("ran read_file");
     // The second call carries the tool result.
     expect(JSON.stringify(model.seen[1].messages)).toContain("ran read_file");
+  });
+
+  it("ends the turn at ask_user and sends a screenshot back as an image", async () => {
+    const model = fakeModel([{ calls: [{ name: "take_screenshot", args: {} }] }, { calls: [{ name: "ask_user", args: { question: "Which?", choices: ["A", "B"] } }] }]);
+    const { opts } = base({ complete: model.complete, computer: () => true, exec: async () => ({ output: "Took a screenshot.", image: "data:image/jpeg;base64,AAA" }) });
+    const r = await runAgent(opts);
+    expect(r.end).toBe("done");
+    expect(r.items.at(-1)).toMatchObject({ kind: "tool", name: "ask_user", status: "done" });
+    expect(JSON.stringify(model.seen[1].messages)).toContain("data:image/jpeg;base64,AAA");
+    expect(model.seen.length).toBe(2);
   });
 
   it("asks first and respects a denial", async () => {

@@ -91,12 +91,17 @@ export interface Report {
 export type ReportAction = "dismiss" | "remove_message" | "remove_chat";
 
 /**
- * A computer-access run (docs/product/desktop.md#computer-access) keeps its one-line summary but never its
- * output in a shared chat or link: command output and file contents stay on the computer they came from.
+ * A computer-access or memory tool run (docs/product/web.md#tools) keeps its one-line summary but never its
+ * output or screenshot in a shared chat or link: command output, file contents, the screen and memories stay
+ * with the person they came from. Web search and page results are public, so they are shared as they are.
  */
 export function shareableField(key: string, value: unknown): unknown {
-  if (key !== "codeRun" || !value || typeof value !== "object" || !(value as { tool?: unknown }).tool) return value;
-  return { ...(value as object), output: "(Kept on the computer it ran on.)" };
+  if (key !== "codeRun" || !value || typeof value !== "object") return value;
+  const tool = (value as { tool?: unknown }).tool;
+  if (!tool || tool === "web_search" || tool === "fetch_url") return value;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- dropped on purpose
+  const { image, ...rest } = value as { image?: unknown };
+  return { ...rest, output: "(Kept on the computer it ran on.)" };
 }
 
 /** The fields a shared message carries; anything else (branches, for one) stays in the browser. */

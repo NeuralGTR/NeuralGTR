@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { chartCsv, formatValue, niceTicks, parseChart, valueExtent } from "./chart";
 import { inlineDocument } from "./preview";
 import { isCorrect, parseFlashcards, parseQuiz, scoreLine } from "./quiz";
-import { calloutKind, cellNumber, chartableColumns, fileSlug, isNumericColumn, sortRows, tableChart, tableCsv, tableMarkdown, tableTsv, VISUALS_PROMPT } from "./visuals";
+import { calloutKind, quoteBareCallouts, cellNumber, chartableColumns, fileSlug, isNumericColumn, sortRows, tableChart, tableCsv, tableMarkdown, tableTsv, VISUALS_PROMPT } from "./visuals";
 
 describe("parseChart", () => {
   it("reads a bar chart", () => {
@@ -176,6 +176,16 @@ describe("quiz", () => {
 });
 
 describe("callouts and helpers", () => {
+  it("quotes a callout marker written without its blockquote", () => {
+    expect(quoteBareCallouts("Intro.\n[!NOTE] Keep backups.\nThey save you.\n\nAfter.")).toBe(
+      "Intro.\n\n> [!NOTE]\n> Keep backups.\n> They save you.\n\nAfter.",
+    );
+    expect(quoteBareCallouts("[!warning]\nCareful")).toBe("> [!WARNING]\n> Careful");
+    expect(quoteBareCallouts("> [!TIP] already quoted")).toBe("> [!TIP] already quoted");
+    expect(quoteBareCallouts("```md\n[!NOTE] in code\n```")).toBe("```md\n[!NOTE] in code\n```");
+    expect(quoteBareCallouts("Mentions [!NOTE] mid-line")).toBe("Mentions [!NOTE] mid-line");
+  });
+
   it("finds GitHub alert markers", () => {
     expect(calloutKind("[!NOTE]\nhello")).toBe("note");
     expect(calloutKind("  [!warning] careful")).toBe("warning");
