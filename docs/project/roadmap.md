@@ -54,9 +54,9 @@ status page ([model-versions.md](../models/model-versions.md)).
 - [x] Show which provider each chat goes to, with a note that its data policy applies
 - [x] Flexibility, the opencode way: extra headers, per-model options and raw request fields, a helper model, a model setup file ([providers.md](../product/providers.md))
 - [ ] Model catalog from models.dev: context window, prices and capabilities for every provider's models, kept
-      current, instead of hand-written presets (opencode comparison, 2026-11-25)
+      current, instead of hand-written presets
 - [ ] More provider adapters (Bedrock, Vertex, Azure) and prompt-cache keys per provider; sign-ins with
-      a provider subscription only where that provider's terms allow it (opencode comparison, 2026-11-25)
+      a provider subscription only where that provider's terms allow it
 - [ ] Later: one-command self-hosting of GTR (GGUF exports published under a license the owner picks, `ollama run` / LM Studio steps, a one-line installer); needs the license decision first
 - [ ] Store builds: report button on replies, age rating, `no-explicit` for GTR
 - [ ] Owner: pricing, end-to-end encryption, explicit content on the web (age checks, payment processor)
@@ -78,8 +78,8 @@ status page ([model-versions.md](../models/model-versions.md)).
       command, for SSH sessions, scripts and CI (also covers headless mode). Named **NeuralGTR Code** like the app's,
       run as `ngtr` (owner, 2026-11-25)
 
-### From the opencode comparison (2026-11-25)
-What opencode (v2.4.1, read from source) does better than NeuralGTR Code, roughly in order of value for
+### Long sessions, extensions and more clients (2026-11-25)
+What NeuralGTR Code still lacks next to the leading coding agents, roughly in order of value for
 the cost. Each item works with any model, not only GTR.
 
 - [ ] **Full tool output to a file.** Cut a long result at about 2,000 lines / 50 KB, save the whole output
@@ -134,12 +134,12 @@ the cost. Each item works with any model, not only GTR.
 - [ ] **Image and video generation tools** the agent and chats can call, with any provider that offers them
       (cost note and cap per AGENTS.md)
 - [ ] **A stronger review command:** take a commit, branch or pull request as well as the working tree, and
-      read each changed file in full before judging (compare with opencode's `review.txt`)
+      read each changed file in full before judging
 - [ ] **Usage limits per session:** a cap on tokens and cost for a turn or a session, shown before it is reached
 - [ ] **Managed policy** for teams: an admin-set file that fixes permission rules, providers and tools on
       every machine, which users can't loosen
-- [ ] **Language-server diagnostics after edits** (opencode doesn't have this either)
-- [ ] **Deeper tests** of the agent loop and tools: opencode has about 1,700 test files to our ~100
+- [ ] **Language-server diagnostics after edits**
+- [ ] **Deeper tests** of the agent loop and tools: a test for every rule the loop and the tools must keep
 
 ## Later: gtr-1-lite and beyond
 - [ ] Multi-GPU DDP run; FSDP if memory requires it
