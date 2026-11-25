@@ -374,6 +374,19 @@ command: `/release v2.1` tells the agent to load that skill and do the task. Ski
 read again at every message and whenever the menu opens, so new ones show without a restart. Only
 those folders are read, and a file that links out of its folder is skipped.
 
+Planned (roadmap):
+
+- **Built-in commands become skills.** `/init`, `/review`, `/test` and the other built-ins that send a
+  prompt will be skills shipped with the app, in the same `SKILL.md` format, rather than a separate
+  kind of thing. A built-in, a project skill and your own skill then look and work the same way
+  (the menu, the `skill` tool, overriding one by name). The commands that act in the app (`/new`, the
+  modes) stay app actions.
+- **Make your own skills in the app.** **Settings → Skills** lists every skill (built-in, project,
+  yours), and lets you create one, edit it, turn one off, and **import** (a folder or a `.zip` with a
+  `SKILL.md`) or **export** one as a `.zip` to share.
+- **From the `/` menu too:** **Create a skill** (describe it, and the agent writes the `SKILL.md`
+  for you to review), **Import a skill** and **Export a skill**, without opening Settings.
+
 ### What is built
 
 - **Tools** (`desktop/src/code/tools.ts`): `read_file` (numbered lines, ranges), `list_dir`, `glob`,
@@ -612,7 +625,8 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
 2. **Coding agent:** done: the Code workspace, tools, macOS sandbox, checkpoints, plan mode,
    permissions, review and commit. Left: the rest of the
    [target](#target-as-capable-as-the-best-coding-agents) (MCP, hooks, terminal, LSP,
-   worktrees, pull requests, headless mode).
+   worktrees, pull requests, headless mode), and built-in commands as skills with skills made,
+   imported and exported in Settings and the `/` menu ([planned](#skills-and-slash-commands)).
 3. **Local models:** done: add, download, start, stop, remove; in the picker.
 4. **Windows and Linux:** done: zips, frameless windows with the system's buttons. Left: a command
    sandbox for each, installers, Windows code signing (certificate) and updates.
