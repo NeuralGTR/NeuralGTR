@@ -76,9 +76,12 @@ export async function POST(request: Request) {
 }
 
 async function reply(request: Request, parsed: ChatBody, user: Gate["user"], release: () => void): Promise<Response> {
-  const fail = (error: string, status: number) => {
+  const fail = (error: string, status: number, retryAfter?: string | null) => {
     release();
-    return Response.json({ error }, { status });
+    // A provider's limit that says when to come back is passed on, so the browser waits that long and tries
+    // again (retryWait in lib/chat/api-client.ts); without Retry-After a 429 is a quota and isn't retried.
+    const limited = status === 429 && !!retryAfter;
+    return Response.json({ error, ...(limited ? { rateLimit: true } : {}) }, { status, ...(retryAfter ? { headers: { "Retry-After": retryAfter } } : {}) });
   };
   const { web_search, read_links, reply_id, ...body } = parsed;
   // Background replies (lib/server/replies.ts): with a reply id the reply runs to the end here
@@ -127,7 +130,7 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
       return fail(unreachable(), 502);
     }
     if (!upstream.ok || !upstream.body) {
-      return fail(await upstream.text(), upstream.status || 502);
+      return fail(await upstream.text(), upstream.status || 502, upstream.headers.get("Retry-After"));
     }
     return respond(meter(upstream.body), upstream.headers.get("Content-Type") ?? "text/event-stream");
   }

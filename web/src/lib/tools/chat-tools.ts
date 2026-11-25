@@ -45,6 +45,18 @@ export function describeToolCall(name: string, args: Record<string, unknown>, ru
   return describeComputerCall(name, args, running);
 }
 
+/**
+ * What the model reads at once of a chat tool's result (lib/tools/tool-output.ts keeps the rest whole, for
+ * read_output): Python output, a fetched page, a computer tool's result (a terminal command).
+ */
+export const PYTHON_OUTPUT_CHARS = 8000;
+export const FETCH_OUTPUT_CHARS = 20_000;
+export const COMPUTER_OUTPUT_CHARS = 30_000;
+
+/** The result of a call that didn't run because the message's tool rounds ran out (then one more reply, tools off). */
+export const TOOL_LIMIT_NOTE =
+  "Not run: this message used all its tool rounds, so tools are off now. Answer with what you have, and say what you couldn't check.";
+
 /** Rounds of tool calls and answers per message (each round can have several calls). */
 export const MAX_TOOL_ROUNDS = 12;
 /** The most Settings → Tools allows. */

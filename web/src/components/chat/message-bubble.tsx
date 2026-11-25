@@ -337,7 +337,13 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
       {waiting ? (
         // Three soft dots stand in for the reply until its first words arrive; a slow start says why.
         // Timed from the end of a web search, which shows its own progress above.
-        <WaitLine key={message.search?.status === "searching" || message.search?.status === "reading" ? "search" : "model"} provider={provider} files={files} quiet={message.search?.status === "searching" || message.search?.status === "reading"} />
+        <WaitLine
+          key={message.search?.status === "searching" || message.search?.status === "reading" ? "search" : "model"}
+          provider={provider}
+          files={files}
+          retry={message.retry}
+          quiet={!message.retry && (message.search?.status === "searching" || message.search?.status === "reading")}
+        />
       ) : message.content ? (
         <Markdown
           text={linkCitations(message.content, message.search?.sources ?? [])}
@@ -416,7 +422,7 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
  * The dots, then (after a few seconds) what is going on: reading files, starting the GPU, ... (lib/chat/wait-status.ts).
  * Also used by NeuralGTR Code for a reply that hasn't started.
  */
-export function WaitLine({ provider, files, quiet }: { provider?: string; files?: boolean; quiet: boolean }) {
+export function WaitLine({ provider, files, quiet, retry }: { provider?: string; files?: boolean; quiet: boolean; /** Waiting to try again (lib/chat/api-client.ts): said instead of the stage. */ retry?: string }) {
   const [start] = useState(() => Date.now());
   // Whether the GPU was on when this reply was asked for (our model answered a moment ago).
   const [warm] = useState(() => !provider && modelWarm(start));
@@ -426,7 +432,7 @@ export function WaitLine({ provider, files, quiet }: { provider?: string; files?
     const t = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(t);
   }, [quiet]);
-  const stage = quiet ? null : waitStage(now - start, { provider, warm, files });
+  const stage = retry ? { title: retry } : quiet ? null : waitStage(now - start, { provider, warm, files });
   return (
     <div className="flex min-h-7 items-center gap-3" role="status" aria-live="polite" aria-label={stage?.title ?? "GTR is writing"}>
       <span className="flex items-center gap-1.5" aria-hidden>

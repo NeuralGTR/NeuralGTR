@@ -10,7 +10,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 
-import { ToolError, clip } from "./rules.js";
+import { ToolError, WHOLE_OUTPUT, clip } from "./rules.js";
 
 export const PROTOCOL_VERSION = "2025-06-18";
 
@@ -156,7 +156,7 @@ export function toolResult(v: unknown): { output: string; image?: string } {
     } else if (o.type === "resource_link") parts.push(`[link ${String(o.uri ?? "")}]`);
   }
   if (!parts.length && r.structuredContent !== undefined) parts.push(JSON.stringify(r.structuredContent, null, 2));
-  const output = clip(parts.join("\n\n") || "(no output)", 30_000);
+  const output = clip(parts.join("\n\n") || "(no output)", WHOLE_OUTPUT);
   if (r.isError === true) throw new ToolError(output);
   return image ? { output, image } : { output };
 }

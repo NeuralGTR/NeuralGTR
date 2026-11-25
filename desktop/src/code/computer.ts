@@ -11,7 +11,7 @@ import { mkdir, readdir, realpath, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { ToolError, clip, commandEnv, computerPath, computerProfile, isPrivatePath, numberLines } from "./rules.js";
+import { ToolError, WHOLE_OUTPUT, clip, commandEnv, computerPath, computerProfile, isPrivatePath, numberLines } from "./rules.js";
 import { readText, run, sandboxAvailable, type ToolResult } from "./tools.js";
 
 export const COMPUTER_TOOLS = new Set(["run_terminal", "read_computer_file", "list_computer_dir", "write_computer_file", "open_url", "read_clipboard", "write_clipboard", "take_screenshot", "notify"]);
@@ -63,7 +63,7 @@ export async function runComputerTool(name: string, a: Record<string, unknown>, 
           : await run(win ? "cmd.exe" : shell, win ? ["/d", "/s", "/c", command] : ["-c", command], { cwd: target, env, timeoutMs, signal: opts.signal });
       const parts = [r.stdout.trimEnd(), r.stderr.trimEnd() ? `[stderr]\n${r.stderr.trimEnd()}` : ""].filter(Boolean);
       const status = r.timedOut ? `[timed out after ${Math.round(timeoutMs / 1000)} s]` : `[exit code ${r.code}]`;
-      return { output: clip(`${parts.join("\n") || "(no output)"}\n${status}`), exitCode: r.code ?? -1 };
+      return { output: clip(`${parts.join("\n") || "(no output)"}\n${status}`, WHOLE_OUTPUT), exitCode: r.code ?? -1 };
     }
     default:
       throw new ToolError(`Unknown tool ${name}.`);

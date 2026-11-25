@@ -2,6 +2,7 @@ import type { ContentPart } from "@/lib/chat/attachments";
 import { errorText } from "@/lib/chat/api-errors";
 import { RUN_PYTHON_TOOL } from "@/lib/chat/code-tool";
 import { chatToolSet, chatToolSpecs } from "@/lib/tools/chat-tools";
+import { READ_OUTPUT_TOOL } from "@/lib/tools/tool-output";
 import type { MemoryOp } from "@/lib/chat/memory";
 import { providerHeaders } from "@/lib/models/device-providers";
 import { requestFields } from "@/lib/models/model-options";
@@ -117,10 +118,20 @@ export interface StreamHandlers {
   onSearch?: (info: SearchInfo) => void;
   /** Tool calls so far, while the model is still writing them (their arguments can be a whole file). */
   onToolCallDelta?: (calls: ToolCall[]) => void;
+  /**
+   * The connection dropped after the reply had started and it is being read again from its start (a
+   * background reply followed by id, or the request sent again): drop what came so far.
+   */
+  onRestart?: () => void;
+  /** Waiting to try again (`note` says why and for how long, for the user); null once it goes on. */
+  onRetry?: (note: string | null) => void;
 }
 
 /** The tools a chat request offers: Python, and computer access when it is on (use-chat turns it off where it doesn't apply). */
-export function chatTools(settings: Pick<ChatSettings, "codeTool" | "computerAccess" | "webSearch" | "autoSearch" | "research" | "memoryTools" | "skillsTool">): unknown[] {
+export function chatTools(
+  settings: Pick<ChatSettings, "codeTool" | "computerAccess" | "webSearch" | "autoSearch" | "research" | "memoryTools" | "skillsTool" | "outputTool" | "noTools">,
+): unknown[] {
+  if (settings.noTools) return [];
   const set = chatToolSet({
     computer: settings.computerAccess,
     webSearch: settings.webSearch,
@@ -130,7 +141,7 @@ export function chatTools(settings: Pick<ChatSettings, "codeTool" | "computerAcc
     skills: !!settings.skillsTool,
     privateOrShared: false,
   });
-  return [...(settings.codeTool ? [RUN_PYTHON_TOOL] : []), ...chatToolSpecs(set)];
+  return [...(settings.codeTool ? [RUN_PYTHON_TOOL] : []), ...chatToolSpecs(set), ...(settings.outputTool ? [READ_OUTPUT_TOOL] : [])];
 }
 
 /** Streams a chat completion from the proxy, parsing OpenAI-style SSE chunks. */
@@ -144,41 +155,30 @@ export async function streamChat(
 ): Promise<void> {
   const modelOpts = settings.modelOptions?.[settings.model];
   const maxTokens = modelOpts?.maxTokens ?? settings.maxTokens;
-  const res = await fetch("/api/chat", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...providerHeaders() },
-    signal,
-    body: JSON.stringify({
-      model: settings.model,
-      messages,
-      temperature: settings.temperature,
-      // Reasoning counts toward max_tokens, so Think mode gets its own budget on top of the reply's.
-      max_tokens:
-        (settings.research ? Math.max(maxTokens, RESEARCH_TOKENS) : maxTokens) +
-        (settings.think ? THINK_TOKENS : 0),
-      stream: true,
-      read_links: settings.readLinks,
-      web_search: settings.research ? "research" : settings.webSearch ? "on" : settings.autoSearch ? "auto" : false,
-      // Qwen-style reasoning switch (llama.cpp's server; other servers ignore it).
-      chat_template_kwargs: { enable_thinking: settings.think },
-      ...(chatTools(settings).length ? { tools: chatTools(settings) } : {}),
-      // Ask for exact token counts in a final chunk (OpenAI convention; ignored by servers without it).
-      stream_options: { include_usage: true },
-      // This model's own options (Settings → Models), then the caller's.
-      ...requestFields(settings.model, modelOpts),
-      ...extra,
-    }),
+  const payload = JSON.stringify({
+    model: settings.model,
+    messages,
+    temperature: settings.temperature,
+    // Reasoning counts toward max_tokens, so Think mode gets its own budget on top of the reply's.
+    max_tokens:
+      (settings.research ? Math.max(maxTokens, RESEARCH_TOKENS) : maxTokens) +
+      (settings.think ? THINK_TOKENS : 0),
+    stream: true,
+    read_links: settings.readLinks,
+    web_search: settings.research ? "research" : settings.webSearch ? "on" : settings.autoSearch ? "auto" : false,
+    // Qwen-style reasoning switch (llama.cpp's server; other servers ignore it).
+    chat_template_kwargs: { enable_thinking: settings.think },
+    ...(chatTools(settings).length ? { tools: chatTools(settings) } : {}),
+    // Ask for exact token counts in a final chunk (OpenAI convention; ignored by servers without it).
+    stream_options: { include_usage: true },
+    // This model's own options (Settings → Models), then the caller's.
+    ...requestFields(settings.model, modelOpts),
+    ...extra,
   });
-  if (!res.ok || !res.body) {
-    const err = (await res.json().catch(() => ({}))) as { error?: unknown };
-    throw new Error(errorText(err.error, `Request failed (${res.status})`));
-  }
   // A background reply (reply_id) runs on without this tab; the stop button ends it on the server too.
-  if (typeof extra.reply_id === "string") {
-    const id = extra.reply_id;
-    signal.addEventListener("abort", () => void stopReply(id), { once: true });
-  }
-  await readReply(res.body, handlers);
+  const replyId = typeof extra.reply_id === "string" ? extra.reply_id : undefined;
+  if (replyId) signal.addEventListener("abort", () => void stopReply(replyId), { once: true });
+  await postReply(payload, handlers, signal, replyId);
 }
 
 /**
@@ -187,45 +187,145 @@ export async function streamChat(
  */
 export async function streamCompletion(body: Record<string, unknown>, handlers: StreamHandlers, signal: AbortSignal): Promise<void> {
   const payload = JSON.stringify({ stream: true, stream_options: { include_usage: true }, read_links: false, web_search: false, ...body });
-  // Every tool step of an agent turn is one request, so a quick run of steps can reach the per-minute or
-  // concurrent-reply limit. The limit stays as it is: the step waits the time the server names and tries again.
+  await postReply(payload, handlers, signal);
+}
+
+/** A request that didn't get a reply: the HTTP status the server answered with, or no answer at all. */
+export type Failure =
+  | { kind: "status"; status: number; /** Retry-After, in ms. */ retryAfter: number | null; /** Our limiter, or a provider's limit that said when to come back. */ rateLimit: boolean }
+  | { kind: "network"; offline: boolean };
+
+/** Statuses that mean "busy or briefly down" (a gateway, an overloaded provider), worth another try. */
+const TRANSIENT = new Set([502, 503, 504, 520, 521, 522, 523, 524, 529]);
+const MAX_RATE_RETRIES = 8;
+const MAX_SERVER_RETRIES = 4;
+/** A Retry-After longer than this isn't waited for. */
+export const MAX_RETRY_AFTER_MS = 15 * 60_000;
+/** How long the app keeps trying while the network is down (a phone between Wi-Fi and mobile data, a train). */
+export const NETWORK_BUDGET_MS = 60 * 60_000;
+
+const backoff = (attempt: number) => Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
+
+/**
+ * How long to wait before trying again (ms), or null to give up (docs/product/web.md#retries). Rate limits
+ * wait the time the server names (up to 15 minutes); a daily limit or a provider quota without Retry-After
+ * isn't retried. Gateway and overload errors back off (1, 2, 4, 8 s). A lost connection keeps trying for up
+ * to an hour (`networkMs` is the time spent waiting on it so far). Anything else is an answer to show.
+ */
+export function retryWait(f: Failure, attempt: number, networkMs = 0): number | null {
+  if (f.kind === "network") return networkMs >= NETWORK_BUDGET_MS ? null : backoff(attempt);
+  if (f.retryAfter !== null && f.retryAfter > MAX_RETRY_AFTER_MS) return null;
+  if (f.status === 429) {
+    if (!f.rateLimit || attempt >= MAX_RATE_RETRIES) return null;
+    return Math.max(1000, f.retryAfter ?? 5000);
+  }
+  if (TRANSIENT.has(f.status) && attempt < MAX_SERVER_RETRIES) return Math.max(f.retryAfter ?? 0, backoff(attempt));
+  return null;
+}
+
+/** What the user sees while the app waits to try again. */
+export function retryNote(f: Failure, ms: number): string {
+  const secs = Math.max(1, Math.round(ms / 1000));
+  const when = secs >= 90 ? `${Math.round(secs / 60)} min` : `${secs} s`;
+  if (f.kind === "network") return f.offline ? "You're offline. It goes on when the connection is back." : `The connection dropped. Trying again in ${when}…`;
+  if (f.status === 429) return `Hit a rate limit. Trying again in ${when}…`;
+  return `The model server is busy or briefly down. Trying again in ${when}…`;
+}
+
+/** Retry-After as ms: whole seconds or an HTTP date. */
+function retryAfterMs(res: Response): number | null {
+  const v = res.headers.get("Retry-After");
+  if (!v) return null;
+  const secs = Number(v);
+  if (Number.isFinite(secs)) return Math.max(0, secs * 1000);
+  const at = Date.parse(v);
+  return Number.isFinite(at) ? Math.max(0, at - Date.now()) : null;
+}
+
+/** The connection broke while a reply was being read (not a stop, not an error the server sent). */
+class ConnectionLost extends Error {}
+
+const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+
+/**
+ * Sends a chat request and reads its reply, trying again on rate limits, busy servers and a lost connection
+ * (`retryWait`). With a reply id the reply runs on the server whatever the connection does, so a retry first
+ * follows it by id (from its start: `onRestart` drops what came) and only sends it again when the server
+ * doesn't have it (the request never got there). Without one, the request is sent again.
+ */
+async function postReply(payload: string, handlers: StreamHandlers, signal: AbortSignal, replyId?: string): Promise<void> {
+  let networkMs = 0;
+  // Whether anything of the reply reached the handlers since the last start (then a retry starts it over).
+  let got = false;
+  const mark = <A extends unknown[]>(fn?: (...a: A) => void) => (fn ? (...a: A) => ((got = true), fn(...a)) : undefined);
+  const reading: StreamHandlers = {
+    ...handlers,
+    onDelta: mark(handlers.onDelta)!,
+    onReasoning: mark(handlers.onReasoning),
+    onSearch: mark(handlers.onSearch),
+    onToolCallDelta: mark(handlers.onToolCallDelta),
+  };
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...providerHeaders() },
-      signal,
-      body: payload,
-    });
-    if (res.ok && res.body) return readReply(res.body, handlers);
-    const err = (await res.json().catch(() => ({}))) as { error?: unknown; rateLimit?: boolean; concurrent?: boolean };
-    const wait = rateLimitWait(res, err, attempt);
-    if (wait === null) throw new Error(errorText(err.error, `Request failed (${res.status})`));
-    await sleep(wait, signal);
+    let failure: Failure;
+    let lastError: string;
+    try {
+      // The reply may be running on the server already (the request got there, the answer didn't come back).
+      const followed = attempt > 0 && replyId ? await followReply(replyId, reading, signal) : false;
+      if (followed) return;
+      let res: Response;
+      try {
+        res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...providerHeaders() },
+          signal,
+          body: payload,
+        });
+      } catch (e) {
+        // A fetch that never got an answer rejects with a TypeError ("Failed to fetch", "Load failed").
+        throw signal.aborted || !(e instanceof TypeError) ? e : new ConnectionLost(e.message);
+      }
+      if (res.ok && res.body) return await readReply(res.body, reading);
+      const err = (await res.json().catch(() => ({}))) as { error?: unknown; rateLimit?: boolean };
+      failure = { kind: "status", status: res.status, retryAfter: retryAfterMs(res), rateLimit: !!err.rateLimit };
+      lastError = errorText(err.error, `Request failed (${res.status})`);
+    } catch (e) {
+      if (signal.aborted || !(e instanceof ConnectionLost)) throw e;
+      failure = { kind: "network", offline: offline() };
+      lastError = "Lost the connection to NeuralGTR, and it didn't come back. Check your network and send the message again.";
+    }
+    const wait = retryWait(failure, attempt, networkMs);
+    if (wait === null) throw new Error(lastError);
+    // What came so far is dropped now, so the reply shows the note while it waits.
+    if (got) {
+      handlers.onRestart?.();
+      got = false;
+    }
+    handlers.onRetry?.(retryNote(failure, wait));
+    const waited = await pause(wait, signal);
+    if (failure.kind === "network") networkMs += waited;
+    handlers.onRetry?.(null);
   }
 }
 
-/** Retries a rate-limited step for up to ~3 minutes in all; a daily limit (no `rateLimit`) is not retried. */
-const MAX_RATE_RETRIES = 6;
-
-/** How long to wait before retrying a 429 (ms), or null to give up. Exported for tests. */
-export function rateLimitWait(res: Pick<Response, "status" | "headers">, err: { rateLimit?: boolean }, attempt: number): number | null {
-  if (res.status !== 429 || !err.rateLimit || attempt >= MAX_RATE_RETRIES) return null;
-  const secs = Number(res.headers.get("Retry-After") ?? NaN);
-  return Math.min(60, Math.max(1, Number.isFinite(secs) ? secs : 5)) * 1000;
-}
-
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
+/** Waits `ms` (sooner when the browser comes back online); returns the time waited. Rejects on stop. */
+function pause(ms: number, signal: AbortSignal): Promise<number> {
+  const start = Date.now();
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(signal.reason);
-    const t = setTimeout(() => {
+    const done = () => {
+      clearTimeout(t);
       signal.removeEventListener("abort", stop);
-      resolve();
-    }, ms);
+      if (typeof window !== "undefined") window.removeEventListener("online", done);
+      resolve(Date.now() - start);
+    };
     const stop = () => {
       clearTimeout(t);
+      if (typeof window !== "undefined") window.removeEventListener("online", done);
       reject(signal.reason);
     };
+    const t = setTimeout(done, ms);
     signal.addEventListener("abort", stop, { once: true });
+    if (typeof window !== "undefined") window.addEventListener("online", done, { once: true });
   });
 }
 
@@ -239,7 +339,12 @@ export const stopReply = (id: string) =>
  * the server restarted).
  */
 export async function followReply(id: string, handlers: StreamHandlers, signal: AbortSignal): Promise<boolean> {
-  const res = await fetch(`/api/chat/replies/${encodeURIComponent(id)}`, { signal });
+  let res: Response;
+  try {
+    res = await fetch(`/api/chat/replies/${encodeURIComponent(id)}`, { signal });
+  } catch (e) {
+    throw signal.aborted || !(e instanceof TypeError) ? e : new ConnectionLost(e.message);
+  }
   if (res.status === 404) return false;
   if (!res.ok || !res.body) {
     const err = (await res.json().catch(() => ({}))) as { error?: unknown };
@@ -274,7 +379,15 @@ async function readEvents(
   // Streamed tool calls arrive in pieces, keyed by index.
   const calls: ToolCall[] = [];
   for (;;) {
-    const { value, done } = await reader.read();
+    let chunk: ReadableStreamReadResult<Uint8Array<ArrayBuffer>>;
+    try {
+      chunk = await reader.read();
+    } catch (e) {
+      // A stop rejects with an AbortError (passed on); anything else here is the connection breaking.
+      if (e instanceof DOMException && e.name === "AbortError") throw e;
+      throw new ConnectionLost(e instanceof Error ? e.message : String(e));
+    }
+    const { value, done } = chunk;
     if (done) break;
     buffer += decoder.decode(value, { stream: true });
     const events = buffer.split("\n\n");

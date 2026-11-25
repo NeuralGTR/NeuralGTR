@@ -158,6 +158,13 @@ export function networkBlocked(command: string, output: string, failed: boolean)
 export const NETWORK_NOTE =
   "[The network is off for this project's commands (sandbox), so this can't work and retrying won't help. Don't run it again: do the task without it, or ask the user to turn on Network in the Inspector and say why.]";
 
+/**
+ * The cap for results the page keeps whole (commands, git diff, background output, MCP tools): the page cuts
+ * what the model reads and saves the rest for read_output (web/src/lib/tools/tool-output.ts). Only a runaway
+ * output reaches it.
+ */
+export const WHOLE_OUTPUT = 8_000_000;
+
 export function clip(text: string, max = 30_000): string {
   if (text.length <= max) return text;
   const head = Math.floor(max * 0.4);

@@ -12,7 +12,7 @@ import { glob, lstat, mkdir, readFile, readdir, realpath, rename, rmdir, stat, u
 import os from "node:os";
 import path from "node:path";
 
-import { NETWORK_NOTE, ToolError, clip, commandEnv, isInside, networkBlocked, numberLines, replaceExact, resolveInside, seatbeltProfile } from "./rules.js";
+import { NETWORK_NOTE, ToolError, WHOLE_OUTPUT, clip, commandEnv, isInside, networkBlocked, numberLines, replaceExact, resolveInside, seatbeltProfile } from "./rules.js";
 
 export interface Project {
   root: string;
@@ -209,7 +209,7 @@ export async function runCommand(
   }
   const parts = [r.stdout.trimEnd(), r.stderr.trimEnd() ? `[stderr]\n${r.stderr.trimEnd()}` : ""].filter(Boolean);
   const status = r.timedOut ? `[timed out after ${Math.round(timeoutMs / 1000)} s]` : `[exit code ${r.code}]`;
-  const text = clip(`${parts.join("\n") || "(no output)"}\n${status}`);
+  const text = clip(`${parts.join("\n") || "(no output)"}\n${status}`, WHOLE_OUTPUT);
   const offline = sandboxAvailable() && !p.network && networkBlocked(a.command, text, r.timedOut || r.code !== 0);
   return { output: offline ? `${text}\n${NETWORK_NOTE}` : text, exitCode: r.code ?? -1 };
 }
@@ -239,7 +239,7 @@ export async function gitDiff(p: Project, a: { staged?: boolean; path?: string }
   if (a.path) args.push("--", rel(p, await safePath(p, a.path)));
   const r = await git(p, args);
   if (r.code !== 0) return { output: clip(r.stderr) };
-  return { output: clip(r.stdout.trim() || "No changes.") };
+  return { output: clip(r.stdout.trim() || "No changes.", WHOLE_OUTPUT) };
 }
 
 /** Commits everything with the user's message, from the app's own Commit button (the model's commits go through `gitCommitTool`, always asked). */
@@ -423,7 +423,7 @@ function backgroundReport(b: Background): string {
   const fresh = b.output.slice(b.read);
   b.read = b.output.length;
   const status = b.code === null ? "[still running]" : `[exited with code ${b.code}]`;
-  return `${clip(fresh.trimEnd() || "(no new output)", 20_000)}\n${status}`;
+  return `${clip(fresh.trimEnd() || "(no new output)", WHOLE_OUTPUT)}\n${status}`;
 }
 
 function ownBackground(p: Project, id: unknown): Background {

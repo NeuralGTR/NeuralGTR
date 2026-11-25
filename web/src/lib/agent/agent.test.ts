@@ -367,6 +367,65 @@ describe("agent loop", () => {
     expect(executed).toBe(false);
     expect(r.items.some((x) => x.kind === "tool" && x.status === "error" && /isn't available/.test(x.output))).toBe(true);
   });
+
+  it("at the step limit, asks for one last answer with tools off", async () => {
+    const seen: Record<string, unknown>[] = [];
+    const forever = async (b: Record<string, unknown>, h: StreamHandlers) => {
+      seen.push(b);
+      if (!b.tools) return (h.onDelta("Done: a. Left: b."), h.onFinish("stop", null, []));
+      h.onFinish("stop", null, [{ id: String(Math.random()), name: "list_dir", arguments: "{}" }]);
+    };
+    const { opts } = base({ complete: forever, maxSteps: 2 });
+    const r = await runAgent(opts);
+    expect(r.end).toBe("steps");
+    expect(seen).toHaveLength(3);
+    expect(seen[2].tools).toBeUndefined();
+    expect(JSON.stringify(seen[2].messages)).toContain("tools are off now");
+    expect(r.items.some((x) => x.kind === "assistant" && x.text === "Done: a. Left: b.")).toBe(true);
+  });
+
+  it("repairs a call another harness would make, and sends it back repaired", async () => {
+    const ran: [string, Record<string, unknown>][] = [];
+    // `bash` for run_command, the arguments as a JSON string, and the timeout as text.
+    const model = fakeModel([{ calls: [{ name: "bash", args: JSON.stringify({ command: "ls", timeout_ms: "5000" }) }] }, { text: "ok" }]);
+    const { opts } = base({
+      complete: model.complete,
+      mode: () => "full-auto",
+      exec: async (name, args) => {
+        ran.push([name, args]);
+        return { output: "a.txt", exitCode: 0 };
+      },
+    });
+    await runAgent(opts);
+    expect(ran).toEqual([["run_command", { command: "ls", timeout_ms: 5000 }]]);
+    const sent = JSON.stringify(model.seen[1].messages);
+    expect(sent).toContain('"name":"run_command"');
+    expect(sent).not.toContain('"name":"bash"');
+  });
+
+  it("cuts a long output for the model, saves it whole, and offers read_output to read the middle", async () => {
+    const long = Array.from({ length: 5000 }, (_, i) => `line ${i + 1}`).join("\n");
+    let id = "";
+    const model = fakeModel([{ calls: [{ name: "run_command", args: { command: "cat big.log" } }] }]);
+    const complete = async (b: Record<string, unknown>, h: StreamHandlers) => {
+      const n = model.seen.length;
+      if (n === 1) {
+        const tool = (b.messages as { role: string; content: string }[]).find((m) => m.role === "tool");
+        id = /id "([^"]+)"/.exec(tool?.content ?? "")?.[1] ?? "";
+        model.seen.push(b);
+        return h.onFinish("stop", null, [{ id: "r", name: "read_output", arguments: JSON.stringify({ id, pattern: "^line 2500$" }) }]);
+      }
+      return model.complete(b, h);
+    };
+    const { opts } = base({ complete, mode: () => "full-auto", exec: async () => ({ output: long, exitCode: 0 }) });
+    const r = await runAgent(opts);
+    const cmd = r.items.find((x) => x.kind === "tool" && x.name === "run_command");
+    expect(cmd && cmd.kind === "tool" && cmd.outputId).toBeTruthy();
+    expect(cmd && cmd.kind === "tool" && cmd.output.length).toBeLessThan(long.length);
+    expect((model.seen[1].tools as { function: { name: string } }[]).map((t) => t.function.name)).toContain("read_output");
+    const read = r.items.find((x) => x.kind === "tool" && x.name === "read_output");
+    expect(read && read.kind === "tool" && read.output).toContain("2500\tline 2500");
+  });
 });
 
 describe("subagents", () => {

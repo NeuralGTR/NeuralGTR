@@ -10,6 +10,8 @@ import type { StreamHandlers } from "@/lib/chat/api-client";
 import { messageContent, type ContentPart } from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
 import type { ToolRunResult } from "@/lib/desktop/desktop-bridge";
+import { repairToolCall } from "@/lib/tools/repair";
+import { CODE_OUTPUT_CHARS, CODE_OUTPUT_LINES, READ_OUTPUT_TOOL, isOutputTool, keepWhole, runOutputTool } from "@/lib/tools/tool-output";
 
 import { compactSession, compactionMessage, lastCompaction, shouldCompact } from "./compaction";
 import { subagentTools, toolsFor, type McpToolInfo, type Mode, type ToolSpec } from "./tools";
@@ -51,6 +53,8 @@ export type AgentItem =
       image?: string;
       /** A `task` call's subagent: its own steps, shown under the call (only its report goes to the model). */
       sub?: AgentItem[];
+      /** The output was long: the model got its head and tail, the whole text is saved under this id (read_output). */
+      outputId?: string;
     }
   | {
       kind: "plan";
@@ -265,15 +269,6 @@ export interface RunOptions {
 
 export type RunEnd = "done" | "plan" | "stopped" | "steps" | "error";
 
-function parseArgs(raw: string): Record<string, unknown> | null {
-  try {
-    const v = JSON.parse(raw || "{}") as unknown;
-    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
-}
-
 function validTodos(v: unknown): Todo[] | null {
   if (!Array.isArray(v)) return null;
   const out: Todo[] = [];
@@ -289,6 +284,13 @@ function validTodos(v: unknown): Todo[] | null {
   return out;
 }
 
+/** What the app says when the step limit is reached: one more reply, without tools, to hand over. */
+export const STEP_LIMIT_NOTE = (n: number) =>
+  `(Sent by NeuralGTR Code, not the user.) You have used all ${n} steps for this message, so tools are off now. Without calling tools, tell the user briefly: what is done, what is left, and what to do next (they can send a message to let you continue).`;
+
+/** Tools whose output is a page of something the model can already read in parts: never cut and saved again. */
+const PAGED = new Set(["read_output", "read_file"]);
+
 export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end: RunEnd }> {
   let items = [...o.items];
   const set = (next: AgentItem[]) => {
@@ -298,15 +300,8 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
   const patch = (id: string, change: Partial<AgentItem>) => set(items.map((it) => (it.id === id ? ({ ...it, ...change } as AgentItem) : it)));
   const maxSteps = o.maxSteps ?? 60;
 
-  for (let step = 0; step < maxSteps; step++) {
-    if (o.signal.aborted) return { items, end: "stopped" };
-    const mode = o.mode();
-    const tools = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp });
-    const offered = new Set(tools.map((t) => t.function.name));
-    if (o.compact && shouldCompact(items, messageChars(toMessages(items, o.system)), o.contextTokens)) {
-      items = await compactSession(items, o, set);
-      if (o.signal.aborted) return { items, end: "stopped" };
-    }
+  /** One model call: streams the reply into a new assistant item. Null when it failed or was stopped (`end` says which). */
+  const step = async (tools: ToolSpec[] | null): Promise<{ text: string; calls: AgentToolCall[] } | { end: RunEnd }> => {
     const messages = fitMessages(toMessages(items, o.system), Math.max(8000, o.contextTokens * 3 - 12_000));
     const reply: Extract<AgentItem, { kind: "assistant" }> = {
       kind: "assistant",
@@ -319,8 +314,8 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
     set([...items, reply]);
     let calls: AgentToolCall[] = [];
     let text = "";
+    let reasoning = "";
     try {
-      let reasoning = "";
       let last = 0;
       let drafting: { name: string; path?: string; chars: number } | undefined;
       const flush = (force = false) => {
@@ -332,7 +327,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         {
           model: o.model,
           messages,
-          tools,
+          ...(tools ? { tools } : {}),
           temperature: 0.2,
           max_tokens: 8192,
           // Edits copy text from the file exactly (old_string), and llama.cpp's DRY repeat penalty
@@ -356,6 +351,13 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
             drafting = { name: c.name, path: draftPath(c.arguments), chars: c.arguments.length };
             flush();
           },
+          // The connection dropped mid-reply and the step is sent again: start the reply over.
+          onRestart: () => {
+            text = "";
+            reasoning = "";
+            drafting = undefined;
+            flush(true);
+          },
           onFinish: (_reason, _usage, toolCalls) => {
             calls = toolCalls.map((c) => ({
               id: c.id,
@@ -366,16 +368,9 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         },
         o.signal,
       );
-      patch(reply.id, {
-        text,
-        reasoning: reasoning || undefined,
-        calls,
-        streaming: false,
-        drafting: undefined,
-      });
     } catch (e) {
-      patch(reply.id, { streaming: false });
-      if (o.signal.aborted) return { items, end: "stopped" };
+      patch(reply.id, { streaming: false, drafting: undefined });
+      if (o.signal.aborted) return { end: "stopped" };
       set([
         ...items,
         {
@@ -384,8 +379,41 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           text: e instanceof Error ? e.message : String(e),
         },
       ]);
-      return { items, end: "error" };
+      return { end: "error" };
     }
+    // Repaired where the schema makes it unambiguous (lib/tools/repair.ts), and sent back that way, so the
+    // history the model and the server see has valid calls.
+    calls = calls.map((c) => {
+      const r = tools ? repairToolCall(c, tools) : null;
+      return r?.ok ? { ...c, name: r.name, arguments: r.json } : c;
+    });
+    patch(reply.id, {
+      text,
+      reasoning: reasoning || undefined,
+      calls,
+      streaming: false,
+      drafting: undefined,
+    });
+    return { text, calls };
+  };
+
+  for (let n = 0; n < maxSteps; n++) {
+    if (o.signal.aborted) return { items, end: "stopped" };
+    // Near the window: fold the work so far into a checkpoint before this step (lib/agent/compaction.ts).
+    if (o.compact && shouldCompact(items, messageChars(toMessages(items, o.system)), o.contextTokens)) {
+      items = await compactSession(items, o, set);
+      if (o.signal.aborted) return { items, end: "stopped" };
+    }
+    const mode = o.mode();
+    const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp });
+    // read_output once a result was cut and saved in this session.
+    const tools =
+      items.some((it) => it.kind === "tool" && it.outputId) && !base.some((t) => isOutputTool(t.function.name))
+        ? [...base, READ_OUTPUT_TOOL as unknown as ToolSpec]
+        : base;
+    const r = await step(tools);
+    if ("end" in r) return { items, end: r.end };
+    const { text, calls } = r;
     if (!calls.length) {
       // Subagents (a fixed tool list) only read: no nudge to write files.
       if (!o.tools && mode !== "plan" && wantsFileNudge(text, items)) {
@@ -398,13 +426,14 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
     // Subagents run alongside the other calls of the reply; the next model call waits for all of them.
     const subagents: Promise<void>[] = [];
     for (const call of calls) {
-      const args = parseArgs(call.arguments);
+      const fixed = repairToolCall(call, tools);
+      const args = fixed.ok ? fixed.args : {};
       const tool: Extract<AgentItem, { kind: "tool" }> = {
         kind: "tool",
         id: newId(),
         callId: call.id,
         name: call.name,
-        args: args ?? {},
+        args,
         status: "running",
         output: "",
       };
@@ -412,20 +441,9 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         set([...items, { ...tool, status: "stopped" }]);
         continue;
       }
-      if (!args) {
-        set([
-          ...items,
-          {
-            ...tool,
-            status: "error",
-            output: "The arguments were not valid JSON. Call the tool again with a JSON object.",
-          },
-        ]);
-        continue;
-      }
-      // A tool the model wasn't offered (an edit in plan mode, a command from a subagent) never runs.
-      if (!offered.has(call.name)) {
-        set([...items, { ...tool, status: "error", output: `${call.name} isn't available here. Use only the tools you were given.` }]);
+      // Not JSON, or a tool the model wasn't offered (an edit in plan mode, a command from a subagent): never runs.
+      if (!fixed.ok) {
+        set([...items, { ...tool, status: "error", output: fixed.error }]);
         continue;
       }
       if (call.name === "task") {
@@ -448,6 +466,11 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
             output: todos ? "Task list updated." : "todos must be a list of {content, status}.",
           },
         ]);
+        continue;
+      }
+      if (isOutputTool(call.name)) {
+        const out = await runOutputTool(args);
+        set([...items, { ...tool, status: out.ok ? "done" : "error", output: out.output }]);
         continue;
       }
       if (call.name === "ask_user") {
@@ -495,9 +518,12 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
       try {
         const r = await o.exec(call.name, args, call.id);
         const again = before.length > 0 && r.exitCode !== undefined && r.exitCode !== 0 && before.at(-1)?.output === r.output;
+        // A long result: its head and tail for the model, the whole of it saved for read_output.
+        const kept = PAGED.has(call.name) ? { output: r.output } : await keepWhole(r.output, newId, CODE_OUTPUT_CHARS, CODE_OUTPUT_LINES);
         patch(tool.id, {
           status: o.signal.aborted ? "stopped" : "done",
-          output: again ? `${r.output}\n${SAME_FAILURE_NOTE}` : r.output,
+          output: again ? `${kept.output}\n${SAME_FAILURE_NOTE}` : kept.output,
+          ...(kept.outputId ? { outputId: kept.outputId } : {}),
           edit: r.edit,
           exitCode: r.exitCode,
           image: r.image,
@@ -512,6 +538,12 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
       }
     }
     await Promise.all(subagents);
+  }
+  // Out of steps: one more reply with tools off, so the user hears where it stands instead of a bare stop.
+  if (!o.signal.aborted) {
+    set([...items, { kind: "user", id: newId(), text: STEP_LIMIT_NOTE(maxSteps), at: Date.now(), auto: true }]);
+    const r = await step(null);
+    if ("end" in r && r.end === "stopped") return { items, end: "stopped" };
   }
   set([
     ...items,

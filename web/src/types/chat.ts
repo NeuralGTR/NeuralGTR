@@ -33,6 +33,8 @@ export interface CodeRun {
   tool?: string;
   /** take_screenshot: the screen as a data URL, sent to the model as an image after the tool result. */
   image?: string;
+  /** The output was long: `output` is its head and tail, the whole of it is kept in this browser under this id (lib/tools/tool-output.ts). */
+  outputId?: string;
 }
 
 /** A function call the model made (OpenAI format, arguments as a JSON string). */
@@ -131,6 +133,8 @@ export interface ChatMessage {
    * so a tab opened meanwhile, or this one after a reload, follows it there instead of showing it cut off.
    */
   replyId?: string;
+  /** Assistant only, while waiting to try again (a lost connection, a rate limit): what the reply shows instead of the dots' line. Never saved. */
+  retry?: string;
   /** Assistant only: tools the model called in this turn. */
   toolCalls?: ToolCall[];
   /** Unix ms when the message was created. */
@@ -234,6 +238,10 @@ export interface ChatSettings {
   memoryTools?: boolean;
   /** Per request, set by use-chat (never saved): offer the skill tool (there are skills to list). */
   skillsTool?: boolean;
+  /** Per request, set by use-chat (never saved): offer read_output (a tool result in this chat was cut and saved). */
+  outputTool?: boolean;
+  /** Per request, set by use-chat (never saved): no tools at all (the last answer after the tool rounds ran out). */
+  noTools?: boolean;
   /** Skills in chats (docs/product/web.md#skills): list them to the model and run them with /name. */
   skills: boolean;
   /** Which key sends a message, in chats and Code ("enter", or "mod-enter" for Cmd/Ctrl+Enter); the other adds a line. */

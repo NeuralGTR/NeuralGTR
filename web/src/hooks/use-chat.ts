@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
+  chatTools,
   fetchMemoryOps,
   fetchTitle,
   RESEARCH_TOKENS,
@@ -16,7 +17,7 @@ import { useAccountSync } from "@/hooks/use-account-sync";
 import { contextOverflow, documentBudget, estimateTokens, messageText, shrinkFor, withFullTexts } from "@/lib/chat/attachments";
 import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/chat/branches";
 import { applyEdit, canvasContext, editPrompt, extractEdit, withVersion } from "@/lib/chat/canvas";
-import { MAX_CODE_ROUNDS, codeToRun, toolCallCode } from "@/lib/chat/code-tool";
+import { MAX_CODE_ROUNDS, codeToRun } from "@/lib/chat/code-tool";
 import {
   createId,
   DEFAULT_SETTINGS,
@@ -49,8 +50,20 @@ import {
 import { helperModel } from "@/lib/models/model-options";
 import { outgoing, withSpeakers } from "@/lib/chat/outgoing";
 import { runPython } from "@/lib/chat/python-runner";
-import { isComputerTool, parseArgs, runComputerTool, stopComputerTool } from "@/lib/desktop/computer";
-import { chatToolSet, toolRounds, chatToolsPrompt, describeToolCall, offeredTool, type ChatToolSet } from "@/lib/tools/chat-tools";
+import { isComputerTool, runComputerTool, stopComputerTool } from "@/lib/desktop/computer";
+import {
+  COMPUTER_OUTPUT_CHARS,
+  FETCH_OUTPUT_CHARS,
+  PYTHON_OUTPUT_CHARS,
+  TOOL_LIMIT_NOTE,
+  chatToolSet,
+  chatToolsPrompt,
+  describeToolCall,
+  toolRounds,
+  type ChatToolSet,
+} from "@/lib/tools/chat-tools";
+import { repairToolCall, resolveToolName, type ToolSchema } from "@/lib/tools/repair";
+import { isOutputTool, keepWhole, runOutputTool } from "@/lib/tools/tool-output";
 import { isMemoryTool, runMemoryTool } from "@/lib/tools/memory-tools";
 import { isWebTool, runWebTool } from "@/lib/tools/web-tools";
 import { chatSkills, isSkillTool, loadChatSkill, parseSkillCommand, ranSkillPrompt, skillsPrompt } from "@/lib/tools/skill-tools";
@@ -377,7 +390,7 @@ export function useChat(me: ChatIdentity | null = null) {
     async (
       convId: string,
       history: ChatMessage[],
-      opts: { title?: string; resume?: boolean; noSearch?: boolean; branches?: Branches } = {},
+      opts: { title?: string; resume?: boolean; noSearch?: boolean; noTools?: boolean; branches?: Branches } = {},
     ): Promise<{ reply: string; history: ChatMessage[]; aborted: boolean; toolCalls: ToolCall[] }> => {
       const prev = opts.resume ? history[history.length - 1] : null;
       const target: ChatMessage = prev ?? {
@@ -523,8 +536,11 @@ export function useChat(me: ChatIdentity | null = null) {
           computerAccess: computerOn(settings, conv),
           memoryTools: toolsOf(settings, conv).memory,
           skillsTool: skillList.length > 0,
+          // read_output once a tool result in this chat was cut and saved (lib/tools/tool-output.ts).
+          outputTool: history.some((m) => m.codeRun?.outputId),
+          noTools: !!opts.noTools,
           maxTokens: Math.max(settings.maxTokens, visualTokens),
-          ...(opts.noSearch || (visualSkipsSearch(visual) && !settings.webSearch) ? { webSearch: false, autoSearch: false, research: false } : {}),
+          ...(opts.noSearch || opts.noTools || (visualSkipsSearch(visual) && !settings.webSearch) ? { webSearch: false, autoSearch: false, research: false } : {}),
         };
         return { payload, sendSettings, visual };
       };
@@ -593,6 +609,15 @@ export function useChat(me: ChatIdentity | null = null) {
                   patch((m) => ({ ...m, content: m.content + delta }));
                 },
                 onSearch: (search) => patch((m) => ({ ...m, search })),
+                // A lost connection or a rate limit: the reply says so while it waits (lib/chat/api-client.ts).
+                onRetry: (note) => patch((m) => ({ ...m, retry: note ?? undefined })),
+                // The connection dropped mid-reply: it is read again from its start on the server.
+                onRestart: () => {
+                  reply = prev?.content ?? "";
+                  chunks = 0;
+                  first = 0;
+                  patch((m) => ({ ...m, content: reply, reasoning: prev?.reasoning, search: prev?.search }));
+                },
                 onFinish: (reason, usage, calls) => {
                   if (ours) markModelActive();
                   toolCalls = calls;
@@ -643,7 +668,7 @@ export function useChat(me: ChatIdentity | null = null) {
         }
       } finally {
         // Done here, so no other tab needs to follow it (an open one finishes on its own).
-        patch((m) => ({ ...m, replyId: undefined }));
+        patch((m) => ({ ...m, replyId: undefined, retry: undefined }));
         endStream(convId, controller);
       }
       const base = prev ? history.slice(0, -1) : history;
@@ -675,76 +700,131 @@ export function useChat(me: ChatIdentity | null = null) {
   const respondTurn = useCallback(
     async (convId: string, history: ChatMessage[], opts: { title?: string; resume?: boolean; branches?: Branches } = {}) => {
       let result = await complete(convId, history, opts);
-      // Web, memory and computer tools (lib/tools/chat-tools.ts); the desktop app asks before each computer call.
+      const conv = conversations.find((c) => c.id === convId);
+      const set = toolsOf(settings, conv);
+      // The tools this chat offers, as the model saw them: calls are repaired against them (lib/tools/repair.ts).
+      const offered = () =>
+        chatTools({
+          ...settings,
+          computerAccess: set.computer,
+          memoryTools: set.memory,
+          skillsTool: set.skills,
+          outputTool: result.history.some((m) => m.codeRun?.outputId),
+        }) as ToolSchema[];
+      /** Runs one tool call and adds its result to the chat. Returns the result message, and whether it was stopped. */
+      const runCall = async (call: ToolCall): Promise<{ done: ChatMessage; stopped: boolean }> => {
+        const fixed = repairToolCall(call, offered());
+        const name = fixed.name;
+        const args = fixed.ok ? fixed.args : {};
+        const run: ChatMessage = {
+          id: createId(),
+          role: "user",
+          content: "",
+          codeRun: { code: name === "run_python" ? String(args.code ?? "") : describeToolCall(name, args), output: "", ok: true, running: true, toolCallId: call.id, tool: name === "run_python" ? undefined : name },
+          createdAt: Date.now(),
+        };
+        updateConversation(convId, (c) => ({ ...c, messages: [...c.messages, run], updatedAt: Date.now() }));
+        const controller = beginStream(convId);
+        let out: { output: string; ok: boolean; image?: string; outputId?: string };
+        // Each tool's own limit on what the model reads at once; longer results are saved whole (read_output).
+        const kept = async (r: { output: string; ok: boolean; image?: string }, max: number) => ({ ...r, ...(await keepWhole(r.output, createId, max)) });
+        if (!fixed.ok) out = { output: fixed.error, ok: false };
+        else if (name === "run_python") {
+          const r = await runPython(String(args.code ?? ""), controller.signal);
+          out = await kept(r, PYTHON_OUTPUT_CHARS);
+        } else if (isOutputTool(name)) out = await runOutputTool(args);
+        else if (isWebTool(name)) out = await kept(await runWebTool(name, args, controller.signal), FETCH_OUTPUT_CHARS);
+        else if (isSkillTool(name))
+          out = await loadChatSkill(String(args.name ?? ""), typeof args.file === "string" ? args.file : undefined).then(
+            (output) => ({ output, ok: true }),
+            (e: unknown) => ({ output: e instanceof Error ? e.message : String(e), ok: false }),
+          );
+        else if (isMemoryTool(name)) {
+          const r = runMemoryTool(name, args, memoriesRef.current, { newId: createId, projectId: conv?.projectId });
+          if (r.memories) setMemories(r.memories);
+          out = r;
+        } else if (isComputerTool(name)) {
+          const onAbort = () => void stopComputerTool(call.id);
+          controller.signal.addEventListener("abort", onAbort, { once: true });
+          out = await kept(await runComputerTool(name, args, { callId: call.id }), COMPUTER_OUTPUT_CHARS);
+          controller.signal.removeEventListener("abort", onAbort);
+        } else out = { output: `${name} isn't available.`, ok: false };
+        endStream(convId, controller);
+        const done: ChatMessage = {
+          ...run,
+          codeRun: {
+            ...run.codeRun!,
+            output: out.output,
+            ok: out.ok,
+            running: false,
+            ...(out.image ? { image: out.image } : {}),
+            ...(out.outputId ? { outputId: out.outputId } : {}),
+          },
+        };
+        updateConversation(convId, (c) => ({ ...c, messages: c.messages.map((m) => (m.id === run.id ? done : m)) }));
+        return { done, stopped: controller.signal.aborted };
+      };
+      // Web, memory, skill, computer and Python tools (lib/tools/chat-tools.ts); the desktop app asks before each computer call.
+      // Python calls share the rounds but have their own, smaller limit.
+      let pythonRounds = 0;
       for (let round = 0; round < toolRounds(settings.toolRounds) && !result.aborted; round++) {
-        const conv = conversations.find((c) => c.id === convId);
-        const set = toolsOf(settings, conv);
-        const calls = result.toolCalls.filter((c) => offeredTool(c.name, set));
-        if (!calls.length) break;
-        let history = result.history;
+        const calls = result.toolCalls;
+        const python = calls.some((c) => resolveToolName(c.name, ["run_python"]));
+        if (!calls.length || (python && pythonRounds >= MAX_CODE_ROUNDS)) break;
+        if (python) pythonRounds++;
+        let next = result.history;
         let stopped = false;
         for (const call of calls) {
-          const name = call.name;
-          const args = parseArgs(call.arguments);
-          const run: ChatMessage = {
-            id: createId(),
-            role: "user",
-            content: "",
-            codeRun: { code: describeToolCall(name, args), output: "", ok: true, running: true, toolCallId: call.id, tool: name },
-            createdAt: Date.now(),
-          };
-          updateConversation(convId, (c) => ({ ...c, messages: [...c.messages, run], updatedAt: Date.now() }));
-          const controller = beginStream(convId);
-          let out: { output: string; ok: boolean; image?: string };
-          if (isWebTool(name)) out = await runWebTool(name, args, controller.signal);
-          else if (isSkillTool(name))
-            out = await loadChatSkill(String(args.name ?? ""), typeof args.file === "string" ? args.file : undefined).then(
-              (output) => ({ output, ok: true }),
-              (e: unknown) => ({ output: e instanceof Error ? e.message : String(e), ok: false }),
-            );
-          else if (isMemoryTool(name)) {
-            const r = runMemoryTool(name, args, memoriesRef.current, { newId: createId, projectId: conv?.projectId });
-            if (r.memories) setMemories(r.memories);
-            out = r;
-          } else if (isComputerTool(name)) {
-            const onAbort = () => void stopComputerTool(call.id);
-            controller.signal.addEventListener("abort", onAbort, { once: true });
-            out = await runComputerTool(name, args, { callId: call.id });
-            controller.signal.removeEventListener("abort", onAbort);
-          } else out = { output: `${name} isn't available.`, ok: false };
-          endStream(convId, controller);
-          const done: ChatMessage = {
-            ...run,
-            codeRun: { ...run.codeRun!, output: out.output, ok: out.ok, running: false, ...(out.image ? { image: out.image } : {}) },
-          };
-          updateConversation(convId, (c) => ({ ...c, messages: c.messages.map((m) => (m.id === run.id ? done : m)) }));
-          history = [...history, done];
-          if (controller.signal.aborted) stopped = true;
+          const r = await runCall(call);
+          next = [...next, r.done];
+          if (r.stopped) {
+            stopped = true;
+            break;
+          }
         }
         if (stopped) return result.reply;
-        result = await complete(convId, history, { noSearch: true });
+        result = await complete(convId, next, { noSearch: true });
       }
-      for (let round = 0; settings.codeTool && round < MAX_CODE_ROUNDS && !result.aborted; round++) {
-        // A run_python tool call, or else a python block at the end of the reply.
-        const call = result.toolCalls.find((c) => c.name === "run_python");
-        const code = call ? toolCallCode(call.arguments) : codeToRun(result.reply);
+      // A python block at the end of the reply instead of a tool call (models without tool calling).
+      for (; settings.codeTool && !result.toolCalls.length && pythonRounds < MAX_CODE_ROUNDS && !result.aborted; pythonRounds++) {
+        const code = codeToRun(result.reply);
         if (!code) break;
         const run: ChatMessage = {
           id: createId(),
           role: "user",
           content: "",
-          codeRun: { code, output: "", ok: true, running: true, ...(call ? { toolCallId: call.id } : {}) },
+          codeRun: { code, output: "", ok: true, running: true },
           createdAt: Date.now(),
         };
         updateConversation(convId, (c) => ({ ...c, messages: [...c.messages, run], updatedAt: Date.now() }));
         const controller = beginStream(convId);
-        const out = await runPython(code, controller.signal);
+        const ran = await runPython(code, controller.signal);
+        const out = { ...ran, ...(await keepWhole(ran.output, createId, PYTHON_OUTPUT_CHARS)) };
         endStream(convId, controller);
-        const done: ChatMessage = { ...run, codeRun: { ...run.codeRun!, output: out.output, ok: out.ok, running: false } };
+        const done: ChatMessage = {
+          ...run,
+          codeRun: { ...run.codeRun!, output: out.output, ok: out.ok, running: false, ...(out.outputId ? { outputId: out.outputId } : {}) },
+        };
         updateConversation(convId, (c) => ({ ...c, messages: c.messages.map((m) => (m.id === run.id ? done : m)) }));
         // Stopped, or Python is unavailable (nothing for GTR to read back).
         if (controller.signal.aborted || out.unavailable) break;
         result = await complete(convId, [...result.history, done], { noSearch: true });
+      }
+      // The rounds ran out while the model still wanted tools: every call gets a "not run" result, then one
+      // more reply with tools off, so it answers with what it has instead of stopping mid-way.
+      if (result.toolCalls.length && !result.aborted) {
+        const notes: ChatMessage[] = result.toolCalls.map((call) => {
+          const name = repairToolCall(call, offered()).name;
+          return {
+            id: createId(),
+            role: "user",
+            content: "",
+            codeRun: { code: name === "run_python" ? "" : describeToolCall(name, {}), output: TOOL_LIMIT_NOTE, ok: false, toolCallId: call.id, tool: name === "run_python" ? undefined : name },
+            createdAt: Date.now(),
+          };
+        });
+        updateConversation(convId, (c) => ({ ...c, messages: [...c.messages, ...notes], updatedAt: Date.now() }));
+        result = await complete(convId, [...result.history, ...notes], { noSearch: true, noTools: true });
       }
       return result.reply;
     },

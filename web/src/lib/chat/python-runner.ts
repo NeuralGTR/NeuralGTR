@@ -7,7 +7,8 @@
 
 export const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/";
 const TIMEOUT_MS = 60_000;
-const MAX_OUTPUT = 8000;
+/** A runaway print loop stops here; the chat cuts what the model reads (PYTHON_OUTPUT_CHARS) and keeps the rest (read_output). */
+const MAX_OUTPUT = 2_000_000;
 
 // A module worker importing pyodide.mjs (classic importScripts from a blob worker is
 // blocked cross-origin in some browsers).
