@@ -758,7 +758,10 @@ page about NeuralGTR Code (`src/components/code/code-page.tsx`, `embedded`): wha
 the Mac download, which says "Coming soon" until the app is released; the chat list stays in the sidebar.
 Inside NeuralGTR Desktop it is the coding agent itself (`src/components/code/code-workspace.tsx`), whose
 projects take the chat list's place in the sidebar, with **← Chats** to go back
-([desktop.md](desktop.md#the-coding-agent)).
+([desktop.md](desktop.md#the-coding-agent)). There the sidebar has no **New chat** or **Search chats** rows, and
+their shortcuts act on Code: ⌘O (and File → New Chat) starts a new session in the open project (or one without a
+folder), and ⌘K opens a **Search sessions** box at the top of the project list that filters sessions and projects by
+name (Esc closes it).
 Claims on the page stay within [direction.md](direction.md).
 
 ## Updates

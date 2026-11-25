@@ -148,21 +148,26 @@ export function Sidebar(props: SidebarProps) {
       </div>
 
       <div className="px-3 pb-2">
-        <button
-          type="button"
-          onClick={props.onNew}
-          title="New chat (⌘O)"
-          className="mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-hover"
-        >
-          <PlusIcon size={17} />
-          New chat
-          <kbd className="ml-auto hidden font-sans text-xs font-normal text-muted md:inline">⌘O</kbd>
-        </button>
-        <button type="button" onClick={props.onSearch} className={rowBtn}>
-          <SearchIcon size={17} />
-          Search chats
-          <kbd className="ml-auto hidden font-sans text-xs text-muted md:inline">⌘K</kbd>
-        </button>
+        {/* In Code these act on Code sessions: ⌘O starts one, ⌘K searches them (code-workspace.tsx). */}
+        {!(props.view === "code" && props.codeSlot) && (
+          <>
+            <button
+              type="button"
+              onClick={props.onNew}
+              title="New chat (⌘O)"
+              className="mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-hover"
+            >
+              <PlusIcon size={17} />
+              New chat
+              <kbd className="ml-auto hidden font-sans text-xs font-normal text-muted md:inline">⌘O</kbd>
+            </button>
+            <button type="button" onClick={props.onSearch} className={rowBtn}>
+              <SearchIcon size={17} />
+              Search chats
+              <kbd className="ml-auto hidden font-sans text-xs text-muted md:inline">⌘K</kbd>
+            </button>
+          </>
+        )}
         {/* Code: the coding agent in NeuralGTR Desktop (docs/product/desktop.md), opened in this same shell; in a browser, the page about it. */}
         {props.onCode ? (
           <button

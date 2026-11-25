@@ -83,6 +83,10 @@ function destination(m: ModelInfo | undefined): string {
   return `Sends your task and the code it reads to ${m.provider.label}.`;
 }
 
+/** Sent by the shell (chat-app.tsx) for ⌘O / File → New and ⌘K / Search while Code is open. */
+export const CODE_NEW_EVENT = "neuralgtr:code-new";
+export const CODE_SEARCH_EVENT = "neuralgtr:code-search";
+
 /** Where the workspace sits in the app's shell (components/chat/chat-app.tsx): the shared sidebar and its state. */
 export interface CodeShell {
   /** The sidebar's middle part, where the projects list is rendered (a portal). */
@@ -156,6 +160,8 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
     }
   };
 
+  const [query, setQuery] = useState<string | null>(null);
+  const searchBox = useRef<HTMLInputElement>(null);
   const project = projects.find((p) => p.id === projectId) ?? null;
   const sessions = useMemo(() => Object.values(code.sessions).sort((a, b) => b.updatedAt - a.updatedAt), [code.sessions]);
   // The open session: the one picked if it belongs to this project, else the project's latest.
@@ -212,6 +218,32 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   };
 
 
+  // ⌘O: a new session in the open project (or a new folderless one); ⌘K: find a session by name.
+  const newRef = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    newRef.current = () => {
+      if (project) setSessionId(createSession(project.id).id);
+      else void startScratch();
+    };
+  });
+  useEffect(() => {
+    const onNew = () => newRef.current();
+    const onSearch = () => {
+      shell.openSidebar();
+      setQuery((q) => (q === null ? "" : q));
+      requestAnimationFrame(() => searchBox.current?.focus());
+    };
+    window.addEventListener(CODE_NEW_EVENT, onNew);
+    window.addEventListener(CODE_SEARCH_EVENT, onSearch);
+    return () => {
+      window.removeEventListener(CODE_NEW_EVENT, onNew);
+      window.removeEventListener(CODE_SEARCH_EVENT, onSearch);
+    };
+  }, [shell]);
+  const q = query?.trim().toLowerCase() ?? "";
+  const matches = (s: CodeSession) => !q || s.title.toLowerCase().includes(q);
+  const shownProjects = q ? projects.filter((p) => p.name.toLowerCase().includes(q) || sessions.some((s) => s.projectId === p.id && matches(s))) : projects;
+
   const selected = models.find((m) => m.id === model);
   const ctx: RunContext | null =
     project && model
@@ -248,13 +280,33 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
           Start without a folder
         </button>
       </div>
+      {query !== null && (
+        <div className="px-3 pb-2">
+          <input
+            ref={searchBox}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setQuery(null);
+              }
+            }}
+            onBlur={() => !query.trim() && setQuery(null)}
+            placeholder="Search sessions"
+            aria-label="Search sessions"
+            className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm outline-none focus:border-muted"
+          />
+        </div>
+      )}
       <nav className="px-3 pb-3" aria-label="Projects">
-        {projects.map((p) => (
+        {q && !shownProjects.length && <p className="px-3 py-2 text-sm text-muted">No sessions match.</p>}
+        {shownProjects.map((p) => (
           <ProjectGroup
             key={p.id}
             project={p}
             active={p.id === projectId}
-            sessions={sessions.filter((s) => s.projectId === p.id)}
+            sessions={sessions.filter((s) => s.projectId === p.id && (matches(s) || p.name.toLowerCase().includes(q)))}
             running={code.running}
             sessionId={sessionId}
             onSelect={(sid) => {

@@ -59,7 +59,7 @@ import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
 import { useChatSkills } from "@/hooks/use-chat-skills";
 import { CodePage } from "@/components/code/code-page";
-import { CodeWorkspace } from "@/components/code/code-workspace";
+import { CODE_NEW_EVENT, CODE_SEARCH_EVENT, CodeWorkspace } from "@/components/code/code-workspace";
 import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { UpdateBanner } from "./update-banner";
 import { VoiceMode } from "./voice-mode";
@@ -242,6 +242,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
   }, []);
 
   const { newChat } = chat;
+  // Code in this shell (desktop app): ⌘O / ⌘K and the File menu's New and Search go to Code's sessions.
+  const inCode = view === "code" && !!bridge;
   const startNew = useCallback(() => {
     goView("chat");
     newChat();
@@ -261,6 +263,10 @@ function ChatView({ initialView }: { initialView: AppView }) {
       } else if (e.key === "Escape" && isStreaming && !e.defaultPrevented && !document.querySelector("dialog[open]")) {
         // Esc stops the reply, unless it is closing a dialog, menu or edit box first.
         stop();
+      } else if (inCode && mod && !e.altKey && !e.shiftKey && (e.key.toLowerCase() === "o" || e.key.toLowerCase() === "k")) {
+        // In Code, ⌘O and ⌘K act on Code sessions (components/code/code-workspace.tsx), not chats.
+        e.preventDefault();
+        window.dispatchEvent(new Event(e.key.toLowerCase() === "o" ? CODE_NEW_EVENT : CODE_SEARCH_EVENT));
       } else if (mod && !e.altKey && e.key.toLowerCase() === "o") {
         // ⌘O (two keys; browsers keep ⌘N for a new window). ⇧⌘O still works.
         e.preventDefault();
@@ -287,22 +293,22 @@ function ChatView({ initialView }: { initialView: AppView }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [startNew, togglePrivate, toggleDesktop, desktopOpen, isDesktop, mobileOpen, stop, isStreaming]);
+  }, [startNew, togglePrivate, toggleDesktop, desktopOpen, isDesktop, mobileOpen, stop, isStreaming, inCode]);
 
   // The desktop app's native menus (File -> New Chat, View -> Toggle Sidebar, ...; lib/desktop/desktop-app.ts).
   const isDesktopApp = useIsDesktopApp();
   useLocalModels();
   const desktopCommands = useMemo(
     () => ({
-      "new-chat": startNew,
+      "new-chat": () => (inCode ? window.dispatchEvent(new Event(CODE_NEW_EVENT)) : startNew()),
       "private-chat": togglePrivate,
-      search: () => setSearchOpen(true),
+      search: () => (inCode ? window.dispatchEvent(new Event(CODE_SEARCH_EVENT)) : setSearchOpen(true)),
       settings: () => openSettings(),
       shortcuts: () => setShortcutsOpen(true),
       code: () => goView("code"),
       "toggle-sidebar": () => (isDesktop ? toggleDesktop(!desktopOpen) : setMobileOpen((v) => !v)),
     }),
-    [startNew, togglePrivate, openSettings, isDesktop, toggleDesktop, desktopOpen, goView],
+    [startNew, togglePrivate, openSettings, isDesktop, toggleDesktop, desktopOpen, goView, inCode],
   );
   useDesktopCommands(desktopCommands);
 
