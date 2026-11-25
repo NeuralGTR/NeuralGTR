@@ -89,7 +89,7 @@ A Next.js chat app ([docs](docs/product/web.md)) that talks to any OpenAI-compat
 
 - **NeuralGTR Desktop** (runs from source, not released yet): the workspace as a Mac app (Windows
   and Linux zips too), with **NeuralGTR Code**, a coding agent that works in a folder on your own
-  computer, or in a new one it makes for you (sandboxed commands, diffs, checkpoints, plan mode, read-only subagents, attachments, an Inspector with files, changes and session details; it reads `AGENTS.md` first), and
+  computer, or in a new one it makes for you (sandboxed commands, diffs, checkpoints, plan mode, read-only subagents, attachments, an Inspector with files, changes and session details; it reads `AGENTS.md` first), **computer access** for Code and chats (terminal commands and files anywhere, each one asked in a dialog, keys stay blocked), and
   **local models** run with llama.cpp. The web app's sidebar has a Code page about it.
   → [Desktop](docs/product/desktop.md)
 - **Free hosting** entirely on Modal: the web app, search and a scale-to-zero GPU, with accounts

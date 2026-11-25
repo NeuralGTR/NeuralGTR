@@ -29,6 +29,8 @@ export interface CodeRun {
   running?: boolean;
   /** Set when the model called the tool (sent back as a `tool` message); unset for the plain-code fallback. */
   toolCallId?: string;
+  /** A computer-access call (run_terminal, read_computer_file, ...) instead of Python; `code` is its one-line summary. */
+  tool?: string;
 }
 
 /** A function call the model made (OpenAI format, arguments as a JSON string). */
@@ -221,6 +223,11 @@ export interface ChatSettings {
   think: boolean;
   /** Let GTR run Python in the browser (Pyodide) for exact math and data work. */
   codeTool: boolean;
+  /**
+   * NeuralGTR Desktop only: let the model run terminal commands and read, list and write files on this computer
+   * (docs/product/desktop.md#computer-access). Off by default; the app asks before every call. Never in shared chats.
+   */
+  computerAccess: boolean;
   /** Read the pages of links pasted into a message before answering. */
   readLinks: boolean;
   /** Tell GTR it can answer with tables, charts, diagrams, quizzes and flashcards (docs/product/web.md#visual-answers). */

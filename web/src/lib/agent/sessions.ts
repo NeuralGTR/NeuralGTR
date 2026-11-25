@@ -16,6 +16,7 @@ import { desktopCall, type CodeProject, type ToolRunResult } from "@/lib/desktop
 import { newId, runAgent, type AgentItem, type Todo } from "./loop";
 import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
 import { commandRule, needsApproval, type Mode } from "./tools";
+import { isComputerTool } from "@/lib/desktop/computer";
 
 export interface CodeSession {
   id: string;
@@ -30,6 +31,8 @@ export interface CodeSession {
   workMode?: Mode;
   /** The model the session last ran with; opening the session picks it again. */
   model?: string;
+  /** Computer access: terminal commands and files outside the project, each asked about in the app (docs/product/desktop.md#computer-access). */
+  computer?: boolean;
 }
 
 export type Approval = "once" | "always" | "deny";
@@ -188,6 +191,11 @@ export function setSessionModel(id: string, model: string): void {
   if (state.sessions[id] && state.sessions[id].model !== model) patch(id, { model });
 }
 
+/** Turns computer access on or off for a session; it applies from the next step. */
+export function setComputerAccess(id: string, on: boolean): void {
+  if (state.sessions[id]) patch(id, { computer: on });
+}
+
 export function setMode(id: string, mode: Mode): void {
   const s = state.sessions[id];
   if (!s) return;
@@ -305,12 +313,14 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
         network: ctx.project.network,
         mode: mode(),
         instructions,
+        computer: state.sessions[id]?.computer !== false,
       }),
       subagent: {
         system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions }),
       },
       model: ctx.model,
       mode,
+      computer: () => state.sessions[id]?.computer !== false,
       contextTokens: ctx.contextTokens,
       extra: ctx.extra,
       needsApproval: (name, args) =>
@@ -339,7 +349,7 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
           });
         }),
       exec: (name, args, callId) =>
-        desktopCall<ToolRunResult>("code:tool", {
+        desktopCall<ToolRunResult>(isComputerTool(name) ? "computer:tool" : "code:tool", {
           project: ctx.project.id,
           name,
           args,

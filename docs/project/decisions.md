@@ -118,6 +118,26 @@ policies conflict with the refusal-free goal. The fine-tune gets its own id and
 credits its base; it is not presented as built from scratch. Plan:
 `docs/project/plan-2026-q4.md`.
 
+## 2026-11-25: Computer access for Code and chats, asked in a native dialog
+
+The owner: coding projects need the computer, not only the project folder (installs, `git push`, files
+elsewhere, a terminal), and chats should be able to do the same when the user asks. NeuralGTR Code's
+commands stay in the project sandbox (`seatbeltProfile`), which is not widened; computer access is a
+separate set of tools (`run_terminal`, `read_computer_file`, `list_computer_dir`,
+`write_computer_file`). They were first opt-in; the owner then made them on by default in the desktop
+app (same day), since the per-call native dialog is the real safeguard and an extra switch only got in
+the way. They can still be turned off per Code session (**Inspector → Computer**) and in chat settings.
+
+Running outside the sandbox is allowed only after the user agrees, per call, as the AGENTS.md rule
+requires. The question is a native dialog shown by the main process (`computer:tool` in
+`desktop/src/code/host.ts`), not a card in the page, because the page is where prompt injection lands: a
+repo file, a web page or a reply could otherwise get an approval clicked or skipped. So no mode, rule or
+"always" covers these calls; reading alone can be allowed per folder until the app quits, to keep long
+reads bearable. Keys and credentials (`PRIVATE_HOME_PATHS`) stay blocked for the file tools always, and
+for commands by a macOS sandbox profile (`computerProfile`: writes and network allowed, secrets denied)
+unless the user ticks "use my credentials" for that one command, since `git push` over SSH and `docker`
+need them. Shared chats never get the tools, and shares never carry their output.
+
 ## 2026-11-25: Zip attachments are opened in the browser with fflate
 
 People attach whole projects as zip archives. Like PDFs, a zip is opened in the browser, so the

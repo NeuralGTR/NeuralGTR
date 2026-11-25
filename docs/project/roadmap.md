@@ -57,6 +57,17 @@ status page ([model-versions.md](../models/model-versions.md)).
 - [ ] Store builds: report button on replies, age rating, `no-explicit` for GTR
 - [ ] Owner: pricing, end-to-end encryption, explicit content on the web (age checks, payment processor)
 
+## Next: NeuralGTR Code (see desktop.md)
+- [x] Coding agent in a folder: sandboxed commands, diffs, checkpoints, plan mode, read-only subagents, Inspector
+- [x] Computer access: terminal and files outside the project, asked in a native dialog every time ([desktop.md](../product/desktop.md#computer-access))
+- [x] Computer access on by default in the desktop app (owner, 2026-11-25): no button to click first, the native dialog is the ask; Settings and Inspector switches turn it off
+- [ ] Several Code sessions on the same project at once, each shown with what it is doing (owner, 2026-11-25)
+- [ ] Sessions that coordinate: a shared project board where sessions post what they are working on and
+      which files they hold, send each other messages ("I changed the API in `server.ts`, update the client"),
+      and wait for or hand off to one another, so two sessions never edit the same files at once
+- [ ] A lead session that splits a task, starts helper sessions for the parts, and merges their results
+- [ ] Per-session worktrees (opt-in) so parallel sessions can work on separate branches and be merged after review
+
 ## Later: gtr-1-lite and beyond
 - [ ] Multi-GPU DDP run; FSDP if memory requires it
 - [x] RoPE scaling (YaRN / linear) and a long-context stage config (`gtr-1-mini-long`, 1K → 4K)

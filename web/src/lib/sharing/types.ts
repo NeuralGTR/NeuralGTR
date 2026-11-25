@@ -90,6 +90,15 @@ export interface Report {
 
 export type ReportAction = "dismiss" | "remove_message" | "remove_chat";
 
+/**
+ * A computer-access run (docs/product/desktop.md#computer-access) keeps its one-line summary but never its
+ * output in a shared chat or link: command output and file contents stay on the computer they came from.
+ */
+export function shareableField(key: string, value: unknown): unknown {
+  if (key !== "codeRun" || !value || typeof value !== "object" || !(value as { tool?: unknown }).tool) return value;
+  return { ...(value as object), output: "(Kept on the computer it ran on.)" };
+}
+
 /** The fields a shared message carries; anything else (branches, for one) stays in the browser. */
 export const SHARED_MESSAGE_FIELDS = [
   "id",

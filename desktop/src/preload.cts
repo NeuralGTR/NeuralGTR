@@ -24,6 +24,7 @@ const CALLS = new Set([
   "code:restore",
   "code:diff-since",
   "code:commit",
+  "computer:tool",
   "local-models:status",
   "local-models:add-file",
   "local-models:download",

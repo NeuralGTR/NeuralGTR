@@ -223,6 +223,9 @@ the feed.
   call itself: the sender must be the app's own page (`isAppUrl`), projects are named by id (the
   page never passes a folder path to act on), and every path is resolved inside the project
   (symlinks too) before it is read or written.
+- **Computer access** ([Computer access](#computer-access)): on in the desktop app; every command or file
+  outside the project is asked about in a native dialog from the main process, and keys and credentials
+  stay blocked.
 - **Agent commands and local models** start with an allowlisted environment (`commandEnv`): no
   provider keys, tokens or `NEURALGTR_*` values reach them.
 
@@ -244,6 +247,8 @@ the feed.
    the model is the chat's context meter (an estimate: the conversation, tool output and attachments).
    While a reply hasn't started, the chat's wait line shows (dots, then "Starting the GPU…" or
    "Waiting for <provider>…"), so a model that is slow to start doesn't look like a frozen app.
+   While the model writes a tool call (a whole file in `write_file` can take a while), the transcript
+   says what is coming instead, such as "Writing index.html… · 2,400 characters".
 4. Every edit shows as a diff; commands show their output; a call that needs the user's OK waits
    with **Decline**, **Always allow** (a command prefix for this project, or all edits for the
    session) and **Run**/**Allow**.
@@ -409,7 +414,51 @@ the user's own `gh` or git remote. Web search and page reading reuse the existin
 - "Allow for this project" rules, stored per project and shown in settings.
 - The sandbox: writes limited to the project folder and temp; network off by default for commands,
   with an allow list (package registries) the user can widen.
-- Never runs outside the chosen folder without asking; never pushes to the default branch by itself.
+- Never runs outside the chosen folder without asking ([Computer access](#computer-access) asks for every
+  call); never pushes to the default branch by itself.
+
+### Computer access
+
+Coding work often needs the rest of the computer: installing a tool with `brew` or `npm -g`, `git push`
+with your SSH key, a file in `~/Downloads`, a command in another folder. **Computer access** lets the model
+do that when you ask, in a Code session and in normal chats. It is **on by default** in the desktop app (never
+on the web, never in shared chats): the native dialog below, asked for every call, is the safeguard, so there
+is no separate switch to flip first.
+
+| Where | How to turn it off |
+| --- | --- |
+| A Code session | **Inspector → Overview → Project → Computer** (per session) |
+| Chats | **Settings → Chat → Computer access** |
+
+The model gets four tools: `run_terminal` (a zsh command, in a folder you can name; the project folder
+in Code, your home folder in chat), `read_computer_file`, `list_computer_dir` and `write_computer_file`
+(full paths, `/...` or `~/...`).
+
+**Every call asks you first, in a native dialog from the app** (`computer:tool` in
+`desktop/src/code/host.ts`), showing the exact command and folder or the file. The dialog belongs to the
+main process, not the page, so nothing in the page (a prompt injection in a repo file or a web page, a bad
+reply) can skip it, and no mode or "allow always" rule covers these calls. **Don't allow** is the default
+button. For reading, you can tick **Don't ask again for files in this folder until NeuralGTR quits**;
+commands and writes are asked every time.
+
+What stays blocked:
+
+- **Keys and credentials** (`PRIVATE_HOME_PATHS`: `~/.ssh`, `~/.aws`, `~/.config/gh`, browser profiles,
+  Keychains, the app's own data, ...) can't be read, listed or written by the file tools, symlinks
+  included. On macOS, commands run under a sandbox profile (`computerProfile`) that can write anywhere
+  and use the network like you, but can't read or change those folders. For a command that needs them
+  (`git push` over SSH, `docker`, `kubectl`), tick **Let this command use my keys and credentials** in
+  its dialog; that one command then runs without the profile.
+- Commands get the same allowlisted environment as the agent's (`commandEnv`): no provider keys,
+  tokens or `NEURALGTR_*` values.
+- **Not in shared chats**, and when you share a chat by link or with people, computer calls keep their
+  one-line summary but never their output (`shareableField` in `web/src/lib/sharing/types.ts`).
+- On Windows and Linux there is no sandbox profile: commands run as you after you allow them; the file
+  tools still refuse the secrets folders.
+
+In the transcript a call shows as a card ("Ran in Terminal: brew install jq", "Read ~/notes.txt") that
+opens to its output, with **Asking you in a dialog…** while the dialog is open. A chat runs up to 12
+rounds of calls per message.
 
 ### Safety from repo content
 

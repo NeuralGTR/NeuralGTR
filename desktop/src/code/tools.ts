@@ -43,7 +43,7 @@ async function safePath(p: Project, rel: string): Promise<string> {
 
 const rel = (p: Project, abs: string) => path.relative(p.root, abs) || ".";
 
-async function readText(abs: string): Promise<string> {
+export async function readText(abs: string): Promise<string> {
   const s = await stat(abs).catch(() => null);
   if (!s) throw new ToolError(`No such file: ${abs}`);
   if (s.isDirectory()) throw new ToolError(`${abs} is a folder. Use list_dir.`);
@@ -134,7 +134,7 @@ export async function writeFileTool(p: Project, a: { path: string; content: stri
   return { output: `${before ? "Wrote" : "Created"} ${rel(p, abs)} (${a.content.split("\n").length} lines).`, edit: { path: rel(p, abs), before, after: a.content } };
 }
 
-interface RunResult {
+export interface RunResult {
   stdout: string;
   stderr: string;
   code: number | null;
@@ -142,7 +142,7 @@ interface RunResult {
 }
 
 /** Runs a program (no shell) and collects its output, ending it after `timeoutMs` or on `signal`. */
-function run(cmd: string, args: string[], opts: { cwd: string; env: Record<string, string>; timeoutMs: number; signal?: AbortSignal; input?: string }): Promise<RunResult> {
+export function run(cmd: string, args: string[], opts: { cwd: string; env: Record<string, string>; timeoutMs: number; signal?: AbortSignal; input?: string }): Promise<RunResult> {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, { cwd: opts.cwd, env: opts.env, detached: true, stdio: ["pipe", "pipe", "pipe"] });
     let stdout = "";
@@ -179,7 +179,7 @@ function run(cmd: string, args: string[], opts: { cwd: string; env: Record<strin
 /** Whether commands can run sandboxed here (macOS); elsewhere they run only with the user's approval each time. */
 export const sandboxAvailable = () => process.platform === "darwin" && existsSync("/usr/bin/sandbox-exec");
 
-async function tempDirs(): Promise<string[]> {
+export async function tempDirs(): Promise<string[]> {
   const dirs = new Set<string>(["/private/tmp", "/private/var/folders"]);
   dirs.add(await realpath(os.tmpdir()).catch(() => os.tmpdir()));
   return [...dirs];

@@ -3,7 +3,11 @@
  * converts), and which of them need the user's OK in each mode (docs/product/desktop.md#permissions).
  * The tools run in the desktop app's main process (desktop/src/code/tools.ts), except the page's own:
  * `update_todos`, `propose_plan` and `task` (a read-only subagent the page runs, loop.ts `runSubagent`).
+ * With computer access on, the session also gets the computer tools (lib/desktop/computer.ts), which the
+ * desktop app asks the user about itself, in a native dialog, before each call.
  */
+
+import { COMPUTER_TOOLS, describeComputerCall, isComputerTool } from "@/lib/desktop/computer";
 
 export type Mode = "ask" | "auto-edit" | "full-auto" | "plan";
 
@@ -219,10 +223,13 @@ const spec = (t: ToolDef): ToolSpec => ({
  * The tools offered in a mode: plan mode reads only (and can propose its plan and ask subagents, which
  * only read too); the others can't propose a plan.
  */
-export function toolsFor(mode: Mode): ToolSpec[] {
-  return TOOL_DEFS.filter((t) =>
+export function toolsFor(mode: Mode, opts: { computer?: boolean } = {}): ToolSpec[] {
+  const own = TOOL_DEFS.filter((t) =>
     mode === "plan" ? t.kind === "read" || ["propose_plan", "update_todos", "task"].includes(t.name) : t.name !== "propose_plan",
   ).map(spec);
+  // Plan mode only reads, so it gets the reading ones (still asked about in the app).
+  const computer = COMPUTER_TOOLS.filter((t) => mode !== "plan" || !t.function.name.startsWith("run_") && !t.function.name.startsWith("write_"));
+  return opts.computer ? [...own, ...(computer as unknown as ToolSpec[])] : own;
 }
 
 /** A subagent's tools: the reading ones only (no edits, commands, task lists, plans or subagents of its own). */
@@ -252,6 +259,8 @@ export function ruleCovers(rules: readonly string[], command: string): boolean {
  * sandbox: without it, every command is asked).
  */
 export function needsApproval(name: string, args: Record<string, unknown>, mode: Mode, opts: { sandbox: boolean; rules: readonly string[] }): boolean {
+  // Computer access: the desktop app asks in its own dialog, every time (desktop/src/code/host.ts).
+  if (isComputerTool(name)) return false;
   const kind = toolKind(name);
   if (kind === "read" || kind === "page" || kind === null) return false;
   if (kind === "edit") return mode === "ask";
@@ -289,7 +298,7 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
     case "task":
       return `Subagent: ${s("description") || "research"}`;
     default:
-      return name;
+      return isComputerTool(name) ? describeComputerCall(name, args) : name;
   }
 }
 

@@ -7,7 +7,11 @@ import {
   PRIVATE_HOME_PATHS,
   SCRATCH_DIR,
   ToolError,
+  approvalText,
   canPreview,
+  computerPath,
+  computerProfile,
+  isPrivatePath,
   clip,
   commandEnv,
   nextScratchName,
@@ -101,3 +105,36 @@ describe("text", () => {
 });
 
 it("has a home folder to test against", () => expect(os.homedir()).toBeTruthy());
+
+describe("computer access", () => {
+  const home = "/Users/me";
+  it("takes full paths and ~ only", () => {
+    expect(computerPath("~", home)).toBe("/Users/me");
+    expect(computerPath("~/Documents/a.txt", home)).toBe("/Users/me/Documents/a.txt");
+    expect(computerPath("/tmp/../etc/hosts", home)).toBe("/etc/hosts");
+    expect(() => computerPath("notes.txt", home)).toThrow(ToolError);
+    expect(() => computerPath("", home)).toThrow(ToolError);
+    expect(() => computerPath("/a\0b", home)).toThrow(ToolError);
+  });
+
+  it("never reaches keys and credentials", () => {
+    expect(isPrivatePath("/Users/me/.ssh/id_ed25519", home)).toBe(true);
+    expect(isPrivatePath("/Users/me/.ssh", home)).toBe(true);
+    expect(isPrivatePath("/Users/me/Library/Application Support/NeuralGTR/x", home)).toBe(true);
+    expect(isPrivatePath("/Users/me/.sshfoo", home)).toBe(false);
+    expect(isPrivatePath("/Users/me/Documents/a.txt", home)).toBe(false);
+  });
+
+  it("lets commands write and use the network, but not touch secrets", () => {
+    const p = computerProfile(home);
+    expect(p).toContain("(allow default)");
+    expect(p).toContain('(deny file-read* file-write* (subpath "/Users/me/.ssh")');
+    expect(p).not.toContain("network");
+    expect(p).not.toContain("(deny file-write*)");
+  });
+
+  it("says exactly what will run", () => {
+    expect(approvalText("run_terminal", { command: "brew install jq" }, "/Users/me").detail).toContain("brew install jq");
+    expect(approvalText("write_computer_file", { content: "a\nb" }, "/Users/me/x.txt").detail).toContain("2 lines");
+  });
+});

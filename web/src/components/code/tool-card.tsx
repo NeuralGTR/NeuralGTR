@@ -6,6 +6,7 @@ import { diffLines, diffStats } from "@/lib/agent/diff";
 import type { AgentItem } from "@/lib/agent/loop";
 import { commandRule, describeCall } from "@/lib/agent/tools";
 import type { Approval } from "@/lib/agent/sessions";
+import { isComputerTool } from "@/lib/desktop/computer";
 import { ChevronDownIcon, EditIcon, FileIcon, SearchIcon, SparkleIcon, TerminalIcon } from "@/components/ui/icons";
 
 import { Markdown } from "@/components/chat/markdown";
@@ -23,6 +24,10 @@ const ICON: Record<string, typeof FileIcon> = {
   write_file: EditIcon,
   run_command: TerminalIcon,
   task: SparkleIcon,
+  run_terminal: TerminalIcon,
+  read_computer_file: FileIcon,
+  list_computer_dir: FileIcon,
+  write_computer_file: EditIcon,
 };
 
 const STATUS: Partial<Record<ToolItem["status"], string>> = {
@@ -40,7 +45,7 @@ const STATUS: Partial<Record<ToolItem["status"], string>> = {
  */
 export function ToolCard({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Approval) => void }) {
   const isEdit = !!item.edit;
-  const isCommand = item.name === "run_command";
+  const isCommand = item.name === "run_command" || item.name === "run_terminal";
   const [open, setOpen] = useState(isEdit || item.status === "waiting");
   const Icon = ICON[item.name] ?? FileIcon;
   const stats = item.edit ? diffStats(diffLines(item.edit.before, item.edit.after)) : null;
@@ -70,7 +75,11 @@ export function ToolCard({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Ap
         )}
         {(STATUS[item.status] || failed) && (
           <span className={`shrink-0 text-xs ${failed ? "text-danger" : "text-muted"}`}>
-            {failed && item.status === "done" ? `Exit ${item.exitCode}` : STATUS[item.status]}
+            {failed && item.status === "done"
+              ? `Exit ${item.exitCode}`
+              : item.status === "running" && isComputerTool(item.name)
+                ? "Asking you in a dialog…"
+                : STATUS[item.status]}
           </span>
         )}
         <ChevronDownIcon size={14} className={`shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} />

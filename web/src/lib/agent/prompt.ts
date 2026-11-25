@@ -16,6 +16,8 @@ export interface PromptContext {
   network: boolean;
   mode: Mode;
   instructions: string | null;
+  /** Computer access on: the computer tools are offered too (docs/product/desktop.md#computer-access). */
+  computer?: boolean;
   now?: Date;
 }
 
@@ -39,7 +41,9 @@ export function agentSystemPrompt(o: PromptContext): string {
     "- Check your work: run the project's tests, type checker or build when they exist, and fix what fails.",
     "- For work with several steps, keep a task list with update_todos.",
     "- For broad searches across many files, or several independent questions, use task: each runs a read-only subagent with its own context that returns a report, and several task calls in one reply run at the same time. Do quick lookups yourself.",
-    "- Paths are relative to the project folder. You cannot work outside it.",
+    o.computer
+      ? "- Paths are relative to the project folder. Computer access is on: when the task needs something outside the project or the sandbox (installing a tool with brew or npm -g, git push, a file elsewhere), use run_terminal, read_computer_file, list_computer_dir or write_computer_file with full paths. The user approves each of those calls; prefer the project tools for work inside the project. Keys and credentials can't be read."
+      : "- Paths are relative to the project folder. You cannot work outside it (the user can turn on computer access in the Inspector if the task needs it).",
     `- Commands run with bash in the project folder${o.sandbox ? `, in a sandbox: they can write only inside the project and temp folders, and ${o.network ? "have network access" : "have no network (package installs and downloads fail; tell the user if you need it turned on)"}` : ""}. Don't start servers or watchers that never exit; give long commands a timeout.`,
     "- Don't commit, push or change git history unless the user asks; they review and commit from the app.",
     "- If something is unclear or risky (deleting data, large rewrites), ask the user first.",

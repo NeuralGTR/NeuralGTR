@@ -53,3 +53,12 @@ describe("attachments in Code", () => {
     expect(content[1].text).toContain("fix this");
   });
 });
+
+describe("a tool call being written", () => {
+  it("finds the path once it is complete", async () => {
+    const { draftPath } = await import("./loop");
+    expect(draftPath('{"path": "index.ht')).toBeUndefined();
+    expect(draftPath('{"path": "site/index.html", "content": "<!DOC')).toBe("site/index.html");
+    expect(draftPath('{"path":"a\\"b.txt"')).toBe('a"b.txt');
+  });
+});

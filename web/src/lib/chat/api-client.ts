@@ -1,6 +1,7 @@
 import type { ContentPart } from "@/lib/chat/attachments";
 import { errorText } from "@/lib/chat/api-errors";
 import { RUN_PYTHON_TOOL } from "@/lib/chat/code-tool";
+import { COMPUTER_TOOLS } from "@/lib/desktop/computer";
 import type { MemoryOp } from "@/lib/chat/memory";
 import { providerHeaders } from "@/lib/models/device-providers";
 import { requestFields } from "@/lib/models/model-options";
@@ -99,6 +100,13 @@ export interface StreamHandlers {
   onFinish: (reason: FinishReason, usage: Usage | null, toolCalls: ToolCall[]) => void;
   /** Web search progress, sent before the reply when `settings.webSearch` is on. */
   onSearch?: (info: SearchInfo) => void;
+  /** Tool calls so far, while the model is still writing them (their arguments can be a whole file). */
+  onToolCallDelta?: (calls: ToolCall[]) => void;
+}
+
+/** The tools a chat request offers: Python, and computer access when it is on (use-chat turns it off where it doesn't apply). */
+export function chatTools(settings: Pick<ChatSettings, "codeTool" | "computerAccess">): unknown[] {
+  return [...(settings.codeTool ? [RUN_PYTHON_TOOL] : []), ...(settings.computerAccess ? COMPUTER_TOOLS : [])];
 }
 
 /** Streams a chat completion from the proxy, parsing OpenAI-style SSE chunks. */
@@ -129,7 +137,7 @@ export async function streamChat(
       web_search: settings.research ? "research" : settings.webSearch ? "on" : settings.autoSearch ? "auto" : false,
       // Qwen-style reasoning switch (llama.cpp's server; other servers ignore it).
       chat_template_kwargs: { enable_thinking: settings.think },
-      ...(settings.codeTool ? { tools: [RUN_PYTHON_TOOL] } : {}),
+      ...(chatTools(settings).length ? { tools: chatTools(settings) } : {}),
       // Ask for exact token counts in a final chunk (OpenAI convention; ignored by servers without it).
       stream_options: { include_usage: true },
       // This model's own options (Settings → Models), then the caller's.
@@ -247,6 +255,7 @@ async function readEvents(
         if (t.function?.name) c.name += t.function.name;
         if (t.function?.arguments) c.arguments += t.function.arguments;
       }
+      if (choice?.delta.tool_calls?.length) handlers.onToolCallDelta?.(calls.filter((c) => c?.name));
       if (choice?.finish_reason) finish = choice.finish_reason === "tool_calls" ? "stop" : choice.finish_reason;
     }
   }

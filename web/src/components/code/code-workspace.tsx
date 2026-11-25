@@ -884,6 +884,15 @@ function SessionView(props: {
 const pill = (on: boolean) =>
   `flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors ${on ? "border-foreground/30 bg-hover" : "border-border hover:bg-hover"}`;
 
+function draftingLabel(d: { name: string; path?: string }): string {
+  const where = d.path ? ` ${d.path}` : "";
+  if (d.name === "write_file") return `Writing${where || " a file"}…`;
+  if (d.name === "edit_file") return `Preparing an edit${where ? ` to${where}` : ""}…`;
+  if (d.name === "run_command") return "Preparing a command…";
+  if (d.name === "task") return "Preparing a subagent…";
+  return `Preparing ${d.name}…`;
+}
+
 function Item(props: {
   item: AgentItem;
   prev?: AgentItem;
@@ -928,11 +937,19 @@ function Item(props: {
           )}
           {/* A reply that hasn't started says why after a few seconds (a GPU starting, a busy provider),
               so a long wait doesn't look like a frozen app. */}
-          {it.streaming && !it.text && !it.reasoning && <WaitLine provider={props.provider} quiet={false} />}
+          {it.streaming && !it.text && !it.reasoning && !it.drafting && <WaitLine provider={props.provider} quiet={false} />}
           {it.text && (
             <div className="text-[15px] leading-7">
               <Markdown text={it.text} streaming={it.streaming} />
             </div>
+          )}
+          {/* A tool call being written: a whole file in write_file can take a while, so say what is coming. */}
+          {it.streaming && it.drafting && (
+            <p className="flex items-center gap-2 text-sm text-muted">
+              <span className="size-2 shrink-0 animate-pulse rounded-full bg-accent" />
+              {draftingLabel(it.drafting)}
+              <span className="tabular-nums">· {it.drafting.chars.toLocaleString()} characters</span>
+            </p>
           )}
         </div>
       );

@@ -33,6 +33,8 @@ export type AgentItem =
       calls: AgentToolCall[];
       at: number;
       streaming?: boolean;
+      /** While streaming: the tool call the model is writing now (a write_file's whole file can take a while). */
+      drafting?: { name: string; path?: string; chars: number };
     }
   | {
       kind: "tool";
@@ -77,6 +79,17 @@ type Message = {
   }[];
   tool_call_id?: string;
 };
+
+/** The `path` of a tool call whose JSON arguments are still arriving, once it is complete. */
+export function draftPath(args: string): string | undefined {
+  const m = /"path"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(args);
+  if (!m) return undefined;
+  try {
+    return JSON.parse(`"${m[1]}"`) as string;
+  } catch {
+    return m[1];
+  }
+}
 
 export const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
@@ -182,6 +195,8 @@ export interface RunOptions {
   complete: (body: Record<string, unknown>, handlers: StreamHandlers, signal: AbortSignal) => Promise<void>;
   update: (items: AgentItem[]) => void;
   signal: AbortSignal;
+  /** Read at each step: computer access on (docs/product/desktop.md#computer-access) adds the computer tools. */
+  computer?: () => boolean;
   /** A fixed tool list instead of the mode's (a subagent's). Calls to tools not offered never run. */
   tools?: ToolSpec[];
   /** Lets `task` calls run read-only subagents with this system prompt (`runSubagent`). */
@@ -226,7 +241,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
   for (let step = 0; step < maxSteps; step++) {
     if (o.signal.aborted) return { items, end: "stopped" };
     const mode = o.mode();
-    const tools = o.tools ?? toolsFor(mode);
+    const tools = o.tools ?? toolsFor(mode, { computer: o.computer?.() });
     const offered = new Set(tools.map((t) => t.function.name));
     const messages = fitMessages(toMessages(items, o.system), Math.max(8000, o.contextTokens * 3 - 12_000));
     const reply: Extract<AgentItem, { kind: "assistant" }> = {
@@ -243,10 +258,11 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
     try {
       let reasoning = "";
       let last = 0;
+      let drafting: { name: string; path?: string; chars: number } | undefined;
       const flush = (force = false) => {
         if (!force && Date.now() - last < 50) return;
         last = Date.now();
-        patch(reply.id, { text, reasoning: reasoning || undefined });
+        patch(reply.id, { text, reasoning: reasoning || undefined, drafting });
       };
       await o.complete(
         {
@@ -266,6 +282,12 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
             reasoning += t;
             flush();
           },
+          onToolCallDelta: (partial) => {
+            const c = partial.at(-1);
+            if (!c) return;
+            drafting = { name: c.name, path: draftPath(c.arguments), chars: c.arguments.length };
+            flush();
+          },
           onFinish: (_reason, _usage, toolCalls) => {
             calls = toolCalls.map((c) => ({
               id: c.id,
@@ -281,6 +303,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         reasoning: reasoning || undefined,
         calls,
         streaming: false,
+        drafting: undefined,
       });
     } catch (e) {
       patch(reply.id, { streaming: false });

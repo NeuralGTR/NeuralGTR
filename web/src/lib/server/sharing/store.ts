@@ -4,6 +4,7 @@ import { normalizeEmail } from "@/lib/accounts/validate";
 import {
   REPORT_REASONS,
   SHARED_MESSAGE_FIELDS,
+  shareableField,
   SHARE_LIMITS,
   type Report,
   type ReportAction,
@@ -101,7 +102,7 @@ export function cleanMessage(raw: unknown): ChatMessage {
   if (m.role !== "user" && m.role !== "assistant") throw new AccountError("A message is from the user or the assistant.");
   if (typeof m.content !== "string") throw new AccountError("A message needs text content.");
   const out: Record<string, unknown> = {};
-  for (const k of SHARED_MESSAGE_FIELDS) if (m[k] !== undefined) out[k] = m[k];
+  for (const k of SHARED_MESSAGE_FIELDS) if (m[k] !== undefined) out[k] = shareableField(k, m[k]);
   if (JSON.stringify(out).length > SHARE_LIMITS.messageBytes) throw new AccountError("That message is too large to share (attachments included).", 413);
   return out as unknown as ChatMessage;
 }

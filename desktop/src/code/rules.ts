@@ -149,3 +149,51 @@ export function replaceExact(text: string, oldStr: string, newStr: string, all =
   if (count > 1 && !all) throw new ToolError(`old_string occurs ${count} times. Add surrounding lines to make it unique, or set replace_all.`);
   return all ? text.split(oldStr).join(newStr) : text.replace(oldStr, () => newStr);
 }
+
+/*
+ * Computer access (docs/product/desktop.md#computer-access): commands and files anywhere on the computer, for
+ * Code sessions and chats that turned it on. The main process asks the user in a native dialog before each
+ * action (host.ts), so these rules only decide which paths are reachable at all and how commands are confined.
+ */
+
+/** An absolute path from what the model wrote: `/abs`, `~` or `~/...` (relative paths are refused: no guessing the folder). */
+export function computerPath(p: unknown, home: string): string {
+  if (typeof p !== "string" || !p.trim() || p.includes("\0")) throw new ToolError("Give a full path, e.g. ~/Documents/notes.txt or /Users/you/project.");
+  const s = p.trim();
+  if (s === "~") return path.resolve(home);
+  if (s.startsWith("~/")) return path.resolve(home, s.slice(2));
+  if (!path.isAbsolute(s)) throw new ToolError(`${s} is not a full path. Start it with / or ~/.`);
+  return path.resolve(s);
+}
+
+/** True for the secrets in PRIVATE_HOME_PATHS (and anything under them): never read, listed or written by computer access. */
+export function isPrivatePath(abs: string, home: string): boolean {
+  return PRIVATE_HOME_PATHS.some((p) => isInside(path.join(home, p), abs));
+}
+
+/**
+ * The sandbox profile for a computer-access command (`run_terminal`): it may write and use the network like
+ * the user, but still can't read or change the secrets above, unless the user ticked "use my credentials" for
+ * this one command (then it runs with no profile at all).
+ */
+export function computerProfile(home: string): string {
+  const secrets = PRIVATE_HOME_PATHS.map((p) => `(subpath ${lit(path.join(home, p))})`).join(" ");
+  return ["(version 1)", "(allow default)", `(deny file-read* file-write* ${secrets})`].join("\n");
+}
+
+/** How a computer-access action is described in the approval dialog. */
+export function approvalText(name: string, a: Record<string, unknown>, where: string): { message: string; detail: string } {
+  const s = (k: string) => String(a[k] ?? "");
+  switch (name) {
+    case "run_terminal":
+      return { message: "Run this command on your computer?", detail: `${s("command")}\n\nIn: ${where}\n\nIt runs as you, with network, outside the project sandbox.` };
+    case "write_computer_file": {
+      const lines = s("content").split("\n").length;
+      return { message: "Write this file on your computer?", detail: `${where}\n\n${lines} ${lines === 1 ? "line" : "lines"}. An existing file is replaced.` };
+    }
+    case "list_computer_dir":
+      return { message: "Let it see what's in this folder?", detail: where };
+    default:
+      return { message: "Let it read this file?", detail: `${where}\n\nThe file's text is sent to the model you chose.` };
+  }
+}

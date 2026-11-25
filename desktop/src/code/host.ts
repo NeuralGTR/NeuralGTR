@@ -17,7 +17,8 @@ import path from "node:path";
 import { BrowserWindow, app, dialog, ipcMain, shell, type IpcMainInvokeEvent } from "electron";
 
 import { isAppUrl } from "../policy.js";
-import { SCRATCH_DIR, ToolError, canPreview, isInside, nextScratchName, projectFolderAllowed, resolveInside } from "./rules.js";
+import { COMPUTER_TOOLS, computerTarget, runComputerTool } from "./computer.js";
+import { SCRATCH_DIR, ToolError, approvalText, canPreview, isInside, nextScratchName, projectFolderAllowed, resolveInside } from "./rules.js";
 import { Snapshots } from "./snapshots.js";
 import {
   editFile,
@@ -77,6 +78,9 @@ const TOOLS: Record<string, (p: Project, a: Args, signal: AbortSignal) => Promis
   git_status: (p) => gitStatus(p),
   git_diff: (p, a) => gitDiff(p, a as { staged?: boolean }),
 };
+
+/** Folders the user let computer access read without asking again, until the app quits. */
+const readAllowed = new Set<string>();
 
 /** Running tool calls, so the page's stop button can end a long command. */
 const running = new Map<string, AbortController>();
@@ -187,6 +191,51 @@ export function installCodeHost(): void {
     running.set(callId, ctl);
     try {
       return await tool(p, (a.args && typeof a.args === "object" ? a.args : {}) as Args, ctl.signal);
+    } finally {
+      running.delete(callId);
+    }
+  });
+
+  // Computer access (docs/product/desktop.md#computer-access): the user answers a native dialog for every call,
+  // here in the main process, so nothing in the page (a prompt injection, a bad reply) can skip the question.
+  // Reading may be allowed for a folder until the app quits; commands and writes are asked every time.
+  handle("computer:tool", async (e, a) => {
+    const name = String(a.name);
+    if (!COMPUTER_TOOLS.has(name)) throw new ToolError(`Unknown tool ${name}.`);
+    const args = (a.args && typeof a.args === "object" ? a.args : {}) as Args;
+    const fallback = a.project ? project(a.project).root : os.homedir();
+    const target = await computerTarget(name, args, fallback);
+    const reading = name === "read_computer_file" || name === "list_computer_dir";
+    const folder = name === "read_computer_file" ? path.dirname(target) : target;
+    let credentials = false;
+    if (!(reading && [...readAllowed].some((d) => isInside(d, target)))) {
+      const { message, detail } = approvalText(name, args, target);
+      const checkbox = reading
+        ? `Don't ask again for files in ${folder} until NeuralGTR quits`
+        : name === "run_terminal" && sandboxAvailable()
+          ? "Let this command use my keys and credentials (~/.ssh, ~/.aws, ...)"
+          : undefined;
+      const win = BrowserWindow.fromWebContents(e.sender);
+      const opts = {
+        type: "warning" as const,
+        message,
+        detail,
+        buttons: [name === "run_terminal" ? "Run" : "Allow", "Don't allow"],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+        ...(checkbox ? { checkboxLabel: checkbox, checkboxChecked: false } : {}),
+      };
+      const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+      if (r.response !== 0) throw new ToolError("The user didn't allow this. Ask them what to do instead.");
+      if (reading && r.checkboxChecked) readAllowed.add(folder);
+      credentials = name === "run_terminal" && r.checkboxChecked;
+    }
+    const callId = typeof a.callId === "string" ? a.callId : randomUUID();
+    const ctl = new AbortController();
+    running.set(callId, ctl);
+    try {
+      return await runComputerTool(name, args, target, { credentials, signal: ctl.signal });
     } finally {
       running.delete(callId);
     }

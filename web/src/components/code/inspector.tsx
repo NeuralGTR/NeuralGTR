@@ -6,7 +6,7 @@ import type { ModelInfo } from "@/lib/chat/api-client";
 import { desktopCall, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
 import { displayPath } from "@/lib/agent/files";
 import type { AgentItem } from "@/lib/agent/loop";
-import { deleteSession, projectRules, renameSession, setMode, setProjectRules, stop, type CodeSession } from "@/lib/agent/sessions";
+import { deleteSession, projectRules, renameSession, setComputerAccess, setMode, setProjectRules, stop, type CodeSession } from "@/lib/agent/sessions";
 import { ago, sessionStats } from "@/lib/agent/stats";
 import { MODES, type Mode } from "@/lib/agent/tools";
 import { CloseIcon, FolderIcon, TrashIcon, UndoIcon } from "@/components/ui/icons";
@@ -217,6 +217,14 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
           <span className="flex items-center gap-3">
             <span className="flex-1 text-muted">{project.network ? "Commands can reach the internet" : "Off for commands"}</span>
             <Switch on={project.network} onChange={props.onNetwork} label="Network for commands" disabled={!props.sandbox} />
+          </span>
+        </Row>
+        <Row label="Computer">
+          <span className="flex items-center gap-3">
+            <span className="flex-1 text-muted">
+              {session.computer !== false ? "On: terminal and files outside the project, asked each time" : "Off: only this folder"}
+            </span>
+            <Switch on={session.computer !== false} onChange={(on) => setComputerAccess(session.id, on)} label="Computer access" />
           </span>
         </Row>
         <Row label="AGENTS.md">{instructions === null ? "…" : instructions === "yes" ? "Found: read before every task" : "None at the root"}</Row>

@@ -1,7 +1,7 @@
 import { api } from "@/lib/accounts/client";
 import type { ChatMessage, Conversation, SharedInfo } from "@/types/chat";
 
-import { SHARED_MESSAGE_FIELDS, type SharedChatDetail, type SharedChatSummary, type SharedMessage } from "./types";
+import { SHARED_MESSAGE_FIELDS, shareableField, type SharedChatDetail, type SharedChatSummary, type SharedMessage } from "./types";
 
 /**
  * The browser side of shared chats (docs/product/sharing.md): calls to /api/shared and the pure merge
@@ -12,7 +12,7 @@ import { SHARED_MESSAGE_FIELDS, type SharedChatDetail, type SharedChatSummary, t
 /** A message as the server stores it: the shared fields only (no author, place or branches). */
 export function pushable(m: ChatMessage): ChatMessage {
   const out: Record<string, unknown> = {};
-  for (const k of SHARED_MESSAGE_FIELDS) if (m[k] !== undefined) out[k] = m[k];
+  for (const k of SHARED_MESSAGE_FIELDS) if (m[k] !== undefined) out[k] = shareableField(k, m[k]);
   return out as unknown as ChatMessage;
 }
 

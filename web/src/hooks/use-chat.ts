@@ -48,6 +48,8 @@ import {
 import { helperModel } from "@/lib/models/model-options";
 import { outgoing, withSpeakers } from "@/lib/chat/outgoing";
 import { runPython } from "@/lib/chat/python-runner";
+import { COMPUTER_PROMPT, MAX_COMPUTER_ROUNDS, describeComputerCall, isComputerTool, parseArgs, runComputerTool, stopComputerTool, type ComputerToolName } from "@/lib/desktop/computer";
+import { desktopBridge } from "@/lib/desktop/desktop-bridge";
 import { answerKeyComment, answerKeyPrompt, unansweredQuestions } from "@/lib/visuals/quiz";
 import { pruneFullTexts } from "@/lib/chat/file-store";
 import { denseScores, fitDocumentsHybrid } from "@/lib/chat/retrieval";
@@ -88,6 +90,10 @@ export interface QueuedMessage {
   attachments: Attachment[];
 }
 
+/** Computer access applies in NeuralGTR Desktop, when it is on, and never in a shared chat (others would see local files). */
+function computerOn(settings: ChatSettings, conv: Conversation | undefined): boolean {
+  return settings.computerAccess && !!desktopBridge() && !conv?.shared;
+}
 
 /** The signed-in person, for shared chats (null for guests). */
 export interface ChatIdentity {
@@ -422,6 +428,7 @@ export function useChat(me: ChatIdentity | null = null) {
           localityBlock(browserLocality(settings.location)),
           // Tables, charts, diagrams, quizzes (lib/visuals/visuals.ts); skipped for small-context models.
           settings.visuals && context >= VISUALS_MIN_CONTEXT ? VISUALS_PROMPT : "",
+          computerOn(settings, conv) ? COMPUTER_PROMPT : "",
           shared
             ? `This is a group chat with ${shared.members} people. Each user message starts with the name of the person who sent it; answer the latest one and address people by name when it helps.`
             : "",
@@ -474,6 +481,7 @@ export function useChat(me: ChatIdentity | null = null) {
         const visualTokens = visual === "quiz" || visual === "flashcards" ? 1500 : visual ? 800 : 0;
         const sendSettings = {
           ...settings,
+          computerAccess: computerOn(settings, conv),
           maxTokens: Math.max(settings.maxTokens, visualTokens),
           ...(opts.noSearch || (visualSkipsSearch(visual) && !settings.webSearch) ? { webSearch: false, autoSearch: false, research: false } : {}),
         };
@@ -626,6 +634,37 @@ export function useChat(me: ChatIdentity | null = null) {
   const respondTurn = useCallback(
     async (convId: string, history: ChatMessage[], opts: { title?: string; resume?: boolean; branches?: Branches } = {}) => {
       let result = await complete(convId, history, opts);
+      // Computer access (docs/product/desktop.md#computer-access): the desktop app asks before each call.
+      for (let round = 0; round < MAX_COMPUTER_ROUNDS && !result.aborted; round++) {
+        const calls = result.toolCalls.filter((c) => isComputerTool(c.name));
+        if (!calls.length || !computerOn(settings, conversations.find((c) => c.id === convId))) break;
+        let history = result.history;
+        let stopped = false;
+        for (const call of calls) {
+          const name = call.name as ComputerToolName;
+          const args = parseArgs(call.arguments);
+          const run: ChatMessage = {
+            id: createId(),
+            role: "user",
+            content: "",
+            codeRun: { code: describeComputerCall(name, args), output: "", ok: true, running: true, toolCallId: call.id, tool: name },
+            createdAt: Date.now(),
+          };
+          updateConversation(convId, (c) => ({ ...c, messages: [...c.messages, run], updatedAt: Date.now() }));
+          const controller = beginStream(convId);
+          const onAbort = () => void stopComputerTool(call.id);
+          controller.signal.addEventListener("abort", onAbort, { once: true });
+          const out = await runComputerTool(name, args, { callId: call.id });
+          controller.signal.removeEventListener("abort", onAbort);
+          endStream(convId, controller);
+          const done: ChatMessage = { ...run, codeRun: { ...run.codeRun!, output: out.output, ok: out.ok, running: false } };
+          updateConversation(convId, (c) => ({ ...c, messages: c.messages.map((m) => (m.id === run.id ? done : m)) }));
+          history = [...history, done];
+          if (controller.signal.aborted) stopped = true;
+        }
+        if (stopped) return result.reply;
+        result = await complete(convId, history, { noSearch: true });
+      }
       for (let round = 0; settings.codeTool && round < MAX_CODE_ROUNDS && !result.aborted; round++) {
         // A run_python tool call, or else a python block at the end of the reply.
         const call = result.toolCalls.find((c) => c.name === "run_python");
@@ -650,7 +689,7 @@ export function useChat(me: ChatIdentity | null = null) {
       }
       return result.reply;
     },
-    [complete, settings.codeTool, updateConversation, beginStream, endStream],
+    [complete, settings, conversations, updateConversation, beginStream, endStream],
   );
 
   /** Sends a message now (the caller made sure no reply is running). */

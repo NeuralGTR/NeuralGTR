@@ -21,6 +21,7 @@ import { ago } from "@/lib/accounts/client";
 import { backupJson, downloadFile, parseBackup } from "@/lib/chat/chat-export";
 import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import { detectLocation } from "@/lib/chat/location";
+import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import type { Theme } from "@/lib/theme";
 import { SPEECH_LANGUAGES } from "@/lib/voice/voice";
 import type { ChatSettings, Conversation, Memory, MemoryCategory, Project } from "@/types/chat";
@@ -116,6 +117,7 @@ export function SettingsPage(props: SettingsPageProps) {
 }
 
 function SettingsBody(props: SettingsPageProps) {
+  const desktop = useDesktopBridge();
   const { onClose, settings, onChange } = props;
   const [section, setSection] = useState<SectionId>(props.section ?? "general");
   const [confirmClear, setConfirmClear] = useState(false);
@@ -317,6 +319,14 @@ function SettingsBody(props: SettingsPageProps) {
               >
                 <Switch checked={settings.codeTool} onChange={(v) => set("codeTool", v)} label="Let GTR run Python" />
               </Row>
+              {desktop && (
+                <Row
+                  title="Computer access"
+                  hint="The model can run commands in the terminal and read, list and write files on this computer when you ask. The app asks you before every one; keys and credentials (~/.ssh, ~/.aws, ...) stay blocked. Not in shared chats."
+                >
+                  <Switch checked={settings.computerAccess} onChange={(v) => set("computerAccess", v)} label="Computer access" />
+                </Row>
+              )}
             </>
           )}
 

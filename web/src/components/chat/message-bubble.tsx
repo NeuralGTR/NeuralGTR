@@ -68,8 +68,9 @@ export function MessageBubble(props: MessageBubbleProps) {
   return props.message.role === "user" ? <UserMessage {...props} /> : <AssistantMessage {...props} />;
 }
 
-/** Python GTR wrote and the browser ran; the output went back to GTR. */
+/** Python GTR wrote and the browser ran, or a computer-access call the desktop app ran; the output went back to the model. */
 function CodeRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
+  if (run.tool) return <ComputerRunCard run={run} />;
   return (
     <details className="group/run rounded-2xl border border-border text-sm" open={!run.ok}>
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-muted select-none hover:text-foreground">
@@ -93,6 +94,29 @@ function CodeRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
           </pre>
         )}
       </div>
+    </details>
+  );
+}
+
+/** A computer-access call (docs/product/desktop.md#computer-access): what ran or was read, and its output. */
+function ComputerRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
+  return (
+    <details className="group/run rounded-2xl border border-border text-sm" open={!run.ok && !run.running}>
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-muted select-none hover:text-foreground">
+        <TerminalIcon size={15} className="shrink-0" />
+        <span className={`min-w-0 flex-1 truncate ${run.tool === "run_terminal" ? "font-mono text-[13px]" : ""}`}>{run.code}</span>
+        {run.running ? (
+          <span className="shrink-0 animate-pulse text-xs">Asking you…</span>
+        ) : (
+          !run.ok && <span className="shrink-0 text-xs text-danger">Failed</span>
+        )}
+        <span className="shrink-0 text-xs group-open/run:hidden">Show</span>
+      </summary>
+      {!run.running && (
+        <pre className={`max-h-80 overflow-auto border-t border-border px-4 py-3 font-mono text-xs leading-5 whitespace-pre-wrap ${run.ok ? "" : "text-danger"}`}>
+          {run.output || "(no output)"}
+        </pre>
+      )}
     </details>
   );
 }
