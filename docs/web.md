@@ -90,7 +90,13 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   other words is found too. Embeddings come from `scripts/serve/embed.sh`
   (Qwen3-Embedding-0.6B, Apache-2.0, ~640 MB, on :8091, `NEURALGTR_EMBED_URL`) via
   `/api/embed`; each passage is embedded once per page load. Without that server it
-  is BM25 alone (`fitDocuments` in `lib/attachments.ts`).
+  is BM25 alone (`fitDocuments` in `lib/attachments.ts`). The size is an estimate,
+  3 characters per token (`documentBudget`, lower than prose's ~4 for logs, code and
+  chat exports). Text denser than that (a chat export with a name and timestamp on
+  every short line is about 2) can still overflow; when the server answers "request
+  too big" (llama-server, OpenAI/vLLM and Anthropic wording, `contextOverflow`), the
+  request is built again with excerpts cut by the reported overshoot plus a 15%
+  margin and sent again, at most twice, so the user gets an answer instead of the error.
 - **Images:** when the model server reports image input (llama-server with a
   vision projector, `scripts/serve/gguf.sh`), images can be attached too. They
   are scaled to at most 1024 px, sent as OpenAI `image_url` parts, and shown as

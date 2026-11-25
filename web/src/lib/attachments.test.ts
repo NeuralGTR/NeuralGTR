@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 
-import { MAX_FOLDER_FILES, errorSummary, isZip, readAttachments, zipEntryWanted, zipFiles } from "@/lib/attachments";
+import { MAX_FOLDER_FILES, contextOverflow, documentBudget, errorSummary, isZip, readAttachments, shrinkFor, zipEntryWanted, zipFiles } from "@/lib/attachments";
 import type { Attachment } from "@/types/chat";
 
 const zip = (name: string, files: Record<string, string>) =>
@@ -69,5 +69,28 @@ describe("readAttachments", () => {
     expect(errorSummary([])).toBeNull();
     expect(errorSummary(["a failed"])).toBe("a failed");
     expect(errorSummary(["a failed", "b", "c"])).toBe("a failed (and 2 more files skipped)");
+  });
+});
+
+describe("context overflow", () => {
+  it("reads llama-server, OpenAI and Anthropic errors", () => {
+    expect(contextOverflow(new Error("request (318623 tokens) exceeds the available context size (262144 tokens), try increasing it"))).toEqual({
+      requested: 318623,
+      limit: 262144,
+    });
+    expect(contextOverflow("This model's maximum context length is 128000 tokens. However, your messages resulted in 150,000 tokens.")).toEqual({
+      requested: 150000,
+      limit: 128000,
+    });
+    expect(contextOverflow("prompt is too long: 250000 tokens > 200000 maximum")).toEqual({ requested: 250000, limit: 200000 });
+    expect(contextOverflow(new Error("Model server unavailable"))).toBeNull();
+  });
+
+  it("shrinks the document budget below the overshoot", () => {
+    const scale = shrinkFor({ requested: 318623, limit: 262144 });
+    expect(scale).toBeLessThan(262144 / 318623);
+    expect(shrinkFor({ requested: 100, limit: 99 })).toBeLessThanOrEqual(0.85);
+    expect(documentBudget(262144, 4096, scale)).toBeLessThan(documentBudget(262144, 4096));
+    expect(documentBudget(2048, 4096)).toBe(4000);
   });
 });

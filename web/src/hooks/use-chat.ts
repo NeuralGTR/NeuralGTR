@@ -15,7 +15,7 @@ import {
   type Usage,
 } from "@/lib/api-client";
 import { useAccountSync } from "@/hooks/use-account-sync";
-import { estimateTokens, messageContent, messageText, withFullTexts } from "@/lib/attachments";
+import { contextOverflow, documentBudget, estimateTokens, messageContent, messageText, shrinkFor, withFullTexts } from "@/lib/attachments";
 import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/branches";
 import { applyEdit, canvasContext, editPrompt, extractEdit, withVersion } from "@/lib/canvas";
 import { MAX_CODE_ROUNDS, codeToRun, toolArguments, toolCallCode } from "@/lib/code-tool";
@@ -423,101 +423,107 @@ export function useChat(me: ChatIdentity | null = null) {
       const context = models.find((m) => m.id === settings.model)?.context_length ?? DEFAULT_CONTEXT;
       // What the user typed, not the attached text: the files are what's being searched.
       const question = history.findLast((m) => m.role === "user" && !m.codeRun)?.content ?? "";
-      const [files, ...fitted] = await fitDocumentsHybrid(
-        await withFullTexts([projectFiles, ...history]),
-        question,
-        Math.max(4000, (context - settings.maxTokens) * 4 * 0.6),
-      );
-      const shared = conv?.shared;
-      // Memory (lib/memory.ts): pinned and identity facts plus the ones that match the recent
-      // turns, about 8% of the context; everything when it all fits. Private and shared chats
-      // neither use nor add to memory (it is one person's, and others would see it).
-      let memoryText = "";
-      let recalled = "";
-      if (!conv?.private && !shared) {
-        const recentText = history
-          .filter((m) => m.role === "user" && !m.codeRun)
-          .slice(-3)
-          .map((m) => m.content)
-          .join("\n");
-        if (settings.memory) {
-          const pool = memoriesFor(memories, conv?.projectId);
-          const memBudget = Math.max(600, Math.min(3000, context * 4 * 0.08));
-          const fits = pool.reduce((n, m) => n + m.text.length + 3, 0) <= memBudget;
-          const dense = fits ? null : await denseScores(pool.map((m) => m.text), question).catch(() => null);
-          const chosen = selectMemories(pool, `${question}\n${recentText}`, memBudget, dense);
-          memoryText = memoryBlock(chosen);
-          const ids = new Set(chosen.map((m) => m.id));
-          if (ids.size && !opts.resume) setMemories((list) => markUsed(list, ids));
+      // Everything sent, built for a share of the context for documents (`docScale`): built
+      // again with less when the server says the request was too big (see the retry below).
+      const prepare = async (docScale: number) => {
+        const [files, ...fitted] = await fitDocumentsHybrid(
+          await withFullTexts([projectFiles, ...history]),
+          question,
+          documentBudget(context, settings.maxTokens, docScale),
+        );
+        const shared = conv?.shared;
+        // Memory (lib/memory.ts): pinned and identity facts plus the ones that match the recent
+        // turns, about 8% of the context; everything when it all fits. Private and shared chats
+        // neither use nor add to memory (it is one person's, and others would see it).
+        let memoryText = "";
+        let recalled = "";
+        if (!conv?.private && !shared) {
+          const recentText = history
+            .filter((m) => m.role === "user" && !m.codeRun)
+            .slice(-3)
+            .map((m) => m.content)
+            .join("\n");
+          if (settings.memory) {
+            const pool = memoriesFor(memories, conv?.projectId);
+            const memBudget = Math.max(600, Math.min(3000, context * 4 * 0.08));
+            const fits = pool.reduce((n, m) => n + m.text.length + 3, 0) <= memBudget;
+            const dense = fits ? null : await denseScores(pool.map((m) => m.text), question).catch(() => null);
+            const chosen = selectMemories(pool, `${question}\n${recentText}`, memBudget, dense);
+            memoryText = memoryBlock(chosen);
+            const ids = new Set(chosen.map((m) => m.id));
+            if (ids.size && !opts.resume && docScale === 1) setMemories((list) => markUsed(list, ids));
+          }
+          // "Like we discussed last time": the best-matching passages from other saved chats.
+          if (settings.chatRecall && CHAT_RECALL_HINT.test(question)) {
+            recalled = chatRecallBlock(recallChats(conversations, question, Math.max(800, Math.min(4000, context * 4 * 0.1)), convId));
+          }
         }
-        // "Like we discussed last time": the best-matching passages from other saved chats.
-        if (settings.chatRecall && CHAT_RECALL_HINT.test(question)) {
-          recalled = chatRecallBlock(recallChats(conversations, question, Math.max(800, Math.min(4000, context * 4 * 0.1)), convId));
-        }
-      }
-      const system = [
-        settings.systemPrompt.trim(),
-        // This model's own instructions (Settings → Models).
-        settings.modelOptions[settings.model]?.systemPrompt?.trim() ?? "",
-        // Today's date, the local time, time zone and where the user is (lib/context.ts).
-        localityBlock(browserLocality(settings.location)),
-        // Tables, charts, diagrams, quizzes (lib/visuals.ts); skipped for small-context models.
-        settings.visuals && context >= VISUALS_MIN_CONTEXT ? VISUALS_PROMPT : "",
-        shared
-          ? `This is a group chat with ${shared.members} people. Each user message starts with the name of the person who sent it; answer the latest one and address people by name when it helps.`
-          : "",
-        project?.instructions.trim() ? `Project "${project.name}" instructions:\n${project.instructions.trim()}` : "",
-        files.attachments?.length ? `Project files:\n\n${messageText(files)}` : "",
-        conv?.canvas?.open ? canvasContext(conv.canvas) : "",
-        // Private and shared chats neither use nor add to memory (it is one person's, and others would see it).
-        recalled,
-        memoryText,
-      ]
-        .filter(Boolean)
-        .join("\n\n");
+        const system = [
+          settings.systemPrompt.trim(),
+          // This model's own instructions (Settings → Models).
+          settings.modelOptions[settings.model]?.systemPrompt?.trim() ?? "",
+          // Today's date, the local time, time zone and where the user is (lib/context.ts).
+          localityBlock(browserLocality(settings.location)),
+          // Tables, charts, diagrams, quizzes (lib/visuals.ts); skipped for small-context models.
+          settings.visuals && context >= VISUALS_MIN_CONTEXT ? VISUALS_PROMPT : "",
+          shared
+            ? `This is a group chat with ${shared.members} people. Each user message starts with the name of the person who sent it; answer the latest one and address people by name when it helps.`
+            : "",
+          project?.instructions.trim() ? `Project "${project.name}" instructions:\n${project.instructions.trim()}` : "",
+          files.attachments?.length ? `Project files:\n\n${messageText(files)}` : "",
+          conv?.canvas?.open ? canvasContext(conv.canvas) : "",
+          // Private and shared chats neither use nor add to memory (it is one person's, and others would see it).
+          recalled,
+          memoryText,
+        ]
+          .filter(Boolean)
+          .join("\n\n");
 
-      // A chat longer than the model's context: the latest turns go as they are, the older
-      // ones as a running summary kept on the conversation and updated as more turns overflow.
-      const replyTokens =
-        (settings.research ? Math.max(settings.maxTokens, RESEARCH_TOKENS) : settings.maxTokens) + (settings.think ? THINK_TOKENS : 0);
-      // Search results are added to the last message on the server.
-      const searchTokens = settings.research ? Math.min(16_000, context * 2) / 4 : settings.webSearch || settings.autoSearch ? 1200 : 0;
-      const budget = context - replyTokens - searchTokens - estimateTokens(system) - 600;
-      const { older, recent } = fitHistory(fitted, budget);
-      let summary = conv?.summary;
-      if (older.length) {
-        const fresh = unsummarized(older, summary);
-        if (fresh === null || fresh.length) {
-          const text = await summarize(helper, summaryPrompt(fresh === null ? "" : (summary?.text ?? ""), fresh ?? older, !!shared));
-          if (text) {
-            summary = { text, upTo: older[older.length - 1].id };
-            updateConversation(convId, (c) => ({ ...c, summary }));
-          } else if (fresh === null) summary = undefined;
+        // A chat longer than the model's context: the latest turns go as they are, the older
+        // ones as a running summary kept on the conversation and updated as more turns overflow.
+        const replyTokens =
+          (settings.research ? Math.max(settings.maxTokens, RESEARCH_TOKENS) : settings.maxTokens) + (settings.think ? THINK_TOKENS : 0);
+        // Search results are added to the last message on the server.
+        const searchTokens = settings.research ? Math.min(16_000, context * 2) / 4 : settings.webSearch || settings.autoSearch ? 1200 : 0;
+        const budget = context - replyTokens - searchTokens - estimateTokens(system) - 600;
+        const { older, recent } = fitHistory(fitted, budget);
+        let summary = conv?.summary;
+        if (older.length) {
+          const fresh = unsummarized(older, summary);
+          if (fresh === null || fresh.length) {
+            const text = await summarize(helper, summaryPrompt(fresh === null ? "" : (summary?.text ?? ""), fresh ?? older, !!shared));
+            if (text) {
+              summary = { text, upTo: older[older.length - 1].id };
+              updateConversation(convId, (c) => ({ ...c, summary }));
+            } else if (fresh === null) summary = undefined;
+          }
         }
-      }
-      const fullSystem = [system, older.length && summary ? summaryBlock(summary.text) : ""].filter(Boolean).join("\n\n");
-      const payload = [
-        ...(fullSystem ? [{ role: "system" as const, content: fullSystem }] : []),
-        ...(shared ? withSpeakers(recent, meName) : recent).map(outgoing),
-      ];
-      // "Quiz me", "draw a diagram": a format hint on the latest message (lib/visuals.ts),
-      // since small models follow one there far better than in the system prompt.
-      const visual = settings.visuals && !settings.research ? visualRequest(question) : null;
-      const lastOut = payload.at(-1);
-      if (visual && lastOut?.role === "user" && !history.at(-1)?.codeRun) {
-        const hint = visualHint(question);
-        lastOut.content =
-          typeof lastOut.content === "string"
-            ? lastOut.content + hint
-            : (lastOut.content ?? []).map((p, i, all) => (p.type === "text" && i === all.length - 1 ? { ...p, text: p.text + hint } : p));
-      }
-      // A quiz or flashcards need room: about 80 tokens a question.
-      const visualTokens = visual === "quiz" || visual === "flashcards" ? 1500 : visual ? 800 : 0;
-      const sendSettings = {
-        ...settings,
-        maxTokens: Math.max(settings.maxTokens, visualTokens),
-        ...(opts.noSearch || (visualSkipsSearch(visual) && !settings.webSearch) ? { webSearch: false, autoSearch: false, research: false } : {}),
+        const fullSystem = [system, older.length && summary ? summaryBlock(summary.text) : ""].filter(Boolean).join("\n\n");
+        const payload = [
+          ...(fullSystem ? [{ role: "system" as const, content: fullSystem }] : []),
+          ...(shared ? withSpeakers(recent, meName) : recent).map(outgoing),
+        ];
+        // "Quiz me", "draw a diagram": a format hint on the latest message (lib/visuals.ts),
+        // since small models follow one there far better than in the system prompt.
+        const visual = settings.visuals && !settings.research ? visualRequest(question) : null;
+        const lastOut = payload.at(-1);
+        if (visual && lastOut?.role === "user" && !history.at(-1)?.codeRun) {
+          const hint = visualHint(question);
+          lastOut.content =
+            typeof lastOut.content === "string"
+              ? lastOut.content + hint
+              : (lastOut.content ?? []).map((p, i, all) => (p.type === "text" && i === all.length - 1 ? { ...p, text: p.text + hint } : p));
+        }
+        // A quiz or flashcards need room: about 80 tokens a question.
+        const visualTokens = visual === "quiz" || visual === "flashcards" ? 1500 : visual ? 800 : 0;
+        const sendSettings = {
+          ...settings,
+          maxTokens: Math.max(settings.maxTokens, visualTokens),
+          ...(opts.noSearch || (visualSkipsSearch(visual) && !settings.webSearch) ? { webSearch: false, autoSearch: false, research: false } : {}),
+        };
+        return { payload, sendSettings, visual };
       };
+      let { payload, sendSettings, visual } = await prepare(1);
 
       const controller = beginStream(convId);
       const patch = (fn: (m: ChatMessage) => ChatMessage) =>
@@ -549,29 +555,42 @@ export function useChat(me: ChatIdentity | null = null) {
       };
 
       try {
-        await streamChat(
-          payload,
-          sendSettings,
-          {
-            onReasoning: (delta) => {
-              if (!first) first = performance.now();
-              patch((m) => ({ ...m, reasoning: (m.reasoning ?? "") + delta }));
-            },
-            onDelta: (delta) => {
-              if (!first) first = performance.now();
-              chunks += 1;
-              reply += delta;
-              patch((m) => ({ ...m, content: m.content + delta }));
-            },
-            onSearch: (search) => patch((m) => ({ ...m, search })),
-            onFinish: (reason, usage, calls) => {
-              toolCalls = calls;
-              patch((m) => ({ ...m, finish: reason, ...(calls.length ? { toolCalls: calls } : {}) }));
-              finishStats(usage);
-            },
-          },
-          controller.signal,
-        );
+        // Documents are cut to fit by an estimate of tokens per character; text far denser than
+        // that (a chat export) can still overflow. Then build it again with documents cut by
+        // the overshoot the server reported, at most twice (lib/attachments.ts).
+        for (let attempt = 0, docScale = 1; ; attempt++) {
+          try {
+            await streamChat(
+              payload,
+              sendSettings,
+              {
+                onReasoning: (delta) => {
+                  if (!first) first = performance.now();
+                  patch((m) => ({ ...m, reasoning: (m.reasoning ?? "") + delta }));
+                },
+                onDelta: (delta) => {
+                  if (!first) first = performance.now();
+                  chunks += 1;
+                  reply += delta;
+                  patch((m) => ({ ...m, content: m.content + delta }));
+                },
+                onSearch: (search) => patch((m) => ({ ...m, search })),
+                onFinish: (reason, usage, calls) => {
+                  toolCalls = calls;
+                  patch((m) => ({ ...m, finish: reason, ...(calls.length ? { toolCalls: calls } : {}) }));
+                  finishStats(usage);
+                },
+              },
+              controller.signal,
+            );
+            break;
+          } catch (e) {
+            const over = attempt < 2 && !first && !controller.signal.aborted ? contextOverflow(e) : null;
+            if (!over) throw e;
+            docScale *= shrinkFor(over);
+            ({ payload, sendSettings, visual } = await prepare(docScale));
+          }
+        }
         // A quiz whose questions came without answers: ask for an answer key (lib/quiz.ts)
         // while the reply still shows "Writing quiz…".
         if (visual === "quiz" && !controller.signal.aborted) {

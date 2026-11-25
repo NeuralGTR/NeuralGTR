@@ -317,6 +317,44 @@ export function fitDocuments(history: ChatMessage[], question: string, budget: n
 /** Rough token estimate (~4 characters per token for English text). */
 export const estimateTokens = (text: string) => Math.ceil(text.length / 4);
 
+/**
+ * Characters per token assumed when cutting documents to fit. Lower than prose's ~4: logs,
+ * code, tables and chat exports (a name and timestamp on every short line) pack more tokens
+ * per character. Denser text still can overflow; then `contextOverflow` and `shrinkFor` retry.
+ */
+export const DOC_CHARS_PER_TOKEN = 3;
+
+/** Characters of documents a request keeps: about 60% of the context left after the reply, times `scale`. */
+export const documentBudget = (context: number, replyTokens: number, scale = 1) =>
+  Math.max(4000, Math.floor((context - replyTokens) * DOC_CHARS_PER_TOKEN * 0.6 * scale));
+
+export interface ContextOverflow {
+  requested: number;
+  limit: number;
+}
+
+/**
+ * The token counts in a server's "request too big for the context" error, or null when it
+ * is another error. Knows llama-server, OpenAI / vLLM and Anthropic wording.
+ */
+export function contextOverflow(error: unknown): ContextOverflow | null {
+  const text = error instanceof Error ? error.message : String(error);
+  const num = (s: string) => Number(s.replace(/,/g, ""));
+  // llama-server: "request (318623 tokens) exceeds the available context size (262144 tokens)"
+  let m = text.match(/request \(([\d,]+) tokens\) exceeds the available context size \(([\d,]+) tokens\)/i);
+  if (m) return { requested: num(m[1]), limit: num(m[2]) };
+  // OpenAI / vLLM: "maximum context length is 128000 tokens. However, your messages resulted in 150000 tokens"
+  m = text.match(/maximum context length is ([\d,]+) tokens[\s\S]*?(?:resulted in|requested) ([\d,]+) tokens/i);
+  if (m) return { requested: num(m[2]), limit: num(m[1]) };
+  // Anthropic: "prompt is too long: 250000 tokens > 200000 maximum"
+  m = text.match(/prompt is too long: ([\d,]+) tokens > ([\d,]+) maximum/i);
+  if (m) return { requested: num(m[1]), limit: num(m[2]) };
+  return null;
+}
+
+/** How much to scale the document budget after an overflow: the overshoot, with a 15% margin. */
+export const shrinkFor = ({ requested, limit }: ContextOverflow) => Math.min(0.85, (limit / Math.max(requested, 1)) * 0.85);
+
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
