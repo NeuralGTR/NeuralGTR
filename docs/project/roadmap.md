@@ -75,7 +75,8 @@ status page ([model-versions.md](../models/model-versions.md)).
       Windows (x64 and arm64), and Linux on every distribution and package format opencode supports
       (check its current list when this starts), each with a working command sandbox
 - [ ] A terminal version of NeuralGTR Code: the same agent, tools and sandbox in a text interface run from a
-      command, for SSH sessions, scripts and CI (also covers headless mode); its name and command are the owner's call
+      command, for SSH sessions, scripts and CI (also covers headless mode). Named **NeuralGTR Code** like the app's,
+      run as `ngtr` (owner, 2026-11-25)
 
 ### From the opencode comparison (2026-11-25)
 What opencode (v2.4.1, read from source) does better than NeuralGTR Code, roughly in order of value for

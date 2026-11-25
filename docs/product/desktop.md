@@ -808,3 +808,5 @@ bundling llama-server in the app.
 - **Coding-agent training data:** decided after the agent is built; not part of v8 for now.
 - **Price:** the desktop app is free.
 - **Branch:** the work goes on the current branch.
+- **Terminal version:** it keeps the name **NeuralGTR Code**, and its command is `ngtr` (`neuralgtr` is the
+  Python training CLI).

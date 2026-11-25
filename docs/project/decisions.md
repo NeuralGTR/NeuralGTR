@@ -1622,6 +1622,13 @@ The `task` tool runs subagents in the page, on the session's model, with their o
 - **Not taken:** exact Docker image pins (SearXNG still uses `:latest`; pinning needs its current tag
   picked first), per-language i18n rules, and the punctuation rules.
 
+## 2026-11-25: The terminal version is NeuralGTR Code, run as ngtr
+
+- **What:** the planned terminal version of the coding agent keeps the name **NeuralGTR Code** (the same
+  product as in the desktop app, not a new brand), and its command is `ngtr` (owner's decision).
+- **Why:** one name for one agent, wherever it runs. The command can't be `neuralgtr`, which is already the
+  Python training and serving CLI; `ngtr` is short, follows from the name, and clashes with no common tool.
+
 ## 2026-11-25: Working rules borrowed from opencode
 
 - **What:** from opencode's `AGENTS.md` files: area rules in `web/AGENTS.md` and `desktop/AGENTS.md`
