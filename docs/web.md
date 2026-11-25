@@ -587,6 +587,22 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   Esc to stop a reply or close a dialog.
 - The view follows a streaming reply unless you scroll up; a button jumps back down.
 
+### README images
+
+The README's banner and screenshots are in `docs/images/` (`banner-dark.png` / `banner-light.png`,
+picked by the reader's theme on GitHub, and `app-*.png`). Regenerate them after a visible UI change
+with the dev server running on :3000:
+
+```bash
+node scripts/readme/screenshots.mjs
+```
+
+It starts headless Chrome on a throwaway profile (`--chrome PATH` for another install, `--url` for
+another server), draws the banner from `scripts/readme/banner.html` (the brand lockup, tagline and
+a small network drawing, dark and light), then loads the app with sample chats put in
+`localStorage` and captures the desktop chat (dark), start screen and first-run welcome (light),
+and the phone start screen in both themes. No model is called; the chats shown are sample data.
+
 ### Privacy of speech features
 
 - **Read aloud** uses the browser's `speechSynthesis`, which runs on the device.

@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=block" rel="stylesheet">
+<style>
+html,body{margin:0;width:1280px;height:400px;overflow:hidden}
+body{font-family:Geist,-apple-system,sans-serif;position:relative}
+body.dark{background:#000;color:#fff;--sub:#a3a3a3;--chip:#262626;--chipText:#d4d4d4;--line:255,255,255}
+body.light{background:#fff;color:#0a0a0a;--sub:#525252;--chip:#e5e5e5;--chipText:#404040;--line:0,0,0}
+canvas{position:absolute;inset:0}
+.wrap{position:absolute;left:88px;top:0;height:100%;display:flex;flex-direction:column;justify-content:center}
+.lockup{height:66px;width:auto;align-self:flex-start;display:block;margin-bottom:34px}
+h1{font-weight:500;font-size:34px;letter-spacing:-.02em;margin:0 0 10px}
+p{color:var(--sub);font-size:20px;margin:0 0 30px;letter-spacing:-.005em}
+.chips{display:flex;gap:10px}
+.chip{border:1px solid var(--chip);color:var(--chipText);border-radius:999px;padding:7px 15px;font-size:14.5px}
+</style></head><body>
+<canvas id="c" width="2560" height="800" style="width:1280px;height:400px"></canvas>
+<div class="wrap">
+<img class="lockup" id="lockup" alt="NeuralGTR">
+<h1>A private AI workspace.</h1>
+<p>Our own GTR model by default, or any model you bring.</p>
+<div class="chips"><span class="chip">Private by default</span><span class="chip">Bring your own model</span><span class="chip">Web search</span><span class="chip">Voice</span><span class="chip">Memory</span></div>
+</div>
+<script>
+const mode = new URLSearchParams(location.search).get("mode") === "light" ? "light" : "dark";
+document.body.className = mode;
+document.getElementById("lockup").src = `../../web/public/brand/lockup-${mode}-v4.png`;
+const c=document.getElementById('c'),x=c.getContext('2d');x.scale(2,2);
+const rgb=getComputedStyle(document.body).getPropertyValue('--line').trim();
+let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+// layered network on the right: columns of nodes like a small neural net
+const cols=[3,6,8,8,6,4],x0=760,x1=1200,nodes=[];
+cols.forEach((n,i)=>{const cx=x0+(x1-x0)*i/(cols.length-1);for(let j=0;j<n;j++){const cy=200+(j-(n-1)/2)*44+(r()-.5)*10;nodes.push({cx,cy,i})}});
+const fade=cx=>Math.min(1,Math.max(0,(cx-700)/260));
+for(const a of nodes)for(const b of nodes)if(b.i===a.i+1&&r()<.4){
+ const al=.16*fade((a.cx+b.cx)/2);x.strokeStyle=`rgba(${rgb},${al})`;x.lineWidth=1;
+ x.beginPath();x.moveTo(a.cx,a.cy);x.lineTo(b.cx,b.cy);x.stroke()}
+for(const n of nodes){const al=fade(n.cx);const big=r()<.18;
+ x.fillStyle=`rgba(${rgb},${(big?.9:.45)*al})`;x.beginPath();x.arc(n.cx,n.cy,big?4.5:3,0,7);x.fill();
+ if(big){x.strokeStyle=`rgba(${rgb},${.25*al})`;x.beginPath();x.arc(n.cx,n.cy,10,0,7);x.stroke()}}
+// faint dot grid
+for(let gx=20;gx<1280;gx+=28)for(let gy=18;gy<400;gy+=28){x.fillStyle=`rgba(${rgb},${.05+.05*fade(gx)})`;x.fillRect(gx,gy,1.2,1.2)}
+</script></body></html>

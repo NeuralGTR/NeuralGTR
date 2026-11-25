@@ -237,6 +237,7 @@ deploy/               free hosting on Modal (docs/hosting.md, docs/services.md):
 .github/workflows/    CI: Python lint/format/tests, web lint/build
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
 configs/mixes/        SFT data mixes for open-weight fine-tunes (`export-sft --mix`, e.g. v8.yaml; SFTConfig keys)
+scripts/readme/       screenshots.mjs (README banner + app screenshots into docs/images/, headless Chrome; banner.html; docs/web.md#readme-images)
 scripts/app-prompts/  Node bridge (bridge.mjs + loader hooks) that runs web/src/lib prompt code for app_prompts.py
 scripts/kaggle/       Kaggle staging, pretrain, fine-tune, preference (DPO/GRPO) and reasoning-trace (traces.py) notebook cells (docs/kaggle.md, docs/fine-tuning.md, run log in docs/fine-tune-log.md,
                       version summary + needed changes in docs/model-versions.md)
@@ -244,7 +245,7 @@ scripts/serve/       gguf.sh (llama-server for GGUF exports and third-party open
                       loadtest.py (concurrent chats against any OpenAI-compatible server: first-token wait, tok/s)
 scripts/rent/         push / train / pull on a rented GPU machine (docs/rent-gpu.md); finetune-*.sh for the open-weight fine-tune
 tests/                pytest suite (fast, CPU + MPS)
-docs/                 project documentation
+docs/                 project documentation; docs/images/ holds the README banner and screenshots
 data/ checkpoints/ tokenizers/ exports/ reports/   generated artifacts, gitignored
 ```
 
