@@ -9,6 +9,7 @@ import {
   DownloadIcon,
   EditIcon,
   FolderIcon,
+  HeartIcon,
   LogoLockup,
   MoreIcon,
   PinIcon,
@@ -42,12 +43,16 @@ interface SidebarProps {
   /** Opens the share dialog for a chat (docs/sharing.md). */
   onShare: (id: string) => void;
   onOpenSettings: () => void;
+  /** Opens the Donate dialog. */
+  onDonate?: () => void;
   onClose: () => void;
   /** The account row (sign in / the signed-in person), above Settings. */
   account?: ReactNode;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
+/** About the height of a chat's options menu (px): below this much room it opens upward. */
+const MENU_ROOM = 290;
 
 /** Buckets chats the way people scan history: Pinned, Today, Yesterday, Previous 7 / 30 days, Older. */
 function groupChats(conversations: Conversation[]): [string, Conversation[]][] {
@@ -208,6 +213,12 @@ export function Sidebar(props: SidebarProps) {
 
       <div className="flex flex-col gap-1 p-3">
         {props.account}
+        {props.onDonate && (
+          <button type="button" onClick={props.onDonate} className={rowBtn}>
+            <HeartIcon size={17} />
+            Donate
+          </button>
+        )}
         <button type="button" onClick={props.onOpenSettings} className={rowBtn} data-tip="settings">
           <SettingsIcon size={17} />
           Settings
@@ -270,6 +281,8 @@ function ChatRow(props: ChatRowProps) {
   const canRename = chat.shared?.role !== "member";
   const ref = useRef<HTMLLIElement>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // The menu opens upward when the scrolling list has no room for it below the row.
+  const [up, setUp] = useState(false);
   // The menu's second page: the projects this chat can move to.
   const [picking, setPicking] = useState(false);
   const targets = projects.filter((p) => p.id !== chat.projectId);
@@ -322,6 +335,9 @@ function ChatRow(props: ChatRowProps) {
         onClick={() => {
           setConfirmDelete(false);
           setPicking(false);
+          const row = ref.current?.getBoundingClientRect();
+          const list = ref.current?.closest("nav")?.getBoundingClientRect();
+          if (row) setUp(row.bottom + MENU_ROOM > (list?.bottom ?? window.innerHeight) && row.top - MENU_ROOM > (list?.top ?? 0));
           onMenu(!menuOpen);
         }}
         aria-label={`Options for ${chat.title}`}
@@ -338,7 +354,7 @@ function ChatRow(props: ChatRowProps) {
         <div
           role="menu"
           aria-label={`Options for ${chat.title}`}
-          className="animate-fade-up absolute top-full right-0 z-30 mt-1 w-56 rounded-xl border border-border bg-background p-1.5 shadow-pop"
+          className={`animate-fade-up absolute right-0 z-30 w-56 rounded-xl ${up ? "bottom-full mb-1" : "top-full mt-1"} border border-border bg-background p-1.5 shadow-pop`}
         >
           {picking ? (
             <>

@@ -10,7 +10,7 @@
  *   `X-NeuralGTR-Providers` header and never stored on the server. Guests use this.
  */
 
-export type ProviderKind = "openai" | "anthropic" | "openrouter" | "custom";
+export type ProviderKind = "openai" | "anthropic" | "deepseek" | "gemini" | "xai" | "openrouter" | "custom";
 
 export interface ProviderPreset {
   label: string;
@@ -22,13 +22,18 @@ export interface ProviderPreset {
   editableUrl: boolean;
   /** The key may be left empty (a local server without one). */
   keyOptional: boolean;
+  /** A few words on what it offers, under its name in Settings → Models. */
+  blurb: string;
 }
 
 export const PROVIDERS: Record<ProviderKind, ProviderPreset> = {
-  openai: { label: "OpenAI", baseUrl: "https://api.openai.com/v1", keysUrl: "https://platform.openai.com/api-keys", editableUrl: false, keyOptional: false },
-  anthropic: { label: "Anthropic", baseUrl: "https://api.anthropic.com", keysUrl: "https://console.anthropic.com/settings/keys", editableUrl: false, keyOptional: false },
-  openrouter: { label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", keysUrl: "https://openrouter.ai/keys", editableUrl: false, keyOptional: false },
-  custom: { label: "Custom (OpenAI-compatible)", baseUrl: "", editableUrl: true, keyOptional: true },
+  openai: { blurb: "GPT models", label: "OpenAI", baseUrl: "https://api.openai.com/v1", keysUrl: "https://platform.openai.com/api-keys", editableUrl: false, keyOptional: false },
+  anthropic: { blurb: "Claude models", label: "Anthropic", baseUrl: "https://api.anthropic.com", keysUrl: "https://console.anthropic.com/settings/keys", editableUrl: false, keyOptional: false },
+  deepseek: { blurb: "Chat and reasoning models", label: "DeepSeek", baseUrl: "https://api.deepseek.com/v1", keysUrl: "https://platform.deepseek.com/api_keys", editableUrl: false, keyOptional: false },
+  gemini: { blurb: "Gemini models", label: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", keysUrl: "https://aistudio.google.com/apikey", editableUrl: false, keyOptional: false },
+  xai: { blurb: "Grok models", label: "xAI", baseUrl: "https://api.x.ai/v1", keysUrl: "https://console.x.ai", editableUrl: false, keyOptional: false },
+  openrouter: { blurb: "Hundreds of models, one key", label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", keysUrl: "https://openrouter.ai/keys", editableUrl: false, keyOptional: false },
+  custom: { blurb: "Ollama, LM Studio, vLLM, a gateway", label: "Custom (OpenAI-compatible)", baseUrl: "", editableUrl: true, keyOptional: true },
 };
 
 export const PROVIDER_KINDS = Object.keys(PROVIDERS) as ProviderKind[];

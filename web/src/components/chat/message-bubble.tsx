@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
 import {
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/icons";
 import { canvasTitle, openCanvas } from "@/lib/canvas";
 import { linkCitations } from "@/lib/search/citations";
+import { waitStage } from "@/lib/wait-status";
 import type { ChatMessage, MemoryChange } from "@/types/chat";
 
 import { AttachmentChip } from "./attachment-chip";
@@ -39,6 +40,8 @@ interface MessageBubbleProps {
   speech?: { speaking: boolean; toggle: () => void };
   /** Shared chats (docs/sharing.md): names on other people's messages, Report and Remove instead of Edit and Regenerate. */
   shared?: SharedBubble;
+  /** The external provider this reply comes from (the wait line names it); unset for our own servers. */
+  provider?: string;
 }
 
 export interface SharedBubble {
@@ -286,7 +289,7 @@ function MemoryNote({ changes }: { changes: MemoryChange[] }) {
   );
 }
 
-function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, onContinue, onBranch, speech, shared }: MessageBubbleProps) {
+function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, onContinue, onBranch, speech, shared, provider }: MessageBubbleProps) {
   const waiting = isStreaming && !message.content && !message.reasoning;
   const stats = message.stats;
   const perSecond = stats && stats.ms > 0 ? (stats.tokens / stats.ms) * 1000 : 0;
@@ -296,12 +299,9 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
       {message.search && <SearchSources search={message.search} />}
       {message.reasoning && <Reasoning text={message.reasoning} active={isStreaming && !message.content} />}
       {waiting ? (
-        // Three soft dots stand in for the reply until its first words arrive.
-        <div className="flex h-7 items-center gap-1.5" aria-label="GTR is writing" role="status">
-          {[0, 1, 2].map((i) => (
-            <span key={i} className="typing-dot" style={{ animationDelay: `${i * 0.15}s` }} />
-          ))}
-        </div>
+        // Three soft dots stand in for the reply until its first words arrive; a slow start says why.
+        // Timed from the end of a web search, which shows its own progress above.
+        <WaitLine key={message.search?.status === "searching" || message.search?.status === "reading" ? "search" : "model"} provider={provider} quiet={message.search?.status === "searching" || message.search?.status === "reading"} />
       ) : message.content ? (
         <Markdown text={linkCitations(message.content, message.search?.sources ?? [])} streaming={isStreaming} />
       ) : isStreaming || message.toolCalls?.length ? null : (
@@ -367,6 +367,33 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
             </span>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** The dots, then (after a few seconds) what is going on: connecting, starting the GPU, ... (lib/wait-status.ts). */
+function WaitLine({ provider, quiet }: { provider?: string; quiet: boolean }) {
+  const [start] = useState(() => Date.now());
+  const [now, setNow] = useState(start);
+  useEffect(() => {
+    if (quiet) return;
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
+  }, [quiet]);
+  const stage = quiet ? null : waitStage(now - start, provider);
+  return (
+    <div className="flex min-h-7 items-center gap-3" role="status" aria-live="polite" aria-label={stage?.title ?? "GTR is writing"}>
+      <span className="flex items-center gap-1.5" aria-hidden>
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="typing-dot" style={{ animationDelay: `${i * 0.15}s` }} />
+        ))}
+      </span>
+      {stage && (
+        <span key={stage.title} className="animate-fade-up flex min-w-0 flex-col">
+          <span className="shimmer-text text-sm">{stage.title}</span>
+          {stage.detail && <span className="text-xs text-muted">{stage.detail}</span>}
+        </span>
       )}
     </div>
   );

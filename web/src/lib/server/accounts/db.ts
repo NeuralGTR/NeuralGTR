@@ -182,6 +182,27 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (user_id, id)
   );
   `,
+  // 6: more provider presets (DeepSeek, Gemini, xAI). The kind is checked in code
+  // (normalizeConnection), so the table drops its fixed list rather than growing it with each preset.
+  `
+  CREATE TABLE provider_keys_new (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    label TEXT NOT NULL,
+    base_url TEXT NOT NULL,
+    models TEXT NOT NULL DEFAULT '[]',
+    key TEXT NOT NULL,
+    key_hint TEXT NOT NULL DEFAULT '',
+    headers TEXT NOT NULL,
+    header_names TEXT NOT NULL DEFAULT '[]',
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, id)
+  );
+  INSERT INTO provider_keys_new SELECT user_id, id, kind, label, base_url, models, key, key_hint, headers, header_names, created_at FROM provider_keys;
+  DROP TABLE provider_keys;
+  ALTER TABLE provider_keys_new RENAME TO provider_keys;
+  `,
 ];
 
 const version = (db: DatabaseSync) => (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;

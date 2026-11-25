@@ -30,6 +30,8 @@ import { input, Row, secondaryBtn, Switch } from "./settings-controls";
 
 interface SettingsPageProps {
   open: boolean;
+  /** The section to open on (default General). */
+  section?: SectionId;
   onClose: () => void;
   settings: ChatSettings;
   onChange: (settings: ChatSettings) => void;
@@ -54,6 +56,7 @@ interface SettingsPageProps {
   models?: ModelInfo[];
 }
 
+export type SettingsSection = SectionId;
 type SectionId = "general" | "models" | "responses" | "tools" | "memory" | "voice" | "data";
 
 const SECTIONS: { id: SectionId; label: string; icon: ReactNode }[] = [
@@ -103,7 +106,7 @@ export function SettingsPage(props: SettingsPageProps) {
 
 function SettingsBody(props: SettingsPageProps) {
   const { onClose, settings, onChange } = props;
-  const [section, setSection] = useState<SectionId>("general");
+  const [section, setSection] = useState<SectionId>(props.section ?? "general");
   const [confirmClear, setConfirmClear] = useState(false);
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);

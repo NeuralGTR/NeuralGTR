@@ -35,9 +35,20 @@ const STANDARD = [
   "reasoning_effort",
 ];
 const OPENROUTER_EXTRA = ["top_k", "min_p", "repetition_penalty"];
+/**
+ * What the newer OpenAI-compatible APIs all take. They are stricter than OpenAI about fields they
+ * don't know, so each gets this core plus only what its own docs list.
+ */
+const CORE = ["messages", "stream", "stream_options", "temperature", "top_p", "max_tokens", "stop", "tools", "tool_choice", "response_format"];
+const FIELDS: Partial<Record<ResolvedConnection["kind"], string[]>> = {
+  openrouter: [...STANDARD, ...OPENROUTER_EXTRA],
+  deepseek: [...CORE, "frequency_penalty", "presence_penalty"],
+  gemini: [...CORE, "reasoning_effort", "seed"],
+  xai: [...CORE, "seed"],
+};
 
 export function openaiPayload(conn: Pick<ResolvedConnection, "kind">, model: string, body: ChatBody): Record<string, unknown> {
-  const fields = conn.kind === "openrouter" ? [...STANDARD, ...OPENROUTER_EXTRA] : STANDARD;
+  const fields = FIELDS[conn.kind] ?? STANDARD;
   const { provider_options: options, ...rest } = body;
   const out: Record<string, unknown> =
     conn.kind === "custom" ? { ...rest } : Object.fromEntries(fields.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
@@ -114,6 +125,9 @@ export function renameReasoning(): TransformStream<Uint8Array, Uint8Array> {
   });
 }
 
+/** Gemini's list has embedding, image, video and speech models too: keep the ones that chat. */
+export const isGeminiChatModel = (id: string) => /gemini|gemma/.test(id) && !/(embedding|image|tts|live|native-audio|aqa)/.test(id);
+
 /** OpenAI lists embedding, audio and image models too: keep the ones that chat. */
 export const isOpenAIChatModel = (id: string) =>
   /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|transcribe|tts|image|embedding|search|moderation|instruct)/.test(id);
@@ -129,7 +143,7 @@ export async function openaiModels(conn: ResolvedConnection, signal: AbortSignal
   if (!res.ok) throw new Error((await providerError(conn, res.status, await res.text()).json() as { error: string }).error);
   const data = ((await res.json()) as { data?: UpstreamModel[] }).data ?? [];
   return data
-    .filter((m) => typeof m.id === "string" && (conn.kind !== "openai" || isOpenAIChatModel(m.id)))
+    .filter((m) => typeof m.id === "string" && (conn.kind !== "openai" || isOpenAIChatModel(m.id)) && (conn.kind !== "gemini" || isGeminiChatModel(m.id)))
     .map((m) => ({
       id: m.id,
       context_length: typeof m.context_length === "number" ? m.context_length : undefined,

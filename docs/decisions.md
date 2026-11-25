@@ -1019,3 +1019,37 @@ what still needs running or labeling is in [model-versions.md](model-versions.md
 - **Next:** run every eval suite on it next to v6 and the 9B base. If it is clearly better, it
   becomes the base of a later GTR version (docs/fine-tuning.md#a-bigger-base; training a 35B
   needs a rented GPU, not Kaggle's T4s).
+
+## Picker families and tags, welcome, Donate (2026-11-25)
+
+- **Owner's request:** the model picker splits into GTR Family and Non-GTR models and tags every
+  model censored or not, filtered or not, fine-tuned or not; a first-run welcome lists what the app
+  stands for; a Donate button offers crypto and Binance Pay.
+- **How tags are decided:** from facts we know, not guesses about each model: GTR has no refusal
+  training; other models count as censored unless their name says refusals were removed; Filtered
+  follows this deployment's content setting, or a provider known to run its own moderation
+  (OpenAI, Anthropic). Rules in `web/src/lib/model-tags.ts`.
+- **Copy:** the welcome says "Low filtered", not "refusal-free" (docs/direction.md), and only uses
+  privacy promises marked true there. "Open source" was left out: the code is proprietary (LICENSE),
+  so the claim would be false until the owner changes the license.
+- **Donations:** every address is on BNB Smart Chain (BEP20), including BTC (BTCB), SOL and ETH as
+  BEP20 tokens; the dialog warns that coins sent on another network can be lost. Crypto donations
+  go to the owner directly, not through a payment processor; check the tax and reporting rules
+  that apply to the owner.
+
+## Context meter, Your own models, more provider presets, phone layout (2026-11-25)
+
+- **Owner's request:** show how much of the context window a chat uses; make the picker clearer
+  with a section for the user's own API models and a warning that we don't control what those
+  providers see or do; make Settings → Models look better; give phones a proper layout.
+- **Presets:** DeepSeek, Google Gemini and xAI join OpenAI, Anthropic and OpenRouter. All three speak
+  the OpenAI format, so they reuse `openai.ts` with a per-kind list of fields to send (unknown fields
+  can make a provider reject the request). Built from their public API docs; **not yet tested with
+  real keys**.
+- **Migration 6:** `provider_keys.kind` had a CHECK list of kinds; it was dropped (table rebuilt,
+  rows copied) so a new preset is a code change only. Kinds are still validated in `providers.ts`.
+- **Status dot:** the picker's always-on dot read as a mystery white dot; it now shows only while
+  loading or when the server is offline.
+- **Phones:** the composer can't hold the tools, model name, ring and send buttons in one row at
+  375px, so on phones the model and ring take their own row. AGENTS.md now asks for phone-specific
+  layouts and a 375px check on every UI change.

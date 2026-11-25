@@ -4,7 +4,9 @@ GTR is the default. Users can also connect their own AI providers and use those 
 app feature: search, deep research, memory, documents, the Python tool, visual answers, the side
 editor, voice. The direction and the rules behind it are in [direction.md](direction.md).
 
-Settings → **Models** holds everything below.
+Settings → **Models** holds everything below: a warning card, the connected providers (each marked
+Account or This device), a grid of providers to connect, and a form with an Advanced part for the
+model list and headers. The model picker's "Connect your own API key" opens it.
 
 ## Providers
 
@@ -12,12 +14,16 @@ Settings → **Models** holds everything below.
 | --- | --- | --- |
 | OpenAI | `https://api.openai.com/v1` (fixed) | only standard fields are sent; `max_tokens` goes as `max_completion_tokens`; a model that refuses sampling settings gets the request again without them |
 | Anthropic | `https://api.anthropic.com` (fixed) | translated to the Messages API through the official SDK (see below) |
+| DeepSeek | `https://api.deepseek.com/v1` (fixed) | standard fields plus frequency and presence penalties |
+| Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` (fixed) | Gemini's OpenAI-compatible endpoint; standard fields plus `reasoning_effort` and `seed`; the model list keeps chat models only |
+| xAI | `https://api.x.ai/v1` (fixed) | standard fields plus `seed` |
 | OpenRouter | `https://openrouter.ai/api/v1` (fixed) | extra samplers (`top_k`, `min_p`, `repetition_penalty`) pass; Think turns on `reasoning`; its `delta.reasoning` stream is renamed to `reasoning_content` |
 | Custom | any OpenAI-compatible server | vLLM, Ollama, LM Studio, llama-server, a gateway. Gets the request as the app sends it. The key is optional |
 
 Each connection has a name, the key, an optional list of models to show (empty: every chat model
 the provider lists, cached for five minutes) and optional **extra headers** (`Name: value` per
-line: an organization id, a gateway's own key). **Test** lists the provider's models before saving.
+line: an organization id, a gateway's own key). **Test connection** lists the provider's models before saving. Account keys are stored in
+`provider_keys`; migration 6 dropped its fixed list of kinds so new presets need no migration.
 
 Model ids are `ext:<connection id>:<model id>`. The picker shows them in a group per connection,
 with a filter box when the list is long; the composer shows the provider's name next to the model.

@@ -205,7 +205,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       code-tool.ts + python-runner.ts (in-browser Python), memory.ts (memory: add/update/forget ops, retrieval,
                       earlier-chat lookup; docs/memory.md), wav.ts,
                       canvas.ts (side editor GTR edits), retrieval.ts (hybrid BM25 + embedding document search),
-                      branches.ts (message versions), loop-guard.ts (ends looping replies), feature-tips.ts (first-run tips; docs/web.md#tips), preview.ts (HTML/SVG/Mermaid), chart.ts + quiz.ts + visuals.ts
+                      branches.ts (message versions), model-tags.ts (picker families + tags), wait-status.ts (what a slow reply start says), context-usage.ts (context meter count; components/chat/context-meter.tsx),
+                      donate.ts (Donate dialog addresses), loop-guard.ts (ends looping replies), feature-tips.ts (first-run tips; docs/web.md#tips), preview.ts (HTML/SVG/Mermaid), chart.ts + quiz.ts + visuals.ts
                       (visual answers: charts, tables, quizzes, flashcards; components in components/chat/visuals/,
                       docs/web.md#visual-answers), voice.ts + tts.ts
                       (voice mode); lib/server/models.ts routes each model id to its servers with fallback
@@ -217,7 +218,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       (account sync: chats, projects, memories, settings encrypted per user; NEURALGTR_SYNC_*; docs/sync.md); context.ts (date/time/location block, history fitting, summaries;
                       docs/web.md#context), geo.ts (NEURALGTR_GEOCODER_URL), location.ts (ask for the place when a message needs it), model-choice.ts (research, experimental and external models never
                       auto-picked; experimental = our servers' non-gtr ids, docs/web.md#experimental-models; NEURALGTR_RESEARCH_MODELS, docs/web.md#research-models);
-                      bring your own model (docs/providers.md): providers.ts (types, presets, validation), device-providers.ts
+                      bring your own model (docs/providers.md): providers.ts (types, presets incl. DeepSeek/Gemini/xAI, validation), device-providers.ts
                       (keys kept in the browser), model-options.ts (per-model options, helper model), provider-api.ts,
                       workspace-config.ts (model setup file), lib/server/providers/ (context.ts AsyncLocalStorage, store.ts
                       encrypted account keys, openai.ts, anthropic.ts, endpoint.ts SSRF guard + NEURALGTR_LOCAL_PROVIDERS),
@@ -402,6 +403,11 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   `src/hooks/` and `src/lib/`. Server-only code imports `"server-only"`.
 - The browser talks only to our route handlers, never directly to the model server.
 - Manage packages with `npm` in `web/` (latest stable versions, same rule as above).
+- **Design for phones on purpose (docs/web.md#phones).** Not everything fits or looks organized
+  at phone width, so don't just shrink or hide the desktop layout: give phones their own arrangement
+  where needed (a second row, icons instead of labels, a different placement), never leave a control
+  that makes no sense alone (a lone dot, a cut-off label). Check every UI change at 375px wide in the
+  browser: no overflow, no clipped menus, nothing the user needs hidden.
 
 ### Licensing (needs owner review)
 - This code is **proprietary**: no one may use, copy, modify, or distribute it

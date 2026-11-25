@@ -7,7 +7,9 @@ import {
   CanvasIcon,
   EditIcon,
   FolderIcon,
+  HeartIcon,
   IncognitoIcon,
+  LogoMark,
   SaveIcon,
   ShuffleIcon,
   ShareIcon,
@@ -20,6 +22,9 @@ import { ReportDialog } from "@/components/share/report-dialog";
 import { ShareDialog } from "@/components/share/share-dialog";
 import { AccountMenu, SignupNudge } from "@/components/account/account-menu";
 import { NUDGE_KEY, nudgeAfterSend } from "@/lib/accounts/client";
+import { estimateTokens } from "@/lib/attachments";
+import { contextUsage } from "@/lib/context-usage";
+import { modelName } from "@/lib/providers";
 import { canvasTitle, takeCanvasRequest, useCanvasRequest, withVersion } from "@/lib/canvas";
 import { conversationToMarkdown, downloadFile, fileSlug } from "@/lib/chat-export";
 import { markSeen, normalizeSeen, type TipId } from "@/lib/feature-tips";
@@ -34,6 +39,7 @@ import { useVoiceMode } from "@/hooks/use-voice-mode";
 import type { Project } from "@/types/chat";
 
 import { CanvasPanel } from "./canvas-panel";
+import { DonateDialog } from "./donate-dialog";
 import { Composer } from "./composer";
 import { FeatureTips } from "./feature-tips";
 import { LocationPrompt } from "./location-prompt";
@@ -42,10 +48,11 @@ import { ModelPicker } from "./model-picker";
 import { PreviewPanel } from "./preview-panel";
 import { ProjectDialog } from "./project-dialog";
 import { SearchDialog } from "./search-dialog";
-import { SettingsPage } from "./settings-page";
+import { SettingsPage, type SettingsSection } from "./settings-page";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
 import { VoiceMode } from "./voice-mode";
+import { WelcomeDialog, WELCOME_KEY } from "./welcome-dialog";
 
 const SIDEBAR_KEY = "neuralgtr.sidebar";
 
@@ -64,7 +71,24 @@ function greeting(): string {
 export function ChatApp() {
   // Chat state lives in localStorage, so render only in the browser.
   const isClient = useIsClient();
-  return isClient ? <ChatView /> : <div className="h-dvh bg-background" />;
+  return isClient ? (
+    <ChatView />
+  ) : (
+    // While the app starts: the mark, fading in only if starting takes a moment (no flash on fast loads).
+    <div className="flex h-dvh items-center justify-center bg-background text-foreground" aria-busy="true" aria-label="Loading NeuralGTR">
+      <span className="app-splash flex h-12 w-12 items-center justify-center rounded-2xl bg-foreground text-background">
+        <LogoMark size={24} />
+      </span>
+    </div>
+  );
+}
+
+function loadWelcome(): boolean {
+  try {
+    return window.localStorage.getItem(WELCOME_KEY) === null;
+  } catch {
+    return false;
+  }
 }
 
 function loadSidebarOpen(): boolean {
@@ -150,9 +174,24 @@ function ChatView() {
   const [desktopOpen, setDesktopOpen] = useState(loadSidebarOpen);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // The section Settings opens on (the model menu's "Connect your own API key" opens Models).
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
+  const openSettings = useCallback((section: SettingsSection = "general") => {
+    setSettingsSection(section);
+    setSettingsOpen(true);
+  }, []);
   const [searchOpen, setSearchOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [projectOpen, setProjectOpen] = useState<Project | "new" | null>(null);
+  const [donateOpen, setDonateOpen] = useState(false);
+  // First visit on this device: the welcome (docs/web.md#welcome), before any tips.
+  const [welcomeOpen, setWelcomeOpen] = useState(loadWelcome);
+  const closeWelcome = useCallback(() => {
+    setWelcomeOpen(false);
+    try {
+      window.localStorage.setItem(WELCOME_KEY, "1");
+    } catch {}
+  }, []);
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const prefersDark = useMediaQuery("(prefers-color-scheme: dark)");
   const sidebarVisible = isDesktop ? desktopOpen : mobileOpen;
@@ -250,8 +289,25 @@ function ChatView() {
   const activeProject = chat.projects.find((p) => p.id === chat.active?.projectId);
   const messages = chat.active?.messages ?? [];
   const isEmpty = messages.length === 0;
+  const currentModel = chat.models.find((m) => m.id === chat.settings.model);
+  const usage = contextUsage(messages, chat.active?.summary ? estimateTokens(chat.active.summary.text) : 0);
+  const lastStats = messages.findLast((m) => m.role === "assistant" && m.stats)?.stats;
   const composer = (
     <Composer
+      context={
+        currentModel
+          ? {
+              ...usage,
+              contextLength: currentModel.context_length,
+              model: chat.settings.modelOptions[currentModel.id]?.alias ?? modelName(currentModel.id),
+              where: currentModel.provider ? `${currentModel.provider.label}, your key` : "NeuralGTR servers",
+              messages: messages.length,
+              summarized: !!chat.active?.summary,
+              lastReply: lastStats ? { tokens: lastStats.tokens, perSecond: lastStats.ms > 0 ? (lastStats.tokens / lastStats.ms) * 1000 : 0 } : undefined,
+              maxReply: chat.settings.modelOptions[currentModel.id]?.maxTokens ?? chat.settings.maxTokens,
+            }
+          : undefined
+      }
       disabled={!!chat.serverError && chat.models.length === 0}
       isStreaming={chat.isStreaming}
       contextLength={chat.models.find((m) => m.id === chat.settings.model)?.context_length}
@@ -281,6 +337,7 @@ function ChatView() {
             online={online}
             onChange={(model) => chat.setSettings((s) => ({ ...s, model }))}
             options={chat.settings.modelOptions}
+            onConnect={() => openSettings("models")}
             onCustom={(model) =>
               chat.setSettings((s) => ({
                 ...s,
@@ -342,9 +399,13 @@ function ChatView() {
             setMobileOpen(false);
             setShareFor(id);
           }}
+          onDonate={() => {
+            setDonateOpen(true);
+            setMobileOpen(false);
+          }}
           onOpenSettings={() => {
             setMobileOpen(false);
-            setSettingsOpen(true);
+            openSettings();
           }}
           onClose={() => (isDesktop ? toggleDesktop(false) : setMobileOpen(false))}
           account={<AccountMenu info={account.info} onSignOut={() => void chat.accountSync.syncNow().finally(account.signOut)} />}
@@ -417,12 +478,22 @@ function ChatView() {
           )}
           <button
             type="button"
+            onClick={() => setDonateOpen(true)}
+            aria-label="Donate"
+            title="Support NeuralGTR with a donation"
+            className={`${chat.active && !isPrivate && account.info && account.info.mode !== "off" ? "" : "ml-auto"} flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground`}
+          >
+            <HeartIcon size={16} />
+            <span className="hidden sm:inline">Donate</span>
+          </button>
+          <button
+            type="button"
             onClick={toggleCanvas}
             data-tip="canvas"
             aria-pressed={!!chat.canvas?.open && !preview}
             aria-label={chat.canvas ? (chat.canvas.open ? "Close canvas" : "Open canvas") : "New canvas"}
             title={chat.canvas ? `Canvas: ${chat.canvas.title || canvasTitle(chat.canvas.content, chat.canvas.language)}` : "New canvas: a document GTR edits with you"}
-            className={`${chat.active && !isPrivate && account.info && account.info.mode !== "off" ? "" : "ml-auto"} ${iconBtn} ${chat.canvas?.open && !preview ? "bg-accent-soft text-accent-ink" : ""}`}
+            className={`${iconBtn} ${chat.canvas?.open && !preview ? "bg-accent-soft text-accent-ink" : ""}`}
           >
             <CanvasIcon size={18} />
           </button>
@@ -533,6 +604,7 @@ function ChatView() {
             onContinue={chat.continueReply}
             onEdit={chat.editMessage}
             onBranch={chat.switchBranch}
+            provider={chat.models.find((m) => m.id === chat.settings.model)?.provider?.label}
             shared={
               chat.active?.shared && me
                 ? {
@@ -616,11 +688,14 @@ function ChatView() {
         chats={savedChats}
         vision={!!chat.models.find((m) => m.id === chat.settings.model)?.vision}
         streaming={chat.isStreaming}
-        paused={voice.status !== "off"}
+        paused={voice.status !== "off" || welcomeOpen}
       />
+      <WelcomeDialog open={welcomeOpen} onClose={closeWelcome} />
+      <DonateDialog open={donateOpen} onClose={() => setDonateOpen(false)} />
       <ProjectDialog project={projectOpen} onSave={chat.saveProject} onDelete={chat.deleteProject} onClose={() => setProjectOpen(null)} />
       <SettingsPage
         open={settingsOpen}
+        section={settingsSection}
         onClose={() => setSettingsOpen(false)}
         settings={chat.settings}
         onChange={chat.setSettings}

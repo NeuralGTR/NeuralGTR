@@ -11,7 +11,7 @@ import { resetSyncKeysForTests } from "../sync/store";
 import { anthropicParams, streamChunks, toAnthropicMessages, toChatCompletion } from "./anthropic";
 import { requestConnections } from "./context";
 import { checkEndpoint, EndpointError } from "./endpoint";
-import { openaiPayload, renameReasoning } from "./openai";
+import { isGeminiChatModel, openaiPayload, renameReasoning } from "./openai";
 import { mergeOptions, providerError } from "./shared";
 import { accountConnections, deleteConnection, listConnections, saveConnection } from "./store";
 
@@ -42,6 +42,21 @@ describe("OpenAI-compatible payloads", () => {
     const custom = openaiPayload({ kind: "custom" }, "local", body);
     expect(custom).toMatchObject({ top_k: 40, chat_template_kwargs: { enable_thinking: true } });
     expect(custom).not.toHaveProperty("provider_options");
+  });
+  it("sends the stricter APIs only the fields their docs list", () => {
+    const extra = { ...body, seed: 7, parallel_tool_calls: true, frequency_penalty: 0.2, reasoning_effort: "low", provider_options: undefined };
+    const ds = openaiPayload({ kind: "deepseek" }, "deepseek-chat", extra);
+    expect(ds).toMatchObject({ max_tokens: 100, frequency_penalty: 0.2 });
+    expect(ds).not.toHaveProperty("seed");
+    expect(ds).not.toHaveProperty("parallel_tool_calls");
+    expect(ds).not.toHaveProperty("top_k");
+    expect(openaiPayload({ kind: "gemini" }, "gemini-2.5-flash", extra)).toMatchObject({ reasoning_effort: "low", seed: 7 });
+    expect(openaiPayload({ kind: "xai" }, "grok-4", extra)).not.toHaveProperty("reasoning_effort");
+  });
+  it("keeps Gemini's chat models only", () => {
+    expect(isGeminiChatModel("models/gemini-2.5-flash")).toBe(true);
+    expect(isGeminiChatModel("models/gemini-embedding-001")).toBe(false);
+    expect(isGeminiChatModel("models/imagen-4.0-generate-001")).toBe(false);
   });
   it("renames OpenRouter's reasoning field in the stream", async () => {
     const src = new Response('data: {"choices":[{"delta":{"reasoning":"hm"}}]}\n\ndata: [DONE]\n\n').body!;
@@ -173,6 +188,10 @@ describe("account connections", () => {
     expect(raw).not.toContain("supersecret");
     expect(raw).not.toContain("org-secret");
     expect(accountConnections(ana.id)[0]).toMatchObject({ key: "sk-supersecret-9876", headers: { "OpenAI-Organization": "org-secret" }, where: "account" });
+  });
+  it("saves the newer presets to the account", () => {
+    for (const kind of ["deepseek", "gemini", "xai"] as const) saveConnection(ana.id, { kind, key: `sk-${kind}-0123456789` });
+    expect(listConnections(ana.id).map((c) => c.kind).sort()).toEqual(["deepseek", "gemini", "xai"]);
   });
   it("keeps the key and headers on an edit that leaves them out, and deletes", () => {
     const saved = saveConnection(ana.id, { kind: "openai", key: "sk-supersecret-9876", headers: "X-A: 1" });

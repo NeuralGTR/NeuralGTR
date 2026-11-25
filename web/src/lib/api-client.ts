@@ -25,6 +25,8 @@ export interface ModelInfo {
   experimental?: boolean;
   /** One of the user's own external models (docs/providers.md): which connection serves it. */
   provider?: ProviderInfo;
+  /** This deployment's content setting applies to its chats (NEURALGTR_CONTENT_POLICY, lib/content-policy.ts). */
+  filtered?: boolean;
 }
 
 export interface OutgoingMessage {

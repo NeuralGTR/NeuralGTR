@@ -21,6 +21,7 @@ import { MAX_FOLDER_FILES, estimateTokens, folderFiles, messageText, readAttachm
 import type { Attachment } from "@/types/chat";
 
 import { AttachmentChip } from "./attachment-chip";
+import { ContextMeter, type ContextInfo } from "./context-meter";
 
 interface ComposerProps {
   disabled: boolean;
@@ -56,6 +57,8 @@ interface ComposerProps {
   onUnqueue?: (id: string) => void;
   /** The model menu, at the right of the toolbar. */
   modelPicker?: ReactNode;
+  /** The chat's context use and model details, for the context meter beside the model menu. */
+  context?: ContextInfo;
 }
 
 export interface QueuedItem {
@@ -68,6 +71,7 @@ export function Composer({
   disabled,
   isStreaming,
   contextLength,
+  context,
   onSend,
   onStop,
   onVoiceMode,
@@ -274,8 +278,10 @@ export function Composer({
           data-composer
           className="field-sizing-content block max-h-60 min-h-14 w-full resize-none bg-transparent px-5 pt-4 pb-1 text-[16px] leading-6 outline-none placeholder:text-muted"
         />
-        <div className="flex items-center justify-between px-3 pb-3">
-          <div className="flex items-center gap-1">
+        {/* The toolbar never spills out of the box: the left tools shrink to icons first (labels show
+            only on wide composers, or while a tool is on), and the right side keeps its size. */}
+        <div className="flex items-center justify-between gap-2 px-3 pb-3 @max-md:flex-wrap @max-md:gap-y-1">
+          <div className="flex min-w-0 items-center gap-1 overflow-hidden @max-md:shrink-0">
           <button
             type="button"
             onClick={() => fileInput.current?.click()}
@@ -283,7 +289,7 @@ export function Composer({
             aria-label="Attach files"
             data-tip="attach"
             title={vision ? "Attach images, text, code or PDF files" : "Attach text, code or PDF files"}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
           >
             <PlusIcon size={20} />
           </button>
@@ -293,7 +299,7 @@ export function Composer({
             disabled={disabled}
             aria-label="Attach a folder"
             title="Attach a folder (its text, code and PDF files)"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40 max-sm:hidden"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40 max-sm:hidden"
           >
             <FolderIcon size={18} />
           </button>
@@ -305,12 +311,12 @@ export function Composer({
               aria-label="Search the web"
               data-tip="search"
               title={webSearch.on ? "Always searching the web (click for automatic)" : "Always search the web before answering"}
-              className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors ${
+              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm transition-colors @max-3xl:px-2.5 ${
                 webSearch.on ? "bg-accent-soft font-medium text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
               }`}
             >
               <GlobeIcon size={17} />
-              <span className={webSearch.on ? "" : "@max-lg:hidden"}>Search</span>
+              <span className={webSearch.on ? "@max-md:hidden" : "@max-3xl:hidden"}>Search</span>
             </button>
           )}
           {research && (
@@ -320,12 +326,12 @@ export function Composer({
               aria-pressed={research.on}
               aria-label="Deep research"
               title={research.on ? "Deep research is on (several searches, a long cited report)" : "Deep research: several searches and a long, cited report"}
-              className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors ${
+              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm transition-colors @max-3xl:px-2.5 ${
                 research.on ? "bg-accent-soft font-medium text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
               }`}
             >
               <SearchIcon size={16} />
-              <span className={research.on ? "" : "@max-lg:hidden"}>Research</span>
+              <span className={research.on ? "@max-md:hidden" : "@max-3xl:hidden"}>Research</span>
             </button>
           )}
           {think && (
@@ -336,12 +342,12 @@ export function Composer({
               aria-label="Think before answering"
               data-tip="think"
               title={think.on ? "Thinking before answering (slower, better for hard questions)" : "Think before answering"}
-              className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors ${
+              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm transition-colors @max-3xl:px-2.5 ${
                 think.on ? "bg-accent-soft font-medium text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
               }`}
             >
               <BulbIcon size={17} />
-              <span className={think.on ? "" : "@max-lg:hidden"}>Think</span>
+              <span className={think.on ? "@max-md:hidden" : "@max-3xl:hidden"}>Think</span>
             </button>
           )}
           </div>
@@ -369,8 +375,19 @@ export function Composer({
               e.target.value = "";
             }}
           />
-          <div className="flex min-w-0 items-center gap-1.5">
-          {modelPicker}
+          {/* Phones get their own layout: the model and context ring take a row of their own above the
+              tools, since one row can't hold the tools, the model name and the send buttons. */}
+          {(context || modelPicker) && (
+            <div className="ml-auto flex min-w-0 items-center gap-1 @max-md:order-first @max-md:-mx-1 @max-md:basis-full @max-md:justify-between">
+              {modelPicker}
+              {context && (
+                <div className="-order-1 @max-md:order-none">
+                  <ContextMeter info={context} draft={tokens} />
+                </div>
+              )}
+            </div>
+          )}
+          <div className="flex shrink-0 items-center gap-1">
           {(recorder.available || dictation.supported) && (
             <button
               type="button"
@@ -380,7 +397,7 @@ export function Composer({
               data-tip="mic"
               aria-pressed={micOn}
               title={micOn ? "Stop voice input" : recorder.available ? "Voice input (local Whisper)" : "Voice input"}
-              className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors disabled:opacity-40 ${
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40 ${
                 micOn ? "animate-pulse bg-accent-soft text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
               }`}
             >
@@ -394,7 +411,7 @@ export function Composer({
               disabled={disabled}
               aria-label="Voice mode"
               title="Voice mode: talk with GTR hands-free"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-foreground transition-colors hover:bg-accent-soft hover:text-accent-ink disabled:opacity-40"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-foreground transition-colors hover:bg-accent-soft hover:text-accent-ink disabled:opacity-40"
             >
               <WaveIcon size={18} />
             </button>
@@ -404,7 +421,7 @@ export function Composer({
               type="submit"
               aria-label="Queue message"
               title="Queue: sent when GTR finishes (Enter)"
-              className="flex h-9 items-center gap-1.5 rounded-full bg-accent px-3 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-85"
+              className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-accent px-3 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-85"
             >
               <ClockIcon size={15} />
               <span className="@max-md:hidden">Queue</span>

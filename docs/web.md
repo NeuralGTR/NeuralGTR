@@ -249,11 +249,34 @@ answering someone else.
 
 ## Model picker
 
-The model menu sits in the message box's toolbar and opens upward (on phones only the dot and
-arrow show). Everyday models are listed first, research models after them.
+The model menu sits in the message box's toolbar and opens upward; its height is capped to the
+room above the message box. On phones the model name and the [context meter](#context-meter) take a
+row of their own above the tools (see [Phones](#phones)). It has three sections, each a short label:
 
-Models from the user's own providers ([providers.md](providers.md)) come after ours, one group
-per connection, under a line saying the chat goes to that provider with the user's key. The button
+- **GTR Family**: our own models. GTR FT models (fine-tuned by NeuralGTR from an open-weight
+  base, `-ft` in the id) first, then GTR built from scratch, research models last.
+- **Non-GTR models**: open models made by others that our servers run as they are
+  ([experimental](#experimental-models)).
+- **Your own models**: the user's own providers ([providers.md](providers.md)), one group per
+  connection. Under it, "Connect your own API key" opens Settings → Models, with the warning that
+  chats with these go straight to that company with the user's key and NeuralGTR doesn't control
+  what it sees, keeps or does.
+
+Each row shows an avatar (the GTR mark for our models, a letter for others), the name, the context
+size (`131K`) and small chips: Research, Experimental, Images, then the three tags.
+
+Every model row carries three tags, each with a one-line tooltip (`lib/model-tags.ts`, tested in
+`model-tags.test.ts`):
+
+| Tag | Means |
+| --- | --- |
+| Refusal-free / Censored | GTR has no refusal training (the CSAM block is the one exception); other models are Censored unless their name says refusals were removed (`refusal-free`, `abliterated`, ...) |
+| Filtered / No content filter | Filtered when this deployment's content setting is on (`NEURALGTR_CONTENT_POLICY`, sent as `filtered` on each model by `/api/models`), or for OpenAI, Anthropic, DeepSeek and Gemini, which run their own moderation |
+| Fine-tuned / Not fine-tuned | fine-tuned by NeuralGTR (the GTR FT models); GTR from scratch and every Non-GTR model are Not fine-tuned |
+
+Before the first model list arrives the button says "Loading models" with a soft shimmer instead
+of a model name. A dot shows next to the name only when something is wrong: pulsing while the list
+loads, red when the model server is offline. The button
 shows the provider's name, a filter box appears once there are more than 12 models, and a display
 name set in Settings → Models replaces the id. While an external model is picked, a line above the
 chat says where it goes and that the provider's data policy applies.
@@ -261,6 +284,59 @@ chat says where it goes and that the provider's data policy applies.
 Settings → **Models** adds and tests providers (on this device or in the account), picks the
 helper model for titles, memory and summaries, sets per-model options, and imports or exports the
 model setup file.
+
+## Context meter
+
+A small ring in the message box (`components/chat/context-meter.tsx`) shows how full the model's
+context window is: grey, then the text colour from 70%, red from 90%. Clicking it opens a card with
+the share and "X of Y tokens", a bar, the model, where it runs (NeuralGTR servers or the provider),
+the number of messages, the longest reply allowed, the last reply's length and speed, and the draft
+being typed. The count (`lib/context-usage.ts`, tested in `context-usage.test.ts`) is exact when the
+server reported usage for the last reply (`prompt_tokens` + its reply, saved as `stats.prompt`) plus
+estimates for anything after it; otherwise every message is estimated and the card says "about". When
+a chat outgrows the window, older messages are summarized ([Context](#context)) and the card says so.
+
+## Phones
+
+Not everything fits a phone's width, so phones get their own layout rather than a squeezed desktop
+one: the message box's tools stay icons, the model name and context ring move to a row of their own,
+menus open within the screen, and dialogs stack labels above values. Check every UI change at 375px
+wide (no overflow, nothing hidden that the user needs).
+
+## Waiting
+
+A reply that hasn't started shows three soft dots. If it takes more than 2.5 seconds, a short
+line beside them says what is going on, so a slow start reads as work in progress rather than a
+slow app (`lib/wait-status.ts`, `WaitLine` in `message-bubble.tsx`):
+
+| After | Our servers | An external provider |
+| --- | --- | --- |
+| 2.5 s | Connecting to the model… | Waiting for *provider*… |
+| 7 s | Starting the GPU… (up to a minute after a quiet spell) | |
+| 20 s | | *provider* is taking a while… |
+| 30 s | Loading the model… | |
+| 75 s | Still starting… (stop and try again) | |
+
+The hosted GPU scales to zero after a quiet spell ([hosting.md](hosting.md)), which is what the
+GPU lines are for. The timer starts after a web search finishes (the search shows its own
+progress). While the app itself starts, the page shows the NeuralGTR mark, fading in only if
+starting takes more than a moment. The shimmer and the breathing mark are off under reduced motion.
+
+## Welcome
+
+The first visit on a device opens a short welcome (`components/chat/welcome-dialog.tsx`): what
+NeuralGTR is and four points, Private, Unbiased, Low filtered and Community driven, then **Start
+chatting**. Its copy only uses promises [direction.md](direction.md) marks true. Closing it sets
+`neuralgtr.welcome` in the browser's storage, so it shows once per device; tips wait until it is
+closed.
+
+## Donate
+
+A **Donate** button sits in the chat header (a heart; the word shows from tablet width up) and in
+the sidebar above Settings. It opens a dialog (`components/chat/donate-dialog.tsx`) with crypto
+addresses (USDT, BTC, SOL and ETH, all on BNB Smart Chain (BEP20), with a warning that coins sent
+on another network can be lost) and Binance Pay (username and email), each with a Copy button.
+The addresses live in `lib/donate.ts`.
 
 ## Tips
 

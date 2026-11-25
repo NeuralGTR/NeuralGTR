@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { CheckIcon, ChevronDownIcon } from "@/components/ui/icons";
+import { AlertIcon, CheckIcon, ChevronDownIcon, LogoMark, PlusIcon } from "@/components/ui/icons";
 import type { ModelInfo } from "@/lib/api-client";
 import { customModelId, type ModelOptions } from "@/lib/model-options";
-import { modelName } from "@/lib/providers";
+import { isGtrFineTune, modelFamily, modelTags } from "@/lib/model-tags";
+import { modelName, type ProviderInfo } from "@/lib/providers";
 
 interface ModelPickerProps {
   models: ModelInfo[];
@@ -16,26 +17,46 @@ interface ModelPickerProps {
   options?: Record<string, ModelOptions>;
   /** A model id typed by hand for one of the user's providers (one it doesn't list). */
   onCustom?: (id: string) => void;
+  /** Opens Settings → Models to connect a provider with the user's own key. */
+  onConnect?: () => void;
 }
 
 /** Above this many models a filter box appears (providers like OpenRouter list hundreds). */
 const FILTER_FROM = 12;
 
-/** "32,768-token context · reads images" under a model's name. */
-function details(m: ModelInfo): string {
-  return [m.context_length && `${m.context_length.toLocaleString()}-token context`, m.vision && "reads images"].filter(Boolean).join(" · ");
+/** 131072 -> "131K", for the row's context size. */
+export function shortTokens(n: number): string {
+  return n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}K` : String(n);
+}
+
+const tag = "rounded-md bg-surface px-1.5 py-px text-[10.5px] leading-4 text-muted";
+const heading = "label px-2.5 pt-2.5 pb-1 text-[11px] text-muted";
+
+/** A model's little square: the GTR mark for our own models, a letter for everyone else's. */
+function Avatar({ m, provider }: { m: ModelInfo; provider?: ProviderInfo }) {
+  if (modelFamily(m) === "gtr")
+    return (
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-foreground text-background">
+        <LogoMark size={15} />
+      </span>
+    );
+  const letter = (provider?.label ?? modelName(m.id)).replace(/[^a-z0-9]/gi, "").charAt(0).toUpperCase() || "?";
+  return <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-[13px] font-semibold text-muted">{letter}</span>;
 }
 
 /**
- * The model menu in the composer toolbar, opening upward. Everyday models are listed first.
- * Research models (tiny ones for experiments, docs/web.md#research-models) and experimental ones
- * (open models NeuralGTR serves without fine-tuning them, docs/web.md#experimental-models) sit in
- * their own groups, and picking one asks first, so nobody ends up chatting with one by accident.
+ * The model menu in the composer toolbar, opening upward, in three sections (docs/web.md#model-picker):
+ * GTR Family (GTR FT and GTR models, research ones last), Non-GTR models (open models our servers
+ * run as they are), and Your own models (the user's providers, with a button to connect one and a
+ * note that NeuralGTR doesn't control them). Every row shows its tags (lib/model-tags.ts) under the
+ * name. Picking a research or experimental model asks first, so nobody ends up on one by accident.
  */
-export function ModelPicker({ models, value, online, onChange, options = {}, onCustom }: ModelPickerProps) {
+export function ModelPicker({ models, value, online, onChange, options = {}, onCustom, onConnect }: ModelPickerProps) {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("");
   const [confirm, setConfirm] = useState<string | null>(null);
+  // Room above the message box when the menu opened (on the start screen the box sits mid-page).
+  const [room, setRoom] = useState(544);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -60,9 +81,11 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
   const nameOf = (id: string) => options[id]?.alias ?? modelName(id);
   const q = filter.trim().toLowerCase();
   const shown = q ? models.filter((m) => `${m.id} ${nameOf(m.id)} ${m.provider?.label ?? ""}`.toLowerCase().includes(q)) : models;
-  const everyday = shown.filter((m) => !m.research && !m.experimental && !m.provider);
-  const experimental = shown.filter((m) => m.experimental && !m.provider);
-  const research = shown.filter((m) => m.research && !m.provider);
+  const own = shown.filter((m) => !m.provider);
+  const gtr = own.filter((m) => modelFamily(m) === "gtr");
+  // GTR FT models first (the everyday ones), then GTR from scratch, research models last.
+  const family = [...gtr.filter((m) => !m.research && isGtrFineTune(m)), ...gtr.filter((m) => !m.research && !isGtrFineTune(m)), ...gtr.filter((m) => m.research)];
+  const served = own.filter((m) => modelFamily(m) !== "gtr");
   // The user's own providers, one group each, in the order they were added.
   const groups = [...new Map(shown.filter((m) => m.provider).map((m) => [m.provider!.id, m.provider!])).values()].map((p) => ({
     provider: p,
@@ -73,7 +96,9 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
   const typed = filter.trim();
   const custom = onCustom && typed ? providers.map((p) => ({ provider: p, id: customModelId(p.id, typed) })).filter((c) => c.id && !models.some((m) => m.id === c.id)) : [];
   const current = models.find((m) => m.id === value);
-  const label = online || current?.provider ? (value ? nameOf(value) : "Pick a model") : "Offline";
+  // Online with no list yet: the first model list is still on its way.
+  const loading = online && models.length === 0;
+  const label = loading ? "Loading models" : online || current?.provider ? (value ? nameOf(value) : "Pick a model") : "Offline";
   const pick = (id: string) => {
     onChange(id);
     setOpen(false);
@@ -87,35 +112,48 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
         role="option"
         aria-selected={m.id === value}
         onClick={() => ((m.research || m.experimental) && m.id !== value ? setConfirm(m.id) : pick(m.id))}
-        className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-hover aria-selected:bg-accent-soft"
+        className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-hover aria-selected:bg-hover"
       >
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-medium" title={m.id}>
-            {nameOf(m.id)}
+        <Avatar m={m} provider={m.provider} />
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="flex min-w-0 items-baseline gap-2">
+            <span className="truncate text-sm font-medium" title={m.id}>
+              {nameOf(m.id)}
+            </span>
+            {m.context_length ? (
+              <span className="shrink-0 text-[11px] text-muted" title={`${m.context_length.toLocaleString()}-token context`}>
+                {shortTokens(m.context_length)}
+              </span>
+            ) : null}
           </span>
-          {details(m) && <span className="text-xs text-muted">{details(m)}</span>}
+          <span className="flex flex-wrap gap-1">
+            {m.research && <span className={tag}>Research</span>}
+            {m.experimental && <span className={tag}>Experimental</span>}
+            {m.vision && <span className={tag}>Images</span>}
+            {modelTags(m).map((t) => (
+              <span key={t.label} className={tag} title={t.note}>
+                {t.label}
+              </span>
+            ))}
+          </span>
         </span>
-        {m.id === value && <CheckIcon size={16} className="text-accent-ink" />}
+        <span className="flex w-4 shrink-0 justify-center">{m.id === value && <CheckIcon size={16} />}</span>
       </button>
       {confirm === m.id && (
-        <div className="mx-1 mb-1 rounded-lg border border-border p-3 text-xs leading-5">
+        <div className="animate-fade-up mx-1 mb-1 rounded-xl bg-surface p-3 text-xs leading-5">
           {m.experimental ? (
             <p>
-              <span className="font-medium">{m.id}</span> is experimental: an open model we run as it is, not fine-tuned by
-              NeuralGTR. It isn&apos;t GTR, hasn&apos;t passed our release checks, and may handle charts, citations and other
+              An open model we run as it is. It isn&apos;t GTR, hasn&apos;t passed our release checks, and may handle charts, citations and other
               app features less reliably.
             </p>
           ) : (
-            <p>
-              <span className="font-medium">{m.id}</span> is a research model: a few million parameters, made to test training,
-              not to chat with. Its answers are mostly wrong or nonsense.
-            </p>
+            <p>A research model: a few million parameters, made to test training, not to chat with. Its answers are mostly wrong.</p>
           )}
           <div className="mt-2 flex justify-end gap-2">
             <button type="button" onClick={() => setConfirm(null)} className="rounded-full px-3 py-1.5 text-muted hover:bg-hover">
               Cancel
             </button>
-            <button type="button" onClick={() => pick(m.id)} className="rounded-full border border-border px-3 py-1.5 font-medium hover:bg-hover">
+            <button type="button" onClick={() => pick(m.id)} className="rounded-full bg-foreground px-3 py-1.5 font-medium text-background hover:opacity-85">
               Use it anyway
             </button>
           </div>
@@ -126,93 +164,122 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
 
   return (
     // The menu is placed against the composer (its nearest positioned box), so it fits on phones.
-    <div ref={ref} className="shrink-0">
+    <div ref={ref} className="min-w-0">
       <button
         type="button"
         onClick={() => {
           setConfirm(null);
+          const box = ref.current?.closest("form") ?? ref.current;
+          if (box) setRoom(Math.max(200, Math.min(544, box.getBoundingClientRect().top - 16)));
           setOpen((v) => !v);
         }}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`Model: ${label}`}
         title={current?.research ? `${label} (research model)` : current?.experimental ? `${label} (experimental, not fine-tuned by NeuralGTR)` : current?.provider ? `Model: ${label} (via ${current.provider.label})` : `Model: ${label}`}
-        className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
+        className="flex h-9 max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
       >
-        <span className={`h-2 w-2 shrink-0 rounded-full ${online ? (current?.research || current?.experimental ? "bg-muted" : "bg-accent") : "bg-danger"}`} aria-hidden />
-        <span className="max-w-36 truncate @max-md:hidden">{label}</span>
-        {current?.research && <span className="label shrink-0 rounded-full border border-border px-1.5 text-[11px] @max-md:hidden">Research</span>}
-        {current?.experimental && <span className="label shrink-0 rounded-full border border-border px-1.5 text-[11px] @max-md:hidden">Experimental</span>}
+        {/* A dot only when something is wrong: the server is offline, or the list is still loading. */}
+        {(loading || (!online && !current?.provider)) && (
+          <span className={`h-2 w-2 shrink-0 rounded-full ${loading ? "animate-pulse bg-muted" : "bg-danger"}`} aria-hidden />
+        )}
+        <span className={`max-w-32 min-w-0 truncate @max-md:max-w-60 ${loading ? "shimmer-text" : ""}`}>{label}</span>
         {current?.provider && (
-          <span className="label max-w-24 shrink-0 truncate rounded-full border border-border px-1.5 text-[11px] @max-md:hidden">{current.provider.label}</span>
+          <span className="label max-w-24 shrink-0 truncate rounded-full border border-border px-1.5 text-[11px] @max-3xl:hidden">{current.provider.label}</span>
         )}
         <ChevronDownIcon size={14} className="shrink-0" />
       </button>
       {open && (
-        <div className="animate-fade-up absolute right-2 bottom-full z-30 mb-1.5 max-h-[70vh] w-[min(18rem,calc(100%-1rem))] overflow-y-auto rounded-xl border border-border bg-background p-2 shadow-pop">
-          <p className="label px-3 pt-1.5 pb-1 text-muted">Model</p>
+        <div className="animate-fade-up absolute right-2 bottom-full z-30 mb-1.5 flex w-[min(22rem,calc(100%-1rem))] flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-pop"
+          style={{ maxHeight: room }}
+        >
           {(models.length > FILTER_FROM || (onCustom && providers.length > 0)) && (
-            <input
-              autoFocus
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              placeholder={onCustom && providers.length ? "Filter, or type any model id" : "Filter models"}
-              aria-label="Filter models or type a model id"
-              className="mx-1 mb-1.5 w-[calc(100%-0.5rem)] rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-none focus:border-muted"
-            />
-          )}
-          {models.length === 0 && (
-            <p className="px-3 py-2 text-sm text-muted">{online ? "The server has no model loaded." : "Model server is offline."}</p>
-          )}
-          {q && shown.length === 0 && !custom.length && <p className="px-3 py-2 text-sm text-muted">No model matches.</p>}
-          {custom.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => {
-                onCustom!(c.id!);
-                setFilter("");
-                setOpen(false);
-              }}
-              className="flex w-full flex-col rounded-lg px-3 py-2 text-left hover:bg-hover"
-            >
-              <span className="truncate text-sm font-medium">Use “{typed}”</span>
-              <span className="text-xs text-muted">with {c.provider.label}, even if it isn&apos;t listed</span>
-            </button>
-          ))}
-          <ul role="listbox" aria-label="Model">
-            {everyday.map(row)}
-          </ul>
-          {groups.map((g) => (
-            <div key={g.provider.id}>
-              <div className="my-1.5 border-t border-border" />
-              <p className="label px-3 pt-1 text-muted">{g.provider.label}</p>
-              <p className="px-3 pb-1 text-xs leading-5 text-muted">Your own key. Chats with these go to {g.provider.label}.</p>
-              <ul role="listbox" aria-label={`${g.provider.label} models`}>
-                {g.models.map(row)}
-              </ul>
+            <div className="border-b border-border p-2">
+              <input
+                autoFocus
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                placeholder={onCustom && providers.length ? "Search, or type any model id" : "Search models"}
+                aria-label="Filter models or type a model id"
+                className="w-full rounded-lg bg-surface px-3 py-2 text-sm outline-none placeholder:text-muted"
+              />
             </div>
-          ))}
-          {experimental.length > 0 && (
-            <>
-              <div className="my-1.5 border-t border-border" />
-              <p className="label px-3 pt-1 text-muted">Experimental</p>
-              <p className="px-3 pb-1 text-xs leading-5 text-muted">Open models run as they are, not fine-tuned by NeuralGTR. Not GTR.</p>
-              <ul role="listbox" aria-label="Experimental models">
-                {experimental.map(row)}
-              </ul>
-            </>
           )}
-          {research.length > 0 && (
-            <>
-              <div className="my-1.5 border-t border-border" />
-              <p className="label px-3 pt-1 text-muted">Research models</p>
-              <p className="px-3 pb-1 text-xs leading-5 text-muted">Tiny models for experiments. Not for everyday use.</p>
-              <ul role="listbox" aria-label="Research models">
-                {research.map(row)}
-              </ul>
-            </>
-          )}
+          <div className="overflow-y-auto p-1.5">
+            {models.length === 0 && (
+              <p className="px-3 py-3 text-sm text-muted">{online ? <span className="shimmer-text">Loading models…</span> : "Model server is offline."}</p>
+            )}
+            {q && shown.length === 0 && !custom.length && <p className="px-3 py-3 text-sm text-muted">No model matches.</p>}
+            {custom.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => {
+                  onCustom!(c.id!);
+                  setFilter("");
+                  setOpen(false);
+                }}
+                className="flex w-full flex-col rounded-xl px-2.5 py-2 text-left hover:bg-hover"
+              >
+                <span className="truncate text-sm font-medium">Use “{typed}”</span>
+                <span className="text-xs text-muted">with {c.provider.label}, even if it isn&apos;t listed</span>
+              </button>
+            ))}
+            {family.length > 0 && (
+              <section>
+                <h3 className={heading} title="Our own models: GTR, and GTR FT, fine-tuned by NeuralGTR">
+                  GTR Family
+                </h3>
+                <ul role="listbox" aria-label="GTR Family">
+                  {family.map(row)}
+                </ul>
+              </section>
+            )}
+            {served.length > 0 && (
+              <section>
+                <h3 className={heading} title="Open models made by others that our servers run as they are. Not GTR.">
+                  Non-GTR models
+                </h3>
+                <ul role="listbox" aria-label="Non-GTR models">
+                  {served.map(row)}
+                </ul>
+              </section>
+            )}
+            {(groups.length > 0 || (onConnect && !q)) && (
+              <section>
+                <h3 className={heading}>Your own models</h3>
+                {groups.map((g) => (
+                  <ul key={g.provider.id} role="listbox" aria-label={`${g.provider.label} models`}>
+                    {g.models.map(row)}
+                  </ul>
+                ))}
+                {onConnect && !q && (
+                  <div className="px-1 pb-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        onConnect();
+                      }}
+                      className="flex w-full items-center gap-3 rounded-xl px-1.5 py-2 text-left transition-colors hover:bg-hover"
+                    >
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-dashed border-border text-muted">
+                        <PlusIcon size={16} />
+                      </span>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="text-sm font-medium">{groups.length ? "Connect another provider" : "Connect your own API key"}</span>
+                        <span className="truncate text-xs text-muted">OpenAI, Anthropic, DeepSeek, Gemini, xAI, OpenRouter…</span>
+                      </span>
+                    </button>
+                    <p className="mt-1 flex gap-2 rounded-xl bg-surface px-3 py-2 text-xs leading-5 text-muted">
+                      <AlertIcon size={14} className="mt-0.5 shrink-0" />
+                      <span>Chats with these go straight to that company with your key. NeuralGTR doesn&apos;t control what it sees, keeps or does.</span>
+                    </p>
+                  </div>
+                )}
+              </section>
+            )}
+          </div>
         </div>
       )}
     </div>

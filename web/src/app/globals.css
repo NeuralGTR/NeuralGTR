@@ -259,6 +259,45 @@
   animation: typing 1.2s infinite ease-in-out both;
 }
 
+/* The start-up mark: appears only if starting takes a moment, then breathes. */
+@keyframes splash-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+.app-splash {
+  animation:
+    splash-in 0.4s ease-out 0.35s both,
+    breathe 1.6s ease-in-out 0.75s infinite;
+}
+
+/* A soft light sweeping across a status line (the wait line, loading screens). */
+@keyframes shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+.shimmer-text {
+  color: transparent;
+  background: linear-gradient(90deg, var(--muted) 35%, var(--foreground) 50%, var(--muted) 65%) 0 0 / 250% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: shimmer 2.2s linear infinite;
+}
+
 @keyframes fade-up {
   from {
     opacity: 0;
@@ -305,6 +344,15 @@
   .animate-tip-in,
   [data-tip-active] {
     animation: none;
+  }
+  .app-splash {
+    animation: none;
+    opacity: 1;
+  }
+  .shimmer-text {
+    animation: none;
+    color: var(--muted);
+    background: none;
   }
   .typing-dot {
     opacity: 0.6;

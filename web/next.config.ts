@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // No "X-Powered-By: Next.js": don't advertise the framework and version to scanners.
   poweredByHeader: false,
+  // No dev-only Next.js badge: it sat over the sidebar's Settings row. Build errors still show the overlay.
+  devIndicators: false,
   async headers() {
     // Security headers on every response (docs/security.md#headers). The content policy is kept to
     // directives the chat's sandboxed previews can live with: a srcdoc frame inherits the page's policy,

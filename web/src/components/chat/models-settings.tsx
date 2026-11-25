@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import { AlertIcon, ChevronDownIcon, EditIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 
 import type { ModelInfo } from "@/lib/api-client";
 import { downloadFile } from "@/lib/chat-export";
@@ -26,7 +28,7 @@ import { input, Row, secondaryBtn, Switch } from "./settings-controls";
 
 /**
  * Settings → Models (docs/providers.md): the user's own providers (API keys for OpenAI, Anthropic,
- * OpenRouter or any OpenAI-compatible server), the helper model, each model's own options, and
+ * DeepSeek, Gemini, xAI, OpenRouter or any OpenAI-compatible server), the helper model, each model's own options, and
  * the whole setup as one JSON file.
  */
 
@@ -226,37 +228,60 @@ export function ModelsSettings({ settings, onChange, models, signedIn, onModelsC
     }
   };
 
+  const avatar = (kind: ProviderKind, text: string) => (
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border text-sm font-semibold text-muted" aria-hidden>
+      {kind === "custom" ? "</>" : text.replace(/[^a-z0-9]/gi, "").charAt(0).toUpperCase()}
+    </span>
+  );
+  const iconBtn = "flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground";
+
   const listItem = (c: AccountConnection | DeviceConnection, where: "account" | "device") => (
-    <li key={c.id} className="flex items-center gap-3 rounded-lg border border-border px-3.5 py-2.5">
+    <li key={c.id} className="flex items-center gap-3 rounded-2xl border border-border px-3.5 py-3">
+      {avatar(c.kind, c.label)}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm font-medium">{c.label}</span>
+        <span className="flex items-center gap-2">
+          <span className="truncate text-sm font-medium">{c.label}</span>
+          <span className="shrink-0 rounded-full bg-surface px-2 py-px text-[11px] text-muted">{where === "account" ? "Account" : "This device"}</span>
+        </span>
         <span className="truncate text-xs text-muted">
-          {PROVIDERS[c.kind].label} · {new URL(c.baseUrl).host} · {where === "account" ? "kept in your account" : "kept on this device"}
+          {c.kind === "custom" ? new URL(c.baseUrl).host : PROVIDERS[c.kind].label}
           {"keyHint" in c && c.keyHint ? ` · key …${c.keyHint}` : ""}
-          {c.models.length ? ` · ${c.models.length} model${c.models.length === 1 ? "" : "s"}` : ""}
+          {c.models.length ? ` · ${c.models.length} model${c.models.length === 1 ? "" : "s"}` : " · every model it lists"}
         </span>
       </span>
-      <button type="button" onClick={() => edit(c, where)} className="rounded-full px-3 py-1.5 text-sm hover:bg-hover">
-        Edit
+      <button type="button" onClick={() => edit(c, where)} aria-label={`Edit ${c.label}`} title="Edit" className={iconBtn}>
+        <EditIcon size={15} />
       </button>
-      <button type="button" onClick={() => void remove(c.id, where)} className="rounded-full px-3 py-1.5 text-sm text-danger hover:bg-hover">
-        Remove
+      <button type="button" onClick={() => void remove(c.id, where)} aria-label={`Remove ${c.label}`} title="Remove" className={`${iconBtn} hover:text-danger`}>
+        <TrashIcon size={15} />
       </button>
     </li>
   );
 
+  const field = (label: string, control: ReactNode, hint?: ReactNode) => (
+    <label className="flex flex-col gap-1.5">
+      <span className="text-xs font-medium text-muted">{label}</span>
+      {control}
+      {hint && <span className="text-xs text-muted">{hint}</span>}
+    </label>
+  );
+
   return (
     <>
-      <Row
-        title="Your providers"
-        hint={
-          <>
-            Use your own API key with OpenAI, Anthropic, OpenRouter or any OpenAI-compatible server (vLLM, Ollama, LM Studio, a gateway). Chats with
-            those models go to that provider under its own data policy, not to NeuralGTR&apos;s servers. GTR stays the default.
-          </>
-        }
-        stack
-      >
+      <div className="flex flex-col gap-4 border-b border-border py-5">
+        <div>
+          <p className="text-[15px] font-medium">Your own models</p>
+          <p className="mt-1 text-sm leading-5 text-muted">
+            Use your own API key, and every app feature works with that provider&apos;s models. GTR stays the default.
+          </p>
+        </div>
+        <p className="flex gap-2.5 rounded-2xl bg-surface px-4 py-3 text-sm leading-5 text-muted">
+          <AlertIcon size={16} className="mt-0.5 shrink-0 text-foreground" />
+          <span>
+            Chats with your own models go straight to that company with your key, under its data policy. NeuralGTR doesn&apos;t control what it
+            sees, keeps or does.
+          </span>
+        </p>
         {count > 0 && (
           <ul className="flex flex-col gap-2">
             {account.map((c) => listItem(c, "account"))}
@@ -265,82 +290,103 @@ export function ModelsSettings({ settings, onChange, models, signedIn, onModelsC
         )}
         {error && !draft && <p className="text-sm text-danger">{error}</p>}
         {!draft && count < MAX_CONNECTIONS && (
-          <div className="flex flex-wrap gap-2">
-            {PROVIDER_KINDS.map((k) => (
-              <button key={k} type="button" onClick={() => setDraft(blank(k, signedIn))} className={secondaryBtn}>
-                + {k === "custom" ? "Custom server" : PROVIDERS[k].label}
-              </button>
-            ))}
+          <div>
+            <p className="label mb-2 text-[11px] text-muted">{count ? "Add another" : "Connect a provider"}</p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {PROVIDER_KINDS.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setDraft(blank(k, signedIn))}
+                  className="group flex items-center gap-3 rounded-2xl border border-border px-3.5 py-3 text-left transition-colors hover:bg-hover"
+                >
+                  {avatar(k, PROVIDERS[k].label)}
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-sm font-medium">{k === "custom" ? "Custom server" : PROVIDERS[k].label}</span>
+                    <span className="truncate text-xs text-muted">{PROVIDERS[k].blurb}</span>
+                  </span>
+                  <PlusIcon size={16} className="shrink-0 text-muted transition-colors group-hover:text-foreground" />
+                </button>
+              ))}
+            </div>
           </div>
         )}
         {draft && (
-          <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
-            <p className="text-sm font-medium">
-              {draft.was ? "Edit" : "Add"} {PROVIDERS[draft.kind].label}
-              {PROVIDERS[draft.kind].keysUrl && (
-                <>
-                  {" · "}
-                  <a href={PROVIDERS[draft.kind].keysUrl} target="_blank" rel="noreferrer noopener" className="font-normal text-accent-ink underline">
-                    get a key
+          <div className="animate-fade-up flex flex-col gap-4 rounded-2xl border border-border p-4 sm:p-5">
+            <div className="flex items-center gap-3">
+              {avatar(draft.kind, PROVIDERS[draft.kind].label)}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">
+                  {draft.was ? "Edit" : "Connect"} {draft.kind === "custom" ? "a custom server" : PROVIDERS[draft.kind].label}
+                </p>
+                {PROVIDERS[draft.kind].keysUrl && (
+                  <a href={PROVIDERS[draft.kind].keysUrl} target="_blank" rel="noreferrer noopener" className="text-xs text-muted underline hover:text-foreground">
+                    Get an API key
                   </a>
-                </>
+                )}
+              </div>
+            </div>
+            {PROVIDERS[draft.kind].editableUrl &&
+              field(
+                "Server address",
+                <input value={draft.baseUrl} onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })} placeholder="https://your-server.example/v1" className={input} />,
               )}
-            </p>
-            <input value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} placeholder={`Name (${PROVIDERS[draft.kind].label})`} aria-label="Name" className={input} />
-            {PROVIDERS[draft.kind].editableUrl && (
+            {field(
+              "API key",
               <input
-                value={draft.baseUrl}
-                onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })}
-                placeholder="https://your-server.example/v1"
-                aria-label="Server address"
+                type="password"
+                autoComplete="off"
+                value={draft.key}
+                onChange={(e) => setDraft({ ...draft, key: e.target.value })}
+                placeholder={draft.was ? `Saved${draft.keyHint ? ` (…${draft.keyHint})` : ""}: leave empty to keep it` : PROVIDERS[draft.kind].keyOptional ? "Optional" : "Paste your key"}
                 className={input}
-              />
+              />,
             )}
-            <input
-              type="password"
-              autoComplete="off"
-              value={draft.key}
-              onChange={(e) => setDraft({ ...draft, key: e.target.value })}
-              placeholder={draft.was ? `Saved${draft.keyHint ? ` (…${draft.keyHint})` : ""}: leave empty to keep it` : PROVIDERS[draft.kind].keyOptional ? "API key (optional)" : "API key"}
-              aria-label="API key"
-              className={input}
-            />
-            <input
-              value={draft.models}
-              onChange={(e) => setDraft({ ...draft, models: e.target.value })}
-              placeholder="Model ids, comma-separated: type any, even unlisted ones (empty: all it lists)"
-              aria-label="Model ids"
-              className={input}
-            />
-            <textarea
-              value={draft.headers}
-              onChange={(e) => setDraft({ ...draft, headers: e.target.value })}
-              rows={2}
-              placeholder={
-                draft.headerNames?.length
-                  ? `Saved headers: ${draft.headerNames.join(", ")}. Leave empty to keep them.`
-                  : "Extra headers, one per line (optional), e.g. OpenAI-Organization: org-123"
-              }
-              aria-label="Extra headers"
-              className={`${input} resize-y font-mono text-xs`}
-            />
-            {signedIn && (
-              <label className="flex items-center justify-between gap-3 text-sm">
+            {field("Name", <input value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} placeholder={PROVIDERS[draft.kind].label} className={input} />)}
+            <details className="group rounded-xl border border-border px-3.5 py-2.5 open:pb-3.5">
+              <summary className="flex cursor-pointer list-none items-center justify-between text-sm text-muted select-none hover:text-foreground">
+                Advanced
+                <ChevronDownIcon size={14} className="transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="mt-3 flex flex-col gap-3">
+                {field(
+                  "Models to show",
+                  <input value={draft.models} onChange={(e) => setDraft({ ...draft, models: e.target.value })} placeholder="Every model it lists" className={input} />,
+                  "Comma-separated ids. Any id works, even unlisted ones.",
+                )}
+                {field(
+                  "Extra headers",
+                  <textarea
+                    value={draft.headers}
+                    onChange={(e) => setDraft({ ...draft, headers: e.target.value })}
+                    rows={2}
+                    placeholder={draft.headerNames?.length ? `Saved: ${draft.headerNames.join(", ")}. Leave empty to keep them.` : "OpenAI-Organization: org-123"}
+                    className={`${input} resize-y font-mono text-xs`}
+                  />,
+                  "One per line, optional.",
+                )}
+              </div>
+            </details>
+            {signedIn ? (
+              <div className="flex items-center justify-between gap-3 text-sm">
                 <span>
                   Keep in my account
                   <span className="block text-xs text-muted">
                     {draft.where === "account"
-                      ? "Encrypted on the server and usable on every device you sign in on. The key is never shown again."
-                      : "Only in this browser; sent with each request and never stored on the server."}
+                      ? "Encrypted on the server, on every device you sign in on. The key is never shown again."
+                      : "Only in this browser, sent with each request, never stored on the server."}
                   </span>
                 </span>
                 <Switch checked={draft.where === "account"} onChange={(v) => setDraft({ ...draft, where: v ? "account" : "device" })} label="Keep in my account" />
-              </label>
+              </div>
+            ) : (
+              <p className="text-xs text-muted">Kept only in this browser and sent with each request; the server never stores it.</p>
             )}
-            {!signedIn && <p className="text-xs text-muted">Kept only in this browser and sent with each request; the server never stores it.</p>}
             {test && (
-              <p className={`text-sm ${test.ok ? "text-muted" : "text-danger"}`}>
-                {test.ok ? `Connected: ${test.models.length} model${test.models.length === 1 ? "" : "s"}${test.models.length ? ` (${test.models.slice(0, 5).join(", ")}${test.models.length > 5 ? ", …" : ""})` : ""}.` : test.error}
+              <p className={`rounded-xl px-3 py-2 text-sm ${test.ok ? "bg-surface text-foreground" : "bg-surface text-danger"}`}>
+                {test.ok
+                  ? `Connected · ${test.models.length} model${test.models.length === 1 ? "" : "s"}${test.models.length ? ` (${test.models.slice(0, 4).join(", ")}${test.models.length > 4 ? ", …" : ""})` : ""}`
+                  : test.error}
               </p>
             )}
             {error && <p className="text-sm text-danger">{error}</p>}
@@ -349,15 +395,15 @@ export function ModelsSettings({ settings, onChange, models, signedIn, onModelsC
                 Cancel
               </button>
               <button type="button" disabled={busy} onClick={() => void runTest()} className={secondaryBtn}>
-                Test
+                Test connection
               </button>
-              <button type="button" disabled={busy} onClick={() => void save()} className="rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background disabled:opacity-50">
+              <button type="button" disabled={busy} onClick={() => void save()} className="rounded-full bg-foreground px-5 py-2 text-sm font-medium text-background transition-opacity hover:opacity-85 disabled:opacity-50">
                 Save
               </button>
             </div>
           </div>
         )}
-      </Row>
+      </div>
 
       <Row title="Helper model" hint="Names chats, updates memory and summarizes long chats. Pick a small, cheap one, or let each chat's own model do it.">
         <select value={settings.helperModel} onChange={(e) => onChange({ ...settings, helperModel: e.target.value })} aria-label="Helper model" className={`${input} sm:w-64`}>

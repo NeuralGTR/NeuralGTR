@@ -527,7 +527,14 @@ export function useChat(me: ChatIdentity | null = null) {
         // A continued reply adds to the stats of the part before it.
         patch((m) => ({
           ...m,
-          stats: tokens ? { tokens: tokens + (prev?.stats?.tokens ?? 0), ms: ms + (prev?.stats?.ms ?? 0) } : m.stats,
+          stats: tokens
+            ? {
+                tokens: tokens + (prev?.stats?.tokens ?? 0),
+                ms: ms + (prev?.stats?.ms ?? 0),
+                // What the model read for this reply, when the server reports it (the context meter).
+                ...(usage?.prompt_tokens ? { prompt: usage.prompt_tokens } : {}),
+              }
+            : m.stats,
         }));
       };
 

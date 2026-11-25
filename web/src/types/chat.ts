@@ -72,6 +72,8 @@ export interface ReplyStats {
   tokens: number;
   /** Milliseconds from the first token to the last. */
   ms: number;
+  /** Prompt tokens the server reported for this reply: how much context it read (the context meter). */
+  prompt?: number;
 }
 
 /** A web page the search layer found and gave the model; cited as [n]. */

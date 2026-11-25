@@ -25,6 +25,8 @@ interface MessageListProps {
   onEdit: (id: string, text: string) => void;
   onBranch: (id: string, to: number) => void;
   shared?: SharedListMode;
+  /** The external provider of the chat's model, for the wait line; unset for our own servers. */
+  provider?: string;
 }
 
 /** Within this many pixels of the bottom counts as "at the bottom" (keeps following the stream). */
@@ -39,6 +41,7 @@ export function MessageList({
   onEdit,
   onBranch,
   shared,
+  provider,
 }: MessageListProps) {
   const speech = useSpeech();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -96,6 +99,7 @@ export function MessageList({
               onContinue={onContinue}
               onEdit={(text) => onEdit(m.id, text)}
               onBranch={(to) => onBranch(m.id, to)}
+              provider={provider}
               shared={
                 shared && {
                   // No author yet: written here and not on the server yet, so it is yours.

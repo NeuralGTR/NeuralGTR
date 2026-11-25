@@ -38,7 +38,13 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
 - **Tools and visual answers:** Python that runs in the browser, plus charts, tables,
   diagrams, quizzes and flashcards drawn in the chat.
 - **Voice mode** (local Whisper speech-to-text, text-to-speech), image input, a model picker
-  that can include other open models (marked experimental: not fine-tuned by us, never the default), and a loop guard that ends replies stuck repeating.
+  split into GTR Family, Non-GTR models and Your own models, a context meter showing how full the
+  chat's window is, each tagged censored or not, filtered or not and
+  fine-tuned or not (other open models are marked experimental and never the default), and a loop
+  guard that ends replies stuck repeating.
+- **Clear waiting:** a slow start says what is happening ("Starting the GPU…") instead of an
+  endless spinner ([docs/web.md#waiting](docs/web.md#waiting)); a first-run welcome and a Donate
+  button (crypto on BNB Smart Chain, Binance Pay).
 - **First-run tips:** small, game-style hints next to one feature at a time, shown when it
   becomes relevant; skip them any time ([docs/web.md#tips](docs/web.md#tips)).
 - **Shared and group chats** with read-only links ([docs/sharing.md](docs/sharing.md)).
@@ -53,7 +59,7 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
 - **Private by default.** Guests need no account, synced data is encrypted per user, and
   users' chats are not used for training. Every promise and its status is in
   [docs/direction.md](docs/direction.md#1-private-by-default).
-- **Bring your own model**: an API key for OpenAI, Anthropic or OpenRouter, or any
+- **Bring your own model**: an API key for OpenAI, Anthropic, DeepSeek, Gemini, xAI or OpenRouter, or any
   OpenAI-compatible server (Ollama, LM Studio, vLLM), with every app feature. Keys stay on the
   device or are encrypted in the account. That provider's own rules and data policy then apply,
   and the app says so ([docs/providers.md](docs/providers.md)).

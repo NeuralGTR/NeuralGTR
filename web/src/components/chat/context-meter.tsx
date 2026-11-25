@@ -1,0 +1,141 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+import { contextShare } from "@/lib/context-usage";
+
+export interface ContextInfo {
+  /** Tokens the chat takes now (lib/context-usage.ts). */
+  used: number;
+  /** `used` is the server's own count, not an estimate. */
+  exact: boolean;
+  contextLength?: number;
+  /** The model's display name. */
+  model: string;
+  /** Where the chat goes: "NeuralGTR servers" or the provider's name. */
+  where: string;
+  messages: number;
+  /** Older turns are folded into a summary (lib/context.ts). */
+  summarized: boolean;
+  /** The last reply: its length and speed. */
+  lastReply?: { tokens: number; perSecond: number };
+  /** Longest reply allowed (Settings → Responses or the model's own option). */
+  maxReply: number;
+}
+
+/**
+ * A small ring in the composer showing how full the model's context window is; clicking it opens
+ * a card with the numbers and the model's details (docs/web.md#context-meter). `draft` is the
+ * message being typed, counted as "next message".
+ */
+export function ContextMeter({ info, draft }: { info: ContextInfo; draft: number }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const total = info.used + draft;
+  const share = contextShare(total, info.contextLength);
+  const pct = Math.round(Math.min(share, 1) * 100);
+  const tone = share >= 0.9 ? "text-danger" : share >= 0.7 ? "text-foreground" : "text-muted";
+  const r = 7;
+  const c = 2 * Math.PI * r;
+  const about = info.exact ? "" : "about ";
+  const label = info.contextLength ? `Context ${pct}% full` : "Context";
+
+  const rows: [string, string][] = [
+    ["Model", info.model],
+    ["Runs on", info.where],
+    ["Messages", info.messages.toLocaleString()],
+    ["Longest reply", `${info.maxReply.toLocaleString()} tokens`],
+  ];
+  if (info.lastReply) rows.push(["Last reply", `${info.lastReply.tokens.toLocaleString()} tokens${info.lastReply.perSecond ? ` · ${info.lastReply.perSecond.toFixed(0)}/s` : ""}`]);
+  if (draft) rows.push(["Your draft", `${about}${draft.toLocaleString()} tokens`]);
+
+  return (
+    <div ref={ref} className="shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={label}
+        title={label}
+        className={`flex h-9 w-8 items-center justify-center rounded-full transition-colors hover:bg-hover ${tone}`}
+      >
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden className="-rotate-90">
+          <circle cx="9" cy="9" r={r} fill="none" stroke="var(--border)" strokeWidth="2.25" />
+          <circle
+            cx="9"
+            cy="9"
+            r={r}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.25"
+            strokeLinecap="round"
+            strokeDasharray={c}
+            strokeDashoffset={c * (1 - Math.max(Math.min(share, 1), total ? 0.04 : 0))}
+            className="transition-[stroke-dashoffset] duration-500"
+          />
+        </svg>
+      </button>
+      {open && (
+        <div
+          role="dialog"
+          aria-label="Context and model details"
+          className="animate-fade-up absolute right-2 bottom-full z-30 mb-1.5 w-[min(19rem,calc(100%-1rem))] rounded-2xl border border-border bg-background p-4 shadow-pop"
+        >
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-sm font-medium">Context window</p>
+            {info.contextLength ? <p className={`text-sm tabular-nums ${tone}`}>{pct}%</p> : null}
+          </div>
+          <p className="mt-0.5 text-xs text-muted tabular-nums">
+            {info.contextLength
+              ? `${about}${total.toLocaleString()} of ${info.contextLength.toLocaleString()} tokens`
+              : `${about}${total.toLocaleString()} tokens · this model doesn't report its window`}
+          </p>
+          {info.contextLength ? (
+            <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface">
+              <div
+                className={`h-full rounded-full transition-[width] duration-500 ${share >= 0.9 ? "bg-danger" : "bg-foreground"}`}
+                style={{ width: `${Math.max(pct, total ? 2 : 0)}%` }}
+              />
+            </div>
+          ) : null}
+          <dl className="mt-3.5 flex flex-col gap-1.5 border-t border-border pt-3 text-xs">
+            {rows.map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-3">
+                <dt className="text-muted">{k}</dt>
+                <dd className="min-w-0 truncate text-right" title={v}>
+                  {v}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-[11px] leading-4 text-muted">
+            {info.summarized
+              ? "This chat outgrew the window, so its older messages are summarized and it keeps going."
+              : "When a chat outgrows the window, older messages are summarized so it keeps going."}
+            {info.exact ? "" : " Counts are estimates until the model reports its own."}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
