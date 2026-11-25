@@ -1163,7 +1163,7 @@ function Item(props: {
           )}
           {/* A reply that hasn't started says why after a few seconds (a GPU starting, a busy provider),
               so a long wait doesn't look like a frozen app. */}
-          {it.streaming && !it.text && !it.reasoning && !it.drafting && <WaitLine provider={props.provider} quiet={false} />}
+          {it.streaming && !it.text && !it.reasoning && !it.drafting && <WaitLine provider={props.provider} quiet={false} retry={it.retry} />}
           {it.text && (
             <div className="text-[15px] leading-7">
               <Markdown text={it.text} streaming={it.streaming} />

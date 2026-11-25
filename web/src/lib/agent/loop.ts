@@ -38,6 +38,8 @@ export type AgentItem =
       streaming?: boolean;
       /** While streaming: the tool call the model is writing now (a write_file's whole file can take a while). */
       drafting?: { name: string; path?: string; chars: number };
+      /** While waiting to try again (a lost connection, a rate limit), what the waiting line says. */
+      retry?: string;
     }
   | {
       kind: "tool";
@@ -351,6 +353,8 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
             drafting = { name: c.name, path: draftPath(c.arguments), chars: c.arguments.length };
             flush();
           },
+          // Waiting to try again (lib/chat/api-client.ts#retries): said in place of the stage line.
+          onRetry: (note) => patch(reply.id, { retry: note ?? undefined }),
           // The connection dropped mid-reply and the step is sent again: start the reply over.
           onRestart: () => {
             text = "";
@@ -369,7 +373,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         o.signal,
       );
     } catch (e) {
-      patch(reply.id, { streaming: false, drafting: undefined });
+      patch(reply.id, { streaming: false, drafting: undefined, retry: undefined });
       if (o.signal.aborted) return { end: "stopped" };
       set([
         ...items,
@@ -393,6 +397,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
       calls,
       streaming: false,
       drafting: undefined,
+      retry: undefined,
     });
     return { text, calls };
   };

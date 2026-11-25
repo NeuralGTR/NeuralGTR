@@ -717,10 +717,10 @@ reads lines by `offset` or lists the ones that match a pattern (`lib/tools/tool-
 `read_file` and `read_output` results are never cut and saved again.
 
 A model call that hits a rate limit, a busy server or a lost connection waits and tries again
-([Retries](web.md#retries)); a background reply that was lost is followed by its id, never sent
-twice. At the step limit, one more turn runs with tools off (`STEP_LIMIT_NOTE`,
-`web/src/lib/agent/loop.ts`) and says what is done, what is left and what to do next, instead of
-the session stopping.
+([Retries](web.md#retries)), and the waiting line says what it is waiting for; a background reply
+that was lost is followed by its id, never sent twice. At the step limit, one more turn runs with
+tools off (`STEP_LIMIT_NOTE`, `web/src/lib/agent/loop.ts`) and says what is done, what is left and
+what to do next, instead of the session stopping.
 
 ### Permissions
 

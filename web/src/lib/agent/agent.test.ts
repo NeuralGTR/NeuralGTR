@@ -386,6 +386,26 @@ describe("agent loop", () => {
     expect(r.items.some((x) => x.kind === "user" && x.auto === "step-limit")).toBe(true);
   });
 
+  it("says what a step is waiting for while it retries, and clears it once it answers", async () => {
+    const seen: string[] = [];
+    const retrying = async (_b: Record<string, unknown>, h: StreamHandlers) => {
+      h.onRetry?.("Hit a rate limit. Trying again in 30 s…");
+      h.onDelta("ok");
+      h.onFinish("stop", null, []);
+    };
+    const { opts } = base({
+      complete: retrying,
+      update: (items) => {
+        const a = items.findLast((x) => x.kind === "assistant");
+        if (a?.kind === "assistant" && a.retry) seen.push(a.retry);
+      },
+    });
+    const r = await runAgent(opts);
+    expect(seen).toContain("Hit a rate limit. Trying again in 30 s…");
+    const done = r.items.findLast((x) => x.kind === "assistant");
+    expect(done?.kind === "assistant" && done.retry).toBeUndefined();
+  });
+
   it("repairs a call another harness would make, and sends it back repaired", async () => {
     const ran: [string, Record<string, unknown>][] = [];
     // `bash` for run_command, the arguments as a JSON string, and the timeout as text.
