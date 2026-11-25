@@ -96,6 +96,23 @@ export interface AccountDetails {
   adminUrl?: string | null;
 }
 
+/** One entry of the account's own security activity (GET /api/account/activity). */
+export interface SecurityEvent {
+  id: number;
+  at: number;
+  /** An audit action: auth.login, auth.login_failed, account.password_change, admin.user_update... */
+  action: string;
+  ip: string;
+  /** The kind of device, e.g. "Chrome on macOS" (sign-ins). */
+  device?: string;
+  /** How it signed in: password, totp, recovery or passkey. */
+  method?: string;
+  /** A sign-in from a kind of device the account hadn't used in 180 days. */
+  newDevice?: boolean;
+  /** Done by NeuralGTR staff, not the account itself. */
+  byStaff: boolean;
+}
+
 export interface AuditEntry {
   id: number;
   at: number;

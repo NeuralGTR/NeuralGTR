@@ -27,6 +27,7 @@ redirects to `/login`), and `web/src/lib/surface.ts` (product vs admin console, 
 | `NEURALGTR_APP_URL` | unset | With `admin`: the product's address, for links back to it and for reset and invite links. |
 | `NEURALGTR_ADMIN_MFA` | `required` with `admin`, else `optional` | Whether admin calls need a strong sign-in: a passkey or the two-step code, not a password alone. |
 | `NEURALGTR_PASSKEY_RP_ID` | the request's host | The domain passkeys are bound to ([Passkeys](#passkeys)). Set it to the main domain (e.g. `example.com`) when the admin console runs on `admin.example.com`, so a passkey works on both. |
+| `NEURALGTR_BREACH_CHECK` | on | `off` turns off the breached-password check ([Security design](#security-design)), for a server that must make no outside calls. |
 | `NEURALGTR_PASSKEY_ORIGINS` | the request's own origin | Comma-separated page origins allowed to use passkeys (e.g. `https://example.com,https://admin.example.com`). Rarely needed: each host's own origin is used by default. |
 
 ## Database
@@ -65,17 +66,27 @@ sign up every", 0 turns it off), a small card above the message box offers sign-
 
 ## For each person (`/account`)
 
-- **Profile:** name and email. Changing the email needs the current password.
+- **Profile:** name and email. Changing the email needs the current password, and signs out every
+  other device.
 - **Security:**
   - Changing the password needs the current one, and signs out every other device.
+  - New passwords are checked against known data breaches ([Security design](#security-design)).
   - **Passkeys** ([below](#passkeys)): add one or more, see when each was last used, remove them.
     Adding or removing one needs the password.
   - Two-step sign-in uses an authenticator app (TOTP, RFC 6238, 30 s, 6 digits). Starting setup
     needs the password; setup shows a key and an `otpauth://` link. Turning it on gives 10
-    one-time recovery codes, and new codes can be generated later.
+    one-time recovery codes, and new codes can be generated later. Turning it on or off signs out
+    every other device.
+  - Removing a passkey signs out every other device too.
 - **Devices:** every signed-in session, with its device, last-seen time and how it signed in
-  (password, two-step code, recovery code or passkey). Each one can be
-  signed out on its own, or all others at once.
+  (password, two-step code, recovery code or passkey). Each one can be signed out on its own, all
+  others at once, or **everywhere** (this device too).
+- **Recent activity** (under Devices): the account's last 50 security events: sign-ins (with the
+  device, how and from which IP), wrong passwords and codes, failed passkey sign-ins, refused
+  sign-ins, and every change to the password, email, two-step, passkeys and devices. A sign-in
+  from a **new device** is marked: a kind of device ("Firefox on Windows") the account hasn't
+  signed in from in 180 days. Changes staff made to the account show as "By staff", without who.
+  This is the in-app alert; there is no email alert yet ([Limits](#limits-of-this-version)).
 - **Usage:** requests and tokens per day for the last 30 days, by model, plus today's count
   against the daily limit.
 - **Data and deletion:**
@@ -230,12 +241,28 @@ Three limits apply to each chat message (`gate` in `web/src/lib/server/accounts/
     sign-in when the parameters change.
   - The rules follow NIST 800-63B: 10 to 256 characters, no common passwords, not the email
     address, no single repeated character, and no forced mixes of character types.
+  - **Breached passwords are refused** when one is set (sign-up, change, reset link), using the
+    Pwned Passwords range API with k-anonymity (`lib/server/accounts/breach.ts`): only the first 5
+    hex characters of the password's SHA-1 leave the server, the answer is padded so its size gives
+    nothing away, and the match is made here. If the service doesn't answer within 2.5 seconds the
+    check is skipped, so sign-up never depends on it. `NEURALGTR_BREACH_CHECK=off` turns it off.
   - An unknown email still costs one hash, so sign-in timing doesn't reveal which accounts exist.
 - **Sessions:**
-  - A random 256-bit token in an `httpOnly`, `SameSite=Lax` cookie (`ngtr_session`, `Secure`
-    behind HTTPS). The database stores only its SHA-256.
-  - Sessions last 30 days and slide forward with use.
-  - Suspending an account, changing its password or resetting it ends its other sessions.
+  - A random 256-bit token in an `httpOnly`, `SameSite=Lax` cookie. Behind HTTPS it is `Secure` and
+    named `__Host-ngtr_session`: the `__Host-` prefix makes browsers accept it only with Secure,
+    `Path=/` and no `Domain`, so a subdomain or a plain-http page can't set or overwrite it. On plain
+    http (local development) it is `ngtr_session`. The challenge cookies (`ngtr_mfa`,
+    `ngtr_passkey`) get the same prefix. HTTPS sessions from before the prefix still work until
+    they end (drop that fallback in `readCookie` after 2027-02-23). The database stores only the
+    token's SHA-256.
+  - **Lifetime:** a product session ends after 30 days without use (idle; each visit pushes it
+    out) and 90 days after sign-in at the latest (absolute; use doesn't move it). Console sessions:
+    an hour idle, 12 hours absolute. The cookie lasts 90 days; the server decides every earlier end.
+  - **Rotation:** every sign-in gets a new token, and the session this browser had before is ended,
+    never reused or upgraded (no session fixation). After a security change (password, email,
+    two-step on or off, removing a passkey) this device's session gets a new token too, and every
+    other device is signed out. A reset link and suspension sign out every device.
+  - **Sign-out** ends every session cookie the browser sent and deletes them.
 - **Two-step sign-in:**
   - After the password step, a 10-minute `ngtr_mfa` cookie allows at most 5 code attempts.
   - Per account, 10 wrong codes in 15 minutes pause the code step, across restarted sign-ins and
@@ -247,12 +274,13 @@ Three limits apply to each chat message (`gate` in `web/src/lib/server/accounts/
   ([Passkeys](#passkeys)). Adding or removing one needs the password, so a borrowed session can't
   plant a way back in.
 - **Cross-site writes:** every POST, PATCH and DELETE must come from the same origin, so a
-  request from another site is refused (CSRF).
+  request from another site is refused (CSRF). A request the browser marks `Sec-Fetch-Site:
+  cross-site` is refused even when it has no Origin header.
 - **Rate limits** (in memory, per web process):
 
   | Action | Limit |
   | --- | --- |
-  | Sign-in | 30 per IP and 10 per email, every 15 minutes |
+  | Sign-in | 30 per IP and 10 per email, every 15 minutes; 20 wrong passwords per account in 15 minutes pause password sign-in for it (counted in the database, so across IPs and restarts; a passkey still works) |
   | Sign-up | 5 per IP an hour |
   | Two-step codes | 20 per IP every 15 minutes, 10 wrong per account every 15 minutes |
   | Passkey sign-in | 30 per IP every 15 minutes, 20 failed per account every 15 minutes |
@@ -286,7 +314,8 @@ All JSON. Errors are `{"error": "..."}` with a 4xx status.
 | `/api/account/2fa` | POST | `{action: setup\|enable\|disable\|recovery}` (`setup`, `disable` and `recovery` take `{password}`) |
 | `/api/account/passkeys` | GET, POST | list; `{action: "options", password}` → WebAuthn creation options, `{action: "verify", response, name?}` saves |
 | `/api/account/passkeys/[id]` | PATCH, DELETE | rename `{name}`; remove with `{password}` |
-| `/api/account/sessions` | DELETE | sign out other devices (`/[id]` for one) |
+| `/api/account/sessions` | DELETE | sign out other devices; `?everywhere=1` this one too (`/[id]` for one) |
+| `/api/account/activity` | GET | the account's last 50 security events (`{events}`) |
 | `/api/account/export` | GET | JSON download |
 | `/api/admin/*` | | the console's API, each route with the permission it needs: [admin.md](admin.md#api) |
 
@@ -298,7 +327,8 @@ gate first: 401 `{"signIn": true}` in `required` mode without a session, and 429
 - One web process: the rate limits and the live updates of shared chats are in memory. The
   database is already Postgres, so several replicas would need only a shared store for those
   (Redis, or Postgres `LISTEN/NOTIFY` for the updates).
-- No email: there is no verification email and no self-service "forgot password". Admins make
-  reset links.
+- No email: there is no verification email, no self-service "forgot password" and no email
+  alert for a new device or a security change (the Account page's Recent activity is the alert
+  for now). Admins make reset links. Sending email needs a provider, which is the owner's choice.
 - Sync is last-edit-wins per item, so editing the same chat on two devices at once keeps the
   later one ([sync.md](sync.md#not-yet)).

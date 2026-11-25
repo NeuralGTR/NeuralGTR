@@ -188,7 +188,7 @@ describe("passkeys", () => {
     await adminUpdateUser(user.id, { status: "suspended" }, admin.id, client);
     await expect(login(key)).rejects.toThrow(/suspended/);
     await adminUpdateUser(user.id, { status: "active" }, admin.id, client);
-    expect(await deletePasskey(user.id, passkey.id, client)).toBe(true);
+    expect((await deletePasskey(user.id, passkey.id, client)).removed).toBe(true);
     await expect(login(key)).rejects.toThrow(/didn't work/);
     const second = await enroll("v@x.io");
     await adminDeleteUser(second.user.id, admin.id, client);

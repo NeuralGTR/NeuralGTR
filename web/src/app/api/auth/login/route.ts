@@ -1,4 +1,4 @@
-import { MFA_COOKIE, body, cookie, handler, json, rateLimit, sessionCookie } from "@/lib/server/accounts/http";
+import { MFA_COOKIE, body, cookie, handler, json, rateLimit, signInHeaders } from "@/lib/server/accounts/http";
 import { normalizeEmail } from "@/lib/accounts/validate";
 import { signIn, toPublic } from "@/lib/server/accounts/store";
 
@@ -15,5 +15,5 @@ export const POST = handler(async ({ request, client }) => {
   if (result.kind === "mfa") {
     return json({ mfa: true }, { headers: { "Set-Cookie": cookie(request, MFA_COOKIE, result.token, 600) } });
   }
-  return json({ user: toPublic(result.user) }, { headers: { "Set-Cookie": sessionCookie(request, result.token) } });
+  return json({ user: toPublic(result.user) }, { headers: await signInHeaders(request, result.token) });
 });

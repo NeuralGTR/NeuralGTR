@@ -213,7 +213,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/web.md
                       docs/web.md#visual-answers), voice.ts + tts.ts
                       (voice mode); lib/server/replies.ts (background replies: run on without the browser, followable by id; api/chat/replies/[id], docs/web.md#background-replies); lib/server/models.ts routes each model id to its servers with fallback
                       (NEURALGTR_API_URLS, rules in lib/model-servers.ts); lib/content-policy.ts (hosted-channel setting);
-                      lib/server/accounts/ (Postgres: db.ts plain SQL via pg, PGlite locally and in tests, schema.ts migrations; accounts, sessions, TOTP, passkeys.ts WebAuthn via @simplewebauthn, usage, admin; staff roles in lib/accounts/permissions.ts, checked by adminHandler; NEURALGTR_ACCOUNTS,
+                      lib/server/accounts/ (Postgres: db.ts plain SQL via pg, PGlite locally and in tests, schema.ts migrations; accounts, sessions (30 d idle, 90 d absolute, rotated on sign-in and security changes, `__Host-` cookies on HTTPS), TOTP, passkeys.ts WebAuthn via @simplewebauthn, breach.ts breached-password check (NEURALGTR_BREACH_CHECK), usage, admin; staff roles in lib/accounts/permissions.ts, checked by adminHandler; NEURALGTR_ACCOUNTS,
                       NEURALGTR_ADMIN_EMAILS, NEURALGTR_DATABASE_URL, NEURALGTR_DB), lib/accounts/ (shared types, validation), usage-meter.ts;
                       lib/server/sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY), lib/sharing/
                       (types, client; docs/sharing.md); admin-routes.ts (console addresses), csv.ts (exports), health.ts + lib/server/health.ts

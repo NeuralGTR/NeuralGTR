@@ -1222,6 +1222,32 @@ Caddy IP allowlist (docs/security.md#single-host). `NEURALGTR_SURFACE` stays, so
 own domains can still split product and console; `web/Dockerfile` stays as a plain image for
 any Docker host. The setup is in git history if it is ever needed again.
 
+## Sessions and sign-in brought up to big-app practice (2026-11-25)
+
+An audit of accounts against what large sites do (OWASP Session Management and Authentication
+cheat sheets, NIST 800-63B) found these gaps, now closed:
+
+- **Absolute session lifetime (90 days)** on top of the 30-day idle one. Sliding alone means a
+  stolen cookie that keeps being used never expires. 90 days matches what consumer apps ask (a
+  sign-in a quarter) without being a nuisance.
+- **Token rotation:** a sign-in ends the session the browser had before, and a security change
+  (password, email, two-step, passkey removal) gives this device a new token and signs out the
+  rest. Rotating in place (`UPDATE sessions SET id`) keeps the sign-in time, so rotation never
+  extends the absolute lifetime.
+- **`__Host-` cookies on HTTPS.** With the console on a subdomain (docs/services.md), a cookie
+  set with `Domain=` by any sibling host could otherwise plant a session. The plain name is still
+  read for 90 days so nobody is signed out by the change.
+- **Breached-password check with Pwned Passwords' range API.** NIST 800-63B asks for it. Only a
+  5-character SHA-1 prefix leaves the server, with response padding, so it reveals nothing usable
+  about the password; it fails open so the third party can't block sign-up, and
+  `NEURALGTR_BREACH_CHECK=off` serves self-hosters who want no outside calls. Read the API's terms
+  (free, no key, attribution appreciated) before relying on it at large volume.
+- **New-device detection by kind of device** ("Chrome on macOS"), not the full user agent or IP,
+  so browser updates and mobile IP changes don't raise false alarms. It is shown in the account's
+  Recent activity; email alerts wait for an email provider.
+- **Not done:** email verification, self-service reset and emailed alerts all need an outgoing
+  email provider, which is the owner's choice (cost, privacy, where mail is sent from).
+
 ## Staff roles and system health in the admin console (2026-11-25)
 
 - **Roles are permissions, checked on the server.** Each admin route names the permission it needs,

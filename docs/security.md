@@ -80,6 +80,21 @@ would change the request itself (`Host`, `Cookie`, `Content-Length`, ...) are re
 
 ## Checks done (2026-11-24)
 
+- **Account and session review against big-app practice (2026-11-25)**
+  ([accounts.md](accounts.md#security-design)):
+  - **Fixed:** product sessions slid forever with use; now they also end 90 days after sign-in.
+    The cookie lived 30 days from sign-in while the server slid the session, so an active session
+    still ended at 30 days; the cookie now lasts the full 90 and the server decides earlier ends.
+  - **Fixed:** signing in again in a browser left its previous session alive; it is now ended
+    (no session fixation), and security changes rotate this device's token.
+  - **Fixed:** turning two-step on or off, changing the email and removing a passkey left other
+    devices signed in; they are now signed out, as after a password change.
+  - **Added:** `__Host-` cookies on HTTPS; `Sec-Fetch-Site: cross-site` writes refused; a
+    per-account pause after 20 wrong passwords (across IPs and restarts); breached-password check
+    (k-anonymity); "Sign out everywhere"; Recent activity with new-device sign-ins for the user;
+    passkey autofill on the sign-in form.
+  - Still missing: email (verification, self-service reset, email alerts). See [Known gaps](#known-gaps).
+
 - **Account review (2026-11-25):** added passkeys ([accounts.md](accounts.md#passkeys)) and fixed
   three gaps:
   - **Fixed:** someone who knew a password could restart sign-in again and again to keep guessing
@@ -121,7 +136,12 @@ would change the request itself (`Host`, `Cookie`, `Content-Length`, ...) are re
 
 ## Known gaps
 
-- **No email:** no verification email and no self-service password reset; admins hand out links.
+- **No email:** no verification email, no self-service password reset and no emailed security
+  alerts (new device, password changed); admins hand out reset links, and new-device sign-ins
+  show only in the account's Recent activity.
+- **Outside call for new passwords:** the breached-password check sends the first 5 hex
+  characters of a password's SHA-1 to the Pwned Passwords API (k-anonymity, padded). Set
+  `NEURALGTR_BREACH_CHECK=off` for a server that must make no outside calls.
 - **One web process per surface:** rate limits live in memory. Fine with one container
   (`max_containers=1`); replicas need Redis.
 - **Guests in `optional` mode** have per-minute limits but no daily limit (hosting.md).

@@ -7,7 +7,7 @@ import { DownloadIcon, MonitorIcon, SettingsIcon, SparkleIcon } from "@/componen
 import { ago, api, compact, deviceName } from "@/lib/accounts/client";
 import { addPasskey, passkeyError, passkeysSupported } from "@/lib/accounts/passkeys";
 import { clearSyncedLocalData } from "@/lib/sync/client";
-import type { AccountDetails, PasskeyInfo, PublicUser } from "@/lib/accounts/types";
+import type { AccountDetails, PasskeyInfo, PublicUser, SecurityEvent } from "@/lib/accounts/types";
 import { PASSWORD_MIN } from "@/lib/accounts/validate";
 
 import { Avatar, Badge, Bars, Button, Field, KeyGlyph, Notice, PageHeader, Row, SectionNav, Stat } from "./ui";
@@ -156,7 +156,7 @@ function Profile({ user, onChange }: { user: PublicUser; onChange: () => void })
               await api("/api/account/email", { body: { email, password } });
               setPassword("");
               onChange();
-              return "Email changed.";
+              return "Email changed. Your other devices were signed out.";
             });
           }}
         >
@@ -346,7 +346,7 @@ function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => v
                   await api("/api/account/2fa", { body: { action: "disable", password } });
                   setPassword("");
                   onChange();
-                  return "Two-step verification is off.";
+                  return "Two-step verification is off. Your other devices were signed out.";
                 })
               }
             >
@@ -475,21 +475,40 @@ function Devices({ data, onChange }: { data: AccountDetails; onChange: () => voi
   const others = data.sessions.filter((s) => !s.current).length;
   return (
     <>
-      <Row title="Signed-in devices" hint="Sessions last 30 days from the last visit. Sign out any you don't recognise.">
-        <Button
-          variant="danger"
-          busy={a.busy}
-          disabled={!others}
-          onClick={() =>
-            void a.run(async () => {
-              const r = await api<{ count: number }>("/api/account/sessions", { method: "DELETE" });
-              onChange();
-              return `Signed out ${r.count} device${r.count === 1 ? "" : "s"}.`;
-            })
-          }
-        >
-          Sign out all others
-        </Button>
+      <Row
+        title="Signed-in devices"
+        hint="A session ends after 30 days without use, and 90 days after sign-in at the latest. Sign out any you don't recognise."
+        stack
+      >
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="danger"
+            busy={a.busy}
+            disabled={!others}
+            onClick={() =>
+              void a.run(async () => {
+                const r = await api<{ count: number }>("/api/account/sessions", { method: "DELETE" });
+                onChange();
+                return `Signed out ${r.count} device${r.count === 1 ? "" : "s"}.`;
+              })
+            }
+          >
+            Sign out all others
+          </Button>
+          <Button
+            busy={a.busy}
+            onClick={() =>
+              void a.run(async () => {
+                if (!window.confirm("Sign out every device, this one too?")) return;
+                await api("/api/account/sessions?everywhere=1", { method: "DELETE" });
+                clearSyncedLocalData();
+                window.location.replace("/login");
+              })
+            }
+          >
+            Sign out everywhere
+          </Button>
+        </div>
       </Row>
       {a.notice}
       <ul className="divide-y divide-border">
@@ -517,6 +536,74 @@ function Devices({ data, onChange }: { data: AccountDetails; onChange: () => voi
                 Sign out
               </Button>
             )}
+          </li>
+        ))}
+      </ul>
+      <Activity />
+    </>
+  );
+}
+
+/** What each security event is called on the Account page. */
+const EVENT_LABELS: Record<string, string> = {
+  "auth.login": "Signed in",
+  "auth.login_failed": "Wrong password entered",
+  "auth.mfa_failed": "Wrong two-step code entered",
+  "auth.passkey_failed": "Passkey sign-in failed",
+  "auth.login_blocked": "Sign-in refused",
+  "account.signup": "Account created",
+  "account.password_change": "Password changed",
+  "account.password_reset": "Password set with a reset link",
+  "account.email_change": "Email changed",
+  "account.2fa_enable": "Two-step verification turned on",
+  "account.2fa_disable": "Two-step verification turned off",
+  "account.recovery_codes": "New recovery codes made",
+  "account.passkey_add": "Passkey added",
+  "account.passkey_remove": "Passkey removed",
+  "account.session_revoke": "A device was signed out",
+  "account.sessions_revoke": "Devices were signed out",
+  "admin.user_update": "Account changed by staff",
+  "admin.reset_link": "Password reset link made by staff",
+  "admin.user_create": "Account created by staff",
+};
+
+/** Recent security activity (GET /api/account/activity): sign-ins, failed attempts, new devices, changes. */
+function Activity() {
+  const [events, setEvents] = useState<SecurityEvent[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ events: SecurityEvent[] }>("/api/account/activity")
+      .then((r) => setEvents(r.events))
+      .catch((e: Error) => setError(e.message));
+  }, []);
+  return (
+    <>
+      <Row
+        title="Recent activity"
+        hint="Sign-ins, failed attempts and changes to your account. If something here wasn't you, change your password and sign out everywhere."
+        stack
+      />
+      {error && <Notice>{error}</Notice>}
+      {!events && !error && <p className="py-4 text-sm text-muted">Loading…</p>}
+      {events?.length === 0 && <p className="py-4 text-sm text-muted">Nothing yet.</p>}
+      <ul className="divide-y divide-border">
+        {events?.map((e) => (
+          <li key={e.id} className="flex flex-col gap-0.5 py-3">
+            <p className="flex flex-wrap items-center gap-2 text-[15px]">
+              {EVENT_LABELS[e.action] ?? e.action}
+              {e.newDevice && <Badge tone="strong">New device</Badge>}
+              {e.byStaff && <Badge>By staff</Badge>}
+            </p>
+            <p className="text-sm break-words text-muted">
+              {[
+                new Date(e.at).toLocaleString(),
+                e.device,
+                e.method && `with ${METHOD_LABELS[e.method] ?? e.method}`,
+                e.ip || null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
           </li>
         ))}
       </ul>

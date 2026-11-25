@@ -114,8 +114,10 @@ describe("accounts", () => {
     const s1 = (await userForSession(one.token))!;
     expect(s1.user.id).toBe(u.id);
     expect(await listSessions(u.id)).toHaveLength(2);
-    await changePassword(u.id, PW, "a brand new password", client, s1.sessionId);
-    expect(await userForSession(one.token)).not.toBeNull();
+    const rotated = await changePassword(u.id, PW, "a brand new password", client, s1.sessionId);
+    // This device keeps its session under a new token; the old token and every other device are out.
+    expect((await userForSession(rotated))?.user.id).toBe(u.id);
+    expect(await userForSession(one.token)).toBeNull();
     expect(await userForSession(two.token)).toBeNull();
   });
 
@@ -123,7 +125,7 @@ describe("accounts", () => {
     const u = await createUser({ email: "a@x.io", password: PW }, client);
     const { secret } = await beginTotpSetup(u.id, PW);
     // Enable with the previous step's code, so the current one is still unused for sign-in.
-    const codes = await enableTotp(u.id, hotp(secret, stepAt(Date.now()) - 1), client);
+    const { codes } = await enableTotp(u.id, hotp(secret, stepAt(Date.now()) - 1), client);
     expect(codes).toHaveLength(10);
     const first = await signIn("a@x.io", PW, client);
     expect(first.kind).toBe("mfa");
@@ -219,7 +221,7 @@ describe("admin console host", () => {
   async function adminWithTotp() {
     const admin = await createUser({ email: "admin@x.io", password: PW }, client);
     const { secret } = await beginTotpSetup(admin.id, PW);
-    const codes = await enableTotp(admin.id, hotp(secret, stepAt(Date.now()) - 1), client);
+    const { codes } = await enableTotp(admin.id, hotp(secret, stepAt(Date.now()) - 1), client);
     return { admin, secret, codes };
   }
 

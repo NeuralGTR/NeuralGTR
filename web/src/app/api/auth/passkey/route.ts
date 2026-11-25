@@ -1,4 +1,4 @@
-import { PASSKEY_COOKIE, body, clearCookie, cookie, handler, json, rateLimit, readCookie, sessionCookie } from "@/lib/server/accounts/http";
+import { PASSKEY_COOKIE, body, clearCookie, cookie, handler, json, rateLimit, readCookie, signInHeaders } from "@/lib/server/accounts/http";
 import { authenticationOptions, finishAuthentication, relyingParty } from "@/lib/server/accounts/passkeys";
 import { AccountError, toPublic } from "@/lib/server/accounts/store";
 
@@ -17,15 +17,13 @@ export const POST = handler(async ({ request, client }) => {
   }
   if (b.action !== "verify") throw new AccountError("Unknown action.");
   const challenge = readCookie(request, PASSKEY_COOKIE);
-  const headers = new Headers();
-  headers.append("Set-Cookie", clearCookie(request, PASSKEY_COOKIE));
+  const clearChallenge = clearCookie(request, PASSKEY_COOKIE);
   try {
     const { token, user } = await finishAuthentication(challenge, b.response, rp, client);
-    headers.append("Set-Cookie", sessionCookie(request, token));
-    return json({ user: toPublic(user) }, { headers });
+    return json({ user: toPublic(user) }, { headers: await signInHeaders(request, token, [clearChallenge]) });
   } catch (e) {
     if (e instanceof AccountError) {
-      return json({ error: e.message }, { status: e.status, headers });
+      return json({ error: e.message }, { status: e.status, headers: { "Set-Cookie": clearChallenge } });
     }
     throw e;
   }

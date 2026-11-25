@@ -6,7 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { LogoLockup } from "@/components/ui/icons";
 import { api, safeNext } from "@/lib/accounts/client";
-import { passkeyError, passkeysSupported, signInWithPasskey } from "@/lib/accounts/passkeys";
+import { cancelPasskeyAutofill, passkeyError, passkeysSupported, signInWithPasskey, signInWithPasskeyAutofill } from "@/lib/accounts/passkeys";
 import type { SessionInfo } from "@/lib/accounts/types";
 import { PASSWORD_MIN } from "@/lib/accounts/validate";
 
@@ -47,6 +47,27 @@ export function AuthPage() {
         .catch((e: Error) => setError(e.message));
     }
   }, [next, resetToken]);
+
+  // Passkey first: while the sign-in form is open, the email field's autofill offers this site's passkeys.
+  const [autofillRound, setAutofillRound] = useState(0);
+  useEffect(() => {
+    // A few re-arms after failures (an expired challenge), never a loop when the server is down.
+    if (step !== "signin" || !info || info.mode === "off" || info.user || autofillRound > 3) return;
+    let live = true;
+    signInWithPasskeyAutofill()
+      .then((user) => {
+        if (user && live) window.location.replace(next);
+      })
+      .catch((err) => {
+        if (!live) return;
+        setError(passkeyError(err));
+        setAutofillRound((n) => n + 1);
+      });
+    return () => {
+      live = false;
+      cancelPasskeyAutofill();
+    };
+  }, [step, info, next, autofillRound]);
 
   const go = (s: Step) => {
     setStep(s);
@@ -136,7 +157,15 @@ export function AuthPage() {
           <Field label="Name" autoComplete="name" value={form.name} onChange={set("name")} placeholder="Optional" maxLength={80} />
         )}
         {(step === "signin" || step === "signup") && (
-          <Field label="Email" type="email" autoComplete="email" required autoFocus value={form.email} onChange={set("email")} />
+          <Field
+            label="Email"
+            type="email"
+            autoComplete={step === "signin" ? "username webauthn" : "email"}
+            required
+            autoFocus
+            value={form.email}
+            onChange={set("email")}
+          />
         )}
         {(step === "signin" || step === "signup" || step === "reset") && (
           <Field

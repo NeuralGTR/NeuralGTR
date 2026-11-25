@@ -52,7 +52,8 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
 - **First-run tips:** small, game-style hints next to one feature at a time, shown when it
   becomes relevant; skip them any time ([docs/web.md#tips](docs/web.md#tips)).
 - **Shared and group chats** with read-only links ([docs/sharing.md](docs/sharing.md)).
-- **Optional accounts** with passkeys, two-step sign-in, usage limits, encrypted sync of chats,
+- **Optional accounts** with passkeys (autofill on the sign-in form), two-step sign-in, breached-password
+  checks, device list with sign-out everywhere, a security activity log, usage limits, encrypted sync of chats,
   projects, memories and settings, and an admin console on its own host (staff roles, system
   health, Cmd+K search, CSV exports; [docs/admin.md](docs/admin.md)); accounts live in
   Postgres (built in for local use, nothing to install)

@@ -16,7 +16,7 @@ import { cleanName } from "@/lib/accounts/validate";
 
 import { newToken, sha256 } from "./crypto";
 import { all, count, get, run } from "./db";
-import { AccountError, assertCanSignIn, audit, getUser, recentFailures, startSession, type Client, type UserRow } from "./store";
+import { AccountError, assertCanSignIn, audit, getUser, recentFailures, secureSessions, startSession, type Client, type UserRow } from "./store";
 
 /**
  * Passkeys (WebAuthn, docs/accounts.md#passkeys): sign in with the device's fingerprint, face or PIN,
@@ -117,10 +117,21 @@ export async function listPasskeys(userId: string): Promise<PasskeyInfo[]> {
   return (await all<PasskeyRow>("SELECT * FROM passkeys WHERE user_id = ? ORDER BY created_at", userId)).map(toInfo);
 }
 
-export async function deletePasskey(userId: string, id: string, client: Client): Promise<boolean> {
-  const changed = (await run("DELETE FROM passkeys WHERE user_id = ? AND id = ?", userId, id)) > 0;
-  if (changed) await audit("account.passkey_remove", { actor: userId, target: userId, ip: client.ip });
-  return changed;
+/**
+ * Removes a passkey. A device that signed in with it may be the reason it is being removed, so
+ * every other device is signed out and this one gets a new session token (`token`), as after a
+ * password change. `removed` is false when there was no such passkey.
+ */
+export async function deletePasskey(
+  userId: string,
+  id: string,
+  client: Client,
+  keepSession?: string,
+): Promise<{ removed: boolean; token?: string }> {
+  const removed = (await run("DELETE FROM passkeys WHERE user_id = ? AND id = ?", userId, id)) > 0;
+  if (!removed) return { removed };
+  await audit("account.passkey_remove", { actor: userId, target: userId, ip: client.ip });
+  return { removed, token: await secureSessions(userId, keepSession) };
 }
 
 export async function renamePasskey(userId: string, id: string, name: unknown): Promise<PasskeyInfo> {

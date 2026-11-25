@@ -7,12 +7,14 @@ import type {
   Invite,
   PublicUser,
   Role,
+  SecurityEvent,
   SignupMode,
   UsageDay,
   UsageSummary,
   UserStatus,
 } from "@/lib/accounts/types";
 import { parseStaffRole, type StaffRole } from "@/lib/accounts/permissions";
+import { deviceName } from "@/lib/accounts/client";
 import { cleanName, normalizeEmail, passwordProblem } from "@/lib/accounts/validate";
 
 import {
@@ -28,6 +30,7 @@ import {
 } from "./crypto";
 import { adminNeedsMfa, surface } from "@/lib/surface";
 
+import { BREACHED, breachCount } from "./breach";
 import { all, count, get, run, transaction } from "./db";
 import { newTotpSecret, otpauthUri, verifyTotp } from "./totp";
 
@@ -43,7 +46,9 @@ export class AccountError extends Error {
   }
 }
 
+/** Product sessions end after 30 days without use (idle), and 90 days after sign-in at the latest (absolute). */
 export const SESSION_DAYS = 30;
+export const SESSION_MAX_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MFA_MINUTES = 10;
 /** Admin console sessions end after an hour without use, and 12 hours after sign-in at the latest. */
@@ -235,6 +240,34 @@ export async function auditEntries(
   };
 }
 
+/**
+ * The account's own security activity, newest first (Account -> Security -> Recent activity):
+ * sign-ins and failed ones, new devices, and changes to the account, including those staff made
+ * (shown as "by staff", without who). Only entries about this account.
+ */
+export async function securityActivity(userId: string, limit = 50): Promise<SecurityEvent[]> {
+  const rows = await all<{ id: number; at: number; action: string; actor_id: string | null; ip: string; detail: string }>(
+    `SELECT id, at, action, actor_id, ip, detail FROM audit
+     WHERE target_id = ? AND (action LIKE 'auth.%' OR action LIKE 'account.%' OR action LIKE 'admin.%')
+     ORDER BY id DESC LIMIT ?`,
+    userId,
+    Math.min(Math.max(1, limit), 200),
+  );
+  return rows.map((r) => {
+    const d = JSON.parse(r.detail) as Record<string, unknown>;
+    return {
+      id: r.id,
+      at: r.at,
+      action: r.action,
+      ip: r.ip,
+      ...(typeof d.device === "string" ? { device: d.device } : {}),
+      ...(typeof d.method === "string" ? { method: d.method } : {}),
+      ...(d.newDevice === true ? { newDevice: true } : {}),
+      byStaff: !!r.actor_id && r.actor_id !== userId,
+    };
+  });
+}
+
 // ---------------------------------------------------------------- users
 
 export const getUser = (id: string) => get<UserRow>(`${USER_SELECT} WHERE u.id = ?`, id);
@@ -276,8 +309,7 @@ export async function createUser(input: CreateUserInput, client: Client, actor?:
   const name = cleanName(input.name);
   let passwordHash = `!unset$${newToken()}`;
   if (input.password !== undefined) {
-    const problem = passwordProblem(input.password, email);
-    if (problem) throw new AccountError(problem);
+    await checkNewPassword(input.password, email);
     passwordHash = await hashPassword(input.password as string);
   }
   const now = Date.now();
@@ -346,18 +378,29 @@ export async function updateProfile(userId: string, patch: { name?: unknown }) {
   return (await getUser(userId))!;
 }
 
-export async function changeEmail(userId: string, email: unknown, password: unknown, client: Client) {
+/**
+ * Changes the sign-in email. Like a password change it signs out every other device and gives this
+ * one a new session token (`token`, undefined when nothing changed or there is no current session).
+ */
+export async function changeEmail(
+  userId: string,
+  email: unknown,
+  password: unknown,
+  client: Client,
+  keepSession?: string,
+): Promise<{ user: UserRow; token?: string }> {
   const user = (await getUser(userId))!;
   await requirePassword(user, password);
   const next = normalizeEmail(email);
   if (!next) throw new AccountError("Enter a valid email address.");
-  if (next === user.email) return user;
+  if (next === user.email) return { user };
   if (await getUserByEmail(next)) throw new AccountError("An account with that email already exists.", 409);
   await run("UPDATE users SET email = ?, updated_at = ? WHERE id = ?", next, Date.now(), userId).catch((e) => {
     throw uniqueEmail(e);
   });
   await audit("account.email_change", { actor: userId, target: userId, ip: client.ip, detail: { from: user.email, to: next } });
-  return (await getUser(userId))!;
+  const token = await secureSessions(userId, keepSession);
+  return { user: (await getUser(userId))!, token };
 }
 
 /** Re-authentication for sensitive changes: throws 403 unless `password` is the account's password. */
@@ -367,18 +410,38 @@ export async function requirePassword(user: UserRow, password: unknown) {
   }
 }
 
-/** Sets a new password and signs out every other device (the usual response to a password change). */
-export async function changePassword(userId: string, current: unknown, next: unknown, client: Client, keepSession?: string) {
+/**
+ * Sets a new password, signs out every other device and rotates this device's session token (the
+ * usual response to a password change). Returns the new token for this device's cookie.
+ */
+export async function changePassword(
+  userId: string,
+  current: unknown,
+  next: unknown,
+  client: Client,
+  keepSession?: string,
+): Promise<string | undefined> {
   const user = (await getUser(userId))!;
   await requirePassword(user, current);
+  await checkNewPassword(next, user.email);
   await setPassword(user, next);
-  await revokeSessions(userId, keepSession);
+  const token = await secureSessions(userId, keepSession);
   await audit("account.password_change", { actor: userId, target: userId, ip: client.ip });
+  return token;
 }
 
-async function setPassword(user: UserRow, password: unknown) {
-  const problem = passwordProblem(password, user.email);
+/**
+ * The rules for a new password: passwordProblem (length, common, not the email), then the
+ * breached-password check (breach.ts), which is skipped when it is off or can't be reached.
+ */
+export async function checkNewPassword(password: unknown, email: string) {
+  const problem = passwordProblem(password, email);
   if (problem) throw new AccountError(problem);
+  if (((await breachCount(password as string)) ?? 0) > 0) throw new AccountError(BREACHED);
+}
+
+/** Stores a new password hash. Callers check it with checkNewPassword first. */
+async function setPassword(user: UserRow, password: unknown) {
   const hash = await hashPassword(password as string);
   await run("UPDATE users SET password_hash = ?, password_changed_at = ?, updated_at = ? WHERE id = ?", hash, Date.now(), Date.now(), user.id);
 }
@@ -408,6 +471,11 @@ export async function signIn(emailInput: unknown, password: unknown, client: Cli
   const user = email ? await getUserByEmail(email) : undefined;
   // Hash anyway for unknown emails, so the response time doesn't reveal them either.
   const ok = await verifyPassword(typeof password === "string" ? password : "", user?.password_hash ?? DUMMY_HASH);
+  // Per account, across IPs and restarts (the in-memory limits in the route reset with the process):
+  // 20 wrong passwords in 15 minutes pause password sign-in for that account. A passkey still works.
+  if (user && (await recentFailures(user.id, "auth.login_failed", 15 * 60_000)) >= LOGIN_FAILS_MAX) {
+    throw new AccountError("Too many attempts. Try again in 15 minutes.", 429, 15 * 60_000);
+  }
   if (!user || !ok) {
     await audit("auth.login_failed", { target: user?.id, ip: client.ip, detail: { email: email ?? String(emailInput).slice(0, 80) } });
     throw new AccountError("Wrong email or password.", 401);
@@ -443,14 +511,45 @@ export async function assertCanSignIn(user: UserRow, client: Client, via: "passw
 /** Sign-in methods that are more than a password: the admin console accepts only these (`adminHandler`). */
 export const STRONG_METHODS = new Set(["totp", "recovery", "passkey"]);
 
+const LOGIN_FAILS_MAX = 20;
+
 const DUMMY_HASH = "scrypt$32768$8$1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
 /** A new signed-in session (after every check passed); `method` is how: password, totp, recovery or passkey. */
 export async function startSession(user: UserRow, client: Client, method: string): Promise<string> {
+  const device = deviceName(client.userAgent);
+  const isNew = await isNewDevice(user.id, device);
   const token = await createSession(user.id, client, "session", method);
   await run("UPDATE users SET last_login_at = ?, last_seen_at = ? WHERE id = ?", Date.now(), Date.now(), user.id);
-  await audit("auth.login", { actor: user.id, target: user.id, ip: client.ip, detail: { method } });
+  await audit("auth.login", { actor: user.id, target: user.id, ip: client.ip, detail: { method, device, ...(isNew ? { newDevice: true } : {}) } });
   return token;
+}
+
+/** How far back a device counts as known: one that signed in within this time is not new. */
+const KNOWN_DEVICE_DAYS = 180;
+
+/**
+ * A sign-in from a kind of device ("Firefox on Windows") this account has not used in the last 180
+ * days: not among its live sessions nor its recent sign-ins. The first sign-in of an account is
+ * never new (that device just signed up), nor is one with no recorded device yet (sessions from
+ * before devices were recorded), so nobody gets an alert for nothing. It is the browser and system,
+ * not the full user agent, so a browser update doesn't count as a new device.
+ */
+async function isNewDevice(userId: string, device: string): Promise<boolean> {
+  const since = Date.now() - KNOWN_DEVICE_DAYS * DAY_MS;
+  const logins = await all<{ detail: string }>(
+    "SELECT detail FROM audit WHERE target_id = ? AND action = 'auth.login' AND at > ? ORDER BY id DESC LIMIT 500",
+    userId,
+    since,
+  );
+  const sessions = await all<{ user_agent: string }>("SELECT user_agent FROM sessions WHERE user_id = ? AND kind = 'session'", userId);
+  const known = new Set<string>(sessions.filter((s) => s.user_agent).map((s) => deviceName(s.user_agent)));
+  for (const l of logins) {
+    const d = (JSON.parse(l.detail) as { device?: unknown }).device;
+    if (typeof d === "string") known.add(d);
+  }
+  if (!known.size) return false;
+  return !known.has(device);
 }
 
 /** Second step of sign-in: a code from the authenticator app, or a recovery code. */
@@ -515,6 +614,7 @@ async function createSession(userId: string, client: Client, kind: "session" | "
   const now = Date.now();
   const where = sessionSurface();
   const expires = now + (kind === "mfa" ? MFA_MINUTES * 60_000 : where === "admin" ? ADMIN_IDLE_MS : SESSION_DAYS * DAY_MS);
+  // SESSION_DAYS < SESSION_MAX_DAYS, so a new product session starts at its idle expiry.
   await run(
     "INSERT INTO sessions (id, user_id, kind, surface, created_at, last_seen_at, expires_at, ip, user_agent, method) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     sha256(token),
@@ -534,8 +634,9 @@ async function createSession(userId: string, client: Client, kind: "session" | "
 /**
  * The signed-in user for a session cookie, or null. Only sessions of this process's surface
  * count: a product session is not an admin console session, and the other way round. Sessions
- * slide: each visit (at most every 5 minutes) pushes the expiry out, 30 days for the product and
- * an hour for the admin console (capped at 12 hours after sign-in, and only while still an admin).
+ * slide: each visit (at most every 5 minutes) pushes the idle expiry out, 30 days for the product
+ * and an hour for the admin console. Each also has an absolute end that use doesn't move: 90 days
+ * after sign-in for the product, 12 hours for the console (and only while still an admin).
  */
 export async function userForSession(
   token: string | undefined,
@@ -551,7 +652,7 @@ export async function userForSession(
   );
   const now = Date.now();
   if (!row) return null;
-  const cap = where === "admin" ? row.created_at + ADMIN_MAX_MS : Infinity;
+  const cap = row.created_at + (where === "admin" ? ADMIN_MAX_MS : SESSION_MAX_DAYS * DAY_MS);
   if (row.expires_at < now || cap < now) {
     await run("DELETE FROM sessions WHERE id = ?", id);
     return null;
@@ -601,6 +702,25 @@ export function revokeSessions(userId: string, keep?: string): Promise<number> {
   return run("DELETE FROM sessions WHERE user_id = ? AND id != ?", userId, keep ?? "");
 }
 
+/**
+ * Gives a session a new token and returns it; the old token stops working at once. Its sign-in
+ * time, method and absolute end stay. Used after a security change (OWASP: renew the session id
+ * when the privilege level changes), so a token copied before the change is worth nothing after it.
+ */
+export async function rotateSession(sessionId: string): Promise<string | undefined> {
+  const token = newToken();
+  return (await run("UPDATE sessions SET id = ? WHERE id = ? AND kind = 'session'", sha256(token), sessionId)) ? token : undefined;
+}
+
+/**
+ * After a change to how an account signs in (password, email, two-step, passkeys): every other
+ * device is signed out and this one (`keep`) gets a new token, returned for its cookie.
+ */
+export async function secureSessions(userId: string, keep?: string): Promise<string | undefined> {
+  await revokeSessions(userId, keep);
+  return keep ? rotateSession(keep) : undefined;
+}
+
 export async function revokeSession(userId: string, sessionId: string): Promise<boolean> {
   return (await run("DELETE FROM sessions WHERE user_id = ? AND id = ?", userId, sessionId)) > 0;
 }
@@ -617,8 +737,17 @@ export async function beginTotpSetup(userId: string, password: unknown): Promise
   return { secret, uri: otpauthUri(secret, user.email) };
 }
 
-/** Turns two-step verification on once the user proves their app has the secret. Returns recovery codes (shown once). */
-export async function enableTotp(userId: string, code: unknown, client: Client): Promise<string[]> {
+/**
+ * Turns two-step verification on once the user proves their app has the secret. Returns recovery
+ * codes (shown once). Other devices, signed in with the password alone, are signed out, and this
+ * device's session gets a new token.
+ */
+export async function enableTotp(
+  userId: string,
+  code: unknown,
+  client: Client,
+  keepSession?: string,
+): Promise<{ codes: string[]; token?: string }> {
   const user = (await getUser(userId))!;
   if (!user.totp_pending) throw new AccountError("Start the setup again.", 409);
   const step = typeof code === "string" ? verifyTotp(user.totp_pending, code) : null;
@@ -632,14 +761,16 @@ export async function enableTotp(userId: string, code: unknown, client: Client):
     userId,
   );
   await audit("account.2fa_enable", { actor: userId, target: userId, ip: client.ip });
-  return codes;
+  return { codes, token: await secureSessions(userId, keepSession) };
 }
 
-export async function disableTotp(userId: string, password: unknown, client: Client) {
+/** Turns two-step verification off; signs out other devices and rotates this one, like a password change. */
+export async function disableTotp(userId: string, password: unknown, client: Client, keepSession?: string): Promise<string | undefined> {
   const user = (await getUser(userId))!;
   await requirePassword(user, password);
   await clearTotp(userId);
   await audit("account.2fa_disable", { actor: userId, target: userId, ip: client.ip });
+  return secureSessions(userId, keepSession);
 }
 
 const clearTotp = (userId: string) =>
@@ -689,8 +820,7 @@ export async function resetTokenUser(token: unknown): Promise<UserRow | null> {
 export async function resetPassword(token: unknown, password: unknown, client: Client) {
   const user = await resetTokenUser(token);
   if (!user) throw new AccountError("This link has expired or was already used. Ask an admin for a new one.", 410);
-  const problem = passwordProblem(password, user.email);
-  if (problem) throw new AccountError(problem);
+  await checkNewPassword(password, user.email);
   // Marking the link used is what claims it, so it works once even if sent twice at the same moment.
   if (!(await run("UPDATE password_resets SET used_at = ? WHERE id = ? AND used_at IS NULL", Date.now(), sha256(token as string)))) {
     throw new AccountError("This link has expired or was already used. Ask an admin for a new one.", 410);

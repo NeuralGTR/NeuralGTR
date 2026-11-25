@@ -28,6 +28,8 @@ export function proxy(request: NextRequest) {
   const mode = process.env.NEURALGTR_ACCOUNTS?.trim().toLowerCase();
   const needsAccount =
     mode !== "off" &&
+    // `__Host-ngtr_session` on HTTPS, `ngtr_session` on http (lib/server/accounts/http.ts)
+    !request.cookies.has("__Host-ngtr_session") &&
     !request.cookies.has("ngtr_session") &&
     (page.startsWith("/account") || page.startsWith("/admin") || (mode === "required" && page === "/"));
   if (needsAccount) {

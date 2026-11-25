@@ -10,8 +10,9 @@ import {
   AccountError,
   DEFAULT_SETTINGS,
   MFA_FIRST,
-  SESSION_DAYS,
+  SESSION_MAX_DAYS,
   STRONG_METHODS,
+  endSession,
   getSettings,
   getUser,
   limitFor,
@@ -38,7 +39,14 @@ export const MFA_COOKIE = "ngtr_mfa";
 /** The one-time challenge of a passkey sign-in or setup (5 minutes). */
 export const PASSKEY_COOKIE = "ngtr_passkey";
 
-export function readCookie(request: Request, name: string): string | undefined {
+/**
+ * On HTTPS every cookie is named with the `__Host-` prefix (`__Host-ngtr_session`): browsers accept
+ * such a cookie only with Secure, Path=/ and no Domain, so neither a subdomain nor a plain-http page
+ * can set or overwrite it (no planted sessions). Plain http (local development) can't use the prefix.
+ */
+export const HOST_PREFIX = "__Host-";
+
+function rawCookie(request: Request, name: string): string | undefined {
   for (const part of (request.headers.get("cookie") ?? "").split(";")) {
     const [k, ...v] = part.trim().split("=");
     if (k === name) return decodeURIComponent(v.join("="));
@@ -46,24 +54,78 @@ export function readCookie(request: Request, name: string): string | undefined {
   return undefined;
 }
 
+/**
+ * A cookie of ours by its base name: the `__Host-` one when there is one, else the plain name (http,
+ * and HTTPS sessions from before the prefix, which last until they expire; drop this fallback after
+ * 2027-02-23, when the last of them has passed SESSION_MAX_DAYS).
+ */
+export function readCookie(request: Request, name: string): string | undefined {
+  return rawCookie(request, HOST_PREFIX + name) ?? rawCookie(request, name);
+}
+
 /** HTTPS when the request (or the proxy in front, like Modal's) says so; `Secure` cookies need it. */
 const isHttps = (request: Request) =>
   new URL(request.url).protocol === "https:" || request.headers.get("x-forwarded-proto")?.split(",")[0].trim() === "https";
 
-/** An httpOnly, SameSite=Lax cookie: page scripts can't read it and other sites can't send it with a POST. */
+const cookieLine = (name: string, value: string, maxAgeSeconds: number, secure: boolean) =>
+  [`${name}=${encodeURIComponent(value)}`, "Path=/", "HttpOnly", "SameSite=Lax", `Max-Age=${maxAgeSeconds}`, ...(secure ? ["Secure"] : [])].join("; ");
+
+/**
+ * An httpOnly, SameSite=Lax cookie: page scripts can't read it and other sites can't send it with a
+ * POST. On HTTPS it is Secure and `__Host-` prefixed.
+ */
 export function cookie(request: Request, name: string, value: string, maxAgeSeconds: number): string {
-  return [
-    `${name}=${encodeURIComponent(value)}`,
-    "Path=/",
-    "HttpOnly",
-    "SameSite=Lax",
-    `Max-Age=${maxAgeSeconds}`,
-    ...(isHttps(request) ? ["Secure"] : []),
-  ].join("; ");
+  const https = isHttps(request);
+  return cookieLine(https ? HOST_PREFIX + name : name, value, maxAgeSeconds, https);
 }
 
-export const sessionCookie = (request: Request, token: string) => cookie(request, SESSION_COOKIE, token, SESSION_DAYS * 86_400);
+/**
+ * The session cookie lives as long as a session can (SESSION_MAX_DAYS); the server decides sooner
+ * endings (30 days idle, an hour on the console, a sign-out), so sliding use never outlives the cookie.
+ */
+export const sessionCookie = (request: Request, token: string) => cookie(request, SESSION_COOKIE, token, SESSION_MAX_DAYS * 86_400);
+
+/** Lines that delete a cookie: the current name, and on HTTPS the plain one from before the prefix too. */
+export function clearCookies(request: Request, name: string): string[] {
+  const https = isHttps(request);
+  return [cookie(request, name, "", 0), ...(https ? [cookieLine(name, "", 0, true)] : [])];
+}
+
+/** One Set-Cookie line that deletes a cookie (its current name). */
 export const clearCookie = (request: Request, name: string) => cookie(request, name, "", 0);
+
+/** Every session token this browser sent (the prefixed and the old plain cookie). */
+const sessionTokens = (request: Request) =>
+  [rawCookie(request, HOST_PREFIX + SESSION_COOKIE), rawCookie(request, SESSION_COOKIE)].filter((t): t is string => !!t);
+
+/**
+ * Headers for a finished sign-in. The session this browser had before is ended, never reused or
+ * upgraded (a new sign-in always gets a fresh token: no session fixation), any old plain-named
+ * cookie is deleted, and the new session cookie is set. `extra` are more Set-Cookie lines.
+ */
+export async function signInHeaders(request: Request, token: string, extra: string[] = []): Promise<Headers> {
+  for (const old of sessionTokens(request)) await endSession(old);
+  const headers = new Headers();
+  for (const line of clearCookies(request, SESSION_COOKIE).slice(1)) headers.append("Set-Cookie", line);
+  headers.append("Set-Cookie", sessionCookie(request, token));
+  for (const line of extra) headers.append("Set-Cookie", line);
+  return headers;
+}
+
+/** Headers that sign this browser out: every session token it sent is ended and its cookies deleted. */
+export async function signOutHeaders(request: Request): Promise<Headers> {
+  for (const old of sessionTokens(request)) await endSession(old);
+  const headers = new Headers();
+  for (const line of clearCookies(request, SESSION_COOKIE)) headers.append("Set-Cookie", line);
+  return headers;
+}
+
+/** Headers carrying a rotated session token (after a security change), or none when there is none. */
+export function rotatedHeaders(request: Request, token: string | undefined): Headers {
+  const headers = new Headers();
+  if (token) headers.append("Set-Cookie", sessionCookie(request, token));
+  return headers;
+}
 
 export function clientOf(request: Request): Client {
   // Behind a proxy (Modal's, docs/hosting.md) the first X-Forwarded-For entry is the visitor.
@@ -78,10 +140,12 @@ export async function currentUser(request: Request): Promise<{ user: UserRow; se
 
 /**
  * Blocks cross-site writes: a state-changing request must come from our own origin. Browsers
- * send Origin on every POST/PATCH/DELETE fetch; SameSite=Lax cookies are the second layer.
+ * send Origin on every POST/PATCH/DELETE fetch, and Sec-Fetch-Site on every request (refused when
+ * `cross-site`, even if a browser or extension left Origin out); SameSite=Lax cookies are the third layer.
  */
 function checkOrigin(request: Request) {
   if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return;
+  if (request.headers.get("sec-fetch-site") === "cross-site") throw new AccountError("Cross-site request blocked.", 403);
   const origin = request.headers.get("origin");
   if (!origin) return; // Non-browser clients (curl, tests) carry no ambient cookies to abuse.
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
