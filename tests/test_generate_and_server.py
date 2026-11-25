@@ -156,3 +156,15 @@ def test_api_version_header_and_health(model, tokenizer):
     missing = client.get("/v1/nope")
     assert missing.status_code == 404 and missing.headers[API_VERSION_HEADER] == API_VERSION
     assert client.get("/v1/models").headers[API_VERSION_HEADER] == API_VERSION
+
+
+def test_openapi_schema_and_swagger_ui(model, tokenizer):
+    from neuralgtr.server import API_VERSION, create_app
+
+    client = TestClient(create_app(model, tokenizer, "m"))
+    schema = client.get("/openapi.json").json()
+    assert schema["info"]["version"] == API_VERSION
+    for path in ("/health", "/v1/models", "/v1/chat/completions", "/v1/completions"):
+        assert path in schema["paths"]
+    docs = client.get("/docs")
+    assert docs.status_code == 200 and "swagger" in docs.text.lower()

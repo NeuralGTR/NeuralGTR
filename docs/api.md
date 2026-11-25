@@ -54,6 +54,12 @@ Messages may use the `developer` role (treated as `system`) and either string or
 | POST | `/v1/chat/completions` | `messages`, `max_tokens`, `temperature`, `top_p`, `top_k`, `repetition_penalty`, `seed`, `stream`, `tools`, `tool_choice` |
 | POST | `/v1/completions` | raw text continuation with `prompt` |
 
+The server describes itself in OpenAPI, the standard format for HTTP APIs: `GET /openapi.json` is
+the schema (its `info.version` is the API version), and `/docs` (Swagger UI) and `/redoc` show it in
+a browser, where requests can also be tried. FastAPI builds them from the code, so they can't drift
+from it. The hosted GTR runs on llama-server (docs/hosting.md), which has no such page; its API is
+the same OpenAI format. The web app's internal `/api/*` routes are not published this way.
+
 ### Versioning
 
 The major API version is in the URL: `/v1`. Within `/v1` the API only grows: new
