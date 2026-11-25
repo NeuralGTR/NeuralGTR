@@ -1,6 +1,18 @@
-# NeuralGTR
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/banner-light.png">
+    <img alt="NeuralGTR: a private AI workspace. Our own GTR model by default, or any model you bring." src="docs/images/banner-dark.png" width="100%">
+  </picture>
+</p>
 
-[![CI](https://github.com/yourscemal/NeuralGTR/actions/workflows/ci.yml/badge.svg)](https://github.com/yourscemal/NeuralGTR/actions/workflows/ci.yml)
+<p align="center">
+  <a href="https://github.com/yourscemal/NeuralGTR/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/yourscemal/NeuralGTR/actions/workflows/ci.yml/badge.svg"></a>
+</p>
+
+<p align="center">
+  <img alt="A NeuralGTR chat with a bar chart and a table drawn in the reply" src="docs/images/app-chat-dark.png" width="100%">
+</p>
 
 A private AI workspace: our own **GTR** model by default, giving straight answers without
 lectures, or any model you bring. **NeuralGTR** is the app; **GTR** is the model family
@@ -63,6 +75,27 @@ A Next.js chat UI ([docs/web.md](docs/web.md)) that talks to any OpenAI-compatib
   ([docs/desktop.md](docs/desktop.md)).
 - **Free hosting** entirely on Modal (web app, search and a scale-to-zero GPU, accounts in a
   free hosted Postgres) ([docs/hosting.md](docs/hosting.md)).
+
+### Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img alt="Start screen: greeting, composer and suggestion cards" src="docs/images/app-home-light.png"></td>
+    <td width="50%"><img alt="First-run welcome: private, unbiased, low filtered, community driven" src="docs/images/app-welcome-light.png"></td>
+  </tr>
+  <tr>
+    <td align="center">Start screen</td>
+    <td align="center">First-run welcome</td>
+  </tr>
+</table>
+
+<p align="center">
+  <img alt="NeuralGTR on a phone, dark theme" src="docs/images/app-phone-dark.png" width="260">
+  &nbsp;&nbsp;
+  <img alt="NeuralGTR on a phone, light theme" src="docs/images/app-phone-light.png" width="260">
+</p>
+
+Regenerate them with `node scripts/readme/screenshots.mjs` ([docs/web.md#readme-images](docs/web.md#readme-images)).
 
 ## Principles
 
