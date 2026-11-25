@@ -388,7 +388,8 @@ and commands are read again at every message and whenever the menu opens, so new
 restart. Only those folders are read, and a file that links out of its folder is skipped.
 
 **Managing skills.** **Inspector → Skills** (`components/code/skills-panel.tsx`) lists the project's,
-yours and the built-ins, each with an on/off switch: **New skill**, **Edit** (editing a built-in saves your
+yours and the built-ins, each with an on/off switch: **New skill** (with a box to have AI write it on the
+session's model, [Writing a skill with AI](web.md#skills)), **Edit** (editing a built-in saves your
 own copy that replaces it), **Delete**, **Export** (a `.zip`, saved where you pick in a native dialog) and
 **Import .zip** / **Import folder**, into this project (`.neuralgtr/skills`) or all your projects
 (`~/.neuralgtr/skills`). **Settings → Skills** does the same for your own skills outside a project. The

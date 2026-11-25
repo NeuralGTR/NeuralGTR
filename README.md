@@ -56,7 +56,7 @@ A Next.js chat app ([docs](docs/product/web.md)) that talks to any OpenAI-compat
   flashcards drawn in the chat; questions you answer with a click.
   → [Tools](docs/product/web.md#tools) · [Visual answers](docs/product/web.md#visual-answers)
 - **Skills:** instructions for a kind of task (summarize, translate, proofread, or your own) that the
-  model loads when a request fits, or that you run with `/name`; made, imported and turned off in
+  model loads when a request fits, or that you run with `/name`; written by you or by AI, imported and turned off in
   Settings. → [Skills](docs/product/web.md#skills)
 - **Background replies:** a reply keeps running when you switch chats, reload or close the tab,
   and any tab picks it up again. Only Stop ends it early.

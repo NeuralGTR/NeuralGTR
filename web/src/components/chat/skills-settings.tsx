@@ -7,6 +7,7 @@ import { DownloadIcon, EditIcon, PlusIcon, TrashIcon } from "@/components/ui/ico
 import { BUILT_IN_SKILLS, type BuiltInSkill, type SkillInfo } from "@/lib/agent/commands";
 import { deleteSkill, exportSkill, getSkill, importSkill, saveSkill, type SkillDraft } from "@/lib/agent/sessions";
 import { onSkillsOff, setSkillOff, skillsOff } from "@/lib/agent/skill-settings";
+import { draftSkill } from "@/lib/chat/api-client";
 import { downloadFile } from "@/lib/chat/chat-export";
 import { desktopCall, useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { browserSkills, deleteBrowserSkill, onBrowserSkills, parseSkillMarkdown, saveBrowserSkill, skillMarkdown } from "@/lib/tools/skill-store";
@@ -35,6 +36,8 @@ export function SkillsSettings({ settings, set }: { settings: ChatSettings; set:
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  // AI writes skills on the helper model when one is set (Settings → Models), else the chat model.
+  const model = settings.helperModel || settings.model;
 
   const fetchOwn = useCallback(
     () =>
@@ -111,7 +114,7 @@ export function SkillsSettings({ settings, set }: { settings: ChatSettings; set:
   if (draft)
     return (
       <div className="flex flex-col py-4">
-        <SkillEditor draft={draft} error={error} scopes={false} onCancel={() => (setDraft(null), setError(null))} onSave={(d) => void save(d)} />
+        <SkillEditor draft={draft} error={error} scopes={false} ai={model ? (ask, d) => draftSkill(model, ask, "chat", d) : undefined} onCancel={() => (setDraft(null), setError(null))} onSave={(d) => void save(d)} />
       </div>
     );
 

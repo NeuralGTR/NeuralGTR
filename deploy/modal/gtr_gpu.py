@@ -41,6 +41,9 @@ SETTINGS = {
     "CTX": os.environ.get("CTX", "262144"),  # longest single chat: all the model was trained to
     "KV_POOL": os.environ.get("KV_POOL", "524288"),  # tokens shared by all running replies (~8.6 GB)
     "PARALLEL": os.environ.get("PARALLEL", "8"),  # replies batched together on the GPU
+    # Default sampling (a request's own values win). Qwen's non-thinking settings; other families
+    # take their makers' (docs/operations/hosting.md#more-open-models-experimental).
+    "SAMPLING": os.environ.get("SAMPLING", "--top-k 20 --top-p 0.8 --min-p 0"),
 }
 PARALLEL = int(SETTINGS["PARALLEL"])
 MAX_GPUS = int(os.environ.get("MAX_GPUS", "1"))
@@ -100,7 +103,7 @@ def serve() -> None:
         os.environ["NEURALGTR_API_KEY"],
         # Same loop protection and sampling as scripts/serve/gguf.sh.
         *["--dry-multiplier", "0.8", "--dry-base", "1.75", "--dry-allowed-length", "2", "--dry-penalty-last-n", "4096"],
-        *["--top-k", "20", "--top-p", "0.8", "--min-p", "0"],
+        *os.environ["SAMPLING"].split(),
     ]
     if os.environ.get("MMPROJ_FILE"):
         args += ["--mmproj", f"/models/{os.environ['MMPROJ_FILE']}"]

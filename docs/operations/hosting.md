@@ -161,27 +161,52 @@ The site stays on `*.modal.run` for now. For production, give it its own domain:
 plan supports custom domains, or put the web app on another host (any VM with Docker, using
 `web/Dockerfile`) and keep the GPU on Modal.
 
-### A second model (experimental)
+### More open models (experimental)
 
-A bigger open model can run next to GTR as its own Modal app and URL, listed in the picker as
-experimental (not fine-tuned by NeuralGTR, [web.md](../product/web.md#experimental-models)). It scales to zero on
-its own, so it uses credits only while someone chats with it. The GGUF is downloaded on a Modal CPU
-straight into the volume (volume storage is free up to 1 TiB a month):
+Open models can run next to GTR, each as its own Modal app and URL, listed in the picker as
+experimental (not fine-tuned by NeuralGTR, [web.md](../product/web.md#experimental-models)). Each one
+scales to zero on its own, so a model nobody is using costs nothing but its file in the volume
+(volume storage is free up to 1 TiB a month): the bill follows chat time, not the number of models.
+The first message to a sleeping model waits while it loads (about a minute). Every model must fit one
+24 GB L4 (A10G fallback) with its chat memory: up to about 31B dense or 35B mixture-of-experts at 4-bit.
+
+| Model id | App / label | File (size) | Vision | Context per chat / pool / chats | Sampling |
+| --- | --- | --- | --- | --- | --- |
+| `qwen3.6-35b-a3b` | `neuralgtr-exp` / `neuralgtr-exp-gpu` | `Qwen3.6-35B-A3B-uncensored-heretic.i1-IQ4_XS.gguf` (18.7 GB) | off | 262,144 / 262,144 / 4 | default (Qwen) |
+| `qwen3.8-27b` | `neuralgtr-qwen27` / `neuralgtr-qwen27-gpu` | `Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-IQ4_XS.gguf` (15.7 GB) | on | 65,536 / 65,536 / 4 | default (Qwen) |
+| `gemma-4-26b-a4b` | `neuralgtr-gemma` / `neuralgtr-gemma-gpu` | `gemma-4-26B-A4B-it-ultra-uncensored-heretic-Q4_K_M.gguf` (16.8 GB) | on | 32,768 / 65,536 / 4 | `--temp 1.0 --top-k 64 --top-p 0.95 --min-p 0` |
+| `mistral-small-3.2-24b` | `neuralgtr-mistral` / `neuralgtr-mistral-gpu` | `Huihui-Mistral-Small-3.2-24B-Instruct-2506-abliterated-llamacppfixed.Q4_K_M.gguf` (14.3 GB) | on | 32,768 / 65,536 / 2 | `--temp 0.15 --top-p 1.0 --min-p 0` |
+| `gpt-oss-20b` | `neuralgtr-gptoss` / `neuralgtr-gptoss-gpu` | `huihui-ai_Huihui-gpt-oss-20b-BF16-abliterated-MXFP4_MOE.gguf` (12.1 GB) | no | 131,072 / 131,072 / 4 | `--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0` |
+
+Sources and licenses are in [data.md](../models/data.md#base-model-for-the-fine-tune-track); all are
+Apache-2.0. Why these: [decisions.md](../project/decisions.md#2026-11-25-five-more-open-models-on-modal).
+`SAMPLING` sets the server's default sampling for a model (a request's own values win); without it a
+model gets Qwen's non-thinking settings. Each file is downloaded on a Modal CPU straight into the
+volume, then deployed with its row's settings, for example:
 
 ```bash
-uvx modal run deploy/modal/gtr_gpu.py::fetch --url https://huggingface.co/HauhauCS/Qwen3.5-35B-A3B-Uncensored-HauhauCS-Aggressive/resolve/main/Qwen3.5-35B-A3B-Uncensored-HauhauCS-Aggressive-IQ4_XS.gguf --name Qwen3.5-35B-A3B-Uncensored-HauhauCS-Aggressive-IQ4_XS.gguf
-APP=neuralgtr-exp LABEL=neuralgtr-exp-gpu MODEL_ID=qwen3.5-35b-a3b \
-  MODEL_FILE=Qwen3.5-35B-A3B-Uncensored-HauhauCS-Aggressive-IQ4_XS.gguf CTX=262144 KV_POOL=262144 PARALLEL=4 \
+uvx modal run deploy/modal/gtr_gpu.py::fetch --url https://huggingface.co/llmfan46/gemma-4-26B-A4B-it-ultra-uncensored-heretic-GGUF/resolve/main/gemma-4-26B-A4B-it-ultra-uncensored-heretic-Q4_K_M.gguf --name gemma-4-26B-A4B-it-ultra-uncensored-heretic-Q4_K_M.gguf
+APP=neuralgtr-gemma LABEL=neuralgtr-gemma-gpu MODEL_ID=gemma-4-26b-a4b \
+  MODEL_FILE=gemma-4-26B-A4B-it-ultra-uncensored-heretic-Q4_K_M.gguf MMPROJ_FILE=gemma-4-26B-A4B-it-mmproj-BF16.gguf \
+  CTX=32768 KV_POOL=65536 PARALLEL=4 SAMPLING="--temp 1.0 --top-k 64 --top-p 0.95 --min-p 0" \
   uvx modal deploy deploy/modal/gtr_gpu.py
 ```
 
-Qwen3.5-35B-A3B is a mixture of experts: 35B parameters, about 3B used per token, so it runs on the
-same 24 GB L4 (A10G fallback) at a similar speed to the 9B. IQ4_XS (18.7 GB) still leaves room for its full
-262K context: its KV cache, like the 9B's, lives only in the full-attention layers (about 11 KB a
-token at q8_0, so the whole 262K-token pool is under 3 GB). One chat can use all of it, or four
-share it. Vision is off to keep that room. Checked after deploying on 2026-11-25: 4 slots at
-262,144 each (`/slots`), and it answers. Add its URL after GTR's in `NEURALGTR_API_URLS`
-(`https://<workspace>--neuralgtr-exp-gpu.modal.run#qwen3.5-35b-a3b@262144`), so GTR stays first.
+Add each URL after GTR's in `NEURALGTR_API_URLS` with its id and context, so GTR stays first:
+`https://<workspace>--neuralgtr-gemma-gpu.modal.run#gemma-4-26b-a4b@32768`.
+
+Notes per model:
+
+- **Qwen3.6-35B-A3B** replaced Qwen3.5-35B-A3B on 2026-11-25 in the same app (same URL). A mixture of
+  experts (about 3B parameters used per token), so it runs about as fast as the 9B. Its KV cache lives
+  only in the full-attention layers (about 11 KB a token at q8_0), so the whole 262K pool is under
+  3 GB. Vision is off to keep that room.
+- **Qwen3.8-27B** is dense, so it is the slowest here (the whole model is read for every token), but
+  it is the strongest at vision and computer use (OSWorld-Verified 84.3, AndroidWorld 81.9 on its
+  model card): the pick for screenshots, the desktop app's computer access and a future browser
+  extension.
+- **Gemma 4 26B-A4B** and **gpt-oss-20b** are mixtures of experts and fast. **Mistral Small 3.2** is
+  dense; its full-attention KV cache is the biggest per token, so it gets two chats at a time.
 
 ### Check after the first deploy
 

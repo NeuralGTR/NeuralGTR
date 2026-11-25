@@ -82,7 +82,7 @@ export function Inspector(props: {
       </div>
       {props.tab === "overview" && <Overview {...props} />}
       {props.tab === "files" && <FilesList project={project} version={version} />}
-      {props.tab === "skills" && <SkillsPanel project={project} />}
+      {props.tab === "skills" && <SkillsPanel project={project} model={props.model?.id} />}
       {props.tab === "changes" && (
         <ChangesView
           project={project}

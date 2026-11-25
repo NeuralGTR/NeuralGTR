@@ -248,7 +248,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       computer.ts (computer-access tools for Code and chats, docs/product/desktop.md#computer-access)
     tools/            tools any model can call (docs/product/web.md#tools): chat-tools.ts (which sets a chat gets + prompt lines),
                       web-tools.ts (web_search, fetch_url via api/tools), memory-tools.ts (remember, forget, recall),
-                      skill-tools.ts (skills in chats: built-ins, the skill tool, /name; docs/product/web.md#skills) + skill-store.ts (browser skills)
+                      skill-tools.ts (skills in chats: built-ins, the skill tool, /name; docs/product/web.md#skills) + skill-store.ts (browser skills) + skill-writer.ts (AI writes a skill, api/skill-draft)
     agent/            NeuralGTR Code's agent loop, run in the page: loop.ts (+ read-only subagents, the task tool), tools.ts schemas + permissions, prompt.ts (AGENTS.md
                       first), instructions.ts (subfolder AGENTS.md added to tool results), commands.ts (slash commands + built-in skills; docs/product/desktop.md#skills-and-slash-commands), skill-settings.ts (turned-off skills), code-settings.ts (Settings → Code, docs/product/desktop.md#settings), sessions.ts IndexedDB store, diff.ts, files.ts (project path, files a turn saved), stats.ts (Inspector numbers); UI in components/code/
                       (workspace, tool cards, inspector.tsx with changes-view, files-panel and skills-panel: docs/product/desktop.md#inspector);

@@ -73,6 +73,23 @@ export async function fetchTitle(model: string, user: string, reply: string): Pr
   }
 }
 
+/** Writes a skill with AI from what the user described (lib/tools/skill-writer.ts); throws with a message to show. */
+export async function draftSkill(
+  model: string,
+  request: string,
+  where: "chat" | "code",
+  current?: { name: string; description: string; body: string },
+): Promise<{ name: string; description: string; body: string }> {
+  const res = await fetch("/api/skill-draft", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...providerHeaders() },
+    body: JSON.stringify({ model, request, where, current }),
+  });
+  const json = (await res.json().catch(() => ({}))) as { skill?: { name: string; description: string; body: string }; error?: string };
+  if (!res.ok || !json.skill) throw new Error(json.error ?? "Couldn't write the skill.");
+  return json.skill;
+}
+
 /** Asks GTR what to change in its memory after a message (lib/chat/memory.ts). Empty on any error. */
 export async function fetchMemoryOps(model: string, message: string, known: string[], reply: string): Promise<MemoryOp[]> {
   try {

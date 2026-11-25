@@ -284,8 +284,9 @@ is, NeuralGTR hasn't fine-tuned it, and it hasn't passed the release gate (`isEx
 button shows an "Experimental" badge while one is in use. Like research models, they are never chosen
 by default and aren't carried over from an earlier visit, so GTR stays the default (`chooseModel`).
 The system prompt never tells them they are GTR. On Modal one runs as a second GPU app next to GTR
-([hosting.md](../operations/hosting.md#a-second-model-experimental)); the first one is Qwen3.5-35B-A3B-Uncensored,
-evaluated as a candidate base for a later GTR version.
+([hosting.md](../operations/hosting.md#more-open-models-experimental)). Five are served, from four
+families: Qwen3.6-35B-A3B, Qwen3.8-27B (the vision and computer-use pick), Gemma 4 26B-A4B, Mistral Small
+3.2 24B and gpt-oss-20b, all refusal-free builds.
 
 ## Research models
 
@@ -439,6 +440,16 @@ while the chat shows what you typed. Plain tool calling and text, so it works wi
 Your skill of the same name replaces a built-in (**Customize** on a built-in saves such a copy). Any skill
 can be turned off in **Settings → Skills**, which applies to chats and Code alike; **Skills in chats** turns
 the whole feature off for chats. A project's own skills stay in Code.
+
+**Writing a skill with AI.** The skill form (**New skill**, **Edit**, **Customize**) has a box at the top:
+describe the skill ("plan a week of meals with a shopping list") and **Write it** fills in the name,
+description and instructions; on a skill that already has text the box becomes **Change it** ("also ask for
+the budget first"). It runs on the helper model when one is set (**Settings → Models**), else the chat model,
+through `api/skill-draft` (`lib/tools/skill-writer.ts`). The prompt asks for a `SKILL.md` with a worked
+example and tells the model to write instructions, not do the task; the parser takes the file out of code
+fences and thinking, and names and describes a reply that left out its front matter from what you asked.
+Nothing is saved until you check the draft and press **Save**. In Code, `/create-skill` also has the agent
+write a skill into the project.
 
 ## Message queue
 

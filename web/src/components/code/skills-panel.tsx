@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { BUILT_IN_SKILLS, type CustomList, type SkillInfo } from "@/lib/agent/commands";
 import { deleteSkill, exportSkill, getSkill, importSkill, loadCustom, saveSkill, type SkillDraft, type SkillScope } from "@/lib/agent/sessions";
 import { onSkillsOff, setSkillOff, skillsOff } from "@/lib/agent/skill-settings";
+import { draftSkill } from "@/lib/chat/api-client";
 import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 import { DownloadIcon, EditIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 
@@ -23,7 +24,7 @@ const offKey = () => [...skillsOff()].sort().join("\n");
  * built-in, the project's and yours, each with an on/off switch; create, edit, delete, import and export.
  * Editing a built-in saves a copy that replaces it.
  */
-export function SkillsPanel({ project, onChanged }: { project: CodeProject; onChanged?: () => void }) {
+export function SkillsPanel({ project, model, onChanged }: { project: CodeProject; model?: string; onChanged?: () => void }) {
   const [custom, setCustom] = useState<CustomList | null>(null);
   const [draft, setDraft] = useState<SkillDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +68,15 @@ export function SkillsPanel({ project, onChanged }: { project: CodeProject; onCh
       setDraft({ scope: s.source, name: full.name, description: full.description, body: full.body, previous: full.name });
     });
 
-  if (draft) return <SkillEditor draft={draft} error={error} onCancel={() => (setDraft(null), setError(null))} onSave={(d) => run(async () => (await saveSkill(project.id, d), setDraft(null), `Saved ${d.name}.`))} />;
+  if (draft)
+    return (
+      <SkillEditor
+        draft={draft}
+        error={error}
+        ai={model ? (ask, d) => draftSkill(model, ask, "code", d) : undefined}
+        onCancel={() => (setDraft(null), setError(null))} onSave={(d) => run(async () => (await saveSkill(project.id, d), setDraft(null), `Saved ${d.name}.`))}
+      />
+    );
 
   return (
     <div className="min-h-0 flex-1 overflow-auto">
@@ -151,15 +160,38 @@ export function SkillEditor({
   onCancel,
   onSave,
   scopes = true,
+  ai,
 }: {
   draft: SkillDraft;
   error: string | null;
   onCancel: () => void;
   onSave: (d: SkillDraft) => void;
   scopes?: boolean;
+  /** Writes the skill with AI from what the user describes (lib/tools/skill-writer.ts); no box without it. */
+  ai?: (request: string, current: SkillDraft) => Promise<{ name: string; description: string; body: string }>;
 }) {
   const [d, setD] = useState(draft);
+  const [ask, setAsk] = useState("");
+  const [writing, setWriting] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
   const field = "w-full rounded-xl border border-border bg-transparent px-3 py-2 text-sm outline-none focus:border-accent";
+  // An edited or customized skill keeps its name (a customized built-in replaces it by name).
+  const keepName = !!draft.previous || !!draft.body;
+  const improving = !!(d.body.trim() || d.description.trim());
+  const write = async () => {
+    if (!ai || !ask.trim() || writing) return;
+    setWriting(true);
+    setAiError(null);
+    try {
+      const s = await ai(ask.trim(), d);
+      setD((now) => ({ ...now, name: keepName && now.name ? now.name : s.name, description: s.description, body: s.body }));
+      setAsk("");
+    } catch (e) {
+      setAiError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setWriting(false);
+    }
+  };
   return (
     <form
       className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-4 py-4"
@@ -169,6 +201,40 @@ export function SkillEditor({
       }}
     >
       <h3 className="text-sm font-medium">{draft.previous ? `Edit ${draft.previous}` : draft.body ? `Customize ${draft.name}` : "New skill"}</h3>
+      {ai && (
+        <div className="flex flex-col gap-2 rounded-xl border border-border p-3">
+          <label htmlFor="skill-ai" className="text-xs text-muted">
+            {improving ? "Ask AI to change it" : "Describe it and let AI write it"}
+          </label>
+          <textarea
+            id="skill-ai"
+            value={ask}
+            onChange={(e) => setAsk(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault();
+                void write();
+              }
+            }}
+            rows={2}
+            disabled={writing}
+            placeholder={improving ? "e.g. Also ask for the budget first, and end with a shopping list." : scopes ? "e.g. Cut a release: bump the version, update the changelog, tag it and push." : "e.g. Plan a week of meals for my diet, with a shopping list."}
+            className={`${field} resize-y`}
+          />
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-muted">{writing ? "Writing…" : "You can edit everything before you save."}</p>
+            <button
+              type="button"
+              onClick={() => void write()}
+              disabled={writing || !ask.trim()}
+              className="min-h-9 shrink-0 rounded-full border border-border px-3 text-sm hover:bg-hover disabled:opacity-50"
+            >
+              {writing ? "Writing…" : improving ? "Change it" : "Write it"}
+            </button>
+          </div>
+          {aiError && <p className="text-sm text-danger">{aiError}</p>}
+        </div>
+      )}
       <label className="text-xs text-muted">
         Name (what you type after /)
         <input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder={scopes ? "release" : "meal-plan"} className={`${field} mt-1 font-mono`} required />

@@ -1513,3 +1513,24 @@ The `task` tool runs subagents in the page, on the session's model, with their o
   security rules).
 - **Not trained into GTR yet.** The chat `skill` tool, the new built-ins and `/name` in chats get GTR
   training rows in the next fine-tune after v8.
+
+## 2026-11-25: Five more open models on Modal
+
+- **Why:** users should have real choice beyond GTR, without raising costs. Each model is its own
+  scale-to-zero Modal app, so an unused model costs only its file in the volume (free up to 1 TiB);
+  the bill follows chat time, not how many models are listed.
+- **Which:** the strongest refusal-free builds that fit one 24 GB L4, from four families: Qwen3.6-35B-A3B
+  (replaces Qwen3.5-35B-A3B: better on most of Qwen's published benchmarks, a big jump in coding, the
+  same size), Qwen3.8-27B (best at vision and computer use: OSWorld-Verified 84.3 on its card, above
+  the specialist GUI models that fit), Gemma 4 26B-A4B, Mistral Small 3.2 24B and gpt-oss-20b.
+- **Left out:** GLM 5.3 Flash and DeepSeek V4.1 Flash (97-230 GB even at 2-bit), Gemma 4 31B (a
+  tight fit and slow next to the 26B-A4B), Phi-4 14B (weaker than the rest), Llama 3.1 8B (old; its
+  license needs "Built with Llama" shown). NVIDIA Nemotron 3.5 Lightning 30B-A3B is a candidate:
+  OpenMDW-1.1 is permissive (use without restriction; keep the license and notices when
+  redistributing; rights end if we sue over the model's patents or copyright).
+- **Licenses:** all five are Apache-2.0 (docs/models/data.md); we serve them, we don't redistribute
+  the weights.
+- **Third-party APIs ruled out:** routing to a pay-per-token host would be cheaper for breadth, but
+  docs/product/direction.md promises hosted models run on servers we control.
+- **Same rules as before:** experimental group, warning before use, never the default, never called
+  GTR; the hosted channel's `no-explicit` setting applies to them too.
