@@ -1,12 +1,52 @@
 /**
- * Preload for the app window (sandboxed, CommonJS). Exposes only what the page needs to know it is
- * in the desktop app, and turns native menu commands into `neuralgtr:<command>` window events
- * (web/src/lib/desktop-app.ts). No Node or Electron APIs reach the page.
+ * Preload for the app window (sandboxed, CommonJS). Exposes only what the page needs: that it is in the
+ * desktop app, the native menu commands (as `neuralgtr:<command>` window events, web/src/lib/desktop-app.ts),
+ * and a fixed list of calls to the main process for NeuralGTR Code and local models
+ * (web/src/lib/desktop-bridge.ts). No Node or Electron APIs reach the page; the main process checks every
+ * call again.
  */
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { contextBridge, ipcRenderer } = require("electron");
 
-contextBridge.exposeInMainWorld("neuralgtrDesktop", Object.freeze({ platform: process.platform }));
+const CALLS = new Set([
+  "code:info",
+  "code:projects",
+  "code:add-project",
+  "code:remove-project",
+  "code:set-network",
+  "code:reveal",
+  "code:instructions",
+  "code:tool",
+  "code:abort",
+  "code:checkpoint",
+  "code:restore",
+  "code:diff-since",
+  "code:commit",
+  "local-models:status",
+  "local-models:add-file",
+  "local-models:download",
+  "local-models:cancel-downloads",
+  "local-models:start",
+  "local-models:stop",
+  "local-models:remove",
+]);
+const EVENTS = new Set(["local-models:changed", "local-models:progress"]);
+
+contextBridge.exposeInMainWorld(
+  "neuralgtrDesktop",
+  Object.freeze({
+    platform: process.platform,
+    /** Calls the main process; resolves to { ok: true, value } or { ok: false, error }. */
+    call: (channel: string, arg?: unknown) => (CALLS.has(channel) ? ipcRenderer.invoke(channel, arg) : Promise.resolve({ ok: false, error: "Unknown call." })),
+    /** Listens to a main-process event; returns a function that stops listening. */
+    on: (channel: string, fn: (data: unknown) => void) => {
+      if (!EVENTS.has(channel) || typeof fn !== "function") return () => {};
+      const listener = (_e: unknown, data: unknown) => fn(data);
+      ipcRenderer.on(channel, listener);
+      return () => ipcRenderer.removeListener(channel, listener);
+    },
+  }),
+);
 
 ipcRenderer.on("command", (_event: unknown, name: unknown) => {
   if (typeof name === "string" && /^[a-z-]{1,32}$/.test(name)) window.dispatchEvent(new Event(`neuralgtr:${name}`));

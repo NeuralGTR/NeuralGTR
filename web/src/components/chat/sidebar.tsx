@@ -44,7 +44,7 @@ interface SidebarProps {
   /** Moves a chat into a project, or out of any project (`projectId` undefined). */
   onMove: (id: string, projectId?: string) => void;
   onExport: (id: string) => void;
-  /** Opens the share dialog for a chat (docs/sharing.md). */
+  /** Opens the share dialog for a chat (docs/product/sharing.md). */
   onShare: (id: string) => void;
   onOpenSettings: () => void;
   /** Opens the Donate dialog. */
@@ -131,8 +131,9 @@ export function Sidebar(props: SidebarProps) {
 
   return (
     <aside className="flex h-full w-full flex-col border-r border-border bg-sidebar">
+      {/* The desktop app shows no logo: the top row holds the window's buttons and the sidebar button (globals.css). */}
       <div data-titlebar="sidebar" className="flex h-16 items-center justify-between pr-3 pl-5">
-        <div className="flex items-center">
+        <div data-logo="titlebar" className="flex items-center">
           <LogoLockup height={20} />
         </div>
         <button type="button" onClick={props.onClose} aria-label="Close sidebar" title="Close sidebar" className={iconBtn}>
@@ -156,7 +157,7 @@ export function Sidebar(props: SidebarProps) {
           Search chats
           <kbd className="ml-auto hidden font-sans text-xs text-muted md:inline">⌘K</kbd>
         </button>
-        {/* Code: the coding agent lives in NeuralGTR Desktop (docs/desktop.md); this page explains it for now. */}
+        {/* Code: the coding agent lives in NeuralGTR Desktop (docs/product/desktop.md); this page explains it for now. */}
         <Link href="/code" className={rowBtn}>
           <CodeIcon size={17} />
           Code

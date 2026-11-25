@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Design tokens (docs/web.md#design): plain black and white, neutral greys, no colour accent.
+/* Design tokens (docs/product/web.md#design): plain black and white, neutral greys, no colour accent.
    Flat: hairline borders instead of cards, shadows only on menus and dialogs. --accent is the
    fill for primary buttons (black in light, white in dark, with --accent-foreground text on
    it); --accent-ink is for text and outlines; --accent-soft is the light grey behind the
@@ -504,7 +504,7 @@
   margin: 0;
 }
 
-/* NeuralGTR Desktop (docs/desktop.md#native-feel): <html data-desktop="darwin|win32|linux"> is set
+/* NeuralGTR Desktop (docs/product/desktop.md#native-feel): <html data-desktop="darwin|win32|linux"> is set
    by lib/desktop-app.ts inside the app only. A native title bar, a translucent sidebar over the
    window's vibrancy, no web-page behavior (rubber-band scrolling, hand cursors, selectable chrome). */
 html[data-desktop] {
@@ -525,13 +525,27 @@ html[data-desktop] [data-titlebar] :is(button, a, input, select, textarea, [role
 /* Room for the window's traffic lights on macOS: in the sidebar's top row, or in the chat's top
    row when the sidebar is closed or a drawer. */
 html[data-desktop="darwin"] [data-titlebar="sidebar"],
-html[data-desktop="darwin"] [data-titlebar="main"][data-sidebar-closed] {
+html[data-desktop="darwin"] [data-titlebar="main"][data-sidebar-closed],
+html[data-desktop="darwin"] [data-titlebar="page"] {
   padding-left: 92px;
+}
+/* No brand logo in the desktop app (the window and Dock already say NeuralGTR): the sidebar's top row
+   is the window's buttons and the sidebar button only. */
+html[data-desktop] [data-titlebar="sidebar"] {
+  justify-content: flex-end;
+}
+html[data-desktop] [data-logo] {
+  display: none;
 }
 @media (max-width: 767px) {
   html[data-desktop="darwin"] [data-titlebar="main"] {
     padding-left: 92px;
   }
+}
+/* Windows and Linux: the window's minimize/maximize/close buttons sit over the top right corner
+   (titleBarOverlay in desktop/src/main.ts), so the rows there leave room for them. */
+html:is([data-desktop="win32"], [data-desktop="linux"]) :is([data-titlebar="main"], [data-titlebar="page"], [data-titlebar="panel"]) {
+  padding-right: 150px;
 }
 html[data-desktop] :is(button, a, summary, label, [role="button"], [role="menuitem"], [role="tab"]) {
   cursor: default;
@@ -539,4 +553,12 @@ html[data-desktop] :is(button, a, summary, label, [role="button"], [role="menuit
 html[data-desktop] :is(button, nav, aside, header, [role="menu"], [role="tablist"]) {
   -webkit-user-select: none;
   user-select: none;
+}
+
+/* NeuralGTR Code diffs (components/code/diff-view.tsx): readable in light and dark. */
+.diff-add {
+  background-color: color-mix(in srgb, #22c55e 16%, transparent);
+}
+.diff-del {
+  background-color: color-mix(in srgb, var(--danger) 16%, transparent);
 }

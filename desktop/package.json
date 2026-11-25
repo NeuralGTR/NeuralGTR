@@ -10,13 +10,14 @@
   "author": "Cemal Shabinas",
   "scripts": {
     "postinstall": "install-electron",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/build-info.mjs",
     "web": "node scripts/build-web.mjs",
     "start": "npm run build && electron .",
     "lint": "eslint . && tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "package": "npm run build && npm run web && electron-forge package",
-    "make": "npm run build && npm run web && electron-forge make"
+    "make": "npm run build && npm run web && electron-forge make",
+    "feed": "node scripts/release-feed.mjs"
   },
   "devDependencies": {
     "@electron-forge/cli": "^8.0.1",

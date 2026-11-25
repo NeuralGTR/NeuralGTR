@@ -2,7 +2,7 @@ import { estimateTokens, messageText } from "@/lib/attachments";
 import type { ChatMessage, ChatSummary } from "@/types/chat";
 
 /**
- * What GTR knows beyond the chat itself (docs/web.md#context): the user's date, time, time
+ * What GTR knows beyond the chat itself (docs/product/web.md#context): the user's date, time, time
  * zone and locale from the browser, the location they set, and, for chats longer than the
  * model's context, a running summary of the turns that no longer fit. Pure, so it is tested.
  */

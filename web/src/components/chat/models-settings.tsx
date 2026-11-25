@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { AlertIcon, ChevronDownIcon, EditIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { hasProviderLogo, ProviderLogo } from "@/components/ui/provider-logos";
 
 import type { ModelInfo } from "@/lib/api-client";
 import { downloadFile } from "@/lib/chat-export";
+import { useDesktopBridge } from "@/lib/desktop-bridge";
 import { deviceConnections, setDeviceConnections } from "@/lib/device-providers";
 import { EFFORT_LEVELS, parseExtra, type ModelOptions } from "@/lib/model-options";
 import { deleteAccountConnection, listAccountConnections, saveAccountConnection, testConnection, type TestResult } from "@/lib/provider-api";
@@ -25,6 +26,7 @@ import {
 import { exportConfig, parseConfig } from "@/lib/workspace-config";
 import type { ChatSettings } from "@/types/chat";
 
+import { LocalModelsSettings } from "./local-models-settings";
 import { input, Row, secondaryBtn, Switch } from "./settings-controls";
 
 /**
@@ -89,6 +91,13 @@ export function ModelsSettings({ settings, onChange, models, signedIn, onModelsC
   useEffect(() => {
     if (signedIn) listAccountConnections().then(setAccount, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, [signedIn]);
+
+  const desktop = useDesktopBridge();
+  // Local models add and remove their own connections (lib/local-models.ts): show the new list.
+  const onLocalChanged = useCallback(() => {
+    setDevice(deviceConnections());
+    onModelsChanged();
+  }, [onModelsChanged]);
 
   const count = account.length + device.length;
   const saveDevice = (list: DeviceConnection[]) => {
@@ -275,6 +284,7 @@ export function ModelsSettings({ settings, onChange, models, signedIn, onModelsC
 
   return (
     <>
+      {desktop && <LocalModelsSettings onChanged={onLocalChanged} />}
       <div className="flex flex-col gap-4 border-b border-border py-5">
         <div>
           <p className="text-[15px] font-medium">Your own models</p>

@@ -23,7 +23,7 @@ export interface ModelInfo {
   research?: boolean;
   /** An open model on our servers that NeuralGTR hasn't fine-tuned: warned about in the picker and never chosen by default. */
   experimental?: boolean;
-  /** One of the user's own external models (docs/providers.md): which connection serves it. */
+  /** One of the user's own external models (docs/product/providers.md): which connection serves it. */
   provider?: ProviderInfo;
   /** This deployment's content setting applies to its chats (NEURALGTR_CONTENT_POLICY, lib/content-policy.ts). */
   filtered?: boolean;
@@ -145,6 +145,24 @@ export async function streamChat(
   if (typeof extra.reply_id === "string") {
     const id = extra.reply_id;
     signal.addEventListener("abort", () => void stopReply(id), { once: true });
+  }
+  await readReply(res.body, handlers);
+}
+
+/**
+ * Streams one completion with a request body of the caller's own (the coding agent, lib/agent): the same
+ * proxy, provider headers and SSE parsing as `streamChat`, without the chat's settings.
+ */
+export async function streamCompletion(body: Record<string, unknown>, handlers: StreamHandlers, signal: AbortSignal): Promise<void> {
+  const res = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...providerHeaders() },
+    signal,
+    body: JSON.stringify({ stream: true, stream_options: { include_usage: true }, read_links: false, web_search: false, ...body }),
+  });
+  if (!res.ok || !res.body) {
+    const err = (await res.json().catch(() => ({}))) as { error?: unknown };
+    throw new Error(errorText(err.error, `Request failed (${res.status})`));
   }
   await readReply(res.body, handlers);
 }

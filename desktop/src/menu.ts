@@ -1,10 +1,12 @@
 /**
- * Native menus (docs/desktop.md#native-feel): the macOS app menu bar and the right-click menu.
+ * Native menus (docs/product/desktop.md#native-feel): the macOS app menu bar and the right-click menu.
  * Menu items the page already handles as keyboard shortcuts show their key but don't take it
  * (`registerAccelerator: false`), so the key still reaches the page; clicking them sends a command.
  */
 
 import { BrowserWindow, Menu, app, clipboard, shell, type MenuItemConstructorOptions, type WebContents } from "electron";
+
+import { checkForUpdatesNow } from "./updates.js";
 
 const send = (command: string) => () => BrowserWindow.getFocusedWindow()?.webContents.send("command", command);
 
@@ -25,6 +27,7 @@ export function installAppMenu(): void {
             label: app.name,
             submenu: [
               { role: "about" },
+              { label: "Check for Updates…", click: checkForUpdatesNow },
               { type: "separator" },
               { label: "Settings…", accelerator: "CmdOrCtrl+,", click: send("settings") },
               { type: "separator" },
@@ -46,7 +49,9 @@ export function installAppMenu(): void {
         pageShortcut("New Private Chat", "CmdOrCtrl+Shift+P", "private-chat"),
         { type: "separator" },
         pageShortcut("Search Chats…", "CmdOrCtrl+K", "search"),
-        ...(mac ? [] : ([{ type: "separator" }, { label: "Settings…", accelerator: "CmdOrCtrl+,", click: send("settings") }, { role: "quit" }] as MenuItemConstructorOptions[])),
+        { type: "separator" },
+        { label: "Open Code", accelerator: "CmdOrCtrl+Shift+C", click: send("code") },
+        ...(mac ? [] : ([{ type: "separator" }, { label: "Settings…", accelerator: "CmdOrCtrl+,", click: send("settings") }, { label: "Check for Updates…", click: checkForUpdatesNow }, { role: "quit" }] as MenuItemConstructorOptions[])),
         ...(mac ? ([{ type: "separator" }, { role: "close" }] as MenuItemConstructorOptions[]) : []),
       ],
     },

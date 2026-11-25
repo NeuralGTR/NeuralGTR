@@ -1,0 +1,171 @@
+/**
+ * The main-process side of NeuralGTR Code (docs/product/desktop.md#the-coding-agent): the project list, the
+ * agent's tools, checkpoints and commits, offered to the app window over IPC. The agent loop itself runs
+ * in the page (web/src/lib/agent), which already talks to every model; this side does what a web page
+ * can't: touch files and run commands, inside the chosen folder and the sandbox only.
+ *
+ * Every call is checked to come from the app's own page. Projects are named by id: the page never
+ * passes a folder path of its own, so a folder becomes reachable only after the user picked it in the
+ * native folder dialog.
+ */
+
+import { randomUUID } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import { BrowserWindow, app, dialog, ipcMain, shell, type IpcMainInvokeEvent } from "electron";
+
+import { isAppUrl } from "../policy.js";
+import { ToolError, projectFolderAllowed } from "./rules.js";
+import { Snapshots } from "./snapshots.js";
+import {
+  editFile,
+  gitCommit,
+  gitDiff,
+  gitStatus,
+  globTool,
+  grepTool,
+  listDir,
+  projectInstructions,
+  readFileTool,
+  runCommand,
+  sandboxAvailable,
+  writeFileTool,
+  type Project,
+  type ToolResult,
+} from "./tools.js";
+
+export interface StoredProject extends Project {
+  id: string;
+  name: string;
+  addedAt: number;
+}
+
+const file = () => path.join(app.getPath("userData"), "code-projects.json");
+
+function load(): StoredProject[] {
+  try {
+    const list = JSON.parse(readFileSync(file(), "utf8")) as StoredProject[];
+    return Array.isArray(list) ? list.filter((p) => typeof p.id === "string" && typeof p.root === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function save(list: StoredProject[]): void {
+  writeFileSync(file(), JSON.stringify(list, null, 2));
+}
+
+function project(id: unknown): StoredProject {
+  const p = load().find((x) => x.id === id);
+  if (!p) throw new ToolError("This project isn't open any more. Open its folder again.");
+  return p;
+}
+
+type Args = Record<string, unknown>;
+const TOOLS: Record<string, (p: Project, a: Args, signal: AbortSignal) => Promise<ToolResult>> = {
+  read_file: (p, a) => readFileTool(p, a as { path: string }),
+  list_dir: (p, a) => listDir(p, a as { path?: string }),
+  glob: (p, a) => globTool(p, a as { pattern: string }),
+  grep: (p, a) => grepTool(p, a as { pattern: string }),
+  edit_file: (p, a) => editFile(p, a as { path: string; old_string: string; new_string: string }),
+  write_file: (p, a) => writeFileTool(p, a as { path: string; content: string }),
+  run_command: (p, a, signal) => runCommand(p, a as { command: string }, signal),
+  git_status: (p) => gitStatus(p),
+  git_diff: (p, a) => gitDiff(p, a as { staged?: boolean }),
+};
+
+/** Running tool calls, so the page's stop button can end a long command. */
+const running = new Map<string, AbortController>();
+
+function fromApp(e: IpcMainInvokeEvent): void {
+  if (!isAppUrl(e.senderFrame?.url ?? "")) throw new Error("Not allowed.");
+}
+
+/** Errors the page should show as text, not as a crash. */
+async function guarded<T>(fn: () => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: string }> {
+  try {
+    return { ok: true, value: await fn() };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+export function installCodeHost(): void {
+  const snaps = new Snapshots(path.join(app.getPath("userData"), "snapshots"));
+  const handle = (channel: string, fn: (e: IpcMainInvokeEvent, arg: Args) => Promise<unknown>) =>
+    ipcMain.handle(channel, (e, arg: unknown) => {
+      fromApp(e);
+      return guarded(() => fn(e, (arg && typeof arg === "object" ? arg : {}) as Args));
+    });
+
+  handle("code:info", async () => ({ sandbox: sandboxAvailable(), platform: process.platform }));
+  handle("code:projects", async () => load());
+
+  handle("code:add-project", async (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const opts = { title: "Open a project folder", buttonLabel: "Open", properties: ["openDirectory", "createDirectory"] as ("openDirectory" | "createDirectory")[] };
+    const picked = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+    if (picked.canceled || !picked.filePaths[0]) return null;
+    const root = path.resolve(picked.filePaths[0]);
+    if (!projectFolderAllowed(root, os.homedir())) throw new ToolError("Pick a project folder, not your whole home folder or a system folder.");
+    const list = load();
+    const existing = list.find((p) => p.root === root);
+    if (existing) return existing;
+    const p: StoredProject = { id: randomUUID(), root, name: path.basename(root), network: false, addedAt: Date.now() };
+    save([p, ...list]);
+    return p;
+  });
+
+  handle("code:remove-project", async (_e, a) => {
+    save(load().filter((p) => p.id !== a.project));
+    return true;
+  });
+
+  handle("code:set-network", async (_e, a) => {
+    const list = load();
+    const p = list.find((x) => x.id === a.project);
+    if (!p) throw new ToolError("Unknown project.");
+    p.network = a.network === true;
+    save(list);
+    return p;
+  });
+
+  handle("code:reveal", async (_e, a) => {
+    shell.showItemInFolder(project(a.project).root);
+    return true;
+  });
+
+  handle("code:instructions", async (_e, a) => projectInstructions(project(a.project)));
+
+  handle("code:tool", async (_e, a) => {
+    const p = project(a.project);
+    const name = String(a.name);
+    const tool = TOOLS[name];
+    if (!tool) throw new ToolError(`Unknown tool ${name}.`);
+    const callId = typeof a.callId === "string" ? a.callId : randomUUID();
+    const ctl = new AbortController();
+    running.set(callId, ctl);
+    try {
+      return await tool(p, (a.args && typeof a.args === "object" ? a.args : {}) as Args, ctl.signal);
+    } finally {
+      running.delete(callId);
+    }
+  });
+
+  handle("code:abort", async (_e, a) => {
+    running.get(String(a.callId))?.abort();
+    return true;
+  });
+
+  handle("code:checkpoint", async (_e, a) => snaps.take(project(a.project).root, String(a.label ?? "checkpoint")));
+  handle("code:restore", async (_e, a) => snaps.restore(project(a.project).root, String(a.id)));
+  handle("code:diff-since", async (_e, a) => snaps.diffSince(project(a.project).root, String(a.id)));
+  handle("code:commit", async (_e, a) => gitCommit(project(a.project), String(a.message ?? "")));
+}
+
+/** Stops every running agent command (the app is quitting). */
+export function stopAllCommands(): void {
+  for (const c of running.values()) c.abort();
+}

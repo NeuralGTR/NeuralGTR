@@ -25,7 +25,7 @@ export interface ContextInfo {
 
 /**
  * A small ring in the composer showing how full the model's context window is; clicking it opens
- * a card with the numbers and the model's details (docs/web.md#context-meter). `draft` is the
+ * a card with the numbers and the model's details (docs/product/web.md#context-meter). `draft` is the
  * message being typed, counted as "next message".
  */
 export function ContextMeter({ info, draft }: { info: ContextInfo; draft: number }) {

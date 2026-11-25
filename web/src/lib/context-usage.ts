@@ -2,7 +2,7 @@ import { estimateTokens, messageText } from "@/lib/attachments";
 import type { ChatMessage } from "@/types/chat";
 
 /**
- * How full the model's context window is (the composer's context meter, docs/web.md#context-meter).
+ * How full the model's context window is (the composer's context meter, docs/product/web.md#context-meter).
  * Exact when the server reported the last reply's prompt tokens: that reply's prompt plus its own
  * tokens is what the window held at its end, and anything after it is estimated. Otherwise every
  * message is estimated (about four characters a token).

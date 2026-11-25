@@ -1,0 +1,355 @@
+"use client";
+
+/**
+ * NeuralGTR Code's sessions (docs/product/desktop.md#the-coding-agent): many at once, each tied to a project
+ * folder, running in the background while you look at another one. Kept in this app's IndexedDB (they stay
+ * on this computer); the running state (stop, a pending approval) lives here in memory. A checkpoint of the
+ * folder is taken before every message, so any turn can be rewound.
+ */
+
+import { useSyncExternalStore } from "react";
+
+import { streamCompletion } from "@/lib/api-client";
+import { desktopCall, type CodeProject, type ToolRunResult } from "@/lib/desktop-bridge";
+
+import { newId, runAgent, type AgentItem, type Todo } from "./loop";
+import { agentSystemPrompt } from "./prompt";
+import { commandRule, needsApproval, type Mode } from "./tools";
+
+export interface CodeSession {
+  id: string;
+  projectId: string;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  items: AgentItem[];
+  todos: Todo[];
+  mode: Mode;
+  /** The mode to go back to after a plan is approved. */
+  workMode?: Mode;
+}
+
+export type Approval = "once" | "always" | "deny";
+
+interface RunState {
+  abort: AbortController;
+  pending: { toolId: string; resolve: (a: Approval) => void } | null;
+}
+
+interface State {
+  loaded: boolean;
+  sessions: Record<string, CodeSession>;
+  running: Record<string, RunState>;
+}
+
+let state: State = { loaded: false, sessions: {}, running: {} };
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((fn) => fn());
+const setState = (next: State) => {
+  state = next;
+  emit();
+};
+
+// ---- storage (IndexedDB) ----
+
+const DB = "neuralgtr-code";
+const STORE = "sessions";
+
+function open(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") return reject(new Error("no IndexedDB"));
+    const req = indexedDB.open(DB, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: "id" });
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function tx(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest | void): Promise<unknown> {
+  const db = await open();
+  try {
+    return await new Promise((resolve, reject) => {
+      const t = db.transaction(STORE, mode);
+      const req = fn(t.objectStore(STORE));
+      t.oncomplete = () => resolve(req ? req.result : undefined);
+      t.onerror = () => reject(t.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+function persist(id: string): void {
+  clearTimeout(saveTimers.get(id));
+  saveTimers.set(
+    id,
+    setTimeout(() => {
+      saveTimers.delete(id);
+      const s = state.sessions[id];
+      // Streaming flags aren't saved: a reloaded session isn't running.
+      if (s)
+        void tx("readwrite", (st) =>
+          st.put({
+            ...s,
+            items: s.items.map((it) => (it.kind === "assistant" ? { ...it, streaming: false } : it)),
+          }),
+        ).catch(() => undefined);
+    }, 600),
+  );
+}
+
+let loading: Promise<void> | null = null;
+export function loadSessions(): Promise<void> {
+  loading ??= (async () => {
+    const all = ((await tx("readonly", (s) => s.getAll()).catch(() => [])) as CodeSession[]) ?? [];
+    const sessions: Record<string, CodeSession> = { ...state.sessions };
+    for (const s of all) {
+      // A tool that was waiting or running when the app closed didn't finish.
+      s.items = s.items.map((it) => (it.kind === "tool" && (it.status === "waiting" || it.status === "running") ? { ...it, status: "stopped" } : it));
+      sessions[s.id] ??= s;
+    }
+    setState({ ...state, loaded: true, sessions });
+  })();
+  return loading;
+}
+
+export function useCodeState(): State {
+  return useSyncExternalStore(
+    (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    () => state,
+    () => state,
+  );
+}
+
+function put(s: CodeSession): void {
+  setState({
+    ...state,
+    sessions: { ...state.sessions, [s.id]: { ...s, updatedAt: Date.now() } },
+  });
+  persist(s.id);
+}
+
+const patch = (id: string, change: Partial<CodeSession>) => {
+  const s = state.sessions[id];
+  if (s) put({ ...s, ...change });
+};
+
+export function createSession(projectId: string, mode: Mode = "ask"): CodeSession {
+  const s: CodeSession = {
+    id: newId(),
+    projectId,
+    title: "New session",
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    items: [],
+    todos: [],
+    mode,
+  };
+  put(s);
+  return s;
+}
+
+export function deleteSession(id: string): void {
+  stop(id);
+  const { [id]: _gone, ...rest } = state.sessions;
+  void _gone;
+  setState({ ...state, sessions: rest });
+  void tx("readwrite", (s) => s.delete(id)).catch(() => undefined);
+}
+
+/** Switching to plan mode remembers the mode to go back to when the plan is approved. */
+export function setMode(id: string, mode: Mode): void {
+  const s = state.sessions[id];
+  if (!s) return;
+  patch(id, mode === "plan" && s.mode !== "plan" ? { mode, workMode: s.mode } : { mode });
+}
+
+// ---- per-project command rules ("Allow for this project") ----
+
+const rulesKey = (projectId: string) => `neuralgtr.code.rules.${projectId}`;
+export function projectRules(projectId: string): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(rulesKey(projectId)) ?? "[]") as unknown;
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+export function setProjectRules(projectId: string, rules: string[]): void {
+  try {
+    localStorage.setItem(rulesKey(projectId), JSON.stringify([...new Set(rules)].slice(0, 100)));
+  } catch {
+    // storage blocked: rules last until the app closes
+  }
+  emit();
+}
+
+// ---- running ----
+
+export interface RunContext {
+  project: CodeProject;
+  model: string;
+  contextTokens: number;
+  sandbox: boolean;
+  platform: string;
+  extra?: Record<string, unknown>;
+}
+
+export const isRunning = (id: string) => !!state.running[id];
+
+function setRun(id: string, run: RunState | null): void {
+  const running = { ...state.running };
+  if (run) running[id] = run;
+  else delete running[id];
+  setState({ ...state, running });
+}
+
+export function stop(id: string): void {
+  const r = state.running[id];
+  if (!r) return;
+  r.abort.abort();
+  r.pending?.resolve("deny");
+  // A command that is running ends too (its whole process group).
+  for (const it of state.sessions[id]?.items ?? []) {
+    if (it.kind === "tool" && it.status === "running") void desktopCall("code:abort", { callId: it.callId }).catch(() => undefined);
+  }
+}
+
+/** The user's answer to the tool call waiting for approval. */
+export function answer(id: string, a: Approval): void {
+  const r = state.running[id];
+  if (!r?.pending) return;
+  const p = r.pending;
+  setRun(id, { ...r, pending: null });
+  p.resolve(a);
+}
+
+/** Sends a message and runs the agent until it finishes, stops or proposes a plan. */
+export async function send(id: string, text: string, ctx: RunContext): Promise<void> {
+  const s0 = state.sessions[id];
+  if (!s0 || state.running[id] || !text.trim()) return;
+  const abort = new AbortController();
+  setRun(id, { abort, pending: null });
+  try {
+    const items: AgentItem[] = [...s0.items];
+    // A checkpoint of the folder before this message (rewind goes back to it).
+    try {
+      const snapshot = await desktopCall<string>("code:checkpoint", {
+        project: ctx.project.id,
+        label: text.slice(0, 80),
+      });
+      items.push({
+        kind: "checkpoint",
+        id: newId(),
+        snapshot,
+        at: Date.now(),
+        label: text.slice(0, 80),
+      });
+    } catch (e) {
+      items.push({
+        kind: "error",
+        id: newId(),
+        text: `No checkpoint for this turn (${e instanceof Error ? e.message : String(e)}). Rewind won't be available for it.`,
+      });
+    }
+    items.push({ kind: "user", id: newId(), text, at: Date.now() });
+    const title = s0.title === "New session" ? text.replace(/\s+/g, " ").trim().slice(0, 60) : s0.title;
+    patch(id, { items, title });
+
+    // Read fresh every turn, so edits to AGENTS.md apply right away.
+    const instructions = await desktopCall<string | null>("code:instructions", {
+      project: ctx.project.id,
+    }).catch(() => null);
+    const mode = () => state.sessions[id]?.mode ?? "ask";
+    await runAgent({
+      items,
+      system: agentSystemPrompt({
+        projectName: ctx.project.name,
+        root: ctx.project.root,
+        platform: ctx.platform,
+        sandbox: ctx.sandbox,
+        network: ctx.project.network,
+        mode: mode(),
+        instructions,
+      }),
+      model: ctx.model,
+      mode,
+      contextTokens: ctx.contextTokens,
+      extra: ctx.extra,
+      needsApproval: (name, args) =>
+        needsApproval(name, args, mode(), {
+          sandbox: ctx.sandbox,
+          rules: projectRules(ctx.project.id),
+        }),
+      approve: (tool) =>
+        new Promise<Approval>((resolve) => {
+          const r = state.running[id];
+          if (!r || abort.signal.aborted) return resolve("deny");
+          setRun(id, {
+            ...r,
+            pending: {
+              toolId: tool.id,
+              resolve: (a) => {
+                if (a === "always") {
+                  if (tool.name === "run_command") {
+                    const rule = commandRule(String(tool.args.command ?? ""));
+                    if (rule) setProjectRules(ctx.project.id, [...projectRules(ctx.project.id), rule]);
+                  } else if (mode() === "ask") patch(id, { mode: "auto-edit" });
+                }
+                resolve(a);
+              },
+            },
+          });
+        }),
+      exec: (name, args, callId) =>
+        desktopCall<ToolRunResult>("code:tool", {
+          project: ctx.project.id,
+          name,
+          args,
+          callId,
+        }),
+      onTodos: (todos) => patch(id, { todos }),
+      complete: streamCompletion,
+      update: (next) => patch(id, { items: next }),
+      signal: abort.signal,
+    });
+  } finally {
+    setRun(id, null);
+  }
+}
+
+/** Approves the proposed plan: back to the working mode, and the agent carries it out. */
+export async function approvePlan(id: string, ctx: RunContext): Promise<void> {
+  const s = state.sessions[id];
+  if (!s) return;
+  const workMode = s.workMode && s.workMode !== "plan" ? s.workMode : "ask";
+  const items = s.items.map((it) => (it.kind === "plan" && it.status === "proposed" ? { ...it, status: "approved" as const } : it));
+  patch(id, { items, mode: workMode });
+  await send(id, "The plan is approved. Carry it out now, step by step, and check your work.", ctx);
+}
+
+/**
+ * Rewinds a session to before the message after checkpoint `itemId`: the folder goes back to that
+ * checkpoint and the conversation from there on is removed. Returns that message's text (for the composer).
+ */
+export async function rewind(id: string, itemId: string, project: CodeProject): Promise<string> {
+  const s = state.sessions[id];
+  if (!s || state.running[id]) return "";
+  const at = s.items.findIndex((it) => it.id === itemId);
+  const cp = s.items[at];
+  if (!cp || cp.kind !== "checkpoint") return "";
+  await desktopCall<string[]>("code:restore", {
+    project: project.id,
+    id: cp.snapshot,
+  });
+  const next = s.items[at + 1];
+  patch(id, { items: s.items.slice(0, at), todos: [] });
+  return next?.kind === "user" ? next.text : "";
+}
+
+/** The first checkpoint of a session: what "Review changes" compares against. */
+export const firstCheckpoint = (s: CodeSession) => s.items.find((it): it is Extract<AgentItem, { kind: "checkpoint" }> => it.kind === "checkpoint") ?? null;

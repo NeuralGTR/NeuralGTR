@@ -1,0 +1,131 @@
+/**
+ * Pure rules for the coding agent's tools (docs/product/desktop.md#the-coding-agent), kept free of Electron and
+ * file-system calls so they can be unit tested: which paths a tool may touch, the macOS sandbox profile
+ * commands run under, the environment they get, and how long outputs are cut.
+ */
+
+import path from "node:path";
+
+/** Thrown for anything the agent may not do; its message goes back to the model as the tool's result. */
+export class ToolError extends Error {}
+
+/**
+ * The absolute path of `rel` inside the project `root`, or a ToolError when it would leave it
+ * (`..`, an absolute path elsewhere). Symlinks are checked separately against the real path (tools.ts).
+ */
+export function resolveInside(root: string, rel: string): string {
+  if (typeof rel !== "string" || rel.includes("\0")) throw new ToolError("Invalid path.");
+  const abs = path.resolve(root, rel || ".");
+  if (!isInside(root, abs)) throw new ToolError(`${rel} is outside the project folder. Only files inside ${root} can be used.`);
+  return abs;
+}
+
+export function isInside(root: string, abs: string): boolean {
+  const r = path.resolve(root);
+  const a = path.resolve(abs);
+  return a === r || a.startsWith(r.endsWith(path.sep) ? r : r + path.sep);
+}
+
+/** Folders a project may never be: the whole disk, the home folder itself, system folders. */
+export function projectFolderAllowed(dir: string, home: string): boolean {
+  const d = path.resolve(dir);
+  if (d === path.parse(d).root || d === path.resolve(home)) return false;
+  return !["/System", "/usr", "/bin", "/sbin", "/etc", "/private", "/Library", "/Applications"].some((p) => d === p || d.startsWith(p + "/"));
+}
+
+/** Secrets under the home folder that commands may not read, even when they read other files there. */
+export const PRIVATE_HOME_PATHS = [
+  ".ssh",
+  ".gnupg",
+  ".aws",
+  ".azure",
+  ".kube",
+  ".docker",
+  ".netrc",
+  ".npmrc",
+  ".pypirc",
+  ".git-credentials",
+  ".config/gh",
+  ".config/gcloud",
+  "Library/Keychains",
+  "Library/Cookies",
+  "Library/Application Support/NeuralGTR",
+  "Library/Application Support/Google/Chrome",
+  "Library/Application Support/Firefox",
+  "Library/Safari",
+  "Library/Messages",
+  "Library/Mail",
+];
+
+/** Seatbelt string literal (the profile language is Scheme-like). */
+const lit = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+
+/**
+ * The macOS sandbox profile a command runs under (`sandbox-exec -p`): writes only inside the project and
+ * the temp folders, no reading of the secrets above, and no network unless `network` is on.
+ */
+export function seatbeltProfile(opts: { root: string; home: string; tmp: string[]; network: boolean }): string {
+  const lines = [
+    "(version 1)",
+    "(allow default)",
+    "(deny file-write*)",
+    `(allow file-write* (subpath ${lit(opts.root)})${opts.tmp.map((t) => ` (subpath ${lit(t)})`).join("")} (literal "/dev/null") (literal "/dev/tty") (regex #"^/dev/fd/") (literal "/dev/dtracehelper"))`,
+    `(deny file-read* ${PRIVATE_HOME_PATHS.map((p) => `(subpath ${lit(path.join(opts.home, p))})`).join(" ")})`,
+  ];
+  if (!opts.network) lines.push('(deny network* (remote ip "*:*") (remote unix-socket))', '(allow network* (remote ip "localhost:*"))');
+  return lines.join("\n");
+}
+
+/**
+ * The environment of an agent command: the user's PATH and locale, never the app's secrets (no
+ * `NEURALGTR_*`, no provider keys). docs/product/desktop.md#safety-from-repo-content
+ */
+export function commandEnv(inherited: Record<string, string | undefined>, root: string): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const k of ["PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "TMPDIR", "TERM"]) {
+    const v = inherited[k];
+    if (v !== undefined) env[k] = v;
+  }
+  // GUI apps start with a short PATH; add the usual tool folders.
+  const extra = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"];
+  const parts = (env.PATH ?? "").split(":").filter(Boolean);
+  env.PATH = [...parts, ...extra.filter((p) => !parts.includes(p))].join(":");
+  env.PWD = root;
+  env.TERM ??= "dumb";
+  env.NO_COLOR = "1";
+  env.GIT_TERMINAL_PROMPT = "0";
+  env.CI = "1";
+  return env;
+}
+
+/** Keeps the start and end of a long output (the end usually holds the error). */
+export function clip(text: string, max = 30_000): string {
+  if (text.length <= max) return text;
+  const head = Math.floor(max * 0.4);
+  const tail = max - head;
+  return `${text.slice(0, head)}\n\n[... ${text.length - max} characters cut ...]\n\n${text.slice(-tail)}`;
+}
+
+/** Lines `offset..offset+limit` (1-based) with line numbers, the way the agent reads files. */
+export function numberLines(text: string, offset = 1, limit = 2000): string {
+  const lines = text.split("\n");
+  const start = Math.max(1, Math.floor(offset));
+  const slice = lines.slice(start - 1, start - 1 + Math.max(1, Math.floor(limit)));
+  const width = String(start + slice.length).length;
+  const body = slice.map((l, i) => `${String(start + i).padStart(width)}\t${l.length > 2000 ? l.slice(0, 2000) + " [line cut]" : l}`).join("\n");
+  const more = start - 1 + slice.length < lines.length ? `\n[${lines.length - (start - 1 + slice.length)} more lines; read on with offset ${start + slice.length}]` : "";
+  return body + more;
+}
+
+/**
+ * One exact replacement: `old` must occur exactly once (or `all`), the way the edit tool works. Exact
+ * strings are what smaller models get right most often.
+ */
+export function replaceExact(text: string, oldStr: string, newStr: string, all = false): string {
+  if (!oldStr) throw new ToolError("old_string is empty. To create a file, use write_file.");
+  if (oldStr === newStr) throw new ToolError("old_string and new_string are the same.");
+  const count = text.split(oldStr).length - 1;
+  if (count === 0) throw new ToolError("old_string was not found in the file. Read the file again and copy the text exactly, including indentation.");
+  if (count > 1 && !all) throw new ToolError(`old_string occurs ${count} times. Add surrounding lines to make it unique, or set replace_all.`);
+  return all ? text.split(oldStr).join(newStr) : text.replace(oldStr, () => newStr);
+}

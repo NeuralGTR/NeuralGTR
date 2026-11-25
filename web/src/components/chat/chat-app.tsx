@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -11,6 +12,7 @@ import {
   IncognitoIcon,
   LogoMark,
   MoreIcon,
+  PlusIcon,
   SaveIcon,
   ShuffleIcon,
   ShareIcon,
@@ -25,6 +27,7 @@ import { AccountMenu, SignupNudge } from "@/components/account/account-menu";
 import { NUDGE_KEY, nudgeAfterSend } from "@/lib/accounts/client";
 import { estimateTokens } from "@/lib/attachments";
 import { contextUsage } from "@/lib/context-usage";
+import { useLocalModels } from "@/hooks/use-local-models";
 import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop-app";
 import { modelName } from "@/lib/providers";
 import { canvasTitle, takeCanvasRequest, useCanvasRequest, withVersion } from "@/lib/canvas";
@@ -261,6 +264,8 @@ function ChatView() {
 
   // The desktop app's native menus (File -> New Chat, View -> Toggle Sidebar, ...; lib/desktop-app.ts).
   const isDesktopApp = useIsDesktopApp();
+  useLocalModels();
+  const router = useRouter();
   const desktopCommands = useMemo(
     () => ({
       "new-chat": startNew,
@@ -268,9 +273,10 @@ function ChatView() {
       search: () => setSearchOpen(true),
       settings: () => openSettings(),
       shortcuts: () => setShortcutsOpen(true),
+      code: () => router.push("/code"),
       "toggle-sidebar": () => (isDesktop ? toggleDesktop(!desktopOpen) : setMobileOpen((v) => !v)),
     }),
-    [startNew, togglePrivate, openSettings, isDesktop, toggleDesktop, desktopOpen],
+    [startNew, togglePrivate, openSettings, isDesktop, toggleDesktop, desktopOpen, router],
   );
   useDesktopCommands(desktopCommands);
 
@@ -496,9 +502,12 @@ function ChatView() {
               >
                 <SidebarIcon />
               </button>
-              <button type="button" onClick={startNew} aria-label="New chat" title="New chat (⌘O)" className={`${iconBtn} hidden md:flex`}>
-                <EditIcon size={17} />
-              </button>
+              {/* Only when there is a chat to leave: on an empty new chat it would do nothing. */}
+              {chat.active && (
+                <button type="button" onClick={startNew} aria-label="New chat" title="New chat (⌘O)" className={`${iconBtn} hidden md:flex`}>
+                  <PlusIcon size={18} />
+                </button>
+              )}
             </>
           )}
           {activeProject && (

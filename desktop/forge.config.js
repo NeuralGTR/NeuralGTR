@@ -33,7 +33,7 @@ export default {
     osxNotarize: notarize,
   },
   makers: [
-    { name: "@electron-forge/maker-zip", platforms: ["darwin"] },
+    { name: "@electron-forge/maker-zip", platforms: ["darwin", "win32", "linux"] },
   ],
   plugins: [
     new FusesPlugin({

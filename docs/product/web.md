@@ -693,11 +693,12 @@ The addresses live in `lib/donate.ts`.
 
 ## Code page
 
-The sidebar's **Code** entry (under New chat and Search chats) opens `/code`
-(`src/components/code/code-page.tsx`): what NeuralGTR Code is, how it works, and the Mac download.
-The coding agent itself runs in NeuralGTR Desktop ([desktop.md](desktop.md)); until the app is
-released the download button says "Coming soon". Claims on the page stay within
-[direction.md](direction.md).
+The sidebar's **Code** entry (under New chat and Search chats) opens `/code`. In a browser it is a
+page about NeuralGTR Code (`src/components/code/code-page.tsx`): what it is, how it works, and the
+Mac download, which says "Coming soon" until the app is released. Inside NeuralGTR Desktop the same
+address is the coding agent itself (`src/components/code/code-workspace.tsx`, chosen by
+`code-entry.tsx` when the desktop bridge is there; [desktop.md](desktop.md#the-coding-agent)).
+Claims on the page stay within [direction.md](direction.md).
 
 ## Updates
 

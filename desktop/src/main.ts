@@ -1,5 +1,5 @@
 /**
- * NeuralGTR Desktop, main process (docs/desktop.md).
+ * NeuralGTR Desktop, main process (docs/product/desktop.md).
  *
  * Starts the bundled web app (the Next.js standalone server from web/) in an Electron utility process on a
  * random loopback port, then shows it in a locked-down window at `neuralgtr://app`, a fixed origin so the
@@ -17,7 +17,10 @@ import { fileURLToPath } from "node:url";
 
 import { BrowserWindow, app, dialog, nativeTheme, net, protocol, screen, session, shell, utilityProcess, type Rectangle, type UtilityProcess } from "electron";
 
+import { installCodeHost, stopAllCommands } from "./code/host.js";
+import { installLocalModels, stopLocalModels } from "./local-models.js";
 import { installAppMenu, installContextMenu } from "./menu.js";
+import { installUpdates } from "./updates.js";
 
 import { APP_ORIGIN, APP_SCHEME, isAppUrl, opensExternally, parseEnvFile, permissionAllowed, rewriteLocation, serverEnv } from "./policy.js";
 
@@ -194,7 +197,13 @@ async function createWindow(origin: string): Promise<void> {
     // them, web/src/app/globals.css) and the sidebar shows the desktop through it (vibrancy).
     ...(mac
       ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 20, y: 25 }, vibrancy: "sidebar" as const, visualEffectState: "followWindow" as const, backgroundColor: "#00000000" }
-      : { backgroundColor: nativeTheme.shouldUseDarkColors ? "#212121" : "#ffffff" }),
+      : {
+          // Windows and Linux: the page draws the title bar; the system draws the window buttons over its right end.
+          titleBarStyle: "hidden" as const,
+          titleBarOverlay: { color: "#00000000", symbolColor: nativeTheme.shouldUseDarkColors ? "#ececec" : "#1f1f1f", height: 64 },
+          backgroundColor: nativeTheme.shouldUseDarkColors ? "#212121" : "#ffffff",
+          icon: path.join(here, "..", "assets", "icon.png"),
+        }),
     webPreferences: {
       preload: path.join(here, "preload.cjs"),
       session: ses,
@@ -239,6 +248,9 @@ async function start(): Promise<void> {
   serveApp(serverOrigin, token);
   lockDown(origin);
   installAppMenu();
+  installCodeHost();
+  installLocalModels();
+  installUpdates();
   await createWindow(origin);
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) void createWindow(origin);
@@ -263,6 +275,8 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on("before-quit", () => {
     quitting = true;
+    stopAllCommands();
+    stopLocalModels();
     server?.kill();
   });
   app.on("window-all-closed", () => {

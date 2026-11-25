@@ -1,0 +1,76 @@
+import os from "node:os";
+import path from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import { PRIVATE_HOME_PATHS, ToolError, clip, commandEnv, numberLines, projectFolderAllowed, replaceExact, resolveInside, seatbeltProfile } from "./rules";
+
+describe("paths", () => {
+  const root = "/Users/me/proj";
+  it("keeps tools inside the project", () => {
+    expect(resolveInside(root, "src/a.ts")).toBe("/Users/me/proj/src/a.ts");
+    expect(resolveInside(root, ".")).toBe(root);
+    expect(resolveInside(root, "/Users/me/proj/x")).toBe("/Users/me/proj/x");
+    expect(() => resolveInside(root, "../other/x")).toThrow(ToolError);
+    expect(() => resolveInside(root, "/etc/passwd")).toThrow(ToolError);
+    expect(() => resolveInside(root, "/Users/me/proj2/x")).toThrow(ToolError);
+    expect(() => resolveInside(root, "a\0b")).toThrow(ToolError);
+  });
+  it("refuses the home folder, the disk and system folders as projects", () => {
+    expect(projectFolderAllowed("/Users/me/proj", "/Users/me")).toBe(true);
+    expect(projectFolderAllowed("/Users/me", "/Users/me")).toBe(false);
+    expect(projectFolderAllowed("/", "/Users/me")).toBe(false);
+    expect(projectFolderAllowed("/System/Library", "/Users/me")).toBe(false);
+    expect(projectFolderAllowed("/usr/local/src", "/Users/me")).toBe(false);
+  });
+});
+
+describe("sandbox", () => {
+  it("allows writes only in the project and temp, hides secrets, and blocks the network by default", () => {
+    const p = seatbeltProfile({ root: "/Users/me/proj", home: "/Users/me", tmp: ["/private/tmp"], network: false });
+    expect(p).toContain("(deny file-write*)");
+    expect(p).toContain('(subpath "/Users/me/proj")');
+    expect(p).toContain('(subpath "/private/tmp")');
+    expect(p).toContain('(subpath "/Users/me/.ssh")');
+    expect(p).toContain("(deny network*");
+    for (const s of PRIVATE_HOME_PATHS) expect(p).toContain(path.join("/Users/me", s));
+    const open = seatbeltProfile({ root: "/Users/me/proj", home: "/Users/me", tmp: [], network: true });
+    expect(open).not.toContain("deny network");
+  });
+  it("escapes quotes in folder names", () => {
+    expect(seatbeltProfile({ root: '/a/"b', home: "/h", tmp: [], network: false })).toContain('(subpath "/a/\\"b")');
+  });
+  it("gives commands no app secrets", () => {
+    const env = commandEnv({ PATH: "/usr/bin", HOME: "/h", NEURALGTR_API_KEY: "secret", OPENAI_API_KEY: "k" }, "/p");
+    expect(env.NEURALGTR_API_KEY).toBeUndefined();
+    expect(env.OPENAI_API_KEY).toBeUndefined();
+    expect(env.HOME).toBe("/h");
+    expect(env.PATH.split(":")[0]).toBe("/usr/bin");
+    expect(env.PATH).toContain("/opt/homebrew/bin");
+    expect(env.GIT_TERMINAL_PROMPT).toBe("0");
+  });
+});
+
+describe("text", () => {
+  it("numbers lines and says where to read on", () => {
+    expect(numberLines("a\nb\nc", 2, 1)).toBe("2\tb\n[1 more lines; read on with offset 3]");
+    expect(numberLines("a\nb")).toBe("1\ta\n2\tb");
+  });
+  it("cuts long output, keeping both ends", () => {
+    const out = clip("x".repeat(100) + "END", 50);
+    expect(out.endsWith("END")).toBe(true);
+    expect(out).toContain("characters cut");
+    expect(clip("short", 50)).toBe("short");
+  });
+  it("replaces exact, unique text only", () => {
+    expect(replaceExact("a b a", "b", "c")).toBe("a c a");
+    expect(() => replaceExact("a b a", "a", "c")).toThrow(/2 times/);
+    expect(replaceExact("a b a", "a", "c", true)).toBe("c b c");
+    expect(() => replaceExact("abc", "x", "y")).toThrow(/not found/);
+    expect(() => replaceExact("abc", "", "y")).toThrow(ToolError);
+    // $ patterns in the new text are kept literally.
+    expect(replaceExact("x", "x", "$&$1")).toBe("$&$1");
+  });
+});
+
+it("has a home folder to test against", () => expect(os.homedir()).toBeTruthy());

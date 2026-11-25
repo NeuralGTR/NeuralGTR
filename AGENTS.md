@@ -214,6 +214,9 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       canvas.ts (side editor GTR edits), retrieval.ts (hybrid BM25 + embedding document search),
                       file-store.ts (whole text of big attachments in IndexedDB, searched in full), attachment-text.ts (attached files vs typed text: links and queries only from the typed part),
                       branches.ts (message versions), model-tags.ts (picker families + tags), wait-status.ts (what a slow reply start says), context-usage.ts (context meter count; components/chat/context-meter.tsx), components/chat/action-menu.tsx (the + and phone More menus), components/ui/provider-logos.tsx (provider logos, MIT, LobeHub Icons),
+                      agent/ (NeuralGTR Code's agent loop, run in the page: loop.ts, tools.ts schemas + permissions, prompt.ts (AGENTS.md first),
+                      sessions.ts IndexedDB store, diff.ts; components/code/ workspace, tool cards, changes panel), desktop-bridge.ts (calls to the
+                      desktop main process), local-models.ts (running local models as device connections),
                       donate.ts (Donate dialog addresses), app-version.ts (build id, update card; api/version, docs/product/web.md#updates), choices.ts (```choices questions with clickable answers, docs/product/web.md#questions), loop-guard.ts (ends looping replies), feature-tips.ts (first-run tips; docs/product/web.md#tips), preview.ts (HTML/SVG/Mermaid), chart.ts + quiz.ts + visuals.ts
                       (visual answers: charts, tables, quizzes, flashcards; components in components/chat/visuals/,
                       docs/product/web.md#visual-answers), voice.ts (endpointer, echo gate, sentence stream, Whisper prompt/filter) + tts.ts (Kokoro in OPFS, streaming speaker)
@@ -236,8 +239,13 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
   scripts/            sqlite-to-postgres.mts (one-time copy of an old SQLite accounts file into Postgres)
 desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/desktop.md): src/main.ts starts the web app's standalone
                       server (build/web, `npm run web`) in a utility process on loopback and opens a locked-down window;
-                      src/policy.ts (window, link and permission rules, server env; tested); forge.config.js (packaging,
-                      signing, notarization, fuses); assets/ app icon (scripts/make-icon.py); Rust parts come in desktop/native/
+                      src/policy.ts (window, link and permission rules, server env, update feed URL; tested); src/preload.cts
+                      (allowlisted bridge: window.neuralgtrDesktop.call/on); src/code/ (NeuralGTR Code's tools: rules.ts paths,
+                      Seatbelt profile, command env; tools.ts files, grep, sandboxed commands and git; snapshots.ts checkpoints;
+                      host.ts IPC handlers, every call checks the sender); src/local-models.ts + local-rules.ts (llama-server on
+                      loopback, GGUF add/download from Hugging Face); src/updates.ts (autoUpdater, feed fixed at build time by
+                      scripts/build-info.mjs; scripts/release-feed.mjs writes a release's feed); forge.config.js (packaging,
+                      signing, notarization, fuses, zips for mac/win/linux); assets/ app icon (scripts/make-icon.py); Rust parts come in desktop/native/
 evals/real-search/    queries.txt: hand-written queries for the frozen real-search set (results go to data/evals/)
 searxng/              self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
 deploy/               free hosting on Modal (docs/operations/hosting.md, docs/operations/services.md): modal/gtr_gpu.py (llama-server on a scale-to-zero L4, A10G fallback, 8 batched replies; APP/LABEL run a
@@ -480,6 +488,11 @@ consistent:
   header added by the main process + loopback host, `desktopRequestAllowed`). Never expose it on another interface or drop the check.
 - Its environment starts empty (`serverEnv`): never pass the app's whole environment to it.
 - Shared UI lives in `web/`; the desktop app reuses it rather than copying it.
+- New main-process calls go through the preload's allowlist and a handler that checks the sender (`isAppUrl`);
+  the page names projects by id, never by path, and every path is resolved inside the project.
+- NeuralGTR Code's commands (and git calls on a project) run in the sandbox (`seatbeltProfile`) with `commandEnv`; never
+  run them outside it without asking the user, and never widen its read or write rules without a written reason.
+- The agent reads the project's `AGENTS.md` before anything else (`web/src/lib/agent/prompt.ts`); keep that rule first.
 
 ### Licensing (needs owner review)
 - This code is **proprietary**: no one may use, copy, modify, or distribute it

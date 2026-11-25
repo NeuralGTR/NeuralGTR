@@ -1340,3 +1340,47 @@ can write, and the pick is sent as an ordinary user message, so the chat stays r
 (`ask_user`) was the other option; it would need tool support in every model the user brings, and
 our fine-tune hasn't been trained on it either.
 
+
+## NeuralGTR Code: agent in the page, tools in the main process, Seatbelt sandbox (2026-11-25)
+
+**The agent loop runs in the page** (`web/src/lib/agent/`), not in a separate utility process. It calls
+models through the app's own `/api/chat`, which already routes to GTR, the user's providers (device or
+account keys) and local models, with the same "where this goes" rules as chats. A separate agent
+process would have needed its own copy of that routing and of the provider keys. The cost: a session
+stops if the window closes; the app has one window, and quitting stops commands anyway.
+
+**Tools run in the main process** (`desktop/src/code/`), reached through an allowlisted IPC bridge.
+Every call checks that it comes from the app's own page, names the project by id (the page never
+passes a folder to act on), and resolves paths inside the project, symlinks included.
+
+**The macOS sandbox is `sandbox-exec` with a generated Seatbelt profile**, not a Rust helper yet. It is
+the mechanism the system and other sandboxed developer tools use; Apple marks the command
+deprecated but ships and uses it. Writes are limited to the project and temp folders, private
+folders (keys, cloud credentials, keychains, browser profiles, the app's data) can't be read, and the
+network is off except loopback unless the user turns it on per project. The app's own git calls on a
+project run inside the same sandbox with `core.fsmonitor=false`, because the agent can write
+`.git/hooks` and `.git/config`. Without a sandbox (Windows, Linux for now) every command is asked and
+full-auto mode is off. A signed Rust helper (Landlock on Linux) comes when those platforms get one.
+
+**No Rust yet.** Search uses the user's ripgrep when installed, with a TypeScript fallback; the agent
+spends its time waiting on models and commands, so a native module would not be felt. Add one when
+profiling shows a need (AGENTS.md).
+
+**Checkpoints in a separate git folder** (`<userData>/snapshots/`, the project as its work tree): they
+never touch the user's history, branches or index, and work in folders that aren't repositories.
+
+**Only `AGENTS.md` is read as project instructions**, fresh at every message, and the agent's first
+rule is to read and follow it before anything else (owner, 2026-11-25).
+
+## NeuralGTR Desktop: updates, local models, Windows and Linux (2026-11-25)
+
+- **Updates:** Electron's `autoUpdater` (Squirrel.Mac) against our own static JSON feed. The feed
+  address is fixed at build time and must be https, so a running app can't be pointed elsewhere.
+  `electron-updater` would add a dependency for features (Windows/Linux installers) that wait for a
+  certificate anyway.
+- **Local models:** the user's llama-server (Homebrew) on 127.0.0.1, files picked from disk or
+  downloaded only from Hugging Face over https. A running model becomes one of the device's provider
+  connections, so every feature works with it through the existing provider path.
+- **Windows and Linux:** zips from the same Forge config; frameless windows with the system's buttons
+  (`titleBarOverlay`). Installers and auto-update wait for a Windows code signing certificate. The
+  DMG maker stays out while it depends on `appdmg`'s vulnerable packages.

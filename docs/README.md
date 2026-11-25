@@ -31,7 +31,7 @@ Everything a person using NeuralGTR sees: the chat, search, memory, accounts and
 | [Accounts](product/accounts.md) | Optional accounts, passkeys, two-step sign-in, usage limits, security design |
 | [Account sync](product/sync.md) | Chats, projects, memories and settings on every device, encrypted per user |
 | [Admin console](product/admin.md) | Staff roles, sections, Cmd+K search, CSV exports, audit log, system health |
-| [NeuralGTR Desktop](product/desktop.md) | The Mac app: Electron shell, Code section, local coding agent, phases |
+| [NeuralGTR Desktop](product/desktop.md) | The desktop app: Electron shell, NeuralGTR Code (the coding agent), local models, updates, what is left |
 
 ## The models
 

@@ -1,7 +1,7 @@
 /**
  * Pure rules the main process applies (kept free of Electron imports so they can be unit tested):
  * which URLs stay in the app window, which open in the user's browser, which permissions the
- * window may get, and the environment the bundled web server runs with. docs/desktop.md#security
+ * window may get, and the environment the bundled web server runs with. docs/product/desktop.md#security
  */
 
 /** The address the window loads the app from: a fixed origin, so its storage survives restarts (src/main.ts). */
@@ -84,7 +84,7 @@ export function serverEnv(opts: {
     NEURALGTR_DESKTOP_TOKEN: opts.token,
     // Local model servers (llama-server, Ollama, LM Studio) on this machine are allowed in the desktop app.
     NEURALGTR_LOCAL_PROVIDERS: "1",
-    // No accounts on the local server yet: chats stay on this computer (sign-in to sync comes later, docs/desktop.md).
+    // No accounts on the local server yet: chats stay on this computer (sign-in to sync comes later, docs/product/desktop.md).
     NEURALGTR_ACCOUNTS: "off",
     NEURALGTR_DB: `${opts.dataDir}/pglite`,
   };
@@ -93,7 +93,7 @@ export function serverEnv(opts: {
 /**
  * `NEURALGTR_*` settings from an env file (KEY=value lines, # comments, optional quotes). The desktop
  * app reads `<userData>/neuralgtr.env`, and while developing also web/.env.local, so it reaches the same
- * model servers as the web app (docs/desktop.md#models). Other keys are ignored.
+ * model servers as the web app (docs/product/desktop.md#models). Other keys are ignored.
  */
 export function parseEnvFile(text: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -107,4 +107,23 @@ export function parseEnvFile(text: string): Record<string, string> {
     out[m[1]] = v;
   }
   return out;
+}
+
+/**
+ * The update feed for this platform (docs/product/desktop.md#updates): `<feed>/<platform>-<arch>/RELEASES.json`
+ * on macOS (Squirrel.Mac's JSON format), `<feed>/<platform>-<arch>` elsewhere. HTTPS only; null when the
+ * build has no feed. The URL carries only the platform and the version, nothing about the user.
+ */
+export function updateFeedUrl(feed: string | null | undefined, platform: string, arch: string, version: string): string | null {
+  if (!feed) return null;
+  let base: URL;
+  try {
+    base = new URL(feed);
+  } catch {
+    return null;
+  }
+  if (base.protocol !== "https:" || base.username || base.password) return null;
+  const root = base.toString().replace(/\/+$/, "");
+  const dir = `${root}/${encodeURIComponent(platform)}-${encodeURIComponent(arch)}`;
+  return platform === "darwin" ? `${dir}/RELEASES.json?v=${encodeURIComponent(version)}` : dir;
 }

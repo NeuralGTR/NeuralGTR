@@ -12,7 +12,7 @@ import { useEffect, useSyncExternalStore } from "react";
 export const DESKTOP_SCRIPT = `try{var d=window.neuralgtrDesktop;if(d&&typeof d.platform==="string")document.documentElement.setAttribute("data-desktop",d.platform)}catch(e){}`;
 
 /** Commands the desktop app's menus send (desktop/src/menu.ts). */
-export type DesktopCommand = "new-chat" | "search" | "settings" | "toggle-sidebar" | "shortcuts" | "private-chat";
+export type DesktopCommand = "new-chat" | "search" | "settings" | "toggle-sidebar" | "shortcuts" | "private-chat" | "code";
 
 const noop = () => () => {};
 

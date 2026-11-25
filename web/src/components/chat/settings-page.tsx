@@ -150,7 +150,7 @@ function SettingsBody(props: SettingsPageProps) {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border px-3 sm:px-5">
+      <header data-titlebar="page" className="flex h-16 shrink-0 items-center gap-3 border-b border-border px-3 sm:px-5">
         <button
           type="button"
           onClick={onClose}

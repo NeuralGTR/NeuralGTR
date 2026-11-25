@@ -1,10 +1,11 @@
 # NeuralGTR Desktop
 
-Status: **phase 1 started** (2026-11-25): the Mac shell runs the web app locally with the
-`desktop` surface; signing, notarization and auto-update are configured but not yet run; the coding
-agent is not built. The web app's sidebar has a Code page about the app ([web.md](web.md#code-page)). The owner asked for a desktop app with a
-local coding agent; cloud coding (GitHub repos in a hosted sandbox) comes later and reuses the same
-agent core. Items marked *verify* must be checked against current sources before they are built.
+Status (2026-11-25): **built and running from source on macOS**: the shell, the coding agent
+(NeuralGTR Code), local models, the update system, and Windows and Linux zips. **Not released yet:** a
+signed and notarized build, the update feed's storage, hosted sign-in and sync, and cloud coding
+need the owner first ([What is left](#what-is-left)). In a browser, the Code page explains the app
+([web.md](web.md#code-page)); inside the app it is the coding agent. Items marked *verify* must be
+checked against current sources before they are built.
 
 ## Contents
 
@@ -15,15 +16,17 @@ agent core. Items marked *verify* must be checked against current sources before
 - [Updates](#updates)
 - [Security](#security)
 - [The coding agent](#the-coding-agent)
+- [Local models](#local-models)
 - [Models](#models)
 - [Privacy](#privacy)
 - [Distribution](#distribution)
 - [Phases](#phases)
+- [What is left](#what-is-left)
 - [Owner decisions (2026-11-25)](#owner-decisions-2026-11-25)
 
 ## What it is
 
-The NeuralGTR workspace as a Mac app (Windows and Linux later), plus a **Code** section: open a
+The NeuralGTR workspace as a Mac app (Windows and Linux zips too), plus a **Code** section: open a
 folder or clone a repo, give a task, and an agent reads, edits, runs commands and tests, shows
 diffs, and commits or opens pull requests. Models are the same as in the web app: hosted GTR, the
 user's own providers ([providers.md](providers.md)), or local models.
@@ -39,23 +42,25 @@ Why desktop first, before cloud coding:
 
 ## Architecture
 
-**Electron with a TypeScript core and a few Rust parts.** Anything that touches the interface, the
-model or product logic is TypeScript, shared with the web app and written once. Rust only for
-CPU-heavy, operating-system or security-boundary work.
+**Electron with a TypeScript core.** Anything that touches the interface, the model or product logic
+is TypeScript, shared with the web app and written once. Rust only for CPU-heavy, operating-system
+or security-boundary work, and only once profiling or a missing OS feature shows the need
+([decisions.md](../project/decisions.md)). The table is the target; **as built** notes what runs today.
 
 | Part | Language | Notes |
 | --- | --- | --- |
 | Interface (renderer) | TypeScript, the existing Next.js UI | sandboxed renderer, context isolation, no Node access, strict navigation and window-open rules |
 | Main process | TypeScript | windows, menus, shortcuts, auto-update, permission prompts, messages between parts |
 | Local server | TypeScript, Next.js standalone build (`NEXT_OUTPUT=standalone`) in a utility process | the existing route handlers run unchanged; bound to 127.0.0.1 on a random port with a per-launch secret |
-| Agent runtime | TypeScript, `packages/agent`, one utility process per task | agent loop, model calls, tools; a crashed task doesn't take the app down |
-| Repo search and indexing | **Rust**, napi-rs module (ripgrep's crates: `ignore`, `grep-*`) | fast, respects `.gitignore` |
-| File watching | **Rust**, `notify` crate | reliable on every platform |
-| Command sandbox helper | **Rust**, separate signed executable | runs agent commands under OS limits (macOS Seatbelt, Linux Landlock + namespaces; Windows later) |
-| Code structure (repo map) | tree-sitter (existing Node bindings) | no new native code |
-| Terminal | node-pty | no new native code |
-| Secrets | Electron `safeStorage` (Keychain on macOS) | provider keys, tokens |
-| Local models | bundled llama-server (C++), as `scripts/serve/gguf.sh` runs it | signed with the app |
+| Agent loop | TypeScript | **as built:** in the page (`web/src/lib/agent/`), calling models through the app's own `/api/chat`, so GTR, the user's providers and local models all work; tools run in the main process |
+| Agent tools | TypeScript | **as built:** `desktop/src/code/` in the main process, over an allowlisted IPC bridge |
+| Repo search | ripgrep | **as built:** the user's `rg` when installed (respects `.gitignore`), else a slower walk in TypeScript; a Rust module only if profiling asks for it |
+| File watching | **Rust**, `notify` crate | not needed yet: the agent re-reads files it touches |
+| Command sandbox | macOS Seatbelt | **as built:** `/usr/bin/sandbox-exec` with a profile made per project (`desktop/src/code/rules.ts`); Linux Landlock and Windows later, through a signed helper |
+| Code structure (repo map) | tree-sitter (existing Node bindings) | not built yet |
+| Terminal | node-pty | not built yet; commands run through the agent's tool |
+| Secrets | Electron `safeStorage` (Keychain on macOS) | provider keys stay where the web app keeps them; never in the agent's commands |
+| Local models | llama-server (C++), as `scripts/serve/gguf.sh` runs it | **as built:** the user's Homebrew `llama-server`, or one bundled in `Resources/bin` |
 
 Why Electron, not Tauri or fully native: the app, its server logic and the agent are TypeScript on
 Node. Tauri would mean the system browser engine (Safari's on macOS: voice, OPFS, the Python runner
@@ -67,14 +72,16 @@ Discord, Notion, Figma) ship Electron and add native code where it pays. Record 
 ### Repo layout
 
 ```
-desktop/              Electron app: main process, preload, packaging, signing config
-desktop/native/       Rust workspace: napi-rs module (search, watch) + sandbox helper binary
-packages/agent/       agent core (TypeScript), used by desktop now and cloud coding later
-web/                  unchanged interface; a "desktop" surface added
+desktop/src/          main process: main.ts, menu.ts, policy.ts, preload.cts, updates.ts,
+                      local-models.ts + local-rules.ts, code/ (the agent's tools, sandbox, checkpoints)
+desktop/scripts/      build-web.mjs, build-info.mjs (update feed fixed at build time), release-feed.mjs
+web/src/lib/agent/    agent loop, tools' schemas and permissions, system prompt, sessions, diffs (tested)
+web/src/components/code/   the Code workspace: sessions, tool cards, diffs, changes panel
+desktop/native/       Rust, when a part needs it (nothing yet)
 ```
 
-npm workspaces at the root so `web/` and `desktop/` import `packages/agent`. CI gains `cargo fmt`,
-`clippy` and `test`, the agent package's tests, and a macOS desktop build.
+The agent core lives in `web/src/lib/agent/` because it runs in the page; cloud coding can lift it
+into a package when a second user of it exists.
 
 ### Changes in the web app
 
@@ -101,14 +108,19 @@ npm workspaces at the root so `web/` and `desktop/` import `packages/agent`. CI 
   local server (`net.fetch`). The fixed origin keeps chats, settings and other browser storage across
   launches, even though the server's port changes each time. Redirects are pointed back at
   `neuralgtr://app`.
-- `src/menu.ts`: the native menu bar and right-click menu; `src/preload.cts` exposes only
-  `window.neuralgtrDesktop.platform` and turns menu items into `neuralgtr:<command>` page events
-  (`web/src/lib/desktop-app.ts`).
+- `src/menu.ts`: the native menu bar and right-click menu. `src/preload.cts` exposes
+  `window.neuralgtrDesktop`: `platform`, `call(channel, arg)` and `on(channel, fn)` for an allowlist of
+  Code and local-model channels only, and turns menu items into `neuralgtr:<command>` page events
+  (`web/src/lib/desktop-app.ts`, `web/src/lib/desktop-bridge.ts`).
+- `src/code/`: the coding agent's tools, sandbox and checkpoints ([The coding agent](#the-coding-agent)).
+- `src/local-models.ts`: local models ([Local models](#local-models)).
+- `src/updates.ts`: auto-update ([Updates](#updates)).
 - `src/policy.ts` (tested): which URLs stay in the window, which open in the browser, which
   permissions the window gets.
 - `forge.config.js`: bundle id `com.neuralgtr.desktop`, the web server as an extra resource, fuses,
-  microphone and location usage strings, signing and notarization from environment variables, a zip
-  for macOS. No DMG yet: Forge's DMG maker pulls in packages with known vulnerabilities.
+  microphone and location usage strings, signing and notarization from environment variables, zips
+  for macOS, Windows and Linux. No DMG yet: Forge's DMG maker pulls in packages with known
+  vulnerabilities (`appdmg`, rechecked 2026-11-25).
 - `assets/icon.icns`: the app icon, made from the brand icon by `scripts/make-icon.py`.
 
 Run it while developing:
@@ -117,7 +129,16 @@ Run it while developing:
 cd desktop && npm install && npm run web && npm start
 ```
 
-`npm run web` rebuilds the web app as a standalone server (rerun it after web changes). Model
+`npm run web` rebuilds the web app as a standalone server (rerun it after web changes). `npm start`
+runs Electron's own development app, so macOS shows **Electron** in the menu bar, the Dock and ⌘-Tab
+(those come from the app bundle and can't be renamed at run time). To see it as NeuralGTR, build the
+app and open it:
+
+```bash
+cd desktop && npm run package && open out/NeuralGTR-darwin-arm64/NeuralGTR.app   # x64 on Intel Macs
+```
+
+Model
 settings (`NEURALGTR_API_URLS`, `NEURALGTR_API_KEY`, ...) come from `<userData>/neuralgtr.env`, from
 `web/.env.local` while developing, or from the environment the app was launched with; only
 `NEURALGTR_*` keys are read. Signed builds:
@@ -130,10 +151,14 @@ The app should feel like a Mac app, not a web page in a frame:
 
 - **Title bar:** `hiddenInset` with the traffic lights in the sidebar's top row; the top rows of the
   sidebar and the chat drag the window (`data-titlebar`, `-webkit-app-region`). The page leaves room
-  for the lights (`html[data-desktop="darwin"]` rules in `web/src/app/globals.css`).
+  for the lights (`html[data-desktop="darwin"]` rules in `web/src/app/globals.css`); the app shows no brand
+  logo (the window, menu and Dock already say NeuralGTR), and page headers such as Settings start right of them
+  (`data-titlebar="page"`). On Windows and Linux the window has no frame and the system's
+  minimize/maximize/close buttons sit over the top right (`titleBarOverlay`); the top rows leave
+  150px for them.
 - **Vibrancy:** the sidebar is translucent over the window's `sidebar` material.
-- **Menus** (`desktop/src/menu.ts`): the app menu (About, Settings ⌘,), File (New Chat ⌘N, New
-  Private Chat, Search Chats ⌘K), Edit, View (Toggle Sidebar ⌘B, zoom, full screen), Window, Help
+- **Menus** (`desktop/src/menu.ts`): the app menu (About, Check for Updates…, Settings ⌘,), File
+  (New Chat ⌘N, New Private Chat, Search Chats ⌘K, Open Code ⌘⇧C), Edit, View (Toggle Sidebar ⌘B, zoom, full screen), Window, Help
   (Keyboard Shortcuts). Items for shortcuts the page already handles show their key without taking
   it; clicks reach the page as `neuralgtr:<command>` events (`web/src/lib/desktop-app.ts`).
 - **Right-click menu:** spelling suggestions, cut/copy/paste, open or copy a link, Look Up.
@@ -150,25 +175,32 @@ which `DESKTOP_SCRIPT` turns into `<html data-desktop="<platform>">` before firs
 **Needed before the first public release.** An app downloaded outside the store must update
 itself; without it, every user stays on the first version they installed, security fixes included.
 
-Plan:
+How it works (`desktop/src/updates.ts`):
 
-- **Mechanism:** Electron's built-in `autoUpdater` (Squirrel.Mac on macOS, which only accepts
-  updates signed with the same Developer ID), or `electron-updater`. Squirrel.Mac needs the zip
-  that `npm run make` already produces.
+- **Mechanism:** Electron's built-in `autoUpdater` (Squirrel.Mac, which only accepts updates signed
+  with the same Developer ID) and the zip that `npm run make` produces.
 - **Feed:** the repo is private, so `update.electronjs.org` (public GitHub repos only) doesn't fit.
-  A static feed on our own storage (for example Cloudflare R2 or S3 behind our domain): a
-  `RELEASES.json` per channel listing the latest version and its zip. Publishing a release uploads
-  the signed, notarized zip and updates the feed (Forge's S3 publisher can do this).
-- **Behavior:** check at launch and every few hours, download in the background, then a small
-  "Restart to update" prompt; never restart mid-task. A "Check for Updates…" item in the app menu.
-  Channels: stable and beta.
+  A static feed on our own storage (for example Cloudflare R2 or S3 behind our domain):
+  `<feed>/darwin-<arch>/RELEASES.json` next to the zip. The feed's address is fixed when the app is
+  built (`NEURALGTR_UPDATE_FEED=https://... npm run make`, written to `dist/build-info.json`); it
+  must be https (`updateFeedUrl` in `src/policy.ts`, tested). Builds without it, and runs from
+  source, don't update themselves.
+- **Publishing a release:** bump `version` in `desktop/package.json`, `npm run make` signed, then
+  `npm run feed -- https://<feed> "notes"` writes `out/feed/darwin-<arch>/` (the zip and its
+  `RELEASES.json`); upload that folder as is.
+- **Behavior:** the first check 10 seconds after launch, then every 4 hours; the download happens in
+  the background, then a "Restart Now / Later" prompt, so a running task is never cut off without
+  asking. **Check for Updates…** in the app menu (File menu on Windows and Linux) checks now and says
+  when the app is up to date. One channel for now; beta can be a second feed address.
 - **Safety:** the feed is HTTPS only; Squirrel checks the code signature before installing, so a
   tampered zip is refused. Release notes shown from the feed.
 - **Privacy:** the update check sends only the app version and platform, no identifiers.
-- **Windows and Linux** (phase 4): Squirrel.Windows or NSIS with `electron-updater`; Linux through
-  AppImage updates or the distro package.
+- **Windows and Linux:** not yet. Windows needs a signed installer (Squirrel.Windows or NSIS with
+  `electron-updater`) and so a code signing certificate; Linux updates through AppImage or a distro
+  package.
 
-Status: not built; the owner's signing details and a storage bucket are needed first.
+Status: built; it starts working once the owner has a signing identity and a storage bucket for
+the feed.
 
 ## Security
 
@@ -187,8 +219,70 @@ Status: not built; the owner's signing details and a storage bucket are needed f
   clipboard writes, for the app's own pages only; everything else refused.
 - **Fuses:** no `ELECTRON_RUN_AS_NODE`, no `NODE_OPTIONS`, no inspector flags, cookie encryption,
   asar integrity checks, app code loaded only from the asar.
+- **The bridge:** the preload exposes only allowlisted channels, and the main process checks every
+  call itself: the sender must be the app's own page (`isAppUrl`), projects are named by id (the
+  page never passes a folder path to act on), and every path is resolved inside the project
+  (symlinks too) before it is read or written.
+- **Agent commands and local models** start with an allowlisted environment (`commandEnv`): no
+  provider keys, tokens or `NEURALGTR_*` values reach them.
 
 ## The coding agent
+
+**NeuralGTR Code**, the app's `/code` page (**File → Open Code**, ⌘⇧C, or **Code** in the sidebar).
+
+### Using it
+
+1. **Open folder…** picks a project. The home folder itself, the disk root and system folders are
+   refused (`projectFolderAllowed`).
+2. Each project has **sessions**; they keep running in the background while another one is open, and
+   are kept in this app's storage (IndexedDB `neuralgtr-code`).
+3. Describe the task, pick a model (the same picker as chats; the line under the box says where the
+   task goes) and a mode: **Ask first**, **Auto-edit**, **Full auto** (only with the sandbox) or
+   **Plan** (read-only; it ends with a plan to approve with **Approve and start**).
+4. Every edit shows as a diff; commands show their output; a call that needs the user's OK waits
+   with **Decline**, **Always allow** (a command prefix for this project, or all edits for the
+   session) and **Run**/**Allow**.
+5. **Changes** shows every file changed in the session as a diff, **Undo all changes in this
+   session**, and **Commit all** with the user's own message (the agent never commits).
+   **Rewind** under any message puts files back to before it and continues from there.
+
+### Project instructions: AGENTS.md first
+
+The agent **always reads `AGENTS.md` before doing anything else.** The app reads the project's
+`AGENTS.md` fresh at the start of every message and puts it in the system prompt, and the prompt's
+first rule tells the agent to follow it, to read the `AGENTS.md` of any subfolder before working
+there, and, when the root has none, to look for one (`**/AGENTS.md`) before starting
+(`web/src/lib/agent/prompt.ts`). Its rules win over the agent's own habits, except where they would
+break the sandbox or the user's latest message. Only `AGENTS.md` is read: other tools' instruction
+files are not.
+
+### What is built
+
+- **Tools** (`desktop/src/code/tools.ts`): `read_file` (numbered lines, ranges), `list_dir`, `glob`,
+  `grep` (ripgrep when installed), `edit_file` (exact string replace), `write_file`, `run_command`
+  (sandboxed, timeout, the whole process group stopped on **Stop**), `git_status`, `git_diff`, plus
+  `update_todos` (the task list over the composer) and `propose_plan` (plan mode).
+- **Sandbox (macOS):** commands run under `sandbox-exec` with a profile made per project
+  (`seatbeltProfile` in `desktop/src/code/rules.ts`, tested against the real sandbox): writes only
+  inside the project, temp folders and `/dev`; no reads of private folders (`~/.ssh`, `~/.gnupg`,
+  `~/.aws`, the keychains, browser profiles, the app's own data, …); no network except loopback,
+  unless the user turns on **Network for commands** for the project. Without the sandbox (Windows,
+  Linux today) every command is asked and **Full auto** is unavailable.
+- **git inside the sandbox too:** the agent can write `.git/hooks` and `.git/config`, so the app's
+  own git calls (status, diff, checkpoints, commit) run sandboxed with `core.fsmonitor=false`; a hook
+  planted by the agent can't escape.
+- **Checkpoints** (`desktop/src/code/snapshots.ts`): before each message, a snapshot of the working
+  tree in a separate git folder under the app's data (`<userData>/snapshots/`), never in the user's
+  history; works in folders that aren't git repos. Restore removes files added since and puts the
+  rest back.
+- **Context:** old tool output is shortened first when a long session nears the model's window
+  (`fitMessages`); every call the model made gets a result, even when it was stopped.
+- **Prompt:** no identity claims (the user may pick an external model), the platform, the sandbox and
+  network state, the mode, the date, and the project's `AGENTS.md`.
+
+Limits today: no subagents, MCP, hooks, slash commands, language-server diagnostics, terminal,
+browser preview, per-session worktrees, images as input, or headless `neuralgtr` command yet; the
+[target](#target-as-capable-as-the-best-coding-agents) keeps them in scope.
 
 ### Target: as capable as the best coding agents
 
@@ -253,6 +347,23 @@ A repo map from tree-sitter, project instruction files (`AGENTS.md` if present),
 history fitting and summaries ([web.md](web.md#context)) for long tasks, and prompt caching where
 the provider supports it.
 
+## Local models
+
+**Settings → Models → On this computer** (desktop only; `web/src/components/chat/local-models-settings.tsx`,
+`desktop/src/local-models.ts`):
+
+- **Add a GGUF file…** picks a file on disk (it stays where it is), or paste a Hugging Face link to a
+  `.gguf` file and **Download** (only `https://huggingface.co` or `hf.co`; saved in
+  `<userData>/models`, with progress and **Cancel**).
+- **Start** runs llama-server on 127.0.0.1 on a free port (`-ngl 99`, flash attention, the model's
+  chat template, reasoning split out), and waits until it answers `/health`. Needs llama.cpp
+  (`brew install llama.cpp`) until a build bundles it.
+- A running model joins the model picker as one of this device's connections, **This Mac: name**
+  (`web/src/lib/local-models.ts`), so chats and Code use it like any other provider, and the note
+  under the box says it runs on this computer. Stopping it removes the connection.
+- **Remove** deletes a downloaded file, or only forgets a file the user added. Models stop when the
+  app quits.
+
 ## Models
 
 The local server reads model servers and other `NEURALGTR_*` settings from
@@ -294,16 +405,33 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
 
 ## Phases
 
-1. **Shell:** `desktop/` with the chat working, desktop surface, signed, notarized, auto-updating.
-   Done: the shell, the surface, the icon, packaging config, native feel. Left: a signed and
-   notarized build, the update system ([Updates](#updates)), a DMG, sign-in and sync with the
+1. **Shell:** done: the shell, the surface, the icon, packaging, native feel, the update system.
+   Left (owner): a signed and notarized build, the feed's storage, a DMG, sign-in and sync with the
    hosted service, hosted GTR by default.
-2. **Coding agent:** `packages/agent`, Rust search/watch module, sandbox helper, Code section, git
-   and pull requests.
-3. **Local models:** download, start and manage llama-server from the app.
-4. **Windows and Linux** builds (Windows code signing certificate needed then).
-5. **Cloud coding:** the same agent core in a hosted sandbox, a GitHub App, results as pull
-   requests.
+2. **Coding agent:** done: the Code workspace, tools, macOS sandbox, checkpoints, plan mode,
+   permissions, review and commit. Left: the rest of the
+   [target](#target-as-capable-as-the-best-coding-agents) (subagents, MCP, hooks, terminal, LSP,
+   worktrees, pull requests, headless mode).
+3. **Local models:** done: add, download, start, stop, remove; in the picker.
+4. **Windows and Linux:** done: zips, frameless windows with the system's buttons. Left: a command
+   sandbox for each, installers, Windows code signing (certificate) and updates.
+5. **Cloud coding:** not started; needs a hosted sandbox and a GitHub App (owner).
+
+## What is left
+
+Needs the owner (accounts, money or keys):
+
+| Item | What is needed |
+| --- | --- |
+| Signed, notarized macOS build | `APPLE_SIGN_IDENTITY` and notarization keys on the build machine |
+| Updates live | a storage bucket behind our domain for the feed, then `NEURALGTR_UPDATE_FEED` at build time |
+| Sign-in and sync, hosted GTR by default | the hosted service's sign-in hand-off to the app (the GPU key can't ship in the app) |
+| Windows installer and updates | a Windows code signing certificate |
+| Cloud coding | a hosted sandbox provider and a GitHub App |
+| DMG | wait for Forge's DMG maker to drop `appdmg`'s vulnerable packages, or build the DMG with `hdiutil` |
+
+Can be built without the owner: the rest of the agent's target, a Linux sandbox (Landlock), and
+bundling llama-server in the app.
 
 ## Owner decisions (2026-11-25)
 
