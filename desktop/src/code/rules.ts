@@ -96,6 +96,25 @@ export function seatbeltProfile(opts: { root: string; home: string; tmp: string[
   return lines.join("\n");
 }
 
+/** Cache folders under the home folder a local MCP server may write (npx, uvx and pip keep their downloads there). */
+export const MCP_CACHE_PATHS = [".npm", ".cache", ".local/share", ".local/state", "Library/Caches", ".bun/install/cache"];
+
+/**
+ * The sandbox profile a local MCP server runs under (docs/product/desktop.md#mcp-servers): like a command's, but
+ * with the network (most servers call an API) and its package caches writable; still no writing outside the
+ * project, and no reading the secrets in PRIVATE_HOME_PATHS.
+ */
+export function mcpProfile(opts: { root: string; home: string; tmp: string[] }): string {
+  const writable = [opts.root, ...opts.tmp, ...MCP_CACHE_PATHS.map((p) => path.join(opts.home, p))];
+  return [
+    "(version 1)",
+    "(allow default)",
+    "(deny file-write*)",
+    `(allow file-write* ${writable.map((w) => `(subpath ${lit(w)})`).join(" ")} (literal "/dev/null") (literal "/dev/tty") (regex #"^/dev/fd/") (literal "/dev/dtracehelper"))`,
+    `(deny file-read* ${PRIVATE_HOME_PATHS.map((p) => `(subpath ${lit(path.join(opts.home, p))})`).join(" ")})`,
+  ].join("\n");
+}
+
 /**
  * The environment of an agent command: the user's PATH and locale, never the app's secrets (no
  * `NEURALGTR_*`, no provider keys). docs/product/desktop.md#safety-from-repo-content

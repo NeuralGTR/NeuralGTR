@@ -9,15 +9,19 @@ import type { AgentItem } from "@/lib/agent/loop";
 import {
   deleteSession,
   loadHooks,
+  loadMcpServers,
   projectRules,
+  restartMcp,
   renameSession,
   setComputerAccess,
   setMode,
   setProjectRules,
   stop,
   untrustHooks,
+  untrustMcp,
   type CodeSession,
   type HookList,
+  type McpServerList,
 } from "@/lib/agent/sessions";
 import { ago, sessionStats } from "@/lib/agent/stats";
 import { MODES, type Mode } from "@/lib/agent/tools";
@@ -153,6 +157,8 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
   const [instructions, setInstructions] = useState<"yes" | "no" | null>(null);
   const [repo, setRepo] = useState<boolean | null>(null);
   const [hooks, setHooks] = useState<HookList | null>(null);
+  const [mcp, setMcp] = useState<McpServerList | null>(null);
+  const reloadMcp = () => loadMcpServers(project.id).then(setMcp, () => setMcp(null));
 
   useEffect(() => {
     desktopCall<string | null>("code:instructions", { project: project.id }).then(
@@ -164,6 +170,7 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
       () => setRepo(null),
     );
     loadHooks(project.id).then(setHooks, () => setHooks(null));
+    loadMcpServers(project.id).then(setMcp, () => setMcp(null));
   }, [project.id]);
 
   const share = props.contextTokens ? Math.min(1, stats.tokens / props.contextTokens) : 0;
@@ -248,6 +255,9 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         <Row label="Git">{repo === null ? "…" : repo ? "A git repository" : "Not a git repository"}</Row>
         <Row label="Hooks">
           <HooksSummary hooks={hooks} onForget={() => void untrustHooks(project.id).then(() => loadHooks(project.id).then(setHooks, () => setHooks(null)))} />
+        </Row>
+        <Row label="MCP servers">
+          <McpSummary list={mcp} onForget={() => void untrustMcp(project.id).then(reloadMcp)} onRestart={() => void restartMcp(project.id)} />
         </Row>
       </Section>
 
@@ -390,6 +400,39 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
 }
 
 /** The project's hooks (docs/product/desktop.md#hooks): how many, whether you approved them, and yours. */
+function McpSummary({ list, onForget, onRestart }: { list: McpServerList | null; onForget: () => void; onRestart: () => void }) {
+  if (!list) return <>…</>;
+  const own = list.user.map((s) => s.name);
+  const p = list.project;
+  const link = "self-start text-xs text-muted underline hover:text-foreground";
+  return (
+    <span className="flex flex-col gap-1">
+      <span className="text-muted">
+        {own.length ? `Yours: ${own.join(", ")}` : "None of yours (Settings → Code)"}
+        {p?.error ? "" : p ? `; ${p.servers.length} in .mcp.json, ${p.trusted ? "approved" : "asked about before they start"}` : ""}
+      </span>
+      {p?.error && <span className="text-danger">.mcp.json: {p.error}</span>}
+      {p?.servers.map((s) => (
+        <code key={s.name} className="block truncate text-[12px]" title={s.url ?? [s.command, ...(s.args ?? [])].join(" ")}>
+          {s.name}: {s.url ?? [s.command, ...(s.args ?? [])].join(" ")}
+        </code>
+      ))}
+      <span className="flex flex-wrap gap-x-3">
+        {(own.length > 0 || !!p?.servers.length) && (
+          <button type="button" onClick={onRestart} className={link}>
+            Restart servers
+          </button>
+        )}
+        {p?.trusted && (
+          <button type="button" onClick={onForget} className={link}>
+            Ask again before they start
+          </button>
+        )}
+      </span>
+    </span>
+  );
+}
+
 function HooksSummary({ hooks, onForget }: { hooks: HookList | null; onForget: () => void }) {
   if (!hooks) return <>…</>;
   const own = hooks.user.length ? `${hooks.user.length} of yours` : "";

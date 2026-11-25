@@ -6,6 +6,7 @@ describe("Code settings", () => {
   it("falls back to the defaults for anything missing or wrong", () => {
     expect(parseCodeSettings(null)).toEqual(DEFAULT_CODE_SETTINGS);
     expect(DEFAULT_CODE_SETTINGS.hooks).toBe(true);
+    expect(DEFAULT_CODE_SETTINGS.mcp).toBe(true);
     expect(parseCodeSettings("not json")).toEqual(DEFAULT_CODE_SETTINGS);
     expect(parseCodeSettings('{"defaultMode":"yolo","web":"no","maxSteps":"abc"}')).toEqual(DEFAULT_CODE_SETTINGS);
   });

@@ -6,6 +6,7 @@ import { DEFAULT_CODE_SETTINGS, STEP_LIMITS, codeSettings, onCodeSettings, reset
 import { MODES } from "@/lib/agent/tools";
 
 import { HooksEditor } from "./hooks-settings";
+import { McpEditor } from "./mcp-settings";
 import { Row, Switch, input, secondaryBtn } from "./settings-controls";
 
 const key = () => JSON.stringify(codeSettings());
@@ -84,6 +85,17 @@ export function CodeSettingsSection() {
       {s.hooks && (
         <Row title="Your hooks" hint="Used in every project, saved to ~/.neuralgtr/hooks.json. A hook gets the call as JSON on stdin, and $NEURALGTR_TOOL and $NEURALGTR_FILE." stack>
           <HooksEditor />
+        </Row>
+      )}
+      <Row
+        title="MCP servers"
+        hint="Tools from Model Context Protocol servers: a database, an issue tracker, a browser. Local servers run in the sandbox with network access; tools that act (not only read) are asked about unless you chose full auto. A project's own servers (.mcp.json) start only after you approve them."
+      >
+        <Switch checked={s.mcp} onChange={(v) => set({ mcp: v })} label="MCP servers" />
+      </Row>
+      {s.mcp && (
+        <Row title="Your MCP servers" hint="Used in every project. Same shape as a .mcp.json: a program to run, or a URL." stack>
+          <McpEditor />
         </Row>
       )}
       <Row title="Reset Code settings" hint="Put every setting on this page back to its default. Sessions, projects and skills are kept.">

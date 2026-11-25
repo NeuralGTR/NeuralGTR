@@ -11,7 +11,7 @@ import { messageContent, type ContentPart } from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
 import type { ToolRunResult } from "@/lib/desktop/desktop-bridge";
 
-import { subagentTools, toolsFor, type Mode, type ToolSpec } from "./tools";
+import { subagentTools, toolsFor, type McpToolInfo, type Mode, type ToolSpec } from "./tools";
 
 export interface AgentToolCall {
   id: string;
@@ -213,6 +213,8 @@ export interface RunOptions {
   skills?: boolean;
   /** web_search and fetch_url offered (default on; Settings → Code). */
   web?: boolean;
+  /** Tools from the user's MCP servers (docs/product/desktop.md#mcp-servers); plan mode gets the read-only ones. */
+  mcp?: readonly McpToolInfo[];
   /** A fixed tool list instead of the mode's (a subagent's). Calls to tools not offered never run. */
   tools?: ToolSpec[];
   /** Lets `task` calls run read-only subagents with this system prompt (`runSubagent`). */
@@ -257,7 +259,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
   for (let step = 0; step < maxSteps; step++) {
     if (o.signal.aborted) return { items, end: "stopped" };
     const mode = o.mode();
-    const tools = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent });
+    const tools = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp });
     const offered = new Set(tools.map((t) => t.function.name));
     const messages = fitMessages(toMessages(items, o.system), Math.max(8000, o.contextTokens * 3 - 12_000));
     const reply: Extract<AgentItem, { kind: "assistant" }> = {

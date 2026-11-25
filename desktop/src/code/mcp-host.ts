@@ -1,0 +1,256 @@
+/**
+ * MCP servers in NeuralGTR Code (docs/product/desktop.md#mcp-servers), on the main-process side: which servers
+ * a project gets, starting and connecting them, and the IPC calls the page uses to list and call their tools.
+ *
+ * - Yours: saved in the app's data folder (`mcp-servers.json`), made in Settings → Code. Values of `env` and
+ *   `headers` (tokens, keys) are encrypted with the system keychain (Electron safeStorage) and never go back to
+ *   the page; it only sees their names.
+ * - The project's: its `.mcp.json`. It comes from the repo, so its servers start only after the user approved
+ *   that exact file in a native dialog (trust.ts); a changed file is asked about again.
+ *
+ * A local (stdio) server runs in the sandbox with `mcpProfile`: it may read what a command may read and use the
+ * network (most servers fetch packages or call an API), but it writes only in the project, temp folders and
+ * package caches, and gets `commandEnv` (no app secrets) plus its own env. A remote server is reached from here
+ * over http(s) with no credentials in the URL and no redirects (mcp.ts).
+ */
+
+import { createHash } from "node:crypto";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+import { app, safeStorage, type IpcMainInvokeEvent } from "electron";
+
+import { approveFile, forget, isTrusted } from "./trust.js";
+import { HttpTransport, McpClient, StdioTransport, mcpToolName, parseMcpConfig, parseServer, serverHash, withTimeout, type McpServer, type McpTool } from "./mcp.js";
+import { ToolError, commandEnv, mcpProfile } from "./rules.js";
+import { sandboxAvailable, tempDirs, type Project } from "./tools.js";
+
+export interface McpProject extends Project {
+  id: string;
+  name: string;
+}
+
+type Scope = "user" | "project";
+
+/** What the page sees of a server: never the values of its env or headers. */
+export interface ServerView {
+  name: string;
+  type: McpServer["type"];
+  command?: string;
+  args?: string[];
+  url?: string;
+  envKeys: string[];
+  headerKeys: string[];
+}
+
+const view = (name: string, s: McpServer): ServerView =>
+  s.type === "stdio"
+    ? { name, type: "stdio", command: s.command, args: s.args, envKeys: Object.keys(s.env), headerKeys: [] }
+    : { name, type: "http", url: s.url, envKeys: [], headerKeys: Object.keys(s.headers) };
+
+// ---------- your servers, secrets encrypted ----------
+
+const userFile = () => path.join(app.getPath("userData"), "mcp-servers.json");
+type Stored = Record<string, McpServer>;
+
+const seal = (v: string) => `enc:${safeStorage.encryptString(v).toString("base64")}`;
+const unseal = (v: string) => (v.startsWith("enc:") ? safeStorage.decryptString(Buffer.from(v.slice(4), "base64")) : v);
+const mapValues = (o: Record<string, string>, f: (v: string) => string) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
+
+function readUser(): { servers: Stored; error?: string } {
+  let text: string;
+  try {
+    text = readFileSync(userFile(), "utf8");
+  } catch {
+    return { servers: {} };
+  }
+  try {
+    const raw = parseMcpConfig(text);
+    const servers: Stored = {};
+    for (const [n, s] of Object.entries(raw))
+      servers[n] = s.type === "stdio" ? { ...s, env: mapValues(s.env, unseal) } : { ...s, headers: mapValues(s.headers, unseal) };
+    return { servers };
+  } catch (e) {
+    return { servers: {}, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/**
+ * Saves your servers from the page's list. A value of `null` in env or headers keeps the stored one (the page
+ * never has it); a string replaces it. Returns what the page may see.
+ */
+export function saveUserServers(list: unknown): ServerView[] {
+  if (!Array.isArray(list) || list.length > 20) throw new ToolError("At most 20 MCP servers.");
+  const old = readUser().servers;
+  const out: Stored = {};
+  for (const item of list) {
+    const o = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+    const name = String(o.name ?? "").trim();
+    if (out[name]) throw new ToolError(`Two MCP servers are named ${name}.`);
+    const keep = (field: "env" | "headers") => {
+      const given = (o[field] && typeof o[field] === "object" ? o[field] : {}) as Record<string, unknown>;
+      const prev = old[name] ? ((old[name] as Record<string, unknown>)[field] as Record<string, string> | undefined) ?? {} : {};
+      const merged: Record<string, string> = {};
+      for (const [k, v] of Object.entries(given)) {
+        if (typeof v === "string") merged[k] = v;
+        else if (v === null && typeof prev[k] === "string") merged[k] = prev[k];
+      }
+      return merged;
+    };
+    out[name] = parseServer(name, { ...o, env: keep("env"), headers: keep("headers") });
+  }
+  const secret = Object.values(out).some((s) => Object.keys(s.type === "stdio" ? s.env : s.headers).length);
+  if (secret && !safeStorage.isEncryptionAvailable()) throw new ToolError("The system keychain isn't available, so tokens and env values can't be stored safely.");
+  const sealed: Record<string, unknown> = {};
+  for (const [n, s] of Object.entries(out)) sealed[n] = s.type === "stdio" ? { ...s, env: mapValues(s.env, seal) } : { ...s, headers: mapValues(s.headers, seal) };
+  writeFileSync(userFile(), `${JSON.stringify({ mcpServers: sealed }, null, 2)}\n`, { mode: 0o600 });
+  closeConnections();
+  return Object.entries(out).map(([n, s]) => view(n, s));
+}
+
+// ---------- the project's .mcp.json ----------
+
+const projectFile = (root: string) => path.join(root, ".mcp.json");
+const textHash = (t: string) => createHash("sha256").update(t).digest("hex");
+
+async function readProject(root: string): Promise<{ servers: Stored; error?: string; hash: string } | null> {
+  const text = await readFile(projectFile(root), "utf8").catch(() => null);
+  if (text === null) return null;
+  if (text.length > 100_000) return { servers: {}, error: ".mcp.json is too big.", hash: "" };
+  try {
+    return { servers: parseMcpConfig(text), hash: textHash(text) };
+  } catch (e) {
+    return { servers: {}, error: e instanceof Error ? e.message : String(e), hash: textHash(text) };
+  }
+}
+
+/** For Settings and the Inspector: your servers and the project's, without secret values. */
+export async function listServers(p: McpProject | null) {
+  const user = readUser();
+  const proj = p ? await readProject(p.root) : null;
+  return {
+    user: Object.entries(user.servers).map(([n, s]) => view(n, s)),
+    userError: user.error ?? null,
+    project: proj
+      ? { servers: Object.entries(proj.servers).map(([n, s]) => view(n, s)), error: proj.error ?? null, trusted: !!p && !!proj.hash && isTrusted("mcp", p.id, proj.hash) }
+      : null,
+  };
+}
+
+export function untrustProject(p: McpProject): void {
+  forget("mcp", p.id);
+  closeConnections(p.id);
+}
+
+// ---------- connections ----------
+
+interface Conn {
+  client: McpClient;
+  tools: McpTool[];
+}
+const conns = new Map<string, Promise<Conn>>();
+/** Per project: the model's tool name -> which connection and tool it is. */
+const routes = new Map<string, Map<string, { key: string; tool: string; readOnly: boolean }>>();
+
+const CONNECT_MS = 30_000;
+const CALL_MS = 5 * 60_000;
+
+async function connect(p: McpProject, s: McpServer): Promise<Conn> {
+  let client: McpClient;
+  if (s.type === "http") client = new McpClient(new HttpTransport(s.url, s.headers));
+  else {
+    const root = realpathSync(p.root);
+    const env = { ...commandEnv(process.env, root), ...s.env };
+    const [cmd, args] = sandboxAvailable()
+      ? ["/usr/bin/sandbox-exec", ["-p", mcpProfile({ root, home: os.homedir(), tmp: await tempDirs() }), s.command, ...s.args]]
+      : [s.command, s.args];
+    client = new McpClient(new StdioTransport(cmd as string, args as string[], { cwd: root, env }));
+  }
+  try {
+    await withTimeout(CONNECT_MS, undefined, (signal) => client.connect(signal), "Starting the MCP server");
+    const tools = await withTimeout(CONNECT_MS, undefined, (signal) => client.listTools(signal), "Listing the MCP server's tools");
+    return { client, tools };
+  } catch (e) {
+    client.close();
+    throw e;
+  }
+}
+
+function connection(key: string, p: McpProject, s: McpServer): Promise<Conn> {
+  let c = conns.get(key);
+  if (!c) {
+    c = connect(p, s);
+    conns.set(key, c);
+    c.catch(() => conns.delete(key));
+  }
+  return c;
+}
+
+/** Closes servers: one project's, or all of them (saving your servers, quitting). */
+export function closeConnections(projectId?: string): void {
+  for (const [key, c] of conns) {
+    if (projectId && !key.startsWith(`${projectId}:`)) continue;
+    conns.delete(key);
+    void c.then((x) => x.client.close()).catch(() => undefined);
+  }
+  if (projectId) routes.delete(projectId);
+  else routes.clear();
+}
+
+export interface ToolSpec {
+  name: string;
+  server: string;
+  tool: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  readOnly: boolean;
+}
+
+/**
+ * Starts (or reuses) every server this project gets and returns their tools. The project's servers are asked
+ * about first; a server that fails is reported with its error, the others still work.
+ */
+export async function projectTools(e: IpcMainInvokeEvent | null, p: McpProject) {
+  const servers: { name: string; scope: Scope; server: McpServer }[] = Object.entries(readUser().servers).map(([name, server]) => ({ name, scope: "user" as const, server }));
+  const proj = await readProject(p.root);
+  if (proj && !proj.error && Object.keys(proj.servers).length) {
+    const list = Object.entries(proj.servers)
+      .map(([n, s]) => `• ${n}: ${s.type === "stdio" ? [s.command, ...s.args].join(" ") : s.url}`)
+      .join("\n");
+    const ok = await approveFile(e, "mcp", p.id, proj.hash, {
+      message: `Start the MCP servers in ${p.name}?`,
+      detail: `This project's .mcp.json adds these tool servers for the agent:\n\n${list.slice(0, 3000)}\n\nLocal servers run in the sandbox but may use the network. Only allow servers you trust. You'll be asked again if the file changes.`,
+      allow: "Start them",
+    });
+    if (ok) for (const [name, server] of Object.entries(proj.servers)) if (!servers.some((x) => x.name === name)) servers.push({ name, scope: "project", server });
+  }
+  const route = new Map<string, { key: string; tool: string; readOnly: boolean }>();
+  const results = await Promise.all(
+    servers.map(async ({ name, scope, server }) => {
+      const key = `${p.id}:${scope}:${name}:${serverHash(server)}`;
+      try {
+        const c = await connection(key, p, server);
+        const tools: ToolSpec[] = c.tools.map((t) => {
+          const full = mcpToolName(name, t.name);
+          route.set(full, { key, tool: t.name, readOnly: t.readOnly });
+          return { name: full, server: name, tool: t.name, description: t.description, inputSchema: t.inputSchema, readOnly: t.readOnly };
+        });
+        return { name, scope, tools, error: null };
+      } catch (err) {
+        return { name, scope, tools: [] as ToolSpec[], error: err instanceof Error ? err.message : String(err) };
+      }
+    }),
+  );
+  routes.set(p.id, route);
+  return { servers: results };
+}
+
+/** Calls one MCP tool by the name the model used. */
+export async function callTool(p: McpProject, name: string, args: Record<string, unknown>, signal: AbortSignal) {
+  const r = routes.get(p.id)?.get(name);
+  const c = r && (await conns.get(r.key)?.catch(() => null));
+  if (!r || !c) throw new ToolError(`The MCP tool ${name} isn't available (its server stopped or was removed).`);
+  return withTimeout(CALL_MS, signal, (s) => c.client.callTool(r.tool, args, s), `The MCP tool ${name}`);
+}

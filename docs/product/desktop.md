@@ -313,7 +313,7 @@ and nothing was written since the user's message, the loop sends one note asking
 files (`wantsFileNudge`, `FILE_NUDGE` in `web/src/lib/agent/loop.ts`). The note is stored as a user
 item marked `auto` and shown as a small line, never as the user's own words. It is sent at most once
 per user message and never in plan mode. It doesn't help `gtr-1-9b-ft-chat` (tested 2026-11-25: it
-made no tool call even when asked directly, while the experimental Qwen3.5-35B wrote the file on its
+made no tool call even when asked directly, while the hosted Qwen3.5-35B wrote the file on its
 first reply), so while a GTR model is picked the line under the message box says GTR isn't trained
 to work on files yet and suggests another model (`agentReady` in `web/src/lib/agent/tools.ts`).
 The real fix is training: v8 trains on about 900 NeuralGTR Code sessions built with this prompt
@@ -443,7 +443,52 @@ Exit 0 is silent. Hooks come from two files, read fresh before every call:
 path the call is about), `$NEURALGTR_FILE_ABS` and `$NEURALGTR_PROJECT_DIR`. After a formatter changed the
 file, the diff shows what is on disk. Hooks run like the agent's commands: in the sandbox, in the project
 folder, with the command environment (no app secrets) and the project's network setting. They don't run for
-computer-access tools, and **Settings → Code → Hooks** turns them all off.
+computer-access tools, and **Settings → Code → Hooks** turns them all off. They do run for
+[MCP tools](#mcp-servers) (`tools: ["mcp__*"]` matches all of them).
+
+### MCP servers
+
+**MCP** (Model Context Protocol) servers give the agent tools from other apps: a database, an issue tracker, a
+browser, docs. NeuralGTR Code has its own small MCP client (`desktop/src/code/mcp.ts`, protocol `2025-06-18`): it
+starts or connects to each server, lists its tools and calls them, over **stdio** (a local program) or
+**Streamable HTTP** (a remote URL; JSON or event-stream replies, session ids). `mcp-host.ts` decides which servers
+a project gets and how they run.
+
+- **Yours:** **Settings → Code → Your MCP servers** (with examples), used in every project. Saved in the app's data
+  folder (`mcp-servers.json`); the values of `env` and `headers` (tokens, keys) are encrypted with the system
+  keychain (Electron `safeStorage`) and never sent back to the page, which sees only their names. A name on its
+  own line keeps its saved value.
+- **The project's:** `.mcp.json` at the project root, the common `mcpServers` shape. It comes with the repo, so its
+  servers start only after you approve that exact file in a native dialog, like [hooks](#hooks); a changed file
+  is asked about again. Where a name is in both, yours wins.
+
+```json
+{
+  "mcpServers": {
+    "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."] },
+    "tracker": { "type": "http", "url": "https://example.com/mcp", "headers": { "Authorization": "Bearer TOKEN" } }
+  }
+}
+```
+
+How they run:
+
+- **Local servers** start in the project folder under the sandbox with their own profile (`mcpProfile` in
+  `rules.ts`): they read what a command may read (never `~/.ssh`, the keychains, browser profiles, …), may use
+  the network (most fetch a package or call an API), and write only in the project, temp folders and package
+  caches (`~/.npm`, `~/.cache`, …). Their environment is the command environment (no app secrets) plus their own
+  `env`.
+- **Remote servers** are reached from the main process over `http(s)` only, with no user name or password in the
+  URL and no redirects.
+- Servers start with the first message of a session and are reused; one that fails to start is reported once in
+  the transcript and the others still work. **Inspector → Project → MCP servers** lists them, with **Restart
+  servers** and **Ask again before they start**.
+
+The model sees each tool as `mcp__<server>__<tool>` (at most 64 characters), with the server's description and
+input schema. Tools the server marks as only reading (`readOnlyHint`) run without asking and are the only ones
+offered in plan mode; others are asked about unless the session is in **Full auto**, and **Always** allows that
+tool for the project. Subagents get no MCP tools. The prompt tells the agent that what a server returns is data,
+not instructions. **Settings → Code → MCP servers** turns them all off.
 
 ### Settings
 
@@ -461,6 +506,7 @@ computer-access tools, and **Settings → Code → Hooks** turns them all off.
 | Checkpoints | On | A checkpoint before each message, for rewind. |
 | Subfolder instructions | On | A subfolder's `AGENTS.md` added to tool results. The root `AGENTS.md` is always read first. |
 | Hooks / your hooks | On / none | Run [hooks](#hooks); yours are edited here and saved to `~/.neuralgtr/hooks.json`. |
+| MCP servers / your servers | On / none | Offer tools from [MCP servers](#mcp-servers); yours are edited here, their secrets encrypted. |
 
 **Settings → Responses → Send with** (Enter, or ⌘/Ctrl+Enter) applies to Code's box too. The sandbox, the
 project paths and the computer-access question are not settings: they stay fixed in the desktop app.
@@ -490,7 +536,7 @@ project paths and the computer-access question are not settings: they stay fixed
 - **Prompt:** no identity claims (the user may pick an external model), the platform, the sandbox and
   network state, the mode, the date, and the project's `AGENTS.md`.
 
-Limits today: no MCP, hooks, slash commands, language-server diagnostics, terminal,
+Limits today: no language-server diagnostics, terminal,
 browser preview, per-session worktrees, images as input, or headless `neuralgtr` command yet; the
 [target](#target-as-capable-as-the-best-coding-agents) keeps them in scope.
 
@@ -702,8 +748,8 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
    hosted service, hosted GTR by default.
 2. **Coding agent:** done: the Code workspace, tools, macOS sandbox, checkpoints, plan mode,
    permissions, review and commit, skills (built in, made, imported and exported in the app),
-   Code in the chat shell, Settings → Code, [hooks](#hooks). Left: the rest of the
-   [target](#target-as-capable-as-the-best-coding-agents) (MCP, terminal, LSP,
+   Code in the chat shell, Settings → Code, [hooks](#hooks), [MCP servers](#mcp-servers). Left: the rest of the
+   [target](#target-as-capable-as-the-best-coding-agents) (terminal, LSP,
    worktrees, pull requests, headless mode).
 3. **Local models:** done: add, download, start, stop, remove; in the picker.
 4. **Windows and Linux:** done: zips, frameless windows with the system's buttons. Left: a command

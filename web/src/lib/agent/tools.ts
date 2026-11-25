@@ -314,11 +314,36 @@ const spec = (t: ToolDef): ToolSpec => ({
   },
 });
 
+/** A tool from an MCP server the user connected (desktop/src/code/mcp-host.ts, docs/product/desktop.md#mcp-servers). */
+export interface McpToolInfo {
+  /** What the model calls it: mcp__<server>__<tool>. */
+  name: string;
+  server: string;
+  tool: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  /** The server marks it as only reading (readOnlyHint): offered in plan mode and run without asking. */
+  readOnly: boolean;
+}
+
+export const isMcpTool = (name: string) => name.startsWith("mcp__");
+
+const mcpSpec = (t: McpToolInfo): ToolSpec => ({
+  type: "function",
+  function: { name: t.name, description: `[MCP server ${t.server}] ${t.description || t.tool}`.slice(0, 1024), parameters: t.inputSchema },
+});
+
+/** The MCP tools offered in a mode: plan mode gets only the ones that read. */
+export const mcpToolsFor = (mode: Mode, tools: readonly McpToolInfo[]): ToolSpec[] => tools.filter((t) => mode !== "plan" || t.readOnly).map(mcpSpec);
+
 /**
  * The tools offered in a mode: plan mode reads only (and can propose its plan and ask subagents, which
  * only read too); the others can't propose a plan.
  */
-export function toolsFor(mode: Mode, opts: { computer?: boolean; skills?: boolean; web?: boolean; subagents?: boolean } = {}): ToolSpec[] {
+export function toolsFor(
+  mode: Mode,
+  opts: { computer?: boolean; skills?: boolean; web?: boolean; subagents?: boolean; mcp?: readonly McpToolInfo[] } = {},
+): ToolSpec[] {
   const own = TOOL_DEFS.filter((t) =>
     (opts.web === false && WEB.includes(t.name)) || (opts.subagents === false && t.name === "task")
       ? false
@@ -330,7 +355,7 @@ export function toolsFor(mode: Mode, opts: { computer?: boolean; skills?: boolea
   ).map(spec);
   // Plan mode only reads, so it gets the computer tools that only look (still asked about in the app).
   const computer = COMPUTER_TOOLS.filter((t) => mode !== "plan" || !ACTING_COMPUTER_TOOLS.includes(t.function.name));
-  return opts.computer ? [...own, ...(computer as unknown as ToolSpec[])] : own;
+  return [...own, ...(opts.computer ? (computer as unknown as ToolSpec[]) : []), ...mcpToolsFor(mode, opts.mcp ?? [])];
 }
 
 const BACKGROUND = new Set(["read_background", "stop_background"]);
@@ -368,9 +393,17 @@ export function ruleCovers(rules: readonly string[], command: string): boolean {
  * unless the mode is full auto with the sandbox on, or a project rule covers them (also only with the
  * sandbox: without it, every command is asked).
  */
-export function needsApproval(name: string, args: Record<string, unknown>, mode: Mode, opts: { sandbox: boolean; rules: readonly string[] }): boolean {
+export function needsApproval(
+  name: string,
+  args: Record<string, unknown>,
+  mode: Mode,
+  opts: { sandbox: boolean; rules: readonly string[]; mcp?: readonly McpToolInfo[] },
+): boolean {
   // Computer access: the desktop app asks in its own dialog, every time (desktop/src/code/host.ts).
   if (isComputerTool(name)) return false;
+  // MCP tools act outside the project (an API, a database, a browser): asked unless they only read, the mode is
+  // full auto, or the user allowed that tool for the project ("Always").
+  if (isMcpTool(name)) return !opts.mcp?.find((t) => t.name === name)?.readOnly && mode !== "full-auto" && !opts.rules.includes(name);
   const kind = toolKind(name);
   if (kind === "read" || kind === "page" || kind === null) return false;
   // A commit is always the user's call; a delete too, unless they chose full auto.
@@ -435,6 +468,10 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
     case "ask_user":
       return s("question") || "Asked you a question";
     default:
+      if (isMcpTool(name)) {
+        const [, server, tool] = name.split("__");
+        return `${tool ?? name} (${server})`;
+      }
       return isComputerTool(name) ? describeComputerCall(name, args) : isWebTool(name) ? describeWebCall(name, args) : name;
   }
 }

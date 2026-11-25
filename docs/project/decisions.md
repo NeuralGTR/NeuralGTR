@@ -1550,3 +1550,24 @@ The `task` tool runs subagents in the page, on the session's model, with their o
   sandboxed. Computer-access tools get no hooks: they are asked about every time anyway.
 - **turn_end is bounded:** a hook that keeps exiting 2 sends the agent back at most 3 times per message.
 
+## 2026-11-25: MCP servers in NeuralGTR Code
+
+- **Our own client, not the SDK:** the official TypeScript SDK pulls in a web framework and schema libraries for
+  the server side we don't use. A coding agent needs `initialize`, `tools/list` and `tools/call` over stdio and
+  Streamable HTTP, about 350 lines (`desktop/src/code/mcp.ts`, tested against a real stdio server). Protocol
+  `2025-06-18`. Resources, prompts and sampling can come later if a server we want needs them.
+- **Local servers get their own sandbox profile:** a server usually needs the network (to fetch its package or
+  call its API) and a package cache, which the agent's command profile doesn't allow by default. `mcpProfile`
+  allows network and writes in the project, temp and cache folders only, and keeps the same private-folder read
+  block as commands. The environment is the command environment plus the server's own `env`.
+- **Remote servers are fetched from the main process without the server-side SSRF guard:** the guard protects
+  our hosted server from users' URLs; here the user's own app connects to an address the user typed (or approved
+  in `.mcp.json`), like a browser would. Limits kept anyway: `http(s)` only, no credentials in the URL, no
+  redirects.
+- **Secrets stay in the main process:** `env` and `headers` values are encrypted with the system keychain
+  (`safeStorage`) and never returned to the page. Saving refuses secrets when the keychain isn't available.
+- **Approval:** a project's `.mcp.json` starts servers only after the user approves that exact file (as for
+  hooks). Tools that don't say they only read are asked about unless the session is in full auto, and plan mode
+  and subagents get only read-only tools or none.
+
+

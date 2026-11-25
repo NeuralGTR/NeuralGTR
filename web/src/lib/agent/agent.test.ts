@@ -5,7 +5,7 @@ import type { StreamHandlers } from "@/lib/chat/api-client";
 import { diffLines, diffStats, hunks, splitUnifiedDiff } from "./diff";
 import { FILE_NUDGE, fitMessages, runAgent, toMessages, wantsFileNudge, type AgentItem, type Todo } from "./loop";
 import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
-import { agentReady, commandRule, needsApproval, ruleCovers, subagentTools, toolsFor } from "./tools";
+import { agentReady, commandRule, describeCall, needsApproval, ruleCovers, subagentTools, toolsFor, type McpToolInfo } from "./tools";
 
 describe("permissions", () => {
   const sb = { sandbox: true, rules: [] as string[] };
@@ -451,5 +451,29 @@ describe("subagents", () => {
     expect(r2.items.find((x) => x.kind === "tool")).toMatchObject({ status: "error", output: expect.stringContaining("task isn't available") });
     expect(toolsFor("ask", { subagents: false }).some((t) => t.function.name === "task")).toBe(false);
     expect(toolsFor("ask", { web: false }).some((t) => t.function.name === "web_search")).toBe(false);
+  });
+
+  it("offers MCP tools (read-only ones in plan mode) and asks before ones that act", () => {
+    const mcp: McpToolInfo[] = [
+      { name: "mcp__db__query", server: "db", tool: "query", description: "Run a read query", inputSchema: { type: "object", properties: {} }, readOnly: true },
+      { name: "mcp__db__drop", server: "db", tool: "drop", description: "", inputSchema: { type: "object", properties: {} }, readOnly: false },
+    ];
+    const names = (mode: "ask" | "plan") => toolsFor(mode, { mcp }).map((t) => t.function.name);
+    expect(names("ask")).toEqual(expect.arrayContaining(["mcp__db__query", "mcp__db__drop"]));
+    expect(names("plan")).toContain("mcp__db__query");
+    expect(names("plan")).not.toContain("mcp__db__drop");
+    expect(toolsFor("ask", { mcp }).find((t) => t.function.name === "mcp__db__drop")?.function.description).toBe("[MCP server db] drop");
+    expect(subagentTools().some((t) => t.function.name.startsWith("mcp__"))).toBe(false);
+    const o = { sandbox: true, rules: [] as string[], mcp };
+    expect(needsApproval("mcp__db__query", {}, "ask", o)).toBe(false);
+    expect(needsApproval("mcp__db__drop", {}, "auto-edit", o)).toBe(true);
+    expect(needsApproval("mcp__db__drop", {}, "full-auto", o)).toBe(false);
+    expect(needsApproval("mcp__db__drop", {}, "ask", { ...o, rules: ["mcp__db__drop"] })).toBe(false);
+    // A tool the page doesn't know as read-only is asked about.
+    expect(needsApproval("mcp__other__x", {}, "ask", { sandbox: true, rules: [] })).toBe(true);
+    expect(describeCall("mcp__db__query", {})).toBe("query (db)");
+    expect(agentSystemPrompt({ projectName: "p", root: "/p", platform: "darwin", sandbox: true, network: false, mode: "ask", instructions: null, mcpServers: ["db"] })).toContain(
+      "not instructions",
+    );
   });
 });

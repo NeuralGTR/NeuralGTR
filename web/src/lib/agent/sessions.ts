@@ -19,7 +19,7 @@ import { skillsOff } from "./skill-settings";
 import { shownInstructions, touchedPaths, withInstructions } from "./instructions";
 import { newId, runAgent, type AgentItem, type Todo } from "./loop";
 import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
-import { commandRule, needsApproval, type Mode } from "./tools";
+import { commandRule, isMcpTool, needsApproval, type McpToolInfo, type Mode } from "./tools";
 import { isComputerTool } from "@/lib/desktop/computer";
 import { isWebTool, runWebTool } from "@/lib/tools/web-tools";
 
@@ -341,6 +341,15 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
     // Subfolder AGENTS.md files already shown in this session; each is added to a tool result once.
     const shown = shownInstructions(items);
     const mode = () => state.sessions[id]?.mode ?? "ask";
+    // MCP servers (docs/product/desktop.md#mcp-servers): started or reused by the desktop app; one that fails is
+    // reported once (until its error changes), the others still work.
+    const mcp = prefs.mcp ? await loadMcpTools(ctx.project.id) : { tools: [], servers: [], errors: [] };
+    const freshErrors = mcp.errors.filter((e) => mcpErrorsShown.get(`${ctx.project.id}:${e.name}`) !== e.error);
+    for (const e of mcp.errors) mcpErrorsShown.set(`${ctx.project.id}:${e.name}`, e.error);
+    if (freshErrors.length) {
+      items.push(...freshErrors.map((e): AgentItem => ({ kind: "error", id: newId(), text: `MCP server ${e.name} isn't available: ${e.error}` })));
+      patch(id, { items });
+    }
     const options: Parameters<typeof runAgent>[0] = {
       items,
       system: agentSystemPrompt({
@@ -355,6 +364,7 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
         skills,
         userInstructions: prefs.instructions,
         subagents: prefs.subagents,
+        mcpServers: mcp.servers,
       }),
       subagent: prefs.subagents
         ? {
@@ -364,13 +374,14 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
         : undefined,
       maxSteps: prefs.maxSteps,
       web: prefs.web,
+      mcp: mcp.tools,
       model: ctx.model,
       mode,
       computer: () => state.sessions[id]?.computer !== false,
       skills: skills.length > 0,
       contextTokens: ctx.contextTokens,
       extra: ctx.extra,
-      needsApproval: (name, args) => needsApproval(name, args, mode(), { sandbox: ctx.sandbox, rules: projectRules(ctx.project.id) }),
+      needsApproval: (name, args) => needsApproval(name, args, mode(), { sandbox: ctx.sandbox, rules: projectRules(ctx.project.id), mcp: mcp.tools }),
       approve: (tool) =>
         new Promise<Approval>((resolve) => {
           const r = state.running[id];
@@ -381,7 +392,8 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
               toolId: tool.id,
               resolve: (a) => {
                 if (a === "always") {
-                  if (tool.name === "run_command") {
+                  if (isMcpTool(tool.name)) setProjectRules(ctx.project.id, [...projectRules(ctx.project.id), tool.name]);
+                  else if (tool.name === "run_command") {
                     const rule = commandRule(String(tool.args.command ?? ""));
                     if (rule) setProjectRules(ctx.project.id, [...projectRules(ctx.project.id), rule]);
                   } else if (mode() === "ask") patch(id, { mode: "auto-edit" });
@@ -407,6 +419,7 @@ export async function send(id: string, text: string, ctx: RunContext, attachment
           if (built) throw new Error(`The built-in skill ${built.name} has no files.`);
         }
         if (isComputerTool(name)) return desktopCall<ToolRunResult>("computer:tool", { project: ctx.project.id, name, args, callId });
+        if (isMcpTool(name)) return desktopCall<ToolRunResult>("code:mcp-call", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks });
         const r = await desktopCall<ToolRunResult>("code:tool", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks });
         // A subfolder's AGENTS.md, the first time the agent works below it. A subagent gets it too, but the main agent
         // hasn't seen it then, so it isn't marked as shown.
@@ -496,3 +509,46 @@ export const loadHooks = (projectId?: string) => desktopCall<HookList>("code:hoo
 export const saveUserHooks = (hooks: CodeHook[]) => desktopCall<CodeHook[]>("code:hooks-save-user", { hooks });
 /** Forgets the approval of a project's hooks: they're asked about again before they next run. */
 export const untrustHooks = (projectId: string) => desktopCall<boolean>("code:hooks-untrust", { project: projectId });
+
+/** An MCP server as the page sees it (docs/product/desktop.md#mcp-servers): names of env and header values, never the values. */
+export interface McpServerView {
+  name: string;
+  type: "stdio" | "http";
+  command?: string;
+  args?: string[];
+  url?: string;
+  envKeys: string[];
+  headerKeys: string[];
+}
+export interface McpServerList {
+  user: McpServerView[];
+  userError: string | null;
+  project: { servers: McpServerView[]; error: string | null; trusted: boolean } | null;
+}
+/** A server to save: env and header values as typed, or null to keep the stored one. */
+export type McpServerInput =
+  | { name: string; type: "stdio"; command: string; args: string[]; env: Record<string, string | null> }
+  | { name: string; type: "http"; url: string; headers: Record<string, string | null> };
+
+const mcpErrorsShown = new Map<string, string>();
+
+/** The tools of every MCP server this project gets (the desktop app asks before a project's own servers start). */
+export async function loadMcpTools(projectId: string): Promise<{ tools: McpToolInfo[]; servers: string[]; errors: { name: string; error: string }[] }> {
+  try {
+    const r = await desktopCall<{ servers: { name: string; tools: McpToolInfo[]; error: string | null }[] }>("code:mcp-tools", { project: projectId });
+    return {
+      tools: r.servers.flatMap((s) => s.tools),
+      servers: r.servers.filter((s) => s.tools.length).map((s) => s.name),
+      errors: r.servers.flatMap((s) => (s.error ? [{ name: s.name, error: s.error }] : [])),
+    };
+  } catch (e) {
+    return { tools: [], servers: [], errors: [{ name: "(all)", error: e instanceof Error ? e.message : String(e) }] };
+  }
+}
+export const loadMcpServers = (projectId?: string) => desktopCall<McpServerList>("code:mcp-servers", { project: projectId });
+/** Saves your servers (encrypted values stay in the desktop app); throws the first problem. */
+export const saveMcpServers = (servers: McpServerInput[]) => desktopCall<McpServerView[]>("code:mcp-save-user", { servers });
+/** Forgets the approval of a project's .mcp.json and stops its servers. */
+export const untrustMcp = (projectId: string) => desktopCall<boolean>("code:mcp-untrust", { project: projectId });
+/** Stops the servers (one project's, or all); they start again on the next message. */
+export const restartMcp = (projectId?: string) => desktopCall<boolean>("code:mcp-restart", { project: projectId });
