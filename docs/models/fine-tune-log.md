@@ -367,3 +367,12 @@ New eval suite `agent` (`agent_evals.py`), gated on `agent_paste_rate` and `agen
 (lower is better). GPU quota was not the reason for the wait (0 of 30 hours used); Kaggle's
 T4 x2 queue was.
 
+
+## v8 started without traces (2026-11-25)
+
+The traces run (Version 2) was still queued, so the owner had it stopped and v8 started without
+it: v8 has no Think-mode traces (they move to the next run). The data was re-exported with the
+app's chat-tool rows (`apptools.py`) and the Code tools trimmed to fit 4,096 tokens: 18,611 train
+and 379 val rows, uploaded as `neuralgtr-sft-jsonl` version 6 (six gzipped train parts). The
+notebook was re-imported from `scripts/kaggle/finetune.py` (Kaggle still had the v7 cells:
+2,048 tokens, rank 16) and queued as `neuralgtr-finetune` Version 8 on GPU T4 x2.

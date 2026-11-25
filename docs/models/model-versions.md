@@ -19,7 +19,7 @@ finished or evaluated, and whenever a problem is found that needs training to fi
 | v5 | finished 2026-11-17 | HauhauCS Qwen3.5-9B | 4K | new base, same data as v4 | refusals 0, tool calls 1.0; contradicts its identity |
 | v6 | finished 2026-11-20, **served** | HauhauCS Qwen3.5-9B | 4K | identity fix ("Are you GTR?" → yes), identity cap 400 | citations 0.83, hard citations 0.50, invents facts 0.50 |
 | v7 | **skipped** (queued 2026-11-24, cancelled before it started) | HauhauCS Qwen3.5-9B | 4.5K | 1,200 hard grounded rows, updated grounded instructions | - |
-| v8 | data rebuilt 2026-11-25 with coding-agent rows; traces queued on Kaggle, then the run | HauhauCS Qwen3.5-9B | ~19.5K | everything below, in one run ([v8 plan](#v8-plan-one-big-run)) | - |
+| v8 | queued on Kaggle 2026-11-25 (Version 8, no traces; [log](fine-tune-log.md#v8-started-without-traces-2026-11-25)) | HauhauCS Qwen3.5-9B | 18.6K | everything below, in one run ([v8 plan](#v8-plan-one-big-run)) | - |
 
 ## Versions
 
