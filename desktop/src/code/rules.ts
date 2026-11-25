@@ -166,9 +166,98 @@ export function replaceExact(text: string, oldStr: string, newStr: string, all =
   // old_string == new_string is usually an edit the model already made, read back: nothing to do, not a failure
   // (failing it sent smaller models round a read-and-edit-again loop).
   if (oldStr === newStr && count > 0) return text;
-  if (count === 0) throw new ToolError("old_string was not found in the file. Read the file again and copy the text exactly, including indentation.");
   if (count > 1 && !all) throw new ToolError(`old_string occurs ${count} times. Add surrounding lines to make it unique, or set replace_all.`);
-  return all ? text.split(oldStr).join(newStr) : text.replace(oldStr, () => newStr);
+  if (count > 0) return all ? text.split(oldStr).join(newStr) : text.replace(oldStr, () => newStr);
+  // Not found exactly: the slips models make most (line numbers copied from read_file, CRLF, trailing spaces,
+  // different indentation, escaped \n). Used only when it matches one place, so it never guesses between two.
+  const loose = looseMatch(text, oldStr, newStr);
+  if (loose) return text.slice(0, loose.start) + loose.replacement + text.slice(loose.end);
+  throw new ToolError(`old_string was not found in the file.${closestLines(text, oldStr)} Copy the text exactly from the file (without line numbers), or use read_file first.`);
+}
+
+/** A span of `text` matching `oldStr` once when compared loosely, and the new text to put there. */
+function looseMatch(text: string, oldStr: string, newStr: string): { start: number; end: number; replacement: string } | null {
+  for (const [o, n] of candidates(oldStr, newStr)) {
+    if (o !== oldStr) {
+      const count = text.split(o).length - 1;
+      if (count === 1) {
+        const start = text.indexOf(o);
+        return { start, end: start + o.length, replacement: n };
+      }
+      if (count > 1) continue;
+    }
+    const lines = linesMatch(text, o, n);
+    if (lines) return lines;
+  }
+  return null;
+}
+
+/** old/new pairs to try: as given, then with copied line numbers removed, CRLF/LF matched, and \n escapes unescaped. */
+function candidates(oldStr: string, newStr: string): [string, string][] {
+  const out: [string, string][] = [[oldStr, newStr]];
+  const numbered = /^\s*\d+\t/;
+  const strip = (s: string) => s.split("\n").map((l) => l.replace(numbered, "")).join("\n");
+  if (oldStr.split("\n").every((l) => numbered.test(l) || !l)) out.push([strip(oldStr), newStr.split("\n").every((l) => numbered.test(l) || !l) ? strip(newStr) : newStr]);
+  if (!oldStr.includes("\n") && oldStr.includes("\\n")) {
+    const un = (s: string) => s.replace(/\\n/g, "\n").replace(/\\t/g, "\t").replace(/\\"/g, '"');
+    out.push([un(oldStr), un(newStr)]);
+  }
+  return out.flatMap(([o, n]) => (o.includes("\r\n") ? [[o, n] as [string, string], [o.replace(/\r\n/g, "\n"), n.replace(/\r\n/g, "\n")] as [string, string]] : [[o, n] as [string, string], [o.replace(/\n/g, "\r\n"), n.replace(/\n/g, "\r\n")] as [string, string]]));
+}
+
+/**
+ * Whole lines compared with surrounding whitespace ignored. The match must be unique; the new text is
+ * re-indented by the difference between the file's indentation and old_string's first line.
+ */
+function linesMatch(text: string, oldStr: string, newStr: string): { start: number; end: number; replacement: string } | null {
+  const want = oldStr.replace(/\n+$/, "").split("\n");
+  while (want.length && !want[0].trim()) want.shift();
+  if (!want.length || !want.some((l) => l.trim())) return null;
+  const lines = text.split("\n");
+  const norm = (l: string) => l.trim().replace(/\s+/g, " ");
+  const hits: number[] = [];
+  for (let i = 0; i + want.length <= lines.length; i++) {
+    let ok = true;
+    for (let j = 0; j < want.length && ok; j++) ok = norm(lines[i + j]) === norm(want[j]);
+    if (ok) hits.push(i);
+    if (hits.length > 1) return null;
+  }
+  if (hits.length !== 1) return null;
+  const i = hits[0];
+  const offset = (k: number) => lines.slice(0, k).reduce((n, l) => n + l.length + 1, 0);
+  const indentOf = (l: string) => /^[ \t]*/.exec(l)?.[0] ?? "";
+  const fileIndent = indentOf(lines[i]);
+  const givenIndent = indentOf(want[0]);
+  const replacement = newStr
+    .replace(/\n+$/, "")
+    .split("\n")
+    .map((l) => l.replace(/\r$/, ""))
+    .map((l) => (l.startsWith(givenIndent) ? fileIndent + l.slice(givenIndent.length) : l))
+    // A CRLF file keeps its line endings.
+    .join(lines[i].endsWith("\r") ? "\r\n" : "\n");
+  const end = offset(i + want.length) - 1;
+  // Keep a CRLF file's last line ending.
+  const cr = lines[i + want.length - 1].endsWith("\r") && !replacement.endsWith("\r") ? "\r" : "";
+  return { start: offset(i), end: Math.max(offset(i), end), replacement: replacement + cr };
+}
+
+/** The lines of the file most like old_string's first line, with numbers, so the next try can copy them. */
+function closestLines(text: string, oldStr: string): string {
+  const first = oldStr.split("\n").find((l) => l.trim())?.trim().replace(/^\d+\t/, "");
+  if (!first) return "";
+  const lines = text.split("\n");
+  const words = new Set(first.split(/\W+/).filter((w) => w.length > 2));
+  let best = -1;
+  let score = 0;
+  lines.forEach((l, i) => {
+    const s = l.split(/\W+/).filter((w) => words.has(w)).length;
+    if (s > score) [best, score] = [i, s];
+  });
+  if (best < 0 || score < Math.min(2, words.size)) return "";
+  const n = oldStr.split("\n").length;
+  const from = Math.max(0, best - 2);
+  const shown = lines.slice(from, best + n + 2).map((l, k) => `${from + k + 1}\t${l.replace(/\r$/, "")}`);
+  return ` The closest lines in the file are:\n${shown.join("\n")}\n`;
 }
 
 /*

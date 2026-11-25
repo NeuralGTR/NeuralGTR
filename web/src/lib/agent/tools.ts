@@ -127,7 +127,7 @@ export const TOOL_DEFS: ToolDef[] = [
     name: "edit_file",
     kind: "edit",
     description:
-      "Replace exact text in a file. old_string must match the file exactly (including indentation) and occur once, unless replace_all is true. Include a few surrounding lines to make it unique.",
+      "Replace exact text in a file. Read it with read_file first (not sed or cat) and copy old_string from that output without the line-number prefix. old_string must match the file (including indentation) and occur once, unless replace_all is true; include a few surrounding lines to make it unique. If it fails, the error shows the closest lines: copy from those.",
     parameters: obj(
       {
         path: str("File path relative to the project"),

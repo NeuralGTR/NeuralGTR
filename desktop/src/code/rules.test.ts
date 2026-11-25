@@ -107,6 +107,28 @@ describe("text", () => {
     expect(replaceExact("a b a", "a", "a")).toBe("a b a");
     expect(() => replaceExact("abc", "x", "x")).toThrow(/not found/);
   });
+
+  it("forgives the slips models make when the match is still unique", () => {
+    const file = "function a() {\n    return 1;\n}\n\nfunction b() {\n    return 2;\n}\n";
+    // Line numbers copied from read_file.
+    expect(replaceExact(file, "2\t    return 1;", "2\t    return 10;")).toContain("    return 10;\n}\n\nfunction b");
+    // Different indentation: the new text takes the file's.
+    expect(replaceExact(file, "  return 2;\n}", "  return 20;\n}")).toBe(file.replace("    return 2;", "    return 20;"));
+    // Trailing spaces and tabs vs spaces.
+    expect(replaceExact(file, "function a() {   \n\treturn 1;", "function a() {\n    return 11;")).toContain("return 11;");
+    // \n written as an escape.
+    expect(replaceExact(file, "return 2;\\n}", "return 22;\\n}")).toContain("    return 22;\n}");
+    // CRLF file, LF old_string.
+    expect(replaceExact("a\r\nb\r\nc\r\n", "a\nb", "a\nB")).toBe("a\r\nB\r\nc\r\n");
+    // Ambiguous loose matches are refused, not guessed.
+    expect(() => replaceExact("  x = 1\n\tx = 1\n", "x = 1", "x = 2")).toThrow(/2 times/);
+    expect(() => replaceExact("if (a) {\n  go();\n}\nif (a) {\n    go();\n}\n", "if (a) {\n go();", "if (b) {\n go();")).toThrow(/not found/);
+  });
+
+  it("shows the closest lines when nothing matches", () => {
+    const file = "import x from 'y';\n\nexport function getPosts(dir) {\n  return read(dir);\n}\n";
+    expect(() => replaceExact(file, "export function getPosts(folder) {", "z")).toThrow(/closest lines[\s\S]*3\texport function getPosts\(dir\)/);
+  });
 });
 
 it("has a home folder to test against", () => expect(os.homedir()).toBeTruthy());
