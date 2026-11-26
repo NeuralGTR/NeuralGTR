@@ -87,6 +87,14 @@ export interface ReplyStats {
   ms: number;
   /** Prompt tokens the server reported for this reply: how much context it read (the context meter). */
   prompt?: number;
+  /** The model that wrote it (docs/product/web.md#usage-and-cost). */
+  model?: string;
+  /** Prompt tokens of every request behind this reply (a continued reply's parts added up), for its cost. */
+  input?: number;
+  /** The server reported no usage, so `tokens` counts streamed chunks and `input` is missing. */
+  estimated?: boolean;
+  /** US dollars at the provider's list price when the reply was written: the user's own keys only. */
+  cost?: number;
 }
 
 /** A web page the search layer found and gave the model; cited as [n]. */

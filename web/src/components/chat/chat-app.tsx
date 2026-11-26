@@ -27,6 +27,7 @@ import { AccountMenu, SignupNudge } from "@/components/account/account-menu";
 import { NUDGE_KEY, nudgeAfterSend } from "@/lib/accounts/client";
 import { estimateTokens } from "@/lib/chat/attachments";
 import { contextUsage } from "@/lib/chat/context-usage";
+import { chatUsage } from "@/lib/chat/chat-usage";
 import { useLocalModels } from "@/hooks/use-local-models";
 import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop/desktop-app";
 import { modelName } from "@/lib/models/providers";
@@ -413,6 +414,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
               summarized: !!chat.active?.summary,
               lastReply: lastStats ? { tokens: lastStats.tokens, perSecond: lastStats.ms > 0 ? (lastStats.tokens / lastStats.ms) * 1000 : 0 } : undefined,
               maxReply: chat.settings.modelOptions[currentModel.id]?.maxTokens ?? chat.settings.maxTokens,
+              chat: chatUsage(messages),
             }
           : undefined
       }

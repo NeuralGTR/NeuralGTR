@@ -76,7 +76,8 @@ A Next.js chat app ([docs](docs/product/web.md)) that talks to any OpenAI-compat
   own models, with a one-line description of each, "Best for chat / coding / vision" badges and chips that
   rank the models for one use. Each model is tagged censored or not, filtered or not, and fine-tuned or not. → [Model picker](docs/product/web.md#model-picker)
 - **Image input** for every model we host (our vision model describes a picture for the ones that can't see,
-  → [Images for text-only models](docs/product/web.md#images-for-text-only-models)), a **context meter** showing how full the chat's window is, and a **loop guard**
+  → [Images for text-only models](docs/product/web.md#images-for-text-only-models)), a **context meter** showing how full the chat's window is, with the chat's tokens and, for your own keys, its cost
+  (→ [Usage and cost](docs/product/web.md#usage-and-cost)), and a **loop guard**
   that ends replies stuck repeating.
 - **Clear waiting:** a slow start says what is happening ("Starting the GPU…") instead of an
   endless spinner. → [Waiting](docs/product/web.md#waiting)

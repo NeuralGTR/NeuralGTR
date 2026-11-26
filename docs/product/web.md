@@ -6,7 +6,7 @@ app that talks to the Python model server over its OpenAI-compatible API.
 ## Contents
 
 - **Basics:** [Run it](#run-it) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
-- **Models:** [Model picker](#model-picker) · [Model identity](#model-identity) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter)
+- **Models:** [Model picker](#model-picker) · [Model identity](#model-identity) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost)
 - **Replies:** [Visual answers](#visual-answers) · [Images for text-only models](#images-for-text-only-models) · [Tools](#tools) · [Skills](#skills) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode)
 - **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Updates](#updates)
 - **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
@@ -375,7 +375,25 @@ being typed. The count (`lib/chat/context-usage.ts`, tested in `context-usage.te
 server reported usage for the last reply (`prompt_tokens` + its reply, saved as `stats.prompt`) plus
 estimates for anything after it; otherwise every message is estimated and the card says "about". Once a
 chat has outgrown the window and its older messages are summarized ([Context](#context)), the card
-says so; otherwise it shows no note.
+says so; otherwise it shows no note. It also shows the chat's [usage and cost](#usage-and-cost).
+
+## Usage and cost
+
+Every reply records what it used (`stats` on the message, `lib/chat/chat-usage.ts`, tested in
+`chat-usage.test.ts`): the model that wrote it, the tokens it read (`input`, every request of a continued reply
+added up) and wrote, as the server reported them (`stream_options.include_usage`). The reply's footer shows the
+tokens it wrote, with what it read on hover. When the server reports no usage, the count is streamed chunks, shown
+as `~` and marked as an estimate.
+
+- **Cost** is for the user's own keys only: the tokens at the provider's list price from the
+  [model catalog](providers.md#model-catalog), worked out when the reply finishes and kept with it, so a later price
+  change or a removed connection doesn't change old replies. Only reported usage is priced, never an estimate. It's a
+  list-price estimate: cached-input discounts aren't taken off.
+- **NeuralGTR's own models** have no per-token price (they are limited per day instead,
+  [accounts.md](accounts.md#usage-and-limits)), so they show tokens only.
+- **Per chat:** the [context meter](#context-meter)'s card adds the replies up ("This chat: X in · Y out") and,
+  when any reply was priced, the cost, with how many replies had no price. Only the versions shown count: an earlier
+  version of a regenerated reply doesn't. The app's helper calls (titles, summaries, search plans) aren't counted.
 
 ## Visual answers
 

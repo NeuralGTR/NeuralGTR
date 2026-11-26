@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { formatCost, type ChatUsage } from "@/lib/chat/chat-usage";
 import { contextShare } from "@/lib/chat/context-usage";
 
 export interface ContextInfo {
@@ -21,6 +22,8 @@ export interface ContextInfo {
   lastReply?: { tokens: number; perSecond: number };
   /** Longest reply allowed (Settings → Responses or the model's own option). */
   maxReply: number;
+  /** Every reply in this chat added up (docs/product/web.md#usage-and-cost). */
+  chat?: ChatUsage;
 }
 
 /**
@@ -67,6 +70,12 @@ export function ContextMeter({ info, draft }: { info: ContextInfo; draft: number
   ];
   if (info.lastReply) rows.push(["Last reply", `${info.lastReply.tokens.toLocaleString()} tokens${info.lastReply.perSecond ? ` · ${info.lastReply.perSecond.toFixed(0)}/s` : ""}`]);
   if (draft) rows.push(["Your draft", `${about}${draft.toLocaleString()} tokens`]);
+  const spent = info.chat;
+  if (spent?.replies) {
+    const approx = spent.estimated ? "about " : "";
+    rows.push(["This chat", `${approx}${spent.input.toLocaleString()} in · ${spent.output.toLocaleString()} out`]);
+    if (spent.cost !== null) rows.push(["Cost", `${formatCost(spent.cost)}${spent.unpriced ? ` + ${spent.unpriced} unpriced` : ""}`]);
+  }
 
   return (
     <div ref={ref} className="shrink-0">
@@ -128,6 +137,13 @@ export function ContextMeter({ info, draft }: { info: ContextInfo; draft: number
               </div>
             ))}
           </dl>
+          {spent?.replies ? (
+            <p className="mt-3 text-[11px] leading-4 text-muted">
+              {spent.cost !== null
+                ? "Cost is for your own keys, at the provider's list price (models.dev). Titles, summaries and search plans aren't counted."
+                : "Tokens of this chat's replies. NeuralGTR's own models have no per-token price; your own keys show a cost."}
+            </p>
+          ) : null}
           {info.summarized ? (
             <p className="mt-3 text-[11px] leading-4 text-muted">
               This chat outgrew the window, so its older messages are summarized and it keeps going.

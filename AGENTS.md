@@ -230,7 +230,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       context.ts (date/time/location block, history fitting, summaries written ahead; docs/product/web.md#context),
                       steer.ts (queued messages that join a running reply between tool rounds),
                       checkpoint.ts (the structured summary format + prompt, shared with Code compaction),
-                      context-usage.ts (context meter count; components/chat/context-meter.tsx), loop-guard.ts (ends looping replies),
+                      context-usage.ts (context meter count; components/chat/context-meter.tsx), chat-usage.ts (tokens and cost per reply and chat), loop-guard.ts (ends looping replies),
                       wait-status.ts (what a slow reply start says); attachments.ts, image-describe.ts (our vision model describes images for our text-only models), attachment-text.ts (attached files vs typed text:
                       links and queries only from the typed part), file-store.ts (whole text of big attachments in IndexedDB, searched
                       in full), retrieval.ts (hybrid BM25 + embedding document search); canvas.ts (side editor GTR edits);

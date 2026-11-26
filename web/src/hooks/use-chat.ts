@@ -36,6 +36,7 @@ import {
   titleFrom,
 } from "@/lib/chat/conversation-store";
 import { cleanCheckpoint } from "@/lib/chat/checkpoint";
+import { addReplyStats } from "@/lib/chat/chat-usage";
 import { browserLocality, localityBlock, splitHistory, summaryAhead, summaryBlock, summaryPrompt, unsummarized } from "@/lib/chat/context";
 import {
   applyMemoryOps,
@@ -646,21 +647,11 @@ export function useChat(me: ChatIdentity | null = null) {
       // Messages that joined this reply's search on the server (steering): shown just above the reply, which answers them.
       const joined: ChatMessage[] = [];
       const steers = !prev && !conversations.find((c) => c.id === convId)?.shared;
+      const pricing = models.find((m) => m.id === settings.model)?.pricing;
       const finishStats = (usage: Usage | null) => {
-        const tokens = usage?.completion_tokens ?? chunks;
         const ms = first ? performance.now() - first : 0;
-        // A continued reply adds to the stats of the part before it.
-        patch((m) => ({
-          ...m,
-          stats: tokens
-            ? {
-                tokens: tokens + (prev?.stats?.tokens ?? 0),
-                ms: ms + (prev?.stats?.ms ?? 0),
-                // What the model read for this reply, when the server reports it (the context meter).
-                ...(usage?.prompt_tokens ? { prompt: usage.prompt_tokens } : {}),
-              }
-            : m.stats,
-        }));
+        // A continued reply adds to the stats of the part before it; the user's own keys are priced (lib/chat/chat-usage.ts).
+        patch((m) => ({ ...m, stats: addReplyStats(prev?.stats, usage, { chunks, ms, model: settings.model, pricing }) ?? m.stats }));
       };
 
       try {

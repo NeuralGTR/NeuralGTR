@@ -101,8 +101,9 @@ build it once in `web/src/lib/` and use it in both.
 - [ ] **MCP servers in chats** (desktop app first, the user's own servers), with OAuth sign-ins and input
       forms, the way Code will have them
 - [ ] **Image and video generation** in chats with any provider that offers it (cost note and cap per AGENTS.md)
-- [ ] **Usage and cost per chat:** tokens and, for the user's own keys, the price from the model catalog,
-      with an optional cap per chat or per day
+- [x] **Usage and cost per chat:** tokens per reply and per chat and, for the user's own keys, the price from the
+      model catalog (`lib/chat/chat-usage.ts`, 2026-11-26)
+- [ ] **A spending cap** per chat or per day for the user's own keys, from the same usage
 - [ ] **Ask about part of a reply:** select text in a reply and comment on it or ask about it, quoted in the
       next message
 - [ ] **Collapse long messages** and **side questions** that are answered without becoming part of the chat

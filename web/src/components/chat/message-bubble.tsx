@@ -19,6 +19,7 @@ import {
   TrashIcon,
 } from "@/components/ui/icons";
 import { canvasTitle, openCanvas } from "@/lib/chat/canvas";
+import { formatCost, replyUsageNote } from "@/lib/chat/chat-usage";
 import { linkCitations, stripCitations } from "@/lib/search/citations";
 import { modelWarm, waitStage } from "@/lib/chat/wait-status";
 import type { ChatMessage, MemoryChange } from "@/types/chat";
@@ -416,8 +417,10 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
             </button>
           )}
           {stats && stats.tokens > 0 && (
-            <span className="label ml-auto text-muted tabular-nums" title={when(message.createdAt)}>
+            <span className="label ml-auto text-muted tabular-nums" title={replyUsageNote(stats, when(message.createdAt))}>
+              {stats.estimated ? "~" : ""}
               {stats.tokens.toLocaleString()} tokens{perSecond ? ` · ${perSecond.toFixed(1)} tok/s` : ""}
+              {stats.cost !== undefined ? ` · ${formatCost(stats.cost)}` : ""}
             </span>
           )}
         </div>
