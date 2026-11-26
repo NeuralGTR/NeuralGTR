@@ -23,7 +23,7 @@ import { DEFAULT_CODE_SETTINGS, type CodeSettings } from "../code-settings";
 import { createHost, type AgentHost } from "../host";
 import type { RuleKind } from "../project-rules";
 import type { HostCommand, HostEvent } from "../protocol";
-import { fileStore } from "./file-store";
+import { automationStore, fileStore } from "./file-store";
 
 /** What the window keeps and the host reads. */
 export interface HostConfig {
@@ -107,6 +107,7 @@ export function startHostProcess(port: Port): void {
         },
       },
       store: fileStore(path.join(m.dir, "code-sessions")),
+      automations: automationStore(path.join(m.dir, "code-automations.json")),
     });
     host.subscribe((ev) => port.postMessage({ t: "event", ev }));
   }

@@ -6,6 +6,9 @@
   "private": true,
   "type": "module",
   "main": "dist/main.js",
+  "bin": {
+    "ngtr": "build/cli/ngtr.cjs"
+  },
   "license": "UNLICENSED",
   "author": "Cemal Shabinas",
   "scripts": {
@@ -13,11 +16,12 @@
     "build": "tsc -p tsconfig.json && node scripts/build-info.mjs && node scripts/build-agent.mjs",
     "web": "node scripts/build-web.mjs",
     "start": "npm run build && electron .",
-    "lint": "eslint . && tsc -p tsconfig.json --noEmit",
+    "lint": "eslint . && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.cli.json",
     "test": "vitest run",
     "package": "npm run build && npm run web && electron-forge package",
     "make": "npm run build && npm run web && electron-forge make",
-    "feed": "node scripts/release-feed.mjs"
+    "feed": "node scripts/release-feed.mjs",
+    "cli": "node scripts/build-cli.mjs"
   },
   "devDependencies": {
     "@electron-forge/cli": "^8.0.1",

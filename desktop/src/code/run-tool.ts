@@ -1,0 +1,105 @@
+/**
+ * The project tools NeuralGTR Code's agent calls (read, edit, search, commands, git, background commands, the
+ * terminal), run with the hooks around them and the project's formatter after an edit. Shared by the app's IPC
+ * handler (host.ts, which adds the sender check and the approval of a project's hooks) and by `ngtr`'s in-process
+ * host (local-calls.ts). Plain Node: nothing here touches Electron.
+ */
+
+import { readFileSync } from "node:fs";
+
+import { blocks, hookMatches, hookNote, runHook, type Hook, type HookEvent } from "./hooks.js";
+import { formatFile } from "./format.js";
+import { ToolError, resolveInside } from "./rules.js";
+import { skillTool } from "./skills.js";
+import { readTerminalTool } from "./terminal.js";
+import {
+  deleteFile,
+  editFile,
+  gitBranch,
+  gitCommitTool,
+  gitDiff,
+  gitLog,
+  gitStatus,
+  globTool,
+  grepTool,
+  listDir,
+  moveFile,
+  multiEdit,
+  readBackground,
+  readFileTool,
+  runCommand,
+  startBackground,
+  stopBackground,
+  writeFileTool,
+  type Project,
+  type ToolResult,
+} from "./tools.js";
+
+type Args = Record<string, unknown>;
+type ProjectWithId = Project & { id: string };
+
+const TOOLS: Record<string, (p: ProjectWithId, a: Args, signal: AbortSignal) => Promise<ToolResult>> = {
+  read_file: (p, a) => readFileTool(p, a as { path: string }),
+  skill: (p, a) => skillTool(p, a as { name?: string; file?: string }),
+  list_dir: (p, a) => listDir(p, a as { path?: string }),
+  glob: (p, a) => globTool(p, a as { pattern: string }),
+  grep: (p, a) => grepTool(p, a as { pattern: string }),
+  edit_file: (p, a) => editFile(p, a as { path: string; old_string: string; new_string: string }),
+  write_file: (p, a) => writeFileTool(p, a as { path: string; content: string }),
+  run_command: (p, a, signal) => runCommand(p, a as { command: string }, signal),
+  git_status: (p) => gitStatus(p),
+  git_diff: (p, a) => gitDiff(p, a as { staged?: boolean }),
+  multi_edit: (p, a) => multiEdit(p, a as { path: string; edits: { old_string: string; new_string: string }[] }),
+  move_file: (p, a) => moveFile(p, a as { from: string; to: string }),
+  delete_file: (p, a) => deleteFile(p, a as { path: string }),
+  git_log: (p, a) => gitLog(p, a as { count?: number }),
+  git_commit: (p, a) => gitCommitTool(p, a as { message: string }),
+  git_branch: (p, a) => gitBranch(p, a as { name?: string; create?: boolean }),
+  start_background: (p, a) => startBackground(p, a as { command: string }),
+  read_background: (p, a) => readBackground(p, a as { id: string }),
+  stop_background: (p, a) => stopBackground(p, a as { id: string }),
+  read_terminal: (p, a) => readTerminalTool(p, a as { lines?: number }),
+};
+
+export const isTool = (name: string) => Object.hasOwn(TOOLS, name);
+
+export async function runHooks(p: Project, hooks: Hook[], event: HookEvent, payload: Record<string, unknown>, signal?: AbortSignal) {
+  const out = [];
+  for (const h of hooks) if (hookMatches(h, event, typeof payload.tool === "string" ? payload.tool : undefined)) out.push(await runHook(p, h, event, payload, signal));
+  return out;
+}
+
+/** One tool call. A before_tool hook that exits 2 blocks it; other hook output is added to the result. */
+export async function runTool(p: ProjectWithId, hooks: Hook[], name: string, args: Args, signal: AbortSignal, format: boolean): Promise<ToolResult> {
+  const tool = TOOLS[name];
+  if (!tool) throw new ToolError(`Unknown tool ${name}.`);
+  const notes: string[] = [];
+  for (const r of await runHooks(p, hooks, "before_tool", { tool: name, args }, signal)) {
+    if (blocks(r)) throw new ToolError(`A hook blocked this call.\n${hookNote(r)}`);
+    if (r.code !== 0) notes.push(hookNote(r));
+  }
+  const result = await tool(p, args, signal);
+  const after = await runHooks(p, hooks, "after_tool", { tool: name, args, result: result.output.slice(0, 20_000) }, signal);
+  for (const r of after) if (r.code !== 0) notes.push(hookNote(r));
+  // The project's formatter on a file the tool wrote (format.ts), unless turned off in Settings → Code.
+  if (format && result.edit?.after) {
+    const note = await formatFile(p, result.edit.path);
+    if (note) notes.push(note);
+  }
+  // A formatter or hook may have changed the file the tool just wrote: show the diff of what is there now.
+  if (result.edit?.after) {
+    try {
+      result.edit = { ...result.edit, after: readFileSync(resolveInside(p.root, result.edit.path), "utf8") };
+    } catch {
+      // keep the tool's own view
+    }
+  }
+  return notes.length ? { ...result, output: `${result.output}\n\n${notes.join("\n\n")}` } : result;
+}
+
+/** turn_end hooks: one that exits 2 sends its output back to the agent (`feedback`), which goes on. */
+export async function turnEndHooks(p: Project, hooks: Hook[], reply: string): Promise<{ feedback: string | null; notes: string[] }> {
+  const runs = await runHooks(p, hooks, "turn_end", { reply: reply.slice(0, 20_000) });
+  const blocked = runs.filter(blocks);
+  return { feedback: blocked.length ? blocked.map(hookNote).join("\n\n") : null, notes: runs.filter((r) => r.code !== 0 && !blocks(r)).map(hookNote) };
+}

@@ -1,7 +1,7 @@
 /**
- * The main-process side of the agent host (docs/product/agent-host.md): when Settings → Code → Run Code in the
- * background is on, Code's turns run in a utility process (web/src/lib/agent/node/host-main.ts, bundled by
- * scripts/build-agent.mjs) instead of the window. This side starts it, passes the window's protocol commands in and
+ * The main-process side of the agent host (docs/product/agent-host.md): Code's turns and automations run in a utility
+ * process (web/src/lib/agent/node/host-main.ts, bundled by scripts/build-agent.mjs), started with the app, not in the
+ * window. This side starts it, passes the window's protocol commands in and
  * its events out to every app window, and answers its tool calls with the same handlers and checks as the window's
  * (`callFromHost`, an allowlist). It also keeps the window's This-device provider connections for it, encrypted with
  * the OS keychain (`safeStorage`), so model calls work without the window.
@@ -11,7 +11,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { BrowserWindow, app, ipcMain, safeStorage, utilityProcess, type UtilityProcess } from "electron";
+import { BrowserWindow, Notification, app, ipcMain, safeStorage, utilityProcess, type UtilityProcess } from "electron";
 
 import { isAppUrl } from "../policy.js";
 import { callFromHost, fromApp } from "./host.js";
@@ -53,12 +53,69 @@ function saveProviders(value: string | null): void {
   }
 }
 
+/** The parts of the host's events the main process reads (web/src/lib/agent/protocol.ts HostEvent). */
+type Seen =
+  | { type: "sessions.loaded"; sessions: { id: string; title: string }[] }
+  | { type: "session.put"; session: { id: string; title: string } }
+  | { type: "session.changed"; id: string; change: { title?: string } }
+  | { type: "session.deleted"; id: string }
+  | { type: "run.changed"; id: string; run: { pending: unknown } | null }
+  | { type: "automations.changed"; automations: { enabled: boolean }[] };
+
+/** What keeps the app running without a window (src/lifecycle.ts). */
+export interface Work {
+  running: number;
+  automations: number;
+}
+
 const broadcast = (channel: string, data: unknown) => {
   for (const w of BrowserWindow.getAllWindows()) if (isAppUrl(w.webContents.getURL())) w.webContents.send(channel, data);
 };
 
-export function installAgentHost(server: { origin: string; token: string }): { stop: () => void } {
+/**
+ * `onWork` hears how many turns run and automations are on; `openWindow` opens the app's window (a notification's
+ * click). The host starts right away, so automations run from launch, before Code is opened.
+ */
+export function installAgentHost(server: { origin: string; token: string }, onWork: (w: Work) => void, openWindow: () => void): { stop: () => void } {
   let child: UtilityProcess | null = null;
+  const running = new Set<string>();
+  const waitingShown = new Set<string>();
+  const titles = new Map<string, string>();
+  let automationsOn = 0;
+  const report = () => onWork({ running: running.size, automations: automationsOn });
+
+  // A turn that waits for an answer with no window open: a system notification says so (once per wait).
+  const noticeWaiting = (id: string, waiting: boolean) => {
+    if (!waiting) return void waitingShown.delete(id);
+    if (waitingShown.has(id) || BrowserWindow.getAllWindows().length || !Notification.isSupported()) return;
+    waitingShown.add(id);
+    const n = new Notification({ title: "Code is waiting for you", body: `“${titles.get(id) ?? "A session"}” needs your answer before it can go on.` });
+    n.on("click", openWindow);
+    n.show();
+  };
+
+  const seen = (ev: Seen) => {
+    switch (ev.type) {
+      case "sessions.loaded":
+        for (const x of ev.sessions) titles.set(x.id, x.title);
+        return;
+      case "session.put":
+        return void titles.set(ev.session.id, ev.session.title);
+      case "session.changed":
+        if (ev.change.title) titles.set(ev.id, ev.change.title);
+        return;
+      case "session.deleted":
+        return void titles.delete(ev.id);
+      case "run.changed":
+        if (ev.run) running.add(ev.id);
+        else running.delete(ev.id);
+        noticeWaiting(ev.id, !!ev.run?.pending);
+        return report();
+      case "automations.changed":
+        automationsOn = ev.automations.filter((a) => a.enabled).length;
+        return report();
+    }
+  };
   let stopping = false;
   let nextId = 0;
   let providers = loadProviders();
@@ -81,6 +138,7 @@ export function installAgentHost(server: { origin: string; token: string }): { s
           return;
         }
         case "event":
+          seen(m.ev as Seen);
           return broadcast("agent:event", m.ev);
         case "rules":
           return broadcast("agent:rules", { projectId: m.projectId, kind: m.kind, rules: m.rules });
@@ -91,10 +149,16 @@ export function installAgentHost(server: { origin: string; token: string }): { s
     });
     proc.on("exit", () => {
       child = null;
+      running.clear();
+      waitingShown.clear();
+      report();
       for (const done of waiting.values()) done({ ok: false, error: "The agent host stopped. Send the message again." });
       waiting.clear();
-      // Its turns ended with it; windows take a fresh snapshot from a new one.
-      if (!stopping) broadcast("agent:reset", null);
+      // Its turns ended with it; windows take a fresh snapshot from a new one, which also starts automations again.
+      if (!stopping) {
+        broadcast("agent:reset", null);
+        void ask({ t: "snapshot" });
+      }
     });
     proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers });
     child = proc;
@@ -133,6 +197,9 @@ export function installAgentHost(server: { origin: string; token: string }): { s
     child?.postMessage({ t: "providers", value });
     return { ok: true, value: true };
   });
+
+  // Started now, so saved automations run from launch.
+  void ask({ t: "snapshot" });
 
   return {
     stop: () => {

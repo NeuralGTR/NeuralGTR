@@ -1730,3 +1730,27 @@ encrypted with the OS keychain (`safeStorage`, `code-providers.bin`) and passes 
 keychain they are kept in memory only. The host's tool calls go through the same handlers and checks as the
 window's, limited to an allowlist (`HOST_CHANNELS` in `desktop/src/code/host.ts`), and it starts with an empty
 environment like the web server.
+
+## 2026-11-26: Agent host steps 4–6: the window, ngtr, automations, the wire
+
+- **The background host is always on**, so Settings → Code → **Run Code in the background** is gone. It starts with
+  the app, not with Code, so automations run from launch. When to keep running without a window is a small state
+  machine (`desktop/src/lifecycle.ts`): on Windows and Linux the app quits when the last turn ends and no automation
+  is on; macOS keeps its usual stay-open behaviour.
+- **`ngtr` runs the host in its own process**, not through the desktop app. It works on a machine (or over SSH)
+  without the app, and the tool code is shared rather than copied: the tool table and the hooks around a call moved
+  from `host.ts` into `desktop/src/code/run-tool.ts`, used by the main process and by `local-calls.ts`. What needs
+  the app's own approval dialogs fails closed in `ngtr`: computer access, MCP servers and a project's hooks are off,
+  and **Always** approvals last for the run only. Model calls go to a NeuralGTR server as a guest; This-device
+  connections stay in the app. `ngtr` keeps its own state folder, apart from the app's, so the two never write the
+  same session files.
+- **Code automations run on the user's computer** (they need the project's files) and use the user's own model
+  connection, which may cost money per token. So they are capped: at least 15 minutes apart, 24 runs per automation
+  and 100 in all per day, 50 automations, 60 steps a run. A run is skipped while another session runs in the same
+  project, since there are no per-session worktrees yet. No one is there to answer, so only saved approvals apply and
+  computer access is off.
+- **The wire is one JSON message per line or frame**, with `subscribe` answered by the missed events (the host keeps
+  2000) or a snapshot. `serveHost` takes an allowlist of commands, so a paired phone can be given fewer than the
+  window. The paired phone's transport is left to the owner: a LAN connection needs the desktop app to serve the
+  phone's page (an HTTPS page can't open a plain `ws://` LAN address), and a relay puts our server in the path,
+  even if it only passes encrypted frames.

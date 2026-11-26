@@ -594,6 +594,73 @@ keeps running when you switch sessions or close the Inspector, and ends when you
   never asked about, offered in plan mode and to subagents. The agent runs its own commands with `run_command`.
 - The last 200 KB of output are kept, in memory only.
 
+### Running without a window
+
+Code's turns run in the app's background process, the [agent host](agent-host.md), not in the window. Closing the
+last window doesn't stop them:
+- The app stays in the **tray** (the menu bar on macOS) while turns run or automations are on, with a count, and the
+  Dock icon shows the number of running turns. **Open NeuralGTR** brings the window back, where the sessions are as
+  they are now; **Quit and stop running turns** ends them.
+- On Windows and Linux the app quits by itself when the last turn ends and no automation is on. On macOS it stays
+  open, as apps do there.
+- A turn that needs your answer while no window is open shows a system notification, **Code is waiting for you**.
+  Clicking it opens the window.
+
+The rules are a state machine in `desktop/src/lifecycle.ts`, driven by `main.ts`.
+
+### Automations
+
+An automation runs a prompt in a project on a schedule, with no one at the machine
+(`web/src/lib/agent/automations.ts`, run by the agent host). Open one from a project's menu → **Automations…**
+(`components/code/automations-dialog.tsx`).
+
+- **Schedule:** every so many minutes (at least 15), or at a time of day on chosen weekdays.
+- **Where it runs:** in the project folder, on this computer, while the app is running (closing the window keeps it
+  running; see [Running without a window](#running-without-a-window)). A run that is due while another session is
+  running in the project is skipped, with the reason in **Last run**, so two turns never edit the same files at once.
+- **What it may do:** the mode you pick (**Ask first**, **Auto-edit** or **Full auto**; plan mode doesn't apply). No
+  one is there to answer, so only [saved approvals](#saved-approvals) apply: a call that would need asking is denied,
+  and the agent is told so. Computer access is always off. A run takes at most 60 steps.
+- **Model and cost:** it runs with the model picked when it was saved. On your own provider key each run costs
+  tokens, so there are caps: 24 runs per automation per day, 100 for all automations together, and 50 automations.
+- **Results:** each run is a session in the project's list. Only the last 20 runs' sessions of an automation are
+  kept. **Run now** starts one at once (it counts against the daily cap).
+
+Automations are kept in `code-automations.json` in the app's data folder, never in the project.
+
+### ngtr
+
+`ngtr` is NeuralGTR Code in a terminal (`desktop/cli/ngtr.ts`). It runs the same agent host in its own process, with
+the same tools, sandbox and checkpoints (`desktop/src/code/local-calls.ts`), in the folder it is started in. It needs
+no desktop app, only Node and a NeuralGTR server for the models.
+
+```bash
+cd desktop && npm run cli          # builds build/cli/ngtr.cjs; npm link puts `ngtr` on your PATH
+ngtr                               # talk to the agent in this folder
+ngtr -p "fix the failing test"     # one task: the reply on stdout, tool lines on stderr, exit 1 if it failed
+ngtr -c                            # go on with the last session in this folder
+ngtr host                          # agent-protocol/v1 over stdio, one JSON message per line (for the SDK)
+```
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `--server <url>` | `NGTR_SERVER`, or `http://127.0.0.1:3000` | The NeuralGTR server model requests go to (`/api/models`, `/api/chat`), as a guest. |
+| `--model <id>` | `NGTR_MODEL`, or the server's first | The model. |
+| `--mode <mode>` | `ask` | `ask`, `auto-edit`, `full-auto` or `plan`. |
+| `--no-input` | off; on when stdin isn't a terminal | Never ask: a call that needs approval is denied. |
+| `--dir <path>` | the current folder | The project folder (not your home folder or a system folder). |
+
+- **Approvals:** in a terminal, `ngtr` asks before each call that needs it (**y**es, **a**lways, **n**o). **Always**
+  lasts for that run only: `ngtr` doesn't write the app's saved approvals.
+- **What only the app does stays off:** computer access (its question lives in the app's native dialog), MCP
+  servers and a project's own hooks (both need the app's approval of the file). Your own hooks in
+  `~/.neuralgtr/hooks.json` run. Connections kept on **This device** live in the app, so `ngtr` uses the server's
+  models.
+- **Its own state:** sessions and checkpoints are kept apart from the app's, in `~/Library/Application
+  Support/NeuralGTR/ngtr` on macOS, `$XDG_STATE_HOME/neuralgtr` (or `~/.local/state/neuralgtr`) on Linux and
+  `%APPDATA%\NeuralGTR\ngtr` on Windows, or `NGTR_HOME`. Never in the project.
+- **Ctrl+C** stops the running turn; a second one quits. `/exit` or Ctrl+D ends the session.
+
 ### Settings
 
 **Settings → Code** (`web/src/components/chat/code-settings.tsx`, stored on this device by
@@ -612,7 +679,6 @@ keeps running when you switch sessions or close the Inspector, and ends when you
 | Format after edits | On | Run the project's own [formatter](#formatters) on files the agent writes. |
 | Hooks / your hooks | On / none | Run [hooks](#hooks); yours are edited here and saved to `~/.neuralgtr/hooks.json`. |
 | MCP servers / your servers | On / none | Offer tools from [MCP servers](#mcp-servers); yours are edited here, their secrets encrypted. |
-| Run Code in the background | Off | Being tested: turns run in a background process instead of the window, and sessions are kept in the app's data folder ([agent host](agent-host.md)). Applies the next time Code opens. |
 
 **Settings → Responses → Send with** (Enter, or ⌘/Ctrl+Enter) applies to Code's box too. The sandbox, the
 project paths and the computer-access question are not settings: they stay fixed in the desktop app.

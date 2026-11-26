@@ -4,9 +4,8 @@
  * NeuralGTR Code's sessions (docs/product/desktop.md#the-coding-agent): many at once, each tied to a project
  * folder, running in the background while you look at another one. The page is a client of the agent host
  * (lib/agent/host.ts, docs/product/agent-host.md): it sends protocol commands and keeps its view by folding the
- * host's events into it. The host runs in this page, or in the desktop app's background process when Settings → Code
- * → Run Code in the background is on (then turns outlive the window). Sessions stay on this computer: in IndexedDB,
- * or in the app's data folder. A checkpoint of the folder is taken before every message, so any turn can be rewound.
+ * host's events into it. In the desktop app the host runs in its background process, so turns outlive the window and
+ * sessions are kept in the app's data folder; elsewhere it runs in this page with sessions in IndexedDB. A checkpoint of the folder is taken before every message, so any turn can be rewound.
  */
 
 import type { Attachment } from "@/types/chat";
@@ -19,6 +18,7 @@ import { onDeviceConnections, providerHeaders } from "@/lib/models/device-provid
 import { PROVIDERS_HEADER } from "@/lib/models/providers";
 import { runWebTool } from "@/lib/tools/web-tools";
 
+import type { AutomationInput } from "./automations";
 import { builtInSkill, type CustomList } from "./commands";
 import { codeSettings, onCodeSettings } from "./code-settings";
 import { onSkillsOff, skillsOff } from "./skill-settings";
@@ -96,8 +96,7 @@ const loadSaved = async () => ((await tx("readonly", (s) => s.getAll()).catch(()
 const IMPORTED = "neuralgtr.code.imported";
 
 /**
- * The host in the desktop app's background process (Settings → Code → Run Code in the background,
- * docs/product/agent-host.md): commands and events go through the main process. Settings, turned-off skills, saved
+ * The host in the desktop app's background process (docs/product/agent-host.md): commands and events go through the main process. Settings, turned-off skills, saved
  * rules and This-device connections live in this window, so they are sent over whenever they change.
  */
 function backgroundLink(): Link {
@@ -168,7 +167,9 @@ function backgroundLink(): Link {
   };
 }
 
-const link: Link = desktopBridge() && codeSettings().background ? backgroundLink() : pageLink();
+// In the desktop app turns always run in its background process, so they outlive the window. The page host is for the
+// web app opened in a browser, where Code's tools aren't available anyway.
+const link: Link = desktopBridge() ? backgroundLink() : pageLink();
 
 export const loadSessions = (): Promise<void> => link.load();
 
@@ -243,6 +244,14 @@ export const approvePlan = (id: string, ctx: RunContext) => link.handle({ type: 
  * checkpoint and the conversation from there on is removed. Returns that message's text (for the composer).
  */
 export const rewind = (id: string, itemId: string, project: CodeProject) => link.handle({ type: "session.rewind", id, itemId, project });
+
+// ---- automations (docs/product/desktop.md#automations) ----
+
+/** Adds or changes an automation; throws the host's plain message when something is wrong with it. */
+export const saveAutomation = (a: AutomationInput) => link.handle({ type: "automation.save", automation: a });
+export const deleteAutomation = (id: string) => link.handle({ type: "automation.delete", id });
+/** Runs one now: the new session's id, or null when it was skipped (its last run says why). */
+export const runAutomation = (id: string) => link.handle({ type: "automation.run", id });
 
 /** The first checkpoint of a session: what "Review changes" compares against. */
 export const firstCheckpoint = (s: CodeSession) => s.items.find((it): it is Extract<AgentItem, { kind: "checkpoint" }> => it.kind === "checkpoint") ?? null;

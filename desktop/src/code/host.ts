@@ -35,38 +35,12 @@ import {
 } from "./skills.js";
 import { readZip } from "./zip.js";
 import { approveFile, forget, isTrusted } from "./trust.js";
-import { blocks, hookMatches, hookNote, hooksJson, loadHooks, parseHooks, runHook, userHooksPath, type Hook, type HookEvent } from "./hooks.js";
+import { blocks, hookNote, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
 import { callTool as callMcpTool, closeConnections, listServers, projectTools, saveUserServers, untrustProject } from "./mcp-host.js";
-import { formatFile } from "./format.js";
+import { isTool, runHooks, runTool, turnEndHooks } from "./run-tool.js";
 import { Snapshots } from "./snapshots.js";
-import { closeTerminal, openTerminal, readTerminalTool, stopAllTerminals, terminalClear, terminalInput, terminalInterrupt, terminalState } from "./terminal.js";
-import {
-  deleteFile,
-  gitBranch,
-  gitCommitTool,
-  gitLog,
-  moveFile,
-  multiEdit,
-  backgroundEnded,
-  readBackground,
-  startBackground,
-  stopAllBackground,
-  stopBackground,
-  editFile,
-  gitCommit,
-  gitDiff,
-  gitStatus,
-  globTool,
-  grepTool,
-  listDir,
-  projectInstructions,
-  readFileTool,
-  runCommand,
-  sandboxAvailable,
-  writeFileTool,
-  type Project,
-  type ToolResult,
-} from "./tools.js";
+import { closeTerminal, openTerminal, stopAllTerminals, terminalClear, terminalInput, terminalInterrupt, terminalState } from "./terminal.js";
+import { backgroundEnded, gitCommit, projectInstructions, sandboxAvailable, stopAllBackground, type Project } from "./tools.js";
 
 export interface StoredProject extends Project {
   id: string;
@@ -98,28 +72,6 @@ function project(id: unknown): StoredProject {
 }
 
 type Args = Record<string, unknown>;
-const TOOLS: Record<string, (p: Project, a: Args, signal: AbortSignal) => Promise<ToolResult>> = {
-  read_file: (p, a) => readFileTool(p, a as { path: string }),
-  skill: (p, a) => skillTool(p, a as { name?: string; file?: string }),
-  list_dir: (p, a) => listDir(p, a as { path?: string }),
-  glob: (p, a) => globTool(p, a as { pattern: string }),
-  grep: (p, a) => grepTool(p, a as { pattern: string }),
-  edit_file: (p, a) => editFile(p, a as { path: string; old_string: string; new_string: string }),
-  write_file: (p, a) => writeFileTool(p, a as { path: string; content: string }),
-  run_command: (p, a, signal) => runCommand(p, a as { command: string }, signal),
-  git_status: (p) => gitStatus(p),
-  git_diff: (p, a) => gitDiff(p, a as { staged?: boolean }),
-  multi_edit: (p, a) => multiEdit(p, a as { path: string; edits: { old_string: string; new_string: string }[] }),
-  move_file: (p, a) => moveFile(p, a as { from: string; to: string }),
-  delete_file: (p, a) => deleteFile(p, a as { path: string }),
-  git_log: (p, a) => gitLog(p, a as { count?: number }),
-  git_commit: (p, a) => gitCommitTool(p, a as { message: string }),
-  git_branch: (p, a) => gitBranch(p, a as { name?: string; create?: boolean }),
-  start_background: (p, a) => startBackground(p, a as { command: string }),
-  read_background: (p, a) => readBackground(p, a as { id: string }),
-  stop_background: (p, a) => stopBackground(p, a as { id: string }),
-  read_terminal: (p, a) => readTerminalTool(p as StoredProject, a as { lines?: number }),
-};
 
 /** Folders the user let computer access read without asking again, until the app quits. */
 const readAllowed = new Set<string>();
@@ -188,11 +140,6 @@ async function activeHooks(e: IpcMainInvokeEvent | null, p: StoredProject): Prom
   return ok ? [...files.user, ...proj.hooks] : files.user;
 }
 
-async function runHooks(p: StoredProject, hooks: Hook[], event: HookEvent, payload: Record<string, unknown>, signal?: AbortSignal) {
-  const out = [];
-  for (const h of hooks) if (hookMatches(h, event, typeof payload.tool === "string" ? payload.tool : undefined)) out.push(await runHook(p, h, event, payload, signal));
-  return out;
-}
 
 export function installCodeHost(): void {
   const snaps = new Snapshots(path.join(app.getPath("userData"), "snapshots"));
@@ -332,37 +279,15 @@ export function installCodeHost(): void {
   handle("code:tool", async (e, a) => {
     const p = project(a.project);
     const name = String(a.name);
-    const tool = TOOLS[name];
-    if (!tool) throw new ToolError(`Unknown tool ${name}.`);
+    if (!isTool(name)) throw new ToolError(`Unknown tool ${name}.`);
     const callId = typeof a.callId === "string" ? a.callId : randomUUID();
     const ctl = new AbortController();
     running.set(callId, ctl);
     const args = (a.args && typeof a.args === "object" ? a.args : {}) as Args;
     try {
-      // Hooks (docs/product/desktop.md#hooks), unless turned off in Settings → Code. Exit code 2 before a call blocks it.
+      // Hooks (docs/product/desktop.md#hooks), unless turned off in Settings → Code.
       const hooks = a.hooks === false ? [] : await activeHooks(e, p);
-      const notes: string[] = [];
-      for (const r of await runHooks(p, hooks, "before_tool", { tool: name, args }, ctl.signal)) {
-        if (blocks(r)) throw new ToolError(`A hook blocked this call.\n${hookNote(r)}`);
-        if (r.code !== 0) notes.push(hookNote(r));
-      }
-      const result = await tool(p, args, ctl.signal);
-      const after = await runHooks(p, hooks, "after_tool", { tool: name, args, result: result.output.slice(0, 20_000) }, ctl.signal);
-      for (const r of after) if (r.code !== 0) notes.push(hookNote(r));
-      // The project's formatter on a file the tool wrote (format.ts), unless turned off in Settings → Code.
-      if (a.format !== false && result.edit?.after) {
-        const note = await formatFile(p, result.edit.path);
-        if (note) notes.push(note);
-      }
-      // A formatter or hook may have changed the file the tool just wrote: show the diff of what is there now.
-      if (result.edit?.after) {
-        try {
-          result.edit = { ...result.edit, after: readFileSync(resolveInside(p.root, result.edit.path), "utf8") };
-        } catch {
-          // keep the tool's own view
-        }
-      }
-      return notes.length ? { ...result, output: `${result.output}\n\n${notes.join("\n\n")}` } : result;
+      return await runTool(p, hooks, name, args, ctl.signal, a.format !== false);
     } finally {
       running.delete(callId);
     }
@@ -371,12 +296,7 @@ export function installCodeHost(): void {
   // turn_end hooks, when the agent ends its turn. One that exits 2 sends its output back to the agent, which goes on.
   handle("code:hooks-turn-end", async (e, a) => {
     const p = project(a.project);
-    const runs = await runHooks(p, await activeHooks(e, p), "turn_end", { reply: String(a.reply ?? "").slice(0, 20_000) });
-    const blocked = runs.filter(blocks);
-    return {
-      feedback: blocked.length ? blocked.map(hookNote).join("\n\n") : null,
-      notes: runs.filter((r) => r.code !== 0 && !blocks(r)).map(hookNote),
-    };
+    return turnEndHooks(p, await activeHooks(e, p), String(a.reply ?? ""));
   });
 
   // Hooks for Settings → Code (yours, saved to ~/.neuralgtr/hooks.json) and the Inspector (a project's, read only here).

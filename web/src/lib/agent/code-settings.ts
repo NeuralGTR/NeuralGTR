@@ -31,11 +31,6 @@ export interface CodeSettings {
   mcp: boolean;
   /** Your instructions for every project, sent after the project's AGENTS.md. */
   instructions: string;
-  /**
-   * Run turns in the desktop app's background process (docs/product/agent-host.md), so they keep going when the window
-   * closes. Off until the agent host is done; it applies when the Code page next opens.
-   */
-  background: boolean;
 }
 
 export const DEFAULT_CODE_SETTINGS: CodeSettings = {
@@ -51,7 +46,6 @@ export const DEFAULT_CODE_SETTINGS: CodeSettings = {
   format: true,
   mcp: true,
   instructions: "",
-  background: false,
 };
 
 export const STEP_LIMITS = { min: 5, max: 300 } as const;
@@ -90,7 +84,6 @@ export function parseCodeSettings(raw: string | null): CodeSettings {
     format: bool("format"),
     mcp: bool("mcp"),
     instructions: typeof v.instructions === "string" ? v.instructions.slice(0, 20_000) : d.instructions,
-    background: bool("background"),
   };
 }
 

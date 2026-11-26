@@ -104,12 +104,6 @@ export function CodeSettingsSection() {
           <McpEditor />
         </Row>
       )}
-      <Row
-        title="Run Code in the background"
-        hint="Turns run in a background part of the app instead of this window, and sessions are kept in the app's data folder (your sessions so far are copied over once). On macOS a turn keeps going when you close the window, since the app stays open; open it again to see the turn. Keeping turns going after the last window closes on Windows and Linux comes later. Being tested; applies when you next open Code."
-      >
-        <Switch checked={s.background} onChange={(v) => set({ background: v })} label="Run Code in the background" />
-      </Row>
       <Row title="Reset Code settings" hint="Put every setting on this page back to its default. Sessions, projects and skills are kept.">
         <button type="button" onClick={resetCodeSettings} className={secondaryBtn}>
           Reset

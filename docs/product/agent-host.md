@@ -1,11 +1,12 @@
 # Agent host
 
-Status: steps 1–3 built (2026-11-26): the protocol, the host in the page or in a background process (behind a
-setting), and sessions on disk. Steps 4–6 to build.
+Status (2026-11-26): steps 1–5 built, and step 6's automations, wire and SDK: Code runs in a background process,
+keeps running with the window closed, and has a terminal version (`ngtr`). The paired phone waits on a decision about
+its transport ([Steps](#steps)).
 
 This page covers moving NeuralGTR Code's agent loop out of the page and into a long-lived **agent host**,
-plus the protocol that every client uses to drive it. Today a turn runs in the window
-(`web/src/lib/agent/sessions.ts` calls `runAgent` in `loop.ts`), so closing or reloading the window stops it.
+plus the protocol that every client uses to drive it. Before the host, a turn ran in the window
+(`web/src/lib/agent/sessions.ts` called `runAgent` in `loop.ts`), so closing or reloading the window stopped it.
 Several roadmap items need the loop to run without a window:
 - the terminal version (`ngtr`),
 - automations and scheduled chats,
@@ -18,6 +19,8 @@ Several roadmap items need the loop to run without a window:
 - [What moves and what stays](#what-moves-and-what-stays)
 - [The protocol](#the-protocol)
 - [Model calls and keys](#model-calls-and-keys)
+- [The wire](#the-wire)
+- [SDK](#sdk)
 - [Approvals with no window open](#approvals-with-no-window-open)
 - [Sessions on disk](#sessions-on-disk)
 - [Steps](#steps)
@@ -64,7 +67,7 @@ Every client is a view: two windows, or a window and a phone, can watch one sess
 
 The types are in `web/src/lib/agent/protocol.ts` and the host in `web/src/lib/agent/host.ts`. Everything outside
 the host (the desktop app's tools, the model, settings, rules, storage) comes in through one `HostEnv`, so the same
-host runs in the page today and in a utility process later.
+host runs in the desktop app's utility process, in `ngtr`, and in tests.
 
 **Client → host (commands):**
 
@@ -79,9 +82,10 @@ host runs in the page today and in a utility process later.
 | `session.answer` | session id, decision (allow once, always, deny) | — |
 | `session.approve-plan` | session id, run context | when the turn ends |
 | `session.rewind` | session id, checkpoint item id, project | the rewound message's text |
-
-`session.subscribe` / `unsubscribe` (with the last `seq` the client has) come with step 2, when a client is in
-another process.
+| `sessions.import` | sessions saved elsewhere (the page's IndexedDB) | how many were added |
+| `automation.save` | an automation (name, prompt, run context, mode, schedule, on or off; id to change one) | the saved automation |
+| `automation.delete` | automation id | — |
+| `automation.run` | automation id: run it now | the run's session id, or null when it couldn't start |
 
 **Host → client (events),** each with a `seq` that grows by one:
 
@@ -92,10 +96,45 @@ another process.
 | `session.changed` | changed fields, and the items from the first changed index on (a delta, not the whole list) |
 | `session.deleted` | session id |
 | `run.changed` | the running turn as clients see it (the call waiting for an answer, queued messages), or null when it ended |
+| `automations.changed` | the whole list of automations, after any change |
 
 A client never changes a session itself: it folds events into its view with `applyEvent`, which ignores an event it
 already has. So a client that reconnects sends the last `seq` it has and gets what it missed, so a phone that drops off Wi-Fi catches
 up without a reload. Additions only within `v1`; a breaking change is `v2` next to it, the same rule as the HTTP API.
+
+## The wire
+
+Over stdio and sockets the protocol travels as JSON messages (`web/src/lib/agent/wire.ts`): one per line on stdio,
+one per frame on a WebSocket. The window uses Electron IPC instead, through the main process.
+
+| Message | Direction | What it is |
+| --- | --- | --- |
+| `{t: "hello", protocol}` | host → client | first message on a connection |
+| `{t: "subscribe", id, since}` | client → host | start getting events; `since` is the last `seq` the client has (0 for none) |
+| `{t: "command", id, cmd}` | client → host | one command from the table above |
+| `{t: "reply", id, ok, value \| error}` | host → client | the answer to a subscribe or a command |
+| `{t: "event", ev}` | host → client | an event, only after the client subscribed |
+
+The answer to `subscribe` is `{events}`, the ones after `since` when the host still keeps them (the last 2000), or
+else `{snapshot}`, the whole view. `serveHost(host, send, allow)` serves one connection; `allow` limits the commands
+a client may send, so a paired phone can get fewer than the window. A message that isn't one gets
+`Not a protocol message.`, and one over 32 MB is dropped.
+
+## SDK
+
+`web/src/lib/agent/sdk.ts` is a small typed client, experimental like the protocol. It works over any transport that
+carries JSON both ways:
+
+```ts
+const client = createClient(transport); // { send, onMessage, onClose? }
+await client.connect(); // subscribes from the last seq it has
+client.onChange((view) => render(view.sessions));
+await client.command({ type: "session.send", id, text: "Fix the failing test", ctx });
+```
+
+`connect(t)` again after a dropped connection catches up from the client's last `seq`. Events that arrive while it
+catches up are applied on top. A host that speaks another protocol version rejects the waiting calls with
+`ProtocolError`. `ngtr host` is the host end on stdio ([desktop.md](desktop.md#ngtr)).
 
 ## Model calls and keys
 
@@ -121,16 +160,15 @@ When a tool needs an answer and no client is attached:
 With the background host, each session is one JSON file in `code-sessions/` in the app's data folder, written by the
 host (`web/src/lib/agent/node/file-store.ts`): written to a temporary file and renamed into place, so a crash leaves the
 previous version, and only files named by a session id are read. Nothing is written to the project's `.neuralgtr/`,
-because a repo must not be able to grant itself anything. The window's IndexedDB sessions are copied over once, the
-first time Code opens with the setting on; they stay in IndexedDB too, so turning the setting off shows them as they
-were then. Big tool outputs (`keepWhole`, for `read_output`) stay in the host's memory for now, so they last until the
+because a repo must not be able to grant itself anything. The window's IndexedDB sessions (from before the host) are
+copied over once (`sessions.import`). Automations are kept the same way in `code-automations.json`. Big tool outputs (`keepWhole`, for `read_output`) stay in the host's memory for now, so they last until the
 app quits rather than 7 days.
 
 ## Steps
 
-Each step lands on its own. Step 1 changes nothing visible, so it has no setting. Steps 2–4 are behind Settings → Code
-→ **Run Code in the background** (`background` in `code-settings.ts`, off) until step 4 is done; then the setting and
-every check that reads it are deleted.
+Each step lands on its own. Steps 2–4 were behind Settings → Code → **Run Code in the background** until step 4 was
+done; then the setting was deleted, and Code always runs in the host in the desktop app (in a browser, the page has no
+Code).
 
 1. **Protocol types and an in-page host** (done, 2026-11-26). The protocol's message types, plus a host that runs in the page behind
    them. `sessions.ts` becomes a client of that host. Nothing visible changes. `host.test.ts` drives the host with a
@@ -146,12 +184,17 @@ every check that reads it are deleted.
    kept encrypted with `safeStorage` in `code-providers.bin`) when they change. A rule the host saves comes back to the
    window (`agent:rules`). If the process dies, windows get `agent:reset` and take a fresh snapshot from a new one.
 3. **Sessions on disk** and the one-time copy from IndexedDB (done, 2026-11-26; see [Sessions on disk](#sessions-on-disk)).
-4. **Turns that survive the window.** Closing the window keeps running turns; the tray or dock shows them; reopening
-   subscribes from the last `seq`.
-5. **`ngtr`**: a Node CLI that speaks the protocol over stdio to a host it starts. On a machine without the desktop
-   app, it runs the host in-process with the same sandbox code.
-6. Then: automations, the paired phone (WebSocket with a pairing code, end-to-end between the two devices), and the
-   SDK (the protocol plus a small typed client).
+4. **Turns that survive the window** (done, 2026-11-26). The host starts with the app, not with Code. Closing the
+   last window keeps running turns and automations going, with the app in the tray (`desktop/src/lifecycle.ts`), and a
+   turn that waits for an answer with no window shows a notification. A reopened window takes a snapshot.
+5. **`ngtr`** (done, 2026-11-26): a Node CLI that runs the host in its own process with the desktop app's tool code
+   (`desktop/src/code/local-calls.ts`, sharing `run-tool.ts` with the main process), and speaks the protocol over
+   stdio with `ngtr host` ([desktop.md](desktop.md#ngtr)).
+6. **Automations** (done, 2026-11-26, [desktop.md](desktop.md#automations)), **the wire and the SDK** (done,
+   [The wire](#the-wire), [SDK](#sdk)). **The paired phone** is still to build: a WebSocket with a pairing code,
+   end-to-end encrypted between the two devices. It needs a choice of how the phone reaches the computer: directly on
+   the local network (a page served over HTTPS can't open a plain `ws://` LAN address, so it needs the desktop app to
+   serve the phone page itself), or relayed through our server, which only passes encrypted frames along.
 
 ## Decisions
 

@@ -12,6 +12,7 @@ import { isWebTool, type runWebTool } from "@/lib/tools/web-tools";
 import type { Attachment } from "@/types/chat";
 import type { ModelInfo } from "@/lib/chat/api-client";
 
+import { MAX_AUTOMATIONS, MAX_AUTOMATION_STEPS, blockedReason, checkInput, counted, dayOf, nextRun, type Automation, type AutomationRun } from "./automations";
 import { allSkills, builtInSkill, type CustomList } from "./commands";
 import type { CodeSettings } from "./code-settings";
 import { shownInstructions, touchedPaths, withInstructions } from "./instructions";
@@ -47,6 +48,11 @@ export interface HostEnv {
   /** Saved command rules per project (docs/product/desktop.md#saved-approvals). */
   rules: { read: (projectId: string, kind: RuleKind) => string[]; write: (projectId: string, kind: RuleKind, rules: readonly string[]) => void };
   store: { loadAll: () => Promise<CodeSession[]>; put: (s: CodeSession) => Promise<void>; delete: (id: string) => Promise<void> };
+  /**
+   * Where automations are kept (docs/product/desktop.md#automations). Only a host that keeps running without a window
+   * (the desktop app's background process) has them; without it the automation commands fail.
+   */
+  automations?: { load: () => Promise<Automation[]>; save: (list: Automation[]) => Promise<void> };
 }
 
 export interface AgentHost {
@@ -56,7 +62,23 @@ export interface AgentHost {
   load(): Promise<void>;
   /** Everything a client that attaches now needs (a window opened while turns run); events after `seq` follow. */
   snapshot(): HostView;
+  /**
+   * The events after `seq`, for a client that reconnects (a reopened window, a phone back on Wi-Fi), or null when they
+   * are older than the host keeps: then the client takes a `snapshot` instead.
+   */
+  since(seq: number): HostEvent[] | null;
 }
+
+/** How many recent events the host keeps for clients that reconnect. */
+const REPLAY = 2000;
+/** How often the host looks for automations that are due. */
+const AUTOMATION_TICK_MS = 30_000;
+/** Sessions kept per automation; older runs' sessions are deleted when a new run starts. */
+const AUTOMATION_SESSIONS_KEPT = 20;
+
+/** Told to the agent in place of an approval when no one is there (an automation run). */
+export const UNATTENDED =
+  "No one is at the computer to approve this (it is an automation run): only the project's saved rules apply. Do what you can without this call, and say in your final answer what needed approval.";
 
 interface Run {
   abort: AbortController;
@@ -89,11 +111,15 @@ export function createHost(env: HostEnv): AgentHost {
   let seq = 0;
   let loading: Promise<void> | null = null;
   let loaded = false;
+  let automations: Automation[] = [];
 
   // Events go out with the `seq` added here, so every event has one and they only ever grow.
   type EventBody = HostEvent extends infer E ? (E extends HostEvent ? Omit<E, "seq"> : never) : never;
+  const recent: HostEvent[] = [];
   const emit = (ev: EventBody) => {
     const full = { ...ev, seq: ++seq } as HostEvent;
+    recent.push(full);
+    if (recent.length > REPLAY) recent.splice(0, recent.length - REPLAY);
     for (const fn of listeners) fn(full);
   };
 
@@ -232,7 +258,7 @@ export function createHost(env: HostEnv): AgentHost {
               maxSteps: prefs.subagentSteps,
             }
           : undefined,
-        maxSteps: prefs.maxSteps,
+        maxSteps: s0.automation ? Math.min(prefs.maxSteps, MAX_AUTOMATION_STEPS) : prefs.maxSteps,
         web: prefs.web,
         mcp: mcp.tools,
         model: ctx.model,
@@ -246,7 +272,10 @@ export function createHost(env: HostEnv): AgentHost {
         compact: true,
         needsApproval: (name, args) => needsApproval(name, args, mode(), { sandbox: ctx.sandbox, rules: env.rules.read(ctx.project.id, "allow"), mcp: mcp.tools }),
         // Deny rules always win: such a command never runs, whatever the mode or an allow rule says.
-        blocked: (name, args) => denyReason(name, args, env.rules.read(ctx.project.id, "deny")),
+        // An automation run has no one to ask: a call that would need asking is refused, and the agent is told why.
+        blocked: (name, args) =>
+          denyReason(name, args, env.rules.read(ctx.project.id, "deny")) ??
+          (s0.automation && needsApproval(name, args, mode(), { sandbox: ctx.sandbox, rules: env.rules.read(ctx.project.id, "allow"), mcp: mcp.tools }) ? UNATTENDED : null),
         inbox: () => {
           const r = runs.get(id);
           if (!r?.queue.length) return [];
@@ -359,6 +388,54 @@ export function createHost(env: HostEnv): AgentHost {
     return next?.kind === "user" ? (next.command ?? next.text) : "";
   }
 
+  // ---- automations ----
+
+  const saveAutomations = (list: Automation[]) => {
+    automations = list;
+    emit({ type: "automations.changed", automations: list });
+    void env.automations?.save(list).catch(() => undefined);
+  };
+  const patchAutomation = (id: string, change: Partial<Automation>) => saveAutomations(automations.map((a) => (a.id === id ? { ...a, ...change } : a)));
+  const finish = (id: string, run: AutomationRun) => patchAutomation(id, { lastRun: run });
+
+  /** Starts a run of `a` now: the new session's id, or null when it was skipped (the reason goes in its last run). */
+  function startAutomation(a: Automation, now: number): string | null {
+    const hostRuns = automations.reduce((n, x) => n + (x.runs.day === dayOf(now) ? x.runs.count : 0), 0);
+    const busy = othersRunning("", a.ctx.project.id);
+    const reason = blockedReason(a, now, hostRuns) ?? (busy.length ? `“${busy[0].title}” was working in this project, so this run was skipped.` : null);
+    if (reason) {
+      finish(a.id, { at: now, status: "skipped", note: reason });
+      return null;
+    }
+    // Older runs' sessions go, so a frequent automation doesn't pile up hundreds.
+    const old = [...sessions.values()].filter((x) => x.automation === a.id).sort((x, y) => y.createdAt - x.createdAt);
+    for (const x of old.slice(AUTOMATION_SESSIONS_KEPT - 1)) if (!runs.has(x.id)) void run({ type: "session.delete", id: x.id });
+    const s: CodeSession = { id: newId(), projectId: a.ctx.project.id, title: a.name, createdAt: now, updatedAt: now, items: [], todos: [], mode: a.mode, model: a.ctx.model, computer: false, automation: a.id };
+    sessions.set(s.id, s);
+    emit({ type: "session.put", session: s });
+    persist(s.id);
+    patchAutomation(a.id, { runs: counted(a, now), lastRun: { at: now, status: "started", sessionId: s.id } });
+    void send(s.id, a.prompt, a.ctx).then(
+      () => {
+        const last = sessions.get(s.id)?.items.at(-1);
+        const failed = last?.kind === "error";
+        finish(a.id, { at: now, status: failed ? "failed" : "done", sessionId: s.id, ...(failed ? { note: last.text.slice(0, 300) } : {}) });
+      },
+      (e: unknown) => finish(a.id, { at: now, status: "failed", sessionId: s.id, note: e instanceof Error ? e.message : String(e) }),
+    );
+    return s.id;
+  }
+
+  /** Runs the automations that are due. One missed while the app was closed runs once when it opens, not once per miss. */
+  function tick(): void {
+    const now = Date.now();
+    for (const a of automations) {
+      if (!a.enabled || a.nextAt === null || a.nextAt > now) continue;
+      patchAutomation(a.id, { nextAt: nextRun(a.schedule, now) });
+      startAutomation(a, now);
+    }
+  }
+
   async function run(cmd: HostCommand): Promise<unknown> {
     switch (cmd.type) {
       case "session.create": {
@@ -422,6 +499,32 @@ export function createHost(env: HostEnv): AgentHost {
       }
       case "session.rewind":
         return rewind(cmd.id, cmd.itemId, cmd.project.id);
+      case "automation.save": {
+        if (!env.automations) throw new Error("Automations run only in the desktop app.");
+        const input = checkInput(cmd.automation);
+        const now = Date.now();
+        const was = input.id ? automations.find((a) => a.id === input.id) : undefined;
+        if (!was && automations.length >= MAX_AUTOMATIONS) throw new Error(`You can have up to ${MAX_AUTOMATIONS} automations.`);
+        const a: Automation = {
+          createdAt: now,
+          lastRun: null,
+          runs: { day: dayOf(now), count: 0 },
+          ...was,
+          ...input,
+          id: was?.id ?? newId(),
+          nextAt: input.enabled ? nextRun(input.schedule, now) : null,
+        };
+        saveAutomations(was ? automations.map((x) => (x.id === a.id ? a : x)) : [...automations, a]);
+        return a;
+      }
+      case "automation.delete":
+        saveAutomations(automations.filter((a) => a.id !== cmd.id));
+        return;
+      case "automation.run": {
+        const a = automations.find((x) => x.id === cmd.id);
+        if (!a) throw new Error("That automation is gone.");
+        return startAutomation(a, Date.now());
+      }
       case "sessions.import": {
         let added = 0;
         for (const raw of cmd.sessions) {
@@ -444,10 +547,17 @@ export function createHost(env: HostEnv): AgentHost {
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
+    since(after) {
+      if (after >= seq) return [];
+      // Kept events run from recent[0].seq to seq without gaps.
+      if (!recent.length || after < recent[0].seq - 1) return null;
+      return recent.slice(after - recent[0].seq + 1);
+    },
     snapshot: () => ({
       loaded,
       sessions: Object.fromEntries(sessions),
       running: Object.fromEntries([...runs].map(([id, r]) => [id, view(r)])),
+      automations,
       seq,
     }),
     load() {
@@ -456,6 +566,12 @@ export function createHost(env: HostEnv): AgentHost {
         for (const s of all) if (!sessions.has(s.id)) sessions.set(s.id, { ...s, items: unfinishedStopped(s.items) });
         loaded = true;
         emit({ type: "sessions.loaded", sessions: [...sessions.values()] });
+        if (env.automations) {
+          automations = await env.automations.load().catch(() => []);
+          emit({ type: "automations.changed", automations });
+          setInterval(tick, AUTOMATION_TICK_MS);
+          tick();
+        }
       })();
       return loading;
     },

@@ -15,10 +15,27 @@ import { createServer } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { BrowserWindow, app, dialog, nativeTheme, net, protocol, screen, session, shell, utilityProcess, type Rectangle, type UtilityProcess } from "electron";
+import {
+  BrowserWindow,
+  Menu,
+  Tray,
+  app,
+  dialog,
+  nativeImage,
+  nativeTheme,
+  net,
+  protocol,
+  screen,
+  session,
+  shell,
+  utilityProcess,
+  type Rectangle,
+  type UtilityProcess,
+} from "electron";
 
 import { installAgentHost } from "./code/agent-host.js";
 import { installCodeHost, stopAllCommands } from "./code/host.js";
+import { dockBadge, startLife, trayLabel, transition, type Life, type LifeEvent } from "./lifecycle.js";
 import { installLocalModels, stopLocalModels } from "./local-models.js";
 import { installAppMenu, installContextMenu } from "./menu.js";
 import { installUpdates } from "./updates.js";
@@ -39,6 +56,39 @@ app.setName("NeuralGTR");
 let server: UtilityProcess | null = null;
 let agentHost: { stop: () => void } | null = null;
 let quitting = false;
+
+// Whether the app keeps running with no window (src/lifecycle.ts): this is its driver.
+let life: Life = startLife(process.platform === "darwin");
+let tray: Tray | null = null;
+let showWindow: () => void = () => undefined;
+
+function trayIcon() {
+  const file = app.isPackaged ? path.join(process.resourcesPath, "icon.png") : path.join(here, "..", "assets", "icon.png");
+  return nativeImage.createFromPath(file).resize({ width: 18, height: 18 });
+}
+
+function lifeEvent(ev: LifeEvent): void {
+  const r = transition(life, ev);
+  life = r.state;
+  if (r.effects.includes("quit")) app.quit();
+  const label = trayLabel(life);
+  if (process.platform === "darwin") app.dock?.setBadge(dockBadge(life));
+  if (!label) {
+    tray?.destroy();
+    tray = null;
+    return;
+  }
+  tray ??= new Tray(trayIcon());
+  tray.setToolTip(`NeuralGTR: ${label}`);
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label, enabled: false },
+      { type: "separator" },
+      { label: "Open NeuralGTR", click: () => showWindow() },
+      { label: life.status !== "quitting" && life.running > 0 ? "Quit and stop running turns" : "Quit NeuralGTR", click: () => lifeEvent({ type: "quit" }) },
+    ]),
+  );
+}
 
 /** A free loopback port, picked by the OS. */
 function freePort(): Promise<number> {
@@ -218,6 +268,7 @@ async function createWindow(origin: string): Promise<void> {
     },
   });
   if (state?.maximized) win.maximize();
+  lifeEvent({ type: "window-opened" });
   win.once("ready-to-show", () => win.show());
   win.on("close", () => saveWindowState(win));
   // Pinch-zoom is a web page thing; View -> Zoom still works.
@@ -251,7 +302,14 @@ async function start(): Promise<void> {
   lockDown(origin);
   installAppMenu();
   installCodeHost();
-  agentHost = installAgentHost({ origin: serverOrigin, token });
+  showWindow = () => {
+    const win = BrowserWindow.getAllWindows()[0];
+    if (!win) return void createWindow(origin);
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  };
+  agentHost = installAgentHost({ origin: serverOrigin, token }, (w) => lifeEvent({ type: "work", ...w }), () => showWindow());
   installLocalModels();
   installUpdates();
   await createWindow(origin);
@@ -278,14 +336,15 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on("before-quit", () => {
     quitting = true;
+    // Quitting from the menu, the Dock or the tray stops running turns (decision 2 in docs/product/agent-host.md).
+    if (life.status !== "quitting") lifeEvent({ type: "quit" });
     agentHost?.stop();
     stopAllCommands();
     stopLocalModels();
     server?.kill();
   });
-  app.on("window-all-closed", () => {
-    if (process.platform !== "darwin") app.quit();
-  });
+  // Running turns and automations keep the app going in the tray (src/lifecycle.ts decides).
+  app.on("window-all-closed", () => lifeEvent({ type: "windows-closed" }));
 
   app
     .whenReady()

@@ -8,6 +8,7 @@
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { MAX_AUTOMATIONS, type Automation } from "../automations";
 import type { HostEnv } from "../host";
 import type { CodeSession } from "../protocol";
 
@@ -51,6 +52,29 @@ export function fileStore(dir: string): HostEnv["store"] {
     },
     async delete(id) {
       await rm(file(id), { force: true });
+    },
+  };
+}
+
+/** Automations (docs/product/desktop.md#automations): one JSON file in the app's data folder, written the same safe way. */
+export function automationStore(file: string): NonNullable<HostEnv["automations"]> {
+  let writes = 0;
+  return {
+    async load() {
+      try {
+        const list = JSON.parse(await readFile(file, "utf8")) as unknown;
+        return Array.isArray(list)
+          ? (list as Automation[]).filter((a) => a && typeof a.id === "string" && typeof a.prompt === "string" && a.schedule && a.ctx).slice(0, MAX_AUTOMATIONS)
+          : [];
+      } catch {
+        return [];
+      }
+    },
+    async save(list) {
+      await mkdir(path.dirname(file), { recursive: true });
+      const tmp = `${file}.${process.pid}.${++writes}.tmp`;
+      await writeFile(tmp, JSON.stringify(list), { mode: 0o600 });
+      await rename(tmp, file);
     },
   };
 }

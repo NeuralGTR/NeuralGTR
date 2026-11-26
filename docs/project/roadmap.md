@@ -122,9 +122,10 @@ build it once in `web/src/lib/` and use it in both.
 - [ ] Every platform (owner, 2026-11-25): macOS on Apple silicon and Intel (separate or universal builds),
       Windows (x64 and arm64), and Linux on every common distribution and package format
       (deb, rpm, AppImage, Flatpak, Snap, AUR; check the current list when this starts), each with a working command sandbox
-- [ ] A terminal version of NeuralGTR Code: the same agent, tools and sandbox in a text interface run from a
-      command, for SSH sessions, scripts and CI (also covers headless mode). Named **NeuralGTR Code** like the app's,
-      run as `ngtr` (owner, 2026-11-25)
+- [x] A terminal version of NeuralGTR Code: the same agent, tools and sandbox run from a command, for SSH sessions,
+      scripts and CI, with a headless mode (`-p`, `--no-input`). Named **NeuralGTR Code** like the app's, run as
+      `ngtr` (owner, 2026-11-25; built 2026-11-26, [desktop.md](../product/desktop.md#ngtr))
+  - [ ] A full-screen text interface for it (today it is line by line), and an npm package to install it from
 
 ### Long sessions, extensions and more clients (2026-11-25)
 What NeuralGTR Code still lacks next to the leading coding agents, roughly in order of value for
@@ -170,20 +171,25 @@ the cost. Each item works with any model, not only GTR.
 - [ ] **Rewind to a message:** files and conversation go back together, and jump to an earlier prompt
 - [ ] **Find past work:** search across sessions (also as a tool the agent can call), changed files by turn,
       read/unread marks, archiving finished sessions
-- [ ] **Automations:** agent runs on a schedule, in their own worktree, archived when done
+- [x] **Automations:** agent runs on a schedule in a project, unattended, with caps on runs (2026-11-26,
+      [desktop.md](../product/desktop.md#automations))
+  - [ ] In their own worktree (waits for per-session worktrees), archived when done
 - [ ] **MCP:** OAuth sign-ins that stay signed in, connections shared between sessions, input forms
       (elicitation), and reading MCP resources
-- [ ] **The agent loop on the server side** (the desktop main process or the web server) so a turn keeps
+- [x] **The agent loop on the server side** (the desktop app's background process) so a turn keeps
       running when the window closes or reloads; needed for the terminal version, automations and phones.
-      Designed in [agent-host.md](../product/agent-host.md) (2026-11-26), decisions made. Steps 1–3 done (the protocol, the host in a background process behind Settings → Code → Run Code in the background, sessions on disk; 2026-11-26); steps 4–6 to build
+      [agent-host.md](../product/agent-host.md), steps 1–5 done 2026-11-26: the protocol, the host in a background
+      process, sessions on disk, turns that survive the window (tray, notifications), `ngtr`
 - [ ] **A browser the agent can drive** for the user's dev server (open, click, screenshot), and terminals
       that survive an app restart
 - [ ] **Smaller UI pieces:** comment on selected code, collapse long messages, quieter transcripts, a diff
       docked beside the chat, side questions that don't interrupt the turn
-- [ ] **A protocol and SDK for the agent:** one documented API that the desktop app, the web app, the
-      terminal version and scripts all drive, so a session started in one can be watched and steered from another
+- [x] **A protocol and SDK for the agent:** one documented API that the desktop app, the terminal version and
+      scripts all drive, so a session started in one can be watched and steered from another (2026-11-26,
+      experimental: [agent-host.md](../product/agent-host.md#the-wire))
 - [ ] **Paired devices:** follow and steer a Code session running on your computer from your phone, with a
-      phone-sized composer
+      phone-sized composer. The wire and the command allowlist are ready; the transport (local network or a relay
+      through our server, end-to-end encrypted either way) is the owner's choice ([agent-host.md](../product/agent-host.md#steps))
 - [ ] **Installable web app** (PWA) for the chats and Code
 - [ ] **Plugins:** typed hook points in the loop (before/after a tool, permission, shell, session, model
       request), and UI plugins with themes and slots, approval-gated like hooks and MCP files are today

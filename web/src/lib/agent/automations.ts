@@ -1,0 +1,142 @@
+/**
+ * Code automations (docs/product/desktop.md#automations): a prompt that the agent host runs in a project on a
+ * schedule, with no one at the machine. This module is the pure part: the schedule, when the next run is, the caps,
+ * and checking what a client sends. The host (host.ts) keeps the list, runs them and saves them.
+ *
+ * Runs use the user's own model connection, which may cost money per token, so every automation has a floor on how
+ * often it runs and a cap on runs per day, and the host has a cap across all of them (AGENTS.md: a cost note and a
+ * cap for every paid service).
+ */
+
+import type { RunContext } from "./protocol";
+import type { Mode } from "./tools";
+
+export type Schedule =
+  /** Every so many minutes (at least MIN_INTERVAL_MINUTES). */
+  | { kind: "every"; minutes: number }
+  /** At a local time ("HH:MM") on the given weekdays (0 = Sunday); every day when `days` is empty. */
+  | { kind: "daily"; time: string; days: number[] };
+
+export interface AutomationRun {
+  at: number;
+  status: "started" | "done" | "failed" | "skipped";
+  /** The session the run made (not for a skipped one). */
+  sessionId?: string;
+  /** Why it was skipped or failed, in plain words. */
+  note?: string;
+}
+
+export interface Automation {
+  id: string;
+  name: string;
+  prompt: string;
+  /** Where it runs and with which model: taken from the window when the automation was saved. */
+  ctx: RunContext;
+  mode: Exclude<Mode, "plan">;
+  schedule: Schedule;
+  enabled: boolean;
+  createdAt: number;
+  /** When it runs next; null while it is turned off. */
+  nextAt: number | null;
+  lastRun: AutomationRun | null;
+  /** Runs started on `day` (local YYYY-MM-DD), for the daily cap. */
+  runs: { day: string; count: number };
+}
+
+/** What a client sends to add or change one; the host fills in the rest. */
+export type AutomationInput = Pick<Automation, "name" | "prompt" | "ctx" | "mode" | "schedule" | "enabled"> & { id?: string };
+
+export const MIN_INTERVAL_MINUTES = 15;
+/** Runs one automation may start in a day. */
+export const MAX_RUNS_PER_DAY = 24;
+/** Runs all automations together may start in a day. */
+export const MAX_HOST_RUNS_PER_DAY = 100;
+/** How many automations one host keeps. */
+export const MAX_AUTOMATIONS = 50;
+/** Steps one run may take (Settings → Code's own limit may be lower; the smaller one applies). */
+export const MAX_AUTOMATION_STEPS = 60;
+
+const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/** Local calendar day of a time, as YYYY-MM-DD. */
+export function dayOf(at: number): string {
+  const d = new Date(at);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** The first run strictly after `after`. */
+export function nextRun(s: Schedule, after: number): number {
+  if (s.kind === "every") return after + Math.max(MIN_INTERVAL_MINUTES, s.minutes) * 60_000;
+  const [h, m] = s.time.split(":").map(Number);
+  const d = new Date(after);
+  // Today's time first, then each following day, until a weekday that is on (at most a week ahead).
+  for (let i = 0; i <= 7; i++) {
+    const at = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i, h, m, 0, 0);
+    if (at.getTime() > after && (!s.days.length || s.days.includes(at.getDay()))) return at.getTime();
+  }
+  // Unreachable with valid days; a day later rather than a tight loop.
+  return after + 86_400_000;
+}
+
+/** Why an automation can't start a run at `now`, or null when it can. Pure: the host passes its own counts. */
+export function blockedReason(a: Automation, now: number, hostRunsToday: number): string | null {
+  const today = dayOf(now);
+  if (a.runs.day === today && a.runs.count >= MAX_RUNS_PER_DAY) return `It already ran ${MAX_RUNS_PER_DAY} times today, the most for one automation.`;
+  if (hostRunsToday >= MAX_HOST_RUNS_PER_DAY) return `Automations already ran ${MAX_HOST_RUNS_PER_DAY} times today, the most for all of them together.`;
+  return null;
+}
+
+/** The automation's run count after a run started at `now`. */
+export function counted(a: Automation, now: number): Automation["runs"] {
+  const day = dayOf(now);
+  return { day, count: a.runs.day === day ? a.runs.count + 1 : 1 };
+}
+
+const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/** Checks a schedule from a client; throws a plain message when it isn't one. */
+export function checkSchedule(v: unknown): Schedule {
+  const s = (v ?? {}) as Partial<Record<string, unknown>>;
+  if (s.kind === "every") {
+    const minutes = Number(s.minutes);
+    if (!Number.isFinite(minutes) || minutes < MIN_INTERVAL_MINUTES) throw new Error(`An automation runs at most every ${MIN_INTERVAL_MINUTES} minutes.`);
+    return { kind: "every", minutes: Math.min(Math.round(minutes), 7 * 24 * 60) };
+  }
+  if (s.kind === "daily") {
+    const time = str(s.time, 5);
+    if (!TIME.test(time)) throw new Error("Give the time as HH:MM, for example 09:00.");
+    const days = Array.isArray(s.days) ? [...new Set(s.days.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [];
+    return { kind: "daily", time, days };
+  }
+  throw new Error("Pick when it runs: every so many minutes, or at a time of day.");
+}
+
+/** Checks a client's automation (the boundary: it comes over IPC, stdio or a socket). */
+export function checkInput(v: unknown): AutomationInput {
+  const a = (v ?? {}) as Partial<Record<keyof AutomationInput, unknown>>;
+  const name = str(a.name, 80);
+  const prompt = str(a.prompt, 20_000);
+  if (!name) throw new Error("Give the automation a name.");
+  if (!prompt) throw new Error("Write what the agent should do on each run.");
+  const ctx = a.ctx as RunContext | undefined;
+  if (!ctx || typeof ctx !== "object" || typeof ctx.model !== "string" || !ctx.model || typeof ctx.project?.id !== "string" || typeof ctx.project.root !== "string")
+    throw new Error("Pick the project and the model it runs with.");
+  const mode = a.mode === "auto-edit" || a.mode === "full-auto" || a.mode === "ask" ? a.mode : "auto-edit";
+  return {
+    ...(typeof a.id === "string" && a.id ? { id: a.id.slice(0, 64) } : {}),
+    name,
+    prompt,
+    ctx,
+    mode,
+    schedule: checkSchedule(a.schedule),
+    enabled: a.enabled !== false,
+  };
+}
+
+/** A schedule in a few words, for lists. */
+export function describeSchedule(s: Schedule): string {
+  if (s.kind === "every") return s.minutes % 60 === 0 ? `Every ${s.minutes / 60 === 1 ? "hour" : `${s.minutes / 60} hours`}` : `Every ${s.minutes} minutes`;
+  const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const days = !s.days.length || s.days.length === 7 ? "Every day" : s.days.join() === "1,2,3,4,5" ? "Weekdays" : s.days.map((d) => names[d]).join(", ");
+  return `${days} at ${s.time}`;
+}

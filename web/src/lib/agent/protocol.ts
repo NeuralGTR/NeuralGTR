@@ -9,6 +9,7 @@ import type { ModelInfo } from "@/lib/chat/api-client";
 import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 import type { Attachment } from "@/types/chat";
 
+import type { Automation, AutomationInput } from "./automations";
 import type { AgentItem, Todo } from "./loop";
 import type { Mode } from "./tools";
 
@@ -36,6 +37,11 @@ export interface CodeSession {
   branch?: string;
   /** Computer access: terminal commands and files outside the project, each asked about in the app (docs/product/desktop.md#computer-access). */
   computer?: boolean;
+  /**
+   * The automation that started this session (docs/product/desktop.md#automations). No one is there to answer: only
+   * saved rules apply, and a call that would need asking is denied.
+   */
+  automation?: string;
 }
 
 export type Approval = "once" | "always" | "deny";
@@ -76,7 +82,29 @@ export type HostCommand =
   | { type: "session.approve-plan"; id: string; ctx: RunContext }
   | { type: "session.rewind"; id: string; itemId: string; project: CodeProject }
   /** Sessions saved somewhere else (the page's IndexedDB, before the host kept them): added unless the host has them. */
-  | { type: "sessions.import"; sessions: CodeSession[] };
+  | { type: "sessions.import"; sessions: CodeSession[] }
+  /** Adds an automation, or changes the one with this id. */
+  | { type: "automation.save"; automation: AutomationInput }
+  | { type: "automation.delete"; id: string }
+  /** Runs an automation now, outside its schedule (it still counts against the daily cap). */
+  | { type: "automation.run"; id: string };
+
+/** Every command type, for checking a message that comes in over a transport. */
+export const COMMAND_TYPES: ReadonlySet<HostCommand["type"]> = new Set([
+  "session.create",
+  "session.delete",
+  "session.set",
+  "session.send",
+  "session.steer",
+  "session.stop",
+  "session.answer",
+  "session.approve-plan",
+  "session.rewind",
+  "sessions.import",
+  "automation.save",
+  "automation.delete",
+  "automation.run",
+] satisfies HostCommand["type"][]);
 
 /** What each command resolves to. */
 export interface HostResults {
@@ -93,6 +121,11 @@ export interface HostResults {
   "session.rewind": string;
   /** How many sessions were added. */
   "sessions.import": number;
+  /** The saved automation (with its id and next run). */
+  "automation.save": Automation;
+  "automation.delete": void;
+  /** The id of the session the run started, or null when it couldn't start now (the reason is in its last run). */
+  "automation.run": string | null;
 }
 
 /**
@@ -105,16 +138,19 @@ export type HostEvent =
   /** `items`: the session's items from index `from` on are replaced by these (the ones before are unchanged). */
   | { type: "session.changed"; seq: number; id: string; change: Partial<Omit<CodeSession, "id" | "items">>; items?: { from: number; items: AgentItem[] } }
   | { type: "session.deleted"; seq: number; id: string }
-  | { type: "run.changed"; seq: number; id: string; run: RunView | null };
+  | { type: "run.changed"; seq: number; id: string; run: RunView | null }
+  /** The whole list of automations, after any change (a few at most, so not a delta). */
+  | { type: "automations.changed"; seq: number; automations: Automation[] };
 
 export interface HostView {
   loaded: boolean;
   sessions: Record<string, CodeSession>;
   running: Record<string, RunView>;
+  automations: Automation[];
   seq: number;
 }
 
-export const emptyView = (): HostView => ({ loaded: false, sessions: {}, running: {}, seq: 0 });
+export const emptyView = (): HostView => ({ loaded: false, sessions: {}, running: {}, automations: [], seq: 0 });
 
 /** Where `next` first differs from `prev` (by reference: the loop keeps unchanged items as they are). */
 export function firstChange(prev: readonly AgentItem[], next: readonly AgentItem[]): number {
@@ -155,5 +191,7 @@ export function applyEvent(view: HostView, ev: HostEvent): HostView {
       else delete running[ev.id];
       return { ...view, seq, running };
     }
+    case "automations.changed":
+      return { ...view, seq, automations: ev.automations };
   }
 }

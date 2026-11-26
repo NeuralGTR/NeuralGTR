@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { StreamHandlers } from "@/lib/chat/api-client";
 import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 
 import { DEFAULT_CODE_SETTINGS } from "./code-settings";
-import { createHost, type HostEnv } from "./host";
+import type { Automation } from "./automations";
+import { UNATTENDED, createHost, type HostEnv } from "./host";
+import { createClient, type Transport } from "./sdk";
+import { serveHost, type ServerMessage } from "./wire";
 import type { AgentItem } from "./loop";
 import { applyEvent, emptyView, firstChange, type CodeSession, type HostEvent, type HostView, type RunContext } from "./protocol";
 
@@ -225,5 +228,147 @@ describe("agent host", () => {
     expect(it0.kind === "tool" && it0.status).toBe("stopped");
     await t.host.handle({ type: "session.delete", id: "s1" });
     expect(t.view().sessions.s1).toBeUndefined();
+  });
+});
+
+/** A client and host joined the way stdio joins them: every message goes through JSON text. */
+function wired(host: ReturnType<typeof setup>["host"]) {
+  const fromHost = new Set<(m: ServerMessage) => void>();
+  const conn = serveHost(host, (m) => {
+    const copy = JSON.parse(JSON.stringify(m)) as ServerMessage;
+    for (const fn of fromHost) fn(copy);
+  });
+  const transport: Transport = {
+    send: (m) => conn.receive(JSON.stringify(m)),
+    onMessage: (fn) => {
+      fromHost.add(fn);
+      return () => fromHost.delete(fn);
+    },
+  };
+  return { conn, transport, client: createClient(transport) };
+}
+
+describe("the wire and the SDK", () => {
+  it("drives a turn through the client and keeps its view equal to the host's", async () => {
+    const t = setup([{ text: "Done." }]);
+    const { client } = wired(t.host);
+    await client.connect();
+    expect(client.view().loaded).toBe(true);
+    await client.command({ type: "session.create", session: session() });
+    await client.command({ type: "session.send", id: "s1", text: "hi", ctx });
+    await tick();
+    expect(client.view().sessions.s1.items).toEqual(t.host.snapshot().sessions.s1.items);
+    expect(client.view().seq).toBe(t.host.snapshot().seq);
+  });
+
+  it("catches up from its last seq after reconnecting, with only the events it missed", async () => {
+    const t = setup([{ text: "Done." }]);
+    const first = wired(t.host);
+    await first.client.connect();
+    await first.client.command({ type: "session.create", session: session() });
+    first.conn.close();
+    // Missed while away:
+    await t.host.handle({ type: "session.set", id: "s1", set: { title: "Renamed" } });
+    const again = wired(t.host);
+    const sent: unknown[] = [];
+    const original = again.transport.onMessage;
+    again.transport.onMessage = (fn) => original((m) => (sent.push(m), fn(m)));
+    await first.client.connect(again.transport);
+    expect(first.client.view().sessions.s1.title).toBe("Renamed");
+    const answer = sent.find((m) => (m as { t: string }).t === "reply") as { value: { events?: unknown[]; snapshot?: unknown } };
+    expect(answer.value.snapshot).toBeUndefined();
+    expect(answer.value.events).toHaveLength(1);
+  });
+
+  it("sends a snapshot when the missed events are older than the host keeps", async () => {
+    const t = setup([]);
+    await t.host.load();
+    for (let i = 0; i < 2100; i++) await t.host.handle({ type: "session.set", id: "none", set: { title: "x" } }).then(() => t.host.handle({ type: "session.create", session: session({ id: `s${i}` }) }));
+    expect(t.host.since(1)).toBeNull();
+    expect(t.host.since(t.host.snapshot().seq)).toEqual([]);
+    expect(t.host.since(t.host.snapshot().seq - 3)).toHaveLength(3);
+  });
+
+  it("refuses what isn't a protocol message and commands the client may not send", async () => {
+    const t = setup([]);
+    const out: ServerMessage[] = [];
+    const conn = serveHost(t.host, (m) => out.push(m), new Set(["session.stop"]));
+    conn.receive("{not json");
+    conn.receive(JSON.stringify({ t: "command", id: 1, cmd: { type: "rm -rf" } }));
+    conn.receive(JSON.stringify({ t: "command", id: 2, cmd: { type: "session.delete", id: "s1" } }));
+    await tick();
+    expect(out[0]).toEqual({ t: "hello", protocol: "agent-protocol/v1" });
+    expect(out.slice(1)).toEqual([
+      { t: "reply", id: 1, ok: false, error: "Not a protocol message." },
+      { t: "reply", id: 2, ok: false, error: "This client can't do that." },
+    ]);
+  });
+});
+
+describe("automations", () => {
+  afterEach(() => vi.useRealTimers());
+
+  const withAutomations = (steps: Step[], list: Automation[] = []) => {
+    const saved: Automation[][] = [];
+    const t = setup(steps, { automations: { load: async () => list, save: async (l) => void saved.push(l) } });
+    return { ...t, saved };
+  };
+  const input = (over: Record<string, unknown> = {}) => ({ name: "Nightly", prompt: "Run the tests and fix what fails.", ctx, mode: "auto-edit" as const, schedule: { kind: "every" as const, minutes: 15 }, enabled: true, ...over });
+
+  it("runs one when it is due, in a session no one has to answer, and schedules the next run", async () => {
+    vi.useFakeTimers({ now: new Date(2026, 10, 26, 10, 0) });
+    const t = withAutomations([{ text: "Tests pass." }]);
+    await t.host.load();
+    const a = await t.host.handle({ type: "automation.save", automation: input() });
+    expect(a.nextAt).toBe(Date.now() + 15 * 60_000);
+    await vi.advanceTimersByTimeAsync(15 * 60_000 + 30_000);
+    const runs = Object.values(t.view().sessions).filter((s) => s.automation === a.id);
+    expect(runs).toHaveLength(1);
+    expect(runs[0].computer).toBe(false);
+    const after = t.view().automations[0];
+    expect(after.lastRun?.status).toBe("done");
+    expect(after.runs.count).toBe(1);
+    expect(after.nextAt).toBeGreaterThan(Date.now());
+    expect(t.saved.length).toBeGreaterThan(0);
+  });
+
+  it("refuses a call that would need asking, and tells the agent why", async () => {
+    vi.useFakeTimers({ now: new Date(2026, 10, 26, 10, 0) });
+    const t = withAutomations([{ calls: [{ name: "write_file", args: { path: "a.ts", content: "x" } }] }, { text: "Couldn't write." }]);
+    await t.host.load();
+    const a = await t.host.handle({ type: "automation.save", automation: input({ mode: "ask" }) });
+    const id = await t.host.handle({ type: "automation.run", id: a.id });
+    await vi.advanceTimersByTimeAsync(1000);
+    const tool = t.view().sessions[id!].items.find((it) => it.kind === "tool");
+    expect(tool?.kind === "tool" && tool.output).toBe(UNATTENDED);
+    expect(t.calls.some((c) => c.channel === "code:tool")).toBe(false);
+  });
+
+  it("skips a run while another session works in the project, and stops at the daily cap", async () => {
+    vi.useFakeTimers({ now: new Date(2026, 10, 26, 10, 0) });
+    const t = withAutomations([]);
+    await t.host.load();
+    const a = await t.host.handle({ type: "automation.save", automation: input() });
+    t.hold();
+    await t.host.handle({ type: "session.create", session: session() });
+    void t.host.handle({ type: "session.send", id: "s1", text: "busy", ctx });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(await t.host.handle({ type: "automation.run", id: a.id })).toBeNull();
+    expect(t.view().automations[0].lastRun).toMatchObject({ status: "skipped" });
+    t.release();
+    await vi.advanceTimersByTimeAsync(10);
+
+    const full = withAutomations([], [{ ...a, runs: { day: "2026-11-26", count: 24 } }]);
+    await full.host.load();
+    expect(await full.host.handle({ type: "automation.run", id: a.id })).toBeNull();
+    expect(full.view().automations[0].lastRun?.note).toMatch(/24 times today/);
+  });
+
+  it("refuses bad input at the boundary and doesn't run without a host that keeps them", async () => {
+    const t = withAutomations([]);
+    await expect(t.host.handle({ type: "automation.save", automation: input({ schedule: { kind: "every", minutes: 1 } }) })).rejects.toThrow(/every 15 minutes/);
+    await expect(t.host.handle({ type: "automation.save", automation: input({ prompt: " " }) })).rejects.toThrow(/Write what/);
+    const page = setup([]);
+    await expect(page.host.handle({ type: "automation.save", automation: input() })).rejects.toThrow(/desktop app/);
   });
 });

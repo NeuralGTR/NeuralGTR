@@ -50,6 +50,7 @@ import {
   ArrowLeftIcon,
   ArrowUpIcon,
   CheckIcon,
+  ClockIcon,
   CodeIcon,
   EditIcon,
   FileIcon,
@@ -64,6 +65,7 @@ import {
   UndoIcon,
 } from "@/components/ui/icons";
 
+import { AutomationsDialog } from "./automations-dialog";
 import { TurnFiles, reveal } from "./files-panel";
 import { Inspector, type InspectorTab } from "./inspector";
 import { SlashMenu } from "./slash-menu";
@@ -166,6 +168,8 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   };
 
   const [query, setQuery] = useState<string | null>(null);
+  /** The project whose Automations dialog is open. */
+  const [automationsFor, setAutomationsFor] = useState<string | null>(null);
   const searchBox = useRef<HTMLInputElement>(null);
   const project = projects.find((p) => p.id === projectId) ?? null;
   const sessions = useMemo(() => Object.values(code.sessions).sort((a, b) => b.updatedAt - a.updatedAt), [code.sessions]);
@@ -334,15 +338,29 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
             onReveal={() => void desktopCall("code:reveal", { project: p.id })}
             onNetwork={(on) => void setNetwork(p, on)}
             onRemove={() => void removeProject(p)}
+            onAutomations={() => setAutomationsFor(p.id)}
           />
         ))}
       </nav>
     </>
   );
 
+  const automationsProject = projects.find((p) => p.id === automationsFor);
+  const automationsCtx = automationsProject && ctx ? { ...ctx, project: automationsProject } : null;
+
   return (
     <>
       {shell.navSlot && createPortal(nav, shell.navSlot)}
+      <AutomationsDialog
+        open={!!automationsFor}
+        onClose={() => setAutomationsFor(null)}
+        ctx={automationsCtx}
+        onOpenSession={(sid) => {
+          setAutomationsFor(null);
+          if (automationsProject) setProjectId(automationsProject.id);
+          setSessionId(sid);
+        }}
+      />
       <main className="flex min-w-0 flex-1 flex-col">
         {project && session ? (
           <SessionView
@@ -398,6 +416,7 @@ function ProjectGroup(props: {
   onReveal: () => void;
   onNetwork: (on: boolean) => void;
   onRemove: () => void;
+  onAutomations: () => void;
 }) {
   const [menu, setMenu] = useState(false);
   const p = props.project;
@@ -447,6 +466,14 @@ function ProjectGroup(props: {
                   <GlobeIcon size={15} />
                   <span className="flex-1">Network for commands</span>
                   {p.network && <CheckIcon size={15} />}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => (setMenu(false), props.onAutomations())}
+                  className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
+                >
+                  <ClockIcon size={15} /> Automations…
                 </button>
                 <button
                   type="button"

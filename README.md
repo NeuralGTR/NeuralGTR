@@ -100,7 +100,7 @@ A Next.js chat app ([docs](docs/product/web.md)) that talks to any OpenAI-compat
 
 - **NeuralGTR Desktop** (runs from source, not released yet): the workspace as a Mac app (Windows
   and Linux zips too), with **NeuralGTR Code**, a coding agent that works in a folder on your own
-  computer, or in a new one it makes for you (sandboxed commands and background servers, diffs, git commits and branches, web search, checkpoints, plan mode, read-only subagents, questions with clickable answers, attachments, skills (built in like `/init`, `/review`, `/test`, or your own, made, imported and exported in the app), hooks before and after tool calls, MCP servers (local ones sandboxed), a sandboxed terminal the agent can read, an Inspector with files, changes, terminal, skills and session details, and its own settings; it reads `AGENTS.md` first, subfolders' too, and keeps a project's skills, commands, hooks and MCP servers in one `.neuralgtr/` folder), **computer access** for Code and chats (terminal commands, files anywhere, clipboard, screenshots, opening links and notifications, each one asked in a dialog, keys stay blocked), and
+  computer, or in a new one it makes for you (sandboxed commands and background servers, diffs, git commits and branches, web search, checkpoints, plan mode, read-only subagents, questions with clickable answers, attachments, skills (built in like `/init`, `/review`, `/test`, or your own, made, imported and exported in the app), hooks before and after tool calls, MCP servers (local ones sandboxed), a sandboxed terminal the agent can read, an Inspector with files, changes, terminal, skills and session details, and its own settings; it reads `AGENTS.md` first, subfolders' too, and keeps a project's skills, commands, hooks and MCP servers in one `.neuralgtr/` folder; turns keep running with the window closed, **automations** run a prompt in a project on a schedule, and `ngtr` runs the same agent in a terminal), **computer access** for Code and chats (terminal commands, files anywhere, clipboard, screenshots, opening links and notifications, each one asked in a dialog, keys stay blocked), and
   **local models** run with llama.cpp. The web app's sidebar has a Code page about it.
   → [Desktop](docs/product/desktop.md)
 - **Free hosting** entirely on Modal: the web app, search and a scale-to-zero GPU, with accounts
@@ -291,6 +291,7 @@ judge). The default, `all`, runs our own suites.
 | `uvx modal deploy deploy/modal/gtr_gpu.py` | The GPU model on Modal, scaling to zero |
 | `uvx modal deploy deploy/modal/neuralgtr_web.py` | The web app and SearXNG on Modal, built from committed code ([Hosting](docs/operations/hosting.md#modal-only)) |
 | `cd desktop && npm install && npm run web && npm start` | Build the web app into the desktop app and run NeuralGTR Desktop ([Desktop](docs/product/desktop.md)) |
+| `cd desktop && npm run cli && node build/cli/ngtr.cjs` | `ngtr`: NeuralGTR Code in a terminal, `-p` for one task ([ngtr](docs/product/desktop.md#ngtr)) |
 
 </details>
 
