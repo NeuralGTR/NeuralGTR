@@ -78,6 +78,12 @@ export interface HostEnv {
   rules: { read: (projectId: string, kind: RuleKind) => string[]; write: (projectId: string, kind: RuleKind, rules: readonly string[]) => void };
   store: { loadAll: () => Promise<CodeSession[]>; put: (s: CodeSession) => Promise<void>; delete: (id: string) => Promise<void> };
   /**
+   * Continue turns the app stopped in the middle of (a crash or quit) when the sessions load
+   * (docs/product/desktop.md#after-a-crash). Only for a host that is the one owner of its store: several `ngtr`
+   * processes share theirs, and one must not take over another's running turn.
+   */
+  recover?: boolean;
+  /**
    * Code mode's runner (docs/product/desktop.md#code-mode). Only the desktop agent host's Node process has the QuickJS
    * engine (lib/agent/node/script-engine.ts), so the web app never offers `run_script`.
    */
@@ -137,9 +143,18 @@ interface SendOptions {
   attachments?: Attachment[];
   command?: string;
   goal?: boolean;
-  auto?: "team";
+  auto?: "team" | "recovery";
   from?: { id: string; title: string };
+  /** Turns already started to recover this one (`CodeSession.claim`). */
+  attempts?: number;
 }
+
+/** Turns started to recover one that the app stopped in the middle of, before giving up (docs/product/desktop.md#after-a-crash). */
+export const MAX_RECOVERY_ATTEMPTS = 2;
+
+/** What the agent is told when its turn continues after the app stopped in the middle of it. */
+export const RECOVERY_NOTE =
+  "(Sent by NeuralGTR Code, not the user.) The app stopped in the middle of your last turn (it crashed or was quit). Tool calls that were still running are marked stopped: they may or may not have taken effect, so check the files or state before you redo one. Then carry on with the user's task from where it stopped.";
 
 /** A note for a session from another one, given to its agent between steps (or when it's woken). */
 interface Mail {
@@ -210,16 +225,18 @@ export function createHost(env: HostEnv): AgentHost {
     for (const fn of listeners) fn(full);
   };
 
+  const save = (id: string) => {
+    clearTimeout(saveTimers.get(id));
+    saveTimers.delete(id);
+    const s = sessions.get(id);
+    // Streaming flags aren't saved: a reloaded session isn't running.
+    if (s) void env.store.put({ ...s, items: s.items.map((it) => (it.kind === "assistant" ? { ...it, streaming: false } : it)) }).catch(() => undefined);
+  };
   const persist = (id: string) => {
     clearTimeout(saveTimers.get(id));
     saveTimers.set(
       id,
-      setTimeout(() => {
-        saveTimers.delete(id);
-        const s = sessions.get(id);
-        // Streaming flags aren't saved: a reloaded session isn't running.
-        if (s) void env.store.put({ ...s, items: s.items.map((it) => (it.kind === "assistant" ? { ...it, streaming: false } : it)) }).catch(() => undefined);
-      }, 600),
+      setTimeout(() => save(id), 600),
     );
   };
 
@@ -338,6 +355,9 @@ export function createHost(env: HostEnv): AgentHost {
     const abort = new AbortController();
     // Claimed before the first await, so a second send can't start another turn.
     setRun(id, { abort, pending: null, queue: [], ctx, from: s0.items.length });
+    // On disk at once, not after the save delay: a crash from here on leaves the claim for the next start to find.
+    patch(id, { claim: { ctx, attempts: o.attempts ?? 0 } });
+    save(id);
     let left: AgentItem[] = [];
     let end: "done" | "stopped" | "failed" | "waiting" = "failed";
     try {
@@ -485,11 +505,13 @@ export function createHost(env: HostEnv): AgentHost {
           ((!ctx.sandbox && COMMAND_TOOLS.has(name)) || needsApproval(name, args, mode(), { rules: allowRules(), mcp: mcp.tools }))
             ? UNATTENDED
             : null),
+        // Steered messages join before the next step; queued ones stay until the turn ends (then they're the next message).
         inbox: () => {
           const r = runs.get(id);
-          if (!r?.queue.length) return [];
-          setRun(id, { ...r, queue: [] });
-          return r.queue;
+          const steered = r?.queue.filter((it) => !(it.kind === "user" && it.queued)) ?? [];
+          if (!r || !steered.length) return [];
+          setRun(id, { ...r, queue: r.queue.filter((it) => !steered.includes(it)) });
+          return steered;
         },
         // Background commands that ended, so the agent is told instead of polling read_background.
         notices: async () => {
@@ -685,7 +707,8 @@ export function createHost(env: HostEnv): AgentHost {
       left = abort.signal.aborted ? [] : (runs.get(id)?.queue ?? []);
       setRun(id, null);
       // Marked until the user opens it (the page clears it at once when the session is open). A new turn brings it back.
-      patch(id, { unread: true, ...(sessions.get(id)?.archived ? { archived: false } : {}) });
+      patch(id, { unread: true, claim: undefined, ...(sessions.get(id)?.archived ? { archived: false } : {}) });
+      save(id);
     }
     // Sent while the turn was ending (or while it waited on the user): the next message.
     if (left.length) await send(id, left.map((it) => (it.kind === "user" ? it.text : "")).join("\n\n"), ctx);
@@ -734,6 +757,26 @@ export function createHost(env: HostEnv): AgentHost {
     const from = sessions.get(notes.at(-1)!.from);
     void send(id, wakeNote(notes.map((n) => n.line)), ctx, { auto: "team", ...(from ? { from: { id: from.id, title: from.title } } : {}) });
     return true;
+  }
+
+  /**
+   * Turns the app stopped in the middle of (docs/product/desktop.md#after-a-crash), found by their claim on load: each
+   * continues with a note to the agent, at most MAX_RECOVERY_ATTEMPTS times in a row. An automation run isn't continued
+   * (no one is there, and its schedule runs it again); a host that doesn't own its store leaves claims alone.
+   */
+  function recoverTurns(): void {
+    if (!env.recover) return;
+    for (const s of [...sessions.values()]) {
+      if (!s.claim) continue;
+      const { ctx, attempts } = s.claim;
+      if (s.automation || attempts >= MAX_RECOVERY_ATTEMPTS) {
+        const why = s.automation ? "It was an automation run, so it wasn't continued." : "It had already been continued after a stop like this, so it wasn't again.";
+        patch(s.id, { claim: undefined, items: [...s.items, { kind: "error", id: newId(), text: `The app stopped in the middle of this turn. ${why} Send a message to carry on.` }] });
+        save(s.id);
+        continue;
+      }
+      void send(s.id, RECOVERY_NOTE, ctx, { auto: "recovery", attempts: attempts + 1 });
+    }
   }
 
   /** After a turn: its lead hears how it ended, and notes that came in as it ended start the next one. */
@@ -978,9 +1021,11 @@ export function createHost(env: HostEnv): AgentHost {
         return env.userBrowser.call(cmd.tool, cmd.args && typeof cmd.args === "object" ? cmd.args : {}, undefined, { client: "NeuralGTR chat" });
       }
       case "session.create": {
-        // Only start_helper makes a helper: a client can't tie a session to a lead.
-        const { lead: _lead, ...made } = cmd.session;
+        // Only start_helper makes a helper: a client can't tie a session to a lead. A claim is the host's own record of a
+        // turn it started: one from a client would be continued on the next start with a run context no guard checked.
+        const { lead: _lead, claim: _claim, ...made } = cmd.session;
         void _lead;
+        void _claim;
         const s = { ...made, updatedAt: Date.now() };
         sessions.set(s.id, s);
         emit({ type: "session.put", session: s });
@@ -1024,7 +1069,8 @@ export function createHost(env: HostEnv): AgentHost {
         // sent as the next message.
         const r = runs.get(cmd.id);
         if (!r || r.abort.signal.aborted || !cmd.text.trim()) return false;
-        setRun(cmd.id, { ...r, queue: [...r.queue, { kind: "user", id: newId(), text: cmd.text, at: Date.now(), steer: true }] });
+        const item: AgentItem = cmd.queue ? { kind: "user", id: newId(), text: cmd.text, at: Date.now(), queued: true } : { kind: "user", id: newId(), text: cmd.text, at: Date.now(), steer: true };
+        setRun(cmd.id, { ...r, queue: [...r.queue, item] });
         return true;
       }
       case "session.stop":
@@ -1115,6 +1161,7 @@ export function createHost(env: HostEnv): AgentHost {
         for (const s of all) if (!sessions.has(s.id)) sessions.set(s.id, { ...s, items: unfinishedStopped(s.items) });
         loaded = true;
         emit({ type: "sessions.loaded", sessions: [...sessions.values()] });
+        recoverTurns();
         if (env.automations) {
           automations = await env.automations.load().catch(() => []);
           emit({ type: "automations.changed", automations });

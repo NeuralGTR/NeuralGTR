@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
+
 import type { ResolvedConnection } from "@/lib/models/providers";
 
 import { guardedFetch } from "./endpoint";
@@ -15,6 +17,9 @@ import { mergeOptions, providerError, type ChatBody, type ListedModel } from "./
  * - OpenRouter takes the common extra samplers too, turns reasoning on with `reasoning`, and streams
  *   it as `delta.reasoning`, renamed here to the `reasoning_content` the app reads.
  * - A custom endpoint gets everything, since it may be another llama-server.
+ * - OpenAI caches long prompt prefixes by itself; a `prompt_cache_key` that stays the same for a whole
+ *   conversation sends its requests to the same cache. It is a hash of what doesn't change between turns
+ *   (model, tool names, the first user message), so it needs no conversation id and says nothing new.
  */
 
 const STANDARD = [
@@ -45,6 +50,12 @@ const FIELDS: Partial<Record<ResolvedConnection["kind"], string[]>> = {
   deepseek: [...CORE, "frequency_penalty", "presence_penalty"],
   gemini: [...CORE, "reasoning_effort", "seed"],
   xai: [...CORE, "seed"],
+  // Mistral answers 422 to fields it doesn't list, `stream_options` among them (it sends usage by itself).
+  mistral: [...CORE.filter((k) => k !== "stream_options"), "frequency_penalty", "presence_penalty", "parallel_tool_calls"],
+  groq: [...CORE, "frequency_penalty", "presence_penalty", "seed", "parallel_tool_calls", "reasoning_effort"],
+  cerebras: [...CORE, "seed", "parallel_tool_calls", "reasoning_effort"],
+  together: [...CORE, "frequency_penalty", "presence_penalty", "seed"],
+  fireworks: [...CORE, "frequency_penalty", "presence_penalty", "seed"],
 };
 
 export function openaiPayload(conn: Pick<ResolvedConnection, "kind">, model: string, body: ChatBody): Record<string, unknown> {
@@ -54,6 +65,7 @@ export function openaiPayload(conn: Pick<ResolvedConnection, "kind">, model: str
     conn.kind === "custom" ? { ...rest } : Object.fromEntries(fields.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
   out.model = model;
   if (!out.stream) delete out.stream_options;
+  if (conn.kind === "openai") out.prompt_cache_key = cacheKey(model, body);
   if (conn.kind === "openai" && out.max_tokens !== undefined) {
     out.max_completion_tokens = out.max_tokens;
     delete out.max_tokens;
@@ -65,6 +77,13 @@ export function openaiPayload(conn: Pick<ResolvedConnection, "kind">, model: str
     } else if (body.chat_template_kwargs?.enable_thinking) out.reasoning = { enabled: true };
   }
   return mergeOptions(out, options);
+}
+
+function cacheKey(model: string, body: ChatBody): string {
+  const first = body.messages.find((m) => m.role === "user");
+  const text = typeof first?.content === "string" ? first.content : JSON.stringify(first?.content ?? "");
+  const tools = (body.tools ?? []).map((t) => t.function.name).join(",");
+  return createHash("sha256").update(`${model}\n${tools}\n${text}`).digest("hex").slice(0, 32);
 }
 
 const headers = (conn: ResolvedConnection): Record<string, string> => ({
@@ -128,6 +147,10 @@ export function renameReasoning(): TransformStream<Uint8Array, Uint8Array> {
 /** Gemini's list has embedding, image, video and speech models too: keep the ones that chat. */
 export const isGeminiChatModel = (id: string) => /gemini|gemma/.test(id) && !/(embedding|image|tts|live|native-audio|aqa)/.test(id);
 
+/** The open-model hosts list speech, embedding, image, moderation and rerank models too: keep the ones that chat. */
+const HOSTS = new Set<ResolvedConnection["kind"]>(["mistral", "groq", "cerebras", "together", "fireworks"]);
+export const isHostedChatModel = (id: string) => !/(embed|whisper|tts|playai|ocr|moderation|guard|rerank|flux|stable-diffusion|sdxl|image|transcri)/i.test(id);
+
 /** OpenAI lists embedding, audio and image models too: keep the ones that chat. */
 export const isOpenAIChatModel = (id: string) =>
   /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|transcribe|tts|image|embedding|search|moderation|instruct)/.test(id);
@@ -143,7 +166,13 @@ export async function openaiModels(conn: ResolvedConnection, signal: AbortSignal
   if (!res.ok) throw new Error((await providerError(conn, res.status, await res.text()).json() as { error: string }).error);
   const data = ((await res.json()) as { data?: UpstreamModel[] }).data ?? [];
   return data
-    .filter((m) => typeof m.id === "string" && (conn.kind !== "openai" || isOpenAIChatModel(m.id)) && (conn.kind !== "gemini" || isGeminiChatModel(m.id)))
+    .filter(
+      (m) =>
+        typeof m.id === "string" &&
+        (conn.kind !== "openai" || isOpenAIChatModel(m.id)) &&
+        (conn.kind !== "gemini" || isGeminiChatModel(m.id)) &&
+        (!HOSTS.has(conn.kind) || isHostedChatModel(m.id)),
+    )
     .map((m) => ({
       id: m.id,
       context_length: typeof m.context_length === "number" ? m.context_length : undefined,

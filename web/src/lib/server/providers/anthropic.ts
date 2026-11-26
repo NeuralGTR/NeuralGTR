@@ -19,11 +19,16 @@ import { EFFORTS, mergeOptions, providerError, type ChatBody, type ListedModel, 
  *   doesn't take adaptive thinking gets the request again without it.
  * - No `temperature`, `top_p` or `top_k`: the current API version rejects them on every model.
  * - `max_tokens` has a floor, since models that always think spend part of it on thinking.
+ * - Prompt caching: cache breakpoints on the last tool, the system prompt and the newest message, so
+ *   each tool round of a reply (and each turn whose system prompt didn't change) reads the earlier
+ *   prefix from the cache instead of paying for it again. Prompts shorter than the model's minimum are
+ *   simply not cached. Cache reads come back as `prompt_tokens_details.cached_tokens`.
  */
 
 type Params = Anthropic.MessageCreateParamsNonStreaming;
 
 const MIN_TOKENS = 1024;
+const CACHE = { type: "ephemeral" } as const;
 const DEFAULT_TOKENS = 4096;
 
 function client(conn: ResolvedConnection): Anthropic {
@@ -98,21 +103,30 @@ export function toAnthropicMessages(messages: OpenAIMessage[]): { system: string
 export function anthropicParams(model: string, body: ChatBody, withThinking = true): Params {
   const { system, messages } = toAnthropicMessages(body.messages);
   const think = body.chat_template_kwargs?.enable_thinking === true;
+  // Three of the four breakpoints the API allows: tools, system, and the newest message. The API finds an
+  // earlier cached prefix by itself from the newest breakpoint, so one moving breakpoint covers the history.
+  const last = messages.at(-1)?.content as Anthropic.ContentBlockParam[] | undefined;
+  const tail = last?.at(-1);
+  if (tail && tail.type !== "thinking" && tail.type !== "redacted_thinking") tail.cache_control = CACHE;
   const params: Params = {
     model,
     max_tokens: Math.max(MIN_TOKENS, body.max_tokens ?? DEFAULT_TOKENS),
     messages,
-    ...(system ? { system } : {}),
+    ...(system ? { system: [{ type: "text" as const, text: system, cache_control: CACHE }] } : {}),
     ...(body.tools?.length
       ? {
-          tools: body.tools.map((t) => ({
+          tools: body.tools.map((t, i, all) => ({
             name: t.function.name,
             ...(t.function.description ? { description: t.function.description } : {}),
             input_schema: { type: "object" as const, ...(t.function.parameters ?? {}) },
+            ...(i === all.length - 1 ? { cache_control: CACHE } : {}),
           })),
         }
       : {}),
   };
+  // OpenAI's names -> Anthropic's. "none" keeps the tools listed (and the cached prefix) while no call is allowed.
+  const choice = body.tool_choice === "none" ? "none" : body.tool_choice === "required" ? "any" : body.tool_choice === "auto" ? "auto" : null;
+  if (choice && params.tools) params.tool_choice = { type: choice };
   if (think && withThinking) params.thinking = { type: "adaptive", display: "summarized" };
   const effort = body.reasoning_effort;
   if (withThinking && typeof effort === "string" && (EFFORTS as readonly string[]).includes(effort)) {
@@ -127,8 +141,11 @@ const FINISH: Record<string, string> = { end_turn: "stop", stop_sequence: "stop"
 
 const REFUSED = "\n\n(The provider declined to answer this.)";
 
-function usageOf(input: number, output: number) {
-  return { prompt_tokens: input, completion_tokens: output, total_tokens: input + output };
+/** Anthropic counts cached input apart; OpenAI's shape counts it inside `prompt_tokens`. */
+function usageOf(u: { input_tokens?: number | null; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null }, output: number) {
+  const cached = u.cache_read_input_tokens ?? 0;
+  const input = (u.input_tokens ?? 0) + cached + (u.cache_creation_input_tokens ?? 0);
+  return { prompt_tokens: input, completion_tokens: output, total_tokens: input + output, ...(cached ? { prompt_tokens_details: { cached_tokens: cached } } : {}) };
 }
 
 /** Sends the request; when an older model rejects adaptive thinking or effort, sends it again without. */
@@ -195,13 +212,12 @@ export async function* streamChunks(events: AsyncIterable<Anthropic.RawMessageSt
   });
   /** Content block index -> tool call index, for tool_use blocks. */
   const tools = new Map<number, number>();
-  let input = 0;
+  let input: Anthropic.Usage | null = null;
   let output = 0;
   for await (const e of events) {
     if (e.type === "message_start") {
-      const u = e.message.usage;
-      input = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
-      output = u.output_tokens ?? 0;
+      input = e.message.usage;
+      output = input.output_tokens ?? 0;
     } else if (e.type === "content_block_start" && e.content_block.type === "tool_use") {
       const index = tools.size;
       tools.set(e.index, index);
@@ -220,7 +236,7 @@ export async function* streamChunks(events: AsyncIterable<Anthropic.RawMessageSt
       if (reason) yield chunk({}, FINISH[reason] ?? "stop");
     }
   }
-  yield { id, object: "chat.completion.chunk", model, choices: [], usage: usageOf(input, output) };
+  yield { id, object: "chat.completion.chunk", model, choices: [], usage: usageOf(input ?? {}, output) };
 }
 
 /** A whole Anthropic message -> an OpenAI chat completion. */
@@ -230,14 +246,12 @@ export function toChatCompletion(msg: Anthropic.Message) {
   const calls = msg.content
     .filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use")
     .map((b) => ({ id: b.id, type: "function", function: { name: b.name, arguments: JSON.stringify(b.input) } }));
-  const u = msg.usage;
-  const input = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
   return {
     id: msg.id,
     object: "chat.completion",
     model: msg.model,
     choices: [{ index: 0, message: { role: "assistant", content: text, ...(calls.length ? { tool_calls: calls } : {}) }, finish_reason: FINISH[msg.stop_reason ?? ""] ?? "stop" }],
-    usage: usageOf(input, u.output_tokens ?? 0),
+    usage: usageOf(msg.usage, msg.usage.output_tokens ?? 0),
   };
 }
 

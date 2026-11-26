@@ -319,7 +319,7 @@ desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/des
                       src/packaging.test.ts); assets/ app icon (scripts/make-icon.py); Rust parts in desktop/native/: sandbox-win/ the Windows
                       command sandbox `ngtr-sandbox.exe` (a restricted low-integrity token per command; with the network off, as a hidden sandbox account behind a firewall rule set up once, account.rs; built by scripts/build-sandbox.mjs into build/bin/<arch>/,
                       tests/sandbox.rs runs it on Windows in CI; docs/product/desktop.md#the-sandbox-on-windows); src/managed-policy.ts the team policy file (docs/product/desktop.md#managed-policy), web side web/src/lib/managed-policy.ts;
-                      cli/ngtr.ts the `ngtr` command (docs/product/desktop.md#ngtr; tui.ts + tui-app.ts its full-screen interface; bundled by scripts/build-cli.mjs, packed for npm by scripts/pack-cli.mjs, typechecked with tsconfig.cli.json)
+                      cli/ngtr.ts the `ngtr` command (docs/product/desktop.md#ngtr; tui.ts + tui-app.ts its full-screen interface; stats.ts `ngtr stats`; bundled by scripts/build-cli.mjs, packed for npm by scripts/pack-cli.mjs, typechecked with tsconfig.cli.json)
 extension/            NeuralGTR for Chrome (MV3 + TypeScript, esbuild; docs/product/browser-extension.md): src/background.ts the service worker
                       (CDP through chrome.debugger, the NeuralGTR tab group, per-site approvals in public/approve.html, links to the
                       desktop app and ngtr, the side panel's port, the page bridge); src/bridge.ts content script for paired NeuralGTR

@@ -247,7 +247,8 @@ export const stop = (id: string) => void link.handle({ type: "session.stop", id 
  * A message sent while the agent works: added to the running turn before its next step (loop.ts `inbox`). Messages
  * the turn ends without taking are sent as the next message. False when nothing is running (send it instead).
  */
-export const steer = (id: string, text: string) => link.handle({ type: "session.steer", id, text });
+/** `queue`: sent when the turn ends instead of before its next step (docs/product/desktop.md#steering). */
+export const steer = (id: string, text: string, queue = false) => link.handle({ type: "session.steer", id, text, ...(queue ? { queue } : {}) });
 
 /** Messages waiting to be added to the running turn, for the view. */
 export const queuedMessages = (id: string): readonly AgentItem[] => view.running[id]?.queue ?? NO_QUEUE;

@@ -14,6 +14,7 @@ model list and headers. The model picker's "Connect your own API key" opens it.
 - [Where keys are kept](#where-keys-are-kept)
 - [What changes for a chat with an external model](#what-changes-for-a-chat-with-an-external-model)
 - [Anthropic adapter](#anthropic-adapter)
+- [Prompt caching](#prompt-caching)
 - [Model catalog](#model-catalog)
 - [Flexible setup](#flexible-setup)
 - [Local models and the SSRF guard](#local-models-and-the-ssrf-guard)
@@ -28,8 +29,16 @@ model list and headers. The model picker's "Connect your own API key" opens it.
 | DeepSeek | `https://api.deepseek.com/v1` (fixed) | standard fields plus frequency and presence penalties |
 | Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` (fixed) | Gemini's OpenAI-compatible endpoint; standard fields plus `reasoning_effort` and `seed`; the model list keeps chat models only |
 | xAI | `https://api.x.ai/v1` (fixed) | standard fields plus `seed` |
+| Mistral | `https://api.mistral.ai/v1` (fixed) | standard fields without `stream_options` (Mistral refuses fields it doesn't list and sends usage by itself), plus penalties and `parallel_tool_calls` |
+| Groq | `https://api.groq.com/openai/v1` (fixed) | standard fields plus penalties, `seed`, `parallel_tool_calls` and `reasoning_effort` |
+| Cerebras | `https://api.cerebras.ai/v1` (fixed) | standard fields plus `seed`, `parallel_tool_calls` and `reasoning_effort` |
+| Together AI | `https://api.together.xyz/v1` (fixed) | standard fields plus penalties and `seed` |
+| Fireworks AI | `https://api.fireworks.ai/inference/v1` (fixed) | standard fields plus penalties and `seed` |
 | OpenRouter | `https://openrouter.ai/api/v1` (fixed) | extra samplers (`top_k`, `min_p`, `repetition_penalty`) pass; Think turns on `reasoning`; its `delta.reasoning` stream is renamed to `reasoning_content` |
 | Custom | any OpenAI-compatible server | vLLM, Ollama, LM Studio, llama-server, a gateway. Gets the request as the app sends it. The key is optional |
+
+The model lists of Mistral, Groq, Cerebras, Together and Fireworks also hold speech, embedding, image,
+moderation and rerank models; only the chat models are shown (`isHostedChatModel` in `openai.ts`).
 
 Each connection has a name, the key, an optional list of models to show (empty: every chat model
 the provider lists, cached for five minutes) and optional **extra headers** (`Name: value` per
@@ -91,6 +100,25 @@ one OpenAI-style stream:
 - `max_tokens` has a floor of 1024 (models that always think spend part of it thinking); helper
   calls with any external model get at least 2048.
 
+## Prompt caching
+
+A long prompt that starts the same way as the last one (the same tools, system prompt and earlier
+messages) is read from the provider's prompt cache. That costs a fraction of the input price and starts the
+reply sooner. Each tool round of a Code turn or a chat reply resends the whole prefix, so this is most of the input.
+
+| Provider | What NeuralGTR does |
+| --- | --- |
+| Anthropic | `cache_control` breakpoints on the last tool, the system prompt and the newest message (`anthropic.ts`). The API finds the earlier cached prefix from the newest breakpoint. Prompts shorter than the model's minimum aren't cached |
+| OpenAI | caches long prefixes by itself; `openai.ts` adds a `prompt_cache_key` (a hash of the model, the tool names and the first user message) so a whole conversation's requests go to the same cache |
+| Others | whatever the provider does by itself (DeepSeek, Gemini and xAI cache automatically) |
+
+- Cache reads come back as `prompt_tokens_details.cached_tokens` for every provider. The reply's
+  [cost](web.md#usage-and-cost) prices them at the catalog's cache-read price.
+- Code's system prompt changes once a day (it has the date). A chat's has the local time to the minute, so in chats
+  the tools are what is cached between turns, and everything is cached between the tool rounds of one reply.
+- At the step limit, Code's last reply keeps the same tools listed with `tool_choice: "none"` instead of
+  dropping them, so the cached prefix still matches. A call the model makes anyway is dropped.
+
 ## Model catalog
 
 External models get their context window, longest reply, prices and whether they read images from
@@ -102,7 +130,7 @@ without hand-written tables (`lib/models/catalog.ts`, fetched by `lib/server/cat
   **Images** shows for models that read them.
 - **Which wins:** the window a provider's own listing reports (OpenRouter's does) wins; the catalog fills
   it in when the listing doesn't say. Vision comes from the catalog when it lists the model.
-- **Matching:** by the provider's own catalog entry (OpenAI, Anthropic, DeepSeek, Google, xAI, OpenRouter;
+- **Matching:** by the provider's own catalog entry (OpenAI, Anthropic, DeepSeek, Google, xAI, Mistral, Groq, Cerebras, Together, Fireworks, OpenRouter;
   Gemini's `models/` prefix is dropped). A custom endpoint's model is matched by bare id across the whole
   catalog, for its window and capabilities only, never a price (another host's price isn't yours).
   Ollama tags such as `qwen3:8b` aren't in it.

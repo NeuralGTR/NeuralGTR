@@ -428,6 +428,29 @@ a dashed bubble, **Added before the next step**. Only plain text steers: attachm
 with the next message. **Stop** ends the turn and drops messages it hadn't taken yet; a message sent
 after that is a new turn.
 
+To keep a message for later instead, press **Alt+Enter** (or the clock button next to **Add to the task**): it waits
+as **Sent when this turn ends** and isn't shown to the agent until the turn is over, then goes as the next message
+(`session.steer` with `queue: true`). Use it for the next task ("then update the docs") when the current one shouldn't
+change course.
+
+### After a crash
+
+A turn that was running when the app crashed or quit continues the next time the app opens its Code sessions. When a
+turn starts, the agent host writes a **claim** into the session's file at once: the run context the turn needs to run
+again (project, model, sandbox). The claim is cleared when the turn ends, so one found on load means the app stopped in
+the middle (`recoverTurns` in `web/src/lib/agent/host.ts`).
+
+- Tool calls that were still running are marked **stopped**. The agent gets a note saying they may or may not have
+  taken effect, so it checks before redoing one. Nothing is run again by itself.
+- The transcript says so: **The app stopped in the middle of this turn, so NeuralGTR Code continued it.**
+- A turn is continued at most twice in a row (`MAX_RECOVERY_ATTEMPTS`). After that, or for an automation run (its
+  schedule runs it again), the session shows an error and waits for your next message.
+- The permission mode, saved rules and the sandbox apply as for any turn. The sandbox is decided by the main process
+  from the project as it is now, not from the saved claim.
+- Only the desktop app does this, since its one host owns its sessions folder. Several `ngtr` processes share theirs,
+  so `ngtr` leaves claims alone (`ngtr -c` continues the last session by hand). A client can't send a session with a
+  claim of its own: the host drops it, so a paired device can't plant a turn for the next start.
+
 ### Commenting on code
 
 Select lines in any diff (an edit's card in the transcript, or **Inspector → Changes**) and a small toolbar offers
@@ -586,7 +609,7 @@ a drawer on narrower ones; the button at the top right opens and closes it, reme
 
 | Tab | What it shows and does |
 | --- | --- |
-| **Overview** | Status (working, waiting for you, done) with **Stop**; the model and where it sends the code; the permission mode as a choice with each mode's meaning; the project folder (**Show in Finder**), sandbox, a **Network** switch for commands, whether there is an AGENTS.md and a git repository; the session's name (editable), when it started, messages, tool calls (reads, edits), files saved, commands (failed ones in red), subagents, errors and a context bar; the task list; every checkpoint with **Rewind**; the project's always-allowed commands (remove one with ×); **Delete session**. |
+| **Overview** | Status (working, waiting for you, done) with **Stop**; the model and where it sends the code; the permission mode as a choice with each mode's meaning; the project folder (**Show in Finder**), sandbox, a **Network** switch for commands, whether there is an AGENTS.md and a git repository; the session's name (editable), when it started, messages, tool calls (reads, edits), files saved, commands (failed ones in red), subagents, errors, **Tokens used** (the providers' own counts, in and out, with the share read from the [prompt cache](providers.md#prompt-caching); shown once a provider has sent a count) and a context bar; the task list; every checkpoint with **Rewind**; the project's always-allowed commands (remove one with ×); **Delete session**. |
 | **Files** | Every file in the project with a filter; see below. |
 | **Changes** | The session's changes as diffs, **Undo all changes in this session**, **Commit all**. |
 | **Terminal** | The project's own shell, with the same sandbox setting as the agent's commands; the agent can read it ([Terminal](#terminal)). |
@@ -1178,6 +1201,8 @@ cd desktop && npm run cli          # builds build/cli/ngtr.cjs; npm link puts `n
 cd desktop && npm run cli:pack     # the npm package: build/neuralgtr-ngtr-<version>.tgz
 ngtr                               # talk to the agent in this folder
 ngtr -p "fix the failing test"     # one task: the reply on stdout, tool lines on stderr, exit 1 if it failed
+ngtr -p "..." --output-format json # the same, with one JSON result on stdout at the end (for scripts and CI)
+ngtr stats                         # sessions, tool calls and tokens used in this folder (--all: every folder)
 ngtr -c                            # go on with the last session in this folder
 ngtr host                          # agent-protocol/v1 over stdio, one JSON message per line (for the SDK)
 ```
@@ -1192,6 +1217,17 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | `--dir <path>` | the current folder | The project folder (not your home folder or a system folder). |
 | `--plain` | off | Line by line instead of the full-screen interface. |
 | `--no-plugins` | off | Don't load [plugins](#plugins). |
+| `--output-format <f>` | `text` | With `-p`: `text` (the reply), `json` or `stream-json`; see below. |
+
+- **Output for scripts:** with `--output-format json`, stdout is one JSON object when the task ends:
+  `{"type": "result", "ok", "session", "model", "text", "error"?, "tool_calls", "files_changed", "usage":
+  {"input_tokens", "output_tokens", "cached_tokens"}, "duration_ms"}`. With `stream-json` it is one object per line as
+  the task goes: `start` (session, model, project, mode, sandbox), `text` (the reply as it streams: `id`, `delta`),
+  `tool` (each call when it ends: `name`, `args`, `status`, `output`, `exit_code`), `error`, then the same `result`.
+  What people read (approvals, notes) goes to stderr. The exit code is 1 when `ok` is false, in every format.
+- **`ngtr stats`** adds up `ngtr`'s saved sessions by model: sessions, messages, tool calls, files saved, tokens in
+  and out and the share read from the cache (`desktop/cli/stats.ts`). Tokens are the providers' own counts, kept on
+  each reply (`usage` in `lib/agent/loop.ts`); a server that sends none counts 0. `--all` covers every folder.
 
 - **Approvals:** in a terminal, `ngtr` asks before each call that needs it (**y**es, **a**lways, **n**o). **Always**
   lasts for that run only: `ngtr` doesn't write the app's saved approvals.
@@ -1509,9 +1545,12 @@ A model call that hits a rate limit, a busy server or a lost connection waits an
 ([Retries](web.md#retries)), and the waiting line says what it is waiting for; a background reply
 that was lost is followed by its id, never sent twice. A call that hangs (no answer at all for 5
 minutes, or nothing more for 2 minutes once the reply has started) is cut off and sent again, twice at
-most, before the error is shown. At the step limit, one more turn runs with
-tools off (`STEP_LIMIT_NOTE`, `web/src/lib/agent/loop.ts`) and says what is done, what is left and
-what to do next, instead of the session stopping.
+most, before the error is shown. A step the provider rejects because the prompt is longer than the model's window
+(`contextOverflow` in `loop.ts`; the size estimate is rough) is sent once more after a checkpoint of the history is
+written and older output is fitted tighter. A second overflow in the same step is shown as the error. At the step limit, one more turn runs with
+tool calls off (`STEP_LIMIT_NOTE`, `web/src/lib/agent/loop.ts`) and says what is done, what is left and
+what to do next, instead of the session stopping. Its tools stay listed with `tool_choice: "none"`, so the
+provider's [prompt cache](providers.md#prompt-caching) still matches; a call the model makes anyway is dropped.
 
 ### Code mode
 

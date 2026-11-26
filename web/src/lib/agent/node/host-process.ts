@@ -133,6 +133,8 @@ export function startHostProcess(port: Port): void {
         },
       },
       store: fileStore(path.join(m.dir, "code-sessions")),
+      // The app's one host owns this folder, so it continues turns a crash or quit cut off (ngtr's hosts share theirs).
+      recover: true,
       automations: automationStore(path.join(m.dir, "code-automations.json")),
       browser: true,
       // The user's own browser, through the extension (docs/product/browser-extension.md): the app's port is the first.

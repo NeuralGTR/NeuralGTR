@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { StreamHandlers } from "@/lib/chat/api-client";
+import type { Usage } from "@/lib/chat/sse";
 
 import { diffLines, diffStats, hunks, splitUnifiedDiff } from "./diff";
 import { FILE_NUDGE, backgroundNote, fitMessages, runAgent, sameFailures, toMessages, wantsFileNudge, type AgentItem, type Todo } from "./loop";
 import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
+import { sessionStats } from "./stats";
 import { agentReady, cleanRule, commandRule, deniedBy, denyReason, describeCall, editingSubagentTools, needsApproval, ruleCovers, ruleMatches, subagentTools, toolsFor, type McpToolInfo } from "./tools";
 
 describe("permissions", () => {
@@ -215,7 +217,7 @@ describe("messages", () => {
 });
 
 /** A fake model that answers with the next scripted step. */
-function fakeModel(steps: { text?: string; calls?: { name: string; args: unknown }[] }[]) {
+function fakeModel(steps: { text?: string; calls?: { name: string; args: unknown }[]; usage?: Usage }[]) {
   let i = 0;
   const seen: Record<string, unknown>[] = [];
   const complete = async (body: Record<string, unknown>, h: StreamHandlers) => {
@@ -224,7 +226,7 @@ function fakeModel(steps: { text?: string; calls?: { name: string; args: unknown
     if (s.text) h.onDelta(s.text);
     h.onFinish(
       "stop",
-      null,
+      s.usage ?? null,
       (s.calls ?? []).map((c, k) => ({
         id: `call${i}_${k}`,
         name: c.name,
@@ -269,6 +271,17 @@ describe("agent loop", () => {
     expect(JSON.stringify(model.seen[1].messages)).toContain("ran read_file");
     // No DRY repeat penalty: it bent exact copies (old_string) away from the file's text.
     expect(model.seen.every((b) => b.dry_multiplier === 0)).toBe(true);
+  });
+
+  it("keeps the provider's token count on each step's reply, and the session's stats add them up", async () => {
+    const model = fakeModel([
+      { calls: [{ name: "read_file", args: { path: "a" } }], usage: { prompt_tokens: 1200, completion_tokens: 40, total_tokens: 1240 } },
+      { text: "Fixed.", usage: { prompt_tokens: 1300, completion_tokens: 10, total_tokens: 1310, prompt_tokens_details: { cached_tokens: 1100 } } },
+    ]);
+    const r = await runAgent(base({ complete: model.complete }).opts);
+    const replies = r.items.filter((x) => x.kind === "assistant");
+    expect(replies.map((x) => x.kind === "assistant" && x.usage)).toEqual([{ input: 1200, output: 40 }, { input: 1300, output: 10, cached: 1100 }]);
+    expect(sessionStats(r.items).usage).toEqual({ input: 2500, output: 50, cached: 1100 });
   });
 
   it("says so when a call fails the same way again, and stops running it after that", async () => {
@@ -406,22 +419,57 @@ describe("agent loop", () => {
     expect(r.items.some((x) => x.kind === "tool" && x.status === "error" && /isn't available/.test(x.output))).toBe(true);
   });
 
-  it("at the step limit, asks for one last answer with tools off", async () => {
+  it("at the step limit, asks for one last answer with tool calls off and the same tools listed", async () => {
     const seen: Record<string, unknown>[] = [];
     const forever = async (b: Record<string, unknown>, h: StreamHandlers) => {
       seen.push(b);
-      if (!b.tools) return (h.onDelta("Done: a. Left: b."), h.onFinish("stop", null, []));
+      // A model that calls a tool anyway on the last reply: the call is dropped, never run or kept in the history.
+      if (b.tool_choice === "none") h.onDelta("Done: a. Left: b.");
       h.onFinish("stop", null, [{ id: String(Math.random()), name: "list_dir", arguments: "{}" }]);
     };
     const { opts } = base({ complete: forever, maxSteps: 2 });
     const r = await runAgent(opts);
     expect(r.end).toBe("steps");
     expect(seen).toHaveLength(3);
-    expect(seen[2].tools).toBeUndefined();
+    // The tool list stays as it was, so the provider's cached prompt prefix still matches.
+    expect(seen[2].tools).toEqual(seen[1].tools);
+    expect(seen.map((b) => b.tool_choice)).toEqual([undefined, undefined, "none"]);
     expect(JSON.stringify(seen[2].messages)).toContain("tools are off now");
-    expect(r.items.some((x) => x.kind === "assistant" && x.text === "Done: a. Left: b.")).toBe(true);
+    const last = r.items.filter((x) => x.kind === "assistant").at(-1);
+    expect(last).toMatchObject({ text: "Done: a. Left: b.", calls: [] });
+    expect(r.items.filter((x) => x.kind === "tool")).toHaveLength(2);
     // Its own kind, so the transcript says why tools are off rather than the file-nudge line.
     expect(r.items.some((x) => x.kind === "user" && x.auto === "step-limit")).toBe(true);
+  });
+
+  it("after a context-overflow error, sends the step once more with the history compacted and fitted tighter", async () => {
+    let n = 0;
+    const overflowOnce = async (_b: Record<string, unknown>, h: StreamHandlers) => {
+      if (++n === 1) throw new Error("Work: prompt is too long: 210000 tokens > 200000 maximum");
+      h.onDelta("ok");
+      h.onFinish("stop", null, []);
+    };
+    const { opts } = base({ complete: overflowOnce });
+    const r = await runAgent(opts);
+    expect(r.end).toBe("done");
+    expect(r.items.filter((x) => x.kind === "error")).toEqual([]);
+    expect(r.items.filter((x) => x.kind === "assistant").map((x) => x.kind === "assistant" && x.text)).toEqual(["ok"]);
+  });
+
+  it("gives up after a second overflow in the same step, and doesn't retry other errors", async () => {
+    for (const message of ["This model's maximum context length is 8192 tokens", "Invalid API key"]) {
+      let n = 0;
+      const failing = async () => {
+        n++;
+        throw new Error(message);
+      };
+      const { opts } = base({ complete: failing });
+      const r = await runAgent(opts);
+      expect(r.end).toBe("error");
+      expect(r.items.filter((x) => x.kind === "error").map((x) => x.kind === "error" && x.text)).toEqual([message]);
+      // Overflow: the step, then (after the checkpoint's own call failed too) the step once more. Other errors: once.
+      expect(n).toBe(message.startsWith("Invalid") ? 1 : 3);
+    }
   });
 
   it("says what a step is waiting for while it retries, and clears it once it answers", async () => {

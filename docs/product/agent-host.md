@@ -165,7 +165,9 @@ When a tool needs an answer and no client is attached:
 
 With the background host, each session is one JSON file in `code-sessions/` in the app's data folder, written by the
 host (`web/src/lib/agent/node/file-store.ts`): written to a temporary file and renamed into place, so a crash leaves the
-previous version, and only files named by a session id are read. Nothing is written to the project's `.neuralgtr/`,
+previous version, and only files named by a session id are read. A running turn's **claim** is written at once rather
+than after the usual 600 ms save delay, so the desktop app can continue a turn a crash cut off
+([After a crash](desktop.md#after-a-crash)). Nothing is written to the project's `.neuralgtr/`,
 because a repo must not be able to grant itself anything. The window's IndexedDB sessions (from before the host) are
 copied over once (`sessions.import`). Automations are kept the same way in `code-automations.json`. Big tool outputs (`keepWhole`, for `read_output`) stay in the host's memory for now, so they last until the
 app quits rather than 7 days.

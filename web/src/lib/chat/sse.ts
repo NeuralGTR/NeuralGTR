@@ -11,6 +11,8 @@ export interface Usage {
   prompt_tokens: number;
   completion_tokens: number;
   total_tokens: number;
+  /** Prompt tokens read from the provider's prompt cache (counted inside `prompt_tokens`). */
+  prompt_tokens_details?: { cached_tokens?: number };
 }
 
 export interface StreamHandlers {

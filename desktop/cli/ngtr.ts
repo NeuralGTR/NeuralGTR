@@ -26,12 +26,14 @@ import { fileStore } from "@/lib/agent/node/file-store";
 import { quickjs } from "@/lib/agent/node/script-engine";
 import { applyEvent, type Approval, type CodeSession, type RunContext } from "@/lib/agent/protocol";
 import type { Mode } from "@/lib/agent/tools";
+import { sessionStats } from "@/lib/agent/stats";
 import { serveHost } from "@/lib/agent/wire";
 import { runWebTool } from "@/lib/tools/web-tools";
 
 import { localCalls, localProject, pluginApprovals, type AskPlugin } from "../src/code/local-calls.js";
 import { sandboxAvailable, useSandboxHelper } from "../src/code/tools.js";
 
+import { statsText } from "./stats.js";
 import { runTui } from "./tui-app.js";
 
 const HELP = `ngtr: NeuralGTR Code in your terminal
@@ -42,6 +44,7 @@ Usage:
   ngtr host [options]          serve agent-protocol/v1 over stdio, one JSON message per line
   ngtr plugins                 list the plugins for this folder and whether each is on
   ngtr plugins off <name>      turn a plugin off again (it is asked about the next time)
+  ngtr stats [--all]           sessions, tool calls and tokens used in this folder (--all: every folder)
 
 Options:
   --server <url>   NeuralGTR server for model requests (NGTR_SERVER, default http://127.0.0.1:3000)
@@ -53,12 +56,14 @@ Options:
   --dir <path>     the project folder (default: the current folder)
   --plain          line by line instead of the full-screen interface
   --no-plugins     don't load plugins (docs/product/desktop.md#plugins)
+  --output-format <f>  with -p: text (the reply), json (one result object at the end) or
+                   stream-json (one JSON event per line as it works)
   -h, --help       this text`;
 
 const MODES: Mode[] = ["ask", "auto-edit", "full-auto", "plan"];
 
 interface Options {
-  command: "chat" | "print" | "host" | "plugins";
+  command: "chat" | "print" | "host" | "plugins" | "stats";
   task: string;
   server: string;
   model: string | null;
@@ -69,7 +74,12 @@ interface Options {
   dir: string;
   plain: boolean;
   plugins: boolean;
+  format: OutputFormat;
+  all: boolean;
 }
+
+type OutputFormat = "text" | "json" | "stream-json";
+const FORMATS: OutputFormat[] = ["text", "json", "stream-json"];
 
 function fail(text: string): never {
   process.stderr.write(`ngtr: ${text}\n`);
@@ -89,6 +99,8 @@ function parseArgs(argv: string[]): Options {
     dir: process.cwd(),
     plain: false,
     plugins: true,
+    format: "text",
+    all: false,
   };
   const rest: string[] = [];
   const value = (i: number, flag: string) => argv[i + 1] ?? fail(`${flag} needs a value.`);
@@ -115,14 +127,22 @@ function parseArgs(argv: string[]): Options {
     else if (a === "--dir") o.dir = value(i++, a);
     else if (a === "--plain") o.plain = true;
     else if (a === "--no-plugins") o.plugins = false;
+    else if (a === "--output-format") {
+      const f = value(i++, a) as OutputFormat;
+      if (!FORMATS.includes(f)) fail(`--output-format is one of ${FORMATS.join(", ")}.`);
+      o.format = f;
+    } else if (a === "--all") o.all = true;
     else if (a.startsWith("-")) fail(`Unknown option ${a}. See ngtr --help.`);
     else rest.push(a);
   }
-  if ((rest[0] === "host" || rest[0] === "plugins") && o.command === "chat") {
+  if ((rest[0] === "host" || rest[0] === "plugins" || rest[0] === "stats") && o.command === "chat") {
     o.command = rest[0];
     rest.shift();
   }
   if (o.command === "chat" || o.command === "plugins") o.task = rest.join(" ");
+  else if (o.command === "stats" && rest.length) fail(`Unknown: ngtr stats ${rest.join(" ")}. Use ngtr stats, or ngtr stats --all.`);
+  if (o.format !== "text" && o.command !== "print") fail("--output-format goes with -p.");
+  if (o.all && o.command !== "stats") fail("--all goes with ngtr stats.");
   // Without a terminal on stdin there is no one to ask.
   if (o.command !== "chat" || !process.stdin.isTTY) o.input = o.input && o.command === "chat" && !!process.stdin.isTTY;
   try {
@@ -143,6 +163,7 @@ function stateDir(): string {
 }
 
 async function main(): Promise<void> {
+  const started = Date.now();
   // On Windows the command sandbox is ngtr-sandbox.exe beside this script (docs/product/desktop.md#the-sandbox-on-windows).
   const here = path.dirname(process.argv[1] ?? ".");
   useSandboxHelper([path.join(here, "ngtr-sandbox.exe"), path.join(here, "..", "bin", "ngtr-sandbox.exe")].find((f) => existsSync(f)) ?? path.join(here, "ngtr-sandbox.exe"));
@@ -191,6 +212,12 @@ async function main(): Promise<void> {
     // The user's own browser, through the extension: ngtr takes the first free port after the desktop app's.
     userBrowser: browserLink({ dir, ports: LINK_PORTS.slice(1), name: "ngtr", client: "ngtr" }),
   });
+
+  if (o.command === "stats") {
+    await host.load();
+    process.stdout.write(statsText(Object.values(host.snapshot().sessions).filter((s) => o.all || s.projectId === project.id), o.all ? "every folder" : project.name));
+    return;
+  }
 
   if (o.command === "host") {
     // Each line is one message; replies and events go out the same way. Logs go to stderr, never stdout.
@@ -249,7 +276,10 @@ async function main(): Promise<void> {
     return;
   }
 
-  const out = o.command === "print" ? process.stdout : process.stderr;
+  // With --output-format json or stream-json, stdout carries JSON only; what people read goes to stderr.
+  const json = o.command === "print" && o.format !== "text";
+  const out = o.command === "print" && !json ? process.stdout : process.stderr;
+  const emit = (event: Record<string, unknown>) => o.format === "stream-json" && process.stdout.write(`${JSON.stringify(event)}\n`);
   const rl = o.input ? readline.createInterface({ input: process.stdin, output: process.stderr }) : null;
   if (rl && o.command === "chat")
     askPlugin = async (q) => {
@@ -257,7 +287,8 @@ async function main(): Promise<void> {
       const a = (await rl.question("  Turn it on? [y]es, [n]o: ")).trim().toLowerCase();
       return a === "y" || a === "yes";
     };
-  const printer = itemPrinter(o.command === "print", last?.items ?? []);
+  const before = new Set((last?.items ?? []).map((it) => it.id));
+  const printer = json ? jsonPrinter(before, emit) : itemPrinter(o.command === "print", before);
   let asking = false;
 
   host.subscribe((ev) => {
@@ -313,8 +344,30 @@ async function main(): Promise<void> {
 
   if (o.command === "print") {
     if (!o.task.trim()) fail("-p needs a task.");
+    emit({ type: "start", session: session.id, model, project: project.name, mode: o.mode, sandbox: ctx.sandbox });
+    const sent = await turn(o.task);
+    const items = (view.sessions[session.id]?.items ?? []).filter((it) => !before.has(it.id));
+    const error = items.findLast((it) => it.kind === "error");
+    const ok = sent && !error;
+    if (json) {
+      const reply = items.findLast((it) => it.kind === "assistant" && !!it.text.trim());
+      const stats = sessionStats(items);
+      const result = {
+        type: "result",
+        ok,
+        session: session.id,
+        model,
+        text: reply?.kind === "assistant" ? reply.text.trim() : "",
+        ...(error?.kind === "error" ? { error: error.text } : !sent ? { error: "The turn failed (see stderr)." } : {}),
+        tool_calls: stats.toolCalls,
+        files_changed: stats.filesChanged,
+        usage: { input_tokens: stats.usage.input, output_tokens: stats.usage.output, cached_tokens: stats.usage.cached },
+        duration_ms: Date.now() - started,
+      };
+      process.stdout.write(`${JSON.stringify(result)}\n`);
+    }
     // Not process.exit: that drops stdout still on its way to a pipe and the session's last save (host.ts waits 600 ms).
-    process.exitCode = (await turn(o.task)) ? 0 : 1;
+    process.exitCode = ok ? 0 : 1;
     return;
   }
 
@@ -374,8 +427,7 @@ const summary = (args: Record<string, unknown>) => {
  * call when it ends (on stderr, so `-p`'s stdout is the reply alone). Items the session had before (a resumed one) are
  * not printed again.
  */
-function itemPrinter(print: boolean, before: readonly AgentItem[]) {
-  const old = new Set(before.map((it) => it.id));
+function itemPrinter(print: boolean, old: ReadonlySet<string>) {
   const shown = new Map<string, number>();
   return (items: AgentItem[]) => {
     for (const it of items) {
@@ -388,6 +440,29 @@ function itemPrinter(print: boolean, before: readonly AgentItem[]) {
         const mark = it.status === "done" ? "✓" : it.status === "error" ? "✗" : "–";
         const why = it.status === "error" ? `: ${it.output.split("\n")[0].slice(0, 160)}` : it.status === "denied" ? " (denied)" : "";
         process.stderr.write(`\n  ${mark} ${it.name} ${summary(it.args)}${why}\n`);
+      }
+    }
+  };
+}
+
+/**
+ * `-p --output-format stream-json`: one event per line as the turn goes. `text` carries the reply as it streams (a
+ * `delta` per piece, `id` per reply), `tool` one line per call when it ends; `start` and `result` frame them.
+ */
+function jsonPrinter(old: ReadonlySet<string>, emit: (event: Record<string, unknown>) => void) {
+  const shown = new Map<string, number>();
+  return (items: AgentItem[]) => {
+    for (const it of items) {
+      if (old.has(it.id)) continue;
+      if (it.kind === "assistant" && it.text.length > (shown.get(it.id) ?? 0)) {
+        emit({ type: "text", id: it.id, delta: it.text.slice(shown.get(it.id) ?? 0) });
+        shown.set(it.id, it.text.length);
+      } else if (it.kind === "tool" && !shown.has(it.id) && it.status !== "waiting" && it.status !== "running") {
+        shown.set(it.id, 1);
+        emit({ type: "tool", id: it.id, name: it.name, args: it.args, status: it.status, output: it.output, ...(it.exitCode !== undefined ? { exit_code: it.exitCode } : {}) });
+      } else if (it.kind === "error" && !shown.has(it.id)) {
+        shown.set(it.id, 1);
+        emit({ type: "error", id: it.id, text: it.text });
       }
     }
   };

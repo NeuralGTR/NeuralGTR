@@ -20,6 +20,13 @@ describe("addReplyStats", () => {
     expect(both?.cost).toBeCloseTo(replyCost(2200, 150, price));
   });
 
+  it("prices prompt-cache reads at the cache-read price, and at the input price when the catalog has none", () => {
+    const cached = { prompt_tokens: 10_000, completion_tokens: 0, prompt_tokens_details: { cached_tokens: 8_000 } };
+    const s = addReplyStats(undefined, { ...cached, completion_tokens: 1 }, { chunks: 0, ms: 1, model: "m", pricing: { input: 3, output: 15, cache_read: 0.3 } });
+    expect(s?.cost).toBeCloseTo((2_000 * 3 + 8_000 * 0.3 + 15) / 1_000_000);
+    expect(replyCost(10_000, 0, { input: 3, output: 15 }, 8_000)).toBeCloseTo(replyCost(10_000, 0, { input: 3, output: 15 }));
+  });
+
   it("hosted models get tokens and no cost", () => {
     const s = addReplyStats(undefined, usage(800, 40), { chunks: 40, ms: 1, model: "gtr-1-9b-ft-chat" });
     expect(s?.cost).toBeUndefined();

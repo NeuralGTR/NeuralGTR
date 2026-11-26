@@ -81,7 +81,7 @@ jobs:
             web/package-lock.json
       # --ignore-scripts: no Electron binary download; lint, typecheck and tests don't need it.
       - run: npm ci --ignore-scripts
-      # ngtr (cli/) is typechecked with the web app's agent code, which needs the web app's packages.
+      # ngtr (cli/) is typechecked and tested with the web app's agent code, which needs the web app's packages.
       - run: npm ci --ignore-scripts
         working-directory: web
       - name: Lint and typecheck

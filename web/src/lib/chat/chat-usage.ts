@@ -7,9 +7,13 @@ import type { ChatMessage, Conversation, ReplyStats, SpendLimits } from "@/types
  * from the model catalog. Our hosted models have no per-token price, so they show tokens only.
  */
 
-/** US dollars for `input` tokens read and `output` written at `pricing` (per million tokens). */
-export function replyCost(input: number, output: number, pricing: ModelPricing): number {
-  return (input * pricing.input + output * pricing.output) / 1_000_000;
+/**
+ * US dollars for `input` tokens read and `output` written at `pricing` (per million tokens). `cached` of the input
+ * came from the provider's prompt cache, at its cache-read price when the catalog has one.
+ */
+export function replyCost(input: number, output: number, pricing: ModelPricing, cached = 0): number {
+  const hit = Math.min(cached, input);
+  return ((input - hit) * pricing.input + hit * (pricing.cache_read ?? pricing.input) + output * pricing.output) / 1_000_000;
 }
 
 /**
@@ -18,7 +22,7 @@ export function replyCost(input: number, output: number, pricing: ModelPricing):
  */
 export function addReplyStats(
   prev: ReplyStats | undefined,
-  usage: { prompt_tokens: number; completion_tokens: number } | null,
+  usage: { prompt_tokens: number; completion_tokens: number; prompt_tokens_details?: { cached_tokens?: number } } | null,
   part: { chunks: number; ms: number; model: string; pricing?: ModelPricing },
 ): ReplyStats | undefined {
   const tokens = usage?.completion_tokens ?? part.chunks;
@@ -35,7 +39,7 @@ export function addReplyStats(
     ...(estimated ? { estimated } : {}),
   };
   // Priced only on reported usage: streamed chunks aren't tokens, and a guessed bill is worse than none.
-  if (part.pricing && usage) out.cost = replyCost(usage.prompt_tokens, usage.completion_tokens, part.pricing) + (prev?.cost ?? 0);
+  if (part.pricing && usage) out.cost = replyCost(usage.prompt_tokens, usage.completion_tokens, part.pricing, usage.prompt_tokens_details?.cached_tokens) + (prev?.cost ?? 0);
   return out;
 }
 

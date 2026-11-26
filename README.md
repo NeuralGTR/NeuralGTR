@@ -163,8 +163,8 @@ GTR identity. This is the model the app serves today.
 - **Private by default.** Guests need no account, synced data is encrypted per user, and
   users' chats are not used for training. Every promise and its status:
   [Product direction](docs/product/direction.md#1-private-by-default).
-- **Bring your own model.** An API key for OpenAI, Anthropic, DeepSeek, Gemini, xAI or
-  OpenRouter, or any OpenAI-compatible server (Ollama, LM Studio, vLLM), with every app feature.
+- **Bring your own model.** An API key for OpenAI, Anthropic, DeepSeek, Gemini, xAI, Mistral,
+  Groq, Cerebras, Together, Fireworks or OpenRouter, or any OpenAI-compatible server (Ollama, LM Studio, vLLM), with every app feature.
   Keys stay on the device or are encrypted in the account. That provider's own rules and data
   policy then apply, and the app says so. Context windows, prices and vision come from the open
   models.dev catalog. → [Bring your own model](docs/product/providers.md)
@@ -300,7 +300,7 @@ judge). The default, `all`, runs our own suites.
 | `uvx modal deploy deploy/modal/gtr_gpu.py` | The GPU model on Modal, scaling to zero |
 | `uvx modal deploy deploy/modal/neuralgtr_web.py` | The web app and SearXNG on Modal, built from committed code ([Hosting](docs/operations/hosting.md#modal-only)) |
 | `cd desktop && npm install && npm run web && npm start` | Build the web app into the desktop app and run NeuralGTR Desktop ([Desktop](docs/product/desktop.md)) |
-| `cd desktop && npm run cli && node build/cli/ngtr.cjs` | `ngtr`: NeuralGTR Code in a terminal, `-p` for one task ([ngtr](docs/product/desktop.md#ngtr)) |
+| `cd desktop && npm run cli && node build/cli/ngtr.cjs` | `ngtr`: NeuralGTR Code in a terminal, `-p` for one task (`--output-format json` for scripts), `ngtr stats` for tokens used ([ngtr](docs/product/desktop.md#ngtr)) |
 | `cd desktop && npm run make:linux && npm run make:flatpak` | Linux packages, then the Flatpak (`make:snap` for the Snap; [Builds](docs/product/desktop.md#builds)) |
 | `cd desktop && npm run cli:pack` | `ngtr` as an npm package to install with `npm install -g` ([installing](docs/product/desktop.md#installing-ngtr-from-npm)) |
 | `cd extension && npm install && npm run build` | Build the browser extension, then load `extension/dist` unpacked in `chrome://extensions` ([Browser extension](docs/product/browser-extension.md#installing-it)) |

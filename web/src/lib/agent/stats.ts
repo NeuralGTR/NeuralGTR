@@ -18,12 +18,14 @@ export interface SessionStats {
   startedAt: number | null;
   /** Rough tokens in the conversation (about 4 characters a token), for the context bar. */
   tokens: number;
+  /** Tokens the providers counted over every step, where they sent a count (`cached` is inside `input`). */
+  usage: { input: number; output: number; cached: number };
 }
 
 const READS = new Set(["read_file", "list_dir", "glob", "grep", "git_status", "git_diff"]);
 
 export function sessionStats(items: AgentItem[]): SessionStats {
-  const s: SessionStats = { turns: 0, toolCalls: 0, reads: 0, edits: 0, filesChanged: 0, commands: 0, failedCommands: 0, subagents: 0, errors: 0, startedAt: null, tokens: 0 };
+  const s: SessionStats = { turns: 0, toolCalls: 0, reads: 0, edits: 0, filesChanged: 0, commands: 0, failedCommands: 0, subagents: 0, errors: 0, startedAt: null, tokens: 0, usage: { input: 0, output: 0, cached: 0 } };
   const files = new Set<string>();
   let chars = 0;
   for (const it of items) {
@@ -31,7 +33,12 @@ export function sessionStats(items: AgentItem[]): SessionStats {
       if (!it.auto) s.turns++;
       s.startedAt ??= it.at;
       chars += it.text.length + (it.attachments ?? []).reduce((n, a) => n + (a.kind === "image" ? 4000 : a.text.length), 0);
-    } else if (it.kind === "assistant") chars += it.text.length + (it.reasoning?.length ?? 0);
+    } else if (it.kind === "assistant") {
+      chars += it.text.length + (it.reasoning?.length ?? 0);
+      s.usage.input += it.usage?.input ?? 0;
+      s.usage.output += it.usage?.output ?? 0;
+      s.usage.cached += it.usage?.cached ?? 0;
+    }
     else if (it.kind === "error") s.errors++;
     else if (it.kind === "plan") chars += it.plan.length;
     else if (it.kind === "tool") {

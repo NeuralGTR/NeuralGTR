@@ -38,6 +38,11 @@ const CATALOG_PROVIDER: Partial<Record<ProviderKind, string>> = {
   deepseek: "deepseek",
   gemini: "google",
   xai: "xai",
+  mistral: "mistral",
+  groq: "groq",
+  cerebras: "cerebras",
+  together: "togetherai",
+  fireworks: "fireworks-ai",
   openrouter: "openrouter",
 };
 

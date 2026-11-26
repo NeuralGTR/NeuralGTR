@@ -388,6 +388,14 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
             <span className="text-danger">{stats.errors}</span>
           </Row>
         )}
+        {stats.usage.input + stats.usage.output > 0 && (
+          <Row label="Tokens used">
+            <span className="tabular-nums">
+              {stats.usage.input.toLocaleString()} in · {stats.usage.output.toLocaleString()} out
+              {stats.usage.cached > 0 && <span className="text-muted"> · {Math.round((stats.usage.cached / stats.usage.input) * 100)}% from cache</span>}
+            </span>
+          </Row>
+        )}
         <div className="mt-3">
           <div className="mb-1 flex justify-between text-xs text-muted">
             <span>Context</span>

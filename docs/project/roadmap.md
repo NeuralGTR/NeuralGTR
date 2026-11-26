@@ -58,9 +58,11 @@ status page ([model-versions.md](../models/model-versions.md)).
 - [x] Flexible setup: extra headers, per-model options and raw request fields, a helper model, a model setup file ([providers.md](../product/providers.md))
 - [x] Model catalog from models.dev: context window, longest reply, prices and vision for external models, fetched
       once a day, shown in the picker (`lib/models/catalog.ts`, [providers.md](../product/providers.md#model-catalog), 2026-11-26)
-- [ ] More provider adapters (Bedrock, Vertex, Azure) and presets for common hosts (Ollama, LM Studio, Groq,
-      Cerebras, Mistral, Together, Fireworks); sign-ins with a provider subscription only where that provider's
-      terms allow it. Prompt caching is under [Durable agent core](#durable-agent-core-and-editor-clients-2026-11-26)
+- [x] Presets for Mistral, Groq, Cerebras, Together and Fireworks: fixed address, the fields each one's docs list,
+      chat models only in the list, catalog prices ([providers.md](../product/providers.md#providers), 2026-11-26)
+- [ ] More provider adapters (Bedrock, Vertex, Azure) and presets for local hosts (Ollama, LM Studio; they work as
+      Custom today); sign-ins with a provider subscription only where that provider's terms allow it. Prompt
+      caching is under [Durable agent core](#durable-agent-core-and-editor-clients-2026-11-26)
 - [ ] Later: one-command self-hosting of GTR (GGUF exports published under a license the owner picks, `ollama run` / LM Studio steps, a one-line installer); needs the license decision first
 - [ ] Store builds: report button on replies, age rating, `no-explicit` for GTR
 - [ ] Owner: pricing, end-to-end encryption, explicit content on the web (age checks, payment processor)
@@ -320,21 +322,29 @@ the cost. Each item works with any model, not only GTR.
 The next layer for NeuralGTR Code: sessions that survive crashes, lower cost per turn, one local service every
 client attaches to, and reach into editors. In rough order; each works with any model.
 
-- [ ] **Prompt caching:** Anthropic `cache_control` breakpoints on the system prompt, tools and recent history, and
-      a stable `prompt_cache_key` for OpenAI-compatible providers, in chats and Code; the final step keeps its tool
-      list (with tool choice off) so the cached prefix survives. Cached tokens shown in the usage numbers
+- [x] **Prompt caching:** Anthropic `cache_control` breakpoints on the system prompt, tools and newest message, and
+      a stable `prompt_cache_key` for OpenAI, in chats and Code; the step-limit reply keeps its tool list (with tool
+      choice off) so the cached prefix survives; cache reads priced at the cache-read price (2026-11-26,
+      [providers.md](../product/providers.md#prompt-caching))
+  - [ ] Keep the chat system prompt's minute-level time out of the cached prefix (move it after the cache point or
+        into the newest message), so chats cache across turns too
 - [ ] **Durable sessions:** each Code session as an append-only event log (prompt, tool call recorded before it
       runs, result, reply) with the UI's state built from it, instead of rewriting the whole session file
-  - [ ] Crash recovery: a turn interrupted by a crash or quit resumes on the next start, tool calls left running are
-        marked failed (never run twice), with a bounded number of attempts
+  - [x] Crash recovery: a turn interrupted by a crash or quit resumes on the next start, tool calls left running are
+        marked stopped (never run twice), at most twice in a row; desktop app only (2026-11-26,
+        [desktop.md](../product/desktop.md#after-a-crash))
   - [ ] Replay and follow: a client reads a session's events after a given point, then follows live ones
   - [ ] Full-text search over sessions from an index kept with the log (SQLite FTS5)
 - [ ] **Clear retry rules in the agent loop:** jittered backoff with a fixed budget; a retry before any output keeps
       the same step, a stream cut after output keeps the partial reply and continues it, a context overflow
       compacts once and retries the step; every retry shown in the transcript
-- [ ] **Steer and queue:** a message sent during a turn either joins at the next safe point between tool rounds
-      (steer) or waits until the turn ends (queue), chosen per message; compaction and other controls go through the
-      same queue so nothing is reordered
+  - [x] Context overflow: checkpoint once and send the step again, fitted tighter (2026-11-26,
+        [desktop.md](../product/desktop.md#tools))
+  - [ ] Jitter in `api-client.ts`'s backoff, and continuing a stream cut after output instead of sending the step again
+- [x] **Steer and queue:** a message sent during a turn either joins at the next safe point between tool rounds
+      (steer, Enter) or waits until the turn ends (queue, Alt+Enter or the clock button), chosen per message (2026-11-26,
+      [desktop.md](../product/desktop.md#steering))
+  - [ ] Queue from `ngtr` and the phone page (the protocol takes `queue: true` already)
 - [ ] **One local agent service:** the agent host as one long-lived background service that the desktop window,
       `ngtr` and the browser extension all attach to (several clients may watch one session), with a typed client
       generated from the protocol instead of written by hand
@@ -349,8 +359,10 @@ client attaches to, and reach into editors. In rough order; each works with any 
 - [ ] **An artifact tool** in Code: the agent publishes a file or page the user can open from the session
 - [ ] **A persistent terminal service:** terminals owned by a small native service that keeps real terminal state
       and survives app restarts (also closes the Windows terminal gap above)
-- [ ] **`ngtr` for scripts and upkeep:** `--output-format json` / `stream-json` for `-p`, `ngtr stats` (tokens,
-      cost, sessions), `ngtr upgrade` and `ngtr uninstall`
+- [ ] **`ngtr` for scripts and upkeep:**
+  - [x] `--output-format json` / `stream-json` for `-p`, and `ngtr stats` (sessions, tool calls, the providers' own
+        token counts kept on each reply, also in the Inspector) ([desktop.md](../product/desktop.md#ngtr), 2026-11-26)
+  - [ ] Cost in `ngtr stats` (needs the catalog's prices in `ngtr`), `ngtr upgrade` and `ngtr uninstall`
 - [ ] **Attention:** a sound and a system notification when a session needs an answer or finishes, in the app and
       in `ngtr`, each switchable
 - [ ] **Test infrastructure:** recorded provider traffic replayed in tests (real request and reply shapes for every

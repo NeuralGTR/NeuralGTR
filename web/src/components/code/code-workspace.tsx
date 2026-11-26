@@ -936,7 +936,7 @@ function SessionView(props: {
   const sideHistory = useMemo(() => sessionAsMessages(session.items), [session.items]);
   const side = useSideQuestion(codeSideRequest(props.models.find((m) => m.id === props.model) ?? props.model, sideHistory), session.id);
 
-  const submit = useCallback(async (typed?: string) => {
+  const submit = useCallback(async (typed?: string, queue = false) => {
     const text = (typed ?? draft).trim();
     const action = parseCommand(text, custom, skillsOff());
     // A side question (/btw) can be asked while the agent works: it never touches the turn.
@@ -944,11 +944,12 @@ function SessionView(props: {
       setDraft("");
       return side.askNew(action.question);
     }
-    // While the agent works, a plain message is added to its turn before the next step (docs/product/desktop.md#steering).
+    // While the agent works, a plain message is added to its turn before the next step, or (`queue`) sent when the turn
+    // ends (docs/product/desktop.md#steering).
     if (props.running) {
       if (!text) return;
       if (attachments.length || text.startsWith("/")) return setAttachError("Attachments and / commands go with your next message, once this turn ends. Plain text is added to the task now.");
-      if (await steer(session.id, text)) {
+      if (await steer(session.id, text, queue)) {
         setDraft("");
         setAttachError(null);
         stick.current = true;
@@ -1227,7 +1228,7 @@ function SessionView(props: {
                 q.kind === "user" && (
                   <div key={q.id} className="flex flex-col items-end gap-1">
                     <div className="max-w-[85%] rounded-3xl border border-dashed border-border px-4 py-2.5 text-[15px] whitespace-pre-wrap text-muted">{q.text}</div>
-                    <span className="text-xs text-muted">Added before the next step</span>
+                    <span className="text-xs text-muted">{q.queued ? "Sent when this turn ends" : "Added before the next step"}</span>
                   </div>
                 ),
             )}
@@ -1324,7 +1325,11 @@ function SessionView(props: {
                     return;
                   }
                 }
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (!props.modEnter || e.metaKey || e.ctrlKey)) {
+                // While a turn runs, Alt+Enter keeps the message for when it ends instead of adding it now.
+                if (props.running && e.key === "Enter" && e.altKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  void submit(undefined, true);
+                } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (!props.modEnter || e.metaKey || e.ctrlKey)) {
                   e.preventDefault();
                   void submit();
                 }
@@ -1383,15 +1388,26 @@ function SessionView(props: {
                 {props.running ? (
                   <>
                     {draft.trim() && (
-                      <button
-                        type="button"
-                        onClick={() => void submit()}
-                        aria-label="Add to the task"
-                        title="Add to the task: the agent reads it before its next step"
-                        className="flex size-9 items-center justify-center rounded-full border border-border text-foreground hover:bg-hover"
-                      >
-                        <ArrowUpIcon size={17} />
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void submit(undefined, true)}
+                          aria-label="Send when this turn ends"
+                          title="Send when this turn ends (Alt+Enter)"
+                          className="flex size-9 items-center justify-center rounded-full border border-border text-foreground hover:bg-hover"
+                        >
+                          <ClockIcon size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void submit()}
+                          aria-label="Add to the task"
+                          title="Add to the task: the agent reads it before its next step (Enter)"
+                          className="flex size-9 items-center justify-center rounded-full border border-border text-foreground hover:bg-hover"
+                        >
+                          <ArrowUpIcon size={17} />
+                        </button>
+                      </>
                     )}
                     <button
                       type="button"
@@ -1581,7 +1597,7 @@ function Item(props: {
         return (
           <p className="text-center text-xs text-muted">
             {it.auto === "step-limit"
-              ? "The step limit was reached, so NeuralGTR Code asked for a last answer without tools."
+              ? "The step limit was reached, so NeuralGTR Code asked for a last answer with tool calls off."
               : it.auto === "hook"
                 ? "A hook reported a problem, so NeuralGTR Code asked the model to fix it."
                 : it.auto === "background"
@@ -1590,6 +1606,8 @@ function Item(props: {
                     ? "Files were put back to before an earlier message; the conversation was kept, and the agent was told."
                     : it.auto === "goal"
                       ? it.text.replace(/^\(Sent by NeuralGTR Code, not the user\.\)\s*/, "").replace(/\nKeep going toward the goal:[\s\S]*$/, "")
+                      : it.auto === "recovery"
+                        ? "The app stopped in the middle of this turn, so NeuralGTR Code continued it. Calls that were running are marked stopped."
                   : "The model showed code instead of writing files, so NeuralGTR Code asked it to save them."}
           </p>
         );

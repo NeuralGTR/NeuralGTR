@@ -401,8 +401,9 @@ as `~` and marked as an estimate.
 
 - **Cost** is for the user's own keys only: the tokens at the provider's list price from the
   [model catalog](providers.md#model-catalog), worked out when the reply finishes and kept with it, so a later price
-  change or a removed connection doesn't change old replies. Only reported usage is priced, never an estimate. It's a
-  list-price estimate: cached-input discounts aren't taken off.
+  change or a removed connection doesn't change old replies. Only reported usage is priced, never an estimate. Input
+  read from the provider's prompt cache is priced at the catalog's cache-read price
+  ([prompt caching](providers.md#prompt-caching)); cache writes are priced as plain input.
 - **NeuralGTR's own models** have no per-token price (they are limited per day instead,
   [accounts.md](accounts.md#usage-and-limits)), so they show tokens only.
 - **Per chat:** the [context meter](#context-meter)'s card adds the replies up ("This chat: X in · Y out") and,

@@ -5,7 +5,7 @@ import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 
 import { DEFAULT_CODE_SETTINGS } from "./code-settings";
 import type { Automation } from "./automations";
-import { UNATTENDED, createHost, type HostEnv } from "./host";
+import { MAX_RECOVERY_ATTEMPTS, RECOVERY_NOTE, UNATTENDED, createHost, type HostEnv } from "./host";
 import type { BrowserLink } from "./node/browser-link";
 import { quickjs } from "./node/script-engine";
 import type { PluginInfo } from "./plugins";
@@ -379,6 +379,26 @@ describe("agent host", () => {
     expect(await t.host.handle({ type: "session.steer", id: "s1", text: "late" })).toBe(false);
   });
 
+  it("keeps a queued message out of the running turn and sends it as the next message when the turn ends", async () => {
+    const t = setup([{ calls: [{ name: "read_file", args: { path: "a.ts" } }] }, { text: "Done." }, { text: "Docs updated." }]);
+    await t.host.handle({ type: "session.create", session: session() });
+    t.hold();
+    const turn = t.host.handle({ type: "session.send", id: "s1", text: "go", ctx });
+    for (let k = 0; k < 20 && !t.bodies.length; k++) await tick();
+    await t.host.handle({ type: "session.steer", id: "s1", text: "then update the docs", queue: true });
+    await t.host.handle({ type: "session.steer", id: "s1", text: "also b.ts" });
+    t.release();
+    await turn;
+    await vi.waitFor(() => expect(t.view().running.s1).toBeUndefined());
+    const s = t.view().sessions.s1;
+    const users = s.items.filter((it) => it.kind === "user");
+    // The steered one joined the first turn; the queued one waited and started the next.
+    expect(users.map((u) => u.kind === "user" && u.text)).toEqual(["go", "also b.ts", "then update the docs"]);
+    expect(JSON.stringify(t.bodies[1].messages)).toContain("also b.ts");
+    expect(JSON.stringify(t.bodies[1].messages)).not.toContain("then update the docs");
+    expect(s.items.at(-1)).toMatchObject({ kind: "assistant", text: "Docs updated." });
+  });
+
   it("stops a turn, denying the pending call and ending it", async () => {
     const t = setup([{ calls: [{ name: "edit_file", args: { path: "a.ts", old: "x", new: "y" } }] }]);
     await t.host.handle({ type: "session.create", session: session() });
@@ -485,6 +505,76 @@ function wired(host: ReturnType<typeof setup>["host"]) {
   };
   return { conn, transport, client: createClient(transport) };
 }
+
+describe("after a crash", () => {
+  it("writes a turn's claim to disk as soon as it starts, and clears it when the turn ends", async () => {
+    const t = setup([{ text: "ok" }]);
+    t.hold();
+    await t.host.handle({ type: "session.create", session: session() });
+    const sending = t.host.handle({ type: "session.send", id: "s1", text: "go", ctx });
+    await tick();
+    // Saved without the usual save delay, so a crash now leaves it for the next start.
+    expect(t.saved.get("s1")?.claim).toEqual({ ctx, attempts: 0 });
+    t.release();
+    await sending;
+    expect(t.saved.get("s1")?.claim).toBeUndefined();
+  });
+
+  it("never takes a claim from a client, so a device can't plant a turn for the next start", async () => {
+    const t = setup([]);
+    await t.host.handle({ type: "session.create", session: session({ claim: { ctx: { ...ctx, sandbox: false }, attempts: 0 } }) });
+    expect(t.view().sessions.s1.claim).toBeUndefined();
+  });
+
+  const crashed = (attempts: number, over: Partial<CodeSession> = {}) =>
+    session({
+      claim: { ctx, attempts },
+      items: [
+        { kind: "user", id: "u", text: "build it", at: 1 },
+        { kind: "assistant", id: "a", text: "", calls: [{ id: "c1", name: "run_command", arguments: "{}" }], at: 2 },
+        { kind: "tool", id: "t", callId: "c1", name: "run_command", args: { command: "make" }, status: "running", output: "" },
+      ],
+      ...over,
+    });
+
+  it("continues a turn the app stopped in the middle of, with running calls marked stopped and the agent told", async () => {
+    const t = setup([{ text: "Checked; carrying on." }], { recover: true, store: { loadAll: async () => [crashed(0)], put: async () => undefined, delete: async () => undefined } });
+    await t.host.load();
+    await vi.waitFor(() => expect(t.bodies).toHaveLength(1));
+    await vi.waitFor(() => expect(t.view().running.s1).toBeUndefined());
+    const s = t.view().sessions.s1;
+    expect(s.items.find((it) => it.id === "t")).toMatchObject({ status: "stopped" });
+    expect(s.items.find((it) => it.kind === "user" && it.auto === "recovery")).toMatchObject({ text: RECOVERY_NOTE });
+    expect(JSON.stringify(t.bodies[0].messages)).toContain("stopped in the middle of your last turn");
+    expect(s.claim).toBeUndefined();
+  });
+
+  it("counts recovery turns, and stops continuing after the limit", async () => {
+    const t = setup([], { recover: true, store: { loadAll: async () => [crashed(MAX_RECOVERY_ATTEMPTS)], put: async () => undefined, delete: async () => undefined } });
+    await t.host.load();
+    await tick();
+    expect(t.bodies).toHaveLength(0);
+    const s = t.view().sessions.s1;
+    expect(s.claim).toBeUndefined();
+    expect(s.items.at(-1)).toMatchObject({ kind: "error", text: expect.stringMatching(/already been continued/) });
+  });
+
+  it("doesn't continue an automation run", async () => {
+    const t = setup([], { recover: true, store: { loadAll: async () => [crashed(0, { automation: "a1" })], put: async () => undefined, delete: async () => undefined } });
+    await t.host.load();
+    await tick();
+    expect(t.bodies).toHaveLength(0);
+    expect(t.view().sessions.s1.items.at(-1)).toMatchObject({ kind: "error", text: expect.stringMatching(/automation run/) });
+  });
+
+  it("leaves claims alone in a host that shares its store (ngtr), so it never takes over another process's turn", async () => {
+    const t = setup([], { store: { loadAll: async () => [crashed(0)], put: async () => undefined, delete: async () => undefined } });
+    await t.host.load();
+    await tick();
+    expect(t.bodies).toHaveLength(0);
+    expect(t.view().sessions.s1.claim).toEqual({ ctx, attempts: 0 });
+  });
+});
 
 describe("the wire and the SDK", () => {
   it("drives a turn through the client and keeps its view equal to the host's", async () => {

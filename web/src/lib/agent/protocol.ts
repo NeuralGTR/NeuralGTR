@@ -57,6 +57,11 @@ export interface CodeSession {
   archived?: boolean;
   /** What plugins' `sessionStart` hooks gave when the session's first turn started: added to its instructions each turn. */
   pluginContext?: string;
+  /**
+   * A turn is running (docs/product/desktop.md#after-a-crash): written to disk as soon as it starts and cleared when it
+   * ends, so one found on load means the app stopped mid-turn. `attempts` counts turns already started to recover it.
+   */
+  claim?: { ctx: RunContext; attempts: number };
 }
 
 export type Approval = "once" | "always" | "deny";
@@ -98,7 +103,8 @@ export type HostCommand =
   | { type: "session.set"; id: string; set: SessionSettings }
   /** `goal`: `text` is an objective to work toward across turns (docs/product/desktop.md#goal-mode). */
   | { type: "session.send"; id: string; text: string; ctx: RunContext; attachments?: Attachment[]; command?: string; goal?: boolean }
-  | { type: "session.steer"; id: string; text: string }
+  /** `queue`: keep it for when the turn ends (the next message) instead of adding it before the next step. */
+  | { type: "session.steer"; id: string; text: string; queue?: boolean }
   | { type: "session.stop"; id: string }
   | { type: "session.answer"; id: string; approval: Approval }
   | { type: "session.approve-plan"; id: string; ctx: RunContext }

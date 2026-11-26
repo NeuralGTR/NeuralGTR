@@ -11,7 +11,7 @@ import { resetSyncKeysForTests } from "../sync/store";
 import { anthropicParams, streamChunks, toAnthropicMessages, toChatCompletion } from "./anthropic";
 import { requestConnections } from "./context";
 import { checkEndpoint, EndpointError } from "./endpoint";
-import { isGeminiChatModel, openaiPayload, renameReasoning } from "./openai";
+import { isGeminiChatModel, isHostedChatModel, openaiPayload, renameReasoning } from "./openai";
 import { mergeOptions, providerError } from "./shared";
 import { accountConnections, deleteConnection, listConnections, saveConnection } from "./store";
 
@@ -33,7 +33,15 @@ describe("OpenAI-compatible payloads", () => {
       model: "gpt-x",
       max_completion_tokens: 100,
       service_tier: "flex",
+      prompt_cache_key: expect.stringMatching(/^[0-9a-f]{32}$/),
     });
+  });
+  it("gives OpenAI one prompt cache key per conversation, whatever comes after the first message", async () => {
+    const key = (b: typeof body) => openaiPayload({ kind: "openai" }, "gpt-x", b).prompt_cache_key;
+    const later = { ...body, messages: [{ role: "system", content: "Time: 12:01" }, ...body.messages, { role: "assistant", content: "hello" }, { role: "user", content: "more" }] };
+    expect(key(later)).toBe(key(body));
+    expect(key({ ...body, messages: [{ role: "user", content: "another chat" }] })).not.toBe(key(body));
+    expect(openaiPayload({ kind: "deepseek" }, "deepseek-chat", body)).not.toHaveProperty("prompt_cache_key");
   });
   it("turns reasoning on for OpenRouter and passes everything to custom servers", async () => {
     const or = openaiPayload({ kind: "openrouter" }, "x/y", { ...body, provider_options: undefined });
@@ -52,6 +60,25 @@ describe("OpenAI-compatible payloads", () => {
     expect(ds).not.toHaveProperty("top_k");
     expect(openaiPayload({ kind: "gemini" }, "gemini-2.5-flash", extra)).toMatchObject({ reasoning_effort: "low", seed: 7 });
     expect(openaiPayload({ kind: "xai" }, "grok-4", extra)).not.toHaveProperty("reasoning_effort");
+  });
+  it("never sends Mistral stream_options, and gives the open-model hosts their own fields", async () => {
+    const extra = { ...body, stream: true, stream_options: { include_usage: true }, seed: 7, parallel_tool_calls: true, top_k: 40, provider_options: undefined };
+    const mistral = openaiPayload({ kind: "mistral" }, "mistral-large-latest", extra);
+    expect(mistral).not.toHaveProperty("stream_options");
+    expect(mistral).not.toHaveProperty("seed");
+    expect(mistral).toMatchObject({ stream: true, parallel_tool_calls: true });
+    for (const kind of ["groq", "cerebras", "together", "fireworks"] as const) {
+      const out = openaiPayload({ kind }, "llama-3.3-70b", extra);
+      expect(out).toMatchObject({ stream_options: { include_usage: true }, seed: 7 });
+      expect(out).not.toHaveProperty("top_k");
+      expect(out).not.toHaveProperty("prompt_cache_key");
+    }
+  });
+  it("keeps the open-model hosts' chat models only", async () => {
+    for (const id of ["llama-3.3-70b-versatile", "mistral-large-latest", "codestral-latest", "accounts/fireworks/models/qwen3-235b-a22b", "openai/gpt-oss-120b"])
+      expect(isHostedChatModel(id)).toBe(true);
+    for (const id of ["whisper-large-v3", "mistral-embed", "mistral-ocr-latest", "meta-llama/Llama-Guard-4-12B", "playai-tts", "black-forest-labs/FLUX.1-schnell", "mistral-moderation-latest"])
+      expect(isHostedChatModel(id)).toBe(false);
   });
   it("keeps Gemini's chat models only", async () => {
     expect(isGeminiChatModel("models/gemini-2.5-flash")).toBe(true);
@@ -105,7 +132,24 @@ describe("Anthropic translation", () => {
     expect(on.thinking).toEqual({ type: "adaptive", display: "summarized" });
     expect(on.output_config).toEqual({ effort: "high" });
     const tools = anthropicParams("claude-x", { ...base, tools: [{ type: "function", function: { name: "f", parameters: { properties: { a: { type: "string" } } } } }] });
-    expect(tools.tools).toEqual([{ name: "f", input_schema: { type: "object", properties: { a: { type: "string" } } } }]);
+    expect(tools.tools).toEqual([{ name: "f", input_schema: { type: "object", properties: { a: { type: "string" } } }, cache_control: { type: "ephemeral" } }]);
+  });
+  it("marks the last tool, the system prompt and the newest message for the prompt cache", async () => {
+    const params = anthropicParams("claude-x", {
+      messages: [
+        { role: "system", content: "Be brief." },
+        { role: "user", content: "run it" },
+        { role: "assistant", content: null, tool_calls: [{ id: "c1", function: { name: "f", arguments: "{}" } }] },
+        { role: "tool", tool_call_id: "c1", content: "42" },
+      ],
+      tools: ["f", "g"].map((name) => ({ type: "function" as const, function: { name } })),
+    });
+    expect(params.system).toEqual([{ type: "text", text: "Be brief.", cache_control: { type: "ephemeral" } }]);
+    expect(params.tools?.map((t) => "cache_control" in t)).toEqual([false, true]);
+    const blocks = params.messages.flatMap((m) => m.content as { type: string; cache_control?: unknown }[]);
+    expect(blocks.filter((b) => b.cache_control).map((b) => b.type)).toEqual(["tool_result"]);
+    expect(anthropicParams("claude-x", { messages: [{ role: "user", content: "x" }], tool_choice: "none", tools: [{ type: "function", function: { name: "f" } }] }).tool_choice).toEqual({ type: "none" });
+    expect(anthropicParams("claude-x", { messages: [{ role: "user", content: "x" }], tool_choice: "none" })).not.toHaveProperty("tool_choice");
   });
   it("streams text, thinking, tool calls and usage as OpenAI chunks", async () => {
     const events = [
@@ -136,6 +180,16 @@ describe("Anthropic translation", () => {
     ]);
     expect(deltas.at(-1)?.finish_reason).toBe("tool_calls");
     expect(chunks.at(-1)?.usage).toEqual({ prompt_tokens: 10, completion_tokens: 7, total_tokens: 17 });
+  });
+  it("reports cache reads as OpenAI's cached prompt tokens, inside the prompt count", async () => {
+    const out = toChatCompletion({
+      id: "m2",
+      model: "claude-x",
+      content: [{ type: "text", text: "ok" }],
+      stop_reason: "end_turn",
+      usage: { input_tokens: 5, cache_read_input_tokens: 900, cache_creation_input_tokens: 100, output_tokens: 3 },
+    } as never);
+    expect(out.usage).toEqual({ prompt_tokens: 1005, completion_tokens: 3, total_tokens: 1008, prompt_tokens_details: { cached_tokens: 900 } });
   });
   it("notes a refusal in a whole reply", async () => {
     const out = toChatCompletion({
@@ -190,8 +244,9 @@ describe("account connections", () => {
     expect((await accountConnections(ana.id))[0]).toMatchObject({ key: "sk-supersecret-9876", headers: { "OpenAI-Organization": "org-secret" }, where: "account" });
   });
   it("saves the newer presets to the account", async () => {
-    for (const kind of ["deepseek", "gemini", "xai"] as const) (await saveConnection(ana.id, { kind, key: `sk-${kind}-0123456789` }));
-    expect((await listConnections(ana.id)).map((c) => c.kind).sort()).toEqual(["deepseek", "gemini", "xai"]);
+    const kinds = ["cerebras", "deepseek", "fireworks", "gemini", "groq", "mistral", "together", "xai"] as const;
+    for (const kind of kinds) await saveConnection(ana.id, { kind, key: `sk-${kind}-0123456789` });
+    expect((await listConnections(ana.id)).map((c) => c.kind).sort()).toEqual([...kinds]);
   });
   it("keeps the key and headers on an edit that leaves them out, and deletes", async () => {
     const saved = await saveConnection(ana.id, { kind: "openai", key: "sk-supersecret-9876", headers: "X-A: 1" });

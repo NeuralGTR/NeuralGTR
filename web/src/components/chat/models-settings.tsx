@@ -34,7 +34,7 @@ import { input, Row, secondaryBtn, Switch } from "./settings-controls";
 
 /**
  * Settings → Models (docs/product/providers.md): the user's own providers (API keys for OpenAI, Anthropic,
- * DeepSeek, Gemini, xAI, OpenRouter or any OpenAI-compatible server), the helper model, each model's own options, and
+ * DeepSeek, Gemini, xAI, Mistral, the open-model hosts, OpenRouter or any OpenAI-compatible server), the helper model, each model's own options, and
  * the whole setup as one JSON file.
  */
 

@@ -29,16 +29,18 @@ export type AgentItem =
   /** `auto`: sent by the app, not typed by the user, and which note it is: shown as a line, never as their message. */
   /** `attachments`: files and images the user attached to the task (sent like a chat message's). */
   /** `steer`: typed while the agent was working and added to that turn (docs/product/desktop.md#steering). */
+  /** `queued`: typed while the agent was working, to be sent as the next message when the turn ends instead. */
   /** `auto: "team"`: from another session of the project (a lead's brief, a helper's end, a message; lib/agent/team.ts); `from` names it. */
   | {
       kind: "user";
       id: string;
       text: string;
       at: number;
-      auto?: "file-nudge" | "step-limit" | "hook" | "background" | "files-restored" | "goal" | "team";
+      auto?: "file-nudge" | "step-limit" | "hook" | "background" | "files-restored" | "goal" | "team" | "recovery";
       attachments?: Attachment[];
       command?: string;
       steer?: boolean;
+      queued?: boolean;
       from?: { id: string; title: string };
     }
   | {
@@ -53,6 +55,8 @@ export type AgentItem =
       drafting?: { name: string; path?: string; chars: number };
       /** While waiting to try again (a lost connection, a rate limit), what the waiting line says. */
       retry?: string;
+      /** The provider's own token count for this step, when it sent one (`cached` is inside `input`). */
+      usage?: { input: number; output: number; cached?: number };
     }
   | {
       kind: "tool";
@@ -366,7 +370,13 @@ function validTodos(v: unknown): Todo[] | null {
   return out;
 }
 
-/** What the app says when the step limit is reached: one more reply, without tools, to hand over. */
+/** A provider's or server's error for a prompt longer than the model's context window (each words it its own way). */
+export const contextOverflow = (e: unknown): boolean =>
+  /context(?:[ _-]length| window| size)|maximum context|prompt is too long|too many (?:input )?tokens|input is too long|exceeds? the (?:available |maximum )?context|reduce the length of the (?:messages|input)/i.test(
+    e instanceof Error ? e.message : String(e),
+  );
+
+/** What the app says when the step limit is reached: one more reply, with tool calls off, to hand over. */
 export const STEP_LIMIT_NOTE = (n: number) =>
   `(Sent by NeuralGTR Code, not the user.) You have used all ${n} steps for this message, so tools are off now. Without calling tools, tell the user briefly: what is done, what is left, and what to do next (they can send a message to let you continue).`;
 
@@ -415,9 +425,15 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
   };
 
   let steps = 0;
-  /** One model call: streams the reply into a new assistant item. Null when it failed or was stopped (`end` says which). */
-  const step = async (tools: ToolSpec[] | null): Promise<{ text: string; calls: AgentToolCall[] } | { end: RunEnd }> => {
-    const messages = fitMessages(toMessages(items, o.system, o.vision), Math.max(8000, o.contextTokens * 3 - 12_000));
+  /** The tools of the latest step, kept on the step-limit reply so the prompt's cached prefix still matches. */
+  let lastTools: ToolSpec[] | null = null;
+  /**
+   * One model call: streams the reply into a new assistant item. Null when it failed or was stopped (`end` says which).
+   * `final` is the step-limit reply: tools stay listed with tool choice off, and any call the model makes anyway is dropped.
+   */
+  const step = async (tools: ToolSpec[] | null, final = false, overflowed = false): Promise<{ text: string; calls: AgentToolCall[] } | { end: RunEnd }> => {
+    const budget = Math.max(8000, o.contextTokens * 3 - 12_000);
+    const messages = fitMessages(toMessages(items, o.system, o.vision), overflowed ? Math.floor(budget / 2) : budget);
     const tuned = o.requestFields ? await o.requestFields({ step: ++steps, tools: (tools ?? []).map((t) => t.function.name), messages: messages.length }).catch(() => ({})) : {};
     const reply: Extract<AgentItem, { kind: "assistant" }> = {
       kind: "assistant",
@@ -431,6 +447,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
     let calls: AgentToolCall[] = [];
     let text = "";
     let reasoning = "";
+    let usage: Extract<AgentItem, { kind: "assistant" }>["usage"];
     try {
       let last = 0;
       let drafting: { name: string; path?: string; chars: number } | undefined;
@@ -444,6 +461,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           model: o.model,
           messages,
           ...(tools ? { tools } : {}),
+          ...(final && tools ? { tool_choice: "none" } : {}),
           temperature: 0.2,
           max_tokens: 8192,
           // Edits copy text from the file exactly (old_string), and llama.cpp's DRY repeat penalty
@@ -478,7 +496,8 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
             drafting = undefined;
             flush(true);
           },
-          onFinish: (_reason, _usage, toolCalls) => {
+          onFinish: (_reason, u, toolCalls) => {
+            if (u) usage = { input: u.prompt_tokens, output: u.completion_tokens, ...(u.prompt_tokens_details?.cached_tokens ? { cached: u.prompt_tokens_details.cached_tokens } : {}) };
             calls = toolCalls.map((c) => ({
               id: c.id,
               name: c.name,
@@ -491,6 +510,15 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
     } catch (e) {
       patch(reply.id, { streaming: false, drafting: undefined, retry: undefined });
       if (o.signal.aborted) return { end: "stopped" };
+      // The model's window couldn't hold the prompt (the size estimate is rough, and a provider's limit can be lower
+      // than its listing): once per step, write a checkpoint of the history now and send it again, fitted tighter.
+      if (!overflowed && !text && !calls.length && contextOverflow(e)) {
+        set(items.filter((it) => it.id !== reply.id));
+        if (!compacting) startCheckpoint();
+        while (compacting) await compacting;
+        if (o.signal.aborted) return { end: "stopped" };
+        return step(tools, final, true);
+      }
       set([
         ...items,
         {
@@ -503,10 +531,12 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
     }
     // Repaired where the schema makes it unambiguous (lib/tools/repair.ts), and sent back that way, so the
     // history the model and the server see has valid calls.
-    calls = calls.map((c) => {
-      const r = tools ? repairToolCall(c, tools) : null;
-      return r?.ok ? { ...c, name: r.name, arguments: r.json } : c;
-    });
+    calls = final
+      ? []
+      : calls.map((c) => {
+          const r = tools ? repairToolCall(c, tools) : null;
+          return r?.ok ? { ...c, name: r.name, arguments: r.json } : c;
+        });
     patch(reply.id, {
       text,
       reasoning: reasoning || undefined,
@@ -514,6 +544,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
       streaming: false,
       drafting: undefined,
       retry: undefined,
+      usage,
     });
     return { text, calls };
   };
@@ -660,6 +691,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           ? [...base, READ_OUTPUT_TOOL as unknown as ToolSpec]
           : base;
       const tools = o.hidden ? offered.filter((t) => !o.hidden!(t.function.name)) : offered;
+      lastTools = tools;
       const r = await step(tools);
       if ("end" in r) return r.end;
       const { text, calls } = r;
@@ -781,10 +813,10 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
       }
       await Promise.all(subagents);
     }
-    // Out of steps: one more reply with tools off, so the user hears where it stands instead of a bare stop.
+    // Out of steps: one more reply with tool calls off, so the user hears where it stands instead of a bare stop.
     if (!o.signal.aborted) {
       set([...items, { kind: "user", id: newId(), text: STEP_LIMIT_NOTE(maxSteps), at: Date.now(), auto: "step-limit" }]);
-      const r = await step(null);
+      const r = await step(lastTools, true);
       if ("end" in r && r.end === "stopped") return "stopped";
     }
     set([
