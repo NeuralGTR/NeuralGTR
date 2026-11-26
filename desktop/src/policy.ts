@@ -1,8 +1,11 @@
 /**
  * Pure rules the main process applies (kept free of Electron imports so they can be unit tested):
  * which URLs stay in the app window, which open in the user's browser, which permissions the
- * window may get, and the environment the bundled web server runs with. docs/product/desktop.md#security
+ * window may get, the environment the bundled web server runs with, and what the Windows installer asks for.
+ * docs/product/desktop.md#security
  */
+
+import path from "node:path";
 
 /** The address the window loads the app from: a fixed origin, so its storage survives restarts (src/main.ts). */
 export const APP_SCHEME = "neuralgtr";
@@ -127,4 +130,21 @@ export function updateFeedUrl(feed: string | null | undefined, platform: string,
   const root = base.toString().replace(/\/+$/, "");
   const dir = `${root}/${encodeURIComponent(platform)}-${encodeURIComponent(arch)}`;
   return platform === "darwin" ? `${dir}/RELEASES.json?v=${encodeURIComponent(version)}` : dir;
+}
+
+/**
+ * What the Windows installer (Squirrel.Windows, forge.config.js) asks of the app when it starts it with a
+ * `--squirrel-*` argument while installing, updating or uninstalling: make or remove the Start menu and desktop
+ * shortcuts through Squirrel's Update.exe (next to the app's version folder), then quit at once. null when the app
+ * was started normally (`--squirrel-firstrun`, the first start after installing, is a normal start).
+ */
+export function squirrelEvent(platform: string, argv: readonly string[], exe: string): { update: string; args: string[] } | "quit" | null {
+  if (platform !== "win32") return null;
+  const event = argv.find((a) => a.startsWith("--squirrel-"));
+  if (!event || event === "--squirrel-firstrun") return null;
+  const update = path.win32.resolve(path.win32.dirname(exe), "..", "Update.exe");
+  const name = path.win32.basename(exe);
+  if (event === "--squirrel-install" || event === "--squirrel-updated") return { update, args: [`--createShortcut=${name}`] };
+  if (event === "--squirrel-uninstall") return { update, args: [`--removeShortcut=${name}`] };
+  return "quit";
 }

@@ -1,19 +1,19 @@
 /**
  * The coding agent's tools, run in the main process for one project folder (docs/product/desktop.md#tools).
  * Every path goes through `resolveInside` plus a real-path check (no symlink out of the project), and
- * commands run in the macOS sandbox (`sandbox-exec`, rules.ts): writes only inside the project and temp,
- * no secrets, no network unless the user allows it. The page decides when to ask the user first; these
+ * commands run in the sandbox when the project has it on (Seatbelt on macOS, bubblewrap on Linux; rules.ts): writes
+ * only inside the project and temp, no secrets, no network unless the user allows it. The page decides when to ask the user first; these
  * limits hold whatever the page asks for.
  */
 
-import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { existsSync, statSync } from "node:fs";
 import { glob, lstat, mkdir, readFile, readdir, realpath, rename, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
 import { applyHunks, parsePatch } from "./patch.js";
-import { NETWORK_NOTE, ToolError, WHOLE_OUTPUT, clip, commandEnv, isInside, networkBlocked, numberLines, replaceExact, resolveInside, seatbeltProfile } from "./rules.js";
+import { NETWORK_NOTE, ToolError, WHOLE_OUTPUT, clip, commandEnv, isInside, networkBlocked, numberLines, projectPolicy, replaceExact, resolveInside, bwrapArgs, seatbeltProfile, type SandboxPolicy } from "./rules.js";
 
 export interface Project {
   root: string;
@@ -207,8 +207,49 @@ export function run(cmd: string, args: string[], opts: { cwd: string; env: Recor
   });
 }
 
-/** Whether commands can run sandboxed here (macOS); elsewhere they run only with the user's approval each time. */
-export const sandboxAvailable = () => process.platform === "darwin" && existsSync("/usr/bin/sandbox-exec");
+const SEATBELT = "/usr/bin/sandbox-exec";
+/** Where bubblewrap is looked for: fixed places, never PATH (a project could put its own `bwrap` first). */
+const BWRAP = ["/usr/bin/bwrap", "/usr/local/bin/bwrap", "/bin/bwrap"];
+let sandboxer: { kind: "seatbelt" | "bwrap"; path: string } | null | undefined;
+
+/**
+ * The sandbox this computer has: Seatbelt on macOS; on Linux, bubblewrap when it is installed and works (a kernel or
+ * AppArmor policy that forbids unprivileged user namespaces stops it; then there is none). Checked once per launch.
+ */
+function findSandbox(): { kind: "seatbelt" | "bwrap"; path: string } | null {
+  if (sandboxer !== undefined) return sandboxer;
+  sandboxer = null;
+  if (process.platform === "darwin" && existsSync(SEATBELT)) sandboxer = { kind: "seatbelt", path: SEATBELT };
+  else if (process.platform === "linux") {
+    const bwrap = BWRAP.find((p) => existsSync(p));
+    const probe = bwrap && spawnSync(bwrap, [...bwrapArgs({ write: [], network: false, home: os.homedir() }, () => null), "--", "/bin/true"], { stdio: "ignore", timeout: 5000 });
+    if (bwrap && probe && probe.status === 0) sandboxer = { kind: "bwrap", path: bwrap };
+  }
+  return sandboxer;
+}
+
+/** Whether commands can run sandboxed here (macOS, or Linux with bubblewrap); elsewhere they run only with the user's approval each time. */
+export const sandboxAvailable = () => findSandbox() !== null;
+
+const pathKind = (p: string): "dir" | "file" | null => {
+  try {
+    const s = statSync(p);
+    return s.isDirectory() ? "dir" : "file";
+  } catch {
+    return null;
+  }
+};
+
+/** The program and arguments that run `argv` under `policy` in this computer's sandbox (call only where sandboxAvailable()). */
+export function sandboxArgv(policy: SandboxPolicy, argv: readonly string[]): [string, string[]] {
+  const sb = findSandbox();
+  if (!sb) throw new ToolError("This computer has no command sandbox.");
+  return sb.kind === "seatbelt" ? [sb.path, ["-p", seatbeltProfile(policy), ...argv]] : [sb.path, [...bwrapArgs(policy, pathKind), "--", ...argv]];
+}
+
+/** A project's command policy (projectPolicy) with this computer's home and temp folders. */
+export const commandPolicy = async (p: Project, root: string, network = p.network, write: readonly string[] = []): Promise<SandboxPolicy> =>
+  projectPolicy({ root, home: os.homedir(), tmp: await tempDirs(), network, write: [...extraWrite(p), ...write] });
 
 export async function tempDirs(): Promise<string[]> {
   const dirs = new Set<string>(["/private/tmp", "/private/var/folders"]);
@@ -221,7 +262,7 @@ async function spawnCommand(p: Project, command: string, stdin: "pipe" | "ignore
   const realRoot = await realpath(p.root);
   const env = commandEnv(process.env, p.root);
   const [cmd, args] = sandboxed(p)
-    ? ["/usr/bin/sandbox-exec", ["-p", seatbeltProfile({ root: realRoot, home: os.homedir(), tmp: await tempDirs(), network: p.network, write: extraWrite(p) }), "/bin/bash", "-c", command]]
+    ? sandboxArgv(await commandPolicy(p, realRoot), ["/bin/bash", "-c", command])
     : process.platform === "win32"
       ? ["cmd.exe", ["/d", "/s", "/c", command]]
       : ["/bin/bash", ["-c", command]];
@@ -251,6 +292,7 @@ export async function runCommand(
   if (typeof a.command !== "string" || !a.command.trim()) throw new ToolError("command is empty.");
   const timeoutMs = Math.min(Math.max(a.timeout_ms ?? 120_000, 1000), 600_000);
   const child = await spawnCommand(p, a.command, "pipe");
+  child.stdin?.on("error", () => {});
   child.stdin?.end("");
   let stdout = "";
   let stderr = "";
@@ -302,8 +344,8 @@ export async function git(p: Project, args: string[], timeoutMs = 60_000, write:
   const full = ["-c", "core.fsmonitor=false", ...args];
   if (!sandboxed(p)) return run("git", full, { cwd: p.root, env, timeoutMs });
   const realRoot = await realpath(p.root);
-  const profile = seatbeltProfile({ root: realRoot, home: os.homedir(), tmp: await tempDirs(), network: false, write: [...extraWrite(p), ...write] });
-  return run("/usr/bin/sandbox-exec", ["-p", profile, "/usr/bin/env", "git", ...full], { cwd: realRoot, env, timeoutMs });
+  const [cmd, sargs] = sandboxArgv(await commandPolicy(p, realRoot, false, write), ["/usr/bin/env", "git", ...full]);
+  return run(cmd, sargs, { cwd: realRoot, env, timeoutMs });
 }
 
 export async function gitStatus(p: Project): Promise<ToolResult> {

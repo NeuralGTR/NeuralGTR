@@ -36,11 +36,12 @@ import {
 import { readZip } from "./zip.js";
 import { approveFile, forget, isTrusted } from "./trust.js";
 import { blocks, hookNote, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
-import { callChatTool, callTool as callMcpTool, chatToolReadOnly, chatTools, closeConnections, listServers, projectTools, saveUserServers, untrustProject } from "./mcp-host.js";
-import { chatCallQuestion } from "./mcp.js";
+import { browserTool, closeBrowser } from "./browser.js";
+import { callChatTool, callTool as callMcpTool, chatToolReadOnly, chatTools, closeConnections, listServers, projectTools, saveUserServers, setFormAsker, signInServer, untrustProject } from "./mcp-host.js";
+import { chatCallQuestion, checkFormAnswer, type FormAnswer, type FormRequest } from "./mcp.js";
 import { isTool, runHooks, runTool, turnEndHooks } from "./run-tool.js";
 import { Snapshots } from "./snapshots.js";
-import { closeTerminal, openTerminal, stopAllTerminals, terminalClear, terminalInput, terminalInterrupt, terminalState } from "./terminal.js";
+import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalState } from "./terminal.js";
 import { backgroundEnded, gitCommit, projectInstructions, sandboxAvailable, stopAllBackground, type Project } from "./tools.js";
 import { createWorktree, finishTaskWorktree, mergeHelper, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
 
@@ -107,6 +108,7 @@ const HOST_CHANNELS = new Set([
   "code:tool",
   "code:mcp-tools",
   "code:mcp-call",
+  "code:browser",
   "computer:tool",
   "code:abort",
   "code:background-ended",
@@ -216,6 +218,7 @@ export function installCodeHost(): void {
   });
 
   handle("code:remove-project", async (_e, a) => {
+    closeBrowser(String(a.project));
     // Its worktree sessions' entries go too (their folders stay until git's `worktree prune` or you remove them).
     save(load().filter((p) => p.id !== a.project && p.worktreeOf !== a.project));
     closeTerminal(String(a.project));
@@ -509,7 +512,8 @@ export function installCodeHost(): void {
         if (blocks(r)) throw new ToolError(`A hook blocked this call.\n${hookNote(r)}`);
         if (r.code !== 0) notes.push(hookNote(r));
       }
-      const out = await callMcpTool(p, name, args, ctl.signal);
+      // An automation run says no one is there (`present: false`): a server's form is then declined, not shown.
+      const out = await callMcpTool(p, name, args, ctl.signal, a.present !== false);
       for (const r of await runHooks(p, hooks, "after_tool", { tool: name, args, output: out.output.slice(0, 20_000) }, ctl.signal)) if (r.code !== 0) notes.push(hookNote(r));
       return notes.length ? { ...out, output: `${out.output}\n\n${notes.join("\n\n")}` } : out;
     } finally {
@@ -539,6 +543,23 @@ export function installCodeHost(): void {
     }
   });
   handle("code:mcp-servers", async (_e, a) => listServers(a.project ? project(a.project) : null));
+  // OAuth sign-ins (docs/product/desktop.md#signing-in-to-mcp-servers): window only, the user clicks Sign in. The
+  // server is named, its address read from the saved settings.
+  handle("code:mcp-sign-in", async (_e, a) => {
+    await signInServer(a.project ? project(a.project) : null, String(a.name ?? ""), a.signOut === true);
+    return true;
+  });
+  // A server's input form (elicitation), shown in the app window; the first window to answer wins.
+  setFormAsker(askForm);
+  handle("mcp:form-answer", async (_e, a) => {
+    const f = forms.get(String(a.id ?? ""));
+    if (!f) throw new ToolError("That form was already answered or closed.");
+    const action = a.action === "accept" ? "accept" : a.action === "decline" ? "decline" : "cancel";
+    // Checked here against the form the server sent, whatever the page shows.
+    const answer: FormAnswer = action === "accept" ? { action, content: checkFormAnswer(f.form, a.content) } : { action };
+    f.resolve(answer);
+    return true;
+  });
   handle("code:mcp-save-user", async (_e, a) => saveUserServers(a.servers));
   handle("code:mcp-untrust", async (_e, a) => {
     untrustProject(project(a.project));
@@ -549,11 +570,18 @@ export function installCodeHost(): void {
     return true;
   });
 
+  // The agent's browser (docs/product/desktop.md#the-agent-browser): this computer's servers and the project's files only.
+  handle("code:browser", async (_e, a) => {
+    const p = project(a.project);
+    return browserTool(p, String(a.name ?? ""), (a.args && typeof a.args === "object" && !Array.isArray(a.args) ? a.args : {}) as Args);
+  });
+
   // The terminal (docs/product/desktop.md#terminal): one sandboxed shell per project; output goes to every app window.
   const emitTerminal = (project: string, added: string, s: { busy: boolean; alive: boolean; cwd: string; code: number | null }) => {
     for (const w of BrowserWindow.getAllWindows()) if (isAppUrl(w.webContents.getURL())) w.webContents.send("code:terminal", { project, added, busy: s.busy, alive: s.alive, cwd: s.cwd, code: s.code });
   };
-  handle("code:terminal-open", async (_e, a) => openTerminal(project(a.project), emitTerminal));
+  setTerminalEmitter(emitTerminal);
+  handle("code:terminal-open", async (_e, a) => openTerminal(project(a.project)));
   handle("code:terminal-state", async (_e, a) => terminalState(project(a.project).id));
   handle("code:terminal-input", async (_e, a) => {
     terminalInput(project(a.project).id, String(a.line ?? ""));
@@ -642,9 +670,37 @@ export function installCodeHost(): void {
 }
 
 /** Stops every running agent command (the app is quitting). */
+/** Forms waiting for the user, by id. */
+const forms = new Map<string, { form: FormRequest; resolve: (a: FormAnswer) => void }>();
+const appWindows = () => BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && isAppUrl(w.webContents.getURL()));
+
+/** Shows an MCP server's form in the app's windows and waits for the answer; declined when no window is open. */
+function askForm(server: string, form: FormRequest, signal: AbortSignal): Promise<FormAnswer> {
+  const wins = appWindows();
+  if (!wins.length) return Promise.resolve({ action: "decline" });
+  const id = randomUUID();
+  return new Promise<FormAnswer>((resolve) => {
+    const done = (a: FormAnswer) => {
+      if (!forms.delete(id)) return;
+      signal.removeEventListener("abort", stop);
+      for (const w of appWindows()) w.webContents.send("mcp:form", { id, closed: true });
+      resolve(a);
+    };
+    const stop = () => done({ action: "cancel" });
+    forms.set(id, { form, resolve: done });
+    signal.addEventListener("abort", stop, { once: true });
+    for (const w of wins) w.webContents.send("mcp:form", { id, server, message: form.message, fields: form.fields });
+    const w = wins.find((x) => x.isFocused()) ?? wins[0];
+    if (w.isMinimized()) w.restore();
+    w.show();
+  });
+}
+
 export function stopAllCommands(): void {
   for (const c of running.values()) c.abort();
   stopAllBackground();
-  stopAllTerminals();
+  // Terminals keep running for the next launch (docs/product/desktop.md#terminal).
+  detachAllTerminals();
+  closeBrowser();
   closeConnections();
 }

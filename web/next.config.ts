@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
   env: { NEURALGTR_BUILD: buildId },
   // `NEXT_OUTPUT=standalone npm run build` makes a self-contained server for the Docker image (web/Dockerfile).
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
+  // The desktop app's build (desktop/scripts/build-web.mjs) serves images as they are: its server is on this computer,
+  // and leaving out sharp (a native module for one processor) lets one build serve every processor's app.
+  images: { unoptimized: process.env.NEXT_IMAGES_UNOPTIMIZED === "1" },
   cacheComponents: true,
   partialPrefetching: true,
   // No "X-Powered-By: Next.js": don't advertise the framework and version to scanners.

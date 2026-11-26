@@ -53,7 +53,7 @@ import {
   wakeNote,
   type BoardEntry,
 } from "./team";
-import { COMMAND_TOOLS, TEAM_TOOLS, commandRule, denyReason, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
+import { COMMAND_TOOLS, TEAM_TOOLS, commandRule, denyReason, isBrowserTool, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
 
 export interface HostEnv {
   /** A call to the desktop app's main process (tools, checkpoints, MCP, hooks). */
@@ -81,6 +81,8 @@ export interface HostEnv {
    * (the desktop app's background process) has them; without it the automation commands fail.
    */
   automations?: { load: () => Promise<Automation[]>; save: (list: Automation[]) => Promise<void> };
+  /** The desktop app runs the agent's browser (`code:browser`); `ngtr` has none. */
+  browser?: boolean;
 }
 
 export interface AgentHost {
@@ -418,6 +420,7 @@ export function createHost(env: HostEnv): AgentHost {
         maxSteps: s0.automation ? Math.min(prefs.maxSteps, MAX_AUTOMATION_STEPS) : prefs.maxSteps,
         web: prefs.web,
         runScript: codeMode ? env.runScript : undefined,
+        browser: prefs.browser && !!env.browser,
         team,
         mcp: mcp.tools,
         model: ctx.model,
@@ -507,7 +510,9 @@ export function createHost(env: HostEnv): AgentHost {
             if (conflict) throw new Error(heldRefusal(conflict));
           }
           if (isComputerTool(name)) return env.call<ToolRunResult>("computer:tool", { project: ctx.project.id, name, args, callId });
-          if (isMcpTool(name)) return env.call<ToolRunResult>("code:mcp-call", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks });
+          if (isBrowserTool(name)) return env.call<ToolRunResult>("code:browser", { project: ctx.project.id, name, args });
+          // An automation run has no one to fill in a server's form: it is declined (desktop/src/code/mcp-host.ts).
+          if (isMcpTool(name)) return env.call<ToolRunResult>("code:mcp-call", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks, present: !s0.automation });
           const r = await env.call<ToolRunResult>("code:tool", { project, name, args, callId, hooks: prefs.hooks, format: prefs.format });
           // A subfolder's AGENTS.md, the first time the agent works below it. A subagent gets it too, but the main agent
           // hasn't seen it then, so it isn't marked as shown.
@@ -783,7 +788,8 @@ export function createHost(env: HostEnv): AgentHost {
   /** Starts a run of `a` now: the new session's id, or null when it was skipped (the reason goes in its last run). */
   function startAutomation(a: Automation, now: number): string | null {
     const hostRuns = automations.reduce((n, x) => n + (x.runs.day === dayOf(now) ? x.runs.count : 0), 0);
-    const busy = othersRunning("", a.ctx.project.id);
+    // A run in its own worktree doesn't touch the folder, so another session working there doesn't stop it.
+    const busy = a.worktree ? [] : othersRunning("", a.ctx.project.id);
     const reason = blockedReason(a, now, hostRuns) ?? (busy.length ? `“${busy[0].title}” was working in this project, so this run was skipped.` : null);
     if (reason) {
       finish(a.id, { at: now, status: "skipped", note: reason });
@@ -797,15 +803,54 @@ export function createHost(env: HostEnv): AgentHost {
     emit({ type: "session.put", session: s });
     persist(s.id);
     patchAutomation(a.id, { runs: counted(a, now), lastRun: { at: now, status: "started", sessionId: s.id } });
-    void send(s.id, a.prompt, a.ctx).then(
-      () => {
-        const last = sessions.get(s.id)?.items.at(-1);
-        const failed = last?.kind === "error";
-        finish(a.id, { at: now, status: failed ? "failed" : "done", sessionId: s.id, ...(failed ? { note: last.text.slice(0, 300) } : {}) });
-      },
+    void runAutomation(a, s.id, now).then(
+      (r) => finish(a.id, { at: now, sessionId: s.id, ...r }),
       (e: unknown) => finish(a.id, { at: now, status: "failed", sessionId: s.id, note: e instanceof Error ? e.message : String(e) }),
     );
     return s.id;
+  }
+
+  /**
+   * One automation run in session `id`. In its own worktree (docs/product/desktop.md#automations-in-a-worktree), the
+   * turn works in a fresh checkout on a new branch; when it ends its work is committed there, the checkout is removed
+   * (the branch stays, or goes when nothing changed) and the session is archived.
+   */
+  async function runAutomation(a: Automation, id: string, now: number): Promise<Omit<AutomationRun, "at" | "sessionId">> {
+    const outcome = (): Omit<AutomationRun, "at" | "sessionId"> => {
+      const last = sessions.get(id)?.items.at(-1);
+      return last?.kind === "error" ? { status: "failed", note: last.text.slice(0, 300) } : { status: "done" };
+    };
+    if (!a.worktree) {
+      await send(id, a.prompt, a.ctx);
+      return outcome();
+    }
+    let wt: { project: string; branch: string; root: string };
+    try {
+      wt = await env.call<{ project: string; branch: string; root: string }>("code:task-worktree", { project: a.ctx.project.id });
+    } catch (e) {
+      const note = `Couldn't make its worktree: ${e instanceof Error ? e.message : String(e)}`;
+      patch(id, { items: [{ kind: "error", id: newId(), text: note }], archived: true });
+      return { status: "failed", note: note.slice(0, 300) };
+    }
+    patch(id, { workProjectId: wt.project, branch: wt.branch });
+    const project = { ...a.ctx.project, id: wt.project, root: wt.root, worktreeOf: a.ctx.project.id, branch: wt.branch };
+    await send(id, a.prompt, { ...a.ctx, project });
+    const result = outcome();
+    const day = new Date(now).toISOString().slice(0, 16).replace("T", " ");
+    try {
+      const done = await env.call<{ branch: string; baseBranch: string; files: string[] }>("code:task-worktree-done", { project: wt.project, message: `${a.name} (automation, ${day})` });
+      const saved = done.files.length
+        ? `${done.files.length} ${done.files.length === 1 ? "file" : "files"} changed, committed on ${done.branch} (from ${done.baseBranch}).`
+        : "Nothing changed; its branch was removed.";
+      const s = sessions.get(id);
+      if (s) patch(id, { items: [...s.items, { kind: "user", id: newId(), text: `(Sent by NeuralGTR Code, not the user.) Automation run ended. ${saved}`, at: Date.now(), auto: "background" }], archived: true });
+      return { ...result, ...(done.files.length ? { branch: done.branch } : {}), note: result.note ?? saved };
+    } catch (e) {
+      const note = `Its work couldn't be saved on its branch: ${e instanceof Error ? e.message : String(e)}`;
+      const s = sessions.get(id);
+      if (s) patch(id, { items: [...s.items, { kind: "error", id: newId(), text: note }] });
+      return { status: "failed", note: note.slice(0, 300) };
+    }
   }
 
   /** Runs the automations that are due. One missed while the app was closed runs once when it opens, not once per miss. */

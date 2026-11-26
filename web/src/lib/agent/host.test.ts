@@ -539,6 +539,45 @@ describe("automations", () => {
     expect(full.view().automations[0].lastRun?.note).toMatch(/24 times today/);
   });
 
+  it("runs one in its own worktree: tools work there, the work ends on a branch, and the session is archived", async () => {
+    vi.useFakeTimers({ now: new Date(2026, 10, 26, 10, 0) });
+    const calls: { channel: string; arg: unknown }[] = [];
+    const call = async <T,>(channel: string, arg?: unknown): Promise<T> => {
+      calls.push({ channel, arg });
+      if (channel === "code:task-worktree") return { project: "wt1", branch: "ngtr/task-abc123", root: "/wt/task-abc123" } as T;
+      if (channel === "code:task-worktree-done") return { branch: "ngtr/task-abc123", baseBranch: "main", files: ["a.ts"] } as T;
+      if (channel === "code:tool") return { output: "ok" } as T;
+      if (channel === "code:custom") return { skills: [], commands: [] } as T;
+      if (channel === "code:background-ended" || channel === "code:nested-instructions") return [] as T;
+      return null as T;
+    };
+    const t = setup([{}, { calls: [{ name: "write_file", args: { path: "a.ts", content: "x" } }] }, { text: "Fixed." }], {
+      call,
+      automations: { load: async () => [], save: async () => undefined },
+    });
+    await t.host.load();
+    const a = await t.host.handle({ type: "automation.save", automation: input({ worktree: true }) });
+    expect(a.worktree).toBe(true);
+    // Another session busy in the project folder doesn't stop a run that works elsewhere.
+    t.hold();
+    await t.host.handle({ type: "session.create", session: session() });
+    void t.host.handle({ type: "session.send", id: "s1", text: "busy", ctx });
+    await vi.advanceTimersByTimeAsync(10);
+    const id = await t.host.handle({ type: "automation.run", id: a.id });
+    expect(id).toBeTruthy();
+    t.release();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    const run = t.view().sessions[id!];
+    expect(run.workProjectId).toBe("wt1");
+    expect(run.archived).toBe(true);
+    const tool = calls.find((c) => c.channel === "code:tool" && (c.arg as { name: string }).name === "write_file");
+    expect((tool?.arg as { project: string }).project).toBe("wt1");
+    expect(calls.map((c) => c.channel).indexOf("code:task-worktree-done")).toBeGreaterThan(calls.indexOf(tool!));
+    expect(t.view().automations[0].lastRun).toMatchObject({ status: "done", branch: "ngtr/task-abc123" });
+    expect(run.items.at(-1)).toMatchObject({ kind: "user", auto: "background" });
+  });
+
   it("refuses bad input at the boundary and doesn't run without a host that keeps them", async () => {
     const t = withAutomations([]);
     await expect(t.host.handle({ type: "automation.save", automation: input({ schedule: { kind: "every", minutes: 1 } }) })).rejects.toThrow(/every 15 minutes/);

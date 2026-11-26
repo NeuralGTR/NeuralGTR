@@ -16,8 +16,8 @@ import { readFile, realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { ToolError, clip, commandEnv, seatbeltProfile } from "./rules.js";
-import { extraWrite, run, sandboxed, tempDirs, type Project, type RunResult } from "./tools.js";
+import { ToolError, clip, commandEnv } from "./rules.js";
+import { commandPolicy, run, sandboxArgv, sandboxed, type Project, type RunResult } from "./tools.js";
 
 export type HookEvent = "before_tool" | "after_tool" | "turn_end";
 export const HOOK_EVENTS: readonly HookEvent[] = ["before_tool", "after_tool", "turn_end"];
@@ -147,8 +147,8 @@ export async function runHook(p: Project, hook: Hook, event: HookEvent, payload:
   const input = JSON.stringify({ event, ...payload });
   let r: RunResult;
   if (sandboxed(p)) {
-    const profile = seatbeltProfile({ root: realRoot, home: os.homedir(), tmp: await tempDirs(), network: p.network, write: extraWrite(p) });
-    r = await run("/usr/bin/sandbox-exec", ["-p", profile, "/bin/bash", "-c", hook.command], { cwd: realRoot, env, timeoutMs, signal, input });
+    const [cmd, args] = sandboxArgv(await commandPolicy(p, realRoot), ["/bin/bash", "-c", hook.command]);
+    r = await run(cmd, args, { cwd: realRoot, env, timeoutMs, signal, input });
   } else {
     r = await run(process.platform === "win32" ? "cmd.exe" : "/bin/bash", process.platform === "win32" ? ["/d", "/s", "/c", hook.command] : ["-c", hook.command], {
       cwd: realRoot,

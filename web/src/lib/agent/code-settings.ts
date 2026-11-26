@@ -24,6 +24,8 @@ export interface CodeSettings {
   team: boolean;
   /** web_search and fetch_url in Code. */
   web: boolean;
+  /** The agent's browser for the user's dev server (docs/product/desktop.md#the-agent-browser), in the desktop app. */
+  browser: boolean;
   /** A checkpoint of the project before each message, so it can be rewound. */
   checkpoints: boolean;
   /** Add a subfolder's AGENTS.md to tool results the first time the agent works below it. */
@@ -48,6 +50,7 @@ export const DEFAULT_CODE_SETTINGS: CodeSettings = {
   subagents: true,
   team: true,
   web: true,
+  browser: true,
   checkpoints: true,
   nestedInstructions: true,
   hooks: true,
@@ -88,6 +91,7 @@ export function parseCodeSettings(raw: string | null): CodeSettings {
     subagents: bool("subagents"),
     team: bool("team"),
     web: bool("web"),
+    browser: bool("browser"),
     checkpoints: bool("checkpoints"),
     nestedInstructions: bool("nestedInstructions"),
     hooks: bool("hooks"),

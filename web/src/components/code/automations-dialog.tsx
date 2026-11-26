@@ -11,8 +11,9 @@ import { Modal } from "@/components/ui/modal";
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const primaryBtn = "rounded-full bg-foreground px-4 py-2 text-sm font-medium whitespace-nowrap text-background disabled:opacity-50";
 
-type Draft = { id?: string; name: string; prompt: string; mode: AutomationInput["mode"]; schedule: Schedule; enabled: boolean };
-const blank = (): Draft => ({ name: "", prompt: "", mode: "auto-edit", schedule: { kind: "daily", time: "09:00", days: [1, 2, 3, 4, 5] }, enabled: true });
+type Draft = { id?: string; name: string; prompt: string; mode: AutomationInput["mode"]; schedule: Schedule; enabled: boolean; worktree: boolean };
+const blank = (): Draft => ({ name: "", prompt: "", mode: "auto-edit", schedule: { kind: "daily", time: "09:00", days: [1, 2, 3, 4, 5] }, enabled: true, worktree: false });
+const draftOf = (a: Automation): Draft => ({ id: a.id, name: a.name, prompt: a.prompt, mode: a.mode, schedule: a.schedule, enabled: a.enabled, worktree: a.worktree === true });
 
 const when = (at: number) => new Date(at).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -146,6 +147,16 @@ export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open:
                 ))}
               </select>
             </label>
+            <div className="flex items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">In its own worktree</p>
+                <p className="text-xs leading-4 text-muted">
+                  Each run works in a fresh git checkout, so the project folder isn&apos;t touched. Its changes are committed on a new branch for
+                  you to review and merge, and the run is archived. Needs a git repository.
+                </p>
+              </div>
+              <Switch checked={draft.worktree} label="In its own worktree" onChange={(worktree) => setDraft({ ...draft, worktree })} />
+            </div>
             {ctx && <p className="text-xs text-muted">Runs with {ctx.model}{ctx.modelInfo?.provider ? ` (${ctx.modelInfo.provider.label})` : ""}, the model picked now.</p>}
             <div className="flex flex-wrap justify-end gap-2 pt-1">
               <button type="button" className={secondaryBtn} onClick={() => (setDraft(null), setError(null))}>
@@ -168,13 +179,14 @@ export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open:
                       <p className="text-sm text-muted">
                         {describeSchedule(a.schedule)}
                         {a.enabled && a.nextAt ? ` · next ${when(a.nextAt)}` : a.enabled ? "" : " · off"}
+                        {a.worktree ? " · own worktree" : ""}
                       </p>
                       <p className="mt-0.5 text-xs break-words text-muted">{lastRunLine(a)}</p>
                     </div>
                     <Switch
                       checked={a.enabled}
                       label={`${a.name} on`}
-                      onChange={(enabled) => void act(() => saveAutomation({ id: a.id, name: a.name, prompt: a.prompt, ctx: a.ctx, mode: a.mode, schedule: a.schedule, enabled }))}
+                      onChange={(enabled) => void act(() => saveAutomation({ ...draftOf(a), ctx: a.ctx, enabled }))}
                     />
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -196,7 +208,7 @@ export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open:
                         Last run
                       </button>
                     )}
-                    <button type="button" className={secondaryBtn} onClick={() => setDraft({ id: a.id, name: a.name, prompt: a.prompt, mode: a.mode, schedule: a.schedule, enabled: a.enabled })}>
+                    <button type="button" className={secondaryBtn} onClick={() => setDraft(draftOf(a))}>
                       Edit
                     </button>
                     <button

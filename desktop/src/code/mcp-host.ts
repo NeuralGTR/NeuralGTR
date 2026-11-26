@@ -9,10 +9,14 @@
  *   from the repo, so its servers start only after the user approved those exact files in a native dialog
  *   (trust.ts); a changed file is asked about again.
  *
- * A local (stdio) server runs in the sandbox with `mcpProfile`: it may read what a command may read and use the
+ * A local (stdio) server runs in the sandbox with `mcpPolicy`: it may read what a command may read and use the
  * network (most servers fetch packages or call an API), but it writes only in the project, temp folders and
  * package caches, and gets `commandEnv` (no app secrets) plus its own env. A remote server is reached from here
- * over http(s) with no credentials in the URL and no redirects (mcp.ts).
+ * over http(s) with no credentials in the URL and no redirects (mcp.ts), signed in with OAuth when it asks
+ * (mcp-auth.ts), and one connection to it is shared by every project and chat.
+ *
+ * Servers' resources are offered as two read-only tools per server (`<server>__list_resources`, `__read_resource`),
+ * and a server's input form (elicitation) is shown in the app window (`askForm`), never when no one is there.
  */
 
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
@@ -23,9 +27,27 @@ import path from "node:path";
 import { app, safeStorage, type IpcMainInvokeEvent } from "electron";
 
 import { approveFile, forget, isTrusted } from "./trust.js";
-import { HttpTransport, McpClient, StdioTransport, PROJECT_MCP_FILES, mcpToolName, parseMcpConfig, parseServer, projectMcpConfig, serverHash, withTimeout, type McpServer, type McpTool, type ProjectMcp } from "./mcp.js";
-import { ToolError, commandEnv, mcpProfile } from "./rules.js";
-import { sandboxAvailable, tempDirs, type Project } from "./tools.js";
+import { signIn, signOut, signedIn, tokenSource } from "./mcp-auth.js";
+import {
+  HttpTransport,
+  McpAuthRequired,
+  McpClient,
+  StdioTransport,
+  PROJECT_MCP_FILES,
+  mcpToolName,
+  parseMcpConfig,
+  parseServer,
+  projectMcpConfig,
+  serverHash,
+  withTimeout,
+  type FormAnswer,
+  type FormRequest,
+  type McpServer,
+  type McpTool,
+  type ProjectMcp,
+} from "./mcp.js";
+import { ToolError, commandEnv, mcpPolicy } from "./rules.js";
+import { sandboxArgv, sandboxAvailable, tempDirs, type Project } from "./tools.js";
 
 export interface McpProject extends Project {
   id: string;
@@ -43,12 +65,15 @@ export interface ServerView {
   url?: string;
   envKeys: string[];
   headerKeys: string[];
+  /** A remote server: whether the app holds an OAuth sign-in for it, and whether it last asked for one. */
+  signedIn?: boolean;
+  needsSignIn?: boolean;
 }
 
 const view = (name: string, s: McpServer): ServerView =>
   s.type === "stdio"
     ? { name, type: "stdio", command: s.command, args: s.args, envKeys: Object.keys(s.env), headerKeys: [] }
-    : { name, type: "http", url: s.url, envKeys: [], headerKeys: Object.keys(s.headers) };
+    : { name, type: "http", url: s.url, envKeys: [], headerKeys: Object.keys(s.headers), signedIn: signedIn(s.url), needsSignIn: challenges.has(s.url) };
 
 // ---------- your servers, secrets encrypted ----------
 
@@ -146,44 +171,66 @@ interface Conn {
   tools: McpTool[];
 }
 const conns = new Map<string, Promise<Conn>>();
-/** Per project: the model's tool name -> which connection and tool it is. */
-const routes = new Map<string, Map<string, { key: string; tool: string; readOnly: boolean }>>();
+/** What a model's tool name runs: one of the server's tools, or listing or reading its resources. */
+type Route = { key: string; kind: "tool" | "list-resources" | "read-resource"; tool: string; readOnly: boolean };
+/** Per project: the model's tool name -> which connection and what it runs. */
+const routes = new Map<string, Map<string, Route>>();
+/** Remote servers that last refused for want of a sign-in, with their WWW-Authenticate header. */
+const challenges = new Map<string, string>();
+/** Calls in flight per connection from someone at the app (not an automation): only those may show a form. */
+const attended = new Map<string, number>();
 
 const CONNECT_MS = 30_000;
 const CALL_MS = 5 * 60_000;
 
-async function connect(p: McpProject, s: McpServer): Promise<Conn> {
+/** Shows a server's input form in the app window; set by host.ts. Without one, forms are declined. */
+let formAsker: ((server: string, form: FormRequest, signal: AbortSignal) => Promise<FormAnswer>) | null = null;
+export function setFormAsker(fn: typeof formAsker): void {
+  formAsker = fn;
+}
+
+/** The form goes to the user only while one of their own calls on this connection runs; otherwise it is declined. */
+const askFor =
+  (key: string, server: string) =>
+  async (form: FormRequest, signal: AbortSignal): Promise<FormAnswer> =>
+    formAsker && (attended.get(key) ?? 0) > 0 ? formAsker(server, form, signal) : { action: "decline" };
+
+/** A remote server of yours is one connection for every project and chat; anything else is per project. */
+const keyFor = (p: McpProject, scope: Scope, name: string, s: McpServer) =>
+  scope === "user" && s.type === "http" ? `shared:${name}:${serverHash(s)}` : `${p.id}:${scope}:${name}:${serverHash(s)}`;
+
+async function connect(p: McpProject, key: string, name: string, s: McpServer): Promise<Conn> {
   let client: McpClient;
-  if (s.type === "http") client = new McpClient(new HttpTransport(s.url, s.headers));
+  if (s.type === "http") client = new McpClient(new HttpTransport(s.url, s.headers, tokenSource(s.url)), askFor(key, name));
   else {
     const root = realpathSync(p.root);
     const env = { ...commandEnv(process.env, root), ...s.env };
-    const [cmd, args] = sandboxAvailable()
-      ? ["/usr/bin/sandbox-exec", ["-p", mcpProfile({ root, home: os.homedir(), tmp: await tempDirs() }), s.command, ...s.args]]
-      : [s.command, s.args];
-    client = new McpClient(new StdioTransport(cmd as string, args as string[], { cwd: root, env }));
+    const [cmd, args] = sandboxAvailable() ? sandboxArgv(mcpPolicy({ root, home: os.homedir(), tmp: await tempDirs() }), [s.command, ...s.args]) : [s.command, s.args];
+    client = new McpClient(new StdioTransport(cmd, args, { cwd: root, env }), askFor(key, name));
   }
   try {
     await withTimeout(CONNECT_MS, undefined, (signal) => client.connect(signal), "Starting the MCP server");
     const tools = await withTimeout(CONNECT_MS, undefined, (signal) => client.listTools(signal), "Listing the MCP server's tools");
+    if (s.type === "http") challenges.delete(s.url);
     return { client, tools };
   } catch (e) {
     client.close();
+    if (e instanceof McpAuthRequired && s.type === "http") challenges.set(s.url, e.challenge);
     throw e;
   }
 }
 
-function connection(key: string, p: McpProject, s: McpServer): Promise<Conn> {
+function connection(key: string, p: McpProject, name: string, s: McpServer): Promise<Conn> {
   let c = conns.get(key);
   if (!c) {
-    c = connect(p, s);
+    c = connect(p, key, name, s);
     conns.set(key, c);
     c.catch(() => conns.delete(key));
   }
   return c;
 }
 
-/** Closes servers: one project's, or all of them (saving your servers, quitting). */
+/** Closes servers: one project's (shared ones stay), or all of them (saving your servers, quitting). */
 export function closeConnections(projectId?: string): void {
   for (const [key, c] of conns) {
     if (projectId && !key.startsWith(`${projectId}:`)) continue;
@@ -226,26 +273,73 @@ export async function projectTools(e: IpcMainInvokeEvent | null, p: McpProject) 
 
 const userList = () => Object.entries(readUser().servers).map(([name, server]) => ({ name, scope: "user" as Scope, server }));
 
+/** The model's names for a server's resource tools; left out when the server has real tools of those names. */
+const RESOURCE_TOOLS = [
+  {
+    tool: "list_resources",
+    kind: "list-resources" as const,
+    description: (name: string) => `Lists the resources the MCP server ${name} offers (files, documents, records): each one's URI, name and type. Read one with the read_resource tool of the same server.`,
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    tool: "read_resource",
+    kind: "read-resource" as const,
+    description: (name: string) => `Reads one resource of the MCP server ${name} by its URI (from list_resources, or a link a tool returned).`,
+    inputSchema: { type: "object", properties: { uri: { type: "string", description: "The resource's URI." } }, required: ["uri"] },
+  },
+];
+
 async function startServers(p: McpProject, servers: { name: string; scope: Scope; server: McpServer }[]) {
-  const route = new Map<string, { key: string; tool: string; readOnly: boolean }>();
+  const route = new Map<string, Route>();
   const results = await Promise.all(
     servers.map(async ({ name, scope, server }) => {
-      const key = `${p.id}:${scope}:${name}:${serverHash(server)}`;
+      const key = keyFor(p, scope, name, server);
       try {
-        const c = await connection(key, p, server);
+        const c = await connection(key, p, name, server);
         const tools: ToolSpec[] = c.tools.map((t) => {
           const full = mcpToolName(name, t.name);
-          route.set(full, { key, tool: t.name, readOnly: t.readOnly });
+          route.set(full, { key, kind: "tool", tool: t.name, readOnly: t.readOnly });
           return { name: full, server: name, tool: t.name, description: t.description, inputSchema: t.inputSchema, readOnly: t.readOnly };
         });
-        return { name, scope, tools, error: null };
+        if (c.client.hasResources)
+          for (const r of RESOURCE_TOOLS) {
+            const full = mcpToolName(name, r.tool);
+            if (route.has(full)) continue;
+            route.set(full, { key, kind: r.kind, tool: r.tool, readOnly: true });
+            tools.push({ name: full, server: name, tool: r.tool, description: r.description(name), inputSchema: r.inputSchema, readOnly: true });
+          }
+        return { name, scope, tools, error: null, needsSignIn: server.type === "http" && challenges.has(server.url) };
       } catch (err) {
-        return { name, scope, tools: [] as ToolSpec[], error: err instanceof Error ? err.message : String(err) };
+        return { name, scope, tools: [] as ToolSpec[], error: err instanceof Error ? err.message : String(err), needsSignIn: err instanceof McpAuthRequired };
       }
     }),
   );
   routes.set(p.id, route);
   return { servers: results };
+}
+
+/**
+ * Signs in to one remote server by its name (docs/product/desktop.md#signing-in-to-mcp-servers): yours, or one of the
+ * project's once its files are approved. The address comes from the saved settings here, never from the page. Its
+ * connection is closed so the next message connects with the new token.
+ */
+export async function signInServer(p: McpProject | null, name: string, out = false): Promise<void> {
+  const mine = readUser().servers[name];
+  let server = mine;
+  if (!server && p) {
+    const proj = await readProject(p.root);
+    if (proj && !proj.error && isTrusted("mcp", p.id, proj.hash)) server = proj.servers[name];
+  }
+  if (!server) throw new ToolError(`There is no MCP server named ${name}.`);
+  if (server.type !== "http") throw new ToolError(`${name} runs on this computer; only remote servers sign in.`);
+  if (out) signOut(server.url);
+  else await signIn(server.url, challenges.get(server.url) ?? "");
+  challenges.delete(server.url);
+  for (const [key, c] of conns)
+    if (key.includes(`:${name}:${serverHash(server)}`)) {
+      conns.delete(key);
+      void c.then((x) => x.client.close()).catch(() => undefined);
+    }
 }
 
 // ---------- chats (docs/product/desktop.md#mcp-servers-in-chats) ----------
@@ -270,10 +364,28 @@ export function chatToolReadOnly(name: string): boolean {
 
 export const callChatTool = (name: string, args: Record<string, unknown>, signal: AbortSignal) => callTool(chatProject(), name, args, signal);
 
-/** Calls one MCP tool by the name the model used. */
-export async function callTool(p: McpProject, name: string, args: Record<string, unknown>, signal: AbortSignal) {
+/**
+ * Calls one MCP tool by the name the model used. `present` says someone is at the app (not an automation run), so a
+ * form the server asks for during the call may be shown to them.
+ */
+export async function callTool(p: McpProject, name: string, args: Record<string, unknown>, signal: AbortSignal, present = true) {
   const r = routes.get(p.id)?.get(name);
   const c = r && (await conns.get(r.key)?.catch(() => null));
   if (!r || !c) throw new ToolError(`The MCP tool ${name} isn't available (its server stopped or was removed).`);
-  return withTimeout(CALL_MS, signal, (s) => c.client.callTool(r.tool, args, s), `The MCP tool ${name}`);
+  if (r.kind === "list-resources") {
+    const list = await withTimeout(CONNECT_MS, signal, (s) => c.client.listResources(s), `Listing ${name}'s resources`);
+    if (!list.length) return { output: "The server lists no resources." };
+    return { output: list.map((x) => `${x.uri}  ${x.name}${x.mimeType ? ` (${x.mimeType})` : ""}${x.description ? ` - ${x.description}` : ""}`).join("\n") };
+  }
+  if (r.kind === "read-resource") {
+    const uri = typeof args.uri === "string" ? args.uri.trim() : "";
+    if (!uri) throw new ToolError("uri is required: the resource's URI, from list_resources.");
+    return withTimeout(CALL_MS, signal, (s) => c.client.readResource(uri, s), `Reading ${uri}`);
+  }
+  if (present) attended.set(r.key, (attended.get(r.key) ?? 0) + 1);
+  try {
+    return await withTimeout(CALL_MS, signal, (s) => c.client.callTool(r.tool, args, s), `The MCP tool ${name}`);
+  } finally {
+    if (present) attended.set(r.key, (attended.get(r.key) ?? 1) - 1);
+  }
 }

@@ -119,9 +119,28 @@ export function FilesList({ project, version }: { project: CodeProject; version:
   );
 }
 
-/** After a turn: the files it created or changed, where they are, and a way to open them. */
-export function TurnFiles({ project, files }: { project: CodeProject; files: ChangedFile[] }) {
+/**
+ * After a turn: the files it created or changed, where they are, and a way to open them. Earlier turns show
+ * `folded`: one line that opens to the same list, so the history keeps every turn's files without the noise.
+ */
+export function TurnFiles({ project, files, folded = false }: { project: CodeProject; files: ChangedFile[]; folded?: boolean }) {
   const remote = useRemoteCode();
+  if (folded) {
+    return (
+      <details className="group rounded-xl border border-border">
+        <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 px-3 text-sm text-muted hover:text-foreground">
+          <FileIcon size={14} className="shrink-0" />
+          <span className="min-w-0 flex-1 truncate">
+            {files.length} {files.length === 1 ? "file" : "files"} changed:{" "}
+            <span className="font-mono text-[13px]">{files.map((f) => f.path.split("/").pop()).join(", ")}</span>
+          </span>
+          <span className="shrink-0 text-xs group-open:hidden">Show</span>
+          <span className="hidden shrink-0 text-xs group-open:inline">Hide</span>
+        </summary>
+        <FileList project={project} files={files} />
+      </details>
+    );
+  }
   return (
     <div className="overflow-hidden rounded-xl border border-border">
       <div className="flex items-center gap-2 border-b border-border bg-surface px-3 py-2">
@@ -135,18 +154,24 @@ export function TurnFiles({ project, files }: { project: CodeProject; files: Cha
           </button>
         )}
       </div>
-      <ul>
-        {files.map((f) => (
-          <li key={f.path} className="flex min-h-10 items-center gap-2 px-3">
-            <FileIcon size={14} className="shrink-0 text-muted" />
-            <span className="min-w-0 flex-1 truncate font-mono text-[13px]" title={f.path}>
-              {f.path}
-            </span>
-            <span className="shrink-0 text-xs text-muted">{f.created ? "new" : "changed"}</span>
-            <FileActions project={project} path={f.path} />
-          </li>
-        ))}
-      </ul>
+      <FileList project={project} files={files} />
     </div>
+  );
+}
+
+function FileList({ project, files }: { project: CodeProject; files: ChangedFile[] }) {
+  return (
+    <ul>
+      {files.map((f) => (
+        <li key={f.path} className="flex min-h-10 items-center gap-2 px-3">
+          <FileIcon size={14} className="shrink-0 text-muted" />
+          <span className="min-w-0 flex-1 truncate font-mono text-[13px]" title={f.path}>
+            {f.path}
+          </span>
+          <span className="shrink-0 text-xs text-muted">{f.created ? "new" : "changed"}</span>
+          <FileActions project={project} path={f.path} />
+        </li>
+      ))}
+    </ul>
   );
 }

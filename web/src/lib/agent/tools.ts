@@ -245,6 +245,53 @@ export const TOOL_DEFS: ToolDef[] = [
       "Read the last lines of the user's own terminal in this project (the Terminal tab), to see what they ran and its output, e.g. an error they mention. Read only: you can't type into it; run commands with run_command.",
     parameters: obj({ lines: { type: "integer", description: "How many lines from the end (default 100, at most 500)" } }, []),
   },
+  // The agent's browser (docs/product/desktop.md#the-agent-browser): the user's dev server or the project's pages.
+  {
+    name: "browser_open",
+    kind: "read",
+    description:
+      "Open a page in your own browser window to check the app you are building: the user's dev server on this computer (http://localhost:3000, a bare port like 5173, 127.0.0.1) or an HTML file in the project (index.html). Returns the page's text, its clickable elements with refs, and console errors. Start the dev server first (start_background). Other sites can't be opened: use fetch_url for those.",
+    parameters: obj({ url: str("http://localhost:<port>/path, a port, or a project file path") }, ["url"]),
+  },
+  {
+    name: "browser_read",
+    kind: "read",
+    description: "Read the page open in your browser again: its text and its clickable and typeable elements, each with a ref for browser_click and browser_type.",
+    parameters: obj({}, []),
+  },
+  {
+    name: "browser_screenshot",
+    kind: "read",
+    description: "Take a screenshot of the page open in your browser, to check layout and visuals.",
+    parameters: obj({}, []),
+  },
+  {
+    name: "browser_console",
+    kind: "read",
+    description: "Read the console of the page open in your browser (errors, warnings, logs, failed loads, newest last).",
+    parameters: obj({ lines: int("How many of the last lines (default 100, at most 300)") }, []),
+  },
+  {
+    name: "browser_click",
+    kind: "exec",
+    description: "Click an element of the page open in your browser: by its ref from browser_read (best), a CSS selector, or its visible text. Returns the page after the click.",
+    parameters: obj({ ref: str("The element's ref from browser_read"), selector: str("A CSS selector"), text: str("The element's visible text") }, []),
+  },
+  {
+    name: "browser_type",
+    kind: "exec",
+    description: "Type into a field of the page open in your browser (by ref or CSS selector). Replaces what is in it unless clear is false; submit presses Enter after. Returns the page after.",
+    parameters: obj(
+      {
+        ref: str("The field's ref from browser_read"),
+        selector: str("A CSS selector"),
+        value: str("The text to type"),
+        clear: { type: "boolean", description: "Empty the field first (default true)" },
+        submit: { type: "boolean", description: "Press Enter after typing" },
+      },
+      ["value"],
+    ),
+  },
   {
     name: "web_search",
     kind: "page",
@@ -425,12 +472,13 @@ export const mcpToolsFor = (mode: Mode, tools: readonly McpToolInfo[]): ToolSpec
  */
 export function toolsFor(
   mode: Mode,
-  opts: { computer?: boolean; skills?: boolean; web?: boolean; subagents?: boolean; mcp?: readonly McpToolInfo[]; codeMode?: boolean; team?: "full" | "helper" } = {},
+  opts: { computer?: boolean; skills?: boolean; web?: boolean; subagents?: boolean; mcp?: readonly McpToolInfo[]; codeMode?: boolean; browser?: boolean; team?: "full" | "helper" } = {},
 ): ToolSpec[] {
   const own = TOOL_DEFS.filter((t) =>
     (opts.web === false && WEB.includes(t.name)) ||
     (opts.subagents === false && t.name === "task") ||
     (!opts.codeMode && t.name === "run_script") ||
+    (!opts.browser && isBrowserTool(t.name)) ||
     (TEAM_TOOLS.has(t.name) && !opts.team) ||
     (LEAD_TOOLS.has(t.name) && opts.team !== "full")
       ? false
@@ -446,6 +494,8 @@ export function toolsFor(
 }
 
 const BACKGROUND = new Set(["read_background", "stop_background"]);
+/** The agent's browser tools, run by the desktop app (`code:browser`); the session's own window, so not for subagents. */
+export const isBrowserTool = (name: string) => name.startsWith("browser_");
 /** The team tools (docs/product/desktop.md#sessions-that-work-together), and the ones only a session that isn't a helper gets. */
 export const TEAM_TOOLS = new Set(["team_board", "message_session", "wait_for_sessions", "start_helper", "merge_helper"]);
 const LEAD_TOOLS = new Set(["start_helper", "merge_helper"]);
@@ -454,7 +504,7 @@ const WEB = ["web_search", "fetch_url"];
 /** A subagent's tools: reading the project and the web only (no edits, commands, task lists, plans or subagents of its own). */
 export const subagentTools = (opts: { skills?: boolean; web?: boolean } = {}): ToolSpec[] =>
   TOOL_DEFS.filter((t) =>
-    t.name === "skill" ? !!opts.skills : WEB.includes(t.name) ? opts.web !== false : t.kind === "read" && !BACKGROUND.has(t.name),
+    t.name === "skill" ? !!opts.skills : WEB.includes(t.name) ? opts.web !== false : t.kind === "read" && !BACKGROUND.has(t.name) && !isBrowserTool(t.name),
   ).map(spec);
 
 /** Tools a subagent that edits can't use: it can't ask, plan, keep the session's task list, start subagents, commit or
@@ -558,6 +608,8 @@ export function needsApproval(
   if (name === "start_helper") return mode !== "full-auto";
   if (name === "merge_helper") return true;
   if (isMcpTool(name)) return !opts.mcp?.find((t) => t.name === name)?.readOnly && mode !== "full-auto" && !opts.rules.includes(name);
+  // Clicking and typing in the agent's browser act on the user's running app: asked in Ask mode, like an edit.
+  if (name === "browser_click" || name === "browser_type") return mode === "ask";
   const kind = toolKind(name);
   if (kind === "read" || kind === "page" || kind === null) return false;
   // A commit is always the user's call; a delete too, unless they chose full auto.
@@ -648,6 +700,18 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
       return "Read your terminal";
     case "ask_user":
       return s("question") || "Asked you a question";
+    case "browser_open":
+      return `Opened ${s("url")} in the agent's browser`;
+    case "browser_read":
+      return "Read the page";
+    case "browser_screenshot":
+      return "Took a screenshot of the page";
+    case "browser_console":
+      return "Read the page's console";
+    case "browser_click":
+      return `Clicked ${s("text") || (args.ref !== undefined ? `element ${s("ref")}` : s("selector"))}`;
+    case "browser_type":
+      return `Typed into ${args.ref !== undefined ? `element ${s("ref")}` : s("selector")}`;
     default:
       if (isMcpTool(name)) {
         const [, server, tool] = name.split("__");

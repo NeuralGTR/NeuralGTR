@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
-import { loadMcpServers, saveMcpServers, type McpServerInput, type McpServerView } from "@/lib/agent/sessions";
+import { loadMcpServers, saveMcpServers, signInMcp, type McpServerInput, type McpServerView } from "@/lib/agent/sessions";
 import { forgetMcpTools } from "@/lib/tools/mcp-tools";
 
 import { input, secondaryBtn } from "./settings-controls";
@@ -53,6 +53,51 @@ const EXAMPLES: { label: string; row: Row }[] = [
   { label: "Example: a remote server", row: { name: "remote", type: "http", command: "", args: "", url: "https://example.com/mcp", secrets: "Authorization: Bearer YOUR_TOKEN" } },
 ];
 
+type SignIn = { status: "idle" } | { status: "waiting" } | { status: "failed"; error: string };
+
+/**
+ * Sign in or out of a remote server (docs/product/desktop.md#signing-in-to-mcp-servers): the browser opens the
+ * server's own sign-in page, and the desktop app keeps the token. `onDone` reloads the list.
+ */
+export function McpSignIn({ server, projectId, onDone, className = "" }: { server: McpServerView; projectId?: string; onDone: () => void; className?: string }) {
+  const [state, setState] = useState<SignIn>({ status: "idle" });
+  if (server.type !== "http") return null;
+  const run = async (out: boolean) => {
+    if (state.status === "waiting") return;
+    setState({ status: "waiting" });
+    try {
+      await signInMcp(server.name, projectId, out);
+      setState({ status: "idle" });
+      onDone();
+    } catch (e) {
+      setState({ status: "failed", error: (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (Tool)?Error: /, "") });
+    }
+  };
+  const link = "underline hover:text-foreground disabled:opacity-50";
+  return (
+    <span className={`flex flex-wrap items-center gap-x-2 text-xs text-muted ${className}`}>
+      {state.status === "waiting" ? (
+        <span>Finish signing in in your browser…</span>
+      ) : server.signedIn ? (
+        <>
+          <span>Signed in</span>
+          <button type="button" className={link} onClick={() => void run(true)}>
+            Sign out
+          </button>
+        </>
+      ) : (
+        <>
+          {server.needsSignIn && <span className="text-danger">Needs you to sign in</span>}
+          <button type="button" className={link} onClick={() => void run(false)}>
+            Sign in{server.needsSignIn ? "" : " (if the server uses OAuth)"}
+          </button>
+        </>
+      )}
+      {state.status === "failed" && <span className="basis-full text-danger">{state.error}</span>}
+    </span>
+  );
+}
+
 /**
  * Your MCP servers in Settings → Code (docs/product/desktop.md#mcp-servers): used in every project. The desktop
  * app keeps them in its data folder with env and header values encrypted, and starts local ones in the sandbox.
@@ -62,12 +107,16 @@ export function McpEditor() {
   const [saved, setSaved] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [views, setViews] = useState<McpServerView[]>([]);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let live = true;
     void loadMcpServers().then(
       (l) => {
         if (!live) return;
+        setViews(l.user);
+        if (reload) return;
         const r = l.user.map(toRow);
         setRows(r);
         setSaved(JSON.stringify(r));
@@ -78,7 +127,7 @@ export function McpEditor() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [reload]);
 
   if (!rows) return <p className="text-sm text-muted">Loading…</p>;
   const dirty = JSON.stringify(rows) !== saved;
@@ -92,6 +141,7 @@ export function McpEditor() {
       forgetMcpTools();
       setRows(back);
       setSaved(JSON.stringify(back));
+      setReload((n) => n + 1);
       setNote("Saved. Servers start with the next message.");
     } catch (e) {
       setError((e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (Tool)?Error: /, ""));
@@ -156,6 +206,12 @@ export function McpEditor() {
               className={`${input} font-mono text-[13px]`}
             />
           )}
+          {r.type === "http" &&
+            (() => {
+              // Only a saved server can sign in: the desktop app reads its address from what is saved.
+              const v = views.find((x) => x.name === r.name && x.url === r.url.trim());
+              return v ? <McpSignIn server={v} onDone={() => setReload((n) => n + 1)} /> : null;
+            })()}
           <textarea
             value={r.secrets}
             onChange={(e) => change(i, { secrets: e.target.value })}

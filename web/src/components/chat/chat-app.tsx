@@ -52,6 +52,7 @@ import type { Project } from "@/types/chat";
 import { ActionMenu } from "./action-menu";
 import { CanvasPanel } from "./canvas-panel";
 import { DonateDialog } from "./donate-dialog";
+import { McpFormDialog } from "./mcp-form-dialog";
 import { Composer } from "./composer";
 import { FeatureTips } from "./feature-tips";
 import { LocationPrompt } from "./location-prompt";
@@ -898,6 +899,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
       />
       <WelcomeDialog open={welcomeOpen} onClose={closeWelcome} />
       <DonateDialog open={donateOpen} onClose={() => setDonateOpen(false)} />
+      {isDesktopApp && <McpFormDialog />}
       {/* Code has its own, which also comments on selected code (components/code/code-workspace.tsx). */}
       {view !== "code" && <SelectionToolbar onQuote={(text) => toComposer(quoteBlock(text))} onSide={side.open} />}
       <SideQuestionPanel

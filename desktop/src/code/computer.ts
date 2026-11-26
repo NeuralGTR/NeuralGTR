@@ -2,7 +2,7 @@
  * Computer access (docs/product/desktop.md#computer-access): a command in the terminal, or a file or folder
  * anywhere on the computer, for a Code session or a chat that turned it on. host.ts asks the user in a native
  * dialog before each call runs; this file only does the work, within computerPath / isPrivatePath (secrets are
- * never read or written) and, for commands on macOS, computerProfile (secrets stay blocked unless the user
+ * never read or written) and, for commands on macOS and Linux, computerPolicy (secrets stay blocked unless the user
  * allowed this one command to use them).
  */
 
@@ -11,8 +11,8 @@ import { mkdir, readdir, realpath, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { ToolError, WHOLE_OUTPUT, clip, commandEnv, computerPath, computerProfile, isPrivatePath, numberLines } from "./rules.js";
-import { readText, run, sandboxAvailable, type ToolResult } from "./tools.js";
+import { ToolError, WHOLE_OUTPUT, clip, commandEnv, computerPath, computerPolicy, isPrivatePath, numberLines } from "./rules.js";
+import { readText, run, sandboxArgv, sandboxAvailable, type ToolResult } from "./tools.js";
 
 export const COMPUTER_TOOLS = new Set(["run_terminal", "read_computer_file", "list_computer_dir", "write_computer_file", "open_url", "read_clipboard", "write_clipboard", "take_screenshot", "notify"]);
 
@@ -59,7 +59,7 @@ export async function runComputerTool(name: string, a: Record<string, unknown>, 
       const shell = existsSync("/bin/zsh") ? "/bin/zsh" : "/bin/bash";
       const r =
         sandboxAvailable() && !opts.credentials
-          ? await run("/usr/bin/sandbox-exec", ["-p", computerProfile(os.homedir()), shell, "-c", command], { cwd: target, env, timeoutMs, signal: opts.signal })
+          ? await run(...sandboxArgv(computerPolicy(os.homedir()), [shell, "-c", command]), { cwd: target, env, timeoutMs, signal: opts.signal })
           : await run(win ? "cmd.exe" : shell, win ? ["/d", "/s", "/c", command] : ["-c", command], { cwd: target, env, timeoutMs, signal: opts.signal });
       const parts = [r.stdout.trimEnd(), r.stderr.trimEnd() ? `[stderr]\n${r.stderr.trimEnd()}` : ""].filter(Boolean);
       const status = r.timedOut ? `[timed out after ${Math.round(timeoutMs / 1000)} s]` : `[exit code ${r.code}]`;

@@ -29,6 +29,8 @@ import { runWebTool } from "@/lib/tools/web-tools";
 import { localCalls, localProject } from "../src/code/local-calls.js";
 import { sandboxAvailable } from "../src/code/tools.js";
 
+import { runTui } from "./tui-app.js";
+
 const HELP = `ngtr: NeuralGTR Code in your terminal
 
 Usage:
@@ -44,6 +46,7 @@ Options:
   --sandbox        run commands in the sandbox (macOS; default: as you)
   -c, --continue   go on with the last session in this folder
   --dir <path>     the project folder (default: the current folder)
+  --plain          line by line instead of the full-screen interface
   -h, --help       this text`;
 
 const MODES: Mode[] = ["ask", "auto-edit", "full-auto", "plan"];
@@ -58,6 +61,7 @@ interface Options {
   sandbox: boolean;
   resume: boolean;
   dir: string;
+  plain: boolean;
 }
 
 function fail(text: string): never {
@@ -76,6 +80,7 @@ function parseArgs(argv: string[]): Options {
     sandbox: false,
     resume: false,
     dir: process.cwd(),
+    plain: false,
   };
   const rest: string[] = [];
   const value = (i: number, flag: string) => argv[i + 1] ?? fail(`${flag} needs a value.`);
@@ -95,11 +100,12 @@ function parseArgs(argv: string[]): Options {
       o.mode = m;
     } else if (a === "--no-input") o.input = false;
     else if (a === "--sandbox") {
-      if (!sandboxAvailable()) fail("--sandbox needs macOS; this system has no command sandbox yet.");
+      if (!sandboxAvailable()) fail("--sandbox needs macOS, or Linux with bubblewrap (bwrap) installed and allowed to run; this system has no command sandbox.");
       o.sandbox = true;
     }
     else if (a === "-c" || a === "--continue") o.resume = true;
     else if (a === "--dir") o.dir = value(i++, a);
+    else if (a === "--plain") o.plain = true;
     else if (a.startsWith("-")) fail(`Unknown option ${a}. See ngtr --help.`);
     else rest.push(a);
   }
@@ -192,6 +198,16 @@ async function main(): Promise<void> {
   let view = host.snapshot();
   const last = o.resume ? Object.values(view.sessions).filter((s) => s.projectId === project.id).sort((a, b) => b.updatedAt - a.updatedAt)[0] : undefined;
   const session: CodeSession = last ?? { id: newId(), projectId: project.id, title: "New session", createdAt: Date.now(), updatedAt: Date.now(), items: [], todos: [], mode: o.mode, model };
+
+  // The full-screen interface, in a terminal that can show it (a pipe or a dumb terminal gets the plain one).
+  if (o.command === "chat" && !o.plain && o.input && process.stdout.isTTY && process.env.TERM !== "dumb") {
+    if (!last) await host.handle({ type: "session.create", session });
+    else if (last.mode !== o.mode) await host.handle({ type: "session.set", id: last.id, set: { mode: o.mode } });
+    await runTui({ host, view: host.snapshot(), session, ctx, project: project.name, mode: o.mode, task: o.task });
+    // The last save is 600 ms behind (host.ts); then nothing keeps the process alive.
+    setTimeout(() => process.exit(0), 800);
+    return;
+  }
 
   const out = o.command === "print" ? process.stdout : process.stderr;
   const rl = o.input ? readline.createInterface({ input: process.stdin, output: process.stderr }) : null;

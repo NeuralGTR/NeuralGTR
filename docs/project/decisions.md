@@ -1973,3 +1973,21 @@ helper sessions and merges their branches ([desktop.md](../product/desktop.md#se
 - **Not probed on hosted models yet.** The cloud session that built this couldn't reach them. Probe Qwen, Gemma and
   Mistral with "split this into two helpers" before calling the feature done. Fix slips in the prompt or tool
   descriptions so the fix works for every model.
+
+## 2026-11-26: Linux command sandbox is bubblewrap; packages for every processor
+
+- **bubblewrap, not Landlock:** Landlock is a set of system calls a process applies to itself, so it needs native
+  code (a helper to build, sign and ship per processor). bubblewrap is a small, audited program every major
+  distribution packages (Flatpak runs on it), and it covers what Landlock alone doesn't: hiding private folders
+  completely and a network namespace. The app runs it from fixed paths only (never `PATH`, which a project could
+  change) and probes it once per launch, since some systems forbid the user namespaces it needs; then the sandbox
+  shows as unavailable, as on Windows.
+- **One policy, two sandboxes:** `SandboxPolicy` (write folders or anywhere, network, home) is the contract, and
+  `seatbeltProfile` and `bwrapArgs` render it, so a rule changes in one place for both systems. The one difference
+  that remains is written down: Linux without network has no loopback to this computer's servers.
+- **Packaging:** Forge's own makers for Squirrel.Windows, `.deb` and `.rpm` (MIT), and `@reforged/maker-appimage`
+  (ISC; Forge has no AppImage maker of its own). `npm audit` found nothing with them (2026-11-26). Flatpak, Snap
+  and AUR wait: Flatpak's sandbox has to allow bubblewrap inside it, which needs a look of its own.
+- **sharp left out of the desktop's web build:** it was the only native module in the bundled server, built for
+  the building machine's processor only, which broke the other processor's app (and the universal Mac merge).
+  Images in the desktop app are served unoptimized from this computer, where resizing them gains nothing.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 import { fetchModels, type ModelInfo } from "@/lib/chat/api-client";
@@ -36,7 +36,7 @@ import {
   type RewindRestore,
   type RunContext,
 } from "@/lib/agent/sessions";
-import { displayPath, turnFiles } from "@/lib/agent/files";
+import { displayPath, filesByTurn } from "@/lib/agent/files";
 import { sessionStats } from "@/lib/agent/stats";
 import { sessionActivity } from "@/lib/agent/activity";
 import { searchSessions, type SessionHit } from "@/lib/agent/session-search";
@@ -1003,8 +1003,12 @@ function SessionView(props: {
   // The open ask_user question: its choices stay clickable until something comes after it.
   const tail = items.at(-1);
   const openAsk = tail?.kind === "tool" && tail.name === "ask_user" ? tail : undefined;
-  const changed = useMemo(() => turnFiles(items), [items]);
+  const changedByTurn = useMemo(() => filesByTurn(items), [items]);
+  const lastTurnEnd = [...changedByTurn.keys()].at(-1);
   const entries = useMemo(() => transcriptEntries(items), [items]);
+  // A turn's changed files, after the item that ends it (a folded run of lookups can be that item).
+  const turnEnd = (id: string, last: boolean) =>
+    changedByTurn.has(id) && !(props.running && last) && <TurnFiles key={`files-${id}`} project={project} files={changedByTurn.get(id) ?? []} folded={id !== lastTurnEnd} />;
   const stats = useMemo(() => sessionStats(items), [items]);
   const waiting = !!props.pendingTool;
   const where = destination(selected);
@@ -1161,11 +1165,19 @@ function SessionView(props: {
               </div>
             )}
             {entries.map((e) => {
-              if (e.kind === "lookups") return <Lookups key={e.id} tools={e.tools} />;
+              if (e.kind === "lookups") {
+                const end = e.tools.at(-1)?.id ?? e.id;
+                return (
+                  <Fragment key={e.id}>
+                    <Lookups tools={e.tools} />
+                    {turnEnd(end, end === items.at(-1)?.id)}
+                  </Fragment>
+                );
+              }
               const { item: it, index: i } = e;
               return (
+                <Fragment key={it.id}>
                 <Item
-                  key={it.id}
                   item={it}
                   prev={items[i - 1]}
                   running={props.running}
@@ -1177,6 +1189,8 @@ function SessionView(props: {
                   onRewind={(id, restore) => void doRewind(id, restore)}
                   onApprovePlan={() => props.ctx && void approvePlan(session.id, props.ctx)}
                 />
+                {turnEnd(it.id, i === items.length - 1)}
+                </Fragment>
               );
             })}
             {queuedMessages(session.id).map(
@@ -1189,7 +1203,6 @@ function SessionView(props: {
                 ),
             )}
             {props.running && !props.pendingTool && items.at(-1)?.kind !== "assistant" && <p className="animate-pulse text-sm text-muted">Working…</p>}
-            {!props.running && changed.length > 0 && <TurnFiles project={project} files={changed} />}
           </div>
         </div>
 

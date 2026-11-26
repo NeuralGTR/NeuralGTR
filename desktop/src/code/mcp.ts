@@ -1,7 +1,8 @@
 /**
  * A small MCP client for NeuralGTR Code (docs/product/desktop.md#mcp-servers): the parts of the Model Context
- * Protocol a coding agent needs (initialize, list tools, call a tool) over the two standard transports, stdio
- * (a local program) and Streamable HTTP (a remote server). Our own code rather than the SDK, which brings a web
+ * Protocol a coding agent needs (initialize, list and call tools, list and read resources, answer a server's input
+ * form) over the two standard transports, stdio (a local program) and Streamable HTTP (a remote server, with an
+ * OAuth token from mcp-auth.ts when it asks for a sign-in). Our own code rather than the SDK, which brings a web
  * server's worth of dependencies into an app that has none (docs/project/decisions.md).
  *
  * Which servers run, the sandbox they run in and who approved them is decided in mcp-host.ts.
@@ -194,12 +195,30 @@ export function sseMessages(text: string): unknown[] {
   return out;
 }
 
-type Rpc = { jsonrpc: "2.0"; id?: number; method?: string; params?: unknown; result?: unknown; error?: { code: number; message: string } };
+type Rpc = { jsonrpc: "2.0"; id?: number | string; method?: string; params?: unknown; result?: unknown; error?: { code: number; message: string } };
+
+/** Answers a request the server sends us (elicitation); throws `MethodNotFound` for one we don't take. */
+export type ServerRequestHandler = (method: string, params: unknown) => Promise<unknown>;
+
+class MethodNotFound extends Error {}
+
+/** The reply to a request from the server: its handler's result, or a JSON-RPC error. */
+async function answerServer(handler: ServerRequestHandler | null, msg: Rpc): Promise<Rpc> {
+  try {
+    if (!handler || !msg.method) throw new MethodNotFound();
+    return { jsonrpc: "2.0", id: msg.id, result: await handler(msg.method, msg.params) };
+  } catch (e) {
+    if (e instanceof MethodNotFound) return { jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: "Not supported by this client." } };
+    return { jsonrpc: "2.0", id: msg.id, error: { code: -32603, message: e instanceof Error ? e.message.slice(0, 500) : "Failed." } };
+  }
+}
 
 interface Transport {
   request(msg: Rpc, signal: AbortSignal): Promise<Rpc>;
   notify(msg: Rpc): Promise<void>;
   close(): void;
+  /** Requests from the server (sampling, roots, elicitation) go here. */
+  onRequest: ServerRequestHandler | null;
 }
 
 /** A local server: a program speaking newline-delimited JSON-RPC on stdin and stdout. */
@@ -209,6 +228,7 @@ export class StdioTransport implements Transport {
   private buffer = "";
   private stderr = "";
   private exited: string | null = null;
+  onRequest: ServerRequestHandler | null = null;
 
   constructor(command: string, args: string[], opts: { cwd: string; env: Record<string, string> }) {
     this.child = spawn(command, args, { cwd: opts.cwd, env: opts.env, stdio: ["pipe", "pipe", "pipe"], detached: true });
@@ -240,9 +260,9 @@ export class StdioTransport implements Transport {
       if (typeof msg.id === "number" && !msg.method) {
         this.pending.get(msg.id)?.resolve(msg);
         this.pending.delete(msg.id);
-      } else if (msg.method && typeof msg.id === "number") {
-        // A request from the server (sampling, roots, elicitation): not supported, say so.
-        this.write({ jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: "Not supported by this client." } });
+      } else if (msg.method && (typeof msg.id === "number" || typeof msg.id === "string")) {
+        // A request from the server: answered by the handler (elicitation), or refused.
+        void answerServer(this.onRequest, msg).then((reply) => this.write(reply));
       }
     }
   }
@@ -282,14 +302,35 @@ export class StdioTransport implements Transport {
   }
 }
 
-/** A remote server over Streamable HTTP: each message is a POST; the reply is JSON or an event stream. */
+/** Asked for when an HTTP server answers 401: the sign-in it needs (mcp-auth.ts), from its WWW-Authenticate header. */
+export class McpAuthRequired extends ToolError {
+  constructor(
+    message: string,
+    readonly challenge: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Where a remote server's OAuth token comes from (mcp-auth.ts); `refresh` trades a refresh token for a new one. */
+export interface TokenSource {
+  token(): Promise<string | null>;
+  refresh(): Promise<boolean>;
+}
+
+/**
+ * A remote server over Streamable HTTP: each message is a POST; the reply is JSON or an event stream. The stream is
+ * read as it comes, so a request the server sends in it (an input form) is answered before its reply arrives.
+ */
 export class HttpTransport implements Transport {
   private session: string | null = null;
   private version: string | null = null;
+  onRequest: ServerRequestHandler | null = null;
 
   constructor(
     private url: string,
     private headers: Record<string, string>,
+    private auth: TokenSource | null = null,
   ) {}
 
   setVersion(v: string) {
@@ -297,10 +338,14 @@ export class HttpTransport implements Transport {
   }
 
   private async post(msg: Rpc, signal?: AbortSignal): Promise<Response> {
+    // A token the user set in the server's headers wins over a sign-in.
+    const own = Object.keys(this.headers).some((k) => k.toLowerCase() === "authorization");
+    const token = own ? null : await this.auth?.token();
     const res = await fetch(this.url, {
       method: "POST",
       headers: {
         ...this.headers,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         "Content-Type": "application/json",
         Accept: "application/json, text/event-stream",
         ...(this.session ? { "Mcp-Session-Id": this.session } : {}),
@@ -316,18 +361,65 @@ export class HttpTransport implements Transport {
   }
 
   async request(msg: Rpc, signal: AbortSignal): Promise<Rpc> {
-    const res = await this.post(msg, signal).catch((e: unknown) => {
-      throw new ToolError(signal.aborted ? "Stopped." : `Couldn't reach the MCP server: ${e instanceof Error ? e.message : String(e)}`);
-    });
-    if (res.status === 401 || res.status === 403) throw new ToolError(`The MCP server refused the request (${res.status}). Check its sign-in token in Settings → Code.`);
+    const send = () =>
+      this.post(msg, signal).catch((e: unknown) => {
+        throw new ToolError(signal.aborted ? "Stopped." : `Couldn't reach the MCP server: ${e instanceof Error ? e.message : String(e)}`);
+      });
+    let res = await send();
+    // An expired token: one refresh, then the request again.
+    if (res.status === 401 && this.auth && (await this.auth.refresh().catch(() => false))) res = await send();
+    if (res.status === 401) {
+      const challenge = res.headers.get("www-authenticate") ?? "";
+      throw new McpAuthRequired(
+        this.auth ? "The MCP server needs you to sign in. Use Sign in next to it in Settings → Code → MCP servers." : "The MCP server refused the request (401). Check its sign-in token in Settings → Code.",
+        challenge,
+      );
+    }
+    if (res.status === 403) throw new ToolError("The MCP server refused the request (403). Check its sign-in or token in Settings → Code.");
     if (!res.ok) throw new ToolError(`The MCP server answered ${res.status} ${res.statusText}.`);
     const type = res.headers.get("content-type") ?? "";
-    const text = await res.text();
-    if (text.length > 20_000_000) throw new ToolError("The MCP server's reply is too big.");
-    const msgs = type.includes("text/event-stream") ? sseMessages(text) : [JSON.parse(text) as unknown];
-    const reply = msgs.flat().find((m): m is Rpc => !!m && typeof m === "object" && (m as Rpc).id === msg.id);
-    if (!reply) throw new ToolError("The MCP server didn't answer the request.");
-    return reply;
+    if (!type.includes("text/event-stream") || !res.body) {
+      const text = await res.text();
+      if (text.length > 20_000_000) throw new ToolError("The MCP server's reply is too big.");
+      const reply = [JSON.parse(text) as unknown].flat().find((m): m is Rpc => !!m && typeof m === "object" && (m as Rpc).id === msg.id);
+      if (!reply) throw new ToolError("The MCP server didn't answer the request.");
+      return reply;
+    }
+    return this.readStream(res.body, msg.id);
+  }
+
+  /** Reads an event stream until the reply to `id`, answering the server's own requests on the way. */
+  private async readStream(body: ReadableStream<Uint8Array>, id: Rpc["id"]): Promise<Rpc> {
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let total = 0;
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (value) {
+          total += value.length;
+          if (total > 20_000_000) throw new ToolError("The MCP server's reply is too big.");
+          buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+        }
+        // The last event may end without its blank line.
+        if (done) buffer += "\n\n";
+        let end: number;
+        while ((end = buffer.indexOf("\n\n")) >= 0) {
+          const block = buffer.slice(0, end);
+          buffer = buffer.slice(end + 2);
+          for (const m of sseMessages(block)) {
+            if (!m || typeof m !== "object") continue;
+            const r = m as Rpc;
+            if (r.method && r.id !== undefined) void answerServer(this.onRequest, r).then((reply) => this.notify(reply));
+            else if (!r.method && r.id === id) return r;
+          }
+        }
+        if (done) throw new ToolError("The MCP server didn't answer the request.");
+      }
+    } finally {
+      void reader.cancel().catch(() => undefined);
+    }
   }
 
   async notify(msg: Rpc): Promise<void> {
@@ -340,12 +432,171 @@ export class HttpTransport implements Transport {
   }
 }
 
-/** A connected server: initialize once, then list and call tools. */
+export interface McpResource {
+  uri: string;
+  name: string;
+  description: string;
+  mimeType: string;
+}
+
+/** A `resources/list` page, cleaned. */
+export function parseResources(v: unknown): McpResource[] {
+  const list = v && typeof v === "object" ? (v as { resources?: unknown }).resources : undefined;
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((r): McpResource[] => {
+    if (!r || typeof r !== "object" || typeof (r as { uri?: unknown }).uri !== "string") return [];
+    const o = r as Record<string, unknown>;
+    return [
+      {
+        uri: String(o.uri).slice(0, 2000),
+        name: String(o.name ?? o.title ?? o.uri).slice(0, 200),
+        description: String(o.description ?? "").slice(0, 500),
+        mimeType: String(o.mimeType ?? "").slice(0, 100),
+      },
+    ];
+  });
+}
+
+/** A `resources/read` result as a tool result: the text of each part, the first image, other binary parts named. */
+export function resourceResult(v: unknown): { output: string; image?: string } {
+  const contents = v && typeof v === "object" ? (v as { contents?: unknown }).contents : undefined;
+  const parts: string[] = [];
+  let image: string | undefined;
+  for (const c of Array.isArray(contents) ? contents : []) {
+    if (!c || typeof c !== "object") continue;
+    const o = c as Record<string, unknown>;
+    const mime = String(o.mimeType ?? "");
+    if (typeof o.text === "string") parts.push(o.text);
+    else if (typeof o.blob === "string" && /^image\/(png|jpeg|gif|webp)$/.test(mime) && !image && o.blob.length < 8_000_000) {
+      image = `data:${mime};base64,${o.blob}`;
+      parts.push(`[image ${String(o.uri ?? "")}]`);
+    } else if (typeof o.blob === "string") parts.push(`[binary ${String(o.uri ?? "")}, ${mime || "unknown type"}, about ${Math.round((o.blob.length * 3) / 4)} bytes]`);
+  }
+  const output = clip(parts.join("\n\n") || "(empty resource)", WHOLE_OUTPUT);
+  return image ? { output, image } : { output };
+}
+
+/** One field of a server's input form (elicitation): the flat, primitive properties the protocol allows. */
+export interface FormField {
+  name: string;
+  type: "string" | "number" | "integer" | "boolean";
+  title: string;
+  description: string;
+  required: boolean;
+  /** A choice from a list; `labels` are what the user sees, in the same order. */
+  options?: string[];
+  labels?: string[];
+  format?: "email" | "uri" | "date" | "date-time";
+  min?: number;
+  max?: number;
+  default?: string | number | boolean;
+}
+
+export interface FormRequest {
+  message: string;
+  fields: FormField[];
+}
+
+/**
+ * An `elicitation/create` request, checked (the boundary: it comes from the server). Only the flat schema the
+ * protocol defines is accepted; anything else is refused, so the form the user sees is exactly what is sent back.
+ */
+export function parseElicitation(params: unknown): FormRequest {
+  const p = (params && typeof params === "object" ? params : {}) as { message?: unknown; requestedSchema?: unknown };
+  const message = typeof p.message === "string" ? p.message.trim().slice(0, 2000) : "";
+  if (!message) throw new ToolError("The server's form has no message.");
+  const schema = (p.requestedSchema && typeof p.requestedSchema === "object" ? p.requestedSchema : {}) as { properties?: unknown; required?: unknown };
+  const props = schema.properties && typeof schema.properties === "object" && !Array.isArray(schema.properties) ? (schema.properties as Record<string, unknown>) : {};
+  const required = new Set(Array.isArray(schema.required) ? schema.required.filter((x): x is string => typeof x === "string") : []);
+  const entries = Object.entries(props);
+  if (entries.length > 20) throw new ToolError("The server's form has too many fields.");
+  const fields = entries.map(([name, raw]): FormField => {
+    const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    if (!/^[A-Za-z0-9_.-]{1,64}$/.test(name)) throw new ToolError("The server's form has a field with a bad name.");
+    const type = o.type;
+    if (type !== "string" && type !== "number" && type !== "integer" && type !== "boolean") throw new ToolError(`The server's form field ${name} isn't a text, number or yes/no field.`);
+    const f: FormField = {
+      name,
+      type,
+      title: String(o.title ?? name).slice(0, 200),
+      description: String(o.description ?? "").slice(0, 500),
+      required: required.has(name),
+    };
+    if (type === "string" && Array.isArray(o.enum)) {
+      f.options = o.enum.filter((x): x is string => typeof x === "string").slice(0, 50);
+      const names = Array.isArray(o.enumNames) ? o.enumNames : [];
+      f.labels = f.options.map((v, i) => (typeof names[i] === "string" ? String(names[i]).slice(0, 200) : v));
+    }
+    if (type === "string" && (o.format === "email" || o.format === "uri" || o.format === "date" || o.format === "date-time")) f.format = o.format;
+    const min = type === "string" ? o.minLength : o.minimum;
+    const max = type === "string" ? o.maxLength : o.maximum;
+    if (typeof min === "number" && Number.isFinite(min)) f.min = min;
+    if (typeof max === "number" && Number.isFinite(max)) f.max = max;
+    if (typeof o.default === (type === "integer" ? "number" : type)) f.default = o.default as string | number | boolean;
+    return f;
+  });
+  return { message, fields };
+}
+
+/** What the user typed into a form, checked against its fields; throws a plain message for the first problem. */
+export function checkFormAnswer(form: FormRequest, content: unknown): Record<string, string | number | boolean> {
+  const c = (content && typeof content === "object" && !Array.isArray(content) ? content : {}) as Record<string, unknown>;
+  const out: Record<string, string | number | boolean> = {};
+  for (const f of form.fields) {
+    const v = c[f.name];
+    if (v === undefined || v === "" || v === null) {
+      if (f.required) throw new ToolError(`${f.title} is required.`);
+      continue;
+    }
+    if (f.type === "boolean") {
+      if (typeof v !== "boolean") throw new ToolError(`${f.title} must be yes or no.`);
+      out[f.name] = v;
+    } else if (f.type === "string") {
+      if (typeof v !== "string") throw new ToolError(`${f.title} must be text.`);
+      if (f.options && !f.options.includes(v)) throw new ToolError(`Pick one of the choices for ${f.title}.`);
+      if (f.min !== undefined && v.length < f.min) throw new ToolError(`${f.title} needs at least ${f.min} characters.`);
+      if (f.max !== undefined && v.length > f.max) throw new ToolError(`${f.title} takes at most ${f.max} characters.`);
+      if (f.format === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw new ToolError(`${f.title} must be an email address.`);
+      out[f.name] = v.slice(0, 10_000);
+    } else {
+      const n = typeof v === "number" ? v : Number(v);
+      if (!Number.isFinite(n) || (f.type === "integer" && !Number.isInteger(n))) throw new ToolError(`${f.title} must be ${f.type === "integer" ? "a whole number" : "a number"}.`);
+      if (f.min !== undefined && n < f.min) throw new ToolError(`${f.title} must be at least ${f.min}.`);
+      if (f.max !== undefined && n > f.max) throw new ToolError(`${f.title} must be at most ${f.max}.`);
+      out[f.name] = n;
+    }
+  }
+  return out;
+}
+
+/** How the user answered a form: sent (with what they typed), declined, or closed without answering. */
+export type FormAnswer = { action: "accept"; content: Record<string, string | number | boolean> } | { action: "decline" } | { action: "cancel" };
+
+/** A connected server: initialize once, then list and call tools, list and read resources. */
 export class McpClient {
   private nextId = 1;
   serverName = "";
+  /** The server offers resources (`capabilities.resources` in its initialize result). */
+  hasResources = false;
 
-  constructor(private transport: Transport) {}
+  /** `ask` shows a server's input form to the user; without it, the client doesn't offer forms. */
+  constructor(
+    private transport: Transport,
+    private ask: ((form: FormRequest, signal: AbortSignal) => Promise<FormAnswer>) | null = null,
+  ) {
+    transport.onRequest = async (method, params) => {
+      if (method === "ping") return {};
+      if (method !== "elicitation/create" || !this.ask) throw new MethodNotFound();
+      let form: FormRequest;
+      try {
+        form = parseElicitation(params);
+      } catch {
+        // A form we can't show the user exactly is declined, never half shown.
+        return { action: "decline" };
+      }
+      return this.ask(form, AbortSignal.timeout(10 * 60_000)).catch(() => ({ action: "cancel" }));
+    };
+  }
 
   private async call(method: string, params: unknown, signal: AbortSignal): Promise<unknown> {
     const reply = await this.transport.request({ jsonrpc: "2.0", id: this.nextId++, method, params }, signal);
@@ -356,10 +607,11 @@ export class McpClient {
   async connect(signal: AbortSignal): Promise<void> {
     const r = (await this.call(
       "initialize",
-      { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "NeuralGTR Code", version: "1" } },
+      { protocolVersion: PROTOCOL_VERSION, capabilities: this.ask ? { elicitation: {} } : {}, clientInfo: { name: "NeuralGTR Code", version: "1" } },
       signal,
-    )) as { protocolVersion?: string; serverInfo?: { name?: string } } | undefined;
+    )) as { protocolVersion?: string; serverInfo?: { name?: string }; capabilities?: { resources?: unknown } } | undefined;
     this.serverName = String(r?.serverInfo?.name ?? "");
+    this.hasResources = !!r?.capabilities?.resources;
     if (this.transport instanceof HttpTransport) this.transport.setVersion(r?.protocolVersion ?? PROTOCOL_VERSION);
     await this.transport.notify({ jsonrpc: "2.0", method: "notifications/initialized" });
   }
@@ -378,6 +630,22 @@ export class McpClient {
 
   async callTool(name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<{ output: string; image?: string }> {
     return toolResult(await this.call("tools/call", { name, arguments: args }, signal));
+  }
+
+  async listResources(signal: AbortSignal): Promise<McpResource[]> {
+    const out: McpResource[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 20; page++) {
+      const r = (await this.call("resources/list", cursor ? { cursor } : {}, signal)) as { nextCursor?: unknown } | undefined;
+      out.push(...parseResources(r));
+      cursor = typeof r?.nextCursor === "string" && r.nextCursor ? r.nextCursor : undefined;
+      if (!cursor || out.length >= 500) break;
+    }
+    return out.slice(0, 500);
+  }
+
+  async readResource(uri: string, signal: AbortSignal): Promise<{ output: string; image?: string }> {
+    return resourceResult(await this.call("resources/read", { uri }, signal));
   }
 
   close() {

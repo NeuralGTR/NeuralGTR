@@ -131,6 +131,7 @@ export function startHostProcess(port: Port): void {
       },
       store: fileStore(path.join(m.dir, "code-sessions")),
       automations: automationStore(path.join(m.dir, "code-automations.json")),
+      browser: true,
       // Code mode's QuickJS engine, in this Node process only (docs/product/desktop.md#code-mode).
       runScript: runScriptInHost,
     });

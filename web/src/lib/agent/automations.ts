@@ -22,6 +22,8 @@ export interface AutomationRun {
   status: "started" | "done" | "failed" | "skipped";
   /** The session the run made (not for a skipped one). */
   sessionId?: string;
+  /** A run in its own worktree: the branch its work was committed on (none when it changed nothing). */
+  branch?: string;
   /** Why it was skipped or failed, in plain words. */
   note?: string;
 }
@@ -35,6 +37,11 @@ export interface Automation {
   mode: Exclude<Mode, "plan">;
   schedule: Schedule;
   enabled: boolean;
+  /**
+   * Each run works in a git worktree of its own (docs/product/desktop.md#automations-in-a-worktree): the project folder
+   * isn't touched, the work ends as a commit on its own branch, and the run's session is archived when it ends.
+   */
+  worktree?: boolean;
   createdAt: number;
   /** When it runs next; null while it is turned off. */
   nextAt: number | null;
@@ -44,7 +51,7 @@ export interface Automation {
 }
 
 /** What a client sends to add or change one; the host fills in the rest. */
-export type AutomationInput = Pick<Automation, "name" | "prompt" | "ctx" | "mode" | "schedule" | "enabled"> & { id?: string };
+export type AutomationInput = Pick<Automation, "name" | "prompt" | "ctx" | "mode" | "schedule" | "enabled" | "worktree"> & { id?: string };
 
 export const MIN_INTERVAL_MINUTES = 15;
 /** Runs one automation may start in a day. */
@@ -130,6 +137,7 @@ export function checkInput(v: unknown): AutomationInput {
     mode,
     schedule: checkSchedule(a.schedule),
     enabled: a.enabled !== false,
+    worktree: a.worktree === true,
   };
 }
 

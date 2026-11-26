@@ -10,6 +10,7 @@
  * (src/account.ts).
  */
 
+import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -42,7 +43,7 @@ import { installLocalModels, stopLocalModels } from "./local-models.js";
 import { installAppMenu, installContextMenu } from "./menu.js";
 import { installUpdates } from "./updates.js";
 
-import { APP_ORIGIN, APP_SCHEME, isAppUrl, opensExternally, parseEnvFile, permissionAllowed, rewriteLocation, serverEnv } from "./policy.js";
+import { APP_ORIGIN, APP_SCHEME, isAppUrl, opensExternally, parseEnvFile, permissionAllowed, rewriteLocation, serverEnv, squirrelEvent } from "./policy.js";
 
 const DESKTOP_HEADER = "x-neuralgtr-desktop"; // web/src/lib/surface.ts
 
@@ -324,7 +325,12 @@ async function start(): Promise<void> {
   });
 }
 
-if (!app.requestSingleInstanceLock()) {
+const squirrel = squirrelEvent(process.platform, process.argv, process.execPath);
+if (squirrel) {
+  // Started by the Windows installer: shortcuts only, no window.
+  if (squirrel !== "quit") spawn(squirrel.update, squirrel.args, { detached: true, stdio: "ignore" }).unref();
+  app.quit();
+} else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", () => {

@@ -75,47 +75,97 @@ export const PRIVATE_HOME_PATHS = [
   "Library/Safari",
   "Library/Messages",
   "Library/Mail",
+  // Linux's places for the same things.
+  ".config/NeuralGTR",
+  ".config/google-chrome",
+  ".config/chromium",
+  ".mozilla",
+  ".local/share/keyrings",
+  ".local/state/neuralgtr",
+  ".password-store",
 ];
 
 /** Seatbelt string literal (the profile language is Scheme-like). */
 const lit = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
 /**
- * The macOS sandbox profile a command runs under (`sandbox-exec -p`): writes only inside the project and
- * the temp folders, no reading of the secrets above, and no network unless `network` is on. `write` adds
- * folders a worktree session's git needs (docs/product/desktop.md#worktrees): the main repository's git
+ * What a sandboxed process may do, for either sandbox (docs/product/desktop.md#the-sandbox-on-linux): Seatbelt on
+ * macOS (`seatbeltProfile`), bubblewrap on Linux (`bwrapArgs`). It may write only the `write` folders (or anywhere,
+ * for computer access), never read or change PRIVATE_HOME_PATHS under `home`, and reach other machines only when
+ * `network` is on.
+ */
+export interface SandboxPolicy {
+  write: readonly string[] | "anywhere";
+  network: boolean;
+  home: string;
+}
+
+/**
+ * A project's commands: writes only inside the project and the temp folders, no network unless `network` is on.
+ * `write` adds folders a worktree session's git needs (docs/product/desktop.md#worktrees): the main repository's git
  * folder, which holds the worktree's index, objects and refs, and, while one is made or removed, its folder.
  */
-export function seatbeltProfile(opts: { root: string; home: string; tmp: string[]; network: boolean; write?: readonly string[] }): string {
-  const writable = [opts.root, ...opts.tmp, ...(opts.write ?? [])];
-  const lines = [
-    "(version 1)",
-    "(allow default)",
-    "(deny file-write*)",
-    `(allow file-write* ${writable.map((w) => `(subpath ${lit(w)})`).join(" ")} (literal "/dev/null") (literal "/dev/tty") (regex #"^/dev/fd/") (literal "/dev/dtracehelper"))`,
-    `(deny file-read* ${PRIVATE_HOME_PATHS.map((p) => `(subpath ${lit(path.join(opts.home, p))})`).join(" ")})`,
-  ];
-  if (!opts.network) lines.push('(deny network* (remote ip "*:*") (remote unix-socket))', '(allow network* (remote ip "localhost:*"))');
-  return lines.join("\n");
-}
+export const projectPolicy = (o: { root: string; home: string; tmp: string[]; network: boolean; write?: readonly string[] }): SandboxPolicy => ({
+  write: [o.root, ...o.tmp, ...(o.write ?? [])],
+  network: o.network,
+  home: o.home,
+});
 
 /** Cache folders under the home folder a local MCP server may write (npx, uvx and pip keep their downloads there). */
 export const MCP_CACHE_PATHS = [".npm", ".cache", ".local/share", ".local/state", "Library/Caches", ".bun/install/cache"];
 
 /**
- * The sandbox profile a local MCP server runs under (docs/product/desktop.md#mcp-servers): like a command's, but
- * with the network (most servers call an API) and its package caches writable; still no writing outside the
- * project, and no reading the secrets in PRIVATE_HOME_PATHS.
+ * A local MCP server (docs/product/desktop.md#mcp-servers): like a command, but with the network (most servers call
+ * an API) and its package caches writable.
  */
-export function mcpProfile(opts: { root: string; home: string; tmp: string[] }): string {
-  const writable = [opts.root, ...opts.tmp, ...MCP_CACHE_PATHS.map((p) => path.join(opts.home, p))];
-  return [
-    "(version 1)",
-    "(allow default)",
-    "(deny file-write*)",
-    `(allow file-write* ${writable.map((w) => `(subpath ${lit(w)})`).join(" ")} (literal "/dev/null") (literal "/dev/tty") (regex #"^/dev/fd/") (literal "/dev/dtracehelper"))`,
-    `(deny file-read* ${PRIVATE_HOME_PATHS.map((p) => `(subpath ${lit(path.join(opts.home, p))})`).join(" ")})`,
-  ].join("\n");
+export const mcpPolicy = (o: { root: string; home: string; tmp: string[] }): SandboxPolicy => ({
+  write: [o.root, ...o.tmp, ...MCP_CACHE_PATHS.map((p) => path.join(o.home, p))],
+  network: true,
+  home: o.home,
+});
+
+/**
+ * A computer-access command (`run_terminal`): it may write and use the network like the user, but still can't read
+ * or change the secrets, unless the user ticked "use my credentials" for this one command (then it runs unconfined).
+ */
+export const computerPolicy = (home: string): SandboxPolicy => ({ write: "anywhere", network: true, home });
+
+/** The macOS sandbox profile for a policy (`sandbox-exec -p`). */
+export function seatbeltProfile(policy: SandboxPolicy): string {
+  const secrets = PRIVATE_HOME_PATHS.map((p) => `(subpath ${lit(path.join(policy.home, p))})`).join(" ");
+  const lines = ["(version 1)", "(allow default)"];
+  if (policy.write === "anywhere") lines.push(`(deny file-read* file-write* ${secrets})`);
+  else
+    lines.push(
+      "(deny file-write*)",
+      `(allow file-write* ${policy.write.map((w) => `(subpath ${lit(w)})`).join(" ")} (literal "/dev/null") (literal "/dev/tty") (regex #"^/dev/fd/") (literal "/dev/dtracehelper"))`,
+      `(deny file-read* ${secrets})`,
+    );
+  // Seatbelt can tell this computer from others, so local servers (a dev server, a database) stay reachable.
+  if (!policy.network) lines.push('(deny network* (remote ip "*:*") (remote unix-socket))', '(allow network* (remote ip "localhost:*"))');
+  return lines.join("\n");
+}
+
+/**
+ * bubblewrap's arguments for a policy, up to the `--` before the command: the whole file system read-only (or
+ * writable, for "anywhere"), the `write` folders writable on top, each secret covered by an empty folder (or
+ * /dev/null for a file) so it can be neither read nor changed, a fresh /dev and /proc, and without `network` a
+ * network namespace of its own: only its own loopback, so unlike Seatbelt it can't reach this computer's servers
+ * either. `kind` says what a path is (bind mounts need it to exist); missing ones are left out. Mounts apply in order,
+ * so the secrets, last, win over a writable folder that holds them.
+ */
+export function bwrapArgs(policy: SandboxPolicy, kind: (p: string) => "dir" | "file" | null): string[] {
+  const args = ["--unshare-pid", "--unshare-ipc", "--unshare-uts"];
+  if (!policy.network) args.push("--unshare-net");
+  args.push(policy.write === "anywhere" ? "--bind" : "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc");
+  if (policy.write !== "anywhere") for (const w of policy.write) if (kind(w) === "dir") args.push("--bind", w, w);
+  for (const s of PRIVATE_HOME_PATHS) {
+    const p = path.join(policy.home, s);
+    const k = kind(p);
+    if (k === "dir") args.push("--tmpfs", p);
+    else if (k === "file") args.push("--ro-bind", "/dev/null", p);
+  }
+  return args;
 }
 
 /**
@@ -309,16 +359,6 @@ export function computerPath(p: unknown, home: string): string {
 /** True for the secrets in PRIVATE_HOME_PATHS (and anything under them): never read, listed or written by computer access. */
 export function isPrivatePath(abs: string, home: string): boolean {
   return PRIVATE_HOME_PATHS.some((p) => isInside(path.join(home, p), abs));
-}
-
-/**
- * The sandbox profile for a computer-access command (`run_terminal`): it may write and use the network like
- * the user, but still can't read or change the secrets above, unless the user ticked "use my credentials" for
- * this one command (then it runs with no profile at all).
- */
-export function computerProfile(home: string): string {
-  const secrets = PRIVATE_HOME_PATHS.map((p) => `(subpath ${lit(path.join(home, p))})`).join(" ");
-  return ["(version 1)", "(allow default)", `(deny file-read* file-write* ${secrets})`].join("\n");
 }
 
 /** How a computer-access action is described in the approval dialog. */

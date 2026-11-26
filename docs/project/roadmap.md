@@ -108,7 +108,8 @@ build it once in `web/src/lib/` and use it in both.
       Check its chat template and serving settings (probe 2026-11-26)
 - [x] **MCP servers in chats** (desktop app first, the user's own servers): Settings → Tools → **MCP servers in
       chats**, changing calls asked in a native dialog ([desktop.md](../product/desktop.md#mcp-servers-in-chats), 2026-11-26)
-- [ ] **MCP OAuth sign-ins and input forms** (elicitation), in Code and chats
+- [x] **MCP OAuth sign-ins and input forms** (elicitation), in Code and chats (2026-11-26,
+      [desktop.md](../product/desktop.md#signing-in-to-mcp-servers))
 - [ ] **Image and video generation** in chats with any provider that offers it (cost note and cap per AGENTS.md)
 - [x] **Usage and cost per chat:** tokens per reply and per chat and, for the user's own keys, the price from the
       model catalog (`lib/chat/chat-usage.ts`, 2026-11-26)
@@ -151,11 +152,16 @@ build it once in `web/src/lib/` and use it in both.
       Windows (x64 and arm64), and Linux on every common distribution and package format
       (deb, rpm, AppImage, Flatpak, Snap, AUR; check the current list when this starts), each with a working command sandbox
   - [x] Zip packages for macOS, Windows and Linux (`maker-zip` in `desktop/forge.config.js`)
-  - [ ] Intel and arm builds, installers and the Linux package formats; the command sandbox off macOS
+  - [x] Intel and arm builds: a universal Mac app, Windows x64 and arm64, Linux x64 and arm64 (`npm run make:mac|win|linux`,
+        the **Desktop builds** workflow; [desktop.md](../product/desktop.md#builds))
+  - [x] Installers and the main Linux formats: the Windows Squirrel installer, `.deb`, `.rpm` and AppImage
+  - [x] The command sandbox on Linux: bubblewrap with the same policy as macOS ([desktop.md](../product/desktop.md#the-sandbox-on-linux))
+  - [ ] Flatpak, Snap and AUR packages (Flatpak's own sandbox has to let the app start bubblewrap; needs a look first)
+  - [ ] A command sandbox on Windows (AppContainer or a signed helper)
 - [x] A terminal version of NeuralGTR Code: the same agent, tools and sandbox run from a command, for SSH sessions,
       scripts and CI, with a headless mode (`-p`, `--no-input`). Named **NeuralGTR Code** like the app's, run as
       `ngtr` (owner, 2026-11-25; built 2026-11-26, [desktop.md](../product/desktop.md#ngtr))
-  - [ ] A full-screen text interface for it (today it is line by line), and an npm package to install it from
+  - [x] A full-screen text interface for it, and an npm package to install it from (`npm run cli:pack`; publishing waits on the licence)
 
 ### Long sessions, extensions and more clients (2026-11-25)
 What NeuralGTR Code still lacks next to the leading coding agents, roughly in order of value for
@@ -206,18 +212,21 @@ the cost. Each item works with any model, not only GTR.
       prompt (2026-11-26, [desktop.md](../product/desktop.md#rewind))
 - [x] **Find past work:** search across sessions (also the agent's `search_sessions` tool), unread marks,
       archiving finished sessions (2026-11-26, [desktop.md](../product/desktop.md#finding-past-work))
-- [ ] **Changed files by turn** in a session's history (today only the latest turn shows its files, `TurnFiles`)
+- [x] **Changed files by turn** in a session's history: every turn keeps its card, earlier ones folded (`filesByTurn`,
+      2026-11-26, [desktop.md](../product/desktop.md#where-your-files-are))
 - [x] **Automations:** agent runs on a schedule in a project, unattended, with caps on runs (2026-11-26,
       [desktop.md](../product/desktop.md#automations))
-  - [ ] In their own worktree (per-session worktrees are built: [desktop.md](../product/desktop.md#worktrees)), archived when done
-- [ ] **MCP:** OAuth sign-ins that stay signed in, connections shared between sessions, input forms
-      (elicitation), and reading MCP resources
+  - [x] In their own worktree, archived when done, the work left on a branch (2026-11-26,
+        [desktop.md](../product/desktop.md#automations-in-a-worktree))
+- [x] **MCP:** OAuth sign-ins that stay signed in, connections shared between sessions, input forms
+      (elicitation), and reading MCP resources (2026-11-26, [desktop.md](../product/desktop.md#signing-in-to-mcp-servers))
 - [x] **The agent loop on the server side** (the desktop app's background process) so a turn keeps
       running when the window closes or reloads; needed for the terminal version, automations and phones.
       [agent-host.md](../product/agent-host.md), steps 1–5 done 2026-11-26: the protocol, the host in a background
       process, sessions on disk, turns that survive the window (tray, notifications), `ngtr`
-- [ ] **A browser the agent can drive** for the user's dev server (open, click, screenshot), and terminals
-      that survive an app restart
+- [x] **A browser the agent can drive** for the user's dev server (open, click, screenshot), and terminals
+      that survive an app restart (2026-11-26, [desktop.md](../product/desktop.md#the-agent-browser),
+      [terminal](../product/desktop.md#terminal))
 - [x] A diff docked beside the chat: the Inspector's Changes view, docked on wide windows
 - [x] **Smaller UI pieces:** comment on selected code, quieter transcripts, and in Code the long-message fold
       and side questions that chats already have (2026-11-26, [desktop.md](../product/desktop.md#commenting-on-code))

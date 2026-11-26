@@ -8,11 +8,13 @@ import {
   SCRATCH_DIR,
   ToolError,
   approvalText,
+  bwrapArgs,
   openableUrl,
   remoteCallAllowed,
   canPreview,
   computerPath,
-  computerProfile,
+  computerPolicy,
+  mcpPolicy,
   isPrivatePath,
   networkBlocked,
   clip,
@@ -22,6 +24,7 @@ import {
   projectFolderAllowed,
   replaceExact,
   resolveInside,
+  projectPolicy,
   seatbeltProfile,
 } from "./rules";
 
@@ -61,18 +64,43 @@ describe("paths", () => {
 
 describe("sandbox", () => {
   it("allows writes only in the project and temp, hides secrets, and blocks the network by default", () => {
-    const p = seatbeltProfile({ root: "/Users/me/proj", home: "/Users/me", tmp: ["/private/tmp"], network: false });
+    const p = seatbeltProfile(projectPolicy({ root: "/Users/me/proj", home: "/Users/me", tmp: ["/private/tmp"], network: false }));
     expect(p).toContain("(deny file-write*)");
     expect(p).toContain('(subpath "/Users/me/proj")');
     expect(p).toContain('(subpath "/private/tmp")');
     expect(p).toContain('(subpath "/Users/me/.ssh")');
     expect(p).toContain("(deny network*");
     for (const s of PRIVATE_HOME_PATHS) expect(p).toContain(path.join("/Users/me", s));
-    const open = seatbeltProfile({ root: "/Users/me/proj", home: "/Users/me", tmp: [], network: true });
+    const open = seatbeltProfile(projectPolicy({ root: "/Users/me/proj", home: "/Users/me", tmp: [], network: true }));
     expect(open).not.toContain("deny network");
   });
+  it("gives bubblewrap the same policy: read-only system, the write folders on top, secrets covered, no network", () => {
+    const home = "/home/me";
+    const present: Record<string, "dir" | "file"> = { "/home/me/proj": "dir", "/tmp": "dir", "/home/me/.ssh": "dir", "/home/me/.netrc": "file", "/home/me/.npm": "dir" };
+    const kind = (p: string) => present[p] ?? null;
+    const at = (args: string[], ...seq: string[]) => args.findIndex((_, i) => seq.every((x, j) => args[i + j] === x));
+    const cases = [
+      { name: "project", policy: projectPolicy({ root: "/home/me/proj", home, tmp: ["/tmp", "/private/tmp"], network: false }), base: "--ro-bind", net: false, writable: ["/home/me/proj", "/tmp"] },
+      { name: "project with network", policy: projectPolicy({ root: "/home/me/proj", home, tmp: [], network: true }), base: "--ro-bind", net: true, writable: ["/home/me/proj"] },
+      { name: "mcp", policy: mcpPolicy({ root: "/home/me/proj", home, tmp: ["/tmp"] }), base: "--ro-bind", net: true, writable: ["/home/me/proj", "/tmp", "/home/me/.npm"] },
+      { name: "computer", policy: computerPolicy(home), base: "--bind", net: true, writable: [] },
+    ];
+    for (const c of cases) {
+      const args = bwrapArgs(c.policy, kind);
+      expect(at(args, c.base, "/", "/"), c.name).toBeGreaterThanOrEqual(0);
+      expect(args.includes("--unshare-net"), c.name).toBe(!c.net);
+      for (const w of c.writable) expect(at(args, "--bind", w, w), `${c.name} ${w}`).toBeGreaterThan(at(args, c.base, "/", "/"));
+      // Missing folders are left out (a bind of a missing path fails the whole command).
+      expect(args, c.name).not.toContain("/private/tmp");
+      // Secrets come last, so they win over a writable folder that holds them.
+      const ssh = at(args, "--tmpfs", "/home/me/.ssh");
+      expect(ssh, c.name).toBeGreaterThan(Math.max(...c.writable.map((w) => at(args, "--bind", w, w)), at(args, c.base, "/", "/")));
+      expect(at(args, "--ro-bind", "/dev/null", "/home/me/.netrc"), c.name).toBeGreaterThan(0);
+      expect(args, c.name).not.toContain("/home/me/.aws");
+    }
+  });
   it("escapes quotes in folder names", () => {
-    expect(seatbeltProfile({ root: '/a/"b', home: "/h", tmp: [], network: false })).toContain('(subpath "/a/\\"b")');
+    expect(seatbeltProfile(projectPolicy({ root: '/a/"b', home: "/h", tmp: [], network: false }))).toContain('(subpath "/a/\\"b")');
   });
   it("gives commands no app secrets", () => {
     const env = commandEnv({ PATH: "/usr/bin", HOME: "/h", NEURALGTR_API_KEY: "secret", OPENAI_API_KEY: "k" }, "/p");
@@ -168,7 +196,7 @@ describe("computer access", () => {
   });
 
   it("lets commands write and use the network, but not touch secrets", () => {
-    const p = computerProfile(home);
+    const p = seatbeltProfile(computerPolicy(home));
     expect(p).toContain("(allow default)");
     expect(p).toContain('(deny file-read* file-write* (subpath "/Users/me/.ssh")');
     expect(p).not.toContain("network");

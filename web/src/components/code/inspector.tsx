@@ -27,6 +27,8 @@ import { ago, sessionStats } from "@/lib/agent/stats";
 import { MODES, type Mode } from "@/lib/agent/tools";
 import { CloseIcon, FolderIcon, TrashIcon } from "@/components/ui/icons";
 
+import { McpSignIn } from "@/components/chat/mcp-settings";
+
 import { ChangesView } from "./changes-view";
 import { RewindMenu } from "./rewind-menu";
 import { FilesList, reveal } from "./files-panel";
@@ -341,7 +343,7 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
           <HooksSummary hooks={hooks} onForget={() => void untrustHooks(project.id).then(() => loadHooks(project.id).then(setHooks, () => setHooks(null)))} />
         </Row>
         <Row label="MCP servers">
-          <McpSummary list={mcp} onForget={() => void untrustMcp(project.id).then(reloadMcp)} onRestart={() => void restartMcp(project.id)} />
+          <McpSummary list={mcp} projectId={project.id} onForget={() => void untrustMcp(project.id).then(reloadMcp)} onRestart={() => void restartMcp(project.id)} onReload={() => void reloadMcp()} />
         </Row>
       </Section>
 
@@ -455,8 +457,10 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
 }
 
 /** MCP servers (docs/product/desktop.md#mcp-servers): yours, and the project's with whether you approved them. */
-function McpSummary({ list, onForget, onRestart }: { list: McpServerList | null; onForget: () => void; onRestart: () => void }) {
+function McpSummary({ list, projectId, onForget, onRestart, onReload }: { list: McpServerList | null; projectId: string; onForget: () => void; onRestart: () => void; onReload: () => void }) {
   if (!list) return <>…</>;
+  // Remote servers that ask for a sign-in, yours and (once approved) the project's.
+  const signIns = [...list.user, ...(list.project?.trusted ? list.project.servers : [])].filter((s) => s.type === "http" && (s.needsSignIn || s.signedIn));
   const own = list.user.map((s) => s.name);
   const p = list.project;
   const link = "self-start text-xs text-muted underline hover:text-foreground";
@@ -471,6 +475,12 @@ function McpSummary({ list, onForget, onRestart }: { list: McpServerList | null;
         <code key={s.name} className="block truncate text-[12px]" title={s.url ?? [s.command, ...(s.args ?? [])].join(" ")}>
           {s.name}: {s.url ?? [s.command, ...(s.args ?? [])].join(" ")}
         </code>
+      ))}
+      {signIns.map((s) => (
+        <span key={`signin-${s.name}`} className="flex flex-wrap items-center gap-x-2 text-xs">
+          <span className="font-mono">{s.name}</span>
+          <McpSignIn server={s} projectId={projectId} onDone={onReload} />
+        </span>
       ))}
       <span className="flex flex-wrap gap-x-3">
         {(own.length > 0 || !!p?.servers.length) && (

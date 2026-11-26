@@ -1,7 +1,8 @@
 # NeuralGTR Desktop
 
 Status (2026-11-25): **built and running from source on macOS**: the shell, the coding agent
-(NeuralGTR Code), local models, the update system, and Windows and Linux zips. **Not released yet:** a
+(NeuralGTR Code), local models, the update system, and builds for every platform: a universal Mac app,
+Windows x64 and arm64 (installer and zip), Linux x64 and arm64 (`.deb`, `.rpm`, AppImage, zip). **Not released yet:** a
 signed and notarized build, the update feed's storage, hosted sign-in and sync, and cloud coding
 need the owner first ([What is left](#what-is-left)). In a browser, the Code page explains the app
 ([web.md](web.md#code-page)); inside the app it is the coding agent. Items marked *verify* must be
@@ -57,7 +58,7 @@ or security-boundary work, and only once profiling or a missing OS feature shows
 | Agent tools | TypeScript | **as built:** `desktop/src/code/` in the main process, over an allowlisted IPC bridge |
 | Repo search | ripgrep | **as built:** the user's `rg` when installed (respects `.gitignore`), else a slower walk in TypeScript; a Rust module only if profiling asks for it |
 | File watching | **Rust**, `notify` crate | not needed yet: the agent re-reads files it touches |
-| Command sandbox | macOS Seatbelt | **as built:** `/usr/bin/sandbox-exec` with a profile made per project (`desktop/src/code/rules.ts`); Linux Landlock and Windows later, through a signed helper |
+| Command sandbox | macOS Seatbelt, Linux bubblewrap | **as built:** one policy per project (`projectPolicy` in `desktop/src/code/rules.ts`) run by `/usr/bin/sandbox-exec` on macOS or bubblewrap (`bwrap`) on Linux ([The sandbox on Linux](#the-sandbox-on-linux)); Windows later, through a signed helper |
 | Code structure (repo map) | tree-sitter (existing Node bindings) | not built yet |
 | Terminal | bash over pipes | **as built:** one sandboxed shell per project (`desktop/src/code/terminal.ts`), no pseudo-terminal, so no native module; node-pty only if full-screen programs are needed ([Terminal](#terminal)) |
 | Secrets | Electron `safeStorage` (Keychain on macOS) | provider keys stay where the web app keeps them; never in the agent's commands |
@@ -118,8 +119,8 @@ into a package when a second user of it exists.
 - `src/policy.ts` (tested): which URLs stay in the window, which open in the browser, which
   permissions the window gets.
 - `forge.config.js`: bundle id `com.neuralgtr.desktop`, the web server as an extra resource, fuses,
-  microphone and location usage strings, signing and notarization from environment variables, zips
-  for macOS, Windows and Linux. No DMG yet: Forge's DMG maker pulls in packages with known
+  microphone and location usage strings, signing and notarization from environment variables, and the
+  packages for each platform ([Builds](#builds)). No DMG yet: Forge's DMG maker pulls in packages with known
   vulnerabilities (`appdmg`, rechecked 2026-11-25).
 - `assets/icon.icns`: the app icon, made from the brand icon by `scripts/make-icon.py`.
 
@@ -137,6 +138,29 @@ app and open it:
 ```bash
 cd desktop && npm run package && open out/NeuralGTR-darwin-arm64/NeuralGTR.app   # x64 on Intel Macs
 ```
+
+### Builds
+
+`npm run make` builds this computer's packages into `out/make/`; the per-platform scripts build every processor
+for one system. Each runs on that system (a Mac for the Mac app, Windows for the installer), so the
+**Desktop builds** workflow (`.github/workflows/desktop-builds.yml`, started by hand in GitHub's **Actions** tab)
+runs all three and keeps the files as the run's artifacts. Its builds are unsigned.
+
+| Command | Builds | Packages |
+| --- | --- | --- |
+| `npm run make:mac` | one universal app (Apple silicon and Intel) | zip (no DMG yet) |
+| `npm run make:win` | x64 and arm64 | Squirrel installer (`Setup.exe`, per user, no admin prompt) and zip |
+| `npm run make:linux` | x64 and arm64 | `.deb` (Debian, Ubuntu), `.rpm` (Fedora, openSUSE), AppImage (any distribution) and zip |
+
+- **Linux** packages install the app in `/usr/lib/neuralgtr` with a `neuralgtr` command and a menu entry. The
+  `.deb` recommends `bubblewrap` (the [command sandbox](#the-sandbox-on-linux)). Building them needs `fakeroot`,
+  `rpm` and `squashfs-tools` (`mksquashfs`, for the AppImage).
+- **Windows:** the installer makes the Start menu and desktop shortcuts (`squirrelEvent` in `desktop/src/policy.ts`
+  answers its install, update and uninstall runs). It is signed when `WINDOWS_CERTIFICATE_FILE` (a `.pfx`) and
+  `WINDOWS_CERTIFICATE_PASSWORD` are set; unsigned, Windows SmartScreen warns before it runs.
+- **One web build for every processor:** the bundled web app is built with images unoptimized
+  (`NEXT_IMAGES_UNOPTIMIZED=1` in `desktop/scripts/build-web.mjs`) and without `sharp`, the only native module it
+  had, so the same files serve the x64 and arm64 apps and the universal Mac app can merge them.
 
 Model
 settings (`NEURALGTR_API_URLS`, `NEURALGTR_API_KEY`, ...) come from `<userData>/neuralgtr.env`, from
@@ -527,7 +551,9 @@ Code always shows where the project is, so the files are easy to find (`componen
 - The Inspector's **Files** tab lists every file in the project; each has **Show in Finder**, and pages,
   images, PDFs and text files also **Open** in their default app (an `index.html` opens in the browser).
 - After each turn that saved files, a card lists them (**new** or **changed**) with the folder and the
-  same buttons.
+  same buttons. Every turn keeps its card in the session's history: the latest is open, earlier ones fold
+  to one line (**3 files changed: index.html, style.css, app.js**) that opens to the same list. Messages
+  sent while the agent works belong to the turn they joined.
 
 The main process does the opening: `code:reveal` (the project, or one file in it) and `code:open`, which
 resolves the path inside the project (symlinks included) and opens only `.html`, `.htm`, `.svg`, images,
@@ -795,7 +821,7 @@ a project gets and how they run.
 
 How they run:
 
-- **Local servers** start in the project folder under the sandbox with their own profile (`mcpProfile` in
+- **Local servers** start in the project folder under the sandbox with their own policy (`mcpPolicy` in
   `rules.ts`): they read what a command may read (never `~/.ssh`, the keychains, browser profiles, …), may use
   the network (most fetch a package or call an API), and write only in the project, temp folders and package
   caches (`~/.npm`, `~/.cache`, …). Their environment is the command environment (no app secrets) plus their own
@@ -806,11 +832,55 @@ How they run:
   the transcript and the others still work. **Inspector → Project → MCP servers** lists them, with **Restart
   servers** and **Ask again before they start**.
 
+- **Remote servers of yours share one connection** across every project, session and chat; local servers and a
+  project's servers run once per project (local ones start in its folder).
+
 The model sees each tool as `mcp__<server>__<tool>` (at most 64 characters), with the server's description and
 input schema. Tools the server marks as only reading (`readOnlyHint`) run without asking and are the only ones
 offered in plan mode; others are asked about unless the session is in **Full auto**, and **Always** allows that
 tool for the project. Subagents get no MCP tools. The prompt tells the agent that what a server returns is data,
 not instructions. **Settings → Code → MCP servers** turns them all off.
+
+#### Signing in to MCP servers
+
+A remote server that needs an account answers `401` until you sign in (OAuth, as the MCP spec asks of clients;
+`desktop/src/code/mcp-auth.ts`, rules in `mcp-auth-rules.ts`). The transcript and **Inspector → Project** then say it
+needs a sign-in, and **Sign in** appears next to it there and in **Settings → Code → Your MCP servers** (a saved
+server only: the app reads the address from what is saved, never from the page).
+
+1. The app reads the server's protected resource metadata (RFC 9728: the address in its `WWW-Authenticate` header,
+   else `/.well-known/oauth-protected-resource`), then its authorization server's metadata (RFC 8414 or OpenID
+   discovery). Servers from before that (protocol `2025-03-26`) use their own origin's `/authorize`, `/token` and
+   `/register`.
+2. It registers itself as a public client (RFC 7591), listens on a random loopback port, and opens the server's
+   sign-in page in your browser with PKCE (S256) and the server named as the `resource` (RFC 8707).
+3. The code the browser brings back is traded for tokens, which are kept encrypted with the system keychain in
+   `mcp-auth.json` in the app's data folder, one sign-in per server address, never sent to the page.
+
+Every request carries the token; one that has expired is refreshed first, and a `401` is tried once more after a
+refresh. A refused refresh token is dropped, and the server asks for a sign-in again. **Sign out** forgets it. All
+addresses from a server's metadata must be HTTPS (plain HTTP only on this computer), with no redirects. A token you
+put in the server's `Authorization` header wins over a sign-in.
+
+#### Input forms from MCP servers
+
+A server may ask you for something while one of its tools runs (elicitation: "Which project?", "Confirm the
+booking"). The app offers this to servers (`capabilities.elicitation`) and shows the form in the app window
+(`components/chat/mcp-form-dialog.tsx`), naming the server, with **Send** and **Decline**:
+
+- Only the flat forms the protocol defines: text (with email, URL and date formats, lengths and choices), numbers
+  and yes/no, at most 20 fields. A server that sends anything else is declined; the form shown is exactly what is
+  sent.
+- What you send is checked again in the main process against the server's form (`checkFormAnswer` in `mcp.ts`).
+- With no window open, during an [automation](#automations) run, or after 10 minutes, the form is declined or
+  cancelled, and the tool goes on with that answer.
+
+#### MCP resources
+
+A server that offers resources (files, documents, records) gets two read-only tools next to its own:
+`mcp__<server>__list_resources` and `mcp__<server>__read_resource` (by URI). They run without asking, in plan
+mode too, and in chats. Text comes back as text, an image as an image, and other binary parts are named with their
+size.
 
 ### MCP servers in chats
 
@@ -829,20 +899,28 @@ any model, the same `mcp__<server>__<tool>` tools (`web/src/lib/tools/mcp-tools.
 - A message waits up to 8 seconds for the servers to start; past that it goes without them, and they're offered from
   the next message. A server that fails is named in the error banner. The tool list is reused for 5 minutes and
   listed again after you save your servers.
-- Not yet: OAuth sign-ins and the servers' input forms (elicitation), in Code or chats.
+- OAuth sign-ins, input forms and resources work as in Code ([Signing in](#signing-in-to-mcp-servers),
+  [input forms](#input-forms-from-mcp-servers), [resources](#mcp-resources)).
 
 ### Terminal
 
 **Inspector → Terminal** (or **⌃`**, or **Terminal** in the session's header) is a shell in the project folder
 (`components/code/terminal-panel.tsx`; the shell itself is `desktop/src/code/terminal.ts`). One per project: it
-keeps running when you switch sessions or close the Inspector, and ends when you remove the project or quit.
+keeps running when you switch sessions or close the Inspector, and **when you quit or restart the app**: the
+next launch picks the same shell up, with its recent output, folder and a command that is still running. It ends
+when you press **Close** in the panel, remove the project, turn the sandbox on or off, or type `exit` (and with the
+computer: it doesn't survive a restart of macOS or Linux).
 
 - **Same rules as the agent's commands:** the command environment (no app secrets) and, when the project's
-  sandbox is on, `seatbeltProfile`: it writes only in the project and temp folders, can't read private folders,
+  sandbox is on, the project's sandbox policy: it writes only in the project and temp folders, can't read private folders,
   and reaches the network only when **Network for commands** is on. Turning **Network** after the shell
-  started asks you to **Restart** it; turning the sandbox on or off restarts it. With the sandbox off (and on Windows and Linux today) it is a plain shell in the project folder.
-- **Line by line, not a full terminal:** bash runs over pipes, with no pseudo-terminal (no native module to
-  build and sign). Type a command and press Enter; while it runs, lines you type go to its input (a prompt, a
+  started asks you to **Restart** it; turning the sandbox on or off restarts it. With the sandbox off (and on
+  Windows, or Linux without bubblewrap) it is a plain shell in the project folder.
+- **Line by line, not a full terminal:** bash runs with its input and output in files, with no pseudo-terminal
+  (no native module to build and sign, and no app process it depends on). They are in a folder only you can open
+  in the temp folder (`neuralgtr-terminals-<uid>/<project>`): two FIFOs for your lines and the running command's
+  input, a log the app reads as it grows, and the shell's pid (checked against its command line before the app uses
+  it again). Type a command and press Enter; while it runs, lines you type go to its input (a prompt, a
   REPL). **Ctrl+C** (or **Stop command**) stops the running command and keeps the shell; **Ctrl+L** clears;
   ↑ and ↓ go through your commands. Colours are dropped and a redrawn line (a progress bar) shows its last
   state. Full-screen programs (`vim`, `top`, `less`) need a real terminal and don't work; pagers are set to
@@ -850,7 +928,31 @@ keeps running when you switch sessions or close the Inspector, and ends when you
 - **The agent can read it, not type into it:** `read_terminal` returns the last lines (100 by default, at most
   500) and whether a command is running, so you can say "see the error in my terminal". It is a read tool:
   never asked about, offered in plan mode and to subagents. The agent runs its own commands with `run_command`.
-- The last 200 KB of output are kept, in memory only.
+- The app shows the last 200 KB of output; the log is emptied past 4 MB. The terminal needs macOS or Linux.
+
+### The agent browser
+
+The agent can check what it builds in a browser window of its own (`desktop/src/code/browser.ts`, rules in
+`browser-rules.ts`): your dev server on this computer, or a page in the project. Its tools:
+
+| Tool | What it does | Asked? |
+| --- | --- | --- |
+| `browser_open` | Opens `http://localhost:<port>` (a bare port works), `127.0.0.1`, `[::1]`, `*.localhost`, or a file in the project (`index.html`), and returns the page's text, its elements with refs, and console errors | No |
+| `browser_read` | The page's text and elements again | No |
+| `browser_screenshot` | A screenshot for the model to look at | No |
+| `browser_console` | The console: errors, warnings, logs, failed loads, blocked pages | No |
+| `browser_click` | Clicks an element by ref, CSS selector or visible text, with real mouse events | In **Ask first** |
+| `browser_type` | Types into a field (replacing what is there unless `clear` is false), Enter after with `submit` | In **Ask first** |
+
+- **Only your own work:** the window opens and goes only to this computer's servers and the project's files; a link,
+  redirect or script that leads anywhere else is stopped and noted in the console. Other sites are for `fetch_url`.
+- **Kept apart:** its own in-memory session (no cookies or storage shared with the app or your browser, nothing kept
+  on disk), every permission (camera, location, notifications, …) refused, no downloads, no pop-ups. Scripts that
+  read the page run in an isolated world the page's own scripts can't reach.
+- **You see it:** one window per project, shown beside the app without taking focus. Closing it is fine; the next
+  `browser_open` opens a new one.
+- Offered in plan mode too (the looking tools), never to subagents. **Settings → Code → Agent browser** turns it off.
+  Not in `ngtr`, which has no window.
 
 ### Running without a window
 
@@ -886,6 +988,21 @@ An automation runs a prompt in a project on a schedule, with no one at the machi
 
 Automations are kept in `code-automations.json` in the app's data folder, never in the project.
 
+#### Automations in a worktree
+
+Turn on **In its own worktree** for an automation and each run works in a fresh git worktree of the project
+(the same kind an [editing subagent](#subagents-that-edit) gets: `~/NeuralGTR Code/.worktrees/<project>/task-…`,
+on a new branch from the branch the project is on), not in the project folder:
+
+- The folder isn't touched, so a run isn't skipped while another session works there.
+- When the run ends, everything it changed is committed on its branch (unsigned, as a subagent's work is), the
+  checkout is removed and the branch stays for you to review and merge (`git merge ngtr/task-…`). A run that changed
+  nothing leaves no branch.
+- The run's session is archived, with a last line that names the branch; **Last run** says it too. Search finds
+  archived runs ([Finding past work](#finding-past-work)).
+- The project needs to be a git repository with at least one commit, on a branch; otherwise the run fails and
+  **Last run** says why.
+
 ### ngtr
 
 `ngtr` is NeuralGTR Code in a terminal (`desktop/cli/ngtr.ts`). It runs the same agent host in its own process, with
@@ -894,6 +1011,7 @@ no desktop app, only Node and a NeuralGTR server for the models.
 
 ```bash
 cd desktop && npm run cli          # builds build/cli/ngtr.cjs; npm link puts `ngtr` on your PATH
+cd desktop && npm run cli:pack     # the npm package: build/neuralgtr-ngtr-<version>.tgz
 ngtr                               # talk to the agent in this folder
 ngtr -p "fix the failing test"     # one task: the reply on stdout, tool lines on stderr, exit 1 if it failed
 ngtr -c                            # go on with the last session in this folder
@@ -906,8 +1024,9 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | `--model <id>` | `NGTR_MODEL`, or the server's first | The model. |
 | `--mode <mode>` | `ask` | `ask`, `auto-edit`, `full-auto` or `plan`. |
 | `--no-input` | off; on when stdin isn't a terminal | Never ask: a call that needs approval is denied. |
-| `--sandbox` | off | Run commands in the sandbox, as in a project with it on in the app (macOS only). |
+| `--sandbox` | off | Run commands in the sandbox, as in a project with it on in the app (macOS, or Linux with bubblewrap). |
 | `--dir <path>` | the current folder | The project folder (not your home folder or a system folder). |
+| `--plain` | off | Line by line instead of the full-screen interface. |
 
 - **Approvals:** in a terminal, `ngtr` asks before each call that needs it (**y**es, **a**lways, **n**o). **Always**
   lasts for that run only: `ngtr` doesn't write the app's saved approvals.
@@ -919,6 +1038,40 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
   Support/NeuralGTR/ngtr` on macOS, `$XDG_STATE_HOME/neuralgtr` (or `~/.local/state/neuralgtr`) on Linux and
   `%APPDATA%\NeuralGTR\ngtr` on Windows, or `NGTR_HOME`. Never in the project.
 - **Ctrl+C** stops the running turn; a second one quits. `/exit` or Ctrl+D ends the session.
+
+#### The full-screen interface
+
+In a terminal, `ngtr` opens a full-screen interface (`desktop/cli/tui.ts` draws it, `desktop/cli/tui-app.ts` reads the
+keys): a header with the project, model and mode, the transcript, a status line, and an editor at the bottom. It uses
+the terminal's alternate screen, so your scrollback is as it was when `ngtr` ends. When stdout isn't a terminal,
+`TERM` is `dumb`, `--no-input` is set or `--plain` is given, it works line by line as before.
+
+| Key | What it does |
+| --- | --- |
+| **Enter** | Send. While a turn runs, the message joins it ([Steering](#steering)). |
+| **↑ / ↓** | Earlier messages, back to what you were typing. |
+| **Ctrl+A / Ctrl+E**, **Home / End** | Start or end of the line. **Alt+← / Alt+→** move by word. |
+| **Ctrl+U / Ctrl+K / Ctrl+W** | Delete to the start, to the end, or the word before the cursor. |
+| **PgUp / PgDn** | Scroll the transcript; a new reply brings it back to the bottom. |
+| **Shift+Tab** | Next mode: ask, auto-edit, full-auto, plan. |
+| **y / a / n** | Answer an approval: yes, always (this run), no. **Esc** also says no. |
+| **Esc** | Stop the running turn. |
+| **Ctrl+C** | Stop the running turn, else clear the editor, else quit. |
+| **Ctrl+D**, `/exit` | Quit (Ctrl+D on an empty line). The session is kept: `ngtr -c` goes on with it. |
+| **Ctrl+L** | Redraw. |
+
+#### Installing ngtr from npm
+
+`npm run cli:pack` (`desktop/scripts/pack-cli.mjs`) builds `ngtr` and packs it as the npm package `@neuralgtr/ngtr`:
+one bundled file and no dependencies, Node 22 or later. Until it is published, install it from the file:
+
+```bash
+npm install -g ./build/neuralgtr-ngtr-0.1.0.tgz
+```
+
+Publishing is the owner's step (`npm publish --access public build/neuralgtr-ngtr-<version>.tgz`, signed in to the
+`@neuralgtr` scope on npm). The package carries the app's licence (`UNLICENSED`), so it shouldn't be published
+publicly until the licence is settled ([Licensing](../../AGENTS.md#licensing-needs-owner-review)).
 
 ### Settings
 
@@ -951,12 +1104,13 @@ project paths and the computer-access question are not settings: they stay fixed
   (sandboxed, timeout, the whole process group stopped on **Stop**), `git_status`, `git_diff`, plus
   `update_todos` (the task list over the composer), `propose_plan` (plan mode) and `task`
   ([subagents](#subagents)).
-- **Sandbox (macOS, off by default, per project):** with it on, commands run under `sandbox-exec` with a profile made per project
-  (`seatbeltProfile` in `desktop/src/code/rules.ts`, tested against the real sandbox): writes only
+- **Sandbox (macOS and Linux, off by default, per project):** with it on, commands run under `sandbox-exec` on macOS
+  or bubblewrap on Linux, with a policy made per project (`projectPolicy` in `desktop/src/code/rules.ts`, tested
+  against the real sandbox; [The sandbox on Linux](#the-sandbox-on-linux)): writes only
   inside the project, temp folders and `/dev`; no reads of private folders (`~/.ssh`, `~/.gnupg`,
   `~/.aws`, the keychains, browser profiles, the app's own data, …); network is on for new projects;
-  with **Network for commands** turned off, only loopback. With it off (and on Windows and
-  Linux today, which have none) commands run as you; the [mode](#permissions) decides what is asked.
+  with **Network for commands** turned off, only loopback. With it off (and on Windows, or Linux without
+  bubblewrap) commands run as you; the [mode](#permissions) decides what is asked.
 - **git inside the sandbox too** (when it is on): the agent can write `.git/hooks` and `.git/config`, so the app's
   own git calls (status, diff, checkpoints, commit) run sandboxed with `core.fsmonitor=false`; a hook
   planted by the agent can't escape.
@@ -1208,7 +1362,7 @@ restarts with the new setting. In `ngtr`, pass `--sandbox`.
 
 | | Sandbox off (default) | Sandbox on |
 | --- | --- | --- |
-| **Where commands run** | as you, like your own terminal | `sandbox-exec`, limited to the project and temp folders |
+| **Where commands run** | as you, like your own terminal | `sandbox-exec` (macOS) or bubblewrap (Linux), limited to the project and temp folders |
 | **Your keys** (`~/.ssh`, keychains) | readable, so signed commits and `git push` over SSH work | unreadable |
 | **Network** | always (the **Network** switch has no effect) | the project's **Network** switch |
 | **Asking** | by [mode](#permissions) and [saved approvals](#saved-approvals) | the same |
@@ -1218,6 +1372,21 @@ Commands get the trimmed environment either way (no app or provider keys), and M
 sandbox. With the sandbox off, **Auto-edit** and **Full auto** run any command without asking, so a prompt
 injection in a file or web page could run one as you; pick **Ask first** or turn the sandbox on for code you
 don't trust. Automations never run commands in a project with the sandbox off, since no one is watching.
+
+### The sandbox on Linux
+
+On Linux the sandbox is [bubblewrap](https://github.com/containers/bubblewrap) (`bwrap`, the tool Flatpak uses),
+from the distribution's package (`sudo apt install bubblewrap`, `sudo dnf install bubblewrap`). The app looks for
+it only in `/usr/bin`, `/usr/local/bin` and `/bin`, never on `PATH`, and checks once per launch that it can start
+(some systems forbid the user namespaces it needs; Ubuntu 24.04's own package is allowed). Without it the
+**Sandbox** switch says the sandbox isn't available, and commands run as you.
+
+The same policy as on macOS (`bwrapArgs` in `desktop/src/code/rules.ts`) becomes mounts: the whole file system
+read-only, the project, temp and a worktree's git folder writable on top, each private folder (`~/.ssh`, `~/.aws`,
+browser profiles, the keyring, the app's own data, …) covered by an empty folder, and a fresh `/dev` and `/proc` in
+a process namespace of its own. One difference: with **Network for commands** off, a command gets a network of its
+own with only its loopback, so it can't reach a server on this computer either (Seatbelt can tell those apart).
+Local MCP servers and [computer access](#computer-access) commands use it too, with their own policies.
 
 ### Saved approvals
 
@@ -1277,7 +1446,7 @@ What stays blocked:
 
 - **Keys and credentials** (`PRIVATE_HOME_PATHS`: `~/.ssh`, `~/.aws`, `~/.config/gh`, browser profiles,
   Keychains, the app's own data, ...) can't be read, listed or written by the file tools, symlinks
-  included. On macOS, commands run under a sandbox profile (`computerProfile`) that can write anywhere
+  included. On macOS and Linux, commands run in the sandbox with a policy (`computerPolicy`) that can write anywhere
   and use the network like you, but can't read or change those folders. For a command that needs them
   (`git push` over SSH, `docker`, `kubectl`), tick **Let this command use my keys and credentials** in
   its dialog; that one command then runs without the profile.
@@ -1285,8 +1454,8 @@ What stays blocked:
   tokens or `NEURALGTR_*` values.
 - **Not in shared chats**, and when you share a chat by link or with people, computer calls keep their
   one-line summary but never their output (`shareableField` in `web/src/lib/sharing/types.ts`).
-- On Windows and Linux there is no sandbox profile: commands run as you after you allow them; the file
-  tools still refuse the secrets folders.
+- On Linux the same policy runs in bubblewrap ([The sandbox on Linux](#the-sandbox-on-linux)). On Windows (or Linux
+  without it) there is none: commands run as you after you allow them; the file tools still refuse the secrets folders.
 
 In the transcript a call shows as a card ("Ran in Terminal: brew install jq", "Read ~/notes.txt") that
 opens to its output, with **Asking you in a dialog…** while the dialog is open. A chat runs up to 12
@@ -1355,8 +1524,8 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
 
 ## Distribution
 
-- Developer ID signing, hardened runtime, notarization, universal (arm64 + x64) builds. The owner
-  has the Apple Developer Program.
+- Developer ID signing, hardened runtime, notarization, universal (arm64 + x64) builds ([Builds](#builds)). The
+  owner has the Apple Developer Program.
 - Outside the Mac App Store: its sandbox doesn't fit an agent that runs shell commands, and the App
   Store Review Guidelines then don't apply. The Apple Developer Program License Agreement still
   does. *Verify* its current terms and record them in [decisions.md](../project/decisions.md), as AGENTS.md
@@ -1377,8 +1546,9 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
    [target](#target-as-capable-as-the-best-coding-agents) (LSP,
    worktrees, pull requests, headless mode).
 3. **Local models:** done: add, download, start, stop, remove; in the picker.
-4. **Windows and Linux:** done: zips, frameless windows with the system's buttons. Left: a command
-   sandbox for each, installers, Windows code signing (certificate) and updates.
+4. **Windows and Linux:** done: frameless windows with the system's buttons, x64 and arm64 builds, the Windows
+   installer, `.deb`, `.rpm` and AppImage, the Linux command sandbox (bubblewrap). Left: a Windows command sandbox,
+   Windows code signing (certificate) and updates for both.
 5. **Cloud coding:** not started; needs a hosted sandbox and a GitHub App (owner).
 
 ## What is left
@@ -1391,12 +1561,12 @@ Needs the owner (accounts, money or keys):
 | Updates live | a storage bucket behind our domain for the feed, then `NEURALGTR_UPDATE_FEED` at build time |
 | Sign-in and sync | `NEURALGTR_ACCOUNT_SERVER` at build time (the service's address); built ([Signing in](#signing-in)) |
 | Hosted GTR by default | a way for the app to reach the hosted model with the account's session (the GPU key can't ship in the app) |
-| Windows installer and updates | a Windows code signing certificate |
+| Signed Windows installer and updates | a Windows code signing certificate (`WINDOWS_CERTIFICATE_FILE`, `WINDOWS_CERTIFICATE_PASSWORD`); the installer itself is built ([Builds](#builds)) |
 | Cloud coding | a hosted sandbox provider and a GitHub App |
 | DMG | wait for Forge's DMG maker to drop `appdmg`'s vulnerable packages, or build the DMG with `hdiutil` |
 
-Can be built without the owner: the rest of the agent's target, a Linux sandbox (Landlock), and
-bundling llama-server in the app.
+Can be built without the owner: the rest of the agent's target, a Windows command sandbox, and bundling
+llama-server in the app.
 
 ## Owner decisions (2026-11-25)
 

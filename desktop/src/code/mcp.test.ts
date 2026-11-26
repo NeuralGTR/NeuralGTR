@@ -6,7 +6,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { McpClient, StdioTransport, chatCallQuestion, mcpToolName, parseMcpConfig, parseServer, parseTools, projectMcpConfig, serverHash, sseMessages, toolResult } from "./mcp.js";
-import { mcpProfile } from "./rules.js";
+import { mcpPolicy, seatbeltProfile } from "./rules.js";
 
 // A tiny stdio MCP server: initialize, one tool that echoes, one that fails.
 const FAKE = `
@@ -107,7 +107,7 @@ describe("mcp", () => {
   });
 
   it("sandboxes local servers: writes only in the project, temp and caches; private folders unreadable", () => {
-    const profile = mcpProfile({ root: "/Users/me/proj", home: "/Users/me", tmp: ["/private/tmp"] });
+    const profile = seatbeltProfile(mcpPolicy({ root: "/Users/me/proj", home: "/Users/me", tmp: ["/private/tmp"] }));
     expect(profile).toContain('(deny file-write*)');
     expect(profile).toContain('(subpath "/Users/me/proj")');
     expect(profile).toContain('(subpath "/Users/me/.npm")');

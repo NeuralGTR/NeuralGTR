@@ -77,6 +77,7 @@ const setView = (next: HostView) => {
 function pageLink(): Link {
   const host = createHost({
     call: desktopCall,
+    browser: true,
     complete: streamCompletion,
     webTool: runWebTool,
     describe: describeAttachments,
@@ -350,6 +351,9 @@ export interface McpServerView {
   url?: string;
   envKeys: string[];
   headerKeys: string[];
+  /** A remote server: the app holds an OAuth sign-in for it / it last asked for one (docs/product/desktop.md#signing-in-to-mcp-servers). */
+  signedIn?: boolean;
+  needsSignIn?: boolean;
 }
 export interface McpServerList {
   user: McpServerView[];
@@ -366,5 +370,7 @@ export const loadMcpServers = (projectId?: string) => desktopCall<McpServerList>
 export const saveMcpServers = (servers: McpServerInput[]) => desktopCall<McpServerView[]>("code:mcp-save-user", { servers });
 /** Forgets the approval of a project's MCP files and stops its servers. */
 export const untrustMcp = (projectId: string) => desktopCall<boolean>("code:mcp-untrust", { project: projectId });
+/** Signs in to a remote server in the browser (or signs out), by name; the desktop app reads its address itself. */
+export const signInMcp = (name: string, projectId?: string, signOut = false) => desktopCall<boolean>("code:mcp-sign-in", { name, project: projectId, signOut });
 /** Stops the servers (one project's, or all); they start again on the next message. */
 export const restartMcp = (projectId?: string) => desktopCall<boolean>("code:mcp-restart", { project: projectId });

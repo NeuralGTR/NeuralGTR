@@ -1,7 +1,11 @@
 // Packaging, signing and notarization (docs/product/desktop.md#distribution).
 // Signing runs only when APPLE_SIGN_IDENTITY is set ("Developer ID Application: ..."); notarization only when
 // APPLE_API_KEY (path to the .p8 key), APPLE_API_KEY_ID and APPLE_API_ISSUER are set too. Without them the
-// build is unsigned, for local testing only.
+// build is unsigned, for local testing only. On Windows the installer is signed only when WINDOWS_CERTIFICATE_FILE
+// (a .pfx) and WINDOWS_CERTIFICATE_PASSWORD are set.
+//
+// Builds per platform and processor (docs/product/desktop.md#builds): `npm run make:mac` (one universal app for Apple
+// silicon and Intel), `make:win` (x64 and arm64), `make:linux` (x64 and arm64). Each runs on its own system.
 import { FuseV1Options, FuseVersion } from "@electron/fuses";
 import { FusesPlugin } from "@electron-forge/plugin-fuses";
 
@@ -10,6 +14,20 @@ const notarize =
   identity && process.env.APPLE_API_KEY && process.env.APPLE_API_KEY_ID && process.env.APPLE_API_ISSUER
     ? { appleApiKey: process.env.APPLE_API_KEY, appleApiKeyId: process.env.APPLE_API_KEY_ID, appleApiIssuer: process.env.APPLE_API_ISSUER }
     : undefined;
+
+const winCert = process.env.WINDOWS_CERTIFICATE_FILE;
+
+// The Linux packages' desktop entry and metadata, shared by .deb, .rpm and AppImage.
+const linux = {
+  name: "neuralgtr",
+  // The packaged executable (executableName below).
+  bin: "NeuralGTR",
+  productName: "NeuralGTR",
+  genericName: "AI workspace",
+  description: "A private AI workspace: chats, documents and a coding agent, with your own models or ours.",
+  icon: "assets/icon.png",
+  categories: ["Utility", "Development"],
+};
 
 export default {
   packagerConfig: {
@@ -35,6 +53,20 @@ export default {
   },
   makers: [
     { name: "@electron-forge/maker-zip", platforms: ["darwin", "win32", "linux"] },
+    {
+      // Windows installer (Squirrel.Windows: installs per user, no admin prompt, the same updater format as Electron's).
+      name: "@electron-forge/maker-squirrel",
+      platforms: ["win32"],
+      config: {
+        name: "NeuralGTR",
+        setupIcon: "assets/icon.ico",
+        ...(winCert ? { certificateFile: winCert, certificatePassword: process.env.WINDOWS_CERTIFICATE_PASSWORD } : {}),
+      },
+    },
+    // bubblewrap is recommended, not required: it is the command sandbox (docs/product/desktop.md#the-sandbox-on-linux).
+    { name: "@electron-forge/maker-deb", platforms: ["linux"], config: { options: { ...linux, maintainer: "Cemal Shabinas", recommends: ["bubblewrap"] } } },
+    { name: "@electron-forge/maker-rpm", platforms: ["linux"], config: { options: { ...linux, license: "Proprietary" } } },
+    { name: "@reforged/maker-appimage", platforms: ["linux"], config: { options: linux } },
   ],
   plugins: [
     new FusesPlugin({

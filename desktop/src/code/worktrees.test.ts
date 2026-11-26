@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { seatbeltProfile } from "./rules";
+import { projectPolicy, seatbeltProfile } from "./rules";
 import { createWorktree, finishTaskWorktree, mergeHelper, mergeRefusal, mergeWorktree, removeWorktree, worktreeBranch, worktreeStatus, type WorktreeStatus } from "./worktrees";
 
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" });
@@ -47,9 +47,9 @@ describe("worktree contracts", () => {
   });
 
   it("lets a worktree's commands write the repository's git folder, and nothing else extra", () => {
-    const p = seatbeltProfile({ root: "/w/s1", home: "/h", tmp: [], network: false, write: ["/r/.git"] });
+    const p = seatbeltProfile(projectPolicy({ root: "/w/s1", home: "/h", tmp: [], network: false, write: ["/r/.git"] }));
     expect(p).toContain('(subpath "/w/s1") (subpath "/r/.git")');
-    expect(seatbeltProfile({ root: "/w/s1", home: "/h", tmp: [], network: false })).not.toContain("/r/.git");
+    expect(seatbeltProfile(projectPolicy({ root: "/w/s1", home: "/h", tmp: [], network: false }))).not.toContain("/r/.git");
   });
 });
 

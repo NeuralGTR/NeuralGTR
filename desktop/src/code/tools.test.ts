@@ -20,6 +20,7 @@ import {
   readFileTool,
   run,
   runCommand,
+  sandboxAvailable,
   stopAllBackground,
   writeFileTool,
   type BackgroundState,
@@ -237,5 +238,24 @@ describe("checkpoints", () => {
     writeFileSync(path.join(root, "index.html"), "<p>x</p>");
     await snaps.restore(root, id);
     expect(existsSync(path.join(root, "index.html"))).toBe(false);
+  });
+});
+
+// Runs only where this computer has a sandbox (macOS, or Linux with a working bubblewrap): the real one, not its arguments.
+describe.runIf(sandboxAvailable())("commands in the sandbox", () => {
+  it("write only inside the project, can't read secrets, and have no network unless it is on", async () => {
+    const secret = path.join(os.homedir(), ".ssh");
+    const hadSsh = existsSync(secret);
+    const sp: Project = { ...p, sandbox: true, network: false };
+    const outside = path.join(os.homedir(), `ngtr-outside-${process.pid}`);
+    const inside = await runCommand(sp, { command: "echo hi > made.txt && cat made.txt" });
+    expect(inside.output).toContain("hi");
+    expect(readFileSync(path.join(p.root, "made.txt"), "utf8")).toBe("hi\n");
+    const out = await runCommand(sp, { command: `touch ${JSON.stringify(outside)}` });
+    expect(out.exitCode).not.toBe(0);
+    expect(existsSync(outside)).toBe(false);
+    if (hadSsh) expect((await runCommand(sp, { command: `ls -A ${JSON.stringify(secret)} | wc -l` })).output).toMatch(/^0\b|Operation not permitted/m);
+    const net = await runCommand(sp, { command: "exec 3<>/dev/tcp/1.1.1.1/80 && echo connected", timeout_ms: 5000 });
+    expect(net.output).not.toContain("connected");
   });
 });

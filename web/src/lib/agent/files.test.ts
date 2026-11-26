@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { canOpen, displayPath, folderEntries, turnFiles } from "./files";
+import { canOpen, displayPath, filesByTurn, folderEntries } from "./files";
 import type { AgentItem } from "./loop";
 
 const tool = (name: string, path: string, before: string, status = "done"): AgentItem =>
-  ({ kind: "tool", id: `${name}-${path}`, callId: "c", name, args: { path }, status, output: "", edit: { path, before, after: "x" } }) as AgentItem;
+  ({
+    kind: "tool",
+    id: `${name}-${path}`,
+    callId: "c",
+    name,
+    args: { path },
+    status,
+    output: "",
+    edit: { path, before, after: "x" },
+  }) as AgentItem;
 
 describe("project files", () => {
   it("shortens the home folder", () => {
@@ -21,20 +30,37 @@ describe("project files", () => {
     expect(canOpen("app.js")).toBe(false);
   });
 
-  it("lists the files the last turn created or changed", () => {
+  it("lists the files a turn created or changed, steering included", () => {
     const items: AgentItem[] = [
       { kind: "user", id: "u1", text: "a", at: 0 },
       tool("write_file", "old.txt", ""),
       { kind: "user", id: "u2", text: "b", at: 1 },
       tool("write_file", "index.html", ""),
       tool("edit_file", "index.html", "x"),
+      { kind: "user", id: "s1", text: "also the css", at: 2, steer: true },
       tool("edit_file", "style.css", "body{}"),
       tool("write_file", "denied.js", "", "denied"),
     ];
-    expect(turnFiles(items)).toEqual([
+    expect(filesByTurn(items).get("write_file-denied.js")).toEqual([
       { path: "index.html", created: true },
       { path: "style.css", created: false },
     ]);
+  });
+
+  it("lists every turn's files under that turn's last item", () => {
+    const items: AgentItem[] = [
+      { kind: "user", id: "u1", text: "a", at: 0 },
+      tool("write_file", "old.txt", ""),
+      { kind: "assistant", id: "a1", text: "done" } as AgentItem,
+      { kind: "user", id: "u2", text: "just asking", at: 1 },
+      { kind: "assistant", id: "a2", text: "answer" } as AgentItem,
+      { kind: "user", id: "u3", text: "b", at: 2 },
+      tool("edit_file", "old.txt", "x"),
+    ];
+    const byTurn = filesByTurn(items);
+    expect([...byTurn.keys()]).toEqual(["a1", "edit_file-old.txt"]);
+    expect(byTurn.get("a1")).toEqual([{ path: "old.txt", created: true }]);
+    expect(byTurn.get("edit_file-old.txt")).toEqual([{ path: "old.txt", created: false }]);
   });
 
   it("tells folders from files in a listing", () => {

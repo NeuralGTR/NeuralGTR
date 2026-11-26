@@ -21,14 +21,13 @@ export interface ChangedFile {
   created: boolean;
 }
 
-/** The files the last turn (since the last user message) created or changed, in the order first touched. */
-export function turnFiles(items: AgentItem[]): ChangedFile[] {
-  let start = 0;
-  items.forEach((it, i) => {
-    if (it.kind === "user") start = i + 1;
-  });
+/** A message the user typed starts a turn; steering and the app's own notes belong to the turn they join. */
+const startsTurn = (it: AgentItem): boolean => it.kind === "user" && !it.steer && !it.auto;
+
+/** The files one turn's items created or changed, in the order first touched. */
+function changedIn(items: AgentItem[]): ChangedFile[] {
   const out = new Map<string, ChangedFile>();
-  for (const it of items.slice(start)) {
+  for (const it of items) {
     if (it.kind !== "tool") continue;
     for (const e of toolEdits(it)) {
       const path = e.path || String(it.args.path ?? "");
@@ -38,6 +37,23 @@ export function turnFiles(items: AgentItem[]): ChangedFile[] {
     }
   }
   return [...out.values()];
+}
+
+/**
+ * The files every turn created or changed, keyed by the id of the turn's last item (where the list shows in
+ * the transcript). A turn runs from one typed message to the next; turns that changed nothing are left out.
+ */
+export function filesByTurn(items: AgentItem[]): Map<string, ChangedFile[]> {
+  const out = new Map<string, ChangedFile[]>();
+  let start = 0;
+  items.forEach((it, i) => {
+    const end = i === items.length - 1 || startsTurn(items[i + 1]);
+    if (startsTurn(it)) start = i;
+    if (!end) return;
+    const files = changedIn(items.slice(start, i + 1));
+    if (files.length) out.set(it.id, files);
+  });
+  return out;
 }
 
 /** Folder entries in a glob listing: a path that other paths sit under. */

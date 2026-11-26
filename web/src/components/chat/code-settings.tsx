@@ -80,6 +80,9 @@ export function CodeSettingsSection() {
       <Row title="Web search in Code" hint="web_search and fetch_url, for docs, error messages and package versions. Run by this app's server, like in chats.">
         <Switch checked={s.web} onChange={(v) => set({ web: v })} label="Web search in Code" />
       </Row>
+      <Row title="Agent browser" hint="A browser window the agent opens to check your dev server or the project's pages: read them, click, type, take screenshots, read the console. Only this computer's servers and the project's files.">
+        <Switch checked={s.browser} onChange={(v) => set({ browser: v })} label="Agent browser" />
+      </Row>
       <Row title="Checkpoints" hint="Save the project before each message, so you can rewind to it. Off saves a little time on big projects; rewind is then not available.">
         <Switch checked={s.checkpoints} onChange={(v) => set({ checkpoints: v })} label="Checkpoints" />
       </Row>

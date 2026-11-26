@@ -5,7 +5,7 @@ import type { StreamHandlers } from "@/lib/chat/api-client";
 import { diffLines, diffStats, hunks, splitUnifiedDiff } from "./diff";
 import { FILE_NUDGE, backgroundNote, fitMessages, runAgent, sameFailures, toMessages, wantsFileNudge, type AgentItem, type Todo } from "./loop";
 import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
-import { agentReady, cleanRule, commandRule, deniedBy, denyReason, describeCall, needsApproval, ruleCovers, ruleMatches, subagentTools, toolsFor, type McpToolInfo } from "./tools";
+import { agentReady, cleanRule, commandRule, deniedBy, denyReason, describeCall, editingSubagentTools, needsApproval, ruleCovers, ruleMatches, subagentTools, toolsFor, type McpToolInfo } from "./tools";
 
 describe("permissions", () => {
   const sb = { rules: [] as string[] };
@@ -598,6 +598,20 @@ describe("subagents", () => {
     expect(r2.items.find((x) => x.kind === "tool")).toMatchObject({ status: "error", output: expect.stringContaining("task isn't available") });
     expect(toolsFor("ask", { subagents: false }).some((t) => t.function.name === "task")).toBe(false);
     expect(toolsFor("ask", { web: false }).some((t) => t.function.name === "web_search")).toBe(false);
+  });
+
+  it("offers the agent's browser only where the app runs it: looking in every mode, clicking and typing asked in Ask mode", () => {
+    const names = (mode: Parameters<typeof toolsFor>[0], browser?: boolean) => toolsFor(mode, { browser }).map((t) => t.function.name).filter((n) => n.startsWith("browser_"));
+    expect(names("ask")).toEqual([]);
+    expect(names("ask", true)).toEqual(["browser_open", "browser_read", "browser_screenshot", "browser_console", "browser_click", "browser_type"]);
+    expect(names("plan", true)).toEqual(["browser_open", "browser_read", "browser_screenshot", "browser_console"]);
+    expect(subagentTools().some((t) => t.function.name.startsWith("browser_"))).toBe(false);
+    expect(editingSubagentTools().some((t) => t.function.name.startsWith("browser_"))).toBe(false);
+    const rules = { rules: [] };
+    expect(needsApproval("browser_open", { url: "3000" }, "ask", rules)).toBe(false);
+    expect(needsApproval("browser_click", { ref: "1" }, "ask", rules)).toBe(true);
+    expect(needsApproval("browser_type", { ref: "1", value: "x" }, "auto-edit", rules)).toBe(false);
+    expect(describeCall("browser_click", { text: "Sign up" })).toBe("Clicked Sign up");
   });
 
   it("runs a subagent that edits in its own worktree, after the user's OK, and reports its branch", async () => {

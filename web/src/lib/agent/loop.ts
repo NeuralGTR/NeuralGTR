@@ -319,6 +319,8 @@ export interface RunOptions {
   background?: (job: BackgroundJob) => string | null;
   /** Code mode (Settings → Code, docs/product/desktop.md#code-mode): runs a script of tool calls. Only the agent host has the engine. */
   runScript?: RunScript;
+  /** The agent's browser tools (docs/product/desktop.md#the-agent-browser): only where the desktop app runs them. */
+  browser?: boolean;
   /** The team tools (docs/product/desktop.md#sessions-that-work-together): a session's full set, or a helper's. */
   team?: "full" | "helper";
 }
@@ -628,7 +630,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         if (o.signal.aborted) return "stopped";
       }
       const mode = o.mode();
-      const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp, codeMode: !!o.runScript, team: o.team });
+      const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp, codeMode: !!o.runScript, browser: o.browser, team: o.team });
       // read_output once a result was cut and saved in this session.
       const tools =
         items.some((it) => it.kind === "tool" && it.outputId) && !base.some((t) => isOutputTool(t.function.name))

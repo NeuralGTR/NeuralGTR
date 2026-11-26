@@ -1,0 +1,49 @@
+# NeuralGTR Desktop's packages for every platform (docs/product/desktop.md#builds), run by hand from the Actions tab:
+# a universal macOS app (Apple silicon + Intel), Windows x64 and arm64 (Squirrel installer + zip), Linux x64 and arm64
+# (.deb, .rpm, AppImage, zip). Each system builds its own; the files are kept as the run's artifacts. They are unsigned:
+# signed builds come from a machine with the signing keys (APPLE_* and WINDOWS_CERTIFICATE_*, forge.config.js).
+name: Desktop builds
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS (universal), os: macos-latest, make: make:mac }
+          - { name: Windows (x64, arm64), os: windows-latest, make: make:win }
+          - { name: Linux (x64, arm64), os: ubuntu-latest, make: make:linux }
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            desktop/package-lock.json
+            web/package-lock.json
+      - name: Linux packaging tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y fakeroot rpm squashfs-tools
+      - run: npm ci
+        working-directory: web
+      - run: npm ci
+      - name: Build the packages
+        run: npm run ${{ matrix.make }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: neuralgtr-${{ runner.os }}
+          path: desktop/out/make/**
+          if-no-files-found: error

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { mkdtempSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
 import { Terminal, parseOutput, type TerminalState } from "./terminal.js";
 
 const RS = "\x1e";
@@ -9,6 +13,10 @@ describe("parseOutput", () => {
   it("separates text from end-of-command markers", () => {
     const r = parseOutput(`hello\n${RS}0${US}/tmp/x${RS}more`);
     expect(r).toEqual({ text: "hello\nmore", marks: [{ code: 0, cwd: "/tmp/x" }], rest: "" });
+  });
+
+  it("reads the start marker the shell writes before each line", () => {
+    expect(parseOutput(`${RS}+${RS}$ ls\na\n${RS}0${US}/p${RS}`)).toEqual({ text: "$ ls\na\n", marks: [{ start: true }, { code: 0, cwd: "/p" }], rest: "" });
   });
 
   it("keeps an unfinished marker for the next chunk", () => {
@@ -30,9 +38,14 @@ function until(t: { state: TerminalState }, pred: (s: TerminalState) => boolean,
 }
 
 describe.skipIf(process.platform === "win32")("Terminal", () => {
+  const start = () => {
+    const dir = path.join(mkdtempSync(path.join(os.tmpdir(), "term-")), "t");
+    const t = Terminal.start("/usr/bin/env", [], { cwd: os.tmpdir(), env: { PATH: "/usr/bin:/bin" }, dir, network: true }, () => undefined);
+    return { t, dir };
+  };
+
   it("runs lines, keeps the folder, feeds input to a running command and survives Ctrl+C", async () => {
-    const cwd = (await import("node:os")).tmpdir();
-    const t = new Terminal("/usr/bin/env", [], { cwd, env: { PATH: "/usr/bin:/bin" } }, () => undefined);
+    const { t } = start();
     try {
       await until(t, (s) => !s.busy);
       t.input("echo hi; false");
@@ -59,5 +72,31 @@ describe.skipIf(process.platform === "win32")("Terminal", () => {
       t.stop();
     }
     await until(t, (s) => !s.alive);
+  });
+
+  it("outlives the app: a new launch finds the shell, its output and a command still running", async () => {
+    const { t, dir } = start();
+    let back: Terminal | null = null;
+    try {
+      await until(t, (s) => !s.busy);
+      t.input("cd / && echo before");
+      await until(t, (s) => !s.busy && s.output.includes("before"));
+      t.input("sleep 1; echo after");
+      await until(t, (s) => s.busy);
+      t.detach();
+
+      back = Terminal.attach(dir, () => undefined);
+      expect(back).not.toBeNull();
+      await until(back!, (s) => s.output.includes("before") && s.busy);
+      await until(back!, (s) => !s.busy && s.output.includes("after"));
+      expect(back!.state.cwd).toBe("/");
+      back!.input("echo again");
+      await until(back!, (s) => s.output.includes("again\n"));
+    } finally {
+      (back ?? t).stop();
+    }
+    await until(back ?? t, (s) => !s.alive);
+    // Gone for good: nothing to attach to.
+    expect(Terminal.attach(dir, () => undefined)).toBeNull();
   });
 });
