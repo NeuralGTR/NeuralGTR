@@ -60,6 +60,7 @@ import {
   GlobeIcon,
   MoreIcon,
   PlusIcon,
+  ShieldIcon,
   SidebarIcon,
   StopIcon,
   TrashIcon,
@@ -260,13 +261,22 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
     if (s.id === sessionId) setSessionId(null);
   };
 
+  // Both settings apply to the project and its worktree sessions, so the whole list is read again.
   const setNetwork = async (p: CodeProject, network: boolean) => {
-    const updated = await desktopCall<CodeProject>("code:set-network", {
-      project: p.id,
-      network,
-    });
-    setProjects((list) => list.map((x) => (x.id === p.id ? updated : x)));
+    await desktopCall<CodeProject>("code:set-network", { project: p.id, network });
+    setProjects(await desktopCall<CodeProject[]>("code:projects"));
   };
+  // Turning the sandbox off is confirmed in the desktop app's own dialog (docs/product/desktop.md#turning-the-sandbox-off).
+  const setSandbox = async (p: CodeProject, sandbox: boolean) => {
+    try {
+      await desktopCall<CodeProject>("code:set-sandbox", { project: p.id, sandbox });
+      setProjects(await desktopCall<CodeProject[]>("code:projects"));
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : String(e));
+    }
+  };
+  /** Whether a project's commands run in the sandbox: where the platform has one, unless turned off. */
+  const sandboxOn = (p: CodeProject) => info.sandbox && p.sandbox !== false;
 
 
   // ⌘O: a new session in the open project (or a new folderless one); ⌘K: find a session by name.
@@ -308,7 +318,7 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
           modelInfo: selected,
           describer: imageDescriber(models, model),
           contextTokens: selected?.context_length ?? 32_768,
-          sandbox: info.sandbox,
+          sandbox: sandboxOn(workProject),
           platform: info.platform,
         }
       : null;
@@ -379,6 +389,8 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
             onNewWorktree={() => void newWorktreeSession(p)}
             onReveal={() => void desktopCall("code:reveal", { project: p.id })}
             onNetwork={(on) => void setNetwork(p, on)}
+            canSandbox={info.sandbox}
+            onSandbox={(on) => void setSandbox(p, on)}
             onRemove={() => void removeProject(p)}
             onAutomations={() => setAutomationsFor(p.id)}
           />
@@ -421,7 +433,9 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
             model={model}
             onModel={setModel}
             modelError={modelError}
-            sandbox={info.sandbox}
+            sandbox={sandboxOn(workProject ?? project)}
+            canSandbox={info.sandbox}
+            onSandbox={(on) => void setSandbox(project, on)}
             onNetwork={(on) => void setNetwork(project, on)}
             onDeleted={() => setSessionId(null)}
             onNew={() => setSessionId(createSession(project.id, session.mode === "plan" ? (session.workMode ?? "ask") : session.mode).id)}
@@ -460,6 +474,9 @@ function ProjectGroup(props: {
   onNewWorktree: () => void;
   onReveal: () => void;
   onNetwork: (on: boolean) => void;
+  /** The platform has a sandbox, so it can be turned on and off. */
+  canSandbox: boolean;
+  onSandbox: (on: boolean) => void;
   onRemove: () => void;
   onAutomations: () => void;
 }) {
@@ -521,6 +538,19 @@ function ProjectGroup(props: {
                   <span className="flex-1">Network for commands</span>
                   {p.network && <CheckIcon size={15} />}
                 </button>
+                {props.canSandbox && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => (setMenu(false), props.onSandbox(p.sandbox === false))}
+                    className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
+                    title="Commands run in a sandbox limited to this folder. Off: they run as you, each one asked first."
+                  >
+                    <ShieldIcon size={15} />
+                    <span className="flex-1">Sandbox for commands</span>
+                    {p.sandbox !== false && <CheckIcon size={15} />}
+                  </button>
+                )}
                 <button
                   type="button"
                   role="menuitem"
@@ -670,7 +700,10 @@ function SessionView(props: {
   model: string;
   onModel: (id: string) => void;
   modelError: string | null;
+  /** Commands run in the sandbox (the platform has one and it isn't turned off). */
   sandbox: boolean;
+  canSandbox: boolean;
+  onSandbox: (on: boolean) => void;
   onNetwork: (on: boolean) => void;
   onDeleted: () => void;
   onNew: () => void;
@@ -1186,6 +1219,8 @@ function SessionView(props: {
               running={props.running}
               waiting={waiting}
               sandbox={props.sandbox}
+              canSandbox={props.canSandbox}
+              onSandbox={props.onSandbox}
               model={selected}
               destination={where}
               contextTokens={meter.contextLength ?? 0}

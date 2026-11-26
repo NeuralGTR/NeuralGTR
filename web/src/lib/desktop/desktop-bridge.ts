@@ -54,6 +54,8 @@ export interface CodeProject {
   addedAt: number;
   /** Started without a folder: lives in ~/NeuralGTR Code (docs/product/desktop.md#starting-without-a-folder). */
   scratch?: boolean;
+  /** false: the user turned the sandbox off for this project's commands (docs/product/desktop.md#turning-the-sandbox-off). */
+  sandbox?: boolean;
   /**
    * A Code session's own git worktree of the project with this id (docs/product/desktop.md#worktrees): a checkout in
    * ~/NeuralGTR Code/.worktrees on `branch`, merged back into `baseBranch`. Not listed as a project of its own.

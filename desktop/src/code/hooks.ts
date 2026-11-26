@@ -17,7 +17,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { ToolError, clip, commandEnv, seatbeltProfile } from "./rules.js";
-import { extraWrite, run, sandboxAvailable, tempDirs, type Project, type RunResult } from "./tools.js";
+import { extraWrite, run, sandboxed, tempDirs, type Project, type RunResult } from "./tools.js";
 
 export type HookEvent = "before_tool" | "after_tool" | "turn_end";
 export const HOOK_EVENTS: readonly HookEvent[] = ["before_tool", "after_tool", "turn_end"];
@@ -146,7 +146,7 @@ export async function runHook(p: Project, hook: Hook, event: HookEvent, payload:
   const timeoutMs = (hook.timeout ?? 60) * 1000;
   const input = JSON.stringify({ event, ...payload });
   let r: RunResult;
-  if (sandboxAvailable()) {
+  if (sandboxed(p)) {
     const profile = seatbeltProfile({ root: realRoot, home: os.homedir(), tmp: await tempDirs(), network: p.network, write: extraWrite(p) });
     r = await run("/usr/bin/sandbox-exec", ["-p", profile, "/bin/bash", "-c", hook.command], { cwd: realRoot, env, timeoutMs, signal, input });
   } else {

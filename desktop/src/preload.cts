@@ -14,6 +14,7 @@ const CALLS = new Set([
   "code:add-project",
   "code:new-scratch",
   "code:remove-project",
+  "code:set-sandbox",
   "code:worktree-create",
   "code:worktree-status",
   "code:worktree-merge",

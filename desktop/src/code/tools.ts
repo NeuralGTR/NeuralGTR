@@ -23,7 +23,15 @@ export interface Project {
    * git (index, objects, refs) writes to. Commands may write there too, as they may in the main project's own `.git`.
    */
   gitCommonDir?: string;
+  /**
+   * false: the user turned the sandbox off for this project (docs/product/desktop.md#turning-the-sandbox-off). Its
+   * commands, git, hooks, formatter and terminal then run as you, and the page asks before every command.
+   */
+  sandbox?: boolean;
 }
+
+/** Whether this project's commands run in the sandbox: on unless the user turned it off, where the platform has one. */
+export const sandboxed = (p: Project): boolean => sandboxAvailable() && p.sandbox !== false;
 
 /** Folders a project's commands may write besides its own (`write` in seatbeltProfile). */
 export const extraWrite = (p: Project): string[] => (p.gitCommonDir ? [p.gitCommonDir] : []);
@@ -202,7 +210,7 @@ export async function tempDirs(): Promise<string[]> {
 async function spawnCommand(p: Project, command: string, stdin: "pipe" | "ignore") {
   const realRoot = await realpath(p.root);
   const env = commandEnv(process.env, p.root);
-  const [cmd, args] = sandboxAvailable()
+  const [cmd, args] = sandboxed(p)
     ? ["/usr/bin/sandbox-exec", ["-p", seatbeltProfile({ root: realRoot, home: os.homedir(), tmp: await tempDirs(), network: p.network, write: extraWrite(p) }), "/bin/bash", "-c", command]]
     : process.platform === "win32"
       ? ["cmd.exe", ["/d", "/s", "/c", command]]
@@ -269,20 +277,20 @@ export async function runCommand(
     return { output: text, exitCode: -1 };
   }
   const text = clip(`${parts.join("\n") || "(no output)"}\n[exit code ${ended.code}]`, WHOLE_OUTPUT);
-  const offline = sandboxAvailable() && !p.network && networkBlocked(a.command, text, ended.code !== 0);
+  const offline = sandboxed(p) && !p.network && networkBlocked(a.command, text, ended.code !== 0);
   return { output: offline ? `${text}\n${NETWORK_NOTE}` : text, exitCode: ended.code ?? -1 };
 }
 
 /**
  * git in the project, with a fixed argument list (no shell) and in the same sandbox as the agent's
  * commands: the agent can write to .git (hooks, config), so hooks and git config from the repo must never
- * run outside it. The repo's fsmonitor setting is ignored. `write`: folders it may write besides the project's
+ * run outside it, unless the user turned the project's sandbox off. The repo's fsmonitor setting is ignored. `write`: folders it may write besides the project's
  * (a worktree's folder while it is made or removed, worktrees.ts).
  */
 export async function git(p: Project, args: string[], timeoutMs = 60_000, write: readonly string[] = []): Promise<RunResult> {
   const env = commandEnv(process.env, p.root);
   const full = ["-c", "core.fsmonitor=false", ...args];
-  if (!sandboxAvailable()) return run("git", full, { cwd: p.root, env, timeoutMs });
+  if (!sandboxed(p)) return run("git", full, { cwd: p.root, env, timeoutMs });
   const realRoot = await realpath(p.root);
   const profile = seatbeltProfile({ root: realRoot, home: os.homedir(), tmp: await tempDirs(), network: false, write: [...extraWrite(p), ...write] });
   return run("/usr/bin/sandbox-exec", ["-p", profile, "/usr/bin/env", "git", ...full], { cwd: realRoot, env, timeoutMs });

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -108,11 +108,20 @@ describe("commands", () => {
     expect(r.output).toContain("timed out after 1 s");
     expect(r.exitCode).toBe(-1);
   });
-  it.runIf(process.platform === "darwin")("can't write outside the project on macOS", async () => {
-    const target = path.join(os.homedir(), `ngtr-sandbox-test-${process.pid}`);
-    const r = await runCommand(p, { command: `echo x > "${target}"` });
-    expect(r.exitCode).not.toBe(0);
-    expect(existsSync(target)).toBe(false);
+  // The project's sandbox setting (docs/product/desktop.md#turning-the-sandbox-off): on unless turned off.
+  it.runIf(process.platform === "darwin").each<[string, boolean | undefined, boolean]>([
+    ["on by default", undefined, false],
+    ["on", true, false],
+    ["turned off", false, true],
+  ])("writing outside the project on macOS, sandbox %s", async (_name, sandbox, writes) => {
+    const target = path.join(os.homedir(), `ngtr-sandbox-test-${process.pid}-${String(sandbox)}`);
+    try {
+      const r = await runCommand({ ...p, ...(sandbox === undefined ? {} : { sandbox }) }, { command: `echo x > "${target}"` });
+      expect(r.exitCode === 0).toBe(writes);
+      expect(existsSync(target)).toBe(writes);
+    } finally {
+      rmSync(target, { force: true });
+    }
   });
 });
 

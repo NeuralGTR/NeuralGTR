@@ -895,12 +895,31 @@ what to do next, instead of the session stopping.
   [computer access](#computer-access) are asked in every mode.
 - [Saved approvals](#saved-approvals): allow and deny rules per project, edited in the Inspector.
 - The sandbox: writes limited to the project folder and temp; network on by default for commands (installs and
-  downloads work), with a per-project switch to turn it off.
+  downloads work), with a per-project switch to turn it off. The sandbox itself can be turned off per project too
+  ([Turning the sandbox off](#turning-the-sandbox-off)).
 - `git_commit` is asked every time, in every mode (the agent commits only when you asked for one), and
   `delete_file` unless the session is in full auto. Listing branches with `git_branch` is free; switching is
   asked like a command (so free in auto-edit and full auto).
 - Never runs outside the chosen folder without asking ([Computer access](#computer-access) asks for every
   call); never pushes to the default branch by itself.
+
+### Turning the sandbox off
+
+The sandbox is on for every project, and you can turn it off for one: **Sandbox for commands** in the project's
+**⋯** menu, or the **Sandbox** switch in the Inspector. The desktop app asks in its own dialog before turning it
+off, so neither the page nor the agent can do it alone; turning it on again doesn't ask. A project's worktree
+sessions follow it, and its terminal restarts with the new setting.
+
+| | Sandbox on (default) | Sandbox off |
+| --- | --- | --- |
+| **Where commands run** | `sandbox-exec`, limited to the project and temp folders | as you, like your own terminal |
+| **Your keys** (`~/.ssh`, keychains) | unreadable | readable, so signed commits and `git push` over SSH work |
+| **Network** | the project's **Network** switch | always (the switch has no effect) |
+| **Asking** | by [mode](#permissions) and [saved approvals](#saved-approvals) | every command is asked, in every mode; **full auto** isn't offered |
+| **Covers** | the agent's commands, git, hooks, formatters, the Code terminal | the same, all unsandboxed |
+
+Commands still get the trimmed environment (no app or provider keys), and MCP servers keep their own sandbox.
+Automations can't run commands in a project with the sandbox off, since no one is there to answer.
 
 ### Saved approvals
 

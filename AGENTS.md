@@ -634,7 +634,9 @@ consistent:
 - New main-process calls go through the preload's allowlist and a handler that checks the sender (`isAppUrl`);
   the page names projects by id, never by path, and every path is resolved inside the project.
 - NeuralGTR Code's commands (and git calls on a project) run in the sandbox (`seatbeltProfile`) with `commandEnv`; never
-  run them outside it without asking the user, and never widen its read or write rules without a written reason.
+  run them outside it without asking the user, and never widen its read or write rules without a written reason. The
+  user may turn it off per project (`sandboxed(p)` in tools.ts, `code:set-sandbox`, confirmed in a native dialog;
+  docs/product/desktop.md#turning-the-sandbox-off); then every command is still asked, and nothing else may turn it off.
 - Computer access (terminal and files outside the project, docs/product/desktop.md#computer-access) is asked about in
   the main process's native dialog for every call (`computer:tool`); never move that question into the page, add an
   "always allow" for commands or writes, or let it reach `PRIVATE_HOME_PATHS` without the per-command credentials tick.

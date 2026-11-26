@@ -58,6 +58,8 @@ export function Inspector(props: {
   running: boolean;
   waiting: boolean;
   sandbox: boolean;
+  canSandbox: boolean;
+  onSandbox: (on: boolean) => void;
   model: ModelInfo | undefined;
   destination: string;
   contextTokens: number;
@@ -306,7 +308,14 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
           <span className="min-w-0 flex-1 font-mono text-[13px] break-all">{displayPath(project.root)}</span>
           <span className="shrink-0 text-xs text-muted">Show in Finder</span>
         </button>
-        <Row label="Sandbox">{props.sandbox ? "On: commands write only in this folder" : "Off: every command is asked"}</Row>
+        <Row label="Sandbox">
+          <span className="flex items-center gap-3">
+            <span className="flex-1 text-muted">
+              {props.sandbox ? "On: commands write only in this folder" : props.canSandbox ? "Off: commands run as you, each one asked" : "Not on this system: every command is asked"}
+            </span>
+            {props.canSandbox && <Switch on={props.sandbox} onChange={props.onSandbox} label="Sandbox for commands" />}
+          </span>
+        </Row>
         <Row label="Network">
           <span className="flex items-center gap-3">
             <span className="flex-1 text-muted">{project.network ? "Commands can reach the internet" : "Off for commands"}</span>

@@ -1813,3 +1813,16 @@ environment like the web server.
 - **Shared per project:** saved approvals and approved hooks are the project's, so a worktree session doesn't ask
   again for what you already allowed there.
 - **No flag:** it's opt-in per session and touches nothing for sessions that don't use it.
+
+## 2026-11-26: The sandbox can be turned off per project
+
+- **Why:** the owner wants every part of the app to be the user's choice ("maximum customizability"). The sandbox
+  also blocks real work some users want, e.g. signing commits with a key in `~/.ssh` or pushing over SSH.
+- **What:** a per-project switch (`Project.sandbox`, `sandboxed(p)` in `desktop/src/code/tools.ts`) covering the
+  agent's commands, git, hooks, formatters and the Code terminal. On by default.
+- **How it stays safe:** turning it off is asked in the main process's native dialog (`code:set-sandbox`, not in
+  `HOST_CHANNELS`), so prompt injection or the page alone can't do it. With it off, the app falls back to the path
+  it already had for systems without a sandbox: every command asked in every mode, no full auto, and automations
+  can't run commands. The command environment stays trimmed. MCP servers keep their own sandbox (a separate
+  choice, not changed here).
+

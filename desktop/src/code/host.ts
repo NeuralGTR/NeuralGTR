@@ -221,6 +221,7 @@ export function installCodeHost(): void {
       root: w.root,
       name: main.name,
       network: main.network,
+      ...(main.sandbox === false ? { sandbox: false } : {}),
       addedAt: Date.now(),
       worktreeOf: main.id,
       branch: w.branch,
@@ -251,7 +252,40 @@ export function installCodeHost(): void {
     const list = load();
     const p = list.find((x) => x.id === a.project);
     if (!p) throw new ToolError("Unknown project.");
-    p.network = a.network === true;
+    // Its worktree sessions follow it.
+    for (const x of list) if (x.id === p.id || x.worktreeOf === p.id) x.network = a.network === true;
+    save(list);
+    return p;
+  });
+
+  // The sandbox for a project's commands (docs/product/desktop.md#turning-the-sandbox-off). Turning it off is asked
+  // here in a native dialog, so only the user at this window can do it, never the page or the agent on its own.
+  // Its worktree sessions follow it; the terminal restarts with the new setting.
+  handle("code:set-sandbox", async (e, a) => {
+    const list = load();
+    const p = list.find((x) => x.id === a.project);
+    if (!p) throw new ToolError("Unknown project.");
+    const on = a.sandbox !== false;
+    if (!on && p.sandbox !== false) {
+      const win = windowOf(e);
+      const opts = {
+        type: "warning" as const,
+        message: `Turn the sandbox off for ${p.name}?`,
+        detail:
+          "The agent's commands, git, hooks and the terminal in this project will run as you: they can read and change any of your files, use your keys (~/.ssh, keychains) and reach the internet. The app asks before every command instead. Turn it back on any time.",
+        buttons: ["Turn off", "Cancel"],
+        defaultId: 1,
+        cancelId: 1,
+      };
+      const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+      if (r.response !== 0) return p;
+    }
+    for (const x of list) {
+      if (x.id !== p.id && x.worktreeOf !== p.id) continue;
+      if (on) delete x.sandbox;
+      else x.sandbox = false;
+      closeTerminal(x.id);
+    }
     save(list);
     return p;
   });
