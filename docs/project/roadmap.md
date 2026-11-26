@@ -119,12 +119,12 @@ build it once in `web/src/lib/` and use it in both.
 - [x] Coding agent in a folder: sandboxed commands, diffs, checkpoints, plan mode, read-only subagents, Inspector
 - [x] Computer access: terminal and files outside the project, asked in a native dialog every time ([desktop.md](../product/desktop.md#computer-access))
 - [x] Computer access on by default in the desktop app (owner, 2026-11-25): no button to click first, the native dialog is the ask; Settings and Inspector switches turn it off
-- [ ] Several Code sessions on the same project at once, each shown with what it is doing (owner, 2026-11-25)
+- [x] Several Code sessions on the same project at once, each shown with what it is doing (owner, 2026-11-25; [desktop.md](../product/desktop.md#several-sessions-and-worktrees))
 - [ ] Sessions that coordinate: a shared project board where sessions post what they are working on and
       which files they hold, send each other messages ("I changed the API in `server.ts`, update the client"),
       and wait for or hand off to one another, so two sessions never edit the same files at once
 - [ ] A lead session that splits a task, starts helper sessions for the parts, and merges their results
-- [ ] Per-session worktrees (opt-in) so parallel sessions can work on separate branches and be merged after review
+- [x] Per-session worktrees (opt-in) so parallel sessions can work on separate branches and be merged after review ([desktop.md](../product/desktop.md#worktrees))
 - [ ] Every platform (owner, 2026-11-25): macOS on Apple silicon and Intel (separate or universal builds),
       Windows (x64 and arm64), and Linux on every common distribution and package format
       (deb, rpm, AppImage, Flatpak, Snap, AUR; check the current list when this starts), each with a working command sandbox
@@ -179,7 +179,7 @@ the cost. Each item works with any model, not only GTR.
       read/unread marks, archiving finished sessions
 - [x] **Automations:** agent runs on a schedule in a project, unattended, with caps on runs (2026-11-26,
       [desktop.md](../product/desktop.md#automations))
-  - [ ] In their own worktree (waits for per-session worktrees), archived when done
+  - [ ] In their own worktree (per-session worktrees are built: [desktop.md](../product/desktop.md#worktrees)), archived when done
 - [ ] **MCP:** OAuth sign-ins that stay signed in, connections shared between sessions, input forms
       (elicitation), and reading MCP resources
 - [x] **The agent loop on the server side** (the desktop app's background process) so a turn keeps

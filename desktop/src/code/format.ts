@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { clip, commandEnv, seatbeltProfile } from "./rules.js";
-import { run, sandboxAvailable, tempDirs, type Project } from "./tools.js";
+import { extraWrite, run, sandboxAvailable, tempDirs, type Project } from "./tools.js";
 
 export interface Formatter {
   name: string;
@@ -94,7 +94,7 @@ export async function formatFile(p: Project, rel: string): Promise<string | null
   const env = commandEnv(process.env, root);
   try {
     const r = sandboxAvailable()
-      ? await run("/usr/bin/sandbox-exec", ["-p", seatbeltProfile({ root, home: os.homedir(), tmp: await tempDirs(), network: false }), f.program, ...f.args, abs], { cwd: root, env, timeoutMs: 20_000 })
+      ? await run("/usr/bin/sandbox-exec", ["-p", seatbeltProfile({ root, home: os.homedir(), tmp: await tempDirs(), network: false, write: extraWrite(p) }), f.program, ...f.args, abs], { cwd: root, env, timeoutMs: 20_000 })
       : await run(f.program, [...f.args, abs], { cwd: root, env, timeoutMs: 20_000 });
     if (r.timedOut) return `[${f.name} didn't finish within 20 s; the file is as you wrote it.]`;
     if (r.code !== 0) return `[${f.name} couldn't format ${rel} (exit ${r.code}): ${clip((r.stderr || r.stdout).trim(), 400)}]`;

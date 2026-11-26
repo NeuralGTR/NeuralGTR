@@ -1792,3 +1792,24 @@ environment like the web server.
   is already fixed by `quoteBareCallouts`. gpt-oss and Gemma weren't reachable (503 for over ten minutes),
   and external providers weren't probed. A family section gets added when a probe shows its own slip.
 - **GTR** still makes up facts about itself and skips the visual formats; that is training (v8, F2 and E2).
+
+## 2026-11-26: Per-session worktrees, and one extra write folder in the sandbox
+
+- **What:** a Code session can work in its own git worktree (opt-in, **New session in a worktree**;
+  `desktop/src/code/worktrees.ts`, docs/product/desktop.md#worktrees), on a branch `ngtr/session-…`, merged back
+  from the session's header. Worktrees live in `~/NeuralGTR Code/.worktrees/`, not in the app's data folder:
+  `Library/Application Support/NeuralGTR` is in `PRIVATE_HOME_PATHS`, so sandboxed commands couldn't read them there.
+- **Sandbox, the written reason:** `seatbeltProfile` takes `write`, extra folders a command may write. A worktree's
+  index, objects and refs live in the main repository's git folder, outside the worktree, so without it no git
+  command, build hook or commit would work in a worktree session. A worktree session's commands may write that
+  folder (`Project.gitCommonDir`, set only by the main process when it made the worktree, never by the page), which
+  is the same access a session in the project itself has to its `.git`. Making or removing a worktree also writes
+  its parent folder, for that one git call only. Nothing else is widened: no other folder, no network, and
+  `PRIVATE_HOME_PATHS` stay unreadable.
+- **Merges** are fast-forwards when the base hasn't moved (no commit to sign), else a merge commit; a conflict is
+  undone at once, so the project's folder is never left half-merged. A merge commit can't be signed from the
+  sandbox when the key is in `~/.ssh` or a keychain; the app says so and gives the command instead of turning
+  signing off.
+- **Shared per project:** saved approvals and approved hooks are the project's, so a worktree session doesn't ask
+  again for what you already allowed there.
+- **No flag:** it's opt-in per session and touches nothing for sessions that don't use it.

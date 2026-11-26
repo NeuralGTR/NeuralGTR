@@ -162,6 +162,17 @@ describe("agent host", () => {
     expect(t.view().sessions.s1.mode).toBe("ask");
   });
 
+  it("runs a worktree session's tools in its worktree, with its project's saved rules", async () => {
+    const t = setup([{ calls: [{ name: "run_command", args: { command: "npm test" } }] }, { text: "Passed." }]);
+    t.rules["p1:allow"] = ["npm test"];
+    const wt: CodeProject = { id: "w1", name: "proj", root: "/wt/s1", network: true, addedAt: 0, worktreeOf: "p1", branch: "ngtr/s1", baseBranch: "main" };
+    await t.host.handle({ type: "session.create", session: session({ workProjectId: "w1", branch: "ngtr/s1" }) });
+    await t.host.handle({ type: "session.send", id: "s1", text: "test", ctx: { ...ctx, project: wt } });
+    // Not asked: the project's rule applies, and the command ran in the worktree.
+    expect(t.view().sessions.s1.items.at(-1)).toMatchObject({ kind: "assistant", text: "Passed." });
+    expect(t.calls.find((c) => c.channel === "code:tool")?.arg).toMatchObject({ project: "w1", name: "run_command" });
+  });
+
   it("adds a steered message to the running turn before its next step", async () => {
     const t = setup([{ calls: [{ name: "read_file", args: { path: "a.ts" } }] }, { text: "Done." }]);
     await t.host.handle({ type: "session.create", session: session() });

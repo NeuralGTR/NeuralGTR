@@ -219,6 +219,8 @@ export function createHost(env: HostEnv): AgentHost {
       const title = s0.title === "New session" ? ((command ?? text).trim() || attachments.map((a) => a.name).join(", ")).replace(/\s+/g, " ").trim().slice(0, 60) : s0.title;
       patch(id, { items, title, model: ctx.model });
 
+      // Saved command rules belong to the project: a worktree session uses its project's.
+      const rulesId = ctx.project.worktreeOf ?? ctx.project.id;
       // Read fresh every turn, so edits to AGENTS.md and new skills apply right away.
       const [instructions, custom] = await Promise.all([env.call<string | null>("code:instructions", { project: ctx.project.id }).catch(() => null), loadCustom(ctx.project.id)]);
       const off = env.skillsOff();
@@ -270,12 +272,12 @@ export function createHost(env: HostEnv): AgentHost {
         extra: ctx.extra,
         // Long sessions fold their work into a checkpoint near the window (lib/agent/compaction.ts).
         compact: true,
-        needsApproval: (name, args) => needsApproval(name, args, mode(), { sandbox: ctx.sandbox, rules: env.rules.read(ctx.project.id, "allow"), mcp: mcp.tools }),
+        needsApproval: (name, args) => needsApproval(name, args, mode(), { sandbox: ctx.sandbox, rules: env.rules.read(rulesId, "allow"), mcp: mcp.tools }),
         // Deny rules always win: such a command never runs, whatever the mode or an allow rule says.
         // An automation run has no one to ask: a call that would need asking is refused, and the agent is told why.
         blocked: (name, args) =>
-          denyReason(name, args, env.rules.read(ctx.project.id, "deny")) ??
-          (s0.automation && needsApproval(name, args, mode(), { sandbox: ctx.sandbox, rules: env.rules.read(ctx.project.id, "allow"), mcp: mcp.tools }) ? UNATTENDED : null),
+          denyReason(name, args, env.rules.read(rulesId, "deny")) ??
+          (s0.automation && needsApproval(name, args, mode(), { sandbox: ctx.sandbox, rules: env.rules.read(rulesId, "allow"), mcp: mcp.tools }) ? UNATTENDED : null),
         inbox: () => {
           const r = runs.get(id);
           if (!r?.queue.length) return [];
@@ -294,11 +296,11 @@ export function createHost(env: HostEnv): AgentHost {
                 toolId: tool.id,
                 resolve: (a) => {
                   if (a === "always") {
-                    const allowed = env.rules.read(ctx.project.id, "allow");
-                    if (isMcpTool(tool.name)) env.rules.write(ctx.project.id, "allow", [...allowed, tool.name]);
+                    const allowed = env.rules.read(rulesId, "allow");
+                    if (isMcpTool(tool.name)) env.rules.write(rulesId, "allow", [...allowed, tool.name]);
                     else if (tool.name === "run_command") {
                       const rule = commandRule(String(tool.args.command ?? ""));
-                      if (rule) env.rules.write(ctx.project.id, "allow", [...allowed, rule]);
+                      if (rule) env.rules.write(rulesId, "allow", [...allowed, rule]);
                     } else if (mode() === "ask") patch(id, { mode: "auto-edit" });
                   }
                   resolve(a);

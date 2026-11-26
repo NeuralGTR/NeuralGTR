@@ -82,14 +82,17 @@ const lit = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
 /**
  * The macOS sandbox profile a command runs under (`sandbox-exec -p`): writes only inside the project and
- * the temp folders, no reading of the secrets above, and no network unless `network` is on.
+ * the temp folders, no reading of the secrets above, and no network unless `network` is on. `write` adds
+ * folders a worktree session's git needs (docs/product/desktop.md#worktrees): the main repository's git
+ * folder, which holds the worktree's index, objects and refs, and, while one is made or removed, its folder.
  */
-export function seatbeltProfile(opts: { root: string; home: string; tmp: string[]; network: boolean }): string {
+export function seatbeltProfile(opts: { root: string; home: string; tmp: string[]; network: boolean; write?: readonly string[] }): string {
+  const writable = [opts.root, ...opts.tmp, ...(opts.write ?? [])];
   const lines = [
     "(version 1)",
     "(allow default)",
     "(deny file-write*)",
-    `(allow file-write* (subpath ${lit(opts.root)})${opts.tmp.map((t) => ` (subpath ${lit(t)})`).join("")} (literal "/dev/null") (literal "/dev/tty") (regex #"^/dev/fd/") (literal "/dev/dtracehelper"))`,
+    `(allow file-write* ${writable.map((w) => `(subpath ${lit(w)})`).join(" ")} (literal "/dev/null") (literal "/dev/tty") (regex #"^/dev/fd/") (literal "/dev/dtracehelper"))`,
     `(deny file-read* ${PRIVATE_HOME_PATHS.map((p) => `(subpath ${lit(path.join(opts.home, p))})`).join(" ")})`,
   ];
   if (!opts.network) lines.push('(deny network* (remote ip "*:*") (remote unix-socket))', '(allow network* (remote ip "localhost:*"))');

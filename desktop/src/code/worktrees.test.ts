@@ -1,0 +1,117 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { seatbeltProfile } from "./rules";
+import { createWorktree, mergeRefusal, mergeWorktree, removeWorktree, worktreeBranch, worktreeStatus, type WorktreeStatus } from "./worktrees";
+
+const sh = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" });
+
+let main: { root: string; network: boolean };
+let dir: string;
+beforeEach(() => {
+  const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-wt-")));
+  const root = path.join(base, "repo");
+  execFileSync("git", ["init", "-q", "-b", "main", root]);
+  sh(root, "config", "user.email", "t@example.com");
+  sh(root, "config", "user.name", "T");
+  // The developer's own signing setup must not leak into the test (the sandbox can't read their keys).
+  sh(root, "config", "commit.gpgsign", "false");
+  writeFileSync(path.join(root, "a.txt"), "one\n");
+  sh(root, "add", "-A");
+  sh(root, "commit", "-qm", "first");
+  main = { root, network: false };
+  dir = path.join(base, "worktrees", "s1");
+});
+
+describe("worktree contracts", () => {
+  it("names branches under ngtr/", () => {
+    expect([worktreeBranch("Fix the Login bug!"), worktreeBranch("  a1b2  ")]).toEqual(["ngtr/fix-the-login-bug", "ngtr/a1b2"]);
+    expect(() => worktreeBranch("!!!")).toThrow(/name/);
+  });
+
+  const ok: WorktreeStatus = { branch: "ngtr/x", baseBranch: "main", ahead: 2, changed: 0, mainChanged: 0, mainBranch: "main" };
+  it.each<[string, Partial<WorktreeStatus>, RegExp | null]>([
+    ["ready", {}, null],
+    ["uncommitted in the worktree", { changed: 1 }, /1 uncommitted change\b/],
+    ["nothing to merge", { ahead: 0 }, /Nothing to merge/],
+    ["project on another branch", { mainBranch: "dev" }, /on dev, not main/],
+    ["project folder not clean", { mainChanged: 3 }, /uncommitted changes/],
+  ])("merge refusal: %s", (_name, change, refusal) => {
+    const r = mergeRefusal({ ...ok, ...change });
+    if (refusal) expect(r).toMatch(refusal);
+    else expect(r).toBeNull();
+  });
+
+  it("lets a worktree's commands write the repository's git folder, and nothing else extra", () => {
+    const p = seatbeltProfile({ root: "/w/s1", home: "/h", tmp: [], network: false, write: ["/r/.git"] });
+    expect(p).toContain('(subpath "/w/s1") (subpath "/r/.git")');
+    expect(seatbeltProfile({ root: "/w/s1", home: "/h", tmp: [], network: false })).not.toContain("/r/.git");
+  });
+});
+
+describe("worktree lifecycle (real git)", () => {
+  it("makes a worktree on its own branch, merges its commits back and removes it", async () => {
+    const wt = await createWorktree(main, dir, "s1");
+    expect(wt).toMatchObject({ branch: "ngtr/s1", baseBranch: "main", gitCommonDir: path.join(main.root, ".git") });
+    expect(readFileSync(path.join(wt.root, "a.txt"), "utf8")).toBe("one\n");
+    const session = { root: wt.root, network: false, gitCommonDir: wt.gitCommonDir, branch: wt.branch, baseBranch: wt.baseBranch };
+
+    writeFileSync(path.join(wt.root, "b.txt"), "two\n");
+    expect(await worktreeStatus(main, session)).toMatchObject({ ahead: 0, changed: 1, mainChanged: 0, mainBranch: "main" });
+    await expect(mergeWorktree(main, session)).rejects.toThrow(/uncommitted/);
+
+    sh(wt.root, "add", "-A");
+    sh(wt.root, "commit", "-qm", "b");
+    expect(existsSync(path.join(main.root, "b.txt"))).toBe(false);
+    await mergeWorktree(main, session);
+    expect(readFileSync(path.join(main.root, "b.txt"), "utf8")).toBe("two\n");
+    // The project hadn't moved: a fast-forward.
+    expect(sh(main.root, "rev-parse", "HEAD")).toBe(sh(main.root, "rev-parse", "ngtr/s1"));
+
+    await removeWorktree(main, session, { deleteBranch: true, force: false });
+    expect(existsSync(wt.root)).toBe(false);
+    expect(sh(main.root, "branch", "--list", "ngtr/s1").trim()).toBe("");
+  });
+
+  it("makes a merge commit when the project moved on", async () => {
+    const wt = await createWorktree(main, dir, "s1");
+    const session = { root: wt.root, network: false, gitCommonDir: wt.gitCommonDir, branch: wt.branch, baseBranch: wt.baseBranch };
+    writeFileSync(path.join(wt.root, "b.txt"), "two\n");
+    sh(wt.root, "add", "-A");
+    sh(wt.root, "commit", "-qm", "b");
+    writeFileSync(path.join(main.root, "c.txt"), "three\n");
+    sh(main.root, "add", "-A");
+    sh(main.root, "commit", "-qm", "c");
+    await mergeWorktree(main, session);
+    expect(sh(main.root, "log", "-1", "--format=%P").trim().split(" ")).toHaveLength(2);
+    expect(existsSync(path.join(main.root, "b.txt"))).toBe(true);
+  });
+
+  it("undoes a conflicting merge and names the files", async () => {
+    const wt = await createWorktree(main, dir, "s1");
+    const session = { root: wt.root, network: false, gitCommonDir: wt.gitCommonDir, branch: wt.branch, baseBranch: wt.baseBranch };
+    writeFileSync(path.join(wt.root, "a.txt"), "theirs\n");
+    sh(wt.root, "commit", "-qam", "theirs");
+    writeFileSync(path.join(main.root, "a.txt"), "ours\n");
+    sh(main.root, "commit", "-qam", "ours");
+    await expect(mergeWorktree(main, session)).rejects.toThrow(/conflicts with main in a\.txt/);
+    expect(sh(main.root, "status", "--porcelain").trim()).toBe("");
+    expect(readFileSync(path.join(main.root, "a.txt"), "utf8")).toBe("ours\n");
+  });
+
+  it("refuses a folder that isn't a repository, and keeps a worktree with uncommitted changes unless forced", async () => {
+    const plain = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-plain-")));
+    await expect(createWorktree({ root: plain, network: false }, path.join(plain, "..", "x"), "s")).rejects.toThrow(/isn't a git repository/);
+    const wt = await createWorktree(main, dir, "s1");
+    const session = { root: wt.root, network: false, gitCommonDir: wt.gitCommonDir, branch: wt.branch };
+    writeFileSync(path.join(wt.root, "a.txt"), "edited\n");
+    await expect(removeWorktree(main, session, { deleteBranch: false, force: false })).rejects.toThrow(/uncommitted/);
+    await removeWorktree(main, session, { deleteBranch: false, force: true });
+    expect(existsSync(wt.root)).toBe(false);
+    expect(sh(main.root, "branch", "--list", "ngtr/s1").trim()).toBe("ngtr/s1");
+  });
+});

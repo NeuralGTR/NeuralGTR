@@ -15,7 +15,7 @@ import { realpath } from "node:fs/promises";
 import os from "node:os";
 
 import { ToolError, commandEnv, seatbeltProfile } from "./rules.js";
-import { sandboxAvailable, tempDirs, type Project, type ToolResult } from "./tools.js";
+import { extraWrite, sandboxAvailable, tempDirs, type Project, type ToolResult } from "./tools.js";
 
 /** Marks the end of a command: RS code US folder RS. Never written by the user's own lines (fd 3 only). */
 const RS = "\x1e";
@@ -184,7 +184,7 @@ export async function openTerminal(p: TerminalProject, emit: (projectId: string,
   const root = await realpath(p.root);
   const env = commandEnv(process.env, root);
   const [cmd, args] = sandboxAvailable()
-    ? ["/usr/bin/sandbox-exec", ["-p", seatbeltProfile({ root, home: os.homedir(), tmp: await tempDirs(), network: p.network })]]
+    ? ["/usr/bin/sandbox-exec", ["-p", seatbeltProfile({ root, home: os.homedir(), tmp: await tempDirs(), network: p.network, write: extraWrite(p) })]]
     : ["/usr/bin/env", []];
   const term = new Terminal(cmd as string, args as string[], { cwd: root, env }, (added, s) => emit(p.id, added, s));
   terminals.set(p.id, { term, network: p.network });

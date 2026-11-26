@@ -42,6 +42,7 @@ import { isTool, runHooks, runTool, turnEndHooks } from "./run-tool.js";
 import { Snapshots } from "./snapshots.js";
 import { closeTerminal, openTerminal, stopAllTerminals, terminalClear, terminalInput, terminalInterrupt, terminalState } from "./terminal.js";
 import { backgroundEnded, gitCommit, projectInstructions, sandboxAvailable, stopAllBackground, type Project } from "./tools.js";
+import { createWorktree, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
 
 export interface StoredProject extends Project {
   id: string;
@@ -49,6 +50,10 @@ export interface StoredProject extends Project {
   addedAt: number;
   /** Made by "Start without a folder", in ~/NeuralGTR Code. */
   scratch?: boolean;
+  /** A session's own git worktree of this project id (docs/product/desktop.md#worktrees); hidden from the project list. */
+  worktreeOf?: string;
+  branch?: string;
+  baseBranch?: string;
 }
 
 const file = () => path.join(app.getPath("userData"), "code-projects.json");
@@ -133,7 +138,8 @@ async function activeHooks(e: IpcMainInvokeEvent | null, p: StoredProject): Prom
   const proj = files.project;
   if (!proj || proj.error || !proj.hooks.length) return files.user;
   const list = proj.hooks.map((h) => `• ${h.event}${h.tools ? ` (${h.tools.join(", ")})` : ""}: ${h.command}`).join("\n");
-  const ok = await approveFile(e, "hooks", p.id, proj.hash, {
+  // A worktree session shares its project's approval: the same file asks once.
+  const ok = await approveFile(e, "hooks", p.worktreeOf ?? p.id, proj.hash, {
     message: `Run the hooks in ${p.name}?`,
     detail: `This project's .neuralgtr/hooks.json runs these commands around the agent's work:\n\n${list.slice(0, 3000)}\n\nThey run in the sandbox, like the agent's commands. Only allow hooks you trust. You'll be asked again if the file changes.`,
     allow: "Run them",
@@ -190,8 +196,54 @@ export function installCodeHost(): void {
   });
 
   handle("code:remove-project", async (_e, a) => {
-    save(load().filter((p) => p.id !== a.project));
+    // Its worktree sessions' entries go too (their folders stay until git's `worktree prune` or you remove them).
+    save(load().filter((p) => p.id !== a.project && p.worktreeOf !== a.project));
     closeTerminal(String(a.project));
+    return true;
+  });
+
+  // Per-session worktrees (docs/product/desktop.md#worktrees). Window only (not HOST_CHANNELS): the user asks for
+  // each in the app. The page names the project by id; the folder is chosen here, under ~/NeuralGTR Code/.worktrees.
+  const worktreeOf = (id: unknown) => {
+    const wt = project(id);
+    if (!wt.worktreeOf || !wt.branch || !wt.baseBranch) throw new ToolError("This session doesn't have its own worktree.");
+    // The project's own git calls may write its git folder too (it lies outside the folder when the project is itself a linked worktree).
+    return { wt: { ...wt, branch: wt.branch, baseBranch: wt.baseBranch }, main: { ...project(wt.worktreeOf), gitCommonDir: wt.gitCommonDir } };
+  };
+  handle("code:worktree-create", async (_e, a) => {
+    const main = project(a.project);
+    if (main.worktreeOf) throw new ToolError("This session is already in a worktree.");
+    const name = `session-${randomUUID().slice(0, 6)}`;
+    const dir = path.join(os.homedir(), SCRATCH_DIR, ".worktrees", `${main.name.replace(/[^\w.-]+/g, "-").slice(0, 40)}-${main.id.slice(0, 8)}`, name);
+    const w = await createWorktree(main, dir, name);
+    const p: StoredProject = {
+      id: randomUUID(),
+      root: w.root,
+      name: main.name,
+      network: main.network,
+      addedAt: Date.now(),
+      worktreeOf: main.id,
+      branch: w.branch,
+      baseBranch: w.baseBranch,
+      gitCommonDir: w.gitCommonDir,
+    };
+    save([...load(), p]);
+    return p;
+  });
+  handle("code:worktree-status", async (_e, a) => {
+    const { wt, main } = worktreeOf(a.project);
+    return worktreeStatus(main, wt);
+  });
+  handle("code:worktree-merge", async (_e, a) => {
+    const { wt, main } = worktreeOf(a.project);
+    return mergeWorktree(main, wt);
+  });
+  handle("code:worktree-remove", async (_e, a) => {
+    const { wt, main } = worktreeOf(a.project);
+    closeTerminal(wt.id);
+    closeConnections(wt.id);
+    await removeWorktree(main, wt, { deleteBranch: a.deleteBranch === true, force: a.force === true });
+    save(load().filter((p) => p.id !== wt.id));
     return true;
   });
 

@@ -18,7 +18,15 @@ export interface Project {
   root: string;
   /** Commands may reach the network (package installs); on for new projects, the user can turn it off. */
   network: boolean;
+  /**
+   * A worktree session's project (docs/product/desktop.md#worktrees): the main repository's git folder, which its
+   * git (index, objects, refs) writes to. Commands may write there too, as they may in the main project's own `.git`.
+   */
+  gitCommonDir?: string;
 }
+
+/** Folders a project's commands may write besides its own (`write` in seatbeltProfile). */
+export const extraWrite = (p: Project): string[] => (p.gitCommonDir ? [p.gitCommonDir] : []);
 
 export interface EditResult {
   path: string;
@@ -195,7 +203,7 @@ async function spawnCommand(p: Project, command: string, stdin: "pipe" | "ignore
   const realRoot = await realpath(p.root);
   const env = commandEnv(process.env, p.root);
   const [cmd, args] = sandboxAvailable()
-    ? ["/usr/bin/sandbox-exec", ["-p", seatbeltProfile({ root: realRoot, home: os.homedir(), tmp: await tempDirs(), network: p.network }), "/bin/bash", "-c", command]]
+    ? ["/usr/bin/sandbox-exec", ["-p", seatbeltProfile({ root: realRoot, home: os.homedir(), tmp: await tempDirs(), network: p.network, write: extraWrite(p) }), "/bin/bash", "-c", command]]
     : process.platform === "win32"
       ? ["cmd.exe", ["/d", "/s", "/c", command]]
       : ["/bin/bash", ["-c", command]];
@@ -268,14 +276,15 @@ export async function runCommand(
 /**
  * git in the project, with a fixed argument list (no shell) and in the same sandbox as the agent's
  * commands: the agent can write to .git (hooks, config), so hooks and git config from the repo must never
- * run outside it. The repo's fsmonitor setting is ignored.
+ * run outside it. The repo's fsmonitor setting is ignored. `write`: folders it may write besides the project's
+ * (a worktree's folder while it is made or removed, worktrees.ts).
  */
-export async function git(p: Project, args: string[], timeoutMs = 60_000): Promise<RunResult> {
+export async function git(p: Project, args: string[], timeoutMs = 60_000, write: readonly string[] = []): Promise<RunResult> {
   const env = commandEnv(process.env, p.root);
   const full = ["-c", "core.fsmonitor=false", ...args];
   if (!sandboxAvailable()) return run("git", full, { cwd: p.root, env, timeoutMs });
   const realRoot = await realpath(p.root);
-  const profile = seatbeltProfile({ root: realRoot, home: os.homedir(), tmp: await tempDirs(), network: false });
+  const profile = seatbeltProfile({ root: realRoot, home: os.homedir(), tmp: await tempDirs(), network: false, write: [...extraWrite(p), ...write] });
   return run("/usr/bin/sandbox-exec", ["-p", profile, "/usr/bin/env", "git", ...full], { cwd: realRoot, env, timeoutMs });
 }
 

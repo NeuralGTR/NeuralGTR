@@ -49,6 +49,7 @@ import { ModelPicker } from "@/components/chat/model-picker";
 import {
   ArrowLeftIcon,
   ArrowUpIcon,
+  BranchIcon,
   CheckIcon,
   ClockIcon,
   CodeIcon,
@@ -70,6 +71,7 @@ import { TurnFiles, reveal } from "./files-panel";
 import { Inspector, type InspectorTab } from "./inspector";
 import { SlashMenu } from "./slash-menu";
 import { ToolCard } from "./tool-card";
+import { WorktreeMenu } from "./worktree-menu";
 
 const MODEL_KEY = "neuralgtr.code.model";
 const iconBtn = "flex size-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground";
@@ -137,7 +139,7 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
     desktopCall<CodeProject[]>("code:projects").then(
       (list) => {
         setProjects(list);
-        setProjectId((cur) => cur ?? list[0]?.id ?? null);
+        setProjectId((cur) => cur ?? list.find((p) => !p.worktreeOf)?.id ?? null);
       },
       (e: Error) => setError(e.message),
     );
@@ -176,6 +178,8 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   // The open session: the one picked if it belongs to this project, else the project's latest.
   const picked = sessionId ? code.sessions[sessionId] : undefined;
   const session = (picked?.projectId === projectId ? picked : sessions.find((s) => s.projectId === projectId)) ?? null;
+  // A worktree session works in its own checkout (docs/product/desktop.md#worktrees); null once that was removed.
+  const workProject = session?.workProjectId ? (projects.find((p) => p.id === session.workProjectId) ?? null) : project;
   // A session uses the model it last ran with (or was picked in), when that model is still offered; a new one the last pick.
   const model = session?.model && models.some((m) => m.id === session.model) ? session.model : lastModel;
 
@@ -218,6 +222,44 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
     }
   };
 
+  // A session in its own git worktree, on a new branch from what the project has checked out (opt-in, per session).
+  const newWorktreeSession = async (p: CodeProject) => {
+    try {
+      const wt = await desktopCall<CodeProject>("code:worktree-create", { project: p.id });
+      setProjects((list) => [...list, wt]);
+      setProjectId(p.id);
+      setSessionId(createSession(p.id, undefined, wt).id);
+      if (window.matchMedia("(max-width: 767px)").matches) setSidebar(false);
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const forgetWorktree = (id: string) => setProjects((list) => list.filter((x) => x.id !== id));
+
+  // Deleting a worktree session removes its worktree folder too (the branch stays); one with uncommitted changes is asked about.
+  const removeSession = async (s: CodeSession) => {
+    const wt = s.workProjectId ? projects.find((p) => p.id === s.workProjectId) : undefined;
+    const what = wt ? `Its worktree folder is removed too; the branch ${wt.branch} stays.` : "Its changes to files stay.";
+    if (!window.confirm(`Delete “${s.title}”? ${what}`)) return;
+    if (wt) {
+      try {
+        await desktopCall("code:worktree-remove", { project: wt.id, force: false });
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        if (!/uncommitted/.test(msg)) return window.alert(msg);
+        if (!window.confirm(`“${s.title}” has uncommitted changes in its worktree. Throw them away and delete it?`)) return;
+        try {
+          await desktopCall("code:worktree-remove", { project: wt.id, force: true });
+        } catch (e2) {
+          return window.alert(e2 instanceof Error ? e2.message : String(e2));
+        }
+      }
+      forgetWorktree(wt.id);
+    }
+    deleteSession(s.id);
+    if (s.id === sessionId) setSessionId(null);
+  };
+
   const setNetwork = async (p: CodeProject, network: boolean) => {
     const updated = await desktopCall<CodeProject>("code:set-network", {
       project: p.id,
@@ -253,13 +295,15 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   }, [shell]);
   const q = query?.trim().toLowerCase() ?? "";
   const matches = (s: CodeSession) => !q || s.title.toLowerCase().includes(q);
-  const shownProjects = q ? projects.filter((p) => p.name.toLowerCase().includes(q) || sessions.some((s) => s.projectId === p.id && matches(s))) : projects;
+  // Worktrees are listed under their project's sessions, not as projects of their own.
+  const mainProjects = projects.filter((p) => !p.worktreeOf);
+  const shownProjects = q ? mainProjects.filter((p) => p.name.toLowerCase().includes(q) || sessions.some((s) => s.projectId === p.id && matches(s))) : mainProjects;
 
   const selected = models.find((m) => m.id === model);
   const ctx: RunContext | null =
-    project && model
+    workProject && model
       ? {
-          project,
+          project: workProject,
           model,
           modelInfo: selected,
           describer: imageDescriber(models, model),
@@ -331,10 +375,8 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
               setProjectId(p.id);
               setSessionId(createSession(p.id).id);
             }}
-            onDelete={(sid) => {
-              deleteSession(sid);
-              if (sid === sessionId) setSessionId(null);
-            }}
+            onDelete={(s) => void removeSession(s)}
+            onNewWorktree={() => void newWorktreeSession(p)}
             onReveal={() => void desktopCall("code:reveal", { project: p.id })}
             onNetwork={(on) => void setNetwork(p, on)}
             onRemove={() => void removeProject(p)}
@@ -367,7 +409,9 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
             modEnter={shell.modEnter}
             key={session.id}
             session={session}
-            project={project}
+            project={workProject ?? project}
+            worktreeGone={!!session.workProjectId && !workProject}
+            onWorktreeRemoved={() => session.workProjectId && forgetWorktree(session.workProjectId)}
             running={!!code.running[session.id]}
             pendingTool={code.running[session.id]?.pending?.toolId ?? null}
             sidebarOpen={sidebar}
@@ -412,7 +456,8 @@ function ProjectGroup(props: {
   sessionId: string | null;
   onSelect: (id: string) => void;
   onNew: () => void;
-  onDelete: (id: string) => void;
+  onDelete: (session: CodeSession) => void;
+  onNewWorktree: () => void;
   onReveal: () => void;
   onNetwork: (on: boolean) => void;
   onRemove: () => void;
@@ -449,6 +494,15 @@ function ProjectGroup(props: {
             <>
               <button type="button" aria-label="Close menu" className="fixed inset-0 z-10 cursor-default" onClick={() => setMenu(false)} />
               <div role="menu" className="absolute right-0 z-20 mt-1 w-60 rounded-xl border border-border bg-background p-1 text-sm shadow-[var(--shadow-pop)]">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => (setMenu(false), props.onNewWorktree())}
+                  className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
+                  title="The session gets its own git worktree and branch, to merge back when you're done"
+                >
+                  <BranchIcon size={15} /> New session in a worktree
+                </button>
                 <button
                   type="button"
                   role="menuitem"
@@ -493,7 +547,7 @@ function ProjectGroup(props: {
           <SessionRow session={s} run={props.running[s.id]} onSelect={() => props.onSelect(s.id)} />
           <button
             type="button"
-            onClick={() => window.confirm(`Delete “${s.title}”? Its changes to files stay.`) && props.onDelete(s.id)}
+            onClick={() => props.onDelete(s)}
             aria-label={`Delete ${s.title}`}
             className="mr-1 hidden size-7 items-center justify-center rounded-full text-muted group-hover:flex hover:text-foreground"
           >
@@ -602,7 +656,11 @@ const wide = () => window.matchMedia("(min-width: 1024px)").matches;
 function SessionView(props: {
   modEnter?: boolean;
   session: CodeSession;
+  /** Where the session works: the project, or its own worktree of it. */
   project: CodeProject;
+  /** A worktree session whose worktree was removed: it can be read, not run. */
+  worktreeGone: boolean;
+  onWorktreeRemoved: () => void;
   running: boolean;
   pendingTool: string | null;
   sidebarOpen: boolean;
@@ -814,6 +872,12 @@ function SessionView(props: {
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-2">
               <p className="truncate text-sm font-medium">{session.title}</p>
+              {project.worktreeOf && <WorktreeMenu worktree={project} running={props.running} onRemoved={props.onWorktreeRemoved} />}
+              {props.worktreeGone && (
+                <span className="shrink-0 rounded-full bg-hover px-2 py-0.5 text-xs text-muted" title={`Its branch ${session.branch ?? ""} is kept`}>
+                  Worktree removed
+                </span>
+              )}
               {status && (
                 <span
                   className={`flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs ${waiting ? "bg-[#d97706]/15 text-[#b45309] dark:text-[#fbbf24]" : "bg-accent-soft text-accent-ink"}`}

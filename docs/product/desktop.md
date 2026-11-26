@@ -284,6 +284,37 @@ a dashed bubble, **Added before the next step**. Only plain text steers: attachm
 with the next message. **Stop** ends the turn and drops messages it hadn't taken yet; a message sent
 after that is a new turn.
 
+### Several sessions and worktrees
+
+Several sessions can work on one project at once: each runs on its own, and the sidebar shows under each
+project what every session is doing now (reading, running a command, waiting for you). Sessions that share
+a folder also share its files, so two of them editing the same file get in each other's way; **Rewind** is
+refused while another session works in the folder, and an automation skips a run then.
+
+#### Worktrees
+
+For work that shouldn't touch the folder until you've looked at it, pick **New session in a worktree** in a
+project's **⋯** menu (opt-in, per session). The desktop app makes a git worktree of the project
+(`desktop/src/code/worktrees.ts`): its own checkout in `~/NeuralGTR Code/.worktrees/<project>/`, on a new
+branch `ngtr/session-…` from the branch the project is on. The session's files, commands, terminal,
+**Changes** and checkpoints all work in that checkout; it is still listed under its project, and saved
+approvals and approved hooks are the project's.
+
+The branch shows in the session's header. Its menu says how many commits the branch has that the base
+doesn't and whether anything is uncommitted, and has:
+
+| Action | What it does |
+| --- | --- |
+| **Merge into &lt;base&gt;** | Merges the branch in the project's own folder: a fast-forward when the base hasn't moved, else a merge commit. Refused, with the reason, while the worktree has uncommitted changes, the folder isn't clean or is on another branch, or there is nothing new. On a conflict the merge is undone and the files are named; ask the agent to merge the base into its branch and fix them. |
+| **Remove worktree** | Deletes the checkout; the branch stays, so its commits aren't lost. Asks again before throwing away uncommitted changes. The session can still be read. |
+
+Deleting a worktree session removes its worktree the same way. The project needs to be a git repository
+with at least one commit, on a branch. git runs in the sandbox as always: a worktree session's commands
+may also write the repository's git folder (where its index, objects and refs live), as a session in the
+project itself may write its `.git`. If your git signs commits with a key in `~/.ssh` or a keychain, a merge
+that needs a merge commit can't be signed from the sandbox; the app says so and gives the `git merge`
+command to run yourself.
+
 ### Inspector
 
 The panel on the right of a session (`components/code/inspector.tsx`; docked on windows 1024 px and wider,
@@ -730,7 +761,7 @@ project paths and the computer-access question are not settings: they stay fixed
   network state, the mode, the date, and the project's `AGENTS.md`.
 
 Limits today: no language-server diagnostics, full-screen terminal programs,
-browser preview, per-session worktrees, images as input, or headless `neuralgtr` command yet; the
+browser preview, images as input, or headless `neuralgtr` command yet; the
 [target](#target-as-capable-as-the-best-coding-agents) keeps them in scope.
 
 ### Compaction

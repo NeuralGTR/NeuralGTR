@@ -185,8 +185,10 @@ export function useCodeState(): HostView {
 }
 
 /** A new session; it is in the view as soon as this returns (the host takes it before any await). */
-export function createSession(projectId: string, mode: Mode = codeSettings().defaultMode): CodeSession {
+/** A new session; `worktree`: it works in its own git worktree (docs/product/desktop.md#worktrees). */
+export function createSession(projectId: string, mode: Mode = codeSettings().defaultMode, worktree?: CodeProject): CodeSession {
   const s: CodeSession = {
+    ...(worktree ? { workProjectId: worktree.id, branch: worktree.branch } : {}),
     computer: codeSettings().computer,
     id: newId(),
     projectId,
