@@ -303,8 +303,17 @@ export async function gitStatus(p: Project): Promise<ToolResult> {
   return { output: r.stdout.trim() || "Clean." };
 }
 
-export async function gitDiff(p: Project, a: { staged?: boolean; path?: string }): Promise<ToolResult> {
-  const args = ["diff", "--no-color", ...(a.staged ? ["--staged"] : [])];
+/** A commit, a branch or a range of them, as git_diff's `ref` takes it: names only, so it can never be an option. */
+export const GIT_REF = /^(?!-)[\w./@^~{}-]+(\.{2,3}[\w./@^~{}-]+)?$/;
+
+export async function gitDiff(p: Project, a: { staged?: boolean; path?: string; ref?: string; stat?: boolean }): Promise<ToolResult> {
+  const ref = typeof a.ref === "string" ? a.ref.trim() : "";
+  if (ref && (!GIT_REF.test(ref) || ref.includes("...."))) throw new ToolError(`"${clip(ref, 80)}" isn't a commit, branch or range.`);
+  // A commit id shows that commit (message and changes); a range, what changed between its ends; a branch, how the folder differs from it.
+  const single = /^[0-9a-f]{7,40}$/i.test(ref);
+  const args = single
+    ? ["show", "--no-color", "--format=commit %H%nAuthor: %an%nDate: %ad%n%n%B", ...(a.stat ? ["--stat"] : []), ref]
+    : ["diff", "--no-color", ...(a.stat ? ["--stat"] : []), ...(a.staged && !ref ? ["--staged"] : []), ...(ref ? [ref] : [])];
   if (a.path) args.push("--", rel(p, await safePath(p, a.path)));
   const r = await git(p, args);
   if (r.code !== 0) return { output: clip(r.stderr) };

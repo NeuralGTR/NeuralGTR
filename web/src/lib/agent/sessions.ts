@@ -25,10 +25,10 @@ import { onSkillsOff, skillsOff } from "./skill-settings";
 import { createHost, type AgentHost } from "./host";
 import { newId, type AgentItem } from "./loop";
 import { onRules, readRules, writeRules, type RuleKind } from "./project-rules";
-import { applyEvent, emptyView, type Approval, type CodeSession, type HostEvent, type HostView, type RunContext } from "./protocol";
+import { applyEvent, emptyView, type Approval, type CodeSession, type HostEvent, type HostView, type RewindRestore, type RunContext } from "./protocol";
 import type { Mode } from "./tools";
 
-export type { Approval, CodeSession, RunContext } from "./protocol";
+export type { Approval, CodeSession, RewindRestore, RunContext } from "./protocol";
 
 // ---- storage (IndexedDB) ----
 
@@ -212,6 +212,8 @@ export const setSessionModel = (id: string, model: string) => void link.handle({
 export const setComputerAccess = (id: string, on: boolean) => void link.handle({ type: "session.set", id, set: { computer: on } });
 /** Switching to plan mode remembers the mode to go back to when the plan is approved. */
 export const setMode = (id: string, mode: Mode) => void link.handle({ type: "session.set", id, set: { mode } });
+/** Clears the sidebar's unread dot, or moves a session in or out of the archive (docs/product/desktop.md#finding-past-work). */
+export const setSessionFlags = (id: string, set: { unread?: boolean; archived?: boolean }) => void link.handle({ type: "session.set", id, set });
 
 // ---- running ----
 
@@ -238,14 +240,20 @@ export const answer = (id: string, approval: Approval) => void link.handle({ typ
 export const send = (id: string, text: string, ctx: RunContext, attachments: Attachment[] = [], command?: string) =>
   link.handle({ type: "session.send", id, text, ctx, attachments, command });
 
+/** Starts goal mode (docs/product/desktop.md#goal-mode): the agent works toward `objective` across turns until it's met. */
+export const sendGoal = (id: string, objective: string, ctx: RunContext, attachments: Attachment[] = []) =>
+  link.handle({ type: "session.send", id, text: objective, ctx, attachments, goal: true });
+
 /** Approves the proposed plan: back to the working mode, and the agent carries it out. */
 export const approvePlan = (id: string, ctx: RunContext) => link.handle({ type: "session.approve-plan", id, ctx });
 
 /**
- * Rewinds a session to before the message after checkpoint `itemId`: the folder goes back to that
- * checkpoint and the conversation from there on is removed. Returns that message's text (for the composer).
+ * Rewinds a session to before a message (`itemId`: its checkpoint or the message): by default the folder goes back to
+ * the checkpoint and the conversation from there on is removed; `restore` picks only one of the two
+ * (docs/product/desktop.md#rewind). Returns that message's text for the composer ("" for files only).
  */
-export const rewind = (id: string, itemId: string, project: CodeProject) => link.handle({ type: "session.rewind", id, itemId, project });
+export const rewind = (id: string, itemId: string, project: CodeProject, restore?: RewindRestore) =>
+  link.handle({ type: "session.rewind", id, itemId, project, ...(restore ? { restore } : {}) });
 
 // ---- automations (docs/product/desktop.md#automations) ----
 

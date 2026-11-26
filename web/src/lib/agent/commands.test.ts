@@ -36,6 +36,7 @@ describe("slash commands", () => {
   });
   it("runs built-in and own skills the same way, and app commands in the app", () => {
     expect(parseCommand("/review the auth code", custom)).toEqual({ kind: "skill", name: "review", args: "the auth code" });
+    expect(parseCommand("/goal make the build pass", custom)).toEqual({ kind: "goal", objective: "make the build pass" });
     expect(parseCommand("/release v2.1", custom)).toEqual({ kind: "skill", name: "release", args: "v2.1" });
     expect(parseCommand("/review", null, new Set(["review"]))).toBeNull();
     expect(parseCommand("/review", custom, new Set(["review"]))).toEqual({ kind: "custom", name: "review", args: "" });

@@ -54,6 +54,30 @@ export function parseChoices(source: string): Parsed<Choices> {
   return { ok: true, value: { question, options, multi: r.multi === true || r.multiple === true, other: r.other !== false } };
 }
 
+/**
+ * A question to the user written as a one-question ```quiz block with "multi" (a key only ```choices has) becomes the
+ * ```choices block it was meant to be: some models mix the two formats (Gemma 4, probed 2026-11-26), and a quiz would
+ * mark one of the user's own options "correct". Quizzes without "multi" are left alone.
+ */
+export function quizQuestionAsChoices(text: string): string {
+  if (!text.includes("```quiz")) return text;
+  return text.replace(/```quiz[^\n]*\n([\s\S]*?)```/g, (whole, body: string) => {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(body);
+    } catch {
+      return whole;
+    }
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return whole;
+    const r = raw as Record<string, unknown>;
+    const qs = Array.isArray(r.questions) ? r.questions : [];
+    const q = qs.length === 1 && qs[0] && typeof qs[0] === "object" ? (qs[0] as Record<string, unknown>) : null;
+    if (typeof r.multi !== "boolean" || !q) return whole;
+    const choices = { question: q.question ?? r.title, options: q.options ?? q.choices, multi: r.multi };
+    return parseChoices(JSON.stringify(choices)).ok ? `\`\`\`choices\n${JSON.stringify(choices)}\n\`\`\`` : whole;
+  });
+}
+
 /** The message a pick sends: the label, or several joined into one line. */
 export function answerText(picked: string[], other = ""): string {
   const all = [...picked, other.trim()].filter(Boolean);
@@ -67,7 +91,7 @@ export function answerText(picked: string[], other = ""): string {
  * an answer typed under "Something else" is left to the search planner.
  */
 export function answersChoices(message: string, reply: string): boolean {
-  const block = reply.match(/```choices[^\n]*\n([\s\S]*?)```/);
+  const block = quizQuestionAsChoices(reply).match(/```choices[^\n]*\n([\s\S]*?)```/);
   if (!block) return false;
   const parsed = parseChoices(block[1]);
   if (!parsed.ok) return false;

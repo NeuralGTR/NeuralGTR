@@ -117,11 +117,20 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: "git_diff",
     kind: "read",
-    description: "Show uncommitted changes as a diff.",
+    description: "Show changes as a diff: the uncommitted ones by default, or those of a commit or branch with ref.",
     parameters: obj({
       staged: { type: "boolean" },
       path: str("Only this file"),
+      ref: str("A commit (abc123), a range (main..HEAD, main...feature) or a ref to compare the folder with (main). Commit names only, never options."),
+      stat: { type: "boolean", description: "Only the list of changed files with line counts" },
     }),
+  },
+  {
+    name: "search_sessions",
+    kind: "read",
+    description:
+      "Search this project's earlier NeuralGTR Code sessions: their titles, the user's messages, your replies and the files they changed. Use it when the user refers to earlier work (\"like we did last week\", \"the session where we fixed login\") or when knowing what was tried before would help.",
+    parameters: obj({ query: str("Words to look for (all must match)") }, ["query"]),
   },
   {
     name: "edit_file",
@@ -279,11 +288,12 @@ export const TOOL_DEFS: ToolDef[] = [
     name: "task",
     kind: "page",
     description:
-      "Hand a self-contained question to a subagent: a read-only helper with its own context that searches and reads the project, then returns a short report. Use it when the user asks for subagents or parallel research (call it more than once in one reply and they run at the same time). It can't edit or run commands, and it doesn't see this conversation, so say everything it needs in the prompt. Do quick lookups yourself.",
+      "Hand a self-contained task to a subagent: a helper with its own context that returns a short report. Use it when the user asks for subagents or parallel work (call it more than once in one reply and they run at the same time). By default it only reads the project. With edit: true it may also edit files and run commands, in its own git worktree of the project; its changes come back committed on a branch of their own (named in the report) and reach the project only when merged. The user approves each edit: true call. It doesn't see this conversation, so say everything it needs in the prompt. Do quick lookups and small changes yourself.",
     parameters: obj(
       {
-        description: str("What it looks into, in a few words (shown to the user)"),
-        prompt: str("The full task: what to find out, where to look, and what the report should contain"),
+        description: str("What it does, in a few words (shown to the user)"),
+        prompt: str("The full task: what to find out or change, where to look, and what the report should contain"),
+        edit: { type: "boolean", description: "true: the subagent may edit and run commands in its own worktree (not in plan mode). Default false: it only reads." },
       },
       ["description", "prompt"],
     ),
@@ -374,6 +384,15 @@ export const subagentTools = (opts: { skills?: boolean; web?: boolean } = {}): T
     t.name === "skill" ? !!opts.skills : WEB.includes(t.name) ? opts.web !== false : t.kind === "read" && !BACKGROUND.has(t.name),
   ).map(spec);
 
+/** Tools a subagent that edits can't use: it can't ask, plan, keep the session's task list, start subagents, commit or
+ * switch branches (the host commits its work at the end), or use what belongs to the session's own folder (its
+ * background commands and terminal). */
+const NOT_FOR_EDITING_SUBAGENTS = new Set(["task", "propose_plan", "ask_user", "update_todos", "git_commit", "git_branch", "read_terminal", "start_background", "read_background", "stop_background"]);
+
+/** An editing subagent's tools: the auto-edit set without the ones above, and no computer or MCP tools. */
+export const editingSubagentTools = (opts: { skills?: boolean; web?: boolean } = {}): ToolSpec[] =>
+  toolsFor("auto-edit", { skills: opts.skills, web: opts.web }).filter((t) => !NOT_FOR_EDITING_SUBAGENTS.has(t.function.name));
+
 /** Tools that run in the page rather than the desktop app (the loop handles them, or `exec` sends them to our server). */
 export const isPageTool = (name: string) => toolKind(name) === "page";
 
@@ -458,6 +477,9 @@ export function needsApproval(
   if (isComputerTool(name)) return false;
   // MCP tools act outside the project (an API, a database, a browser): asked unless they only read, the mode is
   // full auto, or the user allowed that tool for the project ("Always").
+  // A subagent that edits (docs/product/desktop.md#subagents-that-edit) gets its own worktree and a commit on its own
+  // branch: the user's call each time, like a commit.
+  if (name === "task") return args.edit === true;
   if (isMcpTool(name)) return !opts.mcp?.find((t) => t.name === name)?.readOnly && mode !== "full-auto" && !opts.rules.includes(name);
   const kind = toolKind(name);
   if (kind === "read" || kind === "page" || kind === null) return false;
@@ -497,8 +519,10 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
       return "Updated the task list";
     case "propose_plan":
       return "Proposed a plan";
+    case "search_sessions":
+      return `Searched earlier sessions for “${s("query")}”`;
     case "task":
-      return `Subagent: ${s("description") || "research"}`;
+      return `${args.edit === true ? "Subagent in its own worktree" : "Subagent"}: ${s("description") || (args.edit === true ? "changes" : "research")}`;
     case "multi_edit":
       return `Edited ${s("path")}`;
     case "move_file":

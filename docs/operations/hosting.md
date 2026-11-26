@@ -312,16 +312,18 @@ watching, so they are off until `NEURALGTR_SCHEDULED_CHATS=on`.
   price above. Runs of external models cost us nothing (the user's own key). The cap is
   `NEURALGTR_SCHEDULE_RUNS_PER_DAY` runs per account a day (default 12) and `NEURALGTR_SCHEDULES_PER_USER`
   schedules (default 10); runs of our models also count toward each account's daily request limit.
-- **On time on Modal:** the web container sleeps 15 minutes after the last visit, and its timer sleeps with it;
-  what fell due runs when it wakes. To run on time, set `NEURALGTR_CRON_SECRET` in the `neuralgtr-web` secret and
-  call `POST /api/schedules/tick` with `Authorization: Bearer <secret>` from a cron (a Modal scheduled function or
-  any cron service). An hourly cron keeps the CPU container awake about a quarter of the time (15 of every 60
-  minutes), roughly $0.36 a day at the price above. Without the secret the endpoint answers 404.
+- **On time on Modal:** the web container sleeps 15 minutes after the last visit, and its timer sleeps with it.
+  `deploy/modal/neuralgtr_web.py` has a small cron function, `tick`, that runs a minute after every quarter hour
+  (every schedule's time falls on one). It reads the database and, only when a schedule is due, calls
+  `POST /api/schedules/tick` with `Authorization: Bearer <secret>`, which wakes the web app to run it. It needs
+  `NEURALGTR_SCHEDULED_CHATS=on` and `NEURALGTR_CRON_SECRET` (any long random string) in the `neuralgtr-web`
+  secret; without the secret the endpoint answers 404 and the cron does nothing, so schedules run when the site
+  is next visited. **Cost:** the cron is 96 runs a day of a few seconds on 1/8 of a CPU, well under a cent a day;
+  each due run then keeps the web container awake its 15-minute tail (about $0.015 at the price above). An hourly
+  schedule therefore keeps it awake all day, about $1.44 a day.
 
 ## Not done yet
 
-- **No cron for scheduled chats yet:** `deploy/modal/neuralgtr_web.py` has no scheduled function calling
-  `/api/schedules/tick`, so on Modal scheduled chats run when the site is visited (above).
 - **Guests have no daily limit:** in `optional` mode anyone with the URL can chat. Guests are
   held per IP to the per-minute and concurrent-reply limits ([accounts.md](../product/accounts.md#usage-and-limits)),
   but daily limits only cover signed-in accounts. Switch to `NEURALGTR_ACCOUNTS=required` before sharing the link

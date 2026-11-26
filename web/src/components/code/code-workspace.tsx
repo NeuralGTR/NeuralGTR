@@ -26,16 +26,20 @@ import {
   queuedMessages,
   send,
   setMode,
+  setSessionFlags,
+  sendGoal,
   steer,
   stop,
   setSessionModel,
   useCodeState,
   type CodeSession,
+  type RewindRestore,
   type RunContext,
 } from "@/lib/agent/sessions";
 import { displayPath, turnFiles } from "@/lib/agent/files";
 import { sessionStats } from "@/lib/agent/stats";
 import { sessionActivity } from "@/lib/agent/activity";
+import { searchSessions, type SessionHit } from "@/lib/agent/session-search";
 import { errorSummary, readAttachments } from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
 import { AttachmentChip } from "@/components/chat/attachment-chip";
@@ -47,10 +51,12 @@ import { Markdown } from "@/components/chat/markdown";
 import { WaitLine } from "@/components/chat/message-bubble";
 import { ModelPicker } from "@/components/chat/model-picker";
 import {
+  ArchiveIcon,
   ArrowLeftIcon,
   ArrowUpIcon,
   BranchIcon,
   CheckIcon,
+  ChevronDownIcon,
   ClockIcon,
   CodeIcon,
   EditIcon,
@@ -64,7 +70,6 @@ import {
   SidebarIcon,
   StopIcon,
   TrashIcon,
-  UndoIcon,
 } from "@/components/ui/icons";
 
 import { AutomationsDialog } from "./automations-dialog";
@@ -72,6 +77,8 @@ import { TurnFiles, reveal } from "./files-panel";
 import { Inspector, type InspectorTab } from "./inspector";
 import { SlashMenu } from "./slash-menu";
 import { ToolCard } from "./tool-card";
+import { GoalBar } from "./goal-bar";
+import { RewindMenu } from "./rewind-menu";
 import { WorktreeMenu } from "./worktree-menu";
 
 const MODEL_KEY = "neuralgtr.code.model";
@@ -304,10 +311,17 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
     };
   }, [shell]);
   const q = query?.trim().toLowerCase() ?? "";
-  const matches = (s: CodeSession) => !q || s.title.toLowerCase().includes(q);
+  // Titles, messages, replies and changed files (lib/agent/session-search.ts); archived sessions too while searching.
+  const hits = useMemo(() => new Map(searchSessions(sessions, q, 500).map((h) => [h.session.id, h])), [sessions, q]);
+  const matches = (s: CodeSession) => (q ? hits.has(s.id) : !s.archived);
   // Worktrees are listed under their project's sessions, not as projects of their own.
   const mainProjects = projects.filter((p) => !p.worktreeOf);
   const shownProjects = q ? mainProjects.filter((p) => p.name.toLowerCase().includes(q) || sessions.some((s) => s.projectId === p.id && matches(s))) : mainProjects;
+  // The open session has been seen: its unread dot goes at once, also when a turn ends while it's open.
+  const openUnread = sessions.find((s) => s.id === sessionId)?.unread;
+  useEffect(() => {
+    if (sessionId && openUnread) setSessionFlags(sessionId, { unread: false });
+  }, [sessionId, openUnread]);
 
   const selected = models.find((m) => m.id === model);
   const ctx: RunContext | null =
@@ -373,7 +387,9 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
             key={p.id}
             project={p}
             active={p.id === projectId}
-            sessions={sessions.filter((s) => s.projectId === p.id && (matches(s) || p.name.toLowerCase().includes(q)))}
+            sessions={sessions.filter((s) => s.projectId === p.id && (matches(s) || (!!q && !s.archived && p.name.toLowerCase().includes(q))))}
+            archived={q ? [] : sessions.filter((s) => s.projectId === p.id && s.archived)}
+            hits={hits}
             running={code.running}
             sessionId={sessionId}
             onSelect={(sid) => {
@@ -386,6 +402,10 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
               setSessionId(createSession(p.id).id);
             }}
             onDelete={(s) => void removeSession(s)}
+            onArchive={(s, archived) => {
+              setSessionFlags(s.id, { archived });
+              if (archived && s.id === sessionId) setSessionId(null);
+            }}
             onNewWorktree={() => void newWorktreeSession(p)}
             onReveal={() => void desktopCall("code:reveal", { project: p.id })}
             onNetwork={(on) => void setNetwork(p, on)}
@@ -466,11 +486,16 @@ function ProjectGroup(props: {
   project: CodeProject;
   active: boolean;
   sessions: CodeSession[];
+  /** This project's archived sessions, listed under **Archived** (empty while searching: they show with the hits). */
+  archived: CodeSession[];
+  /** Search hits by session id, for the line under each title. */
+  hits: Map<string, SessionHit>;
   running: Record<string, { pending: unknown } | undefined>;
   sessionId: string | null;
   onSelect: (id: string) => void;
   onNew: () => void;
   onDelete: (session: CodeSession) => void;
+  onArchive: (session: CodeSession, archived: boolean) => void;
   onNewWorktree: () => void;
   onReveal: () => void;
   onNetwork: (on: boolean) => void;
@@ -481,7 +506,30 @@ function ProjectGroup(props: {
   onAutomations: () => void;
 }) {
   const [menu, setMenu] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   const p = props.project;
+  const row = (s: CodeSession) => (
+    <div key={s.id} className={`group flex items-center rounded-lg ${s.id === props.sessionId ? "bg-hover" : "hover:bg-hover"}`}>
+      <SessionRow session={s} run={props.running[s.id]} hit={props.hits.get(s.id)} open={s.id === props.sessionId} onSelect={() => props.onSelect(s.id)} />
+      <button
+        type="button"
+        onClick={() => props.onArchive(s, !s.archived)}
+        aria-label={`${s.archived ? "Unarchive" : "Archive"} ${s.title}`}
+        title={s.archived ? "Back to the list" : "Archive: out of the list, still found by search"}
+        className="hidden size-7 items-center justify-center rounded-full text-muted group-hover:flex hover:text-foreground max-md:flex"
+      >
+        <ArchiveIcon size={14} />
+      </button>
+      <button
+        type="button"
+        onClick={() => props.onDelete(s)}
+        aria-label={`Delete ${s.title}`}
+        className="mr-1 hidden size-7 items-center justify-center rounded-full text-muted group-hover:flex hover:text-foreground max-md:flex"
+      >
+        <TrashIcon size={14} />
+      </button>
+    </div>
+  );
   return (
     <section className="mt-3">
       <div className="group flex items-center gap-1 px-3 py-1">
@@ -572,19 +620,20 @@ function ProjectGroup(props: {
           )}
         </div>
       </div>
-      {props.sessions.map((s) => (
-        <div key={s.id} className={`group flex items-center rounded-lg ${s.id === props.sessionId ? "bg-hover" : "hover:bg-hover"}`}>
-          <SessionRow session={s} run={props.running[s.id]} onSelect={() => props.onSelect(s.id)} />
+      {props.sessions.map(row)}
+      {props.archived.length > 0 && (
+        <>
           <button
             type="button"
-            onClick={() => props.onDelete(s)}
-            aria-label={`Delete ${s.title}`}
-            className="mr-1 hidden size-7 items-center justify-center rounded-full text-muted group-hover:flex hover:text-foreground"
+            onClick={() => setShowArchived(!showArchived)}
+            aria-expanded={showArchived}
+            className="flex min-h-8 w-full items-center gap-1 px-3 text-xs text-muted hover:text-foreground"
           >
-            <TrashIcon size={14} />
+            <ChevronDownIcon size={12} className={showArchived ? "rotate-180" : ""} /> Archived ({props.archived.length})
           </button>
-        </div>
-      ))}
+          {showArchived && props.archived.map(row)}
+        </>
+      )}
     </section>
   );
 }
@@ -593,16 +642,38 @@ function ProjectGroup(props: {
  * A session in the sidebar: its title and, while it runs or waits for you, what it is doing now
  * (lib/agent/activity.ts), so several sessions on one project can be followed at a glance.
  */
-function SessionRow({ session, run, onSelect }: { session: CodeSession; run: { pending: unknown } | undefined; onSelect: () => void }) {
+function SessionRow({
+  session,
+  run,
+  hit,
+  open,
+  onSelect,
+}: {
+  session: CodeSession;
+  run: { pending: unknown } | undefined;
+  hit?: SessionHit;
+  open: boolean;
+  onSelect: () => void;
+}) {
   const waiting = !!run?.pending;
   const act = sessionActivity(session.items, session.todos, { running: !!run, waiting });
   const live = !!run || act.tone === "waiting";
-  const dot = act.tone === "waiting" ? "bg-[#d97706]" : run ? "animate-pulse bg-accent" : "";
+  // Unread: a turn ended that you haven't opened yet.
+  const dot = act.tone === "waiting" ? "bg-[#d97706]" : run ? "animate-pulse bg-accent" : session.unread && !open ? "bg-accent" : "";
   return (
     <button type="button" onClick={onSelect} className="flex min-h-9 min-w-0 flex-1 items-center gap-2 px-3 py-1 text-left text-sm">
       {dot ? <span className={`size-2 shrink-0 rounded-full ${dot}`} aria-hidden /> : null}
       <span className="flex min-w-0 flex-col">
-        <span className="truncate">{session.title}</span>
+        <span className={`truncate ${session.unread && !open && !live ? "font-medium" : ""}`}>
+          {session.title}
+          {session.unread && !open && !live && <span className="sr-only"> (new)</span>}
+        </span>
+        {hit?.snippet && !live && (
+          <span className="truncate text-xs text-muted">
+            {hit.field === "file" ? "Changed " : ""}
+            {hit.snippet}
+          </span>
+        )}
         {live && (
           <span className={`truncate text-xs ${act.tone === "waiting" ? "text-[#d97706]" : "text-muted"}`} aria-live="polite">
             {act.text}
@@ -823,6 +894,14 @@ function SessionView(props: {
       if (action.mode) setMode(session.id, action.mode);
       return go(action.text, text);
     }
+    if (action.kind === "goal") {
+      if (!action.objective) return setAttachError("Write the goal after /goal, e.g. /goal make the test suite pass. The agent keeps working until it's met.");
+      setDraft("");
+      setAttachments([]);
+      setAttachError(null);
+      stick.current = true;
+      return void sendGoal(session.id, action.objective, ctx, attachments);
+    }
     if (action.kind === "skills" || action.kind === "import-skill") {
       setDraft("");
       showInspector("skills");
@@ -842,15 +921,21 @@ function SessionView(props: {
     }
   }, [draft, attachments, reading, props, session.id, custom, project.id]);
 
-  const doRewind = async (checkpointId: string) => {
-    if (!window.confirm("Rewind to before this message? Files go back to how they were then, and the conversation from here on is removed.")) return;
+  // What goes back is picked in the Rewind menu (docs/product/desktop.md#rewind), which is the confirmation.
+  const doRewind = async (itemId: string, restore: RewindRestore) => {
     try {
-      const text = await rewind(session.id, checkpointId, project);
-      setDraft(text);
+      const text = await rewind(session.id, itemId, project, restore);
+      if (text) setDraft(text);
       input.current?.focus();
     } catch (e) {
       window.alert(e instanceof Error ? e.message : String(e));
     }
+  };
+  // The Inspector's checkpoints jump to their message in the transcript.
+  const jumpTo = (checkpointId: string) => {
+    const at = session.items.findIndex((it) => it.id === checkpointId);
+    const msg = session.items[at + 1];
+    if (msg) document.getElementById(`item-${msg.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
   const first = firstCheckpoint(session);
@@ -1011,7 +1096,7 @@ function SessionView(props: {
                 isLastPlan={it === lastPlan}
                 onChoose={it === openAsk && !props.running && props.ctx ? (text) => props.ctx && void send(session.id, text, props.ctx, []) : undefined}
                 onAnswer={(a) => answer(session.id, a)}
-                onRewind={(cp) => void doRewind(cp)}
+                onRewind={(id, restore) => void doRewind(id, restore)}
                 onApprovePlan={() => props.ctx && void approvePlan(session.id, props.ctx)}
               />
             ))}
@@ -1030,6 +1115,7 @@ function SessionView(props: {
         </div>
 
         <div className="mx-auto w-full max-w-3xl px-4 pb-4 sm:px-6">
+          {session.goal && <GoalBar goal={session.goal} />}
           {session.todos.length > 0 && (
             <ul className="mb-2 rounded-xl border border-border px-3 py-2 text-sm" aria-label="Task list">
               {session.todos.map((t, i) => (
@@ -1225,7 +1311,8 @@ function SessionView(props: {
               destination={where}
               contextTokens={meter.contextLength ?? 0}
               onNetwork={props.onNetwork}
-              onRewind={(cp) => void doRewind(cp)}
+              onRewind={(cp, restore) => void doRewind(cp, restore)}
+              onJump={jumpTo}
               onUndoAll={async () => {
                 if (first) await rewind(session.id, first.id, project).catch((e: unknown) => window.alert(e instanceof Error ? e.message : String(e)));
               }}
@@ -1286,7 +1373,7 @@ function Item(props: {
   isLastPlan: boolean;
   onChoose?: (answer: string) => void;
   onAnswer: (a: "once" | "always" | "deny") => void;
-  onRewind: (checkpointId: string) => void;
+  onRewind: (itemId: string, restore: RewindRestore) => void;
   onApprovePlan: () => void;
 }) {
   const it = props.item;
@@ -1305,24 +1392,21 @@ function Item(props: {
                 ? "A hook reported a problem, so NeuralGTR Code asked the model to fix it."
                 : it.auto === "background"
                   ? it.text.replace(/^\(Sent by NeuralGTR Code, not the user\.\)\s*/, "").replace(/\s*Read the output with read_background.*$/, "")
+                  : it.auto === "files-restored"
+                    ? "Files were put back to before an earlier message; the conversation was kept, and the agent was told."
+                    : it.auto === "goal"
+                      ? it.text.replace(/^\(Sent by NeuralGTR Code, not the user\.\)\s*/, "").replace(/\nKeep going toward the goal:[\s\S]*$/, "")
                   : "The model showed code instead of writing files, so NeuralGTR Code asked it to save them."}
           </p>
         );
       return (
-        <div className="group flex flex-col items-end gap-1">
+        <div id={`item-${it.id}`} className="group flex scroll-mt-20 flex-col items-end gap-1">
           <div className="max-w-[85%] rounded-3xl bg-surface px-4 py-2.5 text-[15px] whitespace-pre-wrap" title={it.command ? it.text : undefined}>
             {it.command ? <span className="font-mono text-[14px]">{it.command}</span> : it.text}
           </div>
           {it.steer && <span className="text-xs text-muted">Sent while it worked</span>}
-          {props.prev?.kind === "checkpoint" && !props.running && (
-            <button
-              type="button"
-              onClick={() => props.onRewind(props.prev!.id)}
-              className="flex h-7 items-center gap-1 rounded-full px-2 text-xs text-muted opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-hover hover:text-foreground max-md:opacity-100"
-              title="Put files back to before this message and continue from here"
-            >
-              <UndoIcon size={13} /> Rewind
-            </button>
+          {!props.running && (
+            <RewindMenu quiet hasCheckpoint={props.prev?.kind === "checkpoint"} onRewind={(restore) => props.onRewind(it.id, restore)} />
           )}
         </div>
       );

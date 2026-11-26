@@ -9,6 +9,9 @@ Neon database; docs/operations/hosting.md#modal-only). The container keeps nothi
 to zero and come back with every account intact. max_containers=1 because rate limits and the
 live updates of shared chats are kept in the web process's memory (docs/product/accounts.md#database).
 
+`tick` is a small cron that runs scheduled chats on time while the web container sleeps: with
+NEURALGTR_SCHEDULED_CHATS=on and NEURALGTR_CRON_SECRET in the secret, it wakes the web app only when a schedule is due.
+
 One-time setup (docs/operations/hosting.md has the full steps; deploy gtr_gpu.py first for its URL):
 
     uvx modal secret create neuralgtr-web NEURALGTR_API_URLS='https://<gpu-url>#gtr-1-9b-ft-chat' \
@@ -102,3 +105,40 @@ class Web:
     @modal.web_server(PORT, startup_timeout=120, label="neuralgtr")
     def web(self) -> None:
         pass
+
+
+# Scheduled chats on time (docs/operations/hosting.md#scheduled-chats). Every schedule falls on a quarter hour in UTC
+# (local minute 0, also in :30 and :45 zones; nextRun in web/src/lib/schedules/schedules.ts), so a tick a minute
+# after each quarter is on time. The tick reads the database first and wakes the web container only when a
+# schedule is due: waking it every quarter would keep it awake all day.
+cron_image = modal.Image.debian_slim(python_version="3.12").pip_install("psycopg[binary]", "httpx")
+
+
+@app.function(
+    image=cron_image,
+    schedule=modal.Cron("1,16,31,46 * * * *"),
+    secrets=[modal.Secret.from_name("neuralgtr-web")],
+    cpu=0.125,
+    memory=256,
+    timeout=180,
+    max_containers=1,
+)
+def tick() -> None:
+    import time
+
+    import httpx
+    import psycopg
+
+    secret = os.environ.get("NEURALGTR_CRON_SECRET", "").strip()
+    if os.environ.get("NEURALGTR_SCHEDULED_CHATS") != "on" or not secret:
+        return
+    now = int(time.time() * 1000)
+    # Same rule as claimDue in web/src/lib/server/schedules/store.ts (columns from schema.ts); only reads.
+    with psycopg.connect(os.environ["NEURALGTR_DATABASE_URL"], connect_timeout=20) as db:
+        due = db.execute("SELECT 1 FROM schedules WHERE paused = 0 AND next_run_at <= %s LIMIT 1", (now,)).fetchone()
+    if not due:
+        return
+    url = modal.Cls.from_name("neuralgtr-web", "Web")().web.get_web_url()
+    # A cold web container takes up to its startup timeout to answer.
+    res = httpx.post(f"{url}/api/schedules/tick", headers={"Authorization": f"Bearer {secret}"}, timeout=150)
+    res.raise_for_status()

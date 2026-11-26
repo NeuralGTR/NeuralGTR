@@ -324,7 +324,13 @@ label). Asked "which model are you?", a model answers with this instead of guess
 as given and adding nothing it doesn't say (no parameter count, website or "running on its maker's servers", which
 models otherwise fill in from training). No fine-tuning is needed,
 so it works with any model. It is placed before the user's own instructions, which can override it. An external
-model is told its own name, never that it is GTR.
+model is told its own name, never that it is GTR. Otherwise the model doesn't bring it up.
+
+The prompt is the same for every model. A model family gets a short note of its own (`lib/models/family-prompts.ts`,
+matched on the model's name, so it also reaches the family through the user's own provider) only when a probe
+shows a slip that family alone makes and the shared wording can't fix; each note says which probe found it.
+Slips many models make are fixed in the shared wording or forgiven by the parsers instead (a quiz written as a
+question block, a callout with its marker repeated).
 
 ## Open models
 
@@ -683,8 +689,9 @@ NeuralGTR's servers, so it runs while your devices are off (the design is in
   limit is skipped and says why on the schedule.
 - **When it runs:** a timer in the web server checks every minute (`lib/server/schedules/runner.ts`); each due
   schedule is claimed with a conditional update, so several servers never run it twice. A server that sleeps when
-  idle (Modal) runs what fell due when it wakes; to run on time, call `POST /api/schedules/tick` with
-  `Authorization: Bearer $NEURALGTR_CRON_SECRET` from a cron ([hosting.md](../operations/hosting.md#scheduled-chats)).
+  idle (Modal) is woken on time by a cron that calls `POST /api/schedules/tick` with
+  `Authorization: Bearer $NEURALGTR_CRON_SECRET` when a schedule is due (`tick` in `deploy/modal/neuralgtr_web.py`,
+  [hosting.md](../operations/hosting.md#scheduled-chats)).
 - **Code:** `lib/schedules/` (shared types, when a schedule runs next, the browser client, `merge.ts`, the list's
   state machine), `hooks/use-schedules.ts`, `components/chat/schedules-dialog.tsx`, `lib/server/schedules/`
   (store and runner), `app/api/schedules/`, migration 3 in `lib/server/accounts/schema.ts`.

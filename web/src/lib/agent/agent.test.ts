@@ -600,6 +600,69 @@ describe("subagents", () => {
     expect(toolsFor("ask", { web: false }).some((t) => t.function.name === "web_search")).toBe(false);
   });
 
+  it("runs a subagent that edits in its own worktree, after the user's OK, and reports its branch", async () => {
+    const m = router(
+      [{ calls: [{ name: "task", args: { description: "add tests", prompt: "Add tests.", edit: true } }] }, { text: "Merged? Not yet." }],
+      {
+        "Add tests.": [
+          {
+            calls: [
+              { name: "write_file", args: { path: "a.test.ts", content: "x" } },
+              { name: "run_command", args: { command: "npm test" } },
+              { name: "git_commit", args: { message: "mine" } },
+            ],
+          },
+          { text: "Wrote a.test.ts; tests not run." },
+        ],
+      },
+    );
+    const asked: string[] = [];
+    const ran: [string, string | undefined][] = [];
+    const log: string[] = [];
+    const r = await runAgent(
+      opts(m.complete, {
+        // The session's real rules in Ask first.
+        needsApproval: (n, a) => needsApproval(n, a, "ask", { rules: [] }),
+        approve: async (t) => (asked.push(t.name), "once"),
+        exec: async (name, _a, _id, project) => (ran.push([name, project]), { output: `ran ${name}` }),
+        subagent: {
+          system: SUB,
+          worktree: {
+            open: async () => (log.push("open"), { project: "wt1", branch: "ngtr/task-1" }),
+            done: async (project, message) => (log.push(`done ${project} ${message}`), { branch: "ngtr/task-1", baseBranch: "main", files: ["a.test.ts"] }),
+          },
+        },
+      }),
+    );
+    // Asked once, for the task itself; its edit ran in the worktree without asking, its command (which Ask first
+    // would ask about) and its commit were refused, since a subagent can't ask.
+    expect(asked).toEqual(["task"]);
+    expect(ran).toEqual([["write_file", "wt1"]]);
+    expect(log).toEqual(["open", "done wt1 Subagent: add tests"]);
+    const task = r.items.find((x) => x.kind === "tool" && x.name === "task");
+    expect(task).toMatchObject({ status: "done" });
+    expect(task?.kind === "tool" && task.output).toContain("committed on branch ngtr/task-1 (from main): a.test.ts");
+    const sub = task?.kind === "tool" ? (task.sub ?? []) : [];
+    expect(sub.find((s) => s.kind === "tool" && s.name === "run_command")).toMatchObject({ status: "error", output: expect.stringContaining("can't ask") });
+    expect(sub.find((s) => s.kind === "tool" && s.name === "git_commit")).toMatchObject({ status: "error" });
+  });
+
+  it("opens no worktree for an editing subagent that was declined, in plan mode, or without the desktop app", async () => {
+    const opened: string[] = [];
+    const worktree = { open: async () => (opened.push("x"), { project: "w", branch: "b" }), done: async () => ({ branch: "b", baseBranch: "main", files: [] }) };
+    const call = [{ calls: [{ name: "task", args: { description: "x", prompt: "X", edit: true } }] }, { text: "ok" }];
+    const declined = await runAgent(opts(router(call, {}).complete, { subagent: { system: SUB, worktree } }));
+    expect(declined.items.find((x) => x.kind === "tool")).toMatchObject({ status: "denied" });
+    const plan = await runAgent(opts(router(call, {}).complete, { mode: () => "plan", approve: async () => "once", subagent: { system: SUB, worktree } }));
+    expect(plan.items.find((x) => x.kind === "tool")).toMatchObject({ status: "error", output: expect.stringContaining("Plan mode") });
+    const web = await runAgent(opts(router(call, {}).complete, { approve: async () => "once" }));
+    expect(web.items.find((x) => x.kind === "tool")).toMatchObject({ status: "error", output: expect.stringContaining("desktop app") });
+    expect(opened).toEqual([]);
+    // A read-only task is never asked about; one that edits always is, even in full auto.
+    expect(needsApproval("task", { prompt: "x" }, "ask", { rules: [] })).toBe(false);
+    expect(needsApproval("task", { prompt: "x", edit: true }, "full-auto", { rules: [] })).toBe(true);
+  });
+
   it("offers MCP tools (read-only ones in plan mode) and asks before ones that act", () => {
     const mcp: McpToolInfo[] = [
       { name: "mcp__db__query", server: "db", tool: "query", description: "Run a read query", inputSchema: { type: "object", properties: {} }, readOnly: true },

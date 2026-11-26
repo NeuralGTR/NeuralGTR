@@ -271,7 +271,24 @@ tries) instead of ending the turn with "You're sending messages quickly"; the da
    While it works, the box stays open: a message sent then [steers the running turn](#steering).
 5. **Changes** (in the Inspector) shows every file changed in the session as a diff, **Undo all changes in this
    session**, and **Commit all** with the user's own message (the agent never commits).
-   **Rewind** under any message puts files back to before it and continues from there.
+   **Rewind** under any message goes back to before it ([rewind](#rewind)).
+
+### Rewind
+
+**Rewind** sits under every message you sent (shown on hover on wide screens) and beside every checkpoint in
+the Inspector's **Overview**. It opens a small menu (a sheet at the bottom on phones) with what to put back:
+
+| Option | Files | Conversation |
+| --- | --- | --- |
+| **Files and conversation** | back to before the message | the message and everything after it is removed; its text goes back in the box |
+| **Conversation only** | stay as they are now | as above |
+| **Files only** | back to before the message | stays; the agent gets a note that the files were put back, so it reads a file again before changing it |
+
+The file options need the checkpoint taken before that message (**Checkpoints** in [Settings](#settings));
+without one the menu offers only **Conversation only** and says why. Putting files back is refused while
+another session works in the same folder. Clicking a checkpoint's label in the Inspector scrolls to its
+message. The host does it (`session.rewind` with `restore`, `rewind` in `web/src/lib/agent/host.ts`;
+menu in `components/code/rewind-menu.tsx`), so a phone or `ngtr` gets the same three choices.
 
 ### Steering
 
@@ -283,6 +300,28 @@ turn ends (after a plan or a question, say) starts the next turn by itself. Whil
 a dashed bubble, **Added before the next step**. Only plain text steers: attachments and `/` commands go
 with the next message. **Stop** ends the turn and drops messages it hadn't taken yet; a message sent
 after that is a new turn.
+
+### Goal mode
+
+`/goal <objective>` keeps the agent working on one objective across turns, without you sending "go on".
+After each turn a short check (the same model, its own prompt, `goalCheckPrompt` in
+`web/src/lib/agent/goal.ts`) reads the end of the work and answers **done**, **blocked** or **continue**;
+on **continue** the agent gets a note (marked as sent by the app, not you) with what's left and starts the
+next turn. A claim alone doesn't count as done: the check wants tests or a run that shows it.
+
+| It ends when | Why |
+| --- | --- |
+| the check says **done** | the goal is met and shown to work |
+| the check says **blocked**, or the check itself fails | only you can unblock it (a decision, a key, a question) |
+| 10 turns have run (`GOAL_ROUNDS`) | so a goal can't run on forever |
+| 2 turns in a row changed nothing (`GOAL_STALL`) | no edit, no command that worked: it's stuck |
+| the agent proposes a plan or the turn ends in an error | it waits for you |
+| you press **Stop** or send another message | you took over |
+
+A bar above the box shows the objective and where it stands (turn 3 of 10, checking, met, or why it
+ended); sending `/goal` again starts it afresh. The host runs the loop (`send` in
+`web/src/lib/agent/host.ts`; the lifecycle is a pure state machine in `goal.ts`), so it keeps going with
+the window closed, and the permission mode still decides what each turn may do.
 
 ### Several sessions and worktrees
 
@@ -314,6 +353,19 @@ too: a worktree session's commands may also write the repository's git folder (w
 refs live), as a session in the project itself may write its `.git`. If your git signs commits with a key in
 `~/.ssh` or a keychain, a merge that needs a merge commit can't be signed from the sandbox; the app says so and
 gives the `git merge` command to run yourself (or turn the sandbox off, the default).
+
+### Finding past work
+
+**Search sessions** at the top of the sidebar finds sessions by their title, your messages, the agent's
+replies and the files they changed (every word must match; `searchSessions` in
+`web/src/lib/agent/session-search.ts`); each hit shows where it matched. A session that finished while
+you were elsewhere gets a dot until you open it. **Archive** (in a session's row) takes it out of the
+list without deleting it: archived sessions sit under **Archived (n)** at the end of the project and still
+show up in search; a new message to one brings it back.
+
+The agent can search too: `search_sessions` looks through the same project's other sessions and returns
+each match with its date, branch, the files it changed and its last reply, so "do it like we did last
+week" works. It reads only sessions of the project it is in.
 
 ### Inspector
 
@@ -447,7 +499,7 @@ Skills**; kept on this device, `lib/agent/skill-settings.ts`): it leaves the men
 | Built-in skill | What it does |
 | --- | --- |
 | `/init` | Writes (or improves) the project's `AGENTS.md` after exploring it. |
-| `/review [focus]` | Reviews the uncommitted changes and reports findings with `path:line`; changes nothing. |
+| `/review [what]` | Reviews the uncommitted changes, a commit, a branch (against its base) or a pull request (`gh pr diff`): reads the changed files in full, checks each finding before reporting it, and lists them by severity with `path:line`; changes nothing. |
 | `/test [which]` | Runs the tests and fixes what fails. |
 | `/fix [bug]` | Finds and fixes a bug (or, alone, whatever the project's checks report). |
 | `/explain [what]` | Explains part of the code; changes nothing. |
@@ -457,6 +509,7 @@ Skills**; kept on this device, `lib/agent/skill-settings.ts`): it leaves the men
 | App command | What it does |
 | --- | --- |
 | `/plan [task]` | Switches to **Plan** mode, and starts the task if one follows. |
+| `/goal <objective>` | Keeps working across turns until the goal is met ([goal mode](#goal-mode)). |
 | `/ask`, `/auto-edit`, `/full-auto` | Switches the permission mode. |
 | `/new` | Starts a new session in the same project. |
 | `/skills` | Opens **Inspector → Skills**. |
@@ -799,7 +852,7 @@ with its own context, which searches and reads the project and returns a short r
 agent uses it only when the user asks for subagents or parallel research, and otherwise searches
 itself; several `task` calls in one reply run at the same time, and the next step waits for all of them.
 
-- **Read-only:** a subagent gets only the reading tools (`read_file`, `list_dir`, `glob`, `grep`,
+- **Read-only by default:** a subagent gets only the reading tools (`read_file`, `list_dir`, `glob`, `grep`,
   `git_status`, `git_diff`), never edits, commands, task lists, plans or subagents of its own.
   The loop runs only tools the model was offered (`runAgent` in `web/src/lib/agent/loop.ts`), so a
   call to any other tool fails instead of running. That also covers an edit in plan mode. Because
@@ -811,6 +864,28 @@ itself; several `task` calls in one reply run at the same time, and the next ste
 - **In the transcript:** the call shows as **Subagent: …** with its step count. Opened, it lists
   the subagent's steps and then its report. **Stop** stops subagents too, along with their
   commands' process groups.
+
+### Subagents that edit
+
+A `task` call with `edit: true` gets a subagent that changes files, in its own git worktree, so it can't
+step on the main agent or another subagent. The main agent uses it only when you ask for parallel or
+separate work on independent parts.
+
+- **Always asked:** the call shows an approval card with the subagent's task, in every mode, full-auto
+  too, and **Always** doesn't turn it into a standing yes. Plan mode refuses it, and so does a project
+  that isn't a git repository with a commit.
+- **Its own worktree:** the desktop app makes a checkout on a new branch `ngtr/task-…` from what the
+  session is on (a worktree session's branch included; `code:task-worktree` in
+  `desktop/src/code/host.ts`). The subagent gets the editing tools (files, commands, git reads, web),
+  but no subagents, plans, questions, task list, commits or branch switches of its own. Its commands
+  ask as the main agent's do: in **Ask** mode, a subagent's command is refused with a note instead
+  of stopping for you.
+- **Ends in a branch:** when it finishes, its changes are committed on the branch ("Subagent: …";
+  `finishTaskWorktree` in `desktop/src/code/worktrees.ts`) and the checkout is removed. The report
+  names the branch and the files; the main agent (or you) merges it with `git merge` after reading
+  the diff (`git_diff` with the branch as `ref`). A subagent that changed nothing leaves no branch.
+- If the app quits while one runs, its checkout stays under `~/NeuralGTR Code/.worktrees/`; remove it
+  with `git worktree remove`.
 
 ### Target: as capable as the best coding agents
 
@@ -824,15 +899,17 @@ but every piece below is in scope:
 - **Plan mode:** the agent explores read-only and proposes a plan; the user approves or edits it
   before any change.
 - **Subagents:** the agent can hand searches, reviews or independent parts to sub-agents with
-  their own context, and get the results back. Read-only research subagents are built
-  ([subagents](#subagents)); subagents that edit, in their own worktree, are next.
+  their own context, and get the results back. Built: read-only research subagents
+  ([subagents](#subagents)) and subagents that edit in their own worktree
+  ([subagents that edit](#subagents-that-edit)).
 - **Task list:** a live checklist of the agent's steps shown under its messages.
 - **Extensions:** MCP servers (tools and data from other apps), custom slash commands and
   reusable skills per project or per user, hooks (run a script before or after a tool call, e.g.
   format or lint after every edit).
 - **Project memory:** `AGENTS.md` instructions read automatically, plus memory the agent keeps
   per project.
-- **Code review:** review the current diff or a pull request and report findings by severity.
+- **Code review:** review the current diff, a commit, a branch or a pull request and report findings by
+  severity (built: `/review`, [skills](#skills-and-slash-commands)).
 - **Built-in tools beyond files:** integrated terminal (built, line by line: [Terminal](#terminal)), a browser preview of the user's dev server
   the agent can open, click and screenshot, language-server diagnostics (type errors) after edits,
   images and screenshots as input.
@@ -848,13 +925,13 @@ process, `desktop/src/code/tools.ts`):
 
 | Group | Tools |
 | --- | --- |
-| Read | `read_file`, `list_dir`, `glob`, `grep`, `git_status`, `git_diff`, `git_log`, `skill` ([skills](#skills-and-slash-commands)), `read_terminal` (your [terminal](#terminal)) |
+| Read | `read_file`, `list_dir`, `glob`, `grep`, `git_status`, `git_diff` (the uncommitted changes, or with `ref` a commit, a range such as `main...ngtr/task-1`; `stat` for a file summary), `git_log`, `search_sessions` ([finding past work](#finding-past-work)), `skill` ([skills](#skills-and-slash-commands)), `read_terminal` (your [terminal](#terminal)) |
 | Edit | `edit_file` (exact string replace, which smaller models handle best; the same text on both sides is reported as "no change needed", not a failure, so a model doesn't loop re-reading an edit it already made; when the text isn't found exactly, the usual slips are forgiven if the match is still unique: line numbers copied from `read_file`, CRLF, trailing spaces, other indentation (the new text takes the file's), `\n` written as an escape; otherwise the error shows the closest lines to copy from; `replaceExact` in `desktop/src/code/rules.ts`; every Code request turns the server's DRY repeat penalty off (`dry_multiplier: 0`), since it pushes the model away from text already in the context and so bends copied `old_string`s), `multi_edit` (several replacements in one file, all or none), `write_file`, `move_file`, `delete_file` (a file or an empty folder) |
 | Run | `run_command` (sandboxed, with a timeout; one still running at its timeout moves to the background instead of being killed, unless all 5 background slots are taken; with **Network** off, a download or install that fails, or any failure that names a DNS or connect error, gets a note saying the network is off and retrying won't help, `networkBlocked` in `desktop/src/code/rules.ts`), `start_background` / `read_background` / `stop_background` (dev servers and watchers, same sandbox, at most 5, stopped when the app quits), `git_branch` (list, switch or create), `git_commit` |
 | Web | `web_search`, `fetch_url`, run on our server like in chats ([web.md](web.md#tools)) |
-| The page | `update_todos`, `task` ([subagents](#subagents)), `propose_plan`, `ask_user` (a question with clickable choices; the turn ends and the answer comes as the next message) |
+| The page | `update_todos`, `task` ([subagents](#subagents); `edit: true` for [one that edits](#subagents-that-edit)), `propose_plan`, `ask_user` (a question with clickable choices; the turn ends and the answer comes as the next message) |
 
-Plan mode gets the reading, web and page tools only; subagents get the reading and web tools. A
+Plan mode gets the reading, web and page tools only; read-only subagents get the reading and web tools. A
 screenshot from computer access is sent to the model as an image after the tool results. Pull requests
 still go through the user's own `gh` or git remote, with computer access.
 

@@ -42,9 +42,18 @@ export const BUILT_IN_SKILLS: BuiltInSkill[] = [
   ),
   skill(
     "review",
-    "Review the uncommitted changes and report findings",
-    "Review the uncommitted changes in this project (git_status, git_diff, and read the files around them). Look for bugs, missing edge cases, broken tests, security problems and anything that goes against AGENTS.md. Report the findings most serious first, each with path:line, what's wrong and how to fix it. Don't change any files.",
-    "what to focus on",
+    "Review changes (uncommitted, a commit, a branch or a PR) and report findings",
+    [
+      "Review the changes the task names. Don't change any files: only report.",
+      "",
+      "1. Find the changes. Nothing named: the uncommitted ones (git_status, git_diff, and git_diff with staged). A commit: git_diff with ref set to its id. A branch: git_diff with ref `<base>...<branch>` (the base is the branch it came from, usually main; git_log shows it). A pull request: run `gh pr diff <number>` with run_command (it needs the network and the GitHub CLI; if that fails, say so and ask for the branch instead). Start with stat: true to see which files changed.",
+      "2. Read every changed file in full, not only the diff, and what calls the changed code (grep), so you judge each change in its context.",
+      "3. Look for bugs (wrong logic, off-by-one, a case that isn't handled, a failure that's swallowed), security problems (injection, secrets, missing checks), races, missing or broken tests, changes that don't match their description, and anything that goes against AGENTS.md. Run the project's tests or type checker when it has them and they're quick.",
+      "4. Before you report a finding, check it against the code: say how it fails (the input or state, and what goes wrong). Drop what you can't show.",
+      "",
+      "Report the findings most serious first, each with path:line, what's wrong, how it fails and how to fix it. Then, briefly, what you checked and didn't. With nothing found, say so plainly.",
+    ].join("\n"),
+    "commit, branch, PR number or what to focus on",
   ),
   skill(
     "test",
@@ -93,6 +102,8 @@ export const BUILT_IN_SKILLS: BuiltInSkill[] = [
 
 export type CommandAction =
   | { kind: "send"; text: string; mode?: Mode }
+  /** Goal mode: work toward this across turns (lib/agent/goal.ts); with no objective, say what it does. */
+  | { kind: "goal"; objective: string }
   | { kind: "mode"; mode: Mode }
   | { kind: "new" }
   | { kind: "skills" }
@@ -117,6 +128,7 @@ interface AppCommand extends SlashCommand {
 
 const APP_COMMANDS: AppCommand[] = [
   { name: "plan", description: "Plan first: read only, then propose a plan", hint: "the task", kind: "app", run: (a) => (a ? { kind: "send", text: a, mode: "plan" } : { kind: "mode", mode: "plan" }) },
+  { name: "goal", description: "Keep working across turns until a goal is met", hint: "the goal", kind: "app", run: (a) => ({ kind: "goal", objective: a }) },
   { name: "ask", description: "Ask before edits and commands", kind: "app", run: () => ({ kind: "mode", mode: "ask" }) },
   { name: "auto-edit", description: "Edit and run commands without asking", kind: "app", run: () => ({ kind: "mode", mode: "auto-edit" }) },
   { name: "full-auto", description: "Also delete files and use MCP tools without asking", kind: "app", run: () => ({ kind: "mode", mode: "full-auto" }) },

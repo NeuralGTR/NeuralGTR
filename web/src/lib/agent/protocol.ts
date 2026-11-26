@@ -10,6 +10,7 @@ import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 import type { Attachment } from "@/types/chat";
 
 import type { Automation, AutomationInput } from "./automations";
+import type { GoalState } from "./goal";
 import type { AgentItem, Todo } from "./loop";
 import type { Mode } from "./tools";
 
@@ -42,9 +43,21 @@ export interface CodeSession {
    * saved rules apply, and a call that would need asking is denied.
    */
   automation?: string;
+  /** Goal mode's state (lib/agent/goal.ts): shown above the box while it runs and after it ends, until the next message. */
+  goal?: GoalState;
+  /** A turn ended that you haven't looked at: a dot in the sidebar until you open the session. */
+  unread?: boolean;
+  /** Out of the sidebar's list (still found by search; docs/product/desktop.md#finding-past-work). */
+  archived?: boolean;
 }
 
 export type Approval = "once" | "always" | "deny";
+
+/**
+ * What a rewind puts back (docs/product/desktop.md#rewind): files and conversation together, the conversation only
+ * (files stay as they are; works without a checkpoint), or the files only (the conversation stays, with a note).
+ */
+export type RewindRestore = "all" | "conversation" | "files";
 
 /** What a turn needs from the window that started it: the project, the model and how to reach it. */
 export interface RunContext {
@@ -69,18 +82,20 @@ export interface RunView {
 }
 
 /** Session fields a client may change with `session.set`. */
-export type SessionSettings = Partial<Pick<CodeSession, "title" | "model" | "computer" | "mode">>;
+export type SessionSettings = Partial<Pick<CodeSession, "title" | "model" | "computer" | "mode" | "unread" | "archived">>;
 
 export type HostCommand =
   | { type: "session.create"; session: CodeSession }
   | { type: "session.delete"; id: string }
   | { type: "session.set"; id: string; set: SessionSettings }
-  | { type: "session.send"; id: string; text: string; ctx: RunContext; attachments?: Attachment[]; command?: string }
+  /** `goal`: `text` is an objective to work toward across turns (docs/product/desktop.md#goal-mode). */
+  | { type: "session.send"; id: string; text: string; ctx: RunContext; attachments?: Attachment[]; command?: string; goal?: boolean }
   | { type: "session.steer"; id: string; text: string }
   | { type: "session.stop"; id: string }
   | { type: "session.answer"; id: string; approval: Approval }
   | { type: "session.approve-plan"; id: string; ctx: RunContext }
-  | { type: "session.rewind"; id: string; itemId: string; project: CodeProject }
+  /** `itemId`: a checkpoint, or a user message (the checkpoint before it, if any, is used). `restore`: default "all". */
+  | { type: "session.rewind"; id: string; itemId: string; project: CodeProject; restore?: RewindRestore }
   /** Sessions saved somewhere else (the page's IndexedDB, before the host kept them): added unless the host has them. */
   | { type: "sessions.import"; sessions: CodeSession[] }
   /** Adds an automation, or changes the one with this id. */

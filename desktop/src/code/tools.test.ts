@@ -11,6 +11,7 @@ import {
   backgroundEnded,
   backgroundTransition,
   editFile,
+  gitDiff,
   globTool,
   grepTool,
   listDir,
@@ -55,6 +56,34 @@ describe("file tools", () => {
     await expect(readFileTool(p, { path: "link/secret" })).rejects.toThrow(/outside/);
     await expect(writeFileTool(p, { path: "link/new", content: "x" })).rejects.toThrow(/outside/);
     await expect(globTool(p, { pattern: "../*" })).rejects.toThrow();
+  });
+});
+
+describe("git_diff refs", () => {
+  const sh = (...args: string[]) => execFileSync("git", args, { cwd: p.root, encoding: "utf8" }).trim();
+  beforeEach(() => {
+    sh("init", "-q", "-b", "main");
+    sh("config", "user.email", "t@example.com");
+    sh("config", "user.name", "T");
+    sh("config", "commit.gpgsign", "false");
+    sh("add", "-A");
+    sh("commit", "-qm", "first");
+    sh("switch", "-qc", "feature");
+    writeFileSync(path.join(p.root, "src", "a.ts"), "export const a = 10;\nexport const b = 2;\n");
+    sh("commit", "-qam", "Make a ten");
+  });
+
+  it("shows a commit, a branch range and a stat; refuses anything that could be an option", async () => {
+    const id = sh("rev-parse", "--short", "HEAD");
+    const commit = (await gitDiff(p, { ref: id })).output;
+    expect(commit).toContain("Make a ten");
+    expect(commit).toContain("+export const a = 10;");
+    expect((await gitDiff(p, { ref: "main...feature" })).output).toContain("-export const a = 1;");
+    expect((await gitDiff(p, { ref: "main..HEAD", stat: true })).output).toMatch(/src\/a\.ts \| 2 \+-/);
+    // The folder against a branch, and with nothing uncommitted, no changes.
+    expect((await gitDiff(p, { ref: "feature" })).output).toBe("No changes.");
+    expect((await gitDiff(p, {})).output).toBe("No changes.");
+    for (const ref of ["--output=/tmp/x", "-p", "main;rm", "a b", "main....x", "$(id)"]) await expect(gitDiff(p, { ref })).rejects.toThrow(/isn't a commit/);
   });
 });
 

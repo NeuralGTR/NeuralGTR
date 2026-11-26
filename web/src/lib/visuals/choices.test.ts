@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { answersChoices, answerText, onChoice, parseChoices, sendChoice } from "./choices";
+import { answersChoices, answerText, onChoice, parseChoices, quizQuestionAsChoices, sendChoice } from "./choices";
 
 describe("parseChoices", () => {
   it("reads strings and labelled options", () => {
@@ -65,5 +65,32 @@ describe("answersChoices", () => {
     expect(answersChoices("Rome weather next week", reply)).toBe(false);
     expect(answersChoices("Paris and Berlin", reply)).toBe(false);
     expect(answersChoices("Rome", "No question here.")).toBe(false);
+  });
+});
+
+describe("quizQuestionAsChoices", () => {
+  // As Gemma 4 wrote it when asked to help pick where to start (probe 2026-11-26).
+  const asked =
+    'To tailor it:\n\n```quiz\n{"title": "Where should we start?", "questions": [{"question": "How much experience do you have?", "options": ["None at all", "I can boil water", "I can follow a recipe"], "answer": 0, "explanation": "This sets the level."}], "multi": false}\n```';
+
+  it("turns a one-question quiz with multi into the choices question it meant", () => {
+    const out = quizQuestionAsChoices(asked);
+    expect(out).not.toContain("```quiz");
+    const body = out.match(/```choices\n([\s\S]*?)\n```/)![1];
+    const parsed = parseChoices(body);
+    expect(parsed.ok && parsed.value).toMatchObject({ question: "How much experience do you have?", multi: false, options: [{ label: "None at all" }, { label: "I can boil water" }, { label: "I can follow a recipe" }] });
+    expect(out.startsWith("To tailor it:")).toBe(true);
+  });
+
+  it("leaves real quizzes alone", () => {
+    const quiz = '```quiz\n{"questions": [{"question": "Red planet?", "options": ["Mars", "Venus"], "answer": 0}]}\n```';
+    expect(quizQuestionAsChoices(quiz)).toBe(quiz);
+    const two = '```quiz\n{"multi": false, "questions": [{"question": "A?", "options": ["x", "y"], "answer": 0}, {"question": "B?", "options": ["x", "y"], "answer": 1}]}\n```';
+    expect(quizQuestionAsChoices(two)).toBe(two);
+    expect(quizQuestionAsChoices("```quiz\n{not json\n```")).toBe("```quiz\n{not json\n```");
+  });
+
+  it("lets a pick from it count as an answer", () => {
+    expect(answersChoices("I can boil water", asked)).toBe(true);
   });
 });

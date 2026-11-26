@@ -42,7 +42,7 @@ import { isTool, runHooks, runTool, turnEndHooks } from "./run-tool.js";
 import { Snapshots } from "./snapshots.js";
 import { closeTerminal, openTerminal, stopAllTerminals, terminalClear, terminalInput, terminalInterrupt, terminalState } from "./terminal.js";
 import { backgroundEnded, gitCommit, projectInstructions, sandboxAvailable, stopAllBackground, type Project } from "./tools.js";
-import { createWorktree, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
+import { createWorktree, finishTaskWorktree, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
 
 export interface StoredProject extends Project {
   id: string;
@@ -54,6 +54,8 @@ export interface StoredProject extends Project {
   worktreeOf?: string;
   branch?: string;
   baseBranch?: string;
+  /** Made for an editing subagent (code:task-worktree), not a session; removed when it ends. */
+  task?: boolean;
 }
 
 const file = () => path.join(app.getPath("userData"), "code-projects.json");
@@ -112,6 +114,10 @@ const HOST_CHANNELS = new Set([
   "code:instructions",
   "code:nested-instructions",
   "code:hooks-turn-end",
+  // An editing subagent's own worktree (docs/product/desktop.md#subagents-that-edit): the user approves each `task`
+  // call that asks for one, in the page, before the host makes it. Only worktrees made this way can be ended here.
+  "code:task-worktree",
+  "code:task-worktree-done",
 ]);
 type Handler = (e: IpcMainInvokeEvent | null, arg: Args) => Promise<unknown>;
 const handlers = new Map<string, Handler>();
@@ -230,6 +236,40 @@ export function installCodeHost(): void {
     };
     save([...load(), p]);
     return p;
+  });
+  handle("code:task-worktree", async (_e, a) => {
+    // From the session's folder, a worktree session's too (its branch is then the base).
+    const from = project(a.project);
+    const name = `task-${randomUUID().slice(0, 6)}`;
+    const top = from.worktreeOf ? project(from.worktreeOf) : from;
+    const dir = path.join(os.homedir(), SCRATCH_DIR, ".worktrees", `${top.name.replace(/[^\w.-]+/g, "-").slice(0, 40)}-${top.id.slice(0, 8)}`, name);
+    const w = await createWorktree(from, dir, name);
+    const p: StoredProject = {
+      id: randomUUID(),
+      root: w.root,
+      name: from.name,
+      network: from.network,
+      ...(from.sandbox === true ? { sandbox: true } : {}),
+      addedAt: Date.now(),
+      worktreeOf: from.id,
+      branch: w.branch,
+      baseBranch: w.baseBranch,
+      gitCommonDir: w.gitCommonDir,
+      task: true,
+    };
+    save([...load(), p]);
+    return { project: p.id, branch: w.branch, root: w.root };
+  });
+  handle("code:task-worktree-done", async (_e, a) => {
+    const wt = project(a.project);
+    if (!wt.task || !wt.worktreeOf || !wt.branch || !wt.baseBranch) throw new ToolError("This isn't a subagent's worktree.");
+    const main = { ...project(wt.worktreeOf), gitCommonDir: wt.gitCommonDir };
+    const message = String(a.message ?? "").trim().slice(0, 200) || "Subagent's work";
+    closeTerminal(wt.id);
+    closeConnections(wt.id);
+    const r = await finishTaskWorktree(main, { ...wt, branch: wt.branch, baseBranch: wt.baseBranch }, message);
+    save(load().filter((p) => p.id !== wt.id));
+    return r;
   });
   handle("code:worktree-status", async (_e, a) => {
     const { wt, main } = worktreeOf(a.project);

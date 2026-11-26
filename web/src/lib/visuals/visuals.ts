@@ -135,7 +135,8 @@ export function calloutKind(firstText: string): CalloutKind | null {
 /**
  * A GitHub alert written without its blockquote ("[!NOTE] Text" on its own line, which models often
  * do) becomes one ("> [!NOTE]\n> Text"), so it draws as a callout instead of showing the marker.
- * The marker's paragraph (up to a blank line) goes into the quote; code blocks are left alone.
+ * The marker's paragraph (up to a blank line) goes into the quote; code blocks are left alone. Markers stacked with
+ * nothing between them ("[!TIP]\n[!TIP]", "[!TIP]\n[!NOTE]": Gemma 4, probed 2026-11-26) make one callout, of the last kind.
  */
 export function quoteBareCallouts(text: string): string {
   if (!/\[!(note|tip|important|warning|caution)\]/i.test(text)) return text;
@@ -153,7 +154,8 @@ export function quoteBareCallouts(text: string): string {
     }
     const m = line.match(/^\s*\[!(note|tip|important|warning|caution)\]\s*(.*)$/i);
     if (m) {
-      if (out.length && out[out.length - 1].trim() && !out[out.length - 1].startsWith(">")) out.push("");
+      if (quoting && /^> \[!\w+\]$/.test(out[out.length - 1])) out.pop();
+      else if (out.length && out[out.length - 1].trim() && !out[out.length - 1].startsWith(">")) out.push("");
       out.push(`> [!${m[1].toUpperCase()}]`);
       if (m[2]) out.push(`> ${m[2]}`);
       quoting = true;

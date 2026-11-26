@@ -16,8 +16,11 @@ import { MAX_AUTOMATIONS, MAX_AUTOMATION_STEPS, blockedReason, checkInput, count
 import { allSkills, builtInSkill, type CustomList } from "./commands";
 import type { CodeSettings } from "./code-settings";
 import { shownInstructions, touchedPaths, withInstructions } from "./instructions";
-import { newId, runAgent, type AgentItem, type RunOptions } from "./loop";
+import { filesRestoredNote, newId, runAgent, type AgentItem, type RunOptions } from "./loop";
+import { sessionTranscript } from "./compaction";
+import { goalActive, goalCheckPrompt, goalContinue, goalMessage, goalTransition, madeProgress, parseVerdict, startGoal, type GoalState } from "./goal";
 import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
+import { searchSessions, sessionSearchReport } from "./session-search";
 import type { RuleKind } from "./project-rules";
 import {
   firstChange,
@@ -27,6 +30,7 @@ import {
   type HostEvent,
   type HostResults,
   type HostView,
+  type RewindRestore,
   type RunContext,
   type RunView,
 } from "./protocol";
@@ -185,9 +189,16 @@ export function createHost(env: HostEnv): AgentHost {
   };
 
   /** Sends a message and runs the agent until it finishes, stops or proposes a plan. */
-  async function send(id: string, text: string, ctx: RunContext, attachments: Attachment[] = [], command?: string): Promise<void> {
+  async function send(id: string, text: string, ctx: RunContext, attachments: Attachment[] = [], command?: string, goal?: boolean): Promise<void> {
     const s0 = sessions.get(id);
     if (!s0 || runs.has(id) || (!text.trim() && !attachments.length)) return;
+    // Goal mode (lib/agent/goal.ts): `text` is the objective. Any other message ends the goal shown before it.
+    let goalState: GoalState | undefined = goal ? startGoal(text.trim().slice(0, 2000)) : undefined;
+    if (goalState) {
+      command = `/goal ${goalState.objective}`;
+      text = goalMessage(goalState.objective);
+    }
+    if (goalState || s0.goal) patch(id, { goal: goalState });
     const abort = new AbortController();
     // Claimed before the first await, so a second send can't start another turn.
     setRun(id, { abort, pending: null, queue: [] });
@@ -257,7 +268,13 @@ export function createHost(env: HostEnv): AgentHost {
         subagent: prefs.subagents
           ? {
               system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions }),
+              editSystem: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions, edit: true }),
               maxSteps: prefs.subagentSteps,
+              // Subagents that edit (docs/product/desktop.md#subagents-that-edit): a worktree each, ended into a branch.
+              worktree: {
+                open: () => env.call<{ project: string; branch: string }>("code:task-worktree", { project: ctx.project.id }),
+                done: (project, message) => env.call<{ branch: string; baseBranch: string; files: string[] }>("code:task-worktree-done", { project, message }),
+              },
             }
           : undefined,
         maxSteps: s0.automation ? Math.min(prefs.maxSteps, MAX_AUTOMATION_STEPS) : prefs.maxSteps,
@@ -305,14 +322,14 @@ export function createHost(env: HostEnv): AgentHost {
                     else if (tool.name === "run_command") {
                       const rule = commandRule(String(tool.args.command ?? ""));
                       if (rule) env.rules.write(rulesId, "allow", [...allowed, rule]);
-                    } else if (mode() === "ask") patch(id, { mode: "auto-edit" });
+                    } else if (tool.name !== "task" && mode() === "ask") patch(id, { mode: "auto-edit" });
                   }
                   resolve(a);
                 },
               },
             });
           }),
-        exec: async (name, args, callId) => {
+        exec: async (name, args, callId, project = ctx.project.id) => {
           // Web tools run on our server, like in chats (lib/tools/web-tools.ts).
           if (isWebTool(name)) {
             const r = await env.webTool(name, args, abort.signal);
@@ -327,15 +344,22 @@ export function createHost(env: HostEnv): AgentHost {
             if (built && !args.file) return { output: `Skill "${built.name}". Follow these instructions:\n\n${built.body}` };
             if (built) throw new Error(`The built-in skill ${built.name} has no files.`);
           }
+          // Earlier sessions of this project (lib/agent/session-search.ts), from the host's own store.
+          if (name === "search_sessions") {
+            const query = String(args.query ?? "").trim();
+            if (!query) throw new Error("query is required: words to look for in earlier sessions.");
+            const mine = [...sessions.values()].filter((x) => x.id !== id && x.projectId === s0.projectId);
+            return { output: sessionSearchReport(searchSessions(mine, query, 8), query) };
+          }
           if (isComputerTool(name)) return env.call<ToolRunResult>("computer:tool", { project: ctx.project.id, name, args, callId });
           if (isMcpTool(name)) return env.call<ToolRunResult>("code:mcp-call", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks });
-          const r = await env.call<ToolRunResult>("code:tool", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks, format: prefs.format });
+          const r = await env.call<ToolRunResult>("code:tool", { project, name, args, callId, hooks: prefs.hooks, format: prefs.format });
           // A subfolder's AGENTS.md, the first time the agent works below it. A subagent gets it too, but the main agent
           // hasn't seen it then, so it isn't marked as shown.
           const paths = prefs.nestedInstructions ? touchedPaths(name, args) : [];
           if (!paths.length) return r;
           const found = (
-            await Promise.all(paths.map((path) => env.call<{ path: string; text: string }[]>("code:nested-instructions", { project: ctx.project.id, path }).catch(() => [])))
+            await Promise.all(paths.map((path) => env.call<{ path: string; text: string }[]>("code:nested-instructions", { project, path }).catch(() => [])))
           ).flat();
           return { ...r, output: withInstructions(r.output, found, callId.includes("/") ? new Set(shown) : shown) };
         },
@@ -363,9 +387,40 @@ export function createHost(env: HostEnv): AgentHost {
           items: [...run.items, ...notes, { kind: "user", id: newId(), text: `${r.feedback}\n\nA hook reported this when you finished. Fix it, then finish again.`, at: Date.now(), auto: "hook" }],
         });
       }
+      // Goal mode: check after each turn, and go on with what's left until it's met, blocked, stalled or out of rounds.
+      for (let from = items.length; goalState && goalActive(goalState); ) {
+        goalState = goalTransition(goalState, { type: "turn-ended", end: abort.signal.aborted ? "stopped" : run.end, progress: madeProgress(run.items, from) });
+        patch(id, { goal: goalState });
+        if (goalState.status !== "checking") break;
+        let reply = "";
+        try {
+          await env.complete(
+            {
+              model: ctx.model,
+              messages: [{ role: "user", content: goalCheckPrompt(goalState.objective, sessionTranscript(run.items.slice(-60), 24_000)) }],
+              temperature: 0,
+              max_tokens: 400,
+              ...ctx.extra,
+            },
+            { onDelta: (t) => void (reply += t), onFinish: () => undefined },
+            abort.signal,
+          );
+          const verdict = parseVerdict(reply);
+          goalState = goalTransition(goalState, verdict ? { type: "verdict", verdict } : { type: "check-failed", error: "the model's answer wasn't a verdict." });
+          patch(id, { goal: goalState });
+          if (goalState.status !== "working" || !verdict) break;
+          from = run.items.length;
+          run = await runAgent({ ...options, items: [...run.items, { kind: "user", id: newId(), text: goalContinue(verdict, goalState), at: Date.now(), auto: "goal" }] });
+        } catch (e) {
+          goalState = goalTransition(goalState, abort.signal.aborted ? { type: "stop" } : { type: "check-failed", error: e instanceof Error ? e.message : String(e) });
+          patch(id, { goal: goalState });
+        }
+      }
     } finally {
       left = abort.signal.aborted ? [] : (runs.get(id)?.queue ?? []);
       setRun(id, null);
+      // Marked until the user opens it (the page clears it at once when the session is open). A new turn brings it back.
+      patch(id, { unread: true, ...(sessions.get(id)?.archived ? { archived: false } : {}) });
     }
     // Sent while the turn was ending (or while it waited on the user): the next message.
     if (left.length)
@@ -379,19 +434,30 @@ export function createHost(env: HostEnv): AgentHost {
   /** Other sessions running in the same folder (the same project id: a worktree session has its own). */
   const othersRunning = (id: string, projectId: string) => [...sessions.values()].filter((x) => x.id !== id && runs.has(x.id) && (x.workProjectId ?? x.projectId) === projectId);
 
-  async function rewind(id: string, itemId: string, projectId: string): Promise<string> {
+  async function rewind(id: string, itemId: string, projectId: string, restore: RewindRestore = "all"): Promise<string> {
     const s = sessions.get(id);
     if (!s || runs.has(id)) return "";
-    const at = s.items.findIndex((it) => it.id === itemId);
-    const cp = s.items[at];
-    if (!cp || cp.kind !== "checkpoint") return "";
-    // A checkpoint is the whole folder: restoring it while another session works there would undo that work too.
-    const busy = othersRunning(id, projectId);
-    if (busy.length) throw new Error(`“${busy[0].title}” is working in this folder. Stop it before rewinding, so its edits aren't undone too.`);
-    await env.call<string[]>("code:restore", { project: projectId, id: cp.snapshot });
-    const next = s.items[at + 1];
-    patch(id, { items: s.items.slice(0, at), todos: [] });
-    return next?.kind === "user" ? (next.command ?? next.text) : "";
+    const picked = s.items.findIndex((it) => it.id === itemId);
+    const item = s.items[picked];
+    if (!item || (item.kind !== "checkpoint" && item.kind !== "user")) return "";
+    // The checkpoint taken before the message, and the message itself (a checkpoint is always right before its message).
+    const cpAt = item.kind === "checkpoint" ? picked : s.items[picked - 1]?.kind === "checkpoint" ? picked - 1 : -1;
+    const cp = cpAt >= 0 ? (s.items[cpAt] as Extract<AgentItem, { kind: "checkpoint" }>) : null;
+    const msg = s.items[item.kind === "checkpoint" ? picked + 1 : picked];
+    const text = msg?.kind === "user" ? (msg.command ?? msg.text) : "";
+    if (restore !== "conversation") {
+      if (!cp) throw new Error("There is no checkpoint before this message (checkpoints were off), so its files can't be put back.");
+      // A checkpoint is the whole folder: restoring it while another session works there would undo that work too.
+      const busy = othersRunning(id, projectId);
+      if (busy.length) throw new Error(`“${busy[0].title}” is working in this folder. Stop it before rewinding, so its edits aren't undone too.`);
+      await env.call<string[]>("code:restore", { project: projectId, id: cp.snapshot });
+    }
+    if (restore === "files") {
+      patch(id, { items: [...s.items, { kind: "user", id: newId(), text: filesRestoredNote(text), at: Date.now(), auto: "files-restored" }] });
+      return "";
+    }
+    patch(id, { items: s.items.slice(0, cp ? cpAt : picked), todos: [] });
+    return text;
   }
 
   // ---- automations ----
@@ -461,7 +527,7 @@ export function createHost(env: HostEnv): AgentHost {
       case "session.set": {
         const s = sessions.get(cmd.id);
         if (!s) return;
-        const { title, model, computer, mode } = cmd.set;
+        const { title, model, computer, mode, unread, archived } = cmd.set;
         const change: Partial<CodeSession> = {};
         if (title !== undefined) {
           const t = title.replace(/\s+/g, " ").trim().slice(0, 80);
@@ -471,11 +537,13 @@ export function createHost(env: HostEnv): AgentHost {
         if (computer !== undefined) change.computer = computer;
         // Switching to plan mode remembers the mode to go back to when the plan is approved.
         if (mode !== undefined) Object.assign(change, mode === "plan" && s.mode !== "plan" ? { mode, workMode: s.mode } : { mode });
+        if (unread !== undefined && unread !== !!s.unread) change.unread = unread;
+        if (archived !== undefined && archived !== !!s.archived) change.archived = archived;
         if (Object.keys(change).length) patch(cmd.id, change);
         return;
       }
       case "session.send":
-        return send(cmd.id, cmd.text, cmd.ctx, cmd.attachments, cmd.command);
+        return send(cmd.id, cmd.text, cmd.ctx, cmd.attachments, cmd.command, cmd.goal);
       case "session.steer": {
         // Added to the running turn before its next step (loop.ts `inbox`); messages the turn ends without taking are
         // sent as the next message.
@@ -504,7 +572,7 @@ export function createHost(env: HostEnv): AgentHost {
         return send(cmd.id, "The plan is approved. Carry it out now, step by step, and check your work.", cmd.ctx);
       }
       case "session.rewind":
-        return rewind(cmd.id, cmd.itemId, cmd.project.id);
+        return rewind(cmd.id, cmd.itemId, cmd.project.id, cmd.restore);
       case "automation.save": {
         if (!env.automations) throw new Error("Automations run only in the desktop app.");
         const input = checkInput(cmd.automation);

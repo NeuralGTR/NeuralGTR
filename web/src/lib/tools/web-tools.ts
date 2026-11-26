@@ -56,4 +56,5 @@ export function describeWebCall(name: string, args: Record<string, unknown>, run
 }
 
 export const WEB_TOOLS_PROMPT =
-  "You can search the web with web_search and read a page with fetch_url when you need current or exact information; cite the pages you used.";
+  // "Current or exact information" read as "anything": gpt-oss searched for quizzes, comparisons and tips (probed 2026-11-26).
+  "You can search the web with web_search and read a page with fetch_url. Use them when the answer depends on recent or changing facts (news, prices, schedules, latest versions) or on a specific fact you aren't sure of, and cite the pages you used. Answer from what you know for explanations, comparisons, advice, quizzes, code and math.";

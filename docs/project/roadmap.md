@@ -96,8 +96,10 @@ build it once in `web/src/lib/` and use it in both.
       that run (`POST /api/chat/replies/[id]`, the reply's inbox in `lib/server/replies.ts`, 2026-11-26)
 - [ ] **Prompts per model family** for the chat system prompt, around one shared core. Probed 2026-11-26: the
       hosted Qwen and Mistral models' slips were general (DRY bent copied text, now off on our servers; identity
-      answers padded from training, fixed in the identity block), so no family section yet; gpt-oss, Gemma and
-      external providers still to probe
+      answers padded from training, fixed in the identity block). gpt-oss, Gemma, Qwen and Mistral probed the same
+      day: one family note (gpt-oss opens replies with its name and searches the web about itself;
+      `lib/models/family-prompts.ts`), the rest fixed in the shared wording and the parsers (quiz blocks read as
+      questions, stacked callout markers). Still open: external providers, and a model that misquotes its own id
 - [x] **MCP servers in chats** (desktop app first, the user's own servers): Settings → Tools → **MCP servers in
       chats**, changing calls asked in a native dialog ([desktop.md](../product/desktop.md#mcp-servers-in-chats), 2026-11-26)
 - [ ] **MCP OAuth sign-ins and input forms** (elicitation), in Code and chats
@@ -112,7 +114,7 @@ build it once in `web/src/lib/` and use it in both.
 - [x] **Scheduled chats:** a prompt that runs on a schedule ("every morning, the news on X") on our servers and
       leaves the reply in a chat, with a cap on runs ([web.md](../product/web.md#scheduled-chats); behind
       `NEURALGTR_SCHEDULED_CHATS`)
-- [ ] **A cron for scheduled chats on Modal,** so they run on time while the site sleeps
+- [x] **A cron for scheduled chats on Modal,** so they run on time while the site sleeps
       ([hosting.md](../operations/hosting.md#scheduled-chats))
 
 ## Next: NeuralGTR Code (see desktop.md)
@@ -172,12 +174,16 @@ the cost. Each item works with any model, not only GTR.
 - [ ] **Prompts per model family** around one shared harness section, for families that work better with
       their own wording
 - [ ] **An `apply_patch` tool** (multi-file patches) next to `edit_file`, for models trained on it
-- [ ] **Goal mode:** `/goal <objective>` keeps working across turns until a judge says done, blocked or
-      paused, with a round limit and a stop after repeated stalls
-- [ ] **Subagents that edit** (in their own worktree), run in the background by default, with a depth limit
-- [ ] **Rewind to a message:** files and conversation go back together, and jump to an earlier prompt
-- [ ] **Find past work:** search across sessions (also as a tool the agent can call), changed files by turn,
-      read/unread marks, archiving finished sessions
+- [x] **Goal mode:** `/goal <objective>` keeps working across turns until a check says done or blocked, with a
+      round limit and a stop after repeated stalls (2026-11-26, [desktop.md](../product/desktop.md#goal-mode))
+- [x] **Subagents that edit,** each in its own worktree, ending in a branch to merge; always asked, no subagents
+      of their own (2026-11-26, [desktop.md](../product/desktop.md#subagents-that-edit))
+- [ ] **Subagents in the background:** an editing subagent that keeps running while the main turn goes on
+- [x] **Rewind to a message:** files, conversation or both go back, and the Inspector jumps to an earlier
+      prompt (2026-11-26, [desktop.md](../product/desktop.md#rewind))
+- [x] **Find past work:** search across sessions (also the agent's `search_sessions` tool), unread marks,
+      archiving finished sessions (2026-11-26, [desktop.md](../product/desktop.md#finding-past-work))
+- [ ] **Changed files by turn** in a session's history
 - [x] **Automations:** agent runs on a schedule in a project, unattended, with caps on runs (2026-11-26,
       [desktop.md](../product/desktop.md#automations))
   - [ ] In their own worktree (per-session worktrees are built: [desktop.md](../product/desktop.md#worktrees)), archived when done
@@ -204,8 +210,9 @@ the cost. Each item works with any model, not only GTR.
       instead of one tool call per step
 - [ ] **Image and video generation tools** the agent and chats can call, with any provider that offers them
       (cost note and cap per AGENTS.md)
-- [ ] **A stronger review command:** take a commit, branch or pull request as well as the working tree, and
-      read each changed file in full before judging
+- [x] **A stronger review command:** `/review` takes a commit, branch or pull request as well as the working
+      tree, and reads each changed file in full before judging (2026-11-26,
+      [desktop.md](../product/desktop.md#skills-and-slash-commands))
 - [ ] **Usage limits per session:** a cap on tokens and cost for a turn or a session, shown before it is reached
 - [ ] **Managed policy** for teams: an admin-set file that fixes permission rules, providers and tools on
       every machine, which users can't loosen

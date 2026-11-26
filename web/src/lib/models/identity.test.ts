@@ -15,6 +15,8 @@ describe("identityBlock", () => {
     const text = identityBlock({ id: "qwen3.6-35b-a3b" }, "chat");
     expect(text).toContain("with the name and model id exactly as written here");
     expect(text).toMatch(/Add nothing this doesn't say \(no parameter count, website or company servers\)/);
+    // gpt-oss opened unrelated answers with its name and the date (probe 2026-11-26).
+    expect(text).toContain("Otherwise don't mention any of this.");
   });
 
   it("calls GTR NeuralGTR's own model, and says Code runs in the desktop app", () => {
@@ -29,5 +31,12 @@ describe("identityBlock", () => {
     expect(text).toContain("the user's own xAI connection");
     expect(text).toContain("in its desktop app");
     expect(text).not.toContain("made by");
+  });
+
+  it("adds a family's own note only to that family, also through the user's own provider", () => {
+    const note = "Never open with your name";
+    expect(identityBlock("gpt-oss-20b", "chat")).toContain(note);
+    expect(identityBlock({ id: "ext:abc123:openai/gpt-oss-120b", provider: { id: "abc123", kind: "openrouter", label: "OpenRouter" } }, "chat")).toContain(note);
+    expect(identityBlock("gemma-4-26b-a4b", "chat")).not.toContain(note);
   });
 });

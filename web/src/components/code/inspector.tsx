@@ -6,6 +6,7 @@ import type { ModelInfo } from "@/lib/chat/api-client";
 import { desktopCall, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
 import { displayPath } from "@/lib/agent/files";
 import type { AgentItem } from "@/lib/agent/loop";
+import type { RewindRestore } from "@/lib/agent/protocol";
 import {
   deleteSession,
   loadHooks,
@@ -24,9 +25,10 @@ import {
 import { addRule, onRules, readRules, writeRules, type RuleKind } from "@/lib/agent/project-rules";
 import { ago, sessionStats } from "@/lib/agent/stats";
 import { MODES, type Mode } from "@/lib/agent/tools";
-import { CloseIcon, FolderIcon, TrashIcon, UndoIcon } from "@/components/ui/icons";
+import { CloseIcon, FolderIcon, TrashIcon } from "@/components/ui/icons";
 
 import { ChangesView } from "./changes-view";
+import { RewindMenu } from "./rewind-menu";
 import { FilesList, reveal } from "./files-panel";
 import { SkillsPanel } from "./skills-panel";
 import { TerminalPanel } from "./terminal-panel";
@@ -64,7 +66,9 @@ export function Inspector(props: {
   destination: string;
   contextTokens: number;
   onNetwork: (on: boolean) => void;
-  onRewind: (checkpointId: string) => void;
+  onRewind: (checkpointId: string, restore: RewindRestore) => void;
+  /** Scrolls the transcript to a checkpoint's message. */
+  onJump: (checkpointId: string) => void;
   onUndoAll: () => Promise<void>;
   onDeleted: () => void;
 }) {
@@ -412,19 +416,11 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
               .reverse()
               .map((c) => (
                 <li key={c.id} className="flex min-h-9 items-center gap-2 text-sm">
-                  <span className="min-w-0 flex-1 truncate" title={c.label}>
+                  <button type="button" onClick={() => props.onJump(c.id)} className="min-w-0 flex-1 truncate text-left hover:underline" title={`Show “${c.label}” in the conversation`}>
                     {c.label}
-                  </span>
-                  <span className="shrink-0 text-xs text-muted">{ago(c.at)}</span>
-                  <button
-                    type="button"
-                    disabled={props.running}
-                    onClick={() => props.onRewind(c.id)}
-                    title="Put files back to before this message and continue from there"
-                    className="flex min-h-8 shrink-0 items-center gap-1 rounded-full px-2 text-xs text-muted hover:bg-hover hover:text-foreground disabled:opacity-40"
-                  >
-                    <UndoIcon size={12} /> Rewind
                   </button>
+                  <span className="shrink-0 text-xs text-muted">{ago(c.at)}</span>
+                  <RewindMenu hasCheckpoint disabled={props.running} onRewind={(restore) => props.onRewind(c.id, restore)} />
                 </li>
               ))}
           </ul>

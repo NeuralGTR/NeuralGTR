@@ -141,3 +141,33 @@ export async function removeWorktree(main: Project, wt: Project & { branch: stri
     if (b.code !== 0 && !/not found/i.test(b.stderr)) throw new ToolError(out(b));
   }
 }
+
+export interface TaskResult {
+  branch: string;
+  baseBranch: string;
+  /** Files the subagent changed, relative to the base branch. Empty: it changed nothing and the branch is gone. */
+  files: string[];
+}
+
+/**
+ * Ends a subagent's worktree (docs/product/desktop.md#subagents-that-edit): its changes are committed on its own
+ * branch (the user approved that with the `task` call), the folder is removed, and the branch stays for the main
+ * agent or the user to review and merge. A subagent that changed nothing leaves no branch behind.
+ */
+export async function finishTaskWorktree(main: Project, wt: Project & { branch: string; baseBranch: string }, message: string): Promise<TaskResult> {
+  const add = await git(wt, ["add", "-A"]);
+  if (add.code !== 0) throw new ToolError(`Couldn't save the subagent's work: ${out(add)}`);
+  const staged = await git(wt, ["diff", "--cached", "--quiet"]);
+  if (staged.code === 1) {
+    // Not signed: the sandbox keeps the user's keys private. The commit is on the subagent's own branch only.
+    let r = await git(wt, ["-c", "commit.gpgsign=false", "commit", "-q", "-m", message]);
+    // No git identity set up: the branch still needs its commit, under a name that says who made it.
+    if (r.code !== 0 && /user\.(name|email)|identity/i.test(r.stderr))
+      r = await git(wt, ["-c", "commit.gpgsign=false", "-c", "user.name=NeuralGTR Code", "-c", "user.email=code@neuralgtr.invalid", "commit", "-q", "-m", message]);
+    if (r.code !== 0) throw new ToolError(`Couldn't commit the subagent's work on ${wt.branch}: ${out(r)}. Its folder is kept at ${wt.root}.`);
+  }
+  const diff = await git(main, ["diff", "--name-only", `${wt.baseBranch}...${wt.branch}`]);
+  const files = diff.code === 0 ? diff.stdout.split("\n").filter(Boolean) : [];
+  await removeWorktree(main, wt, { deleteBranch: files.length === 0, force: false });
+  return { branch: wt.branch, baseBranch: wt.baseBranch, files };
+}

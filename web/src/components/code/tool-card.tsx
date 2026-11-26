@@ -50,6 +50,7 @@ function approvalQuestion(name: string, isCommand: boolean): string {
   if (name === "move_file") return "Move this?";
   if (name === "git_commit") return "Make this commit?";
   if (name === "git_branch") return "Switch branch?";
+  if (name === "task") return "Let a subagent change files in its own worktree? Its work is committed on a branch of its own.";
   return "Make this edit?";
 }
 
@@ -145,6 +146,9 @@ function ToolCardInner({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Appr
           )}
           {item.status === "waiting" && item.name === "edit_file" && (
             <EditDiff before={String(item.args.old_string ?? "")} after={String(item.args.new_string ?? "")} />
+          )}
+          {item.status === "waiting" && item.name === "task" && (
+            <p className="px-3 py-2 text-sm whitespace-pre-wrap">{String(item.args.prompt ?? "")}</p>
           )}
           {item.sub && <SubagentSteps steps={steps} />}
           {item.image && (

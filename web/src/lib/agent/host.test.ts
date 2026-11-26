@@ -132,6 +132,61 @@ describe("agent host", () => {
     expect(t.events.map((e) => e.seq)).toEqual(t.events.map((_, k) => k + 1));
   });
 
+  it("goal mode: checks after each turn, sends the agent back with what's left, and ends when the check says it's met", async () => {
+    const t = setup(
+      [
+        { calls: [{ name: "run_command", args: { command: "npm test" } }] },
+        { text: "Fixed one." },
+        { text: '{"status": "continue", "reason": "One test still fails.", "next": "Fix the date test."}' },
+        { calls: [{ name: "run_command", args: { command: "npm test" } }] },
+        { text: "All pass now." },
+        { text: '{"status": "done", "reason": "npm test passes."}' },
+      ],
+      {
+        call: async <T,>(channel: string) =>
+          (channel === "code:tool" ? { output: "ok", exitCode: 0 } : channel === "code:custom" ? { skills: [], commands: [] } : channel === "code:mcp-tools" ? { servers: [] } : channel === "code:hooks-turn-end" ? { feedback: null, notes: [] } : channel === "code:checkpoint" ? "snap" : channel === "code:instructions" ? null : []) as T,
+      },
+    );
+    await t.host.handle({ type: "session.create", session: session({ mode: "auto-edit" }) });
+    await t.host.handle({ type: "session.send", id: "s1", text: "make the tests pass", ctx, goal: true });
+    const s = t.view().sessions.s1;
+    expect(s.goal).toEqual({ status: "done", objective: "make the tests pass", round: 2, reason: "npm test passes." });
+    // The check gets the objective and the work, and its answer never reaches the transcript.
+    expect(JSON.stringify(t.bodies[2].messages)).toContain("Goal: make the tests pass");
+    expect(s.items.find((it) => it.kind === "user" && !it.auto)).toMatchObject({ command: "/goal make the tests pass" });
+    const note = s.items.find((it) => it.kind === "user" && it.auto === "goal");
+    expect(note?.kind === "user" && note.text).toContain("Fix the date test.");
+    expect(s.items.filter((it) => it.kind === "assistant").map((it) => it.kind === "assistant" && it.text)).not.toContain(expect.stringContaining('"status"'));
+    expect(t.view().running.s1).toBeUndefined();
+    // The next plain message clears the ended goal.
+    await t.host.handle({ type: "session.send", id: "s1", text: "thanks", ctx });
+    expect(t.view().sessions.s1.goal).toBeUndefined();
+  });
+
+  it("goal mode: stops as stalled after two turns that changed nothing", async () => {
+    const t = setup([{ text: "Thinking." }, { text: "continue: not there yet" }, { text: "Still thinking." }]);
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.send", id: "s1", text: "refactor it", ctx, goal: true });
+    expect(t.view().sessions.s1.goal).toMatchObject({ status: "stalled", round: 2 });
+    expect(t.bodies).toHaveLength(3);
+  });
+
+  it("lets the agent search this project's earlier sessions, and marks a finished turn unread until it's opened", async () => {
+    const t = setup([{ calls: [{ name: "search_sessions", args: { query: "login" } }] }, { text: "Found it." }]);
+    await t.host.handle({ type: "session.create", session: session({ id: "old", title: "Fix login", updatedAt: 5 }) });
+    await t.host.handle({ type: "session.create", session: session({ id: "other", projectId: "p2", title: "login elsewhere" }) });
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.send", id: "s1", text: "like the login fix before", ctx });
+    const tool = t.view().sessions.s1.items.find((it) => it.kind === "tool");
+    // Its own project's sessions only, never the one asking; it runs in the host, not the desktop app.
+    expect(tool?.kind === "tool" && tool.output).toContain('"Fix login"');
+    expect(tool?.kind === "tool" && tool.output).not.toContain("elsewhere");
+    expect(t.calls.some((c) => c.channel === "code:tool")).toBe(false);
+    expect(t.view().sessions.s1.unread).toBe(true);
+    await t.host.handle({ type: "session.set", id: "s1", set: { unread: false, archived: true } });
+    expect(t.view().sessions.s1).toMatchObject({ unread: false, archived: true });
+  });
+
   it("takes a new session before any await, so the caller can open it at once", () => {
     const t = setup([]);
     void t.host.handle({ type: "session.create", session: session() });
@@ -217,6 +272,42 @@ describe("agent host", () => {
     expect(await t.host.handle({ type: "session.rewind", id: "s1", itemId: cp.id, project })).toBe("first");
     expect(t.view().sessions.s1.items).toEqual([]);
     expect(t.calls.filter((c) => c.channel === "code:restore")).toHaveLength(1);
+  });
+
+  it("rewinds the conversation only: files stay, also for a message without a checkpoint", async () => {
+    const t = setup([{ text: "One." }, { text: "Two." }], { settings: () => ({ ...DEFAULT_CODE_SETTINGS, mcp: false, hooks: false, checkpoints: false }) });
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.send", id: "s1", text: "first", ctx });
+    await t.host.handle({ type: "session.send", id: "s1", text: "second", ctx });
+    const items = t.view().sessions.s1.items;
+    expect(items.some((it) => it.kind === "checkpoint")).toBe(false);
+    const second = items.find((it) => it.kind === "user" && it.text === "second")!;
+
+    expect(await t.host.handle({ type: "session.rewind", id: "s1", itemId: second.id, project, restore: "conversation" })).toBe("second");
+    expect(t.view().sessions.s1.items.map((it) => it.kind)).toEqual(["user", "assistant"]);
+    expect(t.calls.some((c) => c.channel === "code:restore")).toBe(false);
+    // Files need a checkpoint: without one the rewind says so and changes nothing.
+    const first = t.view().sessions.s1.items[0];
+    await expect(t.host.handle({ type: "session.rewind", id: "s1", itemId: first.id, project, restore: "files" })).rejects.toThrow(/no checkpoint/);
+    expect(t.view().sessions.s1.items).toHaveLength(2);
+  });
+
+  it("rewinds files only: the conversation stays, with a note the model reads next turn", async () => {
+    const t = setup([{ text: "Edited." }, { text: "Noted." }]);
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.send", id: "s1", text: "make the change", ctx });
+    const cp = t.view().sessions.s1.items[0];
+    const before = t.view().sessions.s1.items.length;
+
+    expect(await t.host.handle({ type: "session.rewind", id: "s1", itemId: cp.id, project, restore: "files" })).toBe("");
+    const items = t.view().sessions.s1.items;
+    expect(items).toHaveLength(before + 1);
+    expect(items.at(-1)).toMatchObject({ kind: "user", auto: "files-restored" });
+    expect(t.calls.filter((c) => c.channel === "code:restore")).toEqual([{ channel: "code:restore", arg: { project: "p1", id: (cp as { snapshot: string }).snapshot } }]);
+
+    await t.host.handle({ type: "session.send", id: "s1", text: "go on", ctx });
+    const sent = JSON.stringify(t.bodies.at(-1)?.messages);
+    expect(sent).toContain("put the project's files back to how they were before the message \\\"make the change\\\"");
   });
 
   it("remembers the working mode across plan mode and returns to it when the plan is approved", async () => {

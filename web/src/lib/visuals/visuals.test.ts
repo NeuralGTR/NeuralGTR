@@ -186,6 +186,13 @@ describe("callouts and helpers", () => {
     expect(quoteBareCallouts("Mentions [!NOTE] mid-line")).toBe("Mentions [!NOTE] mid-line");
   });
 
+  it("makes one callout of markers stacked with nothing between them, of the last kind", () => {
+    expect(quoteBareCallouts("[!TIP]\n[!TIP]\n**Rule:** rebase local only.")).toBe("> [!TIP]\n> **Rule:** rebase local only.");
+    expect(quoteBareCallouts("[!TIP]\n[!NOTE]\nUse HTTPS.")).toBe("> [!NOTE]\n> Use HTTPS.");
+    // Two callouts with their own text stay two.
+    expect(quoteBareCallouts("[!TIP]\nOne.\n\n[!WARNING]\nTwo.")).toBe("> [!TIP]\n> One.\n\n> [!WARNING]\n> Two.");
+  });
+
   it("finds GitHub alert markers", () => {
     expect(calloutKind("[!NOTE]\nhello")).toBe("note");
     expect(calloutKind("  [!warning] careful")).toBe("warning");

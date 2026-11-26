@@ -1843,3 +1843,21 @@ environment like the web server.
   default mode, turning the sandbox off again is still confirmed in the native dialog, commands keep the trimmed
   environment, computer access still asks every call, and automations still never run commands without the
   sandbox (`blocked` in `web/src/lib/agent/host.ts`), since no one is watching them.
+
+## 2026-11-26: Model-family notes, editing subagents and goal mode
+
+- **Model-family notes:** a probe of the hosted gpt-oss, Gemma, Qwen and Mistral models (same prompts, a few
+  samples each) found that most slips were shared: answers that opened with the model's name, quizzes written as
+  question blocks, callouts with their marker repeated. Those are fixed in the shared prompt and forgiven by the
+  parsers, so every model gets them. Only gpt-oss kept opening replies with its name and searching the web about
+  itself after the shared fix, so it alone gets a note (`web/src/lib/models/family-prompts.ts`). A note is added
+  only with a probe that shows it; it never replaces the shared prompt. External providers aren't probed yet.
+- **Subagents that edit** always ask, in every mode, because one approval starts many unseen edits and commands.
+  Each works in its own worktree and ends in a commit on its own branch (`finishTaskWorktree`), never in the
+  user's checkout: the main agent or the user merges after reading the diff. The commit falls back to a
+  placeholder identity (`code@neuralgtr.invalid`) only when git has none, and never signs (it runs unattended).
+  Two new host channels (`code:task-worktree`, `code:task-worktree-done`) make and end these worktrees; the done
+  channel only touches worktrees made for a task.
+- **Goal mode** is capped at 10 turns and stops after 2 turns that changed nothing, so a goal can't run up a bill
+  or loop. The check uses the session's own model (no second provider or key) and reads only the end of the work
+  (about 24,000 characters). A failed check ends the goal as blocked rather than carrying on.

@@ -13,6 +13,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { canvasTitle, openCanvas } from "@/lib/chat/canvas";
 import { openPreview, previewLang } from "@/lib/visuals/preview";
 import { splitTextFlashcards, splitTextQuiz } from "@/lib/visuals/quiz";
+import { quizQuestionAsChoices } from "@/lib/visuals/choices";
 import { quoteBareCallouts } from "@/lib/visuals/visuals";
 
 import { Blockquote } from "./visuals/callout";
@@ -160,7 +161,7 @@ export const Markdown = memo(function Markdown({
   const md = (t: string) =>
     t && (
       <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={components}>
-        {normalizeMath(quoteBareCallouts(t))}
+        {normalizeMath(quoteBareCallouts(quizQuestionAsChoices(t)))}
       </ReactMarkdown>
     );
   return (

@@ -14,7 +14,7 @@ import { repairToolCall } from "@/lib/tools/repair";
 import { CODE_OUTPUT_CHARS, CODE_OUTPUT_LINES, READ_OUTPUT_TOOL, isOutputTool, keepWhole, runOutputTool } from "@/lib/tools/tool-output";
 
 import { compactAtChars, compactionMessage, lastCompaction, shouldCompact, startCompaction } from "./compaction";
-import { subagentTools, toolsFor, type McpToolInfo, type Mode, type ToolSpec } from "./tools";
+import { editingSubagentTools, subagentTools, toolKind, toolsFor, type McpToolInfo, type Mode, type ToolSpec } from "./tools";
 
 export interface AgentToolCall {
   id: string;
@@ -28,7 +28,7 @@ export type AgentItem =
   /** `auto`: sent by the app, not typed by the user, and which note it is: shown as a line, never as their message. */
   /** `attachments`: files and images the user attached to the task (sent like a chat message's). */
   /** `steer`: typed while the agent was working and added to that turn (docs/product/desktop.md#steering). */
-  | { kind: "user"; id: string; text: string; at: number; auto?: "file-nudge" | "step-limit" | "hook" | "background"; attachments?: Attachment[]; command?: string; steer?: boolean }
+  | { kind: "user"; id: string; text: string; at: number; auto?: "file-nudge" | "step-limit" | "hook" | "background" | "files-restored" | "goal"; attachments?: Attachment[]; command?: string; steer?: boolean }
   | {
       kind: "assistant";
       id: string;
@@ -193,6 +193,10 @@ export function fitMessages(messages: Message[], budgetChars: number): Message[]
 }
 
 /** What the app says when the model shows code instead of writing it (`wantsFileNudge`). */
+/** The app's note after the user put the files back but kept the conversation (a rewind of files only). */
+export const filesRestoredNote = (before: string) =>
+  `(Sent by NeuralGTR Code, not the user.) The user put the project's files back to how they were before the message "${before.length > 200 ? `${before.slice(0, 200)}…` : before}". Every edit made since then is undone, also the ones above: read a file again before you change it. Don't redo the work unless the user asks.`;
+
 export const FILE_NUDGE =
   "(Sent by NeuralGTR Code, not the user.) You showed code in your reply but wrote no files. Create or change the files in the project with write_file or edit_file instead of showing the code, then say briefly what you did.";
 
@@ -251,7 +255,8 @@ export interface RunOptions {
   extra?: Record<string, unknown>;
   needsApproval: (name: string, args: Record<string, unknown>) => boolean;
   approve: (item: Extract<AgentItem, { kind: "tool" }>) => Promise<"once" | "always" | "deny">;
-  exec: (name: string, args: Record<string, unknown>, callId: string) => Promise<ToolRunResult>;
+  /** `project`: another project id to run it in (an editing subagent's worktree); default the session's. */
+  exec: (name: string, args: Record<string, unknown>, callId: string, project?: string) => Promise<ToolRunResult>;
   onTodos: (todos: Todo[]) => void;
   complete: (body: Record<string, unknown>, handlers: StreamHandlers, signal: AbortSignal) => Promise<void>;
   update: (items: AgentItem[]) => void;
@@ -266,8 +271,19 @@ export interface RunOptions {
   mcp?: readonly McpToolInfo[];
   /** A fixed tool list instead of the mode's (a subagent's). Calls to tools not offered never run. */
   tools?: ToolSpec[];
-  /** Lets `task` calls run read-only subagents with this system prompt (`runSubagent`). */
-  subagent?: { system: string; maxSteps?: number };
+  /**
+   * Lets `task` calls run subagents (`runSubagent`): read-only with `system`; with `edit`, in a worktree of their own
+   * that `worktree` makes and ends (docs/product/desktop.md#subagents-that-edit). Without `worktree` they only read.
+   */
+  subagent?: {
+    system: string;
+    editSystem?: string;
+    maxSteps?: number;
+    worktree?: {
+      open: () => Promise<{ project: string; branch: string }>;
+      done: (project: string, message: string) => Promise<{ branch: string; baseBranch: string; files: string[] }>;
+    };
+  };
   /** Fold the work into a checkpoint when the context nears the window (lib/agent/compaction.ts). */
   compact?: boolean;
   /** Messages the user sent while this turn runs, taken (and cleared) before each step (docs/product/desktop.md#steering). */
@@ -495,7 +511,26 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           continue;
         }
         if (call.name === "task") {
-          set([...items, { ...tool, sub: [] }]);
+          // One that edits is asked about first (its worktree and the commit on its branch); one that reads isn't.
+          const refusal =
+            args.edit !== true ? null : mode === "plan" ? PLAN_NO_EDITING_SUBAGENT : !o.subagent?.worktree ? NO_EDITING_SUBAGENT : o.blocked?.(call.name, args);
+          if (refusal) {
+            set([...items, { ...tool, status: "error", output: refusal }]);
+            continue;
+          }
+          if (args.edit === true && o.needsApproval(call.name, args)) {
+            set([...items, { ...tool, status: "waiting" }]);
+            const answer = await o.approve({ ...tool, status: "waiting" });
+            if (o.signal.aborted) {
+              patch(tool.id, { status: "stopped" });
+              continue;
+            }
+            if (answer === "deny") {
+              patch(tool.id, { status: "denied", output: "Declined." });
+              continue;
+            }
+            patch(tool.id, { status: "running", sub: [] });
+          } else set([...items, { ...tool, sub: [] }]);
           subagents.push(
             runSubagent(o, args, call.id, (sub) => patch(tool.id, { sub })).then((r) =>
               patch(tool.id, { status: o.signal.aborted ? "stopped" : r.ok ? "done" : "error", output: r.output }),
@@ -630,24 +665,67 @@ export async function runSubagent(
   if (!o.subagent) return { ok: false, output: "Subagents aren't available here." };
   const prompt = String(args.prompt ?? "").trim();
   if (!prompt) return { ok: false, output: "prompt is required: say what the subagent should find out." };
-  const r = await runAgent({
-    ...o,
-    items: [{ kind: "user", id: newId(), text: prompt, at: Date.now() }],
-    system: o.subagent.system,
-    tools: subagentTools({ skills: o.skills, web: o.web }),
-    subagent: undefined,
-    compact: false,
-    maxSteps: o.subagent.maxSteps ?? 30,
-    needsApproval: () => false,
-    approve: async () => "deny",
-    exec: (name, a, callId) => o.exec(name, a, `${parentCallId}/${callId}`),
-    onTodos: () => undefined,
-    update: onItems,
+  const sub = (extra: Partial<RunOptions>) =>
+    runAgent({
+      ...o,
+      items: [{ kind: "user", id: newId(), text: prompt, at: Date.now() }],
+      system: o.subagent!.system,
+      tools: subagentTools({ skills: o.skills, web: o.web }),
+      subagent: undefined,
+      compact: false,
+      maxSteps: o.subagent!.maxSteps ?? 30,
+      needsApproval: () => false,
+      approve: async () => "deny",
+      exec: (name, a, callId) => o.exec(name, a, `${parentCallId}/${callId}`),
+      onTodos: () => undefined,
+      update: onItems,
+      ...extra,
+    });
+  if (args.edit !== true) return report(await sub({}));
+
+  if (o.mode() === "plan") return { ok: false, output: PLAN_NO_EDITING_SUBAGENT };
+  const wt = o.subagent.worktree;
+  if (!wt) return { ok: false, output: NO_EDITING_SUBAGENT };
+  let place: { project: string; branch: string };
+  try {
+    place = await wt.open();
+  } catch (e) {
+    return { ok: false, output: `The subagent's worktree couldn't be made: ${e instanceof Error ? e.message : String(e)}` };
+  }
+  const r = await sub({
+    system: o.subagent.editSystem ?? o.subagent.system,
+    tools: editingSubagentTools({ skills: o.skills, web: o.web }),
+    // It can't ask: what the session's mode would ask about (a command in Ask first, say) is refused, except edits,
+    // which stay in its own worktree. Deny rules and automation limits still apply.
+    blocked: (name, a) => o.blocked?.(name, a) ?? (toolKind(name) !== "edit" && o.needsApproval(name, a) ? SUBAGENT_NEEDS_OK : null),
+    exec: (name, a, callId) => o.exec(name, a, `${parentCallId}/${callId}`, place.project),
   });
+  const done = report(r);
+  let end: { branch: string; baseBranch: string; files: string[] };
+  try {
+    end = await wt.done(place.project, `Subagent: ${String(args.description ?? prompt).replace(/\s+/g, " ").trim().slice(0, 72)}`);
+  } catch (e) {
+    return { ok: false, output: `${done.output}\n\n[Its work couldn't be saved on ${place.branch}: ${e instanceof Error ? e.message : String(e)}]` };
+  }
+  const files = end.files.length > 20 ? [...end.files.slice(0, 20), `and ${end.files.length - 20} more`] : end.files;
+  const where = end.files.length
+    ? `[Its changes are committed on branch ${end.branch} (from ${end.baseBranch}): ${files.join(", ")}. They aren't in the project's folder yet. See them with git diff ${end.baseBranch}...${end.branch}; merge with git merge ${end.branch}.]`
+    : "[It changed no files, so there is no branch to merge.]";
+  return { ok: done.ok, output: `${done.output}\n\n${where}` };
+}
+
+const PLAN_NO_EDITING_SUBAGENT = "Plan mode only reads: a subagent can't edit now. Leave edit off, or propose the plan first.";
+const NO_EDITING_SUBAGENT = "Subagents that edit need the desktop app. Leave edit off, or make the change yourself.";
+
+/** Told to an editing subagent when the session's mode would ask the user about a call: it can't ask. */
+export const SUBAGENT_NEEDS_OK = "Not run: this needs the user's OK, and a subagent can't ask. Leave this step for the main agent and say so in your report.";
+
+/** The report a subagent's run comes back with: its last reply, and why it stopped early if it did. */
+function report(r: { items: AgentItem[]; end: RunEnd }): { ok: boolean; output: string } {
   if (r.end === "stopped") return { ok: false, output: "Stopped." };
-  const report = r.items.findLast((it): it is Extract<AgentItem, { kind: "assistant" }> => it.kind === "assistant" && !!it.text.trim())?.text.trim();
+  const text = r.items.findLast((it): it is Extract<AgentItem, { kind: "assistant" }> => it.kind === "assistant" && !!it.text.trim())?.text.trim();
   const failure = r.items.findLast((it): it is Extract<AgentItem, { kind: "error" }> => it.kind === "error")?.text;
-  if (r.end === "done" && report) return { ok: true, output: report };
-  if (report) return { ok: true, output: `${report}\n\n[The subagent stopped before it finished: ${failure ?? r.end}]` };
+  if (r.end === "done" && text) return { ok: true, output: text };
+  if (text) return { ok: true, output: `${text}\n\n[The subagent stopped before it finished: ${failure ?? r.end}]` };
   return { ok: false, output: `The subagent gave no report (${failure ?? r.end}).` };
 }

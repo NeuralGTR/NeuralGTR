@@ -6,7 +6,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { seatbeltProfile } from "./rules";
-import { createWorktree, mergeRefusal, mergeWorktree, removeWorktree, worktreeBranch, worktreeStatus, type WorktreeStatus } from "./worktrees";
+import { createWorktree, finishTaskWorktree, mergeRefusal, mergeWorktree, removeWorktree, worktreeBranch, worktreeStatus, type WorktreeStatus } from "./worktrees";
 
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" });
 
@@ -75,6 +75,24 @@ describe("worktree lifecycle (real git)", () => {
     await removeWorktree(main, session, { deleteBranch: true, force: false });
     expect(existsSync(wt.root)).toBe(false);
     expect(sh(main.root, "branch", "--list", "ngtr/s1").trim()).toBe("");
+  });
+
+  it("ends a subagent's worktree: its work committed on its branch, the folder gone; no branch when nothing changed", async () => {
+    const wt = await createWorktree(main, dir, "task-1");
+    const task = { root: wt.root, network: false, gitCommonDir: wt.gitCommonDir, branch: wt.branch, baseBranch: wt.baseBranch };
+    writeFileSync(path.join(wt.root, "a.txt"), "changed\n");
+    writeFileSync(path.join(wt.root, "new.txt"), "new\n");
+    expect(await finishTaskWorktree(main, task, "Subagent: tidy")).toEqual({ branch: "ngtr/task-1", baseBranch: "main", files: ["a.txt", "new.txt"] });
+    expect(existsSync(wt.root)).toBe(false);
+    expect(sh(main.root, "log", "-1", "--format=%s", "ngtr/task-1").trim()).toBe("Subagent: tidy");
+    // The project's own folder and branch are untouched until someone merges.
+    expect(readFileSync(path.join(main.root, "a.txt"), "utf8")).toBe("one\n");
+    expect(sh(main.root, "status", "--porcelain").trim()).toBe("");
+
+    const idle = await createWorktree(main, path.join(dir, "..", "t2"), "task-2");
+    const r = await finishTaskWorktree(main, { root: idle.root, network: false, gitCommonDir: idle.gitCommonDir, branch: idle.branch, baseBranch: idle.baseBranch }, "x");
+    expect(r.files).toEqual([]);
+    expect(sh(main.root, "branch", "--list", "ngtr/task-2").trim()).toBe("");
   });
 
   it("makes a merge commit when the project moved on", async () => {
