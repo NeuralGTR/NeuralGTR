@@ -2227,15 +2227,20 @@ helper sessions and merges their branches ([desktop.md](../product/desktop.md#se
   background (OSC 11) because macOS Terminal starts light, with `NGTR_THEME` to override. opencode's TUI was read as a
   reference only.
 
-## 2026-11-27: The extension asks before acting, not before looking; its button opens the side panel; the signed-in server connects itself
+## 2026-11-27: The extension acts without asking, shows where it works; its button opens the side panel; the signed-in server connects itself
 
+- **Acting doesn't ask by default either** (owner, 2026-11-27, later the same day): "the point people download it for is
+  to control". The per-site question is now opt-in on the settings page (**Ask before acting on a new site**, and
+  **Ask before every action**). What still guards it: only tabs in NeuralGTR's group, the block list, the hard refusals
+  (browser pages, NeuralGTR's own pages, the stores, addresses with credentials), Pause and Chrome's debugging bar, the
+  prompt's rule to check with the user before real-world effects, and the visible glow and cursor on the tab it works
+  in. The cost, stated plainly: a page's hidden instructions can now lead the model to act on another site without a
+  prompt in between; the opt-in questions are there for people who want that line back.
 - **Looking never asks** (owner, 2026-11-27). Reading a tab's text, a snapshot, a screenshot, find, wait, the console
-  and the network list (`READING_USER_BROWSER_TOOLS`, the set Code's Plan mode allows) skip the per-site question;
-  clicking, typing, opening a page and running script still ask on each new site, and **Ask before every action** still
-  asks before every action. Asking to read a page you are looking at, in an extension made to read pages, was a prompt
+  and the network list (`READING_USER_BROWSER_TOOLS`, the set Code's Plan mode allows) skip the per-site question,
+  even with either opt-in question on. Asking to read a page you are looking at, in an extension made to read pages, was a prompt
   with no protection in it: the tools only reach tabs in NeuralGTR's own group (shared by you, or opened after an OK),
-  and looking changes nothing. A page's hidden instructions can still steer what the model tries next; that risk is
-  in acting, which is where the question stays. The block list and the refusals (browser pages, NeuralGTR's own
+  and looking changes nothing. The block list and the refusals (browser pages, NeuralGTR's own
   pages, the stores) still apply to reading.
 - **The toolbar button opens the side panel** (`openPanelOnActionClick`); the popup is gone. Its parts moved to the
   panel's **More** menu (pause) and a settings page in a tab (sites, block list, connected apps, pairing codes).

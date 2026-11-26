@@ -50,6 +50,15 @@ Everything happens in tabs of a tab group named **NeuralGTR**, which the extensi
 in it by chatting about it in the side panel (with the tab chip on); tabs outside the group are never touched. The
 toolbar badge shows **on** while something is connected, **•••** while a step runs, and **off** when paused.
 
+### While it works
+
+The tab NeuralGTR is working in glows with a soft blue frame, and NeuralGTR's own cursor, a blue arrow labelled
+**NeuralGTR**, glides to each point before it clicks, types into a field, chooses an option or points at something,
+with a ripple where it clicks. The glow fades 3 seconds after the last step. It is drawn in the page over the debugger
+the extension already uses (`extension/src/overlay.ts`): a closed shadow root outside the page's body, hidden from the
+accessibility tree and never in the way of the mouse, so it changes nothing the page or the model sees; it's hidden
+while a screenshot is taken. Your own mouse stays yours: NeuralGTR's clicks are sent to the page directly.
+
 **Pause NeuralGTR** in the side panel's **More** menu (or the pause button on the settings page) stops everything at once: running steps end, the debugger detaches and every call is refused
 until you resume. Chrome's own "is debugging this browser" bar does the same (its **Cancel** pauses the extension).
 
@@ -87,13 +96,12 @@ pages, desktop apps and `ngtr`.
 
 - **Ask about this page or act on it.** The tab you're on is shown as a chip under the text box; with it on, your
   message says which tab you're looking at, and the model can read it or work in it with the same `user_browser_*`
-  tools as chats. Reading it never asks; acting on it asks first on each new site, as for chats
+  tools as chats, without a question unless you turned one on
   ([What it asks and refuses](#what-it-asks-and-refuses)). Click the chip to leave the tab out.
 - **Any of your models.** The model menu lists the models your account offers (`/api/models`), with the same choice of
   default as the web app. A model that can't call tools still chats, without the browser tools.
 - **Each step is shown** as it runs (open, read, click, type), with a screenshot's thumbnail when a step took one, and
-  **Stop** ends the reply and any running step. **Ask before every action** in the menu asks before every action,
-  not only the first on a site.
+  **Stop** ends the reply and any running step. **Ask before every action** in the menu asks before each one.
 - **Chats stay in the extension.** The last 30 are kept in the extension's local storage (without screenshots) under
   **History**; they never go to your account's chat history.
 
@@ -138,17 +146,19 @@ as the app (it can't make the app's proof), and a web page can't pose as the ext
 
 The extension decides; NeuralGTR only asks it. Its rules are in `extension/src/policy.ts` and tested as a table.
 
-- **Looking never asks.** Reading a page's text, a snapshot, a screenshot, finding on the page, waiting, the console
-  and the network list (the same reading tools Code's **Plan** mode allows, `READING_USER_BROWSER_TOOLS`) run without a
-  question: they change nothing, and they only reach tabs in NeuralGTR's group, which you shared or it opened (opening
-  a page is an action). A page's hidden instructions can still steer what the model tries next, which is why acting asks.
-- **Acting on each new site is asked about** in the extension's own window (`approve.html`), which names who asks (**NeuralGTR
-  chat**, **NeuralGTR Code** or **ngtr**, with the session's title) and what it wants to do. **Allow until I close the
-  browser**, **Always allow on this site** (kept, listed under **Sites**, **Forget** removes it) or **Don't allow**
-  (refuses the call). Closing the window or
-  waiting 2 minutes counts as no. **Ask before every action** asks before every action (clicking, typing, opening,
-  running script), still never before looking. No page can answer this
-  window: it is an extension page, and only the extension's own pages are listened to.
+- **It doesn't ask by default.** Controlling the browser is what the extension is for, so NeuralGTR acts in its tabs
+  without a question; the block list, the refusals below and **Pause** still hold, and the model is told to check with
+  you before anything with real-world effects (buying, sending, posting, deleting, changing an account). Pages can hide
+  instructions meant to steer an AI, so for sites you're wary of, block them or turn a question on.
+- **Questions you can turn on** (settings page, **Sites**): **Ask before acting on a new site** (the first click, typing,
+  opening or script on a site you haven't allowed) and **Ask before every action** (also in the side panel's menu).
+  Looking (reading a page's text, a snapshot, a screenshot, find, wait, the console and the network list:
+  `READING_USER_BROWSER_TOOLS`, the set Code's **Plan** mode allows) never asks. The question comes in the extension's
+  own window (`approve.html`), which names who asks (**NeuralGTR chat**, **NeuralGTR Code** or **ngtr**, with the
+  session's title) and what it wants to do: **Allow until I close the browser**, **Always allow on this site** (kept,
+  listed under **Sites**, **Remove** takes it off) or **Don't allow** (refuses the call). Closing the window or waiting
+  2 minutes counts as no. No page can answer this window: it is an extension page, and only the extension's own pages
+  are listened to.
 - **Never:** the browser's own pages (`chrome://`, other extensions), local files, the extension stores, addresses
   with a user name or password in them, sites on your block list (the settings page's **Never use**: `example.com` or `*.example.com`), and NeuralGTR itself (a connected app's address), so a page can't have the agent approve or steer its own
   calls.

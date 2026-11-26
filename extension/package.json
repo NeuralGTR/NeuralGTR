@@ -1,7 +1,7 @@
 {
   "name": "neuralgtr-browser-extension",
   "version": "0.1.0",
-  "description": "NeuralGTR in your browser: lets NeuralGTR chats, Code and ngtr use your own browser, with your OK per site",
+  "description": "NeuralGTR in your browser: lets NeuralGTR chats, Code and ngtr use your own browser",
   "private": true,
   "type": "module",
   "license": "UNLICENSED",

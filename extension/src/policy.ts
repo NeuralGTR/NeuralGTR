@@ -47,13 +47,13 @@ function hostMatches(host: string, entry: string): boolean {
 export type SiteAnswer = "once" | "always" | "deny";
 
 /**
- * Whether a call on a site needs the user's OK first. Looking (reading the text, a snapshot, a screenshot) never
- * does: NeuralGTR only uses tabs the user shared into its group or opened for it, and looking changes nothing.
- * Acting (clicking, typing, opening a page) does: always when they chose "ask before every action", else the first
- * action on a site they haven't allowed. An OK "once" covers that one call.
+ * Whether a call on a site needs the user's OK first. By default nothing does (owner, 2026-11-27): controlling the
+ * browser is what the extension is for, and the block list, the refusals above and Pause still hold. People who want
+ * a question turn one on: before the first action on a site they haven't allowed (`askNewSites`), or before every
+ * action (`askEvery`). Looking (reading the text, a snapshot, a screenshot) never asks. An OK "once" covers that call.
  */
-export const needsAsk = (site: string, o: { allowed: readonly string[]; askEvery: boolean; looking: boolean }) =>
-  !o.looking && (o.askEvery || !o.allowed.includes(site));
+export const needsAsk = (site: string, o: { allowed: readonly string[]; askEvery: boolean; askNewSites: boolean; looking: boolean }) =>
+  !o.looking && (o.askEvery || (o.askNewSites && !o.allowed.includes(site)));
 
 /**
  * Whether a link from the desktop app or ngtr may be made: a loopback address only, and a pairing code in the form

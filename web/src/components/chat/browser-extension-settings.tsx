@@ -47,7 +47,7 @@ export function BrowserExtensionSettings() {
   return (
     <Row
       title="Browser extension"
-      hint="Lets chats and Code use your own Chrome, signed in where you are: open pages, read them, click and fill forms, in a tab group named NeuralGTR. The extension asks you before it acts on each new site (looking at a page never asks), and Pause in its side panel stops it at once."
+      hint="Lets chats and Code use your own Chrome, signed in where you are: open pages, read them, click and fill forms, in a tab group named NeuralGTR. The tab it works in glows and shows its cursor; Pause in the extension's side panel stops it at once, and its settings can ask before it acts on a new site."
       stack
     >
       <div className="flex flex-col gap-2 text-sm">

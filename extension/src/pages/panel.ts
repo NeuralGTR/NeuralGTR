@@ -229,7 +229,7 @@ const host = (u: string) => {
   }
 };
 
-/** Puts the tab in the NeuralGTR group (the extension still asks before the first action on its site); the note for the model. */
+/** Puts the tab in the NeuralGTR group, so NeuralGTR can use it; the note for the model. */
 async function shareCurrentTab(): Promise<{ note: string; tab: { title: string; url: string } } | { error: string } | null> {
   if (!useTab || !current?.id || !isWeb(current.url)) return null;
   const r = await ask<{ ok?: boolean; error?: string }>({ type: "share-tab", tabId: current.id });
@@ -483,7 +483,7 @@ function renderGate() {
       ? account.error
       : account.status === "signed-out" && !account.access
         ? `Connect to your NeuralGTR at ${host_} to chat here. Chrome asks once for access to that address.`
-        : `Chat with NeuralGTR beside any page, with your models and usage at ${host_}. It acts in your browser only with your OK per site.`;
+        : `Chat with NeuralGTR beside any page, with your models and usage at ${host_}. It works in the tab you're on, and Pause stops it at once.`;
   gate.append(title, el("p", "muted", text));
   if (account.status === "signed-out" && account.error) gate.append(el("p", "error", account.error));
   gate.append(btn);

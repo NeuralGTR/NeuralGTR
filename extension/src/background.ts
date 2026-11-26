@@ -16,6 +16,7 @@ import { LINK_PATH, LINK_PORTS, linkMac, randomNonce, sameMac, codeKey, type Lin
 
 import { loadAccount } from "./account";
 import { parseKeys } from "./keys";
+import { GLIDE_MS, type OverlayCommand, overlayExpression } from "./overlay";
 import { needsAsk, refusal, siteOf, type SiteAnswer } from "./policy";
 import { type AXNode, findNodes, formatTree, Refs } from "./snapshot";
 
@@ -38,9 +39,11 @@ export interface Settings {
   blocked: string[];
   /** Ask before every call, not only the first on a site. */
   askEvery: boolean;
+  /** Ask before the first action on a site not allowed yet; off by default. */
+  askNewSites: boolean;
   paused: boolean;
 }
-const DEFAULTS: Settings = { apps: [], links: [], allowed: [], blocked: [], askEvery: false, paused: false };
+const DEFAULTS: Settings = { apps: [], links: [], allowed: [], blocked: [], askEvery: false, askNewSites: false, paused: false };
 
 async function settings(): Promise<Settings> {
   const got = await chrome.storage.local.get(Object.keys(DEFAULTS));
@@ -326,7 +329,7 @@ async function approve(url: string, client: BrowserClient, what: string, looking
   if (why) throw new Error(why);
   const site = siteOf(url)!;
   const { forNow } = await session();
-  if (!needsAsk(site, { allowed: [...s.allowed, ...(s.askEvery ? [] : forNow)], askEvery: s.askEvery, looking })) return;
+  if (!needsAsk(site, { allowed: [...s.allowed, ...(s.askEvery ? [] : forNow)], askEvery: s.askEvery, askNewSites: s.askNewSites, looking })) return;
   let p = s.askEvery ? undefined : asking.get(site);
   if (!p) {
     p = new Promise<SiteAnswer>((resolve) => {
@@ -404,6 +407,30 @@ async function attach(tabId: number): Promise<TabState> {
   // Let go of an idle tab, so Chrome's "is debugging this browser" bar goes away when NeuralGTR is done.
   st.idle = setTimeout(() => void chrome.debugger.detach({ tabId }).catch(() => undefined).finally(() => attached.delete(tabId)), IDLE_DETACH_MS);
   return st;
+}
+
+// ---------- what the user sees while NeuralGTR works in a tab (overlay.ts) ----------
+
+const overlay = (tabId: number, cmd: OverlayCommand) => cdp(tabId, "Runtime.evaluate", { expression: overlayExpression(cmd) }).then(() => undefined, () => undefined);
+/** The glow fades this long after the last step on a tab, so a run of steps keeps it on. */
+const GLOW_LINGER_MS = 3000;
+const glowTimers = new Map<number, ReturnType<typeof setTimeout>>();
+function glowOn(tabId: number) {
+  clearTimeout(glowTimers.get(tabId));
+  glowTimers.delete(tabId);
+  return overlay(tabId, { type: "show" });
+}
+function glowLater(tabId: number) {
+  clearTimeout(glowTimers.get(tabId));
+  glowTimers.set(tabId, setTimeout(() => {
+    glowTimers.delete(tabId);
+    if (attached.has(tabId)) void overlay(tabId, { type: "remove" });
+  }, GLOW_LINGER_MS));
+}
+/** NeuralGTR's cursor glides to (x, y), and the step waits for it, so the user sees where it acts. */
+async function pointAt(tabId: number, x: number, y: number, click: boolean, signal: AbortSignal) {
+  await overlay(tabId, { type: "move", x, y, click });
+  await sleep(GLIDE_MS, signal);
 }
 
 chrome.debugger.onDetach.addListener((src, reason) => {
@@ -599,7 +626,17 @@ async function tool(name: BrowserToolName, a: Record<string, any>, c: Caller, si
   if (name === "user_browser_navigate" && a.url) await approve(a.url, c.client, what);
   else await approve(url, c.client, what, READING_USER_BROWSER_TOOLS.includes(name));
   const st = await attach(tabId);
+  await glowOn(tabId);
+  try {
+    return await act(name, a, tabId, url, st, signal);
+  } finally {
+    // Shown again after the step, since a step that moved to another page took the overlay with the old one.
+    await overlay(tabId, { type: "show" });
+    glowLater(tabId);
+  }
+}
 
+async function act(name: BrowserToolName, a: Record<string, any>, tabId: number, url: string, st: TabState, signal: AbortSignal): Promise<Result> { // eslint-disable-line @typescript-eslint/no-explicit-any
   switch (name) {
     case "user_browser_navigate": {
       if (a.url) {
@@ -621,7 +658,9 @@ async function tool(name: BrowserToolName, a: Record<string, any>, c: Caller, si
     case "user_browser_read":
       return ok(`${await where(tabId)}\n\n${String((await evaluate(tabId, READABLE)) ?? "") || "(The page has no text.)"}`);
     case "user_browser_screenshot": {
-      const { data } = await cdp<{ data: string }>(tabId, "Page.captureScreenshot", { format: "jpeg", quality: 70, optimizeForSpeed: true });
+      // The model sees the page itself, without NeuralGTR's glow and cursor.
+      await overlay(tabId, { type: "hide-for-shot" });
+      const { data } = await cdp<{ data: string }>(tabId, "Page.captureScreenshot", { format: "jpeg", quality: 70, optimizeForSpeed: true }).finally(() => overlay(tabId, { type: "unhide" }));
       return ok(`Screenshot of ${await where(tabId)}`, `data:image/jpeg;base64,${data}`);
     }
     case "user_browser_click": {
@@ -643,6 +682,7 @@ async function tool(name: BrowserToolName, a: Record<string, any>, c: Caller, si
       if (x === undefined || y === undefined) throw new Error("user_browser_click needs a ref, or x and y.");
       const button = a.right ? "right" : "left";
       const clickCount = a.double ? 2 : 1;
+      await pointAt(tabId, x, y, true, signal);
       await cdp(tabId, "Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
       await cdp(tabId, "Input.dispatchMouseEvent", { type: "mousePressed", x, y, button, clickCount });
       await cdp(tabId, "Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button, clickCount });
@@ -651,6 +691,8 @@ async function tool(name: BrowserToolName, a: Record<string, any>, c: Caller, si
     }
     case "user_browser_type": {
       const el = await resolveRef(tabId, st, a.ref);
+      const box = await centre(tabId, el.backendNodeId).catch(() => null);
+      if (box) await pointAt(tabId, box.x, box.y, true, signal);
       await cdp(tabId, "DOM.focus", { backendNodeId: el.backendNodeId }).catch(() => callOn(tabId, el.objectId, "function () { this.focus(); }"));
       if (a.clear !== false)
         await callOn(tabId, el.objectId, "function () { if (typeof this.select === 'function') this.select(); else if (this.isContentEditable) { const r = document.createRange(); r.selectNodeContents(this); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } }");
@@ -663,6 +705,8 @@ async function tool(name: BrowserToolName, a: Record<string, any>, c: Caller, si
     }
     case "user_browser_select": {
       const el = await resolveRef(tabId, st, a.ref);
+      const box = await centre(tabId, el.backendNodeId).catch(() => null);
+      if (box) await pointAt(tabId, box.x, box.y, true, signal);
       const out = await callOn(
         tabId,
         el.objectId,
@@ -708,6 +752,7 @@ async function tool(name: BrowserToolName, a: Record<string, any>, c: Caller, si
     case "user_browser_hover": {
       const el = await resolveRef(tabId, st, a.ref);
       const { x, y } = await centre(tabId, el.backendNodeId);
+      await pointAt(tabId, x, y, false, signal);
       await cdp(tabId, "Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
       await sleep(300, signal);
       return ok(`Pointing at ${a.ref}.`);
@@ -807,7 +852,12 @@ function errorText(e: unknown): string {
 async function stopAll() {
   for (const ac of running.values()) ac.abort();
   for (const a of [...asks.keys()]) answer(a, "deny");
-  for (const tabId of [...attached.keys()]) await chrome.debugger.detach({ tabId }).catch(() => undefined);
+  for (const tabId of [...attached.keys()]) {
+    clearTimeout(glowTimers.get(tabId));
+    await overlay(tabId, { type: "remove" });
+    await chrome.debugger.detach({ tabId }).catch(() => undefined);
+  }
+  glowTimers.clear();
   attached.clear();
   await badge();
 }
@@ -832,7 +882,8 @@ export type PageRequest =
   | { type: "forget-app"; origin: string }
   | { type: "forget-site"; site: string }
   | { type: "block"; entry: string; on: boolean }
-  | { type: "ask-every"; on: boolean };
+  | { type: "ask-every"; on: boolean }
+  | { type: "ask-new-sites"; on: boolean };
 
 chrome.runtime.onMessage.addListener((raw, sender, reply) => {
   // Only the extension's own pages: content scripts and other extensions can't send these.
@@ -848,6 +899,7 @@ chrome.runtime.onMessage.addListener((raw, sender, reply) => {
           ownOrigins: await ownOrigins(s),
           paused: s.paused,
           askEvery: s.askEvery,
+          askNewSites: s.askNewSites,
           apps: s.apps,
           pages: await pageOrigins(s),
           links: s.links.map((l) => ({ id: l.id, name: l.name, connected: [...callers.values()].some((c) => c.key.startsWith("link:") && c.from === l.name) })),
@@ -914,6 +966,9 @@ chrome.runtime.onMessage.addListener((raw, sender, reply) => {
       }
       case "ask-every":
         await save({ askEvery: m.on });
+        return reply(true);
+      case "ask-new-sites":
+        await save({ askNewSites: m.on });
         return reply(true);
     }
   })();

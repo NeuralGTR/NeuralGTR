@@ -36,14 +36,19 @@ describe("sites and approvals", () => {
     expect(siteOf("https://Example.com:8443/a?b")).toBe("https://example.com:8443");
     expect(siteOf("chrome://newtab")).toBeNull();
   });
-  it("asks on a new site, or every time when chosen", () => {
-    expect(needsAsk("https://a.test", { allowed: [], askEvery: false, looking: false })).toBe(true);
-    expect(needsAsk("https://a.test", { allowed: ["https://a.test"], askEvery: false, looking: false })).toBe(false);
-    expect(needsAsk("https://a.test", { allowed: ["https://a.test"], askEvery: true, looking: false })).toBe(true);
+  const o = { allowed: [] as string[], askEvery: false, askNewSites: false, looking: false };
+  it("acts without asking by default", () => {
+    expect(needsAsk("https://a.test", o)).toBe(false);
   });
-  it("never asks before only looking at a page, even with ask before every action on", () => {
-    expect(needsAsk("https://a.test", { allowed: [], askEvery: false, looking: true })).toBe(false);
-    expect(needsAsk("https://a.test", { allowed: [], askEvery: true, looking: true })).toBe(false);
+  it("asks on a new site when chosen, until the site is allowed", () => {
+    expect(needsAsk("https://a.test", { ...o, askNewSites: true })).toBe(true);
+    expect(needsAsk("https://a.test", { ...o, askNewSites: true, allowed: ["https://a.test"] })).toBe(false);
+  });
+  it("asks before every action when chosen, allowed or not", () => {
+    expect(needsAsk("https://a.test", { ...o, askEvery: true, allowed: ["https://a.test"] })).toBe(true);
+  });
+  it("never asks before only looking at a page", () => {
+    expect(needsAsk("https://a.test", { ...o, askEvery: true, askNewSites: true, looking: true })).toBe(false);
   });
   it("takes a pairing code as the app shows it", () => {
     expect(PAIR_CODE.test(normalCode(" abcd-ef23 "))).toBe(true);

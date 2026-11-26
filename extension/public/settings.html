@@ -26,7 +26,9 @@
     <details class="card fold" id="sites-fold" open>
       <summary><h2>Sites</h2><span data-icon="chevron" class="chev"></span></summary>
       <ul id="allowed" class="list"></ul>
-      <label class="check"><input id="ask-every" type="checkbox" /> Ask before every action, not only the first on a site (looking at a page never asks)</label>
+      <p class="muted small">NeuralGTR acts in its tabs without asking. Turn on a question if you want one (looking at a page never asks):</p>
+      <label class="check"><input id="ask-new-sites" type="checkbox" /> Ask before acting on a new site</label>
+      <label class="check"><input id="ask-every" type="checkbox" /> Ask before every action</label>
       <h3>Never use</h3>
       <ul id="blocked" class="list"></ul>
       <form id="block" class="row">

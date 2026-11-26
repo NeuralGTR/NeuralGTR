@@ -11,6 +11,7 @@ interface Status {
   version: string;
   paused: boolean;
   askEvery: boolean;
+  askNewSites: boolean;
   apps: string[];
   pages: string[];
   links: { id: string; name: string; connected: boolean }[];
@@ -85,9 +86,10 @@ async function render() {
   list(
     $("allowed"),
     s.allowed.map((site) => row(host(site), { action: ["Remove", () => void ask({ type: "forget-site", site }).then(render)] })),
-    "No site allowed for good yet: NeuralGTR asks on each new site.",
+    "None. Sites you allow when NeuralGTR asks show here.",
   );
   ($("ask-every") as HTMLInputElement).checked = s.askEvery;
+  ($("ask-new-sites") as HTMLInputElement).checked = s.askNewSites;
   list(
     $("blocked"),
     s.blocked.map((b) => row(b, { action: ["Remove", () => void ask({ type: "block", entry: b, on: false }).then(render)] })),
@@ -119,6 +121,7 @@ $("pair").addEventListener("submit", async (e) => {
 });
 
 $("ask-every").addEventListener("change", (e) => void ask({ type: "ask-every", on: (e.target as HTMLInputElement).checked }));
+$("ask-new-sites").addEventListener("change", (e) => void ask({ type: "ask-new-sites", on: (e.target as HTMLInputElement).checked }));
 
 $("block").addEventListener("submit", async (e) => {
   e.preventDefault();
