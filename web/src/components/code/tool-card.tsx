@@ -203,6 +203,10 @@ function ToolCardInner({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Appr
           ) : null}
         </div>
       )}
+      {item.status === "waiting" && item.notice && (
+        // What a plugin's permission hook said about this call (docs/product/desktop.md#plugins).
+        <p className="border-t border-border px-3 py-2 text-sm whitespace-pre-wrap text-muted">{item.notice}</p>
+      )}
       {item.status === "waiting" && onAnswer && (
         <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2.5">
           <span className="mr-auto text-sm">{approvalQuestion(item.name, isCommand)}</span>

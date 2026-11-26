@@ -1,0 +1,274 @@
+/**
+ * The side-panel chat's lifecycle (docs/product/browser-extension.md#the-side-panel-chat), as a state machine in the
+ * style of web/AGENTS.md#lifecycles-are-state-machines: one union for the phase, one pure `transition`, selectors for
+ * the page. pages/panel.ts is the thin driver: it streams the reply, runs the browser tools through the service
+ * worker and dispatches the results back here with the attempt they belong to.
+ *
+ * A turn is rounds of: the model writes (text and maybe tool calls) → the calls run one after another in the browser
+ * → their results go back to the model, until a round has no calls, the step cap is reached, the person stops it or a
+ * request fails.
+ */
+
+import { describeBrowserCall } from "@/lib/browser/tools";
+
+/** Browser actions in one turn at most, so a looping model can't go on for ever. */
+export const MAX_STEPS = 40;
+
+/** A message as the chat API takes it (OpenAI format). */
+export interface WireMessage {
+  role: "user" | "assistant" | "tool";
+  content: string;
+  tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[];
+  tool_call_id?: string;
+}
+
+export interface Step {
+  id: string;
+  name: string;
+  args: Record<string, unknown>;
+  /** "Clicked e12", from describeBrowserCall. */
+  label: string;
+  status: "running" | "done" | "failed" | "stopped";
+  output?: string;
+  /** A screenshot's data URL, shown as a thumbnail (the model gets the text result). */
+  image?: string;
+}
+
+export type Item =
+  | { kind: "user"; text: string; tab?: { title: string; url: string } }
+  | { kind: "reply"; text: string; reasoning: string }
+  | { kind: "step"; step: Step }
+  | { kind: "note"; text: string; error?: boolean };
+
+export interface Chat {
+  id: string;
+  title: string;
+  model: string;
+  items: Item[];
+  messages: WireMessage[];
+  updated: number;
+}
+
+/** One call of a finished round, already repaired against the tools by the driver (or the reason it can't run). */
+export type RoundCall = { id: string; name: string; json: string; label: string } & ({ args: Record<string, unknown> } | { error: string });
+
+export type ChatState =
+  | { status: "idle"; chat: Chat; error: string | null }
+  | {
+      status: "replying";
+      chat: Chat;
+      attempt: number;
+      /** Browser actions so far in this turn. */
+      steps: number;
+      /** Calls of this round still to finish, in the order they run. */
+      waiting: string[];
+      /** Why it's waiting to try again (a rate limit, a busy server), from the stream client. */
+      note: string | null;
+    };
+
+export type ChatEvent =
+  | { type: "send"; attempt: number; text: string; wire: string; tab?: { title: string; url: string }; now: number }
+  | { type: "delta"; attempt: number; text: string }
+  | { type: "reasoning"; attempt: number; text: string }
+  | { type: "restart"; attempt: number }
+  | { type: "retry"; attempt: number; note: string | null }
+  | { type: "finished"; attempt: number; calls: RoundCall[]; reason: string | null; now: number }
+  | { type: "tool-done"; attempt: number; id: string; ok: boolean; output: string; image?: string }
+  | { type: "failed"; attempt: number; error: string; now: number }
+  | { type: "stop"; now: number }
+  | { type: "open"; chat: Chat }
+  | { type: "model"; model: string };
+
+export type Effect = { type: "request"; attempt: number } | { type: "run-tool"; attempt: number; id: string; name: string; args: Record<string, unknown> };
+
+export interface Next {
+  state: ChatState;
+  effects: Effect[];
+}
+
+export const newChat = (id: string, model: string, now: number): Chat => ({ id, title: "New chat", model, items: [], messages: [], updated: now });
+
+export const startPanel = (chat: Chat): ChatState => ({ status: "idle", chat, error: null });
+
+const same = (state: ChatState): Next => ({ state, effects: [] });
+
+/** The last item, when it's this round's reply (text streams into it). */
+function withReply(items: Item[], f: (r: Extract<Item, { kind: "reply" }>) => Extract<Item, { kind: "reply" }>): Item[] {
+  const last = items.at(-1);
+  if (last?.kind === "reply") return [...items.slice(0, -1), f(last)];
+  return [...items, f({ kind: "reply", text: "", reasoning: "" })];
+}
+
+const mapSteps = (items: Item[], f: (s: Step) => Step): Item[] => items.map((it) => (it.kind === "step" ? { ...it, step: f(it.step) } : it));
+
+const titleOf = (text: string) => {
+  const t = text.replace(/\s+/g, " ").trim();
+  return t.length > 60 ? `${t.slice(0, 57)}…` : t || "New chat";
+};
+
+/** Tool-call ids the model reuses (call_0 every round) are made unique within the chat, so results land on their own step. */
+function uniqueId(id: string, chat: Chat, taken: Set<string>): string {
+  const used = (x: string) => taken.has(x) || chat.messages.some((m) => m.tool_call_id === x);
+  let out = id || "call";
+  for (let n = 2; used(out); n++) out = `${id || "call"}_${n}`;
+  taken.add(out);
+  return out;
+}
+
+export function transition(s: ChatState, ev: ChatEvent): Next {
+  switch (ev.type) {
+    case "open":
+      return s.status === "idle" ? same({ status: "idle", chat: ev.chat, error: null }) : same(s);
+    case "model":
+      return same({ ...s, chat: { ...s.chat, model: ev.model } });
+    case "send": {
+      // Claimed here, before any request: a second Enter while replying does nothing.
+      if (s.status !== "idle" || !ev.text.trim()) return same(s);
+      const first = !s.chat.messages.length;
+      const chat: Chat = {
+        ...s.chat,
+        title: first ? titleOf(ev.text) : s.chat.title,
+        items: [...s.chat.items, { kind: "user", text: ev.text, ...(ev.tab ? { tab: ev.tab } : {}) }],
+        messages: [...s.chat.messages, { role: "user", content: ev.wire }],
+        updated: ev.now,
+      };
+      return { state: { status: "replying", chat, attempt: ev.attempt, steps: 0, waiting: [], note: null }, effects: [{ type: "request", attempt: ev.attempt }] };
+    }
+    case "stop": {
+      if (s.status !== "replying") return same(s);
+      // Calls that never got a result still need one, or the next request is malformed (a tool call with no answer).
+      const unanswered = s.waiting.map((id): WireMessage => ({ role: "tool", tool_call_id: id, content: "The user stopped this before it ran." }));
+      const items = mapSteps(s.chat.items, (st) => (st.status === "running" ? { ...st, status: "stopped" } : st));
+      return same({ status: "idle", chat: { ...s.chat, items: [...items, { kind: "note", text: "Stopped." }], messages: [...s.chat.messages, ...unanswered], updated: ev.now }, error: null });
+    }
+  }
+
+  // Everything below is a result of the current attempt; anything else is stale.
+  if (s.status !== "replying" || ev.attempt !== s.attempt) return same(s);
+  switch (ev.type) {
+    case "delta":
+      return same({ ...s, note: null, chat: { ...s.chat, items: withReply(s.chat.items, (r) => ({ ...r, text: r.text + ev.text })) } });
+    case "reasoning":
+      return same({ ...s, note: null, chat: { ...s.chat, items: withReply(s.chat.items, (r) => ({ ...r, reasoning: r.reasoning + ev.text })) } });
+    case "restart": {
+      const last = s.chat.items.at(-1);
+      return same(last?.kind === "reply" ? { ...s, chat: { ...s.chat, items: s.chat.items.slice(0, -1) } } : s);
+    }
+    case "retry":
+      return same({ ...s, note: ev.note });
+    case "failed": {
+      const items = mapSteps(s.chat.items, (st) => (st.status === "running" ? { ...st, status: "failed" } : st));
+      const unanswered = s.waiting.map((id): WireMessage => ({ role: "tool", tool_call_id: id, content: "This didn't run: the request failed." }));
+      return same({ status: "idle", chat: { ...s.chat, items, messages: [...s.chat.messages, ...unanswered], updated: ev.now }, error: ev.error });
+    }
+    case "finished": {
+      if (s.waiting.length) return same(s);
+      const last = s.chat.items.at(-1);
+      const text = last?.kind === "reply" ? last.text : "";
+      if (!ev.calls.length) {
+        const items = [...s.chat.items];
+        if (!text.trim() && last?.kind !== "reply") items.push({ kind: "note", text: "The model sent an empty reply. Try again, or pick another model.", error: true });
+        if (ev.reason === "length") items.push({ kind: "note", text: "The reply hit the model's length limit." });
+        const messages: WireMessage[] = text ? [...s.chat.messages, { role: "assistant", content: text }] : s.chat.messages;
+        return same({ status: "idle", chat: { ...s.chat, items, messages, updated: ev.now }, error: null });
+      }
+      if (s.steps + ev.calls.length > MAX_STEPS) {
+        const items: Item[] = [...s.chat.items, { kind: "note", text: `Stopped after ${s.steps} browser actions in one go. Say “go on” to let it continue.` }];
+        const messages: WireMessage[] = text ? [...s.chat.messages, { role: "assistant", content: text }] : s.chat.messages;
+        return same({ status: "idle", chat: { ...s.chat, items, messages, updated: ev.now }, error: null });
+      }
+      const taken = new Set<string>();
+      const calls = ev.calls.map((c) => ({ ...c, id: uniqueId(c.id, s.chat, taken) }));
+      const assistant: WireMessage = { role: "assistant", content: text, tool_calls: calls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.json } })) };
+      const refused = calls.filter((c) => "error" in c);
+      const toRun = calls.filter((c): c is Extract<RoundCall, { args: Record<string, unknown> }> => "args" in c);
+      const items: Item[] = [
+        ...s.chat.items,
+        ...calls.map((c): Item => ({ kind: "step", step: "error" in c ? { id: c.id, name: c.name, args: {}, label: c.label, status: "failed", output: c.error } : { id: c.id, name: c.name, args: c.args, label: c.label, status: "running" } })),
+      ];
+      const messages: WireMessage[] = [...s.chat.messages, assistant, ...refused.map((c): WireMessage => ({ role: "tool", tool_call_id: c.id, content: "error" in c ? c.error : "" }))];
+      const next: ChatState = { ...s, steps: s.steps + toRun.length, waiting: toRun.map((c) => c.id), note: null, chat: { ...s.chat, items, messages, updated: ev.now } };
+      // Every call was refused: the errors go straight back to the model.
+      if (!toRun.length) return { state: next, effects: [{ type: "request", attempt: s.attempt }] };
+      return { state: next, effects: toRun.map((c) => ({ type: "run-tool", attempt: s.attempt, id: c.id, name: c.name, args: c.args })) };
+    }
+    case "tool-done": {
+      if (!s.waiting.includes(ev.id)) return same(s);
+      const items = mapSteps(s.chat.items, (st) => (st.id === ev.id ? { ...st, status: ev.ok ? "done" : "failed", output: ev.output, ...(ev.image ? { image: ev.image } : {}) } : st));
+      const waiting = s.waiting.filter((x) => x !== ev.id);
+      const next: ChatState = { ...s, waiting, chat: { ...s.chat, items, messages: [...s.chat.messages, { role: "tool", tool_call_id: ev.id, content: ev.output }] } };
+      return { state: next, effects: waiting.length ? [] : [{ type: "request", attempt: s.attempt }] };
+    }
+  }
+}
+
+// ---------- selectors ----------
+
+export const busy = (s: ChatState) => s.status === "replying";
+
+/** What the working line says: the running step, a retry note, or that the model is writing. */
+export function workingLabel(s: ChatState): string | null {
+  if (s.status !== "replying") return null;
+  if (s.note) return s.note;
+  // Calls run one after another: the first still waiting is the one running now.
+  const running = s.chat.items.find((it) => it.kind === "step" && it.step.id === s.waiting[0]);
+  if (running?.kind === "step") return `${describeBrowserCall(running.step.name, running.step.args, true)}…`;
+  const last = s.chat.items.at(-1);
+  return last?.kind === "reply" && last.text ? null : "Thinking…";
+}
+
+export const canSend = (s: ChatState, text: string, model: string) => s.status === "idle" && !!text.trim() && !!model;
+
+// ---------- the panel's account: which server, signed in or not ----------
+
+export type ServerMode = "off" | "optional" | "required";
+
+export type AccountState =
+  | { status: "loading"; attempt: number; server: string }
+  /** Needs the person: access to the server (`access` false), or a sign-in on a server with accounts on. */
+  | { status: "signed-out"; attempt: number; server: string; access: boolean; error: string | null }
+  | { status: "signing-in"; attempt: number; server: string }
+  /** Can chat: signed in, or a server with accounts off (`user` null). */
+  | { status: "ready"; attempt: number; server: string; mode: ServerMode; user: { email: string } | null }
+  | { status: "unreachable"; attempt: number; server: string; error: string };
+
+export type AccountEvent =
+  | { type: "load"; attempt: number; server: string }
+  | { type: "loaded"; attempt: number; access: boolean; mode: ServerMode | null; user: { email: string } | null }
+  | { type: "load-failed"; attempt: number; error: string }
+  | { type: "sign-in"; attempt: number }
+  | { type: "signed-in"; attempt: number; mode: ServerMode; user: { email: string } | null }
+  | { type: "sign-in-failed"; attempt: number; error: string }
+  /** The server said the token ended (401), or the person signed out. */
+  | { type: "signed-out"; error: string | null };
+
+export const startAccount = (server: string): AccountState => ({ status: "loading", attempt: 1, server });
+
+export function accountTransition(s: AccountState, ev: AccountEvent): AccountState {
+  switch (ev.type) {
+    case "load":
+      // A new server or a retry: a new attempt, nothing carried over.
+      return { status: "loading", attempt: ev.attempt, server: ev.server };
+    case "sign-in":
+      if (s.status !== "signed-out" && s.status !== "unreachable") return s;
+      return { status: "signing-in", attempt: ev.attempt, server: s.server };
+    case "signed-out":
+      return s.status === "ready" || s.status === "loading" ? { status: "signed-out", attempt: s.attempt, server: s.server, access: true, error: ev.error } : s;
+  }
+  if (ev.attempt !== s.attempt) return s;
+  switch (ev.type) {
+    case "loaded":
+      if (s.status !== "loading") return s;
+      if (!ev.access || !ev.mode) return { status: "signed-out", attempt: s.attempt, server: s.server, access: false, error: null };
+      if (ev.mode === "off" || ev.user) return { status: "ready", attempt: s.attempt, server: s.server, mode: ev.mode, user: ev.user };
+      return { status: "signed-out", attempt: s.attempt, server: s.server, access: true, error: null };
+    case "load-failed":
+      return s.status === "loading" ? { status: "unreachable", attempt: s.attempt, server: s.server, error: ev.error } : s;
+    case "signed-in":
+      return s.status === "signing-in" ? { status: "ready", attempt: s.attempt, server: s.server, mode: ev.mode, user: ev.user } : s;
+    case "sign-in-failed":
+      return s.status === "signing-in" ? { status: "signed-out", attempt: s.attempt, server: s.server, access: true, error: ev.error } : s;
+  }
+}
+
+export const canChat = (a: AccountState) => a.status === "ready";

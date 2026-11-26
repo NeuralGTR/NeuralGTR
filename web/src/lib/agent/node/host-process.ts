@@ -29,6 +29,9 @@ import { DEFAULT_CODE_SETTINGS, type CodeSettings } from "../code-settings";
 import { createHost, type AgentHost } from "../host";
 import type { RuleKind } from "../project-rules";
 import type { HostCommand, HostEvent } from "../protocol";
+import { LINK_PORTS } from "@/lib/browser/link";
+
+import { browserLink } from "./browser-link";
 import { automationStore, fileStore } from "./file-store";
 import { phoneLinks, type PhoneLinks } from "./phones";
 import { quickjs, runScriptInHost } from "./script-engine";
@@ -132,6 +135,8 @@ export function startHostProcess(port: Port): void {
       store: fileStore(path.join(m.dir, "code-sessions")),
       automations: automationStore(path.join(m.dir, "code-automations.json")),
       browser: true,
+      // The user's own browser, through the extension (docs/product/browser-extension.md): the app's port is the first.
+      userBrowser: browserLink({ dir: m.dir, ports: LINK_PORTS.slice(0, 1), name: "NeuralGTR Desktop", client: "NeuralGTR Code" }),
       // Code mode's QuickJS engine, in this Node process only (docs/product/desktop.md#code-mode).
       runScript: runScriptInHost,
       // Plugins' hooks (docs/product/desktop.md#plugins) run in the same engine.

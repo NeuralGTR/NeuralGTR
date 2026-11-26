@@ -1,5 +1,5 @@
 /**
- * The /link page's lifecycle (docs/product/desktop.md#signing-in; web/AGENTS.md#lifecycles-are-state-machines): check
+ * The /link page's lifecycle (docs/product/desktop.md#signing-in, and the extension's, docs/product/browser-extension.md#signing-in; web/AGENTS.md#lifecycles-are-state-machines): check
  * who is signed in (sending the person to sign-in and back if no one is), ask once whether to sign the app in, then
  * hand the browser back to the app on this computer. Pure; components/account/link-desktop.tsx is the driver.
  */
@@ -29,13 +29,24 @@ export type LinkEvent =
 
 export const startLink = (): LinkState => ({ status: "loading", attempt: 1 });
 
-/** The page's query, as far as the page can tell: the server checks it properly when the person decides. */
-export function linkParams(q: URLSearchParams): { port: string; state: string; challenge: string; name: string } | null {
-  const port = q.get("port") ?? "";
+export type LinkParams = ({ port: string } | { extension: string }) & { state: string; challenge: string; name: string };
+
+/**
+ * The page's query, as far as the page can tell: the desktop app's `port`, or the browser extension's id as
+ * `extension` (docs/product/browser-extension.md#signing-in). The server checks it properly when the person decides.
+ */
+export function linkParams(q: URLSearchParams): LinkParams | null {
+  const port = q.get("port");
+  const extension = q.get("extension");
   const state = q.get("state") ?? "";
   const challenge = q.get("challenge") ?? "";
-  if (!/^\d{4,5}$/.test(port) || !state || !challenge) return null;
-  return { port, state, challenge, name: (q.get("name") ?? "").slice(0, 60) || "NeuralGTR Desktop" };
+  if (!state || !challenge) return null;
+  const name = (q.get("name") ?? "").slice(0, 60);
+  // One client per link: a port and an extension together is no link at all (the server refuses it too).
+  if (extension !== null && port !== null) return null;
+  if (extension !== null) return /^[a-p]{32}$/.test(extension) ? { extension, state, challenge, name: name || "NeuralGTR for Chrome" } : null;
+  if (port === null || !/^\d{4,5}$/.test(port)) return null;
+  return { port, state, challenge, name: name || "NeuralGTR Desktop" };
 }
 
 export function transition(s: LinkState, ev: LinkEvent): LinkState {

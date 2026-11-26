@@ -1,19 +1,41 @@
 /**
  * `ngtr`'s full-screen interface (docs/product/desktop.md#the-full-screen-interface), the driver: it reads keys in raw
- * mode, keeps the editor and scroll state, answers approvals, and draws `frame` (tui.ts) on the terminal's alternate
- * screen whenever the session or the editor changes. The terminal is put back as it was however ngtr ends.
+ * mode, keeps the editor, menu, panel and scroll state, answers approvals and plugin questions, runs slash commands,
+ * and draws `frame` (tui.ts) on the terminal's alternate screen whenever something changes. The terminal is put back
+ * as it was however ngtr ends.
  */
 
+import { execFile } from "node:child_process";
 import readline from "node:readline";
 
+import type { BrowserLinkStatus } from "@/lib/browser/link";
+import type { ModelInfo } from "@/lib/chat/api-client";
+import { builtInSkill, fillCommand, matchCommands, parseCommand, skillMessage, slashCommands, type CustomList, type SlashCommand } from "@/lib/agent/commands";
 import type { AgentHost } from "@/lib/agent/host";
-import type { AgentItem } from "@/lib/agent/loop";
+import { newId, type AgentItem } from "@/lib/agent/loop";
 import { applyEvent, type Approval, type CodeSession, type HostView, type RunContext } from "@/lib/agent/protocol";
 import type { Mode } from "@/lib/agent/tools";
 
-import { edit, emptyEditor, frame, submit, type Editor, type Key, type Screen } from "./tui.js";
+import type { AskPlugin, LocalPlugin } from "../src/code/local-calls.js";
+
+import { colorDepth, edit, emptyEditor, frame, HELP_LINES, MODE_HELP, MODE_LABEL, paint, pickTheme, setText, type Colors, type Editor, type Key, type Line, type Menu, type Question, type Screen } from "./tui.js";
 
 const MODES: Mode[] = ["ask", "auto-edit", "full-auto", "plan"];
+type ToolItem = Extract<AgentItem, { kind: "tool" }>;
+
+/** The slash commands only the terminal has, shown in the / menu beside the shared ones (lib/agent/commands.ts). */
+const TUI_COMMANDS: SlashCommand[] = [
+  { name: "help", description: "Keys and commands", kind: "app" },
+  { name: "model", description: "Pick the model", kind: "app" },
+  { name: "mode", description: "Pick the permission mode", kind: "app" },
+  { name: "approve", description: "Carry out the plan it proposed", kind: "app" },
+  { name: "plugins", description: "The plugins and their hooks", kind: "app" },
+  { name: "browser", description: "Connect your own browser (the NeuralGTR extension), or do a task in it", kind: "app" },
+  { name: "clear", description: "Start a new session (same as /new)", kind: "app" },
+  { name: "exit", description: "Quit (the session is kept: ngtr -c)", kind: "app" },
+];
+/** Shared commands that need the app's windows; left out of the terminal's menu. */
+const APP_ONLY = new Set(["skills", "import-skill", "export-skill", "btw"]);
 
 export interface TuiOptions {
   host: AgentHost;
@@ -24,48 +46,123 @@ export interface TuiOptions {
   mode: Mode;
   /** A first message given on the command line. */
   task: string;
+  models: ModelInfo[];
+  version: string;
+  /** The desktop calls ngtr answers itself (src/code/local-calls.ts): skills, custom commands, plugins. */
+  call: <T>(channel: string, arg?: unknown) => Promise<T>;
+  /** Plugins are asked about through this: ngtr points its asker here while the interface runs. */
+  setPluginAsker: (ask: AskPlugin | null) => void;
 }
 
 export function runTui(o: TuiOptions): Promise<void> {
   const out = process.stdout;
   const input = process.stdin;
+  let colors: Colors = { depth: colorDepth(process.env), theme: pickTheme(process.env, null) };
+  let branch: string | undefined;
   let view = o.view;
+  let sessionId = o.session.id;
   let mode = o.mode;
+  const ctx: RunContext = { ...o.ctx };
   let editor: Editor = emptyEditor(o.session.items.flatMap((it) => (it.kind === "user" && !it.auto ? [it.command ?? it.text] : [])).slice(-200));
   let scroll = 0;
   let note: string | null = null;
   let maxScroll = 0;
-  let asking: { tool: Extract<AgentItem, { kind: "tool" }> | undefined; resolve: (a: Approval) => void } | null = null;
+  let menu: (Menu & { pick: (i: number) => void; kind: "slash" | "pick" }) | null = null;
+  let panel: Screen["panel"] = null;
+  let custom: CustomList | null = null;
+  let plugins: LocalPlugin[] = [];
+  let tick = 0;
+  let startedAt = 0;
   let drawn = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
-  const session = () => view.sessions[o.session.id];
-  const running = () => !!view.running[o.session.id];
+  /** What is asked over the input box, one at a time: tool approvals and plugin questions. */
+  type Asking = { q: Question; answer: (choice: number | "cancel") => void };
+  const queue: Asking[] = [];
+  const asking = () => queue[0] ?? null;
+
+  const session = () => view.sessions[sessionId];
+  const running = () => !!view.running[sessionId];
+
+  const refreshCustom = () =>
+    void o
+      .call<CustomList>("code:custom")
+      .then((c) => (custom = c))
+      .catch(() => (custom = { skills: [], commands: [] }));
+  const refreshPlugins = () =>
+    void o
+      .call<{ plugins: LocalPlugin[] }>("code:plugins", { ask: false })
+      .then((r) => {
+        plugins = r.plugins;
+        redraw();
+      })
+      .catch(() => {});
 
   const draw = () => {
     timer = null;
     const s = session();
+    const a = asking();
     const screen: Screen = {
       project: o.project,
-      model: o.ctx.model,
+      root: ctx.project.root,
+      branch,
+      model: ctx.model,
       mode,
-      sandbox: o.ctx.sandbox,
+      sandbox: ctx.sandbox,
+      plugins: plugins.filter((p) => p.approved).length,
+      version: o.version,
       items: s?.items ?? [],
+      todos: s?.todos ?? [],
       editor,
-      status: asking ? { ask: `${asking.tool?.name ?? "a tool call"} ${String(asking.tool?.args.command ?? asking.tool?.args.path ?? "").slice(0, 60)}`.trim() } : running() ? "working" : "idle",
+      status: running() ? "working" : "idle",
+      elapsed: startedAt ? Math.floor((Date.now() - startedAt) / 1000) : 0,
+      tick,
       scroll,
       note,
+      question: a?.q ?? null,
+      menu,
+      panel,
     };
     const f = frame(screen, out.columns || 80, out.rows || 24);
     maxScroll = f.maxScroll;
-    // Home, each line cleared to its end, then the cursor where the editor's is.
-    out.write(`\x1b[?25l\x1b[H${f.lines.map((l) => `${l}\x1b[K`).join("\r\n")}\x1b[J\x1b[${f.cursor.row + 1};${f.cursor.col + 1}H\x1b[?25h`);
+    // Home, each line cleared to its end, then the cursor where the editor's is (hidden while a question is open).
+    const cursor = f.cursor ? `\x1b[${f.cursor.row + 1};${f.cursor.col + 1}H\x1b[?25h` : "";
+    out.write(`\x1b[?25l\x1b[H${f.lines.map((l) => `${paint(l, colors)}\x1b[K`).join("\r\n")}\x1b[J${cursor}`);
     drawn = true;
   };
   // Many events arrive while a reply streams: one frame per 30 ms at most.
   const redraw = () => {
     if (!timer) timer = setTimeout(draw, drawn ? 30 : 0);
   };
+  // The spinner and the clock move while it works.
+  const spin = setInterval(() => {
+    if (!running()) return;
+    tick++;
+    redraw();
+  }, 90);
+
+  const ask = (q: Question, answer: Asking["answer"]) => {
+    queue.push({ q, answer });
+    redraw();
+  };
+  const settle = (choice: number | "cancel") => {
+    const a = queue.shift();
+    a?.answer(choice);
+    redraw();
+  };
+
+  const toolChoices = (t: ToolItem | undefined) => {
+    const always = t && (t.name === "run_command" || ["edit_file", "write_file", "multi_edit", "move_file", "apply_patch"].includes(t.name));
+    return always ? ["Yes", t.name === "run_command" ? "Yes, and don't ask again for this command" : "Yes, and allow all edits", "No"] : ["Yes", "No"];
+  };
+
+  const askPlugin: AskPlugin = (q) =>
+    new Promise<boolean>((resolve) =>
+      ask({ kind: "plugin", ...q, selected: 0 }, (c) => {
+        resolve(c === 0);
+        if (c === 0) refreshPlugins();
+      }),
+    );
 
   return new Promise<void>((resolve) => {
     let done = false;
@@ -73,6 +170,10 @@ export function runTui(o: TuiOptions): Promise<void> {
       if (done) return;
       done = true;
       if (timer) clearTimeout(timer);
+      clearInterval(spin);
+      if (browserWatch) clearInterval(browserWatch);
+      o.setPluginAsker(null);
+      while (queue.length) settle("cancel");
       unsubscribe();
       input.off("keypress", onKey);
       out.off("resize", redraw);
@@ -84,83 +185,401 @@ export function runTui(o: TuiOptions): Promise<void> {
     };
 
     const unsubscribe = o.host.subscribe((ev) => {
+      const was = running();
       view = applyEvent(view, ev);
-      const pending = view.running[o.session.id]?.pending;
-      if (pending && !asking) {
-        const tool = session()?.items.find((it): it is Extract<AgentItem, { kind: "tool" }> => it.kind === "tool" && it.id === pending.toolId);
-        asking = {
-          tool,
-          resolve: (approval) => {
-            asking = null;
-            void o.host.handle({ type: "session.answer", id: o.session.id, approval });
-            redraw();
-          },
+      if (!was && running()) startedAt = Date.now();
+      // A plugin turned on during the turn shows in the footer once the turn ends.
+      if (was && !running()) refreshPlugins();
+      const pending = view.running[sessionId]?.pending;
+      if (pending && !queue.some((a) => a.q.kind === "tool")) {
+        const items = session()?.items ?? [];
+        const find = (list: readonly AgentItem[]): ToolItem | undefined => {
+          for (const it of list) {
+            if (it.kind !== "tool") continue;
+            if (it.id === pending.toolId) return it;
+            const inner = it.sub && find(it.sub);
+            if (inner) return inner;
+          }
         };
+        const tool = find(items);
+        const choices = toolChoices(tool);
+        ask({ kind: "tool", tool, choices, selected: 0 }, (c) => {
+          const approval: Approval = c === "cancel" || c === choices.length - 1 ? "deny" : c === 0 ? "once" : "always";
+          void o.host.handle({ type: "session.answer", id: sessionId, approval });
+        });
       }
       // A new reply brings the view back to the bottom.
-      if (ev.type === "session.changed" && ev.id === o.session.id && scroll && running()) scroll = 0;
+      if (ev.type === "session.changed" && ev.id === sessionId && scroll && running()) scroll = 0;
       redraw();
     });
 
-    const send = (text: string) => {
+    const sendTurn = (text: string, extra: { command?: string; goal?: boolean; mode?: Mode } = {}) => {
       note = null;
+      if (extra.mode && extra.mode !== mode) setMode(extra.mode);
       if (running()) {
         // Sent mid-turn: added to the running turn (docs/product/desktop.md#steering).
-        void o.host.handle({ type: "session.steer", id: o.session.id, text });
+        void o.host.handle({ type: "session.steer", id: sessionId, text });
         return;
       }
-      void o.host.handle({ type: "session.send", id: o.session.id, text, ctx: o.ctx }).catch((e: unknown) => {
-        note = e instanceof Error ? e.message : String(e);
-        redraw();
-      });
+      startedAt = Date.now();
+      void o.host
+        .handle({ type: "session.send", id: sessionId, text, ctx, ...(extra.command ? { command: extra.command } : {}), ...(extra.goal ? { goal: true } : {}) })
+        .catch((e: unknown) => {
+          note = e instanceof Error ? e.message : String(e);
+          redraw();
+        });
+    };
+
+    const setMode = (m: Mode) => {
+      mode = m;
+      void o.host.handle({ type: "session.set", id: sessionId, set: { mode } });
+    };
+
+    const newSession = async () => {
+      if (running()) await o.host.handle({ type: "session.stop", id: sessionId });
+      const s: CodeSession = { id: newId(), projectId: ctx.project.id, title: "New session", createdAt: Date.now(), updatedAt: Date.now(), items: [], todos: [], mode, model: ctx.model };
+      await o.host.handle({ type: "session.create", session: s });
+      sessionId = s.id;
+      scroll = 0;
+      note = null;
+      redraw();
+    };
+
+    const pickModel = () => {
+      const list = o.models.length ? o.models : [{ id: ctx.model } as ModelInfo];
+      menu = {
+        kind: "pick",
+        title: "Model",
+        items: list.map((m) => ({ label: m.id, detail: m.context_length ? `${Math.round(m.context_length / 1000)}K context` : undefined, hint: m.id === ctx.model ? "current" : undefined })),
+        selected: Math.max(0, list.findIndex((m) => m.id === ctx.model)),
+        pick: (i) => {
+          const m = list[i];
+          ctx.model = m.id;
+          ctx.modelInfo = m;
+          ctx.contextTokens = m.context_length ?? ctx.contextTokens;
+          void o.host.handle({ type: "session.set", id: sessionId, set: { model: m.id } });
+          note = `Model: ${m.id}`;
+        },
+      };
+    };
+
+    const pickMode = () => {
+      menu = {
+        kind: "pick",
+        title: "Permission mode",
+        items: MODES.map((m) => ({ label: MODE_LABEL[m], detail: MODE_HELP[m], hint: m === mode ? "current" : undefined })),
+        selected: MODES.indexOf(mode),
+        pick: (i) => setMode(MODES[i]),
+      };
+    };
+
+    const showPlugins = async () => {
+      const r = await o.call<{ plugins: LocalPlugin[] }>("code:plugins", { ask: false }).catch(() => ({ plugins: [] as LocalPlugin[] }));
+      plugins = r.plugins;
+      const lines: Line[] = r.plugins.length
+        ? r.plugins.flatMap((p): Line[] => [
+            [
+              { text: p.approved ? "● " : "○ ", style: p.approved ? "ok" : "muted" },
+              { text: p.name, style: "bold" },
+              { text: `${p.version ? ` ${p.version}` : ""} · ${p.scope === "project" ? "this project" : "yours"}${p.approved ? "" : " · off"}`, style: "muted" },
+            ],
+            ...(p.description ? [[{ text: `  ${p.description}`, style: "muted" as const }]] : []),
+            ...(p.points.length ? [[{ text: `  hooks: ${p.points.join(", ")}`, style: "faint" as const }]] : []),
+            ...(p.error ? [[{ text: `  ${p.error}`, style: "error" as const }]] : []),
+            [],
+          ])
+        : [[{ text: "No plugins. Put one in ~/.neuralgtr/plugins/<name>/ or the project's .neuralgtr/plugins/.", style: "muted" }], []];
+      lines.push([{ text: "A plugin that is off is asked about at the start of the next turn. Turn one off again with ngtr plugins off <name>.", style: "faint" }]);
+      panel = { title: "Plugins", lines };
+      redraw();
+    };
+
+    /**
+     * The link to the user's own browser (the extension, docs/product/browser-extension.md#connecting-the-desktop-app-and-ngtr): who is
+     * connected, or a code to type into the extension. Kept current while it shows, so it says Connected once it is.
+     */
+    let browserWatch: ReturnType<typeof setInterval> | null = null;
+    const showBrowser = async (pair: boolean) => {
+      const render = (s: BrowserLinkStatus): Line[] => {
+        const lines: Line[] = [];
+        for (const b of s.connected) lines.push([{ text: "● ", style: "ok" }, { text: `${b.browser}`, style: "bold" }, { text: ` connected · extension ${b.version}`, style: "muted" }]);
+        if (s.error) lines.push([{ text: s.error, style: "error" }]);
+        if (s.pairing) {
+          const left = Math.max(0, Math.round((s.pairing.expires - Date.now()) / 60_000));
+          lines.push(
+            ...(s.connected.length ? [[] as Line] : []),
+            [{ text: "Connect your browser", style: "bold" }],
+            [{ text: "  1  ", style: "accent" }, { text: "Install the NeuralGTR extension in Chrome or Edge.", style: "muted" }],
+            [{ text: "  2  ", style: "accent" }, { text: "Click its button in the toolbar and enter this code:", style: "muted" }],
+            [],
+            [{ text: `       ${s.pairing.code}`, style: "heading" }],
+            [],
+            [{ text: `  The code works once, for ${left < 1 ? "less than a minute" : `${left} more minute${left === 1 ? "" : "s"}`}.`, style: "faint" }],
+          );
+        } else if (s.connected.length) {
+          lines.push([], [{ text: "Ask for something in your browser, or /browser <task>. /browser pair connects another browser.", style: "muted" }]);
+        } else if (s.paired) {
+          lines.push([{ text: "○ ", style: "muted" }, { text: "Your browser isn't connected right now: it reconnects by itself while the extension is on.", style: "muted" }], [], [{ text: "/browser pair connects a browser again.", style: "faint" }]);
+        }
+        lines.push([], [{ text: "The extension asks you before NeuralGTR acts on a new site, and only uses its own tab group.", style: "faint" }]);
+        return lines;
+      };
+      const first = await o.host.handle(pair ? { type: "browser.pair" } : { type: "browser.status" });
+      panel = { title: "Browser", lines: render(first) };
+      if (browserWatch) clearInterval(browserWatch);
+      browserWatch = setInterval(() => {
+        if (panel?.title !== "Browser") {
+          clearInterval(browserWatch!);
+          browserWatch = null;
+          return;
+        }
+        void o.host.handle({ type: "browser.status" }).then((s) => {
+          if (panel?.title === "Browser") panel = { title: "Browser", lines: render(s) };
+          redraw();
+        });
+      }, 1000);
+      redraw();
+    };
+
+    /** Runs a typed line: a slash command, or a message. */
+    const run = async (text: string) => {
+      const m = /^\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(text);
+      const name = m?.[1].toLowerCase();
+      const args = (m?.[2] ?? "").trim();
+      switch (name) {
+        case "exit":
+        case "quit":
+          return quit();
+        case "help":
+          panel = { title: "Help", lines: HELP_LINES };
+          return;
+        case "model":
+          return pickModel();
+        case "mode":
+          if (args && MODES.includes(args as Mode)) return setMode(args as Mode);
+          return pickMode();
+        case "plugins":
+          return showPlugins();
+        case "browser": {
+          // With a task it is the browser skill (below); alone it connects the browser, or says who is connected.
+          if (args && args !== "pair") break;
+          const s = await o.host.handle({ type: "browser.status" });
+          return showBrowser(args === "pair" || !s.connected.length);
+        }
+        case "clear":
+          return newSession();
+        case "approve": {
+          const last = session()?.items.findLast((it) => it.kind === "plan");
+          if (!last || last.kind !== "plan" || last.status !== "proposed") {
+            note = "There is no proposed plan to approve. Use /plan <task> to make one.";
+            return;
+          }
+          if (mode === "plan") setMode("auto-edit");
+          startedAt = Date.now();
+          void o.host.handle({ type: "session.approve-plan", id: sessionId, ctx }).catch((e: unknown) => (note = e instanceof Error ? e.message : String(e)));
+          return;
+        }
+      }
+      const action = name ? parseCommand(text, custom) : null;
+      if (!action) return sendTurn(text);
+      switch (action.kind) {
+        case "send":
+          return sendTurn(action.text, { mode: action.mode });
+        case "mode":
+          setMode(action.mode);
+          note = `${MODE_LABEL[action.mode]}: ${MODE_HELP[action.mode]}`;
+          return;
+        case "goal":
+          if (!action.objective) {
+            note = "/goal <goal>: it keeps working across turns until the goal is met (docs: Goal mode).";
+            return;
+          }
+          return sendTurn(action.objective, { goal: true, command: text });
+        case "new":
+          return newSession();
+        case "skill": {
+          const built = builtInSkill(action.name, custom);
+          const body = built
+            ? built.body
+            : await o
+                .call<{ output: string }>("code:tool", { name: "skill", args: { name: action.name } })
+                .then((r) => r.output)
+                .catch(() => "");
+          if (!body) {
+            note = `Couldn't load the skill ${action.name}.`;
+            return;
+          }
+          return sendTurn(skillMessage(action.name, body, action.args), { command: text });
+        }
+        case "custom": {
+          const body = await o.call<string>("code:command", { name: action.name }).catch(() => "");
+          if (!body) {
+            note = `Couldn't load the command ${action.name}.`;
+            return;
+          }
+          return sendTurn(fillCommand(body, action.args), { command: text });
+        }
+        default:
+          note = `/${name} works in the app's window; the terminal doesn't have it.`;
+      }
+    };
+
+    /** The / menu follows what is typed while it is a lone /word. */
+    const updateSlashMenu = () => {
+      if (menu?.kind === "pick") return;
+      const all = [...slashCommands(custom).filter((c) => !APP_ONLY.has(c.name) && !TUI_COMMANDS.some((t) => t.name === c.name)), ...TUI_COMMANDS];
+      const found = matchCommands(editor.text, all);
+      if (!found.length) {
+        menu = null;
+        return;
+      }
+      const selected = menu?.kind === "slash" ? Math.min(menu.selected, found.length - 1) : 0;
+      menu = {
+        kind: "slash",
+        items: found.map((c) => ({ label: `/${c.name}`, detail: c.description, hint: c.kind === "skill" ? (c.source === "built-in" ? "skill" : `${c.source} skill`) : c.kind === "command" ? "command" : undefined })),
+        selected,
+        pick: (i) => {
+          const c = found[i];
+          editor = setText(editor, `/${c.name}${c.hint ? " " : ""}`);
+        },
+      };
     };
 
     const onKey = (typed: string | undefined, key: Key | undefined) => {
       const k: Key = key ?? { sequence: typed };
-      if (asking) {
+      const a = asking();
+      if (a) {
+        const n = a.q.kind === "tool" ? a.q.choices.length : 2;
         const c = (typed ?? "").toLowerCase();
-        if (c === "y") asking.resolve("once");
-        else if (c === "a") asking.resolve("always");
-        else if (c === "n" || k.name === "escape" || (k.ctrl && k.name === "c")) asking.resolve("deny");
+        if (k.name === "left" || k.name === "up" || (k.name === "tab" && k.shift)) a.q.selected = (a.q.selected + n - 1) % n;
+        else if (k.name === "right" || k.name === "down" || k.name === "tab") a.q.selected = (a.q.selected + 1) % n;
+        else if (k.name === "return" || k.name === "enter") settle(a.q.selected);
+        else if (k.name === "escape" || (k.ctrl && k.name === "c")) settle("cancel");
+        else if (a.q.kind === "tool" && c === "y") settle(0);
+        else if (a.q.kind === "tool" && c === "a" && n === 3) settle(1);
+        else if (c === "n") settle(n - 1);
+        else if (a.q.kind === "plugin" && c === "y") settle(0);
+        else if (/^[1-9]$/.test(c) && Number(c) <= n) settle(Number(c) - 1);
+        redraw();
         return;
       }
+      if (panel) {
+        if (k.name === "escape" || k.name === "return" || k.name === "q" || (k.ctrl && k.name === "c")) panel = null;
+        redraw();
+        return;
+      }
+      if (menu) {
+        if (k.name === "up") {
+          menu.selected = (menu.selected + menu.items.length - 1) % menu.items.length;
+          return redraw();
+        }
+        if (k.name === "down") {
+          menu.selected = (menu.selected + 1) % menu.items.length;
+          return redraw();
+        }
+        if (k.name === "escape") {
+          menu = null;
+          if (editor.text.startsWith("/")) editor = setText(editor, "");
+          return redraw();
+        }
+        if (k.name === "tab" && !k.shift && menu.kind === "slash") {
+          menu.pick(menu.selected);
+          menu = null;
+          updateSlashMenu();
+          return redraw();
+        }
+        if (k.name === "return" || k.name === "enter") {
+          const m = menu;
+          menu = null;
+          m.pick(m.selected);
+          // A command picked from the / menu runs at once unless it takes something after it.
+          if (m.kind === "slash" && !editor.text.endsWith(" ")) {
+            const r = editor.text.trim();
+            editor = emptyEditor([...editor.history, r].slice(-200));
+            void run(r).then(redraw);
+          }
+          return redraw();
+        }
+      }
       if (k.ctrl && k.name === "c") {
-        if (running()) void o.host.handle({ type: "session.stop", id: o.session.id });
+        if (running()) void o.host.handle({ type: "session.stop", id: sessionId });
         else if (editor.text) editor = emptyEditor(editor.history);
         else return quit();
       } else if (k.ctrl && k.name === "d") {
         if (!editor.text) return quit();
       } else if (k.name === "escape") {
-        if (running()) void o.host.handle({ type: "session.stop", id: o.session.id });
+        if (running()) {
+          void o.host.handle({ type: "session.stop", id: sessionId });
+          note = "Stopped.";
+        } else note = null;
       } else if (k.ctrl && k.name === "l") {
         drawn = false;
         out.write("\x1b[2J");
       } else if (k.name === "pageup") scroll = Math.min(maxScroll, scroll + Math.max(1, (out.rows || 24) - 10));
       else if (k.name === "pagedown") scroll = Math.max(0, scroll - Math.max(1, (out.rows || 24) - 10));
       else if (k.name === "tab" && k.shift) {
-        mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
-        void o.host.handle({ type: "session.set", id: o.session.id, set: { mode } });
+        setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
+        note = `${MODE_LABEL[mode]}: ${MODE_HELP[mode]}`;
       } else if (k.name === "return" || k.name === "enter") {
-        const r = submit(editor);
-        editor = r.editor;
-        if (r.text === "/exit" || r.text === "/quit") return quit();
-        if (r.text) {
+        const text = editor.text.trim();
+        if (text) {
+          editor = emptyEditor(editor.history.at(-1) === text ? editor.history : [...editor.history, text].slice(-200));
           scroll = 0;
-          send(r.text);
+          void run(text).then(redraw);
         }
-      } else editor = edit(editor, k, typed);
+      } else {
+        editor = edit(editor, k, typed);
+        if (note && editor.text) note = null;
+      }
+      updateSlashMenu();
       redraw();
     };
 
-    readline.emitKeypressEvents(input);
     if (input.isTTY) input.setRawMode(true);
     input.resume();
-    input.on("keypress", onKey);
-    out.on("resize", redraw);
-    out.write("\x1b[?1049h\x1b[H\x1b[2J");
     // However the process ends, the terminal comes back as it was.
     process.once("exit", () => !done && out.write("\x1b[?25h\x1b[?1049l"));
-    if (o.task.trim()) send(o.task.trim());
-    draw();
+    execFile("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: ctx.project.root, timeout: 2000 }, (err, stdout) => {
+      if (err || done) return;
+      branch = stdout.trim() || undefined;
+      redraw();
+    });
+    // Ask the terminal its background before keys are read, so the answer isn't taken for typing.
+    void terminalBackground(input, out, colors).then((reply) => {
+      if (done) return;
+      colors = { ...colors, theme: pickTheme(process.env, reply) };
+      readline.emitKeypressEvents(input);
+      input.on("keypress", onKey);
+      out.on("resize", redraw);
+      out.write("\x1b[?1049h\x1b[H\x1b[2J");
+      o.setPluginAsker(askPlugin);
+      refreshCustom();
+      refreshPlugins();
+      if (o.task.trim()) void run(o.task.trim());
+      draw();
+    });
+  });
+}
+
+/**
+ * The terminal's answer to OSC 11 (its background colour), or null: skipped when NGTR_THEME says the theme, colour is
+ * off or this isn't a terminal; terminals that don't answer are given 150 ms.
+ */
+function terminalBackground(input: NodeJS.ReadStream, out: NodeJS.WriteStream, colors: Colors): Promise<string | null> {
+  if (process.env.NGTR_THEME || colors.depth === "none" || !input.isTTY || !out.isTTY) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let reply = "";
+    const finish = (r: string | null) => {
+      clearTimeout(timer);
+      input.off("data", onData);
+      resolve(r);
+    };
+    const onData = (d: Buffer) => {
+      reply += d.toString("latin1");
+      if (reply.includes("\x07") || reply.includes("\x1b\\")) finish(reply);
+    };
+    const timer = setTimeout(() => finish(null), 150);
+    input.on("data", onData);
+    out.write("\x1b]11;?\x1b\\");
   });
 }

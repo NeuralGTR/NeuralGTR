@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+
+import { accountTransition, canSend, type ChatEvent, type ChatState, MAX_STEPS, newChat, type RoundCall, startAccount, startPanel, transition, workingLabel } from "./panel-machine";
+
+const idle = () => startPanel(newChat("c1", "m", 0));
+const play = (s: ChatState, ...evs: ChatEvent[]) => evs.reduce((st, ev) => transition(st, ev).state, s);
+const send = (attempt = 1): ChatEvent => ({ type: "send", attempt, text: "open example", wire: "open example\n\n(I'm looking at tab 7)", now: 1 });
+const call = (id: string, ref = "e1"): RoundCall => ({ id, name: "user_browser_click", json: JSON.stringify({ tab: 7, ref }), label: `Clicked ${ref}`, args: { tab: 7, ref } });
+
+describe("side-panel chat", () => {
+  it("sends once: a second send while replying does nothing", () => {
+    const first = transition(idle(), send());
+    expect(first.state.status).toBe("replying");
+    expect(first.effects).toEqual([{ type: "request", attempt: 1 }]);
+    expect(first.state.chat.title).toBe("open example");
+    // The model gets the tab note; the transcript shows what the person typed.
+    expect(first.state.chat.messages[0].content).toContain("tab 7");
+    expect(transition(first.state, send(2)).state).toBe(first.state);
+  });
+
+  it("runs a round's tool calls in order, then asks the model again with every result", () => {
+    let s = play(idle(), send(), { type: "delta", attempt: 1, text: "On it." });
+    const fin = transition(s, { type: "finished", attempt: 1, calls: [call("call_0"), call("call_1", "e2")], reason: "stop", now: 2 });
+    expect(fin.effects.map((e) => e.type === "run-tool" && e.id)).toEqual(["call_0", "call_1"]);
+    s = fin.state;
+    expect(s.chat.messages.at(-1)).toMatchObject({ role: "assistant", content: "On it.", tool_calls: [{ id: "call_0" }, { id: "call_1" }] });
+    expect(workingLabel(s)).toBe("Clicking e1…");
+    const one = transition(s, { type: "tool-done", attempt: 1, id: "call_0", ok: true, output: "Clicked e1." });
+    expect(one.effects).toEqual([]);
+    const two = transition(one.state, { type: "tool-done", attempt: 1, id: "call_1", ok: false, output: "No element e2." });
+    expect(two.effects).toEqual([{ type: "request", attempt: 1 }]);
+    expect(two.state.chat.messages.slice(-2)).toEqual([
+      { role: "tool", tool_call_id: "call_0", content: "Clicked e1." },
+      { role: "tool", tool_call_id: "call_1", content: "No element e2." },
+    ]);
+    const done = play(two.state, { type: "delta", attempt: 1, text: "Done." }, { type: "finished", attempt: 1, calls: [], reason: "stop", now: 3 });
+    expect(done.status).toBe("idle");
+    expect(done.chat.messages.at(-1)).toEqual({ role: "assistant", content: "Done." });
+  });
+
+  it("gives reused call ids (call_0 every round) their own id, so results land on the right step", () => {
+    let s = play(idle(), send(), { type: "finished", attempt: 1, calls: [call("call_0")], reason: null, now: 2 }, { type: "tool-done", attempt: 1, id: "call_0", ok: true, output: "a" });
+    const r = transition(s, { type: "finished", attempt: 1, calls: [call("call_0")], reason: null, now: 3 });
+    expect(r.effects).toEqual([expect.objectContaining({ type: "run-tool", id: "call_0_2" })]);
+    s = play(r.state, { type: "tool-done", attempt: 1, id: "call_0_2", ok: true, output: "b" });
+    expect(s.chat.items.filter((i) => i.kind === "step").map((i) => i.kind === "step" && i.step.output)).toEqual(["a", "b"]);
+  });
+
+  it("sends a refused call's error straight back to the model without running anything", () => {
+    const bad: RoundCall = { id: "x", name: "bash", json: "{}", label: "bash", error: "bash isn't available here." };
+    const r = transition(play(idle(), send()), { type: "finished", attempt: 1, calls: [bad], reason: null, now: 2 });
+    expect(r.effects).toEqual([{ type: "request", attempt: 1 }]);
+    expect(r.state.chat.messages.at(-1)).toEqual({ role: "tool", tool_call_id: "x", content: "bash isn't available here." });
+  });
+
+  it("stops at the step cap instead of looping for ever", () => {
+    const many = Array.from({ length: MAX_STEPS + 1 }, (_, i) => call(`c${i}`));
+    const r = transition(play(idle(), send()), { type: "finished", attempt: 1, calls: many, reason: null, now: 2 });
+    expect(r.state.status).toBe("idle");
+    expect(r.effects).toEqual([]);
+  });
+
+  it("stop answers every unfinished call, so the next request is well-formed", () => {
+    const s = play(idle(), send(), { type: "finished", attempt: 1, calls: [call("a"), call("b")], reason: null, now: 2 }, { type: "tool-done", attempt: 1, id: "a", ok: true, output: "ok" }, { type: "stop", now: 3 });
+    expect(s.status).toBe("idle");
+    const msgs = s.chat.messages;
+    expect(msgs.at(-1)).toMatchObject({ role: "tool", tool_call_id: "b" });
+    expect(s.chat.items.some((i) => i.kind === "step" && i.step.id === "b" && i.step.status === "stopped")).toBe(true);
+  });
+
+  it("ignores results of an attempt that was stopped", () => {
+    const s = play(idle(), send(1), { type: "stop", now: 2 });
+    const again = transition(s, send(2)).state;
+    expect(transition(again, { type: "delta", attempt: 1, text: "late" }).state).toBe(again);
+    expect(transition(again, { type: "failed", attempt: 1, error: "x", now: 3 }).state).toBe(again);
+  });
+
+  it("a failed request ends the turn with the error and answers waiting calls", () => {
+    const s = play(idle(), send(), { type: "finished", attempt: 1, calls: [call("a")], reason: null, now: 2 }, { type: "failed", attempt: 1, error: "Server down", now: 3 });
+    expect(s).toMatchObject({ status: "idle", error: "Server down" });
+    expect(s.chat.messages.at(-1)).toMatchObject({ role: "tool", tool_call_id: "a" });
+  });
+
+  it("a restarted stream drops what came so far", () => {
+    const s = play(idle(), send(), { type: "delta", attempt: 1, text: "half" }, { type: "restart", attempt: 1 }, { type: "delta", attempt: 1, text: "whole" });
+    expect(s.chat.items.at(-1)).toEqual({ kind: "reply", text: "whole", reasoning: "" });
+  });
+
+  it("can't send without text or a model", () => {
+    expect(canSend(idle(), "  ", "m")).toBe(false);
+    expect(canSend(idle(), "hi", "")).toBe(false);
+    expect(canSend(idle(), "hi", "m")).toBe(true);
+  });
+});
+
+describe("panel account", () => {
+  it("asks for access first, then sign-in, and is ready once signed in", () => {
+    let a = startAccount("https://n.example");
+    a = accountTransition(a, { type: "loaded", attempt: 1, access: false, mode: null, user: null });
+    expect(a).toMatchObject({ status: "signed-out", access: false });
+    a = accountTransition(a, { type: "sign-in", attempt: 1 });
+    expect(a.status).toBe("signing-in");
+    a = accountTransition(a, { type: "signed-in", attempt: 1, mode: "optional", user: { email: "a@b.c" } });
+    expect(a).toMatchObject({ status: "ready", user: { email: "a@b.c" } });
+  });
+
+  it("needs no sign-in on a server with accounts off", () => {
+    expect(accountTransition(startAccount("http://localhost:3000"), { type: "loaded", attempt: 1, access: true, mode: "off", user: null })).toMatchObject({ status: "ready", user: null });
+  });
+
+  it("an ended token (401) goes back to sign-in with the reason", () => {
+    const ready = accountTransition(startAccount("s"), { type: "loaded", attempt: 1, access: true, mode: "required", user: { email: "a@b.c" } });
+    expect(accountTransition(ready, { type: "signed-out", error: "Sign in again." })).toMatchObject({ status: "signed-out", access: true, error: "Sign in again." });
+  });
+
+  it("ignores a load for an earlier server", () => {
+    const a = accountTransition(startAccount("old"), { type: "load", attempt: 2, server: "new" });
+    expect(accountTransition(a, { type: "loaded", attempt: 1, access: true, mode: "off", user: null })).toBe(a);
+  });
+});

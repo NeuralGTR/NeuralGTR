@@ -1,0 +1,25 @@
+{
+  "name": "neuralgtr-browser-extension",
+  "version": "0.1.0",
+  "description": "NeuralGTR in your browser: lets NeuralGTR chats, Code and ngtr use your own browser, with your OK per site",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "author": "Cemal Shabinas",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "zip": "node scripts/build.mjs --zip",
+    "lint": "eslint . && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/chrome": "^0.3.8",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.15.0",
+    "globals": "^17.14.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

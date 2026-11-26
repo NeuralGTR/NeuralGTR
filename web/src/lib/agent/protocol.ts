@@ -5,6 +5,7 @@
  * folding events into it with `applyEvent`; it never changes sessions itself. Pure, so it is tested.
  */
 
+import type { BrowserCallResult, BrowserLinkStatus } from "@/lib/browser/link";
 import type { ModelInfo } from "@/lib/chat/api-client";
 import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 import type { Attachment } from "@/types/chat";
@@ -54,6 +55,8 @@ export interface CodeSession {
   unread?: boolean;
   /** Out of the sidebar's list (still found by search; docs/product/desktop.md#finding-past-work). */
   archived?: boolean;
+  /** What plugins' `sessionStart` hooks gave when the session's first turn started: added to its instructions each turn. */
+  pluginContext?: string;
 }
 
 export type Approval = "once" | "always" | "deny";
@@ -107,7 +110,13 @@ export type HostCommand =
   | { type: "automation.save"; automation: AutomationInput }
   | { type: "automation.delete"; id: string }
   /** Runs an automation now, outside its schedule (it still counts against the daily cap). */
-  | { type: "automation.run"; id: string };
+  | { type: "automation.run"; id: string }
+  /** The link to the user's own browser (the extension, docs/product/browser-extension.md#connecting-the-desktop-app-and-ngtr). */
+  | { type: "browser.status" }
+  | { type: "browser.pair" }
+  | { type: "browser.pair-cancel" }
+  /** A desktop chat's call to the user's browser (chats in the browser talk to the extension themselves). */
+  | { type: "browser.call"; tool: string; args: Record<string, unknown> };
 
 /** Every command type, for checking a message that comes in over a transport. */
 export const COMMAND_TYPES: ReadonlySet<HostCommand["type"]> = new Set([
@@ -146,6 +155,11 @@ export interface HostResults {
   "automation.delete": void;
   /** The id of the session the run started, or null when it couldn't start now (the reason is in its last run). */
   "automation.run": string | null;
+  "browser.status": BrowserLinkStatus;
+  /** The status with the new pairing code. */
+  "browser.pair": BrowserLinkStatus;
+  "browser.pair-cancel": void;
+  "browser.call": BrowserCallResult;
 }
 
 /**

@@ -60,8 +60,11 @@ import { helperModel } from "@/lib/models/model-options";
 import { outgoing, withSpeakers } from "@/lib/chat/outgoing";
 import { runPython } from "@/lib/chat/python-runner";
 import { isComputerTool, runComputerTool, stopComputerTool } from "@/lib/desktop/computer";
+import { browserState, desktopBrowserStatus, runBrowserTool } from "@/lib/browser/client";
+import { isUserBrowserTool } from "@/lib/browser/tools";
 import { isMcpTool, loadMcpTools, runMcpTool, type McpToolInfo } from "@/lib/tools/mcp-tools";
 import {
+  BROWSER_OUTPUT_CHARS,
   COMPUTER_OUTPUT_CHARS,
   FETCH_OUTPUT_CHARS,
   PYTHON_OUTPUT_CHARS,
@@ -129,10 +132,16 @@ function mcpOn(settings: ChatSettings, conv: Conversation | undefined): boolean 
   return settings.mcpInChats && !!desktopBridge() && !conv?.shared;
 }
 
+/** The user's browser, while the extension is connected (lib/browser/client.ts), never in a shared chat (others would see the pages). */
+function browserOn(conv: Conversation | undefined): boolean {
+  return browserState().connected && !conv?.shared;
+}
+
 /** The tools a chat offers (lib/tools/chat-tools.ts): memory tools only where memory is used (not private or shared chats). */
 function toolsOf(settings: ChatSettings, conv: Conversation | undefined, mcp: readonly McpToolInfo[] = []): ChatToolSet {
   return chatToolSet({
     computer: computerOn(settings, conv),
+    browser: browserOn(conv),
     mcp: mcpOn(settings, conv) ? mcp : [],
     webSearch: settings.webSearch,
     autoSearch: settings.autoSearch,
@@ -516,6 +525,8 @@ export function useChat(me: ChatIdentity | null = null) {
       const ran = parseSkillCommand(question, skillList);
       const ranText = ran ? await loadChatSkill(ran.name).then((t) => ranSkillPrompt(ran.name, t), () => "") : "";
       // Your MCP servers' tools (lib/tools/mcp-tools.ts): started in the desktop app, waited for a few seconds at most.
+      // In the desktop app the browser's link is in the background process: ask whether one is paired now.
+      if (desktopBridge()) await desktopBrowserStatus();
       const mcp = mcpOn(settings, conversations.find((c) => c.id === convId)) ? await loadMcpTools() : { tools: [], errors: [] };
       const mcpTools = mcp.tools;
       mcpToolsRef.current = mcpTools;
@@ -642,6 +653,7 @@ export function useChat(me: ChatIdentity | null = null) {
         const sendSettings = {
           ...settings,
           computerAccess: computerOn(settings, conv),
+          browserTools: browserOn(conv),
           managedPolicy: currentPolicy(),
           mcpTools: toolsOf(settings, conv, mcpTools).mcp as McpToolInfo[],
           memoryTools: toolsOf(settings, conv).memory,
@@ -855,6 +867,7 @@ export function useChat(me: ChatIdentity | null = null) {
         chatTools({
           ...settings,
           computerAccess: set.computer,
+          browserTools: set.browser,
           memoryTools: set.memory,
           skillsTool: set.skills,
           mcpTools: set.mcp as McpToolInfo[],
@@ -898,6 +911,9 @@ export function useChat(me: ChatIdentity | null = null) {
           controller.signal.addEventListener("abort", onAbort, { once: true });
           out = await kept(await runComputerTool(name, args, { callId: call.id }), COMPUTER_OUTPUT_CHARS);
           controller.signal.removeEventListener("abort", onAbort);
+        } else if (isUserBrowserTool(name)) {
+          // The extension asks the user about each new site itself (docs/product/browser-extension.md#what-it-asks-and-refuses).
+          out = await kept(await runBrowserTool(name, args, controller.signal), BROWSER_OUTPUT_CHARS);
         } else if (isMcpTool(name)) {
           // The desktop app asks before a call that may change something; Stop ends a running call there.
           const onAbort = () => void stopComputerTool(call.id);

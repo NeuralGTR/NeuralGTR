@@ -8,6 +8,7 @@
  * `subagentSystemPrompt` is the prompt of the read-only subagents the `task` tool starts.
  */
 
+import { BROWSER_HOW } from "@/lib/browser/tools";
 import type { SkillInfo } from "./commands";
 import type { Mode } from "./tools";
 
@@ -23,6 +24,8 @@ export interface PromptContext {
   instructions: string | null;
   /** Computer access on: the computer tools are offered too (docs/product/desktop.md#computer-access). */
   computer?: boolean;
+  /** The user's own browser is paired through the extension: the user_browser_* tools are offered (docs/product/browser-extension.md). */
+  userBrowser?: boolean;
   /** Skills the agent can load with the skill tool. */
   skills?: SkillInfo[];
   /** The user's own instructions for every project (Settings → Code), after the project's. */
@@ -87,6 +90,9 @@ export function agentSystemPrompt(o: PromptContext): string {
     "- If you need the user's decision to go on, ask with ask_user (give short choices when there are a few options); don't guess on things that matter.",
     "- Use task only when the user asks for subagents or parallel work: each runs a subagent with its own context that returns a report, and several task calls in one reply run at the same time. Otherwise do the work yourself. A subagent only reads, unless you set edit: then it works in its own git worktree and its changes come back as a branch (the user approves each one). Review a branch with git diff and merge it with git merge in run_command, or tell the user it's there. Set background when you have other work to do meanwhile: the call returns at once and its report comes as a note when it ends, so don't wait or poll for it.",
     ...teamLines(o.team),
+    ...(o.userBrowser
+      ? [`- The user's own browser (their Chrome or Edge, signed in as them) is connected through the NeuralGTR extension: the user_browser_* tools. They are not your agent browser (browser_open, for checking the app you build): use them when the user asks for something on a website in their browser, or a task needs a page behind their sign-in. ${BROWSER_HOW}`]
+      : []),
     o.computer
       ? `- Paths are relative to the project folder. Computer access is on: when the task needs ${o.sandbox ? "something outside the project or the sandbox (installing a tool with brew or npm -g, git push, a file elsewhere)" : "a file or folder outside the project"}, use run_terminal, read_computer_file, list_computer_dir or write_computer_file with full paths. The user has to approve every one of those calls in a dialog, even in full auto, so only use them for what the project tools can't do: for every command run_command can do (tests, builds, scripts, git${o.sandbox ? "" : ", network calls, installs"}), use run_command and the git tools, and git_commit for commits, never run_terminal. Keys and credentials can't be read.`
       : "- Paths are relative to the project folder. You cannot work outside it (the user can turn on computer access in the Inspector if the task needs it).",

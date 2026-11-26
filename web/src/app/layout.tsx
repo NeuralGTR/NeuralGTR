@@ -24,6 +24,8 @@ export const metadata: Metadata = {
   // Icons and the share banner come from app/icon.png, apple-icon.png, favicon.ico and opengraph-image.png.
   openGraph: { title: "NeuralGTR", description: DESCRIPTION, siteName: "NeuralGTR" },
   twitter: { card: "summary_large_image", title: "NeuralGTR", description: DESCRIPTION },
+  // Lets the browser extension's menu offer "Connect this page" here (docs/product/browser-extension.md#connecting-a-neuralgtr-page).
+  other: { neuralgtr: "app" },
 };
 
 export const viewport: Viewport = {

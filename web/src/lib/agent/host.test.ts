@@ -6,6 +6,7 @@ import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 import { DEFAULT_CODE_SETTINGS } from "./code-settings";
 import type { Automation } from "./automations";
 import { UNATTENDED, createHost, type HostEnv } from "./host";
+import type { BrowserLink } from "./node/browser-link";
 import { quickjs } from "./node/script-engine";
 import type { PluginInfo } from "./plugins";
 import { createClient, type Transport } from "./sdk";
@@ -191,6 +192,41 @@ describe("agent host", () => {
     expect(t.view().sessions.s1).toMatchObject({ unread: false, archived: true });
   });
 
+  it("routes the user's browser tools to the extension's link, offers them only while one is paired, and refuses other tools by that command", async () => {
+    const asked: { tool: string; args: unknown; ask: unknown }[] = [];
+    let paired = 0;
+    const status = () => ({ port: 47391, connected: [], paired });
+    const userBrowser: BrowserLink = {
+      call: async (tool, args, _signal, ask) => {
+        asked.push({ tool, args, ask });
+        return { ok: true, output: "- tab 7: Example Domain" };
+      },
+      status,
+      pair: () => ({ ...status(), pairing: { code: "ABCD-EF23", expires: 1 } }),
+      cancelPair: () => {},
+      onChange: () => () => {},
+      close: async () => {},
+    };
+    const t = setup([{ text: "hi" }, { calls: [{ name: "user_browser_tabs", args: { action: "list" } }] }, { text: "Done." }], { userBrowser });
+    await t.host.handle({ type: "session.create", session: session({ title: "Check the site" }) });
+    await t.host.handle({ type: "session.send", id: "s1", text: "hello", ctx });
+    const offered = (b: Record<string, unknown>) => ((b.tools as { function: { name: string } }[] | undefined) ?? []).map((x) => x.function.name);
+    expect(offered(t.bodies[0]).some((n) => n.startsWith("user_browser_"))).toBe(false);
+    paired = 1;
+    await t.host.handle({ type: "session.send", id: "s1", text: "list my tabs", ctx });
+    expect(offered(t.bodies[1])).toContain("user_browser_tabs");
+    expect(asked).toEqual([{ tool: "user_browser_tabs", args: { action: "list" }, ask: { label: "Check the site" } }]);
+    const tool = t.view().sessions.s1.items.find((it) => it.kind === "tool");
+    expect(tool?.kind === "tool" && tool.output).toContain("Example Domain");
+    // Never through the desktop app's tool channel.
+    expect(t.calls.some((c) => c.channel === "code:tool")).toBe(false);
+    // Desktop chats call it by command, as the chat; only the browser's own tools pass.
+    expect(await t.host.handle({ type: "browser.call", tool: "run_command", args: {} })).toMatchObject({ ok: false });
+    await t.host.handle({ type: "browser.call", tool: "user_browser_snapshot", args: { tab: 7 } });
+    expect(asked[1]).toMatchObject({ tool: "user_browser_snapshot", ask: { client: "NeuralGTR chat" } });
+    expect(await t.host.handle({ type: "browser.pair" })).toMatchObject({ pairing: { code: "ABCD-EF23" } });
+  });
+
   it("takes a new session before any await, so the caller can open it at once", () => {
     const t = setup([]);
     void t.host.handle({ type: "session.create", session: session() });
@@ -240,6 +276,57 @@ describe("agent host", () => {
     expect(out("delete_file")).not.toContain("everything");
     const users = t.view().sessions.s1.items.filter((it) => it.kind === "user");
     expect(users.map((u) => u.kind === "user" && u.text)).toEqual(["tidy up", expect.stringContaining("Tickets: add a changelog line")]);
+  });
+
+  it("plugins: sessionStart once per session, modelRequest tunes each request, permission refuses or notes but never approves", async () => {
+    const hooks = `
+      function sessionStart(e) { return { context: "Started on " + e.model + " in " + e.mode + "." }; }
+      function modelRequest(e) { return { temperature: 0, max_tokens: 1000 + e.step }; }
+      function permission(e) {
+        if (/rm -rf/.test(e.args.command)) return { deny: "no recursive deletes" };
+        return { note: "runs " + e.args.command };
+      }
+    `;
+    const plugins: PluginInfo[] = [{ id: "user:careful", scope: "user", name: "Careful", dir: "/p", approved: true, hooks }];
+    const t = setup(
+      [
+        { calls: [{ name: "run_command", args: { command: "rm -rf build" } }, { name: "run_command", args: { command: "npm test" } }] },
+        { text: "Tested." },
+        { text: "Again." },
+      ],
+      {
+        pluginEngine: quickjs,
+        call: async <T,>(channel: string) => {
+          if (channel === "code:plugins") return { plugins } as T;
+          if (channel === "code:tool") return { output: "ok" } as T;
+          if (channel === "code:custom") return { skills: [], commands: [] } as T;
+          if (channel === "code:background-ended" || channel === "code:nested-instructions") return [] as T;
+          return null as T;
+        },
+      },
+    );
+    await t.host.handle({ type: "session.create", session: session() });
+    const turn = t.host.handle({ type: "session.send", id: "s1", text: "test it", ctx });
+    for (let k = 0; k < 50 && !t.view().running.s1?.pending; k++) await tick();
+    // The refused call never reached you; the other one is asked about, with the plugin's note.
+    const tools = () => t.view().sessions.s1.items.filter((it) => it.kind === "tool");
+    expect(tools()[0]).toMatchObject({ status: "error", output: "The plugin Careful refused this call: no recursive deletes" });
+    expect(tools()[1]).toMatchObject({ status: "waiting", notice: "Careful: runs npm test" });
+    await t.host.handle({ type: "session.answer", id: "s1", approval: "deny" });
+    await turn;
+    expect(tools()[1]).toMatchObject({ status: "denied" });
+    expect(t.calls.some((c) => c.channel === "code:tool")).toBe(false);
+    expect(t.bodies.map((b) => [b.temperature, b.max_tokens])).toEqual([
+      [0, 1001],
+      [0, 1002],
+    ]);
+    const system = (n: number) => (t.bodies[n].messages as { content: string }[])[0].content;
+    expect(system(0)).toContain("From the plugin Careful:\nStarted on m in ask.");
+    expect(t.view().sessions.s1.pluginContext).toBe("From the plugin Careful:\nStarted on m in ask.");
+    // A second message: sessionStart doesn't run again, but what it gave is still in the instructions.
+    await t.host.handle({ type: "session.send", id: "s1", text: "again", ctx });
+    expect(system(2)).toContain("Started on m in ask.");
+    expect(system(2).match(/Started on/g)).toHaveLength(1);
   });
 
   it("waits for an answer; Always in ask mode moves the session to auto-edit", async () => {

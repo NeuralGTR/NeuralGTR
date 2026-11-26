@@ -2177,3 +2177,52 @@ helper sessions and merges their branches ([desktop.md](../product/desktop.md#se
   have their own per-minute cap. The load test (`scripts/serve/loadtest.py`) needs the GPU key and spends credits,
   so it is the owner's to run.
 
+
+## 2026-11-26: Browser extension and more plugin hook points
+
+- **An extension in the user's own Chrome, not another browser we run.** Code already has a browser of its own for
+  the dev server (`browser_*`); what users asked for is acting in *their* browser, signed in. opencode's browser
+  plugin is a browser pane inside its desktop app driven over CDP, which can't reach the user's sessions, so we took
+  the tool shapes (tabs by id, snapshot with refs, find, console, network) and built the reach differently: an MV3
+  extension using `chrome.debugger`. Its tools are `user_browser_*`, so the two sets never clash.
+- **The extension decides.** Approvals per site happen in the extension's own window, not in the app or the page, so
+  neither a page the model reads nor a compromised app page can approve its own calls. Code's permission mode
+  doesn't ask again (it would be a second prompt for the same thing), and Plan mode gets only the reading tools.
+  NeuralGTR's own origins are refused, so the agent can't steer the app that drives it.
+- **Loopback WebSocket with a mutual HMAC proof, not native messaging.** Native messaging needs a host manifest
+  installed per browser and per OS, which ngtr from npm can't do cleanly. The app listens on 127.0.0.1; the Origin
+  check keeps web pages out and the proof (an 8-character code once, then a saved token, never sent) keeps out a
+  local program squatting the port. Fixed ports (47391 desktop, 47392–47399 ngtr) so the extension can find them.
+- **Chats in a browser connect through a content-script bridge** added only to origins the user connected from the
+  popup (a user gesture plus Chrome's host permission prompt). The `<meta name="neuralgtr">` marker only decides
+  whether the popup offers Connect; any site could copy it, so the popup says to connect only where you use NeuralGTR.
+- **Plugin hooks only make the agent more careful.** `permission` can deny or add a note but has no allow;
+  `modelRequest` sets only temperature, top_p and max_tokens within ranges; `sessionStart` adds context. ngtr runs
+  the same hooks with its own approvals, since its state folder is separate from the app's.
+
+## 2026-11-26: Extension sign-in, its side-panel chat, and the ngtr redesign
+
+- **The extension's session is bearer-only.** The extension signs in through the same device link as the desktop app
+  (PKCE, a one-time code that lasts 2 minutes), but `chrome.identity` sends the code to the extension's own
+  `https://<id>.chromiumapp.org/callback` address, so another site or extension can't catch it. The session it gets
+  (`EXTENSION_METHOD`) counts only as an `Authorization: Bearer` header, and only on the chat and model routes,
+  `/api/auth/session` and sign-out: never as a cookie and never for account settings, keys, sharing or admin. An
+  extension page can reach the server without CORS once you grant its origin, so a cookie session there would let any
+  bug in the extension act as the whole account; a narrow bearer token can only chat.
+- **With accounts on, the side panel needs sign-in.** A guest request from the extension's origin fails the origin
+  check like any other site's, and we don't widen that check for one client. With accounts off (a self-hosted server)
+  it chats as a guest.
+- **The side panel's chats stay in the extension** (its local storage, the last 30), not in the account's chat
+  history: it's a quick helper beside a page, and keeping it local avoids a sync path for content that mostly comes
+  from the pages you visit. Sync can come later if it's wanted.
+- **The server is set at build time** (`NEURALGTR_EXTENSION_SERVER`, default `http://localhost:3000`) and can be
+  changed in the panel; the server's own origin joins the pages the extension never acts on.
+- **Shared code instead of copies:** the extension reuses the web app's SSE reader (moved to
+  `web/src/lib/chat/sse.ts`), the browser tools and prompt, the identity block, the model choice and tool-call repair.
+  The message formatting the agent loop needs moved to `web/src/lib/chat/attachment-content.ts`, so `ngtr` no longer
+  bundles the PDF reader (that was the `import.meta` warning).
+- **ngtr's look is drawn with background colour, not box lines:** panels padded to the full width on a background a
+  step off the terminal's, a coloured bar on the left, and diffs on green and red. Box-drawing frames looked busy and
+  broke at narrow widths. The palette is ours, in 24-bit with a 256-colour fallback; the theme follows the terminal's
+  background (OSC 11) because macOS Terminal starts light, with `NGTR_THEME` to override. opencode's TUI was read as a
+  reference only.

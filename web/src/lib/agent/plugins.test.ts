@@ -16,6 +16,14 @@ describe("plugin hook answers", () => {
     ["afterTool", { output: "replaced" }, { ok: false, error: "afterTool must return { note?: string } or nothing." }],
     ["turnEnd", { feedback: "run the tests" }, { ok: true, value: { feedback: "run the tests" } }],
     ["turnEnd", [], { ok: false, error: "turnEnd must return { feedback?: string } or nothing." }],
+    ["sessionStart", { context: " Read docs/ first. " }, { ok: true, value: { context: "Read docs/ first." } }],
+    ["sessionStart", "text", { ok: false, error: "sessionStart must return { context?: string } or nothing." }],
+    ["permission", { deny: "not on main", note: "" }, { ok: true, value: { deny: "not on main" } }],
+    ["permission", { allow: true }, { ok: false, error: "permission must return { deny?: string, note?: string } or nothing." }],
+    ["modelRequest", { temperature: 0.1, max_tokens: 2000 }, { ok: true, value: { temperature: 0.1, max_tokens: 2000 } }],
+    ["modelRequest", { temperature: 5 }, { ok: false, error: "modelRequest must return { temperature?: 0-2, top_p?: 0-1, max_tokens?: a whole number up to 32768 } or nothing." }],
+    ["modelRequest", { model: "other" }, { ok: false, error: "modelRequest must return { temperature?: 0-2, top_p?: 0-1, max_tokens?: a whole number up to 32768 } or nothing." }],
+    ["modelRequest", {}, { ok: true, value: null }],
   ])("%s answering %j", (point, answer, read) => expect(readHookResult(point, answer)).toEqual(read));
 });
 

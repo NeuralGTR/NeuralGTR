@@ -7,6 +7,7 @@
 
 import type { CodeProject, ToolRunResult } from "@/lib/desktop/desktop-bridge";
 import { identityBlock } from "@/lib/models/identity";
+import { isUserBrowserTool } from "@/lib/browser/tools";
 import { isComputerTool } from "@/lib/desktop/computer";
 import { isWebTool, type runWebTool } from "@/lib/tools/web-tools";
 import type { Attachment } from "@/types/chat";
@@ -56,6 +57,7 @@ import {
   type BoardEntry,
 } from "./team";
 import { pluginHooks, type PluginInfo } from "./plugins";
+import type { BrowserLink } from "./node/browser-link";
 import type { ScriptEngine } from "./script";
 import { COMMAND_TOOLS, TEAM_TOOLS, commandRule, denyReason, isBrowserTool, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
 
@@ -89,6 +91,11 @@ export interface HostEnv {
   automations?: { load: () => Promise<Automation[]>; save: (list: Automation[]) => Promise<void> };
   /** The desktop app runs the agent's browser (`code:browser`); `ngtr` has none. */
   browser?: boolean;
+  /**
+   * The link to the user's own browser through the extension (node/browser-link.ts; docs/product/browser-extension.md):
+   * its tools are offered while a browser is paired. Each Node host (the desktop app's background process, ngtr) has its own.
+   */
+  userBrowser?: BrowserLink;
 }
 
 export interface AgentHost {
@@ -391,12 +398,20 @@ export function createHost(env: HostEnv): AgentHost {
       );
       const pluginNotes = (outcomes: { plugin: string; error?: string }[]) =>
         outcomes.flatMap((o): AgentItem[] => (o.error ? [{ kind: "error", id: newId(), text: `Plugin ${o.plugin}: ${o.error}` }] : []));
+      // sessionStart runs once, on the session's first message; what it gives stays with the session.
+      const first = !s0.items.some((it) => it.kind === "user");
+      const pluginStart = plugins.any && first ? await plugins.run("sessionStart", { project: ctx.project.name, mode: mode(), model: ctx.model }, abort.signal) : [];
+      const startContext = pluginStart.flatMap((o) => ("value" in o && o.value.context ? [`From the plugin ${o.plugin}:\n${o.value.context}`] : [])).join("\n\n");
+      if (startContext) patch(id, { pluginContext: startContext });
       const pluginSystem = plugins.any ? await plugins.run("systemPrompt", { project: ctx.project.name, mode: mode() }, abort.signal) : [];
-      if (pluginNotes(pluginSystem).length) {
-        items.push(...pluginNotes(pluginSystem));
+      if (pluginNotes([...pluginStart, ...pluginSystem]).length) {
+        items.push(...pluginNotes([...pluginStart, ...pluginSystem]));
         patch(id, { items });
       }
-      const pluginInstructions = pluginSystem.flatMap((o) => ("value" in o ? [`From the plugin ${o.plugin}:\n${typeof o.value === "string" ? o.value : o.value.text}`] : []));
+      const pluginInstructions = [
+        ...(startContext || s0.pluginContext ? [startContext || s0.pluginContext!] : []),
+        ...pluginSystem.flatMap((o) => ("value" in o ? [`From the plugin ${o.plugin}:\n${typeof o.value === "string" ? o.value : o.value.text}`] : [])),
+      ];
       const allowRules = () => [...(policy?.commands.allow ?? []), ...env.rules.read(rulesId, "allow")];
       // MCP servers (docs/product/desktop.md#mcp-servers): started or reused by the desktop app; one that fails is
       // reported once (until its error changes), the others still work.
@@ -422,6 +437,7 @@ export function createHost(env: HostEnv): AgentHost {
           mode: mode(),
           instructions,
           computer: sessions.get(id)?.computer !== false,
+          userBrowser: userBrowserPaired(),
           skills,
           userInstructions: prefs.instructions,
           subagents: prefs.subagents,
@@ -445,6 +461,7 @@ export function createHost(env: HostEnv): AgentHost {
         web: prefs.web,
         runScript: codeMode ? env.runScript : undefined,
         browser: prefs.browser && !!env.browser,
+        userBrowser: userBrowserPaired,
         team,
         mcp: mcp.tools,
         model: ctx.model,
@@ -536,6 +553,12 @@ export function createHost(env: HostEnv): AgentHost {
             if (conflict) throw new Error(heldRefusal(conflict));
           }
           if (isComputerTool(name)) return env.call<ToolRunResult>("computer:tool", { project: ctx.project.id, name, args, callId });
+          if (isUserBrowserTool(name)) {
+            if (!env.userBrowser) throw new Error("The user's browser isn't available here.");
+            const r = await env.userBrowser.call(name, args, abort.signal, { label: s0.title });
+            if (!r.ok) throw new Error(r.output);
+            return { output: r.output, ...(r.image ? { image: r.image } : {}) };
+          }
           if (isBrowserTool(name)) return env.call<ToolRunResult>("code:browser", { project: ctx.project.id, name, args });
           // An automation run has no one to fill in a server's form: it is declined (desktop/src/code/mcp-host.ts).
           if (isMcpTool(name)) return env.call<ToolRunResult>("code:mcp-call", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks, present: !s0.automation });
@@ -554,6 +577,23 @@ export function createHost(env: HostEnv): AgentHost {
         update: (next) => patch(id, { items: next }),
         signal: abort.signal,
       };
+      const requestErrors = new Map<string, string>();
+      // Plugins' permission (before you are asked) and modelRequest (each model call) points (docs/product/desktop.md#plugins).
+      if (plugins.any) {
+        options.permission = async (name, args) => {
+          const said = await plugins.run("permission", { tool: name, args, mode: mode() }, abort.signal);
+          const deny = said.find((o) => "value" in o && o.value.deny);
+          if (deny && "value" in deny) return { deny: `The plugin ${deny.plugin} refused this call: ${deny.value.deny}` };
+          const notes = said.map((o) => ("value" in o ? (o.value.note ? `${o.plugin}: ${o.value.note}` : "") : `Plugin ${o.plugin}: ${o.error}`)).filter(Boolean);
+          return notes.length ? { note: notes.join("\n") } : null;
+        };
+        options.requestFields = async (step) => {
+          const said = await plugins.run("modelRequest", { model: ctx.model, ...step }, abort.signal);
+          // A plugin that failed is said once per turn, not at every step.
+          for (const o of said) if ("error" in o && !requestErrors.has(o.plugin)) requestErrors.set(o.plugin, o.error);
+          return Object.assign({}, ...said.flatMap((o) => ("value" in o ? [o.value] : [])));
+        };
+      }
       // Plugins' beforeTool and afterTool around every tool call, after its approval (docs/product/desktop.md#plugins).
       if (plugins.any) {
         const exec = options.exec;
@@ -575,6 +615,10 @@ export function createHost(env: HostEnv): AgentHost {
         };
       }
       let run = await runAgent(options);
+      if (requestErrors.size) {
+        run = { ...run, items: [...run.items, ...[...requestErrors].map(([plugin, error]): AgentItem => ({ kind: "error", id: newId(), text: `Plugin ${plugin}: ${error}` }))] };
+        patch(id, { items: run.items });
+      }
       // turn_end hooks (docs/product/desktop.md#hooks): one that exits 2 sends its output back and the agent goes on,
       // at most TURN_END_ROUNDS times per message so a hook that always fails can't keep it running.
       // Plugins' turnEnd answers the same way (docs/product/desktop.md#plugins).
@@ -916,8 +960,23 @@ export function createHost(env: HostEnv): AgentHost {
     }
   }
 
+  /** A browser was paired with this app: its tools are offered (a call while it is closed says how to connect it). */
+  const userBrowserPaired = () => (env.userBrowser?.status().paired ?? 0) > 0;
+  const noUserBrowser = { port: null, error: "The browser extension can only connect to the desktop app or ngtr.", connected: [], paired: 0 };
+
   async function run(cmd: HostCommand): Promise<unknown> {
     switch (cmd.type) {
+      case "browser.status":
+        return env.userBrowser?.status() ?? noUserBrowser;
+      case "browser.pair":
+        return env.userBrowser?.pair() ?? noUserBrowser;
+      case "browser.pair-cancel":
+        return env.userBrowser?.cancelPair();
+      case "browser.call": {
+        if (!isUserBrowserTool(cmd.tool)) return { ok: false, output: `Unknown tool ${cmd.tool}.` };
+        if (!env.userBrowser) return { ok: false, output: noUserBrowser.error };
+        return env.userBrowser.call(cmd.tool, cmd.args && typeof cmd.args === "object" ? cmd.args : {}, undefined, { client: "NeuralGTR chat" });
+      }
       case "session.create": {
         // Only start_helper makes a helper: a client can't tie a session to a lead.
         const { lead: _lead, ...made } = cmd.session;

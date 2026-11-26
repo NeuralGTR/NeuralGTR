@@ -7,6 +7,7 @@
  * desktop app asks the user about itself, in a native dialog, before each call.
  */
 
+import { describeBrowserCall, isUserBrowserTool, READING_USER_BROWSER_TOOLS, USER_BROWSER_TOOLS } from "@/lib/browser/tools";
 import { ACTING_COMPUTER_TOOLS, COMPUTER_TOOLS, describeComputerCall, isComputerTool } from "@/lib/desktop/computer";
 import { WEB_TOOLS, describeWebCall, isWebTool } from "@/lib/tools/web-tools";
 
@@ -472,7 +473,7 @@ export const mcpToolsFor = (mode: Mode, tools: readonly McpToolInfo[]): ToolSpec
  */
 export function toolsFor(
   mode: Mode,
-  opts: { computer?: boolean; skills?: boolean; web?: boolean; subagents?: boolean; mcp?: readonly McpToolInfo[]; codeMode?: boolean; browser?: boolean; team?: "full" | "helper" } = {},
+  opts: { computer?: boolean; skills?: boolean; web?: boolean; subagents?: boolean; mcp?: readonly McpToolInfo[]; codeMode?: boolean; browser?: boolean; userBrowser?: boolean; team?: "full" | "helper" } = {},
 ): ToolSpec[] {
   const own = TOOL_DEFS.filter((t) =>
     (opts.web === false && WEB.includes(t.name)) ||
@@ -490,7 +491,9 @@ export function toolsFor(
   ).map(spec);
   // Plan mode only reads, so it gets the computer tools that only look (still asked about in the app).
   const computer = COMPUTER_TOOLS.filter((t) => mode !== "plan" || !ACTING_COMPUTER_TOOLS.includes(t.function.name));
-  return [...own, ...(opts.computer ? (computer as unknown as ToolSpec[]) : []), ...mcpToolsFor(mode, opts.mcp ?? [])];
+  // The user's own browser, through the extension (docs/product/browser-extension.md): plan mode gets the tools that only look.
+  const userBrowser = opts.userBrowser ? USER_BROWSER_TOOLS.filter((t) => mode !== "plan" || READING_USER_BROWSER_TOOLS.includes(t.function.name)) : [];
+  return [...own, ...(opts.computer ? (computer as unknown as ToolSpec[]) : []), ...(userBrowser as unknown as ToolSpec[]), ...mcpToolsFor(mode, opts.mcp ?? [])];
 }
 
 const BACKGROUND = new Set(["read_background", "stop_background"]);
@@ -596,8 +599,9 @@ export function needsApproval(
   mode: Mode,
   opts: { rules: readonly string[]; mcp?: readonly McpToolInfo[] },
 ): boolean {
-  // Computer access: the desktop app asks in its own dialog, every time (desktop/src/code/host.ts).
-  if (isComputerTool(name)) return false;
+  // Computer access: the desktop app asks in its own dialog, every time (desktop/src/code/host.ts). The user's own
+  // browser: the extension asks in its own window before the first call on each site, whatever the mode.
+  if (isComputerTool(name) || isUserBrowserTool(name)) return false;
   // MCP tools act outside the project (an API, a database, a browser): asked unless they only read, the mode is
   // full auto, or the user allowed that tool for the project ("Always").
   // A subagent that edits (docs/product/desktop.md#subagents-that-edit) gets its own worktree and a commit on its own
@@ -717,7 +721,7 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
         const [, server, tool] = name.split("__");
         return `${tool ?? name} (${server})`;
       }
-      return isComputerTool(name) ? describeComputerCall(name, args) : isWebTool(name) ? describeWebCall(name, args) : name;
+      return isComputerTool(name) ? describeComputerCall(name, args) : isWebTool(name) ? describeWebCall(name, args) : isUserBrowserTool(name) ? describeBrowserCall(name, args) : name;
   }
 }
 

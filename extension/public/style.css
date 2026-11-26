@@ -1,0 +1,93 @@
+/* The extension's pages (popup, approval window, side panel) in NeuralGTR's look: the web app's colour tokens
+   (web/src/app/globals.css), light and dark by the system setting. */
+:root {
+  color-scheme: light dark;
+  --background: #ffffff;
+  --foreground: #0d0d0d;
+  --sidebar: #f9f9f9;
+  --surface: #f4f4f4;
+  --raised: #ffffff;
+  --hover: #ececec;
+  --border: #e5e5e5;
+  --muted: #5d5d5d;
+  --accent: #0d0d0d;
+  --accent-foreground: #ffffff;
+  --danger: #d0342c;
+  --ok: #1a7f45;
+  --warn: #a15c07;
+  --code: #f7f7f7;
+  --shadow: 0 2px 4px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.08);
+  --radius: 12px;
+  font: 13px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #171717;
+    --foreground: #ececec;
+    --sidebar: #121212;
+    --surface: #212121;
+    --raised: #2a2a2a;
+    --hover: #303030;
+    --border: #2f2f2f;
+    --muted: #a3a3a3;
+    --accent: #ececec;
+    --accent-foreground: #0d0d0d;
+    --danger: #ff6b61;
+    --ok: #4ec27f;
+    --warn: #f0b45d;
+    --code: #121212;
+    --shadow: 0 2px 4px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.4);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--foreground); }
+h1, h2, h3, p { margin: 0; }
+ul, ol { list-style: none; margin: 0; padding: 0; }
+a { color: inherit; }
+code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; }
+.muted { color: var(--muted); }
+.small { font-size: 11.5px; }
+.grow { flex: 1; min-width: 0; }
+.row { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.row.end { justify-content: flex-end; }
+.row > .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Controls */
+button { font: inherit; color: var(--foreground); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; cursor: pointer; transition: background 0.12s, border-color 0.12s, opacity 0.12s; }
+button:hover:not(:disabled) { background: var(--hover); }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-foreground); font-weight: 500; }
+button.primary:hover:not(:disabled) { background: var(--accent); opacity: 0.88; }
+button.danger { color: var(--danger); }
+button.link { border: 0; background: none; padding: 2px 4px; color: var(--muted); border-radius: 6px; }
+button.link:hover:not(:disabled) { color: var(--foreground); background: none; }
+button.link.remove:hover { color: var(--danger); }
+button.icon { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--muted); border-radius: 8px; }
+button.icon:hover:not(:disabled) { background: var(--hover); color: var(--foreground); }
+button.icon.small { width: 26px; height: 26px; }
+button.wide { width: 100%; padding: 9px 14px; }
+input[type="text"], input[type="url"] { font: inherit; flex: 1; min-width: 0; padding: 7px 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--foreground); }
+input::placeholder, textarea::placeholder { color: var(--muted); }
+label.check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.dot.on { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; padding: 2px 9px; border-radius: 99px; background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+.pill.on { color: var(--ok); }
+.pill.off { color: var(--warn); }
+.error { color: var(--danger); }
+.note { color: var(--ok); }
+.empty-row { color: var(--muted); padding: 4px 0; }
+
+.mark { display: inline-flex; width: 18px; height: 18px; color: var(--foreground); }
+.mark svg { width: 100%; height: 100%; }
+.mark.big { width: 44px; height: 44px; color: var(--hover); }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; letter-spacing: -0.01em; }
+
+dialog { border: 1px solid var(--border); border-radius: 16px; background: var(--raised); color: var(--foreground); padding: 18px; width: min(360px, calc(100vw - 32px)); box-shadow: var(--shadow); }
+dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+dialog h2 { font-size: 15px; margin-bottom: 6px; }
+dialog form { display: flex; flex-direction: column; gap: 10px; }

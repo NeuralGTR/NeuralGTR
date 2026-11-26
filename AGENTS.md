@@ -231,13 +231,13 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       setting, theme.ts, csv.ts exports, admin-routes.ts console addresses, health.ts, usage-meter.ts, donate.ts Donate
                       dialog addresses, app-version.ts build id + update card (api/version, docs/product/web.md#updates),
                       feature-tips.ts first-run tips (docs/product/web.md#tips))
-    chat/             conversation-store.ts, branches.ts (message versions), chat-title.ts, chat-export.ts, api-client.ts, api-errors.ts;
+    chat/             conversation-store.ts, branches.ts (message versions), chat-title.ts, chat-export.ts, api-client.ts, sse.ts (the reply stream reader, shared with the extension), api-errors.ts;
                       context.ts (date/time/location block, history fitting, summaries written ahead; docs/product/web.md#context),
                       steer.ts (queued messages that join a running reply between tool rounds),
                       side-question.ts + side-question-machine.ts (quotes from a reply, side questions, the long-message fold; also in Code, components/chat/long-text.tsx),
                       checkpoint.ts (the structured summary format + prompt, shared with Code compaction),
                       context-usage.ts (context meter count; components/chat/context-meter.tsx), chat-usage.ts (tokens and cost per reply and chat), loop-guard.ts (ends looping replies),
-                      wait-status.ts (what a slow reply start says); attachments.ts, image-describe.ts (our vision model describes images for our text-only models), attachment-text.ts (attached files vs typed text:
+                      wait-status.ts (what a slow reply start says); attachments.ts + attachment-content.ts (messages as model content, no PDF code: the agent loop and ngtr use it), image-describe.ts (our vision model describes images for our text-only models), attachment-text.ts (attached files vs typed text:
                       links and queries only from the typed part), file-store.ts (whole text of big attachments in IndexedDB, searched
                       in full), retrieval.ts (hybrid BM25 + embedding document search); canvas.ts (side editor GTR edits);
                       code-tool.ts + python-runner.ts (in-browser Python); memory.ts (add/update/forget ops, retrieval, earlier-chat
@@ -259,6 +259,9 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       docs/product/web.md#questions; also used server-side); preview.ts (HTML/SVG/Mermaid)
     desktop/          desktop-bridge.ts (calls to the desktop main process), desktop-app.ts (native menu commands), plugins-client.ts (approved plugins' themes and slots; components/chat/plugins-settings.tsx), managed-policy-client.ts (the team policy, shown read-only),
                       computer.ts (computer-access tools for Code and chats, docs/product/desktop.md#computer-access)
+    browser/          the user's own browser through the extension (docs/product/browser-extension.md): tools.ts the user_browser_* tools,
+                      prompt and messages (shared with extension/), link.ts the app↔extension handshake, client.ts chats' side (the page
+                      bridge, or the agent host in the desktop app); the Node link server is lib/agent/node/browser-link.ts
     tools/            tools any model can call (docs/product/web.md#tools): chat-tools.ts (which sets a chat gets + prompt lines),
                       web-tools.ts (web_search, fetch_url via api/tools), memory-tools.ts (remember, forget, recall),
                       repair.ts (a model's tool call fixed against the tool's schema, shared with Code) + tool-output.ts
@@ -317,6 +320,16 @@ desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/des
                       command sandbox `ngtr-sandbox.exe` (a restricted low-integrity token per command; with the network off, as a hidden sandbox account behind a firewall rule set up once, account.rs; built by scripts/build-sandbox.mjs into build/bin/<arch>/,
                       tests/sandbox.rs runs it on Windows in CI; docs/product/desktop.md#the-sandbox-on-windows); src/managed-policy.ts the team policy file (docs/product/desktop.md#managed-policy), web side web/src/lib/managed-policy.ts;
                       cli/ngtr.ts the `ngtr` command (docs/product/desktop.md#ngtr; tui.ts + tui-app.ts its full-screen interface; bundled by scripts/build-cli.mjs, packed for npm by scripts/pack-cli.mjs, typechecked with tsconfig.cli.json)
+extension/            NeuralGTR for Chrome (MV3 + TypeScript, esbuild; docs/product/browser-extension.md): src/background.ts the service worker
+                      (CDP through chrome.debugger, the NeuralGTR tab group, per-site approvals in public/approve.html, links to the
+                      desktop app and ngtr, the side panel's port, the page bridge); src/bridge.ts content script for paired NeuralGTR
+                      pages; src/account.ts sign-in (chrome.identity + PKCE, bearer token, the server setting; docs/product/browser-extension.md#signing-in);
+                      src/pages/ popup, approval window and panel.ts the side-panel chat (docs/product/browser-extension.md#the-side-panel-chat),
+                      icons.ts; pure, tested parts: panel-machine.ts (the chat and account state machines), markdown.ts (replies as a
+                      safe tree), snapshot.ts (accessibility tree as text with refs), keys.ts, policy.ts (what it refuses and asks);
+                      shares web/src/lib/browser/tools.ts (the user_browser_* tools), link.ts (the handshake), lib/chat/sse.ts and
+                      identity, model choice and tool repair; scripts/build.mjs builds dist/ (load unpacked; --zip for the store;
+                      NEURALGTR_EXTENSION_SERVER sets the default server)
 evals/real-search/    queries.txt: hand-written queries for the frozen real-search set (results go to data/evals/)
 deploy/               free hosting on Modal (docs/operations/hosting.md, docs/operations/services.md): modal/gtr_gpu.py (llama-server on a scale-to-zero L4, A10G fallback, 8 batched replies; APP/LABEL run each
                       hosted open model as its own app next to GTR, `::fetch` downloads a GGUF into the volume),
@@ -385,6 +398,7 @@ cd web && npm run lint && npm test && npm run build   # must pass before committ
 cd web && NEURALGTR_DATABASE_URL=postgres://... node scripts/sqlite-to-postgres.mts .data/neuralgtr.db   # once: old SQLite accounts into Postgres
 cd desktop && npm install && npm run web && npm start   # NeuralGTR Desktop: build the web app into it, then run it (docs/product/desktop.md)
 cd desktop && npm run lint && npm test                  # must pass before committing desktop changes
+cd extension && npm install && npm run lint && npm test && npm run build   # the browser extension; load extension/dist unpacked in chrome://extensions (NEURALGTR_EXTENSION_SERVER=https://... for its server)
 cd desktop && npm run cli && node build/cli/ngtr.cjs --help   # ngtr: NeuralGTR Code in a terminal (needs the web app running for models)
 cd desktop && npm run cli:pack                       # ngtr as an npm package: build/neuralgtr-ngtr-<version>.tgz
 cd desktop && npm run make:linux                     # packages for one system, every processor (make:mac, make:win; docs/product/desktop.md#builds)
@@ -610,6 +624,7 @@ consistent:
     `ruff check`, `ruff format --check`, `pytest`.
   - **Web:** `npm ci`, `npm run lint`, `npm test` (vitest), `npm run build` (includes the TypeScript typecheck).
   - **Desktop:** `npm ci --ignore-scripts`, `npm run lint` (eslint + typecheck), `npm test` (vitest).
+  - **Browser extension:** `npm ci`, `npm run lint` (eslint + typecheck), `npm test` (vitest), `npm run build`.
   - **Windows sandbox** (on Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in
     `desktop/native/sandbox-win`, including the sandbox itself on a real Windows machine.
 - `.github/workflows/desktop-builds.yml` builds every package (and installs the AUR one on Arch); it runs by hand and on

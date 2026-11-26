@@ -2,6 +2,7 @@ import { toolOff } from "@/lib/managed-policy";
 import type { ModelPricing } from "@/lib/models/catalog";
 import type { ContentPart } from "@/lib/chat/attachments";
 import { errorText } from "@/lib/chat/api-errors";
+import { ConnectionLost, readReply, type StreamHandlers } from "@/lib/chat/sse";
 import { RUN_PYTHON_TOOL } from "@/lib/chat/code-tool";
 import { chatToolSet, chatToolSpecs } from "@/lib/tools/chat-tools";
 import { READ_OUTPUT_TOOL } from "@/lib/tools/tool-output";
@@ -10,7 +11,9 @@ import { providerHeaders } from "@/lib/models/device-providers";
 import { requestFields } from "@/lib/models/model-options";
 import type { ProviderInfo } from "@/lib/models/providers";
 import { offeredModels } from "@/lib/models/model-choice";
-import type { ChatSettings, FinishReason, Role, SearchInfo, ToolCall } from "@/types/chat";
+import type { ChatSettings, Role } from "@/types/chat";
+
+export type { StreamHandlers, Usage } from "@/lib/chat/sse";
 
 /** Extra tokens a reply may use for reasoning when Think is on. */
 export const THINK_TOKENS = 4096;
@@ -120,37 +123,14 @@ export async function fetchMemoryOps(model: string, message: string, known: stri
   }
 }
 
-export interface Usage {
-  prompt_tokens: number;
-  completion_tokens: number;
-  total_tokens: number;
-}
-
-export interface StreamHandlers {
-  onDelta: (text: string) => void;
-  /** Reasoning text (Think mode), streamed before the answer. */
-  onReasoning?: (text: string) => void;
-  onFinish: (reason: FinishReason, usage: Usage | null, toolCalls: ToolCall[]) => void;
-  /** Web search progress, sent before the reply when `settings.webSearch` is on. */
-  onSearch?: (info: SearchInfo) => void;
-  /** Tool calls so far, while the model is still writing them (their arguments can be a whole file). */
-  onToolCallDelta?: (calls: ToolCall[]) => void;
-  /**
-   * The connection dropped after the reply had started and it is being read again from its start (a
-   * background reply followed by id, or the request sent again): drop what came so far.
-   */
-  onRestart?: () => void;
-  /** Waiting to try again (`note` says why and for how long, for the user); null once it goes on. */
-  onRetry?: (note: string | null) => void;
-}
-
 /** The tools a chat request offers: Python, and computer access when it is on (use-chat turns it off where it doesn't apply). */
 export function chatTools(
-  settings: Pick<ChatSettings, "codeTool" | "computerAccess" | "mcpTools" | "webSearch" | "autoSearch" | "research" | "memoryTools" | "skillsTool" | "outputTool" | "noTools" | "managedPolicy">,
+  settings: Pick<ChatSettings, "codeTool" | "computerAccess" | "browserTools" | "mcpTools" | "webSearch" | "autoSearch" | "research" | "memoryTools" | "skillsTool" | "outputTool" | "noTools" | "managedPolicy">,
 ): unknown[] {
   if (settings.noTools) return [];
   const set = chatToolSet({
     computer: settings.computerAccess,
+    browser: !!settings.browserTools,
     webSearch: settings.webSearch,
     autoSearch: settings.autoSearch,
     research: settings.research,
@@ -272,9 +252,6 @@ function retryAfterMs(res: Response): number | null {
   const at = Date.parse(v);
   return Number.isFinite(at) ? Math.max(0, at - Date.now()) : null;
 }
-
-/** The connection broke while a reply was being read (not a stop, not an error the server sent). */
-class ConnectionLost extends Error {}
 
 const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
@@ -427,86 +404,4 @@ export async function followReply(id: string, handlers: StreamHandlers, signal: 
   }
   await readReply(res.body, handlers);
   return true;
-}
-
-/** Reads a reply's OpenAI-style SSE chunks (plus NeuralGTR's search events) into `handlers`. */
-async function readReply(body: ReadableStream<Uint8Array<ArrayBuffer>>, handlers: StreamHandlers, onChunk?: () => void): Promise<void> {
-  // Read and decode directly, not through `pipeThrough(new TextDecoderStream())`: that pipe is a
-  // promise of its own, and when the fetch is aborted (stop, or deleting the chat) some browsers
-  // report its AbortError as unhandled even though the read below catches it.
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  try {
-    await readEvents(reader, decoder, handlers, onChunk);
-  } finally {
-    reader.releaseLock();
-  }
-}
-
-async function readEvents(
-  reader: ReadableStreamDefaultReader<Uint8Array<ArrayBuffer>>,
-  decoder: TextDecoder,
-  handlers: StreamHandlers,
-  /** Called on every piece read (the hang watchdog). */
-  onChunk?: () => void,
-): Promise<void> {
-  let buffer = "";
-  let finish: FinishReason = null;
-  let usage: Usage | null = null;
-  // Streamed tool calls arrive in pieces, keyed by index.
-  const calls: ToolCall[] = [];
-  for (;;) {
-    let chunk: ReadableStreamReadResult<Uint8Array<ArrayBuffer>>;
-    try {
-      chunk = await reader.read();
-    } catch (e) {
-      // A stop rejects with an AbortError (passed on); anything else here is the connection breaking.
-      if (e instanceof DOMException && e.name === "AbortError") throw e;
-      throw new ConnectionLost(e instanceof Error ? e.message : String(e));
-    }
-    const { value, done } = chunk;
-    if (done) break;
-    onChunk?.();
-    buffer += decoder.decode(value, { stream: true });
-    const events = buffer.split("\n\n");
-    buffer = events.pop() ?? "";
-    for (const event of events) {
-      const line = event.trim();
-      if (!line.startsWith("data:")) continue;
-      const data = line.slice(5).trim();
-      if (data === "[DONE]") continue;
-      const chunk = JSON.parse(data) as {
-        choices?: {
-          delta: {
-            content?: string;
-            reasoning_content?: string;
-            tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[];
-          };
-          finish_reason: FinishReason | "tool_calls";
-        }[];
-        usage?: Usage | null;
-        neuralgtr?: { search?: SearchInfo };
-        error?: unknown;
-      };
-      if (chunk.error) throw new Error(errorText(chunk.error));
-      if (chunk.neuralgtr?.search) handlers.onSearch?.(chunk.neuralgtr.search);
-      if (chunk.usage) usage = chunk.usage;
-      const choice = chunk.choices?.[0];
-      if (choice?.delta.reasoning_content) handlers.onReasoning?.(choice.delta.reasoning_content);
-      if (choice?.delta.content) handlers.onDelta(choice.delta.content);
-      for (const t of choice?.delta.tool_calls ?? []) {
-        const c = (calls[t.index ?? 0] ??= { id: "", name: "", arguments: "" });
-        if (t.id) c.id = t.id;
-        if (t.function?.name) c.name += t.function.name;
-        if (t.function?.arguments) c.arguments += t.function.arguments;
-      }
-      if (choice?.delta.tool_calls?.length) handlers.onToolCallDelta?.(calls.filter((c) => c?.name));
-      if (choice?.finish_reason) finish = choice.finish_reason === "tool_calls" ? "stop" : choice.finish_reason;
-    }
-  }
-  handlers.onFinish(
-    finish,
-    usage,
-    calls.filter((c) => c?.name).map((c, i) => ({ ...c, id: c.id || `call_${i}` })),
-  );
 }

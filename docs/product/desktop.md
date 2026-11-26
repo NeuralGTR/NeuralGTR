@@ -156,6 +156,17 @@ runs all three and keeps the files as the run's artifacts. Its builds are unsign
 | `npm run make:snap` | this computer's processor, after `make:linux` | a classic Snap (`out/make/snap/`, [Snap](#snap)) |
 | `packaging/aur/PKGBUILD` | x86_64 and aarch64, from a release's zip | the AUR package `neuralgtr-bin` ([AUR](#aur)) |
 
+**Every rebuild that should sign in sets the account service.** The address is fixed at build time, so build with it set
+(an `https://` origin, the site from [Hosting](../operations/hosting.md), e.g. `https://<workspace>--neuralgtr.modal.run`):
+
+```bash
+cd desktop && NEURALGTR_ACCOUNT_SERVER=https://<workspace>--neuralgtr.modal.run npm run make
+```
+
+Without it a packaged build asks for the address the first time you sign in, and a run from source signs in to
+`http://localhost:3000` ([Signing in](#signing-in)). The **Desktop builds** workflow reads it from the repository
+variable `NEURALGTR_ACCOUNT_SERVER` (**Settings → Secrets and variables → Actions → Variables**).
+
 The **Desktop builds** workflow also makes the x64 Flatpak and Snap, builds and installs the AUR package on Arch from
 the Linux zip (and checks its `.SRCINFO`), and runs each Windows package's sandbox once. Besides by hand, it runs on
 pull requests that change the packaging (`desktop/forge.config.js`, `desktop/packaging/`, `desktop/native/`).
@@ -730,6 +741,7 @@ Skills**; kept on this device, `lib/agent/skill-settings.ts`): it leaves the men
 | `/explain [what]` | Explains part of the code; changes nothing. |
 | `/commit [message]` | Commits the changes with `git_commit` (still asked), in the style of `git_log`. |
 | `/create-skill [what for]` | The agent writes a new skill for the project (`.neuralgtr/skills/<name>/SKILL.md`), asking what it is for if you didn't say. |
+| `/browser [task]` | Does a task in your own Chrome through the [browser extension](browser-extension.md) (paired in **Settings → Code → Browser extension**). Plain asking works too: the `user_browser_*` tools are offered whenever a browser is paired. |
 
 | App command | What it does |
 | --- | --- |
@@ -904,6 +916,9 @@ The hooks file defines functions named after the hook points; each gets the even
 | `beforeTool` | `{ tool, args }`, after the call was approved | `{ block: "why" }` to stop it (the agent sees why), or `{ note }` |
 | `afterTool` | `{ tool, args, output, failed }` | `{ note }` added to the result |
 | `turnEnd` | `{ reply }` | `{ feedback }` sends the agent back to work, like a `turn_end` hook that exits 2 |
+| `sessionStart` | `{ project, mode, model }`, when a session's first turn starts | `{ context }` kept with the session and added to its instructions every turn |
+| `permission` | `{ tool, args, mode }`, when a call needs your approval, before you are asked | `{ deny: "why" }` refuses it without asking (the agent sees why), or `{ note }` shown in the question |
+| `modelRequest` | `{ model, step, tools, messages }` (names and counts, not the messages), before each model request | `{ temperature }` (0–2), `{ top_p }` (0–1) or `{ max_tokens }` (1–32768) for that request; nothing else |
 
 ```js
 function beforeTool({ tool, args }) {
@@ -911,9 +926,22 @@ function beforeTool({ tool, args }) {
 }
 ```
 
-A hook can't change a call's arguments or approve anything, so it can only make the agent more careful. An answer
+A hook can't change a call's arguments or approve anything, so it can only make the agent more careful: `permission`
+has `deny` and no "allow" on purpose, and `modelRequest` can only set those three numbers in their ranges. An answer
 of the wrong shape, an error or a hook that runs too long is shown as a note and skipped; texts are cut at 4000
-characters. Automations use only plugins already approved. `ngtr` has no plugins yet.
+characters. Automations use only plugins already approved.
+
+**In `ngtr`:** the same folders and the same hooks (run in QuickJS in `ngtr`'s own process). A plugin that isn't on
+yet is asked about when a turn starts: a card in the full-screen interface, a line in `--plain`; with `-p`,
+`--no-input` or `ngtr host` only plugins turned on before are used. `ngtr` keeps its own approvals (hash of
+`plugin.json` and the hooks file, in its state folder), so a changed plugin is asked about again. Themes and slots
+are the app's and don't apply in a terminal.
+
+| Command | What it does |
+| --- | --- |
+| `ngtr plugins` | Lists the plugins found for this folder, yours and the project's, and whether each is on. |
+| `ngtr plugins off <name>` | Turns one off again; it is asked about the next time. |
+| `ngtr --no-plugins` | Runs without loading any plugin. |
 
 ### MCP servers
 
@@ -1056,6 +1084,9 @@ computer: it doesn't survive a restart of macOS or Linux).
 
 ### The agent browser
 
+(This is a browser of the agent's own, for your dev server. To let the agent use **your** browser, signed in where
+you are, use the [browser extension](browser-extension.md).)
+
 The agent can check what it builds in a browser of its own, docked in the Inspector's **Browser** tab
 (`desktop/src/code/browser.ts`, rules in `browser-rules.ts`, panel in `components/code/browser-panel.tsx`): your
 dev server on this computer, or a page in the project. Its tools:
@@ -1160,6 +1191,7 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | `--sandbox` | off | Run commands in the sandbox, as in a project with it on in the app (macOS, Linux with bubblewrap, or Windows with `ngtr-sandbox.exe` beside `ngtr`, which the npm package packed on Windows carries). |
 | `--dir <path>` | the current folder | The project folder (not your home folder or a system folder). |
 | `--plain` | off | Line by line instead of the full-screen interface. |
+| `--no-plugins` | off | Don't load [plugins](#plugins). |
 
 - **Approvals:** in a terminal, `ngtr` asks before each call that needs it (**y**es, **a**lways, **n**o). **Always**
   lasts for that run only: `ngtr` doesn't write the app's saved approvals.
@@ -1175,9 +1207,24 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 #### The full-screen interface
 
 In a terminal, `ngtr` opens a full-screen interface (`desktop/cli/tui.ts` draws it, `desktop/cli/tui-app.ts` reads the
-keys): a header with the project, model and mode, the transcript, a status line, and an editor at the bottom. It uses
-the terminal's alternate screen, so your scrollback is as it was when `ngtr` ends. When stdout isn't a terminal,
-`TERM` is `dumb`, `--no-input` is set or `--plain` is given, it works line by line as before.
+keys). It uses the terminal's alternate screen, so your scrollback is as it was when `ngtr` ends. When stdout isn't a
+terminal, `TERM` is `dumb`, `--no-input` is set or `--plain` is given, it works line by line as before.
+
+- **Start screen:** the NeuralGTR mark in block letters, centred, with the project, the mode, the sandbox and the keys
+  to start with (plain text when the terminal is too narrow for the letters).
+- **The prompt** is a raised panel with a bar in the mode's colour (blue Ask, amber Auto-edit, red Full auto, purple
+  Plan) and the mode and model under the text. Under it, a footer with `folder:branch`, the sandbox, plugins and key
+  hints that fit the width.
+- **The transcript:** your messages on raised panels; tool calls as quiet rows with an icon per kind (→ read,
+  ✱ search, ✎ edit, ◍ web, ± git) and a spinner while they run; commands as a panel with `$ command` and the end of
+  their output (a red bar when they failed); edits as their row and then the diff, removed and added lines on red and
+  green with line numbers; code blocks on a panel.
+- **Questions** (a tool approval, a plugin) are a warning-coloured panel with the command or the diff and the
+  choices; the **/** menu is a floating panel over the prompt; the todo list and a working line in the mode's
+  colour with the clock sit above it.
+- **Colour:** 24-bit when `COLORTERM` is `truecolor` or `24bit`, else the 256-colour table. Dark or light follows the
+  terminal's background, which `ngtr` asks the terminal for at start (OSC 11; dark when it doesn't answer within
+  150 ms). `NGTR_THEME=dark` or `light` picks one; `NO_COLOR` turns colour off and keeps bold and reverse.
 
 | Key | What it does |
 | --- | --- |
@@ -1192,6 +1239,18 @@ the terminal's alternate screen, so your scrollback is as it was when `ngtr` end
 | **Ctrl+C** | Stop the running turn, else clear the editor, else quit. |
 | **Ctrl+D**, `/exit` | Quit (Ctrl+D on an empty line). The session is kept: `ngtr -c` goes on with it. |
 | **Ctrl+L** | Redraw. |
+| **Tab** | Complete a `/` command; **/** alone opens the command menu (↑ ↓ to move, Enter to pick). |
+
+| Command | What it does |
+| --- | --- |
+| `/help` | Every key and command. |
+| `/model`, `/mode` | Pick the model or the permission mode from a menu (also `/ask`, `/auto-edit`, `/full-auto`). |
+| `/plan <task>`, `/approve` | Read only and propose a plan; then carry it out. |
+| `/goal <goal>` | [Goal mode](#goal-mode). |
+| `/new`, `/clear` | A new session. |
+| `/plugins` | The [plugins](#plugins) found for this folder, whether each is on, and their hooks. |
+| `/browser` | Connect your own browser ([browser-extension.md](browser-extension.md#connecting-the-desktop-app-and-ngtr)): shows a pairing code, or the connected browser. `/browser pair` pairs another one; `/browser <task>` does a task in it. |
+| `/review`, `/test`, … | Skills: the built-ins and the project's. |
 
 #### Installing ngtr from npm
 
@@ -1227,6 +1286,7 @@ publicly until the licence is settled ([Licensing](../../AGENTS.md#licensing-nee
 | Hooks / your hooks | On / none | Run [hooks](#hooks); yours are edited here and saved to `~/.neuralgtr/hooks.json`. |
 | MCP servers / your servers | On / none | Offer tools from [MCP servers](#mcp-servers); yours are edited here, their secrets encrypted. |
 | Plugins | none | Your [plugins](#plugins): review and turn on, or turn off. |
+| Browser extension | not paired | Pair your Chrome with the app so chats and Code can use it ([browser-extension.md](browser-extension.md#connecting-the-desktop-app-and-ngtr)). |
 | Phones and browsers | none | Pair a phone or browser through a relay to follow Code from it: watch only, answer and steer, or full control of the Code workspace ([phone.md](phone.md), [remote.md](remote.md)). |
 
 **Settings → Responses → Send with** (Enter, or ⌘/Ctrl+Enter) applies to Code's box too. The sandbox, the

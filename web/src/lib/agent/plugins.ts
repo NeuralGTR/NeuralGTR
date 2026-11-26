@@ -47,6 +47,18 @@ export interface HookEvents {
   afterTool: { event: { tool: string; args: Record<string, unknown>; output: string; failed: boolean }; result: { note?: string } };
   /** When the agent ends its turn: feedback sends it back to work, like a turn_end hook that exits 2. */
   turnEnd: { event: { reply: string }; result: { feedback?: string } };
+  /** When a session's first turn starts: context kept with the session and added to its instructions every turn. */
+  sessionStart: { event: { project: string; mode: string; model: string }; result: { context?: string } };
+  /**
+   * When a call needs your approval, before you are asked: refuse it with a reason the agent sees, or add a note to
+   * the question. There is no "allow": a plugin can make the agent more careful, never skip asking you.
+   */
+  permission: { event: { tool: string; args: Record<string, unknown>; mode: string }; result: { deny?: string; note?: string } };
+  /** Before each model request: the temperature, top_p or longest reply for that request (nothing else in it). */
+  modelRequest: {
+    event: { model: string; step: number; tools: string[]; messages: number };
+    result: { temperature?: number; top_p?: number; max_tokens?: number };
+  };
 }
 export type HookPoint = keyof HookEvents;
 
@@ -85,6 +97,31 @@ export function readHookResult<P extends HookPoint>(point: P, v: unknown): { ok:
       const o = fields(["feedback"]);
       if (!o) return bad("{ feedback?: string }");
       return { ok: true, value: str(o.feedback) ? ({ feedback: str(o.feedback) } as HookEvents[P]["result"]) : null };
+    }
+    case "sessionStart": {
+      const o = fields(["context"]);
+      if (!o) return bad("{ context?: string }");
+      return { ok: true, value: str(o.context) ? ({ context: str(o.context) } as HookEvents[P]["result"]) : null };
+    }
+    case "permission": {
+      const o = fields(["deny", "note"]);
+      if (!o) return bad("{ deny?: string, note?: string }");
+      const value = { ...(str(o.deny) ? { deny: str(o.deny) } : {}), ...(str(o.note) ? { note: str(o.note) } : {}) };
+      return { ok: true, value: Object.keys(value).length ? (value as HookEvents[P]["result"]) : null };
+    }
+    case "modelRequest": {
+      // Numbers only, each in its range: a plugin tunes a request, it can't add fields of its own to it.
+      const range = { temperature: [0, 2], top_p: [0, 1], max_tokens: [1, 32_768] } as const;
+      if (typeof v !== "object" || Array.isArray(v)) return bad("{ temperature?, top_p?, max_tokens? }");
+      const value: Record<string, number> = {};
+      for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+        if (x === undefined) continue;
+        const r = (range as Record<string, readonly [number, number]>)[k];
+        if (!r || typeof x !== "number" || !Number.isFinite(x) || x < r[0] || x > r[1] || (k === "max_tokens" && !Number.isInteger(x)))
+          return bad("{ temperature?: 0-2, top_p?: 0-1, max_tokens?: a whole number up to 32768 }");
+        value[k] = x;
+      }
+      return { ok: true, value: Object.keys(value).length ? (value as HookEvents[P]["result"]) : null };
     }
   }
   return bad("nothing");

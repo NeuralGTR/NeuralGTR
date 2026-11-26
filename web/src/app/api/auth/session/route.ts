@@ -7,7 +7,7 @@ import { adminLink, appLink, surface } from "@/lib/surface";
 export async function GET(request: Request) {
   const mode = accountsMode();
   if (mode === "off") return json({ mode, user: null, signup: "closed", announcement: "", signupPromptEvery: 0 } satisfies SessionInfo);
-  const s = await currentUser(request);
+  const s = await currentUser(request, { bearer: true });
   const settings = await getSettings();
   // The admin console's sign-in page offers no sign-up; accounts are made on the product.
   const console = surface() === "admin";

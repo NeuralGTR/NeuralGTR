@@ -86,6 +86,9 @@ host runs in the desktop app's utility process, in `ngtr`, and in tests.
 | `automation.save` | an automation (name, prompt, run context, mode, schedule, on or off; id to change one) | the saved automation |
 | `automation.delete` | automation id | — |
 | `automation.run` | automation id: run it now | the run's session id, or null when it couldn't start |
+| `browser.status` | — | the [browser extension](browser-extension.md#connecting-the-desktop-app-and-ngtr)'s link: port, pairing code if one is open, browsers connected and paired |
+| `browser.pair` / `browser.pair-cancel` | — | starts a pairing (the status, with its code) / ends it |
+| `browser.call` | a `user_browser_*` tool and its arguments, run as **NeuralGTR chat** (the desktop app's chats) | `{ ok, output, image? }`; any other tool is refused |
 
 **Host → client (events),** each with a `seq` that grows by one:
 

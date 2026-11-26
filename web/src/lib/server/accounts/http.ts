@@ -14,6 +14,7 @@ import { clientTooOld, parseMinClients } from "./client-version";
 import {
   AccountError,
   DEFAULT_SETTINGS,
+  EXTENSION_METHOD,
   MFA_FIRST,
   SESSION_MAX_DAYS,
   STRONG_METHODS,
@@ -117,8 +118,16 @@ export async function signInHeaders(request: Request, token: string, extra: stri
   return headers;
 }
 
-/** Headers that sign this browser out: every session token it sent is ended and its cookies deleted. */
+/**
+ * Headers that sign this browser out: every session token it sent is ended and its cookies deleted. The extension's
+ * request ends its own token only (its cookies are the browser's, which it isn't signing out).
+ */
 export async function signOutHeaders(request: Request): Promise<Headers> {
+  const bearer = bearerToken(request);
+  if (bearer) {
+    await endSession(bearer);
+    return new Headers();
+  }
   for (const old of sessionTokens(request)) await endSession(old);
   const headers = new Headers();
   for (const line of clearCookies(request, SESSION_COOKIE)) headers.append("Set-Cookie", line);
@@ -146,9 +155,32 @@ export function clientOf(request: Request): Client {
 /** The key a per-address limit counts against: the address, or its /64 for IPv6. */
 export { networkOf };
 
-export async function currentUser(request: Request): Promise<{ user: UserRow; sessionId: string; method: string } | null> {
+/**
+ * The browser extension's session token, sent as `Authorization: Bearer` (docs/product/browser-extension.md#signing-in).
+ * Browsers never add a Bearer header by themselves (only Basic, for HTTP auth), and another site's page can't send one
+ * here without a CORS preflight this server never grants, so a request that carries one carries no ambient credentials.
+ */
+export function bearerToken(request: Request): string | undefined {
+  const m = /^Bearer ([A-Za-z0-9_-]{20,200})$/.exec(request.headers.get("authorization") ?? "");
+  return m?.[1];
+}
+
+/**
+ * Who sent the request. A cookie is a browser's session; an extension session never counts as one. A request with a
+ * Bearer header is the extension's: only routes that say `bearer: true` accept it (`gate`'s model routes such as chat
+ * and models, who is signed in, sign-out), only an extension session passes, and the cookies it may also carry are ignored. Everywhere else such a
+ * request is signed out, so a token taken from the extension can't change the account.
+ */
+export async function currentUser(request: Request, opts: { bearer?: boolean } = {}): Promise<{ user: UserRow; sessionId: string; method: string } | null> {
   if (accountsMode() === "off") return null;
-  return userForSession(readCookie(request, SESSION_COOKIE), clientOf(request));
+  const bearer = bearerToken(request);
+  if (bearer || request.headers.has("authorization")) {
+    if (!bearer || !opts.bearer) return null;
+    const s = await userForSession(bearer, clientOf(request));
+    return s?.method === EXTENSION_METHOD ? s : null;
+  }
+  const s = await userForSession(readCookie(request, SESSION_COOKIE), clientOf(request));
+  return s?.method === EXTENSION_METHOD ? null : s;
 }
 
 /**
@@ -158,6 +190,8 @@ export async function currentUser(request: Request): Promise<{ user: UserRow; se
  */
 function checkOrigin(request: Request) {
   if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return;
+  // The extension's requests come from its own origin with its token; they carry no cookie that counts (currentUser).
+  if (bearerToken(request)) return;
   if (request.headers.get("sec-fetch-site") === "cross-site") throw new AccountError("Cross-site request blocked.", 403);
   const origin = request.headers.get("origin");
   if (!origin) return; // Non-browser clients (curl, tests) carry no ambient cookies to abuse.
@@ -263,14 +297,18 @@ export async function body<T = Record<string, unknown>>(request: Request): Promi
 type Ctx = { request: Request; client: Client };
 type Authed = Ctx & { user: UserRow; sessionId: string; method: string };
 
-/** Wraps an account route: 404 when accounts are off, 426 for a client too old, origin check, AccountError -> JSON error. */
-export function handler(fn: (ctx: Ctx) => Promise<Response> | Response) {
+/**
+ * Wraps an account route: 404 when accounts are off, 426 for a client too old, origin check, AccountError -> JSON error.
+ * `anyOrigin` is only for a route whose body proves everything and that reads no session (the device token trade: a
+ * one-time code and its PKCE verifier), which the extension calls from its own origin.
+ */
+export function handler(fn: (ctx: Ctx) => Promise<Response> | Response, opts: { anyOrigin?: boolean } = {}) {
   return async (request: Request) => {
     try {
       if (accountsMode() === "off") return json({ error: "Accounts are turned off on this server." }, { status: 404 });
       const old = clientTooOld(request.headers.get("user-agent"), MIN_CLIENTS);
       if (old) return json({ error: old, upgrade: true }, { status: 426 });
-      checkOrigin(request);
+      if (!opts.anyOrigin) checkOrigin(request);
       return await fn({ request, client: clientOf(request) });
     } catch (e) {
       return errorResponse(e);
@@ -396,7 +434,9 @@ export async function gate(request: Request, opts: { count?: boolean; hosted?: b
     } catch (e) {
       return errorResponse(e);
     }
-    const s = await currentUser(request);
+    const s = await currentUser(request, { bearer: true });
+    // An extension whose session ended signs in again rather than chatting on as a guest.
+    if (!s && bearerToken(request)) return json({ error: "Your sign-in has ended. Sign in again from the extension.", signIn: true }, { status: 401 });
     if (!s && mode === "required") return json({ error: "Sign in to use NeuralGTR.", signIn: true }, { status: 401 });
     user = s?.user ?? null;
   }

@@ -614,6 +614,18 @@ describe("subagents", () => {
     expect(describeCall("browser_click", { text: "Sign up" })).toBe("Clicked Sign up");
   });
 
+  it("offers the user's own browser (the extension) only while one is paired, and only its reading tools in Plan mode", () => {
+    const names = (mode: Parameters<typeof toolsFor>[0], userBrowser?: boolean) => toolsFor(mode, { userBrowser }).map((t) => t.function.name).filter((n) => n.startsWith("user_browser_"));
+    expect(names("ask")).toEqual([]);
+    expect(names("ask", true)).toContain("user_browser_click");
+    expect(names("plan", true)).toContain("user_browser_snapshot");
+    expect(names("plan", true)).not.toContain("user_browser_click");
+    expect(names("plan", true)).not.toContain("user_browser_type");
+    expect(subagentTools().some((t) => t.function.name.startsWith("user_browser_"))).toBe(false);
+    // The extension asks about each new site itself, so the app's permission mode doesn't ask again.
+    expect(needsApproval("user_browser_click", { tab: 1, ref: "e1" }, "ask", { rules: [] })).toBe(false);
+  });
+
   it("runs a subagent that edits in its own worktree, after the user's OK, and reports its branch", async () => {
     const m = router(
       [{ calls: [{ name: "task", args: { description: "add tests", prompt: "Add tests.", edit: true } }] }, { text: "Merged? Not yet." }],

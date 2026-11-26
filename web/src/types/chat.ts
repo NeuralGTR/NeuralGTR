@@ -270,6 +270,8 @@ export interface ChatSettings {
   mcpTools?: McpToolInfo[];
   /** Per request, set by use-chat (never saved): offer the memory tools (remember, forget, recall; docs/product/memory.md#memory-tools). */
   memoryTools?: boolean;
+  /** Per request, set by use-chat (never saved): offer the user's browser (the extension is connected; lib/browser/client.ts). */
+  browserTools?: boolean;
   /** Per request, set by use-chat (never saved): offer the skill tool (there are skills to list). */
   skillsTool?: boolean;
   /** Per request, set by use-chat (never saved): offer read_output (a tool result in this chat was cut and saved). */

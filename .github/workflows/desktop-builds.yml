@@ -21,6 +21,11 @@ on:
 permissions:
   contents: read
 
+# The account service the builds sign in to (desktop/scripts/build-info.mjs); set it as the repository variable
+# NEURALGTR_ACCOUNT_SERVER (Settings → Secrets and variables → Actions → Variables). Unset, a build asks for it.
+env:
+  NEURALGTR_ACCOUNT_SERVER: ${{ vars.NEURALGTR_ACCOUNT_SERVER }}
+
 concurrency:
   group: desktop-builds-${{ github.ref }}
   cancel-in-progress: true

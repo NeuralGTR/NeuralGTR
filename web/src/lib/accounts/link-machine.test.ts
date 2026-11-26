@@ -29,6 +29,9 @@ describe("desktop sign-in approval page", () => {
     ["no port", "state=abc&challenge=def", false],
     ["a host instead of a port", "port=evil.example&state=abc&challenge=def", false],
     ["no challenge", "port=51234&state=abc", false],
+    ["what the extension opens", "extension=abcdefghijklmnopabcdefghijklmnop&state=abc&challenge=def", true],
+    ["an extension id that isn't Chrome's", "extension=evil.example&state=abc&challenge=def", false],
+    ["both a port and an extension", "port=51234&extension=abcdefghijklmnopabcdefghijklmnop&state=abc&challenge=def", false],
   ])("reads the query: %s", (_n, q, ok) => {
     expect(linkParams(new URLSearchParams(q)) !== null).toBe(ok);
   });

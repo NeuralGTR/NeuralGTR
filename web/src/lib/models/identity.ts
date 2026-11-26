@@ -10,7 +10,7 @@ import { modelName } from "@/lib/models/providers";
  * the app, and who serves the request. Only facts the app knows: a model we have no card for is named
  * by its id alone, with no guessed maker. An external model is told its own name, never that it is GTR.
  */
-export function identityBlock(model: ModelInfo | string, where: "chat" | "code", opts: { desktop?: boolean } = {}): string {
+export function identityBlock(model: ModelInfo | string, where: "chat" | "code", opts: { desktop?: boolean; extension?: boolean } = {}): string {
   const m: ModelInfo = typeof model === "string" ? { id: model } : model;
   const id = modelName(m.id);
   const card = modelCard(m);
@@ -21,7 +21,7 @@ export function identityBlock(model: ModelInfo | string, where: "chat" | "code",
   const app =
     where === "code"
       ? "NeuralGTR Code, the coding agent of NeuralGTR (a private AI workspace), in its desktop app"
-      : `the chat of NeuralGTR, a private AI workspace${opts.desktop ? ", in its desktop app" : ""}`;
+      : `the chat of NeuralGTR, a private AI workspace${opts.extension ? ", in its browser extension's side panel" : opts.desktop ? ", in its desktop app" : ""}`;
   const served = m.provider ? `the user's own ${m.provider.label} connection` : "NeuralGTR's servers";
   return [
     `About you: you are ${who}, running in ${app}. This conversation is served by ${served}.`,

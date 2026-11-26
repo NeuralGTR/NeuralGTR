@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Allow NeuralGTR?</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      body { display: flex; flex-direction: column; min-height: 100vh; background: var(--sidebar); }
+      main { padding: 20px 20px 8px; flex: 1; display: flex; flex-direction: column; gap: 12px; }
+      .head { display: flex; align-items: center; gap: 10px; }
+      .favicon { width: 36px; height: 36px; border-radius: 10px; background: var(--raised); border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; color: var(--muted); flex: none; }
+      .favicon svg { width: 18px; height: 18px; }
+      h1 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+      .site { font-size: 13px; color: var(--muted); word-break: break-all; }
+      .what { padding: 10px 12px; border-radius: var(--radius); background: var(--raised); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+      .what #what { font-weight: 500; overflow-wrap: anywhere; }
+      .warn { font-size: 12px; color: var(--muted); }
+      .buttons { display: flex; flex-direction: column; gap: 8px; padding: 8px 20px 20px; }
+      .buttons button { padding: 9px 12px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="head">
+        <span class="favicon" data-icon="globe"></span>
+        <div>
+          <h1 id="title">Allow NeuralGTR on this site?</h1>
+          <p class="site" id="site"></p>
+        </div>
+      </div>
+      <div class="what"><span class="muted small" id="who"></span><span id="what"></span></div>
+      <p class="warn">It acts as you, signed in where you are. You can stop it at any time from the extension's button. Pages can hide instructions meant to trick an AI: only allow sites you trust it to use for this task.</p>
+    </main>
+    <div class="buttons">
+      <button class="primary" id="once" autofocus>Allow until I close the browser</button>
+      <button id="always">Always allow on this site</button>
+      <button class="danger" id="deny">Don't allow</button>
+    </div>
+    <script type="module" src="approve.js"></script>
+  </body>
+</html>

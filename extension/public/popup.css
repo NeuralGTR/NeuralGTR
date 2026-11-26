@@ -1,0 +1,24 @@
+/* The extension's button (and the same page in a tab: Sites and connections). */
+body.popup { width: 360px; background: var(--sidebar); padding-bottom: 6px; }
+body.popup.page { width: auto; max-width: 560px; margin: 24px auto; }
+.top { display: flex; align-items: center; gap: 8px; padding: 12px 10px 10px 16px; }
+.hero { padding: 4px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+.hero button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.hero [data-icon] { display: inline-flex; }
+.center { text-align: center; }
+.card { margin: 0 10px 8px; padding: 12px 14px; background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius); display: flex; flex-direction: column; gap: 8px; }
+.card[hidden] { display: none; }
+.card h2 { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.01em; }
+.card h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 6px; }
+.list { display: flex; flex-direction: column; }
+.list li { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.list li > .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list li.empty-row { min-height: 0; }
+.fold summary { list-style: none; display: flex; align-items: center; justify-content: space-between; cursor: pointer; margin: -2px 0; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold .chev { display: inline-flex; color: var(--muted); transition: transform 0.15s; }
+.fold[open] .chev { transform: rotate(90deg); }
+.fold[open] summary { margin-bottom: 4px; }
+.site { display: flex; align-items: center; gap: 8px; }
+.site .host { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.foot { padding: 6px 16px 4px; text-align: right; }

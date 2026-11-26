@@ -5,9 +5,11 @@
  *
  * What only the app can ask about stays off here, failing closed: computer access (its question lives in the app's
  * native dialog), MCP servers and a project's own hooks (both need the app's per-file approval, trust.ts). Your own
- * hooks in ~/.neuralgtr/hooks.json do run.
+ * hooks in ~/.neuralgtr/hooks.json do run. Plugins (docs/product/desktop.md#plugins) run once you approve them in the
+ * terminal (`askPlugin`); the approvals are ngtr's own, kept in its state folder, never in the project.
  */
 
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -15,7 +17,8 @@ import { managedPolicy, policyPath } from "../managed-policy.js";
 import { loadHooks, type Hook } from "./hooks.js";
 import { ToolError, projectFolderAllowed } from "./rules.js";
 import { isTool, runTool, turnEndHooks } from "./run-tool.js";
-import { listCustom, nestedInstructions } from "./skills.js";
+import { HOOK_POINTS, loadPlugins, pluginSummary, type Plugin } from "./plugins.js";
+import { commandText, listCustom, nestedInstructions } from "./skills.js";
 import { Snapshots } from "./snapshots.js";
 import { backgroundEnded, projectInstructions, type Project } from "./tools.js";
 
@@ -33,17 +36,107 @@ export function localProject(dir: string, home = os.homedir()): LocalProject {
   return { id: `local:${root}`, name: path.basename(root), root, network: true };
 }
 
-/** `call` for createHost: `stateDir` keeps checkpoints (never inside the project). */
-export function localCalls(p: LocalProject, stateDir: string): (channel: string, arg?: unknown) => Promise<unknown> {
+/** What the terminal asks you before a plugin runs: true turns it on (and keeps that until its files change). */
+export type AskPlugin = (q: { name: string; scope: Plugin["scope"]; summary: string; dir: string }) => Promise<boolean>;
+
+/** A plugin as ngtr lists it (`ngtr plugins`, `/plugins`) and as the agent host gets it (`code:plugins`). */
+export interface LocalPlugin {
+  id: string;
+  scope: Plugin["scope"];
+  name: string;
+  version?: string;
+  description?: string;
+  dir: string;
+  approved: boolean;
+  error?: string;
+  hooks?: string | null;
+  /** The hook points its hooks file defines. */
+  points: string[];
+}
+
+/**
+ * ngtr's plugin approvals, in `<state>/plugins.json`: the hash of each approved plugin's files under its key (yours once
+ * for every folder, a project's per folder), so any change to them asks again. "Don't run" lasts for this run.
+ */
+export function pluginApprovals(stateDir: string, root: string, home = os.homedir()) {
+  const file = path.join(stateDir, "plugins.json");
+  const read = (): Record<string, string> => {
+    try {
+      const v: unknown = JSON.parse(readFileSync(file, "utf8"));
+      return v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string")) : {};
+    } catch {
+      return {};
+    }
+  };
+  const save = (all: Record<string, string>) => {
+    mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+    writeFileSync(file, JSON.stringify(all, null, 2), { mode: 0o600 });
+  };
+  const key = (pl: Plugin) => (pl.scope === "user" ? `user/${pl.id}` : `${root}/${pl.id}`);
+  const declined = new Set<string>();
+  const asking = new Map<string, Promise<boolean>>();
+  return {
+    async list(ask: AskPlugin | null): Promise<LocalPlugin[]> {
+      const out: LocalPlugin[] = [];
+      for (const pl of await loadPlugins(root, home)) {
+        const k = key(pl);
+        let approved = !pl.error && read()[k] === pl.hash;
+        if (!approved && ask && pl.manifest && !pl.error && !declined.has(`${k}:${pl.hash}`)) {
+          let q = asking.get(k);
+          if (!q) {
+            q = ask({ name: pl.manifest.name, scope: pl.scope, summary: pluginSummary(pl), dir: pl.dir }).then((yes) => {
+              if (yes) save({ ...read(), [k]: pl.hash });
+              else declined.add(`${k}:${pl.hash}`);
+              return yes;
+            });
+            asking.set(k, q.finally(() => asking.delete(k)));
+          }
+          approved = await q;
+        }
+        const m = pl.manifest;
+        out.push({
+          id: pl.id,
+          scope: pl.scope,
+          name: m?.name ?? path.basename(pl.dir),
+          version: m?.version,
+          description: m?.description,
+          dir: pl.dir,
+          approved,
+          error: pl.error,
+          points: pl.hooks ? HOOK_POINTS.filter((pt) => new RegExp(`\\b${pt}\\b`).test(pl.hooks!)) : [],
+          ...(approved && m ? { hooks: pl.hooks } : {}),
+        });
+      }
+      return out;
+    },
+    /** Turns a plugin off again: it asks next time. False when there is no such plugin. */
+    async forget(id: string): Promise<boolean> {
+      const pl = (await loadPlugins(root, home)).find((x) => x.id === id || x.manifest?.name === id || path.basename(x.dir) === id);
+      if (!pl) return false;
+      const all = read();
+      delete all[key(pl)];
+      save(all);
+      return true;
+    },
+  };
+}
+
+/**
+ * `call` for createHost: `stateDir` keeps checkpoints and plugin approvals (never inside the project). `askPlugin` is
+ * read at each turn (the terminal's interface sets it); without it, only plugins approved before run.
+ */
+export function localCalls(p: LocalProject, stateDir: string, o: { askPlugin?: () => AskPlugin | null; plugins?: boolean; home?: string } = {}): (channel: string, arg?: unknown) => Promise<unknown> {
   const snaps = new Snapshots(path.join(stateDir, "snapshots"));
+  const approvals = pluginApprovals(stateDir, p.root, o.home);
   const running = new Map<string, AbortController>();
   const userHooks = async (on: unknown): Promise<Hook[]> => (on === false ? [] : (await loadHooks(null)).user);
 
   const channels: Record<string, (a: Args) => Promise<unknown>> = {
     // The team's managed policy applies to ngtr too (docs/product/desktop.md#managed-policy); runTool enforces it.
     "code:managed-policy": async () => ({ policy: managedPolicy(), path: policyPath() }),
-    // Plugins need the app's approval dialog and store (docs/product/desktop.md#plugins): ngtr runs without them.
-    "code:plugins": async () => ({ plugins: [] }),
+    // Approved plugins (docs/product/desktop.md#plugins); with `ask`, new ones are asked about in the terminal.
+    "code:plugins": async (a) => ({ plugins: o.plugins === false ? [] : await approvals.list(a.ask === true ? (o.askPlugin?.() ?? null) : null) }),
+    "code:command": async (a) => commandText(p, String(a.name ?? ""), o.home),
     "code:tool": async (a) => {
       const name = String(a.name);
       if (!isTool(name)) throw new ToolError(`Unknown tool ${name}.`);

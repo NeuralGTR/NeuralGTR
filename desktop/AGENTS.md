@@ -21,3 +21,10 @@ windows) that branch only on selectors of the machine. Use them for new lifecycl
 - Never add test-only parameters or exports to production modules (`now`, `delay`, a budget); use
   vitest's fake timers and stubbed globals.
 - No tests that only check a file, export or feature is gone.
+
+## Rebuilding the app
+
+- **Every rebuild sets the account service** so sign-in works (owner, 2026-11-26): build with
+  `NEURALGTR_ACCOUNT_SERVER=https://<the service>` (`npm run build`, `npm run make*`), since the address is fixed at
+  build time (`scripts/build-info.mjs`). If you don't know the address, ask the owner before building; never ship a
+  build without it. Details in [desktop.md](../docs/product/desktop.md#builds).

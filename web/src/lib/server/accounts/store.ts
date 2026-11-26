@@ -13,7 +13,7 @@ export {
   deleteOwnAccount, createResetToken, resetTokenUser, resetPassword, type CreateUserInput,
 } from "./users";
 export {
-  signIn, assertCanSignIn, STRONG_METHODS, startSession, completeMfa, recentFailures, userForSession, endSession, listSessions,
+  signIn, assertCanSignIn, STRONG_METHODS, EXTENSION_METHOD, startSession, completeMfa, recentFailures, userForSession, endSession, listSessions,
   revokeSessions, rotateSession, secureSessions, revokeSession, beginTotpSetup, enableTotp, disableTotp, regenerateRecoveryCodes,
   recoveryCodesLeft, type SignInResult,
 } from "./auth";

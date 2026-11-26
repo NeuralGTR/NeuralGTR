@@ -329,6 +329,13 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX spend_bucket ON spend(bucket);
   `,
+  // The browser extension signs in the same way as the desktop app, its code sent to Chrome's own redirect address
+  // (docs/product/browser-extension.md#signing-in). The kind decides the session's method: an extension's session
+  // works only as a bearer token on the chat routes, never as a cookie (http.ts currentUser). Rows are two-minute
+  // codes made before this were all the desktop app's, which the default keeps.
+  `
+  ALTER TABLE device_links ADD COLUMN kind TEXT NOT NULL DEFAULT 'desktop' CHECK (kind IN ('desktop', 'extension'));
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */

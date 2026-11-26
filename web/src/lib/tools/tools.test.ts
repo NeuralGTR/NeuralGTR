@@ -49,7 +49,7 @@ describe("memory tools", () => {
 describe("chat tool sets", () => {
   it("offers memory tools only where memory is used, and web tools only with search on", () => {
     const base = { computer: false, webSearch: false, autoSearch: true, research: false, memory: true, privateOrShared: false };
-    expect(chatToolSet(base)).toEqual({ computer: false, web: true, memory: true, skills: false, mcp: [] });
+    expect(chatToolSet(base)).toEqual({ computer: false, browser: false, web: true, memory: true, skills: false, mcp: [] });
     expect(chatToolSet({ ...base, privateOrShared: true }).memory).toBe(false);
     expect(chatToolSet({ ...base, autoSearch: false }).web).toBe(false);
     const set = chatToolSet(base);
@@ -57,7 +57,21 @@ describe("chat tool sets", () => {
     expect(offeredTool("remember", set)).toBe(true);
     expect(offeredTool("run_terminal", set)).toBe(false);
     expect(chatToolsPrompt(set)).toContain("web_search");
-    expect(chatToolsPrompt({ computer: false, web: false, memory: false, skills: false, mcp: [] })).toBe("");
+    expect(chatToolsPrompt({ computer: false, browser: false, web: false, memory: false, skills: false, mcp: [] })).toBe("");
+  });
+
+  it("offers the user's browser only while the extension is connected, with its prompt and its call lines", () => {
+    const base = { computer: false, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false };
+    expect(offeredTool("user_browser_click", chatToolSet(base))).toBe(false);
+    const set = chatToolSet({ ...base, browser: true });
+    const names = (chatToolSpecs(set) as { function: { name: string } }[]).map((t) => t.function.name);
+    expect(names).toContain("user_browser_snapshot");
+    expect(names.every((n) => n.startsWith("user_browser_"))).toBe(true);
+    expect(offeredTool("user_browser_click", set)).toBe(true);
+    // Code's docked browser tools are another set: a chat never runs them.
+    expect(offeredTool("browser_click", set)).toBe(false);
+    expect(chatToolsPrompt(set)).toContain("user_browser_");
+    expect(describeToolCall("user_browser_navigate", { url: "https://example.com" })).toMatch(/example\.com/);
   });
 
   it("offers the skill tool when there are skills", () => {

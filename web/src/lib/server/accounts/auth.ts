@@ -61,6 +61,13 @@ export async function assertCanSignIn(user: UserRow, client: Client, via: "passw
   }
 }
 
+/**
+ * The browser extension's sessions (device-links.ts): accepted only as a bearer token on the routes that ask for it
+ * (`currentUser(request, { bearer: true })`: the model routes behind `gate` such as chat and models, who is signed in,
+ * sign-out), never as a cookie.
+ */
+export const EXTENSION_METHOD = "extension";
+
 /** Sign-in methods that are more than a password: the admin console accepts only these (`adminHandler`). */
 export const STRONG_METHODS = new Set(["totp", "recovery", "passkey"]);
 

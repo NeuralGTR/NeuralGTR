@@ -1,10 +1,12 @@
 /**
  * The tools a chat offers the model besides run_python (docs/product/web.md#tools): web search and page
  * reading (our server), memory (this browser's memory list) and, in NeuralGTR Desktop, the computer tools
- * (computer access on) and your MCP servers' tools (MCP in chats on). Standard OpenAI tool calling, so they
+ * (computer access on) and your MCP servers' tools (MCP in chats on), and the user's own browser while the NeuralGTR
+ * browser extension is connected (lib/browser/client.ts). Standard OpenAI tool calling, so they
  * work with GTR, the user's own providers and local models alike. use-chat.ts runs the calls and sends the results back.
  */
 
+import { BROWSER_PROMPT, USER_BROWSER_TOOLS, describeBrowserCall, isUserBrowserTool } from "@/lib/browser/tools";
 import { COMPUTER_PROMPT, COMPUTER_TOOLS, describeComputerCall, isComputerTool } from "@/lib/desktop/computer";
 
 import { describeMcpCall, isMcpTool, mcpPrompt, mcpToolSpecs, type McpToolInfo } from "./mcp-tools";
@@ -14,6 +16,8 @@ import { WEB_TOOLS, WEB_TOOLS_PROMPT, describeWebCall, isWebTool } from "./web-t
 
 export interface ChatToolSet {
   computer: boolean;
+  /** The user's browser through the extension (lib/browser/tools.ts), offered while it is connected. */
+  browser: boolean;
   web: boolean;
   memory: boolean;
   /** The skill tool (lib/tools/skill-tools.ts); use-chat lists the skills in the prompt. */
@@ -25,6 +29,7 @@ export interface ChatToolSet {
 /** Which tool sets a chat gets: web tools with search on (not during deep research, which searches itself), memory tools in chats that use memory. */
 export function chatToolSet(o: {
   computer: boolean;
+  browser?: boolean;
   webSearch: boolean;
   autoSearch: boolean;
   research: boolean;
@@ -33,26 +38,27 @@ export function chatToolSet(o: {
   mcp?: readonly McpToolInfo[];
   privateOrShared: boolean;
 }): ChatToolSet {
-  return { computer: o.computer, web: (o.webSearch || o.autoSearch) && !o.research, memory: o.memory && !o.privateOrShared, skills: !!o.skills, mcp: o.mcp ?? [] };
+  return { computer: o.computer, browser: !!o.browser, web: (o.webSearch || o.autoSearch) && !o.research, memory: o.memory && !o.privateOrShared, skills: !!o.skills, mcp: o.mcp ?? [] };
 }
 
 export function chatToolSpecs(set: ChatToolSet): unknown[] {
-  return [...(set.web ? WEB_TOOLS : []), ...(set.memory ? MEMORY_TOOLS : []), ...(set.computer ? COMPUTER_TOOLS : []), ...(set.skills ? [SKILL_TOOL] : []), ...mcpToolSpecs(set.mcp)];
+  return [...(set.web ? WEB_TOOLS : []), ...(set.memory ? MEMORY_TOOLS : []), ...(set.computer ? COMPUTER_TOOLS : []), ...(set.browser ? USER_BROWSER_TOOLS : []), ...(set.skills ? [SKILL_TOOL] : []), ...mcpToolSpecs(set.mcp)];
 }
 
 /** The system-prompt lines for the offered sets. */
 export function chatToolsPrompt(set: ChatToolSet): string {
-  return [set.web ? WEB_TOOLS_PROMPT : "", set.memory ? MEMORY_TOOLS_PROMPT : "", set.computer ? COMPUTER_PROMPT : "", mcpPrompt(set.mcp)].filter(Boolean).join("\n");
+  return [set.web ? WEB_TOOLS_PROMPT : "", set.memory ? MEMORY_TOOLS_PROMPT : "", set.computer ? COMPUTER_PROMPT : "", set.browser ? BROWSER_PROMPT : "", mcpPrompt(set.mcp)].filter(Boolean).join("\n");
 }
 
 /** Whether a call is one of the offered tools (anything else, e.g. a tool from an earlier setting, is ignored). */
 export function offeredTool(name: string, set: ChatToolSet): boolean {
-  return (set.web && isWebTool(name)) || (set.memory && isMemoryTool(name)) || (set.computer && isComputerTool(name)) || (set.skills && isSkillTool(name)) || (isMcpTool(name) && set.mcp.some((t) => t.name === name));
+  return (set.web && isWebTool(name)) || (set.memory && isMemoryTool(name)) || (set.computer && isComputerTool(name)) || (set.browser && isUserBrowserTool(name)) || (set.skills && isSkillTool(name)) || (isMcpTool(name) && set.mcp.some((t) => t.name === name));
 }
 
 export function describeToolCall(name: string, args: Record<string, unknown>, running = false): string {
   if (isWebTool(name)) return describeWebCall(name, args, running);
   if (isMemoryTool(name)) return describeMemoryCall(name, args);
+  if (isUserBrowserTool(name)) return describeBrowserCall(name, args, running);
   if (isMcpTool(name)) return describeMcpCall(name, running);
   if (isSkillTool(name)) return `Using the skill ${String(args.name ?? "")}${typeof args.file === "string" ? ` (${args.file})` : ""}`;
   return describeComputerCall(name, args, running);
@@ -65,6 +71,8 @@ export function describeToolCall(name: string, args: Record<string, unknown>, ru
 export const PYTHON_OUTPUT_CHARS = 8000;
 export const FETCH_OUTPUT_CHARS = 20_000;
 export const COMPUTER_OUTPUT_CHARS = 30_000;
+/** A page snapshot is already cut to about 24K characters at the extension (extension/src/snapshot.ts). */
+export const BROWSER_OUTPUT_CHARS = 30_000;
 
 /** The result of a call that didn't run because the message's tool rounds ran out (then one more reply, tools off). */
 export const TOOL_LIMIT_NOTE =

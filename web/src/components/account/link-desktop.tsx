@@ -7,19 +7,22 @@ import { useEffect, useReducer } from "react";
 import { ApiError, api } from "@/lib/accounts/client";
 import { linkParams, startLink, transition } from "@/lib/accounts/link-machine";
 import type { SessionInfo } from "@/lib/accounts/types";
-import { MonitorIcon } from "@/components/ui/icons";
+import { GlobeIcon, MonitorIcon } from "@/components/ui/icons";
 
 import { Button, Notice } from "./ui";
 
 /**
  * /link?port&state&challenge&name: the browser half of signing NeuralGTR Desktop in (docs/product/desktop.md#signing-in).
  * The app opened this page and waits on this computer; one Continue sends the browser back to it, signed in.
+ * With `extension=<id>` instead of `port` it signs in the browser extension (docs/product/browser-extension.md#signing-in),
+ * opened in Chrome's sign-in window; its session only chats, so the page says that rather than "sync".
  */
 export function LinkDesktop() {
   const query = useSearchParams();
   const params = linkParams(query);
   const here = `/link?${query.toString()}`;
   const [state, dispatch] = useReducer(transition, undefined, startLink);
+  const extension = !!params && "extension" in params;
 
   useEffect(() => {
     if (!params) return;
@@ -61,7 +64,7 @@ export function LinkDesktop() {
     <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-10 text-foreground">
       <div className="flex w-full max-w-sm flex-col gap-5 rounded-2xl border border-border p-6">
         <span className="flex size-11 items-center justify-center rounded-xl bg-surface">
-          <MonitorIcon size={22} />
+          {extension ? <GlobeIcon size={22} /> : <MonitorIcon size={22} />}
         </span>
         {!params ? (
           <div className="flex flex-col gap-3">
@@ -79,10 +82,13 @@ export function LinkDesktop() {
             {(state.status === "ask" || state.status === "deciding") && (
               <>
                 <div>
-                  <h1 className="text-xl font-semibold tracking-tight">Sign in to NeuralGTR Desktop</h1>
+                  <h1 className="text-xl font-semibold tracking-tight">{extension ? "Sign in to NeuralGTR for Chrome" : "Sign in to NeuralGTR Desktop"}</h1>
                   <p className="mt-2 text-sm leading-6 text-muted">
                     <strong className="font-medium text-foreground">{state.ask.name}</strong> will sign in as{" "}
-                    <strong className="font-medium text-foreground">{state.ask.email}</strong> and sync your chats, projects, memories and settings.
+                    <strong className="font-medium text-foreground">{state.ask.email}</strong>
+                    {extension
+                      ? " to chat in its side panel with your models and usage. It can't change your account, and its chats stay in the extension, not in your chat history."
+                      : " and sync your chats, projects, memories and settings."}
                   </p>
                 </div>
                 {state.status === "ask" && <Notice>{state.error}</Notice>}
@@ -103,15 +109,21 @@ export function LinkDesktop() {
               <div>
                 <h1 className="text-xl font-semibold tracking-tight">{state.approved ? "You're signed in" : "Not signed in"}</h1>
                 <p className="mt-2 text-sm leading-6 text-muted">
-                  {state.approved ? `Go back to ${state.name}. You can close this tab.` : "The app wasn't signed in. You can close this tab."}
+                  {extension
+                    ? state.approved
+                      ? `${state.name} is signed in. This window closes by itself.`
+                      : "The extension wasn't signed in. You can close this window."
+                    : state.approved
+                      ? `Go back to ${state.name}. You can close this tab.`
+                      : "The app wasn't signed in. You can close this tab."}
                 </p>
               </div>
             )}
             {state.status === "failed" && (
               <div className="flex flex-col gap-4">
-                <h1 className="text-xl font-semibold tracking-tight">Couldn&apos;t sign the app in</h1>
+                <h1 className="text-xl font-semibold tracking-tight">{extension ? "Couldn't sign the extension in" : "Couldn't sign the app in"}</h1>
                 <Notice>{state.error}</Notice>
-                <p className="text-sm leading-6 text-muted">Choose Sign in in the app again.</p>
+                <p className="text-sm leading-6 text-muted">{extension ? "Choose Sign in in the extension again." : "Choose Sign in in the app again."}</p>
               </div>
             )}
           </>

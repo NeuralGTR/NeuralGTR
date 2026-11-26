@@ -58,8 +58,9 @@ status page ([model-versions.md](../models/model-versions.md)).
 - [x] Flexible setup: extra headers, per-model options and raw request fields, a helper model, a model setup file ([providers.md](../product/providers.md))
 - [x] Model catalog from models.dev: context window, longest reply, prices and vision for external models, fetched
       once a day, shown in the picker (`lib/models/catalog.ts`, [providers.md](../product/providers.md#model-catalog), 2026-11-26)
-- [ ] More provider adapters (Bedrock, Vertex, Azure) and prompt-cache keys per provider; sign-ins with
-      a provider subscription only where that provider's terms allow it
+- [ ] More provider adapters (Bedrock, Vertex, Azure) and presets for common hosts (Ollama, LM Studio, Groq,
+      Cerebras, Mistral, Together, Fireworks); sign-ins with a provider subscription only where that provider's
+      terms allow it. Prompt caching is under [Durable agent core](#durable-agent-core-and-editor-clients-2026-11-26)
 - [ ] Later: one-command self-hosting of GTR (GGUF exports published under a license the owner picks, `ollama run` / LM Studio steps, a one-line installer); needs the license decision first
 - [ ] Store builds: report button on replies, age rating, `no-explicit` for GTR
 - [ ] Owner: pricing, end-to-end encryption, explicit content on the web (age checks, payment processor)
@@ -183,6 +184,16 @@ build it once in `web/src/lib/` and use it in both.
       scripts and CI, with a headless mode (`-p`, `--no-input`). Named **NeuralGTR Code** like the app's, run as
       `ngtr` (owner, 2026-11-25; built 2026-11-26, [desktop.md](../product/desktop.md#ngtr))
   - [x] A full-screen text interface for it, and an npm package to install it from (`npm run cli:pack`; publishing waits on the licence)
+  - [x] **A redesign of the full-screen interface** (2026-11-26): our own block-letter start screen, the prompt as
+        a raised panel with a bar in the mode's colour, `folder:branch` footer, message panels, quiet tool rows with
+        icons, command and diff panels with line numbers, a warning panel for questions, the / menu as a floating
+        panel; 24-bit or 256 colours, dark or light from the terminal's background (`NGTR_THEME` overrides)
+        ([desktop.md](../product/desktop.md#the-full-screen-interface)). Designed with opencode's TUI as a reference
+        only, nothing copied.
+    - [ ] Check it by hand in real terminals (iTerm2, Terminal.app light and dark, 80 and 50 columns); so far checked
+          in a rendered preview and the tests
+  - [x] `npm run cli`'s `import.meta` warning: `ngtr` never reads PDFs; the warning came from the agent loop importing
+        the attachment module, now split (`web/src/lib/chat/attachment-content.ts`) so `ngtr` doesn't bundle the PDF code
 
 ### Long sessions, extensions and more clients (2026-11-25)
 What NeuralGTR Code still lacks next to the leading coding agents, roughly in order of value for
@@ -280,7 +291,17 @@ the cost. Each item works with any model, not only GTR.
 - [x] **Plugins:** typed hook points in the loop (system prompt, before and after a tool, turn end) run in QuickJS,
       and UI plugins with themes and slots, approval-gated like hooks and MCP files are today
       ([desktop.md](../product/desktop.md#plugins), 2026-11-26)
-  - [ ] More hook points (permission, model request, session start) and plugins in `ngtr`
+  - [x] More hook points (`permission`, `modelRequest`, `sessionStart`) and plugins in `ngtr` (`ngtr plugins`,
+    `--no-plugins`), 2026-11-26 ([desktop.md](../product/desktop.md#plugins))
+- [x] **A browser extension** (NeuralGTR for Chrome, `extension/`): chats, Code and `ngtr` use your own browser,
+      signed in, in a NeuralGTR tab group, asked per site in the extension's own window; `/browser` and plain asking
+      (2026-11-26, [browser-extension.md](../product/browser-extension.md))
+  - [ ] Publish it in the Chrome Web Store (store listing, privacy form; owner)
+  - [x] **Extension v2: account sign-in, its own side-panel chat, a new look** (2026-11-26): sign in to your
+        NeuralGTR account through `chrome.identity` (a bearer-only extension session), a chat in Chrome's side panel
+        with your models and the browser tools on the page you're on, and popup and approval pages in the web app's
+        look, light and dark ([Signing in](../product/browser-extension.md#signing-in),
+        [The side-panel chat](../product/browser-extension.md#the-side-panel-chat))
 - [x] **Code mode:** the model writes a short script that calls several tools at once, run in QuickJS in the
       desktop app's agent host, instead of one tool call per step. Each call inside is still checked and approved
       on its own; off by default in Settings → Code ([desktop.md](../product/desktop.md#code-mode), 2026-11-26)
@@ -294,6 +315,47 @@ the cost. Each item works with any model, not only GTR.
       every machine, which users can't loosen ([desktop.md](../product/desktop.md#managed-policy), 2026-11-26)
 - [x] **Language-server diagnostics after edits** ([desktop.md](../product/desktop.md#diagnostics-after-edits), 2026-11-26)
 - [ ] **Deeper tests** of the agent loop and tools: a test for every rule the loop and the tools must keep
+
+### Durable agent core and editor clients (2026-11-26)
+The next layer for NeuralGTR Code: sessions that survive crashes, lower cost per turn, one local service every
+client attaches to, and reach into editors. In rough order; each works with any model.
+
+- [ ] **Prompt caching:** Anthropic `cache_control` breakpoints on the system prompt, tools and recent history, and
+      a stable `prompt_cache_key` for OpenAI-compatible providers, in chats and Code; the final step keeps its tool
+      list (with tool choice off) so the cached prefix survives. Cached tokens shown in the usage numbers
+- [ ] **Durable sessions:** each Code session as an append-only event log (prompt, tool call recorded before it
+      runs, result, reply) with the UI's state built from it, instead of rewriting the whole session file
+  - [ ] Crash recovery: a turn interrupted by a crash or quit resumes on the next start, tool calls left running are
+        marked failed (never run twice), with a bounded number of attempts
+  - [ ] Replay and follow: a client reads a session's events after a given point, then follows live ones
+  - [ ] Full-text search over sessions from an index kept with the log (SQLite FTS5)
+- [ ] **Clear retry rules in the agent loop:** jittered backoff with a fixed budget; a retry before any output keeps
+      the same step, a stream cut after output keeps the partial reply and continues it, a context overflow
+      compacts once and retries the step; every retry shown in the transcript
+- [ ] **Steer and queue:** a message sent during a turn either joins at the next safe point between tool rounds
+      (steer) or waits until the turn ends (queue), chosen per message; compaction and other controls go through the
+      same queue so nothing is reordered
+- [ ] **One local agent service:** the agent host as one long-lived background service that the desktop window,
+      `ngtr` and the browser extension all attach to (several clients may watch one session), with a typed client
+      generated from the protocol instead of written by hand
+- [ ] **Editor clients:** the Agent Client Protocol (ACP) so NeuralGTR Code runs inside editors that speak it
+      (Zed, JetBrains), and a VS Code extension
+- [ ] **One policy vocabulary:** managed policy, permission rules and saved approvals as one list of allow/deny
+      statements (provider, tool, MCP server, skill, plugin, web search backend), last match wins, in the order
+      project → user → team policy
+- [ ] **Instruction updates as deltas:** when AGENTS.md, a skill or an MCP server's instructions change during a
+      session, the model gets a dated note of what changed instead of a silently different system prompt
+- [ ] **More web search backends** with the user's own key (Exa, Tavily, Firecrawl, Parallel) next to SearXNG
+- [ ] **An artifact tool** in Code: the agent publishes a file or page the user can open from the session
+- [ ] **A persistent terminal service:** terminals owned by a small native service that keeps real terminal state
+      and survives app restarts (also closes the Windows terminal gap above)
+- [ ] **`ngtr` for scripts and upkeep:** `--output-format json` / `stream-json` for `-p`, `ngtr stats` (tokens,
+      cost, sessions), `ngtr upgrade` and `ngtr uninstall`
+- [ ] **Attention:** a sound and a system notification when a session needs an answer or finishes, in the app and
+      in `ngtr`, each switchable
+- [ ] **Test infrastructure:** recorded provider traffic replayed in tests (real request and reply shapes for every
+      provider, no network in CI), full-flow simulations of the agent host with its clients, and stories for
+      `ngtr`'s full-screen components
 
 ## Later: gtr-1-lite and beyond
 - [ ] Multi-GPU DDP run; FSDP if memory requires it

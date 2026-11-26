@@ -6,6 +6,7 @@ import { DEFAULT_CODE_SETTINGS, STEP_LIMITS, codeSettings, onCodeSettings, reset
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 import { allowedMode, modesFor } from "@/lib/managed-policy";
 
+import { BrowserExtensionSettings } from "./browser-extension-settings";
 import { HooksEditor } from "./hooks-settings";
 import { McpEditor } from "./mcp-settings";
 import { PhonesSettings } from "./phones-settings";
@@ -127,6 +128,7 @@ export function CodeSettingsSection() {
         </Row>
       )}
       <PluginsSettings />
+      <BrowserExtensionSettings />
       <PhonesSettings />
       <Row title="Reset Code settings" hint="Put every setting on this page back to its default. Sessions, projects and skills are kept.">
         <button type="button" onClick={resetCodeSettings} className={secondaryBtn}>

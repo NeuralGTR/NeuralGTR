@@ -12,6 +12,8 @@
  * Everything that reaches the model is plain text, so it works with any model.
  */
 
+import { BROWSER_SKILL_BODY } from "@/lib/browser/tools";
+
 import type { Mode } from "./tools";
 
 export type SkillSource = "built-in" | "project" | "user";
@@ -98,6 +100,7 @@ export const BUILT_IN_SKILLS: BuiltInSkill[] = [
     ].join("\n"),
     "what the skill is for",
   ),
+  skill("browser", "Do something in your own browser (the NeuralGTR extension)", BROWSER_SKILL_BODY, "what to do, on which site"),
 ];
 
 export type CommandAction =

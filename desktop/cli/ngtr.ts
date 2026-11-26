@@ -19,14 +19,17 @@ import { fetchModels, streamCompletion, type ModelInfo } from "@/lib/chat/api-cl
 import { describeAttachments, imageDescriber } from "@/lib/chat/image-describe";
 import { DEFAULT_CODE_SETTINGS } from "@/lib/agent/code-settings";
 import { createHost } from "@/lib/agent/host";
+import { browserLink } from "@/lib/agent/node/browser-link";
+import { LINK_PORTS } from "@/lib/browser/link";
 import { newId, type AgentItem } from "@/lib/agent/loop";
 import { fileStore } from "@/lib/agent/node/file-store";
+import { quickjs } from "@/lib/agent/node/script-engine";
 import { applyEvent, type Approval, type CodeSession, type RunContext } from "@/lib/agent/protocol";
 import type { Mode } from "@/lib/agent/tools";
 import { serveHost } from "@/lib/agent/wire";
 import { runWebTool } from "@/lib/tools/web-tools";
 
-import { localCalls, localProject } from "../src/code/local-calls.js";
+import { localCalls, localProject, pluginApprovals, type AskPlugin } from "../src/code/local-calls.js";
 import { sandboxAvailable, useSandboxHelper } from "../src/code/tools.js";
 
 import { runTui } from "./tui-app.js";
@@ -37,6 +40,8 @@ Usage:
   ngtr [options] [task]        talk to the agent in this folder (task: the first message)
   ngtr -p <task> [options]     do one task, print the reply, exit (1 if it failed)
   ngtr host [options]          serve agent-protocol/v1 over stdio, one JSON message per line
+  ngtr plugins                 list the plugins for this folder and whether each is on
+  ngtr plugins off <name>      turn a plugin off again (it is asked about the next time)
 
 Options:
   --server <url>   NeuralGTR server for model requests (NGTR_SERVER, default http://127.0.0.1:3000)
@@ -47,12 +52,13 @@ Options:
   -c, --continue   go on with the last session in this folder
   --dir <path>     the project folder (default: the current folder)
   --plain          line by line instead of the full-screen interface
+  --no-plugins     don't load plugins (docs/product/desktop.md#plugins)
   -h, --help       this text`;
 
 const MODES: Mode[] = ["ask", "auto-edit", "full-auto", "plan"];
 
 interface Options {
-  command: "chat" | "print" | "host";
+  command: "chat" | "print" | "host" | "plugins";
   task: string;
   server: string;
   model: string | null;
@@ -62,6 +68,7 @@ interface Options {
   resume: boolean;
   dir: string;
   plain: boolean;
+  plugins: boolean;
 }
 
 function fail(text: string): never {
@@ -81,6 +88,7 @@ function parseArgs(argv: string[]): Options {
     resume: false,
     dir: process.cwd(),
     plain: false,
+    plugins: true,
   };
   const rest: string[] = [];
   const value = (i: number, flag: string) => argv[i + 1] ?? fail(`${flag} needs a value.`);
@@ -106,14 +114,15 @@ function parseArgs(argv: string[]): Options {
     else if (a === "-c" || a === "--continue") o.resume = true;
     else if (a === "--dir") o.dir = value(i++, a);
     else if (a === "--plain") o.plain = true;
+    else if (a === "--no-plugins") o.plugins = false;
     else if (a.startsWith("-")) fail(`Unknown option ${a}. See ngtr --help.`);
     else rest.push(a);
   }
-  if (rest[0] === "host" && o.command === "chat") {
-    o.command = "host";
+  if ((rest[0] === "host" || rest[0] === "plugins") && o.command === "chat") {
+    o.command = rest[0];
     rest.shift();
   }
-  if (o.command === "chat") o.task = rest.join(" ");
+  if (o.command === "chat" || o.command === "plugins") o.task = rest.join(" ");
   // Without a terminal on stdin there is no one to ask.
   if (o.command !== "chat" || !process.stdin.isTTY) o.input = o.input && o.command === "chat" && !!process.stdin.isTTY;
   try {
@@ -148,14 +157,28 @@ async function main(): Promise<void> {
   const dir = stateDir();
   mkdirSync(dir, { recursive: true, mode: 0o700 });
 
+  if (o.command === "plugins") return pluginsCommand(dir, project.root, o.task);
+
   // The host's request code uses the app's own paths ("/api/chat"): they go to the server. Other URLs go as they are.
   const origin = new URL(o.server).origin;
   const send = globalThis.fetch.bind(globalThis);
-  globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => send(typeof input === "string" && input.startsWith("/") ? `${origin}${input}` : input, init);
+  // It names itself to the server (`NeuralGTR-ngtr/<version>`), so a server that no longer answers this version says
+  // so (NEURALGTR_MIN_CLIENT, web/src/lib/server/accounts/client-version.ts).
+  globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    if (!(typeof input === "string" && input.startsWith("/"))) return send(input, init);
+    const headers = new Headers(init?.headers);
+    if (!headers.has("user-agent")) headers.set("user-agent", `NeuralGTR-ngtr/${VERSION.replace(/^v/, "")}`);
+    return send(`${origin}${input}`, { ...init, headers });
+  };
 
   const rules: Record<string, string[]> = {};
+  // Who is asked about a plugin that isn't on yet: the full-screen interface's card, a line on stderr in the plain
+  // one, nobody with -p, --no-input or host (only plugins turned on before run there).
+  let askPlugin: AskPlugin | null = null;
+  const call = localCalls(project, dir, { askPlugin: () => askPlugin, plugins: o.plugins }) as <T>(channel: string, arg?: unknown) => Promise<T>;
   const host = createHost({
-    call: localCalls(project, dir) as <T>(channel: string, arg?: unknown) => Promise<T>,
+    call,
+    pluginEngine: o.plugins ? quickjs : undefined,
     complete: streamCompletion,
     webTool: runWebTool,
     describe: describeAttachments,
@@ -165,6 +188,8 @@ async function main(): Promise<void> {
     // "Always" lasts for this run only: ngtr doesn't write the app's saved approvals.
     rules: { read: (id, kind) => rules[`${id}:${kind}`] ?? [], write: (id, kind, list) => void (rules[`${id}:${kind}`] = [...list]) },
     store: fileStore(path.join(dir, "sessions")),
+    // The user's own browser, through the extension: ngtr takes the first free port after the desktop app's.
+    userBrowser: browserLink({ dir, ports: LINK_PORTS.slice(1), name: "ngtr", client: "ngtr" }),
   });
 
   if (o.command === "host") {
@@ -206,7 +231,19 @@ async function main(): Promise<void> {
   if (o.command === "chat" && !o.plain && o.input && process.stdout.isTTY && process.env.TERM !== "dumb") {
     if (!last) await host.handle({ type: "session.create", session });
     else if (last.mode !== o.mode) await host.handle({ type: "session.set", id: last.id, set: { mode: o.mode } });
-    await runTui({ host, view: host.snapshot(), session, ctx, project: project.name, mode: o.mode, task: o.task });
+    await runTui({
+      host,
+      view: host.snapshot(),
+      session,
+      ctx,
+      project: project.name,
+      mode: o.mode,
+      task: o.task,
+      models,
+      version: VERSION,
+      call,
+      setPluginAsker: (a) => (askPlugin = a),
+    });
     // The last save is 600 ms behind (host.ts); then nothing keeps the process alive.
     setTimeout(() => process.exit(0), 800);
     return;
@@ -214,6 +251,12 @@ async function main(): Promise<void> {
 
   const out = o.command === "print" ? process.stdout : process.stderr;
   const rl = o.input ? readline.createInterface({ input: process.stdin, output: process.stderr }) : null;
+  if (rl && o.command === "chat")
+    askPlugin = async (q) => {
+      process.stderr.write(`\n  Plugin ${q.name}${q.scope === "project" ? " (from this project)" : ""}: ${q.summary.replace(/\n/g, "\n  ")}\n  From ${q.dir}\n`);
+      const a = (await rl.question("  Turn it on? [y]es, [n]o: ")).trim().toLowerCase();
+      return a === "y" || a === "yes";
+    };
   const printer = itemPrinter(o.command === "print", last?.items ?? []);
   let asking = false;
 
@@ -281,9 +324,44 @@ async function main(): Promise<void> {
   for (;;) {
     const text = await prompt.question("› ").catch(() => null);
     if (text === null || text.trim() === "/exit") break;
+    // Connecting the browser extension: a code to type into it (the full-screen interface shows a panel instead).
+    if (/^\/browser(\s+pair)?\s*$/.test(text.trim())) {
+      const s = await host.handle({ type: "browser.pair" });
+      process.stderr.write(s.error ? `${s.error}\n` : `Enter this code in the NeuralGTR extension (its toolbar button): ${s.pairing?.code} (works once, for 5 minutes)\n`);
+      continue;
+    }
     if (text.trim()) await turn(text);
   }
   prompt.close();
+}
+
+declare const __NGTR_VERSION__: string | undefined;
+const VERSION = typeof __NGTR_VERSION__ === "string" ? __NGTR_VERSION__ : "dev";
+
+/** `ngtr plugins` and `ngtr plugins off <name>`: what is found for this folder, and turning one off again. */
+async function pluginsCommand(stateDir: string, root: string, args: string): Promise<void> {
+  const approvals = pluginApprovals(stateDir, root);
+  const [sub, ...rest] = args.split(/\s+/).filter(Boolean);
+  if (sub === "off") {
+    const name = rest.join(" ");
+    if (!name) fail("ngtr plugins off needs a plugin's name.");
+    if (!(await approvals.forget(name))) fail(`No plugin ${name} is on here. See ngtr plugins.`);
+    process.stdout.write(`${name} is off. ngtr asks about it again the next time it starts.\n`);
+    return;
+  }
+  if (sub) fail(`Unknown: ngtr plugins ${sub}. Use ngtr plugins, or ngtr plugins off <name>.`);
+  const list = await approvals.list(null);
+  if (!list.length) {
+    process.stdout.write("No plugins. Put one in ~/.neuralgtr/plugins/<name>/ or this project's .neuralgtr/plugins/ (docs/product/desktop.md#plugins).\n");
+    return;
+  }
+  for (const p of list) {
+    process.stdout.write(`${p.approved ? "on " : "off"}  ${p.name}${p.version ? ` ${p.version}` : ""}  (${p.scope === "project" ? "this project" : "yours"})\n`);
+    if (p.description) process.stdout.write(`     ${p.description}\n`);
+    if (p.points.length) process.stdout.write(`     hooks: ${p.points.join(", ")}\n`);
+    if (p.error) process.stdout.write(`     ${p.error}\n`);
+  }
+  if (list.some((p) => !p.approved)) process.stdout.write("\nA plugin that is off is asked about when ngtr starts a turn.\n");
 }
 
 const summary = (args: Record<string, unknown>) => {

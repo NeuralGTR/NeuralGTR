@@ -7,7 +7,7 @@
  */
 
 import type { StreamHandlers } from "@/lib/chat/api-client";
-import { messageContent, type ContentPart } from "@/lib/chat/attachments";
+import { messageContent, type ContentPart } from "@/lib/chat/attachment-content";
 import type { Attachment } from "@/types/chat";
 import type { ToolRunResult } from "@/lib/desktop/desktop-bridge";
 import { repairToolCall } from "@/lib/tools/repair";
@@ -74,6 +74,8 @@ export type AgentItem =
       background?: { status: "running" | "done" | "error" | "stopped"; report?: string };
       /** The output was long: the model got its head and tail, the whole text is saved under this id (read_output). */
       outputId?: string;
+      /** Shown with the approval question: what a plugin's permission hook said about this call (host.ts). */
+      notice?: string;
     }
   | {
       kind: "plan";
@@ -275,6 +277,13 @@ export interface RunOptions {
   extra?: Record<string, unknown>;
   needsApproval: (name: string, args: Record<string, unknown>) => boolean;
   approve: (item: Extract<AgentItem, { kind: "tool" }>) => Promise<"once" | "always" | "deny">;
+  /**
+   * Asked before a call that needs approval goes to the user (plugins' `permission` point, host.ts): `deny` refuses it
+   * without asking, `note` is shown with the question. It can't allow anything.
+   */
+  permission?: (name: string, args: Record<string, unknown>) => Promise<{ deny?: string; note?: string } | null>;
+  /** Fields over a step's request defaults (plugins' `modelRequest` point, host.ts): temperature, top_p, max_tokens. */
+  requestFields?: (step: { step: number; tools: string[]; messages: number }) => Promise<Record<string, number>>;
   /** `project`: another project id to run it in (an editing subagent's worktree); default the session's. */
   exec: (name: string, args: Record<string, unknown>, callId: string, project?: string) => Promise<ToolRunResult>;
   onTodos: (todos: Todo[]) => void;
@@ -323,6 +332,8 @@ export interface RunOptions {
   runScript?: RunScript;
   /** The agent's browser tools (docs/product/desktop.md#the-agent-browser): only where the desktop app runs them. */
   browser?: boolean;
+  /** Read at each step: the user's own browser is paired (the extension, docs/product/browser-extension.md), so its tools are offered. */
+  userBrowser?: () => boolean;
   /** The team tools (docs/product/desktop.md#sessions-that-work-together): a session's full set, or a helper's. */
   team?: "full" | "helper";
 }
@@ -403,9 +414,11 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
     if (lines.length) set([...items, { kind: "user", id: newId(), text: backgroundNote(lines), at: Date.now(), auto: "background" }]);
   };
 
+  let steps = 0;
   /** One model call: streams the reply into a new assistant item. Null when it failed or was stopped (`end` says which). */
   const step = async (tools: ToolSpec[] | null): Promise<{ text: string; calls: AgentToolCall[] } | { end: RunEnd }> => {
     const messages = fitMessages(toMessages(items, o.system, o.vision), Math.max(8000, o.contextTokens * 3 - 12_000));
+    const tuned = o.requestFields ? await o.requestFields({ step: ++steps, tools: (tools ?? []).map((t) => t.function.name), messages: messages.length }).catch(() => ({})) : {};
     const reply: Extract<AgentItem, { kind: "assistant" }> = {
       kind: "assistant",
       id: newId(),
@@ -437,6 +450,8 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           // pushes the model off text already in the context, so copies came out wrong ("getpublisedPosts").
           // Off for every step, as for canvas edits (use-chat.ts); external providers drop the field.
           dry_multiplier: 0,
+          // A plugin's tuning, then the model's own options (Settings → Models), which are the more specific choice.
+          ...tuned,
           ...o.extra,
         },
         {
@@ -540,8 +555,14 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
       return now;
     }
     if (o.needsApproval(name, args)) {
-      add({ ...tool, status: "waiting" });
-      const answer = await place.ask({ ...tool, status: "waiting" });
+      const said = o.permission ? await o.permission(name, args).catch(() => null) : null;
+      if (said?.deny) {
+        add({ ...tool, status: "error", output: said.deny });
+        return now;
+      }
+      const waiting: ToolItem = { ...tool, status: "waiting", ...(said?.note ? { notice: said.note } : {}) };
+      add(waiting);
+      const answer = await place.ask(waiting);
       if (o.signal.aborted) {
         update({ status: "stopped" });
         return now;
@@ -632,7 +653,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         if (o.signal.aborted) return "stopped";
       }
       const mode = o.mode();
-      const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp, codeMode: !!o.runScript, browser: o.browser, team: o.team });
+      const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp, codeMode: !!o.runScript, browser: o.browser, userBrowser: o.userBrowser?.(), team: o.team });
       // read_output once a result was cut and saved in this session.
       const offered =
         items.some((it) => it.kind === "tool" && it.outputId) && !base.some((t) => isOutputTool(t.function.name))

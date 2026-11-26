@@ -14,6 +14,7 @@
 
 import type { BuiltInSkill, SkillInfo } from "@/lib/agent/commands";
 import { skillsOff } from "@/lib/agent/skill-settings";
+import { BROWSER_SKILL_BODY } from "@/lib/browser/tools";
 import { desktopBridge, desktopCall } from "@/lib/desktop/desktop-bridge";
 
 import { browserSkills } from "./skill-store";
@@ -51,6 +52,7 @@ export const CHAT_SKILLS: BuiltInSkill[] = [
     "Brainstorm for the task: give a varied list of ideas (at least ten unless the task says otherwise), from safe to bold, each with one line on why it could work. Group them if that helps, then point out the two or three strongest and why. Ask with a short question first only if the goal is unclear.",
     "what for",
   ),
+  skill("browser", "Do something in your own browser (the NeuralGTR extension)", BROWSER_SKILL_BODY, "what to do, on which site"),
 ];
 
 /** Every skill a chat can use (built-in chat skills, replaced by your own of the same name), minus the ones turned off. */

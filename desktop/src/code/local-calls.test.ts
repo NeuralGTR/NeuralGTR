@@ -56,3 +56,43 @@ describe("ngtr's calls", () => {
     expect(() => localProject("/", os.homedir())).toThrow("project folder");
   });
 });
+
+describe("ngtr's plugins", () => {
+  const plugin = (dir: string, hooks: string) => {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, "plugin.json"), JSON.stringify({ name: "Careful", hooks: "hooks.js" }));
+    writeFileSync(path.join(dir, "hooks.js"), hooks);
+  };
+
+  it("asks before a plugin runs, keeps a yes in its own state until the files change, and never asks without a terminal", async () => {
+    const base = path.dirname(root);
+    const home = path.join(base, "home");
+    plugin(path.join(root, ".neuralgtr", "plugins", "careful"), "function permission() { return { deny: 'no' }; }");
+    const asked: string[] = [];
+    let answer = false;
+    const calls = localCalls(localProject(root, home), state, { home, askPlugin: () => async (q) => (asked.push(`${q.name} ${q.scope}`), answer) });
+    type Listed = { plugins: { approved: boolean; hooks?: string | null; points: string[] }[] };
+    const list = (ask: boolean) => calls("code:plugins", { project: id, ask }) as Promise<Listed>;
+
+    // Without asking (an automation, or no terminal): off, and its hooks never leave here.
+    expect((await list(false)).plugins).toMatchObject([{ approved: false, points: ["permission"] }]);
+    expect((await list(false)).plugins[0].hooks).toBeUndefined();
+    // "Don't run" holds for the run; a yes is kept.
+    expect((await list(true)).plugins[0].approved).toBe(false);
+    expect((await list(true)).plugins[0].approved).toBe(false);
+    expect(asked).toEqual(["Careful project"]);
+    const again = localCalls(localProject(root, home), state, { home, askPlugin: () => async () => ((answer = true), true) });
+    expect(((await again("code:plugins", { project: id, ask: true })) as Listed).plugins[0]).toMatchObject({ approved: true, hooks: expect.stringContaining("permission") });
+    expect(JSON.parse(readFileSync(path.join(state, "plugins.json"), "utf8"))).toEqual({ [`${root}/project:careful`]: expect.any(String) });
+    // A changed hooks file is off again until it's approved again.
+    writeFileSync(path.join(root, ".neuralgtr", "plugins", "careful", "hooks.js"), "function permission() {}");
+    expect((await list(false)).plugins[0].approved).toBe(false);
+  });
+
+  it("turns none on with plugins off", async () => {
+    const home = path.join(path.dirname(root), "home");
+    plugin(path.join(home, ".neuralgtr", "plugins", "mine"), "function turnEnd() {}");
+    const off = localCalls(localProject(root, home), state, { home, plugins: false, askPlugin: () => async () => true });
+    expect(await off("code:plugins", { project: id, ask: true })).toEqual({ plugins: [] });
+  });
+});

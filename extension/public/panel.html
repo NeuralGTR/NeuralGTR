@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NeuralGTR</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body class="panel">
+    <header class="bar">
+      <span class="brand"><span class="mark" data-icon="logo"></span><span>NeuralGTR</span></span>
+      <span class="grow"></span>
+      <button class="icon" id="history-btn" type="button" title="Earlier chats" aria-label="Earlier chats" data-icon="history"></button>
+      <button class="icon" id="new-btn" type="button" title="New chat" aria-label="New chat" data-icon="new"></button>
+      <button class="icon" id="menu-btn" type="button" title="More" aria-label="More" aria-haspopup="menu" data-icon="more"></button>
+    </header>
+
+    <div class="menu" id="menu" role="menu" hidden>
+      <div class="menu-head" id="menu-account"></div>
+      <label class="menu-item check"><input id="ask-every" type="checkbox" /> Ask before every action</label>
+      <button class="menu-item" id="settings-btn" type="button" role="menuitem">Sites and connections</button>
+      <button class="menu-item" id="server-btn" type="button" role="menuitem">Server…</button>
+      <button class="menu-item danger" id="signout-btn" type="button" role="menuitem">Sign out</button>
+    </div>
+
+    <main id="scroll">
+      <section class="gate" id="gate" hidden></section>
+      <section class="history" id="history" hidden>
+        <h2>Earlier chats</h2>
+        <ul id="history-list"></ul>
+      </section>
+      <section class="empty" id="empty" hidden>
+        <span class="mark big" data-icon="logo"></span>
+        <p class="hello">What should I do in this tab?</p>
+        <div class="ideas" id="ideas"></div>
+      </section>
+      <ol class="log" id="log" aria-live="polite"></ol>
+      <p class="working" id="working" hidden><span class="pulse"></span><span id="working-text"></span></p>
+    </main>
+
+    <footer class="dock">
+      <p class="error" id="error" hidden></p>
+      <form class="composer" id="composer">
+        <textarea id="input" rows="1" placeholder="Ask NeuralGTR to do something here" aria-label="Message"></textarea>
+        <div class="tools">
+          <button class="chip" id="tab-chip" type="button" aria-pressed="true" title="Let NeuralGTR use this tab"></button>
+          <span class="grow"></span>
+          <label class="model" title="Model"><select id="model" aria-label="Model"></select></label>
+          <button class="send" id="send" type="submit" title="Send" aria-label="Send" data-icon="up"></button>
+        </div>
+      </form>
+    </footer>
+
+    <dialog id="server-dialog">
+      <form method="dialog" id="server-form">
+        <h2>NeuralGTR server</h2>
+        <p class="muted">The address where you use NeuralGTR. The chat signs in there and uses its models.</p>
+        <input id="server-input" type="url" placeholder="https://neuralgtr.example" autocomplete="off" spellcheck="false" />
+        <p class="error" id="server-error" hidden></p>
+        <div class="row end">
+          <button type="button" id="server-cancel">Cancel</button>
+          <button class="primary" type="submit">Save</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="panel.js"></script>
+  </body>
+</html>
