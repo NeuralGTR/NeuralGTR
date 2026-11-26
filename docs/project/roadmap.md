@@ -92,8 +92,8 @@ build it once in `web/src/lib/` and use it in both.
       numbers** (2026-11-26)
 - [x] **Steer a reply between tool rounds:** plain queued messages join the running reply before its next tool
       round (`lib/chat/steer.ts`, 2026-11-26)
-- [ ] **Steer search and deep research:** a message sent while the server searches or writes a report goes into
-      that run (the search runs inside one request on the server, so this needs a way to reach it mid-request)
+- [x] **Steer search and deep research:** a message sent while the server searches or writes a report goes into
+      that run (`POST /api/chat/replies/[id]`, the reply's inbox in `lib/server/replies.ts`, 2026-11-26)
 - [ ] **Prompts per model family** for the chat system prompt, around one shared core
 - [ ] **MCP servers in chats** (desktop app first, the user's own servers), with OAuth sign-ins and input
       forms, the way Code will have them

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { follow, replyRunning, resetReplies, startReply, stopReply, validReplyId } from "@/lib/server/replies";
+import { follow, MAX_STEERS, openSteering, replyRunning, resetReplies, startReply, steerReply, stopReply, validReplyId } from "@/lib/server/replies";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -67,5 +67,25 @@ describe("background replies", () => {
     expect(validReplyId("../etc")).toBe(false);
     expect(validReplyId(42)).toBe(false);
     expect(follow("0f8e2c1a-0000-4000-8000-000000000000", null)).toBeNull();
+  });
+
+  it("steering: messages join a running search in order, only its owner's, until it starts writing", () => {
+    const steering = openSteering(ID, "user-1");
+    expect(steerReply(ID, "user-2", "not mine")).toBe(false);
+    expect(steerReply(ID, null, "a guest")).toBe(false);
+    expect(steerReply(ID, "user-1", "only 2025")).toBe(true);
+    expect(steerReply(ID, "user-1", "and in euros")).toBe(true);
+    expect(steering.take()).toEqual(["only 2025", "and in euros"]);
+    expect(steering.take()).toEqual([]);
+    expect(steerReply(ID, "user-1", "late")).toBe(true);
+    // The model starts writing: what came since the last take is handed over, then the inbox refuses.
+    expect(steering.close()).toEqual(["late"]);
+    expect(steerReply(ID, "user-1", "too late")).toBe(false);
+  });
+
+  it("steering: a reply takes at most MAX_STEERS messages", () => {
+    openSteering(ID, null);
+    for (let i = 0; i < MAX_STEERS; i++) expect(steerReply(ID, null, `m${i}`)).toBe(true);
+    expect(steerReply(ID, null, "one more")).toBe(false);
   });
 });

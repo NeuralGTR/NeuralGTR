@@ -574,7 +574,10 @@ next one is sent on its own.
 **Steering:** while a reply is using tools (searching the web, running Python, reading a page), the
 queued messages at the front of the queue join the reply before its next tool round, so the model can
 change course mid-task ("only sources from this year"). They show in the chat with **Sent while it
-worked** above them (`lib/chat/steer.ts`). Only plain text steers: a message with files or a `/skill`,
+worked** above them (`lib/chat/steer.ts`). While the server is still searching or writing a deep-research
+report (the search runs inside one request, before the model writes), they join that run on the server
+instead: the search searches what they ask too and the reply answers them
+([Steering a search](search.md#pieces)). Only plain text steers: a message with files or a `/skill`,
 and everything queued after it, waits for the reply to end. A reply with no tool round left sends the
 queue as before. Shared chats don't steer, since their queue also waits for other people's replies. Each queued item has **Send now**, which stops the current reply and
 sends that message at once, and an × that puts the text back in the box. The queue lives in

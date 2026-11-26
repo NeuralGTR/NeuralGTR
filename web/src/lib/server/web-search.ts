@@ -121,6 +121,20 @@ export interface SearchResult {
   content: string;
 }
 
+/**
+ * Messages the user sends while the search runs (steering, lib/server/replies.ts `openSteering`): each call returns
+ * the ones that came since the last. The search takes them between steps and searches what they ask as well; the
+ * chat route adds them after the grounded message for the model to answer.
+ */
+export type Steer = () => string[];
+
+/** Steering messages searched as typed (they are the user's words, often a correction: "only 2025", "also X"). */
+const steerQueries = (texts: string[]) => texts.map((t) => t.replace(/\s+/g, " ").trim().slice(0, 200)).filter(Boolean);
+
+/** The question with the steering messages after it, for ranking passages and writing follow-up queries. */
+const steered = (question: string, texts: string[]) =>
+  texts.length ? `${question}\nThe user added while you searched:\n${texts.map((t) => `- ${t}`).join("\n")}` : question;
+
 /** Candidates considered per page read: the ranking picks the best of a wider pool. */
 const POOL = 3;
 
@@ -194,15 +208,28 @@ export async function webSearch(
   queries: string[],
   signal: AbortSignal,
   onProgress: (info: SearchInfo) => void,
+  steer: Steer = () => [],
 ): Promise<SearchResult> {
   const today = new Date().toISOString().slice(0, 10);
   onProgress({ status: "searching", queries });
-  const sources = toSources(await gather(queries, signal, new Set(), SEARCH_PAGES, question, today));
+  const seen = new Set<string>();
+  const sources = toSources(await gather(queries, signal, seen, SEARCH_PAGES, question, today));
+  // A message sent while it searched: search what it asks too, before reading the pages.
+  const steers = steer();
+  if (steers.length) {
+    const more = steerQueries(steers).filter((q) => !queries.some((f) => f.toLowerCase() === q.toLowerCase()));
+    queries = [...queries, ...more];
+    onProgress({ status: "searching", queries, sources });
+    if (more.length) sources.push(...toSources(await gather(more, signal, seen, SEARCH_PAGES, steered(question, steers), today), sources.length + 1));
+  }
   if (!sources.length) return { info: { status: "done", queries, sources }, content: question };
   onProgress({ status: "reading", queries, sources });
   const docs = await readPages(sources, signal);
-  const excerpts = selectExcerpts(docs, `${question} ${queries.join(" ")}`, SEARCH_CHARS);
-  return { info: { status: "done", queries, sources: withFigures(sources, excerpts) }, content: groundedMessage(question, sources, excerpts, today) };
+  const excerpts = selectExcerpts(docs, `${steered(question, steers)} ${queries.join(" ")}`, SEARCH_CHARS);
+  return {
+    info: { status: "done", queries, sources: withFigures(sources, excerpts) },
+    content: groundedMessage(question, sources, excerpts, today),
+  };
 }
 
 /** Pages read per research round. */
@@ -219,9 +246,11 @@ export async function deepResearch(
   chars: number,
   signal: AbortSignal,
   onProgress: (info: SearchInfo) => void,
+  steer: Steer = () => [],
 ): Promise<SearchResult> {
   const today = new Date().toISOString().slice(0, 10);
   const seen = new Set<string>();
+  const steers: string[] = [];
   const first = (await planSearch("on", question, context, model, signal)) ?? [question];
   onProgress({ status: "searching", queries: first, research: true, round: 1 });
   const sources = toSources(await gather(first, signal, seen, RESEARCH_PAGES, question, today));
@@ -229,27 +258,44 @@ export async function deepResearch(
   const docs = await readPages(sources, signal);
 
   let queries = first;
+  let round = 1;
+  /** One more round of `more` (deduped against what was searched), its pages added to the report's. */
+  const searchMore = async (more: string[], asked: string) => {
+    more = more.filter((q) => !queries.some((f) => f.toLowerCase() === q.toLowerCase()));
+    if (!more.length) return;
+    queries = [...queries, ...more];
+    round++;
+    onProgress({ status: "searching", queries, sources, research: true, round });
+    const extra = toSources(await gather(more, signal, seen, RESEARCH_PAGES, asked, today), sources.length + 1);
+    onProgress({ status: "reading", queries, sources: [...sources, ...extra], research: true, round });
+    docs.push(...(await readPages(extra, signal)));
+    sources.push(...extra);
+  };
   try {
+    // Messages sent during the first round steer the follow-up queries.
+    steers.push(...steer());
+    const asked = steered(question, steers);
     const found = sources.map((s, i) => `- ${s.title}: ${docs[i].replace(/\s+/g, " ").slice(0, 300)}`).join("\n");
-    const raw = await ask(followUpPrompt(question, first, found || "(nothing)", today), model, signal);
-    const more = parseQueries(raw, question, `${context}\n${found}`, today)
-      .slice(1)
-      .filter((q) => !first.some((f) => f.toLowerCase() === q.toLowerCase()));
-    if (more.length) {
-      queries = [...first, ...more];
-      onProgress({ status: "searching", queries, sources, research: true, round: 2 });
-      const extra = toSources(await gather(more, signal, seen, RESEARCH_PAGES, question, today), sources.length + 1);
-      onProgress({ status: "reading", queries, sources: [...sources, ...extra], research: true, round: 2 });
-      docs.push(...(await readPages(extra, signal)));
-      sources.push(...extra);
-    }
+    const raw = await ask(followUpPrompt(asked, first, found || "(nothing)", today), model, signal);
+    const more = parseQueries(raw, question, `${context}\n${found}`, today).slice(1);
+    await searchMore([...steerQueries(steers), ...more], asked);
   } catch (e) {
     if (signal.aborted) throw e;
     // The follow-up round is a bonus: report on the first round's pages.
   }
+  // Messages sent during the follow-up round get a round of their own.
+  const late = steer();
+  if (late.length) {
+    steers.push(...late);
+    try {
+      await searchMore(steerQueries(late), steered(question, steers));
+    } catch (e) {
+      if (signal.aborted) throw e;
+    }
+  }
   const info: SearchInfo = { status: "done", queries, sources, research: true };
   if (!sources.length) return { info, content: question };
-  const excerpts = selectExcerpts(docs, `${question} ${queries.join(" ")}`, chars);
+  const excerpts = selectExcerpts(docs, `${steered(question, steers)} ${queries.join(" ")}`, chars);
   return { info: { ...info, sources: withFigures(sources, excerpts) }, content: researchMessage(question, sources, excerpts, today) };
 }
 

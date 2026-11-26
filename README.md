@@ -45,7 +45,7 @@ A Next.js chat app ([docs](docs/product/web.md)) that talks to any OpenAI-compat
 
 - **Web search** through self-hosted SearXNG and our own search layer, with inline `[n]`
   citations, deep research reports and linked-page reading. Figures and names in each answer
-  are checked against the sources it cites. → [Web search](docs/product/search.md)
+  are checked against the sources it cites. A message sent while it searches joins the search. → [Web search](docs/product/search.md)
 - **Documents and projects:** attach many files at once (text, code, PDFs, images, whole
   folders or zip archives), with hybrid BM25 + embedding search over them, project instructions,
   and a side editor (canvas) that GTR can edit.

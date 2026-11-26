@@ -116,6 +116,14 @@ browser ──> /api/chat {web_search: "auto" | "on"}
   (`data: {"neuralgtr": {"search": {status, queries, sources}}}`), shows
   "Searching… / Reading 5 pages… / Searched 3 queries · 5 sources", and lists
   the sources under that line. `[n]` citations in the reply become links.
+- **Steering a search.** A message you send while the server searches or runs deep research
+  joins that run instead of waiting for the reply ([Message queue](web.md#message-queue)). The
+  browser posts it to `POST /api/chat/replies/[id]` (`{ text }` → `{ joined }`); the search takes it
+  between steps (`Steer` in `web-search.ts`, the inbox in `lib/server/replies.ts`): a search searches
+  what it asks before reading the pages, deep research writes its follow-up queries with it and gives
+  a message sent during the follow-up round a round of its own. Every joined message is added after
+  the grounded message, so the reply answers it. The inbox closes when the model starts writing;
+  from then on a message waits, as before. A reply takes at most 5 (`MAX_STEERS`), only from its owner.
 - Every finished reply grounded in sources (search, research or linked pages) ends with a small
   **Sources** button (the first few sites by name). It stays closed so the reply stays short;
   a click lists every numbered source with its link and date, cited ones first (in citation

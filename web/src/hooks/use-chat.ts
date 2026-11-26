@@ -8,6 +8,7 @@ import {
   fetchTitle,
   RESEARCH_TOKENS,
   followReply,
+  joinReply,
   streamChat,
   summarize,
   THINK_TOKENS,
@@ -172,6 +173,32 @@ export function useChat(me: ChatIdentity | null = null) {
   useEffect(() => {
     queueRef.current = queue;
   }, [queue]);
+  // Searches and deep research running on the server that a queued message can still join (lib/chat/steer.ts):
+  // per chat, the reply's id and how to show a joined message. `steerBusy`: chats with a join request in flight.
+  const searching = useRef(new Map<string, { replyId: string; join: (q: QueuedMessage) => void }>());
+  const steerBusy = useRef(new Set<string>());
+  /** Sends the chat's steerable queued messages, in order, into its running search; stops at the first refused. */
+  const steerSearch = useCallback(async (convId: string) => {
+    if (steerBusy.current.has(convId)) return;
+    steerBusy.current.add(convId);
+    try {
+      for (;;) {
+        const run = searching.current.get(convId);
+        const q = run && steerable(queueRef.current, convId)[0];
+        if (!run || !q) return;
+        // Refused: the search moved on to writing (or the server lost it); the message waits for the turn as before.
+        if (!(await joinReply(run.replyId, q.text))) return;
+        queueRef.current = queueRef.current.filter((x) => x.id !== q.id);
+        setQueue((list) => list.filter((x) => x.id !== q.id));
+        run.join(q);
+      }
+    } finally {
+      steerBusy.current.delete(convId);
+    }
+  }, []);
+  useEffect(() => {
+    for (const convId of searching.current.keys()) void steerSearch(convId);
+  }, [queue, steerSearch]);
   const meName = me?.name || "Me";
   const toggleId = (set: ReadonlySet<string>, id: string, on: boolean) => {
     const next = new Set(set);
@@ -617,6 +644,9 @@ export function useChat(me: ChatIdentity | null = null) {
       const ours = !models.find((m) => m.id === settings.model)?.provider;
       let reply = prev?.content ?? "";
       let toolCalls: ToolCall[] = [];
+      // Messages that joined this reply's search on the server (steering): shown just above the reply, which answers them.
+      const joined: ChatMessage[] = [];
+      const steers = !prev && !conversations.find((c) => c.id === convId)?.shared;
       const finishStats = (usage: Usage | null) => {
         const tokens = usage?.completion_tokens ?? chunks;
         const ms = first ? performance.now() - first : 0;
@@ -665,7 +695,24 @@ export function useChat(me: ChatIdentity | null = null) {
                   reply += delta;
                   patch((m) => ({ ...m, content: m.content + delta }));
                 },
-                onSearch: (search) => patch((m) => ({ ...m, search })),
+                onSearch: (search) => {
+                  patch((m) => ({ ...m, search }));
+                  if (!steers) return;
+                  if (search.status !== "searching" && search.status !== "reading") {
+                    searching.current.delete(convId);
+                    return;
+                  }
+                  const join = (q: QueuedMessage) => {
+                    const msg: ChatMessage = { id: createId(), role: "user", content: q.text, createdAt: Date.now(), steer: true };
+                    joined.push(msg);
+                    updateConversation(convId, (c) => {
+                      const i = c.messages.findIndex((m) => m.id === target.id);
+                      return i < 0 ? c : { ...c, messages: [...c.messages.slice(0, i), msg, ...c.messages.slice(i)] };
+                    });
+                  };
+                  searching.current.set(convId, { replyId, join });
+                  void steerSearch(convId);
+                },
                 // A lost connection or a rate limit: the reply says so while it waits (lib/chat/api-client.ts).
                 onRetry: (note) => patch((m) => ({ ...m, retry: note ?? undefined })),
                 // The connection dropped mid-reply: it is read again from its start on the server.
@@ -726,13 +773,14 @@ export function useChat(me: ChatIdentity | null = null) {
       } finally {
         // Done here, so no other tab needs to follow it (an open one finishes on its own).
         patch((m) => ({ ...m, replyId: undefined, retry: undefined }));
+        searching.current.delete(convId);
         endStream(convId, controller);
       }
       const base = prev ? history.slice(0, -1) : history;
       const final: ChatMessage = { ...target, content: reply, ...(toolCalls.length ? { toolCalls } : {}) };
-      return { reply, history: [...base, final], aborted: controller.signal.aborted, toolCalls };
+      return { reply, history: [...base, ...joined, final], aborted: controller.signal.aborted, toolCalls };
     },
-    [settings, memories, setMemories, models, setServerError, projects, conversations, updateConversation, refreshModels, meName, helper, beginStream, endStream],
+    [settings, memories, setMemories, models, setServerError, projects, conversations, updateConversation, refreshModels, meName, helper, beginStream, endStream, steerSearch],
   );
 
   /**

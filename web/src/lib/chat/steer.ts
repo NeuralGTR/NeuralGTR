@@ -1,6 +1,8 @@
 /**
  * Steering a chat reply (docs/product/web.md#message-queue): plain messages queued while a turn works join it before
- * the next tool round, so the model can change course mid-search. Only the run at the front of the chat's queue is
+ * the next tool round, so the model can change course mid-search. While the server searches or writes a deep-research
+ * report for the reply, they join that run instead (`joinReply`, lib/server/replies.ts `steerReply`): the search takes
+ * them between steps, searches what they ask, and the reply answers them. Only the run at the front of the chat's queue is
  * taken, so the order holds; a message with files or a /skill command (and everything after it) waits for the turn
  * to end, like the rest of the queue.
  */

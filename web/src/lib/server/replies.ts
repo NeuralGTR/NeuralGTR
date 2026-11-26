@@ -128,5 +128,60 @@ export function stopReply(id: string, owner: string | null): boolean {
 /** Whether reply `id` is still being written (for tests and the status endpoint). */
 export const replyRunning = (id: string) => runs.get(id)?.done === false;
 
+// ---------------------------------------------------------------------------------------------
+// Steering (docs/product/web.md#message-queue): while a reply searches or researches on the server, messages the
+// user sends meanwhile are put in its inbox, and the search takes them between steps (lib/server/web-search.ts).
+// The inbox closes when the model starts writing: from then on a message waits for the reply to end, as before.
+
+/** Most messages one reply takes mid-search, and the longest each may be. */
+export const MAX_STEERS = 5;
+export const MAX_STEER_CHARS = 8000;
+
+interface Inbox {
+  owner: string | null;
+  texts: string[];
+  /** All messages ever put in, to hold MAX_STEERS. */
+  count: number;
+}
+
+const inboxes = new Map<string, Inbox>();
+
+/** What a running search reads its steering messages from. */
+export interface Steering {
+  /** The messages that came since the last take. */
+  take(): string[];
+  /** Closes the inbox (the model starts writing) and returns what came since the last take. */
+  close(): string[];
+}
+
+/** Opens reply `id`'s inbox for steering messages (only while it searches). */
+export function openSteering(id: string, owner: string | null): Steering {
+  const box: Inbox = { owner, texts: [], count: 0 };
+  inboxes.set(id, box);
+  const take = () => box.texts.splice(0);
+  return {
+    take,
+    close: () => {
+      if (inboxes.get(id) === box) inboxes.delete(id);
+      return take();
+    },
+  };
+}
+
+/**
+ * Puts a message into reply `id`'s running search. False when there is no search to join (it moved on to
+ * writing, ended, belongs to someone else) or it has taken MAX_STEERS already: the message then waits.
+ */
+export function steerReply(id: string, owner: string | null, text: string): boolean {
+  const box = inboxes.get(id);
+  if (!box || (box.owner && box.owner !== owner) || box.count >= MAX_STEERS) return false;
+  box.texts.push(text.slice(0, MAX_STEER_CHARS));
+  box.count++;
+  return true;
+}
+
 /** Forget every reply (tests). */
-export const resetReplies = () => runs.clear();
+export const resetReplies = () => {
+  runs.clear();
+  inboxes.clear();
+};

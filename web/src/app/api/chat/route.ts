@@ -9,7 +9,7 @@ import { chatCompletions, modelContext } from "@/lib/server/models";
 import { withConnections } from "@/lib/server/providers/context";
 import { isExternalModel } from "@/lib/models/providers";
 import { stopLoops } from "@/lib/chat/loop-guard";
-import { follow, startReply, validReplyId } from "@/lib/server/replies";
+import { follow, openSteering, startReply, validReplyId } from "@/lib/server/replies";
 import { extractLinks } from "@/lib/search/links";
 import { answersChoices } from "@/lib/visuals/choices";
 import { skipForChat } from "@/lib/search/decide";
@@ -136,9 +136,18 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
   }
 
   const encoder = new TextEncoder();
+  // Messages the user sends while it searches join this reply (POST /api/chat/replies/[id], lib/server/replies.ts):
+  // the search takes them between steps, and they are added after the grounded message for the model to answer.
+  const steering = replyId ? openSteering(replyId, owner) : null;
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (event: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+      const steers: string[] = [];
+      const steer = () => {
+        const came = steering?.take() ?? [];
+        steers.push(...came);
+        return came;
+      };
       try {
         // Earlier turns help the query writer resolve "he", "that", etc.; the user's date and
         // location (from the system prompt, lib/chat/context.ts) resolve "today", "near me", "weather".
@@ -163,10 +172,10 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
           } else if (mode === "research") {
             // Excerpts get about half the context (16K characters at most).
             const ctx = (await modelContext(body.model)) ?? 32_768;
-            result = await deepResearch(question, context, body.model, Math.min(16_000, ctx * 2), signal, progress);
+            result = await deepResearch(question, context, body.model, Math.min(16_000, ctx * 2), signal, progress, steer);
           } else if (mode) {
             const queries = await planSearch(mode, question, context, body.model, signal);
-            if (queries) result = await webSearch(question, queries, signal, progress);
+            if (queries) result = await webSearch(question, queries, signal, progress, steer);
           }
           if (result) {
             progress(result.info);
@@ -179,6 +188,9 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
           // Search (or reading the links) failed: say so, then answer without it.
           send({ neuralgtr: { search: { status: "failed", ...(links.length ? { links: true } : {}), error: e instanceof Error ? e.message : String(e) } } });
         }
+        // Every message sent while it searched, in order, as the user's next words before the reply.
+        steers.push(...(steering?.close() ?? []));
+        if (steers.length) body.messages = [...body.messages, ...steers.map((content) => ({ role: "user" as const, content }))];
         let upstream: Response;
         try {
           upstream = await callModel(body, signal);
@@ -203,6 +215,7 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
           controller.close();
         } catch {}
       } finally {
+        steering?.close();
         release();
       }
     },

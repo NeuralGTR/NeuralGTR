@@ -378,6 +378,23 @@ export const stopReply = (id: string) =>
   fetch(`/api/chat/replies/${encodeURIComponent(id)}`, { method: "DELETE", keepalive: true }).catch(() => undefined);
 
 /**
+ * Puts a message into a background reply's running search or deep research (steering, lib/chat/steer.ts). False when
+ * it can't join (the reply moved on to writing, the server lost it, a network error): the message then waits its turn.
+ */
+export async function joinReply(id: string, text: string): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/chat/replies/${encodeURIComponent(id)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    return res.ok && ((await res.json()) as { joined?: unknown }).joined === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Follows a background reply from its start (another tab, or after a reload): the same events
  * as `streamChat`. Returns false when the server no longer has it (it ended a while ago, or
  * the server restarted).
