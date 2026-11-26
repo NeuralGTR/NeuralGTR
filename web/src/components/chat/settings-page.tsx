@@ -36,6 +36,7 @@ import { CodeSettingsSection } from "./code-settings";
 import { MemorySettings, type MemoryPatch } from "./memory-settings";
 import { SkillsSettings } from "./skills-settings";
 import { ModelsSettings } from "./models-settings";
+import { SearchBackendSettings } from "./search-backend-settings";
 import { input, Row, secondaryBtn, Switch } from "./settings-controls";
 
 /** A language code in the user's own language ("tr" -> "Turkish"), from the browser. */
@@ -368,6 +369,7 @@ function SettingsBody(props: SettingsPageProps) {
               >
                 <Switch checked={settings.autoSearch} onChange={(v) => set("autoSearch", v)} label="Let the model decide when to search" />
               </Row>
+              <SearchBackendSettings />
               <Row
                 title="Read linked pages"
                 hint="When a message has links, GTR reads those pages first (up to 3) and cites them. Pages are fetched by this app's server."

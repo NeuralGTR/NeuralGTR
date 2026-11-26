@@ -43,7 +43,7 @@ A Next.js chat app ([docs](docs/product/web.md)) that talks to any OpenAI-compat
 
 ### Chat and research
 
-- **Web search** through self-hosted SearXNG and our own search layer, with inline `[n]`
+- **Web search** through self-hosted SearXNG (or Exa, Tavily, Firecrawl or Parallel with your own key) and our own search layer, with inline `[n]`
   citations, deep research reports and linked-page reading. Figures and names in each answer
   are checked against the sources it cites. A message sent while it searches joins the search. → [Web search](docs/product/search.md)
 - **Documents and projects:** attach many files at once (text, code, PDFs, images, whole
@@ -300,7 +300,7 @@ judge). The default, `all`, runs our own suites.
 | `uvx modal deploy deploy/modal/gtr_gpu.py` | The GPU model on Modal, scaling to zero |
 | `uvx modal deploy deploy/modal/neuralgtr_web.py` | The web app and SearXNG on Modal, built from committed code ([Hosting](docs/operations/hosting.md#modal-only)) |
 | `cd desktop && npm install && npm run web && npm start` | Build the web app into the desktop app and run NeuralGTR Desktop ([Desktop](docs/product/desktop.md)) |
-| `cd desktop && npm run cli && node build/cli/ngtr.cjs` | `ngtr`: NeuralGTR Code in a terminal, `-p` for one task (`--output-format json` for scripts), `ngtr stats` for tokens used ([ngtr](docs/product/desktop.md#ngtr)) |
+| `cd desktop && npm run cli && node build/cli/ngtr.cjs` | `ngtr`: NeuralGTR Code in a terminal, `-p` for one task (`--output-format json` for scripts), `ngtr stats` for tokens and cost, `ngtr log -f` to replay and follow a session ([ngtr](docs/product/desktop.md#ngtr)) |
 | `cd desktop && npm run make:linux && npm run make:flatpak` | Linux packages, then the Flatpak (`make:snap` for the Snap; [Builds](docs/product/desktop.md#builds)) |
 | `cd desktop && npm run cli:pack` | `ngtr` as an npm package to install with `npm install -g` ([installing](docs/product/desktop.md#installing-ngtr-from-npm)) |
 | `cd extension && npm install && npm run build` | Build the browser extension, then load `extension/dist` unpacked in `chrome://extensions` ([Browser extension](docs/product/browser-extension.md#installing-it)) |

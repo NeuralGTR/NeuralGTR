@@ -224,6 +224,8 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
   let stopping = false;
   let nextId = 0;
   let providers = loadProviders();
+  // The page's search backend (its key included) is kept in memory only: the page sends it again each time it opens.
+  let search: string | null = null;
   const waiting = new Map<number, (r: Result) => void>();
   let phones = loadPhones();
   // Pairing through the account: the host keeps an offer open on the signed-in service; it is listed there under this
@@ -310,7 +312,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
         void ask({ t: "snapshot" });
       }
     });
-    proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers, phones });
+    proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers, search, phones });
     proc.postMessage({ t: "lobby", relay: lobbyRelay() });
     child = proc;
     return proc;
@@ -342,10 +344,12 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
   });
   handle("agent:providers", async (a) => {
     const value = typeof a.value === "string" && a.value.length <= MAX_PROVIDERS ? a.value : null;
-    if (value === providers) return { ok: true, value: true };
+    const nextSearch = typeof a.search === "string" && a.search.length <= 2000 ? a.search : null;
+    if (value === providers && nextSearch === search) return { ok: true, value: true };
+    if (value !== providers) saveProviders(value);
     providers = value;
-    saveProviders(value);
-    child?.postMessage({ t: "providers", value });
+    search = nextSearch;
+    child?.postMessage({ t: "providers", value, search });
     return { ok: true, value: true };
   });
 

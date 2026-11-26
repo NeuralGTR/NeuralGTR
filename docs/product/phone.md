@@ -52,7 +52,8 @@ certificate; the relay works the same at home, on mobile data and behind any rou
   while a turn runs and "Waiting for your answer" when it needs one.
 - **A session:** the transcript (Markdown, tool calls as one line each), live as the turn runs.
 - **Approvals:** when the agent asks to run something, **Allow**, **Always** or **Deny**.
-- **Steer and stop:** a box that sends a message into the running turn, and **Stop**.
+- **Steer and stop:** a box that sends a message into the running turn, the clock button that keeps it until the turn
+  ends instead ([steering](desktop.md#steering)), and **Stop**. Messages waiting to be taken show under the transcript.
 - **Unpair this phone** forgets the pairing on the phone.
 
 The status dot in the header says whether the computer is reachable. The phone keeps its key in IndexedDB as a

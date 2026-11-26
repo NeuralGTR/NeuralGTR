@@ -21,7 +21,7 @@ import { filesRestoredNote, newId, runAgent, type AgentItem, type BackgroundJob,
 import { sessionTranscript } from "./compaction";
 import { goalActive, goalCheckPrompt, goalContinue, goalMessage, goalTransition, madeProgress, parseVerdict, startGoal, type GoalState } from "./goal";
 import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
-import { searchSessions, sessionSearchReport } from "./session-search";
+import { searchSessions, sessionSearchReport, type HitField } from "./session-search";
 import { allowedMode, policyRefusal, readPolicy, toolOff } from "@/lib/managed-policy";
 
 import type { RuleKind } from "./project-rules";
@@ -76,7 +76,13 @@ export interface HostEnv {
   skillsOff: () => Set<string>;
   /** Saved command rules per project (docs/product/desktop.md#saved-approvals). */
   rules: { read: (projectId: string, kind: RuleKind) => string[]; write: (projectId: string, kind: RuleKind, rules: readonly string[]) => void };
-  store: { loadAll: () => Promise<CodeSession[]>; put: (s: CodeSession) => Promise<void>; delete: (id: string) => Promise<void> };
+  store: {
+    loadAll: () => Promise<CodeSession[]>;
+    put: (s: CodeSession) => Promise<void>;
+    delete: (id: string) => Promise<void>;
+    /** A full-text index of the sessions, when the store keeps one (lib/agent/node/search-index.ts); null: search in memory. */
+    search?: (query: string, projectId: string, limit: number) => { id: string; field: HitField; snippet: string }[] | null;
+  };
   /**
    * Continue turns the app stopped in the middle of (a crash or quit) when the sessions load
    * (docs/product/desktop.md#after-a-crash). Only for a host that is the one owner of its store: several `ngtr`
@@ -564,8 +570,15 @@ export function createHost(env: HostEnv): AgentHost {
           if (name === "search_sessions") {
             const query = String(args.query ?? "").trim();
             if (!query) throw new Error("query is required: words to look for in earlier sessions.");
-            const mine = [...sessions.values()].filter((x) => x.id !== id && x.projectId === s0.projectId);
-            return { output: sessionSearchReport(searchSessions(mine, query, 8), query) };
+            // The store's index when it has one (ranked, word starts); otherwise every session in memory.
+            const indexed = env.store.search?.(query, s0.projectId, 9);
+            const hits = indexed
+              ? indexed.flatMap((h) => {
+                  const session = sessions.get(h.id);
+                  return session && h.id !== id ? [{ session, field: h.field, snippet: h.snippet }] : [];
+                })
+              : searchSessions([...sessions.values()].filter((x) => x.id !== id && x.projectId === s0.projectId), query, 8);
+            return { output: sessionSearchReport(hits.slice(0, 8), query) };
           }
           if (team && TEAM_TOOLS.has(name)) return { output: await teamTool(id, ctx, name, args, abort.signal) };
           // Two sessions never edit the same file in one folder at once: a file another working session there edited

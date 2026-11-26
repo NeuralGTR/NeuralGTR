@@ -31,7 +31,23 @@ export function sessionFiles(items: readonly AgentItem[]): string[] {
   return [...out];
 }
 
-const words = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean);
+export interface SearchPart {
+  field: HitField;
+  text: string;
+}
+
+/** What a search looks in: the title, the files it changed, your messages and the agent's replies (also what the index keeps). */
+export function searchParts(s: CodeSession): SearchPart[] {
+  return [
+    { field: "title", text: s.title },
+    ...sessionFiles(s.items).map((f): SearchPart => ({ field: "file", text: f })),
+    ...s.items.flatMap((it): SearchPart[] =>
+      it.kind === "user" && !it.auto ? [{ field: "you", text: it.command ?? it.text }] : it.kind === "assistant" && it.text ? [{ field: "agent", text: it.text }] : [],
+    ),
+  ];
+}
+
+export const words = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean);
 
 function around(text: string, at: number, length: number): string {
   const flat = text.replace(/\s+/g, " ");
@@ -49,14 +65,7 @@ export function searchSessions(sessions: readonly CodeSession[], query: string, 
   const rank: Record<HitField, number> = { title: 0, file: 1, you: 2, agent: 3 };
   const hits: SessionHit[] = [];
   for (const s of sessions) {
-    type Part = { field: HitField; text: string };
-    const parts: Part[] = [
-      { field: "title", text: s.title },
-      ...sessionFiles(s.items).map((f): Part => ({ field: "file", text: f })),
-      ...s.items.flatMap((it): Part[] =>
-        it.kind === "user" && !it.auto ? [{ field: "you", text: it.command ?? it.text }] : it.kind === "assistant" && it.text ? [{ field: "agent", text: it.text }] : [],
-      ),
-    ];
+    const parts = searchParts(s);
     const all = parts.map((p) => p.text.toLowerCase()).join("\n");
     if (!terms.every((t) => all.includes(t))) continue;
     // The best part: the one with the most terms, then by field.

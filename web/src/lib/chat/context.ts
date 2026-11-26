@@ -9,7 +9,7 @@ import type { ChatMessage, ChatSummary } from "@/types/chat";
  */
 
 /** The facts lines start with these, so the search layer can pass them to the query writer. */
-export const NOW_PREFIX = "Current date and time for the user:";
+export const NOW_PREFIX = "Today's date for the user:";
 export const PLACE_PREFIX = "The user's location:";
 
 export interface Locality {
@@ -39,11 +39,12 @@ export function utcOffset(now: Date, timeZone: string): string {
 
 /**
  * The lines added to every system prompt: today's date (with weekday and ISO date, so
- * "tomorrow" and "this Friday" work), the local time, time zone, locale and location.
+ * "tomorrow" and "this Friday" work), time zone, locale and location. The time of day is not here but on the
+ * newest message (`timeNote`): a system prompt that changes every minute would make every turn miss the
+ * provider's prompt cache (docs/product/providers.md#prompt-caching), and this one changes once a day.
  */
 export function localityBlock(l: Locality): string {
   const date = new Intl.DateTimeFormat("en-US", { timeZone: l.timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric" }).format(l.now);
-  const time = new Intl.DateTimeFormat("en-US", { timeZone: l.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(l.now);
   const iso = new Intl.DateTimeFormat("en-CA", { timeZone: l.timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(l.now);
   const region = l.timeZone.includes("/") ? l.timeZone.split("/").slice(1).join(", ").replace(/_/g, " ") : "";
   const place = l.location.trim()
@@ -52,12 +53,18 @@ export function localityBlock(l: Locality): string {
       ? `${PLACE_PREFIX} not set; their time zone suggests somewhere near ${region} (approximate).`
       : "";
   return [
-    `${NOW_PREFIX} ${date} (${iso}), ${time}, time zone ${l.timeZone} (UTC${utcOffset(l.now, l.timeZone)}). Their language setting is ${l.locale}.`,
+    `${NOW_PREFIX} ${date} (${iso}), time zone ${l.timeZone} (UTC${utcOffset(l.now, l.timeZone)}). Their language setting is ${l.locale}.`,
     place,
-    "Use these for anything about today, dates, times or places near the user. Your training data ends earlier, so for recent events say what you know may be out of date, or search.",
+    "Use these and the local time noted on the newest message for anything about today, dates, times or places near the user. Your training data ends earlier, so for recent events say what you know may be out of date, or search.",
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/** The local time, added to the newest user message only (so the earlier turns stay as they were sent, and cached). */
+export function timeNote(l: Locality): string {
+  const time = new Intl.DateTimeFormat("en-US", { timeZone: l.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(l.now);
+  return `\n\n(Added by the app: the user's local time is ${time}.)`;
 }
 
 /** The date and location lines of a system prompt (for the search query writer). */

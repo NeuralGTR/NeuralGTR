@@ -81,10 +81,12 @@ export function startReply(id: string, owner: string | null, source: ReadableStr
 }
 
 /** Reply `id` from its first byte, then live until it ends; null when it is unknown or not `owner`'s. */
-export function follow(id: string, owner: string | null): ReadableStream<Uint8Array> | null {
+export function follow(id: string, owner: string | null, from = 0): ReadableStream<Uint8Array> | null {
   const run = runs.get(id);
-  if (!run || (run.owner && run.owner !== owner) || run.overflow) return null;
+  if (!run || (run.owner && run.owner !== owner) || run.overflow || from > run.bytes) return null;
   let sent = 0;
+  // Bytes the follower has already (a dropped connection going on where it broke off).
+  let skip = from;
   let wake: (() => void) | null = null;
   const listener = () => {
     const w = wake;
@@ -102,7 +104,16 @@ export function follow(id: string, owner: string | null): ReadableStream<Uint8Ar
           leave();
           return controller.error(new Error("This reply is too long to follow."));
         }
-        if (sent < run.chunks.length) return controller.enqueue(run.chunks[sent++]);
+        if (sent < run.chunks.length) {
+          const chunk = run.chunks[sent++];
+          if (skip >= chunk.length) {
+            skip -= chunk.length;
+            continue;
+          }
+          controller.enqueue(skip ? chunk.subarray(skip) : chunk);
+          skip = 0;
+          return;
+        }
         if (run.done) {
           leave();
           return controller.close();

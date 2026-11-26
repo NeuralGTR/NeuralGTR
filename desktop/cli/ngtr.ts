@@ -33,6 +33,7 @@ import { runWebTool } from "@/lib/tools/web-tools";
 import { localCalls, localProject, pluginApprovals, type AskPlugin } from "../src/code/local-calls.js";
 import { sandboxAvailable, useSandboxHelper } from "../src/code/tools.js";
 
+import { followSession } from "./log.js";
 import { statsText } from "./stats.js";
 import { runTui } from "./tui-app.js";
 
@@ -44,7 +45,9 @@ Usage:
   ngtr host [options]          serve agent-protocol/v1 over stdio, one JSON message per line
   ngtr plugins                 list the plugins for this folder and whether each is on
   ngtr plugins off <name>      turn a plugin off again (it is asked about the next time)
-  ngtr stats [--all]           sessions, tool calls and tokens used in this folder (--all: every folder)
+  ngtr stats [--all]           sessions, tool calls, tokens and cost in this folder (--all: every folder)
+  ngtr log [session] [options] replay a session (default: the last in this folder) from --from <n>;
+                               --follow keeps printing what it does (also stream-json)
 
 Options:
   --server <url>   NeuralGTR server for model requests (NGTR_SERVER, default http://127.0.0.1:3000)
@@ -57,13 +60,15 @@ Options:
   --plain          line by line instead of the full-screen interface
   --no-plugins     don't load plugins (docs/product/desktop.md#plugins)
   --output-format <f>  with -p: text (the reply), json (one result object at the end) or
-                   stream-json (one JSON event per line as it works)
+                   stream-json (one JSON event per line as it works); with log: text or stream-json
+  --from <n>       with log: start at message n (0 is the first, -3 the third from the end)
+  -f, --follow     with log: keep printing until Ctrl+C
   -h, --help       this text`;
 
 const MODES: Mode[] = ["ask", "auto-edit", "full-auto", "plan"];
 
 interface Options {
-  command: "chat" | "print" | "host" | "plugins" | "stats";
+  command: "chat" | "print" | "host" | "plugins" | "stats" | "log";
   task: string;
   server: string;
   model: string | null;
@@ -76,6 +81,9 @@ interface Options {
   plugins: boolean;
   format: OutputFormat;
   all: boolean;
+  /** `ngtr log`: the first message shown, and whether to keep following. */
+  from: number;
+  follow: boolean;
 }
 
 type OutputFormat = "text" | "json" | "stream-json";
@@ -101,6 +109,8 @@ function parseArgs(argv: string[]): Options {
     plugins: true,
     format: "text",
     all: false,
+    from: 0,
+    follow: false,
   };
   const rest: string[] = [];
   const value = (i: number, flag: string) => argv[i + 1] ?? fail(`${flag} needs a value.`);
@@ -132,16 +142,27 @@ function parseArgs(argv: string[]): Options {
       if (!FORMATS.includes(f)) fail(`--output-format is one of ${FORMATS.join(", ")}.`);
       o.format = f;
     } else if (a === "--all") o.all = true;
+    else if (a === "--from") {
+      const v = value(i++, a);
+      if (!/^-?\d+$/.test(v)) fail("--from takes a message number, like 0 or -3.");
+      o.from = Number(v);
+    } else if (a === "-f" || a === "--follow") o.follow = true;
     else if (a.startsWith("-")) fail(`Unknown option ${a}. See ngtr --help.`);
     else rest.push(a);
   }
-  if ((rest[0] === "host" || rest[0] === "plugins" || rest[0] === "stats") && o.command === "chat") {
+  if ((rest[0] === "host" || rest[0] === "plugins" || rest[0] === "stats" || rest[0] === "log") && o.command === "chat") {
     o.command = rest[0];
     rest.shift();
   }
   if (o.command === "chat" || o.command === "plugins") o.task = rest.join(" ");
   else if (o.command === "stats" && rest.length) fail(`Unknown: ngtr stats ${rest.join(" ")}. Use ngtr stats, or ngtr stats --all.`);
-  if (o.format !== "text" && o.command !== "print") fail("--output-format goes with -p.");
+  else if (o.command === "log") {
+    if (rest.length > 1) fail("ngtr log takes one session id.");
+    o.task = rest[0] ?? "";
+    if (o.format === "json") fail("ngtr log prints text or stream-json.");
+  }
+  if (o.format !== "text" && o.command !== "print" && o.command !== "log") fail("--output-format goes with -p or log.");
+  if ((o.from || o.follow) && o.command !== "log") fail("--from and --follow go with ngtr log.");
   if (o.all && o.command !== "stats") fail("--all goes with ngtr stats.");
   // Without a terminal on stdin there is no one to ask.
   if (o.command !== "chat" || !process.stdin.isTTY) o.input = o.input && o.command === "chat" && !!process.stdin.isTTY;
@@ -213,9 +234,26 @@ async function main(): Promise<void> {
     userBrowser: browserLink({ dir, ports: LINK_PORTS.slice(1), name: "ngtr", client: "ngtr" }),
   });
 
+  if (o.command === "log") {
+    await host.load();
+    const mine = Object.values(host.snapshot().sessions);
+    const target = o.task ? mine.find((s) => s.id === o.task || s.id.startsWith(o.task)) : mine.filter((s) => s.projectId === project.id).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+    if (!target) return fail(o.task ? `No session ${o.task}. ngtr stats --all lists where sessions are.` : `No sessions in ${project.name} yet.`);
+    if (o.format === "text") process.stderr.write(`${target.title} · ${target.id}${o.follow ? " · following (Ctrl+C to stop)" : ""}\n`);
+    const stop = new AbortController();
+    process.once("SIGINT", () => stop.abort());
+    await followSession(path.join(dir, "sessions"), target.id, { format: o.format === "stream-json" ? "stream-json" : "text", from: o.from, follow: o.follow, write: (t) => t && process.stdout.write(t), signal: stop.signal });
+    if (o.format === "text") process.stdout.write("\n");
+    return;
+  }
+
   if (o.command === "stats") {
     await host.load();
-    process.stdout.write(statsText(Object.values(host.snapshot().sessions).filter((s) => o.all || s.projectId === project.id), o.all ? "every folder" : project.name));
+    // Prices come with the server's model list; offline, the table just has no costs.
+    const prices = await Promise.race([fetchModels(), new Promise<ModelInfo[]>((r) => setTimeout(() => r([]), 3000).unref())])
+      .then((list) => Object.fromEntries(list.flatMap((m) => (m.pricing ? [[m.id, m.pricing]] : []))))
+      .catch(() => ({}));
+    process.stdout.write(statsText(Object.values(host.snapshot().sessions).filter((s) => o.all || s.projectId === project.id), o.all ? "every folder" : project.name, prices));
     return;
   }
 

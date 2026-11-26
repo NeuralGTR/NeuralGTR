@@ -106,13 +106,29 @@ class System:
 
     def __init__(self, b: Batch):
         self.b = b
+        # Each date block's placeholder -> the placeholder of its local-time note (`timeNote`), which the app puts
+        # on the newest user message instead of the system prompt (see `with_time_notes`).
+        self.notes: dict[str, str] = {}
 
     def locality(self, now: datetime, tz: str, locale: str, location: str) -> str:
-        return self.b.ref(
-            "context",
-            "localityBlock",
-            {"now": app_prompts.date(now), "timeZone": tz, "locale": locale, "location": location},
-        )
+        args = {"now": app_prompts.date(now), "timeZone": tz, "locale": locale, "location": location}
+        ref = self.b.ref("context", "localityBlock", args)
+        self.notes[ref] = self.b.ref("context", "timeNote", args)
+        return ref
+
+    def with_time_notes(self, convs: list[Conversation]) -> list[Conversation]:
+        """Adds the local-time note to the last user message of each row with a date block, as the app sends it
+        (use-chat.ts: only the newest message carries it, so earlier turns stay as they were cached)."""
+        out = []
+        for c in convs:
+            note = next(
+                (n for ref, n in self.notes.items() if c and c[0]["role"] == "system" and ref in c[0]["content"]), None
+            )
+            last = max((i for i, m in enumerate(c) if m["role"] == "user"), default=None)
+            if note and last is not None:
+                c = [*c[:last], {**c[last], "content": c[last]["content"] + note}, *c[last + 1 :]]
+            out.append(c)
+        return out
 
     def build(
         self,
@@ -794,6 +810,7 @@ def app_context_conversations(n: int, seed: int = 0) -> list[Conversation]:
     convs: list[Conversation] = []
     for kind, share in SHARES.items():
         convs += makers[kind](b, sysb, r, max(1, round(n * share / total)))
+    convs = sysb.with_time_notes(convs)
     b.run()
     convs = b.fill(convs)
     unique = list({str(c): c for c in convs}.values())
@@ -821,8 +838,11 @@ def with_app_system(convs: list[Conversation], share: float, seed: int = 0) -> l
         picked[i] = sysb.build(sysb.locality(now, tz, locale, location), visuals=r.random() < 0.7)
     if not picked:
         return convs
+    rows = sysb.with_time_notes(
+        [[{"role": "system", "content": picked[i]}, *c] if i in picked else c for i, c in enumerate(convs)]
+    )
     b.run()
-    return [[{"role": "system", "content": b.text(picked[i])}, *c] if i in picked else c for i, c in enumerate(convs)]
+    return [b.fill([c])[0] if i in picked else c for i, c in enumerate(rows)]
 
 
 _ABOUT_NOW = re.compile(

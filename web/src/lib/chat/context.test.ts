@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ChatMessage } from "@/types/chat";
 
-import { fitHistory, localityBlock, localityFacts, splitHistory, summaryAhead, summaryPrompt, unsummarized, utcOffset } from "./context";
+import { fitHistory, localityBlock, timeNote, localityFacts, splitHistory, summaryAhead, summaryPrompt, unsummarized, utcOffset } from "./context";
 import { placeName, roundCoords } from "./geo";
 
 const now = new Date("2026-11-24T11:05:00Z");
@@ -10,7 +10,10 @@ const now = new Date("2026-11-24T11:05:00Z");
 describe("localityBlock", () => {
   it("gives the local date, weekday, time, zone and offset", () => {
     const text = localityBlock({ now, timeZone: "Europe/Istanbul", locale: "tr-TR", location: "" });
-    expect(text).toContain("Tuesday, November 24, 2026 (2026-11-24), 14:05");
+    expect(text).toContain("Tuesday, November 24, 2026 (2026-11-24), time zone");
+    // The time of day changes every minute, so it isn't in the system prompt (the provider's cache would miss).
+    expect(text).not.toContain("14:05");
+    expect(timeNote({ now, timeZone: "Europe/Istanbul", locale: "tr-TR", location: "" })).toBe("\n\n(Added by the app: the user's local time is 14:05.)");
     expect(text).toContain("Europe/Istanbul (UTC+03:00)");
     expect(text).toContain("tr-TR");
     expect(text).toContain("near Istanbul (approximate)");
@@ -18,7 +21,8 @@ describe("localityBlock", () => {
 
   it("uses the location the user set, and the local date across midnight", () => {
     const text = localityBlock({ now, timeZone: "Pacific/Kiritimati", locale: "en", location: " Kiritimati, Kiribati " });
-    expect(text).toContain("Wednesday, November 25, 2026 (2026-11-25), 01:05");
+    expect(text).toContain("Wednesday, November 25, 2026 (2026-11-25)");
+    expect(timeNote({ now, timeZone: "Pacific/Kiritimati", locale: "en", location: "" })).toContain("01:05");
     expect(text).toContain("The user's location: Kiritimati, Kiribati.");
     expect(utcOffset(now, "UTC")).toBe("+00:00");
     expect(utcOffset(now, "America/St_Johns")).toBe("-03:30");

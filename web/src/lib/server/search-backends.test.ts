@@ -1,0 +1,91 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { POST } from "@/app/api/tools/route";
+import { decodeSearchBackend, encodeSearchBackend, SEARCH_HEADER, type SearchBackend } from "@/lib/search/backends";
+
+import { resetRateLimitsForTests } from "./accounts/http";
+import { resetDatabaseForTests } from "./accounts/db";
+import { BACKEND_SEARCHES_PER_MINUTE, backendCall } from "./search-backends";
+
+/** Each backend's reply as its docs show it, cut to the fields that matter. */
+const REPLIES: Record<SearchBackend["kind"], unknown> = {
+  exa: { results: [{ title: "Exa page", url: "https://a.example/1", publishedDate: "2026-11-20T10:00:00.000Z", highlights: ["first bit", "second bit"] }] },
+  tavily: { results: [{ title: "Tavily page", url: "https://a.example/2", content: "a snippet", published_date: "2026-11-21" }] },
+  firecrawl: { success: true, data: { web: [{ title: "Firecrawl page", url: "https://a.example/3", description: "a description" }] } },
+  parallel: { search_id: "s", results: [{ url: "https://a.example/4", title: "Parallel page", publish_date: "2026-11-22", excerpts: ["an excerpt"] }] },
+};
+
+const toolCall = (backend: SearchBackend | null, query: string) =>
+  POST(
+    new Request("http://localhost/api/tools", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(backend ? { [SEARCH_HEADER]: encodeSearchBackend(backend) } : {}) },
+      body: JSON.stringify({ tool: "web_search", args: { query } }),
+    }),
+  );
+
+describe("search backends", () => {
+  // The route's sign-in gate uses the accounts database (in memory in tests) and its per-minute limits.
+  beforeEach(async () => {
+    await resetDatabaseForTests();
+    resetRateLimitsForTests();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("carries only a well-formed backend in the header; anything else means SearXNG", () => {
+    const b: SearchBackend = { kind: "tavily", key: "tvly-abc" };
+    expect(decodeSearchBackend(encodeSearchBackend(b))).toEqual(b);
+    expect(decodeSearchBackend(encodeSearchBackend({ kind: "bing" as SearchBackend["kind"], key: "k" }))).toBeNull();
+    expect(decodeSearchBackend(encodeSearchBackend({ kind: "exa", key: "has space" }))).toBeNull();
+    expect(decodeSearchBackend("%%%")).toBeNull();
+    expect(decodeSearchBackend(null)).toBeNull();
+  });
+
+  it.each(Object.keys(REPLIES) as SearchBackend["kind"][])("%s: sends the key its way and turns the reply into hits", (kind) => {
+    const call = backendCall({ kind, key: "KEY" }, "rust release", { categories: "news", time_range: "week" });
+    expect(JSON.stringify(call.headers)).toContain("KEY");
+    expect(JSON.stringify(call.body)).not.toContain("KEY");
+    const [hit] = call.hits(REPLIES[kind]);
+    expect(hit.url).toMatch(/^https:\/\/a\.example\/\d$/);
+    expect(hit.title).toMatch(/page$/);
+    if (kind !== "firecrawl") expect(hit.publishedDate).toMatch(/^2026-11-2/);
+    // A reply that isn't the expected shape gives no hits rather than throwing.
+    expect(call.hits({ unexpected: true })).toEqual([]);
+  });
+
+  it("asks each backend for recent pages the way it takes them", () => {
+    const fresh = { categories: "news", time_range: "week" };
+    expect(backendCall({ kind: "tavily", key: "k" }, "q", fresh).body).toMatchObject({ topic: "news", time_range: "week" });
+    expect(backendCall({ kind: "firecrawl", key: "k" }, "q", fresh).body).toMatchObject({ sources: ["news"], tbs: "qdr:w" });
+    expect(backendCall({ kind: "exa", key: "k" }, "q", fresh).body).toMatchObject({ category: "news" });
+    expect(String(backendCall({ kind: "exa", key: "k" }, "q", fresh).body.startPublishedDate)).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(backendCall({ kind: "tavily", key: "k" }, "q").body).toMatchObject({ topic: "general" });
+  });
+
+  it("web_search goes to the request's backend with its key, and says plainly when the key is refused", async () => {
+    const seen: { url: string; auth: string | null }[] = [];
+    let status = 200;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      seen.push({ url: String(input), auth: new Headers(init?.headers).get("authorization") });
+      return status === 200 ? Response.json(REPLIES.tavily) : new Response("no", { status });
+    });
+    const ok = (await (await toolCall({ kind: "tavily", key: "tvly-good" }, "rust release")).json()) as { output: string };
+    expect(ok.output).toContain("Tavily page");
+    expect(ok.output).toContain("https://a.example/2 (2026-11-21)");
+    expect(seen).toEqual([{ url: "https://api.tavily.com/search", auth: "Bearer tvly-good" }]);
+    status = 401;
+    const refused = (await (await toolCall({ kind: "tavily", key: "tvly-bad" }, "rust")).json()) as { output: string; failed: boolean };
+    expect(refused.failed).toBe(true);
+    expect(refused.output).toContain("Tavily refused the key");
+    expect(refused.output).not.toContain("tvly-bad");
+  });
+
+  it("stops a runaway loop at the per-minute cap for a key", async () => {
+    vi.stubGlobal("fetch", async () => Response.json(REPLIES.exa));
+    const b: SearchBackend = { kind: "exa", key: "exa-cap-test" };
+    for (let i = 0; i < BACKEND_SEARCHES_PER_MINUTE; i++) expect(((await (await toolCall(b, `q${i}`)).json()) as { failed?: boolean }).failed).toBeUndefined();
+    const over = (await (await toolCall(b, "one more")).json()) as { output: string; failed: boolean };
+    expect(over.failed).toBe(true);
+    expect(over.output).toContain(`more than ${BACKEND_SEARCHES_PER_MINUTE} searches in a minute`);
+  });
+});

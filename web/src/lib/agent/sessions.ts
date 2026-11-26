@@ -16,6 +16,8 @@ import { describeAttachments } from "@/lib/chat/image-describe";
 import { codeCall, desktopBridge, desktopCall, onDesktopEvent, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
 import { onDeviceConnections, providerHeaders } from "@/lib/models/device-providers";
 import { PROVIDERS_HEADER } from "@/lib/models/providers";
+import { SEARCH_HEADER } from "@/lib/search/backends";
+import { onDeviceSearchBackend } from "@/lib/search/device-search";
 import { runWebTool } from "@/lib/tools/web-tools";
 
 import type { AutomationInput } from "./automations";
@@ -129,11 +131,15 @@ function backgroundLink(): Link {
     const rules = Object.fromEntries(projects.map((p) => [p.id, { allow: readRules(p.id, "allow"), deny: readRules(p.id, "deny") }]));
     await desktopCall("agent:config", { settings: codeSettings(), skillsOff: [...skillsOff()], rules }).catch(() => undefined);
   };
-  const pushProviders = () => desktopCall("agent:providers", { value: providerHeaders()[PROVIDERS_HEADER] ?? null }).catch(() => undefined);
+  const pushProviders = () => {
+    const h = providerHeaders();
+    return desktopCall("agent:providers", { value: h[PROVIDERS_HEADER] ?? null, search: h[SEARCH_HEADER] ?? null }).catch(() => undefined);
+  };
   onCodeSettings(() => void pushConfig());
   onSkillsOff(() => void pushConfig());
   onRules(() => void pushConfig());
   onDeviceConnections(() => void pushProviders());
+  onDeviceSearchBackend(() => void pushProviders());
 
   const load = () =>
     (loading ??= (async () => {

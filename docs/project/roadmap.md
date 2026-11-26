@@ -326,25 +326,31 @@ client attaches to, and reach into editors. In rough order; each works with any 
       a stable `prompt_cache_key` for OpenAI, in chats and Code; the step-limit reply keeps its tool list (with tool
       choice off) so the cached prefix survives; cache reads priced at the cache-read price (2026-11-26,
       [providers.md](../product/providers.md#prompt-caching))
-  - [ ] Keep the chat system prompt's minute-level time out of the cached prefix (move it after the cache point or
-        into the newest message), so chats cache across turns too
+  - [x] Keep the chat system prompt's minute-level time out of the cached prefix: it is a note on the newest message,
+        so chats cache across turns too (2026-11-27, [web.md](../product/web.md#context))
 - [ ] **Durable sessions:** each Code session as an append-only event log (prompt, tool call recorded before it
       runs, result, reply) with the UI's state built from it, instead of rewriting the whole session file
   - [x] Crash recovery: a turn interrupted by a crash or quit resumes on the next start, tool calls left running are
         marked stopped (never run twice), at most twice in a row; desktop app only (2026-11-26,
         [desktop.md](../product/desktop.md#after-a-crash))
   - [ ] Replay and follow: a client reads a session's events after a given point, then follows live ones
-  - [ ] Full-text search over sessions from an index kept with the log (SQLite FTS5)
+    - [x] `ngtr log`: a saved session from a given message, then `--follow` for what it does live, from any `ngtr`
+          (2026-11-27, [desktop.md](../product/desktop.md#ngtr)); the host's own replay from a `seq` already existed
+    - [ ] The same per session from the append-only event log, once sessions are logs
+  - [x] Full-text search over sessions from an index kept beside the session files (SQLite FTS5 via `node:sqlite`), used
+        by `search_sessions` in the desktop app and `ngtr` (2026-11-27, [desktop.md](../product/desktop.md#finding-past-work))
 - [ ] **Clear retry rules in the agent loop:** jittered backoff with a fixed budget; a retry before any output keeps
       the same step, a stream cut after output keeps the partial reply and continues it, a context overflow
       compacts once and retries the step; every retry shown in the transcript
   - [x] Context overflow: checkpoint once and send the step again, fitted tighter (2026-11-26,
         [desktop.md](../product/desktop.md#tools))
-  - [ ] Jitter in `api-client.ts`'s backoff, and continuing a stream cut after output instead of sending the step again
+  - [x] Jitter in `api-client.ts`'s backoff, and continuing a cut-off chat reply from where it stopped (followed on the
+        server by byte offset) instead of sending it again (2026-11-27, [web.md](../product/web.md#retries)); Code's
+        steps (no reply id) still send the step again
 - [x] **Steer and queue:** a message sent during a turn either joins at the next safe point between tool rounds
       (steer, Enter) or waits until the turn ends (queue, Alt+Enter or the clock button), chosen per message (2026-11-26,
       [desktop.md](../product/desktop.md#steering))
-  - [ ] Queue from `ngtr` and the phone page (the protocol takes `queue: true` already)
+  - [x] Queue from `ngtr` (Alt+Enter) and the phone page (the clock button) (2026-11-27)
 - [ ] **One local agent service:** the agent host as one long-lived background service that the desktop window,
       `ngtr` and the browser extension all attach to (several clients may watch one session), with a typed client
       generated from the protocol instead of written by hand
@@ -355,14 +361,18 @@ client attaches to, and reach into editors. In rough order; each works with any 
       project → user → team policy
 - [ ] **Instruction updates as deltas:** when AGENTS.md, a skill or an MCP server's instructions change during a
       session, the model gets a dated note of what changed instead of a silently different system prompt
-- [ ] **More web search backends** with the user's own key (Exa, Tavily, Firecrawl, Parallel) next to SearXNG
+- [x] **More web search backends** with the user's own key (Exa, Tavily, Firecrawl, Parallel) next to SearXNG, in
+      Settings → Tools → **Search with**, key kept in the browser (2026-11-27,
+      [search.md](../product/search.md#search-backends))
+  - [ ] For `ngtr` and scheduled chats (no browser behind them): a key from the environment or the account
 - [ ] **An artifact tool** in Code: the agent publishes a file or page the user can open from the session
 - [ ] **A persistent terminal service:** terminals owned by a small native service that keeps real terminal state
       and survives app restarts (also closes the Windows terminal gap above)
 - [ ] **`ngtr` for scripts and upkeep:**
   - [x] `--output-format json` / `stream-json` for `-p`, and `ngtr stats` (sessions, tool calls, the providers' own
         token counts kept on each reply, also in the Inspector) ([desktop.md](../product/desktop.md#ngtr), 2026-11-26)
-  - [ ] Cost in `ngtr stats` (needs the catalog's prices in `ngtr`), `ngtr upgrade` and `ngtr uninstall`
+  - [x] Cost in `ngtr stats`, from the catalog prices on the server's model list (2026-11-27)
+  - [ ] `ngtr upgrade` and `ngtr uninstall`
 - [ ] **Attention:** a sound and a system notification when a session needs an answer or finishes, in the app and
       in `ngtr`, each switchable
 - [ ] **Test infrastructure:** recorded provider traffic replayed in tests (real request and reply shapes for every

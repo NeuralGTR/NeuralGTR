@@ -1,0 +1,61 @@
+/**
+ * Web search backends (docs/product/search.md#search-backends): SearXNG (ours, self-hosted, the default) or a paid
+ * search API with the user's own key. The choice and the key are kept in this browser (lib/search/device-search.ts)
+ * and go with each request in the `X-NeuralGTR-Search` header, like a device provider key; the server never stores
+ * them. Shared by the browser and the server.
+ */
+
+export type SearchBackendKind = "exa" | "tavily" | "firecrawl" | "parallel";
+
+export interface SearchBackendPreset {
+  label: string;
+  /** Where people get a key. */
+  keysUrl: string;
+  /** The price per search as the provider lists it (their page has the current one). */
+  price: string;
+}
+
+export const SEARCH_BACKENDS: Record<SearchBackendKind, SearchBackendPreset> = {
+  exa: { label: "Exa", keysUrl: "https://dashboard.exa.ai/api-keys", price: "about $5 per 1,000 searches" },
+  tavily: { label: "Tavily", keysUrl: "https://app.tavily.com", price: "1 credit per search (1,000 free a month, then about $0.008)" },
+  firecrawl: { label: "Firecrawl", keysUrl: "https://www.firecrawl.dev/app/api-keys", price: "2 credits per 10 results" },
+  parallel: { label: "Parallel", keysUrl: "https://platform.parallel.ai", price: "about $1–5 per 1,000 searches, by mode" },
+};
+
+export const SEARCH_BACKEND_KINDS = Object.keys(SEARCH_BACKENDS) as SearchBackendKind[];
+
+export interface SearchBackend {
+  kind: SearchBackendKind;
+  key: string;
+}
+
+export const SEARCH_HEADER = "x-neuralgtr-search";
+
+/** A backend someone typed or sent; null when it isn't one (then SearXNG is used). */
+export function normalizeSearchBackend(input: unknown): SearchBackend | null {
+  if (!input || typeof input !== "object") return null;
+  const o = input as Record<string, unknown>;
+  const kind = o.kind as SearchBackendKind;
+  const key = typeof o.key === "string" ? o.key.trim() : "";
+  if (!SEARCH_BACKEND_KINDS.includes(kind) || !key || key.length > 400 || /\s/.test(key)) return null;
+  return { kind, key };
+}
+
+/** The backend as the header value (base64url JSON, key included). */
+export function encodeSearchBackend(b: SearchBackend): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(b));
+  let bin = "";
+  for (const x of bytes) bin += String.fromCharCode(x);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** The header back to a backend; anything malformed is null (SearXNG). */
+export function decodeSearchBackend(header: string | null): SearchBackend | null {
+  if (!header || header.length > 2000) return null;
+  try {
+    const bin = atob(header.replace(/-/g, "+").replace(/_/g, "/"));
+    return normalizeSearchBackend(JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)))));
+  } catch {
+    return null;
+  }
+}

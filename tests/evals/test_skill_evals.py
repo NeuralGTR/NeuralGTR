@@ -175,9 +175,11 @@ def test_locality_block_matches_the_app_format():
     block = se.locality_block(se.APP_NOW, "Europe/Berlin", "+01:00", "en-US", "Berlin, Germany")
     first = block.splitlines()[0]
     assert first == (
-        "Current date and time for the user: Tuesday, November 24, 2026 (2026-11-24), 14:05, "
+        "Today's date for the user: Tuesday, November 24, 2026 (2026-11-24), "
         "time zone Europe/Berlin (UTC+01:00). Their language setting is en-US."
     )
+    assert se.time_note(se.APP_NOW) == "\n\n(Added by the app: the user's local time is 14:05.)"
+    assert "(Added by the app: the user's local time is ${time}.)" in _ts("chat/context.ts")
     assert "The user's location: Berlin, Germany." in block
 
 
@@ -252,7 +254,9 @@ def test_app_context_cases_pass_good_replies():
 
     def ask(messages, max_tokens, extra=None):
         assert messages[0]["role"] == "system" and "Lena" in messages[0]["content"]
-        return {"message": {"content": good[messages[-1]["content"]]}}
+        prompt, note = messages[-1]["content"].split("\n\n(Added by the app")
+        assert "14:05" in note
+        return {"message": {"content": good[prompt]}}
 
     assert se.run_app_context_evals(ask)["summary"]["app_context_rate"] == 1.0
     assert not se.APP_CASES[7][2]("Grilled chicken with lemon.")

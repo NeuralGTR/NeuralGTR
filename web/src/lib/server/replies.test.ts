@@ -49,6 +49,22 @@ describe("background replies", () => {
     expect(await readAll(follow(ID, null)!)).toBe("abc");
   });
 
+  it("follows from a byte offset after a dropped connection, splitting a chunk where needed", async () => {
+    const stop = new AbortController();
+    const src = source(stop);
+    startReply(ID, null, src.stream, stop);
+    src.write("abc");
+    src.write("def");
+    await tick();
+    const rest = readAll(follow(ID, null, 4)!);
+    src.write("g");
+    src.end();
+    expect(await rest).toBe("efg");
+    expect(await readAll(follow(ID, null, 3)!)).toBe("defg");
+    // More than the server has: not this reply (the client sends it again from the start).
+    expect(follow(ID, null, 8)).toBeNull();
+  });
+
   it("only the stop button ends it, and only for its owner", async () => {
     const stop = new AbortController();
     const src = source(stop);

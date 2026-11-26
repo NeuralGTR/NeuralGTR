@@ -17,6 +17,7 @@ The chat can search the web for a reply in two ways:
 - [Pieces](#pieces)
 - [Links in a message](#links-in-a-message)
 - [Run it](#run-it)
+- [Search backends](#search-backends)
 - [Safety of the fetcher](#safety-of-the-fetcher)
 - [Results so far (gtr-1-9b-ft-chat v3, 2026-11-10)](#results-so-far-gtr-1-9b-ft-chat-v3-2026-11-10)
 - [Tests](#tests)
@@ -236,6 +237,32 @@ output on, `safe_search: 0` (no extra result filtering), the bot limiter off and
 the image proxy off (local single-user instance). The container listens on
 127.0.0.1 only; set a real `SEARXNG_SECRET` and turn the limiter on before
 exposing it anywhere.
+
+## Search backends
+
+SearXNG is the default and costs nothing. Anyone can search through a paid search API with their own key instead:
+**Settings → Tools → Search with** picks **Exa**, **Tavily**, **Firecrawl** or **Parallel** and takes the key. The key is
+kept in that browser (`lib/search/device-search.ts`) and goes with each request in the `X-NeuralGTR-Search` header, like
+a [device provider key](providers.md); the server uses it for that request only, never stores or logs it, and these
+calls aren't counted on the System page. Everything else stays the same: each backend's results become the same hits
+SearXNG gives (`lib/server/search-backends.ts`), so ranking, page reading, citations, deep research and the `web_search`
+tool work unchanged, with any model.
+
+| Backend | Endpoint | Recent pages | Price (the provider sets it; check their page) |
+| --- | --- | --- | --- |
+| Exa | `POST api.exa.ai/search`, highlights | `category: news`, `startPublishedDate` | about $5 per 1,000 searches ([exa.ai/pricing](https://exa.ai/pricing)) |
+| Tavily | `POST api.tavily.com/search`, basic depth | `topic: news`, `time_range` | 1 credit per search; 1,000 free a month, then about $0.008 ([tavily.com/pricing](https://www.tavily.com/pricing)) |
+| Firecrawl | `POST api.firecrawl.dev/v2/search` | `sources: news`, `tbs: qdr:*` | 2 credits per 10 results ([firecrawl.dev/pricing](https://www.firecrawl.dev/pricing)) |
+| Parallel | `POST api.parallel.ai/v1/search`, fast mode | `after_date` | about $1–5 per 1,000 searches by mode ([parallel.ai/pricing](https://parallel.ai/pricing)) |
+
+- **Cap:** at most 40 searches a minute per key in one server process (`BACKEND_SEARCHES_PER_MINUTE`); a deep research
+  run makes about a dozen, so the cap only stops a loop or a bug from running up the user's bill.
+- **Failures say what happened:** a refused key, no credits (402/429) or another error comes back as a plain message
+  naming the backend, never the key.
+- **Desktop app:** chats send the header from the page; Code's agent host gets it from the page when it opens and keeps
+  it in memory only, so an automation that runs before the app's window has opened since a restart searches with
+  SearXNG.
+- `ngtr` and scheduled chats (no browser behind them) use SearXNG.
 
 ## Safety of the fetcher
 

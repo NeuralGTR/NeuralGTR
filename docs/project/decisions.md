@@ -2251,3 +2251,23 @@ helper sessions and merges their branches ([desktop.md](../product/desktop.md#se
   get the bridge automatically (open tabs too); a manual Connect step guarded nothing extra. Other origins are never
   connected this way. Separately, a chat without the extension now has a prompt line saying how to connect it, so any
   model answers "connect the extension like this" rather than "I can't".
+
+## 2026-11-27: Time on the newest message, jittered retries, search backends on the user's key
+
+- **The minute-level time left the chat system prompt.** It changed every minute, so a provider's prompt cache could
+  never reuse a chat's system prompt or its earlier turns. The date (it changes once a day) stays in the system prompt;
+  the time is a short note on the newest message only. Earlier turns are sent as they were, so the whole history up to
+  the new message is a cache hit. Training rows and evals follow the format through the app-prompts bridge.
+- **Equal jitter on retries** (half the backoff fixed, half random) and up to 10% more on `Retry-After`: a server that
+  drops many clients at once doesn't get them all back in the same second. A wait is never shorter than the server asked.
+- **A cut-off reply is followed, not restarted:** background replies already run on the server, so the browser asks to
+  follow from the byte where the connection dropped. This works with every provider, since nothing is asked of the
+  model; restarting is kept only for requests without a reply id (Code's steps).
+- **Session search uses SQLite FTS5 through `node:sqlite`,** Node's built-in module (no native dependency to build for
+  Electron, the Flatpak or npm), available in Electron 45 and Node 22.13+. The index is a cache beside the session files,
+  so a broken or missing one only falls back to the in-memory search.
+- **Search backends on the user's key are kept in the browser,** the same way as device provider keys, rather than in
+  the account: it needs no new server storage or migration, keeps the key off our disks, and works for guests and in
+  the desktop app. Their calls aren't recorded on the System page (it records only our own servers), and a per-key cap
+  of 40 searches a minute stops a loop from running up the user's bill. Prices are in docs/product/search.md#search-backends.
+

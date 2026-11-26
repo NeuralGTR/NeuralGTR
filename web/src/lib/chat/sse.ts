@@ -33,18 +33,38 @@ export interface StreamHandlers {
   onRetry?: (note: string | null) => void;
 }
 
+/**
+ * How far a reply has been read: the bytes of its whole events so far and what they added up to. A reply that runs on
+ * the server (a background reply) is followed again from `bytes` after a dropped connection, with the same progress,
+ * so it goes on where it broke off instead of starting over (lib/chat/api-client.ts).
+ */
+export interface ReplyProgress {
+  bytes: number;
+  finish: FinishReason;
+  usage: Usage | null;
+  /** Streamed tool calls arrive in pieces, keyed by index. */
+  calls: ToolCall[];
+}
+
+export const newProgress = (): ReplyProgress => ({ bytes: 0, finish: null, usage: null, calls: [] });
+
 /** The connection broke while a reply was being read (not a stop, not an error the server sent). */
 export class ConnectionLost extends Error {}
 
 /** Reads a reply's OpenAI-style SSE chunks (plus NeuralGTR's search events) into `handlers`. */
-export async function readReply(body: ReadableStream<Uint8Array<ArrayBuffer>>, handlers: StreamHandlers, onChunk?: () => void): Promise<void> {
+export async function readReply(
+  body: ReadableStream<Uint8Array<ArrayBuffer>>,
+  handlers: StreamHandlers,
+  onChunk?: () => void,
+  progress: ReplyProgress = newProgress(),
+): Promise<void> {
   // Read and decode directly, not through `pipeThrough(new TextDecoderStream())`: that pipe is a
   // promise of its own, and when the fetch is aborted (stop, or deleting the chat) some browsers
   // report its AbortError as unhandled even though the read below catches it.
   const reader = body.getReader();
   const decoder = new TextDecoder();
   try {
-    await readEvents(reader, decoder, handlers, onChunk);
+    await readEvents(reader, decoder, handlers, onChunk, progress);
   } finally {
     reader.releaseLock();
   }
@@ -55,13 +75,12 @@ async function readEvents(
   decoder: TextDecoder,
   handlers: StreamHandlers,
   /** Called on every piece read (the hang watchdog). */
-  onChunk?: () => void,
+  onChunk: (() => void) | undefined,
+  progress: ReplyProgress,
 ): Promise<void> {
   let buffer = "";
-  let finish: FinishReason = null;
-  let usage: Usage | null = null;
-  // Streamed tool calls arrive in pieces, keyed by index.
-  const calls: ToolCall[] = [];
+  const encoder = new TextEncoder();
+  const { calls } = progress;
   for (;;) {
     let chunk: ReadableStreamReadResult<Uint8Array<ArrayBuffer>>;
     try {
@@ -78,6 +97,8 @@ async function readEvents(
     const events = buffer.split("\n\n");
     buffer = events.pop() ?? "";
     for (const event of events) {
+      // Counted before it is handled: an event that throws (an error the server sent) isn't read again anyway.
+      progress.bytes += encoder.encode(event).length + 2;
       const line = event.trim();
       if (!line.startsWith("data:")) continue;
       const data = line.slice(5).trim();
@@ -97,7 +118,7 @@ async function readEvents(
       };
       if (chunk.error) throw new Error(errorText(chunk.error));
       if (chunk.neuralgtr?.search) handlers.onSearch?.(chunk.neuralgtr.search);
-      if (chunk.usage) usage = chunk.usage;
+      if (chunk.usage) progress.usage = chunk.usage;
       const choice = chunk.choices?.[0];
       if (choice?.delta.reasoning_content) handlers.onReasoning?.(choice.delta.reasoning_content);
       if (choice?.delta.content) handlers.onDelta(choice.delta.content);
@@ -108,12 +129,12 @@ async function readEvents(
         if (t.function?.arguments) c.arguments += t.function.arguments;
       }
       if (choice?.delta.tool_calls?.length) handlers.onToolCallDelta?.(calls.filter((c) => c?.name));
-      if (choice?.finish_reason) finish = choice.finish_reason === "tool_calls" ? "stop" : choice.finish_reason;
+      if (choice?.finish_reason) progress.finish = choice.finish_reason === "tool_calls" ? "stop" : choice.finish_reason;
     }
   }
   handlers.onFinish(
-    finish,
-    usage,
+    progress.finish,
+    progress.usage,
     calls.filter((c) => c?.name).map((c, i) => ({ ...c, id: c.id || `call_${i}` })),
   );
 }

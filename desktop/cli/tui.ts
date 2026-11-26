@@ -718,7 +718,8 @@ export function transcript(items: readonly AgentItem[], width: number, tick = 0)
           const text = it.command ?? it.text;
           const rows = text.split("\n").flatMap((l) => wrapSegs([{ text: l }], width - 4));
           if (it.attachments?.length) rows.push([{ text: `📎 ${it.attachments.map((a) => a.name).join(", ")}`, style: "muted" }]);
-          out.push(...panel([[], ...rows, []], width, { bar: it.steer ? "warn" : "accent" }));
+          if (it.queued) rows.push([{ text: "Sent when this turn ends", style: "muted" }]);
+          out.push(...panel([[], ...rows, []], width, { bar: it.steer || it.queued ? "warn" : "accent" }));
         }
         out.push([]);
         break;
@@ -865,6 +866,7 @@ export const HELP_LINES: Line[] = [
   ...(
     [
       ["Enter", "send (while it works: add to the running task)"],
+      ["Alt+Enter", "while it works: send when the task ends"],
       ["Esc", "stop the agent; close a menu or panel"],
       ["Shift+Tab", "next mode: Ask → Auto-edit → Full auto → Plan"],
       ["↑ ↓", "earlier messages; move in a menu"],

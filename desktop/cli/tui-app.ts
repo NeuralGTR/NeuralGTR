@@ -111,7 +111,8 @@ export function runTui(o: TuiOptions): Promise<void> {
       sandbox: ctx.sandbox,
       plugins: plugins.filter((p) => p.approved).length,
       version: o.version,
-      items: s?.items ?? [],
+      // Messages sent mid-turn and not yet taken show under the transcript until the turn takes or sends them.
+      items: [...(s?.items ?? []), ...(view.running[sessionId]?.queue ?? [])],
       todos: s?.todos ?? [],
       editor,
       status: running() ? "working" : "idle",
@@ -213,12 +214,12 @@ export function runTui(o: TuiOptions): Promise<void> {
       redraw();
     });
 
-    const sendTurn = (text: string, extra: { command?: string; goal?: boolean; mode?: Mode } = {}) => {
+    const sendTurn = (text: string, extra: { command?: string; goal?: boolean; mode?: Mode; queue?: boolean } = {}) => {
       note = null;
       if (extra.mode && extra.mode !== mode) setMode(extra.mode);
       if (running()) {
-        // Sent mid-turn: added to the running turn (docs/product/desktop.md#steering).
-        void o.host.handle({ type: "session.steer", id: sessionId, text });
+        // Sent mid-turn: added to the running turn, or with `queue` sent when it ends (docs/product/desktop.md#steering).
+        void o.host.handle({ type: "session.steer", id: sessionId, text, ...(extra.queue ? { queue: true } : {}) });
         return;
       }
       startedAt = Date.now();
@@ -342,7 +343,7 @@ export function runTui(o: TuiOptions): Promise<void> {
     };
 
     /** Runs a typed line: a slash command, or a message. */
-    const run = async (text: string) => {
+    const run = async (text: string, queue = false) => {
       const m = /^\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(text);
       const name = m?.[1].toLowerCase();
       const args = (m?.[2] ?? "").trim();
@@ -381,7 +382,7 @@ export function runTui(o: TuiOptions): Promise<void> {
         }
       }
       const action = name ? parseCommand(text, custom) : null;
-      if (!action) return sendTurn(text);
+      if (!action) return sendTurn(text, { queue });
       switch (action.kind) {
         case "send":
           return sendTurn(action.text, { mode: action.mode });
@@ -525,7 +526,8 @@ export function runTui(o: TuiOptions): Promise<void> {
         if (text) {
           editor = emptyEditor(editor.history.at(-1) === text ? editor.history : [...editor.history, text].slice(-200));
           scroll = 0;
-          void run(text).then(redraw);
+          // Alt+Enter while it works: send when this turn ends instead of joining it.
+          void run(text, !!k.meta && running()).then(redraw);
         }
       } else {
         editor = edit(editor, k, typed);

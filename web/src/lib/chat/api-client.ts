@@ -2,7 +2,7 @@ import { toolOff } from "@/lib/managed-policy";
 import type { ModelPricing } from "@/lib/models/catalog";
 import type { ContentPart } from "@/lib/chat/attachments";
 import { errorText } from "@/lib/chat/api-errors";
-import { ConnectionLost, readReply, type StreamHandlers } from "@/lib/chat/sse";
+import { ConnectionLost, newProgress, readReply, type ReplyProgress, type StreamHandlers } from "@/lib/chat/sse";
 import { RUN_PYTHON_TOOL } from "@/lib/chat/code-tool";
 import { chatToolSet, chatToolSpecs } from "@/lib/tools/chat-tools";
 import { READ_OUTPUT_TOOL } from "@/lib/tools/tool-output";
@@ -212,12 +212,21 @@ export const FIRST_BYTE_MS = 5 * 60_000;
 export const IDLE_MS = 2 * 60_000;
 const MAX_STALL_RETRIES = 2;
 
-const backoff = (attempt: number) => Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
+/**
+ * 1, 2, 4 … 30 s, each between half and all of that at random ("equal jitter"), so the clients a busy provider or a
+ * network blip turned away together don't all come back in the same second.
+ */
+const backoff = (attempt: number) => {
+  const base = Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
+  return Math.round(base / 2 + (Math.random() * base) / 2);
+};
+/** A wait the server named, plus up to a tenth more at random (never less than it asked). */
+const spread = (ms: number) => Math.round(ms * (1 + Math.random() / 10));
 
 /**
  * How long to wait before trying again (ms), or null to give up (docs/product/web.md#retries). Rate limits
  * wait the time the server names (up to 15 minutes); a daily limit or a provider quota without Retry-After
- * isn't retried. Gateway and overload errors back off (1, 2, 4, 8 s). A lost connection keeps trying for up
+ * isn't retried. Gateway and overload errors back off (about 1, 2, 4, 8 s, with jitter). A lost connection keeps trying for up
  * to an hour (`networkMs` is the time spent waiting on it so far). A hung request is sent again twice.
  * Anything else is an answer to show.
  */
@@ -227,9 +236,9 @@ export function retryWait(f: Failure, attempt: number, networkMs = 0): number | 
   if (f.retryAfter !== null && f.retryAfter > MAX_RETRY_AFTER_MS) return null;
   if (f.status === 429) {
     if (!f.rateLimit || attempt >= MAX_RATE_RETRIES) return null;
-    return Math.max(1000, f.retryAfter ?? 5000);
+    return spread(Math.max(1000, f.retryAfter ?? 5000));
   }
-  if (TRANSIENT.has(f.status) && attempt < MAX_SERVER_RETRIES) return Math.max(f.retryAfter ?? 0, backoff(attempt));
+  if (TRANSIENT.has(f.status) && attempt < MAX_SERVER_RETRIES) return Math.max(f.retryAfter === null ? 0 : spread(f.retryAfter), backoff(attempt));
   return null;
 }
 
@@ -258,8 +267,9 @@ const offline = () => typeof navigator !== "undefined" && navigator.onLine === f
 /**
  * Sends a chat request and reads its reply, trying again on rate limits, busy servers and a lost connection
  * (`retryWait`). With a reply id the reply runs on the server whatever the connection does, so a retry first
- * follows it by id (from its start: `onRestart` drops what came) and only sends it again when the server
- * doesn't have it (the request never got there). Without one, the request is sent again, also when it hangs:
+ * follows it by id from where it broke off (the bytes of the whole events read so far) and only sends it again,
+ * from the start (`onRestart` drops what came), when the server doesn't have it (the request never got there, or the
+ * server restarted). Without one, the request is sent again, also when it hangs:
  * nothing for `FIRST_BYTE_MS` before the reply starts, or for `IDLE_MS` once it has (a reply with an id runs on
  * the server, which has its own limits).
  */
@@ -268,6 +278,12 @@ async function postReply(payload: string, handlers: StreamHandlers, signal: Abor
   let stalls = 0;
   // Whether anything of the reply reached the handlers since the last start (then a retry starts it over).
   let got = false;
+  let progress: ReplyProgress = newProgress();
+  const startOver = () => {
+    if (got) handlers.onRestart?.();
+    got = false;
+    progress = newProgress();
+  };
   const mark = <A extends unknown[]>(fn?: (...a: A) => void) => (fn ? (...a: A) => ((got = true), fn(...a)) : undefined);
   const reading: StreamHandlers = {
     ...handlers,
@@ -296,8 +312,9 @@ async function postReply(payload: string, handlers: StreamHandlers, signal: Abor
     watch(FIRST_BYTE_MS);
     try {
       // The reply may be running on the server already (the request got there, the answer didn't come back).
-      const followed = attempt > 0 && replyId ? await followReply(replyId, reading, signal) : false;
+      const followed = attempt > 0 && replyId ? await followReply(replyId, reading, signal, progress) : false;
       if (followed) return;
+      startOver();
       let res: Response;
       try {
         res = await fetch("/api/chat", {
@@ -310,7 +327,7 @@ async function postReply(payload: string, handlers: StreamHandlers, signal: Abor
         // A fetch that never got an answer rejects with a TypeError ("Failed to fetch", "Load failed").
         throw attemptStop.signal.aborted || !(e instanceof TypeError) ? e : new ConnectionLost(e.message);
       }
-      if (res.ok && res.body) return await readReply(res.body, reading, () => watch(IDLE_MS));
+      if (res.ok && res.body) return await readReply(res.body, reading, () => watch(IDLE_MS), progress);
       const err = (await res.json().catch(() => ({}))) as { error?: unknown; rateLimit?: boolean };
       failure = { kind: "status", status: res.status, retryAfter: retryAfterMs(res), rateLimit: !!err.rateLimit };
       lastError = errorText(err.error, `Request failed (${res.status})`);
@@ -330,11 +347,9 @@ async function postReply(payload: string, handlers: StreamHandlers, signal: Abor
     }
     const wait = retryWait(failure, attempt, networkMs);
     if (wait === null) throw new Error(lastError);
-    // What came so far is dropped now, so the reply shows the note while it waits.
-    if (got) {
-      handlers.onRestart?.();
-      got = false;
-    }
+    // Without a reply id it is sent again from the start: what came so far is dropped now, so the reply shows the
+    // note while it waits. With one, what came stays: the reply goes on from there if the server still has it.
+    if (!replyId) startOver();
     handlers.onRetry?.(retryNote(failure, wait));
     const waited = await pause(wait, signal);
     if (failure.kind === "network") networkMs += waited;
@@ -390,10 +405,10 @@ export async function joinReply(id: string, text: string): Promise<boolean> {
  * as `streamChat`. Returns false when the server no longer has it (it ended a while ago, or
  * the server restarted).
  */
-export async function followReply(id: string, handlers: StreamHandlers, signal: AbortSignal): Promise<boolean> {
+export async function followReply(id: string, handlers: StreamHandlers, signal: AbortSignal, progress?: ReplyProgress): Promise<boolean> {
   let res: Response;
   try {
-    res = await fetch(`/api/chat/replies/${encodeURIComponent(id)}`, { signal });
+    res = await fetch(`/api/chat/replies/${encodeURIComponent(id)}${progress?.bytes ? `?from=${progress.bytes}` : ""}`, { signal });
   } catch (e) {
     throw signal.aborted || !(e instanceof TypeError) ? e : new ConnectionLost(e.message);
   }
@@ -402,6 +417,6 @@ export async function followReply(id: string, handlers: StreamHandlers, signal: 
     const err = (await res.json().catch(() => ({}))) as { error?: unknown };
     throw new Error(errorText(err.error, `Request failed (${res.status})`));
   }
-  await readReply(res.body, handlers);
+  await readReply(res.body, handlers, undefined, progress);
   return true;
 }

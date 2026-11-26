@@ -6,6 +6,7 @@ import { providerRefusal, readPolicy } from "@/lib/managed-policy";
 import { decodeDeviceConnections, PROVIDERS_HEADER, type ResolvedConnection } from "@/lib/models/providers";
 
 import type { UserRow } from "../accounts/store";
+import { withSearchBackend } from "../search-backends";
 import { accountConnections } from "./store";
 
 /**
@@ -38,8 +39,10 @@ async function safe(fn: () => Promise<ResolvedConnection[]>): Promise<ResolvedCo
   }
 }
 
+/** Runs a model route with the request's connections, and its search backend for the search layer (search-backends.ts). */
 export async function withConnections<T>(request: Request, user: Pick<UserRow, "id"> | null, fn: () => T | Promise<T>): Promise<T> {
-  return store.run(await requestConnections(request, user), fn);
+  const connections = await requestConnections(request, user);
+  return withSearchBackend(request, () => store.run(connections, fn));
 }
 
 /**

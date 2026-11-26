@@ -431,7 +431,8 @@ after that is a new turn.
 To keep a message for later instead, press **Alt+Enter** (or the clock button next to **Add to the task**): it waits
 as **Sent when this turn ends** and isn't shown to the agent until the turn is over, then goes as the next message
 (`session.steer` with `queue: true`). Use it for the next task ("then update the docs") when the current one shouldn't
-change course.
+change course. The same works in [`ngtr`](#the-full-screen-interface) (**Alt+Enter** while it works) and on a paired
+phone ([phone.md](phone.md), the clock button next to **Send**).
 
 ### After a crash
 
@@ -600,7 +601,11 @@ show up in search; a new message to one brings it back.
 
 The agent can search too: `search_sessions` looks through the same project's other sessions and returns
 each match with its date, branch, the files it changed and its last reply, so "do it like we did last
-week" works. It reads only sessions of the project it is in.
+week" works. It reads only sessions of the project it is in. In the desktop app and `ngtr` it uses a full-text index
+kept beside the session files (`index.db`, SQLite FTS5 through Node's `node:sqlite`; `lib/agent/node/search-index.ts`):
+it ranks by relevance with title matches first and matches word starts, so "deploy" finds "deployment". The index is a
+cache, rebuilt from the session files when they load; if it can't be opened, the search runs over the sessions in
+memory as before.
 
 ### Inspector
 
@@ -1202,7 +1207,8 @@ cd desktop && npm run cli:pack     # the npm package: build/neuralgtr-ngtr-<vers
 ngtr                               # talk to the agent in this folder
 ngtr -p "fix the failing test"     # one task: the reply on stdout, tool lines on stderr, exit 1 if it failed
 ngtr -p "..." --output-format json # the same, with one JSON result on stdout at the end (for scripts and CI)
-ngtr stats                         # sessions, tool calls and tokens used in this folder (--all: every folder)
+ngtr stats                         # sessions, tool calls, tokens and cost in this folder (--all: every folder)
+ngtr log -f                        # replay the last session in this folder, then follow it live
 ngtr -c                            # go on with the last session in this folder
 ngtr host                          # agent-protocol/v1 over stdio, one JSON message per line (for the SDK)
 ```
@@ -1217,7 +1223,9 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | `--dir <path>` | the current folder | The project folder (not your home folder or a system folder). |
 | `--plain` | off | Line by line instead of the full-screen interface. |
 | `--no-plugins` | off | Don't load [plugins](#plugins). |
-| `--output-format <f>` | `text` | With `-p`: `text` (the reply), `json` or `stream-json`; see below. |
+| `--output-format <f>` | `text` | With `-p`: `text` (the reply), `json` or `stream-json`; see below. With `log`: `text` or `stream-json`. |
+| `--from <n>` | `0` | With `log`: start at message `n` (`-3`: the third from the end). |
+| `-f`, `--follow` | off | With `log`: keep printing what the session does until Ctrl+C. |
 
 - **Output for scripts:** with `--output-format json`, stdout is one JSON object when the task ends:
   `{"type": "result", "ok", "session", "model", "text", "error"?, "tool_calls", "files_changed", "usage":
@@ -1226,8 +1234,16 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
   `tool` (each call when it ends: `name`, `args`, `status`, `output`, `exit_code`), `error`, then the same `result`.
   What people read (approvals, notes) goes to stderr. The exit code is 1 when `ok` is false, in every format.
 - **`ngtr stats`** adds up `ngtr`'s saved sessions by model: sessions, messages, tool calls, files saved, tokens in
-  and out and the share read from the cache (`desktop/cli/stats.ts`). Tokens are the providers' own counts, kept on
-  each reply (`usage` in `lib/agent/loop.ts`); a server that sends none counts 0. `--all` covers every folder.
+  and out, the share read from the cache and the cost (`desktop/cli/stats.ts`). Tokens are the providers' own counts,
+  kept on each reply (`usage` in `lib/agent/loop.ts`); a server that sends none counts 0. Cost uses the list prices the
+  server's model list carries from the [model catalog](providers.md#model-catalog), cache reads at the cache-read price;
+  a model without one (ours, a custom server) shows `-`, and the total is marked `≥` when it leaves one out. Offline,
+  the table has no costs. `--all` covers every folder.
+- **`ngtr log [session]`** replays a saved session (an id or its start; default the last in this folder): your
+  messages, the replies and a line per tool call, from `--from <n>`. With `--follow` it keeps printing what the session
+  does as it is saved, from whichever `ngtr` is running it (it watches the session files and never changes them), until
+  Ctrl+C. `--output-format stream-json` prints the same `text`, `tool` and `error` events as `-p`, plus `user`
+  (`desktop/cli/log.ts`).
 
 - **Approvals:** in a terminal, `ngtr` asks before each call that needs it (**y**es, **a**lways, **n**o). **Always**
   lasts for that run only: `ngtr` doesn't write the app's saved approvals.

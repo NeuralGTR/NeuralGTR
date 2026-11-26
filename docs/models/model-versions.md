@@ -91,6 +91,7 @@ the owner can't afford many short runs, so v8 is one long run with all of it
 
 | Problem | Found | Fix | Version |
 | --- | --- | --- | --- |
+| The app's chat prompt format changed (2026-11-27): the local time moved from the system prompt to a note at the end of the newest message, "(Added by the app: the user's local time is HH:MM.)" | 2026-11-27 | none to do by hand: v8's app-context and preference rows and the skill evals take the format from the app's own code through the bridge (`appctx.py`, `preference.py`, `skill_evals.py`); just export the v8 mix after this change | v8 |
 | Facts from the wrong source, similar names, invented numbers | v6 | hard grounded rows (`grounded_hard.py`) | v8 (v7 skipped) |
 | Auto search now relies on the model calling `web_search` (2026-11-26, [decisions.md](../project/decisions.md)); the grounded rows teach only sources placed before the message | 2026-11-26 | `web_search`-first grounded rows next to the pre-search ones: decide to search, call the tool, cite its results; check search rate and citations in the v8 evals. An improvement only: the app keeps searching first when the rules are sure, for every model | v8 |
 | Eval sets too small to trust a 0.05 margin (6-32 cases per suite) | all versions, 2026-11-24 | eval set v2: 200+ cases per suite, `--samples`, a significance test in the gate ([evals.md](evals.md)); not training | done; **re-run v6 and the base on v2** before gating v8 |

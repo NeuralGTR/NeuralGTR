@@ -210,8 +210,10 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 What GTR knows besides the chat itself (`lib/chat/context.ts`):
 
 - **Date, time and place:** every request's system prompt starts with today's date (weekday and
-  ISO date), the local time, time zone with UTC offset and the browser's language, taken from the
-  browser. The location is what you set in Settings → General → **Location**: type a place, or
+  ISO date), time zone with UTC offset and the browser's language, taken from the browser. The local
+  time to the minute is added to the end of the newest message instead ("(Added by the app: the user's
+  local time is 18:30.)", `timeNote`), so the system prompt and earlier turns stay the same text and
+  the provider's [prompt cache](providers.md#prompt-caching) keeps working across turns. The location is what you set in Settings → General → **Location**: type a place, or
   **Detect** (the browser's location, rounded to about 1 km, turned into a city name by `/api/geo`
   with OpenStreetMap's Nominatim; "© OpenStreetMap contributors"). Unset, GTR is told the region
   the time zone suggests, marked approximate. `NEURALGTR_GEOCODER_URL` sets another
@@ -779,11 +781,14 @@ A reply that doesn't start, or breaks off, is tried again instead of ending with
 - **A rate limit** waits the time the server names (`Retry-After`, up to 15 minutes, also when the
   provider sent it through `/api/chat`) and tries again, up to 8 times. A daily limit, or a
   provider quota that doesn't say when to come back, isn't retried: the answer is shown.
-- **A busy or overloaded server** (502, 503, 504, 520–524, 529) backs off 1, 2, 4, then 8 seconds.
+- **A busy or overloaded server** (502, 503, 504, 520–524, 529) backs off about 1, 2, 4, then 8 seconds,
+  each wait between half and all of that (equal jitter), so many clients cut off at once don't all come
+  back at the same moment. A `Retry-After` wait is spread by up to 10% more, never less than asked.
 - **A lost connection**, or a reply that broke off mid-stream, keeps trying for up to an hour, and
   goes on as soon as the browser reports it is online again, so a phone moving between Wi-Fi and
-  mobile data carries on. What the reply showed so far is cleared first; a reply that runs on the
-  server is followed from its first word by `replyId`, so it is never sent twice.
+  mobile data carries on. A reply that runs on the server is followed by `replyId` from the point the
+  connection dropped (`?from=<bytes>` on `/api/chat/replies/<id>`), so what it showed stays and it is never
+  sent twice; only when the server no longer has the reply is it cleared and sent again.
 - **A hung request**, one that gets nothing back for 5 minutes before the reply starts, or for 2
   minutes once it has, is sent again, at most twice; then the error says the model stopped answering
   (`FIRST_BYTE_MS`, `IDLE_MS`). This covers requests sent without a `replyId` (NeuralGTR Code's steps,

@@ -1,11 +1,15 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FIRST_BYTE_MS, MAX_RETRY_AFTER_MS, NETWORK_BUDGET_MS, retryWait, streamCompletion, type Failure, type StreamHandlers } from "./api-client";
+import { FIRST_BYTE_MS, MAX_RETRY_AFTER_MS, NETWORK_BUDGET_MS, retryWait, streamChat, streamCompletion, type Failure, type StreamHandlers } from "./api-client";
+import { DEFAULT_SETTINGS } from "./conversation-store";
 
 const status = (s: number, retryAfter: number | null = null, rateLimit = false): Failure => ({ kind: "status", status: s, retryAfter, rateLimit });
 const network: Failure = { kind: "network", offline: false };
 
 describe("retry policy", () => {
+  // The waits are spread at random (jitter); at the top of the range they are the plain schedule.
+  beforeEach(() => void vi.spyOn(Math, "random").mockReturnValue(0));
+  afterEach(() => vi.restoreAllMocks());
   it("waits the time a rate limit names, but not for a daily limit or a quota", () => {
     expect(retryWait(status(429, 3000, true), 0)).toBe(3000);
     expect(retryWait(status(429, null, true), 0)).toBe(5000);
@@ -15,15 +19,25 @@ describe("retry policy", () => {
     expect(retryWait(status(429, 3000, true), 8)).toBeNull();
   });
   it("backs off on busy servers, and shows other errors at once", () => {
+    vi.spyOn(Math, "random").mockReturnValue(1);
     expect([0, 1, 2, 3].map((a) => retryWait(status(503), a))).toEqual([1000, 2000, 4000, 8000]);
     expect(retryWait(status(503), 4)).toBeNull();
-    expect(retryWait(status(529, 20_000), 0)).toBe(20_000);
+    expect(retryWait(status(529, 20_000), 0)).toBe(22_000);
     for (const s of [400, 401, 404, 413, 500]) expect(retryWait(status(s), 0)).toBeNull();
   });
   it("keeps trying a lost connection for up to an hour", () => {
+    vi.spyOn(Math, "random").mockReturnValue(1);
     expect(retryWait(network, 0)).toBe(1000);
     expect(retryWait(network, 20, 30 * 60_000)).toBe(30_000);
     expect(retryWait(network, 20, NETWORK_BUDGET_MS)).toBeNull();
+  });
+  it("spreads the waits so turned-away clients don't all come back at once, never below what the server asked", () => {
+    expect([0, 1, 2, 3].map((a) => retryWait(status(503), a))).toEqual([500, 1000, 2000, 4000]);
+    expect(retryWait(network, 20)).toBe(15_000);
+    vi.spyOn(Math, "random").mockReturnValue(1);
+    expect([0, 1, 2, 3].map((a) => retryWait(status(503), a))).toEqual([1000, 2000, 4000, 8000]);
+    expect(retryWait(status(429, 3000, true), 0)).toBe(3300);
+    expect(retryWait(status(529, 20_000), 0)).toBe(22_000);
   });
 });
 
@@ -66,6 +80,58 @@ describe("sending a reply again", () => {
     expect(fetch).toHaveBeenCalledTimes(3);
     expect(text).toBe("whole");
     expect(notes.filter(Boolean)).toHaveLength(2);
+  });
+
+  it("goes on where a background reply broke off, with the tool call it was writing, instead of starting over", async () => {
+    vi.useFakeTimers();
+    const ev = (e: unknown) => `data: ${JSON.stringify(e)}\n\n`;
+    const first = [ev({ choices: [{ delta: { content: "Let me " }, finish_reason: null }] }), ev({ choices: [{ delta: { tool_calls: [{ index: 0, id: "c1", function: { name: "web_", arguments: '{"q' } }] }, finish_reason: null }] })];
+    // The connection breaks halfway through the next event: those bytes aren't counted, so they come again.
+    const partial = ev({ choices: [{ delta: { tool_calls: [{ index: 0, function: { name: "search", arguments: '":"x"}' } }] }, finish_reason: "tool_calls" }] });
+    const sent = first.join("");
+    const bytes = new TextEncoder().encode(sent).length;
+    const urls: string[] = [];
+    let pulls = 0;
+    const fetch = vi.fn(async (url: string) => {
+      urls.push(url);
+      if (url === "/api/chat")
+        return new Response(
+          // Sends the bytes, then breaks on the next read (an error in start would drop what was queued).
+          new ReadableStream({
+            pull(c) {
+              if (pulls++) return c.error(new TypeError("network error"));
+              c.enqueue(new TextEncoder().encode(sent + partial.slice(0, 20)));
+            },
+          }),
+          { status: 200 },
+        );
+      return new Response(partial + ev({ usage: { prompt_tokens: 5, completion_tokens: 3, total_tokens: 8 } }) + "data: [DONE]\n\n", { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetch);
+    let text = "";
+    let restarts = 0;
+    let finished: Parameters<StreamHandlers["onFinish"]> | null = null;
+    const h: StreamHandlers = { onDelta: (t) => (text += t), onFinish: (...a) => (finished = a), onRestart: () => restarts++ };
+    const done = streamChat([], DEFAULT_SETTINGS, h, new AbortController().signal, { reply_id: "0f8e2c1a-1111-4222-8333-944455556666" });
+    await vi.runAllTimersAsync();
+    await done;
+    expect(urls).toEqual(["/api/chat", `/api/chat/replies/0f8e2c1a-1111-4222-8333-944455556666?from=${bytes}`]);
+    expect(restarts).toBe(0);
+    expect(text).toBe("Let me ");
+    expect(finished![2]).toEqual([{ id: "c1", name: "web_search", arguments: '{"q":"x"}' }]);
+    expect(finished![1]).toMatchObject({ total_tokens: 8 });
+  });
+
+  it("starts a background reply over when the server no longer has it", async () => {
+    vi.useFakeTimers();
+    const answers = [broken(), new Response(JSON.stringify({ error: "gone" }), { status: 404 }), sse({ choices: [{ delta: { content: "whole" }, finish_reason: "stop" }] })];
+    vi.stubGlobal("fetch", vi.fn(async () => answers.shift()!));
+    let text = "";
+    const h: StreamHandlers = { onDelta: (t) => (text += t), onFinish: () => undefined, onRestart: () => (text = "") };
+    const done = streamChat([], DEFAULT_SETTINGS, h, new AbortController().signal, { reply_id: "0f8e2c1a-1111-4222-8333-944455556666" });
+    await vi.runAllTimersAsync();
+    await done;
+    expect(text).toBe("whole");
   });
 
   it("shows a request error at once", async () => {

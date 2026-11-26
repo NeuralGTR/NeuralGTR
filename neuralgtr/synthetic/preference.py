@@ -246,7 +246,7 @@ def _date_question(now: dt.datetime, rng: random.Random) -> tuple[str, str, str]
 
 
 def date_pairs(n: int, seed: int = 0) -> list[Pair]:
-    from neuralgtr.evals.skill_evals import locality_block
+    from neuralgtr.evals.skill_evals import locality_block, time_note
 
     rng = random.Random(seed)
     out = []
@@ -256,7 +256,7 @@ def date_pairs(n: int, seed: int = 0) -> list[Pair]:
         tz, offset, locale, place = rng.choice(_ZONES)
         system = locality_block(now, tz, offset, locale, place)
         q, right, wrong = _date_question(now, rng)
-        prompt = [{"role": "system", "content": system}, {"role": "user", "content": q}]
+        prompt = [{"role": "system", "content": system}, {"role": "user", "content": q + time_note(now)}]
         out.append(_pair("date", prompt, right, wrong))
     return out
 

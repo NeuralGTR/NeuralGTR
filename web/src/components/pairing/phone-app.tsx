@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Markdown } from "@/components/chat/markdown";
-import { ArrowLeftIcon, ArrowUpIcon, LogoLockup, StopIcon } from "@/components/ui/icons";
+import { ArrowLeftIcon, ArrowUpIcon, ClockIcon, LogoLockup, StopIcon } from "@/components/ui/icons";
 import { usePhone } from "@/hooks/use-phone";
 import type { AgentItem } from "@/lib/agent/loop";
-import type { Approval, CodeSession, HostCommand } from "@/lib/agent/protocol";
+import type { Approval, CodeSession, HostCommand, RunView } from "@/lib/agent/protocol";
 import { describeCall } from "@/lib/agent/tools";
 import { statusLine } from "@/lib/pairing/phone-machine";
 
@@ -112,7 +112,7 @@ function SessionView({
   command,
 }: {
   session: CodeSession;
-  running: { pending: { toolId: string } | null } | null;
+  running: RunView | null;
   command: (c: HostCommand) => Promise<unknown>;
 }) {
   const [text, setText] = useState("");
@@ -135,12 +135,25 @@ function SessionView({
     ? session.items.find((i): i is Extract<AgentItem, { kind: "tool" }> => i.kind === "tool" && i.id === running.pending?.toolId)
     : undefined;
   const answer = (approval: Approval) => void act({ type: "session.answer", id: session.id, approval });
+  /** Steers the running turn, or with `queue` sends the message when it ends (docs/product/desktop.md#steering). */
+  const steer = (queue: boolean) => {
+    const t = text.trim();
+    if (t) void act({ type: "session.steer", id: session.id, text: t, ...(queue ? { queue: true } : {}) }).then((ok) => ok && setText(""));
+  };
 
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex flex-col gap-4 py-4">
         {session.items.slice(-60).map((item) => (
           <Item key={item.id} item={item} />
+        ))}
+        {running?.queue.map((q) => (
+          <div key={q.id} className="flex max-w-[85%] flex-col items-end gap-1 self-end">
+            <div className="rounded-3xl border border-dashed border-border px-4 py-2 text-[15px] leading-6 break-words whitespace-pre-wrap">
+              {q.kind === "user" ? q.text : ""}
+            </div>
+            <span className="text-xs text-muted">{q.kind === "user" && q.queued ? "Sent when this turn ends" : "Added before the next step"}</span>
+          </div>
         ))}
       </div>
       <div className="sticky bottom-0 mt-auto flex flex-col gap-3 bg-background pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
@@ -182,13 +195,7 @@ function SessionView({
             className="flex items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              const t = text.trim();
-              if (t)
-                void act({
-                  type: "session.steer",
-                  id: session.id,
-                  text: t,
-                }).then((ok) => ok && setText(""));
+              steer(false);
             }}
           >
             <textarea
@@ -206,6 +213,16 @@ function SessionView({
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground disabled:opacity-40"
             >
               <ArrowUpIcon size={18} />
+            </button>
+            <button
+              type="button"
+              disabled={busy || !text.trim()}
+              onClick={() => steer(true)}
+              aria-label="Send when this turn ends"
+              title="Send when this turn ends"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border disabled:opacity-40"
+            >
+              <ClockIcon size={16} />
             </button>
             <button
               type="button"

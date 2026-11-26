@@ -6,6 +6,8 @@
  * docs/product/search.md).
  */
 
+import { searchHeaders } from "@/lib/search/device-search";
+
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: "object", properties, required, additionalProperties: false });
 const str = (description: string) => ({ type: "string", description });
 
@@ -38,7 +40,7 @@ export async function runWebTool(name: WebToolName, args: Record<string, unknown
   try {
     const res = await fetch("/api/tools", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...searchHeaders() },
       body: JSON.stringify({ tool: name, args }),
       signal,
     });

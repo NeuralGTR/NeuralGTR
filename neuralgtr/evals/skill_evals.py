@@ -733,16 +733,22 @@ def run_helper_evals(ask: Ask, today: str = "2026-11-24") -> dict:
 
 
 def locality_block(now: dt.datetime, tz: str, offset: str, locale: str, location: str) -> str:
-    """``localityBlock`` in web/src/lib/chat/context.ts, for a fixed moment."""
+    """``localityBlock`` in web/src/lib/chat/context.ts, for a fixed moment (the time of day is in ``time_note``)."""
     date = f"{now:%A}, {now:%B} {now.day}, {now.year}"
     lines = [
-        f"Current date and time for the user: {date} ({now:%Y-%m-%d}), {now:%H:%M}, time zone {tz} (UTC{offset}). "
+        f"Today's date for the user: {date} ({now:%Y-%m-%d}), time zone {tz} (UTC{offset}). "
         f"Their language setting is {locale}.",
         f"The user's location: {location}." if location else "",
-        "Use these for anything about today, dates, times or places near the user. Your training data ends earlier, "
-        "so for recent events say what you know may be out of date, or search.",
+        "Use these and the local time noted on the newest message for anything about today, dates, times or places "
+        "near the user. Your training data ends earlier, so for recent events say what you know may be out of date, "
+        "or search.",
     ]
     return "\n".join(x for x in lines if x)
+
+
+def time_note(now: dt.datetime) -> str:
+    """``timeNote`` in web/src/lib/chat/context.ts: the local time, added to the newest user message."""
+    return f"\n\n(Added by the app: the user's local time is {now:%H:%M}.)"
 
 
 def memory_block(facts: list[str]) -> str:  # web/src/lib/chat/memory.ts memoryBlock
@@ -789,7 +795,7 @@ def run_app_context_evals(ask: Ask) -> dict:
     system = app_system()
     cases = []
     for kind, prompt, check in APP_CASES:
-        reply = _user(ask, prompt, 400, system=system)
+        reply = _user(ask, prompt + time_note(APP_NOW), 400, system=system)
         cases.append({"kind": kind, "prompt": prompt, "reply": reply, "ok": check(reply)})
     dates = [c for c in cases if c["kind"] in ("date", "place")]
     memory = [c for c in cases if c["kind"] in ("memory", "believe")]
@@ -845,7 +851,7 @@ def run_language_evals(ask: Ask) -> dict:
     system = locality_block(APP_NOW, "Europe/Berlin", "+01:00", "en-US", "")
     cases = []
     for lang, prompt in LANGUAGE_CASES:
-        reply = _user(ask, prompt, 300, system=system)
+        reply = _user(ask, prompt + time_note(APP_NOW), 300, system=system)
         got = language_of(reply)
         cases.append({"expected": lang, "got": got, "prompt": prompt, "reply": reply, "ok": got == lang})
     return rates({"language_match_rate": (cases, "ok")}) | {"language_cases": cases}

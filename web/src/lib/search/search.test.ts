@@ -74,7 +74,7 @@ describe("prompts", () => {
       "what was the final score?",
       "world cup 2018 final score",
     ]);
-    expect(parseQueries("news 2026", "news 2025", "Current date and time for the user: 24 November 2026")).toEqual([
+    expect(parseQueries("news 2026", "news 2025", "Today's date for the user: 24 November 2026")).toEqual([
       "news 2025",
     ]);
   });

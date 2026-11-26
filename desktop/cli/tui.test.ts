@@ -81,6 +81,12 @@ describe("ngtr's screen", () => {
     expect(lineChanges("a\nb", "a\nc\nd")).toEqual({ add: 2, del: 1 });
   });
 
+  it("marks a message waiting for the turn to end", () => {
+    const queued = transcript([{ kind: "user", id: "q", text: "then deploy", at: 1, queued: true }], 40);
+    expect(text(queued)).toEqual(["┃", "┃ then deploy", "┃ Sent when this turn ends", "┃"]);
+    expect(queued[0][0].style).toBe("warn");
+  });
+
   const base: Screen = {
     project: "proj",
     root: "/p/proj",

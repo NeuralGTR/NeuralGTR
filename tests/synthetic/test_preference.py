@@ -43,7 +43,7 @@ def test_grounded_corruptions():
 
 def test_date_pairs_use_the_context_block():
     for p in pf.date_pairs(40, seed=5):
-        assert p["prompt"][0]["role"] == "system" and "Current date and time for the user" in p["prompt"][0]["content"]
+        assert p["prompt"][0]["role"] == "system" and "Today's date for the user" in p["prompt"][0]["content"]
         if p["prompt"][1]["content"] == "What year is it?":
             year = p["prompt"][0]["content"].split("(")[1][:4]
             assert year in p["chosen"][0]["content"] and year not in p["rejected"][0]["content"]

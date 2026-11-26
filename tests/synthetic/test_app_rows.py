@@ -1,6 +1,7 @@
 """App-context and helper rows: built with the web app's own prompt code (needs Node + web/node_modules)."""
 
 import json
+import re
 
 import pytest
 
@@ -18,7 +19,13 @@ def test_bridge_renders_the_apps_blocks():
         "localityBlock",
         {"now": app_prompts.date(now), "timeZone": "Asia/Tokyo", "locale": "ja-JP", "location": ""},
     )
-    assert "Thursday, March 4, 2027" in block and "18:30" in block and "Asia/Tokyo" in block
+    assert "Thursday, March 4, 2027" in block and "Asia/Tokyo" in block and "18:30" not in block
+    note = app_prompts.call(
+        "context",
+        "timeNote",
+        {"now": app_prompts.date(now), "timeZone": "Asia/Tokyo", "locale": "ja-JP", "location": ""},
+    )
+    assert note.endswith("local time is 18:30.)")
     assert app_prompts.call("decide", "autoDecision", "what's the date today?", "2027-03-04") == "skip"
 
 
@@ -28,16 +35,26 @@ def test_app_context_rows_use_the_app_system_prompt():
     rows = app_context_conversations(120, seed=3)
     assert len(rows) >= 100
     for c in rows:
-        assert c[0]["role"] == "system" and "Current date and time for the user:" in c[0]["content"]
+        assert c[0]["role"] == "system" and "Today's date for the user:" in c[0]["content"]
         assert "\x00" not in json.dumps(c)
         assert c[-1]["role"] == "assistant"
         roles = [m["role"] for m in c[1:]]
         assert all(a != b for a, b in zip(roles, roles[1:], strict=False)), "turns must alternate"
-    # date answers follow the block's date
+        # The local time is on the newest user message (context.ts timeNote), never in the system prompt.
+        last = [m for m in c if m["role"] == "user"][-1]["content"]
+        assert re.search(r"\(Added by the app: the user's local time is \d\d:\d\d\.\)$", last)
+    # date answers follow the block's date, and time answers the note's time
+    dates = times = 0
     for c in rows:
-        if c[1]["content"] in ("What's the date today?", "What's today's date?"):
-            day = c[0]["content"].split("Current date and time for the user: ")[1].split(" (")[0]
+        q = c[1]["content"].split("\n\n(Added by the app")[0]
+        if q in ("What's the date today?", "What's today's date?"):
+            day = c[0]["content"].split("Today's date for the user: ")[1].split(" (")[0]
             assert c[2]["content"] == f"Today is {day}."
+            dates += 1
+        if q in ("What time is it?", "what time is it right now", "Do you know the time?"):
+            assert c[2]["content"].startswith(f"It's {c[1]['content'][-7:-2]} ")
+            times += 1
+    assert dates and times
 
 
 def test_with_app_system_skips_rows_about_now_and_rows_with_a_system_prompt():
@@ -53,7 +70,8 @@ def test_with_app_system_skips_rows_about_now_and_rows_with_a_system_prompt():
         ],
     ]
     out = with_app_system(rows, share=1.0, seed=0)
-    assert out[0][0]["role"] == "system" and "Current date and time" in out[0][0]["content"]
+    assert out[0][0]["role"] == "system" and "Today's date for the user" in out[0][0]["content"]
+    assert "(Added by the app: the user's local time is" in out[0][-2]["content"]
     assert out[1] == rows[1] and out[2] == rows[2]
 
 

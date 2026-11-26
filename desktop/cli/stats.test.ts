@@ -18,14 +18,19 @@ describe("ngtr stats", () => {
         session("c", "gtr-1-9b-ft-chat", [user("5"), reply("6")]),
       ],
       "site",
+      { "ext:k:gpt-5": { input: 1, output: 10, cache_read: 0.1 } },
     );
     const lines = text.split("\n");
     expect(lines[0]).toBe("Sessions in site since 2026-11-20");
     const gpt = lines.find((l) => l.startsWith("ext:k:gpt-5"))!;
-    expect(gpt.split(/\s{2,}/)).toEqual(["ext:k:gpt-5", "2", "2", "0", "0", "12,000", "600", "63%"]);
+    expect(gpt.split(/\s{2,}/)).toEqual(["ext:k:gpt-5", "2", "2", "0", "0", "12,000", "600", "63%", "$0.011"]);
     // A server that sent no counts shows zero tokens and no cache share, not a made-up number.
-    expect(lines.find((l) => l.startsWith("gtr-1-9b-ft-chat"))!.trim().endsWith("-")).toBe(true);
-    expect(lines.find((l) => l.startsWith("Total"))!.split(/\s{2,}/).slice(1, 3)).toEqual(["3", "3"]);
+    expect(lines.find((l) => l.startsWith("gtr-1-9b-ft-chat"))!.split(/\s{2,}/).at(-2)).toBe("-");
+    // (4,500 uncached × $1 + 7,500 cached × $0.1 + 600 × $10) / 1M = $0.01125. A model without a price shows -, and
+    // the total says it leaves that one out.
+    expect(lines.find((l) => l.startsWith("gtr-1-9b-ft-chat"))!.split(/\s{2,}/).at(-1)).toBe("-");
+    const total = lines.find((l) => l.startsWith("Total"))!.split(/\s{2,}/);
+    expect([total[1], total[2], total.at(-1)]).toEqual(["3", "3", "≥$0.011"]);
   });
 
   it("says when there is nothing yet", () => {

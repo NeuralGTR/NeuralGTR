@@ -40,7 +40,7 @@ import { cleanCheckpoint } from "@/lib/chat/checkpoint";
 import { currentPolicy } from "@/lib/desktop/managed-policy-client";
 import { toolOff } from "@/lib/managed-policy";
 import { addReplyStats, spendLimitMessage, spendState } from "@/lib/chat/chat-usage";
-import { browserLocality, localityBlock, splitHistory, summaryAhead, summaryBlock, summaryPrompt, unsummarized } from "@/lib/chat/context";
+import { browserLocality, localityBlock, splitHistory, timeNote, summaryAhead, summaryBlock, summaryPrompt, unsummarized } from "@/lib/chat/context";
 import {
   applyMemoryOps,
   CHAT_RECALL_HINT,
@@ -567,6 +567,7 @@ export function useChat(me: ChatIdentity | null = null) {
             recalled = chatRecallBlock(recallChats(conversations, question, Math.max(800, Math.min(4000, context * 4 * 0.1)), convId));
           }
         }
+        const locality = browserLocality(settings.location);
         const system = [
           // Which model this is and where it runs (lib/models/identity.ts); the user's own prompts below can override it.
           identityBlock(models.find((m) => m.id === settings.model) ?? settings.model, "chat", { desktop: !!desktopBridge() }),
@@ -574,7 +575,7 @@ export function useChat(me: ChatIdentity | null = null) {
           // This model's own instructions (Settings → Models).
           settings.modelOptions[settings.model]?.systemPrompt?.trim() ?? "",
           // Today's date, the local time, time zone and where the user is (lib/chat/context.ts).
-          localityBlock(browserLocality(settings.location)),
+          localityBlock(locality),
           // Tables, charts, diagrams, quizzes (lib/visuals/visuals.ts); skipped for small-context models.
           settings.visuals && context >= VISUALS_MIN_CONTEXT ? VISUALS_PROMPT : "",
           chatToolsPrompt(toolsOf(settings, conv, mcpTools)),
@@ -643,8 +644,9 @@ export function useChat(me: ChatIdentity | null = null) {
         // since small models follow one there far better than in the system prompt.
         const visual = settings.visuals && !settings.research ? visualRequest(question) : null;
         const lastOut = payload.at(-1);
-        if (visual && lastOut?.role === "user" && !history.at(-1)?.codeRun) {
-          const hint = visualHint(question);
+        // The local time goes on the newest message, not in the system prompt (lib/chat/context.ts timeNote).
+        if (lastOut?.role === "user" && !history.at(-1)?.codeRun) {
+          const hint = timeNote(locality) + (visual ? visualHint(question) : "");
           lastOut.content =
             typeof lastOut.content === "string"
               ? lastOut.content + hint

@@ -114,8 +114,9 @@ reply sooner. Each tool round of a Code turn or a chat reply resends the whole p
 
 - Cache reads come back as `prompt_tokens_details.cached_tokens` for every provider. The reply's
   [cost](web.md#usage-and-cost) prices them at the catalog's cache-read price.
-- Code's system prompt changes once a day (it has the date). A chat's has the local time to the minute, so in chats
-  the tools are what is cached between turns, and everything is cached between the tool rounds of one reply.
+- The system prompts change once a day (they have the date, not the time). A chat's local time to the minute goes on
+  the newest message instead (`timeNote` in `lib/chat/context.ts`), so earlier turns stay the same text and chats cache
+  across turns too.
 - At the step limit, Code's last reply keeps the same tools listed with `tool_choice: "none"` instead of
   dropping them, so the cached prefix still matches. A call the model makes anyway is dropped.
 

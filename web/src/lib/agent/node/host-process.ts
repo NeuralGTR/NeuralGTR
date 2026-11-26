@@ -20,6 +20,7 @@ import path from "node:path";
 import { fetchModels, streamCompletion } from "@/lib/chat/api-client";
 import { describeAttachments } from "@/lib/chat/image-describe";
 import { PROVIDERS_HEADER } from "@/lib/models/providers";
+import { SEARCH_HEADER } from "@/lib/search/backends";
 import type { PairingOffer } from "@/lib/pairing/channel";
 import { ACCESS_LEVELS, type Access, type PhonePairing } from "@/lib/pairing/pairing";
 import { DESKTOP_HEADER } from "@/lib/surface";
@@ -45,11 +46,12 @@ export interface HostConfig {
 
 /** Main process -> host. */
 export type ToHost =
-  | { t: "init"; origin: string; token: string; dir: string; providers: string | null; phones: PhonePairing[] }
+  | { t: "init"; origin: string; token: string; dir: string; providers: string | null; search?: string | null; phones: PhonePairing[] }
   | { t: "command"; id: number; cmd: HostCommand }
   | { t: "snapshot"; id: number }
   | { t: "config"; config: HostConfig }
-  | { t: "providers"; value: string | null }
+  /** `search`: the page's search backend header (lib/search/backends.ts), for the web tools. */
+  | { t: "providers"; value: string | null; search?: string | null }
   | { t: "phones"; list: PhonePairing[] }
   | { t: "pair"; id: number; relay: string; access: Access }
   | { t: "pair-cancel" }
@@ -86,6 +88,7 @@ export function startHostProcess(port: Port): void {
   let phones: PhoneLinks | null = null;
   let config: HostConfig = { settings: DEFAULT_CODE_SETTINGS, skillsOff: [], rules: {} };
   let providers: string | null = null;
+  let search: string | null = null;
   const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   let nextCall = 0;
 
@@ -106,6 +109,7 @@ export function startHostProcess(port: Port): void {
 
   function init(m: Extract<ToHost, { t: "init" }>): void {
     providers = m.providers;
+    search = m.search ?? null;
     // The page's request code uses paths on its own server ("/api/chat"); here they go to the bundled server, with
     // the secret it requires. Only those requests get it: a full URL to anywhere else goes out as it is.
     const send = globalThis.fetch.bind(globalThis);
@@ -114,6 +118,7 @@ export function startHostProcess(port: Port): void {
       const headers = new Headers(init?.headers);
       headers.set(DESKTOP_HEADER, m.token);
       if (providers) headers.set(PROVIDERS_HEADER, providers);
+      if (search) headers.set(SEARCH_HEADER, search);
       return send(`${m.origin}${input}`, { ...init, headers });
     };
     host = createHost({
@@ -170,6 +175,7 @@ export function startHostProcess(port: Port): void {
         return;
       case "providers":
         providers = m.value;
+        search = m.search ?? null;
         return;
       case "phones":
         return phones?.set(m.list);

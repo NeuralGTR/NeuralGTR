@@ -1,4 +1,5 @@
 import { encodeDeviceConnections, normalizeConnection, PROVIDERS_HEADER, type DeviceConnection } from "@/lib/models/providers";
+import { searchHeaders } from "@/lib/search/device-search";
 
 /**
  * Provider connections kept in this browser (docs/product/providers.md): the key stays in this device's
@@ -42,9 +43,12 @@ export function onDeviceConnections(fn: () => void): () => void {
   return () => listeners.delete(fn);
 }
 
-/** The header that carries this device's connections; empty when there are none. */
+/**
+ * The headers that carry this device's connections and its search backend (lib/search/device-search.ts: the search
+ * layer runs inside the model routes); empty when there are none.
+ */
 export function providerHeaders(): Record<string, string> {
   if (typeof window === "undefined") return {};
   const list = deviceConnections();
-  return list.length ? { [PROVIDERS_HEADER]: encodeDeviceConnections(list) } : {};
+  return { ...(list.length ? { [PROVIDERS_HEADER]: encodeDeviceConnections(list) } : {}), ...searchHeaders() };
 }

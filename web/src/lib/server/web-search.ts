@@ -14,6 +14,7 @@ import type { SearchInfo, SearchSource } from "@/types/chat";
 
 import { SEARCH_CHARS, SEARCH_PAGES, SEARXNG_URL } from "./config";
 import { timed } from "./health";
+import { backendSearch, currentSearchBackend } from "./search-backends";
 import { askModel } from "./models";
 
 /** Pages slower than this fall back to their search snippet; the reply waits on the slowest page. */
@@ -67,11 +68,20 @@ export async function planSearch(
   }
 }
 
+/** One query: through the user's own search backend when the request names one, otherwise our SearXNG. */
 async function searx(query: string, signal: AbortSignal, extra: Record<string, string> = {}): Promise<SearxResult[]> {
+  const backend = currentSearchBackend();
+  if (backend) return backendSearch(backend, query, signal, extra);
   const url = `${SEARXNG_URL}/search?${new URLSearchParams({ q: query, format: "json", ...extra })}`;
   const res = await timed("search", SEARXNG_URL, () => fetch(url, { signal: timeout(signal, 10_000), headers: { Accept: "application/json" } }), signal);
   if (!res.ok) throw new Error(`SearXNG returned ${res.status}`);
   return ((await res.json()) as { results?: SearxResult[] }).results ?? [];
+}
+
+/** A failed search, in words: the user's backend says what it said (bad key, no credits); SearXNG how to start it. */
+function unreachable(e: unknown): Error {
+  if (currentSearchBackend() && e instanceof Error) return e;
+  return new Error(`Search engine unreachable at ${SEARXNG_URL}. Start it with \`docker compose -f deploy/searxng/docker-compose.yml up -d\`.`);
 }
 
 /** Fetches a public web page as text (and its title), re-checking every redirect hop against the SSRF guard. */
@@ -155,9 +165,7 @@ async function gather(
   const params = freshParams(fresh);
   const runs = [...(params ? [searx(queries[0], signal, params)] : []), ...queries.map((q) => searx(q, signal))];
   const settled = await Promise.allSettled(runs);
-  if (settled.every((r) => r.status === "rejected")) {
-    throw new Error(`Search engine unreachable at ${SEARXNG_URL}. Start it with \`docker compose -f deploy/searxng/docker-compose.yml up -d\`.`);
-  }
+  if (settled.every((r) => r.status === "rejected")) throw unreachable((settled[0] as PromiseRejectedResult).reason);
   // Each hit keeps its best position in any list; dedupe by URL.
   const lists = settled.map((r) => (r.status === "fulfilled" ? r.value : []));
   const pool = new Map<string, { hit: SearxResult; rank: number }>();
@@ -333,8 +341,8 @@ export async function searchTool(query: string, signal: AbortSignal, limit = 8):
   let hits: SearxResult[];
   try {
     hits = await searx(q, signal);
-  } catch {
-    throw new Error(`Search engine unreachable at ${SEARXNG_URL}. Start it with \`docker compose -f deploy/searxng/docker-compose.yml up -d\`.`);
+  } catch (e) {
+    throw unreachable(e);
   }
   const seen = new Set<string>();
   const top = hits.filter((h) => h.url && checkUrl(h.url) && !seen.has(urlKey(h.url)) && seen.add(urlKey(h.url))).slice(0, limit);
