@@ -94,12 +94,16 @@ build it once in `web/src/lib/` and use it in both.
       round (`lib/chat/steer.ts`, 2026-11-26)
 - [x] **Steer search and deep research:** a message sent while the server searches or writes a report goes into
       that run (`POST /api/chat/replies/[id]`, the reply's inbox in `lib/server/replies.ts`, 2026-11-26)
-- [ ] **Prompts per model family** for the chat system prompt, around one shared core. Probed 2026-11-26: the
-      hosted Qwen and Mistral models' slips were general (DRY bent copied text, now off on our servers; identity
-      answers padded from training, fixed in the identity block). gpt-oss, Gemma, Qwen and Mistral probed the same
-      day: one family note (gpt-oss opens replies with its name and searches the web about itself;
-      `lib/models/family-prompts.ts`), the rest fixed in the shared wording and the parsers (quiz blocks read as
-      questions, stacked callout markers). Still open: external providers, and a model that misquotes its own id
+- [x] **Prompts per model family** for the chat system prompt and Code's, around one shared core (2026-11-26,
+      [web.md](../product/web.md#model-identity), [desktop.md](../product/desktop.md#prompts-per-model-family)).
+      gpt-oss, Gemma, Qwen and Mistral probed in chats and in Code: two family notes (gpt-oss opens replies with its
+      name and answers questions about itself with tools; Mistral, in Code only, mixes up tool arguments and commits
+      unasked), the rest fixed in the shared wording (identity first in Code, a direct answer for questions about
+      itself, report only what tool calls did) and the parsers. Notes match the model's name, so they also reach a
+      family through the user's own provider
+- [ ] **Hosted Qwen3.6 35B follows its system prompt only in part:** it ignored a reply language and a secret word
+      in a plain test (Qwen3.8 27B and Gemma kept both) and misquotes its own name and size whatever the wording.
+      Check its chat template and serving settings (probe 2026-11-26)
 - [x] **MCP servers in chats** (desktop app first, the user's own servers): Settings → Tools → **MCP servers in
       chats**, changing calls asked in a native dialog ([desktop.md](../product/desktop.md#mcp-servers-in-chats), 2026-11-26)
 - [ ] **MCP OAuth sign-ins and input forms** (elicitation), in Code and chats
@@ -175,8 +179,8 @@ the cost. Each item works with any model, not only GTR.
       and deny rules that always win; stored in the app's state, never in `.neuralgtr/`, and never for
       computer access, which keeps asking every time
 - [x] **Formatters after edits** found and run on their own (prettier, ruff, gofmt, rustfmt, ...), not only as a hook
-- [ ] **Prompts per model family** around one shared harness section, for families that work better with
-      their own wording
+- [x] **Prompts per model family** around one shared harness section, for families that work better with
+      their own wording (2026-11-26, [desktop.md](../product/desktop.md#prompts-per-model-family))
 - [ ] **An `apply_patch` tool** (multi-file patches) next to `edit_file`, for models trained on it
 - [x] **Goal mode:** `/goal <objective>` keeps working across turns until a check says done or blocked, with a
       round limit and a stop after repeated stalls (2026-11-26, [desktop.md](../product/desktop.md#goal-mode))

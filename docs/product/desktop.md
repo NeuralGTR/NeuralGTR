@@ -485,6 +485,26 @@ under a heading that says they are yours (they win where the two differ), for ru
 [The .neuralgtr folder](#the-neuralgtr-folder)). **Settings → Code → Instructions for every project** is the same
 for all your projects. Neither file is read if it links out of the project.
 
+### Prompts per model family
+
+Code's system prompt (`lib/agent/prompt.ts`) is one shared prompt for every model, built the same way as the
+chat's: who the model is comes first ([Model identity](web.md#model-identity)), then the job, how to work, and the
+project's instructions. A family gets a note of its own after the identity block (`lib/models/family-prompts.ts`)
+only when a probe shows a slip that family alone makes and the shared wording can't fix. A note can be limited to
+Code (`where: "code"`) or to chats. Notes match the model's name, so a family's note also reaches it through the
+user's own provider. Probed 2026-11-26 with gpt-oss, Gemma, Qwen and Mistral on the same tasks (fix a failing test,
+rename across files, a patch, "which model are you?"):
+
+| Slip | Fix |
+| --- | --- |
+| Asked which model it was, answered through tools (echo in a command, reading AGENTS.md); some answered they had no model identity | shared: identity first, and "a question you can answer from this prompt gets a direct answer, with no tool calls"; gpt-oss's note adds "never with a tool call" |
+| Said it fixed a file or ran the tests without a tool call doing it | shared: "a change happens only through a tool call", "report only what your tool calls did" |
+| Put another call's value in an argument (path `pytest -q`, 3 of 5 runs), committed unasked (1 of 2) | Mistral's note, Code only. Re-probed with it: no unasked commits, mixed arguments in 1 of 7 runs, and 2 of 7 still claimed a file they never wrote: Mistral Small 3.2 stays a weak tool user |
+
+A model that ignores its system prompt can't be fixed with wording: the hosted Qwen3.6 35B misquotes its size
+whatever the prompt says, and a plain test showed it ignoring other system instructions too (open on the
+[roadmap](../project/roadmap.md)).
+
 ### The .neuralgtr folder
 
 Everything NeuralGTR Code reads from a project, apart from `AGENTS.md`, lives in one `.neuralgtr/` folder at the

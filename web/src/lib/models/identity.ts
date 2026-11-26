@@ -28,7 +28,7 @@ export function identityBlock(model: ModelInfo | string, where: "chat" | "code",
     // Models fill gaps from training: a misquoted id, a guessed size or website, "running on <maker>'s servers" (probed 2026-11-26).
     "When asked which model you are or where you are running, say this plainly, with the name and model id exactly as written here. Add nothing this doesn't say (no parameter count, website or company servers): what your training says about where you run doesn't apply here. Don't claim to be a different model, and don't say you are NeuralGTR itself: NeuralGTR is the app you run in. Otherwise don't mention any of this.",
     // What this model's family needs on top of the shared prompt (lib/models/family-prompts.ts).
-    familyNotes(m),
+    familyNotes(m, where),
   ]
     .filter(Boolean)
     .join(" ");

@@ -328,7 +328,9 @@ model is told its own name, never that it is GTR. Otherwise the model doesn't br
 
 The prompt is the same for every model. A model family gets a short note of its own (`lib/models/family-prompts.ts`,
 matched on the model's name, so it also reaches the family through the user's own provider) only when a probe
-shows a slip that family alone makes and the shared wording can't fix; each note says which probe found it.
+shows a slip that family alone makes and the shared wording can't fix; each note says which probe found it, and a
+note can be limited to chats or to Code when the slip shows only there
+([Prompts per model family](desktop.md#prompts-per-model-family)).
 Slips many models make are fixed in the shared wording or forgiven by the parsers instead (a quiz written as a
 question block, a callout with its marker repeated).
 

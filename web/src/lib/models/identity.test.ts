@@ -39,4 +39,15 @@ describe("identityBlock", () => {
     expect(identityBlock({ id: "ext:abc123:openai/gpt-oss-120b", provider: { id: "abc123", kind: "openrouter", label: "OpenRouter" } }, "chat")).toContain(note);
     expect(identityBlock("gemma-4-26b-a4b", "chat")).not.toContain(note);
   });
+
+  it("adds a note meant for one place only there", () => {
+    // [model, place, has the Mistral tool-argument note]
+    const cases: [string, "chat" | "code", boolean][] = [
+      ["mistral-small-3.2-24b", "code", true],
+      ["mistral-small-3.2-24b", "chat", false],
+      ["devstral-small-2", "code", true],
+      ["gpt-oss-20b", "code", false],
+    ];
+    for (const [model, where, has] of cases) expect(identityBlock(model, where).includes("Fill each tool call's arguments"), `${model} in ${where}`).toBe(has);
+  });
 });
