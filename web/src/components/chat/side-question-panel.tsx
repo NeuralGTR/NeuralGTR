@@ -18,13 +18,15 @@ interface SidePanelProps {
   onClose: () => void;
   /** Puts the question (and its quote) into the message box, to ask it in the chat instead. */
   onAskInChat: (text: string) => void;
+  /** What it is asked about: a chat, or a Code session (docs/product/desktop.md#side-questions-in-code). */
+  subject?: "chat" | "session";
 }
 
 /**
  * A side question (docs/product/web.md#side-questions): asked about the chat, or a quoted part of a reply,
  * and answered here. Neither the question nor the answer is added to the chat.
  */
-export function SideQuestionPanel({ state, model, onAsk, onStop, onAgain, onClose, onAskInChat }: SidePanelProps) {
+export function SideQuestionPanel({ state, model, onAsk, onStop, onAgain, onClose, onAskInChat, subject = "chat" }: SidePanelProps) {
   const [draft, setDraft] = useState("");
   const open = sideOpen(state);
   const quote = state.status === "closed" ? "" : state.quote;
@@ -45,7 +47,9 @@ export function SideQuestionPanel({ state, model, onAsk, onStop, onAgain, onClos
   return (
     <Modal open={open} onClose={onClose} title="Side question" className="w-[min(36rem,calc(100vw-2rem))]">
       <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-6 pt-1 pb-5">
-        <p className="text-xs text-muted">Answered by {model} with this chat as context. Not added to the chat.</p>
+        <p className="text-xs text-muted">
+          Answered by {model} with this {subject} as context{subject === "session" ? ", without tools" : ""}. Not added to the {subject}.
+        </p>
         {quote && (
           <blockquote className="max-h-32 overflow-y-auto border-l-2 border-border pl-3 text-sm leading-6 whitespace-pre-wrap text-muted">{quote}</blockquote>
         )}
@@ -91,9 +95,9 @@ export function SideQuestionPanel({ state, model, onAsk, onStop, onAgain, onClos
                     type="button"
                     onClick={() => onAskInChat(question)}
                     className={`${pill} border border-border hover:bg-hover`}
-                    title="Put the question in the message box, to ask it in the chat"
+                    title={`Put the question in the message box, to ask it in the ${subject}`}
                   >
-                    Ask in chat
+                    {subject === "chat" ? "Ask in chat" : "Ask the agent"}
                   </button>
                   <button type="button" onClick={onAgain} className={`${pill} bg-foreground text-background`}>
                     Ask another

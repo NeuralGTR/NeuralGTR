@@ -121,3 +121,26 @@ export function splitUnifiedDiff(diff: string): { path: string; text: string; ad
     return { path: m?.[2] ?? "?", text, added, removed };
   });
 }
+
+/**
+ * For each line of a unified diff, its line number in the new file: context and added lines count up from each
+ * hunk's `+start`; headers, hunk lines and removed lines have none.
+ */
+export function newLineNumbers(diff: string): (number | undefined)[] {
+  let next = 0;
+  let inHunk = false;
+  return diff.split("\n").map((l) => {
+    const h = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(l);
+    if (h) {
+      next = Number(h[1]);
+      inHunk = true;
+      return undefined;
+    }
+    if (!inHunk || l.startsWith("-") || l.startsWith("\\")) return undefined;
+    if (l.startsWith("diff --git ")) {
+      inHunk = false;
+      return undefined;
+    }
+    return next++;
+  });
+}

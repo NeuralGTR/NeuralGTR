@@ -214,8 +214,8 @@ the cost. Each item works with any model, not only GTR.
 - [ ] **A browser the agent can drive** for the user's dev server (open, click, screenshot), and terminals
       that survive an app restart
 - [x] A diff docked beside the chat: the Inspector's Changes view, docked on wide windows
-- [ ] **Smaller UI pieces:** comment on selected code, quieter transcripts, and in Code the long-message fold
-      and side questions that chats already have ([web.md](../product/web.md#side-questions))
+- [x] **Smaller UI pieces:** comment on selected code, quieter transcripts, and in Code the long-message fold
+      and side questions that chats already have (2026-11-26, [desktop.md](../product/desktop.md#commenting-on-code))
 - [x] **A protocol and SDK for the agent:** one documented API that the desktop app, the terminal version and
       scripts all drive, so a session started in one can be watched and steered from another (2026-11-26,
       experimental: [agent-host.md](../product/agent-host.md#the-wire))

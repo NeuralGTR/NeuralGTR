@@ -20,12 +20,12 @@ import {
 } from "@/components/ui/icons";
 import { canvasTitle, openCanvas } from "@/lib/chat/canvas";
 import { formatCost, replyUsageNote } from "@/lib/chat/chat-usage";
-import { isLongMessage } from "@/lib/chat/side-question";
 import { linkCitations, stripCitations } from "@/lib/search/citations";
 import { modelWarm, waitStage } from "@/lib/chat/wait-status";
 import type { ChatMessage, MemoryChange } from "@/types/chat";
 
 import { AttachmentChip } from "./attachment-chip";
+import { LongText } from "./long-text";
 import { Markdown } from "./markdown";
 import { SearchSources, SourceList } from "./search-sources";
 
@@ -307,29 +307,9 @@ function UserMessage({ message, busy, onEdit, onBranch, shared }: MessageBubbleP
  * (docs/product/web.md#long-messages). The whole text is still what the model reads and what Copy copies.
  */
 function UserText({ text, title }: { text: string; title?: string }) {
-  const long = isLongMessage(text);
-  const [open, setOpen] = useState(false);
-  const folded = long && !open;
   return (
     <div title={title} className="flex max-w-[85%] flex-col items-end gap-1">
-      <div
-        className={`rounded-3xl bg-accent-soft px-5 py-2.5 text-[16px] leading-7 break-words whitespace-pre-wrap ${
-          folded ? "max-h-56 overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,transparent)]" : ""
-        }`}
-      >
-        {text}
-      </div>
-      {long && (
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          aria-expanded={open}
-          className="label inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-muted hover:bg-hover hover:text-foreground"
-        >
-          {open ? "Show less" : "Show more"}
-          <ChevronDownIcon size={12} className={open ? "rotate-180" : ""} />
-        </button>
-      )}
+      <LongText text={text} className="rounded-3xl bg-accent-soft px-5 py-2.5 text-[16px] leading-7 break-words whitespace-pre-wrap" />
     </div>
   );
 }

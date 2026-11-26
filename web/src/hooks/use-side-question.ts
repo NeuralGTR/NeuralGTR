@@ -2,23 +2,46 @@
 
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
-import { streamChat } from "@/lib/chat/api-client";
-import { sideQuestionMessages } from "@/lib/chat/side-question";
+import { streamChat, streamCompletion, type StreamHandlers } from "@/lib/chat/api-client";
+import { SIDE_MAX_TOKENS, sideQuestionMessages, type SideHistory } from "@/lib/chat/side-question";
 import { closedSide, sideTransition, type SideQuestion } from "@/lib/chat/side-question-machine";
 import { identityBlock } from "@/lib/models/identity";
 import type { ModelInfo } from "@/lib/chat/api-client";
-import type { ChatMessage, ChatSettings } from "@/types/chat";
+import type { ChatSettings } from "@/types/chat";
 
-/** A side answer is short; past this it ends with the usual "stopped at the max length". */
-const SIDE_MAX_TOKENS = 1500;
 /** No first word or end after this long: the request is given up, so the panel can't wait forever. */
 const SIDE_TIMEOUT_MS = 120_000;
 
+/** Sends one side question and streams its answer to `handlers`; resolves when it ends. */
+export type SideRequest = (quote: string, question: string, handlers: StreamHandlers, signal: AbortSignal) => Promise<void>;
+
 /**
- * Side questions (docs/product/web.md#side-questions): asked in a panel about the chat (or a quoted part of a
- * reply) and answered by the chat's model, without being added to the chat. The driver for side-question-machine.ts.
+ * A chat's side questions: the chat's model and options, without the chat's tools, search or Think (a quick answer).
  */
-export function useSideQuestion(settings: ChatSettings, models: readonly ModelInfo[], messages: readonly ChatMessage[], chatId: string | null) {
+export function chatSideRequest(settings: ChatSettings, models: readonly ModelInfo[], history: SideHistory): SideRequest {
+  return (quote, question, handlers, signal) => {
+    const model = models.find((m) => m.id === settings.model) ?? settings.model;
+    const body = sideQuestionMessages(identityBlock(model, "chat"), history, quote, question);
+    const side: ChatSettings = { ...settings, webSearch: false, autoSearch: false, research: false, codeTool: false, readLinks: false, think: false };
+    return streamChat(body, side, handlers, signal, { max_tokens: Math.min(settings.maxTokens, SIDE_MAX_TOKENS), tools: undefined });
+  };
+}
+
+/** A Code session's side questions (docs/product/desktop.md#side-questions-in-code): the session's model, no tools. */
+export function codeSideRequest(model: ModelInfo | string, history: SideHistory): SideRequest {
+  return (quote, question, handlers, signal) => {
+    const id = typeof model === "string" ? model : model.id;
+    const messages = sideQuestionMessages(identityBlock(model, "code"), history, quote, question);
+    return streamCompletion({ model: id, messages, max_tokens: SIDE_MAX_TOKENS, chat_template_kwargs: { enable_thinking: false } }, handlers, signal);
+  };
+}
+
+/**
+ * Side questions (docs/product/web.md#side-questions): asked in a panel about the chat or Code session (or a quoted
+ * part of it) and answered by its model, without being added to it. The driver for side-question-machine.ts;
+ * `request` sends the question, and a new `key` (another chat or session) closes the panel.
+ */
+export function useSideQuestion(request: SideRequest, key: string | null) {
   const [state, dispatch] = useReducer(sideTransition, closedSide as SideQuestion);
   const attempt = useRef(0);
   const controller = useRef<AbortController | null>(null);
@@ -45,35 +68,28 @@ export function useSideQuestion(settings: ChatSettings, models: readonly ModelIn
   }, [abort]);
   const again = useCallback(() => dispatch({ type: "again" }), []);
 
-  // Another chat: the panel was about the old one.
-  useEffect(() => close(), [chatId, close]);
+  // Another chat or session: the panel was about the old one.
+  useEffect(() => close(), [key, close]);
   useEffect(() => abort, [abort]);
 
-  const ask = useCallback(
-    (question: string) => {
-      if (state.status !== "open" && state.status !== "answered" && state.status !== "failed") return;
-      if (!question.trim()) return;
+  // Sends a question; the panel must already be open for it (or opened by an event dispatched just before).
+  const start = useCallback(
+    (quote: string, question: string) => {
       const id = ++attempt.current;
-      const quote = state.quote;
       // Claimed before the request starts, so a second Enter does nothing (web/AGENTS.md).
       dispatch({ type: "ask", attempt: id, question });
       abort();
       const ctrl = new AbortController();
       controller.current = ctrl;
       const timer = setTimeout(() => ctrl.abort("timeout"), SIDE_TIMEOUT_MS);
-      const model = models.find((m) => m.id === settings.model) ?? settings.model;
-      const body = sideQuestionMessages(identityBlock(model, "chat"), messages, quote, question);
-      // The chat's model and options, without the chat's tools, search or Think: a quick answer.
-      const side: ChatSettings = { ...settings, webSearch: false, autoSearch: false, research: false, codeTool: false, readLinks: false, think: false };
-      streamChat(
-        body,
-        side,
+      request(
+        quote,
+        question,
         {
           onDelta: (text) => dispatch({ type: "delta", attempt: id, text }),
           onFinish: () => dispatch({ type: "done", attempt: id }),
         },
         ctrl.signal,
-        { max_tokens: Math.min(settings.maxTokens, SIDE_MAX_TOKENS), tools: undefined },
       )
         .then(() => dispatch({ type: "done", attempt: id }))
         .catch((e: unknown) => {
@@ -86,8 +102,27 @@ export function useSideQuestion(settings: ChatSettings, models: readonly ModelIn
           if (controller.current === ctrl) controller.current = null;
         });
     },
-    [state, settings, models, messages, abort],
+    [request, abort],
   );
 
-  return { state, open, close, stop, again, ask };
+  const ask = useCallback(
+    (question: string) => {
+      if (state.status !== "open" && state.status !== "answered" && state.status !== "failed") return;
+      if (!question.trim()) return;
+      start(state.quote, question);
+    },
+    [state, start],
+  );
+
+  /** Opens the panel with no quote and asks at once (Code's `/btw question`); with no question it only opens. */
+  const askNew = useCallback(
+    (question: string) => {
+      abort();
+      dispatch({ type: "open", quote: "" });
+      if (question.trim()) start("", question);
+    },
+    [abort, start],
+  );
+
+  return { state, open, close, stop, again, ask, askNew };
 }

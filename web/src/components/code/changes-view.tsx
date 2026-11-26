@@ -129,7 +129,7 @@ export function ChangesView({
             </button>
             {openFile === f.path && (
               <div className="bg-surface">
-                <UnifiedDiff text={f.text} />
+                <UnifiedDiff text={f.text} path={f.path} />
               </div>
             )}
           </div>

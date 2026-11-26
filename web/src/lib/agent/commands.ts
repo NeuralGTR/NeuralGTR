@@ -112,7 +112,9 @@ export type CommandAction =
   /** A skill: its instructions go in the message (from the app for a built-in, else from the desktop app). */
   | { kind: "skill"; name: string; args: string }
   /** A custom command: its prompt comes from the desktop app first. */
-  | { kind: "custom"; name: string; args: string };
+  | { kind: "custom"; name: string; args: string }
+  /** A side question (docs/product/desktop.md#side-questions-in-code): answered in a panel, not added to the session. */
+  | { kind: "side"; question: string };
 
 export interface SlashCommand {
   name: string;
@@ -133,6 +135,7 @@ const APP_COMMANDS: AppCommand[] = [
   { name: "auto-edit", description: "Edit and run commands without asking", kind: "app", run: () => ({ kind: "mode", mode: "auto-edit" }) },
   { name: "full-auto", description: "Also delete files and use MCP tools without asking", kind: "app", run: () => ({ kind: "mode", mode: "full-auto" }) },
   { name: "new", description: "Start a new session", kind: "app", run: () => ({ kind: "new" }) },
+  { name: "btw", description: "Ask a side question, even while it works; not added to the session", hint: "the question", kind: "app", run: (a) => ({ kind: "side", question: a }) },
   { name: "skills", description: "Manage skills: create, edit, turn off, import, export", kind: "app", run: () => ({ kind: "skills" }) },
   { name: "import-skill", description: "Import a skill (.zip or folder)", kind: "app", run: () => ({ kind: "import-skill" }) },
   {

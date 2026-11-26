@@ -2,10 +2,14 @@
 
 import { useMemo } from "react";
 
-import { diffLines, diffStats, hunks } from "@/lib/agent/diff";
+import { diffLines, diffStats, hunks, newLineNumbers } from "@/lib/agent/diff";
 
-/** An edit as a diff with line numbers: removed lines red, added green, a few lines of context. */
-export function EditDiff({ before, after, maxLines = 400 }: { before: string; after: string; maxLines?: number }) {
+/**
+ * An edit as a diff with line numbers: removed lines red, added green, a few lines of context. With `path`, its
+ * lines can be selected and commented on (`data-code-path`, `data-line`: the line in the file as it is now;
+ * docs/product/desktop.md#commenting-on-code).
+ */
+export function EditDiff({ before, after, maxLines = 400, path }: { before: string; after: string; maxLines?: number; path?: string }) {
   const { parts, stats } = useMemo(() => {
     const lines = diffLines(before, after);
     return { parts: hunks(lines, 3), stats: diffStats(lines) };
@@ -13,7 +17,7 @@ export function EditDiff({ before, after, maxLines = 400 }: { before: string; af
   if (!parts.length) return <p className="px-3 py-2 text-xs text-muted">No changes.</p>;
   let shown = 0;
   return (
-    <div className="overflow-x-auto font-mono text-[12px] leading-5">
+    <div data-code-path={path} className="overflow-x-auto font-mono text-[12px] leading-5">
       <div className="sr-only">
         {stats.added} lines added, {stats.removed} removed
       </div>
@@ -22,7 +26,7 @@ export function EditDiff({ before, after, maxLines = 400 }: { before: string; af
           {h.lines.map((l, k) => {
             if (shown++ > maxLines) return null;
             return (
-              <div key={k} className={`flex min-w-max ${l.type === "add" ? "diff-add" : l.type === "del" ? "diff-del" : ""}`}>
+              <div key={k} data-line={l.newNo} className={`flex min-w-max ${l.type === "add" ? "diff-add" : l.type === "del" ? "diff-del" : ""}`}>
                 <span className="w-10 shrink-0 pr-2 text-right text-muted select-none">{l.oldNo ?? ""}</span>
                 <span className="w-10 shrink-0 pr-2 text-right text-muted select-none">{l.newNo ?? ""}</span>
                 <span className="w-4 shrink-0 text-muted select-none">{l.type === "add" ? "+" : l.type === "del" ? "-" : " "}</span>
@@ -37,10 +41,11 @@ export function EditDiff({ before, after, maxLines = 400 }: { before: string; af
   );
 }
 
-/** A unified diff from git, colored line by line. */
-export function UnifiedDiff({ text }: { text: string }) {
+/** A unified diff from git, colored line by line; with `path`, its lines can be commented on like EditDiff's. */
+export function UnifiedDiff({ text, path }: { text: string; path?: string }) {
+  const numbers = useMemo(() => newLineNumbers(text), [text]);
   return (
-    <pre className="overflow-x-auto font-mono text-[12px] leading-5">
+    <pre data-code-path={path} className="overflow-x-auto font-mono text-[12px] leading-5">
       {text.split("\n").map((l, i) => {
         const cls =
           l.startsWith("+") && !l.startsWith("+++")
@@ -51,7 +56,7 @@ export function UnifiedDiff({ text }: { text: string }) {
                 ? "text-muted"
                 : "";
         return (
-          <div key={i} className={`min-w-max px-3 ${cls}`}>
+          <div key={i} data-line={numbers[i]} className={`min-w-max px-3 ${cls}`}>
             {l || " "}
           </div>
         );

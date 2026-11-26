@@ -47,8 +47,16 @@ import { ContextMeter, type ContextInfo } from "@/components/chat/context-meter"
 import { MODES, agentReady, type Mode } from "@/lib/agent/tools";
 import { fillCommand, matchCommands, parseCommand, skillMessage, slashCommands, type CustomList, type SlashCommand } from "@/lib/agent/commands";
 import { onSkillsOff, skillsOff } from "@/lib/agent/skill-settings";
+import { emptyAssistant, lookupsState, lookupsSummary, sessionAsMessages, transcriptEntries } from "@/lib/agent/transcript";
+import { codeCommentBlock } from "@/lib/agent/code-comment";
+import { modelName } from "@/lib/models/providers";
+import { quoteBlock } from "@/lib/chat/side-question";
+import { codeSideRequest, useSideQuestion } from "@/hooks/use-side-question";
+import { LongText } from "@/components/chat/long-text";
 import { Markdown } from "@/components/chat/markdown";
 import { WaitLine } from "@/components/chat/message-bubble";
+import { SelectionToolbar } from "@/components/chat/selection-toolbar";
+import { SideQuestionPanel } from "@/components/chat/side-question-panel";
 import { ModelPicker } from "@/components/chat/model-picker";
 import {
   ArchiveIcon,
@@ -66,6 +74,7 @@ import {
   GlobeIcon,
   MoreIcon,
   PlusIcon,
+  SearchIcon,
   ShieldIcon,
   SidebarIcon,
   StopIcon,
@@ -873,8 +882,27 @@ function SessionView(props: {
     input.current?.focus();
   };
 
+  // Commenting on code, asking about part of a reply, and side questions (docs/product/desktop.md#commenting-on-code).
+  const toComposer = (text: string) => {
+    setDraft((d) => (d.trim() ? `${d.trimEnd()}\n\n${text}` : text));
+    requestAnimationFrame(() => {
+      const el = input.current;
+      if (!el) return;
+      el.focus();
+      el.selectionStart = el.selectionEnd = el.value.length;
+    });
+  };
+  const sideHistory = useMemo(() => sessionAsMessages(session.items), [session.items]);
+  const side = useSideQuestion(codeSideRequest(props.models.find((m) => m.id === props.model) ?? props.model, sideHistory), session.id);
+
   const submit = useCallback(async (typed?: string) => {
     const text = (typed ?? draft).trim();
+    const action = parseCommand(text, custom, skillsOff());
+    // A side question (/btw) can be asked while the agent works: it never touches the turn.
+    if (action?.kind === "side") {
+      setDraft("");
+      return side.askNew(action.question);
+    }
     // While the agent works, a plain message is added to its turn before the next step (docs/product/desktop.md#steering).
     if (props.running) {
       if (!text) return;
@@ -895,8 +923,6 @@ function SessionView(props: {
       stick.current = true;
       void send(session.id, message, ctx, attachments, command);
     };
-    const off = skillsOff();
-    const action = parseCommand(text, custom, off);
     if (!action) return go(text);
     if (action.kind === "new") {
       setDraft("");
@@ -935,7 +961,7 @@ function SessionView(props: {
     } catch (e) {
       setAttachError(e instanceof Error ? e.message : String(e));
     }
-  }, [draft, attachments, reading, props, session.id, custom, project.id]);
+  }, [draft, attachments, reading, props, session.id, custom, project.id, side]);
 
   // What goes back is picked in the Rewind menu (docs/product/desktop.md#rewind), which is the confirmation.
   const doRewind = async (itemId: string, restore: RewindRestore) => {
@@ -961,6 +987,7 @@ function SessionView(props: {
   const tail = items.at(-1);
   const openAsk = tail?.kind === "tool" && tail.name === "ask_user" ? tail : undefined;
   const changed = useMemo(() => turnFiles(items), [items]);
+  const entries = useMemo(() => transcriptEntries(items), [items]);
   const stats = useMemo(() => sessionStats(items), [items]);
   const waiting = !!props.pendingTool;
   const where = destination(selected);
@@ -1101,21 +1128,25 @@ function SessionView(props: {
                 <p className="mt-4 text-xs text-muted">Attach files or images with + or by dropping them here. The Inspector (top right) shows everything about the session.</p>
               </div>
             )}
-            {items.map((it, i) => (
-              <Item
-                key={it.id}
-                item={it}
-                prev={items[i - 1]}
-                running={props.running}
-                pending={props.pendingTool === it.id}
-                provider={selected?.provider?.label}
-                isLastPlan={it === lastPlan}
-                onChoose={it === openAsk && !props.running && props.ctx ? (text) => props.ctx && void send(session.id, text, props.ctx, []) : undefined}
-                onAnswer={(a) => answer(session.id, a)}
-                onRewind={(id, restore) => void doRewind(id, restore)}
-                onApprovePlan={() => props.ctx && void approvePlan(session.id, props.ctx)}
-              />
-            ))}
+            {entries.map((e) => {
+              if (e.kind === "lookups") return <Lookups key={e.id} tools={e.tools} />;
+              const { item: it, index: i } = e;
+              return (
+                <Item
+                  key={it.id}
+                  item={it}
+                  prev={items[i - 1]}
+                  running={props.running}
+                  pending={props.pendingTool === it.id}
+                  provider={selected?.provider?.label}
+                  isLastPlan={it === lastPlan}
+                  onChoose={it === openAsk && !props.running && props.ctx ? (text) => props.ctx && void send(session.id, text, props.ctx, []) : undefined}
+                  onAnswer={(a) => answer(session.id, a)}
+                  onRewind={(id, restore) => void doRewind(id, restore)}
+                  onApprovePlan={() => props.ctx && void approvePlan(session.id, props.ctx)}
+                />
+              );
+            })}
             {queuedMessages(session.id).map(
               (q) =>
                 q.kind === "user" && (
@@ -1308,6 +1339,21 @@ function SessionView(props: {
         </div>
       </div>
 
+      <SelectionToolbar onQuote={(text) => toComposer(quoteBlock(text))} onSide={side.open} onComment={(spot, code) => toComposer(codeCommentBlock(spot, code))} />
+      <SideQuestionPanel
+        state={side.state}
+        subject="session"
+        model={props.model ? modelName(props.model) : "the session's model"}
+        onAsk={side.ask}
+        onStop={side.stop}
+        onAgain={side.again}
+        onClose={side.close}
+        onAskInChat={(question) => {
+          const quote = side.state.status === "closed" ? "" : side.state.quote;
+          side.close();
+          toComposer(`${quote ? quoteBlock(quote) : ""}${question}`);
+        }}
+      />
       {inspector && (
         <>
           <button type="button" aria-label="Close inspector" className="fixed inset-0 z-30 bg-[var(--overlay)] lg:hidden" onClick={() => showInspector(null)} />
@@ -1379,6 +1425,37 @@ function CompactionNote({ item }: { item: Extract<AgentItem, { kind: "compaction
   );
 }
 
+/**
+ * Two or more lookups in a row (reads, searches, listings; lib/agent/transcript.ts) as one quiet line, "Read 3 files,
+ * searched twice", or what the running one does; it opens to their cards.
+ */
+function Lookups({ tools }: { tools: Extract<AgentItem, { kind: "tool" }>[] }) {
+  const [open, setOpen] = useState(false);
+  const { failed, running } = lookupsState(tools);
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="flex min-h-9 max-w-full items-center gap-2 rounded-lg px-1 text-left text-sm text-muted hover:text-foreground"
+      >
+        <SearchIcon size={14} className="shrink-0" />
+        <span className={`min-w-0 truncate ${running ? "shimmer-text" : ""}`}>{running ?? lookupsSummary(tools)}</span>
+        {failed > 0 && <span className="shrink-0 text-danger">· {failed} failed</span>}
+        <ChevronDownIcon size={12} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="mt-1 flex flex-col gap-2 border-l border-border pl-3">
+          {tools.map((t) => (
+            <ToolCard key={t.id} item={t} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Item(props: {
   item: AgentItem;
   prev?: AgentItem;
@@ -1417,8 +1494,10 @@ function Item(props: {
         );
       return (
         <div id={`item-${it.id}`} className="group flex scroll-mt-20 flex-col items-end gap-1">
-          <div className="max-w-[85%] rounded-3xl bg-surface px-4 py-2.5 text-[15px] whitespace-pre-wrap" title={it.command ? it.text : undefined}>
-            {it.command ? <span className="font-mono text-[14px]">{it.command}</span> : it.text}
+          <div className="flex max-w-[85%] flex-col items-end gap-1">
+            <LongText text={it.command ?? it.text} title={it.command ? it.text : undefined} className="rounded-3xl bg-surface px-4 py-2.5 text-[15px] break-words whitespace-pre-wrap">
+              {it.command ? <span className="font-mono text-[14px]">{it.command}</span> : it.text}
+            </LongText>
           </div>
           {it.steer && <span className="text-xs text-muted">Sent while it worked</span>}
           {!props.running && (
@@ -1427,6 +1506,8 @@ function Item(props: {
         </div>
       );
     case "assistant":
+      // Only tool calls: the cards below say it all.
+      if (emptyAssistant(it)) return null;
       return (
         <div className="flex flex-col gap-2">
           {it.reasoning && (
@@ -1439,7 +1520,8 @@ function Item(props: {
               so a long wait doesn't look like a frozen app. */}
           {it.streaming && !it.text && !it.reasoning && !it.drafting && <WaitLine provider={props.provider} quiet={false} retry={it.retry} />}
           {it.text && (
-            <div className="text-[15px] leading-7">
+            // data-reply-text: where the selection toolbar offers "Ask about this" (selection-toolbar.tsx).
+            <div className="text-[15px] leading-7" data-reply-text={it.streaming ? undefined : ""}>
               <Markdown text={it.text} streaming={it.streaming} />
             </div>
           )}

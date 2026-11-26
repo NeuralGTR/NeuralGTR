@@ -18,6 +18,7 @@ import {
   projectInstructions,
   readBackground,
   readFileTool,
+  run,
   runCommand,
   stopAllBackground,
   writeFileTool,
@@ -32,6 +33,13 @@ beforeEach(() => {
   writeFileSync(path.join(root, "src", "a.ts"), "export const a = 1;\nexport const b = 2;\n");
   writeFileSync(path.join(root, "README.md"), "# hi\n");
   p = { root, network: false };
+});
+
+describe("running a program", () => {
+  it("ends with the program's exit when it quits without reading its input (EPIPE on stdin)", async () => {
+    const r = await run("true", [], { cwd: os.tmpdir(), env: { PATH: process.env.PATH ?? "" }, timeoutMs: 10_000, input: "x".repeat(8_000_000) });
+    expect(r.code).toBe(0);
+  });
 });
 
 describe("file tools", () => {

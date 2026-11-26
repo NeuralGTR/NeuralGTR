@@ -45,7 +45,7 @@ import { useIsClient } from "@/hooks/use-is-client";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useTheme } from "@/hooks/use-theme";
 import { useVoiceMode } from "@/hooks/use-voice-mode";
-import { useSideQuestion } from "@/hooks/use-side-question";
+import { chatSideRequest, useSideQuestion } from "@/hooks/use-side-question";
 import { quoteBlock } from "@/lib/chat/side-question";
 import type { Project } from "@/types/chat";
 
@@ -417,7 +417,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
   // Ask about part of a reply, and side questions (docs/product/web.md#ask-about-part-of-a-reply).
   const [insert, setInsert] = useState<{ key: number; text: string } | undefined>();
   const toComposer = (text: string) => setInsert((p) => ({ key: (p?.key ?? 0) + 1, text }));
-  const side = useSideQuestion(chat.settings, chat.models, messages, chat.activeId);
+  const side = useSideQuestion(chatSideRequest(chat.settings, chat.models, messages), chat.activeId);
   const picker = (placement: "up" | "down") => (
         <span data-tip="model" className="contents">
           <ModelPicker
@@ -898,7 +898,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
       />
       <WelcomeDialog open={welcomeOpen} onClose={closeWelcome} />
       <DonateDialog open={donateOpen} onClose={() => setDonateOpen(false)} />
-      <SelectionToolbar onQuote={(text) => toComposer(quoteBlock(text))} onSide={side.open} />
+      {/* Code has its own, which also comments on selected code (components/code/code-workspace.tsx). */}
+      {view !== "code" && <SelectionToolbar onQuote={(text) => toComposer(quoteBlock(text))} onSide={side.open} />}
       <SideQuestionPanel
         state={side.state}
         model={chat.settings.modelOptions[chat.settings.model]?.alias ?? modelCard({ id: chat.settings.model })?.title ?? modelName(chat.settings.model)}

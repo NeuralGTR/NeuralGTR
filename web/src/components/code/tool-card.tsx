@@ -166,7 +166,7 @@ function ToolCardInner({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Appr
       {open && (
         <div className="border-t border-border bg-surface">
           {item.status === "waiting" && item.edit === undefined && item.name !== "run_command" && item.args.content !== undefined && (
-            <EditDiff before="" after={String(item.args.content)} />
+            <EditDiff before="" after={String(item.args.content)} path={typeof item.args.path === "string" ? item.args.path : undefined} />
           )}
           {item.status === "waiting" && item.name === "edit_file" && (
             <EditDiff before={String(item.args.old_string ?? "")} after={String(item.args.new_string ?? "")} />
@@ -189,11 +189,11 @@ function ToolCardInner({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Appr
             edits.map((e) => (
               <div key={e.path} className="border-b border-border last:border-b-0">
                 <p className="px-3 pt-2 font-mono text-xs text-muted">{e.path}</p>
-                <EditDiff before={e.before} after={e.after} />
+                <EditDiff before={e.before} after={e.after} path={e.path} />
               </div>
             ))
           ) : edits.length ? (
-            <EditDiff before={edits[0].before} after={edits[0].after} />
+            <EditDiff before={edits[0].before} after={edits[0].after} path={edits[0].path} />
           ) : item.sub && item.name !== "run_script" && (bg ? bg.report : item.output) && item.status === "done" ? (
             <div className="max-h-96 overflow-auto px-3 py-2 text-sm">
               <Markdown text={(bg ? bg.report : item.output) ?? ""} />

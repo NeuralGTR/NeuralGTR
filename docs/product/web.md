@@ -616,12 +616,14 @@ A side question is answered in a panel and isn't added to the chat (`components/
 characters, newest first) and a short system line saying it's a side question; it has no tools, search or Think,
 and up to 1,500 tokens. After two minutes without an end it gives up with a message. **Ask in chat** puts the
 question (and its quote) in the message box instead, and **Ask another** keeps the quote for a new question. A side
-question isn't kept: closing the panel, or switching chats, ends it.
+question isn't kept: closing the panel, or switching chats, ends it. Code has side questions too, about a session
+([desktop.md](desktop.md#side-questions-in-code)).
 
 ## Long messages
 
 Your own long messages (over 1,200 characters or 16 lines, such as a pasted document or log) fold to their first
-lines with **Show more** under them (`isLongMessage` in `lib/chat/side-question.ts`). Only the view folds: the model
+lines with **Show more** under them (`isLongMessage` in `lib/chat/side-question.ts`, `components/chat/long-text.tsx`,
+also used by Code's transcript). Only the view folds: the model
 gets the whole message and Copy copies all of it.
 
 ## Message queue

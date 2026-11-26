@@ -43,6 +43,8 @@ describe("slash commands", () => {
     expect(parseCommand("/plan add dark mode", null)).toEqual({ kind: "send", text: "add dark mode", mode: "plan" });
     expect(parseCommand("/plan", null)).toEqual({ kind: "mode", mode: "plan" });
     expect(parseCommand("/new", null)).toEqual({ kind: "new" });
+    expect(parseCommand("/btw what does this regex match?", null)).toEqual({ kind: "side", question: "what does this regex match?" });
+    expect(parseCommand("/btw", null)).toEqual({ kind: "side", question: "" });
     expect(parseCommand("/export-skill release", null)).toEqual({ kind: "export-skill", name: "release" });
     expect(parseCommand("/export-skill", null)).toEqual({ kind: "skills" });
     expect(parseCommand("/ship the parser", custom)).toEqual({ kind: "custom", name: "ship", args: "the parser" });

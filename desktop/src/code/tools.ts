@@ -200,6 +200,9 @@ export function run(cmd: string, args: string[], opts: { cwd: string; env: Recor
       clearTimeout(timer);
       resolve({ stdout, stderr, code, timedOut });
     });
+    // A program can exit before reading its input (git with nothing to read): the write then fails with EPIPE, an
+    // error event on stdin that would otherwise crash the process. Its exit code and output already say what happened.
+    child.stdin.on("error", () => undefined);
     child.stdin.end(opts.input ?? "");
   });
 }

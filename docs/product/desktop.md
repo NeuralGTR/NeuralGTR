@@ -350,6 +350,36 @@ a dashed bubble, **Added before the next step**. Only plain text steers: attachm
 with the next message. **Stop** ends the turn and drops messages it hadn't taken yet; a message sent
 after that is a new turn.
 
+### Commenting on code
+
+Select lines in any diff (an edit's card in the transcript, or **Inspector → Changes**) and a small toolbar offers
+**Comment**: the file, the line numbers in the file as it is now and the selected code go into the message box as
+a reference, with the cursor under it for your comment (`codeCommentBlock` in `web/src/lib/agent/code-comment.ts`;
+diffs mark their lines with `data-code-path` and `data-line`, and the toolbar is the chats' one,
+`components/chat/selection-toolbar.tsx`). Only removed lines have no number in the new file, so their reference
+names just the file. The comment is part of your next message, so any model sees exactly which code you mean;
+while the agent works it [steers the turn](#steering) like any message. Selecting text in one of the agent's replies
+offers **Ask about this**, which quotes it the same way as in chats ([web.md](web.md#ask-about-part-of-a-reply)).
+
+### Side questions in Code
+
+**Side question** in the same toolbar, or `/btw question` in the composer, asks about the session in a panel without
+adding to it, as in chats ([web.md](web.md#side-questions)). It goes to the session's model with no tools: the
+messages you sent, the agent's replies, its plans and one line per tool call (`sessionAsMessages` in
+`web/src/lib/agent/transcript.ts`), newest first up to 24,000 characters. `/btw` works while a turn runs, since it
+never touches the turn; **Ask the agent** puts the question in the message box instead. Your own long messages
+(a pasted log or file) fold to their first lines with **Show more**, the same rule as in chats
+([web.md](web.md#long-messages)).
+
+### A quieter transcript
+
+Two or more lookups in a row (reads, searches, listings, git status and diffs, web searches and fetched pages,
+reading output, loading a skill, task-list updates) fold into one line such as "Read 3 files, searched twice", or
+what the running one is doing; it opens to their cards, and a failed one is counted in red (`transcriptEntries` in
+`web/src/lib/agent/transcript.ts`). Edits, commands, subagents, questions and anything waiting for your OK always
+show as their own cards, and a reply with only tool calls takes no room. Only the view changes: the model gets
+every call and result as before.
+
 ### Goal mode
 
 `/goal <objective>` keeps the agent working on one objective across turns, without you sending "go on".
@@ -581,6 +611,7 @@ Skills**; kept on this device, `lib/agent/skill-settings.ts`): it leaves the men
 | `/goal <objective>` | Keeps working across turns until the goal is met ([goal mode](#goal-mode)). |
 | `/ask`, `/auto-edit`, `/full-auto` | Switches the permission mode. |
 | `/new` | Starts a new session in the same project. |
+| `/btw [question]` | Asks a [side question](#side-questions-in-code), also while the agent works; not added to the session. |
 | `/skills` | Opens **Inspector → Skills**. |
 | `/import-skill` | Imports a skill (a `.zip` or a folder with a `SKILL.md`) into the project. |
 | `/export-skill name` | Exports a skill as a `.zip`. |

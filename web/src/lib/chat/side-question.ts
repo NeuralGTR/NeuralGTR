@@ -1,5 +1,4 @@
 import type { OutgoingMessage } from "@/lib/chat/api-client";
-import type { ChatMessage } from "@/types/chat";
 
 /**
  * Asking about part of a reply and side questions (docs/product/web.md#ask-about-part-of-a-reply): the quote that
@@ -32,6 +31,12 @@ export function isLongMessage(text: string): boolean {
   return false;
 }
 
+/** A side answer is short; past this it ends with the usual "stopped at the max length". */
+export const SIDE_MAX_TOKENS = 1500;
+
+/** What a side question is about: a chat's messages, or a Code session as messages (lib/agent/transcript.ts). */
+export type SideHistory = readonly { role: string; content: string }[];
+
 /** How much of the chat a side question sends: the latest messages, newest first, until this many characters. */
 const SIDE_CONTEXT_CHARS = 24_000;
 const SIDE_MESSAGE_CHARS = 6_000;
@@ -43,7 +48,7 @@ export const SIDE_QUESTION_PROMPT =
  * The messages for a side question: the system prompt, the chat's latest text messages (each cut to a length, the
  * oldest dropped past a total), then the question with the quoted part of a reply above it.
  */
-export function sideQuestionMessages(system: string, history: readonly ChatMessage[], quote: string, question: string): OutgoingMessage[] {
+export function sideQuestionMessages(system: string, history: SideHistory, quote: string, question: string): OutgoingMessage[] {
   const picked: OutgoingMessage[] = [];
   let used = 0;
   for (let i = history.length - 1; i >= 0; i--) {
@@ -52,7 +57,7 @@ export function sideQuestionMessages(system: string, history: readonly ChatMessa
     const content = m.content.length > SIDE_MESSAGE_CHARS ? `${m.content.slice(0, SIDE_MESSAGE_CHARS)}…` : m.content;
     if (used + content.length > SIDE_CONTEXT_CHARS && picked.length) break;
     used += content.length;
-    picked.unshift({ role: m.role, content });
+    picked.unshift({ role: m.role === "user" ? "user" : "assistant", content });
   }
   const ask = `${quote ? quoteBlock(quote) : ""}${question.trim()}`;
   // Strict chat templates (Mistral's, Gemma's) refuse two user turns in a row, so a chat that ends on the user's
