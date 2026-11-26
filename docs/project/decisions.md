@@ -2226,3 +2226,23 @@ helper sessions and merges their branches ([desktop.md](../product/desktop.md#se
   broke at narrow widths. The palette is ours, in 24-bit with a 256-colour fallback; the theme follows the terminal's
   background (OSC 11) because macOS Terminal starts light, with `NGTR_THEME` to override. opencode's TUI was read as a
   reference only.
+
+## 2026-11-27: The extension asks before acting, not before looking; its button opens the side panel; the signed-in server connects itself
+
+- **Looking never asks** (owner, 2026-11-27). Reading a tab's text, a snapshot, a screenshot, find, wait, the console
+  and the network list (`READING_USER_BROWSER_TOOLS`, the set Code's Plan mode allows) skip the per-site question;
+  clicking, typing, opening a page and running script still ask on each new site, and **Ask before every action** still
+  asks before every action. Asking to read a page you are looking at, in an extension made to read pages, was a prompt
+  with no protection in it: the tools only reach tabs in NeuralGTR's own group (shared by you, or opened after an OK),
+  and looking changes nothing. A page's hidden instructions can still steer what the model tries next; that risk is
+  in acting, which is where the question stays. The block list and the refusals (browser pages, NeuralGTR's own
+  pages, the stores) still apply to reading.
+- **The toolbar button opens the side panel** (`openPanelOnActionClick`); the popup is gone. Its parts moved to the
+  panel's **More** menu (pause) and a settings page in a tab (sites, block list, connected apps, pairing codes).
+  `activeTab` is no longer requested.
+- **The signed-in server's pages connect by themselves.** Chats on the owner's own NeuralGTR said they couldn't use the
+  browser because the page had never been connected by hand, though the extension was signed in to that same server.
+  The server you sign in to is the NeuralGTR you chose, and Chrome already gave the extension access to it, so its pages
+  get the bridge automatically (open tabs too); a manual Connect step guarded nothing extra. Other origins are never
+  connected this way. Separately, a chat without the extension now has a prompt line saying how to connect it, so any
+  model answers "connect the extension like this" rather than "I can't".

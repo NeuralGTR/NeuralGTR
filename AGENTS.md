@@ -324,7 +324,7 @@ extension/            NeuralGTR for Chrome (MV3 + TypeScript, esbuild; docs/prod
                       (CDP through chrome.debugger, the NeuralGTR tab group, per-site approvals in public/approve.html, links to the
                       desktop app and ngtr, the side panel's port, the page bridge); src/bridge.ts content script for paired NeuralGTR
                       pages; src/account.ts sign-in (chrome.identity + PKCE, bearer token, the server setting; docs/product/browser-extension.md#signing-in);
-                      src/pages/ popup, approval window and panel.ts the side-panel chat (docs/product/browser-extension.md#the-side-panel-chat),
+                      src/pages/ settings page, approval window and panel.ts the side-panel chat (the toolbar button opens it) (docs/product/browser-extension.md#the-side-panel-chat),
                       icons.ts; pure, tested parts: panel-machine.ts (the chat and account state machines), markdown.ts (replies as a
                       safe tree), snapshot.ts (accessibility tree as text with refs), keys.ts, policy.ts (what it refuses and asks);
                       shares web/src/lib/browser/tools.ts (the user_browser_* tools), link.ts (the handshake), lib/chat/sse.ts and

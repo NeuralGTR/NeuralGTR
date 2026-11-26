@@ -3,24 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>NeuralGTR</title>
+    <title>NeuralGTR settings</title>
     <link rel="stylesheet" href="style.css" />
-    <link rel="stylesheet" href="popup.css" />
+    <link rel="stylesheet" href="settings.css" />
   </head>
-  <body class="popup">
+  <body class="settings">
     <header class="top">
-      <span class="brand"><span class="mark" data-icon="logo"></span><span>NeuralGTR</span></span>
+      <span class="brand"><span class="mark" data-icon="logo"></span><span>NeuralGTR settings</span></span>
       <span class="grow"></span>
       <span id="state" class="pill"></span>
       <button id="pause" class="icon" type="button"></button>
     </header>
 
-    <section class="hero">
-      <button id="open-chat" class="primary wide" type="button"><span data-icon="chat"></span> Open chat beside this page</button>
-      <p id="account" class="muted small center"></p>
-    </section>
-
-    <section id="page" class="card"></section>
+    <p id="account" class="muted account"></p>
 
     <section class="card">
       <h2>Using your browser now</h2>
@@ -28,10 +23,10 @@
       <p id="tabs" class="muted small"></p>
     </section>
 
-    <details class="card fold" id="sites-fold">
+    <details class="card fold" id="sites-fold" open>
       <summary><h2>Sites</h2><span data-icon="chevron" class="chev"></span></summary>
       <ul id="allowed" class="list"></ul>
-      <label class="check"><input id="ask-every" type="checkbox" /> Ask before every action, not only the first on a site</label>
+      <label class="check"><input id="ask-every" type="checkbox" /> Ask before every action, not only the first on a site (looking at a page never asks)</label>
       <h3>Never use</h3>
       <ul id="blocked" class="list"></ul>
       <form id="block" class="row">
@@ -40,18 +35,18 @@
       </form>
     </details>
 
-    <details class="card fold" id="advanced-fold">
-      <summary><h2>Advanced: desktop app and ngtr</h2><span data-icon="chevron" class="chev"></span></summary>
+    <details class="card fold" id="advanced-fold" open>
+      <summary><h2>Connected: NeuralGTR pages, the desktop app and ngtr</h2><span data-icon="chevron" class="chev"></span></summary>
       <ul id="links" class="list"></ul>
       <form id="pair" class="row">
         <input id="code" type="text" placeholder="Code, e.g. ABCD-EF23" autocomplete="off" spellcheck="false" maxlength="12" />
         <button class="primary" type="submit">Connect</button>
       </form>
-      <p class="muted small">Get a code in the desktop app (Settings → Code → Browser extension) or in ngtr (<code>/browser</code>).</p>
+      <p class="muted small">Chats on the NeuralGTR you signed in to can use this browser by themselves. Get a code in the desktop app (Settings → Code → Browser extension) or in ngtr (<code>/browser</code>).</p>
       <p id="pair-msg" class="small"></p>
     </details>
 
     <footer class="foot muted small"><span id="version"></span></footer>
-    <script type="module" src="popup.js"></script>
+    <script type="module" src="settings.js"></script>
   </body>
 </html>

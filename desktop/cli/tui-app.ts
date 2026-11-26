@@ -310,7 +310,7 @@ export function runTui(o: TuiOptions): Promise<void> {
             ...(s.connected.length ? [[] as Line] : []),
             [{ text: "Connect your browser", style: "bold" }],
             [{ text: "  1  ", style: "accent" }, { text: "Install the NeuralGTR extension in Chrome or Edge.", style: "muted" }],
-            [{ text: "  2  ", style: "accent" }, { text: "Click its button in the toolbar and enter this code:", style: "muted" }],
+            [{ text: "  2  ", style: "accent" }, { text: "Click its toolbar button, then More → Settings, and enter this code:", style: "muted" }],
             [],
             [{ text: `       ${s.pairing.code}`, style: "heading" }],
             [],

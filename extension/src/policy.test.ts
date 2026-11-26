@@ -37,9 +37,13 @@ describe("sites and approvals", () => {
     expect(siteOf("chrome://newtab")).toBeNull();
   });
   it("asks on a new site, or every time when chosen", () => {
-    expect(needsAsk("https://a.test", { allowed: [], askEvery: false })).toBe(true);
-    expect(needsAsk("https://a.test", { allowed: ["https://a.test"], askEvery: false })).toBe(false);
-    expect(needsAsk("https://a.test", { allowed: ["https://a.test"], askEvery: true })).toBe(true);
+    expect(needsAsk("https://a.test", { allowed: [], askEvery: false, looking: false })).toBe(true);
+    expect(needsAsk("https://a.test", { allowed: ["https://a.test"], askEvery: false, looking: false })).toBe(false);
+    expect(needsAsk("https://a.test", { allowed: ["https://a.test"], askEvery: true, looking: false })).toBe(true);
+  });
+  it("never asks before only looking at a page, even with ask before every action on", () => {
+    expect(needsAsk("https://a.test", { allowed: [], askEvery: false, looking: true })).toBe(false);
+    expect(needsAsk("https://a.test", { allowed: [], askEvery: true, looking: true })).toBe(false);
   });
   it("takes a pairing code as the app shows it", () => {
     expect(PAIR_CODE.test(normalCode(" abcd-ef23 "))).toBe(true);

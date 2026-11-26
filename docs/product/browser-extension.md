@@ -47,16 +47,16 @@ picks them like any other tool. `/browser <task>` (a built-in skill in chats and
 it outright.
 
 Everything happens in tabs of a tab group named **NeuralGTR**, which the extension makes. You can put a tab of your own
-in it from the extension's menu (**Share this tab**); tabs outside the group are never touched. The toolbar badge
-shows **on** while something is connected, **•••** while a step runs, and **off** when paused.
+in it by chatting about it in the side panel (with the tab chip on); tabs outside the group are never touched. The
+toolbar badge shows **on** while something is connected, **•••** while a step runs, and **off** when paused.
 
-**Pause** in the menu stops everything at once: running steps end, the debugger detaches and every call is refused
+**Pause NeuralGTR** in the side panel's **More** menu (or the pause button on the settings page) stops everything at once: running steps end, the debugger detaches and every call is refused
 until you resume. Chrome's own "is debugging this browser" bar does the same (its **Cancel** pauses the extension).
 
 ## Signing in
 
 The side-panel chat uses your NeuralGTR account: your models, your providers and your usage allowance. Choose
-**Sign in** in the side panel or the extension's menu:
+**Sign in** in the side panel:
 
 1. Chrome asks to let the extension reach the NeuralGTR server (once per server).
 2. A NeuralGTR window opens (`chrome.identity.launchWebAuthFlow`) on **Sign in to NeuralGTR for Chrome**. Sign in
@@ -75,19 +75,25 @@ A self-hosted server with accounts off needs no sign-in: the side panel chats wi
 
 ## The side-panel chat
 
-Click **Open chat beside this page** in the extension's menu (**Ctrl+Shift+Y**, **⌘+Shift+Y** on a Mac, opens the
-menu) to open the chat in Chrome's side panel (`extension/public/panel.html`). It stays open as you move between
-tabs.
+Click the extension's toolbar button (or press **Ctrl+Shift+Y**, **⌘+Shift+Y** on a Mac) to open the chat in Chrome's
+side panel (`extension/public/panel.html`); the button has no menu of its own. It stays open as you move between
+tabs. The panel has no title of its own (Chrome already shows the extension's name above it) and no suggested prompts,
+so the narrow panel is left to the chat; its text is set larger than the rest of the extension's pages for reading.
+
+The **More** menu has your account, **Ask before every action**, **Pause NeuralGTR**,
+**Settings**, **Server** and **Sign out**. **Settings** opens the extension's settings page in a tab
+(`extension/public/settings.html`): who is using the browser now, sites allowed and blocked, and connected NeuralGTR
+pages, desktop apps and `ngtr`.
 
 - **Ask about this page or act on it.** The tab you're on is shown as a chip under the text box; with it on, your
   message says which tab you're looking at, and the model can read it or work in it with the same `user_browser_*`
-  tools as chats, after the same per-site approval ([What it asks and refuses](#what-it-asks-and-refuses)). Click the
-  chip to leave the tab out.
+  tools as chats. Reading it never asks; acting on it asks first on each new site, as for chats
+  ([What it asks and refuses](#what-it-asks-and-refuses)). Click the chip to leave the tab out.
 - **Any of your models.** The model menu lists the models your account offers (`/api/models`), with the same choice of
   default as the web app. A model that can't call tools still chats, without the browser tools.
 - **Each step is shown** as it runs (open, read, click, type), with a screenshot's thumbnail when a step took one, and
-  **Stop** ends the reply and any running step. **Ask before every action** in the menu asks for each step, not only
-  the first on a site.
+  **Stop** ends the reply and any running step. **Ask before every action** in the menu asks before every action,
+  not only the first on a site.
 - **Chats stay in the extension.** The last 30 are kept in the extension's local storage (without screenshots) under
   **History**; they never go to your account's chat history.
 
@@ -97,17 +103,16 @@ and tool calls, which go to the service worker over a `neuralgtr-panel` port lik
 
 ## Connecting a NeuralGTR page
 
-For chats in a browser (the web app, or a self-hosted one):
+Chats on the NeuralGTR you signed the extension in to can use your browser with nothing more to do: signing in gives
+the extension access to that server (Chrome asks once), and from then on it adds a small bridge to that origin's
+pages (`extension/src/bridge.ts`), tabs already open there included, so they connect without a reload. The page talks
+to it with window messages (`web/src/lib/browser/client.ts`). Only the signed-in server gets the bridge, and only in
+its top frame; signing out of it or changing the server takes the bridge away again. Pages connected by an earlier
+version of the extension stay connected and are listed under **Connected** on the settings page, with
+**Disconnect**.
 
-1. Open NeuralGTR in the tab.
-2. Click the extension's button. The page carries a `<meta name="neuralgtr">` marker (`web/src/app/layout.tsx`),
-   so the menu offers **Connect** for it.
-3. Chrome asks to let the extension read that site; allow it.
-
-The extension then adds a small bridge to that origin's pages (`extension/src/bridge.ts`), and the page talks to it
-with window messages (`web/src/lib/browser/client.ts`). Only addresses you connected get the bridge, and only in their
-top frame. Any site could carry the marker, so the menu says to connect only the address where you use NeuralGTR.
-**Disconnect** in the same menu removes it.
+While the extension isn't connected, a chat's prompt says so and how to connect it, so a model asked to use the
+browser tells you what to do instead of saying it can't (`BROWSER_NOT_CONNECTED_PROMPT`, `web/src/lib/browser/tools.ts`).
 
 ## Connecting the desktop app and ngtr
 
@@ -116,11 +121,10 @@ loopback WebSocket instead (`web/src/lib/browser/link.ts`, `web/src/lib/agent/no
 
 1. In the desktop app, **Settings → Code → Browser extension → Pair a browser**. In `ngtr`, type `/browser`.
 2. An 8-character code shows (like `ABCD-EF23`), good for one pairing and 5 minutes.
-3. Click the extension's button, type the code under **Desktop app and ngtr** and choose **Connect**.
+3. In the extension's side panel choose **More → Settings**, type the code under **Connected** and choose **Connect**.
 
 After that they reconnect by themselves whenever both are running. The desktop app listens on `127.0.0.1:47391`, and
-each `ngtr` on the first free port of `47392`–`47399`. The extension looks for them every 30 seconds and when its
-menu opens. In the desktop app the link lives in the agent host's background process, so both Code and chats in the
+each `ngtr` on the first free port of `47392`–`47399`. The extension looks for them every 30 seconds. In the desktop app the link lives in the agent host's background process, so both Code and chats in the
 app use it.
 
 **The handshake.** Before anything else is said, both sides prove they hold the same secret (the code while pairing,
@@ -134,14 +138,19 @@ as the app (it can't make the app's proof), and a web page can't pose as the ext
 
 The extension decides; NeuralGTR only asks it. Its rules are in `extension/src/policy.ts` and tested as a table.
 
-- **Each new site is asked about** in the extension's own window (`approve.html`), which names who asks (**NeuralGTR
+- **Looking never asks.** Reading a page's text, a snapshot, a screenshot, finding on the page, waiting, the console
+  and the network list (the same reading tools Code's **Plan** mode allows, `READING_USER_BROWSER_TOOLS`) run without a
+  question: they change nothing, and they only reach tabs in NeuralGTR's group, which you shared or it opened (opening
+  a page is an action). A page's hidden instructions can still steer what the model tries next, which is why acting asks.
+- **Acting on each new site is asked about** in the extension's own window (`approve.html`), which names who asks (**NeuralGTR
   chat**, **NeuralGTR Code** or **ngtr**, with the session's title) and what it wants to do. **Allow until I close the
   browser**, **Always allow on this site** (kept, listed under **Sites**, **Forget** removes it) or **Don't allow**
   (refuses the call). Closing the window or
-  waiting 2 minutes counts as no. **Ask before every action** in the menu asks before every call. No page can answer this
+  waiting 2 minutes counts as no. **Ask before every action** asks before every action (clicking, typing, opening,
+  running script), still never before looking. No page can answer this
   window: it is an extension page, and only the extension's own pages are listened to.
 - **Never:** the browser's own pages (`chrome://`, other extensions), local files, the extension stores, addresses
-  with a user name or password in them, sites on your block list (the menu's **Never use**: `example.com` or `*.example.com`), and NeuralGTR itself (a connected app's address), so a page can't have the agent approve or steer its own
+  with a user name or password in them, sites on your block list (the settings page's **Never use**: `example.com` or `*.example.com`), and NeuralGTR itself (a connected app's address), so a page can't have the agent approve or steer its own
   calls.
 - **Only its tab group**, and the site is checked again on every call, since a click may have moved the tab
   elsewhere.
@@ -183,11 +192,11 @@ navigates. The extension's tools are named `user_browser_*` so they never clash 
   for clicks and keys, screenshots, console and network events. It attaches to a tab on its first call and detaches
   after 90 seconds without one.
 - **A Manifest V3 service worker** (`extension/src/background.ts`) holds the connections, the approvals and the
-  calls. The bridge and the popup add nothing of their own: every check is in the worker.
+  calls. The bridge, the side panel and the settings page add nothing of their own: every check is in the worker.
 - **Pure parts are tested without a browser:** the snapshot formatter (`snapshot.ts`), key parsing (`keys.ts`) and the
   policy (`policy.ts`). The link is tested over a real loopback WebSocket, refusals included
   (`browser-link.test.ts`).
-- **Permissions:** `debugger`, `tabs`, `tabGroups`, `storage`, `scripting`, `activeTab`, `alarms`, `identity` (the
+- **Permissions:** `debugger`, `tabs`, `tabGroups`, `storage`, `scripting`, `alarms`, `identity` (the
   sign-in window), `sidePanel`, and host access asked for one site at a time (`optional_host_permissions`), the
   NeuralGTR server included. Its pages connect to `ws://127.0.0.1` (the desktop app and `ngtr`) and to the server.
 - **The NeuralGTR server is never a target:** the extension refuses to act on the server's own pages, as it does
@@ -195,7 +204,8 @@ navigates. The extension's tools are named `user_browser_*` so they never clash 
 
 ## Privacy
 
-The extension sends a page's content only to the NeuralGTR app or page that asked, and only for a call you allowed.
+The extension sends a page's content only to the NeuralGTR app or page that asked, and only from a tab in its group
+(one you shared, or one it opened after you allowed the site).
 From there it goes to the chat's model like any tool result: to your own provider, a local model, or our hosted
 models, as the chat shows. The side-panel chat sends your messages, and what its tools read, to your NeuralGTR server
 and on to the model you picked, the same as a chat in the web app. The extension has no server of its own and no

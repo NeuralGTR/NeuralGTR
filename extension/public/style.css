@@ -1,4 +1,4 @@
-/* The extension's pages (popup, approval window, side panel) in NeuralGTR's look: the web app's colour tokens
+/* The extension's pages (side panel, settings, approval window) in NeuralGTR's look: the web app's colour tokens
    (web/src/app/globals.css), light and dark by the system setting. */
 :root {
   color-scheme: light dark;

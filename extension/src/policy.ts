@@ -47,10 +47,13 @@ function hostMatches(host: string, entry: string): boolean {
 export type SiteAnswer = "once" | "always" | "deny";
 
 /**
- * Whether a call on a site needs the user's OK first: always when they chose "ask every time", else the first call
- * on a site they haven't allowed. An OK "once" covers that one call.
+ * Whether a call on a site needs the user's OK first. Looking (reading the text, a snapshot, a screenshot) never
+ * does: NeuralGTR only uses tabs the user shared into its group or opened for it, and looking changes nothing.
+ * Acting (clicking, typing, opening a page) does: always when they chose "ask before every action", else the first
+ * action on a site they haven't allowed. An OK "once" covers that one call.
  */
-export const needsAsk = (site: string, o: { allowed: readonly string[]; askEvery: boolean }) => o.askEvery || !o.allowed.includes(site);
+export const needsAsk = (site: string, o: { allowed: readonly string[]; askEvery: boolean; looking: boolean }) =>
+  !o.looking && (o.askEvery || !o.allowed.includes(site));
 
 /**
  * Whether a link from the desktop app or ngtr may be made: a loopback address only, and a pairing code in the form

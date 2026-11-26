@@ -9,7 +9,6 @@
   </head>
   <body class="panel">
     <header class="bar">
-      <span class="brand"><span class="mark" data-icon="logo"></span><span>NeuralGTR</span></span>
       <span class="grow"></span>
       <button class="icon" id="history-btn" type="button" title="Earlier chats" aria-label="Earlier chats" data-icon="history"></button>
       <button class="icon" id="new-btn" type="button" title="New chat" aria-label="New chat" data-icon="new"></button>
@@ -19,7 +18,8 @@
     <div class="menu" id="menu" role="menu" hidden>
       <div class="menu-head" id="menu-account"></div>
       <label class="menu-item check"><input id="ask-every" type="checkbox" /> Ask before every action</label>
-      <button class="menu-item" id="settings-btn" type="button" role="menuitem">Sites and connections</button>
+      <button class="menu-item" id="pause-btn" type="button" role="menuitem">Pause NeuralGTR</button>
+      <button class="menu-item" id="settings-btn" type="button" role="menuitem">Settings</button>
       <button class="menu-item" id="server-btn" type="button" role="menuitem">Server…</button>
       <button class="menu-item danger" id="signout-btn" type="button" role="menuitem">Sign out</button>
     </div>
@@ -31,9 +31,7 @@
         <ul id="history-list"></ul>
       </section>
       <section class="empty" id="empty" hidden>
-        <span class="mark big" data-icon="logo"></span>
         <p class="hello">What should I do in this tab?</p>
-        <div class="ideas" id="ideas"></div>
       </section>
       <ol class="log" id="log" aria-live="polite"></ol>
       <p class="working" id="working" hidden><span class="pulse"></span><span id="working-text"></span></p>

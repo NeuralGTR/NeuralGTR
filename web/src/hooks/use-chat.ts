@@ -61,7 +61,7 @@ import { outgoing, withSpeakers } from "@/lib/chat/outgoing";
 import { runPython } from "@/lib/chat/python-runner";
 import { isComputerTool, runComputerTool, stopComputerTool } from "@/lib/desktop/computer";
 import { browserState, desktopBrowserStatus, runBrowserTool } from "@/lib/browser/client";
-import { isUserBrowserTool } from "@/lib/browser/tools";
+import { BROWSER_NOT_CONNECTED_PROMPT, isUserBrowserTool } from "@/lib/browser/tools";
 import { isMcpTool, loadMcpTools, runMcpTool, type McpToolInfo } from "@/lib/tools/mcp-tools";
 import {
   BROWSER_OUTPUT_CHARS,
@@ -578,6 +578,8 @@ export function useChat(me: ChatIdentity | null = null) {
           // Tables, charts, diagrams, quizzes (lib/visuals/visuals.ts); skipped for small-context models.
           settings.visuals && context >= VISUALS_MIN_CONTEXT ? VISUALS_PROMPT : "",
           chatToolsPrompt(toolsOf(settings, conv, mcpTools)),
+          // Without the extension a model asked to use the browser says how to connect it (shared chats never get it).
+          !browserState().connected && !conv?.shared ? BROWSER_NOT_CONNECTED_PROMPT : "",
           skillsPrompt(skillList),
           ranText,
           shared

@@ -24,7 +24,7 @@ writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 await build({
   entryPoints: {
     background: "src/background.ts",
-    popup: "src/pages/popup.ts",
+    settings: "src/pages/settings.ts",
     approve: "src/pages/approve.ts",
     panel: "src/pages/panel.ts",
   },

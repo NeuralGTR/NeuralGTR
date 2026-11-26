@@ -11,7 +11,7 @@
  * - nothing at all while the user has paused it (the button, or Cancel on Chrome's "is debugging this browser" bar).
  */
 
-import { checkArgs, BROWSER_PROTOCOL, type BrowserClient, type BrowserToolName, type FromExtension, isUserBrowserTool, type ToExtension } from "@/lib/browser/tools";
+import { checkArgs, BROWSER_PROTOCOL, type BrowserClient, type BrowserToolName, type FromExtension, isUserBrowserTool, READING_USER_BROWSER_TOOLS, type ToExtension } from "@/lib/browser/tools";
 import { LINK_PATH, LINK_PORTS, linkMac, randomNonce, sameMac, codeKey, type LinkDone, type LinkProof } from "@/lib/browser/link";
 
 import { loadAccount } from "./account";
@@ -57,6 +57,17 @@ async function ownOrigins(s: Settings): Promise<string[]> {
   return [...s.apps, server];
 }
 
+/**
+ * NeuralGTR pages whose chats may use this browser (the bridge runs there): the server the extension is signed in to,
+ * once Chrome has given it access (asked when signing in), plus pages connected before (`apps`).
+ */
+async function pageOrigins(s: Settings): Promise<string[]> {
+  const { server } = await loadAccount();
+  const origin = siteOf(server);
+  const own = origin && (await chrome.permissions.contains({ origins: [`${origin}/*`] }).catch(() => false)) ? [origin] : [];
+  return [...new Set([...own, ...s.apps])];
+}
+
 /** Sites allowed "for now" (until the browser closes), and the tab groups NeuralGTR made. */
 async function session(): Promise<{ forNow: string[]; groups: number[] }> {
   const got = await chrome.storage.session.get(["forNow", "groups"]);
@@ -68,7 +79,7 @@ async function session(): Promise<{ forNow: string[]; groups: number[] }> {
 interface Caller {
   key: string;
   client: BrowserClient;
-  /** Where it comes from, for the popup: a page's origin or the link's name. */
+  /** Where it comes from, for the settings page: a page's origin or the link's name. */
   from: string;
   send: (m: FromExtension) => void;
 }
@@ -101,7 +112,7 @@ function onCallerMessage(c: Caller, raw: unknown) {
     });
 }
 
-// A paired NeuralGTR page: bridge.ts in its top frame opens a port. Only origins the user paired from the popup.
+// A NeuralGTR page: bridge.ts in its top frame opens a port. Only the signed-in server and pages connected before (pageOrigins).
 // The extension's own side panel (pages/panel.ts) opens one too, checked to be that page of this extension.
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name === "neuralgtr-panel") {
@@ -122,8 +133,8 @@ chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== "neuralgtr-page") return port.disconnect();
   void (async () => {
     const origin = port.sender?.origin ?? "";
-    const { apps } = await settings();
-    if (port.sender?.frameId !== 0 || !port.sender.tab || !apps.includes(origin)) return port.disconnect();
+    const pages = await pageOrigins(await settings());
+    if (port.sender?.frameId !== 0 || !port.sender.tab || !pages.includes(origin)) return port.disconnect();
     const key = `page:${port.sender.tab.id}:${randomNonce()}`;
     const c: Caller = { key, client: "NeuralGTR chat", from: origin, send: (m) => port.postMessage(m) };
     callers.set(key, c);
@@ -309,13 +320,13 @@ const asks = new Map<string, Ask>();
 /** One question per site at a time: calls on a site that is being asked about wait for the same answer. */
 const asking = new Map<string, Promise<SiteAnswer>>();
 
-async function approve(url: string, client: BrowserClient, what: string): Promise<void> {
+async function approve(url: string, client: BrowserClient, what: string, looking = false): Promise<void> {
   const s = await settings();
   const why = refusal(url, { apps: await ownOrigins(s), blocked: s.blocked });
   if (why) throw new Error(why);
   const site = siteOf(url)!;
   const { forNow } = await session();
-  if (!needsAsk(site, { allowed: [...s.allowed, ...(s.askEvery ? [] : forNow)], askEvery: s.askEvery })) return;
+  if (!needsAsk(site, { allowed: [...s.allowed, ...(s.askEvery ? [] : forNow)], askEvery: s.askEvery, looking })) return;
   let p = s.askEvery ? undefined : asking.get(site);
   if (!p) {
     p = new Promise<SiteAnswer>((resolve) => {
@@ -568,7 +579,7 @@ async function tool(name: BrowserToolName, a: Record<string, any>, c: Caller, si
     }
     if (action === "list") {
       const tabs = await ourTabs();
-      if (!tabs.length) return ok("You have no tabs yet. Open one with user_browser_tabs (action open, with a url). The user can also put a tab of theirs in the NeuralGTR group (the extension's button, Share this tab).");
+      if (!tabs.length) return ok("You have no tabs yet. Open one with user_browser_tabs (action open, with a url). The user can also put a tab of theirs in the NeuralGTR group (the side panel's chat shares the tab it is beside).");
       return ok(tabs.map((t) => `- tab ${t.id}${t.active ? " (showing)" : ""}: ${t.title || "(no title)"} — ${t.url}`).join("\n"));
     }
     const t = await tabFor(a.tab);
@@ -586,7 +597,7 @@ async function tool(name: BrowserToolName, a: Record<string, any>, c: Caller, si
   const url = t.url ?? "";
   // The page as it is now, checked on every call: it may have moved to a page NeuralGTR doesn't use.
   if (name === "user_browser_navigate" && a.url) await approve(a.url, c.client, what);
-  else await approve(url, c.client, what);
+  else await approve(url, c.client, what, READING_USER_BROWSER_TOOLS.includes(name));
   const st = await attach(tabId);
 
   switch (name) {
@@ -779,7 +790,7 @@ function describe(name: string, a: Record<string, unknown>): string {
 
 async function run(c: Caller, m: Extract<ToExtension, { type: "call" }>, signal: AbortSignal): Promise<Result> {
   const s = await settings();
-  if (s.paused) return { ok: false, output: "The user has paused NeuralGTR in the browser extension. Tell them; they can turn it back on from the extension's button." };
+  if (s.paused) return { ok: false, output: "The user has paused NeuralGTR in the browser extension. Tell them; they can turn it back on in the side panel (More → Resume NeuralGTR) or in the extension's settings." };
   if (!isUserBrowserTool(m.tool)) return { ok: false, output: `Unknown tool ${String(m.tool)}.` };
   const bad = checkArgs(m.tool, m.args);
   if (bad) return { ok: false, output: bad };
@@ -808,7 +819,7 @@ async function badge() {
   await chrome.action.setBadgeText({ text: paused ? "off" : busy ? "•••" : callers.size ? "on" : "" });
 }
 
-// ---------- the extension's own pages (popup, approval window) ----------
+// ---------- the extension's own pages (side panel, settings, approval window) ----------
 
 export type PageRequest =
   | { type: "status" }
@@ -818,7 +829,6 @@ export type PageRequest =
   | { type: "share-tab"; tabId: number }
   | { type: "pair-app"; code: string }
   | { type: "forget-link"; id: string }
-  | { type: "app-paired"; origin: string }
   | { type: "forget-app"; origin: string }
   | { type: "forget-site"; site: string }
   | { type: "block"; entry: string; on: boolean }
@@ -839,6 +849,7 @@ chrome.runtime.onMessage.addListener((raw, sender, reply) => {
           paused: s.paused,
           askEvery: s.askEvery,
           apps: s.apps,
+          pages: await pageOrigins(s),
           links: s.links.map((l) => ({ id: l.id, name: l.name, connected: [...callers.values()].some((c) => c.key.startsWith("link:") && c.from === l.name) })),
           callers: [...callers.values()].map((c) => ({ client: c.client, from: c.from })),
           allowed: s.allowed,
@@ -885,10 +896,6 @@ chrome.runtime.onMessage.addListener((raw, sender, reply) => {
         for (const ws of sockets.values()) ws.close();
         void scan();
         return reply(true);
-      case "app-paired":
-        if (!s.apps.includes(m.origin)) await save({ apps: [...s.apps, m.origin] });
-        await registerBridge();
-        return reply(true);
       case "forget-app":
         await save({ apps: s.apps.filter((o) => o !== m.origin) });
         await chrome.permissions.remove({ origins: [`${m.origin}/*`] }).catch(() => undefined);
@@ -913,13 +920,28 @@ chrome.runtime.onMessage.addListener((raw, sender, reply) => {
   return true;
 });
 
-/** The bridge runs on the paired NeuralGTR pages only, kept in step with the list. */
+/**
+ * The bridge runs on NeuralGTR pages only (pageOrigins), kept in step with them. Pages already open there get it now
+ * too, so signing in connects the open NeuralGTR tab without a reload (bridge.ts runs once per page).
+ */
 async function registerBridge() {
-  const { apps } = await settings();
+  const s = await settings();
   await chrome.scripting.unregisterContentScripts({ ids: ["bridge"] }).catch(() => undefined);
   const granted = [];
-  for (const o of apps) if (await chrome.permissions.contains({ origins: [`${o}/*`] })) granted.push(`${o}/*`);
-  if (granted.length) await chrome.scripting.registerContentScripts([{ id: "bridge", matches: granted, js: ["bridge.js"], runAt: "document_start", allFrames: false, persistAcrossSessions: true }]);
+  for (const o of await pageOrigins(s)) if (await chrome.permissions.contains({ origins: [`${o}/*`] })) granted.push(`${o}/*`);
+  if (!granted.length) return;
+  await chrome.scripting.registerContentScripts([{ id: "bridge", matches: granted, js: ["bridge.js"], runAt: "document_start", allFrames: false, persistAcrossSessions: true }]);
+  for (const tab of await chrome.tabs.query({ url: granted })) {
+    if (tab.id !== undefined) await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["bridge.js"] }).catch(() => undefined);
+  }
 }
+// Signing in, changing the server, or Chrome's access to it changing moves the bridge with it.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && (changes.server || changes.token)) void registerBridge();
+});
+chrome.permissions.onAdded.addListener(() => void registerBridge());
+chrome.permissions.onRemoved.addListener(() => void registerBridge());
 chrome.runtime.onInstalled.addListener(() => void registerBridge().then(badge));
+// The toolbar button opens the side-panel chat; settings are in its menu (More → Settings).
+void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => undefined);
 chrome.runtime.onStartup.addListener(() => void badge());

@@ -47,7 +47,7 @@ export function BrowserExtensionSettings() {
   return (
     <Row
       title="Browser extension"
-      hint="Lets chats and Code use your own Chrome, signed in where you are: open pages, read them, click and fill forms, in a tab group named NeuralGTR. The extension asks you before it uses each new site, and its Pause button stops it at once."
+      hint="Lets chats and Code use your own Chrome, signed in where you are: open pages, read them, click and fill forms, in a tab group named NeuralGTR. The extension asks you before it acts on each new site (looking at a page never asks), and Pause in its side panel stops it at once."
       stack
     >
       <div className="flex flex-col gap-2 text-sm">
@@ -55,7 +55,7 @@ export function BrowserExtensionSettings() {
         {pairing ? (
           <div className="flex flex-wrap items-center gap-3">
             <span>
-              Click the extension&apos;s button and type this under <b>Desktop app and ngtr</b>:{" "}
+              Click the extension&apos;s button, choose <b>More → Settings</b> and type this under <b>Connected</b>:{" "}
               <code className="rounded-md border border-black/10 px-2 py-1 font-mono text-base tracking-widest text-foreground dark:border-white/15">{pairing.code}</code>
             </span>
             <button type="button" onClick={() => void command("browser.pair-cancel")} className={secondaryBtn}>

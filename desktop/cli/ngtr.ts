@@ -380,7 +380,7 @@ async function main(): Promise<void> {
     // Connecting the browser extension: a code to type into it (the full-screen interface shows a panel instead).
     if (/^\/browser(\s+pair)?\s*$/.test(text.trim())) {
       const s = await host.handle({ type: "browser.pair" });
-      process.stderr.write(s.error ? `${s.error}\n` : `Enter this code in the NeuralGTR extension (its toolbar button): ${s.pairing?.code} (works once, for 5 minutes)\n`);
+      process.stderr.write(s.error ? `${s.error}\n` : `Enter this code in the NeuralGTR extension (toolbar button → More → Settings): ${s.pairing?.code} (works once, for 5 minutes)\n`);
       continue;
     }
     if (text.trim()) await turn(text);

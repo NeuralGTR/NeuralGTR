@@ -45,7 +45,7 @@ const RECONNECT_MS = 35_000;
 
 /** What a model is told when no browser is connected (in place of the call's result). */
 export const notConnected = (app: string) =>
-  `The NeuralGTR browser extension isn't connected to ${app}. Tell the user how: install the NeuralGTR extension in Chrome or Edge, get a code from ${app === "ngtr" ? "ngtr's /browser command" : "Settings → Code → Browser extension"}, and enter it in the extension's popup (its button in the toolbar). Then try again.`;
+  `The NeuralGTR browser extension isn't connected to ${app}. Tell the user how: install the NeuralGTR extension in Chrome or Edge, get a code from ${app === "ngtr" ? "ngtr's /browser command" : "Settings → Code → Browser extension"}, and enter it in the extension's settings (its toolbar button opens the side panel; then More → Settings, under Connected). Then try again.`;
 
 export function browserLink(o: { dir: string; ports: readonly number[]; name: string; client: BrowserClient }): BrowserLink {
   const file = path.join(o.dir, "browser-links.json");

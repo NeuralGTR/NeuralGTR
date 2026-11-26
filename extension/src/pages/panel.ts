@@ -499,8 +499,6 @@ function renderGate() {
   }
 }
 
-const IDEAS = ["Summarize this page", "Find the main points and links", "Fill in this form for me", "Compare prices on this page"];
-
 function render() {
   renderGate();
   const ready = canChat(account);
@@ -609,8 +607,9 @@ $("menu-btn").addEventListener("click", async (e) => {
   e.stopPropagation();
   const menu = $("menu");
   if (!menu.hidden) return closeMenu();
-  const s = await ask<{ askEvery: boolean }>({ type: "status" });
+  const s = await ask<{ askEvery: boolean; paused: boolean }>({ type: "status" });
   $<HTMLInputElement>("ask-every").checked = !!s?.askEvery;
+  $("pause-btn").textContent = s?.paused ? "Resume NeuralGTR" : "Pause NeuralGTR";
   menu.hidden = false;
   $("menu-btn").setAttribute("aria-expanded", "true");
 });
@@ -623,14 +622,12 @@ document.addEventListener("keydown", (e) => {
 $("ask-every").addEventListener("change", (e) => void ask({ type: "ask-every", on: (e.target as HTMLInputElement).checked }));
 $("settings-btn").addEventListener("click", () => {
   closeMenu();
-  void chrome.tabs.create({ url: chrome.runtime.getURL("popup.html?page=1") });
+  void chrome.tabs.create({ url: chrome.runtime.getURL("settings.html") });
 });
-$("server-btn").addEventListener("click", openServerDialog);
-$("signout-btn").addEventListener("click", async () => {
+$("pause-btn").addEventListener("click", async () => {
   closeMenu();
-  if (busy(chat)) stop();
-  await signOut();
-  dispatchAccount({ type: "signed-out", error: null });
+  const s = await ask<{ paused: boolean }>({ type: "status" });
+  await ask({ type: "pause", paused: !s.paused });
 });
 
 // ---------- the composer ----------
@@ -700,29 +697,12 @@ $("history-btn").addEventListener("click", () => {
   render();
 });
 
-function renderIdeas() {
-  $("ideas").replaceChildren(
-    ...IDEAS.map((t) => {
-      const b = el("button", "idea", t);
-      b.type = "button";
-      b.addEventListener("click", () => {
-        input.value = t;
-        grow();
-        render();
-        input.focus();
-      });
-      return b;
-    }),
-  );
-}
-
-// Signing in or out in another panel (another window) or the popup shows here too.
+// Signing in or out in another panel (another window) shows here too.
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && (changes.server || changes.token)) void loadAccountState();
 });
 
 fillIcons();
-renderIdeas();
 void refreshTab();
 void loadAccountState();
 render();
