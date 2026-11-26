@@ -187,7 +187,8 @@ the cost. Each item works with any model, not only GTR.
       round limit and a stop after repeated stalls (2026-11-26, [desktop.md](../product/desktop.md#goal-mode))
 - [x] **Subagents that edit,** each in its own worktree, ending in a branch to merge; always asked, no subagents
       of their own (2026-11-26, [desktop.md](../product/desktop.md#subagents-that-edit))
-- [ ] **Subagents in the background:** an editing subagent that keeps running while the main turn goes on
+- [x] **Subagents in the background:** an editing subagent that keeps running while the main turn goes on, and
+      the agent is told when it ends (2026-11-26, [desktop.md](../product/desktop.md#subagents-in-the-background))
 - [x] **Rewind to a message:** files, conversation or both go back, and the Inspector jumps to an earlier
       prompt (2026-11-26, [desktop.md](../product/desktop.md#rewind))
 - [x] **Find past work:** search across sessions (also the agent's `search_sessions` tool), unread marks,

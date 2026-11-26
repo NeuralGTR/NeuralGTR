@@ -295,12 +295,16 @@ export const TOOL_DEFS: ToolDef[] = [
     name: "task",
     kind: "page",
     description:
-      "Hand a self-contained task to a subagent: a helper with its own context that returns a short report. Use it when the user asks for subagents or parallel work (call it more than once in one reply and they run at the same time). By default it only reads the project. With edit: true it may also edit files and run commands, in its own git worktree of the project; its changes come back committed on a branch of their own (named in the report) and reach the project only when merged. The user approves each edit: true call. It doesn't see this conversation, so say everything it needs in the prompt. Do quick lookups and small changes yourself.",
+      "Hand a self-contained task to a subagent: a helper with its own context that returns a short report. Use it when the user asks for subagents or parallel work (call it more than once in one reply and they run at the same time). By default it only reads the project. With edit: true it may also edit files and run commands, in its own git worktree of the project; its changes come back committed on a branch of their own (named in the report) and reach the project only when merged. The user approves each edit: true call. With background: true the call returns at once and you are told when it ends (at most 4 at a time). It doesn't see this conversation, so say everything it needs in the prompt. Do quick lookups and small changes yourself.",
     parameters: obj(
       {
         description: str("What it does, in a few words (shown to the user)"),
         prompt: str("The full task: what to find out or change, where to look, and what the report should contain"),
         edit: { type: "boolean", description: "true: the subagent may edit and run commands in its own worktree (not in plan mode). Default false: it only reads." },
+        background: {
+          type: "boolean",
+          description: "true: it runs in the background while you go on with other work; you're told when it ends, with its report. Default false: you get its report before your next step.",
+        },
       },
       ["description", "prompt"],
     ),

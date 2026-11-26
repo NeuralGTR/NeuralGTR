@@ -16,7 +16,7 @@ import { MAX_AUTOMATIONS, MAX_AUTOMATION_STEPS, blockedReason, checkInput, count
 import { allSkills, builtInSkill, type CustomList } from "./commands";
 import type { CodeSettings } from "./code-settings";
 import { shownInstructions, touchedPaths, withInstructions } from "./instructions";
-import { filesRestoredNote, newId, runAgent, type AgentItem, type RunOptions } from "./loop";
+import { filesRestoredNote, newId, runAgent, type AgentItem, type BackgroundJob, type RunOptions } from "./loop";
 import { sessionTranscript } from "./compaction";
 import { goalActive, goalCheckPrompt, goalContinue, goalMessage, goalTransition, madeProgress, parseVerdict, startGoal, type GoalState } from "./goal";
 import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
@@ -93,7 +93,7 @@ interface Run {
 /** How many times turn_end hooks may send the agent back to work for one message. */
 const TURN_END_ROUNDS = 3;
 
-/** A tool that was waiting or running (also inside a subagent) when the app closed didn't finish. */
+/** A tool that was waiting or running (also inside a subagent, or a subagent in the background) when the app closed didn't finish. */
 function unfinishedStopped(items: AgentItem[]): AgentItem[] {
   return items.map((it) =>
     it.kind !== "tool"
@@ -102,13 +102,28 @@ function unfinishedStopped(items: AgentItem[]): AgentItem[] {
           ...it,
           ...(it.status === "waiting" || it.status === "running" ? { status: "stopped" as const } : {}),
           ...(it.sub ? { sub: unfinishedStopped(it.sub) } : {}),
+          ...(it.background?.status === "running" ? { background: { ...it.background, status: "stopped" as const } } : {}),
         },
   );
+}
+
+/** Background subagents running at once in one session (docs/product/desktop.md#subagents-in-the-background). */
+export const MAX_BACKGROUND_SUBAGENTS = 4;
+/** How much of a background subagent's report the note to the agent carries. */
+const BACKGROUND_REPORT_CHARS = 20_000;
+
+/** A background subagent: its own signal, and what the host lays over its `task` item (steps, status, report). */
+interface BackgroundRun {
+  abort: AbortController;
+  state: { sub: AgentItem[]; background: NonNullable<Extract<AgentItem, { kind: "tool" }>["background"]> };
 }
 
 export function createHost(env: HostEnv): AgentHost {
   const sessions = new Map<string, CodeSession>();
   const runs = new Map<string, Run>();
+  // Background subagents per session (by their task item's id), and the endings the agent hasn't been told about yet.
+  const background = new Map<string, Map<string, BackgroundRun>>();
+  const endings = new Map<string, string[]>();
   const listeners = new Set<(ev: HostEvent) => void>();
   const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const mcpErrorsShown = new Map<string, string>();
@@ -140,9 +155,21 @@ export function createHost(env: HostEnv): AgentHost {
     );
   };
 
+  // A turn's own copy of its items still has a background subagent's task item as it started: what the subagent did since
+  // is laid over it on every change, so neither the turn nor the subagent undoes the other's updates.
+  const overlay = (id: string, items: AgentItem[]): AgentItem[] => {
+    const jobs = background.get(id);
+    if (!jobs?.size) return items;
+    return items.map((it) => {
+      const job = it.kind === "tool" ? jobs.get(it.id) : undefined;
+      return job ? ({ ...it, ...job.state } as AgentItem) : it;
+    });
+  };
+
   const patch = (id: string, change: Partial<CodeSession>) => {
     const s = sessions.get(id);
     if (!s) return;
+    if (change.items) change = { ...change, items: overlay(id, change.items) };
     const { items, ...rest } = change;
     const next = { ...s, ...change, updatedAt: Date.now() };
     sessions.set(id, next);
@@ -158,11 +185,43 @@ export function createHost(env: HostEnv): AgentHost {
     emit({ type: "run.changed", id, run: r ? view(r) : null });
   };
 
+  /** Starts a background subagent for a session's turn (loop.ts `background`); returns why it can't, or null. */
+  const startBackground = (id: string, job: BackgroundJob): string | null => {
+    const jobs = background.get(id) ?? new Map<string, BackgroundRun>();
+    const running = [...jobs.values()].filter((j) => j.state.background.status === "running").length;
+    if (running >= MAX_BACKGROUND_SUBAGENTS)
+      return `Not started: ${MAX_BACKGROUND_SUBAGENTS} background subagents are already running in this session. Wait until one ends, or run this one without background.`;
+    const bg: BackgroundRun = { abort: new AbortController(), state: { sub: [], background: { status: "running" } } };
+    jobs.set(job.toolId, bg);
+    background.set(id, jobs);
+    const update = (change: Partial<BackgroundRun["state"]>) => {
+      bg.state = { ...bg.state, ...change };
+      const s = sessions.get(id);
+      if (s) patch(id, { items: s.items });
+    };
+    void job
+      .run(bg.abort.signal, (sub) => update({ sub }))
+      .catch((e: unknown) => ({ ok: false, output: e instanceof Error ? e.message : String(e) }))
+      .then((r) => {
+        const status = bg.abort.signal.aborted ? "stopped" : r.ok ? "done" : "error";
+        update({ background: { status, report: r.output } });
+        if (status === "stopped" || !sessions.has(id)) return;
+        // Told at the agent's next step, or with the next message when the session is idle (like a background command).
+        const report = r.output.length > BACKGROUND_REPORT_CHARS ? `${r.output.slice(0, BACKGROUND_REPORT_CHARS)}\n[report cut]` : r.output;
+        endings.set(id, [...(endings.get(id) ?? []), `The background subagent "${job.description}" ${status === "done" ? "ended" : "failed"}. Its report:\n${report}\n`]);
+        if (!runs.has(id)) patch(id, { unread: true });
+      });
+    return null;
+  };
+
   const stop = (id: string) => {
+    // Background subagents stop with the session's turn (and on their own when no turn runs).
+    for (const bg of background.get(id)?.values() ?? []) bg.abort.abort();
     const r = runs.get(id);
-    if (!r) return;
-    r.abort.abort();
-    r.pending?.resolve("deny");
+    if (r) {
+      r.abort.abort();
+      r.pending?.resolve("deny");
+    }
     // A command that is running ends too (its whole process group).
     for (const it of sessions.get(id)?.items ?? []) {
       if (it.kind !== "tool") continue;
@@ -199,6 +258,8 @@ export function createHost(env: HostEnv): AgentHost {
       text = goalMessage(goalState.objective);
     }
     if (goalState || s0.goal) patch(id, { goal: goalState });
+    // Background subagents that ended are in the session's items now; only running ones still need laying over.
+    for (const [toolId, bg] of background.get(id) ?? []) if (bg.state.background.status !== "running") background.get(id)?.delete(toolId);
     const abort = new AbortController();
     // Claimed before the first await, so a second send can't start another turn.
     setRun(id, { abort, pending: null, queue: [] });
@@ -306,7 +367,13 @@ export function createHost(env: HostEnv): AgentHost {
           return r.queue;
         },
         // Background commands that ended, so the agent is told instead of polling read_background.
-        notices: () => env.call<string[]>("code:background-ended", { project: ctx.project.id }),
+        notices: async () => {
+          const commands = await env.call<string[]>("code:background-ended", { project: ctx.project.id }).catch(() => [] as string[]);
+          const ended = endings.get(id) ?? [];
+          endings.delete(id);
+          return [...commands, ...ended];
+        },
+        background: (job) => startBackground(id, job),
         approve: (tool) =>
           new Promise<Approval>((resolve) => {
             const r = runs.get(id);
@@ -519,6 +586,8 @@ export function createHost(env: HostEnv): AgentHost {
       }
       case "session.delete":
         stop(cmd.id);
+        background.delete(cmd.id);
+        endings.delete(cmd.id);
         if (!sessions.delete(cmd.id)) return;
         clearTimeout(saveTimers.get(cmd.id));
         emit({ type: "session.deleted", id: cmd.id });

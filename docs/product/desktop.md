@@ -939,6 +939,25 @@ separate work on independent parts.
 - If the app quits while one runs, its checkout stays under `~/NeuralGTR Code/.worktrees/`; remove it
   with `git worktree remove`.
 
+### Subagents in the background
+
+A `task` call with `background: true` (read-only or `edit: true`) doesn't hold up the turn: the call returns at
+once, the subagent's steps keep showing under it, and the main agent goes on with other work. The agent host runs it
+(`startBackground` in `web/src/lib/agent/host.ts`), so it keeps going after the turn ends.
+
+- **Told when it ends,** like a [background command](#tools): its report reaches the agent once, at its next step,
+  or with your next message if the session is idle then. The card says **Running in the background**, then
+  **Ended** with the report. An editing one still ends in a branch to merge.
+- **Asked the same way:** an editing one is approved like any `edit: true` call; plan mode refuses it.
+- **At most 4** run at once in a session (`MAX_BACKGROUND_SUBAGENTS`); a fifth call is refused with a note. A
+  subagent never takes the main turn's steering messages or background endings.
+- **Stopping** the session's turn stops them too, and so does deleting the session. If the app quits while one
+  runs, its card shows **Stopped**.
+
+Probed 2026-11-26 with "find every use of mean() in the background while you add a docstring": Gemma, Qwen 3.8
+and Mistral started it in the background, made their own edit meanwhile, and didn't poll for it (they did once the
+note told them to use `read_background`, which is now said only after a command ends).
+
 ### Target: as capable as the best coding agents
 
 One app: the chats on one side, the **Code** section on the other. The Code section is not a

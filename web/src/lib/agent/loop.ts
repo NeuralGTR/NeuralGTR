@@ -58,6 +58,8 @@ export type AgentItem =
       image?: string;
       /** A `task` call's subagent: its own steps, shown under the call (only its report goes to the model). */
       sub?: AgentItem[];
+      /** A `task` call run in the background: the call returns at once, and its report reaches the model when it ends. */
+      background?: { status: "running" | "done" | "error" | "stopped"; report?: string };
       /** The output was long: the model got its head and tail, the whole text is saved under this id (read_output). */
       outputId?: string;
     }
@@ -298,6 +300,19 @@ export interface RunOptions {
   notices?: () => Promise<string[]>;
   /** Why a call may not run at all (a deny rule, docs/product/desktop.md#saved-approvals), or null. Checked before asking. */
   blocked?: (name: string, args: Record<string, unknown>) => string | null;
+  /**
+   * Starts a `task` call with background: true apart from this turn (docs/product/desktop.md#subagents-in-the-background):
+   * the agent host keeps it running after the turn and reports its end through `notices`. Returns why it can't start, or null.
+   */
+  background?: (job: BackgroundJob) => string | null;
+}
+
+/** A subagent the agent host runs in the background; `run` is the subagent itself, under the host's own signal. */
+export interface BackgroundJob {
+  toolId: string;
+  callId: string;
+  description: string;
+  run: (signal: AbortSignal, onItems: (items: AgentItem[]) => void) => Promise<{ ok: boolean; output: string }>;
 }
 
 export type RunEnd = "done" | "plan" | "stopped" | "steps" | "error";
@@ -321,9 +336,12 @@ function validTodos(v: unknown): Todo[] | null {
 export const STEP_LIMIT_NOTE = (n: number) =>
   `(Sent by NeuralGTR Code, not the user.) You have used all ${n} steps for this message, so tools are off now. Without calling tools, tell the user briefly: what is done, what is left, and what to do next (they can send a message to let you continue).`;
 
-/** What the app tells the agent when background commands it started have ended, so it needn't poll. */
+/**
+ * What the app tells the agent when background commands or subagents it started have ended, so it needn't poll. Only a
+ * command has output to read: told that after a subagent's report, models called read_background on it (probe 2026-11-26).
+ */
 export const backgroundNote = (lines: readonly string[]) =>
-  `(Sent by NeuralGTR Code, not the user.) ${lines.join(" ")} Read the output with read_background if you need it.`;
+  `(Sent by NeuralGTR Code, not the user.) ${lines.join(" ")}${lines.some((l) => l.startsWith("Background command")) ? " Read the output with read_background if you need it." : ""}`;
 
 /** Tools whose output is a page of something the model can already read in parts: never cut and saved again. */
 const PAGED = new Set(["read_output", "read_file"]);
@@ -537,6 +555,14 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
             }
             patch(tool.id, { status: "running", sub: [] });
           } else set([...items, { ...tool, sub: [] }]);
+          if (args.background === true) {
+            const description = String(args.description ?? args.prompt ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+            const refusal = o.background
+              ? o.background({ toolId: tool.id, callId: call.id, description, run: (signal, onItems) => runSubagent({ ...o, signal }, args, call.id, onItems) })
+              : NO_BACKGROUND_SUBAGENT;
+            patch(tool.id, refusal ? { status: "error", output: refusal, sub: undefined } : { status: "done", output: BACKGROUND_STARTED, background: { status: "running" } });
+            continue;
+          }
           subagents.push(
             runSubagent(o, args, call.id, (sub) => patch(tool.id, { sub })).then((r) =>
               patch(tool.id, { status: o.signal.aborted ? "stopped" : r.ok ? "done" : "error", output: r.output }),
@@ -678,7 +704,11 @@ export async function runSubagent(
       items: [{ kind: "user", id: newId(), text: prompt, at: Date.now() }],
       system: o.subagent!.system,
       tools: subagentTools({ skills: o.skills, web: o.web }),
+      // The main turn's own: what the user sends, background endings and background starts never go to a subagent.
       subagent: undefined,
+      inbox: undefined,
+      notices: undefined,
+      background: undefined,
       compact: false,
       maxSteps: o.subagent!.maxSteps ?? 30,
       needsApproval: () => false,
@@ -720,6 +750,10 @@ export async function runSubagent(
     : "[It changed no files, so there is no branch to merge.]";
   return { ok: done.ok, output: `${done.output}\n\n${where}` };
 }
+
+const NO_BACKGROUND_SUBAGENT = "Background subagents aren't available here. Leave background off.";
+const BACKGROUND_STARTED =
+  "Started in the background. Go on with other work: you'll be told when it ends, with its report. Don't wait for it or check on it.";
 
 const PLAN_NO_EDITING_SUBAGENT = "Plan mode only reads: a subagent can't edit now. Leave edit off, or propose the plan first.";
 const NO_EDITING_SUBAGENT = "Subagents that edit need the desktop app. Leave edit off, or make the change yourself.";

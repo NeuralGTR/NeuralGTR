@@ -63,6 +63,14 @@ const STATUS: Partial<Record<ToolItem["status"], string>> = {
   stopped: "Stopped",
 };
 
+/** A subagent run in the background: the call itself is done at once, this says where the subagent is. */
+const BACKGROUND_STATUS: Record<NonNullable<ToolItem["background"]>["status"], string> = {
+  running: "Running in the background…",
+  done: "Ended",
+  error: "Failed",
+  stopped: "Stopped",
+};
+
 /**
  * One tool call in the transcript: a one-line summary that opens to its output. Edits show their diff
  * (open by default), commands their output, subagents (`task`) their steps and report. A call waiting for
@@ -108,7 +116,8 @@ function ToolCardInner({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Appr
   const stats = edits.length
     ? edits.map((e) => diffStats(diffLines(e.before, e.after))).reduce((a, b) => ({ added: a.added + b.added, removed: a.removed + b.removed }))
     : null;
-  const failed = item.status === "error" || (isCommand && item.status === "done" && item.exitCode !== undefined && item.exitCode !== 0);
+  const bg = item.background;
+  const failed = item.status === "error" || bg?.status === "error" || (isCommand && item.status === "done" && item.exitCode !== undefined && item.exitCode !== 0);
   const rule = isCommand ? commandRule(String(item.args.command ?? "")) : null;
   const steps = item.sub?.filter((s): s is ToolItem => s.kind === "tool") ?? [];
 
@@ -132,7 +141,9 @@ function ToolCardInner({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Appr
             {steps.length} {steps.length === 1 ? "step" : "steps"}
           </span>
         )}
-        {(STATUS[item.status] || failed) && (
+        {bg ? (
+          <span className={`shrink-0 text-xs ${failed ? "text-danger" : "text-muted"}`}>{BACKGROUND_STATUS[bg.status]}</span>
+        ) : (STATUS[item.status] || failed) && (
           <span className={`shrink-0 text-xs ${failed ? "text-danger" : "text-muted"}`}>
             {failed && item.status === "done"
               ? `Exit ${item.exitCode}`
@@ -171,9 +182,9 @@ function ToolCardInner({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Appr
             ))
           ) : edits.length ? (
             <EditDiff before={edits[0].before} after={edits[0].after} />
-          ) : item.sub && item.output && item.status === "done" ? (
+          ) : item.sub && (bg ? bg.report : item.output) && item.status === "done" ? (
             <div className="max-h-96 overflow-auto px-3 py-2 text-sm">
-              <Markdown text={item.output} />
+              <Markdown text={(bg ? bg.report : item.output) ?? ""} />
             </div>
           ) : item.output && item.status !== "waiting" ? (
             <pre className="max-h-80 overflow-auto px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre-wrap text-muted">{item.output}</pre>
