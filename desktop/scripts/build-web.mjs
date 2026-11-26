@@ -14,7 +14,9 @@ execFileSync("npm", ["run", "build"], { cwd: web, stdio: "inherit", env: { ...pr
 const standalone = path.join(web, ".next", "standalone");
 if (!existsSync(path.join(standalone, "server.js"))) throw new Error(`No standalone server at ${standalone}`);
 rmSync(out, { recursive: true, force: true });
-cpSync(standalone, out, { recursive: true });
+// Next links some packages (.next/node_modules/pg-<hash>) by absolute path into this checkout: copy what they
+// point to, or the app only runs on the machine that built it (and fails `codesign --verify --strict`).
+cpSync(standalone, out, { recursive: true, dereference: true });
 // The standalone output leaves out static assets and public/; the server expects them next to it.
 cpSync(path.join(web, ".next", "static"), path.join(out, ".next", "static"), { recursive: true });
 cpSync(path.join(web, "public"), path.join(out, "public"), { recursive: true });

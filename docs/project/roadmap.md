@@ -33,7 +33,9 @@ status page ([model-versions.md](../models/model-versions.md)).
 - [x] Several model servers in one picker; projects; message versions; live HTML/SVG/Mermaid preview
 - [x] Advanced memory: add / update / forget with guards, relevance-ranked recall, pinning, project scope, earlier-chat lookup (docs/product/memory.md)
 - [x] Account sync: chats, projects, memories and settings, encrypted per user ([sync.md](../product/sync.md))
-- [ ] Memory-quality eval
+- [x] Memory evals: the helpers suite scores the memory add / update / delete call, and the app-context suite
+      checks that replies use stored memories (`neuralgtr/evals/skill_evals.py`)
+- [ ] Memory-quality eval for recall: which memories are ranked in, and the add / update guards
 - [x] Deep research mode; hands-free voice mode (local Whisper + in-browser Kokoro voice)
 - [x] Speculative decoding for GGUF serving (MTP head, ~1.6x); API versioning policy
 - [x] Fine-tunes that call tools and cite [n] (v4 superseded by v5; v6 served; v8 queued, [model-versions.md](../models/model-versions.md))
@@ -124,7 +126,7 @@ build it once in `web/src/lib/` and use it in both.
 ## Next: NeuralGTR Code (see desktop.md)
 - [x] Desktop parity (owner, 2026-11-26): Scheduled and sharing in the desktop app, the account page inside the app (password, two-step, sessions, export, deletion; session rotation kept), synced data cleared on every sign-out ([desktop.md](../product/desktop.md#signing-in), [sync.md](../product/sync.md#signing-out))
 - [x] Check the parity work live in a desktop build: synced chats gone after sign-out, Account opens in the app, share links use the service address (checked live 2026-11-26)
-- [ ] Redesign the web Code page (`web/src/components/code/code-page.tsx`, owner, 2026-11-26): clear hero, short feature rows, real screenshots of NeuralGTR Code in light and dark (captured in `docs/images/code-shots/`: `changes-*` transcript with the Changes inspector, `done-*` a finished turn; resize to ~1600px and move to `web/public/` when used), checked at 375px
+- [x] Redesign the web Code page (`web/src/components/code/code-page.tsx`, owner, 2026-11-26): clear hero, short feature rows, real screenshots of NeuralGTR Code in light and dark (`web/public/code/changes-*`, 1600px; originals in `docs/images/code-shots/`), checked at 375px
 - [x] Owner's decision: let tool-capable models decide when to search (the `web_search` tool, as other assistants do) instead of searching before every reply in auto mode; keep pre-search for **Always** and models without tools (2026-11-26, [search.md](../product/search.md#when-the-search-runs-before-the-reply)). GTR v8 grounded rows use the pre-search format
 - [x] Coding agent in a folder: sandboxed commands, diffs, checkpoints, plan mode, read-only subagents, Inspector
 - [x] Computer access: terminal and files outside the project, asked in a native dialog every time ([desktop.md](../product/desktop.md#computer-access))
@@ -143,6 +145,8 @@ build it once in `web/src/lib/` and use it in both.
 - [ ] Every platform (owner, 2026-11-25): macOS on Apple silicon and Intel (separate or universal builds),
       Windows (x64 and arm64), and Linux on every common distribution and package format
       (deb, rpm, AppImage, Flatpak, Snap, AUR; check the current list when this starts), each with a working command sandbox
+  - [x] Zip packages for macOS, Windows and Linux (`maker-zip` in `desktop/forge.config.js`)
+  - [ ] Intel and arm builds, installers and the Linux package formats; the command sandbox off macOS
 - [x] A terminal version of NeuralGTR Code: the same agent, tools and sandbox run from a command, for SSH sessions,
       scripts and CI, with a headless mode (`-p`, `--no-input`). Named **NeuralGTR Code** like the app's, run as
       `ngtr` (owner, 2026-11-25; built 2026-11-26, [desktop.md](../product/desktop.md#ngtr))
@@ -197,7 +201,7 @@ the cost. Each item works with any model, not only GTR.
       prompt (2026-11-26, [desktop.md](../product/desktop.md#rewind))
 - [x] **Find past work:** search across sessions (also the agent's `search_sessions` tool), unread marks,
       archiving finished sessions (2026-11-26, [desktop.md](../product/desktop.md#finding-past-work))
-- [ ] **Changed files by turn** in a session's history
+- [ ] **Changed files by turn** in a session's history (today only the latest turn shows its files, `TurnFiles`)
 - [x] **Automations:** agent runs on a schedule in a project, unattended, with caps on runs (2026-11-26,
       [desktop.md](../product/desktop.md#automations))
   - [ ] In their own worktree (per-session worktrees are built: [desktop.md](../product/desktop.md#worktrees)), archived when done
@@ -209,8 +213,9 @@ the cost. Each item works with any model, not only GTR.
       process, sessions on disk, turns that survive the window (tray, notifications), `ngtr`
 - [ ] **A browser the agent can drive** for the user's dev server (open, click, screenshot), and terminals
       that survive an app restart
-- [ ] **Smaller UI pieces:** comment on selected code, collapse long messages, quieter transcripts, a diff
-      docked beside the chat, side questions that don't interrupt the turn
+- [x] A diff docked beside the chat: the Inspector's Changes view, docked on wide windows
+- [ ] **Smaller UI pieces:** comment on selected code, quieter transcripts, and in Code the long-message fold
+      and side questions that chats already have ([web.md](../product/web.md#side-questions))
 - [x] **A protocol and SDK for the agent:** one documented API that the desktop app, the terminal version and
       scripts all drive, so a session started in one can be watched and steered from another (2026-11-26,
       experimental: [agent-host.md](../product/agent-host.md#the-wire))
