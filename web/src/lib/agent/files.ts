@@ -4,7 +4,7 @@
  * files the app may open in their default app (the desktop's `canPreview` decides; this only hides the button).
  */
 
-import type { AgentItem } from "./loop";
+import { toolEdits, type AgentItem } from "./loop";
 
 /** The folder with the home folder shortened to `~` (macOS, Linux and Windows home paths). */
 export function displayPath(root: string): string {
@@ -29,11 +29,13 @@ export function turnFiles(items: AgentItem[]): ChangedFile[] {
   });
   const out = new Map<string, ChangedFile>();
   for (const it of items.slice(start)) {
-    if (it.kind !== "tool" || it.status !== "done" || !it.edit) continue;
-    const path = it.edit.path || String(it.args.path ?? "");
-    if (!path) continue;
-    const prev = out.get(path);
-    out.set(path, { path, created: prev ? prev.created : it.name === "write_file" && it.edit.before === "" });
+    if (it.kind !== "tool") continue;
+    for (const e of toolEdits(it)) {
+      const path = e.path || String(it.args.path ?? "");
+      if (!path) continue;
+      const prev = out.get(path);
+      out.set(path, { path, created: prev ? prev.created : (it.name === "write_file" || it.name === "apply_patch") && e.before === "" && e.after !== "" });
+    }
   }
   return [...out.values()];
 }

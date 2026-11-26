@@ -12,6 +12,7 @@ import { glob, lstat, mkdir, readFile, readdir, realpath, rename, rmdir, stat, u
 import os from "node:os";
 import path from "node:path";
 
+import { applyHunks, parsePatch } from "./patch.js";
 import { NETWORK_NOTE, ToolError, WHOLE_OUTPUT, clip, commandEnv, isInside, networkBlocked, numberLines, replaceExact, resolveInside, seatbeltProfile } from "./rules.js";
 
 export interface Project {
@@ -43,8 +44,9 @@ export interface EditResult {
   after: string;
 }
 
-/** `image`: a picture for the model (a screenshot), as a data URL. */
-export type ToolResult = { output: string; edit?: EditResult; exitCode?: number; image?: string };
+/** `image`: a picture for the model (a screenshot), as a data URL. `edits`: every file a call changed when it changed
+ * several (apply_patch); `edit` is then the first of them. */
+export type ToolResult = { output: string; edit?: EditResult; edits?: EditResult[]; exitCode?: number; image?: string };
 
 const MAX_FILE = 2_000_000;
 const SKIP_DIRS = new Set([".git", "node_modules", ".next", "dist", "build", "target", ".venv", "venv", "__pycache__", ".cache"]);
@@ -149,6 +151,10 @@ export async function editFile(p: Project, a: { path: string; old_string: string
 
 export async function writeFileTool(p: Project, a: { path: string; content: string }): Promise<ToolResult> {
   if (typeof a.content !== "string") throw new ToolError("content must be text.");
+  // Models that know the patch format sometimes send a patch here, which would replace the file with the patch
+  // (Mistral, probe 2026-11-26). A file meant to hold a patch keeps its .patch/.diff name.
+  if (/^\s*\*\*\* Begin Patch\s*\n\*\*\* (Add|Update|Delete) File: /.test(a.content) && !/\.(patch|diff)$/i.test(a.path))
+    throw new ToolError(`That content is a patch, not the text of ${a.path}: nothing was written. Send the patch to apply_patch, or give write_file the whole new file.`);
   const abs = await safePath(p, a.path);
   const before = existsSync(abs) ? await readText(abs) : "";
   await mkdir(path.dirname(abs), { recursive: true });
@@ -369,6 +375,66 @@ export async function multiEdit(p: Project, a: { path: string; edits: { old_stri
   if (after === before) return { output: NO_CHANGE(rel(p, abs)) };
   await writeFile(abs, after);
   return { output: `Edited ${rel(p, abs)} (${a.edits.length} ${a.edits.length === 1 ? "change" : "changes"}).`, edit: { path: rel(p, abs), before, after } };
+}
+
+/**
+ * apply_patch (docs/product/desktop.md#apply-patch): several files added, changed, moved or deleted in one call, all or
+ * none. Every file is read and every hunk placed before anything is written, so a hunk that doesn't fit, a path outside
+ * the project or a file in the way leaves the project as it was. `edits` lists each file's before and after (for the
+ * diff, checkpoints' changed-file list and the formatter); `edit` is the first of them.
+ */
+export async function applyPatch(p: Project, a: { patch: string }): Promise<ToolResult> {
+  if (typeof a.patch !== "string" || !a.patch.trim()) throw new ToolError("patch is empty.");
+  const ops = parsePatch(a.patch);
+  if (ops.length > 100) throw new ToolError("A patch can change at most 100 files. Split it into several calls.");
+  type Planned = { abs: string; to?: string; before: string; after: string | null; edit: EditResult; line: string };
+  const plan: Planned[] = [];
+  const touched = new Set<string>();
+  const claim = (abs: string, shown: string) => {
+    if (touched.has(abs)) throw new ToolError(`${shown} appears twice in the patch. Put all its changes under one *** Update File. No files were changed.`);
+    touched.add(abs);
+  };
+  for (const op of ops) {
+    const abs = await safePath(p, op.path);
+    const shown = rel(p, abs);
+    if (shown === ".") throw new ToolError("The patch names the project folder itself, not a file.");
+    claim(abs, shown);
+    if (op.type === "add") {
+      if (existsSync(abs)) throw new ToolError(`${shown} already exists. Change it with *** Update File instead. No files were changed.`);
+      plan.push({ abs, before: "", after: op.content, edit: { path: shown, before: "", after: op.content }, line: `Created ${shown}` });
+    } else if (op.type === "delete") {
+      const before = await readText(abs).catch(() => {
+        throw new ToolError(`${shown} doesn't exist, so it can't be deleted. No files were changed.`);
+      });
+      plan.push({ abs, before, after: null, edit: { path: shown, before, after: "" }, line: `Deleted ${shown}` });
+    } else {
+      const before = await readText(abs).catch((e: unknown) => {
+        throw new ToolError(`${shown}: ${e instanceof Error ? e.message : String(e)} No files were changed.`);
+      });
+      const after = op.hunks.length ? applyHunks(before, op.hunks, shown) : before;
+      let to: string | undefined;
+      if (op.moveTo) {
+        to = await safePath(p, op.moveTo);
+        if (existsSync(to)) throw new ToolError(`${op.moveTo} already exists, so ${shown} can't move there. No files were changed.`);
+        claim(to, rel(p, to));
+      }
+      const where = to ? rel(p, to) : shown;
+      plan.push({ abs, to, before, after, edit: { path: where, before, after }, line: to ? `Moved ${shown} to ${where}${after !== before ? " and edited it" : ""}` : `Edited ${shown}` });
+    }
+  }
+  for (const f of plan) {
+    if (f.after === null) await unlink(f.abs);
+    else if (f.to) {
+      await mkdir(path.dirname(f.to), { recursive: true });
+      await writeFile(f.to, f.after);
+      await unlink(f.abs);
+    } else {
+      await mkdir(path.dirname(f.abs), { recursive: true });
+      await writeFile(f.abs, f.after);
+    }
+  }
+  const edits = plan.filter((f) => f.before !== f.after || f.to || f.after === null).map((f) => f.edit);
+  return { output: `Applied the patch: ${plan.map((f) => f.line).join("; ")}.`, ...(edits.length ? { edit: edits[0], edits } : {}) };
 }
 
 /** Moves or renames a file or folder inside the project; never over an existing path. */

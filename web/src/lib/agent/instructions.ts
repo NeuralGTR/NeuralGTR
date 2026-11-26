@@ -5,6 +5,7 @@
  */
 
 import type { AgentItem } from "./loop";
+import { patchPaths } from "./tools";
 
 /** The tools whose path arguments point at files or folders in the project. */
 const PATH_ARGS: Record<string, string[]> = {
@@ -20,6 +21,7 @@ const PATH_ARGS: Record<string, string[]> = {
 };
 
 export function touchedPaths(name: string, args: Record<string, unknown>): string[] {
+  if (name === "apply_patch") return patchPaths(String(args.patch ?? ""));
   return (PATH_ARGS[name] ?? []).map((k) => args[k]).filter((v): v is string => typeof v === "string" && !!v.trim() && v !== ".");
 }
 

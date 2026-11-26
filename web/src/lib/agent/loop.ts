@@ -51,6 +51,8 @@ export type AgentItem =
       status: ToolStatus;
       output: string;
       edit?: ToolRunResult["edit"];
+      /** Every file the call changed when it changed several (apply_patch); `edit` is the first. */
+      edits?: ToolRunResult["edits"];
       exitCode?: number;
       /** take_screenshot's image (a data URL): sent to the model in a message after the tool results. */
       image?: string;
@@ -94,6 +96,10 @@ type Message = {
   }[];
   tool_call_id?: string;
 };
+
+/** The files a finished tool call changed: all of an apply_patch's, else its one edit. */
+export const toolEdits = (it: Extract<AgentItem, { kind: "tool" }>): NonNullable<ToolRunResult["edits"]> =>
+  it.status !== "done" ? [] : (it.edits ?? (it.edit ? [it.edit] : []));
 
 /** The `path` of a tool call whose JSON arguments are still arriving, once it is complete. */
 export function draftPath(args: string): string | undefined {
@@ -213,7 +219,7 @@ export function wantsFileNudge(text: string, items: readonly AgentItem[]): boole
   const lastUser = items.map((it) => it.kind === "user" && !it.auto).lastIndexOf(true);
   const since = items.slice(lastUser + 1);
   if (since.some((it) => it.kind === "user" && it.auto)) return false;
-  return !since.some((it) => it.kind === "tool" && (it.name === "write_file" || it.name === "edit_file") && it.status === "done");
+  return !since.some((it) => it.kind === "tool" && it.status === "done" && toolKind(it.name) === "edit");
 }
 
 const callKey = (name: string, args: Record<string, unknown>) => `${name}\u0000${JSON.stringify(args, Object.keys(args).sort())}`;
@@ -613,6 +619,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
             output: again ? `${kept.output}\n${SAME_FAILURE_NOTE}` : kept.output,
             ...(kept.outputId ? { outputId: kept.outputId } : {}),
             edit: r.edit,
+            ...(r.edits ? { edits: r.edits } : {}),
             exitCode: r.exitCode,
             image: r.image,
           });

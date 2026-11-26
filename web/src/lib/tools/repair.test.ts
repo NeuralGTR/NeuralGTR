@@ -22,6 +22,11 @@ describe("tool-call repair", () => {
     [chat, "web_search", '{"query":"x","lang":"en"}', "web_search", { query: "x" }],
     [chat, "web_search", '"cats"', "web_search", { query: "cats" }],
     [chat, "python", '{"code":"print(1)"}', "run_python", { code: "print(1)" }],
+    // A tool with one required text field: plain text is that field, and so is a lone field under another name
+    // (apply_patch's patch written out as is, or under Codex's `input`).
+    [code, "apply_patch", "*** Begin Patch\n*** Delete File: a\n*** End Patch", "apply_patch", { patch: "*** Begin Patch\n*** Delete File: a\n*** End Patch" }],
+    [code, "apply_patch", '{"input":"*** Begin Patch"}', "apply_patch", { patch: "*** Begin Patch" }],
+    [chat, "web_search", "cats and dogs", "web_search", { query: "cats and dogs" }],
   ];
   it.each(fixed)("%#: %s(%s)", (tools, name, args, toName, toArgs) => {
     const r = repairToolCall({ name, arguments: args }, tools);
@@ -41,6 +46,11 @@ describe("tool-call repair", () => {
     // A bare value only fills a tool with exactly one required field.
     expect(repairToolCall({ name: "read_file", arguments: "5" }, code).ok).toBe(true);
     expect(repairToolCall({ name: "edit_file", arguments: '"x"' }, code).ok).toBe(false);
+    // Plain text only fills a lone required text field, and broken JSON is never read as text.
+    expect(repairToolCall({ name: "edit_file", arguments: "some text" }, code).ok).toBe(false);
+    expect(repairToolCall({ name: "apply_patch", arguments: '{"patch": "*** Begin' }, code).ok).toBe(false);
+    // A lone unknown field is renamed only when the required one is missing and it holds text.
+    expect(repairToolCall({ name: "apply_patch", arguments: '{"input": 5}' }, code)).toMatchObject({ ok: true, args: {} });
     // Text that isn't a number stays text, for the tool's own error.
     expect(repairToolCall({ name: "run_command", arguments: '{"command":"ls","timeout_ms":"soon"}' }, code)).toMatchObject({ ok: true, args: { timeout_ms: "soon" } });
   });

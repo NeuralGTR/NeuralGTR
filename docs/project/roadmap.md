@@ -181,7 +181,8 @@ the cost. Each item works with any model, not only GTR.
 - [x] **Formatters after edits** found and run on their own (prettier, ruff, gofmt, rustfmt, ...), not only as a hook
 - [x] **Prompts per model family** around one shared harness section, for families that work better with
       their own wording (2026-11-26, [desktop.md](../product/desktop.md#prompts-per-model-family))
-- [ ] **An `apply_patch` tool** (multi-file patches) next to `edit_file`, for models trained on it
+- [x] **An `apply_patch` tool** (multi-file patches) next to `edit_file`, for models trained on it (2026-11-26,
+      [desktop.md](../product/desktop.md#apply-patch))
 - [x] **Goal mode:** `/goal <objective>` keeps working across turns until a check says done or blocked, with a
       round limit and a stop after repeated stalls (2026-11-26, [desktop.md](../product/desktop.md#goal-mode))
 - [x] **Subagents that edit,** each in its own worktree, ending in a branch to merge; always asked, no subagents

@@ -4,7 +4,7 @@
  * in its title, your messages, the agent's replies or the paths of the files it changed.
  */
 
-import type { AgentItem } from "./loop";
+import { toolEdits, type AgentItem } from "./loop";
 import type { CodeSession } from "./protocol";
 
 export type HitField = "title" | "you" | "agent" | "file";
@@ -22,7 +22,7 @@ export function sessionFiles(items: readonly AgentItem[]): string[] {
   const walk = (list: readonly AgentItem[]) => {
     for (const it of list) {
       if (it.kind !== "tool") continue;
-      if (it.status === "done" && it.edit) out.add(it.edit.path || String(it.args.path ?? ""));
+      for (const e of toolEdits(it)) out.add(e.path || String(it.args.path ?? ""));
       if (it.sub) walk(it.sub);
     }
   };

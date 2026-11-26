@@ -3,7 +3,7 @@
  * turns, tool calls by kind, files saved, commands and failures, subagents, and a rough context estimate.
  */
 
-import type { AgentItem } from "./loop";
+import { toolEdits, type AgentItem } from "./loop";
 
 export interface SessionStats {
   turns: number;
@@ -43,10 +43,9 @@ export function sessionStats(items: AgentItem[]): SessionStats {
         s.commands++;
         if (it.status === "error" || (it.exitCode !== undefined && it.exitCode !== 0)) s.failedCommands++;
       }
-      if (it.edit && it.status === "done") {
-        s.edits++;
-        files.add(it.edit.path);
-      }
+      const changed = toolEdits(it);
+      if (changed.length) s.edits++;
+      for (const e of changed) files.add(e.path);
     }
   }
   s.filesChanged = files.size;

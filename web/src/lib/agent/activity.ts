@@ -27,6 +27,8 @@ export function toolActivity(name: string, args: Record<string, unknown>): strin
       return `Editing ${path}`;
     case "write_file":
       return `Writing ${path}`;
+    case "apply_patch":
+      return "Applying a patch";
     case "list_dir":
       return `Looking in ${path || "the project"}`;
     case "glob":

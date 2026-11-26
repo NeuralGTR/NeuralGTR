@@ -166,15 +166,24 @@ export function repairToolCall(call: { name: string; arguments: string }, tools:
   if (!name) return { ok: false, name: call.name, error: `${call.name} isn't available here. Use only the tools you were given.` };
   const fixes: string[] = name === call.name ? [] : [`${call.name} → ${name}`];
   const schema = (tools.find((t) => t.function.name === name)?.function.parameters ?? {}) as Schema;
-  const parsed = parseValue(call.arguments ?? "", fixes);
+  const required = Array.isArray(schema.required) ? (schema.required as string[]) : [];
+  // The one required field, when it takes text: plain text sent instead of JSON is that field (apply_patch's patch
+  // written out as is, the way some models were trained), and so is a lone field under another name (`input`).
+  const soleText = required.length === 1 && types(schema.properties?.[required[0]]).includes("string") ? required[0] : null;
+  const raw = (call.arguments ?? "").trim();
+  const parsed = parseValue(raw, fixes) ?? (soleText && raw && !/^[[{"]/.test(raw) ? (fixes.push(`plain text as ${soleText}`), { value: { [soleText]: raw } }) : null);
   if (!parsed) return { ok: false, name, error: "The arguments were not valid JSON. Call the tool again with a JSON object." };
   let value = parsed.value;
   // A bare value for a tool with one required field: `"cats"` for web_search is {"query": "cats"}.
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    const required = Array.isArray(schema.required) ? (schema.required as string[]) : [];
     if (required.length !== 1 || value === null) return { ok: false, name, error: "The arguments must be a JSON object. Call the tool again with one." };
     fixes.push(`bare value as ${required[0]}`);
     value = { [required[0]]: value };
+  }
+  const given = Object.keys(value as Record<string, unknown>);
+  if (soleText && given.length === 1 && !(given[0] in (schema.properties ?? {})) && typeof (value as Record<string, unknown>)[given[0]] === "string") {
+    fixes.push(`${given[0]} → ${soleText}`);
+    value = { [soleText]: (value as Record<string, unknown>)[given[0]] };
   }
   const args = fixObject(value as Record<string, unknown>, schema, "", fixes);
   return { ok: true, name, args, json: fixes.length ? JSON.stringify(args) : call.arguments || "{}", fixes };

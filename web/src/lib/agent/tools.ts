@@ -183,6 +183,13 @@ export const TOOL_DEFS: ToolDef[] = [
     ),
   },
   {
+    name: "apply_patch",
+    kind: "edit",
+    description:
+      "Apply a patch that adds, changes, moves or deletes several files at once, all or nothing. Format:\n*** Begin Patch\n*** Update File: src/app.ts\n@@ function start() {\n   const a = 1;\n-  const b = 2;\n+  const b = 3;\n*** Add File: src/new.ts\n+export const x = 1;\n*** Delete File: src/old.ts\n*** End Patch\nIn an update, lines start with a space (unchanged context, about 3 lines around each change), - (removed) or + (added); @@ may name a line to look for first. Add *** Move to: <path> right after *** Update File to rename. A unified diff (--- a/x, +++ b/x) works too. Read the files first: the context must match them. For one change to one file, edit_file is simpler.",
+    parameters: obj({ patch: str("The whole patch text, from *** Begin Patch to *** End Patch") }, ["patch"]),
+  },
+  {
     name: "move_file",
     kind: "edit",
     description: "Move or rename a file or folder in the project. Fails if the destination exists.",
@@ -493,6 +500,14 @@ export function needsApproval(
   return !ruleCovers(opts.rules, String(args.command ?? ""));
 }
 
+/** The files an apply_patch names (added, changed, deleted or moved to), for the transcript and AGENTS.md lookups. */
+export function patchPaths(patch: string): string[] {
+  const out = new Set<string>();
+  for (const m of patch.matchAll(/^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm)) out.add(m[1].trim());
+  if (!out.size) for (const m of patch.matchAll(/^(?:\+\+\+|---) (?:[ab]\/)?([^\t\n]+)/gm)) if (m[1].trim() !== "/dev/null") out.add(m[1].trim());
+  return [...out];
+}
+
 /** A short line for a tool call in the transcript ("Read src/app.ts", "Ran npm test"). */
 export function describeCall(name: string, args: Record<string, unknown>): string {
   const s = (k: string) => String(args[k] ?? "");
@@ -525,6 +540,10 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
       return `${args.edit === true ? "Subagent in its own worktree" : "Subagent"}: ${s("description") || (args.edit === true ? "changes" : "research")}`;
     case "multi_edit":
       return `Edited ${s("path")}`;
+    case "apply_patch": {
+      const files = patchPaths(s("patch"));
+      return files.length === 1 ? `Patched ${files[0]}` : files.length ? `Patched ${files.length} files` : "Applied a patch";
+    }
     case "move_file":
       return `Moved ${s("from")} to ${s("to")}`;
     case "delete_file":

@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { diffLines, diffStats } from "@/lib/agent/diff";
-import type { AgentItem } from "@/lib/agent/loop";
+import { toolEdits, type AgentItem } from "@/lib/agent/loop";
 import { commandRule, describeCall } from "@/lib/agent/tools";
 import type { Approval } from "@/lib/agent/sessions";
 import { isComputerTool } from "@/lib/desktop/computer";
@@ -22,6 +22,7 @@ const ICON: Record<string, typeof FileIcon> = {
   grep: SearchIcon,
   edit_file: EditIcon,
   write_file: EditIcon,
+  apply_patch: EditIcon,
   run_command: TerminalIcon,
   task: SparkleIcon,
   run_terminal: TerminalIcon,
@@ -99,11 +100,14 @@ function AskCard({ item, onChoose }: { item: ToolItem; onChoose?: (answer: strin
 }
 
 function ToolCardInner({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Approval) => void }) {
-  const isEdit = !!item.edit;
+  const edits = toolEdits(item);
+  const isEdit = edits.length > 0;
   const isCommand = item.name === "run_command" || item.name === "run_terminal";
   const [open, setOpen] = useState(isEdit || item.status === "waiting");
   const Icon = ICON[item.name] ?? FileIcon;
-  const stats = item.edit ? diffStats(diffLines(item.edit.before, item.edit.after)) : null;
+  const stats = edits.length
+    ? edits.map((e) => diffStats(diffLines(e.before, e.after))).reduce((a, b) => ({ added: a.added + b.added, removed: a.removed + b.removed }))
+    : null;
   const failed = item.status === "error" || (isCommand && item.status === "done" && item.exitCode !== undefined && item.exitCode !== 0);
   const rule = isCommand ? commandRule(String(item.args.command ?? "")) : null;
   const steps = item.sub?.filter((s): s is ToolItem => s.kind === "tool") ?? [];
@@ -147,6 +151,9 @@ function ToolCardInner({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Appr
           {item.status === "waiting" && item.name === "edit_file" && (
             <EditDiff before={String(item.args.old_string ?? "")} after={String(item.args.new_string ?? "")} />
           )}
+          {item.status === "waiting" && item.name === "apply_patch" && (
+            <pre className="max-h-80 overflow-auto px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre-wrap">{String(item.args.patch ?? "")}</pre>
+          )}
           {item.status === "waiting" && item.name === "task" && (
             <p className="px-3 py-2 text-sm whitespace-pre-wrap">{String(item.args.prompt ?? "")}</p>
           )}
@@ -155,8 +162,15 @@ function ToolCardInner({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Appr
             // eslint-disable-next-line @next/next/no-img-element -- a data URL from the desktop app
             <img src={item.image} alt="Screenshot" className="max-h-80 w-full object-contain" />
           )}
-          {item.edit ? (
-            <EditDiff before={item.edit.before} after={item.edit.after} />
+          {edits.length > 1 ? (
+            edits.map((e) => (
+              <div key={e.path} className="border-b border-border last:border-b-0">
+                <p className="px-3 pt-2 font-mono text-xs text-muted">{e.path}</p>
+                <EditDiff before={e.before} after={e.after} />
+              </div>
+            ))
+          ) : edits.length ? (
+            <EditDiff before={edits[0].before} after={edits[0].after} />
           ) : item.sub && item.output && item.status === "done" ? (
             <div className="max-h-96 overflow-auto px-3 py-2 text-sm">
               <Markdown text={item.output} />

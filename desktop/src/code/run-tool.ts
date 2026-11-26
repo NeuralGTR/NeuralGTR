@@ -13,6 +13,7 @@ import { ToolError, resolveInside } from "./rules.js";
 import { skillTool } from "./skills.js";
 import { readTerminalTool } from "./terminal.js";
 import {
+  applyPatch,
   deleteFile,
   editFile,
   gitBranch,
@@ -31,6 +32,7 @@ import {
   startBackground,
   stopBackground,
   writeFileTool,
+  type EditResult,
   type Project,
   type ToolResult,
 } from "./tools.js";
@@ -49,6 +51,7 @@ const TOOLS: Record<string, (p: ProjectWithId, a: Args, signal: AbortSignal) => 
   run_command: (p, a, signal) => runCommand(p, a as { command: string }, signal),
   git_status: (p) => gitStatus(p),
   git_diff: (p, a) => gitDiff(p, a as { staged?: boolean; path?: string; ref?: string; stat?: boolean }),
+  apply_patch: (p, a) => applyPatch(p, a as { patch: string }),
   multi_edit: (p, a) => multiEdit(p, a as { path: string; edits: { old_string: string; new_string: string }[] }),
   move_file: (p, a) => moveFile(p, a as { from: string; to: string }),
   delete_file: (p, a) => deleteFile(p, a as { path: string }),
@@ -81,19 +84,23 @@ export async function runTool(p: ProjectWithId, hooks: Hook[], name: string, arg
   const result = await tool(p, args, signal);
   const after = await runHooks(p, hooks, "after_tool", { tool: name, args, result: result.output.slice(0, 20_000) }, signal);
   for (const r of after) if (r.code !== 0) notes.push(hookNote(r));
-  // The project's formatter on a file the tool wrote (format.ts), unless turned off in Settings → Code.
-  if (format && result.edit?.after) {
-    const note = await formatFile(p, result.edit.path);
+  // The project's formatter on each file the tool wrote (format.ts), unless turned off in Settings → Code.
+  const written = (result.edits ?? (result.edit ? [result.edit] : [])).filter((e) => e.after);
+  if (format) for (const e of written) {
+    const note = await formatFile(p, e.path);
     if (note) notes.push(note);
   }
-  // A formatter or hook may have changed the file the tool just wrote: show the diff of what is there now.
-  if (result.edit?.after) {
+  // A formatter or hook may have changed a file the tool just wrote: show the diff of what is there now.
+  const now = (e: EditResult): EditResult => {
+    if (!e.after) return e;
     try {
-      result.edit = { ...result.edit, after: readFileSync(resolveInside(p.root, result.edit.path), "utf8") };
+      return { ...e, after: readFileSync(resolveInside(p.root, e.path), "utf8") };
     } catch {
-      // keep the tool's own view
+      return e; // keep the tool's own view
     }
-  }
+  };
+  if (result.edits) result.edits = result.edits.map(now);
+  if (result.edit) result.edit = result.edits?.[0] ?? now(result.edit);
   return notes.length ? { ...result, output: `${result.output}\n\n${notes.join("\n\n")}` } : result;
 }
 

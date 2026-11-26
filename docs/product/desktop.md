@@ -978,7 +978,7 @@ process, `desktop/src/code/tools.ts`):
 | Group | Tools |
 | --- | --- |
 | Read | `read_file`, `list_dir`, `glob`, `grep`, `git_status`, `git_diff` (the uncommitted changes, or with `ref` a commit, a range such as `main...ngtr/task-1`; `stat` for a file summary), `git_log`, `search_sessions` ([finding past work](#finding-past-work)), `skill` ([skills](#skills-and-slash-commands)), `read_terminal` (your [terminal](#terminal)) |
-| Edit | `edit_file` (exact string replace, which smaller models handle best; the same text on both sides is reported as "no change needed", not a failure, so a model doesn't loop re-reading an edit it already made; when the text isn't found exactly, the usual slips are forgiven if the match is still unique: line numbers copied from `read_file`, CRLF, trailing spaces, other indentation (the new text takes the file's), `\n` written as an escape; otherwise the error shows the closest lines to copy from; `replaceExact` in `desktop/src/code/rules.ts`; every Code request turns the server's DRY repeat penalty off (`dry_multiplier: 0`), since it pushes the model away from text already in the context and so bends copied `old_string`s), `multi_edit` (several replacements in one file, all or none), `write_file`, `move_file`, `delete_file` (a file or an empty folder) |
+| Edit | `edit_file` (exact string replace, which smaller models handle best; the same text on both sides is reported as "no change needed", not a failure, so a model doesn't loop re-reading an edit it already made; when the text isn't found exactly, the usual slips are forgiven if the match is still unique: line numbers copied from `read_file`, CRLF, trailing spaces, other indentation (the new text takes the file's), `\n` written as an escape; otherwise the error shows the closest lines to copy from; `replaceExact` in `desktop/src/code/rules.ts`; every Code request turns the server's DRY repeat penalty off (`dry_multiplier: 0`), since it pushes the model away from text already in the context and so bends copied `old_string`s), `multi_edit` (several replacements in one file, all or none), `apply_patch` ([several files in one patch](#apply-patch)), `write_file`, `move_file`, `delete_file` (a file or an empty folder) |
 | Run | `run_command` (sandboxed, with a timeout; one still running at its timeout moves to the background instead of being killed, unless all 5 background slots are taken; with **Network** off, a download or install that fails, or any failure that names a DNS or connect error, gets a note saying the network is off and retrying won't help, `networkBlocked` in `desktop/src/code/rules.ts`), `start_background` / `read_background` / `stop_background` (dev servers and watchers, same sandbox, at most 5, stopped when the app quits), `git_branch` (list, switch or create), `git_commit` |
 | Web | `web_search`, `fetch_url`, run on our server like in chats ([web.md](web.md#tools)) |
 | The page | `update_todos`, `task` ([subagents](#subagents); `edit: true` for [one that edits](#subagents-that-edit)), `propose_plan`, `ask_user` (a question with clickable choices; the turn ends and the answer comes as the next message) |
@@ -1003,6 +1003,27 @@ tool's result and a computer command now come back up to 8M characters instead o
 2,000 lines / 50 KB and keeps the whole text in the browser for 7 days with `read_output`, which
 reads lines by `offset` or lists the ones that match a pattern (`lib/tools/tool-output.ts`).
 `read_file` and `read_output` results are never cut and saved again.
+
+#### Apply patch
+
+`apply_patch` adds, changes, moves and deletes several files in one call, in the patch format some models are
+trained on (`*** Begin Patch`, `*** Update File: path`, hunks of ` ` / `-` / `+` lines, `*** Add File`,
+`*** Delete File`, `*** Move to`, `*** End Patch`). It is forgiving where the meaning is still clear: a code fence
+or an `apply_patch <<'EOF'` heredoc around it, missing Begin/End lines, blank context lines without their space,
+line numbers copied from `read_file`, line-end spaces or indentation that differ (a block indented more than the
+file gets the file's indentation), and unified diffs as `git diff` writes them (`desktop/src/code/patch.ts`). A
+patch sent to `write_file` instead is refused, not written into the file, unless the file is a `.patch` or `.diff`. Each hunk is found by its context lines (after its `@@` line when that names a line
+of the file), never by line numbers.
+
+It is all or nothing: every path is checked inside the project first (symlinks out of it refused, like every
+file tool), and an added file that exists, a deleted or moved-onto file that doesn't fit, the same file twice, or
+a hunk that doesn't match refuses the whole patch before anything is written, with an error that names the hunk
+and the line to copy from. It is an edit tool, so it is asked about like `edit_file` and runs in the same main
+process with the same checkpoints. The formatter runs on every file it wrote, and the tool card shows each
+file's diff. Calls that send the patch as plain text or under another field name are repaired to `patch`.
+Probed 2026-11-26 with "add docstrings and a README in one apply_patch call": Gemma and Qwen 3.8 applied it the
+first time, gpt-oss once the copied line numbers and extra indentation were forgiven; Mistral sent the patch to
+`write_file` (now refused with a pointer to `apply_patch`).
 
 When a background command ends (one started with `start_background`, or a command moved there at its
 timeout), the agent is told at its next step, once, with the exit code (`backgroundEnded` in
