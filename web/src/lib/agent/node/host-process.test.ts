@@ -39,7 +39,7 @@ describe("host process", () => {
     startHostProcess({ on: (_e, fn) => void (deliver = fn), postMessage: (m) => void out.push(m) });
     const send = (m: ToHost) => deliver({ data: m });
     const dir = await mkdtemp(path.join(os.tmpdir(), "ngtr-host-"));
-    send({ t: "init", origin: "http://127.0.0.1:9", token: "secret", dir, providers: "conn" });
+    send({ t: "init", origin: "http://127.0.0.1:9", token: "secret", dir, providers: "conn", phones: [] });
 
     send({ t: "command", id: 1, cmd: { type: "session.create", session: session("s1") } });
     await vi.waitFor(() => expect(out.some((m) => m.t === "reply" && m.id === 1)).toBe(true));

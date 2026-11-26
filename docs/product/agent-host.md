@@ -1,8 +1,8 @@
 # Agent host
 
-Status (2026-11-26): steps 1–5 built, and step 6's automations, wire and SDK: Code runs in a background process,
-keeps running with the window closed, and has a terminal version (`ngtr`). The paired phone waits on a decision about
-its transport ([Steps](#steps)).
+Status (2026-11-26): steps 1–6 built: Code runs in a background process,
+keeps running with the window closed, and has a terminal version (`ngtr`). A paired phone follows and steers it through an
+encrypted relay ([phone.md](phone.md)).
 
 This page covers moving NeuralGTR Code's agent loop out of the page and into a long-lived **agent host**,
 plus the protocol that every client uses to drive it. Before the host, a turn ran in the window
@@ -61,7 +61,7 @@ There's one versioned message protocol (`agent-protocol/v1`). It's JSON, and the
 transport:
 - Electron IPC for the window,
 - stdio for `ngtr`,
-- later, an authenticated WebSocket for a paired phone.
+- an end-to-end encrypted channel through a relay for a paired phone ([phone.md](phone.md)).
 
 Every client is a view: two windows, or a window and a phone, can watch one session at the same time.
 
@@ -191,10 +191,9 @@ Code).
    (`desktop/src/code/local-calls.ts`, sharing `run-tool.ts` with the main process), and speaks the protocol over
    stdio with `ngtr host` ([desktop.md](desktop.md#ngtr)).
 6. **Automations** (done, 2026-11-26, [desktop.md](desktop.md#automations)), **the wire and the SDK** (done,
-   [The wire](#the-wire), [SDK](#sdk)). **The paired phone** is still to build: a WebSocket with a pairing code,
-   end-to-end encrypted between the two devices. It needs a choice of how the phone reaches the computer: directly on
-   the local network (a page served over HTTPS can't open a plain `ws://` LAN address, so it needs the desktop app to
-   serve the phone page itself), or relayed through our server, which only passes encrypted frames along.
+   [The wire](#the-wire), [SDK](#sdk)). **The paired phone** (done, 2026-11-26, [phone.md](phone.md)): a
+   relay on a NeuralGTR server passes end-to-end encrypted frames between the host and a phone page, which gets
+   only the phone's commands.
 
 ## Decisions
 

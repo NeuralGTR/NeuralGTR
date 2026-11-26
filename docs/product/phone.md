@@ -1,0 +1,141 @@
+# Code on your phone
+
+Status (2026-11-26): built, off on a server until `NEURALGTR_PHONE_RELAY=on`. Experimental, like the
+[agent protocol](agent-host.md#the-wire) it carries.
+
+This page covers following a NeuralGTR Code session from a phone: pairing it with the desktop app, the
+encrypted channel between the two, the relay that passes it along, what a phone may do, and what the relay
+sees. The phone gets a page, not an app: it opens a link from the desktop app and talks to the computer's
+[agent host](agent-host.md) through a relay on a NeuralGTR server.
+
+## Contents
+
+- [Pairing a phone](#pairing-a-phone)
+- [The phone page](#the-phone-page)
+- [What a phone may do](#what-a-phone-may-do)
+- [The channel](#the-channel)
+- [The relay](#the-relay)
+- [What the relay sees](#what-the-relay-sees)
+- [Running a relay](#running-a-relay)
+- [Code](#code)
+
+## Pairing a phone
+
+**Settings → Code → Phones** in NeuralGTR Desktop (`web/src/components/chat/phones-settings.tsx`):
+
+1. Type the **relay address**: the `https://` address of a NeuralGTR server that runs the relay (yours, or ours).
+   `http://` is only accepted for `localhost`. The field remembers the last one.
+2. Choose **Can answer and steer** (on) or leave the phone watch-only (off). It can be changed per phone later.
+3. Press **Pair**. The app shows a QR code and a link (with **Copy**) that stay valid for 10 minutes.
+4. Scan it with the phone's camera. The phone page opens, joins, and the phone appears in the list named after the device ("iPhone",
+   "Android phone"); the name can be changed.
+
+The list shows each paired phone with its switch and **Remove**. Removing a phone forgets its key on the computer, so
+it can't reach the host again even if it kept its own copy. A computer keeps up to 10 phones. Pairing needs the system
+keychain: the keys are stored encrypted with it (`safeStorage`), never in the clear, and pairing fails with a message
+when it isn't there.
+
+Phones go through a relay only; there's no direct local-network connection. A page served over HTTPS can't open a
+plain `ws://` address on the LAN, so a local mode would need the desktop app to serve the phone page itself with its own
+certificate; the relay works the same at home, on mobile data and behind any router (decision in
+[decisions.md](../project/decisions.md)).
+
+## The phone page
+
+`/pair` on the relay's server (`web/src/components/pairing/phone-app.tsx`), laid out for a phone:
+
+- **Sessions:** each Code session on the computer, running ones first, then by last change, with a dot
+  while a turn runs and "Waiting for your answer" when it needs one.
+- **A session:** the transcript (Markdown, tool calls as one line each), live as the turn runs.
+- **Approvals:** when the agent asks to run something, **Allow**, **Always** or **Deny**.
+- **Steer and stop:** a box that sends a message into the running turn, and **Stop**.
+- **Unpair this phone** forgets the pairing on the phone.
+
+The status dot in the header says whether the computer is reachable. The phone keeps its key in IndexedDB as a
+non-extractable `CryptoKey`, so page scripts can use it but not read it out. The link's secret part is in the `#`
+fragment, which browsers never send to a server, and the page removes it from the address bar as soon as it has read
+it. Over plain HTTP the page can't use Web Crypto and says it needs HTTPS.
+
+## What a phone may do
+
+Least access (`PHONE_COMMANDS` in `web/src/lib/pairing/pairing.ts`). A phone that can act may only:
+
+| Command | What it does |
+| --- | --- |
+| `session.steer` | send a message into a running turn |
+| `session.answer` | answer an approval or a question the agent asked |
+| `session.stop` | stop a running turn |
+
+It never starts a turn, changes a session's settings, deletes, rewinds, imports, or touches automations, so a lost
+phone can't make the agent do new work. A watch-only phone sends no commands at all. The host enforces this
+(`serveHost`'s allowlist in `web/src/lib/agent/wire.ts`), not the phone page: anything else is answered "This client
+can't do that." Computer access stays a native dialog on the computer, never on the phone.
+
+## The channel
+
+`web/src/lib/pairing/channel.ts`, Web Crypto only:
+
+- **Pairing:** the desktop makes an ECDH P-256 key pair and a random room id. The link carries
+  `#v=1&r=<room>&k=<desktop public key>`. The phone makes its own key pair, derives the shared key and sends its
+  public key with a proof sealed with that key. The desktop accepts only a proof that opens with the same key.
+- **Key:** HKDF-SHA256 over the ECDH secret (salt: the room; info: both public keys), giving an AES-GCM-256 key.
+- **Frames:** every message is AES-GCM sealed with a fresh IV. The additional data binds the room, the direction and
+  both sides' connection nonces and a counter that only goes up, so a frame can't be replayed, reordered, reflected
+  back to its sender or carried into another room or connection. Big messages go in 256 KB parts (32 MB at most).
+- **Reconnects:** each side opens with a fresh nonce; when either reconnects, both start new counters and the phone
+  subscribes again with the last event it has, getting only what it missed ([the wire](agent-host.md#the-wire)).
+
+## The relay
+
+`web/src/lib/server/relay.ts` and `web/src/app/api/relay/[room]/route.ts`:
+
+- `GET /api/relay/<room>?as=desktop|phone` is a server-sent event stream of frames for that side. A new listener for
+  a side replaces the old one (a reloaded page).
+- `POST /api/relay/<room>?as=…` sends one frame to the other side: 204, or 409 when the other side isn't connected.
+- No account is needed: the room id is random and the frames are sealed, so knowing a room gives nothing to read.
+- It keeps nothing: rooms live in the web process's memory while someone is connected.
+
+| Cap | Value | Answer |
+| --- | --- | --- |
+| Frame size | 512 KB | 413 |
+| Frames per side of a room | 600 a minute | 429 |
+| Bytes per room | 256 MB a day | 429 |
+| Rooms on the server | 5,000 | 503 |
+| Listens per IP | 60 a minute | 429 |
+| Posts per IP | 3,000 a minute | 429 |
+
+## What the relay sees
+
+It can't read or change what the phone and computer say to each other. It does see, and could log:
+
+- the room id, and when each side connects and disconnects;
+- the size and time of each frame;
+- the IP addresses of the phone and the computer.
+
+So the relay knows that a computer and a phone are talking and how much, not what about. Don't describe it as more
+than that ([direction.md](direction.md#1-private-by-default)). The web app writes none of this to its logs.
+
+## Running a relay
+
+Set `NEURALGTR_PHONE_RELAY=on` in the web app's environment (on Modal, the `neuralgtr-web` secret;
+[hosting.md](../operations/hosting.md#web-app-settings-for-hosting)). Without it the routes answer 404 and the desktop
+app says the server "doesn't run the phone relay".
+
+**Cost:** it runs in the web container that is already up, with no new service: only that container's CPU and
+network time, which the caps above bound. An open phone page keeps one stream open, so it keeps a Modal CPU container
+awake while it's open (about $0.06 an hour, [hosting.md](../operations/hosting.md#credits)). It needs one web process
+(rooms are in memory); several replicas would need a shared pub/sub first.
+
+## Code
+
+| Part | Where |
+| --- | --- |
+| Channel (pairing, keys, frames) | `web/src/lib/pairing/channel.ts` |
+| Relay client (stream, backoff, posts) | `web/src/lib/pairing/relay-client.ts` |
+| Pairing type, phone commands, limits | `web/src/lib/pairing/pairing.ts` |
+| Phone page state machine, key store | `web/src/lib/pairing/phone-machine.ts`, `phone-store.ts`, `web/src/hooks/use-phone.ts` |
+| Pairing dialog state machine | `web/src/lib/pairing/pair-machine.ts` |
+| Relay server and route | `web/src/lib/server/relay.ts`, `web/src/app/api/relay/[room]/route.ts` |
+| Host side: one connection per phone | `web/src/lib/agent/node/phones.ts` (in the agent host's process) |
+| Stored pairings, IPC | `desktop/src/code/agent-host.ts` (`phone:*` channels) |
+| UI | `web/src/components/pairing/phone-app.tsx`, `web/src/components/chat/phones-settings.tsx` |

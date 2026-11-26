@@ -4,7 +4,8 @@
  * window. This side starts it, passes the window's protocol commands in and
  * its events out to every app window, and answers its tool calls with the same handlers and checks as the window's
  * (`callFromHost`, an allowlist). It also keeps the window's This-device provider connections for it, encrypted with
- * the OS keychain (`safeStorage`), so model calls work without the window.
+ * the OS keychain (`safeStorage`), so model calls work without the window, and the paired phones
+ * (docs/product/phone.md): their keys are kept here, encrypted the same way, and the host connects them.
  */
 
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -21,7 +22,21 @@ type FromHost =
   | ({ t: "reply"; id: number } & Result)
   | { t: "event"; ev: unknown }
   | { t: "call"; id: number; channel: string; arg: unknown }
-  | { t: "rules"; projectId: string; kind: string; rules: string[] };
+  | { t: "rules"; projectId: string; kind: string; rules: string[] }
+  | { t: "paired"; pairing: Pairing };
+
+/** A paired phone (web/src/lib/pairing/pairing.ts PhonePairing). `key` never goes to the window. */
+interface Pairing {
+  id: string;
+  name: string;
+  relay: string;
+  room: string;
+  key: string;
+  createdAt: number;
+  canAct: boolean;
+}
+/** web/src/lib/pairing/pairing.ts MAX_PHONES */
+const MAX_PHONES = 10;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** A This-device connection list is a few KB; anything far bigger isn't one. */
@@ -52,6 +67,35 @@ function saveProviders(value: string | null): void {
     // kept in memory
   }
 }
+
+const phonesFile = () => path.join(app.getPath("userData"), "phone-pairings.bin");
+/** The relay address last used, so the field starts with it (not a secret). */
+const relayFile = () => path.join(app.getPath("userData"), "phone-relay.txt");
+
+const isPairing = (p: unknown): p is Pairing => {
+  const x = p as Partial<Pairing> | null;
+  return !!x && typeof x.id === "string" && typeof x.name === "string" && typeof x.relay === "string" && typeof x.room === "string" && typeof x.key === "string" && typeof x.canAct === "boolean";
+};
+
+function loadPhones(): Pairing[] {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return [];
+    const list = JSON.parse(safeStorage.decryptString(readFileSync(phonesFile()))) as unknown;
+    return Array.isArray(list) ? list.filter(isPairing).slice(0, MAX_PHONES) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Throws when the keychain can't keep them: a phone's key is never written down in the clear. */
+function savePhones(list: Pairing[]): void {
+  if (!list.length) return rmSync(phonesFile(), { force: true });
+  if (!safeStorage.isEncryptionAvailable()) throw new Error("Pairing a phone needs the system keychain, which isn't available.");
+  writeFileSync(phonesFile(), safeStorage.encryptString(JSON.stringify(list)), { mode: 0o600 });
+}
+
+/** What the window sees of a pairing: everything but the key. */
+const shown = (p: Pairing) => ({ id: p.id, name: p.name, relay: p.relay, createdAt: p.createdAt, canAct: p.canAct });
 
 /** The parts of the host's events the main process reads (web/src/lib/agent/protocol.ts HostEvent). */
 type Seen =
@@ -120,6 +164,13 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
   let nextId = 0;
   let providers = loadProviders();
   const waiting = new Map<number, (r: Result) => void>();
+  let phones = loadPhones();
+  const setPhones = (list: Pairing[]) => {
+    savePhones(list);
+    phones = list;
+    child?.postMessage({ t: "phones", list });
+    broadcast("phone:changed", list.map(shown));
+  };
 
   function start(): UtilityProcess {
     if (child) return child;
@@ -142,6 +193,16 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
           return broadcast("agent:event", m.ev);
         case "rules":
           return broadcast("agent:rules", { projectId: m.projectId, kind: m.kind, rules: m.rules });
+        case "paired": {
+          if (!isPairing(m.pairing)) return;
+          try {
+            setPhones([...phones, m.pairing].slice(-MAX_PHONES));
+            broadcast("phone:paired", shown(m.pairing));
+          } catch (e) {
+            broadcast("phone:paired", { error: e instanceof Error ? e.message : String(e) });
+          }
+          return;
+        }
         case "call":
           void callFromHost(m.channel, m.arg).then((r) => proc.postMessage({ t: "called", id: m.id, ...r }));
           return;
@@ -160,12 +221,12 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
         void ask({ t: "snapshot" });
       }
     });
-    proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers });
+    proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers, phones });
     child = proc;
     return proc;
   }
 
-  const ask = (msg: { t: "command"; cmd: unknown } | { t: "snapshot" }) =>
+  const ask = (msg: { t: "command"; cmd: unknown } | { t: "snapshot" } | { t: "pair"; relay: string; canAct: boolean }) =>
     new Promise<Result>((resolve) => {
       const id = ++nextId;
       waiting.set(id, resolve);
@@ -195,6 +256,39 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     providers = value;
     saveProviders(value);
     child?.postMessage({ t: "providers", value });
+    return { ok: true, value: true };
+  });
+
+  handle("phone:list", async () => {
+    let relay = "";
+    try {
+      relay = readFileSync(relayFile(), "utf8").trim().slice(0, 300);
+    } catch {
+      // never paired: the field starts empty
+    }
+    return { ok: true, value: { phones: phones.map(shown), relay, keychain: safeStorage.isEncryptionAvailable() } };
+  });
+  handle("phone:pair", async (a) => {
+    if (typeof a.relay !== "string" || a.relay.length > 300) return { ok: false, error: "Give the relay's address." };
+    if (!safeStorage.isEncryptionAvailable()) return { ok: false, error: "Pairing a phone needs the system keychain, which isn't available." };
+    if (phones.length >= MAX_PHONES) return { ok: false, error: `You can pair up to ${MAX_PHONES} phones. Remove one first.` };
+    const r = await ask({ t: "pair", relay: a.relay, canAct: a.canAct === true });
+    if (r.ok) writeFileSync(relayFile(), a.relay.trim());
+    return r;
+  });
+  handle("phone:cancel", async () => {
+    child?.postMessage({ t: "pair-cancel" });
+    return { ok: true, value: true };
+  });
+  handle("phone:set", async (a) => {
+    const p = phones.find((x) => x.id === a.id);
+    if (!p) return { ok: false, error: "That phone isn't paired." };
+    const name = typeof a.name === "string" && a.name.trim() ? a.name.trim().slice(0, 60) : p.name;
+    setPhones(phones.map((x) => (x === p ? { ...p, name, canAct: typeof a.canAct === "boolean" ? a.canAct : p.canAct } : x)));
+    return { ok: true, value: true };
+  });
+  handle("phone:remove", async (a) => {
+    setPhones(phones.filter((x) => x.id !== a.id));
     return { ok: true, value: true };
   });
 

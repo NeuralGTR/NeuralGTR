@@ -7,6 +7,7 @@ import { MODES } from "@/lib/agent/tools";
 
 import { HooksEditor } from "./hooks-settings";
 import { McpEditor } from "./mcp-settings";
+import { PhonesSettings } from "./phones-settings";
 import { Row, Switch, input, secondaryBtn } from "./settings-controls";
 
 const key = () => JSON.stringify(codeSettings());
@@ -104,6 +105,7 @@ export function CodeSettingsSection() {
           <McpEditor />
         </Row>
       )}
+      <PhonesSettings />
       <Row title="Reset Code settings" hint="Put every setting on this page back to its default. Sessions, projects and skills are kept.">
         <button type="button" onClick={resetCodeSettings} className={secondaryBtn}>
           Reset

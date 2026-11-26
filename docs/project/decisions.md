@@ -1754,3 +1754,19 @@ environment like the web server.
   window. The paired phone's transport is left to the owner: a LAN connection needs the desktop app to serve the
   phone's page (an HTTPS page can't open a plain `ws://` LAN address), and a relay puts our server in the path,
   even if it only passes encrypted frames.
+
+## 2026-11-26: Phones through a relay only, end-to-end encrypted
+
+- **Relay only, no local-network mode.** An HTTPS page can't open a plain `ws://` LAN address, so a LAN mode needs
+  the desktop app to serve the phone page with its own certificate, and it fails on mobile data or another network.
+  A relay on a NeuralGTR server works everywhere; one transport is less to secure and test. Owner's call
+  (2026-11-26). Details: [phone.md](../product/phone.md).
+- **End to end, so the relay can't read it.** ECDH P-256 → HKDF-SHA256 → AES-GCM-256 with Web Crypto; the desktop's
+  public key travels in the link's `#` fragment, which never reaches a server. The relay still sees metadata (room
+  ids, frame sizes and times, IPs), and the docs say so instead of claiming more.
+- **Server-sent events plus POSTs**, not a WebSocket: Next.js route handlers can stream but don't take WebSocket
+  upgrades, and frames are small. Rooms live in the web process's memory, like shared-chat events, so it needs one
+  web process.
+- **Least access for phones**: steer, answer and stop only, enforced by the host's allowlist; watch-only sends nothing.
+  Off on a server until `NEURALGTR_PHONE_RELAY=on`, with per-room and per-IP caps.
+- **`uqr`** (MIT) draws the pairing QR code as SVG; it has no dependencies.

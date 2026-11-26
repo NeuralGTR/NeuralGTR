@@ -213,11 +213,12 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       login/, account/, admin/ pages and api/auth|account|admin (docs/product/accounts.md);
                       code/ (ChatApp in its Code view: same shell as chats, docs/product/web.md#code-page);
                       share/[token] (read-only link page) and api/shared|share|reports (docs/product/sharing.md); api/summary, api/geo;
-                      api/tools (web_search / fetch_url for the model, SSRF-guarded)
+                      api/tools (web_search / fetch_url for the model, SSRF-guarded);
+                      pair/ (the phone page) and api/relay/[room] (the phone relay, NEURALGTR_PHONE_RELAY; docs/product/phone.md)
   src/proxy.ts        keeps each host to its routes (NEURALGTR_SURFACE: product vs admin console, lib/surface.ts,
                       docs/operations/services.md) and redirects /account, /admin (and / when accounts are required) to /login
   public/brand/       NeuralGTR lockups (light/dark)
-  src/components/     React components by feature (chat/, account/, admin/, share/), shared pieces in ui/;
+  src/components/     React components by feature (chat/, account/, admin/, share/, pairing/ the phone page), shared pieces in ui/;
                       admin/ is the console (docs/product/admin.md): admin-app.tsx shell, sections/ one file per section, command-palette.tsx (Cmd+K)
   src/hooks/          use-*.ts React hooks; use-chat.ts (conversations and replies) builds on use-memories.ts and use-models.ts
   src/lib/            logic by feature; small shared helpers at the top (surface.ts host rules, secure-context.ts uuid() and
@@ -258,11 +259,14 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       (long results cut for the model and kept whole for read_output),
                       skill-tools.ts (skills in chats: built-ins, the skill tool, /name; docs/product/web.md#skills) + skill-store.ts (browser skills) + skill-writer.ts (AI writes a skill, api/skill-draft)
     agent/            NeuralGTR Code's agent loop, run in the page: loop.ts (+ read-only subagents, the task tool, tool-call repair, long outputs, one last turn at the step limit), compaction.ts (checkpoint near the window, written in the background, docs/product/desktop.md#compaction), tools.ts schemas + permissions (allow/deny rule matching), project-rules.ts (saved command rules, docs/product/desktop.md#saved-approvals), prompt.ts (AGENTS.md
-                      first), instructions.ts (subfolder AGENTS.md added to tool results), commands.ts (slash commands + built-in skills; docs/product/desktop.md#skills-and-slash-commands), skill-settings.ts (turned-off skills), code-settings.ts (Settings → Code, docs/product/desktop.md#settings), protocol.ts (agent-protocol/v1 commands and events, applyEvent; docs/product/agent-host.md), host.ts (the agent host: runs sessions' turns and automations behind the protocol, everything outside it injected), automations.ts (schedules and caps, docs/product/desktop.md#automations), wire.ts (the protocol as JSON lines/frames: serveHost) + sdk.ts (createClient, docs/product/agent-host.md#sdk), node/ (the host in the desktop app's background process: host-main.ts entry, host-process.ts messages with the main process, file-store.ts sessions and automations on disk), sessions.ts (the page's client of the host + IndexedDB store), diff.ts, files.ts (project path, files a turn saved), stats.ts (Inspector numbers), terminal.ts (the Code terminal's page side, docs/product/desktop.md#terminal); UI in components/code/
+                      first), instructions.ts (subfolder AGENTS.md added to tool results), commands.ts (slash commands + built-in skills; docs/product/desktop.md#skills-and-slash-commands), skill-settings.ts (turned-off skills), code-settings.ts (Settings → Code, docs/product/desktop.md#settings), protocol.ts (agent-protocol/v1 commands and events, applyEvent; docs/product/agent-host.md), host.ts (the agent host: runs sessions' turns and automations behind the protocol, everything outside it injected), automations.ts (schedules and caps, docs/product/desktop.md#automations), wire.ts (the protocol as JSON lines/frames: serveHost) + sdk.ts (createClient, docs/product/agent-host.md#sdk), node/ (the host in the desktop app's background process: host-main.ts entry, host-process.ts messages with the main process, file-store.ts sessions and automations on disk, phones.ts one encrypted relay connection per paired phone), sessions.ts (the page's client of the host + IndexedDB store), diff.ts, files.ts (project path, files a turn saved), stats.ts (Inspector numbers), terminal.ts (the Code terminal's page side, docs/product/desktop.md#terminal); UI in components/code/
                       (workspace, tool cards, inspector.tsx with changes-view, files-panel, terminal-panel and skills-panel: docs/product/desktop.md#inspector);
                       Settings → Skills and Code in components/chat/skills-settings.tsx, code-settings.tsx, hooks-settings.tsx, mcp-settings.tsx
     search/           web search layer (docs/product/search.md): hits.ts freshness + hit ranking; verify.ts reply figures and names
                       vs cited sources, repeated list items
+    pairing/          Code on your phone (docs/product/phone.md): channel.ts (ECDH pairing + AES-GCM frames), relay-client.ts,
+                      pairing.ts (PhonePairing, PHONE_COMMANDS), phone-machine.ts + phone-store.ts (phone page), pair-machine.ts (desktop dialog);
+                      hooks/use-phone.ts, components/chat/phones-settings.tsx (Settings → Code → Phones)
     schedules/        scheduled chats (docs/product/web.md#scheduled-chats): schedules.ts types + next run, client.ts, merge.ts
                       (runs into chats), schedules-machine.ts; hooks/use-schedules.ts, components/chat/schedules-dialog.tsx
     accounts/, sharing/, sync/   shared types and browser clients; staff roles in accounts/permissions.ts (checked by adminHandler)
@@ -277,6 +281,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY; docs/product/sharing.md);
                       schedules/ (scheduled chats: store.ts encrypted schedules + runs and every limit, runner.ts the minute
                       ticker; api/schedules, api/schedules/tick for a cron; NEURALGTR_SCHEDULED_CHATS, docs/product/web.md#scheduled-chats);
+                      relay.ts (the phone relay: rooms in memory, caps; docs/product/phone.md#the-relay);
                       sync/ (account sync: chats, projects, memories, settings encrypted per user; NEURALGTR_SYNC_*; api/sync,
                       hooks/use-account-sync.ts; docs/product/sync.md); providers/ (context.ts AsyncLocalStorage, store.ts encrypted
                       account keys, openai.ts, anthropic.ts, endpoint.ts SSRF guard + NEURALGTR_LOCAL_PROVIDERS; api/providers,

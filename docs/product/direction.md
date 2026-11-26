@@ -35,6 +35,7 @@ Privacy is the main promise, so every claim we make must be true today. Status a
 | GTR runs on servers we control, not a third-party AI API | true for the hosted GTR ([hosting.md](../operations/hosting.md)) |
 | The whole app can be self-hosted, including the model | true ([hosting.md](../operations/hosting.md)) |
 | Message text is not written to server logs | true (checked 2026-11-24: the web app logs no message text; llama-server must run without verbose logging) |
+| The phone relay can't read the Code sessions it passes between a phone and the desktop app | true: end-to-end encrypted; it sees room ids, frame sizes and times, and IPs ([phone.md](phone.md#what-the-relay-sees)) |
 | "We can't read your chats" | **not true**: encryption is server-side, and the server sees each message when it forwards it to the model. Never claim this unless end-to-end encryption is built (owner's call; see [decisions.md](../project/decisions.md)) |
 
 Marketing copy may only use promises marked true.

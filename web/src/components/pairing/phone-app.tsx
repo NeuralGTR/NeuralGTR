@@ -1,0 +1,227 @@
+"use client";
+
+import { useState } from "react";
+
+import { Markdown } from "@/components/chat/markdown";
+import { ArrowLeftIcon, ArrowUpIcon, LogoLockup, StopIcon } from "@/components/ui/icons";
+import { usePhone } from "@/hooks/use-phone";
+import type { AgentItem } from "@/lib/agent/loop";
+import type { Approval, CodeSession, HostCommand } from "@/lib/agent/protocol";
+import { describeCall } from "@/lib/agent/tools";
+import { statusLine } from "@/lib/pairing/phone-machine";
+
+/** The relay's refusal, said for a phone that is paired to watch only. */
+const explain = (e: unknown) => {
+  const m = e instanceof Error ? e.message : String(e);
+  return m === "This client can't do that."
+    ? "This phone can only watch. To answer and steer from it, turn on “Can answer and steer” for it in NeuralGTR on your computer: Settings → Code → Phones."
+    : m;
+};
+
+/**
+ * NeuralGTR Code on a paired phone (docs/product/phone.md#the-phone-page): the computer's sessions, live, with what
+ * a phone may do: answer the agent's questions, steer a running turn and stop it. Starting work stays on the computer.
+ */
+export function PhoneApp() {
+  const { state, view, command, forget } = usePhone();
+  const [open, setOpen] = useState<string | null>(null);
+  const sessions = Object.values(view.sessions).sort((a, b) => Number(!!view.running[b.id]) - Number(!!view.running[a.id]) || b.updatedAt - a.updatedAt);
+  const session = open ? view.sessions[open] : null;
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b border-border bg-background px-4">
+        {session ? (
+          <button
+            type="button"
+            onClick={() => setOpen(null)}
+            aria-label="All sessions"
+            className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full hover:bg-hover"
+          >
+            <ArrowLeftIcon size={18} />
+          </button>
+        ) : (
+          <LogoLockup height={20} />
+        )}
+        <p className="min-w-0 flex-1 truncate text-[15px] font-medium">{session?.title ?? ""}</p>
+        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${state.status === "live" ? "bg-green-500" : "bg-border"}`} aria-hidden />
+      </header>
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pb-6">
+        {state.status !== "live" && <p className="py-4 text-sm leading-6 text-muted">{statusLine(state)}</p>}
+        {state.status === "unpaired" && (
+          <p className="text-sm leading-6 text-muted">
+            On your computer, open NeuralGTR → Settings → Code → <b>Phones</b> → <b>Pair a phone</b>, and scan the code with this phone&apos;s camera.
+          </p>
+        )}
+        {session ? (
+          <SessionView session={session} running={view.running[session.id] ?? null} command={command} />
+        ) : (
+          <ul className="flex flex-col">
+            {sessions.map((s) => (
+              <li key={s.id}>
+                <button type="button" onClick={() => setOpen(s.id)} className="flex w-full items-center gap-3 border-b border-border py-4 text-left">
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${view.running[s.id]?.pending ? "bg-amber-500" : view.running[s.id] ? "bg-accent" : "bg-transparent"}`}
+                    aria-hidden
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px]">{s.title}</span>
+                    <span className="block text-xs text-muted">
+                      {view.running[s.id]?.pending ? "Waiting for your answer" : view.running[s.id] ? "Working…" : new Date(s.updatedAt).toLocaleString()}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+            {state.status === "live" && sessions.length === 0 && <p className="py-6 text-sm text-muted">No Code sessions on your computer yet.</p>}
+          </ul>
+        )}
+        {!session && (state.status === "live" || state.status === "waiting") && (
+          <button type="button" onClick={forget} className="mt-auto self-center pt-10 text-sm text-muted underline">
+            Unpair this phone
+          </button>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function SessionView({
+  session,
+  running,
+  command,
+}: {
+  session: CodeSession;
+  running: { pending: { toolId: string } | null } | null;
+  command: (c: HostCommand) => Promise<unknown>;
+}) {
+  const [text, setText] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const act = async (cmd: HostCommand) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await command(cmd);
+      return true;
+    } catch (e) {
+      setError(explain(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pending = running?.pending
+    ? session.items.find((i): i is Extract<AgentItem, { kind: "tool" }> => i.kind === "tool" && i.id === running.pending?.toolId)
+    : undefined;
+  const answer = (approval: Approval) => void act({ type: "session.answer", id: session.id, approval });
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <div className="flex flex-col gap-4 py-4">
+        {session.items.slice(-60).map((item) => (
+          <Item key={item.id} item={item} />
+        ))}
+      </div>
+      <div className="sticky bottom-0 mt-auto flex flex-col gap-3 bg-background pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        {error && <p className="text-sm leading-5 text-red-600 dark:text-red-400">{error}</p>}
+        {pending && (
+          <div className="rounded-2xl border border-border p-4">
+            <p className="text-sm font-medium">The agent asks to</p>
+            <p className="mt-1 text-sm break-words text-muted">{describeCall(pending.name, pending.args)}</p>
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => answer("once")}
+                className="h-11 rounded-full bg-accent text-sm font-medium text-accent-foreground disabled:opacity-50"
+              >
+                Allow
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => answer("always")}
+                className="h-11 rounded-full border border-border text-sm disabled:opacity-50"
+              >
+                Always
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => answer("deny")}
+                className="h-11 rounded-full border border-border text-sm disabled:opacity-50"
+              >
+                Deny
+              </button>
+            </div>
+          </div>
+        )}
+        {running ? (
+          <form
+            className="flex items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const t = text.trim();
+              if (t)
+                void act({
+                  type: "session.steer",
+                  id: session.id,
+                  text: t,
+                }).then((ok) => ok && setText(""));
+            }}
+          >
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              rows={1}
+              placeholder="Steer: tell the agent something"
+              aria-label="Steer the running turn"
+              className="max-h-32 min-h-11 flex-1 resize-none rounded-3xl border border-border bg-background px-4 py-2.5 text-[16px] outline-none focus:border-muted"
+            />
+            <button
+              type="submit"
+              disabled={busy || !text.trim()}
+              aria-label="Send"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground disabled:opacity-40"
+            >
+              <ArrowUpIcon size={18} />
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void act({ type: "session.stop", id: session.id })}
+              aria-label="Stop"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border"
+            >
+              <StopIcon size={16} />
+            </button>
+          </form>
+        ) : (
+          <p className="text-center text-xs text-muted">Not running. Start new work from your computer.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Item({ item }: { item: AgentItem }) {
+  if (item.kind === "user")
+    return item.auto ? null : (
+      <div className="max-w-[85%] self-end rounded-3xl bg-accent-soft px-4 py-2 text-[15px] leading-6 break-words whitespace-pre-wrap">{item.text}</div>
+    );
+  if (item.kind === "assistant")
+    return item.text ? (
+      <div className="text-[15px] leading-7 break-words">
+        <Markdown text={item.text} streaming={item.streaming} />
+      </div>
+    ) : null;
+  if (item.kind === "tool")
+    return (
+      <p className="truncate text-xs text-muted">
+        {item.status === "running" ? "… " : item.status === "error" || item.status === "denied" ? "✕ " : "✓ "}
+        {describeCall(item.name, item.args)}
+      </p>
+    );
+  return null;
+}

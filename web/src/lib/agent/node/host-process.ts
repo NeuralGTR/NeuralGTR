@@ -9,6 +9,9 @@
  *
  * Settings, turned-off skills and saved command rules live in the window's storage; the window sends them here when
  * they change, and a rule the host saves ("Always") goes back to the window to be stored.
+ *
+ * Paired phones (phones.ts) connect here through their relay, so they reach running turns with no window open; the
+ * main process keeps the pairings and sends the list, and a new pairing goes back to it to be stored.
  */
 
 import path from "node:path";
@@ -16,6 +19,7 @@ import path from "node:path";
 import { streamCompletion } from "@/lib/chat/api-client";
 import { describeAttachments } from "@/lib/chat/image-describe";
 import { PROVIDERS_HEADER } from "@/lib/models/providers";
+import type { PhonePairing } from "@/lib/pairing/pairing";
 import { DESKTOP_HEADER } from "@/lib/surface";
 import { runWebTool } from "@/lib/tools/web-tools";
 
@@ -24,6 +28,7 @@ import { createHost, type AgentHost } from "../host";
 import type { RuleKind } from "../project-rules";
 import type { HostCommand, HostEvent } from "../protocol";
 import { automationStore, fileStore } from "./file-store";
+import { phoneLinks, type PhoneLinks } from "./phones";
 
 /** What the window keeps and the host reads. */
 export interface HostConfig {
@@ -34,11 +39,14 @@ export interface HostConfig {
 
 /** Main process -> host. */
 export type ToHost =
-  | { t: "init"; origin: string; token: string; dir: string; providers: string | null }
+  | { t: "init"; origin: string; token: string; dir: string; providers: string | null; phones: PhonePairing[] }
   | { t: "command"; id: number; cmd: HostCommand }
   | { t: "snapshot"; id: number }
   | { t: "config"; config: HostConfig }
   | { t: "providers"; value: string | null }
+  | { t: "phones"; list: PhonePairing[] }
+  | { t: "pair"; id: number; relay: string; canAct: boolean }
+  | { t: "pair-cancel" }
   | { t: "called"; id: number; ok: true; value: unknown }
   | { t: "called"; id: number; ok: false; error: string };
 
@@ -48,7 +56,8 @@ export type FromHost =
   | { t: "reply"; id: number; ok: false; error: string }
   | { t: "event"; ev: HostEvent }
   | { t: "call"; id: number; channel: string; arg: unknown }
-  | { t: "rules"; projectId: string; kind: RuleKind; rules: string[] };
+  | { t: "rules"; projectId: string; kind: RuleKind; rules: string[] }
+  | { t: "paired"; pairing: PhonePairing };
 
 /** Electron's `process.parentPort` in a utility process. */
 export interface Port {
@@ -60,6 +69,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function startHostProcess(port: Port): void {
   let host: AgentHost | null = null;
+  let phones: PhoneLinks | null = null;
   let config: HostConfig = { settings: DEFAULT_CODE_SETTINGS, skillsOff: [], rules: {} };
   let providers: string | null = null;
   const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
@@ -110,6 +120,8 @@ export function startHostProcess(port: Port): void {
       automations: automationStore(path.join(m.dir, "code-automations.json")),
     });
     host.subscribe((ev) => port.postMessage({ t: "event", ev }));
+    phones = phoneLinks(host, (pairing) => port.postMessage({ t: "paired", pairing }));
+    phones.set(m.phones);
   }
 
   port.on("message", (e) => {
@@ -124,6 +136,15 @@ export function startHostProcess(port: Port): void {
       case "providers":
         providers = m.value;
         return;
+      case "phones":
+        return phones?.set(m.list);
+      case "pair":
+        return reply(m.id, async () => {
+          if (!phones) throw new Error("The agent host isn't ready.");
+          return phones.pair(m.relay, m.canAct);
+        });
+      case "pair-cancel":
+        return phones?.cancel();
       case "called": {
         const p = pending.get(m.id);
         pending.delete(m.id);

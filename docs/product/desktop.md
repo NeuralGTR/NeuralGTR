@@ -679,6 +679,7 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | Format after edits | On | Run the project's own [formatter](#formatters) on files the agent writes. |
 | Hooks / your hooks | On / none | Run [hooks](#hooks); yours are edited here and saved to `~/.neuralgtr/hooks.json`. |
 | MCP servers / your servers | On / none | Offer tools from [MCP servers](#mcp-servers); yours are edited here, their secrets encrypted. |
+| Phones | none | Pair a phone through a relay to follow Code from it, watch-only or able to answer, steer and stop ([phone.md](phone.md)). |
 
 **Settings → Responses → Send with** (Enter, or ⌘/Ctrl+Enter) applies to Code's box too. The sandbox, the
 project paths and the computer-access question are not settings: they stay fixed in the desktop app.

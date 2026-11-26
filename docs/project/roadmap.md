@@ -187,9 +187,9 @@ the cost. Each item works with any model, not only GTR.
 - [x] **A protocol and SDK for the agent:** one documented API that the desktop app, the terminal version and
       scripts all drive, so a session started in one can be watched and steered from another (2026-11-26,
       experimental: [agent-host.md](../product/agent-host.md#the-wire))
-- [ ] **Paired devices:** follow and steer a Code session running on your computer from your phone, with a
-      phone-sized composer. The wire and the command allowlist are ready; the transport (local network or a relay
-      through our server, end-to-end encrypted either way) is the owner's choice ([agent-host.md](../product/agent-host.md#steps))
+- [x] **Paired devices:** follow and steer a Code session running on your computer from your phone, with a
+      phone-sized page: pair with a QR code, end-to-end encrypted through a relay on a NeuralGTR server, watch-only
+      or answer/steer/stop per phone (2026-11-26, [phone.md](../product/phone.md))
 - [ ] **Installable web app** (PWA) for the chats and Code
 - [ ] **Plugins:** typed hook points in the loop (before/after a tool, permission, shell, session, model
       request), and UI plugins with themes and slots, approval-gated like hooks and MCP files are today

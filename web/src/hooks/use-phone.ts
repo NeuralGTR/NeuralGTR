@@ -1,0 +1,211 @@
+"use client";
+
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+
+import { createClient, type AgentClient, type Transport } from "@/lib/agent/sdk";
+import { emptyView, type HostCommand, type HostView } from "@/lib/agent/protocol";
+import type { ServerMessage } from "@/lib/agent/wire";
+import { createChannel, joinPairing, offerFromFragment, type Channel, type PairingOffer } from "@/lib/pairing/channel";
+import { startPhone, transition, type PhoneEffect, type PhoneEvent, type PhoneState } from "@/lib/pairing/phone-machine";
+import { clearPairing, deviceName, loadPairing, savePairing } from "@/lib/pairing/phone-store";
+import { connectRelay, RelayPostError, type RelayLink } from "@/lib/pairing/relay-client";
+
+/** How often the phone says hello again while the computer hasn't answered. */
+const HELLO_MS = 4_000;
+/** How long a scanned link's join keeps trying to reach the computer. */
+const JOIN_MS = 60_000;
+
+type Machine = { state: PhoneState; effects: PhoneEffect[] };
+const reduce = (m: Machine, ev: PhoneEvent): Machine => {
+  const r = transition(m.state, ev);
+  return r.state === m.state ? m : r;
+};
+
+/**
+ * The phone page's driver (lib/pairing/phone-machine.ts): joins from a scanned link, keeps the pairing, and talks to
+ * the computer's agent host through the relay with the SDK over the encrypted channel.
+ */
+export function usePhone() {
+  const [m, dispatch] = useReducer(reduce, {
+    state: startPhone(),
+    effects: [],
+  });
+  const [view, setView] = useState<HostView>(emptyView());
+  const link = useRef<{
+    relay: RelayLink;
+    client: AgentClient;
+    timer: ReturnType<typeof setInterval>;
+  } | null>(null);
+  const done = useRef(new Set<PhoneEffect>());
+  /** The scanned link's fragment, read once (React may run the effect twice in development). */
+  const offer = useRef<PairingOffer | null | undefined>(undefined);
+
+  const disconnect = () => {
+    if (!link.current) return;
+    clearInterval(link.current.timer);
+    link.current.relay.close();
+    link.current = null;
+  };
+
+  useEffect(() => {
+    if (offer.current === undefined) {
+      offer.current = offerFromFragment(window.location.hash);
+      // The link's key must not stay in the address bar or the history.
+      if (window.location.hash) history.replaceState(null, "", window.location.pathname);
+    }
+    const secure = window.isSecureContext && !!globalThis.crypto?.subtle;
+    void (async () => {
+      const kept = secure ? !!(await loadPairing()) : false;
+      dispatch({ type: "start", secure, link: !!offer.current, kept });
+    })();
+    // A code scanned while this page is already open only changes the hash: start over with it.
+    const rescan = () => offerFromFragment(window.location.hash) && window.location.reload();
+    window.addEventListener("hashchange", rescan);
+    return () => {
+      window.removeEventListener("hashchange", rescan);
+      disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    for (const e of m.effects) {
+      if (done.current.has(e)) continue;
+      done.current.add(e);
+      if (e.type === "disconnect") disconnect();
+      if (e.type === "clear") void clearPairing();
+      if (e.type === "join") void join(e.attempt, offer.current ?? null, dispatch);
+      if (e.type === "connect") {
+        disconnect();
+        void connect(e.attempt, dispatch, setView).then((l) => (link.current = l));
+      }
+    }
+  }, [m.effects]);
+
+  const command = useCallback(async (cmd: HostCommand) => {
+    if (!link.current) throw new Error("Not connected to your computer.");
+    return link.current.client.command(cmd);
+  }, []);
+
+  return {
+    state: m.state,
+    view,
+    command,
+    forget: () => dispatch({ type: "forget" }),
+  };
+}
+
+async function join(attempt: number, offer: PairingOffer | null, dispatch: (e: PhoneEvent) => void) {
+  if (!offer)
+    return dispatch({
+      type: "failed",
+      attempt,
+      error: "This pairing link isn't complete. Scan the code again.",
+    });
+  try {
+    const j = await joinPairing(offer, deviceName(navigator.userAgent));
+    const relay = connectRelay({
+      origin: location.origin,
+      room: offer.room,
+      as: "phone",
+      onFrame: () => {},
+      onOnline: () => {},
+    });
+    const until = Date.now() + JOIN_MS;
+    try {
+      // The computer listens while its code is showing; until then the relay says it isn't connected.
+      for (;;) {
+        try {
+          await relay.post(j.frame);
+          break;
+        } catch (e) {
+          if (!(e instanceof RelayPostError) || e.status !== 409 || Date.now() > until) throw e;
+          await new Promise((r) => setTimeout(r, 2_000));
+        }
+      }
+    } finally {
+      relay.close();
+    }
+    await savePairing({ room: offer.room, key: j.key, pairedAt: Date.now() });
+    dispatch({ type: "joined", attempt });
+  } catch (e) {
+    const why =
+      e instanceof RelayPostError && e.status === 409
+        ? "Your computer isn't showing the code any more. Make a new one and scan it."
+        : e instanceof Error
+          ? e.message
+          : String(e);
+    dispatch({ type: "failed", attempt, error: why });
+  }
+}
+
+async function connect(attempt: number, dispatch: (e: PhoneEvent) => void, setView: (v: HostView) => void) {
+  const kept = await loadPairing();
+  if (!kept) {
+    dispatch({
+      type: "failed",
+      attempt,
+      error: "This phone isn't paired any more. Scan the code on your computer.",
+    });
+    return null;
+  }
+  const handlers = new Set<(m: ServerMessage) => void>();
+  let live = false;
+  // Subscribe (again) from the last seq this page has; live once the computer answered with the view.
+  const subscribe = () =>
+    void client.connect().then(
+      () => {
+        live = true;
+        dispatch({ type: "live", attempt });
+      },
+      () => {},
+    );
+  const transport: Transport = {
+    send: (msg) => void channel.send(JSON.stringify(msg)).catch(() => {}),
+    onMessage: (fn) => {
+      handlers.add(fn);
+      return () => handlers.delete(fn);
+    },
+  };
+  const client = createClient(transport);
+  client.onChange(setView);
+  const channel: Channel = createChannel({
+    room: kept.room,
+    key: kept.key,
+    role: "phone",
+    post: (f) => relay.post(f),
+    onMessage: (text) => {
+      let msg: ServerMessage;
+      try {
+        msg = JSON.parse(text) as ServerMessage;
+      } catch {
+        return;
+      }
+      for (const h of handlers) h(msg);
+    },
+    // The computer (re)started its side: catch up.
+    onPeer: () => {
+      live = false;
+      subscribe();
+    },
+  });
+  const relay = connectRelay({
+    origin: location.origin,
+    room: kept.room,
+    as: "phone",
+    onFrame: (f) => void channel.receive(f),
+    onOnline: () => {
+      live = false;
+      void channel.open().catch(() => {});
+      // The computer may still have its side up: then it won't open again, so subscribe on our own.
+      if (channel.peered()) subscribe();
+    },
+    onState: (state) => dispatch({ type: "relay", attempt, state }),
+  });
+  // Until the computer answers (the app was closed, the Mac asleep, a message lost), try again now and then.
+  const timer = setInterval(() => {
+    if (live) return;
+    if (channel.peered()) subscribe();
+    else void channel.open().catch(() => {});
+  }, HELLO_MS);
+  return { relay, client, timer };
+}
