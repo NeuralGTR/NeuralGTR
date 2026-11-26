@@ -228,7 +228,10 @@ What GTR knows besides the chat itself (`lib/chat/context.ts`):
   searched, since the answer is already in the prompt. Local questions ("weather here", "near me")
   get a search query written with your location (`localityFacts`, `lib/search/decide.ts`).
 - **Long chats:** the history sent is fitted to the model's context: context − reply tokens −
-  search reserve − system prompt − a margin (`fitHistory`). Older turns that no longer fit are
+  search reserve − system prompt − a margin (`fitHistory`). On our hosted models a chat's context is the chat
+  window, `chat_context` from `/api/models` (`NEURALGTR_CHAT_CONTEXT`, 64K by default), not the model's whole
+  window, which Code keeps ([hosting.md](../operations/hosting.md#context-windows)); the picker and the context
+  meter show that window. Models on your own keys use their whole window. Older turns that no longer fit are
   folded into a running summary (`/api/summary`, saved with the chat as `summary`), which goes into
   the system prompt, so facts and instructions from the start of a long chat are kept. Editing an
   earlier message rebuilds the summary.
@@ -559,6 +562,7 @@ results back, up to 12 rounds per message (Settings → Tools → **Tool rounds 
 | `remember`, `forget`, `recall` | Memory is on, and the chat isn't private or shared | This browser's memory list ([Memory tools](memory.md#memory-tools)) |
 | `skill` | Skills in chats is on and there are skills ([Skills](#skills)) | This page (built-in and browser skills), or the desktop app (your `~/.neuralgtr/skills`) |
 | `run_terminal`, `read_computer_file`, `list_computer_dir`, `write_computer_file`, `open_url`, `read_clipboard`, `write_clipboard`, `take_screenshot`, `notify` | NeuralGTR Desktop with computer access on, not in shared chats | The desktop app, asked in a native dialog ([Computer access](desktop.md#computer-access)) |
+| `user_browser_*` (tabs, navigate, snapshot, find, read, click, type, fill, select, press, scroll, hover, screenshot, wait, console, network) | The NeuralGTR browser extension is connected to this page (or, in NeuralGTR Desktop, paired with the app), not in shared chats | Your own Chrome, in its **NeuralGTR** tab group; the extension asks before each new site ([Browser extension](browser-extension.md)) |
 | `mcp__<server>__<tool>` | NeuralGTR Desktop with **MCP servers in chats** on, not in shared chats | Your MCP servers, started by the desktop app; a tool that may change something is asked about in a native dialog ([MCP servers in chats](desktop.md#mcp-servers-in-chats)) |
 
 Each call shows as a card with a one-line summary ("Searched the web: …", "Remembered: …", "Ran in
@@ -590,7 +594,7 @@ uses the same module ([desktop.md](desktop.md#tools)).
 
 A fetched page, Python output or a computer tool's result can be far longer than the model should
 read at once. Each tool has its own limit for what the model reads (`PYTHON_OUTPUT_CHARS`,
-`FETCH_OUTPUT_CHARS` and `COMPUTER_OUTPUT_CHARS` in `lib/tools/chat-tools.ts`; the Python runner now
+`FETCH_OUTPUT_CHARS`, `COMPUTER_OUTPUT_CHARS` and `BROWSER_OUTPUT_CHARS` in `lib/tools/chat-tools.ts`; the Python runner now
 collects up to 2M characters instead of stopping at 8K). A longer result is cut to its first and
 last lines with a note saying how much was cut, and the whole text is kept in this browser
 (IndexedDB, 7 days, never synced or shared) under an id that the note names
@@ -619,7 +623,7 @@ while the chat shows what you typed. Plain tool calling and text, so it works wi
 
 | Skills | Where they come from |
 | --- | --- |
-| Built in: `summarize`, `translate`, `proofread`, `explain-simply`, `brainstorm` | The app (`CHAT_SKILLS`) |
+| Built in: `summarize`, `translate`, `proofread`, `explain-simply`, `brainstorm`, `browser` | The app (`CHAT_SKILLS`); `/browser <task>` does a task in your own browser through the [extension](browser-extension.md) |
 | Yours, in a browser | **Settings → Skills**, kept in this browser (`lib/tools/skill-store.ts`); import a `SKILL.md`, download one to share |
 | Yours, in NeuralGTR Desktop | The `SKILL.md` folders in `~/.neuralgtr/skills` and `~/.agents/skills`, shared with Code; made, edited, imported (`.zip` or folder) and exported (`.zip`) in **Settings → Skills** |
 
@@ -732,8 +736,8 @@ NeuralGTR's servers, so it runs while your devices are off (the design is in
 - **Limits, checked on the server:** up to `NEURALGTR_SCHEDULES_PER_USER` schedules (default 10), up to
   `NEURALGTR_SCHEDULE_RUNS_PER_DAY` runs a day for all of an account's schedules together (default 12), at most one
   run an hour per schedule, prompts up to 4,000 characters, each reply up to 4,096 tokens and 10 minutes. Runs of our
-  models count toward the account's daily request limit ([accounts.md](accounts.md#usage-and-limits)); a run over a
-  limit is skipped and says why on the schedule.
+  models count toward the account's daily request limit and its usage allowance
+  ([accounts.md](accounts.md#usage-allowance)); a run over a limit is skipped and says why on the schedule.
 - **When it runs:** a timer in the web server checks every minute (`lib/server/schedules/runner.ts`); each due
   schedule is claimed with a conditional update, so several servers never run it twice. A server that sleeps when
   idle (Modal) is woken on time by a cron that calls `POST /api/schedules/tick` with

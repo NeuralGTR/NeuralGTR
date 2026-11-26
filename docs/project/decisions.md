@@ -2136,3 +2136,44 @@ helper sessions and merges their branches ([desktop.md](../product/desktop.md#se
   template doesn't know, so the server drops any other level before sending (`effortLevels` in
   `lib/models/model-strengths.ts`). GTR, Qwen3.6 and Gemma only switch thinking on or off, and Mistral has neither,
   so they get no effort list. External models keep the full list their providers take.
+
+## 2026-11-26: A usage allowance in model time, real client addresses, a chat window cap
+
+- **Model time, not messages or tokens.** What a hosted reply costs us is the time it holds a GPU reply slot. A
+  message count treats "hi" and a 60K-token document chat the same; a token count misses that reading a cached
+  prompt is free and that a dense 27B model is slower than a 3B-active MoE. llama-server already reports
+  `timings` (prompt and reply milliseconds) with each reply, so the allowance charges those, and cached prompt
+  tokens are free. Without timings it estimates from tokens at an L4's rough speed. Under a full batch a reply's
+  own timing runs up to about 1.5 times longer; we accept that, since that is when GPU time is scarce.
+- **A 5-hour and a weekly window,** as the large chat products and coding tools limit their plans: the short
+  window stops bursts and frees up the same day, the week holds a steady heavy user to a fair share. Defaults
+  30 and 120 minutes, which no ordinary chatter reaches. Rolling windows over 10-minute buckets, so the reset
+  time shown is exact to ten minutes, rather than a fixed daily reset that invites a midnight rush.
+- **Guests** get 5 minutes per 5 hours per network, kept only as a keyed hash so no guest address is stored
+  (direction.md's promises). A **site-wide monthly cap** (off until the owner sets it) keeps the app inside the
+  hosting budget with a plain message instead of failing when Modal's workspace budget stops the GPU; guests
+  stop at 80% so accounts keep the rest.
+- **Own-key models are never metered:** their key pays, and bring-your-own-model is the point of the app.
+- **X-Forwarded-For:** the gate took the header's first entry, which the visitor writes, so every per-IP limit
+  (guests, sign-in, sign-up, reset) could be stepped around with a made-up header. It now takes the entry the
+  proxy added (`NEURALGTR_PROXY_HOPS`, default 1), and IPv6 counts by its /64.
+- **Rate-limit headers:** the IETF `RateLimit-Policy` / `RateLimit` fields, in seconds of model time, so clients
+  can show what's left. The allowance's 429 has no `rateLimit` flag: its wait is hours, so the app shows the
+  message instead of retrying.
+- **Versioning:** `/v1` on the model server was already OpenAI-style. The web app's `/api/*` stays unversioned
+  (the page ships with it), but the desktop app and `ngtr` call it long after a deploy, so the server can now
+  refuse versions too old for it with a 426 that says how to update (`NEURALGTR_MIN_CLIENT`), rather than add
+  `/api/v1` paths for two clients we ship ourselves.
+- **Chat window 64K on hosted models, Code the whole window.** Chats past 64K are summarized as before; a capped
+  chat keeps the KV pool for more chats at once, and re-reading a chat on a cache miss costs at most 64K tokens.
+  Code tasks read many files and need the room. Own-key models keep their whole window. The cap is the page's
+  history budget; the server-side guard is the allowance, which charges a long prompt what it costs.
+- **Prompt cache memory on the GPU:** the GPU container now reserves 14 GiB (`MEMORY`) for a 12 GiB llama-server RAM
+  prompt cache (`CACHE_RAM`, up from its 8 GiB default) instead of Modal's 128 MiB default request, so a chat that
+  comes back after its slot was taken skips re-reading its prefix, which the allowance doesn't charge. About $0.11
+  per awake hour (12% on an L4). No hard memory limit, since an OOM kill would end replies mid-stream;
+  `--cache-ram` is the cap. Kept only if the load test shows enough cache hits.
+- **Not done:** the helper routes (titles, memory, summaries, search plans) aren't charged: they are small and
+  have their own per-minute cap. The load test (`scripts/serve/loadtest.py`) needs the GPU key and spends credits,
+  so it is the owner's to run.
+

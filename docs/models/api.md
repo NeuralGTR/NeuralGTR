@@ -78,8 +78,20 @@ path), so existing clients and SDKs keep working.
 and named under an `experimental` key or path. It may change or go away without a `/v2` until
 it graduates, which this page notes. None are experimental today.
 
-The web app's own routes (`web/src/app/api/*`) are not versioned: they are internal
-to the app and ship together with the page that calls them.
+### The web app's routes
+
+The web app's own routes (`web/src/app/api/*`) aren't a public API and have no `/v1`: the page that calls them
+ships with them, and a browser tab is moved onto a new build by the update card
+([web.md](../product/web.md#updates)). Two clients are installed apart from the site and keep calling these
+routes after a deploy: NeuralGTR Desktop (account, sync, schedules, shared chats) and `ngtr`. They name
+themselves in the User-Agent (`NeuralGTR-Desktop/<version>`, `NeuralGTR-ngtr/<version>`), and the server can
+refuse versions too old for it: `NEURALGTR_MIN_CLIENT=desktop=0.3.0,ngtr=0.3.0` answers older ones with
+`426 {"error": "...", "upgrade": true}` saying how to update (`web/src/lib/server/accounts/client-version.ts`).
+Browsers and dev builds are never refused. So a change to a route these clients call either stays compatible
+with the versions out there, or raises the minimum in the same deploy.
+
+Metered `/api/chat` replies carry the IETF `RateLimit-Policy` and `RateLimit` headers for the usage allowance
+([accounts.md](../product/accounts.md#usage-allowance)).
 
 ```bash
 curl http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/json' \

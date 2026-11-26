@@ -9,6 +9,7 @@ the service layout is in [services.md](services.md).
 - [What we protect, and from whom](#what-we-protect-and-from-whom)
 - [Headers](#headers)
 - [Network](#network)
+- [Client addresses](#client-addresses)
 - [Server-side requests (SSRF)](#server-side-requests-ssrf)
 - [Checks done (2026-11-24)](#checks-done-2026-11-24)
 - [Known gaps](#known-gaps)
@@ -58,6 +59,22 @@ listens on 127.0.0.1 inside the same container, so only the web app reaches it. 
 accept only requests carrying `NEURALGTR_API_KEY`, which only the web app has. The database is a
 hosted Postgres reached over TLS (`sslmode=require`) with its own password in the connection
 string. The web image built from `web/Dockerfile` runs as the `node` user.
+
+## Client addresses
+
+Per-address limits (guests' allowance and rate limits, sign-in, sign-up, password reset, reports, the relay) and
+the audit log need the visitor's address, which the web app only sees through its proxy's `X-Forwarded-For`
+(`web/src/lib/server/accounts/address.ts`).
+
+- **The proxy's entry, not the visitor's.** A proxy appends the address it saw on the right of the header, and
+  anything to its left was written by the visitor. The app takes the entry `NEURALGTR_PROXY_HOPS` from the right
+  (default 1: Modal's proxy). Taking the first entry, as before 2026-11-26, let anyone send a new made-up address
+  with every request and step around every per-IP limit. Behind a second proxy (e.g. a CDN in front of Modal) set
+  `NEURALGTR_PROXY_HOPS=2`; with nothing in front, `0` ignores the headers.
+- **IPv6 by /64.** One IPv6 connection gets a whole /64, so a limit keyed on the full address could be dodged
+  by changing the last bits. IPv6 counts by its /64, IPv4 by its address (IPv4-mapped IPv6 as IPv4).
+- **Not stored as addresses.** The allowance stores a guest's network only as a keyed hash; the audit log and
+  session list keep the address as before.
 
 ## Server-side requests (SSRF)
 

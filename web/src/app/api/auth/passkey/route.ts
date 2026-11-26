@@ -1,4 +1,4 @@
-import { PASSKEY_COOKIE, body, clearCookie, cookie, handler, json, rateLimit, readCookie, signInHeaders } from "@/lib/server/accounts/http";
+import { PASSKEY_COOKIE, body, clearCookie, cookie, handler, json, rateLimit, readCookie, signInHeaders, networkOf } from "@/lib/server/accounts/http";
 import { authenticationOptions, finishAuthentication, relyingParty } from "@/lib/server/accounts/passkeys";
 import { AccountError, toPublic } from "@/lib/server/accounts/store";
 
@@ -8,7 +8,7 @@ import { AccountError, toPublic } from "@/lib/server/accounts/store";
  * the browser's answer and signs in. A passkey is a strong sign-in, so no two-step code follows.
  */
 export const POST = handler(async ({ request, client }) => {
-  rateLimit(`passkey:ip:${client.ip}`, 30, 15 * 60_000);
+  rateLimit(`passkey:ip:${networkOf(client.ip)}`, 30, 15 * 60_000);
   const b = await body<{ action?: string; response?: unknown }>(request);
   const rp = relyingParty(request);
   if (b.action === "options") {

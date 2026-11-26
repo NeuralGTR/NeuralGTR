@@ -22,6 +22,8 @@ export interface ModelInfo {
   id: string;
   /** Max tokens the model sees at once (prompt + reply), when the server reports it. */
   context_length?: number;
+  /** Our hosted models: the smaller window chats use (NEURALGTR_CHAT_CONTEXT); Code keeps `context_length`. */
+  chat_context?: number;
   /** The server can read images with this model (llama.cpp with a vision projector). */
   vision?: boolean;
   /** The server can watch videos with this model (llama.cpp with a vision projector, declared `+video`; docs/product/web.md#video). */
@@ -39,6 +41,9 @@ export interface ModelInfo {
   /** External models, from the model catalog: false when the model can't call tools (it is sent none). */
   tools?: false;
 }
+
+/** The window a chat with this model fits its history into: the chat cap of our hosted models, else the whole window. */
+export const chatWindow = (m: ModelInfo | undefined) => m?.chat_context ?? m?.context_length;
 
 export interface OutgoingMessage {
   role: Role | "tool";

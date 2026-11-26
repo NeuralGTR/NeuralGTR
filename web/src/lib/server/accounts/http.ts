@@ -6,6 +6,11 @@ import { can, permissionsFor, type Permission, type StaffRole } from "@/lib/acco
 import type { AccountsMode } from "@/lib/accounts/types";
 import { adminNeedsMfa, productOnly } from "@/lib/surface";
 
+import { blockingMeter, rateLimitHeaders, untilText } from "@/lib/accounts/allowance";
+
+import { networkOf, proxyHops, visitorAddress } from "./address";
+import { GUEST_SITE_SHARE, accountSubject, allowanceStatus, guestSubject, monthEnd, recordSpend, siteMonth } from "./allowance";
+import { clientTooOld, parseMinClients } from "./client-version";
 import {
   AccountError,
   DEFAULT_SETTINGS,
@@ -127,11 +132,19 @@ export function rotatedHeaders(request: Request, token: string | undefined): Hea
   return headers;
 }
 
+const PROXY_HOPS = proxyHops(process.env.NEURALGTR_PROXY_HOPS);
+/** `NEURALGTR_MIN_CLIENT`: the oldest desktop app and ngtr this server still answers (client-version.ts). */
+const MIN_CLIENTS = parseMinClients(process.env.NEURALGTR_MIN_CLIENT);
+
+
 export function clientOf(request: Request): Client {
-  // Behind a proxy (Modal's, docs/operations/hosting.md) the first X-Forwarded-For entry is the visitor.
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || request.headers.get("x-real-ip") || "";
-  return { ip: ip.slice(0, 64), userAgent: request.headers.get("user-agent") ?? "" };
+  // Behind a proxy (Modal's, docs/operations/hosting.md) the entry it appended to X-Forwarded-For is the visitor.
+  const ip = visitorAddress(request.headers.get("x-forwarded-for"), request.headers.get("x-real-ip"), PROXY_HOPS);
+  return { ip, userAgent: request.headers.get("user-agent") ?? "" };
 }
+
+/** The key a per-address limit counts against: the address, or its /64 for IPv6. */
+export { networkOf };
 
 export async function currentUser(request: Request): Promise<{ user: UserRow; sessionId: string; method: string } | null> {
   if (accountsMode() === "off") return null;
@@ -250,11 +263,13 @@ export async function body<T = Record<string, unknown>>(request: Request): Promi
 type Ctx = { request: Request; client: Client };
 type Authed = Ctx & { user: UserRow; sessionId: string; method: string };
 
-/** Wraps an account route: 404 when accounts are off, origin check, AccountError -> JSON error. */
+/** Wraps an account route: 404 when accounts are off, 426 for a client too old, origin check, AccountError -> JSON error. */
 export function handler(fn: (ctx: Ctx) => Promise<Response> | Response) {
   return async (request: Request) => {
     try {
       if (accountsMode() === "off") return json({ error: "Accounts are turned off on this server." }, { status: 404 });
+      const old = clientTooOld(request.headers.get("user-agent"), MIN_CLIENTS);
+      if (old) return json({ error: old, upgrade: true }, { status: 426 });
       checkOrigin(request);
       return await fn({ request, client: clientOf(request) });
     } catch (e) {
@@ -340,25 +355,40 @@ export interface Gate {
   user: UserRow | null;
   /** Frees the streaming slot taken for this request (a no-op when none was); safe to call twice. */
   release: () => void;
+  /**
+   * Adds the model time a reply took (lib/accounts/allowance.ts `modelMs`) to whoever's allowance it counts against
+   * and to the site's month. A no-op when nothing is metered (the user's own provider, accounts off).
+   */
+  charge: (ms: number) => void;
+  /** `RateLimit-Policy` / `RateLimit` headers of the allowance, for the reply (empty when none applies). */
+  headers: Record<string, string>;
 }
 
 const noop = () => {};
 
+const chargeTo = (subject: string | null) => (ms: number) => {
+  recordSpend(subject, ms).catch(console.error);
+};
+
 /**
  * The first line of every model route (chat, title, memory, embed, transcribe, models): who is
  * asking, or the Response to send instead.
- * - Guests pass unless accounts are `required`.
+ * - Guests pass unless accounts are `required`. A client older than `NEURALGTR_MIN_CLIENT` gets 426.
  * - With `count` (one chat message), signed-in users are held to their daily limit, and everyone
- *   to the per-minute and concurrent-reply limits (Admin -> Settings), keyed by account, or by
- *   IP for guests. The caller must call `release` when the reply ends. `daily: false` skips the
- *   daily limit (a model on the user's own provider key, docs/product/providers.md).
+ *   to the usage allowance, the per-minute and the concurrent-reply limits (Admin -> Settings), keyed by account,
+ *   or by network (address, IPv6 /64) for guests. The caller must call `release` when the reply ends and `charge`
+ *   with its model time. `hosted: false` (a model on the user's own provider key, docs/product/providers.md) skips
+ *   the daily limit and the allowance: their key pays.
  * - With `step` (the request goes on after a tool result), the per-minute limit is STEP_PER_MINUTE on its own
- *   window instead of the message limit; the daily and concurrent limits are unchanged.
+ *   window instead of the message limit; the allowance, daily and concurrent limits are unchanged.
  * - Other model routes get a looser per-minute limit (MODEL_ROUTE_PER_MINUTE).
- * Admins are never limited. With accounts off, the default rate limits still apply by IP.
+ * Admins are never limited (their model time still counts toward the site's month). With accounts off there is no
+ * database: the default rate limits still apply by IP, and nothing is metered.
  */
-export async function gate(request: Request, opts: { count?: boolean; daily?: boolean; step?: boolean } = {}): Promise<Gate | Response> {
+export async function gate(request: Request, opts: { count?: boolean; hosted?: boolean; step?: boolean } = {}): Promise<Gate | Response> {
   const mode = accountsMode();
+  const old = clientTooOld(request.headers.get("user-agent"), MIN_CLIENTS);
+  if (old) return json({ error: old, upgrade: true }, { status: 426 });
   let user: UserRow | null = null;
   if (mode !== "off") {
     try {
@@ -370,8 +400,9 @@ export async function gate(request: Request, opts: { count?: boolean; daily?: bo
     if (!s && mode === "required") return json({ error: "Sign in to use NeuralGTR.", signIn: true }, { status: 401 });
     user = s?.user ?? null;
   }
-  if (user?.role === "admin") return { user, release: noop };
-  if (user && opts.count && opts.daily !== false) {
+  const metered = !!opts.count && opts.hosted !== false && mode !== "off";
+  if (user?.role === "admin") return { user, release: noop, charge: metered ? chargeTo(null) : noop, headers: {} };
+  if (user && metered) {
     const limit = await limitFor(user);
     if (limit !== null && (await requestsToday(user.id)) >= limit) {
       return json(
@@ -382,10 +413,52 @@ export async function gate(request: Request, opts: { count?: boolean; daily?: bo
   }
   // Accounts off: no database to read settings from, so the defaults apply.
   const settings = mode === "off" ? DEFAULT_SETTINGS : await getSettings();
-  const key = user ? `u:${user.id}` : `ip:${clientOf(request).ip}`;
+  const network = networkOf(clientOf(request).ip);
+  const key = user ? `u:${user.id}` : `ip:${network}`;
   if (!opts.count) {
     const wait = hit(`model:${key}`, MODEL_ROUTE_PER_MINUTE, 60_000);
-    return wait ? tooMany("Too many requests. Please slow down.", wait) : { user, release: noop };
+    return wait ? tooMany("Too many requests. Please slow down.", wait) : { user, release: noop, charge: noop, headers: {} };
+  }
+  let charge: (ms: number) => void = noop;
+  let headers: Record<string, string> = {};
+  if (metered) {
+    const subject = user ? accountSubject(user.id) : guestSubject(network);
+    const now = Date.now();
+    const site = await siteMonth(settings, now);
+    if (site && site.usedMs >= site.limitMs * (user ? 1 : GUEST_SITE_SHARE)) {
+      return json(
+        {
+          error: user
+            ? `NeuralGTR's hosted models have used this month's capacity. They come back ${untilText(monthEnd(now), now)} (the 1st, UTC); models on your own provider keys still work.`
+            : "Guest chats on NeuralGTR's hosted models are paused for the rest of the month. Sign in to keep chatting.",
+          limit: true,
+          allowance: "site",
+          resetsAt: monthEnd(now),
+          ...(user ? {} : { signIn: true }),
+        },
+        { status: 429 },
+      );
+    }
+    const status = await allowanceStatus(subject, !user, settings, now);
+    headers = rateLimitHeaders(status, now);
+    const full = blockingMeter(status);
+    if (full) {
+      const at = full.meter.resetsAt ?? now;
+      const what = full.which === "week" ? "this week's" : user ? "this 5-hour" : "the guest";
+      return json(
+        {
+          error: `You've used ${what} allowance of model time on NeuralGTR's hosted models. It frees up again ${untilText(at, now)}.${
+            user ? " Models on your own provider keys still work." : " Signing in gives you a bigger allowance."
+          }`,
+          limit: true,
+          allowance: full.which,
+          resetsAt: at,
+          ...(user ? {} : { signIn: true }),
+        },
+        { status: 429, headers: { ...headers, "Retry-After": String(Math.max(1, Math.ceil((at - now) / 1000))) } },
+      );
+    }
+    charge = chargeTo(subject);
   }
   let release = noop;
   if (settings.concurrent > 0) {
@@ -410,5 +483,5 @@ export async function gate(request: Request, opts: { count?: boolean; daily?: bo
       return tooMany(`You're sending messages quickly. Try again in ${secs} second${secs === 1 ? "" : "s"}.`, wait);
     }
   }
-  return { user, release };
+  return { user, release, charge, headers };
 }

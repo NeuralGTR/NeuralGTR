@@ -4,6 +4,7 @@ import "server-only";
 
 import type { UsageDay, UsageSummary } from "@/lib/accounts/types";
 import { all, count, get, run } from "./db";
+import { accountSubject, allowanceStatus } from "./allowance";
 import { DAY_MS, getSettings, type UserRow, utcDay } from "./core";
 
 /** The daily request limit for a user: their own, else the site default (null = unlimited). Admins have none. */
@@ -63,6 +64,7 @@ export async function usageSummary(user: UserRow, days = 30): Promise<UsageSumma
   return {
     today: list.at(-1)!.requests,
     limit: await limitFor(user),
+    allowance: user.role === "admin" ? null : await allowanceStatus(accountSubject(user.id), false, await getSettings()),
     days: list,
     totals: { requests: t.r, promptTokens: t.p, completionTokens: t.c },
   };

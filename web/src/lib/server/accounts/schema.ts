@@ -317,6 +317,18 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (user_id, id)
   );
   `,
+  // Model time spent, for the usage allowance (docs/product/accounts.md#usage-allowance): one row per subject and
+  // 10-minute bucket. Subjects: 'u:<user id>', 'g:<keyed hash of a guest's network>' (never the address itself) and
+  // 'site' (everyone, for the monthly cap). Account and guest rows are kept 8 days, site rows 40.
+  `
+  CREATE TABLE spend (
+    subject TEXT NOT NULL,
+    bucket BIGINT NOT NULL,             -- start of the 10-minute bucket
+    ms BIGINT NOT NULL DEFAULT 0,       -- model time, milliseconds
+    PRIMARY KEY (subject, bucket)
+  );
+  CREATE INDEX spend_bucket ON spend(bucket);
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */
@@ -343,6 +355,7 @@ export const TABLES = [
   "schedule_runs",
   "device_links",
   "computers",
+  "spend",
 ] as const;
 
 /** What `migrate` needs from a connection: parameterized queries and multi-statement scripts. */

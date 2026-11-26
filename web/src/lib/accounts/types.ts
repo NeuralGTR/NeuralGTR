@@ -3,6 +3,8 @@
  * UI needs: never password hashes, TOTP secrets or session tokens.
  */
 
+import type { AllowanceStatus } from "./allowance";
+
 /** `NEURALGTR_ACCOUNTS`: off (no accounts, the default), optional (guests can chat), required. */
 export type AccountsMode = "off" | "optional" | "required";
 
@@ -81,6 +83,8 @@ export interface UsageSummary {
   /** Model requests today (UTC) and the daily limit (null = unlimited). */
   today: number;
   limit: number | null;
+  /** The usage allowance right now (lib/accounts/allowance.ts); null when none applies (admins, accounts off). */
+  allowance: AllowanceStatus | null;
   days: UsageDay[];
   totals: { requests: number; promptTokens: number; completionTokens: number };
 }
@@ -178,6 +182,15 @@ export interface AdminSettings {
   perMinute: number;
   /** Replies one account (guests: one IP) may stream at the same time; 0 = no limit. */
   concurrent: number;
+  /**
+   * The usage allowance (docs/product/accounts.md#usage-allowance), in minutes of model time on our own models:
+   * per account in any 5 hours, per account in any 7 days, and per guest network in any 5 hours. 0 = off.
+   */
+  allowanceWindow: number;
+  allowanceWeek: number;
+  guestWindow: number;
+  /** Hours of model time per UTC month for everyone together; past 80% guests stop, at 100% accounts too. null = off. */
+  siteMonthHours: number | null;
 }
 
 export interface Page<T> {

@@ -1,13 +1,12 @@
+import type { ReplyUsage } from "@/lib/accounts/allowance";
+
 /**
  * Passes a model server's SSE stream through unchanged while watching for the OpenAI
- * `usage` chunk (`stream_options.include_usage`), so per-account token counts can be kept
- * (docs/product/accounts.md#usage-and-limits). `onDone` runs once, when the stream ends or is cancelled,
- * with the last usage seen (null when the server sent none).
+ * `usage` chunk (`stream_options.include_usage`), so per-account token counts and the usage allowance's model
+ * time can be kept (docs/product/accounts.md#usage-and-limits). llama-server puts its `timings` in the same chunk.
+ * `onDone` runs once, when the stream ends or is cancelled, with the last usage seen (null when the server sent none).
  */
-export interface StreamUsage {
-  prompt_tokens: number;
-  completion_tokens: number;
-}
+export type StreamUsage = ReplyUsage;
 
 export function meterStream(
   source: ReadableStream<Uint8Array>,
@@ -34,9 +33,20 @@ export function meterStream(
       const data = line.trim();
       if (!data.startsWith("data:") || !data.includes('"usage"')) continue;
       try {
-        const u = (JSON.parse(data.slice(5)) as { usage?: Partial<StreamUsage> | null }).usage;
+        const chunk = JSON.parse(data.slice(5)) as {
+          usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } } | null;
+          timings?: { prompt_ms?: number; predicted_ms?: number };
+        };
+        const u = chunk.usage;
         if (u && typeof u.prompt_tokens === "number") {
-          usage = { prompt_tokens: u.prompt_tokens, completion_tokens: u.completion_tokens ?? 0 };
+          const cached = u.prompt_tokens_details?.cached_tokens;
+          const t = chunk.timings;
+          usage = {
+            prompt_tokens: u.prompt_tokens,
+            completion_tokens: u.completion_tokens ?? 0,
+            ...(typeof cached === "number" ? { cached_tokens: cached } : {}),
+            ...(t && typeof t === "object" ? { timings: { prompt_ms: t.prompt_ms, predicted_ms: t.predicted_ms } } : {}),
+          };
         }
       } catch {
         // Not JSON: not ours to judge.

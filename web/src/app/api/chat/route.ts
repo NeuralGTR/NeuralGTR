@@ -17,6 +17,7 @@ import { leaveToModel, skipForChat } from "@/lib/search/decide";
 import { groundedSampling } from "@/lib/search/prompt";
 import { deepResearch, planSearch, readLinks, webSearch, type SearchMode } from "@/lib/server/web-search";
 import { meterStream } from "@/lib/usage-meter";
+import { modelMs } from "@/lib/accounts/allowance";
 import { stripHint } from "@/lib/visuals/visuals";
 
 
@@ -57,28 +58,28 @@ const callModel = (body: Omit<ChatBody, "web_search">, signal: AbortSignal) => c
  * message are read the same way (`links: true` in the progress events).
  */
 export async function POST(request: Request) {
-  // Accounts (docs/product/accounts.md): `required` turns guests away; everyone is held to the per-minute
-  // and concurrent-reply limits, signed-in users also to their daily limit, and their requests and
-  // tokens are counted (counts only, never the messages). Each message counts for whoever sent it.
-  // A model on the user's own provider key isn't held to the daily limit (their key pays), but the
-  // per-minute and concurrent limits still apply.
+  // Accounts (docs/product/accounts.md#usage-and-limits): `required` turns guests away; everyone is held to the
+  // usage allowance (model time on our models), the per-minute and concurrent-reply limits, signed-in users also to
+  // their daily limit, and their requests and tokens are counted (counts only, never the messages). Each message
+  // counts for whoever sent it. A model on the user's own provider key isn't held to the allowance or the daily
+  // limit (their key pays), but the per-minute and concurrent limits still apply.
   const parsed = (await request.json().catch(() => null)) as ChatBody | null;
   if (!parsed || !Array.isArray(parsed.messages)) return Response.json({ error: "messages are required" }, { status: 400 });
   // A request that goes on after a tool result is a step of a reply already counted, not a new message
   // (a Code turn makes one per tool call): it has its own looser per-minute limit (STEP_PER_MINUTE).
   const step = parsed.messages.at(-1)?.role === "tool";
-  const who = await gate(request, { count: true, daily: !isExternalModel(parsed.model), step });
+  const who = await gate(request, { count: true, hosted: !isExternalModel(parsed.model), step });
   if (who instanceof Response) return who;
   const { user, release } = who;
   try {
-    return await withConnections(request, user, () => reply(request, parsed, user, release));
+    return await withConnections(request, user, () => reply(request, parsed, who));
   } catch (e) {
     release();
     throw e;
   }
 }
 
-async function reply(request: Request, parsed: ChatBody, user: Gate["user"], release: () => void): Promise<Response> {
+async function reply(request: Request, parsed: ChatBody, { user, release, charge, headers: limits }: Gate): Promise<Response> {
   const fail = (error: string, status: number, retryAfter?: string | null) => {
     release();
     // A provider's limit that says when to come back is passed on, so the browser waits that long and tries
@@ -87,6 +88,12 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
     return Response.json({ error, ...(limited ? { rateLimit: true } : {}) }, { status, ...(retryAfter ? { headers: { "Retry-After": retryAfter } } : {}) });
   };
   const { web_search, read_links, reply_id, ...body } = parsed;
+  // Our own models always stream and always report usage: the allowance charges what the final usage chunk says,
+  // so a request that asked for neither must not get a reply for free.
+  if (!isExternalModel(body.model)) {
+    body.stream = true;
+    body.stream_options = { ...(body.stream_options && typeof body.stream_options === "object" ? body.stream_options : {}), include_usage: true };
+  }
   // Background replies (lib/server/replies.ts): with a reply id the reply runs to the end here
   // whatever the browser does, and only the stop button (DELETE /api/chat/replies/[id]) ends it.
   const replyId = validReplyId(reply_id) ? reply_id : null;
@@ -94,7 +101,7 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
   const signal = replyId ? stopper.signal : request.signal;
   const owner = user?.id ?? null;
   const respond = (stream: ReadableStream<Uint8Array>, type = "text/event-stream") => {
-    const headers = { "Content-Type": type, "Cache-Control": "no-cache, no-transform" };
+    const headers = { "Content-Type": type, "Cache-Control": "no-cache, no-transform", ...limits };
     if (replyId && startReply(replyId, owner, stream, stopper)) return new Response(follow(replyId, owner), { headers });
     return new Response(stream, { headers });
   };
@@ -104,7 +111,10 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
   const meter = (stream: ReadableStream<Uint8Array>) =>
     meterStream(stopLoops(stream), (u) => {
       release();
-      if (user && u) recordTokens(user.id, String(body.model ?? ""), u.prompt_tokens, u.completion_tokens).catch(console.error);
+      if (!u) return;
+      // The usage allowance counts model time, not messages (lib/accounts/allowance.ts).
+      charge(modelMs(u));
+      if (user) recordTokens(user.id, String(body.model ?? ""), u.prompt_tokens, u.completion_tokens).catch(console.error);
     });
   // Hosting channels whose terms require it set NEURALGTR_CONTENT_POLICY (docs/operations/hosting.md); unset locally.
   body.messages = applyPolicy(body.messages, CONTENT_POLICY);

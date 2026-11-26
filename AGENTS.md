@@ -288,7 +288,9 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       accounts/ (Postgres: store.ts one import for core, users, auth (sign-in, sessions, TOTP), invites, usage and user-admin; db.ts plain SQL via pg, PGlite locally and in tests, schema.ts migrations; accounts,
                       sessions (30 d idle, 90 d absolute, rotated on sign-in and security changes, `__Host-` cookies on HTTPS), TOTP,
                       passkeys.ts WebAuthn via @simplewebauthn, device-links.ts desktop sign-in links, breach.ts breached-password check (NEURALGTR_BREACH_CHECK), usage,
-                      admin; NEURALGTR_ACCOUNTS, NEURALGTR_ADMIN_EMAILS, NEURALGTR_DATABASE_URL, NEURALGTR_DB);
+                      allowance.ts the usage allowance in model time (spend table; the arithmetic in lib/accounts/allowance.ts, docs/product/accounts.md#usage-allowance),
+                      address.ts visitor address from the proxy's X-Forwarded-For entry + IPv6 /64 (NEURALGTR_PROXY_HOPS),
+                      client-version.ts 426 for too-old desktop/ngtr (NEURALGTR_MIN_CLIENT), admin; NEURALGTR_ACCOUNTS, NEURALGTR_ADMIN_EMAILS, NEURALGTR_DATABASE_URL, NEURALGTR_DB);
                       sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY; docs/product/sharing.md);
                       schedules/ (scheduled chats: store.ts encrypted schedules + runs and every limit, runner.ts the minute
                       ticker; api/schedules, api/schedules/tick for a cron; NEURALGTR_SCHEDULED_CHATS, docs/product/web.md#scheduled-chats);
@@ -577,6 +579,8 @@ consistent:
   check `role === "admin"` alone for an admin action (docs/product/admin.md#staff-roles).
 - System health records only our own servers: never the user's own providers, never what was asked, never more
   of a URL than its host.
+- Per-address limits key on `networkOf(clientOf(request).ip)` (http.ts): the proxy's X-Forwarded-For entry, never the
+  first one, and IPv6 by /64 (docs/operations/security.md#client-addresses). Never read the header directly.
 - Every server-side fetch of a URL that a user, a page or the model chose goes through the SSRF guard
   (`checkUrl` + resolved-address check, as in `fetchPage`).
 - Keep the security headers (`web/next.config.ts`, `adminHeaders`) and the product/admin

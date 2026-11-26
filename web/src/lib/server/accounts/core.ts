@@ -96,6 +96,10 @@ export const DEFAULT_SETTINGS: AdminSettings = {
   signupPromptEvery: 5,
   perMinute: 20,
   concurrent: 2,
+  allowanceWindow: 30,
+  allowanceWeek: 120,
+  guestWindow: 5,
+  siteMonthHours: null,
 };
 
 export async function getSettings(): Promise<AdminSettings> {
@@ -123,6 +127,18 @@ export async function updateSettings(patch: Partial<AdminSettings>): Promise<Adm
     const n = Math.round(Number(patch[key]));
     if (!Number.isFinite(n) || n < 0 || n > 10_000) throw new AccountError("Rate limits must be 0-10000 (0 = no limit).");
     next[key] = n;
+  }
+  for (const key of ["allowanceWindow", "allowanceWeek", "guestWindow"] as const) {
+    if (patch[key] === undefined) continue;
+    const n = Math.round(Number(patch[key]));
+    if (!Number.isFinite(n) || n < 0 || n > 100_000) throw new AccountError("Allowances are 0-100000 minutes of model time (0 = off).");
+    next[key] = n;
+  }
+  if (patch.siteMonthHours !== undefined) {
+    const v = patch.siteMonthHours as unknown;
+    const n = v === null || v === "" ? null : Number(v);
+    if (n !== null && (!Number.isFinite(n) || n <= 0 || n > 1_000_000)) throw new AccountError("The site's monthly cap is a number of hours above 0, or empty for none.");
+    next.siteMonthHours = n;
   }
   await transaction(async () => {
     for (const [k, v] of Object.entries(next)) {

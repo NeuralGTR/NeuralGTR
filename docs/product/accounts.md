@@ -24,6 +24,7 @@ redirects to `/login`), and `web/src/lib/surface.ts` (product vs admin console, 
 - [Staff roles](#staff-roles)
 - [Admin panel](#admin-panel)
 - [Usage and limits](#usage-and-limits)
+- [Usage allowance](#usage-allowance)
 - [Security design](#security-design)
 - [API routes](#api-routes)
 - [Limits of this version](#limits-of-this-version)
@@ -237,11 +238,14 @@ passed on by hand.
 Tokens are read from the stream's final `usage` chunk (`web/src/lib/usage-meter.ts` passes the
 bytes through unchanged).
 
-Three limits apply to each chat message (`gate` in `web/src/lib/server/accounts/http.ts`):
+These limits apply to each chat message (`gate` in `web/src/lib/server/accounts/http.ts`), in this order:
 
 | Limit | Applies to | Default | When reached |
 | --- | --- | --- | --- |
+| Client version | NeuralGTR Desktop and `ngtr` | none (`NEURALGTR_MIN_CLIENT`) | 426 `{"upgrade": true}` with how to update ([api.md](../models/api.md#the-web-apps-routes)) |
 | Daily requests (UTC day) | signed-in accounts | none (Admin → Settings, or per account) | 429 `{"limit": true}`, no Retry-After |
+| Site model time per month | everyone on our hosted models | off (Admin → Settings) | 429 `{"limit": true, "allowance": "site"}` ([below](#usage-allowance)) |
+| Model time per 5 hours and per week | each account; each guest network | 30 min / 120 min; guests 5 min per 5 hours | 429 `{"limit": true, "allowance": "window" \| "week", "resetsAt"}` with `Retry-After` ([below](#usage-allowance)) |
 | Messages per minute (sliding window) | each account; each IP for guests | 20 | 429 `{"rateLimit": true}`, `Retry-After` = seconds until the oldest message leaves the window |
 | Replies streaming at once | each account; each IP for guests | 2 | 429 `{"rateLimit": true, "concurrent": true}`, `Retry-After: 5` |
 
@@ -252,13 +256,60 @@ Three limits apply to each chat message (`gate` in `web/src/lib/server/accounts/
   (`STEP_PER_MINUTE`, 429 `{"rateLimit": true}`); the daily and replies-at-once limits still apply.
 - The helper model routes (`/api/title`, `/memory`, `/embed`, `/transcribe`, `/models`) don't
   count as messages. They have a looser fixed limit of 300 requests a minute per account or IP.
-- Admins are never limited. With `NEURALGTR_ACCOUNTS=off`, the default per-minute and
-  concurrent limits still apply by IP.
+- Admins are never limited (their model time still counts toward the site's month). With
+  `NEURALGTR_ACCOUNTS=off`, the default per-minute and concurrent limits still apply by IP, and nothing is metered.
+- Models on the user's own provider key (or a device connection) skip the daily limit and the allowance:
+  their key pays. The per-minute and replies-at-once limits still apply.
+- "IP" means the visitor's network: the address the proxy in front saw (never one the visitor wrote into
+  `X-Forwarded-For`), and for IPv6 its /64 ([security.md](../operations/security.md#client-addresses)).
+  The sign-in, sign-up, reset, report and relay limits key on it the same way.
+- A limit's 429 that carries `"rateLimit": true` is one the app waits out and retries
+  ([web.md](web.md#retries)); the daily limit and the allowance don't carry it, since their wait is hours,
+  so the message is shown instead.
 - Each message counts against whoever sent it. This also holds for future shared or group
   chats (owner decision, 2026-11-24).
 - Guests behind one address (an office, mobile carrier NAT) share that IP's limits. Daily limits
   need an identity, so they cover only accounts; use `required` mode when they must cover
   everyone.
+
+## Usage allowance
+
+What our hosted models cost is GPU time, not messages: a "hi" takes a fraction of a second, a long document chat
+or a Code task of thirty tool steps takes minutes. So the allowance counts **model time**, the time a reply holds
+one of the GPU's reply slots, reading the prompt and writing the reply (`modelMs` in
+`web/src/lib/accounts/allowance.ts`).
+
+- **Where the time comes from.** llama-server reports `timings.prompt_ms` and `predicted_ms` with each reply's
+  final `usage` chunk; that is what's charged. Prompt tokens it served from its cache (the start of a chat it has
+  seen, `prompt_tokens_details.cached_tokens`) cost nothing. A server without timings is charged an estimate:
+  uncached prompt tokens at 1,000 a second plus reply tokens at 30 a second. `/api/chat` always asks hosted
+  models for a stream with usage, so a client can't skip the charge. When the GPU is busy with other chats a
+  reply's own timing grows with the batch, up to about 1.5 times; that is accepted, since a busy GPU is exactly
+  when time is scarce.
+- **Two rolling windows**, the way the major chat products limit plans: any **5 hours** (default 30 minutes of
+  model time) and any **7 days** (default 120 minutes). The 5-hour window stops a burst; the week stops a
+  steady heavy user from taking a share the others need. Both are Admin → Settings, 0 turns one off. Spend is
+  kept in 10-minute buckets (table `spend`), so when a window is full the exact time it frees up is known
+  and shown.
+- **What it buys.** A typical chat reply (a few thousand fresh prompt tokens and a few hundred written) takes
+  5-15 seconds, so 30 minutes is roughly 150 such replies per 5 hours; a Code task of many steps can use several
+  minutes. Most people never see the limit.
+- **Guests** get their own, smaller 5-hour allowance (default 5 minutes) per network (the address, or its IPv6
+  /64). The network is stored only as a keyed hash (HMAC with `NEURALGTR_DATA_KEY`), never as an address.
+  Guests have no weekly limit: without an account there is nothing stable to hold one to.
+- **The site's month** (off by default, Admin → Settings → **Site model time per month**, in hours): all hosted
+  replies together, per UTC month. It keeps the hosting inside its budget ([hosting.md](../operations/hosting.md#usage-allowance-and-the-budget)).
+  Guests stop at 80% of it, so accounts keep the last fifth; accounts stop at 100%. The provider's own budget
+  (Modal's workspace budget) stays the hard stop; this one is what makes the app say so in plain words first.
+- **What isn't charged:** the helper calls (titles, memory, summaries, search plans; small and capped per
+  minute), and models on the user's own keys. Scheduled runs of our models are charged like chat messages and
+  skipped when the allowance is used up.
+- **Shown to people.** `/account` → Usage shows both meters with the reset time, and Admin → a user's page
+  shows theirs. Every metered `/api/chat` reply carries the IETF `RateLimit-Policy` and `RateLimit` headers
+  (quota and remaining in seconds of model time), so `ngtr` and other clients can show it too.
+- **One web process.** The allowance lives in the database, so it holds across restarts; the per-minute and
+  replies-at-once limits are in memory, which is right while the web app runs as one container
+  (`max_containers=1` in `deploy/modal/neuralgtr_web.py`).
 
 ## Security design
 

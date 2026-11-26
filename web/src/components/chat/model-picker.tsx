@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { BoltIcon, CheckIcon, ChevronDownIcon, ImageIcon, VideoIcon, LogoMark, PlusIcon } from "@/components/ui/icons";
 import { hasMakerLogo, hasProviderLogo, MakerLogo, ProviderLogo } from "@/components/ui/provider-logos";
-import type { ModelInfo } from "@/lib/chat/api-client";
+import { chatWindow, type ModelInfo } from "@/lib/chat/api-client";
 import { priceLabel } from "@/lib/models/catalog";
 import { customModelId, type ModelOptions } from "@/lib/models/model-options";
 import { bestFor, isFast, modelCard, rankedFor, rankedStrengths, STRENGTHS, type Strength } from "@/lib/models/model-strengths";
@@ -24,6 +24,8 @@ interface ModelPickerProps {
   onConnect?: () => void;
   /** "up" in the composer toolbar; "down" as the phone header's title (docs/product/web.md#phones). */
   placement?: "up" | "down";
+  /** In a chat: show the chat window of our hosted models (NEURALGTR_CHAT_CONTEXT); Code shows the whole one. */
+  forChat?: boolean;
 }
 
 /** Above this many models a filter box appears (providers like OpenRouter list hundreds). */
@@ -74,7 +76,7 @@ function Avatar({ m, provider }: { m: ModelInfo; provider?: ProviderInfo }) {
  * facts: its tags (lib/models/model-tags.ts), images, fast, context (lib/models/model-strengths.ts). The Chat / Coding /
  * Vision chips rank the models for one use instead. Picking a research model asks first, so nobody ends up on one by accident.
  */
-export function ModelPicker({ models, value, online, onChange, options = {}, onCustom, onConnect, placement = "up" }: ModelPickerProps) {
+export function ModelPicker({ models, value, online, onChange, options = {}, onCustom, onConnect, placement = "up", forChat = false }: ModelPickerProps) {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("");
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -102,6 +104,8 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
     };
   }, [open]);
 
+  // Chats fit history into the chat window of our hosted models; Code uses the whole window.
+  const windowOf = (m: ModelInfo) => (forChat ? chatWindow(m) : m.context_length);
   const nameOf = (id: string) => options[id]?.alias ?? modelCard({ id })?.title ?? modelName(id);
   const q = filter.trim().toLowerCase();
   const shown = q ? models.filter((m) => `${m.id} ${nameOf(m.id)} ${m.provider?.label ?? ""}`.toLowerCase().includes(q)) : models;
@@ -140,7 +144,7 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
     const tags = modelTags(m);
     const facts = [
       ...tags.filter((t) => t.label !== "No content filter" && t.label !== "Not fine-tuned"),
-      ...(m.context_length ? [{ label: shortTokens(m.context_length), note: `Remembers about ${m.context_length.toLocaleString()} tokens of a chat` }] : []),
+      ...(windowOf(m) ? [{ label: shortTokens(windowOf(m)!), note: `Remembers about ${windowOf(m)!.toLocaleString()} tokens of ${forChat ? "a chat" : "a session"}` }] : []),
       // External models: the provider's price, from the model catalog (lib/models/catalog.ts).
       ...(m.pricing ? [priceLabel(m.pricing)] : []),
     ];

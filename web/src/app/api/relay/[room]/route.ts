@@ -1,4 +1,4 @@
-import { clientOf, errorResponse, json, rateLimit } from "@/lib/server/accounts/http";
+import { clientOf, errorResponse, json, rateLimit, networkOf } from "@/lib/server/accounts/http";
 import { isRoom, MAX_FRAME, type Role } from "@/lib/pairing/channel";
 import { deliver, listen, RelayError, relayOn } from "@/lib/server/relay";
 
@@ -25,7 +25,7 @@ export async function GET(request: Request, ctx: Ctx) {
   const a = await args(request, ctx);
   if (a instanceof Response) return a;
   try {
-    rateLimit(`relay-listen:${clientOf(request).ip}`, 60, 60_000);
+    rateLimit(`relay-listen:${networkOf(clientOf(request).ip)}`, 60, 60_000);
     const encoder = new TextEncoder();
     let cleanup = () => {};
     const stream = new ReadableStream<Uint8Array>({
@@ -76,7 +76,7 @@ export async function POST(request: Request, ctx: Ctx) {
   const a = await args(request, ctx);
   if (a instanceof Response) return a;
   try {
-    rateLimit(`relay-post:${clientOf(request).ip}`, 3_000, 60_000);
+    rateLimit(`relay-post:${networkOf(clientOf(request).ip)}`, 3_000, 60_000);
     if (Number(request.headers.get("content-length") ?? 0) > MAX_FRAME) throw new RelayError("That frame is too big.", 413);
     const frame = await request.text();
     // One line of JSON: anything else would break the event stream it goes out on.

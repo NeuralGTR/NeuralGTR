@@ -11,6 +11,7 @@ import { clearSyncedLocalData } from "@/lib/sync/client";
 import type { AccountDetails, PasskeyInfo, PublicUser, SecurityEvent } from "@/lib/accounts/types";
 import { PASSWORD_MIN } from "@/lib/accounts/validate";
 
+import { AllowanceMeters } from "./allowance-meters";
 import { Avatar, Badge, Bars, Button, Field, KeyGlyph, Notice, PageHeader, Row, SectionNav, Stat } from "./ui";
 
 type SectionId = "profile" | "security" | "devices" | "usage" | "data";
@@ -626,6 +627,16 @@ function Usage({ data }: { data: AccountDetails }) {
         <Stat label="All time" value={compact(u.totals.requests)} hint="requests" />
         <Stat label="Tokens, all time" value={compact(u.totals.promptTokens + u.totals.completionTokens)} hint={`${compact(u.totals.completionTokens)} written by GTR`} />
       </div>
+      {u.allowance && (u.allowance.window || u.allowance.week) && (
+        <div className="mt-6">
+          <h3 className="mb-1 text-sm font-medium">Model time</h3>
+          <p className="mb-3 text-xs leading-5 text-muted">
+            Replies from NeuralGTR&apos;s hosted models use GPU time: longer messages, long chats and Code tasks use more. Models you
+            connect with your own key don&apos;t count.
+          </p>
+          <AllowanceMeters status={u.allowance} />
+        </div>
+      )}
       {u.limit !== null && (
         <div className="mt-5">
           <div className="h-2 overflow-hidden rounded-full bg-hover">

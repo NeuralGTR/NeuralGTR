@@ -252,7 +252,7 @@ gpt-oss): they are never told they are GTR.
 ## Modal GPU
 
 Settings for `gtr_gpu.py` go in front of `uvx modal deploy`: `MODEL_ID`, `MODEL_FILE`,
-`MMPROJ_FILE` (images and video), `VIDEO_FPS`, `CTX`, `KV_POOL`, `PARALLEL`, `SAMPLING`, `DRY` and `MAX_GPUS` (see below). Without
+`MMPROJ_FILE` (images and video), `VIDEO_FPS`, `CTX`, `KV_POOL`, `PARALLEL`, `SAMPLING`, `DRY`, `CACHE_RAM`, `MEMORY` and `MAX_GPUS` (see below). Without
 `MODEL_ID` and `MODEL_FILE` the deploy serves GTR (`gtr-1-9b-ft-chat-Q4_K_M.gguf`, which must be in
 the volume). Pass them on every redeploy of another model, or the GPU starts without one. In
 `NEURALGTR_API_URLS`, write `#<model id>` after the GPU's URL so the web app never wakes the GPU
@@ -264,6 +264,47 @@ tokens) from which each chat may take up to `CTX` (`--kv-unified-per-slot`). The
 that per-chat limit from `/v1/models` (`meta.n_ctx`) and sizes attachments and search results to
 it. A server declared with `url#id` in `NEURALGTR_API_URLS` is never asked, so give the
 declaration the context too (`url#id@262144`); without it the web app assumes 32K.
+
+### Context windows
+
+Chats and Code use different windows on our hosted models. **Code** gets the model's whole `CTX`: a task reads
+many files and compacts near the end ([desktop.md](../product/desktop.md#compaction)). **Chats** fit their history into
+`NEURALGTR_CHAT_CONTEXT` tokens (default 65,536; `0` = the whole window), reported to the page as
+`chat_context` by `/api/models` (models on the user's own keys keep their full window). A chat rarely needs more:
+past it, older turns are summarized as they are at any window ([web.md](../product/web.md#context)). The cap keeps each
+chat's KV cache small, so `KV_POOL` holds more chats at once and a cache miss (a chat coming back after another
+took its slot) re-reads at most 64K tokens instead of 256K, which is model time the allowance charges. Size the
+pool so every slot can hold a capped chat: `KV_POOL` ≥ `PARALLEL` × `NEURALGTR_CHAT_CONTEXT` (4 × 65,536 =
+262,144 fits the default chat model's pool).
+
+**Prompt cache.** llama-server keeps each slot's prompt and reuses its matching start for the next message of
+the same chat (on by default), and moves prompts it evicts to RAM, so a chat that comes back after others took
+its slot finds its prefix there instead of reading it all again. Only cached tokens are free in the allowance.
+The RAM cache is `CACHE_RAM` MiB (default 12,288, up from llama-server's 8,192; `0` turns it off), and the
+container reserves `MEMORY` MiB for it (default `CACHE_RAM` + 2,048). Before, the container had Modal's default
+128 MiB request, so the cache only grew while the machine had room to spare. **Cost:** memory is billed on the
+larger of the reservation and what is used, about $0.008 per GiB-hour (Modal's pricing page, 2026-11-26), so
+14 GiB is about $0.11 for each hour the GPU is awake, next to the L4's $0.80. There is no hard limit, which
+could kill the server mid-reply; `--cache-ram` is its cap. The cache lives only while the GPU is awake: after
+it scales to zero every chat starts cold. Not measured yet: run the load test (below) with chats that come back,
+and lower `CACHE_RAM` if the hit rate doesn't pay for it.
+
+### Usage allowance and the budget
+
+The allowance ([accounts.md](../product/accounts.md#usage-allowance)) counts model time, which is GPU time
+per reply slot, so it maps onto the credits. A GPU running `PARALLEL` slots spends one GPU-hour for up to
+`PARALLEL` hours of model time when it is full, and one hour per hour when one chat is on it. With about $30 of
+credits and an L4 at $0.80 an hour, there are about 37 GPU-hours a month (fewer with two hosted models, each its
+own GPU, the idle tail after the last reply, and the prompt cache's memory, about 12% on top of each GPU-hour).
+
+- **Site model time per month** (Admin → Settings): start at the GPU-hours the budget buys (e.g. 30 with the
+  memory included), which is
+  safe even if every reply ran alone; raise it once the Usage numbers show how many chats overlap.
+- **Per account:** the defaults (30 minutes per 5 hours, 120 a week) mean one heavy user can use about 8 hours of
+  model time a month, so the month's cap covers a few dozen active people, and many more light ones.
+- **Guests:** 5 minutes per 5 hours per network, and they stop at 80% of the site's month.
+- **How many at once:** `PARALLEL` replies per GPU stream together; the next waits in the queue, and each account
+  may have 2 at once. Measure with `scripts/serve/loadtest.py` (below) after each deploy.
 
 **GPU type:** an L4, or an A10G (also 24 GB, roughly $1.10 an hour) when Modal has no L4 free;
 without the fallback, chats wait until an L4 frees up. `GPUS=L4` in front of `modal deploy` turns
@@ -305,6 +346,9 @@ The same environment variables as local use (`web/.env.example`), plus:
 | --- | --- |
 | `NEURALGTR_API_URLS` | servers in order of preference; a model served by several is tried in that order, the next one taking over on a network error, a 5xx, 429 or 402 reply (`web/src/lib/models/model-servers.ts`). `url#id[;id]` declares a server's models instead of asking it, `url#id@32768` its context too (the smallest of a model's servers is used), `+vision` that it reads images (`url#id@65536+vision`), `+video` that it watches videos (`url#id@131072+vision+video`) |
 | `NEURALGTR_API_KEY` | bearer token sent to every model server |
+| `NEURALGTR_CHAT_CONTEXT` | the window chats use on our hosted models (default 65536, `0` = whole window); Code keeps the whole window ([Context windows](#context-windows)) |
+| `NEURALGTR_PROXY_HOPS` | proxies in front that append to `X-Forwarded-For` (default 1, Modal's); 2 behind a CDN, 0 with none ([security.md](security.md#client-addresses)) |
+| `NEURALGTR_MIN_CLIENT` | oldest NeuralGTR Desktop and `ngtr` still answered, e.g. `desktop=0.3.0,ngtr=0.3.0`; unset refuses none ([api.md](../models/api.md#the-web-apps-routes)) |
 | `NEURALGTR_CONTENT_POLICY` | `no-explicit` for this channel; unset locally |
 | `NEURALGTR_ACCOUNTS` | `optional` (guests chat, accounts get usage and limits) or `required` (sign-in before chatting); [accounts.md](../product/accounts.md) |
 | `NEURALGTR_DATABASE_URL` | the Postgres accounts database ([accounts.md](../product/accounts.md#database)); on Modal it comes from the secret |
@@ -340,9 +384,10 @@ watching, so they are off until `NEURALGTR_SCHEDULED_CHATS=on`.
 
 ## Not done yet
 
-- **Guests have no daily limit:** in `optional` mode anyone with the URL can chat. Guests are
-  held per IP to the per-minute and concurrent-reply limits ([accounts.md](../product/accounts.md#usage-and-limits)),
-  but daily limits only cover signed-in accounts. Switch to `NEURALGTR_ACCOUNTS=required` before sharing the link
-  widely, since every visitor spends the GPU credits.
+- **Guests are capped by network, not by person:** in `optional` mode anyone with the URL can chat, held to the
+  guest allowance (5 minutes of model time per 5 hours per network), the per-minute and concurrent-reply limits
+  ([accounts.md](../product/accounts.md#usage-allowance)), and to 80% of the site's month once that cap is set.
+  Many people behind one address share it, and someone with many networks gets many. Set
+  **Site model time per month** before sharing the link widely, or switch to `NEURALGTR_ACCOUNTS=required`.
 - Chats, projects and memory live in each visitor's browser, as locally; the server keeps
   accounts, sessions, usage counts and the chats people share (encrypted, [sharing.md](../product/sharing.md)).

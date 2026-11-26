@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { AllowanceMeters } from "@/components/account/allowance-meters";
 import { Avatar, Bars, Button, Notice, Row, Stat, inputClass } from "@/components/account/ui";
 import { CopyButton } from "@/components/ui/copy-button";
 import { ArrowLeftIcon } from "@/components/ui/icons";
@@ -67,6 +68,11 @@ export function UserPage({ id }: { id: string }) {
             <Stat label="Tokens" value={compact(u.tokensTotal)} />
             <Stat label="Last active" value={<span className="text-base">{ago(u.lastSeenAt)}</span>} hint={`joined ${new Date(u.createdAt).toLocaleDateString()}`} />
           </div>
+          {data.usage.allowance && (
+            <div className="py-3">
+              <AllowanceMeters status={data.usage.allowance} />
+            </div>
+          )}
           <Bars data={data.usage.days.map((d) => ({ day: d.day, value: d.requests }))} label="Requests per day" height={64} />
           {data.models.length > 0 && <p className="mt-2 text-xs text-muted">Models: {data.models.map((m) => `${m.model} (${compact(m.requests)})`).join(", ")}</p>}
 

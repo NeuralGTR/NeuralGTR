@@ -1,5 +1,6 @@
 "use client";
 
+import { chatWindow } from "@/lib/chat/api-client";
 import { imageDescriber } from "@/lib/chat/image-describe";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -425,6 +426,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
             placement={placement}
             models={chat.models}
             value={chat.settings.model}
+            forChat
             online={online}
             onChange={(model) => chat.setSettings((s) => ({ ...s, model }))}
             options={chat.settings.modelOptions}
@@ -448,7 +450,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
         currentModel
           ? {
               ...usage,
-              contextLength: currentModel.context_length,
+              contextLength: chatWindow(currentModel),
               model: chat.settings.modelOptions[currentModel.id]?.alias ?? modelName(currentModel.id),
               where: currentModel.provider ? `${currentModel.provider.label}, your key` : "NeuralGTR servers",
               messages: messages.length,
@@ -462,7 +464,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
       }
       disabled={!!chat.serverError && chat.models.length === 0}
       isStreaming={chat.isStreaming}
-      contextLength={chat.models.find((m) => m.id === chat.settings.model)?.context_length}
+      contextLength={chatWindow(chat.models.find((m) => m.id === chat.settings.model))}
       // Images work with a model that can't see when one of our vision models can describe them (lib/chat/image-describe.ts).
       vision={!!chat.models.find((m) => m.id === chat.settings.model)?.vision || !!imageDescriber(chat.models, chat.settings.model)}
       video={!!chat.models.find((m) => m.id === chat.settings.model)?.video}

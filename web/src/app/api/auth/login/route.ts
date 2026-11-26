@@ -1,4 +1,4 @@
-import { MFA_COOKIE, body, cookie, handler, json, rateLimit, signInHeaders } from "@/lib/server/accounts/http";
+import { MFA_COOKIE, body, cookie, handler, json, rateLimit, signInHeaders, networkOf } from "@/lib/server/accounts/http";
 import { normalizeEmail } from "@/lib/accounts/validate";
 import { signIn, toPublic } from "@/lib/server/accounts/store";
 
@@ -9,7 +9,7 @@ import { signIn, toPublic } from "@/lib/server/accounts/store";
 export const POST = handler(async ({ request, client }) => {
   const b = await body<{ email?: unknown; password?: unknown }>(request);
   // Per address and per IP: slows guessing one password and spraying many accounts.
-  rateLimit(`login:ip:${client.ip}`, 30, 15 * 60_000);
+  rateLimit(`login:ip:${networkOf(client.ip)}`, 30, 15 * 60_000);
   rateLimit(`login:email:${normalizeEmail(b.email) ?? "?"}`, 10, 15 * 60_000);
   const result = await signIn(b.email, b.password, client);
   if (result.kind === "mfa") {

@@ -92,7 +92,8 @@ A Next.js chat app ([docs](docs/product/web.md)) that talks to any OpenAI-compat
 
 - **Optional accounts:** guests chat freely. Accounts add passkeys (with autofill on the sign-in
   form), two-step sign-in, breached-password checks, a device list with sign-out everywhere, a
-  security activity log and usage limits. Accounts live in Postgres, built in for local use with
+  security activity log and a usage allowance in GPU time (5-hour and weekly meters; models on your own
+  keys don't count). Accounts live in Postgres, built in for local use with
   nothing to install. → [Accounts](docs/product/accounts.md)
 - **Encrypted sync** of chats, projects, memories and settings across devices.
   → [Account sync](docs/product/sync.md)

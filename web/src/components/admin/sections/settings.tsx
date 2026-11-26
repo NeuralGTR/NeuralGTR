@@ -90,6 +90,54 @@ export function SettingsSection() {
           className={`${inputClass} w-28 py-2`}
         />
       </Row>
+      <Row
+        title="Model time per 5 hours"
+        hint="Minutes of GPU time one account's replies from our hosted models may use in any 5 hours (docs: usage allowance). Own-key models don't count. 0 = no limit."
+      >
+        <input
+          type="number"
+          min={0}
+          aria-label="Model time per 5 hours, minutes"
+          value={s.allowanceWindow}
+          onChange={(e) => set({ allowanceWindow: Number(e.target.value) })}
+          className={`${inputClass} w-28 py-2`}
+        />
+      </Row>
+      <Row title="Model time per week" hint="Minutes of GPU time one account may use in any 7 days. 0 = no weekly limit.">
+        <input
+          type="number"
+          min={0}
+          aria-label="Model time per week, minutes"
+          value={s.allowanceWeek}
+          onChange={(e) => set({ allowanceWeek: Number(e.target.value) })}
+          className={`${inputClass} w-28 py-2`}
+        />
+      </Row>
+      <Row title="Guest model time per 5 hours" hint="Minutes for each guest network (an address, or an IPv6 /64). Guests have no weekly limit. 0 = no limit.">
+        <input
+          type="number"
+          min={0}
+          aria-label="Guest model time per 5 hours, minutes"
+          value={s.guestWindow}
+          onChange={(e) => set({ guestWindow: Number(e.target.value) })}
+          className={`${inputClass} w-28 py-2`}
+        />
+      </Row>
+      <Row
+        title="Site model time per month"
+        hint="GPU hours all hosted replies may use in a UTC month, to stay inside the hosting budget. Guests stop at 80% so accounts keep the rest. Empty = no cap."
+      >
+        <input
+          type="number"
+          min={0}
+          step="any"
+          aria-label="Site model time per month, hours"
+          placeholder="No cap"
+          value={s.siteMonthHours ?? ""}
+          onChange={(e) => set({ siteMonthHours: e.target.value === "" ? null : Number(e.target.value) })}
+          className={`${inputClass} w-32 py-2`}
+        />
+      </Row>
       <Row title="Announcement" hint="A short message shown above the chat for everyone (maintenance, news). Empty hides it." stack>
         <textarea
           value={s.announcement}

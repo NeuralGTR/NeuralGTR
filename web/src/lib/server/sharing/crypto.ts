@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -48,6 +48,12 @@ function loadKey(): Buffer {
   cached = { source, key: createHash("sha256").update(`neuralgtr-data-key:${secret}`).digest() };
   return cached.key;
 }
+
+/**
+ * A keyed hash (HMAC-SHA256, base64url) of `text` for `purpose`: stable while the data key is, and useless without
+ * it. For identifiers that must be matched but never stored as they are (a guest's network, the usage allowance).
+ */
+export const keyedHash = (purpose: string, text: string) => createHmac("sha256", loadKey()).update(`${purpose}\0${text}`).digest("base64url");
 
 export const encrypt = (plain: string, context: string) => encryptWith(loadKey(), plain, context);
 export const decrypt = (stored: string, context: string) => decryptWith(loadKey(), stored, context);

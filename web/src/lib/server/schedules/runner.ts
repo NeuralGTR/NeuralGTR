@@ -8,7 +8,9 @@ import { groundedSampling } from "@/lib/search/prompt";
 import type { SearchInfo } from "@/types/chat";
 
 import { get } from "../accounts/db";
-import { limitFor, recordRequest, recordTokens, requestsToday, type UserRow } from "../accounts/store";
+import { blockingMeter, modelMs } from "@/lib/accounts/allowance";
+import { accountSubject, allowanceStatus, recordSpend, siteMonth } from "../accounts/allowance";
+import { getSettings, limitFor, recordRequest, recordTokens, requestsToday, type UserRow } from "../accounts/store";
 import { CONTENT_POLICY } from "../config";
 import { chatCompletions } from "../models";
 import { currentConnections, withAccountConnections } from "../providers/context";
@@ -101,9 +103,22 @@ async function reply(s: DueSchedule, user: UserRow, signal: AbortSignal): Promis
   }
   const json = (await res.json()) as {
     choices?: { message?: { content?: string } }[];
-    usage?: { prompt_tokens?: number; completion_tokens?: number };
+    usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
+    timings?: { prompt_ms?: number; predicted_ms?: number };
   };
-  if (json.usage) await recordTokens(user.id, s.model, json.usage.prompt_tokens ?? 0, json.usage.completion_tokens ?? 0).catch(() => {});
+  if (json.usage) {
+    await recordTokens(user.id, s.model, json.usage.prompt_tokens ?? 0, json.usage.completion_tokens ?? 0).catch(() => {});
+    // A run of our model spends the account's allowance like a chat message (docs/product/accounts.md#usage-allowance).
+    if (!isExternalModel(s.model)) {
+      const ms = modelMs({
+        prompt_tokens: json.usage.prompt_tokens ?? 0,
+        completion_tokens: json.usage.completion_tokens ?? 0,
+        cached_tokens: json.usage.prompt_tokens_details?.cached_tokens,
+        timings: json.timings,
+      });
+      await recordSpend(user.role === "admin" ? null : accountSubject(user.id), ms).catch(() => {});
+    }
+  }
   const out = json.choices?.[0]?.message?.content?.trim() ?? "";
   if (!out) throw new Error("The model sent an empty reply.");
   return { reply: out, search };
@@ -114,9 +129,14 @@ async function skipReason(s: DueSchedule, user: UserRow | undefined): Promise<st
   if (!user || user.status !== "active") return "The account isn't active.";
   if ((await runsToday(user.id)) >= RUNS_PER_DAY) return `Skipped: your scheduled chats made ${RUNS_PER_DAY} runs in the last 24 hours.`;
   // External models are paid by the user's own key, so only our models count against the daily limit (as in chats).
-  if (!isExternalModel(s.model)) {
+  if (!isExternalModel(s.model) && user.role !== "admin") {
     const limit = await limitFor(user);
     if (limit !== null && (await requestsToday(user.id)) >= limit) return `Skipped: you used today's ${limit} requests.`;
+    const settings = await getSettings();
+    const site = await siteMonth(settings);
+    if (site && site.usedMs >= site.limitMs) return "Skipped: NeuralGTR's hosted models have used this month's capacity.";
+    const full = blockingMeter(await allowanceStatus(accountSubject(user.id), false, settings));
+    if (full) return `Skipped: you've used ${full.which === "week" ? "this week's" : "this 5-hour"} allowance of model time.`;
   }
   return null;
 }

@@ -52,12 +52,21 @@ SETTINGS = {
     # 1,900 tokens a second of 1080p video on Qwen3.8 and Gemma 4 (2026-11-26); 1 keeps a 2-minute clip
     # within their contexts (docs/product/web.md#video).
     "VIDEO_FPS": os.environ.get("VIDEO_FPS", "1"),
+    # MiB of RAM for llama-server's prompt cache (--cache-ram): prompts it moves out of the GPU's slots, so a chat
+    # that comes back after others took its slot starts from its cached prefix instead of re-reading it
+    # (docs/operations/hosting.md#context-windows). Its default is 8192; 0 turns it off.
+    "CACHE_RAM": os.environ.get("CACHE_RAM", "12288"),
 }
 PARALLEL = int(SETTINGS["PARALLEL"])
 MAX_GPUS = int(os.environ.get("MAX_GPUS", "1"))
 # First free one wins: Modal sometimes has no L4 to spare, and the A10G (also 24 GB, a little
 # dearer per hour) runs the same settings. GPUS=L4 turns the fallback off.
 GPUS = os.environ.get("GPUS", "L4,A10G").split(",")
+# RAM reserved for the container (MiB): the prompt cache plus 2 GiB for the server itself. Modal's default is a
+# 128 MiB request, so the cache only grew while the machine happened to have room. Billed on the larger of this and
+# what is used, about $0.008 per GiB-hour (Modal's pricing, 2026-11-26): 14 GiB is about $0.11 an hour awake, next
+# to the L4's $0.80. No hard limit: one could OOM-kill the server mid-reply, and --cache-ram is already its cap.
+MEMORY = int(os.environ.get("MEMORY", str(int(SETTINGS["CACHE_RAM"]) + 2048)))
 
 image = modal.Image.from_registry("ghcr.io/ggml-org/llama.cpp:server-cuda", add_python="3.12").entrypoint([])
 models = modal.Volume.from_name("neuralgtr-models")
@@ -70,6 +79,7 @@ LABEL = os.environ.get("LABEL", "neuralgtr-gpu")
 @app.function(
     image=image,
     gpu=GPUS,
+    memory=MEMORY,
     volumes={"/models": models},
     secrets=[modal.Secret.from_name("neuralgtr-api-key")],
     env=SETTINGS,
@@ -101,6 +111,8 @@ def serve() -> None:
         os.environ["PARALLEL"],
         # q8_0 KV cache halves its memory at no measurable quality cost (needs flash attention).
         *["-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0"],
+        "--cache-ram",
+        os.environ["CACHE_RAM"],
         "--metrics",
         "--jinja",
         "--chat-template-kwargs",

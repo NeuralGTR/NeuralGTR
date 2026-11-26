@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { meterStream } from "@/lib/usage-meter";
 import { normalizeEmail, passwordProblem } from "@/lib/accounts/validate";
@@ -9,6 +9,8 @@ import { PGlite } from "@electric-sql/pglite";
 
 import { resetDatabaseForTests, toPositional } from "./db";
 import { MIGRATIONS, migrate } from "./schema";
+import { accountSubject, allowanceStatus, guestSubject, recordSpend, SITE } from "./allowance";
+import { all as dbAll } from "./db";
 import { MODEL_ROUTE_PER_MINUTE, STEP_PER_MINUTE, gate, json, resetRateLimitsForTests, type Gate } from "./http";
 import {
   ADMIN_IDLE_MS,
@@ -387,6 +389,103 @@ describe("usage and limits", () => {
     expect(((await gate(req)) as Response).status).toBe(403);
   });
 
+  it("stops an account at its 5-hour and weekly model time, and says when it frees up", async () => {
+    await createUser({ email: "admin@x.io", password: PW }, client);
+    const u = await createUser({ email: "u@x.io", password: PW }, client);
+    await updateSettings({ allowanceWindow: 2, allowanceWeek: 3 });
+    const s = await signIn("u@x.io", PW, client);
+    const req = () => new Request("http://localhost/api/chat", { method: "POST", headers: { cookie: `ngtr_session=${s.token}` } });
+
+    const ok = (await gate(req(), { count: true })) as Gate;
+    expect(ok.headers["RateLimit-Policy"]).toBe('"5h";q=120;w=18000, "week";q=180;w=604800');
+    ok.release();
+    await recordSpend(accountSubject(u.id), 2 * 60_000);
+    const full = (await gate(req(), { count: true })) as Response;
+    expect(full.status).toBe(429);
+    const body = await full.json();
+    // No `rateLimit` flag: the client shows the message instead of waiting hours to retry.
+    expect(body).toMatchObject({ limit: true, allowance: "window", error: expect.stringMatching(/5-hour allowance.*frees up again in/) });
+    expect(body.rateLimit).toBeUndefined();
+    expect(Number(full.headers.get("Retry-After"))).toBeGreaterThan(4 * 3600);
+    expect(full.headers.get("RateLimit")).toMatch(/"5h";r=0;/);
+
+    // A model on the user's own key isn't metered, and the account page shows the meters.
+    expect(await gate(req(), { count: true, hosted: false })).toMatchObject({ user: { id: u.id } });
+    expect((await usageSummary(u)).allowance).toMatchObject({ window: { usedMs: 120_000 }, week: { usedMs: 120_000, limitMs: 180_000 } });
+
+    // Past the weekly limit too, the later reset (the week's) is what's reported.
+    await recordSpend(accountSubject(u.id), 60_000);
+    expect(await ((await gate(req(), { count: true })) as Response).json()).toMatchObject({ allowance: "week" });
+    // 0 turns both off.
+    await updateSettings({ allowanceWindow: 0, allowanceWeek: 0 });
+    expect(await gate(req(), { count: true })).toMatchObject({ user: { id: u.id } });
+  });
+
+  it("charges model time to the account and the site, and admins to the site only", async () => {
+    await createUser({ email: "admin@x.io", password: PW }, client);
+    const u = await createUser({ email: "u@x.io", password: PW }, client);
+    const s = await signIn("u@x.io", PW, client);
+    const admin = await signIn("admin@x.io", PW, client);
+    const as = (token: string) => new Request("http://localhost/api/chat", { method: "POST", headers: { cookie: `ngtr_session=${token}` } });
+    const g = (await gate(as(s.token), { count: true })) as Gate;
+    g.charge(5_000);
+    g.release();
+    const a = (await gate(as(admin.token), { count: true })) as Gate;
+    a.charge(7_000);
+    await new Promise((r) => setTimeout(r, 20));
+    const rows = await dbAll<{ subject: string; ms: number }>("SELECT subject, SUM(ms) AS ms FROM spend GROUP BY subject ORDER BY subject");
+    expect(rows.map((r) => [r.subject, Number(r.ms)])).toEqual([
+      [SITE, 12_000],
+      [accountSubject(u.id), 5_000],
+    ]);
+  });
+
+  it("gives guests a smaller allowance per network, stored only as a keyed hash", async () => {
+    await updateSettings({ guestWindow: 1 });
+    const guest = (ip: string) => new Request("http://localhost/api/chat", { method: "POST", headers: { "x-forwarded-for": ip } });
+    await recordSpend(guestSubject("2001:db8:1:2::/64"), 60_000);
+    // Another address in the same IPv6 /64 is the same guest.
+    const r = (await gate(guest("2001:db8:1:2:ffff::9"), { count: true })) as Response;
+    expect(r.status).toBe(429);
+    expect(await r.json()).toMatchObject({ allowance: "window", signIn: true });
+    expect(await gate(guest("2001:db8:1:3::9"), { count: true })).toMatchObject({ user: null });
+    const subjects = (await dbAll<{ subject: string }>("SELECT DISTINCT subject FROM spend")).map((x) => x.subject);
+    expect(subjects.some((x) => x.includes("2001"))).toBe(false);
+    expect((await allowanceStatus(guestSubject("2001:db8:1:2::/64"), true, { allowanceWindow: 30, allowanceWeek: 120, guestWindow: 1 } as never)).week).toBeNull();
+  });
+
+  it("holds the site to its monthly cap, guests first", async () => {
+    await createUser({ email: "admin@x.io", password: PW }, client);
+    await createUser({ email: "u@x.io", password: PW }, client);
+    const s = await signIn("u@x.io", PW, client);
+    await updateSettings({ siteMonthHours: 1 });
+    const user = () => new Request("http://localhost/api/chat", { method: "POST", headers: { cookie: `ngtr_session=${s.token}` } });
+    const guest = () => new Request("http://localhost/api/chat", { method: "POST", headers: { "x-forwarded-for": "10.0.0.5" } });
+    await recordSpend(null, 0.85 * 3600_000);
+    expect(await ((await gate(guest(), { count: true })) as Response).json()).toMatchObject({ allowance: "site", signIn: true });
+    ((await gate(user(), { count: true })) as Gate).release();
+    await recordSpend(null, 0.2 * 3600_000);
+    expect(await ((await gate(user(), { count: true })) as Response).json()).toMatchObject({ allowance: "site" });
+    await expect(updateSettings({ siteMonthHours: -1 })).rejects.toThrow();
+    await expect(updateSettings({ allowanceWindow: -1 })).rejects.toThrow();
+  });
+
+  it("tells an outdated desktop app or ngtr to update", async () => {
+    // The minimum is read at startup; the default (unset) refuses nothing.
+    const req = () => new Request("http://localhost/api/chat", { method: "POST", headers: { "user-agent": "NeuralGTR-Desktop/0.0.1 (darwin; arm64)" } });
+    expect(await gate(req(), { count: true })).toMatchObject({ user: null });
+    process.env.NEURALGTR_MIN_CLIENT = "desktop=0.2.0";
+    try {
+      vi.resetModules();
+      const fresh = await import("./http");
+      const r = (await fresh.gate(req(), { count: true })) as Response;
+      expect(r.status).toBe(426);
+      expect(await r.json()).toMatchObject({ upgrade: true, error: expect.stringMatching(/too old/) });
+    } finally {
+      delete process.env.NEURALGTR_MIN_CLIENT;
+    }
+  });
+
   it("reads the usage chunk from an SSE stream without changing it", async () => {
     const enc = new TextEncoder();
     const chunks = [
@@ -404,5 +503,19 @@ describe("usage and limits", () => {
     const text = await new Response(meterStream(source, (u) => (seen = u))).text();
     expect(text).toBe(chunks.join(""));
     expect(seen).toEqual({ prompt_tokens: 12, completion_tokens: 3 });
+  });
+
+  it("reads llama-server's cached tokens and timings from the usage chunk", async () => {
+    const chunk =
+      'data: {"choices":[],"usage":{"prompt_tokens":900,"completion_tokens":40,"prompt_tokens_details":{"cached_tokens":800}},"timings":{"prompt_ms":95.5,"predicted_ms":1300,"cache_n":800}}\n\n';
+    const source = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new TextEncoder().encode(chunk));
+        c.close();
+      },
+    });
+    let seen: unknown = undefined;
+    await new Response(meterStream(source, (u) => (seen = u))).text();
+    expect(seen).toEqual({ prompt_tokens: 900, completion_tokens: 40, cached_tokens: 800, timings: { prompt_ms: 95.5, predicted_ms: 1300 } });
   });
 });

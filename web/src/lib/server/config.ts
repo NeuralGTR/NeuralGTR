@@ -34,6 +34,16 @@ export const MODEL_API_URL = MODEL_API_URLS[0];
  */
 export const MODEL_API_KEY = process.env.NEURALGTR_API_KEY?.trim() || undefined;
 
+/**
+ * `NEURALGTR_CHAT_CONTEXT`: the most tokens a chat sends one of our hosted models (default 65536; 0 = the model's
+ * whole window). Code keeps the whole window. A chat rarely needs more, and every token of it is read again on a
+ * cache miss and holds GPU memory other chats could use (docs/operations/hosting.md#context-windows).
+ */
+export const CHAT_CONTEXT = (() => {
+  const n = Number(process.env.NEURALGTR_CHAT_CONTEXT ?? 65536);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 65536;
+})();
+
 /** `NEURALGTR_CONTENT_POLICY`: `no-explicit` on a hosting channel that requires it, unset locally. */
 export const CONTENT_POLICY = parsePolicy(process.env.NEURALGTR_CONTENT_POLICY);
 

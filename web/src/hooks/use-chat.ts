@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   chatTools,
+  chatWindow,
   fetchMemoryOps,
   fetchTitle,
   RESEARCH_TOKENS,
@@ -506,7 +507,7 @@ export function useChat(me: ChatIdentity | null = null) {
       const conv = conversations.find((c) => c.id === convId);
       const project = projects.find((p) => p.id === conv?.projectId);
       const projectFiles: ChatMessage = { id: "project", role: "user", content: "", attachments: project?.files ?? [] };
-      const context = models.find((m) => m.id === settings.model)?.context_length ?? DEFAULT_CONTEXT;
+      const context = chatWindow(models.find((m) => m.id === settings.model)) ?? DEFAULT_CONTEXT;
       // What the user typed, not the attached text: the files are what's being searched.
       const question = history.findLast((m) => m.role === "user" && !m.codeRun)?.content ?? "";
       // Skills (lib/tools/skill-tools.ts): listed to the model, which loads one with the skill tool; a message

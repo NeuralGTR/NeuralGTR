@@ -1,4 +1,4 @@
-import { body, handler, json, rateLimit } from "@/lib/server/accounts/http";
+import { body, handler, json, rateLimit, networkOf } from "@/lib/server/accounts/http";
 import { redeemDeviceLink } from "@/lib/server/accounts/device-links";
 
 /**
@@ -6,7 +6,7 @@ import { redeemDeviceLink } from "@/lib/server/accounts/device-links";
  * session cookie (docs/product/desktop.md#signing-in). A code works once; 410 when it ended or the verifier is wrong.
  */
 export const POST = handler(async ({ request, client }) => {
-  rateLimit(`device-token:ip:${client.ip}`, 30, 60_000);
+  rateLimit(`device-token:ip:${networkOf(client.ip)}`, 30, 60_000);
   const b = await body<{ code?: unknown; verifier?: unknown }>(request);
   return json(await redeemDeviceLink(b.code, b.verifier, client));
 });

@@ -116,6 +116,13 @@ build it once in `web/src/lib/` and use it in both.
 - [ ] **Video input with the user's own providers** that take video (each has its own format)
 - [x] **Longest context that fits** on every hosted model: Qwen3.8 and Gemma 131K, Mistral 64K per chat (2026-11-26,
       [hosting.md](../operations/hosting.md#context-sizes))
+- [x] **Usage allowance in model time** on our hosted models: 5-hour and weekly windows per account, a guest
+      allowance per network, a site cap per month, meters on `/account`, RateLimit headers (2026-11-26,
+      [accounts.md](../product/accounts.md#usage-allowance))
+- [x] **Real client addresses** for every per-IP limit (the proxy's X-Forwarded-For entry, IPv6 by /64) and a
+      minimum version for the desktop app and `ngtr` (2026-11-26, [security.md](../operations/security.md#client-addresses))
+- [x] **Chat window cap** on hosted models (64K, Code keeps the whole window; [hosting.md](../operations/hosting.md#context-windows), 2026-11-26)
+- [ ] **Load test the hosted models** with the allowance on and record the numbers in hosting.md (owner: needs the GPU key)
 - [x] **Reasoning effort per model:** Settings → Models offers only the levels a model takes (Qwen3.8, gpt-oss and
       external models), and the server drops any other (2026-11-26)
 - [ ] **Image and video generation** in chats with any provider that offers it (cost note and cap per AGENTS.md)
