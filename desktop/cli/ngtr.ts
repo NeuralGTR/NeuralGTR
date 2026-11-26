@@ -10,7 +10,7 @@
  * Bundled by scripts/build-cli.mjs into build/cli/ngtr.cjs.
  */
 
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline/promises";
@@ -27,7 +27,7 @@ import { serveHost } from "@/lib/agent/wire";
 import { runWebTool } from "@/lib/tools/web-tools";
 
 import { localCalls, localProject } from "../src/code/local-calls.js";
-import { sandboxAvailable } from "../src/code/tools.js";
+import { sandboxAvailable, useSandboxHelper } from "../src/code/tools.js";
 
 import { runTui } from "./tui-app.js";
 
@@ -100,7 +100,7 @@ function parseArgs(argv: string[]): Options {
       o.mode = m;
     } else if (a === "--no-input") o.input = false;
     else if (a === "--sandbox") {
-      if (!sandboxAvailable()) fail("--sandbox needs macOS, or Linux with bubblewrap (bwrap) installed and allowed to run; this system has no command sandbox.");
+      if (!sandboxAvailable()) fail("--sandbox needs macOS, Linux with bubblewrap (bwrap) installed and allowed to run, or Windows with ngtr-sandbox.exe beside ngtr; this system has no command sandbox.");
       o.sandbox = true;
     }
     else if (a === "-c" || a === "--continue") o.resume = true;
@@ -134,6 +134,9 @@ function stateDir(): string {
 }
 
 async function main(): Promise<void> {
+  // On Windows the command sandbox is ngtr-sandbox.exe beside this script (docs/product/desktop.md#the-sandbox-on-windows).
+  const here = path.dirname(process.argv[1] ?? ".");
+  useSandboxHelper([path.join(here, "ngtr-sandbox.exe"), path.join(here, "..", "bin", "ngtr-sandbox.exe")].find((f) => existsSync(f)) ?? path.join(here, "ngtr-sandbox.exe"));
   const o = parseArgs(process.argv.slice(2));
   const project = (() => {
     try {

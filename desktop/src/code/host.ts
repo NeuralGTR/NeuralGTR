@@ -20,7 +20,7 @@ import { managedPolicy, policyPath, policyRefusal } from "../managed-policy.js";
 import { isAppUrl } from "../policy.js";
 import { COMPUTER_TOOLS, computerTarget, runComputerTool } from "./computer.js";
 import { runExtraTool } from "./extras.js";
-import { EXTRA_TOOLS, SCRATCH_DIR, ToolError, approvalText, canPreview, isInside, nextScratchName, projectFolderAllowed, remoteCallAllowed, resolveInside } from "./rules.js";
+import { EXTRA_TOOLS, SCRATCH_DIR, ToolError, approvalText, computerPolicy, canPreview, isInside, nextScratchName, projectFolderAllowed, remoteCallAllowed, resolveInside } from "./rules.js";
 import {
   commandText,
   deleteSkill,
@@ -46,7 +46,7 @@ import { stopLanguageServers } from "./lsp.js";
 import { loadPlugins, pluginSummary, type Plugin } from "./plugins.js";
 import { Snapshots } from "./snapshots.js";
 import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalState } from "./terminal.js";
-import { backgroundEnded, gitCommit, homeSandboxAvailable, projectInstructions, sandboxAvailable, stopAllBackground, type Project } from "./tools.js";
+import { backgroundEnded, gitCommit, projectInstructions, sandboxAvailable, sandboxCovers, stopAllBackground, type Project } from "./tools.js";
 import { createWorktree, finishTaskWorktree, mergeHelper, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
 
 export interface StoredProject extends Project {
@@ -711,7 +711,7 @@ export function installCodeHost(): void {
       const { message, detail } = approvalText(name, args, target);
       const checkbox = reading
         ? `Don't ask again for files in ${folder} until NeuralGTR quits`
-        : name === "run_terminal" && homeSandboxAvailable()
+        : name === "run_terminal" && sandboxCovers(computerPolicy(os.homedir()))
           ? "Let this command use my keys and credentials (~/.ssh, ~/.aws, ...)"
           : undefined;
       const win = windowOf(e);

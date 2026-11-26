@@ -164,8 +164,13 @@ build it once in `web/src/lib/` and use it in both.
         the **Desktop builds** workflow; [desktop.md](../product/desktop.md#builds))
   - [x] Installers and the main Linux formats: the Windows Squirrel installer, `.deb`, `.rpm` and AppImage
   - [x] The command sandbox on Linux: bubblewrap with the same policy as macOS ([desktop.md](../product/desktop.md#the-sandbox-on-linux))
-  - [ ] Flatpak, Snap and AUR packages (Flatpak's own sandbox has to let the app start bubblewrap; needs a look first)
-  - [x] A command sandbox on Windows: an AppContainer through our own launcher (2026-11-26, [desktop.md](../product/desktop.md#the-sandbox-on-windows))
+  - [x] Flatpak, Snap and AUR packages: a Flatpak whose Code commands run on the computer through `flatpak-spawn --host`
+        (with its bubblewrap), a classic Snap and the `neuralgtr-bin` PKGBUILD ([desktop.md](../product/desktop.md#flatpak));
+        publishing them waits on the owner's Flathub, Snap Store and AUR accounts
+  - [x] A command sandbox on Windows: a restricted, low-integrity token started by a Rust helper, with the same
+        policy for writes and reads ([desktop.md](../product/desktop.md#the-sandbox-on-windows))
+  - [ ] Network off for sandboxed commands on Windows (needs administrator rights once, for a firewall rule)
+  - [ ] The Code terminal on Windows (bash and FIFOs today)
 - [x] A terminal version of NeuralGTR Code: the same agent, tools and sandbox run from a command, for SSH sessions,
       scripts and CI, with a headless mode (`-p`, `--no-input`). Named **NeuralGTR Code** like the app's, run as
       `ngtr` (owner, 2026-11-25; built 2026-11-26, [desktop.md](../product/desktop.md#ngtr))

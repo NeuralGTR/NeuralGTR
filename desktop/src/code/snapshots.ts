@@ -12,17 +12,20 @@ import { existsSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { onHost } from "./host-command.js";
 import { commandEnv } from "./rules.js";
 
 const EXCLUDE = ["node_modules/", ".next/", "dist/", "build/", "target/", ".venv/", "venv/", "__pycache__/", ".DS_Store", "*.gguf", "*.safetensors", "*.pt"].join("\n");
 
 function gitIn(gitDir: string, root: string, args: string[]): Promise<{ code: number | null; out: string; err: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(
+    const [cmd, argv, env] = onHost(
       "git",
       ["--git-dir", gitDir, "--work-tree", root, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "user.name=NeuralGTR", "-c", "user.email=checkpoint@neuralgtr.local", "-c", "commit.gpgsign=false", ...args],
-      { cwd: root, env: commandEnv(process.env, root) },
+      root,
+      commandEnv(process.env, root),
     );
+    const child = spawn(cmd, argv, { cwd: root, env, windowsHide: true });
     let out = "";
     let err = "";
     child.stdout.on("data", (d: Buffer) => (out += d));

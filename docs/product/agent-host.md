@@ -30,7 +30,7 @@ Several roadmap items need the loop to run without a window:
 
 The host runs on the user's machine, in a **utility process of the desktop app**. It is not our web server.
 
-- **The tools are already there.** The tools, the command sandbox (`seatbeltProfile` on macOS, `bwrapArgs` on Linux), checkpoints, MCP clients, hooks
+- **The tools are already there.** The tools, the command sandbox (`seatbeltProfile` on macOS, `bwrapArgs` on Linux, `windowsSandboxArgs` on Windows), checkpoints, MCP clients, hooks
   and the terminal all live in the desktop main process (`desktop/src/code/`). A host on the web server would have to
   call back into the user's machine for every tool.
 - **It stays the user's own computer.** Projects, files and approvals never leave the machine, so no privacy promise

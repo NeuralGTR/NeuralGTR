@@ -3,7 +3,7 @@
 // build/neuralgtr-ngtr-<version>.tgz. The bundle is one file with no dependencies, so the package has none either.
 // Publishing it (`npm publish build/neuralgtr-ngtr-<version>.tgz`) is the owner's step.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -16,6 +16,11 @@ execFileSync(process.execPath, [path.join(here, "build-cli.mjs")], { stdio: "inh
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 copyFileSync(path.join(root, "build", "cli", "ngtr.cjs"), path.join(out, "ngtr.cjs"));
+// Packed on Windows, the package carries the command sandbox for this processor (`npm run sandbox` first;
+// docs/product/desktop.md#the-sandbox-on-windows), which ngtr looks for beside itself.
+const helper = path.join(root, "build", "bin", "ngtr-sandbox.exe");
+const withHelper = existsSync(helper);
+if (withHelper) copyFileSync(helper, path.join(out, "ngtr-sandbox.exe"));
 
 writeFileSync(
   path.join(out, "package.json"),
@@ -25,7 +30,7 @@ writeFileSync(
       version: app.version,
       description: "NeuralGTR Code in a terminal: the coding agent of the NeuralGTR app, in the folder you start it in",
       bin: { ngtr: "ngtr.cjs" },
-      files: ["ngtr.cjs", "README.md"],
+      files: ["ngtr.cjs", "README.md", ...(withHelper ? ["ngtr-sandbox.exe"] : [])],
       engines: { node: ">=22" },
       license: app.license,
       author: app.author,

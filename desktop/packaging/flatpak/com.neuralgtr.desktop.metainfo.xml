@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.neuralgtr.desktop</id>
+  <name>NeuralGTR</name>
+  <summary>A private AI workspace</summary>
+  <developer id="com.neuralgtr">
+    <name>Cemal Shabinas</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <description>
+    <p>Chats, documents and a coding agent, with your own models or ours. Bring an API key for any provider or an
+      OpenAI-compatible endpoint, or use the GTR models.</p>
+    <p>NeuralGTR Code works in your project folders and runs their commands with your computer's own tools, optionally
+      in a sandbox.</p>
+  </description>
+  <launchable type="desktop-id">com.neuralgtr.desktop.desktop</launchable>
+  <url type="homepage">https://github.com/yourscemal/NeuralGTR</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-11-26"/>
+  </releases>
+</component>

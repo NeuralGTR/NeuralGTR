@@ -19,6 +19,7 @@ import { realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+import { onHost } from "./host-command.js";
 import { ToolError, commandEnv } from "./rules.js";
 import { commandPolicy, sandboxArgv, sandboxed, type Project, type ToolResult } from "./tools.js";
 
@@ -159,9 +160,10 @@ export class Terminal {
     mkdirSync(opts.dir, { mode: 0o700 });
     execFileSync("mkfifo", ["-m", "600", path.join(opts.dir, "cmd"), path.join(opts.dir, "in")]);
     writeFileSync(path.join(opts.dir, "out"), "", { mode: 0o600 });
-    const child = spawn(cmd, [...args, "/bin/bash", "--noprofile", "--norc", "-c", SHELL_LOOP, "ngtr-terminal", opts.dir], {
+    const [c, a, env] = onHost(cmd, [...args, "/bin/bash", "--noprofile", "--norc", "-c", SHELL_LOOP, "ngtr-terminal", opts.dir], opts.cwd, opts.env);
+    const child = spawn(c, a, {
       cwd: opts.cwd,
-      env: opts.env,
+      env,
       detached: true,
       stdio: "ignore",
     });

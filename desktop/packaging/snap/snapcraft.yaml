@@ -1,0 +1,39 @@
+# NeuralGTR as a Snap (docs/product/desktop.md#snap). Built from the packaged Linux app (`npm run make:linux` first,
+# then `npm run make:snap`, which runs snapcraft here on Ubuntu 24.04).
+#
+# Classic confinement: NeuralGTR Code works on folders anywhere on the computer and runs their commands with the
+# computer's own tools (git, compilers, package managers) and its bubblewrap sandbox, which strict confinement can't
+# reach. The Snap Store reviews classic snaps by hand before they are published (the owner's step).
+name: neuralgtr
+title: NeuralGTR
+base: core24
+version: "0.1.0"
+summary: A private AI workspace
+description: |
+  Chats, documents and a coding agent, with your own models or ours. Bring an API key for any provider or an
+  OpenAI-compatible endpoint, or use the GTR models. NeuralGTR Code works in your project folders and runs their
+  commands with your computer's own tools, optionally in a sandbox.
+license: Proprietary
+grade: stable
+confinement: classic
+icon: ../../assets/icon-512.png
+
+platforms:
+  amd64:
+  arm64:
+
+apps:
+  neuralgtr:
+    command: neuralgtr/NeuralGTR
+    desktop: usr/share/applications/neuralgtr.desktop
+
+parts:
+  neuralgtr:
+    plugin: nil
+    # The packaged app for this processor (forge names it x64 or arm64).
+    override-build: |
+      case "$CRAFT_ARCH_BUILD_FOR" in amd64) arch=x64 ;; arm64) arch=arm64 ;; *) echo "no NeuralGTR build for $CRAFT_ARCH_BUILD_FOR"; exit 1 ;; esac
+      cp -a "$CRAFT_PROJECT_DIR/../../out/NeuralGTR-linux-$arch" "$CRAFT_PART_INSTALL/neuralgtr"
+      # The packaged folder is owner-only (drwx------); a snap's files must be readable by everyone.
+      chmod -R u+rwX,go+rX,go-w "$CRAFT_PART_INSTALL/neuralgtr"
+      install -Dm644 "$CRAFT_PROJECT_DIR/neuralgtr.desktop" "$CRAFT_PART_INSTALL/usr/share/applications/neuralgtr.desktop"

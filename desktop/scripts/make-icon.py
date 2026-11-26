@@ -1,5 +1,6 @@
 # Makes the app icons from the web app's brand icon (web/src/app/icon.png): assets/icon.png (Linux packages, the
-# tray), assets/icon.ico (Windows) and assets/icon.icns (macOS, needs macOS's iconutil), on the macOS icon grid, an
+# tray), assets/icon-512.png (the Flatpak, Snap and AUR packages' menu icon, a standard icon theme size),
+# assets/icon.ico (Windows) and assets/icon.icns (macOS, needs macOS's iconutil), on the macOS icon grid, an
 # 824 px rounded square on a 1024 px canvas. Run: uv run --with pillow scripts/make-icon.py
 import pathlib
 import subprocess
@@ -18,6 +19,7 @@ off = (size - body) // 2
 icon.paste(art, (off, off), mask)
 (here / "assets").mkdir(exist_ok=True)
 icon.save(here / "assets/icon.png")
+icon.resize((512, 512), Image.LANCZOS).save(here / "assets/icon-512.png")
 icon.save(here / "assets/icon.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
 with tempfile.TemporaryDirectory() as tmp:

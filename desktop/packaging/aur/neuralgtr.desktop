@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NeuralGTR
+GenericName=AI workspace
+Comment=A private AI workspace: chats, documents and a coding agent, with your own models or ours.
+Exec=neuralgtr %U
+Icon=neuralgtr
+Terminal=false
+Categories=Utility;Development;
+StartupWMClass=NeuralGTR

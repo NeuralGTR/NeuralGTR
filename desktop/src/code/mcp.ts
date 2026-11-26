@@ -11,6 +11,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 
+import { onHost } from "./host-command.js";
 import { ToolError, WHOLE_OUTPUT, clip } from "./rules.js";
 
 export const PROTOCOL_VERSION = "2025-06-18";
@@ -231,7 +232,8 @@ export class StdioTransport implements Transport {
   onRequest: ServerRequestHandler | null = null;
 
   constructor(command: string, args: string[], opts: { cwd: string; env: Record<string, string> }) {
-    this.child = spawn(command, args, { cwd: opts.cwd, env: opts.env, stdio: ["pipe", "pipe", "pipe"], detached: true });
+    const [c, a, env] = onHost(command, args, opts.cwd, opts.env);
+    this.child = spawn(c, a, { cwd: opts.cwd, env, stdio: ["pipe", "pipe", "pipe"], detached: true, windowsHide: true });
     this.child.stdout?.on("data", (d: Buffer) => this.read(d.toString("utf8")));
     this.child.stderr?.on("data", (d: Buffer) => (this.stderr = (this.stderr + d.toString("utf8")).slice(-4000)));
     const fail = (why: string) => {

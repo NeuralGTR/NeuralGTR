@@ -1,0 +1,54 @@
+# NeuralGTR as a Flatpak (docs/product/desktop.md#flatpak). Built from the packaged Linux app (`npm run make:linux`
+# first, then `npm run make:flatpak`) on the Electron base app, which brings zypak for Chromium's own sandbox.
+#
+# Why these permissions: NeuralGTR Code works on folders anywhere on the computer and runs their commands, git, hooks
+# and MCP servers with the computer's own tools, so it needs the host file system and org.freedesktop.Flatpak (its
+# programs run through `flatpak-spawn --host`, desktop/src/code/host-command.ts; the command sandbox is then the
+# computer's bubblewrap, like the .deb's). /tmp is shared so the Code terminal's files are the same on both sides.
+app-id: com.neuralgtr.desktop
+runtime: org.freedesktop.Platform
+runtime-version: "25.08"
+sdk: org.freedesktop.Sdk
+base: org.electronjs.Electron2.BaseApp
+base-version: "25.08"
+command: neuralgtr
+separate-locales: false
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --socket=pulseaudio
+  - --device=dri
+  - --filesystem=host
+  - --filesystem=/tmp
+  - --talk-name=org.freedesktop.Flatpak
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.kde.StatusNotifierWatcher
+modules:
+  - name: neuralgtr
+    buildsystem: simple
+    sources:
+      - type: dir
+        path: ../../out/NeuralGTR-linux-x64
+        dest: app
+        only-arches: [x86_64]
+      - type: dir
+        path: ../../out/NeuralGTR-linux-arm64
+        dest: app
+        only-arches: [aarch64]
+      - type: file
+        path: neuralgtr.sh
+      - type: file
+        path: com.neuralgtr.desktop.desktop
+      - type: file
+        path: com.neuralgtr.desktop.metainfo.xml
+      - type: file
+        path: ../../assets/icon-512.png
+    build-commands:
+      - cp -a app /app/neuralgtr
+      - install -Dm755 neuralgtr.sh /app/bin/neuralgtr
+      - install -Dm644 com.neuralgtr.desktop.desktop /app/share/applications/com.neuralgtr.desktop.desktop
+      - install -Dm644 com.neuralgtr.desktop.metainfo.xml /app/share/metainfo/com.neuralgtr.desktop.metainfo.xml
+      - install -Dm644 icon-512.png /app/share/icons/hicolor/512x512/apps/com.neuralgtr.desktop.png

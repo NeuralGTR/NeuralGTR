@@ -38,6 +38,7 @@ import {
 import { accountForward, installAccount } from "./account.js";
 import { installAgentHost } from "./code/agent-host.js";
 import { installCodeHost, stopAllCommands } from "./code/host.js";
+import { useSandboxHelper } from "./code/tools.js";
 import { dockBadge, startLife, trayLabel, transition, type Life, type LifeEvent } from "./lifecycle.js";
 import { installLocalModels, stopLocalModels } from "./local-models.js";
 import { managedPolicy } from "./managed-policy.js";
@@ -314,6 +315,8 @@ async function start(): Promise<void> {
   serveApp(serverOrigin, token);
   lockDown(origin);
   installAppMenu();
+  // The Windows command sandbox (docs/product/desktop.md#the-sandbox-on-windows), shipped in the app's resources.
+  useSandboxHelper(app.isPackaged ? path.join(process.resourcesPath, "bin", "ngtr-sandbox.exe") : path.join(here, "..", "build", "bin", "ngtr-sandbox.exe"));
   installCodeHost();
   installAccount();
   showWindow = () => {

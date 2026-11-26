@@ -1,10 +1,9 @@
 import os from "node:os";
 import path from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import {
-  appContainerArgs,
   PRIVATE_HOME_PATHS,
   SCRATCH_DIR,
   ToolError,
@@ -27,6 +26,10 @@ import {
   resolveInside,
   projectPolicy,
   seatbeltProfile,
+  flatpakSpawnArgs,
+  shellArgv,
+  verbatimArgs,
+  windowsSandboxArgs,
 } from "./rules";
 
 describe("opening files from Code", () => {
@@ -114,45 +117,89 @@ describe("sandbox", () => {
   });
 });
 
-describe("the Windows sandbox's arguments", () => {
-  const home = "C:\\Users\\ana";
-  const env = {
-    SystemRoot: "C:\\Windows",
-    ProgramFiles: "C:\\Program Files",
-    PATH: [
-      "C:\\Windows\\system32",
-      "C:\\Program Files\\Git\\cmd",
-      "C:\\Users\\ana\\AppData\\Roaming\\npm",
-      '"C:\\Users\\ana\\.cargo\\bin"',
-      "C:\\Users\\ana",
-      "C:\\Users",
-      "C:\\Users\\ana\\.ssh\\bin",
-      "C:\\Users\\ana\\.aws",
-      "D:\\tools",
-      "relative\\bin",
-      "",
-      "c:\\users\\ana\\appdata\\roaming\\npm",
-    ].join(";"),
-  };
-  it.each([
-    [
-      "a project's commands, offline",
-      { write: ["C:\\p", "C:\\repo\\.git"], network: false, home },
-      ["cmd.exe", "/d", "/s", "/c", "npm test"],
-      ["--write", "C:\\p", "--write", "C:\\repo\\.git", "--read", "C:\\Users\\ana\\AppData\\Roaming\\npm", "--read", "C:\\Users\\ana\\.cargo\\bin", "--read", "D:\\tools", "--", "cmd.exe", "/d", "/s", "/c", "npm test"],
-    ],
-    [
-      "with the network, and the program's own folder",
-      { write: ["C:\\p"], network: true, home },
-      ["C:\\Users\\ana\\go\\bin\\gopls.exe"],
-      ["--network", "--write", "C:\\p", "--read", "C:\\Users\\ana\\AppData\\Roaming\\npm", "--read", "C:\\Users\\ana\\.cargo\\bin", "--read", "D:\\tools", "--read", "C:\\Users\\ana\\go\\bin", "--", "C:\\Users\\ana\\go\\bin\\gopls.exe"],
-    ],
-  ])("%s: never system folders, the home folder or above it, private paths or relative folders", (_, policy, argv, want) => {
-    expect(appContainerArgs(policy, argv, env)).toEqual(want);
+describe("sandbox on Windows", () => {
+  const platform = process.platform;
+  afterEach(() => Object.defineProperty(process, "platform", { value: platform }));
+  const home = "C:\\Users\\me";
+  const sys = "C:\\Windows";
+  const flags = (args: string[], flag: string) => args.flatMap((a, i) => (a === flag ? [args[i + 1]] : []));
+
+  it("writes only the policy's folders, leaves the network as it is, and has no write-anywhere sandbox", () => {
+    const cases = [
+      { name: "project", policy: projectPolicy({ root: "C:\\dev\\proj", home, tmp: [], network: false }), write: ["C:\\dev\\proj"] },
+      { name: "worktree", policy: projectPolicy({ root: "C:\\wt", home, tmp: [], network: true, write: ["C:\\dev\\proj\\.git"] }), write: ["C:\\wt", "C:\\dev\\proj\\.git"] },
+      { name: "mcp", policy: mcpPolicy({ root: "C:\\dev\\proj", home, tmp: [] }), write: ["C:\\dev\\proj", "C:\\Users\\me\\AppData\\Local\\npm-cache"] },
+    ];
+    for (const c of cases) {
+      const args = windowsSandboxArgs(c.policy, "", sys);
+      for (const w of c.write) expect(flags(args, "--write"), c.name).toContain(w);
+      // Windows can't take a command's network away without administrator rights: the helper has no such option.
+      expect(args.some((a) => a.startsWith("--net")), c.name).toBe(false);
+      expect(flags(args, "--read-file"), c.name).toEqual(["C:\\Users\\me\\.gitconfig"]);
+    }
+    expect(() => windowsSandboxArgs(computerPolicy(home), "", sys)).toThrow(ToolError);
   });
 
-  it("refuses a policy that may write anywhere", () => {
-    expect(() => appContainerArgs({ write: "anywhere", network: true, home }, ["x"], env)).toThrow(/can't run a command that may write anywhere/);
+  it("lets commands read the tools on PATH, never the home folder, a drive, the system or a secret", () => {
+    const pathEnv = [
+      "C:\\Windows\\system32",
+      "C:\\Program Files\\Git\\cmd",
+      `"C:\\Users\\me\\AppData\\Local\\Programs\\Python\\Python313\\Scripts"`,
+      "C:\\Users\\me\\AppData\\Local\\Programs\\Python\\Python313\\",
+      "C:\\Users\\me\\.cargo\\bin",
+      "C:\\Users\\me",
+      "C:\\Users\\me\\bin",
+      "D:\\",
+      "D:\\tools",
+      "C:\\Users\\me\\.ssh\\bin",
+      "relative\\bin",
+      "",
+    ].join(";");
+    const read = flags(windowsSandboxArgs(projectPolicy({ root: "C:\\p", home, tmp: [], network: false }), pathEnv, sys), "--read");
+    expect(read).toEqual([
+      "C:\\Program Files\\Git",
+      "C:\\Users\\me\\AppData\\Local\\Programs\\Python\\Python313",
+      // .cargo holds the registry credentials, so only its bin folder.
+      "C:\\Users\\me\\.cargo\\bin",
+      // ~/bin's folder above is the home folder itself.
+      "C:\\Users\\me\\bin",
+      "D:\\tools",
+    ]);
+  });
+
+  it("runs shell commands in cmd.exe with the command passed as typed", () => {
+    const cs = "C:\\Windows\\System32\\cmd.exe";
+    const argv = shellArgv('echo "hi" && dir', "win32", cs);
+    expect(argv).toEqual([cs, "/d", "/s", "/c", 'echo "hi" && dir']);
+    expect(verbatimArgs(argv)).toEqual(["/d", "/s", "/c", '"echo "hi" && dir"']);
+    expect(shellArgv("ls", "linux", cs)).toEqual(["/bin/bash", "-c", "ls"]);
+  });
+
+  it("gives Windows commands the system's variables and a Windows PATH, still without app secrets", () => {
+    Object.defineProperty(process, "platform", { value: "win32" });
+    const env = commandEnv({ Path: "C:\\Windows;C:\\Git\\cmd", SystemRoot: "C:\\Windows", USERPROFILE: home, NEURALGTR_API_KEY: "secret", TEMP: "C:\\t" }, "C:\\p");
+    expect(env.PATH).toBe("C:\\Windows;C:\\Git\\cmd");
+    expect(env.SystemRoot).toBe("C:\\Windows");
+    expect(env.USERPROFILE).toBe(home);
+    expect(env.TEMP).toBe("C:\\t");
+    expect(env.NEURALGTR_API_KEY).toBeUndefined();
+    expect(env.TERM).toBeUndefined();
+  });
+});
+
+describe("Flatpak", () => {
+  it("runs programs on the computer with exactly the command's environment, ending with the app's side", () => {
+    expect(flatpakSpawnArgs("git", ["status", "--short"], "/home/me/p", { PATH: "/usr/bin", CI: "1" })).toEqual([
+      "--host",
+      "--watch-bus",
+      "--clear-env",
+      "--directory=/home/me/p",
+      "--env=PATH=/usr/bin",
+      "--env=CI=1",
+      "git",
+      "status",
+      "--short",
+    ]);
   });
 });
 

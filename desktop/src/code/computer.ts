@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { ToolError, WHOLE_OUTPUT, clip, commandEnv, computerPath, computerPolicy, isPrivatePath, numberLines } from "./rules.js";
-import { homeSandboxAvailable, readText, run, sandboxArgv, type ToolResult } from "./tools.js";
+import { direct, readText, run, sandboxArgv, sandboxCovers, shellCommand, type ToolResult } from "./tools.js";
 
 export const COMPUTER_TOOLS = new Set(["run_terminal", "read_computer_file", "list_computer_dir", "write_computer_file", "open_url", "read_clipboard", "write_clipboard", "take_screenshot", "notify"]);
 
@@ -55,12 +55,11 @@ export async function runComputerTool(name: string, a: Record<string, unknown>, 
       if (!(await stat(target).catch(() => null))?.isDirectory()) throw new ToolError(`No such folder: ${target}`);
       const timeoutMs = Math.min(Math.max(Number(a.timeout_ms) || 120_000, 1000), 600_000);
       const env = commandEnv(process.env, target);
-      const win = process.platform === "win32";
-      const shell = existsSync("/bin/zsh") ? "/bin/zsh" : "/bin/bash";
-      const r =
-        homeSandboxAvailable() && !opts.credentials
-          ? await run(...sandboxArgv(computerPolicy(os.homedir()), [shell, "-c", command]), { cwd: target, env, timeoutMs, signal: opts.signal })
-          : await run(win ? "cmd.exe" : shell, win ? ["/d", "/s", "/c", command] : ["-c", command], { cwd: target, env, timeoutMs, signal: opts.signal });
+      // zsh where there is one (macOS's own shell), else bash; cmd.exe on Windows.
+      const argv = process.platform !== "win32" && existsSync("/bin/zsh") ? ["/bin/zsh", "-c", command] : shellCommand(command);
+      const policy = computerPolicy(os.homedir());
+      const [cmd, args, verbatim]: [string, string[], boolean] = sandboxCovers(policy) && !opts.credentials ? [...sandboxArgv(policy, argv), false] : direct(argv);
+      const r = await run(cmd, args, { cwd: target, env, timeoutMs, signal: opts.signal, verbatim });
       const parts = [r.stdout.trimEnd(), r.stderr.trimEnd() ? `[stderr]\n${r.stderr.trimEnd()}` : ""].filter(Boolean);
       const status = r.timedOut ? `[timed out after ${Math.round(timeoutMs / 1000)} s]` : `[exit code ${r.code}]`;
       return { output: clip(`${parts.join("\n") || "(no output)"}\n${status}`, WHOLE_OUTPUT), exitCode: r.code ?? -1 };

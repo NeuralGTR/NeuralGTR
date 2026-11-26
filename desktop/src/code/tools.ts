@@ -1,7 +1,8 @@
 /**
  * The coding agent's tools, run in the main process for one project folder (docs/product/desktop.md#tools).
  * Every path goes through `resolveInside` plus a real-path check (no symlink out of the project), and
- * commands run in the sandbox when the project has it on (Seatbelt on macOS, bubblewrap on Linux; rules.ts): writes
+ * commands run in the sandbox when the project has it on (Seatbelt on macOS, bubblewrap on Linux, a restricted token on
+ * Windows; rules.ts): writes
  * only inside the project and temp, no secrets, no network unless the user allows it. The page decides when to ask the user first; these
  * limits hold whatever the page asks for.
  */
@@ -13,8 +14,27 @@ import os from "node:os";
 import path from "node:path";
 
 import { managedPolicy } from "../managed-policy.js";
+import { hostPath, onHost } from "./host-command.js";
 import { applyHunks, parsePatch } from "./patch.js";
-import { NETWORK_NOTE, ToolError, WHOLE_OUTPUT, clip, commandEnv, isInside, networkBlocked, numberLines, projectPolicy, replaceExact, resolveInside, appContainerArgs, bwrapArgs, seatbeltProfile, shellArgv, type SandboxPolicy } from "./rules.js";
+import {
+  NETWORK_NOTE,
+  ToolError,
+  WHOLE_OUTPUT,
+  bwrapArgs,
+  clip,
+  commandEnv,
+  isInside,
+  networkBlocked,
+  numberLines,
+  projectPolicy,
+  replaceExact,
+  resolveInside,
+  seatbeltProfile,
+  shellArgv,
+  verbatimArgs,
+  windowsSandboxArgs,
+  type SandboxPolicy,
+} from "./rules.js";
 
 export interface Project {
   root: string;
@@ -177,10 +197,18 @@ export interface RunResult {
   timedOut: boolean;
 }
 
-/** Runs a program (no shell) and collects its output, ending it after `timeoutMs` or on `signal`. */
-export function run(cmd: string, args: string[], opts: { cwd: string; env: Record<string, string>; timeoutMs: number; signal?: AbortSignal; input?: string }): Promise<RunResult> {
+/**
+ * Runs a program (no shell) and collects its output, ending it after `timeoutMs` or on `signal`. `verbatim`: Windows
+ * arguments passed as they are (cmd.exe, `shellCommand`).
+ */
+export function run(
+  cmd: string,
+  args: string[],
+  opts: { cwd: string; env: Record<string, string>; timeoutMs: number; signal?: AbortSignal; input?: string; verbatim?: boolean },
+): Promise<RunResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd: opts.cwd, env: opts.env, detached: true, stdio: ["pipe", "pipe", "pipe"] });
+    const [c, a, env] = onHost(cmd, args, opts.cwd, opts.env);
+    const child = spawn(c, a, { cwd: opts.cwd, env, detached: true, stdio: ["pipe", "pipe", "pipe"], windowsHide: true, windowsVerbatimArguments: opts.verbatim });
     let stdout = "";
     let stderr = "";
     let timedOut = false;
@@ -218,48 +246,55 @@ export function run(cmd: string, args: string[], opts: { cwd: string; env: Recor
 const SEATBELT = "/usr/bin/sandbox-exec";
 /** Where bubblewrap is looked for: fixed places, never PATH (a project could put its own `bwrap` first). */
 const BWRAP = ["/usr/bin/bwrap", "/usr/local/bin/bwrap", "/bin/bwrap"];
-/**
- * The Windows launcher (desktop/native/sandbox): in the packaged app's resources, or built for `npm start`
- * (scripts/build-native.mjs). Never looked for on PATH.
- */
-const APPCONTAINER = () => {
-  const resources = (process as { resourcesPath?: string }).resourcesPath;
-  return [...(resources ? [path.join(resources, "bin", "ngtr-sandbox.exe")] : []), path.join(process.cwd(), "build", "bin", "ngtr-sandbox.exe")];
-};
-type Sandboxer = { kind: "seatbelt" | "bwrap" | "appcontainer"; path: string };
+type Sandboxer = { kind: "seatbelt" | "bwrap" | "restricted"; path: string };
 let sandboxer: Sandboxer | null | undefined;
+let windowsHelper: string | null = null;
+
+/**
+ * Where the Windows sandbox (`ngtr-sandbox.exe`, desktop/native/sandbox-win) is: set once at start by the app (next to
+ * its resources) or `ngtr` (next to its script), never looked up on PATH.
+ */
+export function useSandboxHelper(file: string): void {
+  windowsHelper = file;
+  sandboxer = undefined;
+}
+
+const comspec = () => process.env.ComSpec ?? path.win32.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "cmd.exe");
+const windowsArgs = (policy: SandboxPolicy) => windowsSandboxArgs(policy, process.env.PATH ?? "", process.env.SystemRoot ?? "C:\\Windows");
 
 /**
  * The sandbox this computer has: Seatbelt on macOS; on Linux, bubblewrap when it is installed and works (a kernel or
- * AppArmor policy that forbids unprivileged user namespaces stops it; then there is none); on Windows, the AppContainer
- * launcher when it is there and can start a container. Checked once per launch.
+ * AppArmor policy that forbids unprivileged user namespaces stops it; then there is none), the computer's own inside
+ * the Flatpak; on Windows, the sandbox helper (ngtr-sandbox.exe) when it is there and can start a command. Checked once per launch.
  */
 function findSandbox(): Sandboxer | null {
   if (sandboxer !== undefined) return sandboxer;
   sandboxer = null;
+  const home = os.homedir();
   if (process.platform === "darwin" && existsSync(SEATBELT)) sandboxer = { kind: "seatbelt", path: SEATBELT };
   else if (process.platform === "linux") {
-    const bwrap = BWRAP.find((p) => existsSync(p));
-    const probe = bwrap && spawnSync(bwrap, [...bwrapArgs({ write: [], network: false, home: os.homedir() }, () => null), "--", "/bin/true"], { stdio: "ignore", timeout: 5000 });
-    if (bwrap && probe && probe.status === 0) sandboxer = { kind: "bwrap", path: bwrap };
-  } else if (process.platform === "win32") {
-    const exe = APPCONTAINER().find((p) => existsSync(p));
-    const probe = exe && spawnSync(exe, ["--probe"], { stdio: "ignore", timeout: 10_000, windowsHide: true });
-    if (exe && probe && probe.status === 0) sandboxer = { kind: "appcontainer", path: exe };
+    const bwrap = BWRAP.find((p) => existsSync(hostPath(p)));
+    if (bwrap) {
+      const [c, a, env] = onHost(bwrap, [...bwrapArgs({ write: [], network: false, home }, () => null), "--", "/bin/true"], home, {});
+      if (spawnSync(c, a, { stdio: "ignore", timeout: 5000, env }).status === 0) sandboxer = { kind: "bwrap", path: bwrap };
+    }
+  } else if (process.platform === "win32" && windowsHelper && existsSync(windowsHelper)) {
+    const probe = spawnSync(windowsHelper, [...windowsArgs({ write: [], network: false, home }), "--", comspec(), "/d", "/c", "exit 0"], {
+      stdio: "ignore",
+      timeout: 15_000,
+      windowsHide: true,
+      cwd: os.tmpdir(),
+    });
+    if (probe.status === 0) sandboxer = { kind: "restricted", path: windowsHelper };
   }
   return sandboxer;
 }
 
-/** Whether commands can run sandboxed here (macOS, Linux with bubblewrap, Windows with the AppContainer launcher). */
+/** Whether commands can run sandboxed here (macOS, Linux with bubblewrap, Windows with the helper); elsewhere they run only with the user's approval each time. */
 export const sandboxAvailable = () => findSandbox() !== null;
 
-/**
- * Whether the sandbox can confine a program that needs the home folder (an MCP server's package caches, a
- * computer-access command that may write anywhere but not read the secrets). Seatbelt and bubblewrap can; an
- * AppContainer can only be granted folders, so on Windows those run as before: MCP servers as you, computer-access
- * commands as you after their dialog.
- */
-export const homeSandboxAvailable = () => sandboxAvailable() && findSandbox()?.kind !== "appcontainer";
+/** Whether this computer's sandbox can hold `policy`: Windows has none for a command that may write anywhere (windowsSandboxArgs). */
+export const sandboxCovers = (policy: SandboxPolicy) => sandboxAvailable() && !(findSandbox()?.kind === "restricted" && policy.write === "anywhere");
 
 const pathKind = (p: string): "dir" | "file" | null => {
   try {
@@ -270,21 +305,33 @@ const pathKind = (p: string): "dir" | "file" | null => {
   }
 };
 
-/** The program and arguments that run `argv` under `policy` in this computer's sandbox (call only where sandboxAvailable()). */
+/** The program and arguments that run `argv` under `policy` in this computer's sandbox (call only where sandboxCovers(policy)). */
 export function sandboxArgv(policy: SandboxPolicy, argv: readonly string[]): [string, string[]] {
   const sb = findSandbox();
   if (!sb) throw new ToolError("This computer has no command sandbox.");
   if (sb.kind === "seatbelt") return [sb.path, ["-p", seatbeltProfile(policy), ...argv]];
-  if (sb.kind === "appcontainer") return [sb.path, appContainerArgs(policy, argv, process.env)];
-  return [sb.path, [...bwrapArgs(policy, pathKind), "--", ...argv]];
+  if (sb.kind === "bwrap") return [sb.path, [...bwrapArgs(policy, pathKind), "--", ...argv]];
+  return [sb.path, [...windowsArgs(policy), "--", ...argv]];
 }
+
+/** A shell running `command`: cmd.exe on Windows, bash elsewhere (shellArgv). */
+export const shellCommand = (command: string): string[] => shellArgv(command, process.platform, comspec());
+
+/** `argv` as spawn's program, arguments and Windows verbatim flag, outside the sandbox: cmd.exe reads its own command line. */
+export function direct(argv: readonly string[]): [string, string[], boolean] {
+  const verbatim = process.platform === "win32" && argv[0] === comspec();
+  return [argv[0], verbatim ? verbatimArgs(argv) : argv.slice(1), verbatim];
+}
+
+/** Programs started by name (git): on Windows the helper finds them on PATH; elsewhere through env, also inside the sandbox. */
+export const byName = (name: string, args: readonly string[]): string[] => (process.platform === "win32" ? [name, ...args] : ["/usr/bin/env", name, ...args]);
 
 /** A project's command policy (projectPolicy) with this computer's home and temp folders. */
 export const commandPolicy = async (p: Project, root: string, network = p.network, write: readonly string[] = []): Promise<SandboxPolicy> =>
   projectPolicy({ root, home: os.homedir(), tmp: await tempDirs(), network, write: [...extraWrite(p), ...write] });
 
 export async function tempDirs(): Promise<string[]> {
-  // On Windows a sandboxed command gets the AppContainer's own temp folder (desktop/native/sandbox).
+  // A Windows sandboxed command gets a temp folder of its own (the helper sets TEMP).
   if (process.platform === "win32") return [];
   const dirs = new Set<string>(["/private/tmp", "/private/var/folders"]);
   dirs.add(await realpath(os.tmpdir()).catch(() => os.tmpdir()));
@@ -295,9 +342,9 @@ export async function tempDirs(): Promise<string[]> {
 async function spawnCommand(p: Project, command: string, stdin: "pipe" | "ignore") {
   const realRoot = await realpath(p.root);
   const env = commandEnv(process.env, p.root);
-  const shell = shellArgv(command);
-  const [cmd, args] = sandboxed(p) ? sandboxArgv(await commandPolicy(p, realRoot), shell) : [shell[0], shell.slice(1)];
-  return spawn(cmd, args, { cwd: realRoot, env, detached: true, stdio: [stdin, "pipe", "pipe"] });
+  const [cmd, args, verbatim] = sandboxed(p) ? [...sandboxArgv(await commandPolicy(p, realRoot), shellCommand(command)), false] : direct(shellCommand(command));
+  const [c, a, e] = onHost(cmd, args, realRoot, env);
+  return spawn(c, a, { cwd: realRoot, env: e, detached: true, stdio: [stdin, "pipe", "pipe"], windowsHide: true, windowsVerbatimArguments: verbatim });
 }
 
 /** Ends a process group (a test runner's children too). */
@@ -375,7 +422,7 @@ export async function git(p: Project, args: string[], timeoutMs = 60_000, write:
   const full = ["-c", "core.fsmonitor=false", ...args];
   if (!sandboxed(p)) return run("git", full, { cwd: p.root, env, timeoutMs });
   const realRoot = await realpath(p.root);
-  const [cmd, sargs] = sandboxArgv(await commandPolicy(p, realRoot, false, write), [...(process.platform === "win32" ? ["git"] : ["/usr/bin/env", "git"]), ...full]);
+  const [cmd, sargs] = sandboxArgv(await commandPolicy(p, realRoot, false, write), byName("git", full));
   return run(cmd, sargs, { cwd: realRoot, env, timeoutMs });
 }
 

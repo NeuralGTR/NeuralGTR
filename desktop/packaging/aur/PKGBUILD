@@ -1,0 +1,36 @@
+# NeuralGTR for Arch Linux, as the AUR package neuralgtr-bin (docs/product/desktop.md#aur): the packaged Linux app from
+# a release's zip. Publishing means pushing this file, .SRCINFO (`makepkg --printsrcinfo > .SRCINFO`), neuralgtr.sh,
+# neuralgtr.desktop and the repository's LICENSE to ssh://aur@aur.archlinux.org/neuralgtr-bin.git, with the owner's AUR
+# account. At each release: set pkgver, then `updpkgsums` fills in the checksums of the release's zips.
+pkgname=neuralgtr-bin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="A private AI workspace: chats, documents and a coding agent, with your own models or ours"
+arch=('x86_64' 'aarch64')
+url="https://github.com/yourscemal/NeuralGTR"
+license=('LicenseRef-NeuralGTR')
+depends=('gtk3' 'nss' 'alsa-lib' 'libsecret' 'libdrm' 'mesa')
+optdepends=('bubblewrap: the command sandbox for NeuralGTR Code'
+            'git: version control in NeuralGTR Code')
+provides=('neuralgtr')
+conflicts=('neuralgtr')
+options=('!strip' '!debug')
+source=('neuralgtr.sh' 'neuralgtr.desktop' 'LICENSE')
+source_x86_64=("NeuralGTR-linux-x64-${pkgver}.zip::${url}/releases/download/v${pkgver}/NeuralGTR-linux-x64-${pkgver}.zip")
+source_aarch64=("NeuralGTR-linux-arm64-${pkgver}.zip::${url}/releases/download/v${pkgver}/NeuralGTR-linux-arm64-${pkgver}.zip")
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+sha256sums_x86_64=('SKIP')
+sha256sums_aarch64=('SKIP')
+
+package() {
+  local _arch=x64
+  [[ $CARCH == aarch64 ]] && _arch=arm64
+  install -d "$pkgdir/opt/neuralgtr"
+  cp -a "$srcdir/NeuralGTR-linux-$_arch/." "$pkgdir/opt/neuralgtr/"
+  # Chromium's sandbox helper must be setuid root where user namespaces are restricted.
+  chmod 4755 "$pkgdir/opt/neuralgtr/chrome-sandbox"
+  install -Dm755 neuralgtr.sh "$pkgdir/usr/bin/neuralgtr"
+  install -Dm644 neuralgtr.desktop "$pkgdir/usr/share/applications/neuralgtr.desktop"
+  install -Dm644 "$pkgdir/opt/neuralgtr/resources/icon-512.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/neuralgtr.png"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

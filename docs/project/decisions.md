@@ -1992,6 +1992,56 @@ helper sessions and merges their branches ([desktop.md](../product/desktop.md#se
   the building machine's processor only, which broke the other processor's app (and the universal Mac merge).
   Images in the desktop app are served unoptimized from this computer, where resizing them gains nothing.
 
+## 2026-11-26: Windows command sandbox is a restricted token; Flatpak, Snap and AUR packages
+
+- **A restricted, low-integrity token through a Rust helper:** Windows has no `sandbox-exec` or bubblewrap to run,
+  and starting a process with a token of its own needs Win32 calls Node doesn't have, so `ngtr-sandbox.exe`
+  (`desktop/native/sandbox-win`, Rust, `windows-sys` only) does it, as AGENTS.md wants Rust for security-boundary
+  parts. The policy stays in `rules.ts` (`windowsSandboxArgs`), the third rendering of `SandboxPolicy`, so a rule
+  still changes in one place. It is tested on a real Windows machine in CI (`tests/sandbox.rs`).
+- **Not an AppContainer:** an AppContainer was built first, since it is the only way an unelevated program can take
+  the network away from a process it starts. On a real Windows machine its processes can't open the `NUL` device (its
+  permissions don't list app containers), and git and most command-line tools open it on start (`git --version`
+  fails), so it can't run a coding agent's commands. The restricted token runs them (git, node, npm, python), at the
+  cost of the network: **Network for commands** can't be turned off on Windows, which the Inspector and the agent's
+  prompt say. Cutting it needs administrator rights once (a firewall or filtering-platform rule); that is the open
+  item in docs/product/desktop.md#what-is-left. Windows' own TLS (Schannel) refuses a restricted token (even a
+  write-restricted one, checked in CI), so git is pointed at its OpenSSL backend; Windows' `curl.exe` can't open
+  `https://` addresses in the sandbox.
+- **One SID per write folder:** each write folder gets a SID derived from its path (`sandbox_sid`, a hash, so it
+  never needs storing) as an access entry and a restricting SID, and a low integrity label. A command carries only
+  its own folders' SIDs, so it can't write another project's folder; the low integrity backstop means nothing that
+  isn't labelled low can be written, whatever its other permissions say. The entries stay on the folders: removing
+  them after every command would rewrite a project's permissions twice per command.
+- **Reads are stricter than on macOS and Linux:** the restricting SIDs are Everyone, Users, RESTRICTED and the logon
+  SID (what the system, Program Files, `NUL` and the desktop need), so a user's own folders, which list only the user,
+  SYSTEM and Administrators, are unreadable unless granted: the tools on `PATH` and `~/.gitconfig` are granted
+  instead, and the folders above a granted one get a look-only entry (git stats each one). Granting the whole home
+  folder and denying the secrets would rewrite the permissions of every file in it.
+- **No Windows sandbox for computer access:** its policy writes anywhere, which would mean labelling every folder on
+  every drive. Those commands run as the user after the native dialog, as on Linux without bubblewrap; listed in
+  docs/product/desktop.md#the-sandbox-on-windows.
+- **Flatpak runs Code's programs on the host:** a coding agent needs the computer's compilers, package managers and
+  git, which a Flatpak can't see, and bubblewrap can't start inside Flatpak's own sandbox. So the Flatpak has
+  `--filesystem=host` and `--talk-name=org.freedesktop.Flatpak`, and every program the agent runs goes through
+  `flatpak-spawn --host` (`host-command.ts`), with the host's bubblewrap as the sandbox. This is the approach code
+  editors on Flathub take for terminals and tools.
+- **Snap is classic:** strict confinement can't run the host's tools either. The Snap Store's classic-confinement
+  review lists "AI agent/assistant that runs arbitrary user-directed code" and IDEs among the supported kinds
+  (snapcraft.io, "Reviewing classic confinement snaps", read 2026-11-26): request it in the forum's store-requests
+  category; a security review and publisher vetting follow.
+- **AUR is `neuralgtr-bin`:** the repository is private, so the PKGBUILD repackages a release's prebuilt zip; it needs a
+  public download of the zips before it can be published (the owner's step), and its checksums are filled at release
+  (`updpkgsums`). The Arch wiki's nonfree packaging guidelines could not be fetched from here (an access check
+  blocked it); read them before the first upload.
+- **Flathub terms, flagged for the owner** (docs.flathub.org "Requirements", read 2026-11-26): permissions must be
+  kept to a minimum, broad IDE-like development tools are "generally not well-suited" and accepted only from upstream,
+  the app id's domain (`neuralgtr.com` for `com.neuralgtr.desktop`) must be verified, proprietary binaries come as
+  `extra-data` unless upstream submits, and **manifests must not contain AI-generated or AI-assisted content, and AI
+  tools must not open Flathub submissions**. So the manifest here builds the bundle the workflow ships, and a Flathub
+  submission has to be written and sent by the owner. Until then the Flatpak is a downloadable bundle
+  (`NeuralGTR.flatpak`).
+
 ## 2026-11-26: Spending limits, managed policy, plugins, diagnostics after edits, the Windows sandbox
 
 - **Spending limits are checked in the page, from the usage it already keeps.** The user's own keys are theirs, and
@@ -2011,15 +2061,9 @@ helper sessions and merges their branches ([desktop.md](../product/desktop.md#se
   and never installed by the app. One server per project and language is kept warm, since starting one per edit
   is too slow; it runs like the agent's commands and in the sandbox when that is on. A failing server never fails
   an edit.
-- **The Windows sandbox is an AppContainer through our own Rust launcher.** Windows has no `sandbox-exec` or
-  bubblewrap to call, and an AppContainer needs Win32 calls (profile, ACLs, the process attribute list, a job
-  object) that Node can't make without a native module. A small launcher (`desktop/native/sandbox`, `windows-sys`
-  only) keeps that out of the app's process, matches the other systems' shape (a program the policy is rendered
-  for) and is easy to test on its own; CI runs it on a real Windows machine. Rust per AGENTS.md (an OS-level,
-  security-boundary part). Not a restricted token or Windows Sandbox: a restricted token still reads the user's
-  files, and Windows Sandbox is a whole VM, missing on Home editions. Grants are inherited access entries on the
-  project folder (the way Windows grants Store apps folders); MCP servers and computer access stay unsandboxed on
-  Windows, since they need the user folder, which a container can't get without all of it.
+- **The Windows sandbox:** an AppContainer launcher landed here first and was replaced the same day by the
+  restricted token ("Windows command sandbox is a restricted token" above): its processes can't open `NUL`, so git
+  and most command-line tools fail on start.
 
 ## 2026-11-26: DRY off on the Modal servers
 

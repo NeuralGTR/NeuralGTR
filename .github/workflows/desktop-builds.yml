@@ -1,14 +1,29 @@
-# NeuralGTR Desktop's packages for every platform (docs/product/desktop.md#builds), run by hand from the Actions tab:
-# a universal macOS app (Apple silicon + Intel), Windows x64 and arm64 (Squirrel installer + zip), Linux x64 and arm64
-# (.deb, .rpm, AppImage, zip). Each system builds its own; the files are kept as the run's artifacts. They are unsigned:
-# signed builds come from a machine with the signing keys (APPLE_* and WINDOWS_CERTIFICATE_*, forge.config.js).
+# NeuralGTR Desktop's packages for every platform (docs/product/desktop.md#builds): a universal macOS app (Apple silicon +
+# Intel), Windows x64 and arm64 (Squirrel installer + zip, each with its command sandbox), Linux x64 and arm64 (.deb,
+# .rpm, AppImage, zip) plus the x64 Flatpak and Snap, and the AUR package built and installed on Arch from the Linux zip.
+# Each system builds its own; the files are kept as the run's artifacts. They are unsigned: signed builds come from a
+# machine with the signing keys (APPLE_* and WINDOWS_CERTIFICATE_*, forge.config.js).
+#
+# Run by hand from the Actions tab, and on pull requests that change the packaging, so a broken package is seen
+# before it merges.
 name: Desktop builds
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - desktop/forge.config.js
+      - desktop/packaging/**
+      - desktop/native/**
+      - desktop/scripts/build-sandbox.mjs
+      - .github/workflows/desktop-builds.yml
 
 permissions:
   contents: read
+
+concurrency:
+  group: desktop-builds-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -36,14 +51,95 @@ jobs:
             web/package-lock.json
       - name: Linux packaging tools
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y fakeroot rpm squashfs-tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y fakeroot rpm squashfs-tools flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - name: Windows sandbox targets
+        if: runner.os == 'Windows'
+        run: rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc
       - run: npm ci
         working-directory: web
       - run: npm ci
       - name: Build the packages
         run: npm run ${{ matrix.make }}
+      - name: The Windows packages carry their sandbox, and it runs
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($arch in "x64", "arm64") {
+            if (-not (Test-Path "out/NeuralGTR-win32-$arch/resources/bin/ngtr-sandbox.exe")) { throw "no sandbox in the $arch package" }
+          }
+          $exe = (Resolve-Path "out/NeuralGTR-win32-x64/resources/bin/ngtr-sandbox.exe").Path
+          $dir = (New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/sandbox-check").FullName
+          Push-Location $dir
+          & $exe --write $dir -- cmd.exe /d /s /c "echo ok> check.txt"
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path check.txt)) { throw "the packaged sandbox failed ($LASTEXITCODE)" }
+          Pop-Location
+      - name: Flatpak (x64)
+        if: runner.os == 'Linux'
+        run: npm run make:flatpak
       - uses: actions/upload-artifact@v7
         with:
           name: neuralgtr-${{ runner.os }}
           path: desktop/out/make/**
           if-no-files-found: error
+
+  snap:
+    # snapcraft builds a core24 Snap only on Ubuntu 24.04, so it packages the app again there.
+    name: Snap (x64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            desktop/package-lock.json
+            web/package-lock.json
+      - run: sudo snap install snapcraft --classic
+      - run: npm ci
+        working-directory: web
+      - run: npm ci
+      - run: npm run package
+      - run: npm run make:snap
+      - uses: actions/upload-artifact@v7
+        with:
+          name: neuralgtr-snap
+          path: desktop/out/make/snap/*.snap
+          if-no-files-found: error
+
+  aur:
+    name: AUR package (Arch)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: neuralgtr-Linux
+          path: linux
+      - name: Build and install it from the Linux zip
+        run: |
+          set -eux
+          pacman -Syu --noconfirm --needed git
+          mkdir /tmp/aur && cp -a desktop/packaging/aur/. LICENSE /tmp/aur/
+          # makepkg uses a source file that is already there instead of downloading the release's.
+          cp linux/zip/linux/x64/NeuralGTR-linux-x64-*.zip /tmp/aur/
+          useradd -m builder && chown -R builder /tmp/aur
+          deps=$(cd /tmp/aur && . ./PKGBUILD && echo "${depends[@]}")
+          pacman -S --noconfirm --needed $deps
+          cd /tmp/aur
+          su builder -c "makepkg --printsrcinfo" | diff -u .SRCINFO -
+          su builder -c "makepkg --nodeps --force"
+          pacman -U --noconfirm neuralgtr-bin-*.pkg.tar.zst
+          test -x /usr/bin/neuralgtr
+          test -u /opt/neuralgtr/chrome-sandbox
+          test -f /usr/share/applications/neuralgtr.desktop
+          test -f /usr/share/icons/hicolor/512x512/apps/neuralgtr.png

@@ -305,11 +305,15 @@ desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/des
                       server (build/web, `npm run web`) in a utility process on loopback and opens a locked-down window;
                       src/policy.ts (window, link and permission rules, server env, update feed URL; tested); src/preload.cts
                       (allowlisted bridge: window.neuralgtrDesktop.call/on); src/lifecycle.ts (when the app keeps running without a window: tray, Dock badge); src/account.ts + account-rules.ts (signing in to the account service by approving in the browser (loopback + PKCE), account requests forwarded with the session; page side web/src/hooks/use-desktop-account.ts, components/account/desktop-sign-in.tsx; docs/product/desktop.md#signing-in); src/code/ (NeuralGTR Code's tools: agent-host.ts starts the agent host's utility process (bundled by scripts/build-agent.mjs, docs/product/agent-host.md) with the app and answers its calls through host.ts's allowlist; run-tool.ts the tool table + hooks around a call, shared with local-calls.ts (ngtr's calls, answered in its own process); rules.ts paths,
-                      sandbox policies (Seatbelt profile on macOS, bubblewrap arguments on Linux, AppContainer arguments on Windows), command env; tools.ts files, grep, sandboxed commands (past their timeout they move to the background) and git; patch.ts the apply_patch format (parse + match hunks); format.ts the project's formatter after edits; lsp.ts the project's language server after edits (docs/product/desktop.md#diagnostics-after-edits); plugins.ts plugin folders and plugin.json checks (approved in host.ts); snapshots.ts checkpoints; worktrees.ts per-session git worktrees (make, status, merge, remove; docs/product/desktop.md#worktrees) and editing subagents' task worktrees, ended into a branch;
+                      sandbox policies (Seatbelt profile on macOS, bubblewrap arguments on Linux, the Windows helper's arguments), command env; host-command.ts (inside the Flatpak, programs run on the computer through flatpak-spawn); tools.ts files, grep, sandboxed commands (past their timeout they move to the background) and git; patch.ts the apply_patch format (parse + match hunks); format.ts the project's formatter after edits; lsp.ts the project's language server after edits (docs/product/desktop.md#diagnostics-after-edits); plugins.ts plugin folders and plugin.json checks (approved in host.ts); snapshots.ts checkpoints; worktrees.ts per-session git worktrees (make, status, merge, remove; docs/product/desktop.md#worktrees) and editing subagents' task worktrees, ended into a branch;
                       host.ts IPC handlers, every call checks the sender; computer.ts computer-access tools, asked per call in a native dialog; skills.ts skills (list, load, save, delete, import, export), custom commands, subfolder AGENTS.md; hooks.ts hooks (before/after tool, turn end; project hooks approved per file in host.ts); trust.ts approvals of a project's hooks and MCP files; mcp.ts our MCP client (stdio, Streamable HTTP; tools, resources, input forms) + mcp-host.ts (which servers: yours, the project's .neuralgtr/mcp.json + .mcp.json; sandboxed with mcpPolicy, secrets encrypted with safeStorage; your remote ones shared) + mcp-auth.ts / mcp-auth-rules.ts (OAuth sign-ins, tokens in the keychain); terminal.ts the project's terminal (one sandboxed bash over FIFOs and a log file, outlives the app, read by the agent's read_terminal); browser.ts + browser-rules.ts the agent's browser (a view docked in the Inspector's Browser tab, components/code/browser-panel.tsx; its own session, this computer's servers and project files only); zip.ts zip read/write for skills; extras.ts open_url, clipboard, screenshot, notify); src/local-models.ts + local-rules.ts (llama-server on
                       loopback, GGUF add/download from Hugging Face); src/updates.ts (autoUpdater, feed fixed at build time by
                       scripts/build-info.mjs; scripts/release-feed.mjs writes a release's feed); forge.config.js (packaging,
-                      signing, notarization, fuses; zip, Squirrel, deb, rpm, AppImage; docs/product/desktop.md#builds); assets/ app icon (scripts/make-icon.py); Rust parts in desktop/native/: sandbox/ the Windows command sandbox (AppContainer launcher ngtr-sandbox.exe, built by scripts/build-native.mjs, docs/product/desktop.md#the-sandbox-on-windows); src/managed-policy.ts the team policy file (docs/product/desktop.md#managed-policy), web side web/src/lib/managed-policy.ts;
+                      signing, notarization, fuses; zip, Squirrel, deb, rpm, AppImage; docs/product/desktop.md#builds); packaging/ the packages made from
+                      the packaged Linux app by their own tools (flatpak/ manifest, snap/snapcraft.yaml, aur/PKGBUILD + .SRCINFO; checked by
+                      src/packaging.test.ts); assets/ app icon (scripts/make-icon.py); Rust parts in desktop/native/: sandbox-win/ the Windows
+                      command sandbox `ngtr-sandbox.exe` (a restricted low-integrity token per command; built by scripts/build-sandbox.mjs into build/bin/<arch>/,
+                      tests/sandbox.rs runs it on Windows in CI; docs/product/desktop.md#the-sandbox-on-windows); src/managed-policy.ts the team policy file (docs/product/desktop.md#managed-policy), web side web/src/lib/managed-policy.ts;
                       cli/ngtr.ts the `ngtr` command (docs/product/desktop.md#ngtr; tui.ts + tui-app.ts its full-screen interface; bundled by scripts/build-cli.mjs, packed for npm by scripts/pack-cli.mjs, typechecked with tsconfig.cli.json)
 evals/real-search/    queries.txt: hand-written queries for the frozen real-search set (results go to data/evals/)
 deploy/               free hosting on Modal (docs/operations/hosting.md, docs/operations/services.md): modal/gtr_gpu.py (llama-server on a scale-to-zero L4, A10G fallback, 8 batched replies; APP/LABEL run each
@@ -381,8 +385,10 @@ cd desktop && npm install && npm run web && npm start   # NeuralGTR Desktop: bui
 cd desktop && npm run lint && npm test                  # must pass before committing desktop changes
 cd desktop && npm run cli && node build/cli/ngtr.cjs --help   # ngtr: NeuralGTR Code in a terminal (needs the web app running for models)
 cd desktop && npm run cli:pack                       # ngtr as an npm package: build/neuralgtr-ngtr-<version>.tgz
-cd desktop && npm run native -- x64 arm64             # the Windows sandbox launcher (Rust + Windows targets; make:win runs it)
 cd desktop && npm run make:linux                     # packages for one system, every processor (make:mac, make:win; docs/product/desktop.md#builds)
+cd desktop && npm run make:flatpak && npm run make:snap   # after make:linux: the Flatpak (flatpak-builder) and the Snap (snapcraft, Ubuntu 24.04)
+cd desktop && npm run sandbox                        # Windows only: build the command sandbox (cargo) into build/bin/
+cd desktop/native/sandbox-win && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test   # the Windows sandbox (its sandbox tests run on Windows only)
 ```
 
 Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
@@ -600,8 +606,10 @@ consistent:
     `ruff check`, `ruff format --check`, `pytest`.
   - **Web:** `npm ci`, `npm run lint`, `npm test` (vitest), `npm run build` (includes the TypeScript typecheck).
   - **Desktop:** `npm ci --ignore-scripts`, `npm run lint` (eslint + typecheck), `npm test` (vitest).
-  - **Windows sandbox:** on `windows-latest`, `cargo fmt --check`, `clippy`, `cargo test` in `desktop/native/sandbox`,
-    then the launcher run for real (a granted folder writable; other folders, the user folder and the network not).
+  - **Windows sandbox** (on Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in
+    `desktop/native/sandbox-win`, including the sandbox itself on a real Windows machine.
+- `.github/workflows/desktop-builds.yml` builds every package (and installs the AUR one on Arch); it runs by hand and on
+  pull requests that change the packaging.
 - `main` is branch-protected: both CI jobs are required checks for pull requests,
   and force-pushes and branch deletion are blocked. The owner (admin) can still
   push directly, so that path relies on running the checks locally first.
@@ -645,6 +653,11 @@ consistent:
   header added by the main process + loopback host, `desktopRequestAllowed`). Never expose it on another interface or drop the check.
 - Its environment starts empty (`serverEnv`): never pass the app's whole environment to it.
 - Shared UI lives in `web/`; the desktop app reuses it rather than copying it.
+- **Every platform gets every feature** (owner, 2026-11-26): the macOS, Windows and Linux versions (every Linux package
+  too) have all the same features unless something truly blocks one there (the system has no way to do it, or a
+  store's rules forbid it). Build a feature for all three in the same change, test what you can on each (CI runs
+  Windows and Linux), and list a gap that is blocked, with the reason, in docs/product/desktop.md; "later" is not a
+  block. A gap on one platform is a bug to close, not a design.
 - **Every web feature works in the desktop app too** (owner, 2026-11-26). The bundled server has accounts off, so a
   feature that needs the account (sync, scheduled chats, sharing) goes through `forwardsToAccount` in
   `desktop/src/account-rules.ts` when signed in, and shows a way to sign in when signed out instead of hiding.
@@ -653,7 +666,7 @@ consistent:
 - New main-process calls go through the preload's allowlist and a handler that checks the sender (`isAppUrl`);
   the page names projects by id, never by path, and every path is resolved inside the project.
 - NeuralGTR Code's commands (and git calls on a project) always get `commandEnv`, and run in the sandbox
-  (`seatbeltProfile`) when the project has it on; never widen its read or write rules without a written reason. The
+  (`seatbeltProfile`, `bwrapArgs`, `windowsSandboxArgs`: one `SandboxPolicy` for all three) when the project has it on; never widen its read or write rules without a written reason. The
   sandbox is off by default (owner, 2026-11-26) and turned on per project (`sandboxed(p)` in tools.ts, `code:set-sandbox`;
   docs/product/desktop.md#turning-the-sandbox-on-or-off); turning it off again is confirmed in a native dialog and nothing
   else may do it. Without it the permission mode decides what is asked, and automations never run commands.

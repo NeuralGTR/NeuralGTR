@@ -16,8 +16,8 @@ import { readFile, realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { ToolError, clip, commandEnv, shellArgv } from "./rules.js";
-import { commandPolicy, run, sandboxArgv, sandboxed, type Project, type RunResult } from "./tools.js";
+import { ToolError, clip, commandEnv } from "./rules.js";
+import { commandPolicy, direct, run, sandboxArgv, sandboxed, shellCommand, type Project, type RunResult } from "./tools.js";
 
 export type HookEvent = "before_tool" | "after_tool" | "turn_end";
 export const HOOK_EVENTS: readonly HookEvent[] = ["before_tool", "after_tool", "turn_end"];
@@ -147,17 +147,11 @@ export async function runHook(p: Project, hook: Hook, event: HookEvent, payload:
   const input = JSON.stringify({ event, ...payload });
   let r: RunResult;
   if (sandboxed(p)) {
-    const [cmd, args] = sandboxArgv(await commandPolicy(p, realRoot), shellArgv(hook.command));
+    const [cmd, args] = sandboxArgv(await commandPolicy(p, realRoot), shellCommand(hook.command));
     r = await run(cmd, args, { cwd: realRoot, env, timeoutMs, signal, input });
   } else {
-    const [shell, ...shellArgs] = shellArgv(hook.command);
-    r = await run(shell, shellArgs, {
-      cwd: realRoot,
-      env,
-      timeoutMs,
-      signal,
-      input,
-    });
+    const [cmd, args, verbatim] = direct(shellCommand(hook.command));
+    r = await run(cmd, args, { cwd: realRoot, env, timeoutMs, signal, input, verbatim });
   }
   return { hook, code: r.timedOut ? null : r.code, output: clip([r.stdout.trim(), r.stderr.trim()].filter(Boolean).join("\n"), 8000), timedOut: r.timedOut };
 }

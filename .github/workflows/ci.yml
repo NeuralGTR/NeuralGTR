@@ -90,38 +90,18 @@ jobs:
         run: npm test
 
   windows-sandbox:
-    name: Windows sandbox (Rust, AppContainer)
+    name: Windows sandbox (lint, tests on Windows)
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
-        working-directory: desktop/native/sandbox
+        working-directory: desktop/native/sandbox-win
     steps:
       - uses: actions/checkout@v7
-      - run: cargo fmt --check
-      - run: cargo clippy --all-targets --locked -- -D warnings
-      - run: cargo test --locked
-      - run: cargo build --release --locked
-      # The real thing, on a real Windows: a granted folder can be written; anything else, the user's files and the
-      # network can't be reached.
-      - name: Commands run confined
-        shell: pwsh
-        run: |
-          $exe = "target\release\ngtr-sandbox.exe"
-          & $exe --probe
-          if ($LASTEXITCODE -ne 0) { throw "AppContainer probe failed" }
-          $allowed = (New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\allowed").FullName
-          $denied = (New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\denied").FullName
-          & $exe --write $allowed -- cmd.exe /d /s /c "echo ok> `"$allowed\a.txt`""
-          if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$allowed\a.txt")) { throw "couldn't write the granted folder" }
-          & $exe --write $allowed -- cmd.exe /d /s /c "echo no> `"$denied\b.txt`""
-          if (Test-Path "$denied\b.txt") { throw "wrote outside the granted folders" }
-          Set-Content "$env:USERPROFILE\ngtr-secret.txt" "secret"
-          & $exe --write $allowed -- cmd.exe /d /s /c "type `"$env:USERPROFILE\ngtr-secret.txt`""
-          if ($LASTEXITCODE -eq 0) { throw "read a file in the user's folder" }
-          & $exe --write $allowed -- curl.exe -s -m 5 -o NUL https://example.com
-          if ($LASTEXITCODE -eq 0) { throw "reached the network without --network" }
-          & $exe --write $allowed -- cmd.exe /d /s /c "exit 7"
-          if ($LASTEXITCODE -ne 7) { throw "didn't pass on the exit code" }
-          # The step's own result: Actions ends a pwsh step with the last native exit code (7 from the check above).
-          exit 0
+      - name: Format
+        run: cargo fmt --check
+      - name: Lint
+        run: cargo clippy --all-targets --locked -- -D warnings
+      # The unit tests, then the sandbox itself on this machine: writes, reads, network, exit codes (tests/sandbox.rs).
+      - name: Tests
+        run: cargo test --locked

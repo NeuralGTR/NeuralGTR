@@ -1,8 +1,9 @@
 # NeuralGTR Desktop
 
-Status (2026-11-25): **built and running from source on macOS**: the shell, the coding agent
+Status (2026-11-26): **built and running from source on macOS**: the shell, the coding agent
 (NeuralGTR Code), local models, the update system, and builds for every platform: a universal Mac app,
-Windows x64 and arm64 (installer and zip), Linux x64 and arm64 (`.deb`, `.rpm`, AppImage, zip). **Not released yet:** a
+Windows x64 and arm64 (installer and zip), Linux x64 and arm64 (`.deb`, `.rpm`, AppImage, zip), Flatpak, Snap and an AUR
+package, with a command sandbox on all three systems. **Not released yet:** a
 signed and notarized build, the update feed's storage, hosted sign-in and sync, and cloud coding
 need the owner first ([What is left](#what-is-left)). In a browser, the Code page explains the app
 ([web.md](web.md#code-page)); inside the app it is the coding agent. Items marked *verify* must be
@@ -58,7 +59,7 @@ or security-boundary work, and only once profiling or a missing OS feature shows
 | Agent tools | TypeScript | **as built:** `desktop/src/code/` in the main process, over an allowlisted IPC bridge |
 | Repo search | ripgrep | **as built:** the user's `rg` when installed (respects `.gitignore`), else a slower walk in TypeScript; a Rust module only if profiling asks for it |
 | File watching | **Rust**, `notify` crate | not needed yet: the agent re-reads files it touches |
-| Command sandbox | macOS Seatbelt, Linux bubblewrap, Windows AppContainer | **as built:** one policy per project (`projectPolicy` in `desktop/src/code/rules.ts`) run by `/usr/bin/sandbox-exec` on macOS, bubblewrap (`bwrap`) on Linux ([The sandbox on Linux](#the-sandbox-on-linux)) or our Rust launcher `ngtr-sandbox.exe` on Windows ([The sandbox on Windows](#the-sandbox-on-windows)) |
+| Command sandbox | macOS Seatbelt, Linux bubblewrap, Windows restricted token (Rust helper) | **as built:** one policy per project (`projectPolicy` in `desktop/src/code/rules.ts`) run by `/usr/bin/sandbox-exec` on macOS, bubblewrap (`bwrap`) on Linux ([The sandbox on Linux](#the-sandbox-on-linux)) or `ngtr-sandbox.exe` on Windows ([The sandbox on Windows](#the-sandbox-on-windows)) |
 | Code structure (repo map) | tree-sitter (existing Node bindings) | not built yet |
 | Terminal | bash over pipes | **as built:** one sandboxed shell per project (`desktop/src/code/terminal.ts`), no pseudo-terminal, so no native module; node-pty only if full-screen programs are needed ([Terminal](#terminal)) |
 | Secrets | Electron `safeStorage` (Keychain on macOS) | provider keys stay where the web app keeps them; never in the agent's commands |
@@ -151,15 +152,55 @@ runs all three and keeps the files as the run's artifacts. Its builds are unsign
 | `npm run make:mac` | one universal app (Apple silicon and Intel) | zip (no DMG yet) |
 | `npm run make:win` | x64 and arm64 | Squirrel installer (`Setup.exe`, per user, no admin prompt) and zip |
 | `npm run make:linux` | x64 and arm64 | `.deb` (Debian, Ubuntu), `.rpm` (Fedora, openSUSE), AppImage (any distribution) and zip |
+| `npm run make:flatpak` | this computer's processor, after `make:linux` | a Flatpak bundle (`out/make/flatpak/NeuralGTR.flatpak`, [Flatpak](#flatpak)) |
+| `npm run make:snap` | this computer's processor, after `make:linux` | a classic Snap (`out/make/snap/`, [Snap](#snap)) |
+| `packaging/aur/PKGBUILD` | x86_64 and aarch64, from a release's zip | the AUR package `neuralgtr-bin` ([AUR](#aur)) |
+
+The **Desktop builds** workflow also makes the x64 Flatpak and Snap, builds and installs the AUR package on Arch from
+the Linux zip (and checks its `.SRCINFO`), and runs each Windows package's sandbox once. Besides by hand, it runs on
+pull requests that change the packaging (`desktop/forge.config.js`, `desktop/packaging/`, `desktop/native/`).
 
 - **Linux** packages install the app in `/usr/lib/neuralgtr` with a `neuralgtr` command and a menu entry. The
   `.deb` recommends `bubblewrap` (the [command sandbox](#the-sandbox-on-linux)). Building them needs `fakeroot`,
   `rpm` and `squashfs-tools` (`mksquashfs`, for the AppImage).
-- **Windows:** `make:win` first builds the [command sandbox](#the-sandbox-on-windows) launcher for x64 and arm64
-  (`npm run native`, `desktop/scripts/build-native.mjs`; needs Rust with the `x86_64-pc-windows-msvc` and
-  `aarch64-pc-windows-msvc` targets), and packaging refuses to go on without it. The installer makes the Start menu and desktop shortcuts (`squirrelEvent` in `desktop/src/policy.ts`
+- **Windows:** each package carries the [command sandbox](#the-sandbox-on-windows) built for its processor
+  (`resources/bin/ngtr-sandbox.exe`; `make:win` builds both with cargo, so it needs Rust with the
+  `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc` targets; Forge's `packageAfterCopy` hook refuses a package
+  without it). The installer makes the Start menu and desktop shortcuts (`squirrelEvent` in `desktop/src/policy.ts`
   answers its install, update and uninstall runs). It is signed when `WINDOWS_CERTIFICATE_FILE` (a `.pfx`) and
   `WINDOWS_CERTIFICATE_PASSWORD` are set; unsigned, Windows SmartScreen warns before it runs.
+- **Flatpak, Snap and AUR** are made from `make:linux`'s packaged app by their own tools, from the files in
+  `desktop/packaging/` (versions and names checked by `desktop/src/packaging.test.ts`):
+
+#### Flatpak
+
+`packaging/flatpak/com.neuralgtr.desktop.yml` puts the packaged app on the Electron base app (`org.electronjs.Electron2.BaseApp`
+25.08, whose zypak runs Chromium's sandbox inside Flatpak's). Building needs `flatpak-builder` and the Flathub remote
+(`--install-deps-from=flathub` fetches the runtime). A coding agent needs the computer's own tools, which a Flatpak
+doesn't see (it has the runtime's `/usr`), so the app has the host file system (`--filesystem=host`, `/tmp`) and may
+start programs on the computer (`--talk-name=org.freedesktop.Flatpak`): inside the Flatpak, Code's commands, git,
+hooks, formatters, MCP servers and the terminal run through `flatpak-spawn --host` with the same trimmed environment
+(`desktop/src/code/host-command.ts`), and the command sandbox is the computer's bubblewrap, as with the `.deb`. That
+permission lets the app run anything as you. Until it is on Flathub, the Flatpak is a bundle to install with
+`flatpak install NeuralGTR.flatpak`: Flathub's rules don't accept a manifest written with AI tools or a submission made
+by one, so that step is the owner's ([decisions.md](../project/decisions.md#2026-11-26-windows-command-sandbox-is-a-restricted-token-flatpak-snap-and-aur-packages)). One difference: the Code terminal ends
+when the app quits (`--watch-bus`), where elsewhere it carries on to the next launch.
+
+#### Snap
+
+`packaging/snap/snapcraft.yaml` (core24) with **classic** confinement, for the same reason: strict confinement can't run
+the computer's compilers, package managers and bubblewrap. Build it with `snapcraft pack --destructive-mode` on Ubuntu
+24.04 (`make:snap`). The Snap Store reviews classic snaps by hand before they can be published (the owner's step).
+
+#### AUR
+
+`packaging/aur/PKGBUILD` is the Arch package `neuralgtr-bin`: a release's Linux zip for x86_64 or aarch64 unpacked in
+`/opt/neuralgtr` with a `neuralgtr` command, a menu entry, `bubblewrap` and `git` as optional dependencies, and
+Chromium's `chrome-sandbox` setuid as the `.deb` has it. Publishing it needs the owner's AUR account and a public
+download of the release zips (the repository is private): at a release, set `pkgver`, run `updpkgsums` and
+`makepkg --printsrcinfo > .SRCINFO`, then push `PKGBUILD`, `.SRCINFO`, `neuralgtr.sh`, `neuralgtr.desktop` and the
+repository's `LICENSE` to `ssh://aur@aur.archlinux.org/neuralgtr-bin.git`.
+
 - **One web build for every processor:** the bundled web app is built with images unoptimized
   (`NEXT_IMAGES_UNOPTIMIZED=1` in `desktop/scripts/build-web.mjs`) and without `sharp`, the only native module it
   had, so the same files serve the x64 and arm64 apps and the universal Mac app can merge them.
@@ -996,8 +1037,9 @@ computer: it doesn't survive a restart of macOS or Linux).
 - **Same rules as the agent's commands:** the command environment (no app secrets) and, when the project's
   sandbox is on, the project's sandbox policy: it writes only in the project and temp folders, can't read private folders,
   and reaches the network only when **Network for commands** is on. Turning **Network** after the shell
-  started asks you to **Restart** it; turning the sandbox on or off restarts it. With the sandbox off (and on
-  Windows, or Linux without bubblewrap) it is a plain shell in the project folder.
+  started asks you to **Restart** it; turning the sandbox on or off restarts it. With the sandbox off (and on Linux
+  without bubblewrap) it is a plain shell in the project folder. Not on Windows yet: it is built on bash and FIFOs,
+  and needs a Windows version of its own ([What is left](#what-is-left)).
 - **Line by line, not a full terminal:** bash runs with its input and output in files, with no pseudo-terminal
   (no native module to build and sign, and no app process it depends on). They are in a folder only you can open
   in the temp folder (`neuralgtr-terminals-<uid>/<project>`): two FIFOs for your lines and the running command's
@@ -1115,7 +1157,7 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | `--model <id>` | `NGTR_MODEL`, or the server's first | The model. |
 | `--mode <mode>` | `ask` | `ask`, `auto-edit`, `full-auto` or `plan`. |
 | `--no-input` | off; on when stdin isn't a terminal | Never ask: a call that needs approval is denied. |
-| `--sandbox` | off | Run commands in the sandbox, as in a project with it on in the app (macOS, or Linux with bubblewrap). |
+| `--sandbox` | off | Run commands in the sandbox, as in a project with it on in the app (macOS, Linux with bubblewrap, or Windows with `ngtr-sandbox.exe` beside `ngtr`, which the npm package packed on Windows carries). |
 | `--dir <path>` | the current folder | The project folder (not your home folder or a system folder). |
 | `--plain` | off | Line by line instead of the full-screen interface. |
 
@@ -1197,13 +1239,14 @@ project paths and the computer-access question are not settings: they stay fixed
   (sandboxed, timeout, the whole process group stopped on **Stop**), `git_status`, `git_diff`, plus
   `update_todos` (the task list over the composer), `propose_plan` (plan mode) and `task`
   ([subagents](#subagents)).
-- **Sandbox (off by default, per project):** with it on, commands run under `sandbox-exec` on macOS,
-  bubblewrap on Linux or an AppContainer on Windows ([The sandbox on Windows](#the-sandbox-on-windows)), with a policy made per project (`projectPolicy` in `desktop/src/code/rules.ts`, tested
-  against the real sandbox; [The sandbox on Linux](#the-sandbox-on-linux)): writes only
+- **Sandbox (macOS, Linux and Windows, off by default, per project):** with it on, commands run under `sandbox-exec`
+  on macOS, bubblewrap on Linux or a restricted token on Windows, with a policy made per project (`projectPolicy` in
+  `desktop/src/code/rules.ts`, tested against the real sandbox; [The sandbox on Linux](#the-sandbox-on-linux),
+  [The sandbox on Windows](#the-sandbox-on-windows)): writes only
   inside the project, temp folders and `/dev`; no reads of private folders (`~/.ssh`, `~/.gnupg`,
   `~/.aws`, the keychains, browser profiles, the app's own data, …); network is on for new projects;
-  with **Network for commands** turned off, only loopback. With it off (or on Linux without
-  bubblewrap) commands run as you; the [mode](#permissions) decides what is asked.
+  with **Network for commands** turned off, only loopback (Windows can't turn it off, [The sandbox on Windows](#the-sandbox-on-windows)). With the sandbox off (and on Linux without bubblewrap) commands run
+  as you; the [mode](#permissions) decides what is asked.
 - **git inside the sandbox too** (when it is on): the agent can write `.git/hooks` and `.git/config`, so the app's
   own git calls (status, diff, checkpoints, commit) run sandboxed with `core.fsmonitor=false`; a hook
   planted by the agent can't escape.
@@ -1456,7 +1499,7 @@ restarts with the new setting. In `ngtr`, pass `--sandbox`.
 
 | | Sandbox off (default) | Sandbox on |
 | --- | --- | --- |
-| **Where commands run** | as you, like your own terminal | `sandbox-exec` (macOS), bubblewrap (Linux) or an AppContainer (Windows), limited to the project and temp folders |
+| **Where commands run** | as you, like your own terminal | `sandbox-exec` (macOS), bubblewrap (Linux) or a restricted token (Windows), limited to the project and temp folders |
 | **Your keys** (`~/.ssh`, keychains) | readable, so signed commits and `git push` over SSH work | unreadable |
 | **Network** | always (the **Network** switch has no effect) | the project's **Network** switch |
 | **Asking** | by [mode](#permissions) and [saved approvals](#saved-approvals) | the same |
@@ -1480,33 +1523,36 @@ read-only, the project, temp and a worktree's git folder writable on top, each p
 browser profiles, the keyring, the app's own data, …) covered by an empty folder, and a fresh `/dev` and `/proc` in
 a process namespace of its own. One difference: with **Network for commands** off, a command gets a network of its
 own with only its loopback, so it can't reach a server on this computer either (Seatbelt can tell those apart).
-Local MCP servers and [computer access](#computer-access) commands use it too, with their own policies.
+Local MCP servers and [computer access](#computer-access) commands use it too, with their own policies. Inside the
+[Flatpak](#flatpak) it is the computer's own bubblewrap, started through `flatpak-spawn --host`.
 
 ### The sandbox on Windows
 
-On Windows the sandbox is an **AppContainer**, the low-privilege identity Windows gives Store apps, run by our own
-small launcher `ngtr-sandbox.exe` (Rust, `desktop/native/sandbox`, shipped in the app's `resources/bin`). The app
-checks once per launch that it works (`ngtr-sandbox --probe`); without it the **Sandbox** switch says the sandbox
-isn't available.
+On Windows a command runs with a **restricted, low-integrity copy of your own sign-in** (a restricted token, as
+browsers use for their sandboxed processes), started by a small helper the app ships, `ngtr-sandbox.exe` (Rust,
+`desktop/native/sandbox-win/`), the way bubblewrap is started on Linux:
+`ngtr-sandbox --write DIR --read DIR --read-file FILE -- PROGRAM ARGS`. The app decides the policy
+(`windowsSandboxArgs` in `desktop/src/code/rules.ts`); the helper applies it, and the app checks once per launch that
+it can start a command. Commands run in `cmd.exe`. No administrator rights are needed.
 
-For each command the launcher creates (or reuses) the profile `NeuralGTR.CodeSandbox`, grants it the project and a
-worktree's git folder (read and write, inherited), grants read and run on tool folders under your user folder that
-are on the command `PATH` (`appContainerArgs` in `desktop/src/code/rules.ts`), points `TEMP` at the container's own
-folder, and starts the command in it inside a job object, so **Stop** ends the whole tree. The container can read
-Windows' own folders and installed programs, and nothing else of yours: your user folder, other drives' files and
-private folders stay unreadable. With **Network for commands** off it has no network capability at all (loopback
-included); with it on, it gets internet and local-network access.
+| | How |
+| --- | --- |
+| **Writes** | only the project, a worktree's git folder and the command's own temp folder (`%LOCALAPPDATA%\NeuralGTR\SandboxTemp`; `TEMP` points there). Each write folder gets an access entry for a SID of its own and a low integrity label, once, so one project's command can't write another project's folder. Nothing else is labelled low, so nothing else can be written, whatever its permissions say. |
+| **Reads** | what every user may read (Windows, Program Files) plus the tools on `PATH` (the folder above a `bin`, `cmd` or `Scripts` one, so Git's and Python's own files too) and `~/.gitconfig`. The folders above the project can be looked at, not listed (git checks each one). The rest of your user folder, so every key and credential folder, and other people's files stay unreadable: stricter than macOS and Linux, which read everything but the secrets. A `PATH` folder that is or holds your user folder, a drive, Windows or a secret is never granted. |
+| **Network** | **always on**, whatever **Network for commands** says (the Inspector shows this and hides the switch). Windows' only unprivileged way to take a program's network away is an AppContainer, and a program in one can't open the `NUL` device, which git and most command-line tools open on start; a firewall rule needs administrator rights. |
+| **Processes** | every process the command starts is in a job that ends with it, like bubblewrap's process namespace. Privileges are dropped and an administrator's Administrators group only denies. |
 
-Differences from macOS and Linux:
+Windows' own TLS (Schannel) refuses a restricted sign-in, so Windows' `curl.exe` can't open `https://` addresses in
+the sandbox. Git is pointed at its OpenSSL backend (`http.sslBackend=openssl`, which Git for Windows ships) through
+`GIT_CONFIG_*`, and Node, Python and npm bring their own TLS, so they work.
 
-- A folder granted once keeps its grant (an access entry for the container on the folder), so the project stays
-  writable by the container after the command ends. Nothing else is changed.
-- Local MCP servers and [computer access](#computer-access) still run as you on Windows: they need your user folder
-  (tool caches, keys), which an AppContainer can't be given without granting it all.
-- Tools installed only under your user folder but not on `PATH` aren't reachable inside.
-
-CI runs the launcher on a real Windows machine (`windows-sandbox` in `.github/workflows/ci.yml`): a granted folder is
-writable, another folder, a file in your user folder and the network are not, and the exit code comes back.
+Programs are found on `PATH` only, never in the project folder (a repository's own `git.exe` can't stand in for git).
+A `.cmd` or `.bat` program runs through `cmd.exe`. The folders keep their entries after a command (they are checked,
+not added again, next time). Projects on drives without permissions (FAT, exFAT, some network shares) can't be
+sandboxed: the command fails and says why. Local MCP servers use it too (their package caches, such as
+`%LOCALAPPDATA%\npm-cache`, writable). [Computer access](#computer-access) commands, which may write anywhere, have no
+Windows sandbox: Windows can't confine a command that may write anywhere without changing the whole disk's
+permissions, so they run as you after you allow them, as without a sandbox.
 
 ### Saved approvals
 
@@ -1623,9 +1669,9 @@ What stays blocked:
   tokens or `NEURALGTR_*` values.
 - **Not in shared chats**, and when you share a chat by link or with people, computer calls keep their
   one-line summary but never their output (`shareableField` in `web/src/lib/sharing/types.ts`).
-- On Linux the same policy runs in bubblewrap ([The sandbox on Linux](#the-sandbox-on-linux)). On Windows (where an
-  AppContainer can't be given your keys and caches, [The sandbox on Windows](#the-sandbox-on-windows)) or Linux
-  without bubblewrap there is none: commands run as you after you allow them; the file tools still refuse the secrets folders.
+- On Linux the same policy runs in bubblewrap ([The sandbox on Linux](#the-sandbox-on-linux)). On Windows, and Linux
+  without bubblewrap, there is none for these commands ([The sandbox on Windows](#the-sandbox-on-windows) says why):
+  they run as you after you allow them; the file tools still refuse the secrets folders.
 
 In the transcript a call shows as a card ("Ran in Terminal: brew install jq", "Read ~/notes.txt") that
 opens to its output, with **Asking you in a dialog…** while the dialog is open. A chat runs up to 12
@@ -1717,8 +1763,9 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
    worktrees, pull requests, headless mode).
 3. **Local models:** done: add, download, start, stop, remove; in the picker.
 4. **Windows and Linux:** done: frameless windows with the system's buttons, x64 and arm64 builds, the Windows
-   installer, `.deb`, `.rpm` and AppImage, the Linux command sandbox (bubblewrap), the Windows command sandbox (AppContainer). Left:
-   Windows code signing (certificate) and updates for both.
+   installer, `.deb`, `.rpm`, AppImage, Flatpak, Snap and the AUR package, the command sandbox on Linux (bubblewrap)
+   and Windows (restricted token). Left: the Code terminal on Windows, cutting sandboxed commands' network on Windows, Windows code signing (certificate) and updates for
+   both.
 5. **Cloud coding:** not started; needs a hosted sandbox and a GitHub App (owner).
 
 ## What is left
@@ -1733,10 +1780,12 @@ Needs the owner (accounts, money or keys):
 | Hosted GTR by default | a way for the app to reach the hosted model with the account's session (the GPU key can't ship in the app) |
 | Signed Windows installer and updates | a Windows code signing certificate (`WINDOWS_CERTIFICATE_FILE`, `WINDOWS_CERTIFICATE_PASSWORD`); the installer itself is built ([Builds](#builds)) |
 | Cloud coding | a hosted sandbox provider and a GitHub App |
+| Flatpak, Snap and AUR published | the owner's Flathub (a submission the owner writes and sends: Flathub accepts none made with AI tools), Snap Store (classic review) and AUR accounts, and a public download of the release zips for the AUR package ([Builds](#builds)) |
+| Network off for sandboxed commands on Windows | administrator rights once: a firewall rule (or a filtering-platform filter) the app installs for the sandbox's commands, since an unprivileged program can only lose its network in an AppContainer, which can't run git ([The sandbox on Windows](#the-sandbox-on-windows)); this is the one sandbox feature Windows lacks |
 | DMG | wait for Forge's DMG maker to drop `appdmg`'s vulnerable packages, or build the DMG with `hdiutil` |
 
-Can be built without the owner: the rest of the agent's target, and bundling
-llama-server in the app.
+Can be built without the owner: the rest of the agent's target, the Code terminal on Windows (bash and FIFOs today), and
+bundling llama-server in the app. Signing `ngtr-sandbox.exe` comes with the Windows certificate.
 
 ## Owner decisions (2026-11-25)
 
