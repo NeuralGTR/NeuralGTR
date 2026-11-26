@@ -1861,3 +1861,17 @@ environment like the web server.
 - **Goal mode** is capped at 10 turns and stops after 2 turns that changed nothing, so a goal can't run up a bill
   or loop. The check uses the session's own model (no second provider or key) and reads only the end of the work
   (about 24,000 characters). A failed check ends the goal as blocked rather than carrying on.
+
+## 2026-11-26: Remote control of Code from the web app, with the user's choice of access and pairing
+
+- **What:** the web app's **Code** section will drive the desktop app's Code sessions over the encrypted relay,
+  with the full workspace, and later a cloud host the same way (roadmap, "Remote control from the web app").
+- **Owner's decision:** both settings are the user's choice, per device. Access: **Full control**, **Answer and
+  steer** or **Watch only**. Pairing: **through your account** (computers listed, first-time approval on the desktop)
+  or **QR code** (no account).
+- **Why:** remote control is the point of the feature, so the phone page's limit (no new work from a remote device)
+  can't be the only option; users who want that limit keep it. Pairing by QR code keeps it working without an
+  account (guests need no account, docs/product/direction.md).
+- **What stays on the desktop whatever the setting:** computer access, turning the sandbox off, and approving a
+  project's hooks or MCP files keep asking in the native dialog, so a stolen browser session can't remove the
+  protections. Pairing stays end-to-end encrypted, so the relay can't read sessions.

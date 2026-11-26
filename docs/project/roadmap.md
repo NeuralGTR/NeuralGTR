@@ -208,6 +208,20 @@ the cost. Each item works with any model, not only GTR.
 - [x] **Paired devices:** follow and steer a Code session running on your computer from your phone, with a
       phone-sized page: pair with a QR code, end-to-end encrypted through a relay on a NeuralGTR server, watch-only
       or answer/steer/stop per phone (2026-11-26, [phone.md](../product/phone.md))
+- [ ] **Remote control from the web app:** open NeuralGTR in any browser (computer, tablet or phone), go to
+      **Code**, pick one of your computers and get the full Code workspace, driving the desktop app's agent host
+      over the end-to-end encrypted relay. Replaces the separate phone page. Owner's decision (2026-11-26): the
+      user chooses both settings, per device:
+  - **Access:** **Full control** (start sessions and turns, approve, rewind, review, browse files),
+    **Answer and steer** (today's phone level) or **Watch only**. Even with full control, computer access,
+    turning the sandbox off and approving a project's hooks or MCP files stay in the desktop's native dialog.
+  - **Pairing:** **Through your account** (the desktop signs in and is listed under **Code → Your computers**;
+    a new browser is approved once on the desktop) or **QR code** (no account needed, paired as today).
+  - Steps: move the Code UI's direct desktop calls (files, terminal, changes, skills, worktree menu) into the
+    agent protocol; one workspace with a swappable connection (in the app, remote); the account's computer
+    list and the first-time approval. Behind a flag until done.
+- [ ] **Cloud coding:** the same Code workspace with a host in a hosted sandbox instead of your computer, joining
+      the relay as one more computer (needs a sandbox provider and a GitHub App; cost note and cap per AGENTS.md)
 - [ ] **Installable web app** (PWA) for the chats and Code
 - [ ] **Plugins:** typed hook points in the loop (before/after a tool, permission, shell, session, model
       request), and UI plugins with themes and slots, approval-gated like hooks and MCP files are today
