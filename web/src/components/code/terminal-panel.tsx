@@ -134,7 +134,7 @@ export function TerminalPanel({ project }: { project: CodeProject }) {
       >
         {cleanTerminalText(term.output) || (
           <span className="text-muted">
-            A shell in {project.name}, in the same sandbox as the agent&apos;s commands. Type a command and press Enter. The agent can read this
+            A shell in {project.name}, run like the agent&apos;s commands. Type a command and press Enter. The agent can read this
             terminal.
           </span>
         )}

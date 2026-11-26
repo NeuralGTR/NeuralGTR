@@ -1825,4 +1825,21 @@ environment like the web server.
   it already had for systems without a sandbox: every command asked in every mode, no full auto, and automations
   can't run commands. The command environment stays trimmed. MCP servers keep their own sandbox (a separate
   choice, not changed here).
+- **Changed the same day:** off by default, and the modes no longer ask for every command without it (next entry).
 
+
+## 2026-11-26: Sandbox off by default; the modes work the same without it
+
+- **Why:** the owner's decision ("by default made it off the sandbox mode"). With the sandbox on, signed commits,
+  `git push` over SSH and tools that write outside the project fail in ways a new user doesn't expect. Asking
+  before every command without the sandbox made **Auto-edit** and **Full auto** useless there, which the owner
+  ran into right away.
+- **What:** `Project.sandbox` is now `true` only when the user turned it on (`sandboxed(p)` in
+  `desktop/src/code/tools.ts`); a project saved before this with the sandbox on (no field) is now off.
+  `needsApproval` no longer looks at the sandbox: the mode and saved rules decide, the same as with it on, and
+  **Full auto** is offered everywhere. `ngtr` takes `--sandbox`.
+- **What it exposes:** in **Auto-edit** and **Full auto** without the sandbox, a prompt injection (a file, a web
+  page, command output) can run any command as the user, with their keys and the network. **Ask first** stays the
+  default mode, turning the sandbox off again is still confirmed in the native dialog, commands keep the trimmed
+  environment, computer access still asks every call, and automations still never run commands without the
+  sandbox (`blocked` in `web/src/lib/agent/host.ts`), since no one is watching them.

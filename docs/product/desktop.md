@@ -256,7 +256,7 @@ tries) instead of ending the turn with "You're sending messages quickly"; the da
    "Editing lib/posts.ts", "Waiting for your OK" in amber; `lib/agent/activity.ts`). **Rewind** and **Undo all changes** are
    refused while another session on the same project is running, so it can't undo that session's edits.
 3. Describe the task, pick a model (the same picker as chats; the line under the box says where the
-   task goes; each session keeps its own model, also after a restart) and a mode: **Ask first**, **Auto-edit**, **Full auto** (only with the sandbox) or
+   task goes; each session keeps its own model, also after a restart) and a mode: **Ask first**, **Auto-edit**, **Full auto** or
    **Plan** (read-only; it ends with a plan to approve with **Approve and start**).
    **+** (or dropping files on the session, or pasting) attaches text, code, PDF and zip files, and
    images when the model can see them; they go with the task the same way as in chats. The ring next to
@@ -309,11 +309,11 @@ doesn't and whether anything is uncommitted, and has:
 | **Remove worktree** | Deletes the checkout; the branch stays, so its commits aren't lost. Asks again before throwing away uncommitted changes. The session can still be read. |
 
 Deleting a worktree session removes its worktree the same way. The project needs to be a git repository
-with at least one commit, on a branch. git runs in the sandbox as always: a worktree session's commands
-may also write the repository's git folder (where its index, objects and refs live), as a session in the
-project itself may write its `.git`. If your git signs commits with a key in `~/.ssh` or a keychain, a merge
-that needs a merge commit can't be signed from the sandbox; the app says so and gives the `git merge`
-command to run yourself.
+with at least one commit, on a branch. With the project's sandbox on, git runs in it
+too: a worktree session's commands may also write the repository's git folder (where its index, objects and
+refs live), as a session in the project itself may write its `.git`. If your git signs commits with a key in
+`~/.ssh` or a keychain, a merge that needs a merge commit can't be signed from the sandbox; the app says so and
+gives the `git merge` command to run yourself (or turn the sandbox off, the default).
 
 ### Inspector
 
@@ -325,7 +325,7 @@ a drawer on narrower ones; the button at the top right opens and closes it, reme
 | **Overview** | Status (working, waiting for you, done) with **Stop**; the model and where it sends the code; the permission mode as a choice with each mode's meaning; the project folder (**Show in Finder**), sandbox, a **Network** switch for commands, whether there is an AGENTS.md and a git repository; the session's name (editable), when it started, messages, tool calls (reads, edits), files saved, commands (failed ones in red), subagents, errors and a context bar; the task list; every checkpoint with **Rewind**; the project's always-allowed commands (remove one with ×); **Delete session**. |
 | **Files** | Every file in the project with a filter; see below. |
 | **Changes** | The session's changes as diffs, **Undo all changes in this session**, **Commit all**. |
-| **Terminal** | The project's own shell, sandboxed like the agent's commands; the agent can read it ([Terminal](#terminal)). |
+| **Terminal** | The project's own shell, with the same sandbox setting as the agent's commands; the agent can read it ([Terminal](#terminal)). |
 | **Skills** | Every skill (this project's, yours, built in) with an on/off switch; new, edit, delete, import and export ([Skills and slash commands](#skills-and-slash-commands)). |
 
 The header shows a status chip while the agent works or waits for an OK, and **Files**, **Changes**
@@ -513,7 +513,7 @@ runs on that file (`desktop/src/code/format.ts`), so the agent's code matches th
 | Go | `gofmt -w` | `gofmt` is installed |
 | Rust | `rustfmt` with the crate's edition | a `Cargo.toml` at the root and `rustfmt` installed |
 
-It runs in the sandbox, without network, for at most 20 seconds. When it changed the file, the tool
+It runs like the agent's commands (in the sandbox without network when the project has it on), for at most 20 seconds. When it changed the file, the tool
 result tells the agent to read it again before editing the same lines, and the diff shows what is on
 disk; when it fails (a syntax error, say), its message is added to the result and the edit stays as
 written. **Settings → Code → Format after edits** turns it off; a formatter of your own still goes in a
@@ -553,8 +553,8 @@ Exit 0 is silent. Hooks come from two files, read fresh before every call:
 600 at most); at most 30 hooks per file. A hook gets the call as JSON on stdin (`event`, `tool`, `args`, and
 `result` after a tool or the agent's last `reply` at turn end) and `$NEURALGTR_TOOL`, `$NEURALGTR_FILE` (the
 path the call is about), `$NEURALGTR_FILE_ABS` and `$NEURALGTR_PROJECT_DIR`. After a formatter changed the
-file, the diff shows what is on disk. Hooks run like the agent's commands: in the sandbox, in the project
-folder, with the command environment (no app secrets) and the project's network setting. They don't run for
+file, the diff shows what is on disk. Hooks run like the agent's commands: in the project folder, with the
+command environment (no app secrets), in the sandbox with the project's network setting when it is on. They don't run for
 computer-access tools, and **Settings → Code → Hooks** turns them all off. They do run for
 [MCP tools](#mcp-servers) (`tools: ["mcp__*"]` matches all of them).
 
@@ -629,10 +629,10 @@ any model, the same `mcp__<server>__<tool>` tools (`web/src/lib/tools/mcp-tools.
 (`components/code/terminal-panel.tsx`; the shell itself is `desktop/src/code/terminal.ts`). One per project: it
 keeps running when you switch sessions or close the Inspector, and ends when you remove the project or quit.
 
-- **Same sandbox as the agent's commands:** `seatbeltProfile` and the command environment, so it writes only in
-  the project and temp folders, can't read private folders or app secrets, and reaches the network only when
-  **Network for commands** is on for the project. Turning that switch after the shell started asks you to
-  **Restart** it. Without the sandbox (Windows, Linux today) it is a plain shell in the project folder.
+- **Same rules as the agent's commands:** the command environment (no app secrets) and, when the project's
+  sandbox is on, `seatbeltProfile`: it writes only in the project and temp folders, can't read private folders,
+  and reaches the network only when **Network for commands** is on. Turning **Network** after the shell
+  started asks you to **Restart** it; turning the sandbox on or off restarts it. With the sandbox off (and on Windows and Linux today) it is a plain shell in the project folder.
 - **Line by line, not a full terminal:** bash runs over pipes, with no pseudo-terminal (no native module to
   build and sign). Type a command and press Enter; while it runs, lines you type go to its input (a prompt, a
   REPL). **Ctrl+C** (or **Stop command**) stops the running command and keeps the shell; **Ctrl+L** clears;
@@ -698,6 +698,7 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | `--model <id>` | `NGTR_MODEL`, or the server's first | The model. |
 | `--mode <mode>` | `ask` | `ask`, `auto-edit`, `full-auto` or `plan`. |
 | `--no-input` | off; on when stdin isn't a terminal | Never ask: a call that needs approval is denied. |
+| `--sandbox` | off | Run commands in the sandbox, as in a project with it on in the app (macOS only). |
 | `--dir <path>` | the current folder | The project folder (not your home folder or a system folder). |
 
 - **Approvals:** in a terminal, `ngtr` asks before each call that needs it (**y**es, **a**lways, **n**o). **Always**
@@ -741,13 +742,13 @@ project paths and the computer-access question are not settings: they stay fixed
   (sandboxed, timeout, the whole process group stopped on **Stop**), `git_status`, `git_diff`, plus
   `update_todos` (the task list over the composer), `propose_plan` (plan mode) and `task`
   ([subagents](#subagents)).
-- **Sandbox (macOS):** commands run under `sandbox-exec` with a profile made per project
+- **Sandbox (macOS, off by default, per project):** with it on, commands run under `sandbox-exec` with a profile made per project
   (`seatbeltProfile` in `desktop/src/code/rules.ts`, tested against the real sandbox): writes only
   inside the project, temp folders and `/dev`; no reads of private folders (`~/.ssh`, `~/.gnupg`,
   `~/.aws`, the keychains, browser profiles, the app's own data, …); network is on for new projects;
-  with **Network for commands** turned off, only loopback. Without the sandbox (Windows,
-  Linux today) every command is asked and **Full auto** is unavailable.
-- **git inside the sandbox too:** the agent can write `.git/hooks` and `.git/config`, so the app's
+  with **Network for commands** turned off, only loopback. With it off (and on Windows and
+  Linux today, which have none) commands run as you; the [mode](#permissions) decides what is asked.
+- **git inside the sandbox too** (when it is on): the agent can write `.git/hooks` and `.git/config`, so the app's
   own git calls (status, diff, checkpoints, commit) run sandboxed with `core.fsmonitor=false`; a hook
   planted by the agent can't escape.
 - **Checkpoints** (`desktop/src/code/snapshots.ts`): before each message, a snapshot of the working
@@ -889,37 +890,40 @@ what to do next, instead of the session stopping.
 
 ### Permissions
 
-- Modes: **ask** (default: reads free, edits and commands asked), **auto-edit** (edits and sandboxed
-  commands free; deletes and MCP tools that act asked), **full auto** (also deletes and MCP tools free; only with
-  the sandbox). Without the sandbox, every command is asked in every mode. Commits and
-  [computer access](#computer-access) are asked in every mode.
+- Modes: **ask** (default: reads free, edits and commands asked), **auto-edit** (edits and
+  commands free; deletes and MCP tools that act asked), **full auto** (also deletes and MCP tools free). The modes
+  work the same with the sandbox on or off. Commits and [computer access](#computer-access) (`run_terminal` and
+  the other computer tools) are asked in every mode.
 - [Saved approvals](#saved-approvals): allow and deny rules per project, edited in the Inspector.
-- The sandbox: writes limited to the project folder and temp; network on by default for commands (installs and
-  downloads work), with a per-project switch to turn it off. The sandbox itself can be turned off per project too
-  ([Turning the sandbox off](#turning-the-sandbox-off)).
+- The sandbox, off by default and turned on per project ([Turning the sandbox on or off](#turning-the-sandbox-on-or-off)):
+  writes limited to the project folder and temp; network on by default for commands (installs and downloads
+  work), with a per-project switch to turn it off.
 - `git_commit` is asked every time, in every mode (the agent commits only when you asked for one), and
   `delete_file` unless the session is in full auto. Listing branches with `git_branch` is free; switching is
   asked like a command (so free in auto-edit and full auto).
 - Never runs outside the chosen folder without asking ([Computer access](#computer-access) asks for every
   call); never pushes to the default branch by itself.
 
-### Turning the sandbox off
+### Turning the sandbox on or off
 
-The sandbox is on for every project, and you can turn it off for one: **Sandbox for commands** in the project's
-**⋯** menu, or the **Sandbox** switch in the Inspector. The desktop app asks in its own dialog before turning it
-off, so neither the page nor the agent can do it alone; turning it on again doesn't ask. A project's worktree
-sessions follow it, and its terminal restarts with the new setting.
+The sandbox is off by default (owner's decision, 2026-11-26): commands run as you, like in your own terminal.
+Turn it on for a project with **Sandbox for commands** in the project's **⋯** menu, or the **Sandbox** switch
+in the Inspector. Turning it off again is asked in the desktop app's own dialog, so neither the page nor the
+agent can do it alone; turning it on doesn't ask. A project's worktree sessions follow it, and its terminal
+restarts with the new setting. In `ngtr`, pass `--sandbox`.
 
-| | Sandbox on (default) | Sandbox off |
+| | Sandbox off (default) | Sandbox on |
 | --- | --- | --- |
-| **Where commands run** | `sandbox-exec`, limited to the project and temp folders | as you, like your own terminal |
-| **Your keys** (`~/.ssh`, keychains) | unreadable | readable, so signed commits and `git push` over SSH work |
-| **Network** | the project's **Network** switch | always (the switch has no effect) |
-| **Asking** | by [mode](#permissions) and [saved approvals](#saved-approvals) | every command is asked, in every mode; **full auto** isn't offered |
-| **Covers** | the agent's commands, git, hooks, formatters, the Code terminal | the same, all unsandboxed |
+| **Where commands run** | as you, like your own terminal | `sandbox-exec`, limited to the project and temp folders |
+| **Your keys** (`~/.ssh`, keychains) | readable, so signed commits and `git push` over SSH work | unreadable |
+| **Network** | always (the **Network** switch has no effect) | the project's **Network** switch |
+| **Asking** | by [mode](#permissions) and [saved approvals](#saved-approvals) | the same |
+| **Covers** | the agent's commands, git, hooks, formatters, the Code terminal | the same, all sandboxed |
 
-Commands still get the trimmed environment (no app or provider keys), and MCP servers keep their own sandbox.
-Automations can't run commands in a project with the sandbox off, since no one is there to answer.
+Commands get the trimmed environment either way (no app or provider keys), and MCP servers keep their own
+sandbox. With the sandbox off, **Auto-edit** and **Full auto** run any command without asking, so a prompt
+injection in a file or web page could run one as you; pick **Ask first** or turn the sandbox on for code you
+don't trust. Automations never run commands in a project with the sandbox off, since no one is watching.
 
 ### Saved approvals
 
@@ -928,7 +932,7 @@ Each project has two lists of command rules, in the Inspector under **Command ru
 
 | List | What it does | Added by |
 | --- | --- | --- |
-| **Allowed without asking** | A sandboxed command it covers runs without the question, in any mode. Never covers a command that chains, pipes, redirects or substitutes. | **Always allow** on a command (its program and first word), or typed in |
+| **Allowed without asking** | A command it covers runs without the question, in any mode. Never covers a command that chains, pipes, redirects or substitutes. | **Always allow** on a command (its program and first word), or typed in |
 | **Never run** | A command with any part it matches (also inside `&&`, `;`, pipes and `$(…)`, after `VAR=value` settings) isn't run, in every mode including full auto; the agent is told it was blocked. Wins over the allow list. | Typed in |
 
 A rule without `*` matches as a word prefix (`npm test` covers `npm test -- -u`, not `npm testing`); `*`
@@ -937,9 +941,9 @@ matches any text, and a trailing ` *` also matches nothing (`git status *` cover
 
 The rules apply to `run_command` and `start_background` only. They live in this app's own storage on
 this device, never in the project's `.neuralgtr/` folder, so a repository can't allow itself anything.
-Without the sandbox every command is still asked, and [computer access](#computer-access) asks every
-time whatever the rules say. Deny rules keep the agent off commands; they aren't a security boundary
-(a determined script could spell a command another way): the sandbox is.
+[Computer access](#computer-access) asks every time whatever the rules say. Deny rules keep the agent off
+commands; they aren't a security boundary (a determined script could spell a command another way): the
+sandbox is, when it is on.
 
 ### Computer access
 

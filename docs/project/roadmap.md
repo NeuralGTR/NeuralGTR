@@ -124,7 +124,7 @@ build it once in `web/src/lib/` and use it in both.
       which files they hold, send each other messages ("I changed the API in `server.ts`, update the client"),
       and wait for or hand off to one another, so two sessions never edit the same files at once
 - [ ] A lead session that splits a task, starts helper sessions for the parts, and merges their results
-- [x] Sandbox on or off per project, turning it off confirmed in a native dialog (owner, 2026-11-26; [desktop.md](../product/desktop.md#turning-the-sandbox-off))
+- [x] Sandbox on or off per project, off by default, turning it off confirmed in a native dialog; the permission modes work the same either way (owner, 2026-11-26; [desktop.md](../product/desktop.md#turning-the-sandbox-on-or-off))
 - [x] Per-session worktrees (opt-in) so parallel sessions can work on separate branches and be merged after review ([desktop.md](../product/desktop.md#worktrees))
 - [ ] Every platform (owner, 2026-11-25): macOS on Apple silicon and Intel (separate or universal builds),
       Windows (x64 and arm64), and Linux on every common distribution and package format

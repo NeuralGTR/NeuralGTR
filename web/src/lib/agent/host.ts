@@ -30,7 +30,7 @@ import {
   type RunContext,
   type RunView,
 } from "./protocol";
-import { commandRule, denyReason, isMcpTool, needsApproval, type McpToolInfo } from "./tools";
+import { COMMAND_TOOLS, commandRule, denyReason, isMcpTool, needsApproval, type McpToolInfo } from "./tools";
 
 export interface HostEnv {
   /** A call to the desktop app's main process (tools, checkpoints, MCP, hooks). */
@@ -272,12 +272,16 @@ export function createHost(env: HostEnv): AgentHost {
         extra: ctx.extra,
         // Long sessions fold their work into a checkpoint near the window (lib/agent/compaction.ts).
         compact: true,
-        needsApproval: (name, args) => needsApproval(name, args, mode(), { sandbox: ctx.sandbox, rules: env.rules.read(rulesId, "allow"), mcp: mcp.tools }),
+        needsApproval: (name, args) => needsApproval(name, args, mode(), { rules: env.rules.read(rulesId, "allow"), mcp: mcp.tools }),
         // Deny rules always win: such a command never runs, whatever the mode or an allow rule says.
         // An automation run has no one to ask: a call that would need asking is refused, and the agent is told why.
+        // Nor does it run commands outside the sandbox, whatever its mode: no one is watching what they do.
         blocked: (name, args) =>
           denyReason(name, args, env.rules.read(rulesId, "deny")) ??
-          (s0.automation && needsApproval(name, args, mode(), { sandbox: ctx.sandbox, rules: env.rules.read(rulesId, "allow"), mcp: mcp.tools }) ? UNATTENDED : null),
+          (s0.automation &&
+          ((!ctx.sandbox && COMMAND_TOOLS.has(name)) || needsApproval(name, args, mode(), { rules: env.rules.read(rulesId, "allow"), mcp: mcp.tools }))
+            ? UNATTENDED
+            : null),
         inbox: () => {
           const r = runs.get(id);
           if (!r?.queue.length) return [];

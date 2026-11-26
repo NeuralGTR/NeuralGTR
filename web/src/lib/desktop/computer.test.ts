@@ -23,7 +23,7 @@ describe("computer access", () => {
 
   it("leaves the question to the desktop app's dialog, in every mode", () => {
     for (const mode of ["ask", "auto-edit", "full-auto"] as const)
-      expect(needsApproval("run_terminal", { command: "rm -rf ~/x" }, mode, { sandbox: true, rules: ["rm"] })).toBe(false);
+      expect(needsApproval("run_terminal", { command: "rm -rf ~/x" }, mode, { rules: ["rm"] })).toBe(false);
   });
 
   it("tells the agent when it can reach outside the project", () => {

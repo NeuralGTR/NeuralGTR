@@ -108,11 +108,11 @@ describe("commands", () => {
     expect(r.output).toContain("timed out after 1 s");
     expect(r.exitCode).toBe(-1);
   });
-  // The project's sandbox setting (docs/product/desktop.md#turning-the-sandbox-off): on unless turned off.
+  // The project's sandbox setting (docs/product/desktop.md#turning-the-sandbox-on-or-off): off unless turned on.
   it.runIf(process.platform === "darwin").each<[string, boolean | undefined, boolean]>([
-    ["on by default", undefined, false],
-    ["on", true, false],
-    ["turned off", false, true],
+    ["off by default", undefined, true],
+    ["turned on", true, false],
+    ["off", false, true],
   ])("writing outside the project on macOS, sandbox %s", async (_name, sandbox, writes) => {
     const target = path.join(os.homedir(), `ngtr-sandbox-test-${process.pid}-${String(sandbox)}`);
     try {

@@ -18,7 +18,7 @@ const STEPS = [
 const FEATURES = [
   { title: "Your code stays on your computer", body: "The agent runs locally. Code goes to a model only when you send a task, and only to the model you picked." },
   { title: "Any model", body: "Hosted GTR, your own provider keys, or a local model running on your machine." },
-  { title: "You stay in control", body: "It asks before running commands or editing files, and runs commands in a sandbox limited to your project." },
+  { title: "You stay in control", body: "It asks before running commands or editing files, and can run commands in a sandbox limited to your project." },
   { title: "Built for real work", body: "Plan mode, parallel sessions, a terminal, test runs, project instructions (AGENTS.md), git and pull requests." },
 ];
 

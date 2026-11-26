@@ -266,7 +266,7 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
     await desktopCall<CodeProject>("code:set-network", { project: p.id, network });
     setProjects(await desktopCall<CodeProject[]>("code:projects"));
   };
-  // Turning the sandbox off is confirmed in the desktop app's own dialog (docs/product/desktop.md#turning-the-sandbox-off).
+  // Off by default; turning it off again is confirmed in the desktop app's own dialog (docs/product/desktop.md#turning-the-sandbox-on-or-off).
   const setSandbox = async (p: CodeProject, sandbox: boolean) => {
     try {
       await desktopCall<CodeProject>("code:set-sandbox", { project: p.id, sandbox });
@@ -275,8 +275,8 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
       window.alert(e instanceof Error ? e.message : String(e));
     }
   };
-  /** Whether a project's commands run in the sandbox: where the platform has one, unless turned off. */
-  const sandboxOn = (p: CodeProject) => info.sandbox && p.sandbox !== false;
+  /** Whether a project's commands run in the sandbox: where the platform has one, once turned on. */
+  const sandboxOn = (p: CodeProject) => info.sandbox && p.sandbox === true;
 
 
   // ⌘O: a new session in the open project (or a new folderless one); ⌘K: find a session by name.
@@ -542,13 +542,13 @@ function ProjectGroup(props: {
                   <button
                     type="button"
                     role="menuitem"
-                    onClick={() => (setMenu(false), props.onSandbox(p.sandbox === false))}
+                    onClick={() => (setMenu(false), props.onSandbox(p.sandbox !== true))}
                     className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
-                    title="Commands run in a sandbox limited to this folder. Off: they run as you, each one asked first."
+                    title="On: commands run in a sandbox limited to this folder. Off (the default): they run as you."
                   >
                     <ShieldIcon size={15} />
                     <span className="flex-1">Sandbox for commands</span>
-                    {p.sandbox !== false && <CheckIcon size={15} />}
+                    {p.sandbox === true && <CheckIcon size={15} />}
                   </button>
                 )}
                 <button
@@ -664,7 +664,7 @@ function Empty({
         <h1 className="text-2xl font-semibold tracking-tight">{hasProjects ? "Pick a project" : "What do you want to build?"}</h1>
         <p className="max-w-md text-sm text-muted">
           Open a folder you already have, or start without one: NeuralGTR makes a new folder for it in NeuralGTR Code in your home folder. The agent reads
-          and edits files only inside the project, and runs commands in a sandbox limited to it.
+          and edits files only inside the project, and asks before commands unless you pick another mode (turn on the sandbox for a project in its menu).
         </p>
         <div className="flex gap-2 max-sm:w-full max-sm:flex-col">
           <button type="button" onClick={onScratch} className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground">
@@ -773,7 +773,7 @@ function SessionView(props: {
   const [menuIndex, setMenuIndex] = useState(0);
   const [menuClosed, setMenuClosed] = useState(false);
   const offText = useSyncExternalStore(onSkillsOff, () => [...skillsOff()].sort().join("\n"), () => "");
-  const commands = useMemo(() => slashCommands(custom, { sandbox: props.sandbox, off: new Set(offText ? offText.split("\n") : []) }), [custom, props.sandbox, offText]);
+  const commands = useMemo(() => slashCommands(custom, { off: new Set(offText ? offText.split("\n") : []) }), [custom, offText]);
   const matches = menuClosed ? [] : matchCommands(draft, commands);
   const slashOpen = draft.startsWith("/") && !draft.includes(" ");
   useEffect(() => {
@@ -987,7 +987,7 @@ function SessionView(props: {
                   {[
                     ["Model", selected?.id ?? "Pick one below"],
                     ["Permissions", MODES.find((m) => m.id === session.mode)?.label ?? ""],
-                    ["Commands", props.sandbox ? (project.network ? "Sandbox, network on" : "Sandbox, no network") : "Asked one by one"],
+                    ["Commands", props.sandbox ? (project.network ? "Sandbox, network on" : "Sandbox, no network") : "Run as you, no sandbox"],
                   ].map(([k, v]) => (
                     <div key={k} className="rounded-xl border border-border px-3 py-2">
                       <p className="text-xs text-muted">{k}</p>
@@ -1145,7 +1145,7 @@ function SessionView(props: {
                 title={MODES.find((m) => m.id === session.mode)?.hint}
                 className="h-9 rounded-full bg-transparent px-2 text-sm text-muted hover:bg-hover hover:text-foreground"
               >
-                {MODES.filter((m) => props.sandbox || m.id !== "full-auto").map((m) => (
+                {MODES.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.label}
                   </option>

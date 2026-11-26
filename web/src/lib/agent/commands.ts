@@ -118,7 +118,7 @@ interface AppCommand extends SlashCommand {
 const APP_COMMANDS: AppCommand[] = [
   { name: "plan", description: "Plan first: read only, then propose a plan", hint: "the task", kind: "app", run: (a) => (a ? { kind: "send", text: a, mode: "plan" } : { kind: "mode", mode: "plan" }) },
   { name: "ask", description: "Ask before edits and commands", kind: "app", run: () => ({ kind: "mode", mode: "ask" }) },
-  { name: "auto-edit", description: "Edit and run sandboxed commands without asking", kind: "app", run: () => ({ kind: "mode", mode: "auto-edit" }) },
+  { name: "auto-edit", description: "Edit and run commands without asking", kind: "app", run: () => ({ kind: "mode", mode: "auto-edit" }) },
   { name: "full-auto", description: "Also delete files and use MCP tools without asking", kind: "app", run: () => ({ kind: "mode", mode: "full-auto" }) },
   { name: "new", description: "Start a new session", kind: "app", run: () => ({ kind: "new" }) },
   { name: "skills", description: "Manage skills: create, edit, turn off, import, export", kind: "app", run: () => ({ kind: "skills" }) },
@@ -148,7 +148,7 @@ export const builtInSkill = (name: string, custom: CustomList | null) =>
   custom?.skills.some((s) => s.name === name) ? undefined : BUILT_IN_SKILLS.find((b) => b.name === name);
 
 /** Every command for the menu: skills first (what people use most), then app commands, then custom commands. */
-export function slashCommands(custom: CustomList | null, opts: { sandbox?: boolean; off?: ReadonlySet<string> } = {}): SlashCommand[] {
+export function slashCommands(custom: CustomList | null, opts: { off?: ReadonlySet<string> } = {}): SlashCommand[] {
   const out: SlashCommand[] = allSkills(custom, opts.off).map((s) => ({
     name: s.name,
     description: s.description,
@@ -158,7 +158,7 @@ export function slashCommands(custom: CustomList | null, opts: { sandbox?: boole
   }));
   const taken = new Set(out.map((c) => c.name));
   for (const c of APP_COMMANDS)
-    if (!taken.has(c.name) && (opts.sandbox !== false || c.name !== "full-auto")) {
+    if (!taken.has(c.name)) {
       taken.add(c.name);
       out.push({ name: c.name, description: c.description, hint: c.hint, kind: "app" });
     }

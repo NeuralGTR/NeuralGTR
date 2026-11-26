@@ -41,6 +41,7 @@ Options:
   --model <id>     model to use (NGTR_MODEL, default the server's first)
   --mode <mode>    ask | auto-edit | full-auto | plan (default ask)
   --no-input       never ask: a call that needs approval is denied
+  --sandbox        run commands in the sandbox (macOS; default: as you)
   -c, --continue   go on with the last session in this folder
   --dir <path>     the project folder (default: the current folder)
   -h, --help       this text`;
@@ -54,6 +55,7 @@ interface Options {
   model: string | null;
   mode: Mode;
   input: boolean;
+  sandbox: boolean;
   resume: boolean;
   dir: string;
 }
@@ -71,6 +73,7 @@ function parseArgs(argv: string[]): Options {
     model: process.env.NGTR_MODEL || null,
     mode: "ask",
     input: true,
+    sandbox: false,
     resume: false,
     dir: process.cwd(),
   };
@@ -91,6 +94,10 @@ function parseArgs(argv: string[]): Options {
       if (!MODES.includes(m)) fail(`--mode is one of ${MODES.join(", ")}.`);
       o.mode = m;
     } else if (a === "--no-input") o.input = false;
+    else if (a === "--sandbox") {
+      if (!sandboxAvailable()) fail("--sandbox needs macOS; this system has no command sandbox yet.");
+      o.sandbox = true;
+    }
     else if (a === "-c" || a === "--continue") o.resume = true;
     else if (a === "--dir") o.dir = value(i++, a);
     else if (a.startsWith("-")) fail(`Unknown option ${a}. See ngtr --help.`);
@@ -124,7 +131,7 @@ async function main(): Promise<void> {
   const o = parseArgs(process.argv.slice(2));
   const project = (() => {
     try {
-      return localProject(o.dir);
+      return { ...localProject(o.dir), ...(o.sandbox ? { sandbox: true } : {}) };
     } catch (e) {
       return fail(e instanceof Error ? e.message : String(e));
     }
@@ -176,7 +183,7 @@ async function main(): Promise<void> {
     modelInfo: info,
     describer: imageDescriber(models, model),
     contextTokens: info?.context_length ?? 32_768,
-    sandbox: sandboxAvailable(),
+    sandbox: o.sandbox,
     platform: process.platform,
   };
 
@@ -248,7 +255,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  process.stderr.write(`ngtr · ${project.name} · ${model} · ${o.mode}${ctx.sandbox ? "" : " · no sandbox on this system"}\n`);
+  process.stderr.write(`ngtr · ${project.name} · ${model} · ${o.mode}${ctx.sandbox ? " · sandbox" : " · no sandbox"}\n`);
   if (o.task.trim()) await turn(o.task);
   const prompt = rl ?? readline.createInterface({ input: process.stdin, output: process.stderr });
   for (;;) {

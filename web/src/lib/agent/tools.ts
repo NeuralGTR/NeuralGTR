@@ -21,7 +21,7 @@ export const MODES: { id: Mode; label: string; hint: string }[] = [
   {
     id: "auto-edit",
     label: "Auto-edit",
-    hint: "Edits and runs commands in the sandbox without asking; asks before deletes and outside tools",
+    hint: "Edits and runs commands without asking; asks before deletes and outside tools",
   },
   {
     id: "full-auto",
@@ -445,14 +445,14 @@ export function denyReason(name: string, args: Record<string, unknown>, deny: re
 
 /**
  * Whether a tool call needs the user's OK first. Reads never do. Edits do in "ask" mode. Commands do in
- * "ask" mode unless a project rule covers them; in auto-edit and full auto they run in the sandbox without
- * asking. Without the sandbox, every command is asked, whatever the mode or rules.
+ * "ask" mode unless a project rule covers them; in auto-edit and full auto they run without asking, in the sandbox
+ * when the project has it on, else as the user (their choice, confirmed when they turned it off).
  */
 export function needsApproval(
   name: string,
   args: Record<string, unknown>,
   mode: Mode,
-  opts: { sandbox: boolean; rules: readonly string[]; mcp?: readonly McpToolInfo[] },
+  opts: { rules: readonly string[]; mcp?: readonly McpToolInfo[] },
 ): boolean {
   // Computer access: the desktop app asks in its own dialog, every time (desktop/src/code/host.ts).
   if (isComputerTool(name)) return false;
@@ -467,7 +467,6 @@ export function needsApproval(
   if (kind === "edit") return mode === "ask";
   // Listing branches only reads.
   if (name === "git_branch" && !args.name) return false;
-  if (!opts.sandbox) return true;
   if (mode !== "ask") return false;
   return !ruleCovers(opts.rules, String(args.command ?? ""));
 }

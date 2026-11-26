@@ -274,7 +274,6 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
       <Section title="Permissions">
         <div className="flex flex-col gap-1" role="radiogroup" aria-label="Permissions">
           {MODES.map((m) => {
-            const disabled = m.id === "full-auto" && !props.sandbox;
             const on = session.mode === m.id;
             return (
               <button
@@ -282,14 +281,13 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
                 type="button"
                 role="radio"
                 aria-checked={on}
-                disabled={disabled}
                 onClick={() => setMode(session.id, m.id as Mode)}
-                className={`flex items-start gap-3 rounded-xl border px-3 py-2 text-left disabled:opacity-40 ${on ? "border-accent bg-accent-soft/40" : "border-border hover:bg-hover"}`}
+                className={`flex items-start gap-3 rounded-xl border px-3 py-2 text-left ${on ? "border-accent bg-accent-soft/40" : "border-border hover:bg-hover"}`}
               >
                 <span className={`mt-1 size-3.5 shrink-0 rounded-full border-2 ${on ? "border-accent bg-accent" : "border-muted"}`} />
                 <span className="min-w-0">
                   <span className="block text-sm font-medium">{m.label}</span>
-                  <span className="block text-xs text-muted">{disabled ? "Needs the sandbox" : m.hint}</span>
+                  <span className="block text-xs text-muted">{m.hint}</span>
                 </span>
               </button>
             );
@@ -311,7 +309,7 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         <Row label="Sandbox">
           <span className="flex items-center gap-3">
             <span className="flex-1 text-muted">
-              {props.sandbox ? "On: commands write only in this folder" : props.canSandbox ? "Off: commands run as you, each one asked" : "Not on this system: every command is asked"}
+              {props.sandbox ? "On: commands write only in this folder" : props.canSandbox ? "Off: commands run as you" : "Not on this system: commands run as you"}
             </span>
             {props.canSandbox && <Switch on={props.sandbox} onChange={props.onSandbox} label="Sandbox for commands" />}
           </span>

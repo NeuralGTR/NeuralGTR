@@ -187,9 +187,11 @@ agent. The boundary is not the model but the sandbox and the bridge:
 
 - the page reaches the main process only through allowlisted channels, each checking the sender;
   projects are named by id and every path is resolved inside the project;
-- on macOS, commands and the app's git calls run under a Seatbelt profile: writes only in the
-  project and temp, no reads of key and credential folders, no network beyond loopback unless the
-  user allows it for that project; elsewhere every command is asked;
+- on macOS, a project can run commands and the app's git calls under a Seatbelt profile (off by default,
+  turned on per project; turning it off again is confirmed in a native dialog): writes only in the project
+  and temp, no reads of key and credential folders, no network beyond loopback unless the user allows it for
+  that project. Without it, commands run as the user and the permission mode decides what is asked;
+  automations never run commands without it;
 - commands get an allowlisted environment, so provider keys and `NEURALGTR_*` values never reach
   them;
 - the agent never commits; checkpoints live outside the user's repository.

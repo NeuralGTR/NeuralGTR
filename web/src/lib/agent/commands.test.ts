@@ -24,7 +24,6 @@ describe("slash commands", () => {
     expect(all.find((c) => c.name === "review")).toMatchObject({ kind: "skill", source: "project", description: "our review" });
     expect(all.find((c) => c.name === "ship")?.kind).toBe("command");
     expect(all.find((c) => c.name === "import-skill")?.kind).toBe("app");
-    expect(slashCommands(null, { sandbox: false }).map((c) => c.name)).not.toContain("full-auto");
     expect(slashCommands(custom, { off: new Set(["test", "release"]) }).map((c) => c.name)).not.toContain("test");
   });
   it("matches by prefix first, then by name or description, only while the name is typed", () => {

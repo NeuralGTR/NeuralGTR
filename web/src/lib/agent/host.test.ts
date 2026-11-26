@@ -343,11 +343,14 @@ describe("automations", () => {
     expect(t.saved.length).toBeGreaterThan(0);
   });
 
-  it("refuses a call that would need asking, and tells the agent why", async () => {
+  it.each<[string, Step, Record<string, unknown>]>([
+    ["a call that would need asking", { calls: [{ name: "write_file", args: { path: "a.ts", content: "x" } }] }, { mode: "ask" }],
+    ["a command without the sandbox, even in full auto", { calls: [{ name: "run_command", args: { command: "npm test" } }] }, { mode: "full-auto", ctx: { ...ctx, sandbox: false } }],
+  ])("refuses %s, and tells the agent why", async (_name, step, over) => {
     vi.useFakeTimers({ now: new Date(2026, 10, 26, 10, 0) });
-    const t = withAutomations([{ calls: [{ name: "write_file", args: { path: "a.ts", content: "x" } }] }, { text: "Couldn't write." }]);
+    const t = withAutomations([step, { text: "Couldn't." }]);
     await t.host.load();
-    const a = await t.host.handle({ type: "automation.save", automation: input({ mode: "ask" }) });
+    const a = await t.host.handle({ type: "automation.save", automation: input(over) });
     const id = await t.host.handle({ type: "automation.run", id: a.id });
     await vi.advanceTimersByTimeAsync(1000);
     const tool = t.view().sessions[id!].items.find((it) => it.kind === "tool");

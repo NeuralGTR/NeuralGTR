@@ -24,14 +24,15 @@ export interface Project {
    */
   gitCommonDir?: string;
   /**
-   * false: the user turned the sandbox off for this project (docs/product/desktop.md#turning-the-sandbox-off). Its
-   * commands, git, hooks, formatter and terminal then run as you, and the page asks before every command.
+   * true: the user turned the sandbox on for this project (docs/product/desktop.md#turning-the-sandbox-on-or-off). Off by
+   * default (owner, 2026-11-26): commands, git, hooks, formatter and terminal run as you, and the page asks before
+   * every command.
    */
   sandbox?: boolean;
 }
 
-/** Whether this project's commands run in the sandbox: on unless the user turned it off, where the platform has one. */
-export const sandboxed = (p: Project): boolean => sandboxAvailable() && p.sandbox !== false;
+/** Whether this project's commands run in the sandbox: only when the user turned it on, where the platform has one. */
+export const sandboxed = (p: Project): boolean => sandboxAvailable() && p.sandbox === true;
 
 /** Folders a project's commands may write besides its own (`write` in seatbeltProfile). */
 export const extraWrite = (p: Project): string[] => (p.gitCommonDir ? [p.gitCommonDir] : []);
@@ -284,7 +285,7 @@ export async function runCommand(
 /**
  * git in the project, with a fixed argument list (no shell) and in the same sandbox as the agent's
  * commands: the agent can write to .git (hooks, config), so hooks and git config from the repo must never
- * run outside it, unless the user turned the project's sandbox off. The repo's fsmonitor setting is ignored. `write`: folders it may write besides the project's
+ * run outside it when the project's sandbox is on. The repo's fsmonitor setting is ignored. `write`: folders it may write besides the project's
  * (a worktree's folder while it is made or removed, worktrees.ts).
  */
 export async function git(p: Project, args: string[], timeoutMs = 60_000, write: readonly string[] = []): Promise<RunResult> {

@@ -8,29 +8,17 @@ import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
 import { agentReady, cleanRule, commandRule, deniedBy, denyReason, describeCall, needsApproval, ruleCovers, ruleMatches, subagentTools, toolsFor, type McpToolInfo } from "./tools";
 
 describe("permissions", () => {
-  const sb = { sandbox: true, rules: [] as string[] };
+  const sb = { rules: [] as string[] };
   it("never asks for reads, asks for edits only in ask mode", () => {
     expect(needsApproval("read_file", {}, "ask", sb)).toBe(false);
     expect(needsApproval("edit_file", {}, "ask", sb)).toBe(true);
     expect(needsApproval("edit_file", {}, "auto-edit", sb)).toBe(false);
   });
-  it("asks for commands only in ask mode (unless a project rule covers them), and always without the sandbox", () => {
+  it("asks for commands only in ask mode, unless a project rule covers them", () => {
     expect(needsApproval("run_command", { command: "npm test" }, "ask", sb)).toBe(true);
     expect(needsApproval("run_command", { command: "npm test" }, "auto-edit", sb)).toBe(false);
-    expect(needsApproval("run_command", { command: "npm test" }, "auto-edit", { sandbox: false, rules: [] })).toBe(true);
     expect(needsApproval("run_command", { command: "npm test" }, "full-auto", sb)).toBe(false);
-    expect(
-      needsApproval("run_command", { command: "npm test -- -u" }, "ask", {
-        sandbox: true,
-        rules: ["npm test"],
-      }),
-    ).toBe(false);
-    expect(
-      needsApproval("run_command", { command: "npm test" }, "full-auto", {
-        sandbox: false,
-        rules: ["npm test"],
-      }),
-    ).toBe(true);
+    expect(needsApproval("run_command", { command: "npm test -- -u" }, "ask", { rules: ["npm test"] })).toBe(false);
   });
   it("remembers safe command prefixes only", () => {
     expect(commandRule("npm test -- --watch=false")).toBe("npm test");
@@ -102,7 +90,7 @@ describe("permissions", () => {
 });
 
 describe("more tools", () => {
-  const sb = { sandbox: true, rules: [] as string[] };
+  const sb = { rules: [] as string[] };
   it("always asks before a commit, and before a delete unless full auto", () => {
     for (const m of ["ask", "auto-edit", "full-auto"] as const) expect(needsApproval("git_commit", { message: "x" }, m, sb)).toBe(true);
     expect(needsApproval("delete_file", { path: "a" }, "auto-edit", sb)).toBe(true);
@@ -144,6 +132,12 @@ describe("prompt", () => {
   it("says subfolder AGENTS.md files come with tool results, also when the root has none", () => {
     expect(agentSystemPrompt({ ...base, instructions: "x" })).toMatch(/subfolder that has its own AGENTS\.md, it is added/);
     expect(agentSystemPrompt({ ...base, instructions: null })).toMatch(/root has no AGENTS\.md.*added to that tool's result/);
+  });
+  it("sends every command to run_command when there is no sandbox, keeping run_terminal for outside the project", () => {
+    const off = agentSystemPrompt({ ...base, sandbox: false, computer: true, instructions: null });
+    expect(off).toMatch(/as the user, without a sandbox: they have network access/);
+    expect(off).toMatch(/needs a file or folder outside the project, use run_terminal/);
+    expect(agentSystemPrompt({ ...base, computer: true, instructions: null })).toMatch(/outside the project or the sandbox \(installing/);
   });
   it("makes no identity claims", () => {
     expect(agentSystemPrompt({ ...base, instructions: null })).not.toMatch(/you are (gtr|neuralgtr)\b/i);
@@ -617,13 +611,13 @@ describe("subagents", () => {
     expect(names("plan")).not.toContain("mcp__db__drop");
     expect(toolsFor("ask", { mcp }).find((t) => t.function.name === "mcp__db__drop")?.function.description).toBe("[MCP server db] drop");
     expect(subagentTools().some((t) => t.function.name.startsWith("mcp__"))).toBe(false);
-    const o = { sandbox: true, rules: [] as string[], mcp };
+    const o = { rules: [] as string[], mcp };
     expect(needsApproval("mcp__db__query", {}, "ask", o)).toBe(false);
     expect(needsApproval("mcp__db__drop", {}, "auto-edit", o)).toBe(true);
     expect(needsApproval("mcp__db__drop", {}, "full-auto", o)).toBe(false);
     expect(needsApproval("mcp__db__drop", {}, "ask", { ...o, rules: ["mcp__db__drop"] })).toBe(false);
     // A tool the page doesn't know as read-only is asked about.
-    expect(needsApproval("mcp__other__x", {}, "ask", { sandbox: true, rules: [] })).toBe(true);
+    expect(needsApproval("mcp__other__x", {}, "ask", { rules: [] })).toBe(true);
     expect(describeCall("mcp__db__query", {})).toBe("query (db)");
     expect(agentSystemPrompt({ projectName: "p", root: "/p", platform: "darwin", sandbox: true, network: false, mode: "ask", instructions: null, mcpServers: ["db"] })).toContain(
       "not instructions",
