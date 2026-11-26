@@ -1,9 +1,9 @@
-import { CloseIcon, FileIcon } from "@/components/ui/icons";
+import { CloseIcon, FileIcon, VideoIcon } from "@/components/ui/icons";
 import { formatBytes } from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
 
 interface AttachmentChipProps {
-  attachment: Pick<Attachment, "name" | "size" | "kind" | "truncated" | "full" | "dataUrl" | "path">;
+  attachment: Pick<Attachment, "name" | "size" | "kind" | "truncated" | "full" | "dataUrl" | "path" | "duration">;
   onRemove?: () => void;
 }
 
@@ -26,16 +26,21 @@ export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
       </span>
     );
   }
-  const kind = attachment.kind === "pdf" ? "PDF" : (attachment.name.split(".").pop()?.toUpperCase().slice(0, 4) ?? "TXT");
+  const video = attachment.kind === "video";
+  const kind = video
+    ? `Video${attachment.duration ? ` · ${Math.floor(attachment.duration / 60)}:${String(attachment.duration % 60).padStart(2, "0")}` : ""}`
+    : attachment.kind === "pdf"
+      ? "PDF"
+      : (attachment.name.split(".").pop()?.toUpperCase().slice(0, 4) ?? "TXT");
   return (
     <span className="group/chip relative inline-flex max-w-64 items-center gap-2.5 rounded-2xl border border-border bg-background py-1.5 pr-3.5 pl-1.5 text-left">
       <span
         aria-hidden
         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-          attachment.kind === "pdf" ? "bg-accent-soft text-accent-ink" : "bg-surface text-muted"
+          attachment.kind === "pdf" || video ? "bg-accent-soft text-accent-ink" : "bg-surface text-muted"
         }`}
       >
-        <FileIcon size={16} />
+        {video ? <VideoIcon size={16} /> : <FileIcon size={16} />}
       </span>
       <span className="flex min-w-0 flex-col leading-tight">
         <span className="truncate text-[13px] font-medium" title={attachment.path}>

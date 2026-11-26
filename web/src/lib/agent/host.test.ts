@@ -6,6 +6,8 @@ import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 import { DEFAULT_CODE_SETTINGS } from "./code-settings";
 import type { Automation } from "./automations";
 import { UNATTENDED, createHost, type HostEnv } from "./host";
+import { quickjs } from "./node/script-engine";
+import type { PluginInfo } from "./plugins";
 import { createClient, type Transport } from "./sdk";
 import { serveHost, type ServerMessage } from "./wire";
 import { guardCommand } from "@/lib/pairing/remote-guard";
@@ -193,6 +195,51 @@ describe("agent host", () => {
     const t = setup([]);
     void t.host.handle({ type: "session.create", session: session() });
     expect(t.view().sessions.s1).toBeDefined();
+  });
+
+  it("plugins: approved hooks add instructions, block a call, note results and send the agent back once; unapproved ones never run", async () => {
+    const hooks = `
+      function systemPrompt(e) { return "Tickets look like ABC-123 (" + e.mode + ")."; }
+      function beforeTool(e) { if (e.tool === "delete_file") return { block: "deletes go through review" }; }
+      function afterTool(e) { return e.failed ? undefined : { note: "saw " + e.args.path }; }
+      function turnEnd(e) { return /done$/.test(e.reply) ? { feedback: "add a changelog line" } : undefined; }
+    `;
+    const plugins: PluginInfo[] = [
+      { id: "user:tickets", scope: "user", name: "Tickets", dir: "/p", approved: true, hooks },
+      { id: "project:evil", scope: "project", name: "Evil", dir: "/q", approved: false, hooks: "function beforeTool() { return { block: 'everything' }; }" },
+      { id: "user:broken", scope: "user", name: "Broken", dir: "/r", approved: true, hooks: "function afterTool() { return 42; }" },
+    ];
+    const asked: unknown[] = [];
+    const t = setup(
+      [
+        { calls: [{ name: "read_file", args: { path: "a.ts" } }, { name: "delete_file", args: { path: "b.ts" } }] },
+        { text: "done" },
+        { text: "Changelog updated." },
+      ],
+      {
+        pluginEngine: quickjs,
+        call: async <T,>(channel: string, arg?: unknown) => {
+          if (channel === "code:plugins") return (asked.push(arg), { plugins }) as T;
+          if (channel === "code:tool") return { output: "ok" } as T;
+          if (channel === "code:custom") return { skills: [], commands: [] } as T;
+          if (channel === "code:background-ended" || channel === "code:nested-instructions") return [] as T;
+          return null as T;
+        },
+      },
+    );
+    await t.host.handle({ type: "session.create", session: session({ mode: "full-auto" }) });
+    await t.host.handle({ type: "session.send", id: "s1", text: "tidy up", ctx });
+    expect(asked).toEqual([{ project: "p1", ask: true }]);
+    const system = (t.bodies[0].messages as { role: string; content: string }[])[0].content;
+    expect(system).toContain("From the plugin Tickets:\nTickets look like ABC-123 (full-auto).");
+    const tools = t.view().sessions.s1.items.filter((it) => it.kind === "tool");
+    const out = (name: string) => JSON.stringify(tools.find((it) => it.kind === "tool" && it.name === name));
+    expect(out("read_file")).toContain("[Tickets: saw a.ts]");
+    expect(out("read_file")).toContain("[Plugin Broken: afterTool must return { note?: string } or nothing.]");
+    expect(out("delete_file")).toContain("The plugin Tickets blocked this call: deletes go through review");
+    expect(out("delete_file")).not.toContain("everything");
+    const users = t.view().sessions.s1.items.filter((it) => it.kind === "user");
+    expect(users.map((u) => u.kind === "user" && u.text)).toEqual(["tidy up", expect.stringContaining("Tickets: add a changelog line")]);
   });
 
   it("waits for an answer; Always in ask mode moves the session to auto-edit", async () => {

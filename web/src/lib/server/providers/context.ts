@@ -2,6 +2,7 @@ import "server-only";
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
+import { providerRefusal, readPolicy } from "@/lib/managed-policy";
 import { decodeDeviceConnections, PROVIDERS_HEADER, type ResolvedConnection } from "@/lib/models/providers";
 
 import type { UserRow } from "../accounts/store";
@@ -22,7 +23,10 @@ export async function requestConnections(request: Request, user: Pick<UserRow, "
   const device = decodeDeviceConnections(request.headers.get(PROVIDERS_HEADER))
     .filter((c) => !ids.has(c.id))
     .map((c) => ({ ...c, headers: c.headers ?? {}, where: "device" as const }));
-  return [...account, ...device];
+  // A team's managed policy (desktop app only, docs/product/desktop.md#managed-policy): connections it doesn't allow
+  // are left out here, so no request reaches them whatever the page sends.
+  const policy = readPolicy(process.env.NEURALGTR_MANAGED_POLICY);
+  return [...account, ...device].filter((c) => !providerRefusal(policy, c));
 }
 
 async function safe(fn: () => Promise<ResolvedConnection[]>): Promise<ResolvedConnection[]> {

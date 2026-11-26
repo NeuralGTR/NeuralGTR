@@ -89,8 +89,8 @@ export const PRIVATE_HOME_PATHS = [
 const lit = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
 /**
- * What a sandboxed process may do, for either sandbox (docs/product/desktop.md#the-sandbox-on-linux): Seatbelt on
- * macOS (`seatbeltProfile`), bubblewrap on Linux (`bwrapArgs`). It may write only the `write` folders (or anywhere,
+ * What a sandboxed process may do, for each sandbox (docs/product/desktop.md#the-sandbox-on-linux): Seatbelt on
+ * macOS (`seatbeltProfile`), bubblewrap on Linux (`bwrapArgs`), an AppContainer on Windows (`appContainerArgs`). It may write only the `write` folders (or anywhere,
  * for computer access), never read or change PRIVATE_HOME_PATHS under `home`, and reach other machines only when
  * `network` is on.
  */
@@ -129,6 +129,37 @@ export const mcpPolicy = (o: { root: string; home: string; tmp: string[] }): San
  * or change the secrets, unless the user ticked "use my credentials" for this one command (then it runs unconfined).
  */
 export const computerPolicy = (home: string): SandboxPolicy => ({ write: "anywhere", network: true, home });
+
+/**
+ * The Windows launcher's arguments for a policy (desktop/native/sandbox, docs/product/desktop.md#the-sandbox-on-windows).
+ * An AppContainer reads only the system's own folders and what it is granted, so besides the `write` folders it is
+ * granted read on the folders its programs come from: each PATH folder that isn't a system one (those it reads
+ * already), the home folder or one above it, or under a private path, and the program's own folder. Its temp folder is
+ * the container's own. `write: "anywhere"` (computer access) has no AppContainer form: those commands don't use it.
+ */
+export function appContainerArgs(policy: SandboxPolicy, argv: readonly string[], env: Record<string, string | undefined>): string[] {
+  if (policy.write === "anywhere") throw new ToolError("The Windows sandbox can't run a command that may write anywhere.");
+  const w = path.win32;
+  const inside = (root: string, p: string) => {
+    const r = w.resolve(root).toLowerCase();
+    const a = w.resolve(p).toLowerCase();
+    return a === r || a.startsWith(r.endsWith("\\") ? r : `${r}\\`);
+  };
+  const system = [env.SystemRoot, env.ProgramFiles, env["ProgramFiles(x86)"], env.ProgramW6432].filter((d): d is string => !!d);
+  const home = policy.home;
+  const candidates = [...(env.PATH ?? env.Path ?? "").split(";"), ...(w.isAbsolute(argv[0] ?? "") ? [w.dirname(argv[0])] : [])];
+  // Windows paths ignore case: one folder named twice is granted once, as first written.
+  const seen = new Set<string>();
+  const read = candidates
+    .map((d) => d.trim().replace(/^"(.*)"$/, "$1"))
+    .filter((d) => /^[A-Za-z]:\\/.test(d) && !system.some((s) => inside(s, d)) && !inside(d, home) && !PRIVATE_HOME_PATHS.some((p) => inside(w.join(home, p), d)))
+    .map((d) => w.resolve(d))
+    .filter((d) => !seen.has(d.toLowerCase()) && !!seen.add(d.toLowerCase()));
+  return [...(policy.network ? ["--network"] : []), ...policy.write.flatMap((d) => ["--write", d]), ...read.flatMap((d) => ["--read", d]), "--", ...argv];
+}
+
+/** The shell that runs one command line here: cmd on Windows, bash elsewhere. */
+export const shellArgv = (command: string): string[] => (process.platform === "win32" ? ["cmd.exe", "/d", "/s", "/c", command] : ["/bin/bash", "-c", command]);
 
 /** The macOS sandbox profile for a policy (`sandbox-exec -p`). */
 export function seatbeltProfile(policy: SandboxPolicy): string {

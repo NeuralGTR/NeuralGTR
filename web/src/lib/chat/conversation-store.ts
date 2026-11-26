@@ -1,6 +1,6 @@
 import { normalizeMemories } from "@/lib/chat/memory";
 import { cleanOptions, cleanCustomModels } from "@/lib/models/model-options";
-import type { ChatSettings, Conversation, Memory, Project } from "@/types/chat";
+import type { ChatSettings, Conversation, Memory, Project, SpendLimits } from "@/types/chat";
 import { uuid } from "@/lib/secure-context";
 
 const CONVERSATIONS_KEY = "neuralgtr.conversations.v1";
@@ -88,8 +88,17 @@ export const loadSettings = (): ChatSettings => {
   const saved = read<Partial<ChatSettings>>(SETTINGS_KEY, {});
   // 256 was the default until 2026-11-25 and every save stored it, so it moves to the new default.
   if (saved.maxTokens === 256) delete saved.maxTokens;
-  return { ...DEFAULT_SETTINGS, ...saved, modelOptions: cleanOptions(saved.modelOptions), helperModel: typeof saved.helperModel === "string" ? saved.helperModel : "", customModels: cleanCustomModels(saved.customModels) };
+  return { ...DEFAULT_SETTINGS, ...saved, modelOptions: cleanOptions(saved.modelOptions), helperModel: typeof saved.helperModel === "string" ? saved.helperModel : "", customModels: cleanCustomModels(saved.customModels), spendLimits: cleanLimits(saved.spendLimits) };
 };
+
+/** Saved (or imported) spending limits: positive dollar amounts only, anything else is no limit. */
+function cleanLimits(v: unknown): SpendLimits | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const o = v as Record<string, unknown>;
+  const pick = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x > 0 ? x : undefined);
+  const out: SpendLimits = { chat: pick(o.chat), day: pick(o.day) };
+  return out.chat || out.day ? out : undefined;
+}
 export const saveSettings = (s: ChatSettings) => write(SETTINGS_KEY, s);
 
 /** Memories, with defaults filled in for ones saved by older versions (same key: the format only gained optional fields). */

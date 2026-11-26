@@ -59,6 +59,42 @@ async function imageDataUrl(file: File): Promise<string> {
   return canvas.toDataURL("image/jpeg", 0.85);
 }
 
+/**
+ * Videos (docs/product/web.md#video): the largest clip, the longest, and the most video one request carries.
+ * A server reads one frame a second (VIDEO_FPS in deploy/modal/gtr_gpu.py), about 300 to 500 tokens each on
+ * our video models, so two minutes fit their contexts. The cap per request keeps the body under the proxy's
+ * limit (`proxyClientMaxBodySize` in next.config.ts) with room for the rest of the chat.
+ */
+export const MAX_VIDEO_BYTES = 16 * 1024 * 1024;
+export const MAX_VIDEO_SECONDS = 120;
+export const MAX_VIDEO_BYTES_PER_REQUEST = 16 * 1024 * 1024;
+
+/** A video's length in seconds, read by the browser (rejects a file it can't play). */
+function videoDuration(file: File): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    const done = (fn: () => void) => {
+      URL.revokeObjectURL(url);
+      video.removeAttribute("src");
+      fn();
+    };
+    video.onloadedmetadata = () => done(() => resolve(video.duration));
+    video.onerror = () => done(() => reject(new Error(`${file.name}: this browser can't open that video. Try an MP4 or WebM file.`)));
+    video.src = url;
+  });
+}
+
+function dataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error(`${file.name} could not be read.`));
+    reader.readAsDataURL(file);
+  });
+}
+
 /** Folders we never read in a folder upload (dependencies, build output, version control). */
 const SKIP_DIRS = /(^|\/)(node_modules|\.git|\.next|dist|build|__pycache__|\.venv|venv|target)(\/|$)/;
 export const MAX_FOLDER_FILES = 200;
@@ -122,7 +158,7 @@ const READ_CONCURRENCY = 4;
  */
 export async function readAttachments(
   files: Iterable<File>,
-  opts: { images?: boolean; onRead: (a: Attachment) => void; onStart?: (n: number) => void; onDone?: () => void },
+  opts: { images?: boolean; video?: boolean; onRead: (a: Attachment) => void; onStart?: (n: number) => void; onDone?: () => void },
 ): Promise<string[]> {
   const errors: string[] = [];
   const queue: File[] = [];
@@ -198,15 +234,17 @@ export function folderFiles(files: File[]): File[] {
 
 /**
  * Reads a dropped/picked file into an attachment. Throws a user-facing Error for
- * unsupported files. Images need a model that can see (`images: true`).
+ * unsupported files. Images need a model that can see (`images: true`), videos one that watches them
+ * (`video: true`; `video` left out where videos aren't taken at all, such as Code).
  */
-export async function readAttachment(file: File, opts: { images?: boolean } = {}): Promise<Attachment> {
+export async function readAttachment(file: File, opts: { images?: boolean; video?: boolean } = {}): Promise<Attachment> {
+  if (file.type.startsWith("video/")) return readVideo(file, opts.video);
   if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} is larger than ${MAX_FILE_BYTES / 1024 / 1024} MB.`);
   const isPdf = file.type === "application/pdf" || extension(file.name) === "pdf";
   const path = file.webkitRelativePath || undefined;
   if (file.type.startsWith("image/")) {
     if (!opts.images)
-      throw new Error(`${file.name}: this model can't read images. Pick a model marked Vision in the model picker.`);
+      throw new Error(`${file.name}: this model can't read images. Pick a model marked Images in the model picker.`);
     return { id: createId(), name: file.name, size: file.size, kind: "image", text: "", truncated: false, dataUrl: await imageDataUrl(file) };
   }
   if (!isPdf && !isText(file)) throw new Error(`${file.name}: unsupported file type. Attach images, text, code, PDF or zip files.`);
@@ -227,6 +265,43 @@ export async function readAttachment(file: File, opts: { images?: boolean } = {}
     ...(truncated ? { full: true } : {}),
     ...(path ? { path } : {}),
   };
+}
+
+async function readVideo(file: File, allowed: boolean | undefined): Promise<Attachment> {
+  if (allowed === undefined) throw new Error(`${file.name}: videos can be attached in chats only.`);
+  if (!allowed) throw new Error(`${file.name}: this model can't watch videos. Pick a model marked Video in the model picker.`);
+  if (file.size > MAX_VIDEO_BYTES) throw new Error(`${file.name} is larger than ${MAX_VIDEO_BYTES / 1024 / 1024} MB, the most a video can be.`);
+  const duration = await videoDuration(file);
+  if (duration > MAX_VIDEO_SECONDS) throw new Error(`${file.name} is ${Math.round(duration)} seconds long. Videos can be up to ${MAX_VIDEO_SECONDS / 60} minutes.`);
+  const id = createId();
+  // The clip stays in this browser; the saved chat keeps only its name, size and length.
+  await putFullText(id, await dataUrl(file));
+  return { id, name: file.name, size: file.size, kind: "video", text: "", truncated: false, duration: Math.round(duration) };
+}
+
+/**
+ * The history with each video put back from this browser (as `dataUrl`), newest first until
+ * MAX_VIDEO_BYTES_PER_REQUEST: an older clip past that, or one this browser doesn't have (attached on another
+ * device), goes without its picture and the model is told so. Only for sending: the result is never saved.
+ */
+export async function withVideos(history: ChatMessage[]): Promise<ChatMessage[]> {
+  let room = MAX_VIDEO_BYTES_PER_REQUEST;
+  const out = [...history];
+  for (let i = out.length - 1; i >= 0; i--) {
+    const m = out[i];
+    if (!m.attachments?.some((a) => a.kind === "video")) continue;
+    const attachments = await Promise.all(
+      m.attachments.map(async (a) => {
+        if (a.kind !== "video" || a.size > room) return a;
+        const url = await getFullText(a.id);
+        if (!url) return a;
+        room -= a.size;
+        return { ...a, dataUrl: url };
+      }),
+    );
+    out[i] = { ...m, attachments };
+  }
+  return out;
 }
 
 /**
@@ -258,7 +333,7 @@ export function codeRunText(run: NonNullable<ChatMessage["codeRun"]>): string {
 /** What the model reads for a message: attached documents first, then the user's text. Images are separate parts. */
 export function messageText(m: Pick<ChatMessage, "content" | "attachments" | "codeRun">): string {
   if (m.codeRun) return codeRunText(m.codeRun);
-  const docs = m.attachments?.filter((a) => a.kind !== "image") ?? [];
+  const docs = m.attachments?.filter(isDocument) ?? [];
   if (!docs.length) return m.content;
   const files = docs.map((a) => {
     const name = (a.path ?? a.name).replace(/"/g, "'");
@@ -267,16 +342,40 @@ export function messageText(m: Pick<ChatMessage, "content" | "attachments" | "co
   return [...files, m.content].filter(Boolean).join("\n\n");
 }
 
-export type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+/** Attachments the model reads as text (documents), as opposed to pictures and videos. */
+const isDocument = (a: Attachment) => a.kind !== "image" && a.kind !== "video";
+
+export type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } } | { type: "video_url"; video_url: { url: string } };
+
+/** What the model reads in place of a video it can't have: this model doesn't watch videos, or the clip isn't sent. */
+function videoNote(a: Attachment, watches: boolean): string {
+  const name = a.name.replace(/"/g, "'");
+  const why = !watches
+    ? "the model answering now can't watch videos"
+    : a.dataUrl
+      ? ""
+      : "this video isn't sent this time (it is on another device, or the chat's newer videos fill the space)";
+  return `<video name="${name}"${a.duration ? ` seconds="${a.duration}"` : ""}>(${why}; say so if the question needs it)</video>`;
+}
 
 /**
- * The OpenAI message content: a string, or text plus image parts when images are attached. For a model that
- * can't see (`vision: false`), images go as their descriptions (lib/chat/image-describe.ts) instead.
+ * The OpenAI message content: a string, or text plus image and video parts when they are attached. For a model
+ * that can't see (`vision: false`), images go as their descriptions (lib/chat/image-describe.ts) instead; a video
+ * goes as a part only to a model that watches videos (`video: true`) and when `withVideos` put it back.
  */
-export function messageContent(m: Pick<ChatMessage, "content" | "attachments" | "codeRun">, opts: { vision?: boolean } = {}): string | ContentPart[] {
+export function messageContent(
+  m: Pick<ChatMessage, "content" | "attachments" | "codeRun">,
+  opts: { vision?: boolean; video?: boolean } = {},
+): string | ContentPart[] {
   const text = messageText(m);
+  const videos = m.attachments?.filter((a) => a.kind === "video") ?? [];
+  const sent = opts.video ? videos.filter((a) => a.dataUrl) : [];
+  const notes = videos.filter((a) => !sent.includes(a)).map((a) => videoNote(a, !!opts.video));
+  const withNotes = [...notes, text].filter(Boolean).join("\n\n");
   const images = m.attachments?.filter((a) => a.kind === "image" && a.dataUrl) ?? [];
-  if (!images.length) return text;
+  if (!images.length && !sent.length) return withNotes;
+  const videoParts = sent.map((a) => ({ type: "video_url" as const, video_url: { url: a.dataUrl! } }));
+  if (!images.length) return [...videoParts, { type: "text" as const, text: withNotes }];
   if (opts.vision === false) {
     const described = images.map((a) => {
       const name = a.name.replace(/"/g, "'");
@@ -284,13 +383,13 @@ export function messageContent(m: Pick<ChatMessage, "content" | "attachments" | 
         ? `<image name="${name}" described_by="${a.describedBy ?? "a vision model"}">\n${a.description}\n</image>`
         : `<image name="${name}">(this model can't see images, and no description was made)</image>`;
     });
-    return [...described, "The user attached the images above. You see a description of each, written by another model, not the picture itself.", text].filter(Boolean).join("\n\n");
+    return [...described, "The user attached the images above. You see a description of each, written by another model, not the picture itself.", withNotes].filter(Boolean).join("\n\n");
   }
-  return [...images.map((a) => ({ type: "image_url" as const, image_url: { url: a.dataUrl! } })), { type: "text" as const, text }];
+  return [...images.map((a) => ({ type: "image_url" as const, image_url: { url: a.dataUrl! } })), ...videoParts, { type: "text" as const, text: withNotes }];
 }
 
 /** The documents (non-image attachments) of a chat, in order. */
-export const documentsOf = (history: ChatMessage[]) => history.flatMap((m) => m.attachments?.filter((a) => a.kind !== "image") ?? []);
+export const documentsOf = (history: ChatMessage[]) => history.flatMap((m) => m.attachments?.filter(isDocument) ?? []);
 
 /** The history with each document's text replaced by its excerpt (`excerpts[i]` for `documentsOf(history)[i]`). */
 export function withExcerpts(history: ChatMessage[], excerpts: string[]): ChatMessage[] {

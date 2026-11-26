@@ -21,11 +21,12 @@
     "package": "npm run build && npm run web && electron-forge package",
     "make": "npm run build && npm run web && electron-forge make",
     "make:mac": "npm run build && npm run web && electron-forge make --platform darwin --arch universal",
-    "make:win": "npm run build && npm run web && electron-forge make --platform win32 --arch x64,arm64",
+    "make:win": "npm run build && npm run web && npm run native -- x64 arm64 && electron-forge make --platform win32 --arch x64,arm64",
     "make:linux": "npm run build && npm run web && electron-forge make --platform linux --arch x64,arm64",
     "feed": "node scripts/release-feed.mjs",
     "cli": "node scripts/build-cli.mjs",
-    "cli:pack": "node scripts/pack-cli.mjs"
+    "cli:pack": "node scripts/pack-cli.mjs",
+    "native": "node scripts/build-native.mjs"
   },
   "devDependencies": {
     "@electron-forge/cli": "^8.0.1",

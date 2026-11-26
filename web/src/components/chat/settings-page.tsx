@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import {
   ArrowLeftIcon,
@@ -25,9 +25,12 @@ import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import { detectLocation } from "@/lib/chat/location";
 import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { MAX_TOOL_ROUNDS, MAX_TOOL_ROUNDS_LIMIT } from "@/lib/tools/chat-tools";
-import type { Theme } from "@/lib/theme";
+import { usePlugins } from "@/lib/desktop/plugins-client";
+import type { CustomTheme, Theme } from "@/lib/theme";
 import { SPEECH_LANGUAGES } from "@/lib/voice/voice";
 import type { ChatSettings, Conversation, Memory, MemoryCategory, Project } from "@/types/chat";
+
+import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 
 import { CodeSettingsSection } from "./code-settings";
 import { MemorySettings, type MemoryPatch } from "./memory-settings";
@@ -54,6 +57,9 @@ interface SettingsPageProps {
   onChange: (settings: ChatSettings) => void;
   theme: Theme;
   onThemeChange: (theme: Theme) => void;
+  /** A plugin's theme in use, and picking one (docs/product/desktop.md#plugins). */
+  customTheme: CustomTheme | null;
+  onCustomTheme: (theme: CustomTheme | null) => void;
   serverError: string | null;
   onRetryServer: () => void;
   conversations: Conversation[];
@@ -89,6 +95,45 @@ const SECTIONS: { id: SectionId; label: string; icon: ReactNode }[] = [
 ];
 
 const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+/**
+ * Themes from your turned-on plugins (desktop app, docs/product/desktop.md#plugins), under the built-in ones. A saved
+ * theme whose plugin was turned off or changed it is dropped or updated once the list has loaded.
+ */
+function PluginThemes({ current, onPick }: { current: CustomTheme | null; onPick: (t: CustomTheme | null) => void }) {
+  const { plugins } = usePlugins();
+  const themes = useMemo(
+    () => (plugins ?? []).flatMap((p) => (p.approved ? (p.themes ?? []).map((t): CustomTheme => ({ key: `${p.id}/${t.id}`, name: t.name, base: t.base, colors: t.colors })) : [])),
+    [plugins],
+  );
+  useEffect(() => {
+    if (!plugins || !current) return;
+    const now = themes.find((t) => t.key === current.key);
+    if (!now) onPick(null);
+    else if (JSON.stringify(now) !== JSON.stringify(current)) onPick(now);
+  }, [plugins, current, themes, onPick]);
+  if (!themes.length) return null;
+  return (
+    <div className="mt-3 grid grid-cols-2 gap-3 sm:max-w-md sm:grid-cols-3" role="radiogroup" aria-label="Plugin themes">
+      {themes.map((t) => (
+        <button
+          key={t.key}
+          type="button"
+          role="radio"
+          aria-checked={current?.key === t.key}
+          onClick={() => onPick(t)}
+          className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition-colors ${current?.key === t.key ? "border-foreground font-medium" : "border-border hover:bg-hover"}`}
+        >
+          <span className="flex shrink-0 overflow-hidden rounded-full border border-border" aria-hidden>
+            <span className="size-3.5" style={{ background: t.colors.background ?? (t.base === "dark" ? "#212121" : "#ffffff") }} />
+            <span className="size-3.5" style={{ background: t.colors.accent ?? (t.base === "dark" ? "#ececec" : "#0d0d0d") }} />
+          </span>
+          <span className="truncate">{t.name}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 const THEMES: { value: Theme; label: string; icon: ReactNode }[] = [
   { value: "system", label: "System", icon: <MonitorIcon size={18} /> },
@@ -210,10 +255,10 @@ function SettingsBody(props: SettingsPageProps) {
                       key={t.value}
                       type="button"
                       role="radio"
-                      aria-checked={props.theme === t.value}
+                      aria-checked={!props.customTheme && props.theme === t.value}
                       onClick={() => props.onThemeChange(t.value)}
                       className={`flex flex-col items-center gap-2 rounded-xl border px-3 py-4 text-sm transition-colors ${
-                        props.theme === t.value ? "border-foreground font-medium" : "border-border hover:bg-hover"
+                        !props.customTheme && props.theme === t.value ? "border-foreground font-medium" : "border-border hover:bg-hover"
                       }`}
                     >
                       {t.icon}
@@ -221,7 +266,9 @@ function SettingsBody(props: SettingsPageProps) {
                     </button>
                   ))}
                 </div>
+                <PluginThemes current={props.customTheme} onPick={props.onCustomTheme} />
               </Row>
+              <ManagedPolicyRow />
               <LocationRow value={settings.location} onChange={(v) => set("location", v)} />
               <Row title="Model server" hint={props.serverError ?? "Connected."}>
                 <button type="button" onClick={props.onRetryServer} className={secondaryBtn}>
@@ -585,6 +632,32 @@ function SyncRow({ sync }: { sync: AccountSync }) {
       <button type="button" onClick={() => void sync.syncNow()} disabled={sync.status === "syncing"} className={`${secondaryBtn} disabled:opacity-40`}>
         Sync now
       </button>
+    </Row>
+  );
+}
+
+/** Shown when a team's managed policy is in force (desktop app, docs/product/desktop.md#managed-policy): what it fixes. */
+function ManagedPolicyRow() {
+  const { policy, path } = useManagedPolicy();
+  if (!policy) return null;
+  const lines = policy.error
+    ? [policy.error]
+    : [
+        policy.modes && `Permission modes: ${policy.modes.join(", ")}`,
+        policy.sandbox === "required" && "The command sandbox is always on",
+        policy.commands.deny.length > 0 && `Blocked commands: ${policy.commands.deny.join(", ")}`,
+        policy.commands.allow.length > 0 && `Commands allowed without asking: ${policy.commands.allow.join(", ")}`,
+        policy.tools.deny.length > 0 && `Turned-off tools: ${policy.tools.deny.join(", ")}`,
+        policy.providers.allow && `Providers: ${policy.providers.allow.join(", ") || "none"}`,
+        policy.providers.endpoints && `Custom endpoints: ${policy.providers.endpoints.join(", ") || "none"}`,
+      ].filter((l): l is string => !!l);
+  return (
+    <Row title="Managed by your organization" hint={<>These settings come from your admin&apos;s policy file ({path}) and can&apos;t be changed here.</>} stack>
+      <ul className={`flex list-disc flex-col gap-1 pl-5 text-sm break-words ${policy.error ? "text-danger" : "text-muted"}`}>
+        {lines.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
     </Row>
   );
 }

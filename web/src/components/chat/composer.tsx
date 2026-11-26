@@ -68,6 +68,8 @@ interface ComposerProps {
   think?: { on: boolean; toggle: () => void };
   /** The model can read images. */
   vision?: boolean;
+  /** The model can watch videos (docs/product/web.md#video). */
+  video?: boolean;
   /**
    * A reply is being written (yours, or someone else's in a shared chat): messages sent now
    * wait in the queue and go out one by one when it ends.
@@ -108,6 +110,7 @@ export function Composer({
   research,
   think,
   vision = false,
+  video = false,
   busy = isStreaming,
   queue = [],
   onSendNow,
@@ -179,7 +182,7 @@ export function Composer({
   ];
   const attachFiles = {
     label: "Attach files",
-    hint: vision ? "Images, text, code, PDF or zip" : "Text, code, PDF or zip",
+    hint: [vision && "Images", video && "videos", "text, code, PDF or zip"].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()),
     icon: PaperclipIcon,
     onSelect: () => fileInput.current?.click(),
     disabled,
@@ -193,6 +196,7 @@ export function Composer({
     setReading((n) => n + 1);
     const errors = await readAttachments(files, {
       images: vision,
+      video,
       onStart: (count) => setReading((n) => n + count - 1),
       onRead: (a) => setAttachments((list) => [...list, a]),
       onDone: () => setReading((n) => n - 1),
@@ -490,7 +494,7 @@ export function Composer({
             type="file"
             multiple
             hidden
-            accept="image/*,.zip,application/zip,.pdf,.txt,.md,.csv,.json,.jsonl,.yaml,.yml,.xml,.html,.py,.js,.ts,.tsx,.jsx,.java,.go,.rs,.c,.cpp,.h,.cs,.rb,.php,.sh,.sql,.swift,.kt,text/*,application/pdf,application/json"
+            accept="image/*,video/*,.zip,application/zip,.pdf,.txt,.md,.csv,.json,.jsonl,.yaml,.yml,.xml,.html,.py,.js,.ts,.tsx,.jsx,.java,.go,.rs,.c,.cpp,.h,.cs,.rb,.php,.sh,.sql,.swift,.kt,text/*,application/pdf,application/json"
             onChange={(e) => {
               void addFiles(Array.from(e.target.files ?? []));
               e.target.value = "";

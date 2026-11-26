@@ -28,12 +28,18 @@ interface Known {
   vision: number;
   /** A mixture of experts: few parameters per token, so it writes fast. */
   fast?: boolean;
+  /**
+   * The reasoning effort levels its chat template takes (`reasoning_effort`), exactly as the template
+   * names them: llama-server rejects any other level with a 400. None: the model has no effort setting.
+   */
+  efforts?: readonly string[];
 }
 
 // Newest and biggest first within a family, so a longer id matches its own row.
 const KNOWN: Known[] = [
   // OSWorld-Verified 84.3, AndroidWorld 81.9, SWE-bench Pro 61.7, LiveCodeBench v6 90.3 (model card).
-  { name: /qwen3\.8-27b/i, title: "Qwen3.8 27B", maker: "Qwen", blurb: "Strongest at code and at reading screens", chat: 8, coding: 10, vision: 10 },
+  // Effort applies only while thinking is on; xhigh is the template's default.
+  { name: /qwen3\.8-27b/i, title: "Qwen3.8 27B", maker: "Qwen", blurb: "Strongest at code and at reading screens", chat: 8, coding: 10, vision: 10, efforts: ["low", "medium", "xhigh"] },
   // SWE-bench Verified 73.4, Pro 49.5; MMLU-Pro 85.2 (model card).
   { name: /qwen3\.6-35b-a3b/i, title: "Qwen3.6 35B", maker: "Qwen", blurb: "Fast all-rounder with a long memory", chat: 9, coding: 8, vision: 7, fast: true },
   { name: /qwen3\.5-35b-a3b/i, title: "Qwen3.5 35B", maker: "Qwen", blurb: "Fast all-rounder", chat: 8, coding: 7, vision: 6, fast: true },
@@ -44,7 +50,7 @@ const KNOWN: Known[] = [
   { name: /gemma-4-26b-a4b/i, title: "Gemma 4 26B", maker: "Google", blurb: "Fast, natural writer, good with images", chat: 8, coding: 5, vision: 7, fast: true },
   { name: /gemma-4-31b/i, title: "Gemma 4 31B", maker: "Google", blurb: "Natural writer, good with images", chat: 8, coding: 6, vision: 8 },
   { name: /mistral-small-3\.2/i, title: "Mistral Small 3.2", maker: "Mistral", blurb: "Steady, plain-spoken writer that reads images", chat: 7, coding: 5, vision: 6 },
-  { name: /gpt-oss-20b/i, title: "gpt-oss 20B", maker: "OpenAI", blurb: "Fast step-by-step reasoning, text only", chat: 6, coding: 6, vision: 0, fast: true },
+  { name: /gpt-oss-20b/i, title: "gpt-oss 20B", maker: "OpenAI", blurb: "Fast step-by-step reasoning, text only", chat: 6, coding: 6, vision: 0, fast: true, efforts: ["low", "medium", "high"] },
 ];
 
 function known(m: ModelInfo): Known | undefined {
@@ -61,6 +67,9 @@ export function strengthScore(m: ModelInfo, s: Strength): number {
 }
 
 export const isFast = (m: ModelInfo) => !!known(m)?.fast;
+
+/** The reasoning effort levels a model's template takes; empty when it has none or we don't know the model. */
+export const effortLevels = (m: ModelInfo): readonly string[] => known(m)?.efforts ?? [];
 
 /** The picker's name, maker and one-line description of a model we know (none for others). */
 export function modelCard(m: ModelInfo): { title: string; maker: string; blurb: string } | undefined {

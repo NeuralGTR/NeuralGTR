@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExt
 import { createPortal } from "react-dom";
 
 import { fetchModels, type ModelInfo } from "@/lib/chat/api-client";
-import { codeCall, isRemoteCode, useRemoteCode, type CodeProject } from "@/lib/desktop/desktop-bridge";
+import { codeCall, isRemoteCode, onDesktopEvent, useRemoteCode, type CodeProject } from "@/lib/desktop/desktop-bridge";
 import { useLocalModels } from "@/hooks/use-local-models";
 import { onDeviceConnections } from "@/lib/models/device-providers";
 import { chooseModel } from "@/lib/models/model-choice";
@@ -46,6 +46,9 @@ import type { Attachment } from "@/types/chat";
 import { AttachmentChip } from "@/components/chat/attachment-chip";
 import { ContextMeter, type ContextInfo } from "@/components/chat/context-meter";
 import { MODES, agentReady, type Mode } from "@/lib/agent/tools";
+import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
+import { usePlugins } from "@/lib/desktop/plugins-client";
+import { allowedMode, modesFor } from "@/lib/managed-policy";
 import { fillCommand, matchCommands, parseCommand, skillMessage, slashCommands, type CustomList, type SlashCommand } from "@/lib/agent/commands";
 import { onSkillsOff, skillsOff } from "@/lib/agent/skill-settings";
 import { emptyAssistant, lookupsState, lookupsSummary, sessionAsMessages, transcriptEntries } from "@/lib/agent/transcript";
@@ -821,7 +824,13 @@ function SessionView(props: {
   onOpenSession: (id: string) => void;
   onNew: () => void;
 }) {
+  const { policy } = useManagedPolicy();
   const { session, project } = props;
+  // The agent's browser is this computer's own (a paired browser doesn't get it, docs/product/remote.md).
+  const remote = useRemoteCode();
+  // Composer buttons from turned-on plugins (docs/product/desktop.md#plugins): each fills in its prompt.
+  const { plugins } = usePlugins(project.id);
+  const pluginPrompts = (plugins ?? []).flatMap((p) => (p.slots ?? []).flatMap((sl) => (sl.slot === "composer" ? [{ key: `${p.id}/${sl.label}`, label: sl.label, prompt: sl.prompt, plugin: p.name }] : [])));
   const [draft, setDraft] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [reading, setReading] = useState(0);
@@ -843,6 +852,16 @@ function SessionView(props: {
       // not saved
     }
   };
+  // When the agent opens a page, its browser shows in the Inspector, so you see what it checks
+  // (docs/product/desktop.md#the-agent-browser). Wide windows only: on narrow ones it would cover the chat.
+  useEffect(
+    () =>
+      onDesktopEvent("code:browser-state", (d) => {
+        const s = d as { project?: string; opened?: boolean };
+        if (s.opened && s.project === project.id && wide()) setInspector("browser");
+      }),
+    [project.id],
+  );
   // ⌃` opens and closes the terminal (docs/product/desktop.md#terminal).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1108,6 +1127,11 @@ function SessionView(props: {
             <button type="button" onClick={() => showInspector(inspector === "terminal" ? null : "terminal")} className={pill(inspector === "terminal")} title="Terminal (⌃`)">
               <TerminalIcon size={14} /> Terminal
             </button>
+            {!remote && (
+              <button type="button" onClick={() => showInspector(inspector === "browser" ? null : "browser")} className={pill(inspector === "browser")} title="The agent's browser">
+                <GlobeIcon size={14} /> Browser
+              </button>
+            )}
           </div>
           <button
             type="button"
@@ -1232,6 +1256,25 @@ function SessionView(props: {
             className={`relative rounded-3xl border bg-background px-4 pt-3 pb-2 shadow-[var(--shadow-soft)] ${dragging ? "border-accent" : "border-border"}`}
           >
             <SlashMenu items={matches} active={Math.min(menuIndex, matches.length - 1)} onPick={pickCommand} onHover={setMenuIndex} />
+            {pluginPrompts.length > 0 && !draft && (
+              // One row that scrolls sideways on a phone, so the buttons never wrap over the input.
+              <div className="-mx-1 mb-1.5 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
+                {pluginPrompts.map((b) => (
+                  <button
+                    key={b.key}
+                    type="button"
+                    title={`From the plugin ${b.plugin}`}
+                    onClick={() => {
+                      setDraft(b.prompt);
+                      input.current?.focus();
+                    }}
+                    className="shrink-0 rounded-full border border-border px-3 py-1.5 text-xs text-muted transition-colors hover:bg-hover hover:text-foreground max-md:py-2"
+                  >
+                    {b.label}
+                  </button>
+                ))}
+              </div>
+            )}
             {(attachments.length > 0 || reading > 0) && (
               <div className="mb-2 flex flex-wrap gap-2">
                 {attachments.map((a) => (
@@ -1317,13 +1360,13 @@ function SessionView(props: {
                 <PlusIcon size={18} />
               </button>
               <select
-                value={session.mode}
+                value={allowedMode(policy, session.mode)}
                 onChange={(e) => setMode(session.id, e.target.value as Mode)}
                 aria-label="Permissions"
                 title={MODES.find((m) => m.id === session.mode)?.hint}
                 className="h-9 rounded-full bg-transparent px-2 text-sm text-muted hover:bg-hover hover:text-foreground"
               >
-                {MODES.map((m) => (
+                {modesFor(policy).map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.label}
                   </option>

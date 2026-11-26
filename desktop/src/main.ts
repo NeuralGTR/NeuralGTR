@@ -40,10 +40,17 @@ import { installAgentHost } from "./code/agent-host.js";
 import { installCodeHost, stopAllCommands } from "./code/host.js";
 import { dockBadge, startLife, trayLabel, transition, type Life, type LifeEvent } from "./lifecycle.js";
 import { installLocalModels, stopLocalModels } from "./local-models.js";
+import { managedPolicy } from "./managed-policy.js";
 import { installAppMenu, installContextMenu } from "./menu.js";
 import { installUpdates } from "./updates.js";
 
 import { APP_ORIGIN, APP_SCHEME, isAppUrl, opensExternally, parseEnvFile, permissionAllowed, rewriteLocation, serverEnv, squirrelEvent } from "./policy.js";
+
+/** The managed policy for the bundled server (docs/product/desktop.md#managed-policy): read at its start. */
+const currentPolicyJson = () => {
+  const p = managedPolicy();
+  return p ? JSON.stringify(p) : "";
+};
 
 const DESKTOP_HEADER = "x-neuralgtr-desktop"; // web/src/lib/surface.ts
 
@@ -151,7 +158,7 @@ function startServer(port: number, token: string): UtilityProcess {
   mkdirSync(dataDir, { recursive: true });
   const child = utilityProcess.fork(script, [], {
     cwd: path.dirname(script),
-    env: serverEnv({ port, token, dataDir, inherited: { ...envFileSettings(), ...process.env } }),
+    env: serverEnv({ port, token, dataDir, inherited: { ...envFileSettings(), ...process.env }, managedPolicy: currentPolicyJson() }),
     serviceName: "NeuralGTR web server",
     stdio: "pipe",
   });

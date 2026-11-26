@@ -58,7 +58,7 @@ or security-boundary work, and only once profiling or a missing OS feature shows
 | Agent tools | TypeScript | **as built:** `desktop/src/code/` in the main process, over an allowlisted IPC bridge |
 | Repo search | ripgrep | **as built:** the user's `rg` when installed (respects `.gitignore`), else a slower walk in TypeScript; a Rust module only if profiling asks for it |
 | File watching | **Rust**, `notify` crate | not needed yet: the agent re-reads files it touches |
-| Command sandbox | macOS Seatbelt, Linux bubblewrap | **as built:** one policy per project (`projectPolicy` in `desktop/src/code/rules.ts`) run by `/usr/bin/sandbox-exec` on macOS or bubblewrap (`bwrap`) on Linux ([The sandbox on Linux](#the-sandbox-on-linux)); Windows later, through a signed helper |
+| Command sandbox | macOS Seatbelt, Linux bubblewrap, Windows AppContainer | **as built:** one policy per project (`projectPolicy` in `desktop/src/code/rules.ts`) run by `/usr/bin/sandbox-exec` on macOS, bubblewrap (`bwrap`) on Linux ([The sandbox on Linux](#the-sandbox-on-linux)) or our Rust launcher `ngtr-sandbox.exe` on Windows ([The sandbox on Windows](#the-sandbox-on-windows)) |
 | Code structure (repo map) | tree-sitter (existing Node bindings) | not built yet |
 | Terminal | bash over pipes | **as built:** one sandboxed shell per project (`desktop/src/code/terminal.ts`), no pseudo-terminal, so no native module; node-pty only if full-screen programs are needed ([Terminal](#terminal)) |
 | Secrets | Electron `safeStorage` (Keychain on macOS) | provider keys stay where the web app keeps them; never in the agent's commands |
@@ -155,7 +155,9 @@ runs all three and keeps the files as the run's artifacts. Its builds are unsign
 - **Linux** packages install the app in `/usr/lib/neuralgtr` with a `neuralgtr` command and a menu entry. The
   `.deb` recommends `bubblewrap` (the [command sandbox](#the-sandbox-on-linux)). Building them needs `fakeroot`,
   `rpm` and `squashfs-tools` (`mksquashfs`, for the AppImage).
-- **Windows:** the installer makes the Start menu and desktop shortcuts (`squirrelEvent` in `desktop/src/policy.ts`
+- **Windows:** `make:win` first builds the [command sandbox](#the-sandbox-on-windows) launcher for x64 and arm64
+  (`npm run native`, `desktop/scripts/build-native.mjs`; needs Rust with the `x86_64-pc-windows-msvc` and
+  `aarch64-pc-windows-msvc` targets), and packaging refuses to go on without it. The installer makes the Start menu and desktop shortcuts (`squirrelEvent` in `desktop/src/policy.ts`
   answers its install, update and uninstall runs). It is signed when `WINDOWS_CERTIFICATE_FILE` (a `.pfx`) and
   `WINDOWS_CERTIFICATE_PASSWORD` are set; unsigned, Windows SmartScreen warns before it runs.
 - **One web build for every processor:** the bundled web app is built with images unoptimized
@@ -536,10 +538,11 @@ a drawer on narrower ones; the button at the top right opens and closes it, reme
 | **Files** | Every file in the project with a filter; see below. |
 | **Changes** | The session's changes as diffs, **Undo all changes in this session**, **Commit all**. |
 | **Terminal** | The project's own shell, with the same sandbox setting as the agent's commands; the agent can read it ([Terminal](#terminal)). |
+| **Browser** | The agent's browser for this project, docked here: back, forward, reload, an address field and **Close page**. The Inspector widens on this tab so pages get room ([The agent browser](#the-agent-browser)). |
 | **Skills** | Every skill (this project's, yours, built in) with an on/off switch; new, edit, delete, import and export ([Skills and slash commands](#skills-and-slash-commands)). |
 
 The header shows a status chip while the agent works or waits for an OK, and **Files**, **Changes**
-(with the number of files saved) and **Terminal** open those tabs; **⌃`** opens and closes the terminal. Numbers come from `lib/agent/stats.ts`.
+(with the number of files saved), **Terminal** and **Browser** open those tabs; **⌃`** opens and closes the terminal. Numbers come from `lib/agent/stats.ts`.
 
 ### Where your files are
 
@@ -629,9 +632,10 @@ rename across files, a patch, "which model are you?"):
 | Said it fixed a file or ran the tests without a tool call doing it | shared: "a change happens only through a tool call", "report only what your tool calls did" |
 | Put another call's value in an argument (path `pytest -q`, 3 of 5 runs), committed unasked (1 of 2) | Mistral's note, Code only. Re-probed with it: no unasked commits, mixed arguments in 1 of 7 runs, and 2 of 7 still claimed a file they never wrote: Mistral Small 3.2 stays a weak tool user |
 
-A model that ignores its system prompt can't be fixed with wording: the hosted Qwen3.6 35B misquotes its size
-whatever the prompt says, and a plain test showed it ignoring other system instructions too (open on the
-[roadmap](../project/roadmap.md)).
+When a model ignores its system prompt whatever the wording, check the server's sampling before the prompt: the
+hosted Qwen3.6 35B misquoted its name and dropped a secret word from the prompt until its server's DRY penalty
+was turned off and its temperature set to Qwen's 0.7 ([hosting](../operations/hosting.md#more-open-models),
+2026-11-26).
 
 ### The .neuralgtr folder
 
@@ -753,6 +757,30 @@ disk; when it fails (a syntax error, say), its message is added to the result an
 written. **Settings → Code → Format after edits** turns it off; a formatter of your own still goes in a
 [hook](#hooks).
 
+### Diagnostics after edits
+
+After a file tool writes a file (and the formatter ran), the project's language server checks it, and its errors
+and warnings are added to the tool result, so the agent sees a type error in the same step instead of at the next
+build (`desktop/src/code/lsp.ts`):
+
+| Files | Language server | Used when |
+| --- | --- | --- |
+| JS, TS | `typescript-language-server` | the project has a `package.json` or `tsconfig.json` |
+| Python | `basedpyright`, `pyright` or `pylsp` (first found) | always, when one is installed |
+| Rust | `rust-analyzer` | a `Cargo.toml` at the root |
+| Go | `gopls` | a `go.mod` at the root |
+| C, C++ | `clangd` | when installed |
+
+The project's own copy is preferred (`node_modules/.bin`, `.venv`), then the command `PATH`. Nothing is installed:
+no server means no check. One server per project and language starts on the first edit and stays for later ones
+(the first check waits up to 20 seconds while it loads the project, later ones 6), and stops after 10 idle minutes
+or when the app quits. It runs like the agent's commands (command environment, in the sandbox
+when the project has it on). A server that won't start isn't tried again for 5 minutes, and a check that fails
+never fails the edit.
+
+The note lists at most 20 problems, errors first, as `line:column severity: message (code)`; hints and
+information are left out. **Settings → Code → Check after edits** turns it off.
+
 ### Hooks
 
 Hooks run a command at fixed points of the agent's work: lint every file it edits, block a
@@ -791,6 +819,60 @@ file, the diff shows what is on disk. Hooks run like the agent's commands: in th
 command environment (no app secrets), in the sandbox with the project's network setting when it is on. They don't run for
 computer-access tools, and **Settings → Code → Hooks** turns them all off. They do run for
 [MCP tools](#mcp-servers) (`tools: ["mcp__*"]` matches all of them).
+
+### Plugins
+
+A plugin is a folder with a `plugin.json`: typed hooks in the agent loop, themes for the app, and slots (a button
+over Code's box, a panel in the Inspector). Unlike [hooks](#hooks) it runs no commands: its hooks are JavaScript run
+in QuickJS (the engine [Code mode](#code-mode) uses), with no files, network, processes or timers, 500 ms and 32 MB
+per call (`desktop/src/code/plugins.ts` reads and checks them, `web/src/lib/agent/plugins.ts` runs them).
+
+- **Yours:** `~/.neuralgtr/plugins/<name>/`, in every project.
+- **The project's:** `.neuralgtr/plugins/<name>/`, from the repo.
+
+Every plugin, yours too, is turned on only after you approve it in a native dialog that lists what it adds; the
+main process remembers the hash of its `plugin.json` and hooks file, so a changed plugin is asked about again.
+**Settings → Code → Plugins** lists yours with **Review and turn on…** and **Turn off**; **Inspector → Project**
+lists the project's.
+
+```json
+{
+  "name": "Team tools",
+  "version": "1.0.0",
+  "description": "Our theme, a review button and a deploy runbook.",
+  "hooks": "hooks.js",
+  "themes": [{ "id": "night", "name": "Night", "base": "dark", "colors": { "background": "#101018", "accent": "#7c8cff" } }],
+  "slots": [
+    { "slot": "composer", "label": "Review", "prompt": "Review the changes in this branch." },
+    { "slot": "inspector", "title": "Runbook", "markdown": "# Deploys\nRun `make deploy` from main." }
+  ]
+}
+```
+
+Unknown keys are refused. `hooks` names a `.js` file in the plugin's folder (200 KB at most). A theme sets any of
+the app's color tokens (`background`, `foreground`, `sidebar`, `surface`, `hover`, `border`, `muted`, `accent`,
+`accent-foreground`, `accent-ink`, `accent-soft`, `danger`, `code`, `backdrop`) to a hex, `rgb()` or `hsl()`
+color, on a light or dark base; approved themes show under **Settings → General → Appearance**. At most 10 themes
+and 20 slots per plugin.
+
+The hooks file defines functions named after the hook points; each gets the event and may answer:
+
+| Point | Gets | May answer |
+| --- | --- | --- |
+| `systemPrompt` | `{ project, mode }` | text (or `{ text }`) added to the agent's instructions for the turn |
+| `beforeTool` | `{ tool, args }`, after the call was approved | `{ block: "why" }` to stop it (the agent sees why), or `{ note }` |
+| `afterTool` | `{ tool, args, output, failed }` | `{ note }` added to the result |
+| `turnEnd` | `{ reply }` | `{ feedback }` sends the agent back to work, like a `turn_end` hook that exits 2 |
+
+```js
+function beforeTool({ tool, args }) {
+  if (tool === "run_command" && /\bnpm publish\b/.test(args.command)) return { block: "Publishing goes through CI." };
+}
+```
+
+A hook can't change a call's arguments or approve anything, so it can only make the agent more careful. An answer
+of the wrong shape, an error or a hook that runs too long is shown as a note and skipped; texts are cut at 4000
+characters. Automations use only plugins already approved. `ngtr` has no plugins yet.
 
 ### MCP servers
 
@@ -932,8 +1014,9 @@ computer: it doesn't survive a restart of macOS or Linux).
 
 ### The agent browser
 
-The agent can check what it builds in a browser window of its own (`desktop/src/code/browser.ts`, rules in
-`browser-rules.ts`): your dev server on this computer, or a page in the project. Its tools:
+The agent can check what it builds in a browser of its own, docked in the Inspector's **Browser** tab
+(`desktop/src/code/browser.ts`, rules in `browser-rules.ts`, panel in `components/code/browser-panel.tsx`): your
+dev server on this computer, or a page in the project. Its tools:
 
 | Tool | What it does | Asked? |
 | --- | --- | --- |
@@ -949,10 +1032,18 @@ The agent can check what it builds in a browser window of its own (`desktop/src/
 - **Kept apart:** its own in-memory session (no cookies or storage shared with the app or your browser, nothing kept
   on disk), every permission (camera, location, notifications, …) refused, no downloads, no pop-ups. Scripts that
   read the page run in an isolated world the page's own scripts can't reach.
-- **You see it:** one window per project, shown beside the app without taking focus. Closing it is fine; the next
-  `browser_open` opens a new one.
+- **You see it:** one page per project, in **Inspector → Browser**. When the agent opens a page, the Inspector
+  switches to that tab on wide windows (on narrow ones the drawer stays shut; open **Browser** to look). You can use
+  it too: back, forward, reload, or type an address (`localhost:3000`, `index.html`), under the same rules as the
+  agent. **Close page** ends it; the next `browser_open` opens a new one.
+- **How it's docked:** the page is a native view (`WebContentsView`). While the tab shows, the main process lays it
+  over the tab's area (`code:browser-view`, from the app window only: not the agent host, not a paired device); the
+  panel reports the area as it moves and resizes (`dockRect` checks it and cuts it to the window), and moves the
+  view aside while a menu or dialog would be covered. Otherwise it waits in a hidden window at 1280×860, so the
+  agent keeps working with the tab closed, another project shown or no app window open, and screenshots still work.
+  Docked, the page has the panel's size, so the agent sees the layout you see.
 - Offered in plan mode too (the looking tools), never to subagents. **Settings → Code → Agent browser** turns it off.
-  Not in `ngtr`, which has no window.
+  Not in `ngtr`, which has no window, and not offered to a [paired browser](remote.md).
 
 ### Running without a window
 
@@ -1090,8 +1181,10 @@ publicly until the licence is settled ([Licensing](../../AGENTS.md#licensing-nee
 | Checkpoints | On | A checkpoint before each message, for rewind. |
 | Subfolder instructions | On | A subfolder's `AGENTS.md` added to tool results. The root `AGENTS.md` is always read first. |
 | Format after edits | On | Run the project's own [formatter](#formatters) on files the agent writes. |
+| Check after edits | On | Add the project's [language server](#diagnostics-after-edits) errors and warnings to the result. |
 | Hooks / your hooks | On / none | Run [hooks](#hooks); yours are edited here and saved to `~/.neuralgtr/hooks.json`. |
 | MCP servers / your servers | On / none | Offer tools from [MCP servers](#mcp-servers); yours are edited here, their secrets encrypted. |
+| Plugins | none | Your [plugins](#plugins): review and turn on, or turn off. |
 | Phones and browsers | none | Pair a phone or browser through a relay to follow Code from it: watch only, answer and steer, or full control of the Code workspace ([phone.md](phone.md), [remote.md](remote.md)). |
 
 **Settings → Responses → Send with** (Enter, or ⌘/Ctrl+Enter) applies to Code's box too. The sandbox, the
@@ -1104,12 +1197,12 @@ project paths and the computer-access question are not settings: they stay fixed
   (sandboxed, timeout, the whole process group stopped on **Stop**), `git_status`, `git_diff`, plus
   `update_todos` (the task list over the composer), `propose_plan` (plan mode) and `task`
   ([subagents](#subagents)).
-- **Sandbox (macOS and Linux, off by default, per project):** with it on, commands run under `sandbox-exec` on macOS
-  or bubblewrap on Linux, with a policy made per project (`projectPolicy` in `desktop/src/code/rules.ts`, tested
+- **Sandbox (off by default, per project):** with it on, commands run under `sandbox-exec` on macOS,
+  bubblewrap on Linux or an AppContainer on Windows ([The sandbox on Windows](#the-sandbox-on-windows)), with a policy made per project (`projectPolicy` in `desktop/src/code/rules.ts`, tested
   against the real sandbox; [The sandbox on Linux](#the-sandbox-on-linux)): writes only
   inside the project, temp folders and `/dev`; no reads of private folders (`~/.ssh`, `~/.gnupg`,
   `~/.aws`, the keychains, browser profiles, the app's own data, …); network is on for new projects;
-  with **Network for commands** turned off, only loopback. With it off (and on Windows, or Linux without
+  with **Network for commands** turned off, only loopback. With it off (or on Linux without
   bubblewrap) commands run as you; the [mode](#permissions) decides what is asked.
 - **git inside the sandbox too** (when it is on): the agent can write `.git/hooks` and `.git/config`, so the app's
   own git calls (status, diff, checkpoints, commit) run sandboxed with `core.fsmonitor=false`; a hook
@@ -1235,13 +1328,14 @@ but every piece below is in scope:
 - **Task list:** a live checklist of the agent's steps shown under its messages.
 - **Extensions:** MCP servers (tools and data from other apps), custom slash commands and
   reusable skills per project or per user, hooks (run a script before or after a tool call, e.g.
-  format or lint after every edit).
+  format or lint after every edit), and [plugins](#plugins) (typed hooks, themes and slots).
 - **Project memory:** `AGENTS.md` instructions read automatically, plus memory the agent keeps
   per project.
 - **Code review:** review the current diff, a commit, a branch or a pull request and report findings by
   severity (built: `/review`, [skills](#skills-and-slash-commands)).
 - **Built-in tools beyond files:** integrated terminal (built, line by line: [Terminal](#terminal)), a browser preview of the user's dev server
-  the agent can open, click and screenshot, language-server diagnostics (type errors) after edits,
+  the agent can open, click and screenshot, language-server diagnostics (type errors) after edits (built:
+  [Diagnostics after edits](#diagnostics-after-edits)),
   images and screenshots as input.
 - **Long tasks:** context compaction so a session can run for hours, checkpoints at every step,
   rewind to any point.
@@ -1362,7 +1456,7 @@ restarts with the new setting. In `ngtr`, pass `--sandbox`.
 
 | | Sandbox off (default) | Sandbox on |
 | --- | --- | --- |
-| **Where commands run** | as you, like your own terminal | `sandbox-exec` (macOS) or bubblewrap (Linux), limited to the project and temp folders |
+| **Where commands run** | as you, like your own terminal | `sandbox-exec` (macOS), bubblewrap (Linux) or an AppContainer (Windows), limited to the project and temp folders |
 | **Your keys** (`~/.ssh`, keychains) | readable, so signed commits and `git push` over SSH work | unreadable |
 | **Network** | always (the **Network** switch has no effect) | the project's **Network** switch |
 | **Asking** | by [mode](#permissions) and [saved approvals](#saved-approvals) | the same |
@@ -1388,6 +1482,32 @@ a process namespace of its own. One difference: with **Network for commands** of
 own with only its loopback, so it can't reach a server on this computer either (Seatbelt can tell those apart).
 Local MCP servers and [computer access](#computer-access) commands use it too, with their own policies.
 
+### The sandbox on Windows
+
+On Windows the sandbox is an **AppContainer**, the low-privilege identity Windows gives Store apps, run by our own
+small launcher `ngtr-sandbox.exe` (Rust, `desktop/native/sandbox`, shipped in the app's `resources/bin`). The app
+checks once per launch that it works (`ngtr-sandbox --probe`); without it the **Sandbox** switch says the sandbox
+isn't available.
+
+For each command the launcher creates (or reuses) the profile `NeuralGTR.CodeSandbox`, grants it the project and a
+worktree's git folder (read and write, inherited), grants read and run on tool folders under your user folder that
+are on the command `PATH` (`appContainerArgs` in `desktop/src/code/rules.ts`), points `TEMP` at the container's own
+folder, and starts the command in it inside a job object, so **Stop** ends the whole tree. The container can read
+Windows' own folders and installed programs, and nothing else of yours: your user folder, other drives' files and
+private folders stay unreadable. With **Network for commands** off it has no network capability at all (loopback
+included); with it on, it gets internet and local-network access.
+
+Differences from macOS and Linux:
+
+- A folder granted once keeps its grant (an access entry for the container on the folder), so the project stays
+  writable by the container after the command ends. Nothing else is changed.
+- Local MCP servers and [computer access](#computer-access) still run as you on Windows: they need your user folder
+  (tool caches, keys), which an AppContainer can't be given without granting it all.
+- Tools installed only under your user folder but not on `PATH` aren't reachable inside.
+
+CI runs the launcher on a real Windows machine (`windows-sandbox` in `.github/workflows/ci.yml`): a granted folder is
+writable, another folder, a file in your user folder and the network are not, and the exit code comes back.
+
 ### Saved approvals
 
 Each project has two lists of command rules, in the Inspector under **Command rules**
@@ -1407,6 +1527,55 @@ this device, never in the project's `.neuralgtr/` folder, so a repository can't 
 [Computer access](#computer-access) asks every time whatever the rules say. Deny rules keep the agent off
 commands; they aren't a security boundary (a determined script could spell a command another way): the
 sandbox is, when it is on.
+
+### Managed policy
+
+A team's admin can fix rules for every machine with one JSON file that users can't loosen
+(`desktop/src/managed-policy.ts`, tested in `managed-policy.test.ts`; the web side in
+`web/src/lib/managed-policy.ts`). It lives in a folder only an administrator can write, and the app never
+writes it:
+
+| System | File |
+| --- | --- |
+| macOS | `/Library/Application Support/NeuralGTR/managed-policy.json` |
+| Windows | `%ProgramData%\NeuralGTR\managed-policy.json` |
+| Linux | `/etc/neuralgtr/managed-policy.json` |
+
+```json
+{
+  "version": 1,
+  "commands": { "allow": ["npm test"], "deny": ["git push *", "curl *"] },
+  "modes": ["ask", "auto-edit", "plan"],
+  "sandbox": "required",
+  "tools": { "deny": ["browser_*", "mcp__*", "run_terminal", "delete_file"] },
+  "providers": { "allow": ["anthropic", "custom"], "endpoints": ["https://llm.corp.example"] }
+}
+```
+
+Every key is optional:
+
+| Key | What it fixes |
+| --- | --- |
+| `commands.deny` | [Command rules](#saved-approvals) that never run, added to each project's own; `*` alone blocks every command. Wins over any allow rule. |
+| `commands.allow` | Command rules that run without asking in Ask mode, added to each project's own. |
+| `modes` | The permission modes users may pick. Others aren't offered, and a session set to one runs in Ask (or the first allowed mode). |
+| `sandbox` | `"required"`: every project's commands, hooks, formatters, language servers and terminal run in the sandbox, and it can't be turned off. Where this computer has no sandbox (Linux without bubblewrap), they don't run at all. |
+| `tools.deny` | Tool names never offered or run, with `*` wildcards: Code's tools, MCP tools (`mcp__server__tool`), [computer access](#computer-access) (`run_terminal`, `read_computer_file`, ...), the browser (`browser_*`), and the chat tools (`web_search` also stops the app's own searching, `run_python`, ...). |
+| `providers.allow` | The [provider](providers.md) kinds users may connect (`openai`, `anthropic`, `deepseek`, `gemini`, `xai`, `openrouter`, `custom`); others aren't offered and existing ones aren't used. |
+| `providers.endpoints` | For `custom` connections and local models: the origins allowed. |
+
+**Where it's enforced:** the main process reads the file (again whenever it changes) and checks it on every
+project tool call (`run-tool.ts`, which `ngtr` shares), MCP call, computer-access call, browser call and on the
+sandbox switch. The agent host reads it every turn to clamp the mode, add the rules and hide turned-off tools from
+the model. The bundled server gets it as `NEURALGTR_MANAGED_POLICY` at start (set last, so no env file can replace
+it) and drops providers it doesn't allow, and refuses turned-off web tools; a change to `providers` applies after a
+restart. The page only shows it: **Settings → General → Managed by your organization** lists what it fixes, and
+mode pickers and the provider list leave out what it doesn't allow.
+
+**A broken file fails closed:** a file that exists but can't be read, isn't valid JSON, or has a key or value the
+app doesn't know turns every tool and external provider off (Plan mode only) until the admin fixes it, and
+Settings says why. No file means no policy. `ngtr` follows the same file for tools, commands, modes and the
+sandbox; its models come from the web app it talks to, which the policy doesn't change.
 
 ### Computer access
 
@@ -1454,8 +1623,9 @@ What stays blocked:
   tokens or `NEURALGTR_*` values.
 - **Not in shared chats**, and when you share a chat by link or with people, computer calls keep their
   one-line summary but never their output (`shareableField` in `web/src/lib/sharing/types.ts`).
-- On Linux the same policy runs in bubblewrap ([The sandbox on Linux](#the-sandbox-on-linux)). On Windows (or Linux
-  without it) there is none: commands run as you after you allow them; the file tools still refuse the secrets folders.
+- On Linux the same policy runs in bubblewrap ([The sandbox on Linux](#the-sandbox-on-linux)). On Windows (where an
+  AppContainer can't be given your keys and caches, [The sandbox on Windows](#the-sandbox-on-windows)) or Linux
+  without bubblewrap there is none: commands run as you after you allow them; the file tools still refuse the secrets folders.
 
 In the transcript a call shows as a card ("Ran in Terminal: brew install jq", "Read ~/notes.txt") that
 opens to its output, with **Asking you in a dialog…** while the dialog is open. A chat runs up to 12
@@ -1543,11 +1713,11 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
 2. **Coding agent:** done: the Code workspace, tools, macOS sandbox, checkpoints, plan mode,
    permissions, review and commit, skills (built in, made, imported and exported in the app),
    Code in the chat shell, Settings → Code, [hooks](#hooks), [MCP servers](#mcp-servers), the [terminal](#terminal). Left: the rest of the
-   [target](#target-as-capable-as-the-best-coding-agents) (LSP,
+   [target](#target-as-capable-as-the-best-coding-agents) (
    worktrees, pull requests, headless mode).
 3. **Local models:** done: add, download, start, stop, remove; in the picker.
 4. **Windows and Linux:** done: frameless windows with the system's buttons, x64 and arm64 builds, the Windows
-   installer, `.deb`, `.rpm` and AppImage, the Linux command sandbox (bubblewrap). Left: a Windows command sandbox,
+   installer, `.deb`, `.rpm` and AppImage, the Linux command sandbox (bubblewrap), the Windows command sandbox (AppContainer). Left:
    Windows code signing (certificate) and updates for both.
 5. **Cloud coding:** not started; needs a hosted sandbox and a GitHub App (owner).
 
@@ -1565,7 +1735,7 @@ Needs the owner (accounts, money or keys):
 | Cloud coding | a hosted sandbox provider and a GitHub App |
 | DMG | wait for Forge's DMG maker to drop `appdmg`'s vulnerable packages, or build the DMG with `hdiutil` |
 
-Can be built without the owner: the rest of the agent's target, a Windows command sandbox, and bundling
+Can be built without the owner: the rest of the agent's target, and bundling
 llama-server in the app.
 
 ## Owner decisions (2026-11-25)

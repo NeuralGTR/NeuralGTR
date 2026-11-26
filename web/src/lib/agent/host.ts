@@ -21,6 +21,8 @@ import { sessionTranscript } from "./compaction";
 import { goalActive, goalCheckPrompt, goalContinue, goalMessage, goalTransition, madeProgress, parseVerdict, startGoal, type GoalState } from "./goal";
 import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
 import { searchSessions, sessionSearchReport } from "./session-search";
+import { allowedMode, policyRefusal, readPolicy, toolOff } from "@/lib/managed-policy";
+
 import type { RuleKind } from "./project-rules";
 import {
   firstChange,
@@ -53,6 +55,8 @@ import {
   wakeNote,
   type BoardEntry,
 } from "./team";
+import { pluginHooks, type PluginInfo } from "./plugins";
+import type { ScriptEngine } from "./script";
 import { COMMAND_TOOLS, TEAM_TOOLS, commandRule, denyReason, isBrowserTool, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
 
 export interface HostEnv {
@@ -76,6 +80,8 @@ export interface HostEnv {
    * engine (lib/agent/node/script-engine.ts), so the web app never offers `run_script`.
    */
   runScript?: RunScript;
+  /** The engine plugins' hooks run in (docs/product/desktop.md#plugins); without it plugins' hooks don't run. */
+  pluginEngine?: ScriptEngine;
   /**
    * Where automations are kept (docs/product/desktop.md#automations). Only a host that keeps running without a window
    * (the desktop app's background process) has them; without it the automation commands fail.
@@ -373,7 +379,25 @@ export function createHost(env: HostEnv): AgentHost {
       const skills = allSkills(custom, off);
       // Subfolder AGENTS.md files already shown in this session; each is added to a tool result once.
       const shown = shownInstructions(items);
-      const mode = () => sessions.get(id)?.mode ?? "ask";
+      // A team's managed policy (desktop app only, docs/product/desktop.md#managed-policy): read each turn. It clamps the
+      // mode, adds its command rules and hides the tools it turns off; the main process enforces it again on each call.
+      const policy = readPolicy(await env.call<{ policy: unknown }>("code:managed-policy").then((r) => r?.policy, () => null));
+      const mode = () => allowedMode(policy, sessions.get(id)?.mode ?? "ask");
+      // Approved plugins' hooks (docs/product/desktop.md#plugins). A session the user started asks about new ones; an
+      // automation run, with no one there, uses only those already approved.
+      const plugins = pluginHooks(
+        env.pluginEngine ? ((await env.call<{ plugins: PluginInfo[] }>("code:plugins", { project: ctx.project.id, ask: !s0.automation }).catch(() => null))?.plugins ?? []) : [],
+        env.pluginEngine,
+      );
+      const pluginNotes = (outcomes: { plugin: string; error?: string }[]) =>
+        outcomes.flatMap((o): AgentItem[] => (o.error ? [{ kind: "error", id: newId(), text: `Plugin ${o.plugin}: ${o.error}` }] : []));
+      const pluginSystem = plugins.any ? await plugins.run("systemPrompt", { project: ctx.project.name, mode: mode() }, abort.signal) : [];
+      if (pluginNotes(pluginSystem).length) {
+        items.push(...pluginNotes(pluginSystem));
+        patch(id, { items });
+      }
+      const pluginInstructions = pluginSystem.flatMap((o) => ("value" in o ? [`From the plugin ${o.plugin}:\n${typeof o.value === "string" ? o.value : o.value.text}`] : []));
+      const allowRules = () => [...(policy?.commands.allow ?? []), ...env.rules.read(rulesId, "allow")];
       // MCP servers (docs/product/desktop.md#mcp-servers): started or reused by the desktop app; one that fails is
       // reported once (until its error changes), the others still work.
       // Team tools (lib/agent/team.ts): not in an automation run, which has no one to approve a helper or a merge.
@@ -404,7 +428,7 @@ export function createHost(env: HostEnv): AgentHost {
           codeMode,
           mcpServers: mcp.servers,
           team: team === "helper" ? { role: "helper", lead: leadTitle, branch: s0.branch } : team ? { role: "lead" } : undefined,
-        }),
+        }) + (pluginInstructions.length ? `\n\n# Plugins\n\n${pluginInstructions.join("\n\n")}` : ""),
         subagent: prefs.subagents
           ? {
               system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions }),
@@ -432,14 +456,16 @@ export function createHost(env: HostEnv): AgentHost {
         extra: ctx.extra,
         // Long sessions fold their work into a checkpoint near the window (lib/agent/compaction.ts).
         compact: true,
-        needsApproval: (name, args) => needsApproval(name, args, mode(), { rules: env.rules.read(rulesId, "allow"), mcp: mcp.tools }),
+        needsApproval: (name, args) => needsApproval(name, args, mode(), { rules: allowRules(), mcp: mcp.tools }),
+        hidden: policy ? (name) => toolOff(policy, name) : undefined,
         // Deny rules always win: such a command never runs, whatever the mode or an allow rule says.
         // An automation run has no one to ask: a call that would need asking is refused, and the agent is told why.
         // Nor does it run commands outside the sandbox, whatever its mode: no one is watching what they do.
         blocked: (name, args) =>
+          policyRefusal(policy, name, args) ??
           denyReason(name, args, env.rules.read(rulesId, "deny")) ??
           (s0.automation &&
-          ((!ctx.sandbox && COMMAND_TOOLS.has(name)) || needsApproval(name, args, mode(), { rules: env.rules.read(rulesId, "allow"), mcp: mcp.tools }))
+          ((!ctx.sandbox && COMMAND_TOOLS.has(name)) || needsApproval(name, args, mode(), { rules: allowRules(), mcp: mcp.tools }))
             ? UNATTENDED
             : null),
         inbox: () => {
@@ -513,7 +539,7 @@ export function createHost(env: HostEnv): AgentHost {
           if (isBrowserTool(name)) return env.call<ToolRunResult>("code:browser", { project: ctx.project.id, name, args });
           // An automation run has no one to fill in a server's form: it is declined (desktop/src/code/mcp-host.ts).
           if (isMcpTool(name)) return env.call<ToolRunResult>("code:mcp-call", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks, present: !s0.automation });
-          const r = await env.call<ToolRunResult>("code:tool", { project, name, args, callId, hooks: prefs.hooks, format: prefs.format });
+          const r = await env.call<ToolRunResult>("code:tool", { project, name, args, callId, hooks: prefs.hooks, format: prefs.format, diagnostics: prefs.diagnostics });
           // A subfolder's AGENTS.md, the first time the agent works below it. A subagent gets it too, but the main agent
           // hasn't seen it then, so it isn't marked as shown.
           const paths = prefs.nestedInstructions ? touchedPaths(name, args) : [];
@@ -528,23 +554,50 @@ export function createHost(env: HostEnv): AgentHost {
         update: (next) => patch(id, { items: next }),
         signal: abort.signal,
       };
+      // Plugins' beforeTool and afterTool around every tool call, after its approval (docs/product/desktop.md#plugins).
+      if (plugins.any) {
+        const exec = options.exec;
+        options.exec = async (name, args, callId, project) => {
+          const before = await plugins.run("beforeTool", { tool: name, args }, abort.signal);
+          const notes = before.flatMap((o) => ("value" in o ? (o.value.note ? [`[${o.plugin}: ${o.value.note}]`] : []) : [`[Plugin ${o.plugin}: ${o.error}]`]));
+          const block = before.find((o) => "value" in o && o.value.block);
+          if (block && "value" in block) throw new Error(`The plugin ${block.plugin} blocked this call: ${block.value.block}`);
+          let r: Awaited<ReturnType<typeof exec>>;
+          try {
+            r = await exec(name, args, callId, project);
+          } catch (e) {
+            await plugins.run("afterTool", { tool: name, args, output: e instanceof Error ? e.message : String(e), failed: true }, abort.signal);
+            throw e;
+          }
+          const after = await plugins.run("afterTool", { tool: name, args, output: r.output.slice(0, 20_000), failed: false }, abort.signal);
+          notes.push(...after.flatMap((o) => ("value" in o ? (o.value.note ? [`[${o.plugin}: ${o.value.note}]`] : []) : [`[Plugin ${o.plugin}: ${o.error}]`])));
+          return notes.length ? { ...r, output: `${r.output}\n\n${notes.join("\n")}` } : r;
+        };
+      }
       let run = await runAgent(options);
       // turn_end hooks (docs/product/desktop.md#hooks): one that exits 2 sends its output back and the agent goes on,
       // at most TURN_END_ROUNDS times per message so a hook that always fails can't keep it running.
-      for (let round = 0; prefs.hooks && run.end === "done" && !abort.signal.aborted && round <= TURN_END_ROUNDS; round++) {
+      // Plugins' turnEnd answers the same way (docs/product/desktop.md#plugins).
+      for (let round = 0; (prefs.hooks || plugins.any) && run.end === "done" && !abort.signal.aborted && round <= TURN_END_ROUNDS; round++) {
         const last = [...run.items].reverse().find((it) => it.kind === "assistant");
-        const r = await env
-          .call<{ feedback: string | null; notes: string[] }>("code:hooks-turn-end", { project: ctx.project.id, reply: last?.kind === "assistant" ? last.text : "" })
-          .catch((e: unknown) => ({ feedback: null, notes: [`turn_end hooks didn't run: ${e instanceof Error ? e.message : String(e)}`] }));
+        const reply = last?.kind === "assistant" ? last.text : "";
+        const hooked = prefs.hooks
+          ? await env
+              .call<{ feedback: string | null; notes: string[] }>("code:hooks-turn-end", { project: ctx.project.id, reply })
+              .catch((e: unknown) => ({ feedback: null, notes: [`turn_end hooks didn't run: ${e instanceof Error ? e.message : String(e)}`] }))
+          : { feedback: null, notes: [] };
+        const fromPlugins = plugins.any ? await plugins.run("turnEnd", { reply: reply.slice(0, 20_000) }, abort.signal) : [];
+        const feedback = [hooked.feedback, ...fromPlugins.flatMap((o) => ("value" in o && o.value.feedback ? [`${o.plugin}: ${o.value.feedback}`] : []))].filter(Boolean).join("\n\n");
+        const r = { feedback: feedback || null, notes: [...hooked.notes, ...fromPlugins.flatMap((o) => ("error" in o ? [`Plugin ${o.plugin}: ${o.error}`] : []))] };
         const notes: AgentItem[] = r.notes.map((t) => ({ kind: "error", id: newId(), text: t }));
         if (!r.feedback || round === TURN_END_ROUNDS) {
-          const stopped: AgentItem[] = r.feedback ? [{ kind: "error", id: newId(), text: `A turn_end hook still reports a problem after ${TURN_END_ROUNDS} rounds:\n${r.feedback}` }] : [];
+          const stopped: AgentItem[] = r.feedback ? [{ kind: "error", id: newId(), text: `A turn_end hook or plugin still reports a problem after ${TURN_END_ROUNDS} rounds:\n${r.feedback}` }] : [];
           if (notes.length || stopped.length) patch(id, { items: [...run.items, ...notes, ...stopped] });
           break;
         }
         run = await runAgent({
           ...options,
-          items: [...run.items, ...notes, { kind: "user", id: newId(), text: `${r.feedback}\n\nA hook reported this when you finished. Fix it, then finish again.`, at: Date.now(), auto: "hook" }],
+          items: [...run.items, ...notes, { kind: "user", id: newId(), text: `${r.feedback}\n\nA hook or plugin reported this when you finished. Fix it, then finish again.`, at: Date.now(), auto: "hook" }],
         });
       }
       // Goal mode: check after each turn, and go on with what's left until it's met, blocked, stalled or out of rounds.

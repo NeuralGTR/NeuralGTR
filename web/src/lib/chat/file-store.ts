@@ -4,8 +4,10 @@
  * A message keeps only the first `MAX_CHARS_PER_FILE` characters of a document (saved chats live
  * in localStorage, which holds a few MB in all). The whole text is kept here instead, so document
  * search (lib/chat/retrieval.ts) can look through all of a 6 MB chat export, not just its opening.
+ * Attached videos are kept here too, as their `data:` URL (lib/chat/attachments.ts `withVideos`): a saved chat
+ * holds only a video's name, size and length.
  * It never leaves the browser: it is not synced to the account or shared; other devices only
- * have the opening part. Texts of chats that are gone (deleted, private) are pruned on load.
+ * have the opening part (and no video). Texts of chats that are gone (deleted, private) are pruned on load.
  */
 
 const DB = "neuralgtr-files";

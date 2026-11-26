@@ -87,3 +87,57 @@ export function findScript(target: { ref?: string; selector?: string; text?: str
   return JSON.stringify({ x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), tag: el.tagName.toLowerCase() });
 })()`;
 }
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Where the browser's view sits in the app window when the Code Inspector's Browser panel shows it: the page's
+ * rectangle (CSS pixels) times the page's zoom, cut to the window's content. Null for anything that isn't a
+ * rectangle of finite numbers, or that has no area left inside the window.
+ */
+export function dockRect(raw: unknown, zoom: number, content: { width: number; height: number }): Rect | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const n = [r.x, r.y, r.width, r.height];
+  if (!n.every((v) => typeof v === "number" && Number.isFinite(v))) return null;
+  if (!(zoom > 0 && zoom <= 5)) return null;
+  const [x, y, w, h] = (n as number[]).map((v) => v * zoom);
+  const left = Math.max(0, Math.round(x));
+  const top = Math.max(0, Math.round(y));
+  const right = Math.min(content.width, Math.round(x + w));
+  const bottom = Math.min(content.height, Math.round(y + h));
+  if (right - left < 1 || bottom - top < 1) return null;
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+/** What the Browser panel asks of the main process (`code:browser-view`). */
+export type ViewOp =
+  | { op: "state" }
+  | { op: "dock"; rect: unknown }
+  | { op: "undock" }
+  | { op: "back" | "forward" | "reload" | "close" }
+  | { op: "open"; url: string };
+
+/** The panel's request, checked where it enters; null for anything else. */
+export function parseViewOp(a: Record<string, unknown>): ViewOp | null {
+  switch (a.op) {
+    case "state":
+    case "undock":
+    case "back":
+    case "forward":
+    case "reload":
+    case "close":
+      return { op: a.op };
+    case "dock":
+      return { op: "dock", rect: a.rect };
+    case "open":
+      return typeof a.url === "string" && a.url.length <= 2048 ? { op: "open", url: a.url } : null;
+    default:
+      return null;
+  }
+}

@@ -18,6 +18,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // No dev-only Next.js badge: it sat over the sidebar's Settings row. Build errors still show the overlay.
   devIndicators: false,
+  experimental: {
+    // The proxy (src/proxy.ts) buffers request bodies up to this size and silently cuts the rest, which broke
+    // chats carrying video (16 MB of clip per request, lib/chat/attachments.ts; docs/project/decisions.md).
+    proxyClientMaxBodySize: "32mb",
+  },
   async headers() {
     // Security headers on every response (docs/operations/security.md#headers). The content policy is kept to
     // directives the chat's sandboxed previews can live with: a srcdoc frame inherits the page's policy,

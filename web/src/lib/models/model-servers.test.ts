@@ -25,6 +25,12 @@ describe("parseServers", () => {
     ]);
   });
 
+  it("reads +video next to +vision", () => {
+    expect(parseServers("https://x.modal.run#gemma@262144+vision+video")).toEqual([
+      { url: "https://x.modal.run", models: ["gemma"], contexts: { gemma: 262144 }, vision: ["gemma"], video: ["gemma"] },
+    ]);
+  });
+
   it("ignores an empty fragment", () => {
     expect(parseServers("http://a#")).toEqual([{ url: "http://a" }]);
   });

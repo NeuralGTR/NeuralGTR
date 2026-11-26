@@ -31,7 +31,7 @@ import type { RuleKind } from "../project-rules";
 import type { HostCommand, HostEvent } from "../protocol";
 import { automationStore, fileStore } from "./file-store";
 import { phoneLinks, type PhoneLinks } from "./phones";
-import { runScriptInHost } from "./script-engine";
+import { quickjs, runScriptInHost } from "./script-engine";
 
 /** What the window keeps and the host reads. */
 export interface HostConfig {
@@ -134,6 +134,8 @@ export function startHostProcess(port: Port): void {
       browser: true,
       // Code mode's QuickJS engine, in this Node process only (docs/product/desktop.md#code-mode).
       runScript: runScriptInHost,
+      // Plugins' hooks (docs/product/desktop.md#plugins) run in the same engine.
+      pluginEngine: quickjs,
     });
     host.subscribe((ev) => port.postMessage({ t: "event", ev }));
     phones = phoneLinks(host, (pairing) => port.postMessage({ t: "paired", pairing }), (channel, arg) =>

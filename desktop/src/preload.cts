@@ -10,6 +10,9 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 const CALLS = new Set([
   "code:info",
+  "code:managed-policy",
+  "code:plugins",
+  "code:plugin-forget",
   "code:projects",
   "code:add-project",
   "code:new-scratch",
@@ -46,6 +49,7 @@ const CALLS = new Set([
   "code:mcp-tools",
   "code:mcp-call",
   "code:browser",
+  "code:browser-view",
   "code:mcp-servers",
   "code:mcp-save-user",
   "code:mcp-untrust",
@@ -84,7 +88,7 @@ const CALLS = new Set([
   "local-models:stop",
   "local-models:remove",
 ]);
-const EVENTS = new Set(["local-models:changed", "local-models:progress", "code:terminal", "agent:event", "agent:rules", "agent:reset", "phone:changed", "phone:paired", "account:changed", "mcp:form"]);
+const EVENTS = new Set(["local-models:changed", "local-models:progress", "code:terminal", "code:browser-state", "agent:event", "agent:rules", "agent:reset", "phone:changed", "phone:paired", "account:changed", "mcp:form"]);
 
 contextBridge.exposeInMainWorld(
   "neuralgtrDesktop",

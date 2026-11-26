@@ -16,7 +16,7 @@ import {
 } from "@/lib/chat/api-client";
 import { useAccountSync } from "@/hooks/use-account-sync";
 import { useSchedules } from "@/hooks/use-schedules";
-import { contextOverflow, documentBudget, estimateTokens, messageText, shrinkFor, withFullTexts } from "@/lib/chat/attachments";
+import { contextOverflow, documentBudget, estimateTokens, messageText, shrinkFor, withFullTexts, withVideos } from "@/lib/chat/attachments";
 import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/chat/branches";
 import { steerable } from "@/lib/chat/steer";
 import { applyEdit, canvasContext, editPrompt, extractEdit, withVersion } from "@/lib/chat/canvas";
@@ -36,7 +36,9 @@ import {
   titleFrom,
 } from "@/lib/chat/conversation-store";
 import { cleanCheckpoint } from "@/lib/chat/checkpoint";
-import { addReplyStats } from "@/lib/chat/chat-usage";
+import { currentPolicy } from "@/lib/desktop/managed-policy-client";
+import { toolOff } from "@/lib/managed-policy";
+import { addReplyStats, spendLimitMessage, spendState } from "@/lib/chat/chat-usage";
 import { browserLocality, localityBlock, splitHistory, summaryAhead, summaryBlock, summaryPrompt, unsummarized } from "@/lib/chat/context";
 import {
   applyMemoryOps,
@@ -293,6 +295,12 @@ export function useChat(me: ChatIdentity | null = null) {
     models.map((m) => m.id),
   );
 
+  // The chats as of the last render, for checks inside a running turn whose closure holds an older list.
+  const conversationsRef = useRef(conversations);
+  useEffect(() => {
+    conversationsRef.current = conversations;
+  });
+
   const updateConversation = useCallback((id: string, fn: (c: Conversation) => Conversation) => {
     setConversations((list) => list.map((c) => (c.id === id ? fn(c) : c)));
   }, []);
@@ -479,6 +487,19 @@ export function useChat(me: ChatIdentity | null = null) {
         updatedAt: Date.now(),
       }));
 
+      // Spending limits for the user's own keys (docs/product/web.md#spending-limits): checked before every request,
+      // tool rounds included, against every chat as it is now (the ref, not this render's list).
+      if (models.find((m) => m.id === settings.model)?.pricing) {
+        const spend = spendState(conversationsRef.current, convId, settings.spendLimits, Date.now());
+        if (spend.reached) {
+          const note = `⚠️ ${spendLimitMessage(spend.reached, spend.reached.kind === "chat" ? spend.chat : spend.day)}`;
+          const content = prev?.content ? `${prev.content}\n\n${note}` : note;
+          updateConversation(convId, (c) => ({ ...c, messages: c.messages.map((m) => (m.id === target.id ? { ...m, content, finish: null } : m)) }));
+          const base = prev ? history.slice(0, -1) : history;
+          return { reply: "", history: [...base, { ...target, content }], aborted: true, toolCalls: [] };
+        }
+      }
+
       // Big documents (attachments and project files): keep the passages that answer the
       // latest question (about 60% of the context), by keywords and, with an embedding
       // server running, by meaning (lib/chat/retrieval.ts).
@@ -502,7 +523,8 @@ export function useChat(me: ChatIdentity | null = null) {
       // again with less when the server says the request was too big (see the retry below).
       const prepare = async (docScale: number) => {
         const [files, ...fitted] = await fitDocumentsHybrid(
-          await withFullTexts([projectFiles, ...history]),
+          // Videos come back from this browser only for sending (lib/chat/attachments.ts).
+          await withVideos(await withFullTexts([projectFiles, ...history])),
           question,
           documentBudget(context, settings.maxTokens, docScale),
         );
@@ -582,14 +604,16 @@ export function useChat(me: ChatIdentity | null = null) {
         }
         lastSent.current.set(convId, { fitted, budget, summary, shared: !!shared });
         const fullSystem = [system, older.length && summary ? summaryBlock(summary.text) : ""].filter(Boolean).join("\n\n");
-        const vision = models.find((m) => m.id === settings.model)?.vision;
+        const chosen = models.find((m) => m.id === settings.model);
+        const vision = chosen?.vision;
+        const video = chosen?.video;
         const payload = [
           ...(fullSystem ? [{ role: "system" as const, content: fullSystem }] : []),
           // A screenshot can't go in a tool result (text only), so it follows as a user message with the image.
           ...(shared ? withSpeakers(recent, meName) : recent).flatMap((m) =>
             m.codeRun?.image
               ? [
-                  outgoing(m, { vision }),
+                  outgoing(m, { vision, video }),
                   {
                     role: "user" as const,
                     content: [
@@ -598,7 +622,7 @@ export function useChat(me: ChatIdentity | null = null) {
                     ],
                   },
                 ]
-              : [outgoing(m, { vision })],
+              : [outgoing(m, { vision, video })],
           ),
         ];
         // "Quiz me", "draw a diagram": a format hint on the latest message (lib/visuals/visuals.ts),
@@ -617,6 +641,7 @@ export function useChat(me: ChatIdentity | null = null) {
         const sendSettings = {
           ...settings,
           computerAccess: computerOn(settings, conv),
+          managedPolicy: currentPolicy(),
           mcpTools: toolsOf(settings, conv, mcpTools).mcp as McpToolInfo[],
           memoryTools: toolsOf(settings, conv).memory,
           skillsTool: skillList.length > 0,
@@ -833,6 +858,7 @@ export function useChat(me: ChatIdentity | null = null) {
           skillsTool: set.skills,
           mcpTools: set.mcp as McpToolInfo[],
           outputTool: result.history.some((m) => m.codeRun?.outputId),
+          managedPolicy: currentPolicy(),
         }) as ToolSchema[];
       /** Runs one tool call and adds its result to the chat. Returns the result message, and whether it was stopped. */
       const runCall = async (call: ToolCall): Promise<{ done: ChatMessage; stopped: boolean }> => {
@@ -916,7 +942,7 @@ export function useChat(me: ChatIdentity | null = null) {
         result = await complete(convId, [...next, ...steers], { noSearch: !steers.length });
       }
       // A python block at the end of the reply instead of a tool call (models without tool calling).
-      for (; settings.codeTool && !result.toolCalls.length && pythonRounds < MAX_CODE_ROUNDS && !result.aborted; pythonRounds++) {
+      for (; settings.codeTool && !toolOff(currentPolicy(), "run_python") && !result.toolCalls.length && pythonRounds < MAX_CODE_ROUNDS && !result.aborted; pythonRounds++) {
         const code = codeToRun(result.reply);
         if (!code) break;
         const run: ChatMessage = {

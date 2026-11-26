@@ -47,7 +47,7 @@ import {
   type ProjectMcp,
 } from "./mcp.js";
 import { ToolError, commandEnv, mcpPolicy } from "./rules.js";
-import { sandboxArgv, sandboxAvailable, tempDirs, type Project } from "./tools.js";
+import { homeSandboxAvailable, sandboxArgv, tempDirs, type Project } from "./tools.js";
 
 export interface McpProject extends Project {
   id: string;
@@ -205,7 +205,7 @@ async function connect(p: McpProject, key: string, name: string, s: McpServer): 
   else {
     const root = realpathSync(p.root);
     const env = { ...commandEnv(process.env, root), ...s.env };
-    const [cmd, args] = sandboxAvailable() ? sandboxArgv(mcpPolicy({ root, home: os.homedir(), tmp: await tempDirs() }), [s.command, ...s.args]) : [s.command, s.args];
+    const [cmd, args] = homeSandboxAvailable() ? sandboxArgv(mcpPolicy({ root, home: os.homedir(), tmp: await tempDirs() }), [s.command, ...s.args]) : [s.command, s.args];
     client = new McpClient(new StdioTransport(cmd, args, { cwd: root, env }), askFor(key, name));
   }
   try {

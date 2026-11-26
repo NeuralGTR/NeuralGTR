@@ -12,8 +12,9 @@ import { glob, lstat, mkdir, readFile, readdir, realpath, rename, rmdir, stat, u
 import os from "node:os";
 import path from "node:path";
 
+import { managedPolicy } from "../managed-policy.js";
 import { applyHunks, parsePatch } from "./patch.js";
-import { NETWORK_NOTE, ToolError, WHOLE_OUTPUT, clip, commandEnv, isInside, networkBlocked, numberLines, projectPolicy, replaceExact, resolveInside, bwrapArgs, seatbeltProfile, type SandboxPolicy } from "./rules.js";
+import { NETWORK_NOTE, ToolError, WHOLE_OUTPUT, clip, commandEnv, isInside, networkBlocked, numberLines, projectPolicy, replaceExact, resolveInside, appContainerArgs, bwrapArgs, seatbeltProfile, shellArgv, type SandboxPolicy } from "./rules.js";
 
 export interface Project {
   root: string;
@@ -33,7 +34,14 @@ export interface Project {
 }
 
 /** Whether this project's commands run in the sandbox: only when the user turned it on, where the platform has one. */
-export const sandboxed = (p: Project): boolean => sandboxAvailable() && p.sandbox === true;
+export const sandboxed = (p: Project): boolean => {
+  // A managed policy can require the sandbox (docs/product/desktop.md#managed-policy): then every project's commands use
+  // it, and where there is none they don't run at all rather than run as the user.
+  const required = managedPolicy()?.sandbox === "required";
+  if (sandboxAvailable()) return required || p.sandbox === true;
+  if (required) throw new ToolError("Your organization's policy requires the command sandbox, and this computer has none, so commands, hooks and the terminal can't run here.");
+  return false;
+};
 
 /** Folders a project's commands may write besides its own (`write` in seatbeltProfile). */
 export const extraWrite = (p: Project): string[] => (p.gitCommonDir ? [p.gitCommonDir] : []);
@@ -210,13 +218,23 @@ export function run(cmd: string, args: string[], opts: { cwd: string; env: Recor
 const SEATBELT = "/usr/bin/sandbox-exec";
 /** Where bubblewrap is looked for: fixed places, never PATH (a project could put its own `bwrap` first). */
 const BWRAP = ["/usr/bin/bwrap", "/usr/local/bin/bwrap", "/bin/bwrap"];
-let sandboxer: { kind: "seatbelt" | "bwrap"; path: string } | null | undefined;
+/**
+ * The Windows launcher (desktop/native/sandbox): in the packaged app's resources, or built for `npm start`
+ * (scripts/build-native.mjs). Never looked for on PATH.
+ */
+const APPCONTAINER = () => {
+  const resources = (process as { resourcesPath?: string }).resourcesPath;
+  return [...(resources ? [path.join(resources, "bin", "ngtr-sandbox.exe")] : []), path.join(process.cwd(), "build", "bin", "ngtr-sandbox.exe")];
+};
+type Sandboxer = { kind: "seatbelt" | "bwrap" | "appcontainer"; path: string };
+let sandboxer: Sandboxer | null | undefined;
 
 /**
  * The sandbox this computer has: Seatbelt on macOS; on Linux, bubblewrap when it is installed and works (a kernel or
- * AppArmor policy that forbids unprivileged user namespaces stops it; then there is none). Checked once per launch.
+ * AppArmor policy that forbids unprivileged user namespaces stops it; then there is none); on Windows, the AppContainer
+ * launcher when it is there and can start a container. Checked once per launch.
  */
-function findSandbox(): { kind: "seatbelt" | "bwrap"; path: string } | null {
+function findSandbox(): Sandboxer | null {
   if (sandboxer !== undefined) return sandboxer;
   sandboxer = null;
   if (process.platform === "darwin" && existsSync(SEATBELT)) sandboxer = { kind: "seatbelt", path: SEATBELT };
@@ -224,12 +242,24 @@ function findSandbox(): { kind: "seatbelt" | "bwrap"; path: string } | null {
     const bwrap = BWRAP.find((p) => existsSync(p));
     const probe = bwrap && spawnSync(bwrap, [...bwrapArgs({ write: [], network: false, home: os.homedir() }, () => null), "--", "/bin/true"], { stdio: "ignore", timeout: 5000 });
     if (bwrap && probe && probe.status === 0) sandboxer = { kind: "bwrap", path: bwrap };
+  } else if (process.platform === "win32") {
+    const exe = APPCONTAINER().find((p) => existsSync(p));
+    const probe = exe && spawnSync(exe, ["--probe"], { stdio: "ignore", timeout: 10_000, windowsHide: true });
+    if (exe && probe && probe.status === 0) sandboxer = { kind: "appcontainer", path: exe };
   }
   return sandboxer;
 }
 
-/** Whether commands can run sandboxed here (macOS, or Linux with bubblewrap); elsewhere they run only with the user's approval each time. */
+/** Whether commands can run sandboxed here (macOS, Linux with bubblewrap, Windows with the AppContainer launcher). */
 export const sandboxAvailable = () => findSandbox() !== null;
+
+/**
+ * Whether the sandbox can confine a program that needs the home folder (an MCP server's package caches, a
+ * computer-access command that may write anywhere but not read the secrets). Seatbelt and bubblewrap can; an
+ * AppContainer can only be granted folders, so on Windows those run as before: MCP servers as you, computer-access
+ * commands as you after their dialog.
+ */
+export const homeSandboxAvailable = () => sandboxAvailable() && findSandbox()?.kind !== "appcontainer";
 
 const pathKind = (p: string): "dir" | "file" | null => {
   try {
@@ -244,7 +274,9 @@ const pathKind = (p: string): "dir" | "file" | null => {
 export function sandboxArgv(policy: SandboxPolicy, argv: readonly string[]): [string, string[]] {
   const sb = findSandbox();
   if (!sb) throw new ToolError("This computer has no command sandbox.");
-  return sb.kind === "seatbelt" ? [sb.path, ["-p", seatbeltProfile(policy), ...argv]] : [sb.path, [...bwrapArgs(policy, pathKind), "--", ...argv]];
+  if (sb.kind === "seatbelt") return [sb.path, ["-p", seatbeltProfile(policy), ...argv]];
+  if (sb.kind === "appcontainer") return [sb.path, appContainerArgs(policy, argv, process.env)];
+  return [sb.path, [...bwrapArgs(policy, pathKind), "--", ...argv]];
 }
 
 /** A project's command policy (projectPolicy) with this computer's home and temp folders. */
@@ -252,6 +284,8 @@ export const commandPolicy = async (p: Project, root: string, network = p.networ
   projectPolicy({ root, home: os.homedir(), tmp: await tempDirs(), network, write: [...extraWrite(p), ...write] });
 
 export async function tempDirs(): Promise<string[]> {
+  // On Windows a sandboxed command gets the AppContainer's own temp folder (desktop/native/sandbox).
+  if (process.platform === "win32") return [];
   const dirs = new Set<string>(["/private/tmp", "/private/var/folders"]);
   dirs.add(await realpath(os.tmpdir()).catch(() => os.tmpdir()));
   return [...dirs];
@@ -261,11 +295,8 @@ export async function tempDirs(): Promise<string[]> {
 async function spawnCommand(p: Project, command: string, stdin: "pipe" | "ignore") {
   const realRoot = await realpath(p.root);
   const env = commandEnv(process.env, p.root);
-  const [cmd, args] = sandboxed(p)
-    ? sandboxArgv(await commandPolicy(p, realRoot), ["/bin/bash", "-c", command])
-    : process.platform === "win32"
-      ? ["cmd.exe", ["/d", "/s", "/c", command]]
-      : ["/bin/bash", ["-c", command]];
+  const shell = shellArgv(command);
+  const [cmd, args] = sandboxed(p) ? sandboxArgv(await commandPolicy(p, realRoot), shell) : [shell[0], shell.slice(1)];
   return spawn(cmd, args, { cwd: realRoot, env, detached: true, stdio: [stdin, "pipe", "pipe"] });
 }
 
@@ -344,7 +375,7 @@ export async function git(p: Project, args: string[], timeoutMs = 60_000, write:
   const full = ["-c", "core.fsmonitor=false", ...args];
   if (!sandboxed(p)) return run("git", full, { cwd: p.root, env, timeoutMs });
   const realRoot = await realpath(p.root);
-  const [cmd, sargs] = sandboxArgv(await commandPolicy(p, realRoot, false, write), ["/usr/bin/env", "git", ...full]);
+  const [cmd, sargs] = sandboxArgv(await commandPolicy(p, realRoot, false, write), [...(process.platform === "win32" ? ["git"] : ["/usr/bin/env", "git"]), ...full]);
   return run(cmd, sargs, { cwd: realRoot, env, timeoutMs });
 }
 

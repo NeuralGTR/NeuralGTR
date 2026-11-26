@@ -34,6 +34,8 @@ export interface CodeSettings {
   hooks: boolean;
   /** Run the project's formatter (Prettier, Ruff, gofmt, rustfmt) on files the agent writes, where the project uses one. */
   format: boolean;
+  /** After an edit, the project's language server checks the file and its errors go into the tool result (docs/product/desktop.md#diagnostics-after-edits). */
+  diagnostics: boolean;
   /** Offer tools from MCP servers (docs/product/desktop.md#mcp-servers): yours, and a project's once you approved them. */
   mcp: boolean;
   /** Code mode (docs/product/desktop.md#code-mode): the run_script tool, a short script that calls several tools in one step. Off by default. */
@@ -55,6 +57,7 @@ export const DEFAULT_CODE_SETTINGS: CodeSettings = {
   nestedInstructions: true,
   hooks: true,
   format: true,
+  diagnostics: true,
   mcp: true,
   codeMode: false,
   instructions: "",
@@ -96,6 +99,7 @@ export function parseCodeSettings(raw: string | null): CodeSettings {
     nestedInstructions: bool("nestedInstructions"),
     hooks: bool("hooks"),
     format: bool("format"),
+    diagnostics: bool("diagnostics"),
     mcp: bool("mcp"),
     codeMode: bool("codeMode"),
     instructions: typeof v.instructions === "string" ? v.instructions.slice(0, 20_000) : d.instructions,

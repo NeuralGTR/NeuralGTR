@@ -4,7 +4,7 @@ import { toolArguments } from "@/lib/chat/code-tool";
 import type { ChatMessage } from "@/types/chat";
 
 export /** A stored message as the model server receives it (OpenAI format, tool calls included). */
-function outgoing(m: ChatMessage, opts: { vision?: boolean } = {}): OutgoingMessage {
+function outgoing(m: ChatMessage, opts: { vision?: boolean; video?: boolean } = {}): OutgoingMessage {
   if (m.codeRun?.toolCallId) return { role: "tool", tool_call_id: m.codeRun.toolCallId, content: messageText(m) };
   if (m.role === "assistant" && m.toolCalls?.length)
     return {

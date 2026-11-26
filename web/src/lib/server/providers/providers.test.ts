@@ -213,4 +213,23 @@ describe("account connections", () => {
     ]);
     expect((await requestConnections(request, null)).map((c) => c.where)).toEqual(["device", "device"]);
   });
+  it("leaves out the connections a team's managed policy doesn't allow, whatever the page sends", async () => {
+    const openai = normalizeConnection({ kind: "openai", key: "sk-0123456789abcdef" });
+    const gateway = normalizeConnection({ kind: "custom", baseUrl: "https://llm.corp.example/v1" });
+    const elsewhere = normalizeConnection({ kind: "custom", baseUrl: "https://other.example/v1" });
+    const request = new Request("http://x/api/chat", { headers: { [PROVIDERS_HEADER]: encodeDeviceConnections([openai, gateway, elsewhere]) } });
+    const policy = (providers: unknown) =>
+      JSON.stringify({ commands: { allow: [], deny: [] }, modes: null, sandbox: null, tools: { deny: [] }, providers });
+    try {
+      process.env.NEURALGTR_MANAGED_POLICY = policy({ allow: ["custom"], endpoints: ["https://llm.corp.example"] });
+      expect((await requestConnections(request, null)).map((c) => c.id)).toEqual([gateway.id]);
+      process.env.NEURALGTR_MANAGED_POLICY = policy({ allow: null, endpoints: null });
+      expect(await requestConnections(request, null)).toHaveLength(3);
+      // A policy that can't be read fails closed: no external provider at all.
+      process.env.NEURALGTR_MANAGED_POLICY = "{not json";
+      expect(await requestConnections(request, null)).toEqual([]);
+    } finally {
+      delete process.env.NEURALGTR_MANAGED_POLICY;
+    }
+  });
 });

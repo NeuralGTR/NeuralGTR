@@ -32,8 +32,9 @@
 #   model must copy (its own model id, names and figures from sources, file text); the web app's
 #   loop guard (web/src/lib/chat/loop-guard.ts) ends looping replies instead. DRY=0.8 turns it
 #   back on with the DRY author's values (DRY_BASE 1.75, DRY_ALLOWED 2, DRY_LAST_N 4096).
-#   Plus Qwen3.5's recommended top-k 20, top-p 0.8 and min-p 0 for non-thinking chat
-#   (a request's own values win).
+#   Plus Qwen's recommended temperature 0.7, top-k 20, top-p 0.8 and min-p 0 for non-thinking chat
+#   (a request's own values win; llama-server's own default temperature, 1.0, made Qwen3.6 drop
+#   system-prompt details).
 set -euo pipefail
 DIR="${1:-exports/gtr-1-9b-ft-chat-gguf}"
 PORT="${2:-8090}"
@@ -44,7 +45,7 @@ ID="${ALIAS:-$(basename "$MODEL" .gguf | sed -E 's/-(Q[0-9]_K(_[A-Z])?|F16|BF16|
 ARGS=(-m "$MODEL" --port "$PORT" --alias "$ID" -c "$CTX" -ngl 99 --jinja --metrics
   --chat-template-kwargs '{"enable_thinking": false}' --reasoning-format deepseek
   --dry-multiplier "${DRY:-0}" --dry-base "${DRY_BASE:-1.75}" --dry-allowed-length "${DRY_ALLOWED:-2}"
-  --dry-penalty-last-n "${DRY_LAST_N:-4096}" --top-k "${TOP_K:-20}" --top-p "${TOP_P:-0.8}" --min-p "${MIN_P:-0}")
+  --dry-penalty-last-n "${DRY_LAST_N:-4096}" --temp "${TEMP:-0.7}" --top-k "${TOP_K:-20}" --top-p "${TOP_P:-0.8}" --min-p "${MIN_P:-0}")
 MMPROJ="${MMPROJ:-$(ls "$DIR"/*mmproj*.gguf 2>/dev/null | head -1 || true)}"
 if [[ "$MMPROJ" == none ]]; then MMPROJ=""; fi
 if [[ "$KV" != f16 ]]; then ARGS+=(-fa on -ctk "$KV" -ctv "$KV"); fi

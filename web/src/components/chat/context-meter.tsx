@@ -24,6 +24,8 @@ export interface ContextInfo {
   maxReply: number;
   /** Every reply in this chat added up (docs/product/web.md#usage-and-cost). */
   chat?: ChatUsage;
+  /** Spending limits set for your own keys, with what is spent against each (docs/product/web.md#spending-limits). */
+  limits?: { kind: "chat" | "day"; spent: number; limit: number }[];
 }
 
 /**
@@ -76,6 +78,7 @@ export function ContextMeter({ info, draft }: { info: ContextInfo; draft: number
     rows.push(["This chat", `${approx}${spent.input.toLocaleString()} in · ${spent.output.toLocaleString()} out`]);
     if (spent.cost !== null) rows.push(["Cost", `${formatCost(spent.cost)}${spent.unpriced ? ` + ${spent.unpriced} unpriced` : ""}`]);
   }
+  for (const l of info.limits ?? []) rows.push([l.kind === "chat" ? "Chat limit" : "Today's limit", `${formatCost(l.spent)} of ${formatCost(l.limit)}`]);
 
   return (
     <div ref={ref} className="shrink-0">

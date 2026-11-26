@@ -3,11 +3,13 @@
 import { useState, useSyncExternalStore } from "react";
 
 import { DEFAULT_CODE_SETTINGS, STEP_LIMITS, codeSettings, onCodeSettings, resetCodeSettings, setCodeSettings, type CodeSettings } from "@/lib/agent/code-settings";
-import { MODES } from "@/lib/agent/tools";
+import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
+import { allowedMode, modesFor } from "@/lib/managed-policy";
 
 import { HooksEditor } from "./hooks-settings";
 import { McpEditor } from "./mcp-settings";
 import { PhonesSettings } from "./phones-settings";
+import { PluginsSettings } from "./plugins-settings";
 import { Row, Switch, input, secondaryBtn } from "./settings-controls";
 
 const key = () => JSON.stringify(codeSettings());
@@ -17,6 +19,7 @@ const key = () => JSON.stringify(codeSettings());
  * The sandbox, project paths and the computer-access question are fixed in the desktop app and aren't here.
  */
 export function CodeSettingsSection() {
+  const { policy } = useManagedPolicy();
   const s = JSON.parse(useSyncExternalStore(onCodeSettings, key, () => JSON.stringify(DEFAULT_CODE_SETTINGS))) as CodeSettings;
   const [instructions, setInstructions] = useState<string | null>(null);
   const set = (change: Partial<CodeSettings>) => setCodeSettings(change);
@@ -25,12 +28,12 @@ export function CodeSettingsSection() {
     <>
       <Row title="Permissions for new sessions" hint="How much the agent may do without asking. Each session can change it; full auto runs commands only inside the sandbox.">
         <select
-          value={s.defaultMode}
+          value={allowedMode(policy, s.defaultMode)}
           onChange={(e) => set({ defaultMode: e.target.value as CodeSettings["defaultMode"] })}
           aria-label="Permissions for new sessions"
           className="max-w-56 rounded-lg border border-border bg-background px-2.5 py-2 text-sm outline-none focus:border-muted"
         >
-          {MODES.map((m) => (
+          {modesFor(policy).map((m) => (
             <option key={m.id} value={m.id}>
               {m.label}
             </option>
@@ -80,7 +83,7 @@ export function CodeSettingsSection() {
       <Row title="Web search in Code" hint="web_search and fetch_url, for docs, error messages and package versions. Run by this app's server, like in chats.">
         <Switch checked={s.web} onChange={(v) => set({ web: v })} label="Web search in Code" />
       </Row>
-      <Row title="Agent browser" hint="A browser window the agent opens to check your dev server or the project's pages: read them, click, type, take screenshots, read the console. Only this computer's servers and the project's files.">
+      <Row title="Agent browser" hint="A browser the agent uses to check your dev server or the project's pages: read them, click, type, take screenshots, read the console. You watch it in the Inspector's Browser tab. Only this computer's servers and the project's files.">
         <Switch checked={s.browser} onChange={(v) => set({ browser: v })} label="Agent browser" />
       </Row>
       <Row title="Checkpoints" hint="Save the project before each message, so you can rewind to it. Off saves a little time on big projects; rewind is then not available.">
@@ -94,6 +97,12 @@ export function CodeSettingsSection() {
         hint="Run the project's own formatter on each file the agent writes: Prettier or Ruff when the project is set up for them, gofmt for Go, rustfmt in a Cargo project. Runs in the sandbox; projects without a formatter are left as they are."
       >
         <Switch checked={s.format} onChange={(v) => set({ format: v })} label="Format after edits" />
+      </Row>
+      <Row
+        title="Check after edits"
+        hint="After the agent writes a file, the project's language server checks it and its errors go back to the agent, so it can fix them right away: TypeScript and JavaScript, Python (Pyright or python-lsp-server), Rust, Go, C and C++, where the server is installed. Runs in the sandbox when it's on."
+      >
+        <Switch checked={s.diagnostics} onChange={(v) => set({ diagnostics: v })} label="Check after edits" />
       </Row>
       <Row
         title="Hooks"
@@ -117,6 +126,7 @@ export function CodeSettingsSection() {
           <McpEditor />
         </Row>
       )}
+      <PluginsSettings />
       <PhonesSettings />
       <Row title="Reset Code settings" hint="Put every setting on this page back to its default. Sessions, projects and skills are kept.">
         <button type="button" onClick={resetCodeSettings} className={secondaryBtn}>

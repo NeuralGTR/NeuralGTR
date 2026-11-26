@@ -1,3 +1,4 @@
+import { toolOff } from "@/lib/managed-policy";
 import type { ModelPricing } from "@/lib/models/catalog";
 import type { ContentPart } from "@/lib/chat/attachments";
 import { errorText } from "@/lib/chat/api-errors";
@@ -23,6 +24,8 @@ export interface ModelInfo {
   context_length?: number;
   /** The server can read images with this model (llama.cpp with a vision projector). */
   vision?: boolean;
+  /** The server can watch videos with this model (llama.cpp with a vision projector, declared `+video`; docs/product/web.md#video). */
+  video?: boolean;
   /** A research model (tiny, for experiments, not everyday use): kept apart in the picker and never chosen by default. */
   research?: boolean;
   /** One of the user's own external models (docs/product/providers.md): which connection serves it. */
@@ -138,7 +141,7 @@ export interface StreamHandlers {
 
 /** The tools a chat request offers: Python, and computer access when it is on (use-chat turns it off where it doesn't apply). */
 export function chatTools(
-  settings: Pick<ChatSettings, "codeTool" | "computerAccess" | "mcpTools" | "webSearch" | "autoSearch" | "research" | "memoryTools" | "skillsTool" | "outputTool" | "noTools">,
+  settings: Pick<ChatSettings, "codeTool" | "computerAccess" | "mcpTools" | "webSearch" | "autoSearch" | "research" | "memoryTools" | "skillsTool" | "outputTool" | "noTools" | "managedPolicy">,
 ): unknown[] {
   if (settings.noTools) return [];
   const set = chatToolSet({
@@ -151,7 +154,10 @@ export function chatTools(
     mcp: settings.mcpTools,
     privateOrShared: false,
   });
-  return [...(settings.codeTool ? [RUN_PYTHON_TOOL] : []), ...chatToolSpecs(set), ...(settings.outputTool ? [READ_OUTPUT_TOOL] : [])];
+  const all = [...(settings.codeTool ? [RUN_PYTHON_TOOL] : []), ...chatToolSpecs(set), ...(settings.outputTool ? [READ_OUTPUT_TOOL] : [])];
+  // Tools a team's managed policy turns off are never offered (docs/product/desktop.md#managed-policy).
+  const policy = settings.managedPolicy;
+  return policy ? all.filter((t) => !toolOff(policy, (t as { function: { name: string } }).function.name)) : all;
 }
 
 /** Streams a chat completion from the proxy, parsing OpenAI-style SSE chunks. */

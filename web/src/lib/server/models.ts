@@ -2,6 +2,7 @@ import "server-only";
 
 import { LOADING_WAIT_MS, isLoadingModel, isResearchModel, routeTable, shouldFallback, smallestContext } from "@/lib/models/model-servers";
 
+import { effortLevels } from "@/lib/models/model-strengths";
 import { isExternalModel, type ProviderInfo } from "@/lib/models/providers";
 
 import { MODEL_API_KEY, MODEL_API_URL, MODEL_SERVERS, RESEARCH_MODELS } from "./config";
@@ -20,6 +21,8 @@ export interface ServedModel {
   id: string;
   context_length?: number;
   vision: boolean;
+  /** The server watches videos with it (docs/product/web.md#video). */
+  video: boolean;
   /** A research model (tiny, for experiments): the picker keeps it apart and never chooses it. */
   research: boolean;
   /** Set on the user's own external models (docs/product/providers.md). */
@@ -29,32 +32,37 @@ export interface ServedModel {
 /** Servers of each model id in order of preference, and its context (refreshed by every `listModels`). */
 let routes = new Map<string, string[]>();
 const contexts = new Map<string, number>();
+/** Our models some server watches videos with (refreshed by every `listModels`). */
+const videoModels = new Set<string>();
 
 const authHeaders = (): Record<string, string> => (MODEL_API_KEY ? { Authorization: `Bearer ${MODEL_API_KEY}` } : {});
 
 /**
  * The models of every reachable model server, normalized: `neuralgtr serve` reports
  * `context_length`, llama.cpp reports `meta.n_ctx` and `architecture.input_modalities`.
- * Servers with declared models (`url#id`, `url#id@context`, `+vision`) are not asked. An id served by
+ * Servers with declared models (`url#id`, `url#id@context`, `+vision`, `+video`) are not asked. An id served by
  * several servers is listed once with the smallest context among them (any of them may take
- * a request) and vision if one of them reads images.
+ * a request) and vision (video) if one of them reads images (watches videos).
  */
 export async function listModels(): Promise<{ models: ServedModel[]; down: string[] }> {
   const [own, external] = await Promise.all([ownModels(), externalModels()]);
   return {
-    models: [...own.models, ...external.models.map((m) => ({ ...m, research: false }))],
+    models: [...own.models, ...external.models.map((m) => ({ ...m, video: false, research: false }))],
     down: [...own.down, ...external.down],
   };
 }
 
 async function ownModels(): Promise<{ models: ServedModel[]; down: string[] }> {
   const results = await Promise.all(
-    MODEL_SERVERS.map(async ({ url, models, contexts, vision }) => {
+    MODEL_SERVERS.map(async ({ url, models, contexts, vision, video }) => {
       if (models)
         return {
           url,
           data: models.map(
-            (id): UpstreamModel => ({ id, context_length: contexts?.[id], ...(vision?.includes(id) ? { architecture: { input_modalities: ["image"] } } : {}) }),
+            (id): UpstreamModel => {
+              const input = [...(vision?.includes(id) ? ["image"] : []), ...(video?.includes(id) ? ["video"] : [])];
+              return { id, context_length: contexts?.[id], ...(input.length ? { architecture: { input_modalities: input } } : {}) };
+            },
           ),
         };
       try {
@@ -74,10 +82,11 @@ async function ownModels(): Promise<{ models: ServedModel[]; down: string[] }> {
   );
   const byId = new Map<string, ServedModel>();
   contexts.clear();
+  videoModels.clear();
   for (const { data } of results) {
     for (const m of data ?? []) {
       const research = isResearchModel(m.id, RESEARCH_MODELS);
-      const seen = byId.get(m.id) ?? { id: m.id, vision: false, research };
+      const seen = byId.get(m.id) ?? { id: m.id, vision: false, video: false, research };
       // n_ctx is what the server was started with; n_ctx_train only when it reports nothing else.
       const context_length = smallestContext([seen.context_length, m.context_length ?? m.meta?.n_ctx ?? m.meta?.n_ctx_train]);
       if (context_length) {
@@ -85,6 +94,8 @@ async function ownModels(): Promise<{ models: ServedModel[]; down: string[] }> {
         contexts.set(m.id, context_length);
       }
       seen.vision ||= m.architecture?.input_modalities?.includes("image") ?? false;
+      seen.video ||= m.architecture?.input_modalities?.includes("video") ?? false;
+      if (seen.video) videoModels.add(m.id);
       byId.set(m.id, seen);
     }
   }
@@ -113,16 +124,24 @@ export async function modelContext(model: string): Promise<number | undefined> {
  * `LOADING_WAIT_MS`, so the first chat after a quiet spell is slow instead of failing.
  */
 export async function chatCompletions(body: { model?: string; [key: string]: unknown }, signal: AbortSignal): Promise<Response> {
+  // Video goes only to a model one of our servers watches videos with: the page shows only those, but a
+  // direct request, a stale tab or a model switch mid-chat must not reach a server or provider that can't.
+  if (hasVideo(body.messages)) {
+    if (!isExternalModel(body.model) && !routes.has(body.model ?? "")) await listModels();
+    if (isExternalModel(body.model) || !videoModels.has(body.model ?? "")) return noVideo();
+  }
   // The user's own provider (`ext:` ids): their connection of this request, never our servers.
   if (isExternalModel(body.model)) {
     const ext = resolveExternal(body.model);
     return ext ? providerChat(ext.conn, ext.model, { ...(body as ChatBody), model: ext.model }, signal) : notConnected();
   }
   const servers = await modelServers(body.model);
-  // Options meant for external providers stay out of our own servers' requests.
+  // Options meant for external providers stay out of our own servers' requests. Effort goes through only
+  // at a level this model's template takes: llama-server answers any other with a 400 (Qwen3.8 has no "high").
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { provider_options, reasoning_effort, ...own } = body;
-  const payload = JSON.stringify(own);
+  const effort = typeof reasoning_effort === "string" && effortLevels({ id: String(body.model) }).includes(reasoning_effort);
+  const payload = JSON.stringify(effort ? { ...own, reasoning_effort } : own);
   let failure: unknown;
   for (const [i, url] of servers.entries()) {
     const last = i === servers.length - 1;
@@ -156,6 +175,16 @@ export async function chatCompletions(body: { model?: string; [key: string]: unk
   }
   throw failure;
 }
+
+/** Whether any message carries a video part (OpenAI-style `video_url`, as llama-server takes it). */
+function hasVideo(messages: unknown): boolean {
+  return (
+    Array.isArray(messages) &&
+    messages.some((m) => Array.isArray((m as { content?: unknown })?.content) && ((m as { content: unknown[] }).content).some((p) => (p as { type?: unknown })?.type === "video_url"))
+  );
+}
+
+const noVideo = () => Response.json({ error: "This model can't watch videos. Pick a model marked Video in the model picker." }, { status: 400 });
 
 /** One short, non-streamed model call; returns the reply text ("" on an empty reply). */
 export async function askModel(

@@ -1991,3 +1991,84 @@ helper sessions and merges their branches ([desktop.md](../product/desktop.md#se
 - **sharp left out of the desktop's web build:** it was the only native module in the bundled server, built for
   the building machine's processor only, which broke the other processor's app (and the universal Mac merge).
   Images in the desktop app are served unoptimized from this computer, where resizing them gains nothing.
+
+## 2026-11-26: Spending limits, managed policy, plugins, diagnostics after edits, the Windows sandbox
+
+- **Spending limits are checked in the page, from the usage it already keeps.** The user's own keys are theirs, and
+  the cost per reply is already kept with each message, so the limit needs no server state: the page sums it and
+  doesn't send a request past it. It guards the user's own money against a loop, not an attacker; the bill is the
+  provider's. Helper calls and unpriced replies don't count, so a limit never blocks the app's own models.
+- **Managed policy is a file in an admin-only folder, read by the main process.** That is how other desktop apps
+  take policy (no server or account needed, works offline, the usual tools can deploy it). The page only shows it;
+  the main process, the agent host and the bundled server each enforce their part. A broken file turns tools and
+  external providers off rather than being ignored, since an ignored policy is a silent hole.
+- **Plugins run in QuickJS, not as commands.** Hooks already cover "run a program"; plugins are for logic that
+  should be safe to share: no files, network or processes, a CPU and memory budget, typed answers. A plugin can
+  only block a call or add notes, never change arguments or approve, so a bad one makes the agent more careful,
+  not less. Themes and slots are data (checked colors, plain text and Markdown), never HTML or CSS, so a theme
+  can't run script or load from another site. Every plugin, yours too, is approved by hash like project hooks.
+- **Diagnostics come from the project's own language servers,** found like the formatters (project copy first)
+  and never installed by the app. One server per project and language is kept warm, since starting one per edit
+  is too slow; it runs like the agent's commands and in the sandbox when that is on. A failing server never fails
+  an edit.
+- **The Windows sandbox is an AppContainer through our own Rust launcher.** Windows has no `sandbox-exec` or
+  bubblewrap to call, and an AppContainer needs Win32 calls (profile, ACLs, the process attribute list, a job
+  object) that Node can't make without a native module. A small launcher (`desktop/native/sandbox`, `windows-sys`
+  only) keeps that out of the app's process, matches the other systems' shape (a program the policy is rendered
+  for) and is easy to test on its own; CI runs it on a real Windows machine. Rust per AGENTS.md (an OS-level,
+  security-boundary part). Not a restricted token or Windows Sandbox: a restricted token still reads the user's
+  files, and Windows Sandbox is a whole VM, missing on Home editions. Grants are inherited access entries on the
+  project folder (the way Windows grants Store apps folders); MCP servers and computer access stay unsandboxed on
+  Windows, since they need the user folder, which a container can't get without all of it.
+
+## 2026-11-26: DRY off on the Modal servers
+
+- **What was wrong:** the hosted Qwen3.6 35B misquoted its own name and model id and sometimes cut a secret word
+  from the system prompt short (`PELICAN-42` → `PELICAN`). Its chat template is the stock Qwen3.6 one and renders
+  the system prompt correctly (checked with `/apply-template`). The cause was sampling: `deploy/modal/gtr_gpu.py`
+  said DRY was off but never passed `--dry-multiplier`, and current `llama-server` builds default it to 0.8.
+  DRY penalizes extending any sequence already in the context, so it pushed the model off exactly the text it
+  had to copy. Without `--temp` the server also sampled at 1.0, above Qwen's 0.7 for non-thinking chat.
+- **Probe** (8 samples each; the app's identity block, a German-only instruction, a secret word):
+
+  | Settings | Identity | Secret word | Language |
+  | --- | --- | --- | --- |
+  | As deployed (DRY 0.8, temp 1.0) | 0/8 | 6/8 | 8/8 |
+  | DRY off | 5/8 | 8/8 | 8/8 |
+  | DRY off, temp 0.7 (per request) | 8/8 | 8/8 | 8/8 |
+  | Redeployed with the fix | 7/8 (named itself right, left out the id) | 8/8 | 8/8 |
+
+- **Fix:** `gtr_gpu.py` passes `--dry-multiplier $DRY` (default 0, as `scripts/serve/gguf.sh` already did) and
+  Qwen's default `SAMPLING` gains `--temp 0.7`; `gguf.sh` gets `--temp ${TEMP:-0.7}` too. Every Modal model had
+  DRY on; all six apps were redeployed with the fix on 2026-11-26, and each server's `/props` showed
+  `dry_multiplier` 0 with its row's sampling. Models with their own `SAMPLING` keep their
+  makers' temperatures. The app's grounded replies, edits and Code steps already sent `dry_multiplier: 0`, which
+  is why those paths didn't show it.
+
+## 2026-11-26: Longer contexts, video and effort on the hosted models
+
+- **Contexts:** every hosted model now serves the longest context that fits one L4 with its vision file, measured
+  on a real L4 with a 20K-token prompt rather than worked out on paper. GTR, Qwen3.6 35B and gpt-oss already had
+  their full trained context. Qwen3.8 27B went from 64K to 131K (21.1 GB of 23 GB used), Gemma 4 from 32K to 131K,
+  and Mistral Small 3.2 from 32K to 64K per chat (19.9 GB). Gemma fit 262K for text (22.1 GB) but ran out of memory
+  encoding a 2-minute video with 0.9 GB left, so it stays at 131K. Mistral at 80K was not probed, so it stays at the
+  measured 64K. Pools equal the per-chat context on these three, so one long chat can take all of it.
+- **Video:** llama-server takes OpenAI-style `video_url` parts on any model with a vision file, but only Qwen3.8
+  and Gemma 4 are offered video (`+video` in `NEURALGTR_API_URLS`). Mistral's video tokens cost about 4,200 a
+  second at 4 fps and it has the smallest context. `VIDEO_FPS=1` (llama-server's default is 4) keeps a 2-minute
+  1080p clip at about 12K tokens on Qwen3.8 and 58K on Gemma. Both described a test clip correctly. A clip is capped
+  at 2 minutes and 16 MB, and a request carries at most 16 MB of video (the newest first; older ones become a note).
+  Videos are refused before upload on models without the tag and again on the server (`noVideo` in
+  `lib/server/models.ts`), with "Pick a model marked Video in the model picker". The user's own providers and
+  local models don't get video yet. The OpenAI format has no standard video part, and each provider's is
+  different. No stand-in is made for models that can't watch (unlike images): a description of a video by another
+  model loses too much, so the user is sent to a model that can.
+- **Request size:** the proxy (`src/proxy.ts`) buffers bodies up to `experimental.proxyClientMaxBodySize`, 10 MB
+  by default, and silently cuts the rest, so a chat with a 16 MB video arrived as broken JSON. It is now 32 MB
+  (`web/next.config.ts`): one clip plus images and text with room to spare. It is only the proxy's buffer: routes
+  that store what they get (sync, sharing, the phone relay, transcription) keep their own smaller limits.
+- **Effort:** reasoning effort is offered only where the model's chat template takes it: Qwen3.8 (low, medium,
+  xhigh; only while Think is on) and gpt-oss (low, medium, high). llama-server answers 400 for a level the
+  template doesn't know, so the server drops any other level before sending (`effortLevels` in
+  `lib/models/model-strengths.ts`). GTR, Qwen3.6 and Gemma only switch thinking on or off, and Mistral has neither,
+  so they get no effort list. External models keep the full list their providers take.

@@ -103,17 +103,25 @@ build it once in `web/src/lib/` and use it in both.
       unasked), the rest fixed in the shared wording (identity first in Code, a direct answer for questions about
       itself, report only what tool calls did) and the parsers. Notes match the model's name, so they also reach a
       family through the user's own provider
-- [ ] **Hosted Qwen3.6 35B follows its system prompt only in part:** it ignored a reply language and a secret word
-      in a plain test (Qwen3.8 27B and Gemma kept both) and misquotes its own name and size whatever the wording.
-      Check its chat template and serving settings (probe 2026-11-26)
+- [x] **Hosted Qwen3.6 35B follows its system prompt only in part:** the chat template was fine; the Modal servers
+      ran with llama-server's DRY penalty on (0.8, the build's default: the deploy script never passed the flag) and
+      temperature 1.0. DRY off and temperature 0.7 in `deploy/modal/gtr_gpu.py`, redeployed: identity 7/8 (the
+      miss named itself right but left out the id), secret word and reply language 8/8, up from 0/8, 6/8 and 8/8 (2026-11-26, [decisions](decisions.md#2026-11-26-dry-off-on-the-modal-servers))
 - [x] **MCP servers in chats** (desktop app first, the user's own servers): Settings → Tools → **MCP servers in
       chats**, changing calls asked in a native dialog ([desktop.md](../product/desktop.md#mcp-servers-in-chats), 2026-11-26)
 - [x] **MCP OAuth sign-ins and input forms** (elicitation), in Code and chats (2026-11-26,
       [desktop.md](../product/desktop.md#signing-in-to-mcp-servers))
+- [x] **Video input** on the hosted models that can watch (Qwen3.8 27B, Gemma 4 26B): a **Video** tag in the picker,
+      clips up to 2 minutes, refused on other models with a pointer to the tag (2026-11-26, [web.md](../product/web.md#video))
+- [ ] **Video input with the user's own providers** that take video (each has its own format)
+- [x] **Longest context that fits** on every hosted model: Qwen3.8 and Gemma 131K, Mistral 64K per chat (2026-11-26,
+      [hosting.md](../operations/hosting.md#context-sizes))
+- [x] **Reasoning effort per model:** Settings → Models offers only the levels a model takes (Qwen3.8, gpt-oss and
+      external models), and the server drops any other (2026-11-26)
 - [ ] **Image and video generation** in chats with any provider that offers it (cost note and cap per AGENTS.md)
 - [x] **Usage and cost per chat:** tokens per reply and per chat and, for the user's own keys, the price from the
       model catalog (`lib/chat/chat-usage.ts`, 2026-11-26)
-- [ ] **A spending cap** per chat or per day for the user's own keys, from the same usage
+- [x] **A spending cap** per chat or per day for the user's own keys, from the same usage ([web.md](../product/web.md#spending-limits), 2026-11-26)
 - [x] **Ask about part of a reply:** select text in a reply and comment on it or ask about it, quoted in the
       next message ([web.md](../product/web.md#ask-about-part-of-a-reply), 2026-11-26)
 - [x] **Collapse long messages** and **side questions** that are answered without becoming part of the chat
@@ -157,7 +165,7 @@ build it once in `web/src/lib/` and use it in both.
   - [x] Installers and the main Linux formats: the Windows Squirrel installer, `.deb`, `.rpm` and AppImage
   - [x] The command sandbox on Linux: bubblewrap with the same policy as macOS ([desktop.md](../product/desktop.md#the-sandbox-on-linux))
   - [ ] Flatpak, Snap and AUR packages (Flatpak's own sandbox has to let the app start bubblewrap; needs a look first)
-  - [ ] A command sandbox on Windows (AppContainer or a signed helper)
+  - [x] A command sandbox on Windows: an AppContainer through our own launcher (2026-11-26, [desktop.md](../product/desktop.md#the-sandbox-on-windows))
 - [x] A terminal version of NeuralGTR Code: the same agent, tools and sandbox run from a command, for SSH sessions,
       scripts and CI, with a headless mode (`-p`, `--no-input`). Named **NeuralGTR Code** like the app's, run as
       `ngtr` (owner, 2026-11-25; built 2026-11-26, [desktop.md](../product/desktop.md#ngtr))
@@ -226,7 +234,8 @@ the cost. Each item works with any model, not only GTR.
       process, sessions on disk, turns that survive the window (tray, notifications), `ngtr`
 - [x] **A browser the agent can drive** for the user's dev server (open, click, screenshot), and terminals
       that survive an app restart (2026-11-26, [desktop.md](../product/desktop.md#the-agent-browser),
-      [terminal](../product/desktop.md#terminal))
+      [terminal](../product/desktop.md#terminal)); docked in the Inspector's **Browser** tab, with back, forward,
+      reload and an address field for you (2026-11-26)
 - [x] A diff docked beside the chat: the Inspector's Changes view, docked on wide windows
 - [x] **Smaller UI pieces:** comment on selected code, quieter transcripts, and in Code the long-message fold
       and side questions that chats already have (2026-11-26, [desktop.md](../product/desktop.md#commenting-on-code))
@@ -255,8 +264,10 @@ the cost. Each item works with any model, not only GTR.
 - [ ] **Cloud coding:** the same Code workspace with a host in a hosted sandbox instead of your computer, joining
       the relay as one more computer (needs a sandbox provider and a GitHub App; cost note and cap per AGENTS.md)
 - [ ] **Installable web app** (PWA) for the chats and Code
-- [ ] **Plugins:** typed hook points in the loop (before/after a tool, permission, shell, session, model
-      request), and UI plugins with themes and slots, approval-gated like hooks and MCP files are today
+- [x] **Plugins:** typed hook points in the loop (system prompt, before and after a tool, turn end) run in QuickJS,
+      and UI plugins with themes and slots, approval-gated like hooks and MCP files are today
+      ([desktop.md](../product/desktop.md#plugins), 2026-11-26)
+  - [ ] More hook points (permission, model request, session start) and plugins in `ngtr`
 - [x] **Code mode:** the model writes a short script that calls several tools at once, run in QuickJS in the
       desktop app's agent host, instead of one tool call per step. Each call inside is still checked and approved
       on its own; off by default in Settings → Code ([desktop.md](../product/desktop.md#code-mode), 2026-11-26)
@@ -266,9 +277,9 @@ the cost. Each item works with any model, not only GTR.
       tree, and reads each changed file in full before judging (2026-11-26,
       [desktop.md](../product/desktop.md#skills-and-slash-commands))
 - [ ] **Usage limits per session:** a cap on tokens and cost for a turn or a session, shown before it is reached
-- [ ] **Managed policy** for teams: an admin-set file that fixes permission rules, providers and tools on
-      every machine, which users can't loosen
-- [ ] **Language-server diagnostics after edits**
+- [x] **Managed policy** for teams: an admin-set file that fixes permission rules, providers and tools on
+      every machine, which users can't loosen ([desktop.md](../product/desktop.md#managed-policy), 2026-11-26)
+- [x] **Language-server diagnostics after edits** ([desktop.md](../product/desktop.md#diagnostics-after-edits), 2026-11-26)
 - [ ] **Deeper tests** of the agent loop and tools: a test for every rule the loop and the tools must keep
 
 ## Later: gtr-1-lite and beyond

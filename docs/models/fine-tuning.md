@@ -321,8 +321,8 @@ calling, and image input when `mmproj-F16.gguf` (Qwen3.5-9B's vision projector, 
 from the base model's GGUF repo) is in the same folder. The fine-tune does not change the
 vision tower, so the base model's projector works unchanged.
 
-Sampling uses Qwen3.5's recommended top-k 20 / top-p 0.8 / min-p 0 (`TOP_K`, `TOP_P`, `MIN_P`
-override them). DRY sampling is off by default: it penalizes repeating anything already in the
+Sampling uses Qwen's recommended temperature 0.7 / top-k 20 / top-p 0.8 / min-p 0 for non-thinking chat
+(`TEMP`, `TOP_K`, `TOP_P`, `MIN_P` override them). DRY sampling is off by default: it penalizes repeating anything already in the
 context, the prompt included, so models misquoted their own id and the sources' names and numbers
 (docs/project/decisions.md, 2026-11-26). The web app's loop guard ends looping replies instead.
 `DRY=0.8` turns it back on (`DRY_BASE`, `DRY_ALLOWED`, `DRY_LAST_N` set the rest). A request's own

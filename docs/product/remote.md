@@ -91,7 +91,7 @@ it's the relay connection (`web/src/lib/pairing/remote-bridge.ts`):
   session list follows the host's events (`attachRemoteHost` in `web/src/lib/agent/sessions.ts`).
 - Every other `code:*` call becomes a protocol `call` message ([agent-host.md](agent-host.md#the-wire)).
 - What only makes sense at the computer is hidden in a remote workspace: opening a folder, Show in Finder and Open,
-  the terminal, network and sandbox switches, automations, and removing a project.
+  the terminal, the agent's browser, network and sandbox switches, automations, and removing a project.
 
 `web/src/components/code/remote-code.tsx` drives it with a state machine (`web/src/lib/pairing/remote-machine.ts`):
 once the channel is live it checks access with one `code:info` call (15 s timeout). A refusal means the device

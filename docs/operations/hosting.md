@@ -170,30 +170,33 @@ scales to zero on its own, so a model nobody is using costs nothing but its file
 The first message to a sleeping model waits while it loads (about a minute). Every model must fit one
 24 GB L4 (A10G fallback) with its chat memory: up to about 31B dense or 35B mixture-of-experts at 4-bit.
 
-| Model id | App / label | File (size) | Vision | Context per chat / pool / chats | Sampling |
+| Model id | App / label | File (size) | Vision / video | Context per chat / pool / chats | Sampling |
 | --- | --- | --- | --- | --- | --- |
-| `qwen3.6-35b-a3b` | `neuralgtr-exp` / `neuralgtr-exp-gpu` | `Qwen3.6-35B-A3B-uncensored-heretic.i1-IQ4_XS.gguf` (18.7 GB) | off | 262,144 / 262,144 / 4 | default (Qwen) |
-| `qwen3.8-27b` | `neuralgtr-qwen27` / `neuralgtr-qwen27-gpu` | `Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-IQ4_XS.gguf` (15.7 GB) | on | 65,536 / 65,536 / 4 | default (Qwen) |
-| `gemma-4-26b-a4b` | `neuralgtr-gemma` / `neuralgtr-gemma-gpu` | `gemma-4-26B-A4B-it-ultra-uncensored-heretic-Q4_K_M.gguf` (16.8 GB) | on | 32,768 / 65,536 / 4 | `--temp 1.0 --top-k 64 --top-p 0.95 --min-p 0` |
-| `mistral-small-3.2-24b` | `neuralgtr-mistral` / `neuralgtr-mistral-gpu` | `Huihui-Mistral-Small-3.2-24B-Instruct-2506-abliterated-llamacppfixed.Q4_K_M.gguf` (14.3 GB) | on | 32,768 / 65,536 / 2 | `--temp 0.15 --top-p 1.0 --min-p 0` |
-| `gpt-oss-20b` | `neuralgtr-gptoss` / `neuralgtr-gptoss-gpu` | `huihui-ai_Huihui-gpt-oss-20b-BF16-abliterated-MXFP4_MOE.gguf` (12.1 GB) | no | 131,072 / 131,072 / 4 | `--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0` |
+| `qwen3.6-35b-a3b` | `neuralgtr-exp` / `neuralgtr-exp-gpu` | `Qwen3.6-35B-A3B-uncensored-heretic.i1-IQ4_XS.gguf` (18.7 GB) | off / no | 262,144 / 262,144 / 4 | default (Qwen) |
+| `qwen3.8-27b` | `neuralgtr-qwen27` / `neuralgtr-qwen27-gpu` | `Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-IQ4_XS.gguf` (15.7 GB) | on / yes | 131,072 / 131,072 / 4 | default (Qwen) |
+| `gemma-4-26b-a4b` | `neuralgtr-gemma` / `neuralgtr-gemma-gpu` | `gemma-4-26B-A4B-it-ultra-uncensored-heretic-Q4_K_M.gguf` (16.8 GB) | on / yes | 131,072 / 131,072 / 4 | `--temp 1.0 --top-k 64 --top-p 0.95 --min-p 0` |
+| `mistral-small-3.2-24b` | `neuralgtr-mistral` / `neuralgtr-mistral-gpu` | `Huihui-Mistral-Small-3.2-24B-Instruct-2506-abliterated-llamacppfixed.Q4_K_M.gguf` (14.3 GB) | on / no | 65,536 / 65,536 / 2 | `--temp 0.15 --top-p 1.0 --min-p 0` |
+| `gpt-oss-20b` | `neuralgtr-gptoss` / `neuralgtr-gptoss-gpu` | `huihui-ai_Huihui-gpt-oss-20b-BF16-abliterated-MXFP4_MOE.gguf` (12.1 GB) | no / no | 131,072 / 131,072 / 4 | `--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0` |
 
 Sources and licenses are in [data.md](../models/data.md#base-model-for-the-fine-tune-track); all are
 Apache-2.0. Why these: [decisions.md](../project/decisions.md#2026-11-25-five-more-open-models-on-modal).
 `SAMPLING` sets the server's default sampling for a model (a request's own values win); without it a
-model gets Qwen's non-thinking settings. Each file is downloaded on a Modal CPU straight into the
+model gets Qwen's non-thinking settings (`--temp 0.7 --top-k 20 --top-p 0.8 --min-p 0`). The DRY repeat
+penalty is off on every model (`DRY=0`, passed to `llama-server` explicitly, since current builds turn it
+on when no flag is given); it made models misquote their own id and words from the system prompt. Each file is downloaded on a Modal CPU straight into the
 volume, then deployed with its row's settings, for example:
 
 ```bash
 uvx modal run deploy/modal/gtr_gpu.py::fetch --url https://huggingface.co/llmfan46/gemma-4-26B-A4B-it-ultra-uncensored-heretic-GGUF/resolve/main/gemma-4-26B-A4B-it-ultra-uncensored-heretic-Q4_K_M.gguf --name gemma-4-26B-A4B-it-ultra-uncensored-heretic-Q4_K_M.gguf
 APP=neuralgtr-gemma LABEL=neuralgtr-gemma-gpu MODEL_ID=gemma-4-26b-a4b \
   MODEL_FILE=gemma-4-26B-A4B-it-ultra-uncensored-heretic-Q4_K_M.gguf MMPROJ_FILE=gemma-4-26B-A4B-it-mmproj-BF16.gguf \
-  CTX=32768 KV_POOL=65536 PARALLEL=4 SAMPLING="--temp 1.0 --top-k 64 --top-p 0.95 --min-p 0" \
+  CTX=131072 KV_POOL=131072 PARALLEL=4 SAMPLING="--temp 1.0 --top-k 64 --top-p 0.95 --min-p 0" \
   uvx modal deploy deploy/modal/gtr_gpu.py
 ```
 
-Add each URL after GTR's in `NEURALGTR_API_URLS` with its id and context, and `+vision` when vision is
-on, so GTR stays first: `https://<workspace>--neuralgtr-gemma-gpu.modal.run#gemma-4-26b-a4b@32768+vision`.
+Add each URL after GTR's in `NEURALGTR_API_URLS` with its id and context, `+vision` when vision is on and
+`+video` when the app should offer video, so GTR stays first:
+`https://<workspace>--neuralgtr-gemma-gpu.modal.run#gemma-4-26b-a4b@131072+vision+video`.
 Then give it its ranks in `web/src/lib/models/model-strengths.ts` ([web.md](../product/web.md#best-for)).
 
 Notes per model:
@@ -208,6 +211,19 @@ Notes per model:
   extension.
 - **Gemma 4 26B-A4B** and **gpt-oss-20b** are mixtures of experts and fast. **Mistral Small 3.2** is
   dense; its full-attention KV cache is the biggest per token, so it gets two chats at a time.
+
+<a id="context-sizes"></a>**Why not every model's full trained context:** each context is the largest that
+fits the L4 (23,034 MiB usable) beside the weights, the vision file and the compute buffers, measured on a real
+L4 on 2026-11-26 with a 20K-token prompt. GTR, Qwen3.6 and gpt-oss get all they were trained for. Qwen3.8 (21.1 GB
+used at 131K) and Mistral (19.9 GB at 64K) are at the edge. Gemma fit 262K for text (22.1 GB) but ran out of
+memory encoding a 2-minute video, so it serves 131K. Reasons in
+[decisions.md](../project/decisions.md#2026-11-26-longer-contexts-video-and-effort-on-the-hosted-models).
+
+<a id="video"></a>**Video:** a model with a vision file also takes video (`video_url` parts, decoded by the
+image's ffmpeg). `VIDEO_FPS` (default 1) sets the frames read per second: llama-server's own 4 cost about 1,200
+(Qwen3.8) to 1,900 (Gemma) tokens a second of 1080p, and Mistral about 4,200, so Mistral isn't offered video. At
+1 a second a 2-minute 1080p clip is about 12K tokens on Qwen3.8 and 58K on Gemma. The web app caps a clip at
+2 minutes and 16 MB ([web.md](../product/web.md#video)).
 
 Measured on 2026-11-25 (one short reply on a warm L4, `llama-server` slots as listed above):
 
@@ -236,7 +252,7 @@ gpt-oss): they are never told they are GTR.
 ## Modal GPU
 
 Settings for `gtr_gpu.py` go in front of `uvx modal deploy`: `MODEL_ID`, `MODEL_FILE`,
-`MMPROJ_FILE` (images), `CTX`, `KV_POOL`, `PARALLEL` and `MAX_GPUS` (see below). Without
+`MMPROJ_FILE` (images and video), `VIDEO_FPS`, `CTX`, `KV_POOL`, `PARALLEL`, `SAMPLING`, `DRY` and `MAX_GPUS` (see below). Without
 `MODEL_ID` and `MODEL_FILE` the deploy serves GTR (`gtr-1-9b-ft-chat-Q4_K_M.gguf`, which must be in
 the volume). Pass them on every redeploy of another model, or the GPU starts without one. In
 `NEURALGTR_API_URLS`, write `#<model id>` after the GPU's URL so the web app never wakes the GPU
@@ -287,7 +303,7 @@ The same environment variables as local use (`web/.env.example`), plus:
 
 | Variable | What it does |
 | --- | --- |
-| `NEURALGTR_API_URLS` | servers in order of preference; a model served by several is tried in that order, the next one taking over on a network error, a 5xx, 429 or 402 reply (`web/src/lib/models/model-servers.ts`). `url#id[;id]` declares a server's models instead of asking it, `url#id@32768` its context too (the smallest of a model's servers is used), `+vision` that it reads images (`url#id@65536+vision`) |
+| `NEURALGTR_API_URLS` | servers in order of preference; a model served by several is tried in that order, the next one taking over on a network error, a 5xx, 429 or 402 reply (`web/src/lib/models/model-servers.ts`). `url#id[;id]` declares a server's models instead of asking it, `url#id@32768` its context too (the smallest of a model's servers is used), `+vision` that it reads images (`url#id@65536+vision`), `+video` that it watches videos (`url#id@131072+vision+video`) |
 | `NEURALGTR_API_KEY` | bearer token sent to every model server |
 | `NEURALGTR_CONTENT_POLICY` | `no-explicit` for this channel; unset locally |
 | `NEURALGTR_ACCOUNTS` | `optional` (guests chat, accounts get usage and limits) or `required` (sign-in before chatting); [accounts.md](../product/accounts.md) |

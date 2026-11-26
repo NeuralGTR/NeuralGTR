@@ -1,14 +1,16 @@
 /**
  * The project tools NeuralGTR Code's agent calls (read, edit, search, commands, git, background commands, the
- * terminal), run with the hooks around them and the project's formatter after an edit. Shared by the app's IPC
+ * terminal), run with the hooks around them, and after an edit the project's formatter and language server. Shared by the app's IPC
  * handler (host.ts, which adds the sender check and the approval of a project's hooks) and by `ngtr`'s in-process
  * host (local-calls.ts). Plain Node: nothing here touches Electron.
  */
 
 import { readFileSync } from "node:fs";
 
+import { managedPolicy, policyRefusal } from "../managed-policy.js";
 import { blocks, hookMatches, hookNote, runHook, type Hook, type HookEvent } from "./hooks.js";
 import { formatFile } from "./format.js";
+import { diagnoseFile } from "./lsp.js";
 import { ToolError, resolveInside } from "./rules.js";
 import { skillTool } from "./skills.js";
 import { readTerminalTool } from "./terminal.js";
@@ -72,22 +74,36 @@ export async function runHooks(p: Project, hooks: Hook[], event: HookEvent, payl
   return out;
 }
 
+/** What runs after an edit, from Settings → Code: the project's formatter, and its language server's diagnostics. */
+export interface AfterEdit {
+  format: boolean;
+  diagnostics: boolean;
+}
+
 /** One tool call. A before_tool hook that exits 2 blocks it; other hook output is added to the result. */
-export async function runTool(p: ProjectWithId, hooks: Hook[], name: string, args: Args, signal: AbortSignal, format: boolean): Promise<ToolResult> {
+export async function runTool(p: ProjectWithId, hooks: Hook[], name: string, args: Args, signal: AbortSignal, after: AfterEdit): Promise<ToolResult> {
   const tool = TOOLS[name];
   if (!tool) throw new ToolError(`Unknown tool ${name}.`);
+  // Your organization's managed policy (docs/product/desktop.md#managed-policy), checked here where the call runs, so
+  // neither the page nor the agent host can skip it.
+  const refused = policyRefusal(managedPolicy(), name, args);
+  if (refused) throw new ToolError(refused);
   const notes: string[] = [];
   for (const r of await runHooks(p, hooks, "before_tool", { tool: name, args }, signal)) {
     if (blocks(r)) throw new ToolError(`A hook blocked this call.\n${hookNote(r)}`);
     if (r.code !== 0) notes.push(hookNote(r));
   }
   const result = await tool(p, args, signal);
-  const after = await runHooks(p, hooks, "after_tool", { tool: name, args, result: result.output.slice(0, 20_000) }, signal);
-  for (const r of after) if (r.code !== 0) notes.push(hookNote(r));
+  for (const r of await runHooks(p, hooks, "after_tool", { tool: name, args, result: result.output.slice(0, 20_000) }, signal)) if (r.code !== 0) notes.push(hookNote(r));
   // The project's formatter on each file the tool wrote (format.ts), unless turned off in Settings → Code.
   const written = (result.edits ?? (result.edit ? [result.edit] : [])).filter((e) => e.after);
-  if (format) for (const e of written) {
+  if (after.format) for (const e of written) {
     const note = await formatFile(p, e.path);
+    if (note) notes.push(note);
+  }
+  // Then the language server checks what is there now (lsp.ts), so the agent sees a type error right away.
+  if (after.diagnostics) for (const e of written) {
+    const note = await diagnoseFile(p, e.path, signal);
     if (note) notes.push(note);
   }
   // A formatter or hook may have changed a file the tool just wrote: show the diff of what is there now.

@@ -7,7 +7,8 @@
  * asking it, so listing models never wakes a server that scales to zero (a Modal GPU).
  * A declared id may end in `@tokens`, the context that server was started with
  * (`url#gtr-1-9b-ft-chat@32768`), so the app fits chats to it without asking, and `+vision`
- * when that server reads images with it (`url#qwen3.8-27b@65536+vision`). The fragment
+ * when that server reads images with it (`url#qwen3.8-27b@65536+vision`), `+video` when it
+ * watches videos too (docs/product/web.md#video). The fragment
  * is never sent to the server.
  */
 export interface ModelServerEntry {
@@ -18,6 +19,8 @@ export interface ModelServerEntry {
   contexts?: Record<string, number>;
   /** Declared models the server reads images with (`+vision`). */
   vision?: string[];
+  /** Declared models the server watches videos with (`+video`). */
+  video?: string[];
 }
 
 export function parseServers(value: string): ModelServerEntry[] {
@@ -30,12 +33,14 @@ export function parseServers(value: string): ModelServerEntry[] {
       const models: string[] = [];
       const contexts: Record<string, number> = {};
       const vision: string[] = [];
+      const video: string[] = [];
       for (const part of fragment?.split(";") ?? []) {
         const [spec, ...flags] = part.trim().split("+");
         const [id, ctx] = spec.split("@", 2);
         if (!id) continue;
         models.push(id);
         if (flags.includes("vision")) vision.push(id);
+        if (flags.includes("video")) video.push(id);
         const n = Number(ctx);
         if (ctx && Number.isInteger(n) && n > 0) contexts[id] = n;
       }
@@ -44,6 +49,7 @@ export function parseServers(value: string): ModelServerEntry[] {
         ...(models.length ? { models } : {}),
         ...(Object.keys(contexts).length ? { contexts } : {}),
         ...(vision.length ? { vision } : {}),
+        ...(video.length ? { video } : {}),
       };
     });
 }

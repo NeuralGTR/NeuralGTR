@@ -16,7 +16,7 @@ import { readFile, realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { ToolError, clip, commandEnv } from "./rules.js";
+import { ToolError, clip, commandEnv, shellArgv } from "./rules.js";
 import { commandPolicy, run, sandboxArgv, sandboxed, type Project, type RunResult } from "./tools.js";
 
 export type HookEvent = "before_tool" | "after_tool" | "turn_end";
@@ -147,10 +147,11 @@ export async function runHook(p: Project, hook: Hook, event: HookEvent, payload:
   const input = JSON.stringify({ event, ...payload });
   let r: RunResult;
   if (sandboxed(p)) {
-    const [cmd, args] = sandboxArgv(await commandPolicy(p, realRoot), ["/bin/bash", "-c", hook.command]);
+    const [cmd, args] = sandboxArgv(await commandPolicy(p, realRoot), shellArgv(hook.command));
     r = await run(cmd, args, { cwd: realRoot, env, timeoutMs, signal, input });
   } else {
-    r = await run(process.platform === "win32" ? "cmd.exe" : "/bin/bash", process.platform === "win32" ? ["/d", "/s", "/c", hook.command] : ["-c", hook.command], {
+    const [shell, ...shellArgs] = shellArgv(hook.command);
+    r = await run(shell, shellArgs, {
       cwd: realRoot,
       env,
       timeoutMs,

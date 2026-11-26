@@ -16,6 +16,7 @@ import path from "node:path";
 
 import { BrowserWindow, app, dialog, ipcMain, shell, type IpcMainInvokeEvent } from "electron";
 
+import { managedPolicy, policyPath, policyRefusal } from "../managed-policy.js";
 import { isAppUrl } from "../policy.js";
 import { COMPUTER_TOOLS, computerTarget, runComputerTool } from "./computer.js";
 import { runExtraTool } from "./extras.js";
@@ -36,13 +37,16 @@ import {
 import { readZip } from "./zip.js";
 import { approveFile, forget, isTrusted } from "./trust.js";
 import { blocks, hookNote, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
-import { browserTool, closeBrowser } from "./browser.js";
+import { browserTool, browserView, closeBrowser, setBrowserEmitter } from "./browser.js";
+import { parseViewOp } from "./browser-rules.js";
 import { callChatTool, callTool as callMcpTool, chatToolReadOnly, chatTools, closeConnections, listServers, projectTools, saveUserServers, setFormAsker, signInServer, untrustProject } from "./mcp-host.js";
 import { chatCallQuestion, checkFormAnswer, type FormAnswer, type FormRequest } from "./mcp.js";
 import { isTool, runHooks, runTool, turnEndHooks } from "./run-tool.js";
+import { stopLanguageServers } from "./lsp.js";
+import { loadPlugins, pluginSummary, type Plugin } from "./plugins.js";
 import { Snapshots } from "./snapshots.js";
 import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalState } from "./terminal.js";
-import { backgroundEnded, gitCommit, projectInstructions, sandboxAvailable, stopAllBackground, type Project } from "./tools.js";
+import { backgroundEnded, gitCommit, homeSandboxAvailable, projectInstructions, sandboxAvailable, stopAllBackground, type Project } from "./tools.js";
 import { createWorktree, finishTaskWorktree, mergeHelper, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
 
 export interface StoredProject extends Project {
@@ -66,7 +70,10 @@ const file = () => path.join(app.getPath("userData"), "code-projects.json");
 function load(): StoredProject[] {
   try {
     const list = JSON.parse(readFileSync(file(), "utf8")) as StoredProject[];
-    return Array.isArray(list) ? list.filter((p) => typeof p.id === "string" && typeof p.root === "string") : [];
+    if (!Array.isArray(list)) return [];
+    // A managed policy that requires the sandbox shows (and runs) every project with it on; nothing saved changes.
+    const required = managedPolicy()?.sandbox === "required";
+    return list.filter((p) => typeof p.id === "string" && typeof p.root === "string").map((p) => (required ? { ...p, sandbox: true } : p));
   } catch {
     return [];
   }
@@ -106,6 +113,10 @@ const windowOf = (e: IpcMainInvokeEvent | null) => (e ? BrowserWindow.fromWebCon
  */
 const HOST_CHANNELS = new Set([
   "code:tool",
+  // The managed policy, read each turn for the modes and rules it fixes (docs/product/desktop.md#managed-policy).
+  "code:managed-policy",
+  // Approved plugins' hooks for each turn (docs/product/desktop.md#plugins); unapproved ones are asked about here.
+  "code:plugins",
   "code:mcp-tools",
   "code:mcp-call",
   "code:browser",
@@ -145,6 +156,12 @@ export function callFromRemote(channel: string, arg: unknown): Promise<{ ok: tru
   return guarded(() => fn(null, (arg && typeof arg === "object" ? arg : {}) as Args));
 }
 
+/** Throws when the managed policy refuses this call (docs/product/desktop.md#managed-policy). */
+function checkPolicy(name: string, args: Args): void {
+  const refused = policyRefusal(managedPolicy(), name, args);
+  if (refused) throw new ToolError(refused);
+}
+
 /** Errors the page should show as text, not as a crash. */
 async function guarded<T>(fn: () => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: string }> {
   try {
@@ -170,6 +187,44 @@ async function activeHooks(e: IpcMainInvokeEvent | null, p: StoredProject): Prom
 }
 
 
+/** Where a plugin's approval is kept: yours once for every project, a project's per project (a worktree shares it). */
+const pluginKey = (pl: Plugin, p: StoredProject | null) => `${pl.scope === "user" ? "user" : (p!.worktreeOf ?? p!.id)}/${pl.id}`;
+
+/**
+ * Plugins for the page and the agent host (docs/product/desktop.md#plugins). Only approved ones carry their hooks,
+ * themes and slots; with `ask`, each one not approved yet is asked about in a native dialog (once per change of its
+ * files; "Don't run" holds until the app quits).
+ */
+async function pluginList(e: IpcMainInvokeEvent | null, p: StoredProject | null, ask: boolean) {
+  const out = [];
+  for (const pl of await loadPlugins(p?.root ?? null)) {
+    const key = pluginKey(pl, p);
+    let approved = !pl.error && isTrusted("plugin", key, pl.hash);
+    if (!approved && ask && !pl.error && pl.manifest) {
+      approved = await approveFile(e, "plugin", key, pl.hash, {
+        message: `Turn on the plugin ${pl.manifest.name}${pl.scope === "project" ? ` from ${p!.name}` : ""}?`,
+        detail: `${pluginSummary(pl)}
+
+From ${pl.dir}. Only turn on plugins you trust. You'll be asked again if its files change.`,
+        allow: "Turn on",
+      });
+    }
+    const m = pl.manifest;
+    out.push({
+      id: pl.id,
+      scope: pl.scope,
+      name: m?.name ?? path.basename(pl.dir),
+      version: m?.version,
+      description: m?.description,
+      dir: pl.dir,
+      approved,
+      error: pl.error,
+      ...(approved && m ? { hooks: pl.hooks, themes: m.themes, slots: m.slots } : {}),
+    });
+  }
+  return { plugins: out };
+}
+
 export function installCodeHost(): void {
   const snaps = new Snapshots(path.join(app.getPath("userData"), "snapshots"));
   const handle = (channel: string, fn: Handler) => {
@@ -181,7 +236,19 @@ export function installCodeHost(): void {
   };
 
   handle("code:info", async () => ({ sandbox: sandboxAvailable(), platform: process.platform }));
+  // The managed policy in force (docs/product/desktop.md#managed-policy), so the page can show what is locked. Enforced
+  // here in the main process either way.
+  handle("code:managed-policy", async () => ({ policy: managedPolicy(), path: policyPath() }));
   handle("code:projects", async () => load());
+  handle("code:plugins", async (e, a) => pluginList(e, a.project ? project(a.project) : null, a.ask === true));
+  // Settings → Code → Plugins: forget an approval, so the plugin is off until it is approved again.
+  handle("code:plugin-forget", async (_e, a) => {
+    const p = a.project ? project(a.project) : null;
+    const pl = (await loadPlugins(p?.root ?? null)).find((x) => x.id === a.id);
+    if (!pl) throw new ToolError("No such plugin.");
+    forget("plugin", pluginKey(pl, p));
+    return { ok: true };
+  });
 
   handle("code:add-project", async (e) => {
     const win = windowOf(e);
@@ -354,6 +421,7 @@ export function installCodeHost(): void {
     const p = list.find((x) => x.id === a.project);
     if (!p) throw new ToolError("Unknown project.");
     const on = a.sandbox === true;
+    if (!on && managedPolicy()?.sandbox === "required") throw new ToolError("Your organization's policy keeps the sandbox on.");
     if (!on && p.sandbox === true) {
       const win = windowOf(e);
       const opts = {
@@ -462,7 +530,7 @@ export function installCodeHost(): void {
     try {
       // Hooks (docs/product/desktop.md#hooks), unless turned off in Settings → Code.
       const hooks = a.hooks === false ? [] : await activeHooks(e, p);
-      return await runTool(p, hooks, name, args, ctl.signal, a.format !== false);
+      return await runTool(p, hooks, name, args, ctl.signal, { format: a.format !== false, diagnostics: a.diagnostics !== false });
     } finally {
       running.delete(callId);
     }
@@ -502,6 +570,7 @@ export function installCodeHost(): void {
     const p = project(a.project);
     const name = String(a.name);
     const args = (a.args && typeof a.args === "object" ? a.args : {}) as Args;
+    checkPolicy(name, args);
     const callId = typeof a.callId === "string" ? a.callId : randomUUID();
     const ctl = new AbortController();
     running.set(callId, ctl);
@@ -526,6 +595,7 @@ export function installCodeHost(): void {
   handle("chat:mcp-call", async (e, a) => {
     const name = String(a.name);
     const args = (a.args && typeof a.args === "object" && !Array.isArray(a.args) ? a.args : {}) as Args;
+    checkPolicy(name, args);
     if (!chatToolReadOnly(name)) {
       const { message, detail } = chatCallQuestion(name, args);
       const win = windowOf(e);
@@ -573,7 +643,20 @@ export function installCodeHost(): void {
   // The agent's browser (docs/product/desktop.md#the-agent-browser): this computer's servers and the project's files only.
   handle("code:browser", async (_e, a) => {
     const p = project(a.project);
-    return browserTool(p, String(a.name ?? ""), (a.args && typeof a.args === "object" && !Array.isArray(a.args) ? a.args : {}) as Args);
+    const args = (a.args && typeof a.args === "object" && !Array.isArray(a.args) ? a.args : {}) as Args;
+    checkPolicy(String(a.name ?? ""), args);
+    return browserTool(p, String(a.name ?? ""), args);
+  });
+  // The Inspector's Browser panel: docks the page over the panel, and the user's own back, forward, reload, address
+  // and close. From an app window only (not the agent host, not a paired device).
+  setBrowserEmitter((s) => {
+    for (const w of appWindows()) w.webContents.send("code:browser-state", s);
+  });
+  handle("code:browser-view", async (e, a) => {
+    const win = e ? BrowserWindow.fromWebContents(e.sender) : null;
+    const op = parseViewOp(a);
+    if (!win || !op) throw new ToolError("Not a browser panel request.");
+    return browserView(project(a.project), win, op);
   });
 
   // The terminal (docs/product/desktop.md#terminal): one sandboxed shell per project; output goes to every app window.
@@ -607,6 +690,7 @@ export function installCodeHost(): void {
     const name = String(a.name);
     if (!COMPUTER_TOOLS.has(name)) throw new ToolError(`Unknown tool ${name}.`);
     const args = (a.args && typeof a.args === "object" ? a.args : {}) as Args;
+    checkPolicy(name, args);
     // The desktop extras act on no path; all but notify are asked about too.
     if (EXTRA_TOOLS.has(name)) {
       if (name !== "notify") {
@@ -627,7 +711,7 @@ export function installCodeHost(): void {
       const { message, detail } = approvalText(name, args, target);
       const checkbox = reading
         ? `Don't ask again for files in ${folder} until NeuralGTR quits`
-        : name === "run_terminal" && sandboxAvailable()
+        : name === "run_terminal" && homeSandboxAvailable()
           ? "Let this command use my keys and credentials (~/.ssh, ~/.aws, ...)"
           : undefined;
       const win = windowOf(e);
@@ -703,4 +787,5 @@ export function stopAllCommands(): void {
   detachAllTerminals();
   closeBrowser();
   closeConnections();
+  stopLanguageServers();
 }

@@ -1,4 +1,5 @@
 import type { ModelInfo } from "@/lib/chat/api-client";
+import { effortLevels } from "@/lib/models/model-strengths";
 import { externalModelId, isExternalModel, parseExternalId } from "@/lib/models/providers";
 
 /**
@@ -21,6 +22,14 @@ export interface ModelOptions {
 }
 
 export const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
+
+/**
+ * The effort levels Settings offers for a model: a provider's whole list for the user's own models (the
+ * provider maps or ignores them), and for ours only the levels that model's template takes (none for most).
+ */
+export function effortChoices(model: string): readonly string[] {
+  return isExternalModel(model) ? EFFORT_LEVELS : effortLevels({ id: model });
+}
 
 /** Parses the raw JSON field; null when it is empty, an error message when it isn't an object. */
 export function parseExtra(text: string | undefined): Record<string, unknown> | null | string {

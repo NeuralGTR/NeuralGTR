@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanCustomModels, cleanOptions, customModelId, helperModel, parseExtra, requestFields, withCustomModels } from "./model-options";
+import { cleanCustomModels, cleanOptions, customModelId, effortChoices, helperModel, parseExtra, requestFields, withCustomModels } from "./model-options";
 
 describe("model options", () => {
   it("cleans saved options", () => {
@@ -45,5 +45,17 @@ describe("hand-typed models", () => {
   it("cleans saved lists", () => {
     expect(cleanCustomModels(["ext:c1:a", "ext:c1:a", "gtr-1-mini", 3])).toEqual(["ext:c1:a"]);
     expect(cleanCustomModels("x")).toEqual([]);
+  });
+});
+
+describe("effort choices", () => {
+  it("offers each of our models only the levels its template takes", () => {
+    expect(effortChoices("gpt-oss-20b")).toEqual(["low", "medium", "high"]);
+    expect(effortChoices("qwen3.8-27b")).toEqual(["low", "medium", "xhigh"]);
+    expect(effortChoices("mistral-small-3.2-24b")).toEqual([]);
+  });
+
+  it("offers the user's own models the whole list, which their provider maps", () => {
+    expect(effortChoices("ext:abc:gpt-oss-20b")).toContain("max");
   });
 });

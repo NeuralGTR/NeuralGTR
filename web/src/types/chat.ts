@@ -1,4 +1,5 @@
 import type { McpToolInfo } from "@/lib/agent/tools";
+import type { ManagedPolicy } from "@/lib/managed-policy";
 import type { ModelOptions } from "@/lib/models/model-options";
 
 export type Role = "system" | "user" | "assistant";
@@ -8,8 +9,8 @@ export interface Attachment {
   id: string;
   name: string;
   size: number;
-  kind: "text" | "pdf" | "image";
-  /** Document text ("" for images). */
+  kind: "text" | "pdf" | "image" | "video";
+  /** Document text ("" for images and videos). */
   text: string;
   /** `text` is only the opening part of the document. */
   truncated: boolean;
@@ -21,6 +22,8 @@ export interface Attachment {
   description?: string;
   /** Images only: the name of the model that wrote `description`. */
   describedBy?: string;
+  /** Videos only: length in seconds. The video itself stays in this browser (lib/chat/file-store.ts), never in the saved chat. */
+  duration?: number;
   /** Folder uploads: the path inside the folder. */
   path?: string;
 }
@@ -233,6 +236,12 @@ export interface Project {
   createdAt: number;
 }
 
+/** Dollar limits on what the user's own keys spend; unset or 0 is no limit. */
+export interface SpendLimits {
+  chat?: number;
+  day?: number;
+}
+
 export interface ChatSettings {
   model: string;
   temperature: number;
@@ -265,6 +274,8 @@ export interface ChatSettings {
   skillsTool?: boolean;
   /** Per request, set by use-chat (never saved): offer read_output (a tool result in this chat was cut and saved). */
   outputTool?: boolean;
+  /** Per request, set by use-chat (never saved): a team's managed policy, whose turned-off tools aren't offered (desktop app). */
+  managedPolicy?: ManagedPolicy | null;
   /** Per request, set by use-chat (never saved): no tools at all (the last answer after the tool rounds ran out). */
   noTools?: boolean;
   /** Skills in chats (docs/product/web.md#skills): list them to the model and run them with /name. */
@@ -302,6 +313,11 @@ export interface ChatSettings {
   modelOptions: Record<string, ModelOptions>;
   /** External model ids typed by hand in the picker (`ext:<connection>:<model>`), for models a provider doesn't list. */
   customModels: string[];
+  /**
+   * Spending limits for the user's own keys, in US dollars at list price (docs/product/web.md#spending-limits):
+   * per chat and per day. A reply on a priced model isn't sent once one is reached.
+   */
+  spendLimits?: SpendLimits;
   /** Tips already closed, by id (lib/feature-tips.ts); they never show again. */
   tipsSeen: string[];
 }

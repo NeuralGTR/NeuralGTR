@@ -11,6 +11,7 @@
 import os from "node:os";
 import path from "node:path";
 
+import { managedPolicy, policyPath } from "../managed-policy.js";
 import { loadHooks, type Hook } from "./hooks.js";
 import { ToolError, projectFolderAllowed } from "./rules.js";
 import { isTool, runTool, turnEndHooks } from "./run-tool.js";
@@ -39,6 +40,10 @@ export function localCalls(p: LocalProject, stateDir: string): (channel: string,
   const userHooks = async (on: unknown): Promise<Hook[]> => (on === false ? [] : (await loadHooks(null)).user);
 
   const channels: Record<string, (a: Args) => Promise<unknown>> = {
+    // The team's managed policy applies to ngtr too (docs/product/desktop.md#managed-policy); runTool enforces it.
+    "code:managed-policy": async () => ({ policy: managedPolicy(), path: policyPath() }),
+    // Plugins need the app's approval dialog and store (docs/product/desktop.md#plugins): ngtr runs without them.
+    "code:plugins": async () => ({ plugins: [] }),
     "code:tool": async (a) => {
       const name = String(a.name);
       if (!isTool(name)) throw new ToolError(`Unknown tool ${name}.`);
@@ -47,7 +52,7 @@ export function localCalls(p: LocalProject, stateDir: string): (channel: string,
       running.set(callId, ctl);
       try {
         const args = (a.args && typeof a.args === "object" ? a.args : {}) as Args;
-        return await runTool(p, await userHooks(a.hooks), name, args, ctl.signal, a.format !== false);
+        return await runTool(p, await userHooks(a.hooks), name, args, ctl.signal, { format: a.format !== false, diagnostics: a.diagnostics !== false });
       } finally {
         running.delete(callId);
       }

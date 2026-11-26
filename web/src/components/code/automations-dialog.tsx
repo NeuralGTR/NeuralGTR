@@ -4,7 +4,8 @@ import { useState } from "react";
 
 import { describeSchedule, MAX_RUNS_PER_DAY, MIN_INTERVAL_MINUTES, type Automation, type AutomationInput, type Schedule } from "@/lib/agent/automations";
 import { deleteAutomation, runAutomation, saveAutomation, useCodeState, type RunContext } from "@/lib/agent/sessions";
-import { MODES } from "@/lib/agent/tools";
+import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
+import { modesFor } from "@/lib/managed-policy";
 import { input, secondaryBtn, Switch } from "@/components/chat/settings-controls";
 import { Modal } from "@/components/ui/modal";
 
@@ -29,6 +30,7 @@ function lastRunLine(a: Automation): string {
  * computer, while no one watches. `ctx` is the project with the model picked now; a new or edited automation keeps it.
  */
 export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open: boolean; onClose: () => void; ctx: RunContext | null; onOpenSession: (id: string) => void }) {
+  const { policy } = useManagedPolicy();
   const all = useCodeState().automations;
   const list = ctx ? all.filter((a) => a.ctx.project.id === ctx.project.id) : [];
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -140,7 +142,7 @@ export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open:
             <label className="flex flex-col gap-1 text-sm font-medium">
               Mode
               <select className={input} value={draft.mode} onChange={(e) => setDraft({ ...draft, mode: e.target.value as Draft["mode"] })}>
-                {MODES.filter((m) => m.id !== "plan").map((m) => (
+                {modesFor(policy).filter((m) => m.id !== "plan").map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.label}
                   </option>

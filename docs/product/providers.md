@@ -119,7 +119,8 @@ The whole setup is plain data the user owns:
 
 - **Helper model.** Titles, memory updates and chat summaries can run on a separate small model, or on each chat's own model (the default).
 - **Per-model options**, on top of Responses: a display name, temperature, top-p, max reply tokens,
-  reasoning effort (low to max), instructions for that model only, and for external models **raw
+  reasoning effort (the levels that model takes: low to max for external models; for hosted ones only where the
+  template has it, Qwen3.8 and gpt-oss), instructions for that model only, and for external models **raw
   request fields** as JSON, merged into the provider's request last (`provider_options`; they can't
   replace the model, messages, tools or stream). `null` removes a field the app would send.
 - **Model setup file.** Export the providers, helper model and every model's options as

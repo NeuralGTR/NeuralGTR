@@ -27,7 +27,7 @@ import { AccountMenu, SignupNudge } from "@/components/account/account-menu";
 import { NUDGE_KEY, nudgeAfterSend } from "@/lib/accounts/client";
 import { estimateTokens } from "@/lib/chat/attachments";
 import { contextUsage } from "@/lib/chat/context-usage";
-import { chatUsage } from "@/lib/chat/chat-usage";
+import { chatUsage, spendState } from "@/lib/chat/chat-usage";
 import { useLocalModels } from "@/hooks/use-local-models";
 import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop/desktop-app";
 import { modelName } from "@/lib/models/providers";
@@ -47,7 +47,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { useVoiceMode } from "@/hooks/use-voice-mode";
 import { chatSideRequest, useSideQuestion } from "@/hooks/use-side-question";
 import { quoteBlock } from "@/lib/chat/side-question";
-import type { Project } from "@/types/chat";
+import type { Conversation, Project, SpendLimits } from "@/types/chat";
 
 import { ActionMenu } from "./action-menu";
 import { CanvasPanel } from "./canvas-panel";
@@ -217,7 +217,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
       window.localStorage.setItem(NUDGE_KEY, "0");
     } catch {}
   }, []);
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, custom: customTheme, setCustom: setCustomTheme } = useTheme();
   // Desktop: a persistent, collapsible column. Mobile: an overlay drawer, closed by default.
   const [desktopOpen, setDesktopOpen] = useState(loadSidebarOpen);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -456,6 +456,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
               lastReply: lastStats ? { tokens: lastStats.tokens, perSecond: lastStats.ms > 0 ? (lastStats.tokens / lastStats.ms) * 1000 : 0 } : undefined,
               maxReply: chat.settings.modelOptions[currentModel.id]?.maxTokens ?? chat.settings.maxTokens,
               chat: chatUsage(messages),
+              limits: currentModel.pricing && chat.activeId ? spendRows(chat.conversations, chat.activeId, chat.settings.spendLimits) : undefined,
             }
           : undefined
       }
@@ -464,6 +465,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
       contextLength={chat.models.find((m) => m.id === chat.settings.model)?.context_length}
       // Images work with a model that can't see when one of our vision models can describe them (lib/chat/image-describe.ts).
       vision={!!chat.models.find((m) => m.id === chat.settings.model)?.vision || !!imageDescriber(chat.models, chat.settings.model)}
+      video={!!chat.models.find((m) => m.id === chat.settings.model)?.video}
       onSend={sendOrAsk}
       onStop={chat.stop}
       onVoiceMode={() => void voice.start()}
@@ -924,6 +926,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
         onChange={chat.setSettings}
         theme={theme}
         onThemeChange={setTheme}
+        customTheme={customTheme}
+        onCustomTheme={setCustomTheme}
         serverError={chat.serverError}
         onRetryServer={chat.refreshModels}
         onClearAll={chat.clearAll}
@@ -1001,4 +1005,14 @@ function useRemoteCodeOffered(desktop: boolean): boolean {
     };
   }, [desktop]);
   return on;
+}
+
+/** The context card's spending-limit rows: each limit set, with what is spent against it. */
+function spendRows(conversations: Conversation[], convId: string, limits: SpendLimits | undefined) {
+  if (!limits?.chat && !limits?.day) return undefined;
+  const s = spendState(conversations, convId, limits, Date.now());
+  return [
+    ...(limits.chat ? [{ kind: "chat" as const, spent: s.chat, limit: limits.chat }] : []),
+    ...(limits.day ? [{ kind: "day" as const, spent: s.day, limit: limits.day }] : []),
+  ];
 }

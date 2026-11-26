@@ -1,3 +1,4 @@
+import { readPolicy, toolOff } from "@/lib/managed-policy";
 import { gate } from "@/lib/server/accounts/http";
 import { fetchTool, searchTool } from "@/lib/server/web-search";
 
@@ -14,6 +15,11 @@ export async function POST(request: Request) {
   if (who instanceof Response) return who;
   const body = (await request.json().catch(() => null)) as { tool?: unknown; args?: Record<string, unknown> } | null;
   const args = body?.args && typeof body.args === "object" ? body.args : {};
+  // A team's managed policy (desktop app, docs/product/desktop.md#managed-policy) can turn the web tools off.
+  if (typeof body?.tool === "string" && toolOff(readPolicy(process.env.NEURALGTR_MANAGED_POLICY), body.tool)) {
+    who.release();
+    return Response.json({ output: `Not run: your organization's policy turns off ${body.tool}.`, failed: true });
+  }
   try {
     if (body?.tool === "web_search") return Response.json({ output: await searchTool(String(args.query ?? ""), request.signal) });
     if (body?.tool === "fetch_url") return Response.json({ output: await fetchTool(String(args.url ?? ""), request.signal, FETCH_TOOL_CHARS) });

@@ -6,8 +6,8 @@ app that talks to the Python model server over its OpenAI-compatible API.
 ## Contents
 
 - **Basics:** [Run it](#run-it) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
-- **Models:** [Model picker](#model-picker) · [Model identity](#model-identity) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost)
-- **Replies:** [Visual answers](#visual-answers) · [Images for text-only models](#images-for-text-only-models) · [Tools](#tools) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode)
+- **Models:** [Model picker](#model-picker) · [Model identity](#model-identity) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost) · [Spending limits](#spending-limits)
+- **Replies:** [Visual answers](#visual-answers) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode)
 - **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Updates](#updates)
 - **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
 
@@ -109,7 +109,7 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 - **Images:** when the model server reports image input (llama-server with a
   vision projector, `scripts/serve/gguf.sh`), images can be attached too. They
   are scaled to at most 1024 px, sent as OpenAI `image_url` parts, and shown as
-  thumbnails.
+  thumbnails. Models that watch videos take short clips too ([Video](#video)).
 - **Think:** the **Think** (bulb) button asks the model to reason before
   answering (`chat_template_kwargs.enable_thinking`, with 4096 extra reply
   tokens). The reasoning streams into a collapsible "Thinking…" box above the reply.
@@ -272,8 +272,9 @@ row has three lines, so it reads at a glance:
    or a Research chip.
 2. One line on what it is good at ("Strongest at code and at reading screens"), and "via <provider>" for the
    user's own models.
-3. A quiet facts line: **Images** (reads images) and **Fast** (a mixture of experts, which writes fast) with
-   small icons, then the tags that say something, then the context size (`262K`).
+3. A quiet facts line: **Images** (reads images), **Video** (watches videos, [Video](#video)) and **Fast** (a mixture
+   of experts, which writes fast) with small icons, then the tags that say something and the context size (`262K`),
+   which wrap together so a narrow row never starts with a dot.
 
 Models we know get a readable name, maker and description from `KNOWN` in `lib/models/model-strengths.ts`
 (`qwen3.8-27b` shows as "Qwen3.8 27B"); the full id is the name's tooltip, and others show their id.
@@ -405,6 +406,24 @@ as `~` and marked as an estimate.
   when any reply was priced, the cost, with how many replies had no price. Only the versions shown count: an earlier
   version of a regenerated reply doesn't. The app's helper calls (titles, summaries, search plans) aren't counted.
 
+## Spending limits
+
+**Settings → Models → Spending limits** sets dollar limits on what the user's own keys spend: one per chat and one
+per day (`spendLimits` in settings, `spendState` in `lib/chat/chat-usage.ts`, tested in `chat-usage.test.ts`).
+Empty or `0` is no limit; both are off by default.
+
+- **What counts:** the [cost](#usage-and-cost) kept with each reply, so only priced replies on the user's own keys,
+  at list price. Every version of a regenerated reply counts, since each one was paid for. NeuralGTR's own models
+  and replies with no price never count, and neither do the app's helper calls (titles, summaries, search plans).
+- **Today** starts at local midnight and adds up every chat in this browser (and the ones synced into it).
+- **When a limit is reached**, the next request on a priced model isn't sent, tool rounds included: the reply says
+  which limit was reached, what was spent, and what to do (start a new chat, switch to a NeuralGTR model, wait for
+  midnight, or raise the limit). Models without a price still work.
+- **The context meter's card** shows each limit set with what's spent against it ("Today's limit: $0.42 of $2.00").
+
+The check runs in the page, because the costs are worked out and stored there. It's a limit the user sets for
+themself, not protection against someone else: a provider's own budget settings are the hard stop.
+
 ## Visual answers
 
 Replies can carry visuals the chat draws, not just text (`components/chat/visuals/`,
@@ -502,8 +521,29 @@ message is sent, our strongest model that reads images (Qwen3.8 27B, by the visi
 that description in place of the picture, marked as written by another model (`lib/chat/image-describe.ts`,
 `messageContent` with `vision: false`). The description is kept with the message, so it isn't made again.
 This is only for models we serve: an image never goes to a server the chat's own model doesn't already go to,
-so the user's own providers and local models that can't see refuse images with "Pick a model marked Vision in
+so the user's own providers and local models that can't see refuse images with "Pick a model marked Images in
 the model picker". Code sessions do the same.
+
+## Video
+
+Models marked **Video** in the picker (on our servers, Qwen3.8 27B and Gemma 4 26B) watch clips the user attaches
+with **+**, drops or pastes: up to 2 minutes and 16 MB each (`readVideo` in `lib/chat/attachments.ts`). The clip
+goes to the model as an OpenAI-style `video_url` part, which llama-server decodes at one frame a second
+([hosting.md](../operations/hosting.md#video)). The chip shows its length ("Video · 0:42").
+
+- **Kept in the browser:** the clip is stored in IndexedDB with the chat's big attachments (`file-store.ts`), not
+  in the conversation, and put back for each request (`withVideos`). A request carries at most 16 MB of video,
+  newest first; older clips are sent as a short note with their name and length, so the model knows they were there.
+- **Models that can't watch:** attaching a video there fails at once with "this model can't watch videos. Pick a
+  model marked Video in the model picker", and the server refuses a request carrying video for such a model with
+  the same words (`noVideo` in `lib/server/models.ts`). Switching to such a model mid-chat sends earlier clips
+  as the note. There is no stand-in description as there is for [images](#images-for-text-only-models): a
+  description of a video loses too much.
+- **Where:** chats on the web and in the desktop app. Not yet in Code, and not yet with the user's own providers
+  or local models (each provider has its own video format).
+- **A server offers video** with `+video` on its entry in `NEURALGTR_API_URLS` (`url#id@131072+vision+video`,
+  [hosting.md](../operations/hosting.md#web-app-settings-for-hosting)); `/api/models` reports it as `video` and in
+  `input_modalities`.
 
 ## Tools
 
@@ -929,7 +969,7 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   dictation where supported (typing or sending ends it).
 - **Settings page:** a full-screen page over the app (Settings in the sidebar; the back
   arrow or Esc returns to the chat), with a section menu on the left (a row of tabs on
-  phones). **General:** theme (system / light / dark), reconnect to the model server,
+  phones). **General:** theme (system / light / dark, plus themes from approved [plugins](desktop.md#plugins) in the desktop app), reconnect to the model server,
   keyboard shortcuts, reset settings to their defaults. **Responses:** temperature, max reply
   length (4096 tokens by default, up to 8192), **Send with** (Enter, or ⌘/Ctrl+Enter, also in Code), system
   prompt. **Tools:** automatic web search, read linked pages, visual answers, tool rounds per message, run

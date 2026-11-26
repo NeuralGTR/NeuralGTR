@@ -40,8 +40,11 @@ describe("server environment", () => {
       port: 51234,
       token: "t".repeat(43),
       dataDir: "/data",
-      inherited: { NEURALGTR_API_URLS: "http://x", AWS_SECRET_ACCESS_KEY: "s", PATH: "/bin", NEURALGTR_SURFACE: "all" },
+      inherited: { NEURALGTR_API_URLS: "http://x", AWS_SECRET_ACCESS_KEY: "s", PATH: "/bin", NEURALGTR_SURFACE: "all", NEURALGTR_MANAGED_POLICY: '{"looser":true}' },
+      managedPolicy: "",
     });
+    // An env file or the shell can't put a policy of its own in place of the admin's (none here).
+    expect(env.NEURALGTR_MANAGED_POLICY).toBe("");
     expect(env.NEURALGTR_API_URLS).toBe("http://x");
     expect(env.AWS_SECRET_ACCESS_KEY).toBeUndefined();
     expect(env.PATH).toBe("/bin");

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { BoltIcon, CheckIcon, ChevronDownIcon, ImageIcon, LogoMark, PlusIcon } from "@/components/ui/icons";
+import { BoltIcon, CheckIcon, ChevronDownIcon, ImageIcon, VideoIcon, LogoMark, PlusIcon } from "@/components/ui/icons";
 import { hasMakerLogo, hasProviderLogo, MakerLogo, ProviderLogo } from "@/components/ui/provider-logos";
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { priceLabel } from "@/lib/models/catalog";
@@ -170,10 +170,15 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
             {(card || m.provider) && (
               <span className="truncate text-xs text-muted">{card ? (m.provider ? `${card.blurb} · via ${m.provider.label}` : card.blurb) : `via ${m.provider!.label}`}</span>
             )}
-            <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-4 text-muted/80" title={allTags}>
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] leading-4 text-muted/80" title={allTags}>
               {m.vision && (
                 <span className="inline-flex items-center gap-1 text-foreground/70" title="Reads images you attach">
                   <ImageIcon size={12} /> Images
+                </span>
+              )}
+              {m.video && (
+                <span className="inline-flex items-center gap-1 text-foreground/70" title="Watches videos you attach, up to 2 minutes">
+                  <VideoIcon size={12} /> Video
                 </span>
               )}
               {isFast(m) && (
@@ -181,12 +186,17 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
                   <BoltIcon size={12} /> Fast
                 </span>
               )}
-              {facts.map((f, i) => (
-                <span key={f.label} className="inline-flex items-center gap-1.5" title={f.note}>
-                  {(i > 0 || m.vision || isFast(m)) && <span aria-hidden className="h-0.5 w-0.5 rounded-full bg-current" />}
-                  {f.label}
+              {/* The facts wrap as one group with dots only between them, so a narrow row never starts with a lone dot. */}
+              {facts.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  {facts.map((f, i) => (
+                    <span key={f.label} className="inline-flex items-center gap-1.5" title={f.note}>
+                      {i > 0 && <span aria-hidden className="h-0.5 w-0.5 rounded-full bg-current" />}
+                      {f.label}
+                    </span>
+                  ))}
                 </span>
-              ))}
+              )}
             </span>
           </span>
           <span className="flex w-4 shrink-0 justify-center self-center">{m.id === value && <CheckIcon size={16} />}</span>

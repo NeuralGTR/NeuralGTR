@@ -6,6 +6,9 @@
 //
 // Builds per platform and processor (docs/product/desktop.md#builds): `npm run make:mac` (one universal app for Apple
 // silicon and Intel), `make:win` (x64 and arm64), `make:linux` (x64 and arm64). Each runs on its own system.
+import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import path from "node:path";
+
 import { FuseV1Options, FuseVersion } from "@electron/fuses";
 import { FusesPlugin } from "@electron-forge/plugin-fuses";
 
@@ -50,6 +53,18 @@ export default {
       ? { identity, optionsForFile: () => ({ hardenedRuntime: true, entitlements: "entitlements.mac.plist" }) }
       : undefined,
     osxNotarize: notarize,
+  },
+  hooks: {
+    // The Windows command sandbox (desktop/native/sandbox, built by `npm run native`) goes in resources/bin, where
+    // the app looks for it (src/code/tools.ts). A Windows build without it would run commands unsandboxed: refuse.
+    packageAfterCopy: async (_config, buildPath, _electronVersion, platform, arch) => {
+      if (platform !== "win32") return;
+      const exe = path.join("build", "native", arch, "ngtr-sandbox.exe");
+      if (!existsSync(exe)) throw new Error(`${exe} is missing: run "npm run native -- ${arch}" (needs Rust) before packaging for Windows.`);
+      const bin = path.join(buildPath, "..", "bin");
+      mkdirSync(bin, { recursive: true });
+      copyFileSync(exe, path.join(bin, "ngtr-sandbox.exe"));
+    },
   },
   makers: [
     { name: "@electron-forge/maker-zip", platforms: ["darwin", "win32", "linux"] },

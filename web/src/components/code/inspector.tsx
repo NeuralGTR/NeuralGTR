@@ -24,24 +24,30 @@ import {
 } from "@/lib/agent/sessions";
 import { addRule, onRules, readRules, writeRules, type RuleKind } from "@/lib/agent/project-rules";
 import { ago, sessionStats } from "@/lib/agent/stats";
-import { MODES, type Mode } from "@/lib/agent/tools";
+import type { Mode } from "@/lib/agent/tools";
+import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
+import { usePlugins } from "@/lib/desktop/plugins-client";
+import { allowedMode, modesFor } from "@/lib/managed-policy";
 import { CloseIcon, FolderIcon, TrashIcon } from "@/components/ui/icons";
 
+import { Markdown } from "@/components/chat/markdown";
 import { McpSignIn } from "@/components/chat/mcp-settings";
 
+import { BrowserPanel } from "./browser-panel";
 import { ChangesView } from "./changes-view";
 import { RewindMenu } from "./rewind-menu";
 import { FilesList, reveal } from "./files-panel";
 import { SkillsPanel } from "./skills-panel";
 import { TerminalPanel } from "./terminal-panel";
 
-export type InspectorTab = "overview" | "files" | "changes" | "terminal" | "skills";
+export type InspectorTab = "overview" | "files" | "changes" | "terminal" | "browser" | "skills";
 
 const TABS: { id: InspectorTab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "files", label: "Files" },
   { id: "changes", label: "Changes" },
   { id: "terminal", label: "Terminal" },
+  { id: "browser", label: "Browser" },
   { id: "skills", label: "Skills" },
 ];
 
@@ -50,8 +56,8 @@ type Checkpoint = Extract<AgentItem, { kind: "checkpoint" }>;
 /**
  * The right-hand Inspector of a Code session (docs/product/desktop.md#inspector): an overview of the session
  * (status, model and where it sends the code, mode, project folder, sandbox and network, numbers, task list,
- * checkpoints, allowed commands), the project's files and the session's changes. Docked on wide windows,
- * a drawer on narrow ones.
+ * checkpoints, allowed commands), the project's files, the session's changes, the terminal and the agent's browser.
+ * Docked on wide windows (wider on the Browser tab, so pages get room), a drawer on narrow ones.
  */
 export function Inspector(props: {
   tab: InspectorTab;
@@ -76,13 +82,13 @@ export function Inspector(props: {
 }) {
   const { session, project } = props;
   const version = session.updatedAt;
-  // The terminal is the computer's own shell: not offered to a paired browser (docs/product/remote.md).
+  // The terminal and the agent's browser are this computer's own: not offered to a paired browser (docs/product/remote.md).
   const remote = useRemoteCode();
-  const tabs = remote ? TABS.filter((t) => t.id !== "terminal") : TABS;
+  const tabs = remote ? TABS.filter((t) => t.id !== "terminal" && t.id !== "browser") : TABS;
   return (
     <aside
       aria-label="Inspector"
-      className="flex h-full w-full flex-col border-l border-border bg-background max-lg:shadow-[var(--shadow)] lg:w-[380px] lg:shrink-0"
+      className={`flex h-full w-full flex-col border-l border-border bg-background max-lg:shadow-[var(--shadow)] lg:shrink-0 ${props.tab === "browser" && !remote ? "lg:w-[min(760px,55vw)]" : "lg:w-[380px]"}`}
     >
       <div data-titlebar="panel" className="flex h-16 shrink-0 items-center gap-1 border-b border-border px-3">
         <div role="tablist" aria-label="Inspector" className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none]">
@@ -111,6 +117,7 @@ export function Inspector(props: {
       {props.tab === "overview" && <Overview {...props} />}
       {props.tab === "files" && <FilesList project={project} version={version} />}
       {props.tab === "terminal" && !remote && <TerminalPanel key={project.id} project={project} />}
+      {props.tab === "browser" && !remote && <BrowserPanel key={project.id} project={project} />}
       {props.tab === "skills" && <SkillsPanel project={project} model={props.model?.id} />}
       {props.tab === "changes" && (
         <ChangesView
@@ -232,6 +239,7 @@ export function Switch({ on, onChange, label, disabled }: { on: boolean; onChang
 
 function Overview(props: Parameters<typeof Inspector>[0]) {
   const { session, project } = props;
+  const { policy } = useManagedPolicy();
   const stats = useMemo(() => sessionStats(session.items), [session.items]);
   const checkpoints = session.items.filter((it): it is Checkpoint => it.kind === "checkpoint");
   const [title, setTitle] = useState(session.title);
@@ -282,8 +290,8 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
 
       <Section title="Permissions">
         <div className="flex flex-col gap-1" role="radiogroup" aria-label="Permissions">
-          {MODES.map((m) => {
-            const on = session.mode === m.id;
+          {modesFor(policy).map((m) => {
+            const on = allowedMode(policy, session.mode) === m.id;
             return (
               <button
                 key={m.id}
@@ -439,6 +447,8 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         <RuleList projectId={project.id} kind="deny" />
       </Section>
 
+      <PluginSections projectId={project.id} />
+
       <div className="px-4 py-4">
         <button
           type="button"
@@ -453,6 +463,50 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         </button>
       </div>
     </div>
+  );
+}
+
+/**
+ * Plugins (docs/product/desktop.md#plugins): the panels turned-on plugins add here, and this project's own plugins
+ * with whether each is on. Yours are managed in Settings → Code.
+ */
+function PluginSections({ projectId }: { projectId: string }) {
+  const { plugins, approve, forget } = usePlugins(projectId);
+  const panels = (plugins ?? []).flatMap((p) => (p.slots ?? []).flatMap((sl) => (sl.slot === "inspector" ? [{ key: `${p.id}/${sl.title}`, title: sl.title, markdown: sl.markdown }] : [])));
+  const own = (plugins ?? []).filter((p) => p.scope === "project");
+  const link = "self-start text-xs text-muted underline hover:text-foreground";
+  return (
+    <>
+      {panels.map((panel) => (
+        <Section key={panel.key} title={panel.title}>
+          <div className="text-sm">
+            <Markdown text={panel.markdown} />
+          </div>
+        </Section>
+      ))}
+      {own.length > 0 && (
+        <Section title="Project plugins">
+          <ul className="flex flex-col gap-1.5 text-sm">
+            {own.map((p) => (
+              <li key={p.id} className="flex flex-col">
+                <span className="font-medium">{p.name}</span>
+                <span className={`text-xs ${p.error ? "text-danger" : "text-muted"}`}>{p.error ? `Can't be used: ${p.error}` : p.approved ? "On" : "Not turned on"}</span>
+                {p.approved && (
+                  <button type="button" onClick={() => void forget(p.id)} className={link}>
+                    Turn off
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {own.some((p) => !p.approved && !p.error) && (
+            <button type="button" onClick={() => void approve()} className={`${link} mt-2`}>
+              Review and turn on…
+            </button>
+          )}
+        </Section>
+      )}
+    </>
   );
 }
 

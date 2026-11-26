@@ -68,6 +68,8 @@ export function serverEnv(opts: {
   token: string;
   dataDir: string;
   inherited: Record<string, string | undefined>;
+  /** The managed policy in force (managed-policy.ts), as JSON; "" for none. Set last, so no env file can replace it. */
+  managedPolicy: string;
 }): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(opts.inherited)) {
@@ -91,6 +93,8 @@ export function serverEnv(opts: {
     // docs/product/desktop.md#signing-in).
     NEURALGTR_ACCOUNTS: "off",
     NEURALGTR_DB: `${opts.dataDir}/pglite`,
+    // Providers the team's policy doesn't allow are dropped by the server (docs/product/desktop.md#managed-policy).
+    NEURALGTR_MANAGED_POLICY: opts.managedPolicy,
   };
 }
 

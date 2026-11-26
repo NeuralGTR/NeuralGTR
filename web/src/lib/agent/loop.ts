@@ -291,6 +291,8 @@ export interface RunOptions {
   mcp?: readonly McpToolInfo[];
   /** A fixed tool list instead of the mode's (a subagent's). Calls to tools not offered never run. */
   tools?: ToolSpec[];
+  /** Tools never offered to the model (a team's managed policy turned them off; host.ts). */
+  hidden?: (name: string) => boolean;
   /**
    * Lets `task` calls run subagents (`runSubagent`): read-only with `system`; with `edit`, in a worktree of their own
    * that `worktree` makes and ends (docs/product/desktop.md#subagents-that-edit). Without `worktree` they only read.
@@ -632,10 +634,11 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
       const mode = o.mode();
       const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp, codeMode: !!o.runScript, browser: o.browser, team: o.team });
       // read_output once a result was cut and saved in this session.
-      const tools =
+      const offered =
         items.some((it) => it.kind === "tool" && it.outputId) && !base.some((t) => isOutputTool(t.function.name))
           ? [...base, READ_OUTPUT_TOOL as unknown as ToolSpec]
           : base;
+      const tools = o.hidden ? offered.filter((t) => !o.hidden!(t.function.name)) : offered;
       const r = await step(tools);
       if ("end" in r) return r.end;
       const { text, calls } = r;

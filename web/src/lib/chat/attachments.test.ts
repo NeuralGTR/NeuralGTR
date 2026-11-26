@@ -1,7 +1,22 @@
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 
-import { MAX_FOLDER_FILES, contextOverflow, documentBudget, errorSummary, isZip, pastedFiles, readAttachments, shrinkFor, zipEntryWanted, zipFiles } from "@/lib/chat/attachments";
+import {
+  MAX_FOLDER_FILES,
+  MAX_VIDEO_BYTES_PER_REQUEST,
+  contextOverflow,
+  documentBudget,
+  errorSummary,
+  isZip,
+  messageContent,
+  pastedFiles,
+  readAttachments,
+  shrinkFor,
+  withVideos,
+  zipEntryWanted,
+  zipFiles,
+} from "@/lib/chat/attachments";
+import { putFullText } from "@/lib/chat/file-store";
 import type { Attachment } from "@/types/chat";
 
 const zip = (name: string, files: Record<string, string>) =>
@@ -106,5 +121,44 @@ describe("pastedFiles", () => {
     expect(pastedFiles({ files: [], items } as unknown as DataTransfer)).toEqual([file]);
     expect(pastedFiles({ files: [], items: [{ kind: "string", getAsFile: () => null }] } as unknown as DataTransfer)).toEqual([]);
     expect(pastedFiles(null)).toEqual([]);
+  });
+});
+
+describe("videos", () => {
+  const clip = new File([new Uint8Array(8)], "clip.mp4", { type: "video/mp4" });
+
+  it("sends a model to the picker when it can't take the file", async () => {
+    const errors = await readAttachments([clip, new File([new Uint8Array(8)], "shot.png", { type: "image/png" })], { images: false, video: false, onRead: () => {} });
+    expect(errors.sort()).toEqual([
+      "clip.mp4: this model can't watch videos. Pick a model marked Video in the model picker.",
+      "shot.png: this model can't read images. Pick a model marked Images in the model picker.",
+    ]);
+    // Where videos aren't taken at all (Code), it says so instead of pointing at the picker.
+    expect(await readAttachments([clip], { onRead: () => {} })).toEqual(["clip.mp4: videos can be attached in chats only."]);
+  });
+
+  const video = (id: string, size: number): Attachment => ({ id, name: `${id}.mp4`, size, kind: "video", text: "", truncated: false, duration: 30 });
+
+  it("goes as a video part to a model that watches videos, and as a note to one that doesn't", () => {
+    const m = { content: "What happens?", attachments: [{ ...video("a", 10), dataUrl: "data:video/mp4;base64,AA" }] };
+    expect(messageContent(m, { video: true })).toEqual([
+      { type: "video_url", video_url: { url: "data:video/mp4;base64,AA" } },
+      { type: "text", text: "What happens?" },
+    ]);
+    const note = messageContent(m, { video: false });
+    expect(note).toMatch(/^<video name="a.mp4" seconds="30">\(the model answering now can't watch videos/);
+    expect(note).toMatch(/What happens\?$/);
+    // A clip this browser didn't put back is named, not silently dropped.
+    expect(messageContent({ content: "Again?", attachments: [video("b", 10)] }, { video: true })).toMatch(/isn't sent this time/);
+  });
+
+  it("puts videos back newest first, up to the per-request size", async () => {
+    const half = MAX_VIDEO_BYTES_PER_REQUEST / 2 + 1;
+    await putFullText("old", "data:video/mp4;base64,OLD");
+    await putFullText("new", "data:video/mp4;base64,NEW");
+    const msg = (a: Attachment) => ({ id: a.id, role: "user" as const, content: "", attachments: [a] });
+    const [older, newer] = await withVideos([msg(video("old", half)), msg(video("new", half))]);
+    expect(newer.attachments?.[0].dataUrl).toBe("data:video/mp4;base64,NEW");
+    expect(older.attachments?.[0].dataUrl).toBeUndefined();
   });
 });

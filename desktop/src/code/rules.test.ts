@@ -4,6 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  appContainerArgs,
   PRIVATE_HOME_PATHS,
   SCRATCH_DIR,
   ToolError,
@@ -110,6 +111,48 @@ describe("sandbox", () => {
     expect(env.PATH.split(":")[0]).toBe("/usr/bin");
     expect(env.PATH).toContain("/opt/homebrew/bin");
     expect(env.GIT_TERMINAL_PROMPT).toBe("0");
+  });
+});
+
+describe("the Windows sandbox's arguments", () => {
+  const home = "C:\\Users\\ana";
+  const env = {
+    SystemRoot: "C:\\Windows",
+    ProgramFiles: "C:\\Program Files",
+    PATH: [
+      "C:\\Windows\\system32",
+      "C:\\Program Files\\Git\\cmd",
+      "C:\\Users\\ana\\AppData\\Roaming\\npm",
+      '"C:\\Users\\ana\\.cargo\\bin"',
+      "C:\\Users\\ana",
+      "C:\\Users",
+      "C:\\Users\\ana\\.ssh\\bin",
+      "C:\\Users\\ana\\.aws",
+      "D:\\tools",
+      "relative\\bin",
+      "",
+      "c:\\users\\ana\\appdata\\roaming\\npm",
+    ].join(";"),
+  };
+  it.each([
+    [
+      "a project's commands, offline",
+      { write: ["C:\\p", "C:\\repo\\.git"], network: false, home },
+      ["cmd.exe", "/d", "/s", "/c", "npm test"],
+      ["--write", "C:\\p", "--write", "C:\\repo\\.git", "--read", "C:\\Users\\ana\\AppData\\Roaming\\npm", "--read", "C:\\Users\\ana\\.cargo\\bin", "--read", "D:\\tools", "--", "cmd.exe", "/d", "/s", "/c", "npm test"],
+    ],
+    [
+      "with the network, and the program's own folder",
+      { write: ["C:\\p"], network: true, home },
+      ["C:\\Users\\ana\\go\\bin\\gopls.exe"],
+      ["--network", "--write", "C:\\p", "--read", "C:\\Users\\ana\\AppData\\Roaming\\npm", "--read", "C:\\Users\\ana\\.cargo\\bin", "--read", "D:\\tools", "--read", "C:\\Users\\ana\\go\\bin", "--", "C:\\Users\\ana\\go\\bin\\gopls.exe"],
+    ],
+  ])("%s: never system folders, the home folder or above it, private paths or relative folders", (_, policy, argv, want) => {
+    expect(appContainerArgs(policy, argv, env)).toEqual(want);
+  });
+
+  it("refuses a policy that may write anywhere", () => {
+    expect(() => appContainerArgs({ write: "anywhere", network: true, home }, ["x"], env)).toThrow(/can't run a command that may write anywhere/);
   });
 });
 

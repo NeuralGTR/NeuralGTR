@@ -9,7 +9,7 @@ import type { ModelInfo } from "@/lib/chat/api-client";
 import { downloadFile } from "@/lib/chat/chat-export";
 import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { deviceConnections, setDeviceConnections } from "@/lib/models/device-providers";
-import { EFFORT_LEVELS, parseExtra, type ModelOptions } from "@/lib/models/model-options";
+import { effortChoices, parseExtra, type ModelOptions } from "@/lib/models/model-options";
 import { deleteAccountConnection, listAccountConnections, saveAccountConnection, testConnection, type TestResult } from "@/lib/models/provider-api";
 import {
   ConnectionError,
@@ -24,7 +24,10 @@ import {
   type ProviderKind,
 } from "@/lib/models/providers";
 import { exportConfig, parseConfig } from "@/lib/models/workspace-config";
-import type { ChatSettings } from "@/types/chat";
+import { parseLimit } from "@/lib/chat/chat-usage";
+import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
+import { providerRefusal } from "@/lib/managed-policy";
+import type { ChatSettings, SpendLimits } from "@/types/chat";
 
 import { LocalModelsSettings } from "./local-models-settings";
 import { input, Row, secondaryBtn, Switch } from "./settings-controls";
@@ -77,6 +80,8 @@ const headerText = (h: Record<string, string> | undefined) =>
 
 export function ModelsSettings({ settings, onChange, models, signedIn, onModelsChanged }: ModelsSettingsProps) {
   const [account, setAccount] = useState<AccountConnection[]>([]);
+  // A team's managed policy (desktop app): kinds it doesn't allow aren't offered, and connections it refuses say so.
+  const { policy } = useManagedPolicy();
   // Settings is mounted only while open, in the browser: storage can be read right away.
   const [device, setDevice] = useState<DeviceConnection[]>(() => deviceConnections());
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -259,6 +264,7 @@ export function ModelsSettings({ settings, onChange, models, signedIn, onModelsC
           <span className="truncate text-sm font-medium">{c.label}</span>
           <span className="shrink-0 rounded-full bg-surface px-2 py-px text-[11px] text-muted">{where === "account" ? "Account" : "This device"}</span>
         </span>
+        {providerRefusal(policy, c) && <span className="text-xs text-danger">{providerRefusal(policy, c)} It isn&apos;t used.</span>}
         <span className="truncate text-xs text-muted">
           {c.kind === "custom" ? new URL(c.baseUrl).host : PROVIDERS[c.kind].label}
           {"keyHint" in c && c.keyHint ? ` · key …${c.keyHint}` : ""}
@@ -310,7 +316,7 @@ export function ModelsSettings({ settings, onChange, models, signedIn, onModelsC
           <div>
             <p className="label mb-2 text-[11px] text-muted">{count ? "Add another" : "Connect a provider"}</p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {PROVIDER_KINDS.map((k) => (
+              {PROVIDER_KINDS.filter((k) => !policy?.providers.allow || policy.providers.allow.includes(k)).map((k) => (
                 <button
                   key={k}
                   type="button"
@@ -422,6 +428,8 @@ export function ModelsSettings({ settings, onChange, models, signedIn, onModelsC
         )}
       </div>
 
+      <SpendLimitsRow limits={settings.spendLimits} onChange={(spendLimits) => onChange({ ...settings, spendLimits })} />
+
       <Row title="Helper model" hint="Names chats, updates memory and summarizes long chats. Pick a small, cheap one, or let each chat's own model do it.">
         <select value={settings.helperModel} onChange={(e) => onChange({ ...settings, helperModel: e.target.value })} aria-label="Helper model" className={`${input} sm:w-64`}>
           <option value="">The chat&apos;s own model</option>
@@ -446,14 +454,17 @@ export function ModelsSettings({ settings, onChange, models, signedIn, onModelsC
         {optionsFor && (
           <div key={optionsFor} className="grid gap-3 sm:grid-cols-2">
             <input value={opts.alias ?? ""} onChange={(e) => setOpt({ alias: e.target.value || undefined })} placeholder="Display name" aria-label="Display name" className={input} />
-            <select value={opts.reasoningEffort ?? ""} onChange={(e) => setOpt({ reasoningEffort: e.target.value || undefined })} aria-label="Reasoning effort" className={input}>
-              <option value="">Reasoning effort: provider default</option>
-              {EFFORT_LEVELS.map((l) => (
-                <option key={l} value={l}>
-                  Reasoning effort: {l}
-                </option>
-              ))}
-            </select>
+            {/* Only the levels this model takes; a model without an effort setting gets no list. */}
+            {effortChoices(optionsFor).length > 0 && (
+              <select value={opts.reasoningEffort ?? ""} onChange={(e) => setOpt({ reasoningEffort: e.target.value || undefined })} aria-label="Reasoning effort" className={input}>
+                <option value="">Reasoning effort: {isExternalModel(optionsFor) ? "provider" : "model"} default</option>
+                {effortChoices(optionsFor).map((l) => (
+                  <option key={l} value={l}>
+                    Reasoning effort: {l}
+                  </option>
+                ))}
+              </select>
+            )}
             <input type="number" step={0.1} min={0} max={2} defaultValue={opts.temperature ?? ""} onBlur={(e) => setOpt({ temperature: num(e.target.value) })} placeholder={`Temperature (${settings.temperature})`} aria-label="Temperature" className={input} />
             <input type="number" step={0.05} min={0} max={1} defaultValue={opts.topP ?? ""} onBlur={(e) => setOpt({ topP: num(e.target.value) })} placeholder="Top-p (default)" aria-label="Top-p" className={input} />
             <input type="number" min={16} max={128000} defaultValue={opts.maxTokens ?? ""} onBlur={(e) => setOpt({ maxTokens: num(e.target.value) })} placeholder={`Max reply tokens (${settings.maxTokens})`} aria-label="Max reply tokens" className={input} />
@@ -516,5 +527,48 @@ export function ModelsSettings({ settings, onChange, models, signedIn, onModelsC
         {configMsg && <p className={`text-sm ${configMsg.ok ? "text-muted" : "text-danger"}`}>{configMsg.text}</p>}
       </Row>
     </>
+  );
+}
+
+/**
+ * Dollar limits on what your own keys spend, per chat and per day (docs/product/web.md#spending-limits). Typed
+ * freely and read when the field loses focus; empty or 0 is no limit.
+ */
+function SpendLimitsRow({ limits, onChange }: { limits: SpendLimits | undefined; onChange: (l: SpendLimits | undefined) => void }) {
+  const [draft, setDraft] = useState<{ chat?: string; day?: string }>({});
+  const commit = (key: "chat" | "day") => {
+    const text = draft[key];
+    if (text === undefined) return;
+    const next = { ...limits, [key]: parseLimit(text) };
+    onChange(next.chat || next.day ? next : undefined);
+    setDraft((d) => ({ ...d, [key]: undefined }));
+  };
+  const field = (key: "chat" | "day", label: string) => (
+    <label className="flex items-center gap-2 text-sm text-muted">
+      <span className="w-16 sm:w-auto">{label}</span>
+      <span className="relative">
+        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">$</span>
+        <input
+          type="text"
+          inputMode="decimal"
+          placeholder="No limit"
+          value={draft[key] ?? (limits?.[key] ? String(limits[key]) : "")}
+          onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))}
+          onBlur={() => commit(key)}
+          onKeyDown={(e) => e.key === "Enter" && commit(key)}
+          aria-label={`Spending limit ${label.toLowerCase()}`}
+          className={`${input} w-32 pl-6 text-foreground`}
+        />
+      </span>
+    </label>
+  );
+  return (
+    <Row
+      title="Spending limits"
+      hint="For your own keys, at the provider's list price. Once a limit is reached, replies on a priced model aren't sent until you raise it, start a new chat or the day ends. NeuralGTR's own models aren't counted."
+    >
+      {field("chat", "Per chat")}
+      {field("day", "Per day")}
+    </Row>
   );
 }

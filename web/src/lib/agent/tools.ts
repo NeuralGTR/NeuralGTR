@@ -250,7 +250,7 @@ export const TOOL_DEFS: ToolDef[] = [
     name: "browser_open",
     kind: "read",
     description:
-      "Open a page in your own browser window to check the app you are building: the user's dev server on this computer (http://localhost:3000, a bare port like 5173, 127.0.0.1) or an HTML file in the project (index.html). Returns the page's text, its clickable elements with refs, and console errors. Start the dev server first (start_background). Other sites can't be opened: use fetch_url for those.",
+      "Open a page in your own browser (the user watches it in the Code Inspector's Browser tab) to check the app you are building: the user's dev server on this computer (http://localhost:3000, a bare port like 5173, 127.0.0.1) or an HTML file in the project (index.html). Returns the page's text, its clickable elements with refs, and console errors. Start the dev server first (start_background). Other sites can't be opened: use fetch_url for those.",
     parameters: obj({ url: str("http://localhost:<port>/path, a port, or a project file path") }, ["url"]),
   },
   {
@@ -494,7 +494,7 @@ export function toolsFor(
 }
 
 const BACKGROUND = new Set(["read_background", "stop_background"]);
-/** The agent's browser tools, run by the desktop app (`code:browser`); the session's own window, so not for subagents. */
+/** The agent's browser tools, run by the desktop app (`code:browser`); one page per project, so not for subagents. */
 export const isBrowserTool = (name: string) => name.startsWith("browser_");
 /** The team tools (docs/product/desktop.md#sessions-that-work-together), and the ones only a session that isn't a helper gets. */
 export const TEAM_TOOLS = new Set(["team_board", "message_session", "wait_for_sessions", "start_helper", "merge_helper"]);

@@ -1,31 +1,59 @@
 /**
- * The agent's browser (docs/product/desktop.md#the-agent-browser): a window the agent drives to check the user's own
- * dev server or a page in the project (open, read, click, type, screenshot, console). One per project, shown beside
- * the app so the user sees what it does, in a session of its own (no cookies or storage shared with the app or the
- * user's browser, nothing kept on disk), with every permission refused, no downloads, no pop-ups, and every page it
- * goes to checked by `pageAllowed` (this computer or the project only).
+ * The agent's browser (docs/product/desktop.md#the-agent-browser): a page the agent drives to check the user's own
+ * dev server or a page in the project (open, read, click, type, screenshot, console). One per project, docked in the
+ * Code Inspector's **Browser** panel so the user sees what it does, in a session of its own (no cookies or storage
+ * shared with the app or the user's browser, nothing kept on disk), with every permission refused, no downloads, no
+ * pop-ups, and every page it goes to checked by `pageAllowed` (this computer or the project only).
+ *
+ * The page is a WebContentsView. While the panel shows it, the view sits in the app window over the panel's area;
+ * otherwise it lives in a hidden holder window of its own (1280×860), so the agent can keep using it with the
+ * panel closed, another project shown, or no app window at all.
  */
 
 import { realpath } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
-import { BrowserWindow, session, type Session } from "electron";
+import { BrowserWindow, WebContentsView, session, type Session } from "electron";
 
-import { READ_SCRIPT, findScript, normalizeAddress, pageAllowed } from "./browser-rules.js";
+import { READ_SCRIPT, dockRect, findScript, normalizeAddress, pageAllowed, type ViewOp } from "./browser-rules.js";
 import { ToolError, resolveInside } from "./rules.js";
 import type { Project, ToolResult } from "./tools.js";
 
 export const BROWSER_TOOLS = new Set(["browser_open", "browser_read", "browser_screenshot", "browser_click", "browser_type", "browser_console"]);
 
+/** What the Browser panel shows about a project's page (`code:browser-state` events, `state` answers). */
+export interface BrowserState {
+  project: string;
+  open: boolean;
+  url: string;
+  title: string;
+  loading: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  /** Set when the agent opened a page, so the workspace can show the panel. */
+  opened?: boolean;
+}
+
 interface Tab {
-  win: BrowserWindow;
+  project: string;
+  view: WebContentsView;
+  holder: BrowserWindow;
+  /** The app window the view is docked in, or null while it is in its holder. */
+  docked: BrowserWindow | null;
   root: string;
   console: string[];
 }
 const tabs = new Map<string, Tab>();
 /** Where scripts run in a page: a world of our own, apart from the page's scripts. */
 const WORLD = 1077;
+const HIDDEN = { x: 0, y: 0, width: 1280, height: 860 };
 let shared: Session | null = null;
+let emit: (s: BrowserState) => void = () => {};
+
+/** Where page changes go (host.ts sends them to the app windows). */
+export function setBrowserEmitter(fn: (s: BrowserState) => void): void {
+  emit = fn;
+}
 
 /** The browser's session: in memory only, every permission refused, downloads cancelled. */
 function browserSession(): Session {
@@ -38,23 +66,42 @@ function browserSession(): Session {
   return s;
 }
 
+function stateOf(project: string, tab: Tab | undefined, opened?: boolean): BrowserState {
+  const wc = tab && !tab.view.webContents.isDestroyed() ? tab.view.webContents : null;
+  const url = wc?.getURL() ?? "";
+  return {
+    project,
+    open: !!url,
+    url,
+    title: wc?.getTitle() ?? "",
+    loading: wc?.isLoading() ?? false,
+    canGoBack: wc?.navigationHistory.canGoBack() ?? false,
+    canGoForward: wc?.navigationHistory.canGoForward() ?? false,
+    ...(opened ? { opened } : {}),
+  };
+}
+
 async function tabFor(p: Project & { id: string; name?: string }): Promise<Tab> {
   const old = tabs.get(p.id);
-  if (old && !old.win.isDestroyed()) return old;
+  if (old) return old;
   const root = await realpath(p.root);
-  const win = new BrowserWindow({
-    width: 1280,
-    height: 860,
+  const holder = new BrowserWindow({
+    ...HIDDEN,
     show: false,
     title: `Agent browser · ${p.name ?? "project"}`,
-    webPreferences: { session: browserSession(), sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, spellcheck: false },
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false },
   });
-  const tab: Tab = { win, root, console: [] };
+  const view = new WebContentsView({
+    webPreferences: { session: browserSession(), sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, spellcheck: false, backgroundThrottling: false },
+  });
+  holder.contentView.addChildView(view);
+  view.setBounds(HIDDEN);
+  const tab: Tab = { project: p.id, view, holder, docked: null, root, console: [] };
   const log = (line: string) => {
     tab.console.push(line.slice(0, 2000));
     if (tab.console.length > 300) tab.console.splice(0, tab.console.length - 300);
   };
-  const wc = win.webContents;
+  const wc = view.webContents;
   // Every page it goes to, by a link, a redirect or a script, stays on this computer or in the project.
   const guard = (e: { preventDefault: () => void }, url: string) => {
     if (!pageAllowed(url, root)) {
@@ -74,28 +121,48 @@ async function tabFor(p: Project & { id: string; name?: string }): Promise<Tab> 
   wc.on("console-message", (e) => log(`[${e.level}] ${e.message}${e.sourceId ? ` (${e.sourceId}:${e.lineNumber})` : ""}`));
   wc.on("did-fail-load", (_e, code, desc, url, main) => main && code !== -3 && log(`[load failed] ${url}: ${desc} (${code})`));
   wc.on("render-process-gone", (_e, d) => log(`[page crashed] ${d.reason}`));
-  win.on("closed", () => tabs.delete(p.id));
+  const changed = () => emit(stateOf(p.id, tab));
+  for (const ev of ["did-start-loading", "did-stop-loading", "did-navigate", "did-navigate-in-page", "page-title-updated"] as const) wc.on(ev as "did-stop-loading", changed);
   tabs.set(p.id, tab);
   return tab;
+}
+
+/** Back into the hidden holder, at desktop size. */
+function undock(tab: Tab) {
+  if (!tab.docked) return;
+  if (!tab.docked.isDestroyed()) tab.docked.contentView.removeChildView(tab.view);
+  tab.docked = null;
+  if (!tab.holder.isDestroyed()) {
+    tab.holder.contentView.addChildView(tab.view);
+    tab.view.setBounds(HIDDEN);
+  }
+}
+
+function destroy(tab: Tab) {
+  undock(tab);
+  tabs.delete(tab.project);
+  if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close();
+  if (!tab.holder.isDestroyed()) tab.holder.destroy();
+  emit(stateOf(tab.project, undefined));
 }
 
 const settle = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Waits for the page to stop loading (at most `ms`), then a moment for scripts to draw. */
-async function loaded(win: BrowserWindow, ms = 15_000) {
-  const wc = win.webContents;
+async function loaded(tab: Tab, ms = 15_000) {
+  const wc = tab.view.webContents;
   if (wc.isLoading())
     await Promise.race([new Promise<void>((r) => wc.once("did-stop-loading", () => r())), settle(ms)]);
   await settle(300);
 }
 
 async function inPage<T>(tab: Tab, code: string): Promise<T> {
-  const raw = (await tab.win.webContents.executeJavaScriptInIsolatedWorld(WORLD, [{ code }])) as unknown;
+  const raw = (await tab.view.webContents.executeJavaScriptInIsolatedWorld(WORLD, [{ code }])) as unknown;
   return JSON.parse(String(raw)) as T;
 }
 
 const need = (tab: Tab | undefined) => {
-  if (!tab || tab.win.isDestroyed() || !tab.win.webContents.getURL()) throw new ToolError("No page is open in the agent's browser. Open one with browser_open first.");
+  if (!tab || tab.view.webContents.isDestroyed() || !tab.view.webContents.getURL()) throw new ToolError("No page is open in the agent's browser. Open one with browser_open first.");
   return tab;
 };
 
@@ -109,31 +176,38 @@ const errorsSince = (tab: Tab, from: number) => {
   return errs.length ? `\n\nConsole errors:\n${errs.slice(-20).join("\n")}` : "";
 };
 
+/** Loads an address the agent or the user typed: this computer's servers, or a path or file URL in the project. */
+async function openAddress(tab: Tab, address: string): Promise<string> {
+  const raw = normalizeAddress(address);
+  // A path in the project ("index.html") opens as a file.
+  const asFile = !/^[a-z]+:/i.test(raw) && raw ? pathToFileURL(resolveInside(tab.root, raw)).toString() : raw;
+  const url = pageAllowed(asFile, tab.root);
+  if (!url) throw new ToolError("The agent's browser opens only this computer's servers (http://localhost:3000, 127.0.0.1) and files in the project. For other sites use fetch_url.");
+  await tab.view.webContents.loadURL(url).catch((e: unknown) => {
+    throw new ToolError(`Couldn't open ${url}: ${e instanceof Error ? e.message : String(e)}. Is the dev server running?`);
+  });
+  await loaded(tab);
+  return url;
+}
+
 /** Runs one browser tool for the project's agent. */
 export async function browserTool(p: Project & { id: string; name?: string }, name: string, a: Record<string, unknown>): Promise<ToolResult> {
   if (!BROWSER_TOOLS.has(name)) throw new ToolError(`Unknown tool ${name}.`);
   if (name === "browser_open") {
-    const raw = normalizeAddress(String(a.url ?? ""));
     const tab = await tabFor(p);
-    // A path in the project ("index.html") opens as a file.
-    const asFile = !/^[a-z]+:/i.test(raw) && raw ? pathToFileURL(resolveInside(tab.root, raw)).toString() : raw;
-    const url = pageAllowed(asFile, tab.root);
-    if (!url) throw new ToolError("The agent's browser opens only this computer's servers (http://localhost:3000, 127.0.0.1) and files in the project. For other sites use fetch_url.");
     const from = tab.console.length;
-    if (!tab.win.isVisible()) tab.win.showInactive();
-    await tab.win.webContents.loadURL(url).catch((e: unknown) => {
-      throw new ToolError(`Couldn't open ${url}: ${e instanceof Error ? e.message : String(e)}. Is the dev server running?`);
-    });
-    await loaded(tab.win);
+    await openAddress(tab, String(a.url ?? ""));
+    emit(stateOf(p.id, tab, true));
     return { output: `${await readPage(tab)}${errorsSince(tab, from)}` };
   }
   const tab = need(tabs.get(p.id));
-  const wc = tab.win.webContents;
+  const wc = tab.view.webContents;
   switch (name) {
     case "browser_read":
       return { output: await readPage(tab) };
     case "browser_screenshot": {
-      const img = await wc.capturePage();
+      // stayHidden: the holder window is never shown, and the page still draws for the capture.
+      const img = await wc.capturePage(undefined, { stayHidden: true });
       const size = img.getSize();
       const shot = size.width > 1280 ? img.resize({ width: 1280 }) : img;
       return { output: `Screenshot of ${wc.getURL()} (${size.width}×${size.height})`, image: shot.toDataURL() };
@@ -168,14 +242,65 @@ export async function browserTool(p: Project & { id: string; name?: string }, na
         }
       }
       await settle(400);
-      await loaded(tab.win);
+      await loaded(tab);
       return { output: `${name === "browser_click" ? "Clicked" : "Typed"}. The page now:\n\n${await readPage(tab)}${errorsSince(tab, from)}` };
     }
   }
   throw new ToolError(`Unknown tool ${name}.`);
 }
 
-/** Closes a project's browser window (the project removed). */
+/**
+ * The Browser panel's requests from an app window: dock the view over the panel (or take it back), and the user's
+ * own back, forward, reload, address and close. Addresses go through the same rules as the agent's.
+ */
+export async function browserView(p: Project & { id: string; name?: string }, win: BrowserWindow, op: ViewOp): Promise<BrowserState> {
+  if (op.op === "open") {
+    const tab = await tabFor(p);
+    await openAddress(tab, op.url);
+    return stateOf(p.id, tab);
+  }
+  const tab = tabs.get(p.id);
+  if (!tab) return stateOf(p.id, undefined);
+  const wc = tab.view.webContents;
+  switch (op.op) {
+    case "dock": {
+      const rect = dockRect(op.rect, win.webContents.getZoomFactor(), win.getContentBounds());
+      if (!rect || !wc.getURL()) {
+        undock(tab);
+        break;
+      }
+      // One docked page per window: the project shown before goes back to its holder.
+      for (const t of tabs.values()) if (t !== tab && t.docked === win) undock(t);
+      if (tab.docked !== win) {
+        undock(tab);
+        if (!tab.holder.isDestroyed()) tab.holder.contentView.removeChildView(tab.view);
+        win.contentView.addChildView(tab.view);
+        tab.docked = win;
+        win.once("closed", () => tab.docked === win && undock(tab));
+      }
+      tab.view.setBounds(rect);
+      break;
+    }
+    case "undock":
+      undock(tab);
+      break;
+    case "back":
+      if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
+      break;
+    case "forward":
+      if (wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
+      break;
+    case "reload":
+      wc.reload();
+      break;
+    case "close":
+      destroy(tab);
+      return stateOf(p.id, undefined);
+  }
+  return stateOf(p.id, tab);
+}
+
+/** Closes a project's browser (the project removed), or every one (the app quitting). */
 export function closeBrowser(projectId?: string): void {
-  for (const [id, t] of tabs) if (!projectId || id === projectId) if (!t.win.isDestroyed()) t.win.destroy();
+  for (const t of [...tabs.values()]) if (!projectId || t.project === projectId) destroy(t);
 }

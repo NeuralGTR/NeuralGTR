@@ -42,8 +42,16 @@ SETTINGS = {
     "KV_POOL": os.environ.get("KV_POOL", "524288"),  # tokens shared by all running replies (~8.6 GB)
     "PARALLEL": os.environ.get("PARALLEL", "8"),  # replies batched together on the GPU
     # Default sampling (a request's own values win). Qwen's non-thinking settings; other families
-    # take their makers' (docs/operations/hosting.md#more-open-models).
-    "SAMPLING": os.environ.get("SAMPLING", "--top-k 20 --top-p 0.8 --min-p 0"),
+    # take their makers' (docs/operations/hosting.md#more-open-models). The temperature is spelled out:
+    # llama-server's own default (1.0 in current builds) made Qwen3.6 drop system-prompt details.
+    "SAMPLING": os.environ.get("SAMPLING", "--temp 0.7 --top-k 20 --top-p 0.8 --min-p 0"),
+    # DRY penalty, off unless set (as in scripts/serve/gguf.sh). Current llama-server builds turn it
+    # on (0.8) when no flag is given.
+    "DRY": os.environ.get("DRY", "0"),
+    # Frames read per second of a video (with MMPROJ_FILE). llama-server's default of 4 cost about 1,200 to
+    # 1,900 tokens a second of 1080p video on Qwen3.8 and Gemma 4 (2026-11-26); 1 keeps a 2-minute clip
+    # within their contexts (docs/product/web.md#video).
+    "VIDEO_FPS": os.environ.get("VIDEO_FPS", "1"),
 }
 PARALLEL = int(SETTINGS["PARALLEL"])
 MAX_GPUS = int(os.environ.get("MAX_GPUS", "1"))
@@ -101,12 +109,15 @@ def serve() -> None:
         "deepseek",
         "--api-key",
         os.environ["NEURALGTR_API_KEY"],
-        # No DRY penalty (as in scripts/serve/gguf.sh): it bent text copied from the prompt.
-        # The web app's loop guard ends looping replies instead.
+        # No DRY penalty by default (as in scripts/serve/gguf.sh): it penalizes repeating any text already
+        # in the context, so models misquoted their own id and words from the system prompt (probed
+        # 2026-11-26). The web app's loop guard ends looping replies instead.
+        "--dry-multiplier",
+        os.environ["DRY"],
         *os.environ["SAMPLING"].split(),
     ]
     if os.environ.get("MMPROJ_FILE"):
-        args += ["--mmproj", f"/models/{os.environ['MMPROJ_FILE']}"]
+        args += ["--mmproj", f"/models/{os.environ['MMPROJ_FILE']}", "--video-fps", os.environ["VIDEO_FPS"]]
     subprocess.Popen(args)
 
 

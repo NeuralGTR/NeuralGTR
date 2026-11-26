@@ -1,5 +1,6 @@
 import { joinMessage, splitMessage } from "@/lib/chat/attachment-text";
 import { applyPolicy } from "@/lib/content-policy";
+import { readPolicy, toolOff } from "@/lib/managed-policy";
 import { localityFacts } from "@/lib/chat/context";
 import { contentText as textOf, withText, type Content } from "@/lib/chat/message-content";
 import { gate, type Gate } from "@/lib/server/accounts/http";
@@ -110,8 +111,12 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
   const last = body.messages.at(-1);
   // Attached documents come first in the message, then what the user typed (lib/chat/attachment-text.ts).
   const { files, typed } = splitMessage(last ? textOf(last.content) : "");
-  const asked: SearchMode | null =
-    web_search === true || web_search === "on" ? "on" : web_search === "auto" || web_search === "research" ? web_search : null;
+  // A team's managed policy that turns web_search off stops the server's own searching too (desktop app,
+  // docs/product/desktop.md#managed-policy).
+  const searchOff = toolOff(readPolicy(process.env.NEURALGTR_MANAGED_POLICY), "web_search");
+  const asked: SearchMode | null = searchOff
+    ? null
+    : web_search === true || web_search === "on" ? "on" : web_search === "auto" || web_search === "research" ? web_search : null;
   // A chat with attached documents is about them, and so is a message about the chat itself
   // ("that's not what the .txt says"): Auto doesn't search unless asked for the web outright
   // (On and Research still do). Earlier messages count: a follow-up rarely re-attaches the file.
