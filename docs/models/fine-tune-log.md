@@ -213,7 +213,7 @@ GGUF") and trains on that.
 
 Downloaded the v5 GGUF from the notebook output into `exports/gtr-1-9b-ft-chat-v5-gguf/`
 (renamed `.Q4_K_M` to `-Q4_K_M` so `gguf.sh` reports the id `gtr-1-9b-ft-chat`) and served it on
-:8090 (`.claude/launch.json` config `gtr-9b`). v3 stays in `exports/gtr-1-9b-ft-chat-gguf/`.
+:8090 (`scripts/serve/gguf.sh exports/gtr-1-9b-ft-chat-v5-gguf 8090`). v3 stays in `exports/gtr-1-9b-ft-chat-gguf/`.
 
 Spot checks in the web app:
 
