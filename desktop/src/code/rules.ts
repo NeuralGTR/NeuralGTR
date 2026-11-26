@@ -103,7 +103,7 @@ const lit = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
  * What a sandboxed process may do, for every sandbox (docs/product/desktop.md#the-sandbox-on-linux): Seatbelt on
  * macOS (`seatbeltProfile`), bubblewrap on Linux (`bwrapArgs`), a restricted token on Windows (`windowsSandboxArgs`). It may write only the `write` folders (or
  * anywhere, for computer access), never read or change PRIVATE_HOME_PATHS under `home`, and reach other machines only
- * when `network` is on (except on Windows, which can't take a command's network away without administrator rights).
+ * when `network` is on (on Windows that needs a one-time setup by an administrator, `networkOffReady`).
  */
 export interface SandboxPolicy {
   write: readonly string[] | "anywhere";
@@ -199,7 +199,8 @@ const TOOL_BIN = new Set(["bin", "cmd", "scripts", "sbin"]);
  * given the tools on PATH (`pathEnv`, the folder above a `bin`/`cmd`/`Scripts` one) and `~/.gitconfig`, never a
  * folder that is or holds the home folder, a drive, the system folder or a secret. Windows can't confine a command
  * that may write anywhere without changing the whole disk's permissions, so `write: "anywhere"` has no Windows
- * sandbox (`sandboxCovers`). `network` isn't passed: Windows has no way to take it away without administrator rights.
+ * sandbox (`sandboxCovers`). With `network` off the command runs as the sandbox account (`--no-network`), whose network a
+ * firewall rule blocks; an administrator sets that up once (`code:set-network`).
  */
 export function windowsSandboxArgs(policy: SandboxPolicy, pathEnv: string, systemRoot: string): string[] {
   if (policy.write === "anywhere") throw new ToolError("Windows has no sandbox for a command that may write anywhere.");
@@ -225,7 +226,7 @@ export function windowsSandboxArgs(policy: SandboxPolicy, pathEnv: string, syste
     const pick = [TOOL_BIN.has(w.basename(d).toLowerCase()) ? parent : null, d].find((c) => c && readable(c));
     if (pick) read.add(pick);
   }
-  const args: string[] = [];
+  const args: string[] = policy.network ? [] : ["--no-network"];
   for (const d of policy.write) args.push("--write", w.resolve(d));
   for (const d of read) args.push("--read", d);
   args.push("--read-file", w.join(home, ".gitconfig"));

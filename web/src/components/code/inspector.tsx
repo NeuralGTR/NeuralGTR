@@ -69,8 +69,6 @@ export function Inspector(props: {
   waiting: boolean;
   sandbox: boolean;
   canSandbox: boolean;
-  /** The sandbox can take the network away (not on Windows), so Network for commands is a choice. */
-  cutsNetwork: boolean;
   onSandbox: (on: boolean) => void;
   model: ModelInfo | undefined;
   destination: string;
@@ -335,10 +333,8 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         </Row>
         <Row label="Network">
           <span className="flex items-center gap-3">
-            <span className="flex-1 text-muted">
-              {!props.cutsNetwork ? "Commands can reach the internet (Windows can't turn it off)" : project.network ? "Commands can reach the internet" : "Off for commands"}
-            </span>
-            {props.cutsNetwork && <Switch on={project.network} onChange={props.onNetwork} label="Network for commands" disabled={!props.sandbox} />}
+            <span className="flex-1 text-muted">{project.network ? "Commands can reach the internet" : "Off for commands"}</span>
+            <Switch on={project.network} onChange={props.onNetwork} label="Network for commands" disabled={!props.sandbox} />
           </span>
         </Row>
         <Row label="Computer">

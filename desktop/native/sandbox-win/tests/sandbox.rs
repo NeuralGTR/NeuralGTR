@@ -109,3 +109,82 @@ fn passes_exit_codes_output_and_finds_programs_on_path() {
         .unwrap();
     assert_eq!(missing.status.code(), Some(125));
 }
+
+fn status() -> i32 {
+    let o = helper().arg("--status").output().unwrap();
+    eprintln!("status: {}", String::from_utf8_lossy(&o.stdout).trim());
+    o.status.code().unwrap()
+}
+
+/// Network off: a one-time setup (CI runs as an administrator, so Windows doesn't ask), then commands run as the
+/// sandbox account with the same folders, and its network blocked by the firewall. One test, since the setup is shared.
+#[test]
+fn network_off_runs_as_the_sandbox_account_without_network() {
+    let project = folder("offline");
+    let other = folder("offline-other");
+    let off = ["--no-network", "--write", s(&project)];
+    if status() != 0 {
+        let before = cmd(&project, &off, "echo hi");
+        assert_eq!(before.status.code(), Some(125));
+        assert!(String::from_utf8_lossy(&before.stderr).contains("one-time setup"));
+        let setup = helper().arg("--setup").output().unwrap();
+        assert!(setup.status.success(), "{}", String::from_utf8_lossy(&setup.stderr));
+    }
+    assert_eq!(status(), 0);
+
+    let who = cmd(&project, &off, "whoami");
+    assert!(who.status.success(), "{}", String::from_utf8_lossy(&who.stderr));
+    assert!(String::from_utf8_lossy(&who.stdout).to_lowercase().contains("neuralgtrsandbox"));
+
+    // No network: neither Windows' curl nor git over https.
+    let curl = cmd(&project, &off, "curl.exe -s -m 8 -o NUL http://example.com");
+    assert!(!curl.status.success(), "reached the network with it off");
+    let git = cmd(&project, &off, "git ls-remote https://github.com/git/git HEAD");
+    assert!(!git.status.success(), "git reached the network with it off");
+
+    // This computer's own servers stay reachable, as on Linux.
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        use std::io::{Read, Write};
+        if let Ok((mut c, _)) = listener.accept() {
+            let mut buf = [0u8; 1024];
+            let _ = c.read(&mut buf);
+            let _ = c.write_all(b"HTTP/1.0 200 OK\r\nContent-Length: 5\r\n\r\nlocal");
+        }
+    });
+    let local = cmd(&project, &off, &format!("curl.exe -s -m 8 http://127.0.0.1:{port}/"));
+    assert!(
+        String::from_utf8_lossy(&local.stdout).contains("local"),
+        "{}",
+        String::from_utf8_lossy(&local.stderr)
+    );
+
+    // The same folders as with the network on: the project and temp, not another project or the user's files.
+    let ok = cmd(
+        &project,
+        &off,
+        "echo hi> inside.txt && echo t> \"%TEMP%\\t.txt\" && git init -q && git status --short",
+    );
+    assert!(ok.status.success(), "{}", String::from_utf8_lossy(&ok.stderr));
+    assert!(project.join(".git").exists());
+    let denied = cmd(&project, &off, &format!("echo no> \"{}\\f.txt\"", s(&other)));
+    assert!(!denied.status.success());
+    assert!(!other.join("f.txt").exists());
+    let secret = std::env::temp_dir().join("ngtr-offline-secret.txt");
+    std::fs::write(&secret, "secret").unwrap();
+    let read = cmd(&project, &off, &format!("type \"{}\"", s(&secret)));
+    assert!(!String::from_utf8_lossy(&read.stdout).contains("secret"));
+    let code = cmd(&project, &off, "echo out && echo err 1>&2 && exit 7");
+    assert_eq!(code.status.code(), Some(7));
+    assert!(String::from_utf8_lossy(&code.stdout).contains("out"));
+    assert!(String::from_utf8_lossy(&code.stderr).contains("err"));
+
+    // With the network on, the same project's commands reach it again.
+    let on = cmd(&project, &["--write", s(&project)], "git ls-remote https://github.com/git/git HEAD");
+    assert!(on.status.success(), "{}", String::from_utf8_lossy(&on.stderr));
+
+    let removed = helper().arg("--remove").output().unwrap();
+    assert!(removed.status.success(), "{}", String::from_utf8_lossy(&removed.stderr));
+    assert_eq!(status(), 1);
+}

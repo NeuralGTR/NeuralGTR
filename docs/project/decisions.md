@@ -2003,9 +2003,8 @@ helper sessions and merges their branches ([desktop.md](../product/desktop.md#se
   the network away from a process it starts. On a real Windows machine its processes can't open the `NUL` device (its
   permissions don't list app containers), and git and most command-line tools open it on start (`git --version`
   fails), so it can't run a coding agent's commands. The restricted token runs them (git, node, npm, python), at the
-  cost of the network: **Network for commands** can't be turned off on Windows, which the Inspector and the agent's
-  prompt say. Cutting it needs administrator rights once (a firewall or filtering-platform rule); that is the open
-  item in docs/product/desktop.md#what-is-left. Windows' own TLS (Schannel) refuses a restricted token (even a
+  cost of the network for the user's own token; turning it off runs the command as a sandbox account instead (next
+  entry, "Network off on Windows through a sandbox account"). Windows' own TLS (Schannel) refuses a restricted token (even a
   write-restricted one, checked in CI), so git is pointed at its OpenSSL backend; Windows' `curl.exe` can't open
   `https://` addresses in the sandbox.
 - **One SID per write folder:** each write folder gets a SID derived from its path (`sandbox_sid`, a hash, so it
@@ -2041,6 +2040,27 @@ helper sessions and merges their branches ([desktop.md](../product/desktop.md#se
   tools must not open Flathub submissions**. So the manifest here builds the bundle the workflow ships, and a Flathub
   submission has to be written and sent by the owner. Until then the Flatpak is a downloadable bundle
   (`NeuralGTR.flatpak`).
+
+## 2026-11-26: Network off on Windows through a sandbox account
+
+- **Why an account:** an unelevated program can only take a process's network away in an AppContainer, which can't run
+  git (previous entry). Windows Firewall can block one account's programs, so turning the network off runs the
+  command as a hidden local account, `NeuralGTRSandbox`, with two block rules (outbound and inbound) keyed to that
+  account. This needs an administrator once; the app asks in a native dialog the first time the switch is turned off,
+  then Windows' own elevation prompt runs `ngtr-sandbox --setup`. It is the same feature as on macOS and Linux
+  (loopback stays reachable), so the platform gap is closed rather than listed.
+- **The rule matches the restricted processes:** the command still runs with a restricted, low-integrity copy of the
+  account's token, and a firewall rule on the account SID alone might miss it, so the rule's `LocalUser` lists both the
+  account SID and the sandbox's read SID (every sandboxed command carries it). CI checks that `curl.exe` and git can't
+  reach the internet while a loopback server can.
+- **Projects stay apart:** the account SID is granted the folders a command may use, but it is not a restricting SID,
+  so a command still needs its own folder's SID to write there and one project's command can't write another's.
+- **The password:** random (24 bytes), never shown, kept only in `%LOCALAPPDATA%\NeuralGTR\sandbox-account`
+  encrypted with DPAPI for the user; the elevated half hands it back through a file in the same folder that is
+  deleted at once. Starting a process as the account (`CreateProcessWithLogonW`) needs it each time.
+- **Fails closed:** with Windows Firewall off the rules do nothing, so offline commands are refused, not run with the
+  network. Until the setup is done the app's own git calls keep the network, as before. `--remove` deletes the
+  account, its profile and the rules.
 
 ## 2026-11-26: Spending limits, managed policy, plugins, diagnostics after edits, the Windows sandbox
 

@@ -16,8 +16,11 @@
 //! - the command's temp folder is one more write folder, in the app's local data;
 //! - privileges are dropped (all but bypass-traverse checking), and Administrators, if the user is one, only denies.
 //!
-//! An AppContainer would also cut the network, but it can't open the NUL device, which git and most command-line
-//! tools need; see docs/project/decisions.md ("2026-11-26: Windows command sandbox").
+//! With `--no-network` the command runs as the sandbox account instead (account.rs), whose network a firewall rule
+//! blocks: this program grants the account the same folders, starts itself again as the account (`--inner`), and
+//! that second run restricts the account's own token the same way. A restricted token of the user can't have its
+//! network taken away; an AppContainer could, but it can't open the NUL device, which git and most command-line tools
+//! need; see docs/project/decisions.md ("2026-11-26: Windows command sandbox").
 //!
 //! Grants are added once and stay (checked before each command, so later runs don't touch the folder again).
 
@@ -48,6 +51,7 @@ use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
     JobObjectExtendedLimitInformation, SetInformationJobObject,
 };
+use windows_sys::Win32::System::Threading::STARTUPINFOW;
 use windows_sys::Win32::System::Threading::{
     CREATE_NO_WINDOW, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessAsUserW, DeleteProcThreadAttributeList,
     EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess, GetExitCodeProcess, INFINITE, InitializeProcThreadAttributeList,
@@ -55,9 +59,10 @@ use windows_sys::Win32::System::Threading::{
     STARTF_USESTDHANDLES, STARTUPINFOEXW, TerminateProcess, UpdateProcThreadAttribute, WaitForSingleObject,
 };
 
-use crate::cli::{Policy, command_line, resolve, sandbox_sid};
+use crate::account;
+use crate::cli::{Policy, command_line, inner_args, quote, resolve, sandbox_sid};
 
-const READ_CAPABILITY: &str = "NeuralGTR.CommandSandbox.Read";
+pub const READ_CAPABILITY: &str = "NeuralGTR.CommandSandbox.Read";
 /// Everyone, Users, RESTRICTED: what system files, Program Files and the NUL device allow.
 const BASE_SIDS: [&str; 3] = ["S-1-1-0", "S-1-5-32-545", "S-1-5-12"];
 const ADMINISTRATORS: &str = "S-1-5-32-544";
@@ -434,19 +439,60 @@ fn temp_folder() -> Result<String, String> {
 
 pub fn run(policy: &Policy) -> Result<u32, String> {
     let read = capability(READ_CAPABILITY)?;
+    if policy.inner {
+        // The second run, as the sandbox account: the folders are set up and the environment is the user's.
+        let mut restrict = vec![read];
+        for w in &policy.write {
+            restrict.push(write_capability(w)?);
+        }
+        return start(restricted_token(&restrict)?, policy);
+    }
+    let password = if policy.offline {
+        if !account::firewall_on() {
+            return Err("Network for commands is off, but Windows Firewall is off, so the network can't be blocked: turn Windows Firewall on, or turn Network for commands on".into());
+        }
+        Some(account::password().ok_or(
+            "Network for commands is off, which on Windows needs a one-time setup by an administrator: choose Set up next to Network for commands in the Inspector, or turn the network on",
+        )?)
+    } else {
+        None
+    };
+    let account_sid = if password.is_some() { Some(account::sid()?) } else { None };
+    // Everyone a grant is for: the sandbox's SID, and the sandbox account when the command runs as it.
+    let with_account = |sid: PSID| -> Vec<PSID> {
+        std::iter::once(sid)
+            .chain(account_sid.as_ref().map(|b| b.as_ptr() as PSID))
+            .collect()
+    };
+    let exe = std::env::current_exe().map_err(|e| format!("finding the helper failed: {e}"))?;
+    let exe = exe.to_string_lossy().into_owned();
     // Reads are a convenience (tools on PATH, the git config): one that can't be granted (a folder this user doesn't
     // own) is left out, and the command simply can't read it.
-    for d in policy.read.iter().filter(|d| is_dir(d)) {
-        let _ = grant(d, read, FILE_READ, true);
+    for sid in with_account(read) {
+        for d in policy.read.iter().filter(|d| is_dir(d)) {
+            let _ = grant(d, sid, FILE_READ, true);
+        }
+        for f in policy.read_files.iter().filter(|f| exists(f) && !is_dir(f)) {
+            let _ = grant(f, sid, FILE_READ, false);
+        }
     }
-    for f in policy.read_files.iter().filter(|f| exists(f) && !is_dir(f)) {
-        let _ = grant(f, read, FILE_READ, false);
+    if let Some(sid) = &account_sid {
+        // The account starts this program again, so it must be able to run it (the app is installed in the user's
+        // own folder).
+        grant(&exe, sid.as_ptr() as PSID, FILE_READ, false)?;
     }
     let temp = temp_folder()?;
     let mut restrict = vec![read];
     // The folders above each granted one, up to the drive (which every user may look at already).
     let mut parents: Vec<String> = Vec::new();
-    for p in policy.write.iter().chain(&policy.read).chain(&policy.read_files) {
+    let offline_paths = password.as_ref().map(|_| [exe.clone(), temp.clone()]);
+    for p in policy
+        .write
+        .iter()
+        .chain(&policy.read)
+        .chain(&policy.read_files)
+        .chain(offline_paths.iter().flatten())
+    {
         let mut at = std::path::Path::new(p).parent();
         while let Some(d) = at.filter(|d| d.parent().is_some()) {
             let d = d.to_string_lossy().into_owned();
@@ -457,14 +503,18 @@ pub fn run(policy: &Policy) -> Result<u32, String> {
             at = std::path::Path::new(parents.last().unwrap()).parent();
         }
     }
-    for d in &parents {
-        let _ = grant(d, read, FILE_LOOK, false);
+    for sid in with_account(read) {
+        for d in &parents {
+            let _ = grant(d, sid, FILE_LOOK, false);
+        }
     }
     // Writes are the boundary: a folder that can't be set up stops the command (like a missing one in bubblewrap,
     // a folder that isn't there is left out).
     for w in policy.write.iter().map(String::as_str).chain([temp.as_str()]).filter(|w| is_dir(w)) {
         let cap = write_capability(w)?;
-        grant(w, cap, FILE_ALL_ACCESS, true)?;
+        for sid in with_account(cap) {
+            grant(w, sid, FILE_ALL_ACCESS, true)?;
+        }
         low_label(w)?;
         restrict.push(cap);
     }
@@ -482,8 +532,18 @@ pub fn run(policy: &Policy) -> Result<u32, String> {
         std::env::set_var(format!("GIT_CONFIG_VALUE_{n}"), "openssl");
         std::env::set_var("GIT_CONFIG_COUNT", (n + 1).to_string());
     }
-    let token = restricted_token(&restrict)?;
+    if let Some(password) = password {
+        let line: Vec<String> = std::iter::once(exe.clone())
+            .chain(inner_args(policy, &temp))
+            .map(|a| quote(&a))
+            .collect();
+        return spawn_as_account(&password, &exe, &line.join(" "));
+    }
+    start(restricted_token(&restrict)?, policy)
+}
 
+/// Resolves the program and starts it with `token`.
+fn start(token: HANDLE, policy: &Policy) -> Result<u32, String> {
     let comspec = std::env::var("ComSpec").unwrap_or_else(|_| {
         format!(
             "{}\\System32\\cmd.exe",
@@ -497,9 +557,8 @@ pub fn run(policy: &Policy) -> Result<u32, String> {
     spawn(token, &app, &line)
 }
 
-fn spawn(token: HANDLE, app: &str, line: &str) -> Result<u32, String> {
-    // Only the standard handles reach the command (no other handle this process inherited); stdout and stderr are
-    // often one pipe, listed once.
+/// The standard handles, made inheritable, each listed once (stdout and stderr are often one pipe).
+fn std_handles() -> Vec<HANDLE> {
     let mut handles: Vec<HANDLE> = Vec::new();
     for which in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
         // SAFETY: plain calls on our own handles.
@@ -512,6 +571,48 @@ fn spawn(token: HANDLE, app: &str, line: &str) -> Result<u32, String> {
             handles.push(h);
         }
     }
+    handles
+}
+
+/// This program again as the sandbox account (`--inner`), with this environment, the current folder and the standard
+/// handles.
+fn spawn_as_account(password: &str, exe: &str, line: &str) -> Result<u32, String> {
+    std_handles();
+    let mut env: Vec<u16> = Vec::new();
+    for (k, v) in std::env::vars_os() {
+        env.extend(k.to_string_lossy().encode_utf16());
+        env.push('=' as u16);
+        env.extend(v.to_string_lossy().encode_utf16());
+        env.push(0);
+    }
+    env.push(0);
+    let cwd = std::env::current_dir().map_err(|e| format!("reading the current folder failed: {e}"))?;
+    // SAFETY: a zeroed STARTUPINFOW with its size and the standard handles is valid.
+    let pi = unsafe {
+        let mut si: STARTUPINFOW = zeroed();
+        si.cb = size_of::<STARTUPINFOW>() as u32;
+        si.dwFlags = STARTF_USESTDHANDLES;
+        si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+        si.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
+        si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+        account::start_as(
+            password,
+            exe,
+            line,
+            env.as_ptr() as *const c_void,
+            Some(&cwd.to_string_lossy()),
+            &si,
+            CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
+        )?
+    };
+    supervise(pi)
+}
+
+fn spawn(token: HANDLE, app: &str, line: &str) -> Result<u32, String> {
+    // Only the standard handles reach the command (no other handle this process inherited).
+    let handles = std_handles();
+    // SAFETY: zeroed PROCESS_INFORMATION is valid output space.
+    let mut pi: PROCESS_INFORMATION = unsafe { zeroed() };
     // SAFETY: the usual two-call attribute list setup; `buf` outlives the CreateProcessAsUserW call.
     unsafe {
         let mut size = 0usize;
@@ -541,7 +642,6 @@ fn spawn(token: HANDLE, app: &str, line: &str) -> Result<u32, String> {
         si.StartupInfo.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
         si.StartupInfo.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
         si.StartupInfo.hStdError = GetStdHandle(STD_ERROR_HANDLE);
-        let mut pi: PROCESS_INFORMATION = zeroed();
         let app_w = wide(app);
         let mut line_w = wide(line);
         let flags = EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT;
@@ -563,6 +663,14 @@ fn spawn(token: HANDLE, app: &str, line: &str) -> Result<u32, String> {
         if ok == 0 {
             return Err(last_error(&format!("starting {app} in the sandbox")));
         }
+    }
+    supervise(pi)
+}
+
+/// Puts the started (suspended) process in a job that ends with this program, lets it run, and returns its exit code.
+fn supervise(pi: PROCESS_INFORMATION) -> Result<u32, String> {
+    // SAFETY: `pi` holds the handles of a process just created suspended.
+    unsafe {
         // Every process the command starts ends with it, like bubblewrap's process namespace: the job is closed when
         // this program exits (or is ended by the app).
         let job = CreateJobObjectW(null(), null());

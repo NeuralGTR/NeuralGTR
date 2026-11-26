@@ -169,7 +169,8 @@ build it once in `web/src/lib/` and use it in both.
         publishing them waits on the owner's Flathub, Snap Store and AUR accounts
   - [x] A command sandbox on Windows: a restricted, low-integrity token started by a Rust helper, with the same
         policy for writes and reads ([desktop.md](../product/desktop.md#the-sandbox-on-windows))
-  - [ ] Network off for sandboxed commands on Windows (needs administrator rights once, for a firewall rule)
+  - [x] Network off for sandboxed commands on Windows: a hidden sandbox account and a firewall rule, set up once by an
+        administrator ([desktop.md](../product/desktop.md#network-off-on-windows))
   - [ ] The Code terminal on Windows (bash and FIFOs today)
 - [x] A terminal version of NeuralGTR Code: the same agent, tools and sandbox run from a command, for SSH sessions,
       scripts and CI, with a headless mode (`-p`, `--no-input`). Named **NeuralGTR Code** like the app's, run as

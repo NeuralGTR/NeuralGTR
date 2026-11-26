@@ -1245,7 +1245,7 @@ project paths and the computer-access question are not settings: they stay fixed
   [The sandbox on Windows](#the-sandbox-on-windows)): writes only
   inside the project, temp folders and `/dev`; no reads of private folders (`~/.ssh`, `~/.gnupg`,
   `~/.aws`, the keychains, browser profiles, the app's own data, …); network is on for new projects;
-  with **Network for commands** turned off, only loopback (Windows can't turn it off, [The sandbox on Windows](#the-sandbox-on-windows)). With the sandbox off (and on Linux without bubblewrap) commands run
+  with **Network for commands** turned off, only loopback (on Windows, after a one-time setup by an administrator, [The sandbox on Windows](#the-sandbox-on-windows)). With the sandbox off (and on Linux without bubblewrap) commands run
   as you; the [mode](#permissions) decides what is asked.
 - **git inside the sandbox too** (when it is on): the agent can write `.git/hooks` and `.git/config`, so the app's
   own git calls (status, diff, checkpoints, commit) run sandboxed with `core.fsmonitor=false`; a hook
@@ -1531,15 +1531,16 @@ Local MCP servers and [computer access](#computer-access) commands use it too, w
 On Windows a command runs with a **restricted, low-integrity copy of your own sign-in** (a restricted token, as
 browsers use for their sandboxed processes), started by a small helper the app ships, `ngtr-sandbox.exe` (Rust,
 `desktop/native/sandbox-win/`), the way bubblewrap is started on Linux:
-`ngtr-sandbox --write DIR --read DIR --read-file FILE -- PROGRAM ARGS`. The app decides the policy
+`ngtr-sandbox [--no-network] --write DIR --read DIR --read-file FILE -- PROGRAM ARGS`. The app decides the policy
 (`windowsSandboxArgs` in `desktop/src/code/rules.ts`); the helper applies it, and the app checks once per launch that
-it can start a command. Commands run in `cmd.exe`. No administrator rights are needed.
+it can start a command. Commands run in `cmd.exe`. No administrator rights are needed, except once to turn the
+network off ([Network off on Windows](#network-off-on-windows)).
 
 | | How |
 | --- | --- |
 | **Writes** | only the project, a worktree's git folder and the command's own temp folder (`%LOCALAPPDATA%\NeuralGTR\SandboxTemp`; `TEMP` points there). Each write folder gets an access entry for a SID of its own and a low integrity label, once, so one project's command can't write another project's folder. Nothing else is labelled low, so nothing else can be written, whatever its permissions say. |
 | **Reads** | what every user may read (Windows, Program Files) plus the tools on `PATH` (the folder above a `bin`, `cmd` or `Scripts` one, so Git's and Python's own files too) and `~/.gitconfig`. The folders above the project can be looked at, not listed (git checks each one). The rest of your user folder, so every key and credential folder, and other people's files stay unreadable: stricter than macOS and Linux, which read everything but the secrets. A `PATH` folder that is or holds your user folder, a drive, Windows or a secret is never granted. |
-| **Network** | **always on**, whatever **Network for commands** says (the Inspector shows this and hides the switch). Windows' only unprivileged way to take a program's network away is an AppContainer, and a program in one can't open the `NUL` device, which git and most command-line tools open on start; a firewall rule needs administrator rights. |
+| **Network** | on, or off with **Network for commands** turned off: then the command runs as the sandbox account, whose network a Windows Firewall rule blocks, loopback excepted, as on Linux ([Network off on Windows](#network-off-on-windows)). |
 | **Processes** | every process the command starts is in a job that ends with it, like bubblewrap's process namespace. Privileges are dropped and an administrator's Administrators group only denies. |
 
 Windows' own TLS (Schannel) refuses a restricted sign-in, so Windows' `curl.exe` can't open `https://` addresses in
@@ -1553,6 +1554,29 @@ sandboxed: the command fails and says why. Local MCP servers use it too (their p
 `%LOCALAPPDATA%\npm-cache`, writable). [Computer access](#computer-access) commands, which may write anywhere, have no
 Windows sandbox: Windows can't confine a command that may write anywhere without changing the whole disk's
 permissions, so they run as you after you allow them, as without a sandbox.
+
+#### Network off on Windows
+
+Windows can't take the network away from one of your own programs (the only way without administrator rights, an
+AppContainer, can't open the `NUL` device that git and most tools open), but Windows Firewall can block every program
+of one account. So the first time you turn **Network for commands** off on Windows, the app explains this in a dialog
+and, after **Set up**, Windows asks for an administrator once (`ngtr-sandbox --setup`, `account.rs`). That makes:
+
+- a local account, **NeuralGTRSandbox**, hidden from the sign-in screen, with a random password that is kept only in
+  your local app data, encrypted for your Windows account (DPAPI; `%LOCALAPPDATA%\NeuralGTR\sandbox-account`);
+- two Windows Firewall rules, **NeuralGTR Code sandbox: no network** (outbound) and **no incoming network**, that
+  block that account and the sandbox's own SID, so they hold for the restricted processes it starts.
+
+From then on a command with the network off runs as that account: the helper grants the account the same folders
+(the project, its temp folder, the tools on `PATH`), starts itself again as the account, and that run restricts the
+account's own token the same way, so writes, reads and processes follow the table above. Servers on this computer
+(loopback) stay reachable. If Windows Firewall is off (or another firewall replaced it), the rules do nothing, so
+those commands are refused with a message rather than run with the network. Until the setup is done, the app's own
+git calls keep the network, as commands did.
+
+To remove the account, its profile and the rules, run `ngtr-sandbox.exe --remove` (in the app's `resources\bin`
+folder; Windows asks for an administrator). `--status` says whether it is set up. CI sets it up, checks every row of
+the table with the network off, and removes it on a real Windows machine (`tests/sandbox.rs`).
 
 ### Saved approvals
 
@@ -1764,8 +1788,8 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
 3. **Local models:** done: add, download, start, stop, remove; in the picker.
 4. **Windows and Linux:** done: frameless windows with the system's buttons, x64 and arm64 builds, the Windows
    installer, `.deb`, `.rpm`, AppImage, Flatpak, Snap and the AUR package, the command sandbox on Linux (bubblewrap)
-   and Windows (restricted token). Left: the Code terminal on Windows, cutting sandboxed commands' network on Windows, Windows code signing (certificate) and updates for
-   both.
+   and Windows (restricted token; network off after a one-time administrator setup). Left: the Code terminal on Windows,
+   Windows code signing (certificate) and updates for both.
 5. **Cloud coding:** not started; needs a hosted sandbox and a GitHub App (owner).
 
 ## What is left
@@ -1781,7 +1805,6 @@ Needs the owner (accounts, money or keys):
 | Signed Windows installer and updates | a Windows code signing certificate (`WINDOWS_CERTIFICATE_FILE`, `WINDOWS_CERTIFICATE_PASSWORD`); the installer itself is built ([Builds](#builds)) |
 | Cloud coding | a hosted sandbox provider and a GitHub App |
 | Flatpak, Snap and AUR published | the owner's Flathub (a submission the owner writes and sends: Flathub accepts none made with AI tools), Snap Store (classic review) and AUR accounts, and a public download of the release zips for the AUR package ([Builds](#builds)) |
-| Network off for sandboxed commands on Windows | administrator rights once: a firewall rule (or a filtering-platform filter) the app installs for the sandbox's commands, since an unprivileged program can only lose its network in an AppContainer, which can't run git ([The sandbox on Windows](#the-sandbox-on-windows)); this is the one sandbox feature Windows lacks |
 | DMG | wait for Forge's DMG maker to drop `appdmg`'s vulnerable packages, or build the DMG with `hdiutil` |
 
 Can be built without the owner: the rest of the agent's target, the Code terminal on Windows (bash and FIFOs today), and

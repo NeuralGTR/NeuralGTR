@@ -312,7 +312,7 @@ desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/des
                       signing, notarization, fuses; zip, Squirrel, deb, rpm, AppImage; docs/product/desktop.md#builds); packaging/ the packages made from
                       the packaged Linux app by their own tools (flatpak/ manifest, snap/snapcraft.yaml, aur/PKGBUILD + .SRCINFO; checked by
                       src/packaging.test.ts); assets/ app icon (scripts/make-icon.py); Rust parts in desktop/native/: sandbox-win/ the Windows
-                      command sandbox `ngtr-sandbox.exe` (a restricted low-integrity token per command; built by scripts/build-sandbox.mjs into build/bin/<arch>/,
+                      command sandbox `ngtr-sandbox.exe` (a restricted low-integrity token per command; with the network off, as a hidden sandbox account behind a firewall rule set up once, account.rs; built by scripts/build-sandbox.mjs into build/bin/<arch>/,
                       tests/sandbox.rs runs it on Windows in CI; docs/product/desktop.md#the-sandbox-on-windows); src/managed-policy.ts the team policy file (docs/product/desktop.md#managed-policy), web side web/src/lib/managed-policy.ts;
                       cli/ngtr.ts the `ngtr` command (docs/product/desktop.md#ngtr; tui.ts + tui-app.ts its full-screen interface; bundled by scripts/build-cli.mjs, packed for npm by scripts/pack-cli.mjs, typechecked with tsconfig.cli.json)
 evals/real-search/    queries.txt: hand-written queries for the frozen real-search set (results go to data/evals/)

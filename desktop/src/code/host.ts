@@ -46,7 +46,7 @@ import { stopLanguageServers } from "./lsp.js";
 import { loadPlugins, pluginSummary, type Plugin } from "./plugins.js";
 import { Snapshots } from "./snapshots.js";
 import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalState } from "./terminal.js";
-import { backgroundEnded, gitCommit, projectInstructions, sandboxAvailable, sandboxCovers, stopAllBackground, type Project } from "./tools.js";
+import { backgroundEnded, gitCommit, networkOffReady, projectInstructions, sandboxAvailable, sandboxCovers, setUpNetworkOff, stopAllBackground, type Project } from "./tools.js";
 import { createWorktree, finishTaskWorktree, mergeHelper, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
 
 export interface StoredProject extends Project {
@@ -402,12 +402,31 @@ export function installCodeHost(): void {
     return true;
   });
 
-  handle("code:set-network", async (_e, a) => {
+  // Network for commands (docs/product/desktop.md#turning-the-sandbox-on-or-off). On Windows, off needs the sandbox account
+  // and its firewall rule: the first time, asked here in a native dialog, then set up by an administrator (Windows asks).
+  handle("code:set-network", async (e, a) => {
     const list = load();
     const p = list.find((x) => x.id === a.project);
     if (!p) throw new ToolError("Unknown project.");
+    const on = a.network === true;
+    if (!on && !networkOffReady()) {
+      const win = windowOf(e);
+      const opts = {
+        type: "question" as const,
+        message: "Set up network off for commands?",
+        detail:
+          "Windows can only take the network away from programs that run as another account. NeuralGTR makes a hidden account, NeuralGTRSandbox, and a Windows Firewall rule that blocks its network; commands with the network off run as it, with the same sandbox. Windows asks for an administrator once, and then it works in every project.",
+        buttons: ["Set up", "Cancel"],
+        defaultId: 0,
+        cancelId: 1,
+      };
+      const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+      if (r.response !== 0) return p;
+      const error = await setUpNetworkOff();
+      if (error) throw new ToolError(`Network off couldn't be set up: ${error}`);
+    }
     // Its worktree sessions follow it.
-    for (const x of list) if (x.id === p.id || x.worktreeOf === p.id) x.network = a.network === true;
+    for (const x of list) if (x.id === p.id || x.worktreeOf === p.id) x.network = on;
     save(list);
     return p;
   });

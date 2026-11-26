@@ -7,7 +7,7 @@
  * limits hold whatever the page asks for.
  */
 
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { execFile, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { glob, lstat, mkdir, readFile, readdir, realpath, rename, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -279,7 +279,8 @@ function findSandbox(): Sandboxer | null {
       if (spawnSync(c, a, { stdio: "ignore", timeout: 5000, env }).status === 0) sandboxer = { kind: "bwrap", path: bwrap };
     }
   } else if (process.platform === "win32" && windowsHelper && existsSync(windowsHelper)) {
-    const probe = spawnSync(windowsHelper, [...windowsArgs({ write: [], network: false, home }), "--", comspec(), "/d", "/c", "exit 0"], {
+    // With the network on: off needs the one-time setup (networkOffReady), and the sandbox works without it.
+    const probe = spawnSync(windowsHelper, [...windowsArgs({ write: [], network: true, home }), "--", comspec(), "/d", "/c", "exit 0"], {
       stdio: "ignore",
       timeout: 15_000,
       windowsHide: true,
@@ -292,6 +293,31 @@ function findSandbox(): Sandboxer | null {
 
 /** Whether commands can run sandboxed here (macOS, Linux with bubblewrap, Windows with the helper); elsewhere they run only with the user's approval each time. */
 export const sandboxAvailable = () => findSandbox() !== null;
+
+/**
+ * Whether sandboxed commands can run with the network off. On Windows that needs the sandbox account and its firewall
+ * rule, which an administrator sets up once (`setUpNetworkOff`; docs/product/desktop.md#the-sandbox-on-windows); the
+ * other sandboxes always can.
+ */
+export function networkOffReady(): boolean {
+  const sb = findSandbox();
+  if (sb?.kind !== "restricted") return true;
+  offReady ??= spawnSync(sb.path, ["--status"], { stdio: "ignore", timeout: 15_000, windowsHide: true }).status === 0;
+  return offReady;
+}
+let offReady: boolean | undefined;
+
+/** Sets up network off on Windows (`ngtr-sandbox --setup`; Windows asks for an administrator). Resolves with the error, or null. */
+export function setUpNetworkOff(): Promise<string | null> {
+  const sb = findSandbox();
+  if (sb?.kind !== "restricted") return Promise.resolve(null);
+  return new Promise((resolve) =>
+    execFile(sb.path, ["--setup"], { windowsHide: true, timeout: 10 * 60_000 }, (err, _out, stderr) => {
+      offReady = undefined;
+      resolve(err ? String(stderr).replace(/^ngtr-sandbox: /, "").trim() || err.message : null);
+    }),
+  );
+}
 
 /** Whether this computer's sandbox can hold `policy`: Windows has none for a command that may write anywhere (windowsSandboxArgs). */
 export const sandboxCovers = (policy: SandboxPolicy) => sandboxAvailable() && !(findSandbox()?.kind === "restricted" && policy.write === "anywhere");
@@ -422,7 +448,8 @@ export async function git(p: Project, args: string[], timeoutMs = 60_000, write:
   const full = ["-c", "core.fsmonitor=false", ...args];
   if (!sandboxed(p)) return run("git", full, { cwd: p.root, env, timeoutMs });
   const realRoot = await realpath(p.root);
-  const [cmd, sargs] = sandboxArgv(await commandPolicy(p, realRoot, false, write), byName("git", full));
+  // The app's own git calls need no network; on Windows, until network off is set up, they keep it (as commands did).
+  const [cmd, sargs] = sandboxArgv(await commandPolicy(p, realRoot, !networkOffReady(), write), byName("git", full));
   return run(cmd, sargs, { cwd: realRoot, env, timeoutMs });
 }
 

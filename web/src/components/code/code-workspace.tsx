@@ -293,8 +293,13 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   };
 
   // Both settings apply to the project and its worktree sessions, so the whole list is read again.
+  // On Windows the first time off sets it up, asked in the desktop app's own dialog (docs/product/desktop.md#the-sandbox-on-windows).
   const setNetwork = async (p: CodeProject, network: boolean) => {
-    await codeCall<CodeProject>("code:set-network", { project: p.id, network });
+    try {
+      await codeCall<CodeProject>("code:set-network", { project: p.id, network });
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : String(e));
+    }
     setProjects(await codeCall<CodeProject[]>("code:projects"));
   };
   // Off by default; turning it off again is confirmed in the desktop app's own dialog (docs/product/desktop.md#turning-the-sandbox-on-or-off).
@@ -308,8 +313,6 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   };
   /** Whether a project's commands run in the sandbox: where the platform has one, once turned on. */
   const sandboxOn = (p: CodeProject) => info.sandbox && p.sandbox === true;
-  /** Windows' sandbox can't take a command's network away without administrator rights (docs/product/desktop.md#the-sandbox-on-windows). */
-  const cutsNetwork = info.platform !== "win32";
 
 
   // ⌘O: a new session in the open project (or a new folderless one); ⌘K: find a session by name.
@@ -440,7 +443,6 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
             onReveal={() => void codeCall("code:reveal", { project: p.id })}
             onNetwork={(on) => void setNetwork(p, on)}
             canSandbox={info.sandbox}
-            cutsNetwork={cutsNetwork}
             onSandbox={(on) => void setSandbox(p, on)}
             onRemove={() => void removeProject(p)}
             onAutomations={() => setAutomationsFor(p.id)}
@@ -486,7 +488,6 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
             modelError={modelError}
             sandbox={sandboxOn(workProject ?? project)}
             canSandbox={info.sandbox}
-            cutsNetwork={cutsNetwork}
             onSandbox={(on) => void setSandbox(project, on)}
             onNetwork={(on) => void setNetwork(project, on)}
             onDeleted={() => setSessionId(null)}
@@ -536,8 +537,6 @@ function ProjectGroup(props: {
   onNetwork: (on: boolean) => void;
   /** The platform has a sandbox, so it can be turned on and off. */
   canSandbox: boolean;
-  /** The sandbox can take the network away, so Network for commands is a choice. */
-  cutsNetwork: boolean;
   onSandbox: (on: boolean) => void;
   onRemove: () => void;
   onAutomations: () => void;
@@ -617,7 +616,7 @@ function ProjectGroup(props: {
                     <FolderIcon size={15} /> Show in Finder
                   </button>
                 )}
-                {!remote && props.cutsNetwork && (
+                {!remote && (
                   <button
                     type="button"
                     role="menuitem"
@@ -821,7 +820,6 @@ function SessionView(props: {
   /** Commands run in the sandbox (the platform has one and it isn't turned off). */
   sandbox: boolean;
   canSandbox: boolean;
-  cutsNetwork: boolean;
   onSandbox: (on: boolean) => void;
   onNetwork: (on: boolean) => void;
   onDeleted: () => void;
@@ -1119,7 +1117,7 @@ function SessionView(props: {
               <FolderIcon size={12} className="shrink-0" />
               <span className="truncate font-mono">{displayPath(project.root)}</span>
               <span className="shrink-0 max-sm:hidden">
-                {props.sandbox ? (project.network || !props.cutsNetwork ? " · sandbox, network on" : " · sandbox, no network") : " · no sandbox"}
+                {props.sandbox ? (project.network ? " · sandbox, network on" : " · sandbox, no network") : " · no sandbox"}
               </span>
             </button>
           </div>
@@ -1182,7 +1180,7 @@ function SessionView(props: {
                   {[
                     ["Model", selected?.id ?? "Pick one below"],
                     ["Permissions", MODES.find((m) => m.id === session.mode)?.label ?? ""],
-                    ["Commands", props.sandbox ? (project.network || !props.cutsNetwork ? "Sandbox, network on" : "Sandbox, no network") : "Run as you, no sandbox"],
+                    ["Commands", props.sandbox ? (project.network ? "Sandbox, network on" : "Sandbox, no network") : "Run as you, no sandbox"],
                   ].map(([k, v]) => (
                     <div key={k} className="rounded-xl border border-border px-3 py-2">
                       <p className="text-xs text-muted">{k}</p>
@@ -1463,7 +1461,6 @@ function SessionView(props: {
               waiting={waiting}
               sandbox={props.sandbox}
               canSandbox={props.canSandbox}
-              cutsNetwork={props.cutsNetwork}
               onSandbox={props.onSandbox}
               model={selected}
               destination={where}

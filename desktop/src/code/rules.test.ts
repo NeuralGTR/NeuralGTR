@@ -124,17 +124,17 @@ describe("sandbox on Windows", () => {
   const sys = "C:\\Windows";
   const flags = (args: string[], flag: string) => args.flatMap((a, i) => (a === flag ? [args[i + 1]] : []));
 
-  it("writes only the policy's folders, leaves the network as it is, and has no write-anywhere sandbox", () => {
+  it("writes only the policy's folders, runs offline commands as the sandbox account, and has no write-anywhere sandbox", () => {
     const cases = [
-      { name: "project", policy: projectPolicy({ root: "C:\\dev\\proj", home, tmp: [], network: false }), write: ["C:\\dev\\proj"] },
-      { name: "worktree", policy: projectPolicy({ root: "C:\\wt", home, tmp: [], network: true, write: ["C:\\dev\\proj\\.git"] }), write: ["C:\\wt", "C:\\dev\\proj\\.git"] },
-      { name: "mcp", policy: mcpPolicy({ root: "C:\\dev\\proj", home, tmp: [] }), write: ["C:\\dev\\proj", "C:\\Users\\me\\AppData\\Local\\npm-cache"] },
+      { name: "project", policy: projectPolicy({ root: "C:\\dev\\proj", home, tmp: [], network: false }), write: ["C:\\dev\\proj"], offline: true },
+      { name: "worktree", policy: projectPolicy({ root: "C:\\wt", home, tmp: [], network: true, write: ["C:\\dev\\proj\\.git"] }), write: ["C:\\wt", "C:\\dev\\proj\\.git"], offline: false },
+      { name: "mcp", policy: mcpPolicy({ root: "C:\\dev\\proj", home, tmp: [] }), write: ["C:\\dev\\proj", "C:\\Users\\me\\AppData\\Local\\npm-cache"], offline: false },
     ];
     for (const c of cases) {
       const args = windowsSandboxArgs(c.policy, "", sys);
       for (const w of c.write) expect(flags(args, "--write"), c.name).toContain(w);
-      // Windows can't take a command's network away without administrator rights: the helper has no such option.
-      expect(args.some((a) => a.startsWith("--net")), c.name).toBe(false);
+      // Network off is the helper's --no-network (the sandbox account); there is no option that turns it on.
+      expect(args.filter((a) => a.startsWith("--n")), c.name).toEqual(c.offline ? ["--no-network"] : []);
       expect(flags(args, "--read-file"), c.name).toEqual(["C:\\Users\\me\\.gitconfig"]);
     }
     expect(() => windowsSandboxArgs(computerPolicy(home), "", sys)).toThrow(ToolError);

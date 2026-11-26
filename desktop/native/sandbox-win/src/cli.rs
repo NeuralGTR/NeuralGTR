@@ -5,21 +5,53 @@
 #![cfg_attr(not(windows), allow(dead_code))]
 
 /// What the command may do: write only `write` (each folder gets its own SID), and read `read` and `read_files`
-/// besides what every user may read. There is no network option: Windows can't take a command's network away
-/// without administrator rights (docs/product/desktop.md#the-sandbox-on-windows).
+/// besides what every user may read. With `offline` it runs as the sandbox account, whose network a firewall rule
+/// blocks (set up once by an administrator, `--setup`; docs/product/desktop.md#the-sandbox-on-windows).
 #[derive(Debug, Default, PartialEq)]
 pub struct Policy {
     pub write: Vec<String>,
     pub read: Vec<String>,
     pub read_files: Vec<String>,
+    pub offline: bool,
+    /// Set only on the helper's own second run, as the sandbox account (`inner_args`).
+    pub inner: bool,
     /// The program and its arguments, as Node gave them after `--`.
     pub argv: Vec<String>,
 }
 
-pub const USAGE: &str = "usage: ngtr-sandbox [--write DIR]... [--read DIR]... [--read-file FILE]... -- PROGRAM [ARG]...";
+/// What the helper was asked to do.
+#[derive(Debug, PartialEq)]
+pub enum Request {
+    Run(Policy),
+    /// Whether the sandbox account is set up for `--no-network` (exit 0) or not (exit 1).
+    Status,
+    /// Make the sandbox account and its firewall rule (asks for an administrator once), or remove them.
+    Setup,
+    Remove,
+    /// The administrator half of Setup and Remove, reporting into FILE.
+    SetupElevated(String),
+    RemoveElevated(String),
+}
+
+pub const USAGE: &str = "usage: ngtr-sandbox [--no-network] [--write DIR]... [--read DIR]... [--read-file FILE]... -- PROGRAM [ARG]...
+       ngtr-sandbox --status | --setup | --remove";
 
 /// `--write DIR --read DIR --read-file FILE -- PROGRAM ARGS...`. Everything after `--` is the command.
-pub fn parse(args: &[String]) -> Result<Policy, String> {
+pub fn parse(args: &[String]) -> Result<Request, String> {
+    match args.first().map(String::as_str) {
+        Some("--status") if args.len() == 1 => return Ok(Request::Status),
+        Some("--setup") if args.len() == 1 => return Ok(Request::Setup),
+        Some("--remove") if args.len() == 1 => return Ok(Request::Remove),
+        Some(m @ ("--setup-elevated" | "--remove-elevated")) if args.len() == 2 && is_absolute(&args[1]) => {
+            let f = args[1].clone();
+            return Ok(if m == "--setup-elevated" {
+                Request::SetupElevated(f)
+            } else {
+                Request::RemoveElevated(f)
+            });
+        }
+        _ => {}
+    }
     let mut p = Policy::default();
     let mut i = 0;
     while i < args.len() {
@@ -30,8 +62,10 @@ pub fn parse(args: &[String]) -> Result<Policy, String> {
                 if p.argv.is_empty() || p.argv[0].is_empty() {
                     return Err("no command after --".into());
                 }
-                return Ok(p);
+                return Ok(Request::Run(p));
             }
+            "--no-network" => p.offline = true,
+            "--inner" => p.inner = true,
             "--write" | "--read" | "--read-file" => {
                 let v = args
                     .get(i + 1)
@@ -52,6 +86,20 @@ pub fn parse(args: &[String]) -> Result<Policy, String> {
         i += 1;
     }
     Err("no command (put it after --)".into())
+}
+
+/// The arguments of the helper's second run, as the sandbox account: the same policy plus `extra_write` (the temp
+/// folder), marked inner. The folders are already set up by then (the account can't change their permissions).
+pub fn inner_args(p: &Policy, extra_write: &str) -> Vec<String> {
+    let mut out = vec!["--inner".to_string()];
+    for (flag, list) in [("--write", &p.write), ("--read", &p.read), ("--read-file", &p.read_files)] {
+        for v in list {
+            out.extend([flag.to_string(), v.clone()]);
+        }
+    }
+    out.extend(["--write".to_string(), extra_write.to_string(), "--".to_string()]);
+    out.extend(p.argv.iter().cloned());
+    out
 }
 
 /// `C:\...` or `\\server\share\...`: the only paths the helper takes (it never guesses a folder).
@@ -165,9 +213,16 @@ mod tests {
         v.iter().map(|x| x.to_string()).collect()
     }
 
+    fn run(v: &[&str]) -> Result<Policy, String> {
+        match parse(&s(v))? {
+            Request::Run(p) => Ok(p),
+            other => Err(format!("not a run: {other:?}")),
+        }
+    }
+
     #[test]
     fn parses_policies_and_refuses_bad_ones() {
-        let ok = parse(&s(&[
+        let ok = run(&[
             "--write",
             "C:\\p",
             "--read",
@@ -177,12 +232,14 @@ mod tests {
             "--",
             "git",
             "status",
-        ]))
+        ])
         .unwrap();
         assert_eq!(ok.write, s(&["C:\\p"]));
         assert_eq!(ok.read, s(&["C:\\tools"]));
         assert_eq!(ok.read_files, s(&["C:\\Users\\u\\.gitconfig"]));
         assert_eq!(ok.argv, s(&["git", "status"]));
+        assert!(!ok.offline && !ok.inner);
+        assert!(run(&["--no-network", "--write", "C:\\p", "--", "x"]).unwrap().offline);
         for bad in [
             &["git"][..],
             &["--write", "relative", "--", "x"],
@@ -192,9 +249,51 @@ mod tests {
             &["--network", "--", "x"],
             &["--write", "C:\\p"],
             &["--", ""],
+            &["--setup", "--", "x"],
+            &["--setup-elevated", "relative.txt"],
+            &["--status", "extra"],
         ] {
             assert!(parse(&s(bad)).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn parses_the_setup_commands() {
+        assert_eq!(parse(&s(&["--status"])), Ok(Request::Status));
+        assert_eq!(parse(&s(&["--setup"])), Ok(Request::Setup));
+        assert_eq!(parse(&s(&["--remove"])), Ok(Request::Remove));
+        assert_eq!(
+            parse(&s(&["--setup-elevated", "C:\\t\\r.txt"])),
+            Ok(Request::SetupElevated("C:\\t\\r.txt".into()))
+        );
+        assert_eq!(
+            parse(&s(&["--remove-elevated", "C:\\t\\r.txt"])),
+            Ok(Request::RemoveElevated("C:\\t\\r.txt".into()))
+        );
+    }
+
+    #[test]
+    fn hands_the_same_policy_to_its_second_run() {
+        let p = run(&[
+            "--no-network",
+            "--write",
+            "C:\\p",
+            "--read",
+            "C:\\tools",
+            "--read-file",
+            "C:\\g",
+            "--",
+            "git",
+            "--",
+            "x",
+        ])
+        .unwrap();
+        let inner = run(&inner_args(&p, "C:\\temp").iter().map(String::as_str).collect::<Vec<_>>()).unwrap();
+        assert!(inner.inner && !inner.offline);
+        assert_eq!(inner.write, s(&["C:\\p", "C:\\temp"]));
+        assert_eq!(inner.read, p.read);
+        assert_eq!(inner.read_files, p.read_files);
+        assert_eq!(inner.argv, s(&["git", "--", "x"]));
     }
 
     #[test]

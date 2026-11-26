@@ -188,11 +188,11 @@ agent. The boundary is not the model but the sandbox and the bridge:
 - the page reaches the main process only through allowlisted channels, each checking the sender;
   projects are named by id and every path is resolved inside the project;
 - on macOS, Linux and Windows, a project can run commands and the app's git calls in a sandbox (Seatbelt on macOS,
-  bubblewrap on Linux, a restricted low-integrity token on Windows, one policy for all three, though Windows can't
-  take the network away; off by default,
+  bubblewrap on Linux, a restricted low-integrity token on Windows, one policy for all three; on Windows, network off
+  runs the command as a hidden sandbox account whose network a firewall rule blocks, set up once by an administrator; off by default,
   turned on per project; turning it off again is confirmed in a native dialog): writes only in the project
   and temp, no reads of key and credential folders, no network beyond loopback unless the user allows it for
-  that project (on macOS and Linux). Without it, commands run as the user and the permission mode decides what is asked;
+  that project. Without it, commands run as the user and the permission mode decides what is asked;
   automations never run commands without it;
 - commands get an allowlisted environment, so provider keys and `NEURALGTR_*` values never reach
   them;
