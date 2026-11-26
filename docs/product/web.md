@@ -7,7 +7,7 @@ app that talks to the Python model server over its OpenAI-compatible API.
 
 - **Basics:** [Run it](#run-it) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
 - **Models:** [Model picker](#model-picker) · [Model identity](#model-identity) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost)
-- **Replies:** [Visual answers](#visual-answers) · [Images for text-only models](#images-for-text-only-models) · [Tools](#tools) · [Skills](#skills) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode)
+- **Replies:** [Visual answers](#visual-answers) · [Images for text-only models](#images-for-text-only-models) · [Tools](#tools) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode)
 - **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Updates](#updates)
 - **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
 
@@ -584,6 +584,33 @@ example and tells the model to write instructions, not do the task; the parser t
 fences and thinking, and names and describes a reply that left out its front matter from what you asked.
 Nothing is saved until you check the draft and press **Save**. In Code, `/create-skill` also has the agent
 write a skill into the project.
+
+## Ask about part of a reply
+
+Select text in a reply and a small toolbar appears under it (`components/chat/selection-toolbar.tsx`, only inside
+one finished reply, marked `data-reply-text`; placed in the window within 16px of each edge, with 40px buttons for
+phones, and below the selection, where a phone's own copy menu isn't):
+
+- **Ask about this** puts the selection into the message box as a Markdown quote (`> ...`, cut at 1,500
+  characters, `quoteBlock` in `lib/chat/side-question.ts`), under anything already typed, with the cursor after it.
+  The quote is part of the next message, so any model sees which part you mean.
+- **Side question** opens the [side question](#side-questions) panel with the selection quoted.
+
+## Side questions
+
+A side question is answered in a panel and isn't added to the chat (`components/chat/side-question-panel.tsx`,
+`hooks/use-side-question.ts`, the lifecycle in `lib/chat/side-question-machine.ts`, tested in
+`side-question.test.ts`). It goes to the chat's model with the chat's latest messages as context (up to 24,000
+characters, newest first) and a short system line saying it's a side question; it has no tools, search or Think,
+and up to 1,500 tokens. After two minutes without an end it gives up with a message. **Ask in chat** puts the
+question (and its quote) in the message box instead, and **Ask another** keeps the quote for a new question. A side
+question isn't kept: closing the panel, or switching chats, ends it.
+
+## Long messages
+
+Your own long messages (over 1,200 characters or 16 lines, such as a pasted document or log) fold to their first
+lines with **Show more** under them (`isLongMessage` in `lib/chat/side-question.ts`). Only the view folds: the model
+gets the whole message and Copy copies all of it.
 
 ## Message queue
 

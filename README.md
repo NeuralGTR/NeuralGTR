@@ -79,6 +79,8 @@ A Next.js chat app ([docs](docs/product/web.md)) that talks to any OpenAI-compat
   → [Images for text-only models](docs/product/web.md#images-for-text-only-models)), a **context meter** showing how full the chat's window is, with the chat's tokens and, for your own keys, its cost
   (→ [Usage and cost](docs/product/web.md#usage-and-cost)), and a **loop guard**
   that ends replies stuck repeating.
+- **Ask about part of a reply:** select text to quote it into your next message, or ask a **side question** about
+  it that's answered in a panel without joining the chat; long pasted messages fold. → [Ask about part of a reply](docs/product/web.md#ask-about-part-of-a-reply)
 - **Clear waiting:** a slow start says what is happening ("Starting the GPU…") instead of an
   endless spinner. → [Waiting](docs/product/web.md#waiting)
 - **First-run tips:** small, game-style hints next to one feature at a time, shown when it

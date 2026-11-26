@@ -229,6 +229,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
     chat/             conversation-store.ts, branches.ts (message versions), chat-title.ts, chat-export.ts, api-client.ts, api-errors.ts;
                       context.ts (date/time/location block, history fitting, summaries written ahead; docs/product/web.md#context),
                       steer.ts (queued messages that join a running reply between tool rounds),
+                      side-question.ts + side-question-machine.ts (quotes from a reply, side questions, the long-message fold),
                       checkpoint.ts (the structured summary format + prompt, shared with Code compaction),
                       context-usage.ts (context meter count; components/chat/context-meter.tsx), chat-usage.ts (tokens and cost per reply and chat), loop-guard.ts (ends looping replies),
                       wait-status.ts (what a slow reply start says); attachments.ts, image-describe.ts (our vision model describes images for our text-only models), attachment-text.ts (attached files vs typed text:

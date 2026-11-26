@@ -104,9 +104,10 @@ build it once in `web/src/lib/` and use it in both.
 - [x] **Usage and cost per chat:** tokens per reply and per chat and, for the user's own keys, the price from the
       model catalog (`lib/chat/chat-usage.ts`, 2026-11-26)
 - [ ] **A spending cap** per chat or per day for the user's own keys, from the same usage
-- [ ] **Ask about part of a reply:** select text in a reply and comment on it or ask about it, quoted in the
-      next message
-- [ ] **Collapse long messages** and **side questions** that are answered without becoming part of the chat
+- [x] **Ask about part of a reply:** select text in a reply and comment on it or ask about it, quoted in the
+      next message ([web.md](../product/web.md#ask-about-part-of-a-reply), 2026-11-26)
+- [x] **Collapse long messages** and **side questions** that are answered without becoming part of the chat
+      ([web.md](../product/web.md#side-questions), 2026-11-26)
 - [x] **Scheduled chats:** a prompt that runs on a schedule ("every morning, the news on X") on our servers and
       leaves the reply in a chat, with a cap on runs ([web.md](../product/web.md#scheduled-chats); behind
       `NEURALGTR_SCHEDULED_CHATS`)

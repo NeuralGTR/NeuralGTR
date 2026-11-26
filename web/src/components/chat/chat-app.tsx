@@ -31,6 +31,7 @@ import { chatUsage } from "@/lib/chat/chat-usage";
 import { useLocalModels } from "@/hooks/use-local-models";
 import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop/desktop-app";
 import { modelName } from "@/lib/models/providers";
+import { modelCard } from "@/lib/models/model-strengths";
 import { schedulesOffered } from "@/lib/schedules/schedules-machine";
 import { canvasTitle, takeCanvasRequest, useCanvasRequest, withVersion } from "@/lib/chat/canvas";
 import { onChoice } from "@/lib/visuals/choices";
@@ -44,6 +45,8 @@ import { useIsClient } from "@/hooks/use-is-client";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useTheme } from "@/hooks/use-theme";
 import { useVoiceMode } from "@/hooks/use-voice-mode";
+import { useSideQuestion } from "@/hooks/use-side-question";
+import { quoteBlock } from "@/lib/chat/side-question";
 import type { Project } from "@/types/chat";
 
 import { ActionMenu } from "./action-menu";
@@ -58,6 +61,8 @@ import { PreviewPanel } from "./preview-panel";
 import { ProjectDialog } from "./project-dialog";
 import { SchedulesDialog } from "./schedules-dialog";
 import { SearchDialog } from "./search-dialog";
+import { SelectionToolbar } from "./selection-toolbar";
+import { SideQuestionPanel } from "./side-question-panel";
 import { SettingsPage, type SettingsSection } from "./settings-page";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
@@ -378,6 +383,10 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const currentModel = chat.models.find((m) => m.id === chat.settings.model);
   const usage = contextUsage(messages, chat.active?.summary ? estimateTokens(chat.active.summary.text) : 0);
   const lastStats = messages.findLast((m) => m.role === "assistant" && m.stats)?.stats;
+  // Ask about part of a reply, and side questions (docs/product/web.md#ask-about-part-of-a-reply).
+  const [insert, setInsert] = useState<{ key: number; text: string } | undefined>();
+  const toComposer = (text: string) => setInsert((p) => ({ key: (p?.key ?? 0) + 1, text }));
+  const side = useSideQuestion(chat.settings, chat.models, messages, chat.activeId);
   const picker = (placement: "up" | "down") => (
         <span data-tip="model" className="contents">
           <ModelPicker
@@ -441,6 +450,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
       onSendNow={chat.sendNow}
       onUnqueue={chat.unqueue}
       modelPicker={isPhone ? undefined : picker("up")}
+      insert={insert}
     />
   );
 
@@ -874,6 +884,20 @@ function ChatView({ initialView }: { initialView: AppView }) {
       />
       <WelcomeDialog open={welcomeOpen} onClose={closeWelcome} />
       <DonateDialog open={donateOpen} onClose={() => setDonateOpen(false)} />
+      <SelectionToolbar onQuote={(text) => toComposer(quoteBlock(text))} onSide={side.open} />
+      <SideQuestionPanel
+        state={side.state}
+        model={chat.settings.modelOptions[chat.settings.model]?.alias ?? modelCard({ id: chat.settings.model })?.title ?? modelName(chat.settings.model)}
+        onAsk={side.ask}
+        onStop={side.stop}
+        onAgain={side.again}
+        onClose={side.close}
+        onAskInChat={(question) => {
+          const quote = side.state.status === "closed" ? "" : side.state.quote;
+          side.close();
+          toComposer(`${quote ? quoteBlock(quote) : ""}${question}`);
+        }}
+      />
       <ProjectDialog project={projectOpen} onSave={chat.saveProject} onDelete={chat.deleteProject} onClose={() => setProjectOpen(null)} />
       <SettingsPage
         open={settingsOpen}

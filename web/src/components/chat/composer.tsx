@@ -83,6 +83,8 @@ interface ComposerProps {
   modelPicker?: ReactNode;
   /** The chat's context use and model details, for the context meter beside the model menu. */
   context?: ContextInfo;
+  /** Text to add to the box (a quoted part of a reply, docs/product/web.md#ask-about-part-of-a-reply); a new key adds it again. */
+  insert?: { key: number; text: string };
 }
 
 export interface QueuedItem {
@@ -113,6 +115,7 @@ export function Composer({
   modelPicker,
   slashCommands,
   modEnter = false,
+  insert,
 }: ComposerProps) {
   const [text, setText] = useState("");
   // The / menu (skills, docs/product/web.md#skills): open while the box holds just "/name", until Escape.
@@ -152,6 +155,20 @@ export function Composer({
     // Skip on touch screens, where focusing pops up the keyboard.
     if (window.matchMedia("(pointer: fine)").matches) textRef.current?.focus();
   }, [focusKey]);
+
+  // A quote goes under whatever is already typed (set while rendering, the way React adjusts state to a prop),
+  // and the cursor lands after it, ready for the question.
+  const [insertSeen, setInsertSeen] = useState(insert?.key);
+  if (insert && insert.key !== insertSeen) {
+    setInsertSeen(insert.key);
+    if (insert.text) setText((t) => (t.trim() ? `${t.trimEnd()}\n\n${insert.text}` : insert.text));
+  }
+  useEffect(() => {
+    const box = textRef.current;
+    if (insertSeen === undefined || !box) return;
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  }, [insertSeen]);
 
   // Sending while GTR replies is allowed: the message waits in the queue (use-chat.ts).
   const canSend = !disabled && reading === 0 && !recorder.transcribing && (!!text.trim() || attachments.length > 0);

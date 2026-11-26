@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/icons";
 import { canvasTitle, openCanvas } from "@/lib/chat/canvas";
 import { formatCost, replyUsageNote } from "@/lib/chat/chat-usage";
+import { isLongMessage } from "@/lib/chat/side-question";
 import { linkCitations, stripCitations } from "@/lib/search/citations";
 import { modelWarm, waitStage } from "@/lib/chat/wait-status";
 import type { ChatMessage, MemoryChange } from "@/types/chat";
@@ -269,14 +270,7 @@ function UserMessage({ message, busy, onEdit, onBranch, shared }: MessageBubbleP
           ))}
         </div>
       )}
-      {message.content && (
-        <div
-          title={when(message.createdAt)}
-          className="max-w-[85%] rounded-3xl bg-accent-soft px-5 py-2.5 text-[16px] leading-7 break-words whitespace-pre-wrap"
-        >
-          {message.content}
-        </div>
-      )}
+      {message.content && <UserText text={message.content} title={when(message.createdAt)} />}
       <div
         className={`flex items-center gap-0.5 transition-opacity ${
           message.branches && message.branches.tails.length > 1
@@ -304,6 +298,38 @@ function UserMessage({ message, busy, onEdit, onBranch, shared }: MessageBubbleP
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Your own message; a long one (a pasted document, a log) folds to its first lines with Show more
+ * (docs/product/web.md#long-messages). The whole text is still what the model reads and what Copy copies.
+ */
+function UserText({ text, title }: { text: string; title?: string }) {
+  const long = isLongMessage(text);
+  const [open, setOpen] = useState(false);
+  const folded = long && !open;
+  return (
+    <div title={title} className="flex max-w-[85%] flex-col items-end gap-1">
+      <div
+        className={`rounded-3xl bg-accent-soft px-5 py-2.5 text-[16px] leading-7 break-words whitespace-pre-wrap ${
+          folded ? "max-h-56 overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,transparent)]" : ""
+        }`}
+      >
+        {text}
+      </div>
+      {long && (
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="label inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-muted hover:bg-hover hover:text-foreground"
+        >
+          {open ? "Show less" : "Show more"}
+          <ChevronDownIcon size={12} className={open ? "rotate-180" : ""} />
+        </button>
+      )}
     </div>
   );
 }
@@ -354,11 +380,10 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
           quiet={!message.retry && (message.search?.status === "searching" || message.search?.status === "reading")}
         />
       ) : message.content ? (
-        <Markdown
-          text={shown}
-          streaming={isStreaming}
-          interactive={isLast && !busy && (!shared || shared.mine)}
-        />
+        // data-reply-text: where the selection toolbar offers "Ask about this" (selection-toolbar.tsx).
+        <div data-reply-text={isStreaming ? undefined : message.id}>
+          <Markdown text={shown} streaming={isStreaming} interactive={isLast && !busy && (!shared || shared.mine)} />
+        </div>
       ) : isStreaming || message.toolCalls?.length ? null : (
         <p className="text-muted italic">{message.search?.status === "stopped" ? "(stopped)" : "(empty reply)"}</p>
       )}
