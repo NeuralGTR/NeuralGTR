@@ -103,8 +103,11 @@ build it once in `web/src/lib/` and use it in both.
 - [ ] **Ask about part of a reply:** select text in a reply and comment on it or ask about it, quoted in the
       next message
 - [ ] **Collapse long messages** and **side questions** that are answered without becoming part of the chat
-- [ ] **Scheduled chats:** a prompt that runs on a schedule ("every morning, the news on X") on our servers and
-      leaves the reply in a chat, with a cap on runs ([agent-host.md](../product/agent-host.md#decisions))
+- [x] **Scheduled chats:** a prompt that runs on a schedule ("every morning, the news on X") on our servers and
+      leaves the reply in a chat, with a cap on runs ([web.md](../product/web.md#scheduled-chats); behind
+      `NEURALGTR_SCHEDULED_CHATS`)
+- [ ] **A cron for scheduled chats on Modal,** so they run on time while the site sleeps
+      ([hosting.md](../operations/hosting.md#scheduled-chats))
 
 ## Next: NeuralGTR Code (see desktop.md)
 - [x] Coding agent in a folder: sandboxed commands, diffs, checkpoints, plan mode, read-only subagents, Inspector

@@ -145,8 +145,10 @@ export interface ChatMessage {
   createdAt?: number;
   /** First message of an edited or regenerated tail: every version of the tail from here (lib/chat/branches.ts). */
   branches?: Branches;
-  /** Sent while a reply was working and added to it between tool rounds (docs/product/web.md#message-queue). */
+  /** Sent while a reply was working and added to it between tool rounds or into its search (docs/product/web.md#message-queue). */
   steer?: boolean;
+  /** Asked by a schedule on the server, not typed now (docs/product/web.md#scheduled-chats). */
+  scheduled?: boolean;
   /** Shared chats only (docs/product/sharing.md): who wrote it (unset while it is still only in this browser). */
   author?: { id: string | null; name: string };
   /** Shared chats only: its place in the chat on the server, and when it last changed there. */

@@ -244,6 +244,38 @@ export const MIGRATIONS: string[] = [
     node TEXT NOT NULL DEFAULT ''
   );
   `,
+  // 3: scheduled chats (docs/product/web.md#scheduled-chats). The prompt, title and replies are encrypted with the
+  // account's sync key, like synced chats (docs/product/sync.md); only what the scheduler needs to pick runs is plain.
+  `
+  CREATE TABLE schedules (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    chat_id TEXT NOT NULL,
+    data TEXT NOT NULL,                 -- encrypted {title, prompt}
+    model TEXT NOT NULL,
+    search INTEGER NOT NULL DEFAULT 1,
+    cadence TEXT NOT NULL,              -- JSON Cadence (lib/schedules/schedules.ts): kind, hour, weekday, every
+    tz TEXT NOT NULL,
+    paused INTEGER NOT NULL DEFAULT 0,
+    next_run_at BIGINT,                 -- null while paused
+    running_since BIGINT,               -- set while a run holds it, so two processes never run it twice
+    last_error TEXT NOT NULL DEFAULT '',
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL
+  );
+  CREATE INDEX schedules_user ON schedules (user_id);
+  CREATE INDEX schedules_due ON schedules (next_run_at) WHERE paused = 0;
+
+  CREATE TABLE schedule_runs (
+    id TEXT PRIMARY KEY,
+    schedule_id TEXT NOT NULL REFERENCES schedules(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    at BIGINT NOT NULL,
+    ok INTEGER NOT NULL,
+    data TEXT NOT NULL                  -- encrypted {prompt, reply, error, model, search}
+  );
+  CREATE INDEX schedule_runs_user_at ON schedule_runs (user_id, at);
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */
@@ -266,6 +298,8 @@ export const TABLES = [
   "service_calls",
   "service_errors",
   "processes",
+  "schedules",
+  "schedule_runs",
 ] as const;
 
 /** What `migrate` needs from a connection: parameterized queries and multi-statement scripts. */

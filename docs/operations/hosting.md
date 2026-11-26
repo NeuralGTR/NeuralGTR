@@ -297,10 +297,30 @@ The same environment variables as local use (`web/.env.example`), plus:
 | `NEURALGTR_GEOCODER_URL` | city lookup for Settings → Location → Detect; OpenStreetMap's Nominatim by default (1 request a second, cached), `off` to turn it off |
 | `NEURALGTR_ADMIN_EMAILS` | your email, so you are the admin; set it before the URL is public, otherwise the first sign-up becomes admin |
 | `NEURALGTR_ADMIN_MFA` | `required` (default): the console needs a strong sign-in, a passkey or the two-step code |
+| `NEURALGTR_SCHEDULED_CHATS` | `on` runs scheduled chats ([web.md](../product/web.md#scheduled-chats)); off by default. Limits: `NEURALGTR_SCHEDULES_PER_USER` (default 10), `NEURALGTR_SCHEDULE_RUNS_PER_DAY` (default 12) |
+| `NEURALGTR_CRON_SECRET` | turns on `POST /api/schedules/tick` for a cron (below); make one with `openssl rand -hex 32` |
 | `NEURALGTR_PASSKEY_RP_ID` | the passkey domain; only needed when the product and admin console run on separate hosts under one domain ([accounts.md](../product/accounts.md#passkeys)) |
+
+## Scheduled chats
+
+Scheduled chats ([web.md](../product/web.md#scheduled-chats)) run on the web server and spend GPU time with nobody
+watching, so they are off until `NEURALGTR_SCHEDULED_CHATS=on`.
+
+- **Cost:** each run is one reply (plus a web search when the schedule searches): about a minute of the L4 when it
+  is awake, plus its 2-minute idle tail and a cold start when it isn't, so roughly $0.03–0.05 a run at the GPU
+  price above. Runs of external models cost us nothing (the user's own key). The cap is
+  `NEURALGTR_SCHEDULE_RUNS_PER_DAY` runs per account a day (default 12) and `NEURALGTR_SCHEDULES_PER_USER`
+  schedules (default 10); runs of our models also count toward each account's daily request limit.
+- **On time on Modal:** the web container sleeps 15 minutes after the last visit, and its timer sleeps with it;
+  what fell due runs when it wakes. To run on time, set `NEURALGTR_CRON_SECRET` in the `neuralgtr-web` secret and
+  call `POST /api/schedules/tick` with `Authorization: Bearer <secret>` from a cron (a Modal scheduled function or
+  any cron service). An hourly cron keeps the CPU container awake about a quarter of the time (15 of every 60
+  minutes), roughly $0.36 a day at the price above. Without the secret the endpoint answers 404.
 
 ## Not done yet
 
+- **No cron for scheduled chats yet:** `deploy/modal/neuralgtr_web.py` has no scheduled function calling
+  `/api/schedules/tick`, so on Modal scheduled chats run when the site is visited (above).
 - **Guests have no daily limit:** in `optional` mode anyone with the URL can chat. Guests are
   held per IP to the per-minute and concurrent-reply limits ([accounts.md](../product/accounts.md#usage-and-limits)),
   but daily limits only cover signed-in accounts. Switch to `NEURALGTR_ACCOUNTS=required` before sharing the link

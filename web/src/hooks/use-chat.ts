@@ -15,6 +15,7 @@ import {
   type Usage,
 } from "@/lib/chat/api-client";
 import { useAccountSync } from "@/hooks/use-account-sync";
+import { useSchedules } from "@/hooks/use-schedules";
 import { contextOverflow, documentBudget, estimateTokens, messageText, shrinkFor, withFullTexts } from "@/lib/chat/attachments";
 import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/chat/branches";
 import { steerable } from "@/lib/chat/steer";
@@ -272,9 +273,7 @@ export function useChat(me: ChatIdentity | null = null) {
     resetLocal,
     replyingRef,
   });
-
-
-
+  const schedules = useSchedules({ meId: me?.id ?? null, setConversations, replyingRef });
 
   const active = conversations.find((c) => c.id === activeId) ?? null;
   // Titles, memory and summaries run on the helper model when one is set (Settings → Models).
@@ -1237,6 +1236,7 @@ export function useChat(me: ChatIdentity | null = null) {
     send,
     sync,
     accountSync,
+    schedules,
     regenerate,
     switchBranch,
     editMessage,

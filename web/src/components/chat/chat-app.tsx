@@ -30,6 +30,7 @@ import { contextUsage } from "@/lib/chat/context-usage";
 import { useLocalModels } from "@/hooks/use-local-models";
 import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop/desktop-app";
 import { modelName } from "@/lib/models/providers";
+import { schedulesOffered } from "@/lib/schedules/schedules-machine";
 import { canvasTitle, takeCanvasRequest, useCanvasRequest, withVersion } from "@/lib/chat/canvas";
 import { onChoice } from "@/lib/visuals/choices";
 import { conversationToMarkdown, downloadFile, fileSlug } from "@/lib/chat/chat-export";
@@ -54,6 +55,7 @@ import { MessageList } from "./message-list";
 import { ModelPicker } from "./model-picker";
 import { PreviewPanel } from "./preview-panel";
 import { ProjectDialog } from "./project-dialog";
+import { SchedulesDialog } from "./schedules-dialog";
 import { SearchDialog } from "./search-dialog";
 import { SettingsPage, type SettingsSection } from "./settings-page";
 import { ShortcutsDialog } from "./shortcuts-dialog";
@@ -216,6 +218,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
     setSettingsOpen(true);
   }, []);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [schedulesOpen, setSchedulesOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [projectOpen, setProjectOpen] = useState<Project | "new" | null>(null);
   const [donateOpen, setDonateOpen] = useState(false);
@@ -473,6 +476,15 @@ function ChatView({ initialView }: { initialView: AppView }) {
             setMobileOpen(false);
             setSearchOpen(true);
           }}
+          onSchedules={
+            schedulesOffered(chat.schedules.state)
+              ? () => {
+                  setMobileOpen(false);
+                  setSchedulesOpen(true);
+                  chat.schedules.refresh();
+                }
+              : undefined
+          }
           onDelete={(id) => {
             // A shared chat: the owner deletes it for everyone, a member leaves it.
             const c = chat.conversations.find((x) => x.id === id);
@@ -885,6 +897,18 @@ function ChatView({ initialView }: { initialView: AppView }) {
         onShowShortcuts={() => {
           setSettingsOpen(false);
           setShortcutsOpen(true);
+        }}
+      />
+      <SchedulesDialog
+        open={schedulesOpen}
+        onClose={() => setSchedulesOpen(false)}
+        schedules={chat.schedules}
+        models={chat.models}
+        defaultModel={chat.settings.model}
+        chatIds={new Set(chat.conversations.map((c) => c.id))}
+        onOpenChat={(id) => {
+          chat.setActiveId(id);
+          goView("chat");
         }}
       />
       <SearchDialog

@@ -7,7 +7,7 @@ app that talks to the Python model server over its OpenAI-compatible API.
 
 - **Basics:** [Run it](#run-it) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
 - **Models:** [Model picker](#model-picker) · [Model identity](#model-identity) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter)
-- **Replies:** [Visual answers](#visual-answers) · [Images for text-only models](#images-for-text-only-models) · [Tools](#tools) · [Skills](#skills) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode)
+- **Replies:** [Visual answers](#visual-answers) · [Images for text-only models](#images-for-text-only-models) · [Tools](#tools) · [Skills](#skills) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode)
 - **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Updates](#updates)
 - **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
 
@@ -607,6 +607,39 @@ button (or deleting the chat, or leaving a private chat, which is dropped) ends 
 - Replies live in the web server's memory, so they need the follow-up to reach the same
   process: true locally and on Modal (`max_containers=1`, docs/operations/hosting.md). Spread over
   several web servers, it would need sticky sessions or a shared store.
+
+## Scheduled chats
+
+A prompt that runs on a schedule and leaves its reply in a chat: "every morning, the main news on X". It runs on
+NeuralGTR's servers, so it runs while your devices are off (the design is in
+[agent-host.md](agent-host.md#decisions)). Off unless the server sets `NEURALGTR_SCHEDULED_CHATS=on`.
+
+- **Where:** **Scheduled** in the sidebar, shown only to a signed-in account on a server that runs them. Each
+  schedule has a prompt, an optional name, when it runs (every day, weekdays, one day a week at a whole hour, or
+  every 1, 2, 3, 4, 6, 8, 12 or 24 hours, in your time zone), a model and **Search the web before each reply**
+  (on by default, what news needs). A schedule can be run now, paused, resumed or deleted; its last error shows on it.
+- **The model:** one of our models, or a model on a connection saved to your account. A key kept only in this
+  browser never reaches the server outside a request, so its models aren't offered (and the server refuses them).
+- **The reply:** each run is one reply, written without tools, with today's date in your time zone and, when it
+  searched, the sources its `[n]` point to. The browser adds the prompt (marked **Scheduled**) and the reply to the
+  schedule's chat, made with the first run and named after the schedule. Ids come from the run, so two tabs or
+  devices add it once; account sync then carries the chat everywhere. A run for a chat that is replying waits for
+  the next pull. A failed run leaves its reason in the chat.
+- **Privacy:** the name, prompt and replies are stored encrypted with your account's key, the one synced chats use
+  ([sync.md](sync.md)), and deleted with the schedule; runs are also deleted after 30 days. The form says it runs on
+  our servers. Nothing is logged but failures' error text.
+- **Limits, checked on the server:** up to `NEURALGTR_SCHEDULES_PER_USER` schedules (default 10), up to
+  `NEURALGTR_SCHEDULE_RUNS_PER_DAY` runs a day for all of an account's schedules together (default 12), at most one
+  run an hour per schedule, prompts up to 4,000 characters, each reply up to 4,096 tokens and 10 minutes. Runs of our
+  models count toward the account's daily request limit ([accounts.md](accounts.md#usage-and-limits)); a run over a
+  limit is skipped and says why on the schedule.
+- **When it runs:** a timer in the web server checks every minute (`lib/server/schedules/runner.ts`); each due
+  schedule is claimed with a conditional update, so several servers never run it twice. A server that sleeps when
+  idle (Modal) runs what fell due when it wakes; to run on time, call `POST /api/schedules/tick` with
+  `Authorization: Bearer $NEURALGTR_CRON_SECRET` from a cron ([hosting.md](../operations/hosting.md#scheduled-chats)).
+- **Code:** `lib/schedules/` (shared types, when a schedule runs next, the browser client, `merge.ts`, the list's
+  state machine), `hooks/use-schedules.ts`, `components/chat/schedules-dialog.tsx`, `lib/server/schedules/`
+  (store and runner), `app/api/schedules/`, migration 3 in `lib/server/accounts/schema.ts`.
 
 ## Waiting
 

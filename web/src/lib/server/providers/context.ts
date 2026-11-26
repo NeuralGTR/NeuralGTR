@@ -38,4 +38,12 @@ export async function withConnections<T>(request: Request, user: Pick<UserRow, "
   return store.run(await requestConnections(request, user), fn);
 }
 
+/**
+ * For work with no request behind it (a scheduled chat, lib/server/schedules/): only the account's connections, since
+ * keys kept in a browser never reach the server outside a request.
+ */
+export async function withAccountConnections<T>(userId: string, fn: () => T | Promise<T>): Promise<T> {
+  return store.run(await safe(() => accountConnections(userId)), fn);
+}
+
 export const currentConnections = (): ResolvedConnection[] => store.getStore() ?? [];

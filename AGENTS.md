@@ -263,6 +263,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       Settings → Skills and Code in components/chat/skills-settings.tsx, code-settings.tsx, hooks-settings.tsx, mcp-settings.tsx
     search/           web search layer (docs/product/search.md): hits.ts freshness + hit ranking; verify.ts reply figures and names
                       vs cited sources, repeated list items
+    schedules/        scheduled chats (docs/product/web.md#scheduled-chats): schedules.ts types + next run, client.ts, merge.ts
+                      (runs into chats), schedules-machine.ts; hooks/use-schedules.ts, components/chat/schedules-dialog.tsx
     accounts/, sharing/, sync/   shared types and browser clients; staff roles in accounts/permissions.ts (checked by adminHandler)
     server/           server-only code: models.ts routes each model id to its servers with fallback (NEURALGTR_API_URLS);
                       replies.ts background replies (run on without the browser, followable by id; api/chat/replies/[id],
@@ -273,6 +275,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       passkeys.ts WebAuthn via @simplewebauthn, breach.ts breached-password check (NEURALGTR_BREACH_CHECK), usage,
                       admin; NEURALGTR_ACCOUNTS, NEURALGTR_ADMIN_EMAILS, NEURALGTR_DATABASE_URL, NEURALGTR_DB);
                       sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY; docs/product/sharing.md);
+                      schedules/ (scheduled chats: store.ts encrypted schedules + runs and every limit, runner.ts the minute
+                      ticker; api/schedules, api/schedules/tick for a cron; NEURALGTR_SCHEDULED_CHATS, docs/product/web.md#scheduled-chats);
                       sync/ (account sync: chats, projects, memories, settings encrypted per user; NEURALGTR_SYNC_*; api/sync,
                       hooks/use-account-sync.ts; docs/product/sync.md); providers/ (context.ts AsyncLocalStorage, store.ts encrypted
                       account keys, openai.ts, anthropic.ts, endpoint.ts SSRF guard + NEURALGTR_LOCAL_PROVIDERS; api/providers,

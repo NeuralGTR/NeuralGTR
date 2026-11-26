@@ -61,6 +61,9 @@ A Next.js chat app ([docs](docs/product/web.md)) that talks to any OpenAI-compat
 - **Background replies:** a reply keeps running when you switch chats, reload or close the tab,
   and any tab picks it up again. Only Stop ends it early.
   → [Background replies](docs/product/web.md#background-replies)
+- **Scheduled chats:** a prompt that runs on a schedule ("every morning, the news on X") on our servers and leaves
+  its reply in a chat, searching the web first if you like; needs an account, stored encrypted.
+  → [Scheduled chats](docs/product/web.md#scheduled-chats)
 
 ### Voice, models and the details
 

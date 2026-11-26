@@ -8,6 +8,7 @@ import Link from "next/link";
 import {
   ArrowLeftIcon,
   ChevronDownIcon,
+  ClockIcon,
   CodeIcon,
   CloseIcon,
   DownloadIcon,
@@ -38,6 +39,8 @@ interface SidebarProps {
   onSelect: (id: string) => void;
   onNew: () => void;
   onSearch: () => void;
+  /** Opens scheduled chats (docs/product/web.md#scheduled-chats); without it (signed out, or the server doesn't run them) there's no row. */
+  onSchedules?: () => void;
   onDelete: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onTogglePin: (id: string) => void;
@@ -166,6 +169,12 @@ export function Sidebar(props: SidebarProps) {
               Search chats
               <kbd className="ml-auto hidden font-sans text-xs text-muted md:inline">⌘K</kbd>
             </button>
+            {props.onSchedules && (
+              <button type="button" onClick={props.onSchedules} className={rowBtn}>
+                <ClockIcon size={17} />
+                Scheduled
+              </button>
+            )}
           </>
         )}
         {/* Code: the coding agent in NeuralGTR Desktop (docs/product/desktop.md), opened in this same shell; in a browser, the page about it. */}
