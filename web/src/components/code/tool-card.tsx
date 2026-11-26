@@ -78,6 +78,15 @@ const BACKGROUND_STATUS: Record<NonNullable<ToolItem["background"]>["status"], s
  */
 export function ToolCard({ item, onAnswer, onChoose }: { item: ToolItem; onAnswer?: (a: Approval) => void; onChoose?: (answer: string) => void }) {
   if (item.name === "ask_user" && item.status === "done") return <AskCard item={item} onChoose={onChoose} />;
+  // A run_script call waiting for the user: the approval is for one call inside it, shown with that call's own card.
+  const inner = item.name === "run_script" && item.status === "waiting" ? item.sub?.find((s): s is ToolItem => s.kind === "tool" && s.status === "waiting") : undefined;
+  if (inner)
+    return (
+      <div className="space-y-2">
+        <ToolCardInner item={{ ...item, status: "running" }} />
+        <ToolCardInner item={inner} onAnswer={onAnswer} />
+      </div>
+    );
   return <ToolCardInner item={item} onAnswer={onAnswer} />;
 }
 
@@ -168,6 +177,9 @@ function ToolCardInner({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Appr
           {item.status === "waiting" && item.name === "task" && (
             <p className="px-3 py-2 text-sm whitespace-pre-wrap">{String(item.args.prompt ?? "")}</p>
           )}
+          {item.status !== "waiting" && item.name === "run_script" && (
+            <pre className="max-h-60 overflow-auto border-b border-border px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre-wrap">{String(item.args.script ?? "")}</pre>
+          )}
           {item.sub && <SubagentSteps steps={steps} />}
           {item.image && (
             // eslint-disable-next-line @next/next/no-img-element -- a data URL from the desktop app
@@ -182,7 +194,7 @@ function ToolCardInner({ item, onAnswer }: { item: ToolItem; onAnswer?: (a: Appr
             ))
           ) : edits.length ? (
             <EditDiff before={edits[0].before} after={edits[0].after} />
-          ) : item.sub && (bg ? bg.report : item.output) && item.status === "done" ? (
+          ) : item.sub && item.name !== "run_script" && (bg ? bg.report : item.output) && item.status === "done" ? (
             <div className="max-h-96 overflow-auto px-3 py-2 text-sm">
               <Markdown text={(bg ? bg.report : item.output) ?? ""} />
             </div>

@@ -14,6 +14,7 @@ import { repairToolCall } from "@/lib/tools/repair";
 import { CODE_OUTPUT_CHARS, CODE_OUTPUT_LINES, READ_OUTPUT_TOOL, isOutputTool, keepWhole, runOutputTool } from "@/lib/tools/tool-output";
 
 import { compactAtChars, compactionMessage, lastCompaction, shouldCompact, startCompaction } from "./compaction";
+import type { ScriptCall, ScriptResult } from "./script";
 import { editingSubagentTools, subagentTools, toolKind, toolsFor, type McpToolInfo, type Mode, type ToolSpec } from "./tools";
 
 export interface AgentToolCall {
@@ -305,7 +306,12 @@ export interface RunOptions {
    * the agent host keeps it running after the turn and reports its end through `notices`. Returns why it can't start, or null.
    */
   background?: (job: BackgroundJob) => string | null;
+  /** Code mode (Settings → Code, docs/product/desktop.md#code-mode): runs a script of tool calls. Only the agent host has the engine. */
+  runScript?: RunScript;
 }
+
+/** Runs one Code-mode script (lib/agent/script.ts); the desktop agent host supplies it through `HostEnv.runScript`. */
+export type RunScript = (source: string, o: { tools: readonly string[]; call: ScriptCall; signal: AbortSignal }) => Promise<ScriptResult>;
 
 /** A subagent the agent host runs in the background; `run` is the subagent itself, under the host's own signal. */
 export interface BackgroundJob {
@@ -345,6 +351,8 @@ export const backgroundNote = (lines: readonly string[]) =>
 
 /** Tools whose output is a page of something the model can already read in parts: never cut and saved again. */
 const PAGED = new Set(["read_output", "read_file"]);
+/** Tools a script can't call: the ones that end the turn, ask the user, keep the task list or start subagents, and itself. */
+const NOT_IN_SCRIPTS = new Set(["run_script", "task", "ask_user", "propose_plan", "update_todos", "read_output"]);
 
 export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end: RunEnd }> {
   let items = [...o.items];
@@ -478,6 +486,122 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
     return { text, calls };
   };
 
+  type ToolItem = Extract<AgentItem, { kind: "tool" }>;
+  /** Where a call shows: in the session's items, or under a run_script call (lib/agent/script.ts). */
+  interface Place {
+    add: (t: ToolItem) => void;
+    patch: (id: string, change: Partial<ToolItem>) => void;
+    /** Earlier calls, for the same-failure stop. */
+    history: () => readonly AgentItem[];
+    /** Asks the user about this call (the pending approval is on the item the user sees). */
+    ask: (t: ToolItem) => Promise<"once" | "always" | "deny">;
+  }
+  const mainPlace: Place = {
+    add: (t) => set([...items, t]),
+    patch: (id, change) => patch(id, change),
+    history: () => items,
+    ask: (t) => o.approve(t),
+  };
+
+  /** A tool call the loop doesn't handle itself: deny rules, the same-failure stop, the user's OK when needed, then exec. */
+  const callTool = async (tool: ToolItem, place: Place): Promise<ToolItem> => {
+    const { name, args } = tool;
+    let now = tool;
+    const add = (t: ToolItem) => place.add((now = t));
+    const update = (change: Partial<ToolItem>) => {
+      now = { ...now, ...change };
+      place.patch(tool.id, change);
+    };
+    const refusal = o.blocked?.(name, args);
+    if (refusal) {
+      add({ ...tool, status: "error", output: refusal });
+      return now;
+    }
+    const before = sameFailures(place.history(), name, args);
+    if (before.length >= MAX_SAME_FAILURES) {
+      add({ ...tool, status: "error", output: sameFailureStop(before.length) });
+      return now;
+    }
+    if (o.needsApproval(name, args)) {
+      add({ ...tool, status: "waiting" });
+      const answer = await place.ask({ ...tool, status: "waiting" });
+      if (o.signal.aborted) {
+        update({ status: "stopped" });
+        return now;
+      }
+      if (answer === "deny") {
+        update({ status: "denied", output: "Declined." });
+        return now;
+      }
+      update({ status: "running" });
+    } else add(tool);
+    try {
+      const r = await o.exec(name, args, tool.callId);
+      const again = before.length > 0 && r.exitCode !== undefined && r.exitCode !== 0 && before.at(-1)?.output === r.output;
+      // A long result: its head and tail for the model, the whole of it saved for read_output.
+      const kept = PAGED.has(name) ? { output: r.output } : await keepWhole(r.output, newId, CODE_OUTPUT_CHARS, CODE_OUTPUT_LINES);
+      update({
+        status: o.signal.aborted ? "stopped" : "done",
+        output: again ? `${kept.output}\n${SAME_FAILURE_NOTE}` : kept.output,
+        ...(kept.outputId ? { outputId: kept.outputId } : {}),
+        edit: r.edit,
+        ...(r.edits ? { edits: r.edits } : {}),
+        exitCode: r.exitCode,
+        image: r.image,
+      });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      const again = before.length > 0 && before.at(-1)?.output === message;
+      update({ status: o.signal.aborted ? "stopped" : "error", output: again ? `${message}\n${SAME_FAILURE_NOTE}` : message });
+    }
+    return now;
+  };
+
+  /**
+   * Code mode (docs/product/desktop.md#code-mode): runs the script, each tools.* call a call of its own under the
+   * run_script item, through callTool (so deny rules and approvals apply per call).
+   */
+  const runScriptCall = async (tool: ToolItem, offered: ToolSpec[]): Promise<void> => {
+    const source = String(tool.args.script ?? "").trim();
+    if (!source) return set([...items, { ...tool, status: "error", output: "script is required: the body of an async function that calls await tools.<name>({ ... })." }]);
+    const script = o.runScript;
+    if (!script) return set([...items, { ...tool, status: "error", output: "Code mode isn't available here." }]);
+    const names = offered.map((t) => t.function.name).filter((n) => !NOT_IN_SCRIPTS.has(n));
+    set([...items, { ...tool, sub: [] }]);
+    let sub: AgentItem[] = [];
+    const setSub = (next: AgentItem[]) => {
+      sub = next;
+      patch(tool.id, { sub });
+    };
+    let k = 0;
+    const place: Place = {
+      add: (t) => setSub([...sub, t]),
+      patch: (id, change) => setSub(sub.map((it) => (it.id === id ? ({ ...it, ...change } as AgentItem) : it))),
+      history: () => sub,
+      // The approval row shows on the run_script card, asking about this one call.
+      ask: async (t) => {
+        patch(tool.id, { status: "waiting" });
+        const answer = await o.approve({ ...t, id: tool.id });
+        patch(tool.id, { status: "running" });
+        return answer;
+      },
+    };
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const fixed = repairToolCall({ name, arguments: JSON.stringify(args) }, offered);
+      const inner: ToolItem = { kind: "tool", id: newId(), callId: `${tool.callId}:${++k}`, name, args: fixed.ok ? fixed.args : args, status: "running", output: "" };
+      if (!fixed.ok) {
+        place.add({ ...inner, status: "error", output: fixed.error });
+        throw new Error(fixed.error);
+      }
+      const done = await callTool(inner, place);
+      if (done.status === "done") return done.output;
+      throw new Error(done.status === "denied" ? `The user declined ${name}.` : done.output || `${name} was ${done.status}.`);
+    };
+    const r = await script(source, { tools: names, call, signal: o.signal }).catch((e: unknown) => ({ ok: false, output: `The script engine failed to start: ${e instanceof Error ? e.message : String(e)}` }));
+    const edits = sub.flatMap((it) => (it.kind === "tool" ? toolEdits(it) : []));
+    patch(tool.id, { status: o.signal.aborted ? "stopped" : r.ok ? "done" : "error", output: r.output, ...(edits.length ? { edits } : {}) });
+  };
+
   const drive = async (): Promise<RunEnd> => {
     for (let n = 0; n < maxSteps; n++) {
       if (o.signal.aborted) return "stopped";
@@ -491,7 +615,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         if (o.signal.aborted) return "stopped";
       }
       const mode = o.mode();
-      const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp });
+      const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp, codeMode: !!o.runScript });
       // read_output once a result was cut and saved in this session.
       const tools =
         items.some((it) => it.kind === "tool" && it.outputId) && !base.some((t) => isOutputTool(t.function.name))
@@ -610,53 +734,11 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           ]);
           return "plan";
         }
-        const refusal = o.blocked?.(call.name, args);
-        if (refusal) {
-          set([...items, { ...tool, status: "error", output: refusal }]);
+        if (call.name === "run_script") {
+          await runScriptCall(tool, tools);
           continue;
         }
-        const before = sameFailures(items, call.name, args);
-        if (before.length >= MAX_SAME_FAILURES) {
-          set([...items, { ...tool, status: "error", output: sameFailureStop(before.length) }]);
-          continue;
-        }
-        if (o.needsApproval(call.name, args)) {
-          set([...items, { ...tool, status: "waiting" }]);
-          const answer = await o.approve({ ...tool, status: "waiting" });
-          if (o.signal.aborted) {
-            patch(tool.id, { status: "stopped" });
-            continue;
-          }
-          if (answer === "deny") {
-            patch(tool.id, { status: "denied", output: "Declined." });
-            continue;
-          }
-          patch(tool.id, { status: "running" });
-        } else {
-          set([...items, tool]);
-        }
-        try {
-          const r = await o.exec(call.name, args, call.id);
-          const again = before.length > 0 && r.exitCode !== undefined && r.exitCode !== 0 && before.at(-1)?.output === r.output;
-          // A long result: its head and tail for the model, the whole of it saved for read_output.
-          const kept = PAGED.has(call.name) ? { output: r.output } : await keepWhole(r.output, newId, CODE_OUTPUT_CHARS, CODE_OUTPUT_LINES);
-          patch(tool.id, {
-            status: o.signal.aborted ? "stopped" : "done",
-            output: again ? `${kept.output}\n${SAME_FAILURE_NOTE}` : kept.output,
-            ...(kept.outputId ? { outputId: kept.outputId } : {}),
-            edit: r.edit,
-            ...(r.edits ? { edits: r.edits } : {}),
-            exitCode: r.exitCode,
-            image: r.image,
-          });
-        } catch (e) {
-          const message = e instanceof Error ? e.message : String(e);
-          const again = before.length > 0 && before.at(-1)?.output === message;
-          patch(tool.id, {
-            status: o.signal.aborted ? "stopped" : "error",
-            output: again ? `${message}\n${SAME_FAILURE_NOTE}` : message,
-          });
-        }
+        await callTool(tool, mainPlace);
       }
       await Promise.all(subagents);
     }

@@ -310,6 +310,16 @@ export const TOOL_DEFS: ToolDef[] = [
     ),
   },
   {
+    name: "run_script",
+    kind: "page",
+    description:
+      "Code mode: run a short JavaScript program that calls several tools in one step, when you'd otherwise make many calls one after another (read a dozen files, grep and read each hit, edit the same thing in many files). Write the body of an async function (a whole async function or arrow function is called for you too): call any of your other tools as await tools.<name>({ ...arguments }). Every call returns exactly the text the tool would print, not a parsed object (glob and list_dir give one path per line), so split it or JSON.parse it yourself; it throws if the call fails, was refused or the user declined it. Use console.log for what you want to see and return a value; only that comes back to you, not each call's output. Calls run one at a time and each is checked and approved like a direct call. No file system, network, require or timers besides the tools; at most 40 calls and 5 seconds of the script's own time.",
+    parameters: obj(
+      { script: str("The JavaScript: the body of an async function, e.g. for (const p of ['a.ts', 'b.ts']) console.log(p, (await tools.read_file({ path: p })).length);") },
+      ["script"],
+    ),
+  },
+  {
     name: "propose_plan",
     kind: "page",
     description: "Plan mode only: present your plan for the user to approve before you change anything. Call it once, when you have read enough.",
@@ -370,15 +380,15 @@ export const mcpToolsFor = (mode: Mode, tools: readonly McpToolInfo[]): ToolSpec
  */
 export function toolsFor(
   mode: Mode,
-  opts: { computer?: boolean; skills?: boolean; web?: boolean; subagents?: boolean; mcp?: readonly McpToolInfo[] } = {},
+  opts: { computer?: boolean; skills?: boolean; web?: boolean; subagents?: boolean; mcp?: readonly McpToolInfo[]; codeMode?: boolean } = {},
 ): ToolSpec[] {
   const own = TOOL_DEFS.filter((t) =>
-    (opts.web === false && WEB.includes(t.name)) || (opts.subagents === false && t.name === "task")
+    (opts.web === false && WEB.includes(t.name)) || (opts.subagents === false && t.name === "task") || (!opts.codeMode && t.name === "run_script")
       ? false
       : t.name === "skill"
       ? !!opts.skills
       : mode === "plan"
-      ? (t.kind === "read" && !BACKGROUND.has(t.name)) || ["propose_plan", "update_todos", "task", "ask_user", ...WEB].includes(t.name)
+      ? (t.kind === "read" && !BACKGROUND.has(t.name)) || ["propose_plan", "update_todos", "task", "ask_user", "run_script", ...WEB].includes(t.name)
       : t.name !== "propose_plan",
   ).map(spec);
   // Plan mode only reads, so it gets the computer tools that only look (still asked about in the app).
@@ -544,6 +554,8 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
       return `${args.edit === true ? "Subagent in its own worktree" : "Subagent"}: ${s("description") || (args.edit === true ? "changes" : "research")}`;
     case "multi_edit":
       return `Edited ${s("path")}`;
+    case "run_script":
+      return "Ran a script of tool calls";
     case "apply_patch": {
       const files = patchPaths(s("patch"));
       return files.length === 1 ? `Patched ${files[0]}` : files.length ? `Patched ${files.length} files` : "Applied a patch";

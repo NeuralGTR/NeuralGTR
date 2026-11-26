@@ -29,6 +29,8 @@ export interface PromptContext {
   userInstructions?: string;
   /** The task tool is offered (Settings → Code → Subagents). */
   subagents?: boolean;
+  /** Code mode: the run_script tool is offered (docs/product/desktop.md#code-mode). */
+  codeMode?: boolean;
   /** Names of the MCP servers whose tools are offered (docs/product/desktop.md#mcp-servers). */
   mcpServers?: string[];
   now?: Date;
@@ -58,6 +60,9 @@ export function agentSystemPrompt(o: PromptContext): string {
     "- Match the project's style and conventions. Do what was asked and no more: no unrelated changes, refactors or extra features. Mention anything else you notice instead.",
     "- Check your work: run the project's tests, type checker or build when they exist, and fix what fails.",
     "- For work with several steps, keep a task list with update_todos.",
+    ...(o.codeMode
+      ? ["- When a step needs many similar tool calls (reading or searching many files, the same edit in many places), do them in one run_script call: await tools.<name>({...}) in a loop, console.log what you need. Each call inside is still checked and approved on its own."]
+      : []),
     "- Use web_search and fetch_url for docs, error messages or versions you aren't sure of.",
     "- If you need the user's decision to go on, ask with ask_user (give short choices when there are a few options); don't guess on things that matter.",
     "- Use task only when the user asks for subagents or parallel work: each runs a subagent with its own context that returns a report, and several task calls in one reply run at the same time. Otherwise do the work yourself. A subagent only reads, unless you set edit: then it works in its own git worktree and its changes come back as a branch (the user approves each one). Review a branch with git diff and merge it with git merge in run_command, or tell the user it's there. Set background when you have other work to do meanwhile: the call returns at once and its report comes as a note when it ends, so don't wait or poll for it.",

@@ -1000,7 +1000,7 @@ process, `desktop/src/code/tools.ts`):
 | Edit | `edit_file` (exact string replace, which smaller models handle best; the same text on both sides is reported as "no change needed", not a failure, so a model doesn't loop re-reading an edit it already made; when the text isn't found exactly, the usual slips are forgiven if the match is still unique: line numbers copied from `read_file`, CRLF, trailing spaces, other indentation (the new text takes the file's), `\n` written as an escape; otherwise the error shows the closest lines to copy from; `replaceExact` in `desktop/src/code/rules.ts`; every Code request turns the server's DRY repeat penalty off (`dry_multiplier: 0`), since it pushes the model away from text already in the context and so bends copied `old_string`s), `multi_edit` (several replacements in one file, all or none), `apply_patch` ([several files in one patch](#apply-patch)), `write_file`, `move_file`, `delete_file` (a file or an empty folder) |
 | Run | `run_command` (sandboxed, with a timeout; one still running at its timeout moves to the background instead of being killed, unless all 5 background slots are taken; with **Network** off, a download or install that fails, or any failure that names a DNS or connect error, gets a note saying the network is off and retrying won't help, `networkBlocked` in `desktop/src/code/rules.ts`), `start_background` / `read_background` / `stop_background` (dev servers and watchers, same sandbox, at most 5, stopped when the app quits), `git_branch` (list, switch or create), `git_commit` |
 | Web | `web_search`, `fetch_url`, run on our server like in chats ([web.md](web.md#tools)) |
-| The page | `update_todos`, `task` ([subagents](#subagents); `edit: true` for [one that edits](#subagents-that-edit)), `propose_plan`, `ask_user` (a question with clickable choices; the turn ends and the answer comes as the next message) |
+| The page | `update_todos`, `task` ([subagents](#subagents); `edit: true` for [one that edits](#subagents-that-edit)), `propose_plan`, `ask_user` (a question with clickable choices; the turn ends and the answer comes as the next message), `run_script` ([code mode](#code-mode); off by default) |
 
 Plan mode gets the reading, web and page tools only; read-only subagents get the reading and web tools. A
 screenshot from computer access is sent to the model as an image after the tool results. Pull requests
@@ -1056,6 +1056,26 @@ minutes, or nothing more for 2 minutes once the reply has started) is cut off an
 most, before the error is shown. At the step limit, one more turn runs with
 tools off (`STEP_LIMIT_NOTE`, `web/src/lib/agent/loop.ts`) and says what is done, what is left and
 what to do next, instead of the session stopping.
+
+### Code mode
+
+Off by default (**Settings → Code → Code mode**). The agent then gets `run_script`, which runs a short
+JavaScript program in QuickJS (WebAssembly) instead of one tool call per step. It is for work that would
+otherwise take many calls one after another: reading a dozen files, grepping and reading each hit, the same
+edit in many files.
+
+The script has no file system, network, process or timers of its own: the only things it can reach are
+`tools.<name>(args)`, `console.log` and its return value. Every `tools.*` call is a tool call of its own, made
+in the order the script asks for it, and goes through the same deny rules, same-failure stop, permission mode,
+sandbox and formatter as a direct call. A call that needs the user's OK shows its own card under the
+`run_script` card, asked one at a time; a denied or failed call throws inside the script, where the model can
+catch it. The model sees only what the script logs and returns, not each call's output; the card keeps the
+whole script and each call for you to read.
+
+Limits: 40 calls, 5 seconds of the script's own time (time spent waiting on a tool call or an approval isn't
+counted), 64 MB and 20 KB of log. It can't call `task`, `ask_user`, `propose_plan`, `update_todos`,
+`read_output` or itself. The engine lives in the desktop app's agent host process, never in the page
+(`lib/agent/script.ts`, `lib/agent/node/script-engine.ts`), so a web browser never offers the tool.
 
 ### Permissions
 

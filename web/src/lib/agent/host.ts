@@ -16,7 +16,7 @@ import { MAX_AUTOMATIONS, MAX_AUTOMATION_STEPS, blockedReason, checkInput, count
 import { allSkills, builtInSkill, type CustomList } from "./commands";
 import type { CodeSettings } from "./code-settings";
 import { shownInstructions, touchedPaths, withInstructions } from "./instructions";
-import { filesRestoredNote, newId, runAgent, type AgentItem, type BackgroundJob, type RunOptions } from "./loop";
+import { filesRestoredNote, newId, runAgent, type AgentItem, type BackgroundJob, type RunOptions, type RunScript } from "./loop";
 import { sessionTranscript } from "./compaction";
 import { goalActive, goalCheckPrompt, goalContinue, goalMessage, goalTransition, madeProgress, parseVerdict, startGoal, type GoalState } from "./goal";
 import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
@@ -52,6 +52,11 @@ export interface HostEnv {
   /** Saved command rules per project (docs/product/desktop.md#saved-approvals). */
   rules: { read: (projectId: string, kind: RuleKind) => string[]; write: (projectId: string, kind: RuleKind, rules: readonly string[]) => void };
   store: { loadAll: () => Promise<CodeSession[]>; put: (s: CodeSession) => Promise<void>; delete: (id: string) => Promise<void> };
+  /**
+   * Code mode's runner (docs/product/desktop.md#code-mode). Only the desktop agent host's Node process has the QuickJS
+   * engine (lib/agent/node/script-engine.ts), so the web app never offers `run_script`.
+   */
+  runScript?: RunScript;
   /**
    * Where automations are kept (docs/product/desktop.md#automations). Only a host that keeps running without a window
    * (the desktop app's background process) has them; without it the automation commands fail.
@@ -267,6 +272,8 @@ export function createHost(env: HostEnv): AgentHost {
     try {
       const items: AgentItem[] = [...s0.items];
       const prefs = env.settings();
+      // Code mode needs the engine, which only the desktop agent host's Node process has.
+      const codeMode = prefs.codeMode && !!env.runScript;
       // A checkpoint of the folder before this message (rewind goes back to it), unless turned off in Settings → Code.
       if (prefs.checkpoints)
         try {
@@ -324,6 +331,7 @@ export function createHost(env: HostEnv): AgentHost {
           skills,
           userInstructions: prefs.instructions,
           subagents: prefs.subagents,
+          codeMode,
           mcpServers: mcp.servers,
         }),
         subagent: prefs.subagents
@@ -340,6 +348,7 @@ export function createHost(env: HostEnv): AgentHost {
           : undefined,
         maxSteps: s0.automation ? Math.min(prefs.maxSteps, MAX_AUTOMATION_STEPS) : prefs.maxSteps,
         web: prefs.web,
+        runScript: codeMode ? env.runScript : undefined,
         mcp: mcp.tools,
         model: ctx.model,
         vision: ctx.modelInfo?.vision,

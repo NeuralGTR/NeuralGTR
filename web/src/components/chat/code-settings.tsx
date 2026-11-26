@@ -68,6 +68,9 @@ export function CodeSettingsSection() {
           <StepsInput value={s.subagentSteps} onChange={(n) => set({ subagentSteps: n })} label="Steps per subagent" />
         </Row>
       )}
+      <Row title="Code mode" hint="Let the agent write a short script that calls several tools in one step. Each call in it is still checked and asked about on its own.">
+        <Switch checked={s.codeMode} onChange={(v) => set({ codeMode: v })} label="Code mode" />
+      </Row>
       <Row title="Web search in Code" hint="web_search and fetch_url, for docs, error messages and package versions. Run by this app's server, like in chats.">
         <Switch checked={s.web} onChange={(v) => set({ web: v })} label="Web search in Code" />
       </Row>

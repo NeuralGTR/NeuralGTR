@@ -29,6 +29,8 @@ export interface CodeSettings {
   format: boolean;
   /** Offer tools from MCP servers (docs/product/desktop.md#mcp-servers): yours, and a project's once you approved them. */
   mcp: boolean;
+  /** Code mode (docs/product/desktop.md#code-mode): the run_script tool, a short script that calls several tools in one step. Off by default. */
+  codeMode: boolean;
   /** Your instructions for every project, sent after the project's AGENTS.md. */
   instructions: string;
 }
@@ -45,6 +47,7 @@ export const DEFAULT_CODE_SETTINGS: CodeSettings = {
   hooks: true,
   format: true,
   mcp: true,
+  codeMode: false,
   instructions: "",
 };
 
@@ -83,6 +86,7 @@ export function parseCodeSettings(raw: string | null): CodeSettings {
     hooks: bool("hooks"),
     format: bool("format"),
     mcp: bool("mcp"),
+    codeMode: bool("codeMode"),
     instructions: typeof v.instructions === "string" ? v.instructions.slice(0, 20_000) : d.instructions,
   };
 }

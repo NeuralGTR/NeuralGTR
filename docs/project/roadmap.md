@@ -235,8 +235,9 @@ the cost. Each item works with any model, not only GTR.
 - [ ] **Installable web app** (PWA) for the chats and Code
 - [ ] **Plugins:** typed hook points in the loop (before/after a tool, permission, shell, session, model
       request), and UI plugins with themes and slots, approval-gated like hooks and MCP files are today
-- [ ] **Code mode:** the model writes a short script that calls several tools at once, run in the sandbox,
-      instead of one tool call per step
+- [x] **Code mode:** the model writes a short script that calls several tools at once, run in QuickJS in the
+      desktop app's agent host, instead of one tool call per step. Each call inside is still checked and approved
+      on its own; off by default in Settings → Code ([desktop.md](../product/desktop.md#code-mode), 2026-11-26)
 - [ ] **Image and video generation tools** the agent and chats can call, with any provider that offers them
       (cost note and cap per AGENTS.md)
 - [x] **A stronger review command:** `/review` takes a commit, branch or pull request as well as the working
