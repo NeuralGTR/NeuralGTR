@@ -102,9 +102,14 @@ jobs:
         with:
           node-version: lts/*
           cache: npm
-          cache-dependency-path: extension/package-lock.json
-      # It shares web/src/lib/browser/tools.ts and link.ts, which import nothing, so the web app's packages aren't needed.
+          cache-dependency-path: |
+            extension/package-lock.json
+            web/package-lock.json
       - run: npm ci
+      # It shares web code (the browser tools, the reply reader, model choice, identity), and the typecheck follows its
+      # imports into modules that need the web app's packages; the bundle itself leaves them out.
+      - run: npm ci --ignore-scripts
+        working-directory: web
       - name: Lint and typecheck
         run: npm run lint
       - name: Unit tests
