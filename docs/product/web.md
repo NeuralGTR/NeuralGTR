@@ -509,11 +509,12 @@ results back, up to 12 rounds per message (Settings → Tools → **Tool rounds 
 | `remember`, `forget`, `recall` | Memory is on, and the chat isn't private or shared | This browser's memory list ([Memory tools](memory.md#memory-tools)) |
 | `skill` | Skills in chats is on and there are skills ([Skills](#skills)) | This page (built-in and browser skills), or the desktop app (your `~/.neuralgtr/skills`) |
 | `run_terminal`, `read_computer_file`, `list_computer_dir`, `write_computer_file`, `open_url`, `read_clipboard`, `write_clipboard`, `take_screenshot`, `notify` | NeuralGTR Desktop with computer access on, not in shared chats | The desktop app, asked in a native dialog ([Computer access](desktop.md#computer-access)) |
+| `mcp__<server>__<tool>` | NeuralGTR Desktop with **MCP servers in chats** on, not in shared chats | Your MCP servers, started by the desktop app; a tool that may change something is asked about in a native dialog ([MCP servers in chats](desktop.md#mcp-servers-in-chats)) |
 
 Each call shows as a card with a one-line summary ("Searched the web: …", "Remembered: …", "Ran in
 Terminal: …") that opens to its output. A screenshot is shown in its card and sent to the model as an image
 in a message after the tool result (tool results are text only). In a shared chat or link, web results are
-shared as they are, while memory and computer calls keep only their summary (`shareableField`).
+shared as they are, while memory, computer and MCP calls keep only their summary (`shareableField`).
 
 The chat's automatic search ([search.md](search.md)) is unchanged; the web tools let a model look
 something up again, or read a page, while it works. NeuralGTR Code offers the same two web tools

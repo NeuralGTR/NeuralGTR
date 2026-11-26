@@ -119,6 +119,20 @@ export function mcpToolName(server: string, tool: string): string {
   return `${full.slice(0, 57)}_${h}`;
 }
 
+/**
+ * The native dialog's text before a chat's MCP call that may change something (docs/product/desktop.md#mcp-servers-in-chats):
+ * which server and tool, and the arguments as the model wrote them, so the user sees what it will send.
+ */
+export function chatCallQuestion(name: string, args: Record<string, unknown>): { message: string; detail: string } {
+  const [, server = "?", tool = name] = name.split("__");
+  let shown = JSON.stringify(args, null, 2);
+  if (shown.length > 1500) shown = `${shown.slice(0, 1500)}\n…`;
+  return {
+    message: `Let the model use ${tool} on your MCP server ${server}?`,
+    detail: `A chat wants to call this tool with:\n\n${shown}\n\nThe server doesn't mark it as only reading, so it may change something. Allow it only if this is what you asked for.`,
+  };
+}
+
 /** A tool list from `tools/list`, cleaned (names, a schema the model can use). */
 export function parseTools(v: unknown): McpTool[] {
   const list = v && typeof v === "object" ? (v as { tools?: unknown }).tools : undefined;

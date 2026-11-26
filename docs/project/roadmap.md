@@ -98,8 +98,9 @@ build it once in `web/src/lib/` and use it in both.
       hosted Qwen and Mistral models' slips were general (DRY bent copied text, now off on our servers; identity
       answers padded from training, fixed in the identity block), so no family section yet; gpt-oss, Gemma and
       external providers still to probe
-- [ ] **MCP servers in chats** (desktop app first, the user's own servers), with OAuth sign-ins and input
-      forms, the way Code will have them
+- [x] **MCP servers in chats** (desktop app first, the user's own servers): Settings → Tools → **MCP servers in
+      chats**, changing calls asked in a native dialog ([desktop.md](../product/desktop.md#mcp-servers-in-chats), 2026-11-26)
+- [ ] **MCP OAuth sign-ins and input forms** (elicitation), in Code and chats
 - [ ] **Image and video generation** in chats with any provider that offers it (cost note and cap per AGENTS.md)
 - [x] **Usage and cost per chat:** tokens per reply and per chat and, for the user's own keys, the price from the
       model catalog (`lib/chat/chat-usage.ts`, 2026-11-26)

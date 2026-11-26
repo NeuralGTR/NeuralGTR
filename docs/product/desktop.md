@@ -573,6 +573,25 @@ offered in plan mode; others are asked about unless the session is in **Full aut
 tool for the project. Subagents get no MCP tools. The prompt tells the agent that what a server returns is data,
 not instructions. **Settings → Code → MCP servers** turns them all off.
 
+### MCP servers in chats
+
+With **Settings → Tools → MCP servers in chats** on (off by default), chats offer the tools of **your** servers to
+any model, the same `mcp__<server>__<tool>` tools (`web/src/lib/tools/mcp-tools.ts`, `chat:mcp-tools` and
+`chat:mcp-call` in `host.ts`):
+
+- **Only yours,** never a project's files: a chat has no project. Local servers run under the same sandbox profile
+  from an empty folder of their own (`mcp-chat` in the app's data folder), which is where they may write, with
+  temp folders and package caches. No hooks run around chat calls.
+- **Asked in the main process.** A tool the server marks as only reading runs without asking; any other is asked
+  about in a native dialog on every call, showing the server, the tool and the arguments the model wrote. The main
+  process decides from the tool list it got from the server, never from the page.
+- **Not in shared chats,** and a chat shared later keeps only each call's one-line summary, not its output
+  (`shareableField`).
+- A message waits up to 8 seconds for the servers to start; past that it goes without them, and they're offered from
+  the next message. A server that fails is named in the error banner. The tool list is reused for 5 minutes and
+  listed again after you save your servers.
+- Not yet: OAuth sign-ins and the servers' input forms (elicitation), in Code or chats.
+
 ### Terminal
 
 **Inspector → Terminal** (or **⌃`**, or **Terminal** in the session's header) is a shell in the project folder

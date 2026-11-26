@@ -1,3 +1,4 @@
+import type { McpToolInfo } from "@/lib/agent/tools";
 import type { ModelOptions } from "@/lib/models/model-options";
 
 export type Role = "system" | "user" | "assistant";
@@ -250,6 +251,14 @@ export interface ChatSettings {
    * (docs/product/desktop.md#computer-access). On by default; the app asks before every call. Never in shared chats.
    */
   computerAccess: boolean;
+  /**
+   * NeuralGTR Desktop only: offer the tools of your MCP servers (Settings → Code) in chats
+   * (docs/product/desktop.md#mcp-servers-in-chats). Off by default; a tool that may change something is asked about
+   * on every call. Never in shared chats.
+   */
+  mcpInChats: boolean;
+  /** Per request, set by use-chat (never saved): the MCP tools to offer (lib/tools/mcp-tools.ts). */
+  mcpTools?: McpToolInfo[];
   /** Per request, set by use-chat (never saved): offer the memory tools (remember, forget, recall; docs/product/memory.md#memory-tools). */
   memoryTools?: boolean;
   /** Per request, set by use-chat (never saved): offer the skill tool (there are skills to list). */

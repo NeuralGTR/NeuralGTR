@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { McpClient, StdioTransport, mcpToolName, parseMcpConfig, parseServer, parseTools, projectMcpConfig, serverHash, sseMessages, toolResult } from "./mcp.js";
+import { McpClient, StdioTransport, chatCallQuestion, mcpToolName, parseMcpConfig, parseServer, parseTools, projectMcpConfig, serverHash, sseMessages, toolResult } from "./mcp.js";
 import { mcpProfile } from "./rules.js";
 
 // A tiny stdio MCP server: initialize, one tool that echoes, one that fails.
@@ -113,5 +113,13 @@ describe("mcp", () => {
     expect(profile).toContain('(subpath "/Users/me/.npm")');
     expect(profile).toContain('(subpath "/Users/me/.ssh")');
     expect(profile).not.toContain("deny network");
+  });
+
+  it("asks about a chat's call with the server, the tool and what the model will send, cut when long", () => {
+    const q = chatCallQuestion("mcp__github__create_issue", { title: "Bug", body: "x".repeat(3000) });
+    expect(q.message).toBe("Let the model use create_issue on your MCP server github?");
+    expect(q.detail).toContain('"title": "Bug"');
+    expect(q.detail).toContain("…");
+    expect(q.detail.length).toBeLessThan(1800);
   });
 });

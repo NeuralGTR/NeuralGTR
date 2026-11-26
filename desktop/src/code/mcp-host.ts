@@ -15,7 +15,7 @@
  * over http(s) with no credentials in the URL and no redirects (mcp.ts).
  */
 
-import { readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -208,7 +208,7 @@ export interface ToolSpec {
  * about first; a server that fails is reported with its error, the others still work.
  */
 export async function projectTools(e: IpcMainInvokeEvent | null, p: McpProject) {
-  const servers: { name: string; scope: Scope; server: McpServer }[] = Object.entries(readUser().servers).map(([name, server]) => ({ name, scope: "user" as const, server }));
+  const servers = userList();
   const proj = await readProject(p.root);
   if (proj && !proj.error && Object.keys(proj.servers).length) {
     const list = Object.entries(proj.servers)
@@ -221,6 +221,12 @@ export async function projectTools(e: IpcMainInvokeEvent | null, p: McpProject) 
     });
     if (ok) for (const [name, server] of Object.entries(proj.servers)) if (!servers.some((x) => x.name === name)) servers.push({ name, scope: "project", server });
   }
+  return startServers(p, servers);
+}
+
+const userList = () => Object.entries(readUser().servers).map(([name, server]) => ({ name, scope: "user" as Scope, server }));
+
+async function startServers(p: McpProject, servers: { name: string; scope: Scope; server: McpServer }[]) {
   const route = new Map<string, { key: string; tool: string; readOnly: boolean }>();
   const results = await Promise.all(
     servers.map(async ({ name, scope, server }) => {
@@ -241,6 +247,28 @@ export async function projectTools(e: IpcMainInvokeEvent | null, p: McpProject) 
   routes.set(p.id, route);
   return { servers: results };
 }
+
+// ---------- chats (docs/product/desktop.md#mcp-servers-in-chats) ----------
+
+/**
+ * Chats have no project, so they get only your servers (never a repo's files), run from an empty folder of their
+ * own in the app's data folder: a local server writes only there, in temp folders and package caches. No network
+ * switch: like a project's, it may use the network. The id can't be a project's (those are UUIDs).
+ */
+function chatProject(): McpProject {
+  const root = path.join(app.getPath("userData"), "mcp-chat");
+  mkdirSync(root, { recursive: true });
+  return { id: "@chats", name: "chats", root, network: true };
+}
+
+export const chatTools = () => startServers(chatProject(), userList());
+
+/** Whether a chat's call may run without asking: only a tool the server marks as read-only, decided here, never by the page. */
+export function chatToolReadOnly(name: string): boolean {
+  return !!routes.get(chatProject().id)?.get(name)?.readOnly;
+}
+
+export const callChatTool = (name: string, args: Record<string, unknown>, signal: AbortSignal) => callTool(chatProject(), name, args, signal);
 
 /** Calls one MCP tool by the name the model used. */
 export async function callTool(p: McpProject, name: string, args: Record<string, unknown>, signal: AbortSignal) {

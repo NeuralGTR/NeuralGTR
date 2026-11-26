@@ -36,7 +36,8 @@ import {
 import { readZip } from "./zip.js";
 import { approveFile, forget, isTrusted } from "./trust.js";
 import { blocks, hookNote, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
-import { callTool as callMcpTool, closeConnections, listServers, projectTools, saveUserServers, untrustProject } from "./mcp-host.js";
+import { callChatTool, callTool as callMcpTool, chatToolReadOnly, chatTools, closeConnections, listServers, projectTools, saveUserServers, untrustProject } from "./mcp-host.js";
+import { chatCallQuestion } from "./mcp.js";
 import { isTool, runHooks, runTool, turnEndHooks } from "./run-tool.js";
 import { Snapshots } from "./snapshots.js";
 import { closeTerminal, openTerminal, stopAllTerminals, terminalClear, terminalInput, terminalInterrupt, terminalState } from "./terminal.js";
@@ -340,6 +341,28 @@ export function installCodeHost(): void {
       const out = await callMcpTool(p, name, args, ctl.signal);
       for (const r of await runHooks(p, hooks, "after_tool", { tool: name, args, output: out.output.slice(0, 20_000) }, ctl.signal)) if (r.code !== 0) notes.push(hookNote(r));
       return notes.length ? { ...out, output: `${out.output}\n\n${notes.join("\n\n")}` } : out;
+    } finally {
+      running.delete(callId);
+    }
+  });
+  // Your MCP servers in chats (docs/product/desktop.md#mcp-servers-in-chats): no project, no hooks. A tool the server
+  // doesn't mark read-only is asked about in a native dialog on every call; the page can't skip it.
+  handle("chat:mcp-tools", async () => chatTools());
+  handle("chat:mcp-call", async (e, a) => {
+    const name = String(a.name);
+    const args = (a.args && typeof a.args === "object" && !Array.isArray(a.args) ? a.args : {}) as Args;
+    if (!chatToolReadOnly(name)) {
+      const { message, detail } = chatCallQuestion(name, args);
+      const win = windowOf(e);
+      const opts = { type: "warning" as const, message, detail, buttons: ["Allow", "Don't allow"], defaultId: 1, cancelId: 1, noLink: true };
+      const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+      if (r.response !== 0) throw new ToolError("The user didn't allow this. Ask them what to do instead.");
+    }
+    const callId = typeof a.callId === "string" ? a.callId : randomUUID();
+    const ctl = new AbortController();
+    running.set(callId, ctl);
+    try {
+      return await callChatTool(name, args, ctl.signal);
     } finally {
       running.delete(callId);
     }

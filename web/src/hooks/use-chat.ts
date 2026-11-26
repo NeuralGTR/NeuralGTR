@@ -57,6 +57,7 @@ import { helperModel } from "@/lib/models/model-options";
 import { outgoing, withSpeakers } from "@/lib/chat/outgoing";
 import { runPython } from "@/lib/chat/python-runner";
 import { isComputerTool, runComputerTool, stopComputerTool } from "@/lib/desktop/computer";
+import { isMcpTool, loadMcpTools, runMcpTool, type McpToolInfo } from "@/lib/tools/mcp-tools";
 import {
   COMPUTER_OUTPUT_CHARS,
   FETCH_OUTPUT_CHARS,
@@ -120,10 +121,16 @@ function computerOn(settings: ChatSettings, conv: Conversation | undefined): boo
   return settings.computerAccess && !!desktopBridge() && !conv?.shared;
 }
 
+/** Your MCP servers in chats: NeuralGTR Desktop, the setting on, and never a shared chat (others would see the results). */
+function mcpOn(settings: ChatSettings, conv: Conversation | undefined): boolean {
+  return settings.mcpInChats && !!desktopBridge() && !conv?.shared;
+}
+
 /** The tools a chat offers (lib/tools/chat-tools.ts): memory tools only where memory is used (not private or shared chats). */
-function toolsOf(settings: ChatSettings, conv: Conversation | undefined): ChatToolSet {
+function toolsOf(settings: ChatSettings, conv: Conversation | undefined, mcp: readonly McpToolInfo[] = []): ChatToolSet {
   return chatToolSet({
     computer: computerOn(settings, conv),
+    mcp: mcpOn(settings, conv) ? mcp : [],
     webSearch: settings.webSearch,
     autoSearch: settings.autoSearch,
     research: settings.research,
@@ -172,6 +179,8 @@ export function useChat(me: ChatIdentity | null = null) {
   const [queue, setQueue] = useState<QueuedMessage[]>([]);
   // The queue as of now, for a running turn to take messages from between tool rounds (`takeSteers`).
   const queueRef = useRef(queue);
+  // The MCP tools the latest request offered, for running its calls (respondTurn).
+  const mcpToolsRef = useRef<McpToolInfo[]>([]);
   useEffect(() => {
     queueRef.current = queue;
   }, [queue]);
@@ -484,6 +493,11 @@ export function useChat(me: ChatIdentity | null = null) {
       const skillList = settings.skills ? await chatSkills().catch(() => []) : [];
       const ran = parseSkillCommand(question, skillList);
       const ranText = ran ? await loadChatSkill(ran.name).then((t) => ranSkillPrompt(ran.name, t), () => "") : "";
+      // Your MCP servers' tools (lib/tools/mcp-tools.ts): started in the desktop app, waited for a few seconds at most.
+      const mcp = mcpOn(settings, conversations.find((c) => c.id === convId)) ? await loadMcpTools() : { tools: [], errors: [] };
+      const mcpTools = mcp.tools;
+      mcpToolsRef.current = mcpTools;
+      if (mcp.errors.length) setServerError(mcp.errors.join("\n"));
       // Everything sent, built for a share of the context for documents (`docScale`): built
       // again with less when the server says the request was too big (see the retry below).
       const prepare = async (docScale: number) => {
@@ -529,7 +543,7 @@ export function useChat(me: ChatIdentity | null = null) {
           localityBlock(browserLocality(settings.location)),
           // Tables, charts, diagrams, quizzes (lib/visuals/visuals.ts); skipped for small-context models.
           settings.visuals && context >= VISUALS_MIN_CONTEXT ? VISUALS_PROMPT : "",
-          chatToolsPrompt(toolsOf(settings, conv)),
+          chatToolsPrompt(toolsOf(settings, conv, mcpTools)),
           skillsPrompt(skillList),
           ranText,
           shared
@@ -603,6 +617,7 @@ export function useChat(me: ChatIdentity | null = null) {
         const sendSettings = {
           ...settings,
           computerAccess: computerOn(settings, conv),
+          mcpTools: toolsOf(settings, conv, mcpTools).mcp as McpToolInfo[],
           memoryTools: toolsOf(settings, conv).memory,
           skillsTool: skillList.length > 0,
           // read_output once a tool result in this chat was cut and saved (lib/tools/tool-output.ts).
@@ -806,7 +821,7 @@ export function useChat(me: ChatIdentity | null = null) {
         setQueue((q) => q.filter((x) => !ids.has(x.id)));
         return taken.map((q) => ({ id: createId(), role: "user", content: q.text, createdAt: Date.now(), steer: true }));
       };
-      const set = toolsOf(settings, conv);
+      const set = toolsOf(settings, conv, mcpToolsRef.current);
       // The tools this chat offers, as the model saw them: calls are repaired against them (lib/tools/repair.ts).
       const offered = () =>
         chatTools({
@@ -814,6 +829,7 @@ export function useChat(me: ChatIdentity | null = null) {
           computerAccess: set.computer,
           memoryTools: set.memory,
           skillsTool: set.skills,
+          mcpTools: set.mcp as McpToolInfo[],
           outputTool: result.history.some((m) => m.codeRun?.outputId),
         }) as ToolSchema[];
       /** Runs one tool call and adds its result to the chat. Returns the result message, and whether it was stopped. */
@@ -852,6 +868,12 @@ export function useChat(me: ChatIdentity | null = null) {
           const onAbort = () => void stopComputerTool(call.id);
           controller.signal.addEventListener("abort", onAbort, { once: true });
           out = await kept(await runComputerTool(name, args, { callId: call.id }), COMPUTER_OUTPUT_CHARS);
+          controller.signal.removeEventListener("abort", onAbort);
+        } else if (isMcpTool(name)) {
+          // The desktop app asks before a call that may change something; Stop ends a running call there.
+          const onAbort = () => void stopComputerTool(call.id);
+          controller.signal.addEventListener("abort", onAbort, { once: true });
+          out = await kept(await runMcpTool(name, args, call.id), COMPUTER_OUTPUT_CHARS);
           controller.signal.removeEventListener("abort", onAbort);
         } else out = { output: `${name} isn't available.`, ok: false };
         endStream(convId, controller);

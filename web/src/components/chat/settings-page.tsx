@@ -368,6 +368,14 @@ function SettingsBody(props: SettingsPageProps) {
                   <Switch checked={settings.computerAccess} onChange={(v) => set("computerAccess", v)} label="Computer access" />
                 </Row>
               )}
+              {desktop && (
+                <Row
+                  title="MCP servers in chats"
+                  hint="Offer the tools of your MCP servers (Settings → Code) in chats, to any model. The app asks you before every call that may change something. Not in shared chats."
+                >
+                  <Switch checked={settings.mcpInChats} onChange={(v) => set("mcpInChats", v)} label="MCP servers in chats" />
+                </Row>
+              )}
             </>
           )}
 

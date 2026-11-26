@@ -44,6 +44,8 @@ const CALLS = new Set([
   "code:mcp-save-user",
   "code:mcp-untrust",
   "code:mcp-restart",
+  "chat:mcp-tools",
+  "chat:mcp-call",
   "code:terminal-open",
   "code:terminal-state",
   "code:terminal-input",

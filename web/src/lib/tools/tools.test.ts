@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { Memory } from "@/types/chat";
 
-import { chatToolSet, chatToolSpecs, chatToolsPrompt, offeredTool } from "./chat-tools";
+import { chatToolSet, chatToolSpecs, chatToolsPrompt, describeToolCall, offeredTool } from "./chat-tools";
+import type { McpToolInfo } from "./mcp-tools";
 import { MEMORY_TOOLS, runMemoryTool } from "./memory-tools";
 import { WEB_TOOLS, describeWebCall } from "./web-tools";
 import { SKILL_TOOL } from "./skill-tools";
@@ -48,7 +49,7 @@ describe("memory tools", () => {
 describe("chat tool sets", () => {
   it("offers memory tools only where memory is used, and web tools only with search on", () => {
     const base = { computer: false, webSearch: false, autoSearch: true, research: false, memory: true, privateOrShared: false };
-    expect(chatToolSet(base)).toEqual({ computer: false, web: true, memory: true, skills: false });
+    expect(chatToolSet(base)).toEqual({ computer: false, web: true, memory: true, skills: false, mcp: [] });
     expect(chatToolSet({ ...base, privateOrShared: true }).memory).toBe(false);
     expect(chatToolSet({ ...base, autoSearch: false }).web).toBe(false);
     const set = chatToolSet(base);
@@ -56,13 +57,30 @@ describe("chat tool sets", () => {
     expect(offeredTool("remember", set)).toBe(true);
     expect(offeredTool("run_terminal", set)).toBe(false);
     expect(chatToolsPrompt(set)).toContain("web_search");
-    expect(chatToolsPrompt({ computer: false, web: false, memory: false, skills: false })).toBe("");
+    expect(chatToolsPrompt({ computer: false, web: false, memory: false, skills: false, mcp: [] })).toBe("");
   });
 
   it("offers the skill tool when there are skills", () => {
     const set = chatToolSet({ computer: false, webSearch: false, autoSearch: false, research: false, memory: false, skills: true, privateOrShared: false });
     expect(chatToolSpecs(set)).toEqual([SKILL_TOOL]);
     expect(offeredTool("skill", set)).toBe(true);
+  });
+
+  it("offers your MCP servers' tools by name, and only the ones the desktop app listed", () => {
+    const mcp: McpToolInfo[] = [
+      { name: "mcp__github__list_issues", server: "github", tool: "list_issues", description: "List issues", inputSchema: { type: "object", properties: {} }, readOnly: true },
+      { name: "mcp__github__create_issue", server: "github", tool: "create_issue", description: "", inputSchema: { type: "object", properties: {} }, readOnly: false },
+    ];
+    const set = chatToolSet({ computer: false, webSearch: false, autoSearch: false, research: false, memory: false, mcp, privateOrShared: false });
+    const specs = chatToolSpecs(set) as { function: { name: string; description: string } }[];
+    expect(specs.map((t) => t.function.name)).toEqual(["mcp__github__list_issues", "mcp__github__create_issue"]);
+    expect(specs[1].function.description).toBe("[MCP server github] create_issue");
+    expect(offeredTool("mcp__github__create_issue", set)).toBe(true);
+    // A tool from a server that's gone (or a made-up name) isn't run.
+    expect(offeredTool("mcp__github__delete_repo", set)).toBe(false);
+    expect(chatToolsPrompt(set)).toContain("MCP servers (github)");
+    expect(describeToolCall("mcp__github__list_issues", {}, true)).toBe("Using list_issues (github)");
+    expect(chatToolsPrompt(chatToolSet({ computer: false, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false }))).toBe("");
   });
 
   it("describes web calls", () => {

@@ -91,7 +91,7 @@ export interface Report {
 export type ReportAction = "dismiss" | "remove_message" | "remove_chat";
 
 /**
- * A computer-access or memory tool run (docs/product/web.md#tools) keeps its one-line summary but never its
+ * A computer-access, MCP or memory tool run (docs/product/web.md#tools) keeps its one-line summary but never its
  * output or screenshot in a shared chat or link: command output, file contents, the screen and memories stay
  * with the person they came from. Web search and page results are public, so they are shared as they are.
  */

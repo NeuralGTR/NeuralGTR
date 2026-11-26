@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { loadMcpServers, saveMcpServers, type McpServerInput, type McpServerView } from "@/lib/agent/sessions";
+import { forgetMcpTools } from "@/lib/tools/mcp-tools";
 
 import { input, secondaryBtn } from "./settings-controls";
 
@@ -87,6 +88,8 @@ export function McpEditor() {
     setNote(null);
     try {
       const back = (await saveMcpServers(rows.filter((r) => r.name.trim()).map(toInput))).map(toRow);
+      // Chats list the servers again on their next message (lib/tools/mcp-tools.ts).
+      forgetMcpTools();
       setRows(back);
       setSaved(JSON.stringify(back));
       setNote("Saved. Servers start with the next message.");
