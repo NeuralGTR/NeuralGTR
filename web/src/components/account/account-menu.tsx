@@ -4,19 +4,26 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { ShieldIcon, SignOutIcon, UserIcon } from "@/components/ui/icons";
+import { useDesktopAccount } from "@/hooks/use-desktop-account";
 import type { SessionInfo } from "@/lib/accounts/types";
 
+import { DesktopSignIn } from "./desktop-sign-in";
 import { Avatar } from "./ui";
 
 const rowBtn = "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors hover:bg-hover";
 
 /**
  * The sidebar's account row: "Sign in" / "Sign up" for guests, or the signed-in person with a
- * menu (Account, Admin panel, Sign out). Nothing when accounts are off.
+ * menu (Account, Admin panel, Sign out). Nothing when accounts are off. In NeuralGTR Desktop the app signs in to a
+ * NeuralGTR service instead (docs/product/desktop.md#signing-in): "Sign in" opens its dialog, and Account opens the
+ * service's account page in the browser.
  */
 export function AccountMenu({ info, onSignOut }: { info: SessionInfo | null; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const desktop = useDesktopAccount();
+  const onDesktop = desktop.account !== null;
 
   useEffect(() => {
     if (!open) return;
@@ -30,6 +37,17 @@ export function AccountMenu({ info, onSignOut }: { info: SessionInfo | null; onS
       document.removeEventListener("keydown", close);
     };
   }, [open]);
+
+  if (onDesktop && (!info?.user || desktop.account?.status !== "signed-in")) {
+    return (
+      <div className="px-1 pb-1">
+        <button type="button" onClick={() => setSigningIn(true)} className="w-full rounded-full border border-border px-3 py-2 text-center text-sm hover:bg-hover">
+          Sign in
+        </button>
+        <DesktopSignIn open={signingIn} onClose={() => setSigningIn(false)} desktop={desktop} />
+      </div>
+    );
+  }
 
   if (!info || info.mode === "off") return null;
 
@@ -60,10 +78,18 @@ export function AccountMenu({ info, onSignOut }: { info: SessionInfo | null; onS
         // A compact account menu, kept distinct from the message box's + menu (one-line items, plain icons).
         <div role="menu" className="animate-fade-up absolute right-0 bottom-full left-0 z-50 mb-1.5 rounded-xl border border-border bg-background py-1 shadow-pop">
           <p className="truncate px-3 pt-1.5 pb-2 text-xs text-muted">{u.email}</p>
-          <Link role="menuitem" href="/account" className={menuItem}>
-            <UserIcon size={16} />
-            Account
-          </Link>
+          {desktop.account ? (
+            // The service's own account page (password, two-step, devices), in the browser.
+            <a role="menuitem" href={`${desktop.account.server}/account`} target="_blank" rel="noreferrer" className={menuItem}>
+              <UserIcon size={16} />
+              Account
+            </a>
+          ) : (
+            <Link role="menuitem" href="/account" className={menuItem}>
+              <UserIcon size={16} />
+              Account
+            </Link>
+          )}
           {u.role === "admin" && info.adminUrl && (
             <a role="menuitem" href={info.adminUrl} className={menuItem}>
               <ShieldIcon size={16} />

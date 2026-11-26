@@ -10,7 +10,9 @@ import { COMMAND_TYPES, PROTOCOL, type HostCommand, type HostEvent, type HostVie
 
 export type ClientMessage =
   | { t: "subscribe"; id: number; since: number }
-  | { t: "command"; id: number; cmd: HostCommand };
+  | { t: "command"; id: number; cmd: HostCommand }
+  /** A call to the desktop app (projects, worktrees, changes), for a remote workspace; only where the host serves calls. */
+  | { t: "call"; id: number; channel: string; arg?: unknown };
 
 export type Caught = { events: HostEvent[] } | { snapshot: HostView };
 
@@ -33,6 +35,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     const cmd = m.cmd as { type?: unknown } | null;
     return cmd && typeof cmd === "object" && typeof cmd.type === "string" && COMMAND_TYPES.has(cmd.type as HostCommand["type"]) ? { t: "command", id: m.id, cmd: cmd as HostCommand } : null;
   }
+  if (m.t === "call") return typeof m.channel === "string" && m.channel.length <= 64 ? { t: "call", id: m.id, channel: m.channel, arg: m.arg } : null;
   return null;
 }
 
@@ -51,11 +54,21 @@ export interface Connection {
   close(): void;
 }
 
+export interface ServeOptions {
+  /** The commands this client may send (a paired phone gets fewer than the window). Default: all. */
+  allow?: ReadonlySet<HostCommand["type"]>;
+  /** Checks an allowed command and returns it as the host should run it, or throws why not (lib/pairing/remote-guard.ts). */
+  guard?: (cmd: HostCommand) => Promise<HostCommand>;
+  /** Answers `call` messages; without it every call is refused. It checks the channel itself. */
+  call?: (channel: string, arg: unknown) => Promise<unknown>;
+}
+
 /**
- * Serves one client: `send` delivers a message to it. Commands may be limited to `allow` (a paired phone gets fewer
- * than the window). Events reach the client only after it subscribed, so it never applies an event before its start.
+ * Serves one client: `send` delivers a message to it. Events reach the client only after it subscribed, so it never
+ * applies an event before its start.
  */
-export function serveHost(host: AgentHost, send: (m: ServerMessage) => void, allow: ReadonlySet<HostCommand["type"]> = COMMAND_TYPES): Connection {
+export function serveHost(host: AgentHost, send: (m: ServerMessage) => void, opts: ServeOptions = {}): Connection {
+  const allow = opts.allow ?? COMMAND_TYPES;
   let unsubscribe: (() => void) | null = null;
   let closed = false;
   const reply = (id: number, work: () => Promise<unknown>) =>
@@ -84,10 +97,16 @@ export function serveHost(host: AgentHost, send: (m: ServerMessage) => void, all
           unsubscribe = host.subscribe((ev) => !closed && send({ t: "event", ev }));
           return caught;
         });
+      if (m.t === "call") {
+        const call = opts.call;
+        if (!call) return send({ t: "reply", id: m.id, ok: false, error: "This client can't do that." });
+        return reply(m.id, () => call(m.channel, m.arg));
+      }
       if (!allow.has(m.cmd.type)) return send({ t: "reply", id: m.id, ok: false, error: "This client can't do that." });
+      const guard = opts.guard;
       reply(m.id, async () => {
         await host.load();
-        return host.handle(m.cmd);
+        return host.handle(guard ? await guard(m.cmd) : m.cmd);
       });
     },
     close() {

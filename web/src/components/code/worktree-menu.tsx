@@ -13,7 +13,7 @@ import {
   type WorktreeAction,
   type WorktreeInfo,
 } from "@/lib/agent/worktree-machine";
-import { desktopCall, type CodeProject } from "@/lib/desktop/desktop-bridge";
+import { codeCall, type CodeProject } from "@/lib/desktop/desktop-bridge";
 
 /** Long enough for a merge of a big branch; past it the menu says so instead of spinning on. */
 const CALL_TIMEOUT_MS = 120_000;
@@ -40,11 +40,11 @@ export function WorktreeMenu({ worktree, running, onRemoved }: { worktree: CodeP
     work(id).catch((e: unknown) => dispatch({ type: "error", attempt: id, error: e instanceof Error ? e.message : String(e) }));
   };
   const status = (id: number) =>
-    withTimeout(desktopCall<WorktreeInfo>("code:worktree-status", { project: worktree.id })).then((info) => dispatch({ type: "status", attempt: id, info }));
+    withTimeout(codeCall<WorktreeInfo>("code:worktree-status", { project: worktree.id })).then((info) => dispatch({ type: "status", attempt: id, info }));
   const refresh = () => call("status", status);
   const merge = () =>
     call("merge", async (id) => {
-      const r = await withTimeout(desktopCall<{ output: string }>("code:worktree-merge", { project: worktree.id }));
+      const r = await withTimeout(codeCall<{ output: string }>("code:worktree-merge", { project: worktree.id }));
       dispatch({ type: "merged", attempt: id, note: r.output });
       await status(id);
     });
@@ -53,11 +53,11 @@ export function WorktreeMenu({ worktree, running, onRemoved }: { worktree: CodeP
     if (!window.confirm(`Remove this session's worktree folder? ${keep}`)) return;
     call("remove", async (id) => {
       try {
-        await withTimeout(desktopCall("code:worktree-remove", { project: worktree.id, force: false }));
+        await withTimeout(codeCall("code:worktree-remove", { project: worktree.id, force: false }));
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         if (!/uncommitted/.test(msg) || !window.confirm(`The worktree has uncommitted changes. Remove it and throw them away? ${keep}`)) throw e;
-        await withTimeout(desktopCall("code:worktree-remove", { project: worktree.id, force: true }));
+        await withTimeout(codeCall("code:worktree-remove", { project: worktree.id, force: true }));
       }
       dispatch({ type: "removed", attempt: id });
       onRemoved();

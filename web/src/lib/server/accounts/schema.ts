@@ -276,6 +276,20 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX schedule_runs_user_at ON schedule_runs (user_id, at);
   `,
+  // NeuralGTR Desktop: signing the app in from the browser (docs/product/desktop.md#signing-in).
+  `
+  CREATE TABLE device_links (
+    id TEXT PRIMARY KEY,                -- SHA-256 of the device code the app polls with; the code itself is never stored
+    user_code TEXT NOT NULL UNIQUE,     -- what the person checks in the browser, e.g. BCDF-GHJK
+    name TEXT NOT NULL DEFAULT '',      -- the device as the app names itself
+    ip TEXT NOT NULL DEFAULT '',
+    user_agent TEXT NOT NULL DEFAULT '',
+    created_at BIGINT NOT NULL,
+    expires_at BIGINT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'denied')),
+    user_id TEXT REFERENCES users(id) ON DELETE CASCADE
+  );
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */
@@ -300,6 +314,7 @@ export const TABLES = [
   "processes",
   "schedules",
   "schedule_runs",
+  "device_links",
 ] as const;
 
 /** What `migrate` needs from a connection: parameterized queries and multi-statement scripts. */

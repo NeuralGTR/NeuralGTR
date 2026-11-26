@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import type { ModelInfo } from "@/lib/chat/api-client";
-import { desktopCall, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
+import { codeCall, useRemoteCode, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
 import { displayPath } from "@/lib/agent/files";
 import type { AgentItem } from "@/lib/agent/loop";
 import type { RewindRestore } from "@/lib/agent/protocol";
@@ -74,6 +74,9 @@ export function Inspector(props: {
 }) {
   const { session, project } = props;
   const version = session.updatedAt;
+  // The terminal is the computer's own shell: not offered to a paired browser (docs/product/remote.md).
+  const remote = useRemoteCode();
+  const tabs = remote ? TABS.filter((t) => t.id !== "terminal") : TABS;
   return (
     <aside
       aria-label="Inspector"
@@ -81,7 +84,7 @@ export function Inspector(props: {
     >
       <div data-titlebar="panel" className="flex h-16 shrink-0 items-center gap-1 border-b border-border px-3">
         <div role="tablist" aria-label="Inspector" className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none]">
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <button
               key={t.id}
               type="button"
@@ -105,7 +108,7 @@ export function Inspector(props: {
       </div>
       {props.tab === "overview" && <Overview {...props} />}
       {props.tab === "files" && <FilesList project={project} version={version} />}
-      {props.tab === "terminal" && <TerminalPanel key={project.id} project={project} />}
+      {props.tab === "terminal" && !remote && <TerminalPanel key={project.id} project={project} />}
       {props.tab === "skills" && <SkillsPanel project={project} model={props.model?.id} />}
       {props.tab === "changes" && (
         <ChangesView
@@ -237,11 +240,11 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
   const reloadMcp = () => loadMcpServers(project.id).then(setMcp, () => setMcp(null));
 
   useEffect(() => {
-    desktopCall<string | null>("code:instructions", { project: project.id }).then(
+    codeCall<string | null>("code:instructions", { project: project.id }).then(
       (t) => setInstructions(t?.trim() ? "yes" : "no"),
       () => setInstructions(null),
     );
-    desktopCall<ToolRunResult>("code:tool", { project: project.id, name: "git_status", args: {} }).then(
+    codeCall<ToolRunResult>("code:tool", { project: project.id, name: "git_status", args: {} }).then(
       (r) => setRepo(!r.output.includes("not a git repository")),
       () => setRepo(null),
     );

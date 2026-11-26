@@ -1014,7 +1014,9 @@ projects take the chat list's place in the sidebar, with **← Chats** to go bac
 ([desktop.md](desktop.md#the-coding-agent)). There the sidebar has no **New chat** or **Search chats** rows, and
 their shortcuts act on Code: ⌘O (and File → New Chat) starts a new session in the open project (or one without a
 folder), and ⌘K opens a **Search sessions** box at the top of the project list that filters sessions and projects by
-name (Esc closes it).
+name (Esc closes it). Where the site offers remote control (`NEURALGTR_REMOTE_CODE=on`, `/api/remote`), a
+browser paired with **Full control** gets the same workspace, driving the computer's sessions over the relay
+(`src/components/code/remote-code.tsx`, [remote.md](remote.md)).
 Claims on the page stay within [direction.md](direction.md).
 
 ## Updates

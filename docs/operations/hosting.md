@@ -299,6 +299,7 @@ The same environment variables as local use (`web/.env.example`), plus:
 | `NEURALGTR_ADMIN_MFA` | `required` (default): the console needs a strong sign-in, a passkey or the two-step code |
 | `NEURALGTR_SCHEDULED_CHATS` | `on` runs scheduled chats ([web.md](../product/web.md#scheduled-chats)); off by default. Limits: `NEURALGTR_SCHEDULES_PER_USER` (default 10), `NEURALGTR_SCHEDULE_RUNS_PER_DAY` (default 12) |
 | `NEURALGTR_PHONE_RELAY` | `on` runs the relay for phones paired with NeuralGTR Desktop ([phone.md](../product/phone.md#running-a-relay)); off by default. It sees only sealed frames, their sizes and times, and IPs |
+| `NEURALGTR_REMOTE_CODE` | `on` (with `NEURALGTR_PHONE_RELAY=on`) gives a browser paired with **Full control** the whole Code workspace at `/code` ([remote.md](../product/remote.md)); off by default. Experimental |
 | `NEURALGTR_CRON_SECRET` | turns on `POST /api/schedules/tick` for a cron (below); make one with `openssl rand -hex 32` |
 | `NEURALGTR_PASSKEY_RP_ID` | the passkey domain; only needed when the product and admin console run on separate hosts under one domain ([accounts.md](../product/accounts.md#passkeys)) |
 

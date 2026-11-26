@@ -65,6 +65,10 @@ inside it, however deep, joins it. Rows that a check-then-write depends on are l
 (`SELECT ... FOR UPDATE`, conditional `UPDATE`s, `DELETE ... RETURNING` for one-time challenges),
 so two requests at once can't both use a reset link, a recovery code or the last admin.
 
+`device_links` holds the desktop's pending sign-ins ([desktop.md](desktop.md#signing-in)): the SHA-256 of the device
+code, the user code, the device's name, and the account once approved. A row lasts 10 minutes, is deleted when the
+app claims it, and expired rows are swept with the other expired rows.
+
 **Moving from the SQLite file** used before 2026-11-25: `cd web && node scripts/sqlite-to-postgres.mts
 .data/neuralgtr.db` copies every table into the database `NEURALGTR_DATABASE_URL` names (or into the
 local PGlite folder without it; stop the dev server first). It refuses if the target already has
@@ -326,6 +330,9 @@ All JSON. Errors are `{"error": "..."}` with a 4xx status.
 | `/api/auth/login/verify` | POST | `{code}` (TOTP or recovery code) |
 | `/api/auth/passkey` | POST | `{action: "options"}` → WebAuthn request options; `{action: "verify", response}` → signed in |
 | `/api/auth/logout` | POST | end this session |
+| `/api/auth/device` | POST | NeuralGTR Desktop starts signing in: `{name}` → `{deviceCode, userCode, expiresAt, interval}` (10 per IP per 10 min; [desktop.md](desktop.md#signing-in)) |
+| `/api/auth/device/token` | POST | `{deviceCode}` → `{status: pending\|denied}` or `{status: approved, token, user}` once; 410 when ended |
+| `/api/auth/device/approve` | GET, POST | signed in: `?code=` shows a pending link; `{code, approve}` approves or turns it down for this account |
 | `/api/auth/reset` | GET, POST | check a reset token; `{token, password}` sets the password |
 | `/api/account` | GET, PATCH, DELETE | details; `{name}`; delete with `{password}` (the page also asks for the email typed out) |
 | `/api/account/email`, `/password` | POST | change, with the current password |

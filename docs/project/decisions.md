@@ -1875,3 +1875,20 @@ environment like the web server.
 - **What stays on the desktop whatever the setting:** computer access, turning the sandbox off, and approving a
   project's hooks or MCP files keep asking in the native dialog, so a stolen browser session can't remove the
   protections. Pairing stays end-to-end encrypted, so the relay can't read sessions.
+
+## 2026-11-26: Desktop sign-in by device code; Code doesn't sync; remote calls checked on the computer
+
+- **Sign-in:** NeuralGTR Desktop signs in to the account service with a device code checked in the browser (RFC 8628),
+  not with a password typed into the app or a cookie handed to its local origin. The person approves on the service's
+  own site, where passkeys and two-step already work, and the app asks once more which account it got, so a link sent
+  by someone else can't quietly sign the app in to their account. The token stays in the main process (encrypted with
+  the keychain), and only account routes are forwarded with it; the page never sees it.
+- **Code doesn't sync** (owner, 2026-11-26): Code sessions and automations stay on the computer they run on. They hold
+  project paths, tool output and file contents from that machine, and they only make sense next to its files.
+  Using them from elsewhere is remote control, not sync.
+- **Remote calls:** a full-control browser's context and calls are never trusted. The computer rebuilds the context
+  from its own facts (project by id, its sandbox setting, its platform), forces computer access off, and checks each
+  call against a read-only allowlist in both the agent host's process and the main process, so a bug in one layer
+  doesn't open the other.
+- **Account pairing later:** pairing by QR code or link shipped first because it needs no account; listing computers
+  under an account and approving new browsers on the desktop comes next, still behind `NEURALGTR_REMOTE_CODE`.

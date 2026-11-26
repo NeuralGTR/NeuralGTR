@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from "react-dom";
 
 import { fetchModels, type ModelInfo } from "@/lib/chat/api-client";
-import { desktopCall, type CodeProject } from "@/lib/desktop/desktop-bridge";
+import { codeCall, isRemoteCode, useRemoteCode, type CodeProject } from "@/lib/desktop/desktop-bridge";
 import { useLocalModels } from "@/hooks/use-local-models";
 import { onDeviceConnections } from "@/lib/models/device-providers";
 import { chooseModel } from "@/lib/models/model-choice";
@@ -140,11 +140,13 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   const sidebar = shell.sidebarOpen;
   const setSidebar = (open: boolean) => (open ? shell.openSidebar() : shell.closeOnPhone());
   const [error, setError] = useState<string | null>(null);
+  // Working in a paired computer's Code from a browser: the desktop-only controls are hidden (docs/product/remote.md).
+  const remote = useRemoteCode();
 
   useEffect(() => {
     void loadSessions();
-    desktopCall<{ sandbox: boolean; platform: string }>("code:info").then(setInfo, () => undefined);
-    desktopCall<CodeProject[]>("code:projects").then(
+    codeCall<{ sandbox: boolean; platform: string }>("code:info").then(setInfo, () => undefined);
+    codeCall<CodeProject[]>("code:projects").then(
       (list) => {
         setProjects(list);
         setProjectId((cur) => cur ?? list.find((p) => !p.worktreeOf)?.id ?? null);
@@ -155,7 +157,8 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
 
   useEffect(() => {
     const load = () =>
-      fetchModels().then(
+      // A paired computer's turns run with its own models, so its picker lists those (docs/product/remote.md).
+      (isRemoteCode() ? codeCall<ModelInfo[]>("code:models") : fetchModels()).then(
         (list) => {
           setModels(list);
           setModelError(null);
@@ -194,7 +197,7 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   const openFolder = async () => {
     setError(null);
     try {
-      const p = await desktopCall<CodeProject | null>("code:add-project");
+      const p = await codeCall<CodeProject | null>("code:add-project");
       if (!p) return;
       setProjects((list) => [p, ...list.filter((x) => x.id !== p.id)]);
       setProjectId(p.id);
@@ -208,7 +211,7 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   const startScratch = async () => {
     setError(null);
     try {
-      const p = await desktopCall<CodeProject>("code:new-scratch");
+      const p = await codeCall<CodeProject>("code:new-scratch");
       setProjects((list) => [p, ...list]);
       setProjectId(p.id);
       setSessionId(createSession(p.id).id);
@@ -222,7 +225,7 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
     const where = p.scratch ? `its files stay in ${p.root}` : "the folder itself isn't touched";
     if (!window.confirm(`Remove ${p.name} from NeuralGTR Code? Its sessions are deleted; ${where}.`)) return;
     for (const s of sessions) if (s.projectId === p.id) deleteSession(s.id);
-    await desktopCall("code:remove-project", { project: p.id }).catch(() => undefined);
+    await codeCall("code:remove-project", { project: p.id }).catch(() => undefined);
     setProjects((list) => list.filter((x) => x.id !== p.id));
     if (projectId === p.id) {
       setProjectId(projects.find((x) => x.id !== p.id)?.id ?? null);
@@ -233,7 +236,7 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   // A session in its own git worktree, on a new branch from what the project has checked out (opt-in, per session).
   const newWorktreeSession = async (p: CodeProject) => {
     try {
-      const wt = await desktopCall<CodeProject>("code:worktree-create", { project: p.id });
+      const wt = await codeCall<CodeProject>("code:worktree-create", { project: p.id });
       setProjects((list) => [...list, wt]);
       setProjectId(p.id);
       setSessionId(createSession(p.id, undefined, wt).id);
@@ -251,13 +254,13 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
     if (!window.confirm(`Delete “${s.title}”? ${what}`)) return;
     if (wt) {
       try {
-        await desktopCall("code:worktree-remove", { project: wt.id, force: false });
+        await codeCall("code:worktree-remove", { project: wt.id, force: false });
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         if (!/uncommitted/.test(msg)) return window.alert(msg);
         if (!window.confirm(`“${s.title}” has uncommitted changes in its worktree. Throw them away and delete it?`)) return;
         try {
-          await desktopCall("code:worktree-remove", { project: wt.id, force: true });
+          await codeCall("code:worktree-remove", { project: wt.id, force: true });
         } catch (e2) {
           return window.alert(e2 instanceof Error ? e2.message : String(e2));
         }
@@ -270,14 +273,14 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
 
   // Both settings apply to the project and its worktree sessions, so the whole list is read again.
   const setNetwork = async (p: CodeProject, network: boolean) => {
-    await desktopCall<CodeProject>("code:set-network", { project: p.id, network });
-    setProjects(await desktopCall<CodeProject[]>("code:projects"));
+    await codeCall<CodeProject>("code:set-network", { project: p.id, network });
+    setProjects(await codeCall<CodeProject[]>("code:projects"));
   };
   // Off by default; turning it off again is confirmed in the desktop app's own dialog (docs/product/desktop.md#turning-the-sandbox-on-or-off).
   const setSandbox = async (p: CodeProject, sandbox: boolean) => {
     try {
-      await desktopCall<CodeProject>("code:set-sandbox", { project: p.id, sandbox });
-      setProjects(await desktopCall<CodeProject[]>("code:projects"));
+      await codeCall<CodeProject>("code:set-sandbox", { project: p.id, sandbox });
+      setProjects(await codeCall<CodeProject[]>("code:projects"));
     } catch (e) {
       window.alert(e instanceof Error ? e.message : String(e));
     }
@@ -344,22 +347,26 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
           <ArrowLeftIcon size={17} />
           Chats
         </button>
-        <button
-          type="button"
-          onClick={() => void openFolder()}
-          className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-hover"
-        >
-          <FolderIcon size={17} />
-          Open folder…
-        </button>
-        <button
-          type="button"
-          onClick={() => void startScratch()}
-          className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-hover"
-        >
-          <PlusIcon size={17} />
-          Start without a folder
-        </button>
+        {!remote && (
+          <button
+            type="button"
+            onClick={() => void openFolder()}
+            className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-hover"
+          >
+            <FolderIcon size={17} />
+            Open folder…
+          </button>
+        )}
+        {!remote && (
+          <button
+            type="button"
+            onClick={() => void startScratch()}
+            className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-hover"
+          >
+            <PlusIcon size={17} />
+            Start without a folder
+          </button>
+        )}
       </div>
       {query !== null && (
         <div className="px-3 pb-2">
@@ -407,7 +414,7 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
               if (archived && s.id === sessionId) setSessionId(null);
             }}
             onNewWorktree={() => void newWorktreeSession(p)}
-            onReveal={() => void desktopCall("code:reveal", { project: p.id })}
+            onReveal={() => void codeCall("code:reveal", { project: p.id })}
             onNetwork={(on) => void setNetwork(p, on)}
             canSandbox={info.sandbox}
             onSandbox={(on) => void setSandbox(p, on)}
@@ -507,6 +514,7 @@ function ProjectGroup(props: {
 }) {
   const [menu, setMenu] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const remote = useRemoteCode();
   const p = props.project;
   const row = (s: CodeSession) => (
     <div key={s.id} className={`group flex items-center rounded-lg ${s.id === props.sessionId ? "bg-hover" : "hover:bg-hover"}`}>
@@ -568,25 +576,29 @@ function ProjectGroup(props: {
                 >
                   <BranchIcon size={15} /> New session in a worktree
                 </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => (setMenu(false), props.onReveal())}
-                  className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 hover:bg-hover"
-                >
-                  <FolderIcon size={15} /> Show in Finder
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => (setMenu(false), props.onNetwork(!p.network))}
-                  className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
-                >
-                  <GlobeIcon size={15} />
-                  <span className="flex-1">Network for commands</span>
-                  {p.network && <CheckIcon size={15} />}
-                </button>
-                {props.canSandbox && (
+                {!remote && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => (setMenu(false), props.onReveal())}
+                    className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 hover:bg-hover"
+                  >
+                    <FolderIcon size={15} /> Show in Finder
+                  </button>
+                )}
+                {!remote && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => (setMenu(false), props.onNetwork(!p.network))}
+                    className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
+                  >
+                    <GlobeIcon size={15} />
+                    <span className="flex-1">Network for commands</span>
+                    {p.network && <CheckIcon size={15} />}
+                  </button>
+                )}
+                {props.canSandbox && !remote && (
                   <button
                     type="button"
                     role="menuitem"
@@ -599,22 +611,26 @@ function ProjectGroup(props: {
                     {p.sandbox === true && <CheckIcon size={15} />}
                   </button>
                 )}
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => (setMenu(false), props.onAutomations())}
-                  className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
-                >
-                  <ClockIcon size={15} /> Automations…
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => (setMenu(false), props.onRemove())}
-                  className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-danger hover:bg-hover"
-                >
-                  <TrashIcon size={15} /> Remove project
-                </button>
+                {!remote && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => (setMenu(false), props.onAutomations())}
+                    className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
+                  >
+                    <ClockIcon size={15} /> Automations…
+                  </button>
+                )}
+                {!remote && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => (setMenu(false), props.onRemove())}
+                    className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-danger hover:bg-hover"
+                  >
+                    <TrashIcon size={15} /> Remove project
+                  </button>
+                )}
               </div>
             </>
           )}

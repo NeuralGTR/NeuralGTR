@@ -14,6 +14,7 @@ checked against current sources before they are built.
 - [What is built (phase 1)](#what-is-built-phase-1)
 - [Native feel](#native-feel)
 - [Updates](#updates)
+- [Signing in](#signing-in)
 - [Security](#security)
 - [The coding agent](#the-coding-agent)
 - [Local models](#local-models)
@@ -89,9 +90,8 @@ into a package when a second user of it exists.
   admin console, and the Code section shown.
 - Local model servers allowed (`NEURALGTR_LOCAL_PROVIDERS=1` in the desktop build only); the hosted
   app stays locked down.
-- Accounts and sync talk to the hosted NeuralGTR service; guest mode works with no account.
-  *Verify:* how sign-in cookies work for a local origin (likely a sign-in hand-off from the hosted
-  site to the app).
+- Accounts and sync talk to the hosted NeuralGTR service; guest mode works with no account. The app signs in with a
+  device code from the browser and keeps the session in the main process ([Signing in](#signing-in)).
 - Mic and location permissions handled by Electron's permission handler, asked only by our pages.
 
 ## What is built (phase 1)
@@ -184,7 +184,9 @@ How it works (`desktop/src/updates.ts`):
   `<feed>/darwin-<arch>/RELEASES.json` next to the zip. The feed's address is fixed when the app is
   built (`NEURALGTR_UPDATE_FEED=https://... npm run make`, written to `dist/build-info.json`); it
   must be https (`updateFeedUrl` in `src/policy.ts`, tested). Builds without it, and runs from
-  source, don't update themselves.
+  source, don't update themselves. The same build step takes `NEURALGTR_ACCOUNT_SERVER` (the account service's
+  address the sign-in box starts with, [Signing in](#signing-in)) and `NEURALGTR_REMOTE_CODE=on` (offer **Full
+  control** to paired browsers, [remote.md](remote.md)).
 - **Publishing a release:** bump `version` in `desktop/package.json`, `npm run make` signed, then
   `npm run feed -- https://<feed> "notes"` writes `out/feed/darwin-<arch>/` (the zip and its
   `RELEASES.json`); upload that folder as is.
@@ -201,6 +203,36 @@ How it works (`desktop/src/updates.ts`):
 
 Status: built; it starts working once the owner has a signing identity and a storage bucket for
 the feed.
+
+## Signing in
+
+Status (2026-11-26): built. The app works as a guest with no account; signing in adds account sync and scheduled
+chats from the hosted NeuralGTR service (or your own server).
+
+**Sign in** in the account menu asks for the service's address (prefilled when the app was built with
+`NEURALGTR_ACCOUNT_SERVER`; `https://` only, `http://` for `localhost`) and signs in the way TVs and command-line tools
+do (RFC 8628, `desktop/src/account.ts` driving `desktop/src/account-rules.ts`):
+
+1. The app asks the service for a link (`POST /api/auth/device`) and gets a secret device code and a short user code
+   such as `BCDF-GHJK`.
+2. It opens `/link?code=…` on the service in the browser, where you're signed in (or sign in). The page shows the
+   code and the device's name; you check it matches the one in the app and choose **Sign in the app**.
+3. The app polls (`POST /api/auth/device/token`) and gets an ordinary product session, listed under the account's
+   devices as NeuralGTR Desktop with its system ("NeuralGTR Desktop on macOS").
+4. Before using it, the app asks **Sign in as this account?** with the email, since this window's chats will sync to
+   it. That catches a link someone else sent you to approve.
+
+A link lasts 10 minutes and is used once; only a hash of the device code is stored. The session token is kept
+encrypted with the system keychain (`safeStorage`, `account.bin` in the app's data folder) and never reaches the page.
+
+Once signed in, the main process forwards only the account requests (`forwardsToAccount`: who is signed in,
+`/api/sync`, `/api/schedules*`) to the service with the token as its cookie, and strips any `set-cookie` from replies.
+Models, tools, chats and sharing stay on the bundled server. Signing out in the page revokes the session on the
+service and forgets the token; a session the service ended (401) signs the app out. Password, two-step and account
+deletion stay on the service's site, opened in the browser.
+
+Code sessions and automations don't sync: they belong to the computer they run on ([sync.md](sync.md#what-syncs)).
+To use them from elsewhere, see [remote control](remote.md).
 
 ## Security
 
@@ -783,7 +815,7 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | Format after edits | On | Run the project's own [formatter](#formatters) on files the agent writes. |
 | Hooks / your hooks | On / none | Run [hooks](#hooks); yours are edited here and saved to `~/.neuralgtr/hooks.json`. |
 | MCP servers / your servers | On / none | Offer tools from [MCP servers](#mcp-servers); yours are edited here, their secrets encrypted. |
-| Phones | none | Pair a phone through a relay to follow Code from it, watch-only or able to answer, steer and stop ([phone.md](phone.md)). |
+| Phones and browsers | none | Pair a phone or browser through a relay to follow Code from it: watch only, answer and steer, or full control of the Code workspace ([phone.md](phone.md), [remote.md](remote.md)). |
 
 **Settings → Responses → Send with** (Enter, or ⌘/Ctrl+Enter) applies to Code's box too. The sandbox, the
 project paths and the computer-access question are not settings: they stay fixed in the desktop app.
@@ -1172,7 +1204,8 @@ Needs the owner (accounts, money or keys):
 | --- | --- |
 | Signed, notarized macOS build | `APPLE_SIGN_IDENTITY` and notarization keys on the build machine |
 | Updates live | a storage bucket behind our domain for the feed, then `NEURALGTR_UPDATE_FEED` at build time |
-| Sign-in and sync, hosted GTR by default | the hosted service's sign-in hand-off to the app (the GPU key can't ship in the app) |
+| Sign-in and sync | `NEURALGTR_ACCOUNT_SERVER` at build time (the service's address); built ([Signing in](#signing-in)) |
+| Hosted GTR by default | a way for the app to reach the hosted model with the account's session (the GPU key can't ship in the app) |
 | Windows installer and updates | a Windows code signing certificate |
 | Cloud coding | a hosted sandbox provider and a GitHub App |
 | DMG | wait for Forge's DMG maker to drop `appdmg`'s vulnerable packages, or build the DMG with `hdiutil` |

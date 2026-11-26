@@ -128,11 +128,10 @@ build it once in `web/src/lib/` and use it in both.
 - [ ] A lead session that splits a task, starts helper sessions for the parts, and merges their results
 - [x] Sandbox on or off per project, off by default, turning it off confirmed in a native dialog; the permission modes work the same either way (owner, 2026-11-26; [desktop.md](../product/desktop.md#turning-the-sandbox-on-or-off))
 - [x] Per-session worktrees (opt-in) so parallel sessions can work on separate branches and be merged after review ([desktop.md](../product/desktop.md#worktrees))
-- [ ] **Accounts and sync in the desktop app** (2026-11-26): the bundled server runs with `NEURALGTR_ACCOUNTS=off`,
-      so desktop chats, memories and settings stay on one machine. Sign in to the hosted NeuralGTR service from the
-      app (guest mode stays) and sync with it the way the web app does ([sync.md](../product/sync.md)). Open
-      questions: how the sign-in reaches the app's local origin (likely a hand-off from the hosted site,
-      [desktop.md](../product/desktop.md#changes-in-the-web-app)), and whether Code sessions and automations sync too
+- [x] **Accounts and sync in the desktop app** (2026-11-26): sign in to the hosted NeuralGTR service from the app
+      with a code checked in the browser (guest mode stays); chats, projects, memories, settings and scheduled chats
+      sync the way the web app's do. Code sessions and automations stay on their computer and don't sync
+      ([desktop.md](../product/desktop.md#signing-in))
 - [ ] Every platform (owner, 2026-11-25): macOS on Apple silicon and Intel (separate or universal builds),
       Windows (x64 and arm64), and Linux on every common distribution and package format
       (deb, rpm, AppImage, Flatpak, Snap, AUR; check the current list when this starts), each with a working command sandbox
@@ -208,7 +207,8 @@ the cost. Each item works with any model, not only GTR.
 - [x] **Paired devices:** follow and steer a Code session running on your computer from your phone, with a
       phone-sized page: pair with a QR code, end-to-end encrypted through a relay on a NeuralGTR server, watch-only
       or answer/steer/stop per phone (2026-11-26, [phone.md](../product/phone.md))
-- [ ] **Remote control from the web app:** open NeuralGTR in any browser (computer, tablet or phone), go to
+- [ ] **Remote control from the web app** (partly built 2026-11-26, behind `NEURALGTR_REMOTE_CODE`,
+      [remote.md](../product/remote.md)): open NeuralGTR in any browser (computer, tablet or phone), go to
       **Code**, pick one of your computers and get the full Code workspace, driving the desktop app's agent host
       over the end-to-end encrypted relay. Replaces the separate phone page. Owner's decision (2026-11-26): the
       user chooses both settings, per device:
@@ -217,9 +217,13 @@ the cost. Each item works with any model, not only GTR.
     turning the sandbox off and approving a project's hooks or MCP files stay in the desktop's native dialog.
   - **Pairing:** **Through your account** (the desktop signs in and is listed under **Code → Your computers**;
     a new browser is approved once on the desktop) or **QR code** (no account needed, paired as today).
-  - Steps: move the Code UI's direct desktop calls (files, terminal, changes, skills, worktree menu) into the
-    agent protocol; one workspace with a swappable connection (in the app, remote); the account's computer
-    list and the first-time approval. Behind a flag until done.
+  - [x] Access levels per device, chosen when pairing and changeable later; full control checked on the computer
+    (context rebuilt, two allowlists for calls)
+  - [x] The Code UI's desktop calls through one bridge, carried as protocol `call` messages; one workspace with a
+    swappable connection (in the app, remote); `/pair` moves a full-control device to `/code`
+  - [ ] Pairing through your account: the computer list (**Code → Your computers**) and the first-time approval
+    in a native dialog on the desktop
+  - [ ] Drop the flag once account pairing is in
 - [ ] **Cloud coding:** the same Code workspace with a host in a hosted sandbox instead of your computer, joining
       the relay as one more computer (needs a sandbox provider and a GitHub App; cost note and cap per AGENTS.md)
 - [ ] **Installable web app** (PWA) for the chats and Code

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Markdown } from "@/components/chat/markdown";
 import { ArrowLeftIcon, ArrowUpIcon, LogoLockup, StopIcon } from "@/components/ui/icons";
@@ -14,7 +14,7 @@ import { statusLine } from "@/lib/pairing/phone-machine";
 const explain = (e: unknown) => {
   const m = e instanceof Error ? e.message : String(e);
   return m === "This client can't do that."
-    ? "This phone can only watch. To answer and steer from it, turn on “Can answer and steer” for it in NeuralGTR on your computer: Settings → Code → Phones."
+    ? "This phone can only watch. To answer and steer from it, choose “Answer and steer” for it in NeuralGTR on your computer: Settings → Code → Phones and browsers."
     : m;
 };
 
@@ -23,8 +23,28 @@ const explain = (e: unknown) => {
  * a phone may do: answer the agent's questions, steer a running turn and stop it. Starting work stays on the computer.
  */
 export function PhoneApp() {
-  const { state, view, command, forget } = usePhone();
+  const { state, view, command, forget, client } = usePhone();
   const [open, setOpen] = useState<string | null>(null);
+  // A device with full access works in the whole Code workspace instead (docs/product/remote.md), where the site offers it.
+  const checked = useRef(false);
+  const live = state.status === "live";
+  useEffect(() => {
+    if (!live || checked.current) return;
+    checked.current = true;
+    void (async () => {
+      const offered = await fetch("/api/remote", { cache: "no-store" })
+        .then((r) => (r.ok ? (r.json() as Promise<{ on?: boolean }>) : { on: false }))
+        .catch(() => ({ on: false }));
+      if (!offered.on) return;
+      const full = await client()
+        ?.call("code:info")
+        .then(
+          () => true,
+          () => false,
+        );
+      if (full) window.location.replace("/code");
+    })();
+  }, [live, client]);
   const sessions = Object.values(view.sessions).sort((a, b) => Number(!!view.running[b.id]) - Number(!!view.running[a.id]) || b.updatedAt - a.updatedAt);
   const session = open ? view.sessions[open] : null;
 

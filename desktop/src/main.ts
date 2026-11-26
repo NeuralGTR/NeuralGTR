@@ -6,7 +6,8 @@
  * page's storage (chats, settings) survives restarts. Every request from the window is forwarded to the
  * server with this launch's secret header added here; the server (`NEURALGTR_SURFACE=desktop`) refuses
  * anything without it, so other programs and web pages on the machine can't use it, and the page never
- * sees the secret.
+ * sees the secret. Signed in to a NeuralGTR service, the window's account requests go to that service instead
+ * (src/account.ts).
  */
 
 import { randomBytes } from "node:crypto";
@@ -33,6 +34,7 @@ import {
   type UtilityProcess,
 } from "electron";
 
+import { accountForward, installAccount } from "./account.js";
 import { installAgentHost } from "./code/agent-host.js";
 import { installCodeHost, stopAllCommands } from "./code/host.js";
 import { dockBadge, startLife, trayLabel, transition, type Life, type LifeEvent } from "./lifecycle.js";
@@ -201,6 +203,9 @@ function serveApp(serverOrigin: string, token: string): void {
   ses.protocol.handle(APP_SCHEME, async (req) => {
     const url = new URL(req.url);
     if (url.host !== "app") return new Response("Not found", { status: 404 });
+    // Signed in to a NeuralGTR service: account requests go there instead (src/account.ts).
+    const forwarded = await accountForward(req, url);
+    if (forwarded) return forwarded;
     const headers = new Headers(req.headers);
     // Browser-managed headers make net.fetch apply CORS (fonts failed); the window is the only client
     // here, and the secret header below is the check that matters.
@@ -302,6 +307,7 @@ async function start(): Promise<void> {
   lockDown(origin);
   installAppMenu();
   installCodeHost();
+  installAccount();
   showWindow = () => {
     const win = BrowserWindow.getAllWindows()[0];
     if (!win) return void createWindow(origin);

@@ -10,16 +10,17 @@
  * Settings, turned-off skills and saved command rules live in the window's storage; the window sends them here when
  * they change, and a rule the host saves ("Always") goes back to the window to be stored.
  *
- * Paired phones (phones.ts) connect here through their relay, so they reach running turns with no window open; the
- * main process keeps the pairings and sends the list, and a new pairing goes back to it to be stored.
+ * Paired devices (phones.ts) connect here through their relay, so they reach running turns with no window open; the
+ * main process keeps the pairings and sends the list, and a new pairing goes back to it to be stored. A device with
+ * full access makes its desktop calls as `remote-call`, which the main process answers from a shorter allowlist.
  */
 
 import path from "node:path";
 
-import { streamCompletion } from "@/lib/chat/api-client";
+import { fetchModels, streamCompletion } from "@/lib/chat/api-client";
 import { describeAttachments } from "@/lib/chat/image-describe";
 import { PROVIDERS_HEADER } from "@/lib/models/providers";
-import type { PhonePairing } from "@/lib/pairing/pairing";
+import { ACCESS_LEVELS, type Access, type PhonePairing } from "@/lib/pairing/pairing";
 import { DESKTOP_HEADER } from "@/lib/surface";
 import { runWebTool } from "@/lib/tools/web-tools";
 
@@ -45,7 +46,7 @@ export type ToHost =
   | { t: "config"; config: HostConfig }
   | { t: "providers"; value: string | null }
   | { t: "phones"; list: PhonePairing[] }
-  | { t: "pair"; id: number; relay: string; canAct: boolean }
+  | { t: "pair"; id: number; relay: string; access: Access }
   | { t: "pair-cancel" }
   | { t: "called"; id: number; ok: true; value: unknown }
   | { t: "called"; id: number; ok: false; error: string };
@@ -56,6 +57,8 @@ export type FromHost =
   | { t: "reply"; id: number; ok: false; error: string }
   | { t: "event"; ev: HostEvent }
   | { t: "call"; id: number; channel: string; arg: unknown }
+  /** A paired device's call: the main process answers it only from its remote allowlist. */
+  | { t: "remote-call"; id: number; channel: string; arg: unknown }
   | { t: "rules"; projectId: string; kind: RuleKind; rules: string[] }
   | { t: "paired"; pairing: PhonePairing };
 
@@ -75,12 +78,13 @@ export function startHostProcess(port: Port): void {
   const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   let nextCall = 0;
 
-  const call = <T>(channel: string, arg?: unknown) =>
+  const ask = <T>(t: "call" | "remote-call", channel: string, arg?: unknown) =>
     new Promise<T>((resolve, reject) => {
       const id = ++nextCall;
       pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
-      port.postMessage({ t: "call", id, channel, arg });
+      port.postMessage({ t, id, channel, arg });
     });
+  const call = <T>(channel: string, arg?: unknown) => ask<T>("call", channel, arg);
 
   const reply = (id: number, work: () => Promise<unknown>) =>
     void work().then(
@@ -120,7 +124,10 @@ export function startHostProcess(port: Port): void {
       automations: automationStore(path.join(m.dir, "code-automations.json")),
     });
     host.subscribe((ev) => port.postMessage({ t: "event", ev }));
-    phones = phoneLinks(host, (pairing) => port.postMessage({ t: "paired", pairing }));
+    phones = phoneLinks(host, (pairing) => port.postMessage({ t: "paired", pairing }), (channel, arg) =>
+      // The models this computer offers (its bundled server with its connections), for a remote workspace's picker.
+      channel === "code:models" ? fetchModels() : ask("remote-call", channel, arg),
+    );
     phones.set(m.phones);
   }
 
@@ -141,7 +148,7 @@ export function startHostProcess(port: Port): void {
       case "pair":
         return reply(m.id, async () => {
           if (!phones) throw new Error("The agent host isn't ready.");
-          return phones.pair(m.relay, m.canAct);
+          return phones.pair(m.relay, ACCESS_LEVELS.includes(m.access) ? m.access : "watch");
         });
       case "pair-cancel":
         return phones?.cancel();

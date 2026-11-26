@@ -1,13 +1,26 @@
 /**
- * A paired phone as the desktop app keeps it (docs/product/phone.md), and what a phone may do. The main process
- * stores the list encrypted with the OS keychain; the agent host connects each one through its relay.
+ * A paired device as the desktop app keeps it (docs/product/phone.md, docs/product/remote.md), and what each access
+ * level may do. The main process stores the list encrypted with the OS keychain; the agent host connects each one
+ * through its relay.
  */
 
 import type { HostCommand } from "@/lib/agent/protocol";
 
+/**
+ * What a paired device may do, chosen per device when it pairs and changeable later:
+ * - `watch`: sees sessions and running turns, nothing else.
+ * - `steer`: also answers approvals, steers and stops turns the computer started.
+ * - `full`: works in Code as if at the computer (docs/product/remote.md): starts sessions and turns in the projects
+ *   already added, with the project's own sandbox and permission settings, which the computer re-checks on every
+ *   command (lib/pairing/remote-guard.ts). It still can't add projects, change the sandbox, use the terminal,
+ *   computer access, hooks or MCP settings, import sessions or touch automations.
+ */
+export type Access = "watch" | "steer" | "full";
+export const ACCESS_LEVELS: readonly Access[] = ["watch", "steer", "full"];
+
 export interface PhonePairing {
   id: string;
-  /** What the phone called itself when it joined (its browser), editable later. */
+  /** What the device called itself when it joined (its browser), editable later. */
   name: string;
   /** The relay's origin, e.g. https://neuralgtr.example. */
   relay: string;
@@ -15,19 +28,75 @@ export interface PhonePairing {
   /** The shared AES-GCM key, raw base64url. Never leaves the main process and the agent host. */
   key: string;
   createdAt: number;
-  /** Off: the phone only watches. On: it may also answer approvals, steer and stop running turns. */
-  canAct: boolean;
+  access: Access;
+  /** Pairings saved before access levels: off = watch, on = steer. Read by `accessOf` only. */
+  canAct?: boolean;
+}
+
+/** A stored pairing's access, also for pairings saved before access levels (never more than they had). */
+export function accessOf(p: Pick<PhonePairing, "access" | "canAct">): Access {
+  if (p.access && ACCESS_LEVELS.includes(p.access)) return p.access;
+  return p.canAct ? "steer" : "watch";
 }
 
 /**
- * What a paired phone may send to the host when it can act. Least access: a phone answers and steers turns that
- * the computer started; it never starts one, changes a session's settings, deletes, rewinds, imports or touches
- * automations, so a lost phone can't make the agent do new work.
+ * Least access for `steer`: a device answers and steers turns the computer started; it never starts one, changes a
+ * session's settings, deletes, rewinds, imports or touches automations, so a lost phone can't make the agent do new work.
  */
 export const PHONE_COMMANDS: ReadonlySet<HostCommand["type"]> = new Set(["session.steer", "session.answer", "session.stop"]);
 export const WATCH_ONLY: ReadonlySet<HostCommand["type"]> = new Set();
+/** `full`: every session command; never `sessions.import` (it writes whole sessions) or automations (they run unattended). */
+export const FULL_COMMANDS: ReadonlySet<HostCommand["type"]> = new Set([
+  "session.create",
+  "session.delete",
+  "session.set",
+  "session.send",
+  "session.steer",
+  "session.stop",
+  "session.answer",
+  "session.approve-plan",
+  "session.rewind",
+]);
 
-/** A pairing link stays open this long for a phone to scan it. */
+export function commandsFor(access: Access): ReadonlySet<HostCommand["type"]> {
+  return access === "full" ? FULL_COMMANDS : access === "steer" ? PHONE_COMMANDS : WATCH_ONLY;
+}
+
+/**
+ * The desktop calls a `full` device may make, for what the Code workspace shows (projects, instructions, worktrees,
+ * changes, skills). The desktop's main process checks the same list again (desktop/src/code/host.ts callFromRemote).
+ * Left out on purpose: the terminal, adding or removing projects, revealing or opening files, the sandbox and network
+ * switches, editing skills, hooks and MCP servers, computer access and stopping a tool call by id.
+ */
+export const REMOTE_CALLS: ReadonlySet<string> = new Set([
+  // The computer's model list (its own servers and connections), answered by the agent host itself.
+  "code:models",
+  "code:projects",
+  "code:info",
+  "code:instructions",
+  "code:custom",
+  "code:command",
+  "code:skill-get",
+  "code:worktree-status",
+  "code:worktree-create",
+  "code:worktree-merge",
+  "code:worktree-remove",
+  "code:diff-since",
+  "code:commit",
+  "code:tool",
+]);
+/** `code:tool` from a remote device runs only these, all read-only (the workspace's file list, changes and status). */
+export const REMOTE_TOOLS: ReadonlySet<string> = new Set(["git_status", "git_diff", "glob", "read_file", "list_dir", "skill"]);
+
+/** A call a remote device may make: its channel is listed, and a `code:tool` call names a read-only tool. */
+export function remoteCallAllowed(channel: string, arg: unknown): boolean {
+  if (!REMOTE_CALLS.has(channel)) return false;
+  if (channel !== "code:tool") return true;
+  const name = (arg as { name?: unknown } | null)?.name;
+  return typeof name === "string" && REMOTE_TOOLS.has(name);
+}
+
+/** A pairing link stays open this long for a device to scan it. */
 export const PAIRING_TTL_MS = 10 * 60_000;
-/** Phones one computer keeps paired. */
+/** Devices one computer keeps paired. */
 export const MAX_PHONES = 10;

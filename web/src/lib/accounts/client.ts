@@ -52,7 +52,10 @@ export function ago(ms: number | null | undefined, now = Date.now()): string {
 
 /** A readable device name from a user agent: "Chrome on macOS". */
 export function deviceName(ua: string): string {
-  const browser = /Edg\//.test(ua)
+  // NeuralGTR Desktop's own requests (desktop/src/account.ts) name the app, not a browser.
+  const browser = /NeuralGTR-Desktop\//.test(ua)
+    ? "NeuralGTR Desktop"
+    : /Edg\//.test(ua)
     ? "Edge"
     : /OPR\//.test(ua)
       ? "Opera"

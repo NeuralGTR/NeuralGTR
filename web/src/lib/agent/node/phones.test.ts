@@ -43,9 +43,18 @@ function relayFetch() {
 async function startHost() {
   const out: FromHost[] = [];
   let deliver: (e: { data: unknown }) => void = () => {};
+  const remoteCalls: string[] = [];
   startHostProcess({
     on: (_e, fn) => void (deliver = fn),
-    postMessage: (m) => void out.push(m),
+    postMessage: (m) => {
+      out.push(m);
+      // The main process's side of a paired device's call (desktop/src/code/host.ts callFromRemote).
+      if (m.t === "remote-call") {
+        remoteCalls.push(m.channel);
+        const value = m.channel === "code:projects" ? [{ id: "p", name: "proj", root: "/proj", network: true, addedAt: 0 }] : { sandbox: false, platform: "darwin" };
+        queueMicrotask(() => deliver({ data: { t: "called", id: m.id, ok: true, value } }));
+      }
+    },
   });
   const send = (m: ToHost) => deliver({ data: m });
   send({
@@ -60,7 +69,7 @@ async function startHost() {
     await vi.waitFor(() => expect(out.find((m) => m.t === "reply" && m.id === id)).toBeTruthy());
     return out.find((m) => m.t === "reply" && m.id === id) as Extract<FromHost, { t: "reply" }>;
   };
-  return { out, send, reply };
+  return { out, send, reply, remoteCalls };
 }
 
 /** The phone's page, without the page: join from the link, then talk to the host through the relay with the SDK. */
@@ -129,7 +138,7 @@ describe("paired phones", () => {
     });
     await h.reply(1);
 
-    h.send({ t: "pair", id: 2, relay: `${RELAY}/some/page`, canAct: true });
+    h.send({ t: "pair", id: 2, relay: `${RELAY}/some/page`, access: "steer" });
     const r = await h.reply(2);
     const { link } = (r.ok ? r.value : {}) as { link: string };
     expect(link.startsWith(`${RELAY}/pair#v=1&r=`)).toBe(true);
@@ -141,7 +150,7 @@ describe("paired phones", () => {
       name: "Test phone",
       relay: RELAY,
       room: p.offer.room,
-      canAct: true,
+      access: "steer",
     });
 
     h.send({ t: "phones", list: [pairing] });
@@ -155,7 +164,7 @@ describe("paired phones", () => {
     ph.close();
 
     // Watch only: the same phone can no longer stop a turn.
-    h.send({ t: "phones", list: [{ ...pairing, canAct: false }] });
+    h.send({ t: "phones", list: [{ ...pairing, access: "watch" }] });
     const watch = connectPhone(p.offer.room, p.key);
     await vi.waitFor(() => expect(watch.peers()).toBe(1), { timeout: 3000 });
     await watch.client.connect();
@@ -167,9 +176,32 @@ describe("paired phones", () => {
     watch.close();
   });
 
+  it("a device with full access starts sessions in the computer's projects and makes only the remote calls", async () => {
+    const h = await startHost();
+    h.send({ t: "pair", id: 1, relay: RELAY, access: "full" });
+    const r = await h.reply(1);
+    const p = await phone(((r.ok ? r.value : {}) as { link: string }).link);
+    await vi.waitFor(() => expect(h.out.some((m) => m.t === "paired")).toBe(true));
+    const pairing = (h.out.find((m) => m.t === "paired") as { pairing: PhonePairing }).pairing;
+    expect(pairing.access).toBe("full");
+    h.send({ t: "phones", list: [pairing] });
+    const dev = connectPhone(p.offer.room, p.key);
+    await vi.waitFor(() => expect(dev.peers()).toBe(1), { timeout: 3000 });
+    await dev.client.connect();
+
+    await dev.client.command({ type: "session.create", session: { ...session("s2"), computer: true } });
+    expect(dev.client.view().sessions.s2).toMatchObject({ projectId: "p", computer: false });
+    await expect(dev.client.command({ type: "session.create", session: { ...session("s3"), projectId: "elsewhere" } })).rejects.toThrow("isn't on this computer");
+    await expect(dev.client.call("code:projects")).resolves.toHaveLength(1);
+    await expect(dev.client.call("code:terminal-input", { project: "p", line: "ls" })).rejects.toThrow("This device can't do that.");
+    await expect(dev.client.call("code:tool", { project: "p", name: "run_command", args: { command: "ls" } })).rejects.toThrow("This device can't do that.");
+    expect(h.remoteCalls).not.toContain("code:terminal-input");
+    dev.close();
+  });
+
   it("refuses a relay address that isn't https", async () => {
     const h = await startHost();
-    h.send({ t: "pair", id: 1, relay: "http://relay.example", canAct: true });
+    h.send({ t: "pair", id: 1, relay: "http://relay.example", access: "steer" });
     const r = await h.reply(1);
     expect(r.ok ? null : r.error).toMatch(/https/);
   });
@@ -179,7 +211,7 @@ describe("pairing with a relay that can't take it", () => {
   it("says the relay is off instead of showing a link nobody can use", async () => {
     vi.stubEnv("NEURALGTR_PHONE_RELAY", "");
     const h = await startHost();
-    h.send({ t: "pair", id: 1, relay: RELAY, canAct: true });
+    h.send({ t: "pair", id: 1, relay: RELAY, access: "steer" });
     const r = await h.reply(1);
     expect(r.ok ? null : r.error).toMatch(/doesn't run the phone relay/);
   });

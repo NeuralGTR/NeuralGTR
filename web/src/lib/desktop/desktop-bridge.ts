@@ -10,7 +10,7 @@ import { useSyncExternalStore } from "react";
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
-interface Bridge {
+export interface Bridge {
   platform: string;
   call?: (channel: string, arg?: unknown) => Promise<Result<unknown>>;
   on?: (channel: string, fn: (data: unknown) => void) => () => void;
@@ -46,6 +46,54 @@ export function onDesktopEvent(channel: string, fn: (data: unknown) => void): ()
   return desktopBridge()?.on?.(channel, fn) ?? (() => {});
 }
 
+// ---- Code's calls: this computer, or a paired one (docs/product/remote.md) ----
+
+/** A paired computer's Code, when this browser works in it (lib/pairing/remote-bridge.ts); null otherwise. */
+let remote: Bridge | null = null;
+const remoteListeners = new Set<() => void>();
+
+export function setRemoteBridge(b: Bridge | null): void {
+  if (b === remote) return;
+  remote = b;
+  remoteListeners.forEach((fn) => fn());
+}
+
+/** Where NeuralGTR Code's calls go: a paired computer this browser works in, else this desktop app, else null. */
+export const codeBridge = (): Bridge | null => remote ?? desktopBridge();
+export const isRemoteCode = (): boolean => remote !== null;
+
+const onRemote = (fn: () => void) => {
+  remoteListeners.add(fn);
+  return () => remoteListeners.delete(fn);
+};
+
+/** True when the Code workspace can run here: in NeuralGTR Desktop, or connected to a paired computer. */
+export function useCodeBridge(): boolean {
+  return useSyncExternalStore(
+    onRemote,
+    () => !!codeBridge(),
+    () => false,
+  );
+}
+
+/** True while this page works in a paired computer's Code (desktop-only controls are hidden then). */
+export function useRemoteCode(): boolean {
+  return useSyncExternalStore(onRemote, isRemoteCode, () => false);
+}
+
+/** Calls Code on this computer or the paired one; throws its error message. */
+export async function codeCall<T>(channel: string, arg?: unknown): Promise<T> {
+  const b = codeBridge();
+  if (!b?.call) throw new Error("This needs NeuralGTR Desktop.");
+  const r = (await b.call(channel, arg)) as Result<T>;
+  if (!r.ok) throw new Error(r.error);
+  return r.value;
+}
+
+export function onCodeEvent(channel: string, fn: (data: unknown) => void): () => void {
+  return codeBridge()?.on?.(channel, fn) ?? (() => {});
+}
+
 export interface CodeProject {
   id: string;
   name: string;
@@ -74,6 +122,8 @@ export interface EditResult {
 export interface ToolRunResult {
   output: string;
   edit?: EditResult;
+  /** Every file the call changed when it changed several (apply_patch); `edit` is the first. */
+  edits?: EditResult[];
   exitCode?: number;
   /** take_screenshot: the screen as a data URL, sent to the model as an image. */
   image?: string;

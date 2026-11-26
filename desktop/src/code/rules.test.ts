@@ -9,6 +9,7 @@ import {
   ToolError,
   approvalText,
   openableUrl,
+  remoteCallAllowed,
   canPreview,
   computerPath,
   computerProfile,
@@ -192,5 +193,31 @@ describe("desktop extras", () => {
     expect(approvalText("open_url", { url: "https://example.com" }, "").detail).toBe("https://example.com");
     expect(approvalText("take_screenshot", {}, "").message).toContain("screenshot");
     expect(approvalText("read_clipboard", {}, "").message).toContain("clipboard");
+  });
+});
+
+describe("calls from a paired device with full access", () => {
+  it.each([
+    ["code:projects", undefined, true],
+    ["code:worktree-merge", { project: "w1" }, true],
+    ["code:tool", { project: "p", name: "git_diff", args: {} }, true],
+    ["code:tool", { project: "p", name: "run_command", args: { command: "ls" } }, false],
+    ["code:tool", { project: "p", name: "edit_file", args: {} }, false],
+    ["code:tool", { project: "p" }, false],
+    ["code:terminal-input", { project: "p", line: "ls" }, false],
+    ["code:terminal-open", { project: "p" }, false],
+    ["code:set-sandbox", { project: "p", on: false }, false],
+    ["code:set-network", { project: "p", on: true }, false],
+    ["code:add-project", {}, false],
+    ["code:remove-project", { project: "p" }, false],
+    ["code:reveal", { project: "p" }, false],
+    ["code:skill-save", { project: "p" }, false],
+    ["code:hooks-save-user", { hooks: [] }, false],
+    ["code:mcp-save-user", { servers: [] }, false],
+    ["computer:tool", { name: "run_command" }, false],
+    ["code:abort", { callId: "x" }, false],
+    ["account:sign-out", {}, false],
+  ])("%s %j -> %s", (channel, arg, want) => {
+    expect(remoteCallAllowed(channel, arg)).toBe(want);
   });
 });

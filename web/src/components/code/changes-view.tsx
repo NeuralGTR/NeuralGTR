@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { splitUnifiedDiff } from "@/lib/agent/diff";
 import {
-  desktopCall,
+  codeCall,
   type CodeProject,
   type ToolRunResult,
 } from "@/lib/desktop/desktop-bridge";
@@ -39,11 +39,11 @@ export function ChangesView({
 
   const load = () => {
     const get = since
-      ? desktopCall<string>("code:diff-since", {
+      ? codeCall<string>("code:diff-since", {
           project: project.id,
           id: since,
         })
-      : desktopCall<ToolRunResult>("code:tool", {
+      : codeCall<ToolRunResult>("code:tool", {
           project: project.id,
           name: "git_diff",
           args: {},
@@ -55,7 +55,7 @@ export function ChangesView({
       },
       (e: Error) => setError(e.message),
     );
-    desktopCall<ToolRunResult>("code:tool", {
+    codeCall<ToolRunResult>("code:tool", {
       project: project.id,
       name: "git_status",
       args: {},
@@ -72,7 +72,7 @@ export function ChangesView({
     setBusy(true);
     setNote(null);
     try {
-      const r = await desktopCall<ToolRunResult>("code:commit", {
+      const r = await codeCall<ToolRunResult>("code:commit", {
         project: project.id,
         message,
       });

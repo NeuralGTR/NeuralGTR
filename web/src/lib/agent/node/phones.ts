@@ -1,29 +1,55 @@
 /**
- * Paired phones in the agent host (docs/product/phone.md): each pairing is a room on its relay, joined as the
- * desktop side, with an end-to-end encrypted channel (lib/pairing/channel.ts) carrying `agent-protocol/v1` the same
- * way stdio and the window do (wire.ts), limited to what a phone may do. The main process keeps the pairings
+ * Paired devices in the agent host (docs/product/phone.md, docs/product/remote.md): each pairing is a room on its
+ * relay, joined as the desktop side, with an end-to-end encrypted channel (lib/pairing/channel.ts) carrying
+ * `agent-protocol/v1` the same way stdio and the window do (wire.ts), limited to the device's access. A device with
+ * full access also gets the desktop calls a workspace needs, and its commands are re-checked against the computer's
+ * own projects and settings (lib/pairing/remote-guard.ts). The main process keeps the pairings
  * (encrypted with the OS keychain) and sends the list here; a new pairing made here goes back to it to be stored.
  */
 
 import { randomUUID } from "node:crypto";
 
 import { createChannel, exportKey, importKey, offerToFragment, startPairing } from "@/lib/pairing/channel";
-import { PAIRING_TTL_MS, PHONE_COMMANDS, WATCH_ONLY, type PhonePairing } from "@/lib/pairing/pairing";
+import { accessOf, commandsFor, PAIRING_TTL_MS, remoteCallAllowed, type Access, type PhonePairing } from "@/lib/pairing/pairing";
+import { guardCommand, type DesktopFacts } from "@/lib/pairing/remote-guard";
 import { connectRelay, relayOrigin, RelayPostError, type RelayLink, type RelayState } from "@/lib/pairing/relay-client";
 
 import type { AgentHost } from "../host";
-import { serveHost, type Connection } from "../wire";
+import { serveHost, type Connection, type ServeOptions } from "../wire";
+import type { CodeProject } from "@/lib/desktop/desktop-bridge";
+
+/** A call to the desktop's main process, answered only from its remote allowlist (desktop/src/code/host.ts callFromRemote). */
+export type RemoteCall = (channel: string, arg?: unknown) => Promise<unknown>;
 
 export interface PhoneLinks {
   /** The pairings as stored now: connects new ones, drops removed ones, reconnects changed ones. */
   set(list: PhonePairing[]): void;
   /** Opens a pairing link for a phone to scan; `onPaired` hears when one joins. One at a time. */
-  pair(relay: string, canAct: boolean): Promise<{ link: string; expiresAt: number }>;
+  pair(relay: string, access: Access): Promise<{ link: string; expiresAt: number }>;
   cancel(): void;
   stop(): void;
 }
 
-export function phoneLinks(host: AgentHost, onPaired: (p: PhonePairing) => void): PhoneLinks {
+export function phoneLinks(host: AgentHost, onPaired: (p: PhonePairing) => void, remote: RemoteCall): PhoneLinks {
+  // What a connection may do, from the pairing's access. Facts are read fresh for every command, so a project removed
+  // or a sandbox turned off a moment ago is what counts.
+  const serving = (p: PhonePairing): ServeOptions => {
+    const access = accessOf(p);
+    if (access !== "full") return { allow: commandsFor(access) };
+    const facts = async (): Promise<DesktopFacts> => {
+      const [projects, info] = await Promise.all([remote("code:projects") as Promise<CodeProject[]>, remote("code:info") as Promise<{ sandbox: boolean; platform: string }>]);
+      return { projects, sandbox: info.sandbox, platform: info.platform };
+    };
+    return {
+      allow: commandsFor(access),
+      guard: async (cmd) => guardCommand(cmd, await facts()),
+      call: async (channel, arg) => {
+        if (!remoteCallAllowed(channel, arg)) throw new Error("This device can't do that.");
+        return remote(channel, arg);
+      },
+    };
+  };
+
   const links = new Map<string, { same: string; close: () => void }>();
   let pending: { close: () => void } | null = null;
 
@@ -53,7 +79,7 @@ export function phoneLinks(host: AgentHost, onPaired: (p: PhonePairing) => void)
                 // The phone left: stop sending until it opens again (it catches up from its last seq).
                 if (e instanceof RelayPostError && e.status === 409) drop();
               }),
-            p.canAct ? PHONE_COMMANDS : WATCH_ONLY,
+            serving(p),
           );
         },
       });
@@ -89,7 +115,7 @@ export function phoneLinks(host: AgentHost, onPaired: (p: PhonePairing) => void)
       }
       for (const p of list) if (!links.has(p.id)) links.set(p.id, { same: JSON.stringify(p), close: connect(p) });
     },
-    async pair(raw, canAct) {
+    async pair(raw, access) {
       cancel();
       const origin = relayOrigin(raw);
       if (!origin) throw new Error("Give the relay's address, starting with https://.");
@@ -117,7 +143,7 @@ export function phoneLinks(host: AgentHost, onPaired: (p: PhonePairing) => void)
               room: offer.offer.room,
               key: await exportKey(a.key),
               createdAt: Date.now(),
-              canAct,
+              access,
             });
           }),
       });

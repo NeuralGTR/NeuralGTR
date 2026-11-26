@@ -210,7 +210,7 @@ neuralgtr/            Python package (the importable code); tests/ mirrors its s
     tools.py          tool (function) calling: Hermes-format rendering and parsing
 web/                  browser chat UI (Next.js + TypeScript); see docs/product/web.md; area rules in web/AGENTS.md
   src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/product/web.md#interface);
-                      login/, account/, admin/ pages and api/auth|account|admin (docs/product/accounts.md);
+                      login/, account/, admin/ pages and api/auth|account|admin (docs/product/accounts.md); link/ + api/auth/device (desktop sign-in, docs/product/desktop.md#signing-in);
                       code/ (ChatApp in its Code view: same shell as chats, docs/product/web.md#code-page);
                       share/[token] (read-only link page) and api/shared|share|reports (docs/product/sharing.md); api/summary, api/geo;
                       api/tools (web_search / fetch_url for the model, SSRF-guarded);
@@ -266,9 +266,11 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       Settings → Skills and Code in components/chat/skills-settings.tsx, code-settings.tsx, hooks-settings.tsx, mcp-settings.tsx
     search/           web search layer (docs/product/search.md): hits.ts freshness + hit ranking; verify.ts reply figures and names
                       vs cited sources, repeated list items
-    pairing/          Code on your phone (docs/product/phone.md): channel.ts (ECDH pairing + AES-GCM frames), relay-client.ts,
-                      pairing.ts (PhonePairing, PHONE_COMMANDS), phone-machine.ts + phone-store.ts (phone page), pair-machine.ts (desktop dialog);
-                      hooks/use-phone.ts, components/chat/phones-settings.tsx (Settings → Code → Phones)
+    pairing/          Code on your phone and remote control (docs/product/phone.md, docs/product/remote.md): channel.ts (ECDH pairing + AES-GCM frames), relay-client.ts,
+                      pairing.ts (PhonePairing, access levels, command and call allowlists), phone-machine.ts + phone-store.ts (phone page), pair-machine.ts (desktop dialog),
+                      remote-guard.ts (a full-control device's commands rebuilt from the computer's facts), remote-bridge.ts + remote-machine.ts
+                      (the Code workspace over the relay; components/code/remote-code.tsx, api/remote, NEURALGTR_REMOTE_CODE);
+                      hooks/use-phone.ts, components/chat/phones-settings.tsx (Settings → Code → Phones and browsers)
     schedules/        scheduled chats (docs/product/web.md#scheduled-chats): schedules.ts types + next run, client.ts, merge.ts
                       (runs into chats), schedules-machine.ts; hooks/use-schedules.ts, components/chat/schedules-dialog.tsx
     accounts/, sharing/, sync/   shared types and browser clients; staff roles in accounts/permissions.ts (checked by adminHandler)
@@ -278,7 +280,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       minute into the database for the System page; docs/product/admin.md#system-health);
                       accounts/ (Postgres: store.ts one import for core, users, auth (sign-in, sessions, TOTP), invites, usage and user-admin; db.ts plain SQL via pg, PGlite locally and in tests, schema.ts migrations; accounts,
                       sessions (30 d idle, 90 d absolute, rotated on sign-in and security changes, `__Host-` cookies on HTTPS), TOTP,
-                      passkeys.ts WebAuthn via @simplewebauthn, breach.ts breached-password check (NEURALGTR_BREACH_CHECK), usage,
+                      passkeys.ts WebAuthn via @simplewebauthn, device-links.ts desktop sign-in links, breach.ts breached-password check (NEURALGTR_BREACH_CHECK), usage,
                       admin; NEURALGTR_ACCOUNTS, NEURALGTR_ADMIN_EMAILS, NEURALGTR_DATABASE_URL, NEURALGTR_DB);
                       sharing/ (shared chats: encrypted store, SSE pub/sub; NEURALGTR_DATA_KEY; docs/product/sharing.md);
                       schedules/ (scheduled chats: store.ts encrypted schedules + runs and every limit, runner.ts the minute
@@ -295,7 +297,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
 desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/desktop.md): src/main.ts starts the web app's standalone
                       server (build/web, `npm run web`) in a utility process on loopback and opens a locked-down window;
                       src/policy.ts (window, link and permission rules, server env, update feed URL; tested); src/preload.cts
-                      (allowlisted bridge: window.neuralgtrDesktop.call/on); src/lifecycle.ts (when the app keeps running without a window: tray, Dock badge); src/code/ (NeuralGTR Code's tools: agent-host.ts starts the agent host's utility process (bundled by scripts/build-agent.mjs, docs/product/agent-host.md) with the app and answers its calls through host.ts's allowlist; run-tool.ts the tool table + hooks around a call, shared with local-calls.ts (ngtr's calls, answered in its own process); rules.ts paths,
+                      (allowlisted bridge: window.neuralgtrDesktop.call/on); src/lifecycle.ts (when the app keeps running without a window: tray, Dock badge); src/account.ts + account-rules.ts (signing in to the account service with a device code, account requests forwarded with the session; page side web/src/hooks/use-desktop-account.ts, components/account/desktop-sign-in.tsx; docs/product/desktop.md#signing-in); src/code/ (NeuralGTR Code's tools: agent-host.ts starts the agent host's utility process (bundled by scripts/build-agent.mjs, docs/product/agent-host.md) with the app and answers its calls through host.ts's allowlist; run-tool.ts the tool table + hooks around a call, shared with local-calls.ts (ngtr's calls, answered in its own process); rules.ts paths,
                       Seatbelt profile, command env; tools.ts files, grep, sandboxed commands (past their timeout they move to the background) and git; format.ts the project's formatter after edits; snapshots.ts checkpoints; worktrees.ts per-session git worktrees (make, status, merge, remove; docs/product/desktop.md#worktrees) and editing subagents' task worktrees, ended into a branch;
                       host.ts IPC handlers, every call checks the sender; computer.ts computer-access tools, asked per call in a native dialog; skills.ts skills (list, load, save, delete, import, export), custom commands, subfolder AGENTS.md; hooks.ts hooks (before/after tool, turn end; project hooks approved per file in host.ts); trust.ts approvals of a project's hooks and MCP files; mcp.ts our MCP client (stdio, Streamable HTTP) + mcp-host.ts (which servers: yours, the project's .neuralgtr/mcp.json + .mcp.json; sandboxed with mcpProfile, secrets encrypted with safeStorage); terminal.ts the project's terminal (one sandboxed bash over pipes, read by the agent's read_terminal); zip.ts zip read/write for skills; extras.ts open_url, clipboard, screenshot, notify); src/local-models.ts + local-rules.ts (llama-server on
                       loopback, GGUF add/download from Hugging Face); src/updates.ts (autoUpdater, feed fixed at build time by

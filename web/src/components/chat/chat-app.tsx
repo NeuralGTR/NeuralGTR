@@ -1,7 +1,7 @@
 "use client";
 
 import { imageDescriber } from "@/lib/chat/image-describe";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import {
   BulbIcon,
@@ -69,7 +69,8 @@ import { Sidebar } from "./sidebar";
 import { useChatSkills } from "@/hooks/use-chat-skills";
 import { CodePage } from "@/components/code/code-page";
 import { CODE_NEW_EVENT, CODE_SEARCH_EVENT, CodeWorkspace } from "@/components/code/code-workspace";
-import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
+import { RemoteCode } from "@/components/code/remote-code";
+import { useCodeBridge, useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { UpdateBanner } from "./update-banner";
 import { VoiceMode } from "./voice-mode";
 import { WelcomeDialog, WELCOME_KEY } from "./welcome-dialog";
@@ -133,6 +134,9 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const [view, setViewState] = useState<AppView>(initialView);
   const [codeSlot, setCodeSlot] = useState<HTMLElement | null>(null);
   const bridge = useDesktopBridge();
+  // Code's workspace runs here in the desktop app, or in a browser connected to a paired computer (docs/product/remote.md).
+  const codeHere = useCodeBridge();
+  const remoteOn = useRemoteCodeOffered(bridge);
   const goView = useCallback((next: AppView) => {
     setViewState(next);
     const path = next === "code" ? "/code" : "/";
@@ -251,9 +255,36 @@ function ChatView({ initialView }: { initialView: AppView }) {
     }
   }, []);
 
+  const codeWorkspace = (
+    <CodeWorkspace
+      shell={{
+        navSlot: codeSlot,
+        sidebarOpen: sidebarVisible,
+        openSidebar: () => (isDesktop ? toggleDesktop(true) : setMobileOpen(true)),
+        closeOnPhone: () => setMobileOpen(false),
+        onChats: () => goView("chat"),
+        modEnter: chat.settings.sendKey === "mod-enter",
+      }}
+    />
+  );
+  const codeFrame = (content: ReactNode) => (
+    <main className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-background" inert={!isDesktop && mobileOpen}>
+      <header data-titlebar="main" data-sidebar-closed={desktopOpen ? undefined : ""} className="flex h-16 shrink-0 items-center px-3 sm:px-4">
+        <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open sidebar" className={`${iconBtn} md:hidden`}>
+          <SidebarIcon />
+        </button>
+        {!desktopOpen && (
+          <button type="button" onClick={() => toggleDesktop(true)} aria-label="Open sidebar" title="Open sidebar (⌘B)" className={`${iconBtn} hidden md:flex`}>
+            <SidebarIcon />
+          </button>
+        )}
+      </header>
+      {content}
+    </main>
+  );
   const { newChat } = chat;
   // Code in this shell (desktop app): ⌘O / ⌘K and the File menu's New and Search go to Code's sessions.
-  const inCode = view === "code" && !!bridge;
+  const inCode = view === "code" && codeHere;
   const startNew = useCallback(() => {
     goView("chat");
     newChat();
@@ -529,7 +560,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
             goView("code");
             if (!isDesktop) setMobileOpen(false);
           }}
-          codeSlot={bridge ? setCodeSlot : undefined}
+          codeSlot={codeHere ? setCodeSlot : undefined}
           account={<AccountMenu info={account.info} onSignOut={() => void chat.accountSync.syncNow().finally(account.signOut)} />}
         />
       </div>
@@ -546,30 +577,12 @@ function ChatView({ initialView }: { initialView: AppView }) {
       {/* While the phone drawer is open, the page behind it is out of reach (modal drawer). */}
       {view === "code" ? (
         bridge ? (
-          <CodeWorkspace
-            shell={{
-              navSlot: codeSlot,
-              sidebarOpen: sidebarVisible,
-              openSidebar: () => (isDesktop ? toggleDesktop(true) : setMobileOpen(true)),
-              closeOnPhone: () => setMobileOpen(false),
-              onChats: () => goView("chat"),
-              modEnter: chat.settings.sendKey === "mod-enter",
-            }}
-          />
+          codeWorkspace
+        ) : remoteOn ? (
+          // In a browser: a paired computer's Code, when this browser has full access to one (docs/product/remote.md).
+          <RemoteCode workspace={codeWorkspace} frame={codeFrame} page={<CodePage embedded />} />
         ) : (
-          <main className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-background" inert={!isDesktop && mobileOpen}>
-            <header data-titlebar="main" data-sidebar-closed={desktopOpen ? undefined : ""} className="flex h-16 shrink-0 items-center px-3 sm:px-4">
-              <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open sidebar" className={`${iconBtn} md:hidden`}>
-                <SidebarIcon />
-              </button>
-              {!desktopOpen && (
-                <button type="button" onClick={() => toggleDesktop(true)} aria-label="Open sidebar" title="Open sidebar (⌘B)" className={`${iconBtn} hidden md:flex`}>
-                  <SidebarIcon />
-                </button>
-              )}
-            </header>
-            <CodePage embedded />
-          </main>
+          codeFrame(<CodePage embedded />)
         )
       ) : (
         <main
@@ -966,4 +979,21 @@ function ChatView({ initialView }: { initialView: AppView }) {
       <ReportDialog open={reportFor !== null} onClose={() => setReportFor(null)} target={reportFor ?? {}} />
     </div>
   );
+}
+
+/** Whether this site offers a paired computer's Code in the browser (app/api/remote, behind NEURALGTR_REMOTE_CODE). */
+function useRemoteCodeOffered(desktop: boolean): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    if (desktop) return;
+    let live = true;
+    fetch("/api/remote", { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<{ on?: boolean }>) : { on: false }))
+      .then((v) => live && setOn(v.on === true))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [desktop]);
+  return on;
 }

@@ -3,23 +3,27 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { canOpen, displayPath, folderEntries, type ChangedFile } from "@/lib/agent/files";
-import { desktopCall, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
+import { codeCall, isRemoteCode, useRemoteCode, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
 import { FileIcon, FolderIcon, RefreshIcon, SearchIcon } from "@/components/ui/icons";
 
 const smallBtn = "min-h-8 shrink-0 rounded-full px-2.5 text-xs text-muted hover:bg-hover hover:text-foreground";
 
 /** Show a file (or, with no path, the project folder) in Finder / Explorer. */
-export const reveal = (project: CodeProject, path?: string) => desktopCall("code:reveal", { project: project.id, ...(path ? { path } : {}) });
+// Finder and the desktop's apps are on the computer, not here: from a paired browser these do nothing (docs/product/remote.md).
+export const reveal = (project: CodeProject, path?: string) =>
+  isRemoteCode() ? Promise.resolve() : codeCall("code:reveal", { project: project.id, ...(path ? { path } : {}) });
 /** Open a page, image, PDF or text file in its default app (index.html in the browser). */
-export const openFile = (project: CodeProject, path: string) => desktopCall("code:open", { project: project.id, path });
+export const openFile = (project: CodeProject, path: string) => codeCall("code:open", { project: project.id, path });
 
 /** Open / Show in Finder for one file, with errors shown in place. */
 export function FileActions({ project, path }: { project: CodeProject; path: string }) {
   const [error, setError] = useState<string | null>(null);
+  const remote = useRemoteCode();
   const run = (p: Promise<unknown>) => {
     setError(null);
     p.catch((e: Error) => setError(e.message));
   };
+  if (remote) return null;
   return (
     <>
       {error && <span className="min-w-0 truncate text-xs text-danger" title={error}>{error}</span>}
@@ -41,12 +45,13 @@ export function FileActions({ project, path }: { project: CodeProject; path: str
  * Inspector's Files tab; `version` changes when the session does, so new files appear.
  */
 export function FilesList({ project, version }: { project: CodeProject; version: number }) {
+  const remote = useRemoteCode();
   const [paths, setPaths] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
 
   const load = useCallback(() => {
-    desktopCall<ToolRunResult>("code:tool", { project: project.id, name: "glob", args: { pattern: "**/*" } }).then(
+    codeCall<ToolRunResult>("code:tool", { project: project.id, name: "glob", args: { pattern: "**/*" } }).then(
       (r) => {
         setPaths(r.output === "No files matched." ? [] : r.output.split("\n").filter((l) => l && !l.startsWith("[")));
         setError(null);
@@ -71,9 +76,11 @@ export function FilesList({ project, version }: { project: CodeProject; version:
             {displayPath(project.root)}
           </p>
         </div>
-        <button type="button" onClick={() => void reveal(project)} className="min-h-9 shrink-0 rounded-full border border-border px-3 text-sm hover:bg-hover">
-          Show in Finder
-        </button>
+        {!remote && (
+          <button type="button" onClick={() => void reveal(project)} className="min-h-9 shrink-0 rounded-full border border-border px-3 text-sm hover:bg-hover">
+            Show in Finder
+          </button>
+        )}
       </div>
       <div className="flex items-center gap-2 border-b border-border px-3 py-2">
         <SearchIcon size={14} className="ml-1 shrink-0 text-muted" />
@@ -114,6 +121,7 @@ export function FilesList({ project, version }: { project: CodeProject; version:
 
 /** After a turn: the files it created or changed, where they are, and a way to open them. */
 export function TurnFiles({ project, files }: { project: CodeProject; files: ChangedFile[] }) {
+  const remote = useRemoteCode();
   return (
     <div className="overflow-hidden rounded-xl border border-border">
       <div className="flex items-center gap-2 border-b border-border bg-surface px-3 py-2">
@@ -121,9 +129,11 @@ export function TurnFiles({ project, files }: { project: CodeProject; files: Cha
         <p className="min-w-0 flex-1 truncate text-sm">
           {files.length} {files.length === 1 ? "file" : "files"} saved in <span className="font-mono text-[13px]" title={project.root}>{displayPath(project.root)}</span>
         </p>
-        <button type="button" className={smallBtn} onClick={() => void reveal(project)}>
-          Show folder
-        </button>
+        {!remote && (
+          <button type="button" className={smallBtn} onClick={() => void reveal(project)}>
+            Show folder
+          </button>
+        )}
       </div>
       <ul>
         {files.map((f) => (

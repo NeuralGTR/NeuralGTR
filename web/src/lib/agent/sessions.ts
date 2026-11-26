@@ -13,7 +13,7 @@ import { useSyncExternalStore } from "react";
 
 import { streamCompletion } from "@/lib/chat/api-client";
 import { describeAttachments } from "@/lib/chat/image-describe";
-import { desktopBridge, desktopCall, onDesktopEvent, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
+import { codeCall, desktopBridge, desktopCall, onDesktopEvent, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
 import { onDeviceConnections, providerHeaders } from "@/lib/models/device-providers";
 import { PROVIDERS_HEADER } from "@/lib/models/providers";
 import { runWebTool } from "@/lib/tools/web-tools";
@@ -22,6 +22,7 @@ import type { AutomationInput } from "./automations";
 import { builtInSkill, type CustomList } from "./commands";
 import { codeSettings, onCodeSettings } from "./code-settings";
 import { onSkillsOff, skillsOff } from "./skill-settings";
+import type { AgentClient } from "./sdk";
 import { createHost, type AgentHost } from "./host";
 import { newId, type AgentItem } from "./loop";
 import { onRules, readRules, writeRules, type RuleKind } from "./project-rules";
@@ -88,7 +89,8 @@ function pageLink(): Link {
       delete: async (id) => void (await tx("readwrite", (st) => st.delete(id))),
     },
   });
-  host.subscribe((ev) => setView(applyEvent(view, ev)));
+  // Only while it is the link: when this page works in a paired computer, its view comes from there.
+  host.subscribe((ev) => link === host && setView(applyEvent(view, ev)));
   return host;
 }
 
@@ -169,7 +171,27 @@ function backgroundLink(): Link {
 
 // In the desktop app turns always run in its background process, so they outlive the window. The page host is for the
 // web app opened in a browser, where Code's tools aren't available anyway.
-const link: Link = desktopBridge() ? backgroundLink() : pageLink();
+let link: Link = desktopBridge() ? backgroundLink() : pageLink();
+
+/**
+ * Works in a paired computer's Code from this browser (docs/product/remote.md): commands go to that computer's agent
+ * host and the view follows its events. Returns a function that goes back to this page's own host.
+ */
+export function attachRemoteHost(client: Pick<AgentClient, "command" | "view" | "onChange">): () => void {
+  const own = link;
+  const show = () => setView({ ...client.view(), loaded: true });
+  const remote: Link = { handle: (cmd) => client.command(cmd), load: async () => show() };
+  link = remote;
+  show();
+  const off = client.onChange(show);
+  return () => {
+    off();
+    if (link !== remote) return;
+    link = own;
+    setView(emptyView());
+    void own.load();
+  };
+}
 
 export const loadSessions = (): Promise<void> => link.load();
 
@@ -268,14 +290,14 @@ export const firstCheckpoint = (s: CodeSession) => s.items.find((it): it is Extr
 
 /** The project's and user's skills and custom slash commands, read fresh (docs/product/desktop.md#skills-and-slash-commands). */
 export async function loadCustom(projectId: string): Promise<CustomList> {
-  return desktopCall<CustomList>("code:custom", { project: projectId }).catch(() => ({ skills: [], commands: [] }));
+  return codeCall<CustomList>("code:custom", { project: projectId }).catch(() => ({ skills: [], commands: [] }));
 }
 
 /** A skill's instructions, for running it with /name: a built-in from the app, any other from the desktop app. */
 export async function skillInstructions(projectId: string, name: string, custom: CustomList | null): Promise<string> {
   const built = builtInSkill(name, custom);
   if (built) return built.body;
-  const r = await desktopCall<ToolRunResult>("code:tool", { project: projectId, name: "skill", args: { name } });
+  const r = await codeCall<ToolRunResult>("code:tool", { project: projectId, name: "skill", args: { name } });
   return r.output;
 }
 
@@ -288,7 +310,7 @@ export interface SkillDraft {
   previous?: string;
 }
 export const getSkill = (projectId: string | undefined, name: string) =>
-  desktopCall<{ name: string; description: string; source: SkillScope; body: string; files: string[] }>("code:skill-get", { project: projectId, name });
+  codeCall<{ name: string; description: string; source: SkillScope; body: string; files: string[] }>("code:skill-get", { project: projectId, name });
 export const saveSkill = (projectId: string | undefined, d: SkillDraft) => desktopCall<{ name: string }>("code:skill-save", { project: projectId, ...d });
 export const deleteSkill = (projectId: string | undefined, name: string, scope: SkillScope) => desktopCall<void>("code:skill-delete", { project: projectId, name, scope });
 /** Opens the native dialog; null when cancelled. */
@@ -298,7 +320,7 @@ export const importSkill = (projectId: string | undefined, scope: SkillScope, ki
 export const exportSkill = (projectId: string | undefined, name: string) => desktopCall<string | null>("code:skill-export", { project: projectId, name });
 
 /** A custom slash command's prompt. */
-export const commandPrompt = (projectId: string, name: string) => desktopCall<string>("code:command", { project: projectId, name });
+export const commandPrompt = (projectId: string, name: string) => codeCall<string>("code:command", { project: projectId, name });
 
 /** A hook (docs/product/desktop.md#hooks), as in hooks.json. */
 export interface CodeHook {

@@ -24,6 +24,8 @@ export interface AgentClient {
   /** Subscribes (again) from the last `seq` this client has; resolves with the view once it is current. */
   connect(transport?: Transport): Promise<HostView>;
   command<C extends HostCommand>(cmd: C): Promise<HostResults[C["type"]]>;
+  /** A call to the desktop app, where the host serves them to this client (docs/product/remote.md). */
+  call<T = unknown>(channel: string, arg?: unknown): Promise<T>;
   view(): HostView;
   /** Called after every change to the view. */
   onChange(fn: (view: HostView) => void): () => void;
@@ -70,7 +72,8 @@ export function createClient(first: Transport): AgentClient {
     });
   };
 
-  const request = <T>(m: Omit<Extract<ClientMessage, { t: "command" }>, "id"> | Omit<Extract<ClientMessage, { t: "subscribe" }>, "id">) =>
+  type Outgoing = ClientMessage extends infer M ? (M extends ClientMessage ? Omit<M, "id"> : never) : never;
+  const request = <T>(m: Outgoing) =>
     new Promise<T>((resolve, reject) => {
       const id = ++nextId;
       waiting.set(id, { resolve: resolve as (v: unknown) => void, reject });
@@ -92,6 +95,7 @@ export function createClient(first: Transport): AgentClient {
       return view;
     },
     command: (cmd) => request({ t: "command", cmd }),
+    call: (channel, arg) => request({ t: "call", channel, arg }),
     view: () => view,
     onChange(fn) {
       listeners.add(fn);

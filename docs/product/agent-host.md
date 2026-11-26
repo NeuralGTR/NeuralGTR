@@ -114,10 +114,13 @@ one per frame on a WebSocket. The window uses Electron IPC instead, through the 
 | `{t: "command", id, cmd}` | client → host | one command from the table above |
 | `{t: "reply", id, ok, value \| error}` | host → client | the answer to a subscribe or a command |
 | `{t: "event", ev}` | host → client | an event, only after the client subscribed |
+| `{t: "call", id, channel, arg}` | client → host | experimental: one of the desktop's `code:*` calls, for a [remote workspace](remote.md); answered with a `reply` |
 
 The answer to `subscribe` is `{events}`, the ones after `since` when the host still keeps them (the last 2000), or
-else `{snapshot}`, the whole view. `serveHost(host, send, allow)` serves one connection; `allow` limits the commands
-a client may send, so a paired phone can get fewer than the window. A message that isn't one gets
+else `{snapshot}`, the whole view. `serveHost(host, send, opts)` serves one connection. Its options: `allow` limits the commands a client may send, so
+a paired phone can get fewer than the window; `guard` checks or rewrites each command first (a remote device's context
+is rebuilt from the computer's facts, [remote.md](remote.md#what-the-computer-checks)); `call` answers `call` messages,
+and a connection without it refuses them. A message that isn't one gets
 `Not a protocol message.`, and one over 32 MB is dropped.
 
 ## SDK
@@ -132,7 +135,7 @@ client.onChange((view) => render(view.sessions));
 await client.command({ type: "session.send", id, text: "Fix the failing test", ctx });
 ```
 
-`connect(t)` again after a dropped connection catches up from the client's last `seq`. Events that arrive while it
+`client.call(channel, arg)` sends a `call` message (experimental). `connect(t)` again after a dropped connection catches up from the client's last `seq`. Events that arrive while it
 catches up are applied on top. A host that speaks another protocol version rejects the waiting calls with
 `ProtocolError`. `ngtr host` is the host end on stdio ([desktop.md](desktop.md#ngtr)).
 

@@ -106,5 +106,6 @@ export async function sweepExpired() {
   const now = Date.now();
   await run("DELETE FROM sessions WHERE expires_at < ?", now);
   await run("DELETE FROM auth_challenges WHERE expires_at < ?", now);
+  await run("DELETE FROM device_links WHERE expires_at < ?", now);
   await run("DELETE FROM password_resets WHERE expires_at < ? OR used_at IS NOT NULL", now - DAY_MS);
 }

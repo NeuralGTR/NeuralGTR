@@ -21,16 +21,17 @@ sees. The phone gets a page, not an app: it opens a link from the desktop app an
 
 ## Pairing a phone
 
-**Settings → Code → Phones** in NeuralGTR Desktop (`web/src/components/chat/phones-settings.tsx`):
+**Settings → Code → Phones and browsers** in NeuralGTR Desktop (`web/src/components/chat/phones-settings.tsx`):
 
 1. Type the **relay address**: the `https://` address of a NeuralGTR server that runs the relay (yours, or ours).
    `http://` is only accepted for `localhost`. The field remembers the last one.
-2. Choose **Can answer and steer** (on) or leave the phone watch-only (off). It can be changed per phone later.
-3. Press **Pair**. The app shows a QR code and a link (with **Copy**) that stay valid for 10 minutes.
+2. Choose its **access**: **Watch only**, **Answer and steer** or **Full control** ([remote.md](remote.md#access-levels)).
+   It can be changed per device later.
+3. Press **Pair a device**. The app shows a QR code and a link (with **Copy**) that stay valid for 10 minutes.
 4. Scan it with the phone's camera. The phone page opens, joins, and the phone appears in the list named after the device ("iPhone",
    "Android phone"); the name can be changed.
 
-The list shows each paired phone with its switch and **Remove**. Removing a phone forgets its key on the computer, so
+The list shows each paired device with its access and **Remove**. Removing a phone forgets its key on the computer, so
 it can't reach the host again even if it kept its own copy. A computer keeps up to 10 phones. Pairing needs the system
 keychain: the keys are stored encrypted with it (`safeStorage`), never in the clear, and pairing fails with a message
 when it isn't there.
@@ -58,7 +59,7 @@ it. Over plain HTTP the page can't use Web Crypto and says it needs HTTPS.
 
 ## What a phone may do
 
-Least access (`PHONE_COMMANDS` in `web/src/lib/pairing/pairing.ts`). A phone that can act may only:
+Least access by default (`PHONE_COMMANDS` in `web/src/lib/pairing/pairing.ts`). A device with **Answer and steer** may only:
 
 | Command | What it does |
 | --- | --- |
@@ -67,7 +68,8 @@ Least access (`PHONE_COMMANDS` in `web/src/lib/pairing/pairing.ts`). A phone tha
 | `session.stop` | stop a running turn |
 
 It never starts a turn, changes a session's settings, deletes, rewinds, imports, or touches automations, so a lost
-phone can't make the agent do new work. A watch-only phone sends no commands at all. The host enforces this
+phone can't make the agent do new work. A watch-only phone sends no commands at all. **Full control** is the user's
+choice per device and opens the whole Code workspace in the browser instead of this page ([remote.md](remote.md)). The host enforces this
 (`serveHost`'s allowlist in `web/src/lib/agent/wire.ts`), not the phone page: anything else is answered "This client
 can't do that." Computer access stays a native dialog on the computer, never on the phone.
 

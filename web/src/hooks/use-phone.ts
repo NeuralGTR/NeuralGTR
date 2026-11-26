@@ -90,6 +90,8 @@ export function usePhone() {
     state: m.state,
     view,
     command,
+    /** The SDK client while connected: a remote Code workspace runs on it (components/code/remote-code.tsx). */
+    client: useCallback(() => link.current?.client ?? null, []),
     forget: () => dispatch({ type: "forget" }),
   };
 }

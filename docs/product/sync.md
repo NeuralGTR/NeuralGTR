@@ -32,6 +32,7 @@ Code: `web/src/lib/server/sync/store.ts` (encrypted store), `web/src/app/api/syn
 | Private chats | never | they are never saved anywhere |
 | Shared and group chats | no | they are already on the server ([sharing.md](sharing.md)) |
 | Empty chats | no | a "New chat" with no messages |
+| Code sessions and automations | no | they run on the computer they belong to and stay there; drive them from elsewhere with [remote control](remote.md) |
 
 ## Encryption at rest
 

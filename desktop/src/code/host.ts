@@ -19,7 +19,7 @@ import { BrowserWindow, app, dialog, ipcMain, shell, type IpcMainInvokeEvent } f
 import { isAppUrl } from "../policy.js";
 import { COMPUTER_TOOLS, computerTarget, runComputerTool } from "./computer.js";
 import { runExtraTool } from "./extras.js";
-import { EXTRA_TOOLS, SCRATCH_DIR, ToolError, approvalText, canPreview, isInside, nextScratchName, projectFolderAllowed, resolveInside } from "./rules.js";
+import { EXTRA_TOOLS, SCRATCH_DIR, ToolError, approvalText, canPreview, isInside, nextScratchName, projectFolderAllowed, remoteCallAllowed, resolveInside } from "./rules.js";
 import {
   commandText,
   deleteSkill,
@@ -126,6 +126,13 @@ const handlers = new Map<string, Handler>();
 export function callFromHost(channel: string, arg: unknown): Promise<{ ok: true; value: unknown } | { ok: false; error: string }> {
   const fn = HOST_CHANNELS.has(channel) ? handlers.get(channel) : undefined;
   if (!fn) return Promise.resolve({ ok: false, error: "Not allowed." });
+  return guarded(() => fn(null, (arg && typeof arg === "object" ? arg : {}) as Args));
+}
+
+/** A paired device's call (docs/product/remote.md), through the agent host: only the remote allowlist (rules.ts). */
+export function callFromRemote(channel: string, arg: unknown): Promise<{ ok: true; value: unknown } | { ok: false; error: string }> {
+  const fn = remoteCallAllowed(channel, arg) ? handlers.get(channel) : undefined;
+  if (!fn) return Promise.resolve({ ok: false, error: "This device can't do that." });
   return guarded(() => fn(null, (arg && typeof arg === "object" ? arg : {}) as Args));
 }
 

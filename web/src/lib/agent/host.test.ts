@@ -8,6 +8,8 @@ import type { Automation } from "./automations";
 import { UNATTENDED, createHost, type HostEnv } from "./host";
 import { createClient, type Transport } from "./sdk";
 import { serveHost, type ServerMessage } from "./wire";
+import { guardCommand } from "@/lib/pairing/remote-guard";
+import { FULL_COMMANDS, remoteCallAllowed } from "@/lib/pairing/pairing";
 import type { AgentItem } from "./loop";
 import { applyEvent, emptyView, firstChange, type CodeSession, type HostEvent, type HostView, type RunContext } from "./protocol";
 
@@ -394,7 +396,7 @@ describe("the wire and the SDK", () => {
   it("refuses what isn't a protocol message and commands the client may not send", async () => {
     const t = setup([]);
     const out: ServerMessage[] = [];
-    const conn = serveHost(t.host, (m) => out.push(m), new Set(["session.stop"]));
+    const conn = serveHost(t.host, (m) => out.push(m), { allow: new Set(["session.stop"]) });
     conn.receive("{not json");
     conn.receive(JSON.stringify({ t: "command", id: 1, cmd: { type: "rm -rf" } }));
     conn.receive(JSON.stringify({ t: "command", id: 2, cmd: { type: "session.delete", id: "s1" } }));
@@ -404,6 +406,74 @@ describe("the wire and the SDK", () => {
       { t: "reply", id: 1, ok: false, error: "Not a protocol message." },
       { t: "reply", id: 2, ok: false, error: "This client can't do that." },
     ]);
+  });
+});
+
+describe("a remote device with full access", () => {
+  /** A remote connection as the agent host serves one (lib/agent/node/phones.ts): full commands, the guard, calls. */
+  function remote(host: ReturnType<typeof setup>["host"], facts: { projects: CodeProject[]; sandbox: boolean }) {
+    const out: ServerMessage[] = [];
+    const calls: { channel: string; arg: unknown }[] = [];
+    const conn = serveHost(host, (m) => out.push(JSON.parse(JSON.stringify(m)) as ServerMessage), {
+      allow: FULL_COMMANDS,
+      guard: async (cmd) => guardCommand(cmd, { ...facts, platform: "darwin" }),
+      call: async (channel, arg) => {
+        if (!remoteCallAllowed(channel, arg)) throw new Error("This device can't do that.");
+        calls.push({ channel, arg });
+        return "ok";
+      },
+    });
+    return { out, calls, receive: (m: unknown) => conn.receive(JSON.stringify(m)) };
+  }
+  const replies = (out: ServerMessage[]) => out.filter((m) => m.t === "reply");
+
+  it.each([
+    ["a project the computer doesn't have", { type: "session.send", id: "s1", text: "go", ctx: { ...ctx, project: { ...project, id: "nope" } } }, "That project isn't on this computer any more."],
+    ["a new session in a project it doesn't have", { type: "session.create", session: session({ projectId: "nope" }) }, "That project isn't on this computer any more."],
+    ["turning on computer access", { type: "session.set", id: "s1", set: { computer: true } }, "Computer access can only be turned on at the computer."],
+    ["importing sessions", { type: "sessions.import", sessions: [] }, "This client can't do that."],
+    ["an automation", { type: "automation.run", id: "a1" }, "This client can't do that."],
+  ])("refuses %s", async (_name, cmd, error) => {
+    const t = setup([]);
+    const r = remote(t.host, { projects: [project], sandbox: true });
+    r.receive({ t: "command", id: 1, cmd });
+    for (let k = 0; k < 5; k++) await tick();
+    expect(replies(r.out)).toEqual([{ t: "reply", id: 1, ok: false, error }]);
+  });
+
+  it("starts sessions without computer access", async () => {
+    const t = setup([]);
+    const r = remote(t.host, { projects: [project], sandbox: true });
+    r.receive({ t: "command", id: 1, cmd: { type: "session.create", session: session({ computer: true }) } });
+    await tick();
+    expect(t.view().sessions.s1.computer).toBe(false);
+  });
+
+  it.each([
+    ["code:projects", undefined, true],
+    ["code:tool", { project: "p1", name: "git_status", args: {} }, true],
+    ["code:tool", { project: "p1", name: "run_command", args: { command: "ls" } }, false],
+    ["code:tool", { project: "p1", name: "write_file", args: { path: "a", content: "" } }, false],
+    ["code:terminal-input", { project: "p1", line: "ls" }, false],
+    ["code:set-sandbox", { project: "p1", on: false }, false],
+    ["code:add-project", {}, false],
+    ["computer:tool", { name: "run_command", args: {} }, false],
+    ["code:hooks-save-user", { hooks: [] }, false],
+  ])("calls %s %j: allowed %s", async (channel, arg, ok) => {
+    const t = setup([]);
+    const r = remote(t.host, { projects: [project], sandbox: true });
+    r.receive({ t: "call", id: 1, channel, arg });
+    await tick();
+    expect(replies(r.out)[0]).toMatchObject(ok ? { ok: true, value: "ok" } : { ok: false, error: "This device can't do that." });
+  });
+
+  it("refuses calls on a connection that doesn't serve them (a phone, the window's stdio)", async () => {
+    const t = setup([]);
+    const out: ServerMessage[] = [];
+    const conn = serveHost(t.host, (m) => out.push(m));
+    conn.receive(JSON.stringify({ t: "call", id: 1, channel: "code:projects" }));
+    await tick();
+    expect(out[1]).toEqual({ t: "reply", id: 1, ok: false, error: "This client can't do that." });
   });
 });
 

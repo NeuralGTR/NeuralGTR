@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import { BrowserWindow, Notification, app, ipcMain, safeStorage, utilityProcess, type UtilityProcess } from "electron";
 
 import { isAppUrl } from "../policy.js";
-import { callFromHost, fromApp } from "./host.js";
+import { callFromHost, callFromRemote, fromApp } from "./host.js";
 
 type Result = { ok: true; value: unknown } | { ok: false; error: string };
 type FromHost =
@@ -23,9 +23,13 @@ type FromHost =
   | { t: "event"; ev: unknown }
   | { t: "call"; id: number; channel: string; arg: unknown }
   | { t: "rules"; projectId: string; kind: string; rules: string[] }
-  | { t: "paired"; pairing: Pairing };
+  | { t: "paired"; pairing: Pairing }
+  | { t: "remote-call"; id: number; channel: string; arg: unknown };
 
-/** A paired phone (web/src/lib/pairing/pairing.ts PhonePairing). `key` never goes to the window. */
+/** web/src/lib/pairing/pairing.ts Access. */
+type Access = "watch" | "steer" | "full";
+const ACCESS: readonly Access[] = ["watch", "steer", "full"];
+/** A paired device (web/src/lib/pairing/pairing.ts PhonePairing). `key` never goes to the window. */
 interface Pairing {
   id: string;
   name: string;
@@ -33,7 +37,7 @@ interface Pairing {
   room: string;
   key: string;
   createdAt: number;
-  canAct: boolean;
+  access: Access;
 }
 /** web/src/lib/pairing/pairing.ts MAX_PHONES */
 const MAX_PHONES = 10;
@@ -72,16 +76,32 @@ const phonesFile = () => path.join(app.getPath("userData"), "phone-pairings.bin"
 /** The relay address last used, so the field starts with it (not a secret). */
 const relayFile = () => path.join(app.getPath("userData"), "phone-relay.txt");
 
-const isPairing = (p: unknown): p is Pairing => {
-  const x = p as Partial<Pairing> | null;
-  return !!x && typeof x.id === "string" && typeof x.name === "string" && typeof x.relay === "string" && typeof x.room === "string" && typeof x.key === "string" && typeof x.canAct === "boolean";
-};
+/** A stored or new pairing, checked; pairings saved before access levels keep what they had (canAct: steer, else watch). */
+function asPairing(p: unknown): Pairing | null {
+  const x = p as (Partial<Pairing> & { canAct?: unknown }) | null;
+  if (!x || typeof x.id !== "string" || typeof x.name !== "string" || typeof x.relay !== "string" || typeof x.room !== "string" || typeof x.key !== "string") return null;
+  const access: Access = x.access && ACCESS.includes(x.access) ? x.access : x.canAct === true ? "steer" : "watch";
+  return { id: x.id, name: x.name, relay: x.relay, room: x.room, key: x.key, createdAt: typeof x.createdAt === "number" ? x.createdAt : 0, access };
+}
+
+/**
+ * Whether this build offers full access (docs/product/remote.md): while remote control is being built it is behind
+ * NEURALGTR_REMOTE_CODE=on at build time (scripts/build-info.mjs), and always on in development.
+ */
+function fullAccessOffered(): boolean {
+  if (!app.isPackaged) return true;
+  try {
+    return (JSON.parse(readFileSync(path.join(here, "..", "build-info.json"), "utf8")) as { remoteCode?: boolean }).remoteCode === true;
+  } catch {
+    return false;
+  }
+}
 
 function loadPhones(): Pairing[] {
   try {
     if (!safeStorage.isEncryptionAvailable()) return [];
     const list = JSON.parse(safeStorage.decryptString(readFileSync(phonesFile()))) as unknown;
-    return Array.isArray(list) ? list.filter(isPairing).slice(0, MAX_PHONES) : [];
+    return Array.isArray(list) ? list.map(asPairing).filter((p): p is Pairing => p !== null).slice(0, MAX_PHONES) : [];
   } catch {
     return [];
   }
@@ -95,7 +115,7 @@ function savePhones(list: Pairing[]): void {
 }
 
 /** What the window sees of a pairing: everything but the key. */
-const shown = (p: Pairing) => ({ id: p.id, name: p.name, relay: p.relay, createdAt: p.createdAt, canAct: p.canAct });
+const shown = (p: Pairing) => ({ id: p.id, name: p.name, relay: p.relay, createdAt: p.createdAt, access: p.access });
 
 /** The parts of the host's events the main process reads (web/src/lib/agent/protocol.ts HostEvent). */
 type Seen =
@@ -194,10 +214,11 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
         case "rules":
           return broadcast("agent:rules", { projectId: m.projectId, kind: m.kind, rules: m.rules });
         case "paired": {
-          if (!isPairing(m.pairing)) return;
+          const pairing = asPairing(m.pairing);
+          if (!pairing) return;
           try {
-            setPhones([...phones, m.pairing].slice(-MAX_PHONES));
-            broadcast("phone:paired", shown(m.pairing));
+            setPhones([...phones, pairing].slice(-MAX_PHONES));
+            broadcast("phone:paired", shown(pairing));
           } catch (e) {
             broadcast("phone:paired", { error: e instanceof Error ? e.message : String(e) });
           }
@@ -205,6 +226,9 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
         }
         case "call":
           void callFromHost(m.channel, m.arg).then((r) => proc.postMessage({ t: "called", id: m.id, ...r }));
+          return;
+        case "remote-call":
+          void callFromRemote(m.channel, m.arg).then((r) => proc.postMessage({ t: "called", id: m.id, ...r }));
           return;
       }
     });
@@ -226,7 +250,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     return proc;
   }
 
-  const ask = (msg: { t: "command"; cmd: unknown } | { t: "snapshot" } | { t: "pair"; relay: string; canAct: boolean }) =>
+  const ask = (msg: { t: "command"; cmd: unknown } | { t: "snapshot" } | { t: "pair"; relay: string; access: Access }) =>
     new Promise<Result>((resolve) => {
       const id = ++nextId;
       waiting.set(id, resolve);
@@ -266,13 +290,15 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     } catch {
       // never paired: the field starts empty
     }
-    return { ok: true, value: { phones: phones.map(shown), relay, keychain: safeStorage.isEncryptionAvailable() } };
+    return { ok: true, value: { phones: phones.map(shown), relay, keychain: safeStorage.isEncryptionAvailable(), full: fullAccessOffered() } };
   });
   handle("phone:pair", async (a) => {
     if (typeof a.relay !== "string" || a.relay.length > 300) return { ok: false, error: "Give the relay's address." };
     if (!safeStorage.isEncryptionAvailable()) return { ok: false, error: "Pairing a phone needs the system keychain, which isn't available." };
     if (phones.length >= MAX_PHONES) return { ok: false, error: `You can pair up to ${MAX_PHONES} phones. Remove one first.` };
-    const r = await ask({ t: "pair", relay: a.relay, canAct: a.canAct === true });
+    const access = ACCESS.find((x) => x === a.access) ?? "watch";
+    if (access === "full" && !fullAccessOffered()) return { ok: false, error: "Full control isn't available in this version yet." };
+    const r = await ask({ t: "pair", relay: a.relay, access });
     if (r.ok) writeFileSync(relayFile(), a.relay.trim());
     return r;
   });
@@ -284,7 +310,9 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     const p = phones.find((x) => x.id === a.id);
     if (!p) return { ok: false, error: "That phone isn't paired." };
     const name = typeof a.name === "string" && a.name.trim() ? a.name.trim().slice(0, 60) : p.name;
-    setPhones(phones.map((x) => (x === p ? { ...p, name, canAct: typeof a.canAct === "boolean" ? a.canAct : p.canAct } : x)));
+    const asked = ACCESS.find((x) => x === a.access);
+    if (asked === "full" && !fullAccessOffered()) return { ok: false, error: "Full control isn't available in this version yet." };
+    setPhones(phones.map((x) => (x === p ? { ...p, name, access: asked ?? p.access } : x)));
     return { ok: true, value: true };
   });
   handle("phone:remove", async (a) => {
