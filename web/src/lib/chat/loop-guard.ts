@@ -4,8 +4,9 @@
  * item's label, as in "Week 2: ..."), the same list label
  * ("- Text classification: ...", "1. **Seafood Bar** - ...") over and over in one list, or a
  * phrase repeating back to back.
- * Small models do this now and then, and the server's DRY penalty misses list loops because it
- * resets at ":" and newlines. Code blocks are left alone (repeated lines are normal there).
+ * Small models do this now and then. It is our loop protection for every model: llama-server's DRY
+ * penalty missed list loops (it resets at ":" and newlines) and bent text copied from the prompt, so
+ * our servers run without it. Code blocks are left alone (repeated lines are normal there).
  */
 
 /** The same line (outside code) this many times is a loop. */

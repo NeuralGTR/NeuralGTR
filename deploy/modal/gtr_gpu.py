@@ -101,8 +101,8 @@ def serve() -> None:
         "deepseek",
         "--api-key",
         os.environ["NEURALGTR_API_KEY"],
-        # Same loop protection and sampling as scripts/serve/gguf.sh.
-        *["--dry-multiplier", "0.8", "--dry-base", "1.75", "--dry-allowed-length", "2", "--dry-penalty-last-n", "4096"],
+        # No DRY penalty (as in scripts/serve/gguf.sh): it bent text copied from the prompt.
+        # The web app's loop guard ends looping replies instead.
         *os.environ["SAMPLING"].split(),
     ]
     if os.environ.get("MMPROJ_FILE"):

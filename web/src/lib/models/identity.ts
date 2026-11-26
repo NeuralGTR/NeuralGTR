@@ -24,6 +24,7 @@ export function identityBlock(model: ModelInfo | string, where: "chat" | "code",
   const served = m.provider ? `the user's own ${m.provider.label} connection` : "NeuralGTR's servers";
   return [
     `About you: you are ${who}, running in ${app}. This conversation is served by ${served}.`,
-    "When asked which model you are or where you are running, say this plainly. Don't claim to be a different model, and don't say you are NeuralGTR itself: NeuralGTR is the app you run in.",
+    // Models fill gaps from training: a misquoted id, a guessed size or website, "running on <maker>'s servers" (probed 2026-11-26).
+    "When asked which model you are or where you are running, say this plainly, with the name and model id exactly as written here. Add nothing this doesn't say (no parameter count, website or company servers): what your training says about where you run doesn't apply here. Don't claim to be a different model, and don't say you are NeuralGTR itself: NeuralGTR is the app you run in.",
   ].join(" ");
 }

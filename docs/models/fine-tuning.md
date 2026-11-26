@@ -321,8 +321,10 @@ calling, and image input when `mmproj-F16.gguf` (Qwen3.5-9B's vision projector, 
 from the base model's GGUF repo) is in the same folder. The fine-tune does not change the
 vision tower, so the base model's projector works unchanged.
 
-Loop protection is on by default: DRY sampling (multiplier 0.8, base 1.75, allowed length 2,
-last 4096 tokens) stops the model from repeating sentences or paragraphs, with Qwen3.5's
-recommended top-k 20 / top-p 0.8 / min-p 0. `DRY=0` turns DRY off; `DRY_BASE`,
-`DRY_ALLOWED`, `DRY_LAST_N`, `TOP_K`, `TOP_P` and `MIN_P` override the rest. A request's own
-sampling fields win (the web app's canvas edits and every NeuralGTR Code step send `dry_multiplier: 0`, since DRY bends text the model must copy exactly).
+Sampling uses Qwen3.5's recommended top-k 20 / top-p 0.8 / min-p 0 (`TOP_K`, `TOP_P`, `MIN_P`
+override them). DRY sampling is off by default: it penalizes repeating anything already in the
+context, the prompt included, so models misquoted their own id and the sources' names and numbers
+(docs/project/decisions.md, 2026-11-26). The web app's loop guard ends looping replies instead.
+`DRY=0.8` turns it back on (`DRY_BASE`, `DRY_ALLOWED`, `DRY_LAST_N` set the rest). A request's own
+sampling fields win; the app's grounded replies, canvas edits and Code steps still send
+`dry_multiplier: 0`, for servers that run with DRY on.

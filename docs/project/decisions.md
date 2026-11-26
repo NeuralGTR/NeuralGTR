@@ -1770,3 +1770,25 @@ environment like the web server.
 - **Least access for phones**: steer, answer and stop only, enforced by the host's allowlist; watch-only sends nothing.
   Off on a server until `NEURALGTR_PHONE_RELAY=on`, with per-room and per-IP caps.
 - **`uqr`** (MIT) draws the pairing QR code as SVG; it has no dependencies.
+
+## 2026-11-26: No DRY penalty on our servers; identity answers add nothing
+
+- **Why:** while probing the hosted families for per-family prompts, Qwen 3.6, Qwen 3.8 and Mistral Small
+  misquoted their own name and id from the system prompt ("Qwen3.8 21B", "mistral-small-3.3-24b",
+  "NeuralG") and Qwen 3.6 said it ran "on Alibaba Cloud's servers": 0 of 12 answers got name, id and app all
+  right. The same prompts with `dry_multiplier: 0` copied the name and id exactly 9 of 9. DRY penalizes extending any sequence already in the context,
+  the system prompt included, so it pushes every model away from text it should copy: its identity, memory,
+  project names, the date, figures from sources, file text. The app had been turning it off case by case
+  (grounded replies, canvas edits, Code steps); the plain chat was the case left.
+- **What:** `scripts/serve/gguf.sh` defaults to `DRY=0` and `deploy/modal/gtr_gpu.py` no longer passes it.
+  Loops are the app's loop guard's job (`lib/chat/loop-guard.ts`, every model and server). On GTR, three
+  long-list and long-text prompts each looped no worse without DRY: one 20-line loop with it, one repeated
+  item without. The per-request `dry_multiplier: 0` stays for servers that run with DRY on.
+- **Identity wording:** the identity block now asks for the name and id exactly as given and nothing it
+  doesn't say (no size, website or "my maker's servers"). With DRY off, Qwen 3.6 answered right 4 of 4
+  with it and 3 of 4 without (once it fell back to its trained "developed by Alibaba Group's Tongyi Lab").
+- **Per-family prompts:** none added. No slip in the probe (tables, charts, quizzes, choices, callouts,
+  short answers, identity) was specific to one family once DRY was off; a bare callout marker from Mistral
+  is already fixed by `quoteBareCallouts`. gpt-oss and Gemma weren't reachable (503 for over ten minutes),
+  and external providers weren't probed. A family section gets added when a probe shows its own slip.
+- **GTR** still makes up facts about itself and skips the visual formats; that is training (v8, F2 and E2).

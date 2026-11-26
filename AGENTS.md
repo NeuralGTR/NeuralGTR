@@ -315,7 +315,7 @@ scripts/readme/       screenshots.mjs (README banner + app screenshots into docs
 scripts/app-prompts/  Node bridge (bridge.mjs + loader hooks) that runs web/src/lib prompt code for app_prompts.py
 scripts/kaggle/       Kaggle staging, pretrain, fine-tune, preference (DPO/GRPO) and reasoning-trace (traces.py) notebook cells (docs/compute/kaggle.md, docs/models/fine-tuning.md, run log in docs/models/fine-tune-log.md,
                       version summary + needed changes in docs/models/model-versions.md)
-scripts/serve/        gguf.sh (llama-server for GGUF exports and third-party open models (ALIAS, docs/product/web.md#open-models): 64K context (q8_0 KV), thinking, tools, vision, MTP speculative decoding, DRY loop protection), whisper.sh (local speech-to-text), embed.sh (embedding model for document search),
+scripts/serve/        gguf.sh (llama-server for GGUF exports and third-party open models (ALIAS, docs/product/web.md#open-models): 64K context (q8_0 KV), thinking, tools, vision, MTP speculative decoding, DRY off unless DRY= is set), whisper.sh (local speech-to-text), embed.sh (embedding model for document search),
                       loadtest.py (concurrent chats against any OpenAI-compatible server: first-token wait, tok/s)
 scripts/rent/         push / train / pull on a rented GPU machine (docs/compute/rent-gpu.md); finetune-*.sh for the open-weight fine-tune
 tests/                pytest suite (fast, CPU + MPS), one folder per neuralgtr subpackage (modeling/, training/, ...)

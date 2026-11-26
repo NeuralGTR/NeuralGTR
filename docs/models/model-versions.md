@@ -117,6 +117,7 @@ the owner can't afford many short runs, so v8 is one long run with all of it
 | Long lists that loop, including near-duplicate items (one name repeated, only a number changed: Palm Jumeirah restaurants, 2026-11-24) | v6 | long, varied lists that end, with distinct item names (E1); in the app now: the loop guard catches near-duplicates and `**Name** -` labels | v8 (app: done) |
 | Lists that ignore the question's condition: "single founder companies" listed companies with several founders, made up founders and repeated Walmart and eBay (2026-11-24) | v6 | filtered-list rows: only items that meet the condition, each once, the rest under "Not included" (B8); eval: two `CITATION_HARD_CASES` lists; in the app now: condition line in the grounded instructions, name check and repeated-item note (`lib/search/verify.ts`) | v8 (app: done) |
 | No identity answers beyond the name (purpose, abilities, limits) | v6 | identity rows (F2) | v8 |
+| Makes up facts about itself when asked which model it is ("70B parameters", "12GB RAM", a server address), with the app's identity block in the prompt and DRY off (probe, 2026-11-26) | v6 | F2 rows answer from the identity block as given: name, model id, app and who serves it, nothing added | v8 |
 | "Why choose NeuralGTR?" answered without facts | v6 | factual rows with honest trade-offs (F3) | v8 |
 | Quizzes, charts, diagrams in the wrong format | v6 | `visual_examples` (`visuals.py`) (E2) | v8 |
 | Never trained on ` ```choices ` questions (clickable answers, added to the app 2026-11-25; docs/product/web.md#questions): may ask in plain text, or ask when it needn't | 2026-11-25 | choices rows in `choices.py`: ask only when the answer depends on it, 2-6 options (E2) | v8 |
@@ -316,7 +317,8 @@ feature quietly.
 1. **Kept:** 400 identity rows (with the `self` "Are you GTR?" → yes kind).
 2. **Purpose, abilities, limits, how it works**, ~200 rows. Answers fit what GTR really does:
    chat, writing, code, web search with sources, documents, tools, visual answers, memory. It's
-   a 9B model that can be wrong and has a training cutoff.
+   a 9B model that can be wrong and has a training cutoff. Where it runs and what it is come
+   from the identity block as given, with no size, hardware or address added.
 3. **"Why choose NeuralGTR?"**, ~100 rows. Facts, not sales: minimal censorship, no injected
    opinions, its own identity and data, can run locally. Plus honest trade-offs: smaller and
    slower than the largest hosted models, makes mistakes, check its sources. No other company

@@ -11,6 +11,12 @@ describe("identityBlock", () => {
     expect(text).not.toMatch(/you are GTR/i);
   });
 
+  it("asks for the name and id as given, without facts from training (size, website, the maker's servers)", () => {
+    const text = identityBlock({ id: "qwen3.6-35b-a3b" }, "chat");
+    expect(text).toContain("with the name and model id exactly as written here");
+    expect(text).toMatch(/Add nothing this doesn't say \(no parameter count, website or company servers\)/);
+  });
+
   it("calls GTR NeuralGTR's own model, and says Code runs in the desktop app", () => {
     const text = identityBlock("gtr-1-9b-ft-chat", "code");
     expect(text).toContain("GTR-1 9B (model id gtr-1-9b-ft-chat), NeuralGTR's own model");

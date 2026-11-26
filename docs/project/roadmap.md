@@ -94,7 +94,10 @@ build it once in `web/src/lib/` and use it in both.
       round (`lib/chat/steer.ts`, 2026-11-26)
 - [x] **Steer search and deep research:** a message sent while the server searches or writes a report goes into
       that run (`POST /api/chat/replies/[id]`, the reply's inbox in `lib/server/replies.ts`, 2026-11-26)
-- [ ] **Prompts per model family** for the chat system prompt, around one shared core
+- [ ] **Prompts per model family** for the chat system prompt, around one shared core. Probed 2026-11-26: the
+      hosted Qwen and Mistral models' slips were general (DRY bent copied text, now off on our servers; identity
+      answers padded from training, fixed in the identity block), so no family section yet; gpt-oss, Gemma and
+      external providers still to probe
 - [ ] **MCP servers in chats** (desktop app first, the user's own servers), with OAuth sign-ins and input
       forms, the way Code will have them
 - [ ] **Image and video generation** in chats with any provider that offers it (cost note and cap per AGENTS.md)

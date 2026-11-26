@@ -199,7 +199,7 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   repeats count but "Week 1: ..." / "Week 2: ..." don't; the same list label four times in one
   list, as `Label:`, `**Label** -` or `Label —`; or a phrase repeating back to back) is ended there and
   finishes as a normal reply (`lib/chat/loop-guard.ts`, in `/api/chat`). Code blocks are exempt.
-  The server's DRY penalty misses list loops because it resets at `:` and newlines.
+  It works with every model and server, so our servers run without a DRY repeat penalty (it bent text the model copies).
 - No restrictive system prompt is added (see AGENTS.md); every chat's prompt starts with the model's identity
   ([Model identity](#model-identity)), then the user's own instructions.
 
@@ -320,7 +320,9 @@ every chat and Code session's system prompt starts with who the model is and whe
 (`identityBlock` in `lib/models/identity.ts`): its real name, id and maker when we know them from `KNOWN` in
 `lib/models/model-strengths.ts` (else its id alone, never a guessed maker), the app (the chat, the chat in the
 desktop app, or NeuralGTR Code), and who serves it (NeuralGTR's servers, or the user's own connection by its
-label). Asked "which model are you?", a model answers with this instead of guessing. No fine-tuning is needed,
+label). Asked "which model are you?", a model answers with this instead of guessing, quoting the name and id
+as given and adding nothing it doesn't say (no parameter count, website or "running on its maker's servers", which
+models otherwise fill in from training). No fine-tuning is needed,
 so it works with any model. It is placed before the user's own instructions, which can override it. An external
 model is told its own name, never that it is GTR.
 
