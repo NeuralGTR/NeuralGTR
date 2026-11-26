@@ -49,7 +49,7 @@ const cacheKey = (c: ResolvedConnection) => `${c.kind}|${c.baseUrl}|${c.id}|${c.
 /**
  * A provider's listing with what the model catalog knows (docs/product/providers.md#model-catalog): the window the
  * provider reports wins, the catalog fills it in when it doesn't; vision comes from the catalog when it lists the
- * model (provider listings rarely say), and prices and the reply limit only from it.
+ * model (provider listings rarely say), and prices, the reply limit and "can't call tools" only from it.
  */
 async function withCatalog(conn: ResolvedConnection, models: ListedModel[]): Promise<ListedModel[]> {
   const catalog = await modelCatalog();
@@ -64,6 +64,7 @@ async function withCatalog(conn: ResolvedConnection, models: ListedModel[]): Pro
       vision: e.vision ?? m.vision,
       ...(e.output ? { max_output: e.output } : {}),
       ...(e.pricing ? { pricing: e.pricing } : {}),
+      ...(e.tools === false ? { tools: false as const } : {}),
     };
   });
 }

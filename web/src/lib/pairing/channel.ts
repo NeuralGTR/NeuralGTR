@@ -98,7 +98,7 @@ const proofAad = (room: string, phonePub: string) => `${room}|join|${phonePub}`;
 /** The computer's side of a new pairing: the offer goes in the link, `accept` takes the phone's `join`. */
 export async function startPairing(): Promise<{
   offer: PairingOffer;
-  accept: (frame: string) => Promise<{ key: CryptoKey; name: string } | null>;
+  accept: (frame: string) => Promise<{ key: CryptoKey; name: string; code: string } | null>;
 }> {
   const room = random(16);
   const { pair, pub } = await keyPair();
@@ -116,18 +116,30 @@ export async function startPairing(): Promise<{
       const proof = await unseal(key, proofAad(room, j.pub), (j.proof ?? {}) as { iv?: unknown; c?: unknown });
       if (proof === null) return null;
       const name = (parse(proof)?.name as string | undefined)?.toString().slice(0, 60) || "Phone";
-      return { key, name };
+      return { key, name, code: await pairingCode(pub, j.pub) };
     },
   };
 }
 
 /** The phone's side: the `join` frame to send, and the shared key (not extractable: it stays in the browser). */
-export async function joinPairing(offer: PairingOffer, name: string): Promise<{ frame: string; key: CryptoKey }> {
+export async function joinPairing(offer: PairingOffer, name: string): Promise<{ frame: string; key: CryptoKey; code: string }> {
   if (!isRoom(offer.room)) throw new Error("This pairing link isn't complete. Scan the code again.");
   const { pair, pub } = await keyPair();
   const key = await derive(pair.privateKey, offer.desktopKey, offer.room, offer.desktopKey, pub, false);
   const proof = await seal(key, proofAad(offer.room, pub), JSON.stringify({ name: name.slice(0, 60) }));
-  return { frame: JSON.stringify({ t: "join", pub, proof }), key };
+  return { frame: JSON.stringify({ t: "join", pub, proof }), key, code: await pairingCode(offer.desktopKey, pub) };
+}
+
+/**
+ * Six digits both sides show when a browser asks through the account (docs/product/remote.md#pairing-through-your-account),
+ * from both public keys, so the person can tell which request the computer's dialog is about. It is a check against
+ * mix-ups, not a proof: whoever hands out the computer's key (the account service) could still swap it.
+ */
+export async function pairingCode(desktopPub: string, phonePub: string): Promise<string> {
+  const h = new Uint8Array(await subtle().digest("SHA-256", enc.encode(`${INFO}|code|${desktopPub}|${phonePub}`)));
+  const n = ((h[0] << 24) | (h[1] << 16) | (h[2] << 8) | h[3]) >>> 0;
+  const d = String(n % 1_000_000).padStart(6, "0");
+  return `${d.slice(0, 3)} ${d.slice(3)}`;
 }
 
 export const offerToFragment = (o: PairingOffer) => `v=1&r=${o.room}&k=${o.desktopKey}`;

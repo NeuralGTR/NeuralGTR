@@ -520,7 +520,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
             setSearchOpen(true);
           }}
           onSchedules={
-            schedulesOffered(chat.schedules.state)
+            // The desktop app shows it signed out too, with a way to sign in: schedules run on the account's server.
+            schedulesOffered(chat.schedules.state) || (isDesktopApp && !me)
               ? () => {
                   setMobileOpen(false);
                   setSchedulesOpen(true);
@@ -580,7 +581,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
           codeWorkspace
         ) : remoteOn ? (
           // In a browser: a paired computer's Code, when this browser has full access to one (docs/product/remote.md).
-          <RemoteCode workspace={codeWorkspace} frame={codeFrame} page={<CodePage embedded />} />
+          <RemoteCode workspace={codeWorkspace} frame={codeFrame} page={(action) => <CodePage embedded action={action} />} />
         ) : (
           codeFrame(<CodePage embedded />)
         )
@@ -942,6 +943,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
         open={schedulesOpen}
         onClose={() => setSchedulesOpen(false)}
         schedules={chat.schedules}
+        signedOut={isDesktopApp && !me}
         models={chat.models}
         defaultModel={chat.settings.model}
         chatIds={new Set(chat.conversations.map((c) => c.id))}
@@ -981,7 +983,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
   );
 }
 
-/** Whether this site offers a paired computer's Code in the browser (app/api/remote, behind NEURALGTR_REMOTE_CODE). */
+/** Whether this site offers a paired computer's Code in the browser (app/api/remote: where the relay runs). */
 function useRemoteCodeOffered(desktop: boolean): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {

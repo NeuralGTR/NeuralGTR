@@ -33,6 +33,8 @@ export interface ModelInfo {
   max_output?: number;
   /** External models, from the model catalog: US dollars per million tokens. */
   pricing?: ModelPricing;
+  /** External models, from the model catalog: false when the model can't call tools (it is sent none). */
+  tools?: false;
 }
 
 export interface OutgoingMessage {

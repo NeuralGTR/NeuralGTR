@@ -64,6 +64,11 @@ the same family as Llama, Mistral, and Qwen, and it is designed to scale by
   parsing with fallbacks for common slips (e.g. a callout marker without its `>`). Fine-tuning makes
   GTR better at a feature; it is never the only thing that makes the feature work. When you add a
   feature, check it with a non-GTR model too, and add GTR training rows for it in the next fine-tune.
+  **Nothing is model-dependent:** never ship a feature that only works once a fine-tune lands ("fixed in v8"),
+  and never drop a fallback because one model handles the case. Probe a model-behaviour feature on the hosted
+  open models (the default chat and Code models first); where they slip, keep a fallback in the app that works
+  for every model (owner, 2026-11-26; e.g. Auto search still searches first when the rules are sure,
+  docs/project/decisions.md).
 - **External models follow their providers' rules.** The GTR principles below describe our
   models. Don't add filters to external models, don't try to get around their providers'
   policies, and never tell an external model it is GTR.
@@ -210,7 +215,7 @@ neuralgtr/            Python package (the importable code); tests/ mirrors its s
     tools.py          tool (function) calling: Hermes-format rendering and parsing
 web/                  browser chat UI (Next.js + TypeScript); see docs/product/web.md; area rules in web/AGENTS.md
   src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/product/web.md#interface);
-                      login/, account/, admin/ pages and api/auth|account|admin (docs/product/accounts.md); link/ + api/auth/device (desktop sign-in, docs/product/desktop.md#signing-in);
+                      login/, account/, admin/ pages and api/auth|account|admin (docs/product/accounts.md); link/ + api/auth/device/approve|token (desktop sign-in, docs/product/desktop.md#signing-in);
                       code/ (ChatApp in its Code view: same shell as chats, docs/product/web.md#code-page);
                       share/[token] (read-only link page) and api/shared|share|reports (docs/product/sharing.md); api/summary, api/geo;
                       api/tools (web_search / fetch_url for the model, SSRF-guarded);
@@ -269,7 +274,9 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
     pairing/          Code on your phone and remote control (docs/product/phone.md, docs/product/remote.md): channel.ts (ECDH pairing + AES-GCM frames), relay-client.ts,
                       pairing.ts (PhonePairing, access levels, command and call allowlists), phone-machine.ts + phone-store.ts (phone page), pair-machine.ts (desktop dialog),
                       remote-guard.ts (a full-control device's commands rebuilt from the computer's facts), remote-bridge.ts + remote-machine.ts
-                      (the Code workspace over the relay; components/code/remote-code.tsx, api/remote, NEURALGTR_REMOTE_CODE);
+                      (the Code workspace over the relay; components/code/remote-code.tsx, api/remote);
+                      pairing through the account: components/code/your-computers.tsx (Code → Your computers), api/account/computers +
+                      lib/server/accounts/computers.ts (the listed offers), node/phones.ts `lobby` (the computer's standing offer);
                       hooks/use-phone.ts, components/chat/phones-settings.tsx (Settings → Code → Phones and browsers)
     schedules/        scheduled chats (docs/product/web.md#scheduled-chats): schedules.ts types + next run, client.ts, merge.ts
                       (runs into chats), schedules-machine.ts; hooks/use-schedules.ts, components/chat/schedules-dialog.tsx
@@ -297,7 +304,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
 desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/desktop.md): src/main.ts starts the web app's standalone
                       server (build/web, `npm run web`) in a utility process on loopback and opens a locked-down window;
                       src/policy.ts (window, link and permission rules, server env, update feed URL; tested); src/preload.cts
-                      (allowlisted bridge: window.neuralgtrDesktop.call/on); src/lifecycle.ts (when the app keeps running without a window: tray, Dock badge); src/account.ts + account-rules.ts (signing in to the account service with a device code, account requests forwarded with the session; page side web/src/hooks/use-desktop-account.ts, components/account/desktop-sign-in.tsx; docs/product/desktop.md#signing-in); src/code/ (NeuralGTR Code's tools: agent-host.ts starts the agent host's utility process (bundled by scripts/build-agent.mjs, docs/product/agent-host.md) with the app and answers its calls through host.ts's allowlist; run-tool.ts the tool table + hooks around a call, shared with local-calls.ts (ngtr's calls, answered in its own process); rules.ts paths,
+                      (allowlisted bridge: window.neuralgtrDesktop.call/on); src/lifecycle.ts (when the app keeps running without a window: tray, Dock badge); src/account.ts + account-rules.ts (signing in to the account service by approving in the browser (loopback + PKCE), account requests forwarded with the session; page side web/src/hooks/use-desktop-account.ts, components/account/desktop-sign-in.tsx; docs/product/desktop.md#signing-in); src/code/ (NeuralGTR Code's tools: agent-host.ts starts the agent host's utility process (bundled by scripts/build-agent.mjs, docs/product/agent-host.md) with the app and answers its calls through host.ts's allowlist; run-tool.ts the tool table + hooks around a call, shared with local-calls.ts (ngtr's calls, answered in its own process); rules.ts paths,
                       Seatbelt profile, command env; tools.ts files, grep, sandboxed commands (past their timeout they move to the background) and git; patch.ts the apply_patch format (parse + match hunks); format.ts the project's formatter after edits; snapshots.ts checkpoints; worktrees.ts per-session git worktrees (make, status, merge, remove; docs/product/desktop.md#worktrees) and editing subagents' task worktrees, ended into a branch;
                       host.ts IPC handlers, every call checks the sender; computer.ts computer-access tools, asked per call in a native dialog; skills.ts skills (list, load, save, delete, import, export), custom commands, subfolder AGENTS.md; hooks.ts hooks (before/after tool, turn end; project hooks approved per file in host.ts); trust.ts approvals of a project's hooks and MCP files; mcp.ts our MCP client (stdio, Streamable HTTP) + mcp-host.ts (which servers: yours, the project's .neuralgtr/mcp.json + .mcp.json; sandboxed with mcpProfile, secrets encrypted with safeStorage); terminal.ts the project's terminal (one sandboxed bash over pipes, read by the agent's read_terminal); zip.ts zip read/write for skills; extras.ts open_url, clipboard, screenshot, notify); src/local-models.ts + local-rules.ts (llama-server on
                       loopback, GGUF add/download from Hugging Face); src/updates.ts (autoUpdater, feed fixed at build time by
@@ -633,6 +640,11 @@ consistent:
   header added by the main process + loopback host, `desktopRequestAllowed`). Never expose it on another interface or drop the check.
 - Its environment starts empty (`serverEnv`): never pass the app's whole environment to it.
 - Shared UI lives in `web/`; the desktop app reuses it rather than copying it.
+- **Every web feature works in the desktop app too** (owner, 2026-11-26). The bundled server has accounts off, so a
+  feature that needs the account (sync, scheduled chats, sharing) goes through `forwardsToAccount` in
+  `desktop/src/account-rules.ts` when signed in, and shows a way to sign in when signed out instead of hiding.
+  Links others open point at the account service, never at the app. When you add or change a web feature, check it in
+  the desktop app in the same change; a gap that can't be closed yet is listed in docs/product/desktop.md.
 - New main-process calls go through the preload's allowlist and a handler that checks the sender (`isAppUrl`);
   the page names projects by id, never by path, and every path is resolved inside the project.
 - NeuralGTR Code's commands (and git calls on a project) always get `commandEnv`, and run in the sandbox

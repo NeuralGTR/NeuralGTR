@@ -31,6 +31,9 @@ sees. The phone gets a page, not an app: it opens a link from the desktop app an
 4. Scan it with the phone's camera. The phone page opens, joins, and the phone appears in the list named after the device ("iPhone",
    "Android phone"); the name can be changed.
 
+A browser signed in to your account can skip the code: turn on **Connect through your account** and pick the computer
+under **Code → Your computers**; the computer asks in a native dialog first ([remote.md](remote.md#pairing-through-your-account)).
+
 The list shows each paired device with its access and **Remove**. Removing a phone forgets its key on the computer, so
 it can't reach the host again even if it kept its own copy. A computer keeps up to 10 phones. Pairing needs the system
 keychain: the keys are stored encrypted with it (`safeStorage`), never in the clear, and pairing fails with a message

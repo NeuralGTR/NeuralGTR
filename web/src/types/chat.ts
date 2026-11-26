@@ -130,7 +130,7 @@ export interface ChatMessage {
   role: Role;
   content: string;
   attachments?: Attachment[];
-  /** Assistant only: why generation ended ("length" = hit max tokens, can continue). */
+  /** Assistant only: why generation ended ("length" = hit max tokens, can continue; "stopped" = you pressed Stop). */
   finish?: FinishReason;
   stats?: ReplyStats;
   /** Assistant only: the web search behind this reply, if search was on. */
@@ -306,4 +306,5 @@ export interface ChatSettings {
   tipsSeen: string[];
 }
 
-export type FinishReason = "stop" | "length" | null;
+/** "stopped" is set by the app when you stop a reply; providers only send "stop" and "length". */
+export type FinishReason = "stop" | "length" | "stopped" | null;

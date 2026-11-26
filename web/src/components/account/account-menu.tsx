@@ -41,7 +41,13 @@ export function AccountMenu({ info, onSignOut }: { info: SessionInfo | null; onS
   if (onDesktop && (!info?.user || desktop.account?.status !== "signed-in")) {
     return (
       <div className="px-1 pb-1">
-        <button type="button" onClick={() => setSigningIn(true)} className="w-full rounded-full border border-border px-3 py-2 text-center text-sm hover:bg-hover">
+        <button
+          type="button"
+          onClick={() => {
+            // One click: the browser opens on the service and the dialog only says to finish there.
+            if (desktop.account?.server && desktop.account.status === "signed-out") void desktop.signIn();
+            setSigningIn(true);
+          }} className="w-full rounded-full border border-border px-3 py-2 text-center text-sm hover:bg-hover">
           Sign in
         </button>
         <DesktopSignIn open={signingIn} onClose={() => setSigningIn(false)} desktop={desktop} />
@@ -76,22 +82,28 @@ export function AccountMenu({ info, onSignOut }: { info: SessionInfo | null; onS
       </button>
       {open && (
         // A compact account menu, kept distinct from the message box's + menu (one-line items, plain icons).
-        <div role="menu" className="animate-fade-up absolute right-0 bottom-full left-0 z-50 mb-1.5 rounded-xl border border-border bg-background py-1 shadow-pop">
+        // Any item click closes it (the Account link navigates in place, so nothing else would).
+        <div
+          role="menu"
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest('[role="menuitem"]')) setOpen(false);
+          }}
+          className="animate-fade-up absolute right-0 bottom-full left-0 z-50 mb-1.5 rounded-xl border border-border bg-background py-1 shadow-pop">
           <p className="truncate px-3 pt-1.5 pb-2 text-xs text-muted">{u.email}</p>
-          {desktop.account ? (
-            // The service's own account page (password, two-step, devices), in the browser.
-            <a role="menuitem" href={`${desktop.account.server}/account`} target="_blank" rel="noreferrer" className={menuItem}>
-              <UserIcon size={16} />
-              Account
-            </a>
-          ) : (
-            <Link role="menuitem" href="/account" className={menuItem}>
-              <UserIcon size={16} />
-              Account
-            </Link>
-          )}
+          {/* In NeuralGTR Desktop too: the main process sends the page's account requests to the service. */}
+          <Link role="menuitem" href="/account" className={menuItem}>
+            <UserIcon size={16} />
+            Account
+          </Link>
           {u.role === "admin" && info.adminUrl && (
-            <a role="menuitem" href={info.adminUrl} className={menuItem}>
+            // In NeuralGTR Desktop the console lives on the service (the app's own server has no /admin), so it
+            // opens there, in the browser.
+            <a
+              role="menuitem"
+              href={desktop.account?.server ? new URL(info.adminUrl, desktop.account.server).href : info.adminUrl}
+              {...(desktop.account?.server ? { target: "_blank", rel: "noreferrer" } : {})}
+              className={menuItem}
+            >
               <ShieldIcon size={16} />
               Admin panel
             </a>

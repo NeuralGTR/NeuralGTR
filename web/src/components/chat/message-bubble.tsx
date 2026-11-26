@@ -385,7 +385,9 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
           <Markdown text={shown} streaming={isStreaming} interactive={isLast && !busy && (!shared || shared.mine)} />
         </div>
       ) : isStreaming || message.toolCalls?.length ? null : (
-        <p className="text-muted italic">{message.search?.status === "stopped" ? "(stopped)" : "(empty reply)"}</p>
+        <p className="text-sm text-muted">
+          {message.finish === "stopped" || message.search?.status === "stopped" ? "You stopped this reply before it started." : "The model sent an empty reply. Regenerate to try again."}
+        </p>
       )}
       {!isStreaming && message.content && message.search?.sources?.length ? <SourceList content={message.content} search={message.search} checks={!!citations} /> : null}
       {!isStreaming && message.memory?.length ? <MemoryNote changes={message.memory} /> : null}

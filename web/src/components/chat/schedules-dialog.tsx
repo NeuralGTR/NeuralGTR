@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 
+import { DesktopSignIn } from "@/components/account/desktop-sign-in";
 import { Modal } from "@/components/ui/modal";
+import { useDesktopAccount } from "@/hooks/use-desktop-account";
 import type { Schedules } from "@/hooks/use-schedules";
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { createId } from "@/lib/chat/conversation-store";
@@ -23,6 +25,8 @@ interface SchedulesDialogProps {
   open: boolean;
   onClose: () => void;
   schedules: Schedules;
+  /** NeuralGTR Desktop, not signed in: the dialog offers signing in instead of the list. */
+  signedOut?: boolean;
   models: ModelInfo[];
   /** The model chats use now: the form starts on it. */
   defaultModel: string;
@@ -43,8 +47,35 @@ type Action = { status: "idle" } | { status: "busy"; key: string } | { status: "
 export function SchedulesDialog(props: SchedulesDialogProps) {
   return (
     <Modal open={props.open} onClose={props.onClose} title="Scheduled chats" className="w-[min(36rem,calc(100vw-2rem))]">
-      {props.open && <SchedulesBody {...props} />}
+      {props.open && (props.signedOut ? <SignInFirst /> : <SchedulesBody {...props} />)}
     </Modal>
+  );
+}
+
+/** Scheduled chats run on the account's server, so they keep going while the computer is off: sign in first. */
+function SignInFirst() {
+  const desktop = useDesktopAccount();
+  const [signingIn, setSigningIn] = useState(false);
+  return (
+    <div className="flex flex-col gap-4 px-6 pt-2 pb-6">
+      <p className="text-sm leading-6 text-muted">
+        Ask the same thing on a schedule, every few hours or once a day, and find the answers in a chat. Schedules run on your NeuralGTR account, so they
+        keep going while this computer is off. Sign in to use them.
+      </p>
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() => {
+            if (desktop.account?.server && desktop.account.status === "signed-out") void desktop.signIn();
+            setSigningIn(true);
+          }}
+          className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90"
+        >
+          Sign in
+        </button>
+      </div>
+      <DesktopSignIn open={signingIn} onClose={() => setSigningIn(false)} desktop={desktop} />
+    </div>
   );
 }
 

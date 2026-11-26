@@ -90,8 +90,8 @@ into a package when a second user of it exists.
   admin console, and the Code section shown.
 - Local model servers allowed (`NEURALGTR_LOCAL_PROVIDERS=1` in the desktop build only); the hosted
   app stays locked down.
-- Accounts and sync talk to the hosted NeuralGTR service; guest mode works with no account. The app signs in with a
-  device code from the browser and keeps the session in the main process ([Signing in](#signing-in)).
+- Accounts and sync talk to the hosted NeuralGTR service; guest mode works with no account. The app signs in by
+  approving it in the browser and keeps the session in the main process ([Signing in](#signing-in)).
 - Mic and location permissions handled by Electron's permission handler, asked only by our pages.
 
 ## What is built (phase 1)
@@ -145,6 +145,11 @@ settings (`NEURALGTR_API_URLS`, `NEURALGTR_API_KEY`, ...) come from `<userData>/
 `APPLE_SIGN_IDENTITY="Developer ID Application: ..." APPLE_API_KEY=... APPLE_API_KEY_ID=...
 APPLE_API_ISSUER=... npm run make`.
 
+On a Mac, sign local packages too (`APPLE_SIGN_IDENTITY` alone is enough; notarization stays off). An unsigned
+package is signed ad hoc, so every rebuild looks like a new app to macOS. The keychain then refuses it the
+**NeuralGTR Safe Storage** item an earlier build made (`errSecAuthFailed` in the log). The app can't use the keychain,
+so it keeps the account session, MCP secrets and paired phones only until it quits.
+
 ## Native feel
 
 The app should feel like a Mac app, not a web page in a frame:
@@ -185,8 +190,7 @@ How it works (`desktop/src/updates.ts`):
   built (`NEURALGTR_UPDATE_FEED=https://... npm run make`, written to `dist/build-info.json`); it
   must be https (`updateFeedUrl` in `src/policy.ts`, tested). Builds without it, and runs from
   source, don't update themselves. The same build step takes `NEURALGTR_ACCOUNT_SERVER` (the account service's
-  address the sign-in box starts with, [Signing in](#signing-in)) and `NEURALGTR_REMOTE_CODE=on` (offer **Full
-  control** to paired browsers, [remote.md](remote.md)).
+  address the sign-in box starts with, [Signing in](#signing-in)).
 - **Publishing a release:** bump `version` in `desktop/package.json`, `npm run make` signed, then
   `npm run feed -- https://<feed> "notes"` writes `out/feed/darwin-<arch>/` (the zip and its
   `RELEASES.json`); upload that folder as is.
@@ -209,27 +213,40 @@ the feed.
 Status (2026-11-26): built. The app works as a guest with no account; signing in adds account sync and scheduled
 chats from the hosted NeuralGTR service (or your own server).
 
-**Sign in** in the account menu asks for the service's address (prefilled when the app was built with
-`NEURALGTR_ACCOUNT_SERVER`; `https://` only, `http://` for `localhost`) and signs in the way TVs and command-line tools
-do (RFC 8628, `desktop/src/account.ts` driving `desktop/src/account-rules.ts`):
+**Sign in** in the account menu opens the browser on the service at once, the way native apps sign in with OAuth
+(RFC 8252 with PKCE, `desktop/src/account.ts` driving `desktop/src/account-rules.ts`):
 
-1. The app asks the service for a link (`POST /api/auth/device`) and gets a secret device code and a short user code
-   such as `BCDF-GHJK`.
-2. It opens `/link?code=…` on the service in the browser, where you're signed in (or sign in). The page shows the
-   code and the device's name; you check it matches the one in the app and choose **Sign in the app**.
-3. The app polls (`POST /api/auth/device/token`) and gets an ordinary product session, listed under the account's
-   devices as NeuralGTR Desktop with its system ("NeuralGTR Desktop on macOS").
-4. Before using it, the app asks **Sign in as this account?** with the email, since this window's chats will sync to
-   it. That catches a link someone else sent you to approve.
+1. The app listens on a free port on `127.0.0.1`, makes a secret (the verifier) and opens
+   `/link?port&state&challenge&name` on the service, where `challenge` is the SHA-256 of the secret.
+2. You're signed in there already (or sign in, and come back to the same page). It says **{device} will sign in as
+   {email}**; choose **Continue** (or **Use another account**).
+3. The service sends the browser to `http://127.0.0.1:<port>/callback` with a one-time code, and the app trades the
+   code and its secret (`POST /api/auth/device/token`) for an ordinary product session, listed under the account's
+   devices as NeuralGTR Desktop with its system. The app comes to the front, signed in.
 
-A link lasts 10 minutes and is used once; only a hash of the device code is stored. The session token is kept
-encrypted with the system keychain (`safeStorage`, `account.bin` in the app's data folder) and never reaches the page.
+Meanwhile the app's dialog only says **Finish signing in in your browser**, with **Open the page again** and
+**Cancel**; it gives up after 10 minutes. There's no code to compare: a link someone else made and sent you sends the
+code to your own computer, where it's useless without their secret. The code lasts 2 minutes, is used once, and only
+its hash is stored.
+
+The service is the one the app was built with (`NEURALGTR_ACCOUNT_SERVER`); a run from source without it uses the local
+dev server, `http://localhost:3000`, and a packaged build without it asks once. **Use another server** in the dialog
+takes another address (`https://` only, `http://` for `localhost`).
+
+The session token is kept encrypted with the system keychain (`safeStorage`, `account.bin` in the app's data folder)
+and never reaches the page. Without a keychain the app still signs in, but keeps the session only until it quits, and
+the dialog says so.
 
 Once signed in, the main process forwards only the account requests (`forwardsToAccount`: who is signed in,
-`/api/sync`, `/api/schedules*`) to the service with the token as its cookie, and strips any `set-cookie` from replies.
-Models, tools, chats and sharing stay on the bundled server. Signing out in the page revokes the session on the
-service and forgets the token; a session the service ended (401) signs the app out. Password, two-step and account
-deletion stay on the service's site, opened in the browser.
+`/api/sync`, `/api/schedules*`, shared chats `/api/shared*`, reports and the account page's `/api/account*`) to the service with the token as its cookie,
+and strips any `set-cookie` from replies; when a password or two-step change rotates the session, it keeps the new
+token from that reply so the app stays signed in. Share links point at the service, where other people open them. Models,
+tools and chats stay on the bundled server. Signed out, **Scheduled** still shows in the sidebar and offers to sign in,
+since schedules run on the account's server. Signing out in the page revokes the session on the
+service and forgets the token, and the chats, projects, memories and settings that came from the account are removed
+from the app ([sync.md](sync.md#signing-out)); a session the service ended (401) signs the app out the same way.
+**Account** opens the account page inside the app: profile, password, two-step, sessions, export and deletion all work
+there. Adding a passkey is the one step that opens the browser, since a passkey belongs to the service's site.
 
 Code sessions and automations don't sync: they belong to the computer they run on ([sync.md](sync.md#what-syncs)).
 To use them from elsewhere, see [remote control](remote.md).

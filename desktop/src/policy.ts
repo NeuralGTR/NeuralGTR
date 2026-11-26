@@ -84,7 +84,8 @@ export function serverEnv(opts: {
     NEURALGTR_DESKTOP_TOKEN: opts.token,
     // Local model servers (llama-server, Ollama, LM Studio) on this machine are allowed in the desktop app.
     NEURALGTR_LOCAL_PROVIDERS: "1",
-    // No accounts on the local server yet: chats stay on this computer (sign-in to sync comes later, docs/product/desktop.md).
+    // No accounts on the local server: signed in, account requests go to the service instead (accountForward,
+    // docs/product/desktop.md#signing-in).
     NEURALGTR_ACCOUNTS: "off",
     NEURALGTR_DB: `${opts.dataDir}/pglite`,
   };

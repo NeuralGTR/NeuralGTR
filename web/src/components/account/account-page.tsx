@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 
 import { CopyButton } from "@/components/ui/copy-button";
 import { DownloadIcon, MonitorIcon, SettingsIcon, SparkleIcon } from "@/components/ui/icons";
+import { useDesktopAccount } from "@/hooks/use-desktop-account";
 import { ago, api, compact, deviceName } from "@/lib/accounts/client";
 import { addPasskey, passkeyError, passkeysSupported } from "@/lib/accounts/passkeys";
 import { clearSyncedLocalData } from "@/lib/sync/client";
@@ -350,6 +351,8 @@ function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => vo
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSupported(passkeysSupported());
   }, []);
+  // NeuralGTR Desktop: a passkey belongs to the service's web address, so it's added there, in the browser.
+  const site = useDesktopAccount().account?.server;
   const list = data.passkeys;
   const close = () => {
     setAdding(false);
@@ -415,7 +418,7 @@ function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => vo
           ))}
         </ul>
       )}
-      {!supported && <Notice kind="info">{"This browser can't use passkeys. Try a current Chrome, Safari, Edge or Firefox."}</Notice>}
+      {!supported && !site && <Notice kind="info">{"This browser can't use passkeys. Try a current Chrome, Safari, Edge or Firefox."}</Notice>}
       {adding || removing ? (
         <form className="flex flex-col gap-3 sm:max-w-md" onSubmit={confirm}>
           <Field
@@ -439,7 +442,17 @@ function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => vo
       ) : (
         <>
           {a.notice}
-          {supported && (
+          {site ? (
+            <a
+              href={`${site}/account`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-10 items-center gap-2 self-start rounded-full border border-border px-4 text-sm hover:bg-hover"
+            >
+              <KeyGlyph />
+              {list.length ? "Add another passkey" : "Add a passkey"} in your browser
+            </a>
+          ) : supported && (
             <Button variant={list.length ? "secondary" : "primary"} className="self-start" onClick={() => setAdding(true)}>
               <KeyGlyph />
               {list.length ? "Add another passkey" : "Add a passkey"}

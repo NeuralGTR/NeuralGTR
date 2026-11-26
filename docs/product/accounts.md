@@ -65,9 +65,13 @@ inside it, however deep, joins it. Rows that a check-then-write depends on are l
 (`SELECT ... FOR UPDATE`, conditional `UPDATE`s, `DELETE ... RETURNING` for one-time challenges),
 so two requests at once can't both use a reset link, a recovery code or the last admin.
 
-`device_links` holds the desktop's pending sign-ins ([desktop.md](desktop.md#signing-in)): the SHA-256 of the device
-code, the user code, the device's name, and the account once approved. A row lasts 10 minutes, is deleted when the
-app claims it, and expired rows are swept with the other expired rows.
+`device_links` holds the desktop's approved sign-ins until the app claims them ([desktop.md](desktop.md#signing-in)):
+the SHA-256 of the one-time code, the app's PKCE challenge, the account and the device's name. A row lasts 2 minutes,
+is deleted the first time the app tries it (right or wrong), and expired rows are swept with the other expired rows.
+
+`computers` holds the desktops listed for remote control ([remote.md](remote.md#pairing-through-your-account)): one row
+per computer, its name, platform and pairing offer encrypted with the user's key, tied to the app's session so signing
+the app out (or the session ending) removes it. An account lists up to 10.
 
 **Moving from the SQLite file** used before 2026-11-25: `cd web && node scripts/sqlite-to-postgres.mts
 .data/neuralgtr.db` copies every table into the database `NEURALGTR_DATABASE_URL` names (or into the
@@ -330,9 +334,8 @@ All JSON. Errors are `{"error": "..."}` with a 4xx status.
 | `/api/auth/login/verify` | POST | `{code}` (TOTP or recovery code) |
 | `/api/auth/passkey` | POST | `{action: "options"}` → WebAuthn request options; `{action: "verify", response}` → signed in |
 | `/api/auth/logout` | POST | end this session |
-| `/api/auth/device` | POST | NeuralGTR Desktop starts signing in: `{name}` → `{deviceCode, userCode, expiresAt, interval}` (10 per IP per 10 min; [desktop.md](desktop.md#signing-in)) |
-| `/api/auth/device/token` | POST | `{deviceCode}` → `{status: pending\|denied}` or `{status: approved, token, user}` once; 410 when ended |
-| `/api/auth/device/approve` | GET, POST | signed in: `?code=` shows a pending link; `{code, approve}` approves or turns it down for this account |
+| `/api/auth/device/approve` | POST | signed in: `{port, state, challenge, name, approve}` → `{redirect}` to the app's loopback address with a one-time code (or `error=denied`); 30 per account per 10 min ([desktop.md](desktop.md#signing-in)) |
+| `/api/auth/device/token` | POST | NeuralGTR Desktop: `{code, verifier}` → `{token, user}` once; 410 when ended or the verifier doesn't match (30 per IP per min) |
 | `/api/auth/reset` | GET, POST | check a reset token; `{token, password}` sets the password |
 | `/api/account` | GET, PATCH, DELETE | details; `{name}`; delete with `{password}` (the page also asks for the email typed out) |
 | `/api/account/email`, `/password` | POST | change, with the current password |
@@ -340,6 +343,7 @@ All JSON. Errors are `{"error": "..."}` with a 4xx status.
 | `/api/account/passkeys` | GET, POST | list; `{action: "options", password}` → WebAuthn creation options, `{action: "verify", response, name?}` saves |
 | `/api/account/passkeys/[id]` | PATCH, DELETE | rename `{name}`; remove with `{password}` |
 | `/api/account/sessions` | DELETE | sign out other devices; `?everywhere=1` this one too (`/[id]` for one) |
+| `/api/account/computers` | GET, PUT, DELETE | Code → Your computers ([remote.md](remote.md#pairing-through-your-account)): list (`{computers, relay}`); NeuralGTR Desktop lists itself `{id, name, platform, room, key}` under its session (10 per account, 409 past that); `?id=` removes one |
 | `/api/account/activity` | GET | the account's last 50 security events (`{events}`) |
 | `/api/account/export` | GET | JSON download |
 | `/api/admin/*` | | the console's API, each route with the permission it needs: [admin.md](admin.md#api) |

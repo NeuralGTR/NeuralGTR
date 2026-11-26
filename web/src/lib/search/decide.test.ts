@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { NOW_PREFIX, PLACE_PREFIX } from "@/lib/chat/context";
 
-import { autoDecision, DIRECT_QUERY_CHARS, parsePlan, planPrompt, searchAsTyped, skipForChat } from "./decide";
+import { chatTools } from "@/lib/chat/api-client";
+
+import { autoDecision, DIRECT_QUERY_CHARS, leaveToModel, offersWebSearch, parsePlan, planPrompt, searchAsTyped, skipForChat } from "./decide";
 
 const today = "2026-11-10";
 
@@ -128,5 +130,38 @@ describe("planPrompt", () => {
     expect(p).toContain("Conversation so far:\nassistant: Which trip should I plan?");
     expect(p).toContain("answers a question the assistant just asked");
     expect(p.endsWith("Message: Rome")).toBe(true);
+  });
+});
+
+describe("offersWebSearch", () => {
+  // The tools exactly as a chat request sends them (lib/chat/api-client.ts).
+  const sent = (o: { autoSearch?: boolean; webSearch?: boolean; research?: boolean; noTools?: boolean }) =>
+    chatTools({ codeTool: true, computerAccess: false, mcpTools: [], webSearch: false, autoSearch: false, research: false, ...o });
+  it("is true when Auto offers the web_search tool: the model searches by calling it", () => {
+    expect(offersWebSearch(sent({ autoSearch: true }))).toBe(true);
+  });
+  it("is false for a model sent no tools, so Auto searches before its reply", () => {
+    expect(offersWebSearch(sent({ autoSearch: true, noTools: true }))).toBe(false);
+    expect(offersWebSearch(undefined)).toBe(false);
+    expect(offersWebSearch(sent({}))).toBe(false);
+  });
+  it("ignores malformed tool entries", () => {
+    expect(offersWebSearch([null, 3, { function: null }, { function: { name: "web_search" } }])).toBe(true);
+    expect(offersWebSearch("web_search")).toBe(false);
+  });
+});
+
+describe("leaveToModel", () => {
+  const tools = chatTools({ codeTool: true, computerAccess: false, mcpTools: [], webSearch: false, autoSearch: true, research: false });
+  const today = "2026-11-26";
+  it("leaves an open question to a model with web_search", () => {
+    expect(leaveToModel(tools, "Tell me about the history of the Roman Empire", today)).toBe(true);
+  });
+  it("still searches first when the rules are sure the message needs the web, whatever the model", () => {
+    // Hosted open models answered these from memory instead of calling the tool (decisions.md, 2026-11-26).
+    expect(leaveToModel(tools, "What happened in the election in 2026?", today)).toBe(false);
+  });
+  it("never leaves it to a model that was sent no web_search tool", () => {
+    expect(leaveToModel(undefined, "Tell me about the history of the Roman Empire", today)).toBe(false);
   });
 });

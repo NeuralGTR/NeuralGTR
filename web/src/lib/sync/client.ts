@@ -218,13 +218,16 @@ export function saveSyncState(state: SyncState): void {
 /**
  * On sign-out: when this browser's data is synced with an account, remove the local copies (they
  * are safe in the account) so whoever uses this browser next doesn't see them. Guest data that
- * never synced stays.
+ * never synced stays. True when something was removed; kept files of those chats go with the
+ * next load's prune (lib/chat/file-store.ts).
  */
-export function clearSyncedLocalData(): void {
+export function clearSyncedLocalData(): boolean {
   try {
-    if (!loadSyncState().userId) return;
+    if (!loadSyncState().userId) return false;
     for (const k of [...LOCAL_DATA_KEYS, STATE_KEY]) window.localStorage.removeItem(k);
+    return true;
   } catch {
     // Nothing stored or storage blocked.
+    return false;
   }
 }

@@ -12,7 +12,7 @@ import { stopLoops } from "@/lib/chat/loop-guard";
 import { follow, openSteering, startReply, validReplyId } from "@/lib/server/replies";
 import { extractLinks } from "@/lib/search/links";
 import { answersChoices } from "@/lib/visuals/choices";
-import { skipForChat } from "@/lib/search/decide";
+import { leaveToModel, skipForChat } from "@/lib/search/decide";
 import { groundedSampling } from "@/lib/search/prompt";
 import { deepResearch, planSearch, readLinks, webSearch, type SearchMode } from "@/lib/server/web-search";
 import { meterStream } from "@/lib/usage-meter";
@@ -24,8 +24,10 @@ interface ChatBody {
   messages: { role: string; content: Content }[];
   /**
    * NeuralGTR extension, not sent to the model server: "on" always searches the
-   * web before answering, "auto" lets GTR decide per message (`true` = "on"), "research"
-   * runs deep research (several search rounds, a long cited report).
+   * web before answering, "auto" lets the model decide per message (`true` = "on"), "research"
+   * runs deep research (several search rounds, a long cited report). In "auto" a request that
+   * offers the `web_search` tool searches only when the model calls it; one without tools (a model
+   * that can't call them) gets the search planner before the reply instead (docs/product/search.md).
    */
   web_search?: SearchMode | boolean;
   /** NeuralGTR extension: read the pages linked in the last user message first (default true). */
@@ -117,7 +119,9 @@ async function reply(request: Request, parsed: ChatBody, user: Gate["user"], rel
   // A pick from the question in GTR's last reply (lib/visuals/choices.ts) answers it; it is not a lookup.
   const lastReply = body.messages.findLast((m) => m.role === "assistant");
   const picked = last?.role === "user" && !!lastReply && answersChoices(typed, textOf(lastReply.content ?? ""));
-  const mode = asked === "auto" && (skipForChat(typed, hasDocuments) || picked) ? null : asked;
+  // A model with the web_search tool decides for itself, unless the rules are sure (lib/search/decide.ts).
+  const today = new Date().toISOString().slice(0, 10);
+  const mode = asked === "auto" && (leaveToModel(body.tools, typed, today) || skipForChat(typed, hasDocuments) || picked) ? null : asked;
   // Links the user typed are read instead of searching (they named the source); deep research still
   // searches. Links inside attached files are content, never fetched.
   const links = last?.role === "user" && read_links !== false && mode !== "research" ? extractLinks(typed) : [];

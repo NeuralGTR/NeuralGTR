@@ -20,6 +20,7 @@ import path from "node:path";
 import { fetchModels, streamCompletion } from "@/lib/chat/api-client";
 import { describeAttachments } from "@/lib/chat/image-describe";
 import { PROVIDERS_HEADER } from "@/lib/models/providers";
+import type { PairingOffer } from "@/lib/pairing/channel";
 import { ACCESS_LEVELS, type Access, type PhonePairing } from "@/lib/pairing/pairing";
 import { DESKTOP_HEADER } from "@/lib/surface";
 import { runWebTool } from "@/lib/tools/web-tools";
@@ -49,6 +50,8 @@ export type ToHost =
   | { t: "phones"; list: PhonePairing[] }
   | { t: "pair"; id: number; relay: string; access: Access }
   | { t: "pair-cancel" }
+  /** Pairing through the account: the service to keep an offer open on while signed in, or null. */
+  | { t: "lobby"; relay: string | null }
   | { t: "called"; id: number; ok: true; value: unknown }
   | { t: "called"; id: number; ok: false; error: string };
 
@@ -61,7 +64,11 @@ export type FromHost =
   /** A paired device's call: the main process answers it only from its remote allowlist. */
   | { t: "remote-call"; id: number; channel: string; arg: unknown }
   | { t: "rules"; projectId: string; kind: RuleKind; rules: string[] }
-  | { t: "paired"; pairing: PhonePairing };
+  | { t: "paired"; pairing: PhonePairing }
+  /** The offer to list in the account (null: stop listing). */
+  | { t: "lobby-offer"; offer: PairingOffer | null }
+  /** A browser asked through the account: answered with `called`, the access the person chose or null. */
+  | { t: "lobby-ask"; id: number; name: string; code: string };
 
 /** Electron's `process.parentPort` in a utility process. */
 export interface Port {
@@ -79,12 +86,13 @@ export function startHostProcess(port: Port): void {
   const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   let nextCall = 0;
 
-  const ask = <T>(t: "call" | "remote-call", channel: string, arg?: unknown) =>
+  const awaitAnswer = <T>(send: (id: number) => void) =>
     new Promise<T>((resolve, reject) => {
       const id = ++nextCall;
       pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
-      port.postMessage({ t, id, channel, arg });
+      send(id);
     });
+  const ask = <T>(t: "call" | "remote-call", channel: string, arg?: unknown) => awaitAnswer<T>((id) => port.postMessage({ t, id, channel, arg }));
   const call = <T>(channel: string, arg?: unknown) => ask<T>("call", channel, arg);
 
   const reply = (id: number, work: () => Promise<unknown>) =>
@@ -130,6 +138,13 @@ export function startHostProcess(port: Port): void {
     phones = phoneLinks(host, (pairing) => port.postMessage({ t: "paired", pairing }), (channel, arg) =>
       // The models this computer offers (its bundled server with its connections), for a remote workspace's picker.
       channel === "code:models" ? fetchModels() : ask("remote-call", channel, arg),
+      {
+        offer: (offer) => port.postMessage({ t: "lobby-offer", offer }),
+        ask: async (j) => {
+          const access = await awaitAnswer<unknown>((id) => port.postMessage({ t: "lobby-ask", id, ...j }));
+          return ACCESS_LEVELS.find((a) => a === access) ?? null;
+        },
+      },
     );
     phones.set(m.phones);
   }
@@ -155,6 +170,8 @@ export function startHostProcess(port: Port): void {
         });
       case "pair-cancel":
         return phones?.cancel();
+      case "lobby":
+        return phones?.lobby(m.relay);
       case "called": {
         const p = pending.get(m.id);
         pending.delete(m.id);

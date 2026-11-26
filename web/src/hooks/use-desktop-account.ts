@@ -10,9 +10,8 @@ import { desktopBridge, desktopCall, onDesktopEvent } from "@/lib/desktop/deskto
  */
 export type DesktopAccount = (
   | { status: "signed-out"; server: string; error: string | null }
-  | { status: "starting"; server: string }
-  | { status: "waiting"; server: string; userCode: string; expiresAt: number }
-  | { status: "confirm"; server: string; user: { id: string; email: string; name: string } }
+  /** The browser is open on the service; the app is waiting for the person to approve there. */
+  | { status: "waiting"; server: string }
   | { status: "signed-in"; server: string; user: { id: string; email: string; name: string } }
 ) & { keychain?: boolean };
 
@@ -57,8 +56,9 @@ export function useDesktopAccount() {
   return {
     account,
     error,
-    signIn: (server: string) => call("account:sign-in", { server }),
-    confirm: () => call("account:confirm"),
+    /** Opens the browser to sign in; no address uses the one the app has. */
+    signIn: (server?: string) => call("account:sign-in", server ? { server } : {}),
+    reopen: () => call("account:reopen"),
     cancel: () => call("account:cancel"),
   };
 }

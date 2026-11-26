@@ -8,12 +8,15 @@
  * (docs/product/phone.md): their keys are kept here, encrypted the same way, and the host connects them.
  */
 
+import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { BrowserWindow, Notification, app, ipcMain, safeStorage, utilityProcess, type UtilityProcess } from "electron";
+import { BrowserWindow, Notification, app, dialog, ipcMain, safeStorage, utilityProcess, type UtilityProcess } from "electron";
 
+import { accountRequest, signedInService, watchAccount } from "../account.js";
 import { isAppUrl } from "../policy.js";
 import { callFromHost, callFromRemote, fromApp } from "./host.js";
 
@@ -24,6 +27,8 @@ type FromHost =
   | { t: "call"; id: number; channel: string; arg: unknown }
   | { t: "rules"; projectId: string; kind: string; rules: string[] }
   | { t: "paired"; pairing: Pairing }
+  | { t: "lobby-offer"; offer: { room: string; desktopKey: string } | null }
+  | { t: "lobby-ask"; id: number; name: string; code: string }
   | { t: "remote-call"; id: number; channel: string; arg: unknown };
 
 /** web/src/lib/pairing/pairing.ts Access. */
@@ -84,17 +89,53 @@ function asPairing(p: unknown): Pairing | null {
   return { id: x.id, name: x.name, relay: x.relay, room: x.room, key: x.key, createdAt: typeof x.createdAt === "number" ? x.createdAt : 0, access };
 }
 
-/**
- * Whether this build offers full access (docs/product/remote.md): while remote control is being built it is behind
- * NEURALGTR_REMOTE_CODE=on at build time (scripts/build-info.mjs), and always on in development.
- */
-function fullAccessOffered(): boolean {
-  if (!app.isPackaged) return true;
+const listedFile = () => path.join(app.getPath("userData"), "computer-listed.txt");
+const computerIdFile = () => path.join(app.getPath("userData"), "computer-id.txt");
+
+/** Whether the person chose to list this computer in their account (Settings -> Code -> Phones and browsers). Off by default. */
+function loadListed(): boolean {
   try {
-    return (JSON.parse(readFileSync(path.join(here, "..", "build-info.json"), "utf8")) as { remoteCode?: boolean }).remoteCode === true;
+    return readFileSync(listedFile(), "utf8").trim() === "on";
   } catch {
     return false;
   }
+}
+
+/** This computer's own random id in the account's list, made once. */
+function computerId(): string {
+  try {
+    const id = readFileSync(computerIdFile(), "utf8").trim();
+    if (/^[A-Za-z0-9_-]{8,64}$/.test(id)) return id;
+  } catch {
+    // made below
+  }
+  const id = randomBytes(16).toString("base64url");
+  writeFileSync(computerIdFile(), id);
+  return id;
+}
+
+const computerName = () => hostname().replace(/\.local$/, "").slice(0, 60);
+
+/**
+ * The native question for a browser that asked through the account (docs/product/remote.md#pairing-through-your-account):
+ * the access the person gives it, or null. The page can't answer it: it's this process's own dialog.
+ */
+async function approveBrowser(name: string, code: string): Promise<Access | null> {
+  const buttons = ["Don't allow", "Full control", "Answer and steer", "Watch only"];
+  const answers: (Access | null)[] = [null, "full", "steer", "watch"];
+  const { response } = await dialog.showMessageBox({
+    type: "question",
+    message: `Let “${name}” use NeuralGTR Code on this computer?`,
+    detail:
+      `A browser signed in to your NeuralGTR account asked to connect. Allow it only if you just asked from it, and check that it shows the code ${code}.\n\n` +
+      "Full control starts sessions and turns in your projects. Answer and steer only answers and steers turns started here. " +
+      "Computer access, the sandbox and project hooks always ask here. You can remove it in Settings → Code → Phones and browsers.",
+    buttons,
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  });
+  return answers[response] ?? null;
 }
 
 function loadPhones(): Pairing[] {
@@ -185,6 +226,21 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
   let providers = loadProviders();
   const waiting = new Map<number, (r: Result) => void>();
   let phones = loadPhones();
+  // Pairing through the account: the host keeps an offer open on the signed-in service; it is listed there under this
+  // computer's id, again after a rotated session (the old row went with the old session) and gone when signed out.
+  let listed = loadListed();
+  let offer: { room: string; desktopKey: string } | null = null;
+  const lobbyRelay = () => (listed && safeStorage.isEncryptionAvailable() ? signedInService() : null);
+  const publish = () => {
+    const id = computerId();
+    if (!offer || !lobbyRelay()) return void accountRequest("DELETE", `/api/account/computers?id=${id}`);
+    void accountRequest("PUT", "/api/account/computers", { id, name: computerName(), platform: process.platform, room: offer.room, key: offer.desktopKey });
+  };
+  const syncLobby = () => {
+    child?.postMessage({ t: "lobby", relay: lobbyRelay() });
+    publish();
+  };
+  watchAccount(syncLobby);
   const setPhones = (list: Pairing[]) => {
     savePhones(list);
     phones = list;
@@ -224,6 +280,15 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
           }
           return;
         }
+        case "lobby-offer":
+          offer = m.offer;
+          return publish();
+        case "lobby-ask": {
+          // A full list answers no without asking; the host asks again only for a new offer.
+          const answer = phones.length >= MAX_PHONES ? Promise.resolve(null) : approveBrowser(m.name.slice(0, 60), m.code.slice(0, 7));
+          void answer.then((value) => proc.postMessage({ t: "called", id: m.id, ok: true, value }));
+          return;
+        }
         case "call":
           void callFromHost(m.channel, m.arg).then((r) => proc.postMessage({ t: "called", id: m.id, ...r }));
           return;
@@ -246,6 +311,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
       }
     });
     proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers, phones });
+    proc.postMessage({ t: "lobby", relay: lobbyRelay() });
     child = proc;
     return proc;
   }
@@ -290,17 +356,24 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     } catch {
       // never paired: the field starts empty
     }
-    return { ok: true, value: { phones: phones.map(shown), relay, keychain: safeStorage.isEncryptionAvailable(), full: fullAccessOffered() } };
+    const keychain = safeStorage.isEncryptionAvailable();
+    return { ok: true, value: { phones: phones.map(shown), relay, keychain, listed, account: signedInService() } };
   });
   handle("phone:pair", async (a) => {
     if (typeof a.relay !== "string" || a.relay.length > 300) return { ok: false, error: "Give the relay's address." };
     if (!safeStorage.isEncryptionAvailable()) return { ok: false, error: "Pairing a phone needs the system keychain, which isn't available." };
     if (phones.length >= MAX_PHONES) return { ok: false, error: `You can pair up to ${MAX_PHONES} phones. Remove one first.` };
     const access = ACCESS.find((x) => x === a.access) ?? "watch";
-    if (access === "full" && !fullAccessOffered()) return { ok: false, error: "Full control isn't available in this version yet." };
     const r = await ask({ t: "pair", relay: a.relay, access });
     if (r.ok) writeFileSync(relayFile(), a.relay.trim());
     return r;
+  });
+  // Code -> Your computers: list this computer in the account the app is signed in to, for browsers to ask from.
+  handle("phone:set-listed", async (a) => {
+    listed = a.on === true;
+    writeFileSync(listedFile(), listed ? "on" : "off");
+    syncLobby();
+    return { ok: true, value: true };
   });
   handle("phone:cancel", async () => {
     child?.postMessage({ t: "pair-cancel" });
@@ -311,7 +384,6 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     if (!p) return { ok: false, error: "That phone isn't paired." };
     const name = typeof a.name === "string" && a.name.trim() ? a.name.trim().slice(0, 60) : p.name;
     const asked = ACCESS.find((x) => x === a.access);
-    if (asked === "full" && !fullAccessOffered()) return { ok: false, error: "Full control isn't available in this version yet." };
     setPhones(phones.map((x) => (x === p ? { ...p, name, access: asked ?? p.access } : x)));
     return { ok: true, value: true };
   });

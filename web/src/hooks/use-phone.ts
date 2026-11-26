@@ -39,6 +39,8 @@ export function usePhone() {
   const done = useRef(new Set<PhoneEffect>());
   /** The scanned link's fragment, read once (React may run the effect twice in development). */
   const offer = useRef<PairingOffer | null | undefined>(undefined);
+  /** The link came from Code -> Your computers: the computer asks before it answers (docs/product/remote.md). */
+  const viaAccount = useRef(false);
 
   const disconnect = () => {
     if (!link.current) return;
@@ -50,6 +52,7 @@ export function usePhone() {
   useEffect(() => {
     if (offer.current === undefined) {
       offer.current = offerFromFragment(window.location.hash);
+      viaAccount.current = new URLSearchParams(window.location.hash.slice(1)).get("via") === "account";
       // The link's key must not stay in the address bar or the history.
       if (window.location.hash) history.replaceState(null, "", window.location.pathname);
     }
@@ -73,7 +76,7 @@ export function usePhone() {
       done.current.add(e);
       if (e.type === "disconnect") disconnect();
       if (e.type === "clear") void clearPairing();
-      if (e.type === "join") void join(e.attempt, offer.current ?? null, dispatch);
+      if (e.type === "join") void join(e.attempt, offer.current ?? null, viaAccount.current, dispatch);
       if (e.type === "connect") {
         disconnect();
         void connect(e.attempt, dispatch, setView).then((l) => (link.current = l));
@@ -96,7 +99,7 @@ export function usePhone() {
   };
 }
 
-async function join(attempt: number, offer: PairingOffer | null, dispatch: (e: PhoneEvent) => void) {
+async function join(attempt: number, offer: PairingOffer | null, viaAccount: boolean, dispatch: (e: PhoneEvent) => void) {
   if (!offer)
     return dispatch({
       type: "failed",
@@ -128,7 +131,7 @@ async function join(attempt: number, offer: PairingOffer | null, dispatch: (e: P
       relay.close();
     }
     await savePairing({ room: offer.room, key: j.key, pairedAt: Date.now() });
-    dispatch({ type: "joined", attempt });
+    dispatch({ type: "joined", attempt, code: viaAccount ? j.code : null });
   } catch (e) {
     const why =
       e instanceof RelayPostError && e.status === 409

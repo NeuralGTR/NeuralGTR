@@ -622,7 +622,8 @@ export function useChat(me: ChatIdentity | null = null) {
           skillsTool: skillList.length > 0,
           // read_output once a tool result in this chat was cut and saved (lib/tools/tool-output.ts).
           outputTool: history.some((m) => m.codeRun?.outputId),
-          noTools: !!opts.noTools,
+          // A model the catalog says can't call tools gets none; Auto search then searches before its reply (api/chat).
+          noTools: !!opts.noTools || models.find((m) => m.id === settings.model)?.tools === false,
           maxTokens: Math.max(settings.maxTokens, visualTokens),
           ...(opts.noSearch || opts.noTools || (visualSkipsSearch(visual) && !settings.webSearch) ? { webSearch: false, autoSearch: false, research: false } : {}),
         };
@@ -762,12 +763,13 @@ export function useChat(me: ChatIdentity | null = null) {
       } catch (e) {
         if (controller.signal.aborted) {
           finishStats(null);
-          // Stopped mid-search: don't leave "Searching…" / "reading pages…" behind.
-          patch((m) =>
-            m.search && (m.search.status === "searching" || m.search.status === "reading")
-              ? { ...m, search: { ...m.search, status: "stopped" } }
-              : m,
-          );
+          // Marked as stopped (not still being written, for shared chats too). Stopped mid-search: don't leave
+          // "Searching…" / "reading pages…" behind.
+          patch((m) => ({
+            ...m,
+            finish: m.finish ?? "stopped",
+            ...(m.search && (m.search.status === "searching" || m.search.status === "reading") ? { search: { ...m.search, status: "stopped" as const } } : {}),
+          }));
         } else {
           const message = e instanceof Error ? e.message : String(e);
           // The error shows in the reply. Whether the server is offline is decided by

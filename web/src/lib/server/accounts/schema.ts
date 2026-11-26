@@ -290,6 +290,33 @@ export const MIGRATIONS: string[] = [
     user_id TEXT REFERENCES users(id) ON DELETE CASCADE
   );
   `,
+  // Desktop sign-in moved from a polled device code to a loopback redirect with PKCE (docs/project/decisions.md,
+  // 2026-11-26). The rows are two-minute codes, so the old table is dropped rather than carried over.
+  `
+  DROP TABLE device_links;
+  CREATE TABLE device_links (
+    id TEXT PRIMARY KEY,                -- SHA-256 of the one-time code sent to the app's loopback address; the code itself is never stored
+    challenge TEXT NOT NULL,            -- PKCE S256 challenge: the app must show the verifier that hashes to it
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL DEFAULT '',      -- the device as the app names itself
+    ip TEXT NOT NULL DEFAULT '',
+    user_agent TEXT NOT NULL DEFAULT '',
+    created_at BIGINT NOT NULL,
+    expires_at BIGINT NOT NULL
+  );
+  `,
+  // Computers listed under Code -> Your computers (docs/product/remote.md#pairing-through-your-account): one row per
+  // desktop app signed in to the account, gone with the session that listed it (signing the app out ends it).
+  `
+  CREATE TABLE computers (
+    id TEXT NOT NULL,                   -- the desktop's own random id for itself
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    data TEXT NOT NULL,                 -- name, platform and its pairing offer, encrypted with the user's key
+    updated_at BIGINT NOT NULL,
+    PRIMARY KEY (user_id, id)
+  );
+  `,
 ];
 
 /** Every table, parents before children (the order a copy must insert them in). */
@@ -315,6 +342,7 @@ export const TABLES = [
   "schedules",
   "schedule_runs",
   "device_links",
+  "computers",
 ] as const;
 
 /** What `migrate` needs from a connection: parameterized queries and multi-statement scripts. */

@@ -6,6 +6,7 @@ import { Badge, Button, Notice, inputClass } from "@/components/account/ui";
 import { CopyButton } from "@/components/ui/copy-button";
 import { FlagIcon, LinkIcon, UsersIcon } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/modal";
+import { useDesktopAccount } from "@/hooks/use-desktop-account";
 import { shareApi, shareUrl } from "@/lib/sharing/client";
 import type { SharedChatDetail } from "@/lib/sharing/types";
 import type { Conversation } from "@/types/chat";
@@ -33,6 +34,8 @@ const errorOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
  */
 export function ShareDialog(props: ShareDialogProps) {
   const { open, onClose, conversation: c, meId } = props;
+  // In NeuralGTR Desktop the chat is shared on the account's service, so the link points there, not at the app.
+  const base = useDesktopAccount().account?.server;
   const sharedId = c?.shared?.id;
   const [detail, setDetail] = useState<SharedChatDetail | null>(null);
   const [email, setEmail] = useState("");
@@ -182,8 +185,8 @@ export function ShareDialog(props: ShareDialogProps) {
                   <>
                     <p className="text-sm leading-5 text-muted">Anyone with this link can read the chat (not write), signed in or not. Search engines are asked not to list it.</p>
                     <div className="flex gap-2">
-                      <input readOnly value={shareUrl(detail.link)} aria-label="Link" className={`${inputClass} font-mono text-xs`} onFocus={(e) => e.target.select()} />
-                      <CopyButton text={shareUrl(detail.link)} label="Copy" showText className="shrink-0 rounded-full border border-border px-3 py-2 text-sm hover:bg-hover" />
+                      <input readOnly value={shareUrl(detail.link, base)} aria-label="Link" className={`${inputClass} font-mono text-xs`} onFocus={(e) => e.target.select()} />
+                      <CopyButton text={shareUrl(detail.link, base)} label="Copy" showText className="shrink-0 rounded-full border border-border px-3 py-2 text-sm hover:bg-hover" />
                     </div>
                     <div className="flex gap-2">
                       <Button variant="ghost" disabled={busy} onClick={() => void run(async () => (await props.onSetLink(c.id, true), reload()))}>

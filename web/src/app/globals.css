@@ -449,7 +449,8 @@
   padding: 0.25em 0;
 }
 
-/* Brand lockup: the artwork for the light or dark theme (components/ui/icons.tsx). */
+/* Artwork with a light and a dark version: the brand lockup (components/ui/icons.tsx), screenshots
+   (components/code/code-page.tsx). */
 .brand-dark {
   display: none;
 }

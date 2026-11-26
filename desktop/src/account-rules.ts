@@ -12,106 +12,101 @@ export interface AccountUser {
 }
 
 export type AccountState =
-  | { status: "signed-out"; server: string; error: string | null }
-  /** Asking the service for a link. */
-  | { status: "starting"; attempt: number; server: string }
-  /** The browser is open on the service's /link page; polling until the person approves there. */
-  | { status: "waiting"; attempt: number; server: string; userCode: string; deviceCode: string; expiresAt: number }
+  | { status: "signed-out"; attempt: number; server: string; error: null | string }
   /**
-   * Approved in the browser. The app asks once more, in its own window, before it syncs: an approval for someone else's
-   * account (a code they guessed or were sent) would otherwise upload this computer's chats to that account.
+   * The browser is open on the service's /link page, and the app listens on a loopback port for the person's approval
+   * (src/account.ts). Nothing here is secret: the verifier and state stay in the driver.
    */
-  | { status: "confirm"; attempt: number; server: string; token: string; user: AccountUser }
-  | { status: "signed-in"; server: string; token: string; user: AccountUser };
+  | { status: "waiting"; attempt: number; server: string }
+  | { status: "signed-in"; attempt: number; server: string; token: string; user: AccountUser };
 
 export type AccountEvent =
   | { type: "start"; server: string }
-  | { type: "linked"; attempt: number; userCode: string; deviceCode: string; expiresAt: number }
-  | { type: "pending"; attempt: number }
   | { type: "approved"; attempt: number; token: string; user: AccountUser }
   | { type: "failed"; attempt: number; error: string }
-  | { type: "confirm" }
   | { type: "cancel" }
   | { type: "sign-out" }
   /** The service no longer takes the session (signed out on the web, expired, account suspended). */
-  | { type: "ended" };
+  | { type: "ended" }
+  /** A security change (new password, two-step) gave this session a new token in place of `from`. */
+  | { type: "rotated"; from: string; token: string };
 
 export type AccountEffect =
-  | { type: "request-link"; attempt: number; server: string }
-  | { type: "open-browser"; url: string }
-  | { type: "poll"; attempt: number; server: string; deviceCode: string }
+  /** Listen on a loopback port and open the browser on the service's /link page for it. */
+  | { type: "listen"; attempt: number; server: string }
+  /** Stop listening for this attempt (signed in, failed or cancelled). */
+  | { type: "stop"; attempt: number }
   | { type: "save" }
   | { type: "clear" }
-  /** Ends a session on the service (best effort): a cancelled confirmation, or a sign-out. */
+  /** Ends the session on the service (best effort) when signing out. */
   | { type: "revoke"; server: string; token: string };
 
-export const startAccount = (server: string): AccountState => ({ status: "signed-out", server, error: null });
-
-const attemptOf = (s: AccountState) => ("attempt" in s ? s.attempt : 0);
+// `attempt` counts sign-ins in every state, so a late result from an earlier one never matches the current one.
+export const startAccount = (server: string, attempt = 0): AccountState => ({ status: "signed-out", attempt, server, error: null });
 
 export function transition(s: AccountState, ev: AccountEvent): { state: AccountState; effects: AccountEffect[] } {
   const same = { state: s, effects: [] as AccountEffect[] };
-  const current = (attempt: number) => attemptOf(s) === attempt;
   switch (ev.type) {
     case "start": {
-      if (s.status !== "signed-out") return same;
-      const attempt = attemptOf(s) + 1;
-      return { state: { status: "starting", attempt, server: ev.server }, effects: [{ type: "request-link", attempt, server: ev.server }] };
+      // Starting again while waiting (the person closed the tab) begins a new attempt with a fresh port and secret.
+      if (s.status === "signed-in") return same;
+      const attempt = s.attempt + 1;
+      const stop: AccountEffect[] = s.status === "waiting" ? [{ type: "stop", attempt: s.attempt }] : [];
+      return { state: { status: "waiting", attempt, server: ev.server }, effects: [...stop, { type: "listen", attempt, server: ev.server }] };
     }
-    case "linked":
-      if (s.status !== "starting" || !current(ev.attempt)) return same;
-      return {
-        state: { status: "waiting", attempt: s.attempt, server: s.server, userCode: ev.userCode, deviceCode: ev.deviceCode, expiresAt: ev.expiresAt },
-        effects: [
-          { type: "open-browser", url: `${s.server}/link?code=${encodeURIComponent(ev.userCode)}` },
-          { type: "poll", attempt: s.attempt, server: s.server, deviceCode: ev.deviceCode },
-        ],
-      };
-    case "pending":
-      if (s.status !== "waiting" || !current(ev.attempt)) return same;
-      return { state: s, effects: [{ type: "poll", attempt: s.attempt, server: s.server, deviceCode: s.deviceCode }] };
     case "approved":
-      if (s.status !== "waiting" || !current(ev.attempt)) return same;
-      return { state: { status: "confirm", attempt: s.attempt, server: s.server, token: ev.token, user: ev.user }, effects: [] };
+      if (s.status !== "waiting" || s.attempt !== ev.attempt) return same;
+      return { state: { status: "signed-in", attempt: s.attempt, server: s.server, token: ev.token, user: ev.user }, effects: [{ type: "stop", attempt: s.attempt }, { type: "save" }] };
     case "failed":
-      if ((s.status !== "starting" && s.status !== "waiting") || !current(ev.attempt)) return same;
-      return { state: { status: "signed-out", server: s.server, error: ev.error }, effects: [] };
-    case "confirm":
-      if (s.status !== "confirm") return same;
-      return { state: { status: "signed-in", server: s.server, token: s.token, user: s.user }, effects: [{ type: "save" }] };
+      if (s.status !== "waiting" || s.attempt !== ev.attempt) return same;
+      return { state: { status: "signed-out", attempt: s.attempt, server: s.server, error: ev.error }, effects: [{ type: "stop", attempt: s.attempt }] };
     case "cancel":
-      if (s.status === "confirm") return { state: startAccount(s.server), effects: [{ type: "revoke", server: s.server, token: s.token }] };
-      if (s.status === "starting" || s.status === "waiting") return { state: startAccount(s.server), effects: [] };
-      return same;
+      if (s.status !== "waiting") return same;
+      return { state: startAccount(s.server, s.attempt), effects: [{ type: "stop", attempt: s.attempt }] };
     case "sign-out":
       if (s.status !== "signed-in") return same;
-      return { state: startAccount(s.server), effects: [{ type: "revoke", server: s.server, token: s.token }, { type: "clear" }] };
+      return { state: startAccount(s.server, s.attempt), effects: [{ type: "revoke", server: s.server, token: s.token }, { type: "clear" }] };
+    case "rotated":
+      // Only for the token the request went out with: a reply that lost a race with a sign-out changes nothing.
+      if (s.status !== "signed-in" || s.token !== ev.from) return same;
+      return { state: { ...s, token: ev.token }, effects: [{ type: "save" }] };
     case "ended":
       if (s.status !== "signed-in") return same;
-      return { state: { status: "signed-out", server: s.server, error: "Your sign-in ended. Sign in again to keep syncing." }, effects: [{ type: "clear" }] };
+      return { state: { status: "signed-out", attempt: s.attempt, server: s.server, error: "Your sign-in ended. Sign in again to keep syncing." }, effects: [{ type: "clear" }] };
   }
 }
 
-/** What the window may see: never the session token or the device code. */
+/** What the window may see: never the session token. */
 export type AccountView =
   | { status: "signed-out"; server: string; error: string | null }
-  | { status: "starting"; server: string }
-  | { status: "waiting"; server: string; userCode: string; expiresAt: number }
-  | { status: "confirm"; server: string; user: AccountUser }
+  | { status: "waiting"; server: string }
   | { status: "signed-in"; server: string; user: AccountUser };
 
 export function viewOf(s: AccountState): AccountView {
   switch (s.status) {
     case "signed-out":
       return { status: s.status, server: s.server, error: s.error };
-    case "starting":
-      return { status: s.status, server: s.server };
     case "waiting":
-      return { status: s.status, server: s.server, userCode: s.userCode, expiresAt: s.expiresAt };
-    case "confirm":
+      return { status: s.status, server: s.server };
     case "signed-in":
       return { status: s.status, server: s.server, user: s.user };
   }
+}
+
+/** The service's /link page for one attempt: where the browser opens. */
+export function linkPageUrl(server: string, q: { port: number; state: string; challenge: string; name: string }): string {
+  return `${server}/link?${new URLSearchParams({ port: String(q.port), state: q.state, challenge: q.challenge, name: q.name })}`;
+}
+
+/**
+ * A request to the loopback listener: the code to trade, the person's refusal, or null for anything that isn't the
+ * service's redirect for this attempt (another path, a wrong state from another page), which gets a 404.
+ */
+export function readCallback(url: URL, state: string): { code: string } | { error: string } | null {
+  if (url.pathname !== "/callback" || url.searchParams.get("state") !== state) return null;
+  const code = url.searchParams.get("code");
+  if (code) return { code };
+  return { error: url.searchParams.get("error") === "denied" ? "Signing in was turned down in the browser." : "The browser came back without signing in." };
 }
 
 /**
@@ -141,7 +136,34 @@ export function forwardsToAccount(method: string, pathname: string): boolean {
   if (pathname === "/api/auth/session") return method === "GET";
   if (pathname === "/api/sync") return method === "GET" || method === "POST";
   if (pathname === "/api/schedules" || pathname.startsWith("/api/schedules/")) return pathname !== "/api/schedules/tick";
+  // Shared chats and reports about them live on the service: people on other devices read and write them there.
+  if (pathname === "/api/shared" || pathname.startsWith("/api/shared/")) return true;
+  if (pathname === "/api/reports") return method === "POST";
+  // The account page, inside the app. Adding a passkey stays on the service's site: a passkey belongs to its address.
+  if (pathname === "/api/account/passkeys") return method === "GET";
+  if (pathname === "/api/account" || pathname.startsWith("/api/account/")) return true;
   return false;
+}
+
+const SESSION_COOKIES = new Set(["ngtr_session", "__Host-ngtr_session"]);
+
+/**
+ * What a forwarded reply's Set-Cookie lines do to the session: a new token after a security change, "" when the
+ * service cleared it, or null when they don't touch it. The app keeps the token itself; the lines never reach the page.
+ */
+export function sessionFromSetCookie(lines: string[]): string | null {
+  let out: string | null = null;
+  for (const line of lines) {
+    const [pair, ...attrs] = line.split(";");
+    const eq = pair.indexOf("=");
+    if (eq < 0 || !SESSION_COOKIES.has(pair.slice(0, eq).trim())) continue;
+    const value = decodeURIComponent(pair.slice(eq + 1).trim());
+    const gone = attrs.some((a) => /^\s*max-age\s*=\s*0\s*$/i.test(a));
+    // A reply may clear the old name and set the new one: a set token wins over a clear.
+    if (value && !gone) out = value;
+    else if (out === null) out = "";
+  }
+  return out;
 }
 
 /** How the app names itself to the service; the service's device list shows it (web/src/lib/accounts/client.ts deviceName). */

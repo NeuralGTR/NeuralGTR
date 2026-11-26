@@ -7,9 +7,9 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Modal } from "@/components/ui/modal";
 import { desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
 import { dialogOpen, idle, transition, type PairEffect, type PairEvent, type PairState } from "@/lib/pairing/pair-machine";
-import type { Access } from "@/lib/pairing/pairing";
+import { ACCESS_LEVELS, type Access } from "@/lib/pairing/pairing";
 
-import { Row, input, secondaryBtn } from "./settings-controls";
+import { Row, Switch, input, secondaryBtn } from "./settings-controls";
 
 /** A pairing as the main process shows it (no key). */
 interface ShownPhone {
@@ -27,17 +27,14 @@ const ACCESS_HINTS: Record<Access, string> = {
   full: "Works in Code from the browser as if at this computer: starts sessions in projects added here, with their own permission settings. It can't add projects, use the terminal or turn on computer access.",
 };
 
-/** The access levels a device can get on this build (full while remote control is behind its flag). */
-function AccessPicker({ value, onChange, full, label }: { value: Access; onChange: (a: Access) => void; full: boolean; label: string }) {
-  const levels: Access[] = full ? ["watch", "steer", "full"] : ["watch", "steer"];
+function AccessPicker({ value, onChange, label }: { value: Access; onChange: (a: Access) => void; label: string }) {
   return (
     <select value={value} onChange={(e) => onChange(e.target.value as Access)} aria-label={label} className={`${input} w-auto max-md:min-h-11`}>
-      {levels.map((a) => (
+      {ACCESS_LEVELS.map((a) => (
         <option key={a} value={a}>
           {ACCESS_LABELS[a]}
         </option>
       ))}
-      {!levels.includes(value) && <option value={value}>{ACCESS_LABELS[value]}</option>}
     </select>
   );
 }
@@ -56,18 +53,21 @@ export function PhonesSettings() {
   const [phones, setPhones] = useState<ShownPhone[]>([]);
   const [relay, setRelay] = useState("");
   const [access, setAccess] = useState<Access>("steer");
-  const [full, setFull] = useState(false);
   const [keychain, setKeychain] = useState(true);
+  /** Listed in the account the app is signed in to (`account`, null when signed out): Code -> Your computers. */
+  const [listed, setListed] = useState(false);
+  const [account, setAccount] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [m, dispatch] = useReducer(reduce, { state: idle, effects: [] });
 
   useEffect(() => {
-    void desktopCall<{ phones: ShownPhone[]; relay: string; keychain: boolean; full?: boolean }>("phone:list").then(
+    void desktopCall<{ phones: ShownPhone[]; relay: string; keychain: boolean; listed: boolean; account: string | null }>("phone:list").then(
       (v) => {
         setPhones(v.phones);
         setRelay((r) => r || v.relay);
         setKeychain(v.keychain);
-        setFull(v.full === true);
+        setListed(v.listed);
+        setAccount(v.account);
       },
       (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
     );
@@ -104,6 +104,10 @@ export function PhonesSettings() {
 
   const change = (id: string, set: { access?: Access; name?: string }) =>
     void desktopCall("phone:set", { id, ...set }).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  const list = (on: boolean) => {
+    setListed(on);
+    void desktopCall("phone:set-listed", { on }).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  };
   const remove = (id: string) => void desktopCall("phone:remove", { id }).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
 
   return (
@@ -131,7 +135,7 @@ export function PhonesSettings() {
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-4">
             <span className="text-sm">What the new device may do</span>
-            <AccessPicker value={access} onChange={setAccess} full={full} label="What the new device may do" />
+            <AccessPicker value={access} onChange={setAccess} label="What the new device may do" />
           </div>
           <p className="text-xs leading-5 text-muted">{ACCESS_HINTS[access]}</p>
         </div>
@@ -145,10 +149,20 @@ export function PhonesSettings() {
         </button>
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       </Row>
+      <Row
+        title="Connect through your account"
+        hint={
+          account
+            ? `List this computer under Code → Your computers on ${hostOf(account)}, for your browsers signed in to the same account. Each new browser is asked about here first, in a dialog where you choose what it may do.`
+            : "Sign in to your NeuralGTR account to list this computer under Code → Your computers, so your browsers can connect without a code."
+        }
+      >
+        <Switch checked={listed && !!account} onChange={list} label="Connect through your account" />
+      </Row>
       {phones.map((p) => (
         <Row key={p.id} title={p.name} hint={`Through ${hostOf(p.relay)} · paired ${new Date(p.createdAt).toLocaleDateString()}`}>
           <div className="flex flex-wrap items-center gap-3">
-            <AccessPicker value={p.access} onChange={(a) => change(p.id, { access: a })} full={full} label={`What ${p.name} may do`} />
+            <AccessPicker value={p.access} onChange={(a) => change(p.id, { access: a })} label={`What ${p.name} may do`} />
             <button type="button" onClick={() => remove(p.id)} className={secondaryBtn}>
               Remove
             </button>

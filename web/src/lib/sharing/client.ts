@@ -76,4 +76,5 @@ export const shareApi = {
 };
 
 /** The full address of a read-only link. */
-export const shareUrl = (token: string) => `${typeof window === "undefined" ? "" : window.location.origin}/share/${token}`;
+/** The read-only page's address: on the service the chat lives on (`base`, NeuralGTR Desktop's account server), else this site. */
+export const shareUrl = (token: string, base?: string) => `${base || (typeof window === "undefined" ? "" : window.location.origin)}/share/${token}`;

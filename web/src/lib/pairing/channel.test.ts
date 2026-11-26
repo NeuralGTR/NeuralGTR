@@ -47,6 +47,15 @@ describe("pairing", () => {
     expect((await p.accept(j.frame))?.name).toBe("Pixel");
   });
 
+  it("both sides show the same six-digit code, and another browser gets another one", async () => {
+    const p = await startPairing();
+    const j = await joinPairing(p.offer, "Chrome on Mac");
+    expect(j.code).toMatch(/^\d{3} \d{3}$/);
+    expect((await p.accept(j.frame))?.code).toBe(j.code);
+    const other = await joinPairing(p.offer, "Safari on iPhone");
+    expect((await p.accept(other.frame))?.code).not.toBe(j.code);
+  });
+
   it.each([
     ["not JSON", "nope"],
     ["not a join", JSON.stringify({ t: "f" })],

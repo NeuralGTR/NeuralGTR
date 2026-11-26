@@ -1,8 +1,9 @@
 /**
  * Web tools the model calls itself (docs/product/web.md#tools), in chats and in NeuralGTR Code: `web_search`
  * and `fetch_url`. They run on our server (api/tools: SearXNG and the SSRF-guarded page reader), so they work
- * the same for GTR, the user's own providers and local models. The chat's automatic search
- * (docs/product/search.md) stays as it is; these let a model look something up mid-task.
+ * the same for GTR, the user's own providers and local models. In a chat's Auto search mode they are how the
+ * model searches (api/chat only searches before the reply for Always, Research and models without tools;
+ * docs/product/search.md).
  */
 
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: "object", properties, required, additionalProperties: false });

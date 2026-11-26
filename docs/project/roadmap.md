@@ -122,6 +122,10 @@ build it once in `web/src/lib/` and use it in both.
       ([hosting.md](../operations/hosting.md#scheduled-chats))
 
 ## Next: NeuralGTR Code (see desktop.md)
+- [x] Desktop parity (owner, 2026-11-26): Scheduled and sharing in the desktop app, the account page inside the app (password, two-step, sessions, export, deletion; session rotation kept), synced data cleared on every sign-out ([desktop.md](../product/desktop.md#signing-in), [sync.md](../product/sync.md#signing-out))
+- [x] Check the parity work live in a desktop build: synced chats gone after sign-out, Account opens in the app, share links use the service address (checked live 2026-11-26)
+- [ ] Redesign the web Code page (`web/src/components/code/code-page.tsx`, owner, 2026-11-26): clear hero, short feature rows, real screenshots of NeuralGTR Code in light and dark (captured in `docs/images/code-shots/`: `changes-*` transcript with the Changes inspector, `done-*` a finished turn; resize to ~1600px and move to `web/public/` when used), checked at 375px
+- [x] Owner's decision: let tool-capable models decide when to search (the `web_search` tool, as other assistants do) instead of searching before every reply in auto mode; keep pre-search for **Always** and models without tools (2026-11-26, [search.md](../product/search.md#when-the-search-runs-before-the-reply)). GTR v8 grounded rows use the pre-search format
 - [x] Coding agent in a folder: sandboxed commands, diffs, checkpoints, plan mode, read-only subagents, Inspector
 - [x] Computer access: terminal and files outside the project, asked in a native dialog every time ([desktop.md](../product/desktop.md#computer-access))
 - [x] Computer access on by default in the desktop app (owner, 2026-11-25): no button to click first, the native dialog is the ask; Settings and Inspector switches turn it off
@@ -133,7 +137,7 @@ build it once in `web/src/lib/` and use it in both.
 - [x] Sandbox on or off per project, off by default, turning it off confirmed in a native dialog; the permission modes work the same either way (owner, 2026-11-26; [desktop.md](../product/desktop.md#turning-the-sandbox-on-or-off))
 - [x] Per-session worktrees (opt-in) so parallel sessions can work on separate branches and be merged after review ([desktop.md](../product/desktop.md#worktrees))
 - [x] **Accounts and sync in the desktop app** (2026-11-26): sign in to the hosted NeuralGTR service from the app
-      with a code checked in the browser (guest mode stays); chats, projects, memories, settings and scheduled chats
+      by approving it once in the browser (guest mode stays); chats, projects, memories, settings and scheduled chats
       sync the way the web app's do. Code sessions and automations stay on their computer and don't sync
       ([desktop.md](../product/desktop.md#signing-in))
 - [ ] Every platform (owner, 2026-11-25): macOS on Apple silicon and Intel (separate or universal builds),
@@ -213,8 +217,7 @@ the cost. Each item works with any model, not only GTR.
 - [x] **Paired devices:** follow and steer a Code session running on your computer from your phone, with a
       phone-sized page: pair with a QR code, end-to-end encrypted through a relay on a NeuralGTR server, watch-only
       or answer/steer/stop per phone (2026-11-26, [phone.md](../product/phone.md))
-- [ ] **Remote control from the web app** (partly built 2026-11-26, behind `NEURALGTR_REMOTE_CODE`,
-      [remote.md](../product/remote.md)): open NeuralGTR in any browser (computer, tablet or phone), go to
+- [x] **Remote control from the web app** (2026-11-26, [remote.md](../product/remote.md)): open NeuralGTR in any browser (computer, tablet or phone), go to
       **Code**, pick one of your computers and get the full Code workspace, driving the desktop app's agent host
       over the end-to-end encrypted relay. Replaces the separate phone page. Owner's decision (2026-11-26): the
       user chooses both settings, per device:
@@ -227,9 +230,9 @@ the cost. Each item works with any model, not only GTR.
     (context rebuilt, two allowlists for calls)
   - [x] The Code UI's desktop calls through one bridge, carried as protocol `call` messages; one workspace with a
     swappable connection (in the app, remote); `/pair` moves a full-control device to `/code`
-  - [ ] Pairing through your account: the computer list (**Code → Your computers**) and the first-time approval
-    in a native dialog on the desktop
-  - [ ] Drop the flag once account pairing is in
+  - [x] Pairing through your account: the computer list (**Code → Your computers**) and the first-time approval
+    in a native dialog on the desktop (2026-11-26)
+  - [x] Flag dropped: remote Code runs wherever the relay does (2026-11-26)
 - [ ] **Cloud coding:** the same Code workspace with a host in a hosted sandbox instead of your computer, joining
       the relay as one more computer (needs a sandbox provider and a GitHub App; cost note and cap per AGENTS.md)
 - [ ] **Installable web app** (PWA) for the chats and Code

@@ -52,6 +52,26 @@ export function skipForChat(typed: string, hasDocuments: boolean): boolean {
   return hasDocuments || ABOUT_CHAT.test(typed);
 }
 
+/**
+ * Whether a chat request offers the model the `web_search` tool (lib/tools/web-tools.ts). In Auto mode such a
+ * model decides for itself by calling it, except where the rules are sure a message needs the web
+ * (`leaveToModel`); a request without it (a model that can't call tools, or tools off for this reply) keeps the
+ * search planner (docs/project/decisions.md, 2026-11-26).
+ */
+export function offersWebSearch(tools: unknown): boolean {
+  return Array.isArray(tools) && tools.some((t) => (t as { function?: { name?: unknown } } | null)?.function?.name === "web_search");
+}
+
+/**
+ * In Auto mode with the `web_search` tool offered: whether to leave searching to the model (no search before the
+ * reply). Only messages the rules are sure need the web ("latest", a recent year, ...) still search first, because
+ * many capable models answer those from memory instead of calling the tool; this holds for every model, ours,
+ * hosted open ones and the user's own (docs/project/decisions.md, 2026-11-26).
+ */
+export function leaveToModel(tools: unknown, message: string, today: string): boolean {
+  return offersWebSearch(tools) && autoDecision(message, today) !== "search";
+}
+
 /** "What's the date today?", "what time is it here", "where am I": answered from the user's own date and place. */
 const ABOUT_NOW =
   /^(?!.*\b(in|at) (?!my\b)[a-z]).*\b(what('s| is)? (the |today's )?(date|day|time|year|month)|what day (is it|of the week)|which day|today's date|time is it|where am i|my (location|time ?zone|local time))\b/i;

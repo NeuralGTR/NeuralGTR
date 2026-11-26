@@ -13,13 +13,16 @@ export type PhoneState =
   /** Nothing kept and no link: scan the code on the computer. */
   | { status: "unpaired"; error: string | null }
   | { status: "joining"; attempt: number }
-  /** Paired; waiting for the computer to answer (it may be asleep, or the app closed). */
-  | { status: "waiting"; attempt: number; relay: RelayState }
+  /**
+   * Paired; waiting for the computer to answer (it may be asleep, or the app closed). `code` is set after asking
+   * through the account: the computer's dialog shows it, and this page does until the computer answers.
+   */
+  | { status: "waiting"; attempt: number; relay: RelayState; code: string | null }
   | { status: "live"; attempt: number };
 
 export type PhoneEvent =
   | { type: "start"; secure: boolean; link: boolean; kept: boolean }
-  | { type: "joined"; attempt: number }
+  | { type: "joined"; attempt: number; code: string | null }
   | { type: "failed"; attempt: number; error: string }
   | { type: "relay"; attempt: number; state: RelayState }
   /** The computer answered and the client caught up. */
@@ -40,11 +43,11 @@ export function transition(s: PhoneState, ev: PhoneEvent): { state: PhoneState; 
       if (s.status !== "checking") return same;
       if (!ev.secure) return { state: { status: "insecure" }, effects: [] };
       if (ev.link) return { state: { status: "joining", attempt: next }, effects: [{ type: "join", attempt: next }] };
-      if (ev.kept) return { state: { status: "waiting", attempt: next, relay: "connecting" }, effects: [{ type: "connect", attempt: next }] };
+      if (ev.kept) return { state: { status: "waiting", attempt: next, relay: "connecting", code: null }, effects: [{ type: "connect", attempt: next }] };
       return { state: { status: "unpaired", error: null }, effects: [] };
     case "joined":
       if (s.status !== "joining" || s.attempt !== ev.attempt) return same;
-      return { state: { status: "waiting", attempt: next, relay: "connecting" }, effects: [{ type: "connect", attempt: next }] };
+      return { state: { status: "waiting", attempt: next, relay: "connecting", code: ev.code }, effects: [{ type: "connect", attempt: next }] };
     case "failed":
       if (attemptOf(s) !== ev.attempt || (s.status !== "joining" && s.status !== "waiting" && s.status !== "live")) return same;
       return { state: { status: "unpaired", error: ev.error }, effects: [{ type: "disconnect" }] };
@@ -52,7 +55,7 @@ export function transition(s: PhoneState, ev: PhoneEvent): { state: PhoneState; 
       if (attemptOf(s) !== ev.attempt) return same;
       if (s.status === "waiting") return s.relay === ev.state ? same : { state: { ...s, relay: ev.state }, effects: [] };
       // The stream dropped while live: back to waiting until the computer answers again.
-      if (s.status === "live" && ev.state !== "online") return { state: { status: "waiting", attempt: s.attempt, relay: ev.state }, effects: [] };
+      if (s.status === "live" && ev.state !== "online") return { state: { status: "waiting", attempt: s.attempt, relay: ev.state, code: null }, effects: [] };
       return same;
     case "live":
       if (s.status !== "waiting" || s.attempt !== ev.attempt) return same;
@@ -77,6 +80,7 @@ export function statusLine(s: PhoneState): string {
     case "waiting":
       if (s.relay === "off") return "This server doesn't run the phone relay any more.";
       if (s.relay === "offline") return "Can't reach the relay. Trying again…";
+      if (s.code) return `Allow this browser on your computer. Its NeuralGTR dialog shows the code ${s.code}.`;
       return "Waiting for your computer. Keep NeuralGTR open on it (it can run in the background).";
     case "live":
       return "Connected to your computer";

@@ -319,7 +319,7 @@ function SettingsBody(props: SettingsPageProps) {
                 title="Automatic web search"
                 hint="GTR searches the web on its own when a question needs current information. The Search button in the message box always searches."
               >
-                <Switch checked={settings.autoSearch} onChange={(v) => set("autoSearch", v)} label="Let GTR decide when to search" />
+                <Switch checked={settings.autoSearch} onChange={(v) => set("autoSearch", v)} label="Let the model decide when to search" />
               </Row>
               <Row
                 title="Read linked pages"

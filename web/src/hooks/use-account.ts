@@ -11,12 +11,18 @@ export function useAccount() {
   const [info, setInfo] = useState<SessionInfo | null>(null);
 
   const refresh = useCallback(async () => {
+    let s: SessionInfo;
     try {
-      setInfo(await api<SessionInfo>("/api/auth/session"));
+      s = await api<SessionInfo>("/api/auth/session");
     } catch {
       // Server unreachable: behave as if accounts were off rather than block the chat.
       setInfo({ mode: "off", user: null, signup: "closed", announcement: "", signupPromptEvery: 0 });
+      return;
     }
+    // Signed out some other way than Sign out here (the session expired or was revoked, or NeuralGTR Desktop signed
+    // out and reloaded first): what came from the account still has to go. Start again from the emptied storage.
+    if (!s.user && clearSyncedLocalData()) return window.location.reload();
+    setInfo(s);
   }, []);
 
   useEffect(() => {

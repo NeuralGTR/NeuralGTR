@@ -1891,4 +1891,56 @@ environment like the web server.
   call against a read-only allowlist in both the agent host's process and the main process, so a bug in one layer
   doesn't open the other.
 - **Account pairing later:** pairing by QR code or link shipped first because it needs no account; listing computers
-  under an account and approving new browsers on the desktop comes next, still behind `NEURALGTR_REMOTE_CODE`.
+  under an account and approving new browsers on the desktop followed the same day (next entry).
+
+## 2026-11-26: Desktop sign-in by loopback redirect instead of a device code
+
+- Replaces the device-code sign-in from earlier the same day. Comparing a code in the browser with the one in the app,
+  then confirming the account in the app, was three steps where other desktop apps take one. The app now signs in the
+  way native apps do with OAuth (RFC 8252 with PKCE, RFC 7636): it listens on `127.0.0.1`, the person chooses
+  **Continue** on the service, and the browser hands a one-time code back to the app on the same computer.
+- The code check and the in-app confirmation are gone because the threat they caught (a link someone else made and
+  sent you) no longer works: approving sends the code to your own computer, and without the sender's verifier it's
+  useless. The server builds the loopback address itself, so a link can't redirect anywhere else.
+- `device_links` was replaced with a new migration rather than edited, since the earlier one was already committed.
+
+## 2026-11-26: In Auto search, a model with tools decides when to search
+
+- **Owner's decision.** In Auto mode a model that can call tools gets the `web_search` and `fetch_url` tools and
+  searches by calling them, the way other assistants work, and the chat no longer runs its search planner before
+  every reply (`leaveToModel`, `web/src/lib/search/decide.ts`). The planner cost a model call before the first
+  word of most replies, and it decided without what the model learns while answering.
+- **Except when the rules are sure.** A message the rules mark as needing the web ("latest", "today's", a recent
+  year: `autoDecision` returns `search`) still gets a search before the reply, with no planner call. A probe on
+  2026-11-26 (three current-events questions with the real date line and the web tools' prompt) showed the hosted
+  open models answering from memory: the default chat model `qwen3.6-35b-a3b` called `web_search` on 0
+  of 3, `qwen3.8-27b` and `gpt-oss-20b` on 1 of 3; all of them called it when asked outright, and none searched the
+  control question. Owner: nothing may depend on our fine-tunes, since we host other models and users bring their
+  own, so this fallback stays for every model.
+- **Kept:** **Always** (the globe) and **Research** still search before the reply for every model, and Auto still
+  does for a model that can't call tools. The app sends no tools to a model the model catalog lists with
+  `tool_call: false`, which is what makes the server fall back to the planner.
+- **GTR:** the v8 grounded rows teach the pre-search format (sources in front of the message), which Always,
+  Research and the sure cases above still use; GTR's tool-calling rows (`apptools.py`) cover the rest of Auto.
+  More `web_search`-first rows would make GTR better at deciding, never replace the fallback.
+
+## 2026-11-26: Pairing through the account is a standing offer, approved on the computer
+
+- **How:** a signed-in NeuralGTR Desktop with **Connect through your account** on keeps one pairing offer open on its
+  service's relay (the same room and public key a QR code carries) and lists it in the account
+  (`/api/account/computers`). A browser signed in to the same account reads it under **Code → Your computers** and joins
+  as a scanned code would. The computer then asks in its own native dialog, with the access to give or **Don't
+  allow**; nothing reaches the browser before that. Allowed or not, the offer is used up and a fresh one replaces it.
+- **Why not a new protocol:** reusing the QR pairing keeps one channel, one relay and one set of host checks. Only how
+  the offer travels changes, and the approval dialog covers what the QR's physical step used to: someone with the
+  account's session (stolen or not) still can't get in without the person at the computer saying yes.
+- **Trust, said plainly:** with a QR code the browser gets the computer's key straight from its screen. Through the
+  account it gets the key from the service, so a malicious or compromised service could swap it. Both sides show the
+  same six-digit code (from both public keys) to catch mix-ups, but a service that wanted to could grind a matching
+  one; the docs call it a check, not a proof, and QR pairing stays for anyone who doesn't want to trust the service.
+- **Off by default:** listing keeps a relay stream open on the service while the app runs, which keeps a hosted CPU
+  container awake ([phone.md](../product/phone.md#running-a-relay)), so the person turns it on.
+- **Each row belongs to the app's session** (`ON DELETE CASCADE`), so signing the app out removes the computer without
+  a separate call that could fail; the app lists itself again after its session rotates.
+- **Flag dropped:** with account pairing in, `NEURALGTR_REMOTE_CODE` and every check of it are gone; full control is
+  offered in every build, and remote Code runs wherever the relay does.

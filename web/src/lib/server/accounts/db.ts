@@ -141,16 +141,25 @@ function database(): Promise<Database> {
   if (!g.__neuralgtrPostgres) {
     g.__neuralgtrPostgres = open().catch(retry);
     g.__neuralgtrSchema = MIGRATIONS.length;
-  } else if (g.__neuralgtrSchema !== MIGRATIONS.length) {
+  } else if ((g.__neuralgtrSchema ?? 0) < MIGRATIONS.length) {
     // A hot reload brought code with new migrations into a process that opened the database
-    // before them (dev server): apply them now instead of failing on missing columns.
+    // before them (dev server): apply them now instead of failing on missing columns. Only ever
+    // forward: a stale copy of this module from before the reload (a timer still running old
+    // code) uses the open database as it is. If migrating fails, the open database stays: dropping
+    // it without closing leaked every PGlite file handle on each try, until spawn failed (EBADF).
+    const opened = g.__neuralgtrPostgres;
+    const before = g.__neuralgtrSchema;
     g.__neuralgtrSchema = MIGRATIONS.length;
-    g.__neuralgtrPostgres = g.__neuralgtrPostgres
-      .then(async (d) => {
-        await d.transaction((c) => migrate(c));
-        return d;
-      })
-      .catch(retry);
+    const migrated = opened.then(async (d) => {
+      await d.transaction((c) => migrate(c));
+      return d;
+    });
+    g.__neuralgtrPostgres = migrated;
+    migrated.catch(() => {
+      if (g.__neuralgtrPostgres !== migrated) return;
+      g.__neuralgtrPostgres = opened;
+      g.__neuralgtrSchema = before;
+    });
   }
   return g.__neuralgtrPostgres;
 }

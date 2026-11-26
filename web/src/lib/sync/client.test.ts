@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import type { Conversation } from "@/types/chat";
 
-import { detectChanges, emptyState, markPushed, mergeRemote, pushBatches, type LocalData } from "./client";
+import { clearSyncedLocalData, detectChanges, emptyState, markPushed, mergeRemote, pushBatches, saveSyncState, type LocalData } from "./client";
 
 const conv = (id: string, text = "hi", extra: Partial<Conversation> = {}): Conversation => ({
   id,
@@ -85,5 +85,29 @@ describe("account sync client", () => {
     const r = mergeRemote(here, s, [{ kind: "settings", id: "settings", stamp: 9, data: { ...DEFAULT_SETTINGS, location: "Paris", temperature: 0.2 } }]);
     expect(r.data.settings.location).toBe("Berlin");
     expect(r.data.settings.temperature).toBe(0.2);
+  });
+});
+
+describe("signing out", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const storage = (entries: Record<string, string>) => {
+    const store = new Map(Object.entries(entries));
+    const localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+    vi.stubGlobal("window", { localStorage });
+    return store;
+  };
+  const local = { "neuralgtr.conversations.v1": "[]", "neuralgtr.memory.v1": "[]", "neuralgtr.projects.v1": "[]", "neuralgtr.settings.v1": "{}", "neuralgtr.theme": "dark" };
+
+  it("removes everything that came from the account, and keeps what is only this device's", () => {
+    const store = storage(local);
+    saveSyncState(emptyState("u1"));
+    expect(clearSyncedLocalData()).toBe(true);
+    expect([...store.keys()]).toEqual(["neuralgtr.theme"]);
+  });
+
+  it("leaves a guest's data alone", () => {
+    const store = storage(local);
+    expect(clearSyncedLocalData()).toBe(false);
+    expect(store.size).toBe(5);
   });
 });

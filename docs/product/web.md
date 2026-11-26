@@ -131,9 +131,11 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   that match the conversation. A message that refers to an earlier chat ("like we
   discussed last time") gets the matching passages from your saved chats. Memories
   live in `localStorage`. Details: [memory.md](memory.md).
-- **Web search:** GTR decides on its own when a message needs the web
-  (Settings → Automatic web search, on by default); the **Search** (globe)
-  button forces a search for every message. The route handler searches
+- **Web search:** the model decides on its own when a message needs the web
+  (Settings → Automatic web search, on by default): a model that can call tools searches with the
+  `web_search` tool ([Tools](#tools)), except that a message the rules are sure needs the web searches first
+  for every model; one that can't call tools gets a search before its reply. The **Search** (globe)
+  button forces a search before every message. That search runs in the route handler
   (SearXNG + our search layer) and grounds the reply in numbered sources, listed
   above and under the reply. The model still cites them as `[n]`, but the numbers are hidden in the reply and
   in copied text, and the warnings about figures not found in the cited pages are off, unless
@@ -524,8 +526,9 @@ Terminal: …") that opens to its output. A screenshot is shown in its card and 
 in a message after the tool result (tool results are text only). In a shared chat or link, web results are
 shared as they are, while memory, computer and MCP calls keep only their summary (`shareableField`).
 
-The chat's automatic search ([search.md](search.md)) is unchanged; the web tools let a model look
-something up again, or read a page, while it works. NeuralGTR Code offers the same two web tools
+In Auto search mode the web tools are how a model that can call tools searches: it decides when, and the
+chat runs no search before its reply unless the rules are sure the message needs the web. **Always** and
+**Research** still search first, and so does Auto for a model without tools ([search.md](search.md#when-the-search-runs-before-the-reply)). NeuralGTR Code offers the same two web tools
 ([desktop.md](desktop.md#tools)).
 
 ### Tool-call repair
@@ -797,7 +800,7 @@ pure parts in `lib/voice/voice.ts`, tested in `lib/voice/voice.test.ts`):
   keeps up with real time. The model is kept in the origin private file system (OPFS), because
   the Cache API refuses a file this big and the model was downloaded again on every page load.
   Until it is ready, and for replies that aren't English, the system voice speaks.
-- **Waiting:** the status line says "Searching the web…" when Auto search runs first, and the
+- **Waiting:** the status line says "Searching the web…" when a search runs before the reply, and the
   usual wait texts (`lib/chat/wait-status.ts`) while the model starts.
 
 Measured on an M4 MacBook (2026-11-25; local whisper.cpp large-v3-turbo, the 9B on a warm
@@ -1009,16 +1012,21 @@ The sidebar's **Code** entry (under New chat and Search chats) switches to `/cod
 chats (`components/chat/chat-app.tsx`; `app/code/page.tsx` renders `ChatApp` with `initialView="code"`). The
 sidebar stays as it is, with the same width, **Account**, **Donate** and **Settings**; only the main column
 changes, without loading a page (`history.pushState`, and Back returns). In a browser the main column is a
-page about NeuralGTR Code (`src/components/code/code-page.tsx`, `embedded`): what it is, how it works, and
-the Mac download, which says "Coming soon" until the app is released; the chat list stays in the sidebar.
+page about NeuralGTR Code (`src/components/code/code-page.tsx`, `embedded`): a short hero with the Mac download
+("Coming soon" until the app is released), a real screenshot of a finished session with its Changes panel in the
+page's theme (`web/public/code/changes-{light,dark}.png`, taken from the desktop app at 2560 px and resized to 1600), and
+six short feature rows; the chat list stays in the sidebar. Where the site offers remote Code, the hero also has
+**Code Remotely** ([remote.md](remote.md#using-it)). The screenshot is a real session on a demo project (`tidy-urls`, two
+failing tests), captured from a desktop app with its own data folder so no one's own projects show.
 Inside NeuralGTR Desktop it is the coding agent itself (`src/components/code/code-workspace.tsx`), whose
 projects take the chat list's place in the sidebar, with **← Chats** to go back
 ([desktop.md](desktop.md#the-coding-agent)). There the sidebar has no **New chat** or **Search chats** rows, and
 their shortcuts act on Code: ⌘O (and File → New Chat) starts a new session in the open project (or one without a
 folder), and ⌘K opens a **Search sessions** box at the top of the project list that filters sessions and projects by
-name (Esc closes it). Where the site offers remote control (`NEURALGTR_REMOTE_CODE=on`, `/api/remote`), a
-browser paired with **Full control** gets the same workspace, driving the computer's sessions over the relay
-(`src/components/code/remote-code.tsx`, [remote.md](remote.md)).
+name (Esc closes it). Where the site runs the relay (`NEURALGTR_PHONE_RELAY=on`, `/api/remote`), a browser paired
+with **Full control** gets the same workspace, driving the computer's sessions over the relay
+(`src/components/code/remote-code.tsx`, [remote.md](remote.md)); **Code Remotely** lists **Your computers** from the
+account, or explains pairing with a code.
 Claims on the page stay within [direction.md](direction.md).
 
 ## Updates

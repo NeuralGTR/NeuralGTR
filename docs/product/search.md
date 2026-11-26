@@ -1,15 +1,19 @@
 # Web search
 
-GTR can search the web before it answers, in two ways:
+The chat can search the web for a reply in two ways:
 
-- **Automatic (default):** GTR decides per message. Settings → **Automatic web
-  search** turns this off.
+- **Automatic (default):** the model decides per message. A model that can call tools (GTR, the hosted
+  open models and most providers' models) gets the `web_search` and `fetch_url` tools and searches by
+  calling them, as other assistants do ([web.md](web.md#tools)). A message the rules are sure needs the web
+  ("latest", a recent year) still gets the search below before the reply, for every model, because many
+  models answer those from memory instead of calling the tool; a model that can't call tools gets that
+  search whenever the rules or the planner call for it. Settings → **Automatic web search** turns this off.
 - **Always:** the **Search** (globe) button in the composer searches for every
   message until you turn it off. It is saved with your settings.
 
 ## Contents
 
-- [When GTR searches on its own](#when-gtr-searches-on-its-own)
+- [When the search runs before the reply](#when-the-search-runs-before-the-reply)
 - [Pieces](#pieces)
 - [Links in a message](#links-in-a-message)
 - [Run it](#run-it)
@@ -17,9 +21,15 @@ GTR can search the web before it answers, in two ways:
 - [Results so far (gtr-1-9b-ft-chat v3, 2026-11-10)](#results-so-far-gtr-1-9b-ft-chat-v3-2026-11-10)
 - [Tests](#tests)
 
-## When GTR searches on its own
+## When the search runs before the reply
 
-`web/src/lib/search/decide.ts` settles clear cases with rules, without a model call:
+Owner's decision (2026-11-26, [decisions.md](../project/decisions.md)): in Auto a request that offers the
+`web_search` tool runs no search before the reply; the model calls the tool when it needs the web
+(`offersWebSearch`, `lib/search/decide.ts`). The app sends no tools to a model the model catalog lists as
+unable to call them ([providers.md](providers.md#model-catalog)), and for those Auto still decides here,
+before the reply. **Always** (the globe) and **Research** always search first, whatever the model.
+
+For a model without tools, `web/src/lib/search/decide.ts` settles clear cases with rules, without a model call:
 
 | Rule result | Examples |
 | --- | --- |
@@ -47,7 +57,8 @@ searches the message itself.
 
 ```
 browser ──> /api/chat {web_search: "auto" | "on"}
-              │ 0. "auto": decide whether to search (rules, then the model when unsure;
+              │ 0. "auto": none when the request offers the web_search tool (the model calls it);
+              │    otherwise decide whether to search (rules, then the model when unsure;
               │    never when files are attached, see "Attached files")
               │ 1. the model writes 1-2 search queries; the user's own message is always query 1
               │    (a first message of up to 160 characters is searched as typed: no model call)

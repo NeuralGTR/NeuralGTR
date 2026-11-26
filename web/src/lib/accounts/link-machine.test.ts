@@ -1,25 +1,35 @@
 import { describe, expect, it } from "vitest";
 
-import { startLink, transition, type LinkEvent, type LinkState } from "./link-machine";
+import { linkParams, startLink, transition, type LinkEvent, type LinkState } from "./link-machine";
 
-const info = { code: "BCDF-GHJK", name: "NeuralGTR Desktop on macOS", createdAt: 1 };
+const loaded = (email: string | null, attempt = 1): LinkEvent => ({ type: "loaded", attempt, email, name: "Cemal's MacBook" });
+const back = "http://127.0.0.1:51234/callback?code=x&state=y";
 const run = (events: LinkEvent[], from: LinkState = startLink()) => events.reduce(transition, from);
 
 describe("desktop sign-in approval page", () => {
   it.each<[string, LinkEvent[], LinkState["status"]]>([
-    ["approve", [{ type: "loaded", attempt: 1, info }, { type: "decide", approve: true }, { type: "decided" }], "done"],
-    ["not signed in", [{ type: "load-failed", attempt: 1, error: "Sign in first.", signIn: true }], "sign-in"],
-    ["code gone", [{ type: "load-failed", attempt: 1, error: "gone", signIn: false }], "failed"],
-    ["stale load ignored", [{ type: "loaded", attempt: 2, info }], "loading"],
-    ["failed decision can be retried", [{ type: "loaded", attempt: 1, info }, { type: "decide", approve: true }, { type: "decide-failed", error: "net", gone: false }], "ask"],
-    ["code ended while deciding", [{ type: "loaded", attempt: 1, info }, { type: "decide", approve: true }, { type: "decide-failed", error: "gone", gone: true }], "failed"],
+    ["approve", [loaded("a@example.com"), { type: "decide", approve: true }, { type: "decided", redirect: back }], "done"],
+    ["not signed in", [loaded(null)], "sign-in"],
+    ["session check failed", [{ type: "load-failed", attempt: 1, error: "offline" }], "failed"],
+    ["stale load ignored", [loaded("a@example.com", 2)], "loading"],
+    ["failed decision can be retried", [loaded("a@example.com"), { type: "decide", approve: true }, { type: "decide-failed", error: "net", gone: false }], "ask"],
+    ["a bad link ends it", [loaded("a@example.com"), { type: "decide", approve: true }, { type: "decide-failed", error: "bad", gone: true }], "failed"],
   ])("%s", (_name, events, status) => {
     expect(run(events).status).toBe(status);
   });
 
-  it("a second click while deciding changes nothing", () => {
-    const deciding = run([{ type: "loaded", attempt: 1, info }, { type: "decide", approve: false }]);
+  it("a second click while deciding changes nothing, and turning it down still goes back to the app", () => {
+    const deciding = run([loaded("a@example.com"), { type: "decide", approve: false }]);
     expect(transition(deciding, { type: "decide", approve: true })).toBe(deciding);
-    expect(run([{ type: "decided" }], deciding)).toEqual({ status: "done", approved: false, name: info.name });
+    expect(run([{ type: "decided", redirect: back }], deciding)).toEqual({ status: "done", approved: false, name: "Cemal's MacBook", redirect: back });
+  });
+
+  it.each<[string, string, boolean]>([
+    ["what the app opens", "port=51234&state=abc&challenge=def&name=Mac", true],
+    ["no port", "state=abc&challenge=def", false],
+    ["a host instead of a port", "port=evil.example&state=abc&challenge=def", false],
+    ["no challenge", "port=51234&state=abc", false],
+  ])("reads the query: %s", (_n, q, ok) => {
+    expect(linkParams(new URLSearchParams(q)) !== null).toBe(ok);
   });
 });

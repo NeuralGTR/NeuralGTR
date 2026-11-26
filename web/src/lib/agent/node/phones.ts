@@ -9,7 +9,7 @@
 
 import { randomUUID } from "node:crypto";
 
-import { createChannel, exportKey, importKey, offerToFragment, startPairing } from "@/lib/pairing/channel";
+import { createChannel, exportKey, importKey, offerToFragment, startPairing, type PairingOffer } from "@/lib/pairing/channel";
 import { accessOf, commandsFor, PAIRING_TTL_MS, remoteCallAllowed, type Access, type PhonePairing } from "@/lib/pairing/pairing";
 import { guardCommand, type DesktopFacts } from "@/lib/pairing/remote-guard";
 import { connectRelay, relayOrigin, RelayPostError, type RelayLink, type RelayState } from "@/lib/pairing/relay-client";
@@ -27,10 +27,23 @@ export interface PhoneLinks {
   /** Opens a pairing link for a phone to scan; `onPaired` hears when one joins. One at a time. */
   pair(relay: string, access: Access): Promise<{ link: string; expiresAt: number }>;
   cancel(): void;
+  /**
+   * Pairing through the account (docs/product/remote.md#pairing-through-your-account): with a relay, keeps one standing
+   * offer open on it for a browser signed in to the same account; null closes it. Each offer is used once.
+   */
+  lobby(relay: string | null): void;
   stop(): void;
 }
 
-export function phoneLinks(host: AgentHost, onPaired: (p: PhonePairing) => void, remote: RemoteCall): PhoneLinks {
+/** How a standing offer reaches the account and asks the person (the main process does both). */
+export interface Lobby {
+  /** The offer to list in the account now, or null to stop listing it. */
+  offer(o: PairingOffer | null): void;
+  /** A browser proved it has the listed offer: the access the person gave it in the native dialog, or null. */
+  ask(j: { name: string; code: string }): Promise<Access | null>;
+}
+
+export function phoneLinks(host: AgentHost, onPaired: (p: PhonePairing) => void, remote: RemoteCall, lobby: Lobby): PhoneLinks {
   // What a connection may do, from the pairing's access. Facts are read fresh for every command, so a project removed
   // or a sandbox turned off a moment ago is what counts.
   const serving = (p: PhonePairing): ServeOptions => {
@@ -104,6 +117,55 @@ export function phoneLinks(host: AgentHost, onPaired: (p: PhonePairing) => void,
     pending = null;
   };
 
+  // The standing offer: like a QR code nobody has to scan, handed out by the account instead. A browser that proves it
+  // has the offer's key gets nothing until the person allows it on the computer; allowed or not, the offer is used up
+  // and a fresh one replaces it, so a copy of the old one is worth nothing.
+  let lobbyOrigin: string | null = null;
+  let lobbyStop: (() => void) | null = null;
+  function openLobby(origin: string): () => void {
+    let stopped = false;
+    let relay: RelayLink | null = null;
+    let listed = false;
+    let deciding = false;
+    void startPairing().then((offer) => {
+      if (stopped) return;
+      relay = connectRelay({
+        origin,
+        room: offer.offer.room,
+        as: "desktop",
+        onOnline: () => {},
+        onState: (s) => {
+          if (stopped) return;
+          if (s === "online" && !listed) {
+            listed = true;
+            lobby.offer(offer.offer);
+          } else if (s === "off" && listed) {
+            listed = false;
+            lobby.offer(null);
+          }
+        },
+        onFrame: (frame) =>
+          void offer.accept(frame).then(async (a) => {
+            if (!a || deciding || stopped) return;
+            deciding = true;
+            const access = await lobby.ask({ name: a.name, code: a.code }).catch(() => null);
+            if (stopped) return;
+            rotate();
+            if (access)
+              onPaired({ id: randomUUID(), name: a.name, relay: origin, room: offer.offer.room, key: await exportKey(a.key), createdAt: Date.now(), access });
+          }),
+      });
+    });
+    return () => {
+      stopped = true;
+      relay?.close();
+    };
+  }
+  const rotate = () => {
+    lobbyStop?.();
+    lobbyStop = lobbyOrigin ? openLobby(lobbyOrigin) : null;
+  };
+
   return {
     set(list) {
       const next = new Map(list.map((p) => [p.id, p]));
@@ -171,8 +233,17 @@ export function phoneLinks(host: AgentHost, onPaired: (p: PhonePairing) => void,
       };
     },
     cancel,
+    lobby(raw) {
+      const origin = raw ? relayOrigin(raw) : null;
+      if (origin === lobbyOrigin) return;
+      lobbyOrigin = origin;
+      if (!origin) lobby.offer(null);
+      rotate();
+    },
     stop() {
       cancel();
+      lobbyStop?.();
+      lobbyStop = null;
       for (const l of links.values()) l.close();
       links.clear();
     },

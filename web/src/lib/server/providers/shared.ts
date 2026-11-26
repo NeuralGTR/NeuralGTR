@@ -37,6 +37,8 @@ export interface ListedModel {
   /** From the model catalog (lib/models/catalog.ts): the longest reply, and US dollars per million tokens. */
   max_output?: number;
   pricing?: ModelPricing;
+  /** From the model catalog: false when the model can't call tools (it gets none, and Auto search searches for it). */
+  tools?: false;
 }
 
 /**

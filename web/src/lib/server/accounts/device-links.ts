@@ -1,14 +1,18 @@
 import "server-only";
 
 /**
- * Signing NeuralGTR Desktop in from the browser (docs/product/desktop.md#signing-in), the way device sign-ins work on
- * TVs and command-line tools (RFC 8628): the app asks for a link and gets a secret device code and a short user code,
- * opens this site in the browser where the person is (or gets) signed in, and polls with the device code. The person
- * checks that the code on the page matches the one in the app and approves; the next poll gets a normal product
- * session for the app. Only the hash of the device code is stored, a link lasts ten minutes and is used once.
+ * Signing NeuralGTR Desktop in from the browser (docs/product/desktop.md#signing-in), the way native apps sign in with
+ * OAuth (RFC 8252 with PKCE, RFC 7636). The app listens on a loopback port, opens /link here with that port, a random
+ * state and the hash of a secret it keeps (the challenge). The signed-in person approves; this server makes a one-time
+ * code tied to the challenge and sends the browser to `http://127.0.0.1:<port>/callback`, on the person's own computer.
+ * The app trades the code and its secret (the verifier) for a normal product session.
+ *
+ * A link someone else made and sent you gives them nothing: approving it sends the code to your own computer, and
+ * without their verifier the code is useless anyway. Only the hash of the code is stored; it lasts two minutes and
+ * is used once.
  */
 
-import { randomInt } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 
 import { AccountError, audit, toPublic, type Client, type UserRow } from "./core";
 import { newToken, sha256 } from "./crypto";
@@ -16,116 +20,79 @@ import { get, run } from "./db";
 import { assertCanSignIn, startSession } from "./auth";
 import { getUser } from "./users";
 
-export const LINK_MINUTES = 10;
-/** Seconds between polls the app is asked to keep. */
-export const POLL_SECONDS = 3;
-/** No vowels or look-alike characters: no words, nothing to misread (20^8 codes). */
-const ALPHABET = "BCDFGHJKLMNPQRSTVWXZ";
+export const CODE_MINUTES = 2;
 
-function userCode(): string {
-  let s = "";
-  for (let i = 0; i < 8; i++) s += ALPHABET[randomInt(ALPHABET.length)];
-  return `${s.slice(0, 4)}-${s.slice(4)}`;
+const B64URL = /^[A-Za-z0-9_-]+$/;
+
+export interface LinkRequest {
+  port: number;
+  state: string;
+  challenge: string;
+  name: string;
 }
 
-/** A typed code in any case, with or without the dash or spaces: null when it can't be one. */
-export function cleanUserCode(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const s = raw.toUpperCase().replace(/[\s-]/g, "");
-  if (s.length !== 8 || [...s].some((c) => !ALPHABET.includes(c))) return null;
-  return `${s.slice(0, 4)}-${s.slice(4)}`;
+/** The app's request as /link received it, checked, or a 400. */
+export function cleanLinkRequest(raw: { port?: unknown; state?: unknown; challenge?: unknown; name?: unknown }): LinkRequest {
+  const port = typeof raw.port === "number" ? raw.port : typeof raw.port === "string" ? Number(raw.port) : NaN;
+  const { state, challenge } = raw;
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new AccountError("This sign-in link isn't from NeuralGTR Desktop.", 400);
+  if (typeof state !== "string" || state.length < 16 || state.length > 128 || !B64URL.test(state)) throw new AccountError("This sign-in link isn't from NeuralGTR Desktop.", 400);
+  // S256: the base64url SHA-256 of the verifier, always 43 characters.
+  if (typeof challenge !== "string" || challenge.length !== 43 || !B64URL.test(challenge)) throw new AccountError("This sign-in link isn't from NeuralGTR Desktop.", 400);
+  const name = (typeof raw.name === "string" ? raw.name.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 60) : "") || "NeuralGTR Desktop";
+  return { port, state, challenge, name };
 }
 
-const cleanName = (raw: unknown) => (typeof raw === "string" ? raw.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 60) : "") || "NeuralGTR Desktop";
+// Always the loopback address the server builds itself: a request can't send the browser anywhere else.
+const callback = (r: LinkRequest, q: Record<string, string>) => `http://127.0.0.1:${r.port}/callback?${new URLSearchParams({ ...q, state: r.state })}`;
 
-export interface StartedLink {
-  deviceCode: string;
-  userCode: string;
-  expiresAt: number;
-  interval: number;
-}
-
-export async function startDeviceLink(name: unknown, client: Client): Promise<StartedLink> {
-  const deviceCode = newToken();
+/** The signed-in person approves (or turns down) signing the app in to their account: where to send the browser. */
+export async function decideDeviceLink(raw: Parameters<typeof cleanLinkRequest>[0], approve: boolean, user: UserRow, client: Client): Promise<{ redirect: string }> {
+  const r = cleanLinkRequest(raw);
+  if (!approve) return { redirect: callback(r, { error: "denied" }) };
+  await assertCanSignIn(user, client, "password");
+  const code = newToken();
   const now = Date.now();
-  const expiresAt = now + LINK_MINUTES * 60_000;
-  // A clash of user codes is one in billions; the unique column refuses it and the next try differs.
-  for (let attempt = 0; ; attempt++) {
-    const code = userCode();
-    try {
-      await run(
-        "INSERT INTO device_links (id, user_code, name, ip, user_agent, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        sha256(deviceCode),
-        code,
-        cleanName(name),
-        client.ip,
-        client.userAgent.slice(0, 300),
-        now,
-        expiresAt,
-      );
-      return { deviceCode, userCode: code, expiresAt, interval: POLL_SECONDS };
-    } catch (e) {
-      if (attempt >= 2) throw e;
-    }
-  }
+  await run(
+    "INSERT INTO device_links (id, challenge, user_id, name, ip, user_agent, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    sha256(code),
+    r.challenge,
+    user.id,
+    r.name,
+    client.ip,
+    client.userAgent.slice(0, 300),
+    now,
+    now + CODE_MINUTES * 60_000,
+  );
+  await audit("auth.device_link", { actor: user.id, target: user.id, ip: client.ip, detail: { device: r.name } });
+  return { redirect: callback(r, { code }) };
 }
 
 interface LinkRow {
   id: string;
-  user_code: string;
-  name: string;
-  ip: string;
-  created_at: number;
+  challenge: string;
+  user_id: string;
   expires_at: number;
-  status: "pending" | "approved" | "denied";
-  user_id: string | null;
 }
 
-/** What the approval page shows about a pending link, or 404. */
-export async function pendingLink(rawCode: unknown): Promise<{ code: string; name: string; createdAt: number; expiresAt: number }> {
-  const code = cleanUserCode(rawCode);
-  const row = code ? await get<LinkRow>("SELECT * FROM device_links WHERE user_code = ?", code) : undefined;
-  if (!row || row.status !== "pending" || row.expires_at < Date.now()) throw new AccountError("That code isn't valid any more. Start signing in again in the app.", 404);
-  return { code: row.user_code, name: row.name, createdAt: row.created_at, expiresAt: row.expires_at };
-}
+const ended = () => new AccountError("This sign-in has ended. Sign in again from the app.", 410);
 
-/** The signed-in person approves (or turns down) the link with this code, for their own account. */
-export async function decideDeviceLink(rawCode: unknown, approve: boolean, user: UserRow, client: Client): Promise<void> {
-  const link = await pendingLink(rawCode);
-  // Only a pending link changes, so two tabs approving at once can't hand it to two accounts.
-  const changed = await run(
-    "UPDATE device_links SET status = ?, user_id = ? WHERE user_code = ? AND status = 'pending' AND expires_at >= ?",
-    approve ? "approved" : "denied",
-    user.id,
-    link.code,
-    Date.now(),
-  );
-  if (!changed) throw new AccountError("That code isn't valid any more. Start signing in again in the app.", 404);
-  await audit(approve ? "auth.device_link" : "auth.device_link_denied", { actor: user.id, target: user.id, ip: client.ip, detail: { device: link.name } });
-}
-
-export type PollResult = { status: "pending" } | { status: "denied" } | { status: "approved"; token: string; user: ReturnType<typeof toPublic> };
-
-/**
- * The app's poll. An approved link becomes a session once and is deleted; a denied or expired one is deleted and
- * reported. The session is an ordinary product session (30 days idle, 90 at most), listed under the account's devices.
- */
-export async function pollDeviceLink(deviceCode: unknown, client: Client): Promise<PollResult> {
-  if (typeof deviceCode !== "string" || deviceCode.length > 100) throw new AccountError("Not a sign-in link.", 400);
-  const id = sha256(deviceCode);
-  const row = await get<LinkRow>("SELECT * FROM device_links WHERE id = ?", id);
-  if (!row) throw new AccountError("This sign-in link has ended. Start again.", 410);
-  if (row.expires_at < Date.now()) {
-    await run("DELETE FROM device_links WHERE id = ?", id);
-    throw new AccountError("This sign-in link has ended. Start again.", 410);
+/** The app trades the code and its verifier for a product session (30 days idle, 90 at most), listed under the account's devices. */
+export async function redeemDeviceLink(code: unknown, verifier: unknown, client: Client): Promise<{ token: string; user: ReturnType<typeof toPublic> }> {
+  if (typeof code !== "string" || code.length > 100 || typeof verifier !== "string" || verifier.length < 43 || verifier.length > 128) {
+    throw new AccountError("Not a sign-in code.", 400);
   }
-  if (row.status === "pending") return { status: "pending" };
-  // Claimed by deleting it: a second poll racing this one finds nothing.
-  if (!(await run("DELETE FROM device_links WHERE id = ?", id))) throw new AccountError("This sign-in link has ended. Start again.", 410);
-  if (row.status === "denied") return { status: "denied" };
-  const user = row.user_id ? await getUser(row.user_id) : undefined;
-  if (!user) throw new AccountError("This sign-in link has ended. Start again.", 410);
+  const id = sha256(code);
+  const row = await get<LinkRow>("SELECT id, challenge, user_id, expires_at FROM device_links WHERE id = ?", id);
+  // Claimed by deleting it, whatever comes next: a code is tried once, so a wrong verifier can't be retried.
+  if (!row || !(await run("DELETE FROM device_links WHERE id = ?", id))) throw ended();
+  if (row.expires_at < Date.now()) throw ended();
+  const a = Buffer.from(sha256(verifier));
+  const b = Buffer.from(row.challenge);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) throw ended();
+  const user = await getUser(row.user_id);
+  if (!user) throw ended();
   await assertCanSignIn(user, client, "password");
   const token = await startSession(user, client, "desktop");
-  return { status: "approved", token, user: toPublic(user) };
+  return { token, user: toPublic(user) };
 }
