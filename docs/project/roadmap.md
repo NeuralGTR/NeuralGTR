@@ -128,6 +128,11 @@ build it once in `web/src/lib/` and use it in both.
 - [ ] A lead session that splits a task, starts helper sessions for the parts, and merges their results
 - [x] Sandbox on or off per project, off by default, turning it off confirmed in a native dialog; the permission modes work the same either way (owner, 2026-11-26; [desktop.md](../product/desktop.md#turning-the-sandbox-on-or-off))
 - [x] Per-session worktrees (opt-in) so parallel sessions can work on separate branches and be merged after review ([desktop.md](../product/desktop.md#worktrees))
+- [ ] **Accounts and sync in the desktop app** (2026-11-26): the bundled server runs with `NEURALGTR_ACCOUNTS=off`,
+      so desktop chats, memories and settings stay on one machine. Sign in to the hosted NeuralGTR service from the
+      app (guest mode stays) and sync with it the way the web app does ([sync.md](../product/sync.md)). Open
+      questions: how the sign-in reaches the app's local origin (likely a hand-off from the hosted site,
+      [desktop.md](../product/desktop.md#changes-in-the-web-app)), and whether Code sessions and automations sync too
 - [ ] Every platform (owner, 2026-11-25): macOS on Apple silicon and Intel (separate or universal builds),
       Windows (x64 and arm64), and Linux on every common distribution and package format
       (deb, rpm, AppImage, Flatpak, Snap, AUR; check the current list when this starts), each with a working command sandbox
