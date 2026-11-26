@@ -132,10 +132,15 @@ build it once in `web/src/lib/` and use it in both.
 - [x] Computer access: terminal and files outside the project, asked in a native dialog every time ([desktop.md](../product/desktop.md#computer-access))
 - [x] Computer access on by default in the desktop app (owner, 2026-11-25): no button to click first, the native dialog is the ask; Settings and Inspector switches turn it off
 - [x] Several Code sessions on the same project at once, each shown with what it is doing (owner, 2026-11-25; [desktop.md](../product/desktop.md#several-sessions-and-worktrees))
-- [ ] Sessions that coordinate: a shared project board where sessions post what they are working on and
-      which files they hold, send each other messages ("I changed the API in `server.ts`, update the client"),
-      and wait for or hand off to one another, so two sessions never edit the same files at once
-- [ ] A lead session that splits a task, starts helper sessions for the parts, and merges their results
+- [x] Sessions that coordinate: a project board (`team_board`) of what each session is doing and which files it
+      holds, messages between sessions (`message_session`), waiting for one another (`wait_for_sessions`), and a
+      file a working session edited held until its turn ends, so two sessions never edit the same file at once
+      (2026-11-26, [desktop.md](../product/desktop.md#sessions-that-work-together))
+- [x] A lead session that splits a task, starts helper sessions for the parts (each a full session in its own
+      worktree) and merges their branches (`start_helper`, `merge_helper`; 2026-11-26,
+      [desktop.md](../product/desktop.md#helper-sessions))
+- [ ] GTR training rows for the team tools (board, messages, helpers, merges), so GTR leads a team well (v9; the
+      tools work with any capable model without them)
 - [x] Sandbox on or off per project, off by default, turning it off confirmed in a native dialog; the permission modes work the same either way (owner, 2026-11-26; [desktop.md](../product/desktop.md#turning-the-sandbox-on-or-off))
 - [x] Per-session worktrees (opt-in) so parallel sessions can work on separate branches and be merged after review ([desktop.md](../product/desktop.md#worktrees))
 - [x] **Accounts and sync in the desktop app** (2026-11-26): sign in to the hosted NeuralGTR service from the app

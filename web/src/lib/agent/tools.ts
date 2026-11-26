@@ -309,6 +309,51 @@ export const TOOL_DEFS: ToolDef[] = [
       ["description", "prompt"],
     ),
   },
+  // Sessions that work together (docs/product/desktop.md#sessions-that-work-together); run by the agent host (host.ts).
+  {
+    name: "team_board",
+    kind: "page",
+    description:
+      "See the other NeuralGTR Code sessions in this project: what each is doing, whether it is working, which files it is editing now (you can't edit those until it ends), its branch, and which are your helpers. Look before you start work that might overlap another session's, and to find a session's id for message_session.",
+    parameters: obj({}),
+  },
+  {
+    name: "message_session",
+    kind: "page",
+    description:
+      "Send a message to another session in this project (by its id or title from team_board): tell it about a change that affects it (\"I changed the API in server.ts, update the client\"), ask it something, or hand work over. A working session gets it before its next step; your lead or helper that is idle starts a turn with it; any other idle session gets it with its next turn. Answers come back as messages to you.",
+    parameters: obj({ to: str("The session's id (or its exact title)"), text: str("The message: say everything it needs, it doesn't see your conversation") }, ["to", "text"]),
+  },
+  {
+    name: "wait_for_sessions",
+    kind: "page",
+    description:
+      "Wait until other sessions finish their turns (default: your running helpers), then get each one's state and last reply. Returns early when one stops to wait for the user. Use it when you can't go on without their work; otherwise go on, since you're told when a helper ends anyway.",
+    parameters: obj({
+      sessions: { type: "array", items: { type: "string" }, description: "Ids (or titles) of the sessions to wait for. Default: your helpers that are working." },
+      minutes: int("How long to wait at most (default 20, at most 60)"),
+    }),
+  },
+  {
+    name: "start_helper",
+    kind: "page",
+    description:
+      "Lead a team: start a helper session for one part of a big task. A helper is a full session of its own, which the user can open, watch and steer: it works in its own git worktree on a branch of its own, in your permission mode, and reports back when its turn ends. Give each helper a part that doesn't touch the files of the others or yours, and everything it needs in the prompt (it doesn't see this conversation). Then go on, wait_for_sessions, review each branch (git_diff with ref), and merge it with merge_helper. The user approves each helper unless the session is in full auto; at most 4 run at once.",
+    parameters: obj(
+      {
+        description: str("Its part, in a few words: the helper session's title"),
+        prompt: str("The full task for this part: what to change, where, how to check it, and what to report"),
+      },
+      ["description", "prompt"],
+    ),
+  },
+  {
+    name: "merge_helper",
+    kind: "page",
+    description:
+      "Merge one of your helper sessions' branch into your folder, once it finished and you reviewed it: what it left uncommitted is committed on its branch first. Your folder must have no uncommitted changes (commit your own work first, if the user wants it committed, or merge before you edit). On a conflict nothing is merged and the files are named: message the helper to merge your branch into its own and fix them. The user approves each merge.",
+    parameters: obj({ session: str("The helper session's id (or title)") }, ["session"]),
+  },
   {
     name: "run_script",
     kind: "page",
@@ -380,15 +425,19 @@ export const mcpToolsFor = (mode: Mode, tools: readonly McpToolInfo[]): ToolSpec
  */
 export function toolsFor(
   mode: Mode,
-  opts: { computer?: boolean; skills?: boolean; web?: boolean; subagents?: boolean; mcp?: readonly McpToolInfo[]; codeMode?: boolean } = {},
+  opts: { computer?: boolean; skills?: boolean; web?: boolean; subagents?: boolean; mcp?: readonly McpToolInfo[]; codeMode?: boolean; team?: "full" | "helper" } = {},
 ): ToolSpec[] {
   const own = TOOL_DEFS.filter((t) =>
-    (opts.web === false && WEB.includes(t.name)) || (opts.subagents === false && t.name === "task") || (!opts.codeMode && t.name === "run_script")
+    (opts.web === false && WEB.includes(t.name)) ||
+    (opts.subagents === false && t.name === "task") ||
+    (!opts.codeMode && t.name === "run_script") ||
+    (TEAM_TOOLS.has(t.name) && !opts.team) ||
+    (LEAD_TOOLS.has(t.name) && opts.team !== "full")
       ? false
       : t.name === "skill"
       ? !!opts.skills
       : mode === "plan"
-      ? (t.kind === "read" && !BACKGROUND.has(t.name)) || ["propose_plan", "update_todos", "task", "ask_user", "run_script", ...WEB].includes(t.name)
+      ? (t.kind === "read" && !BACKGROUND.has(t.name)) || ["propose_plan", "update_todos", "task", "ask_user", "run_script", "team_board", "message_session", "wait_for_sessions", ...WEB].includes(t.name)
       : t.name !== "propose_plan",
   ).map(spec);
   // Plan mode only reads, so it gets the computer tools that only look (still asked about in the app).
@@ -397,6 +446,9 @@ export function toolsFor(
 }
 
 const BACKGROUND = new Set(["read_background", "stop_background"]);
+/** The team tools (docs/product/desktop.md#sessions-that-work-together), and the ones only a session that isn't a helper gets. */
+export const TEAM_TOOLS = new Set(["team_board", "message_session", "wait_for_sessions", "start_helper", "merge_helper"]);
+const LEAD_TOOLS = new Set(["start_helper", "merge_helper"]);
 const WEB = ["web_search", "fetch_url"];
 
 /** A subagent's tools: reading the project and the web only (no edits, commands, task lists, plans or subagents of its own). */
@@ -501,6 +553,10 @@ export function needsApproval(
   // A subagent that edits (docs/product/desktop.md#subagents-that-edit) gets its own worktree and a commit on its own
   // branch: the user's call each time, like a commit.
   if (name === "task") return args.edit === true;
+  // A helper session gets a worktree and edits there in the session's mode: asked, unless the user chose full auto. A
+  // merge into the lead's folder commits on the helper's branch and changes the folder: always the user's call, like a commit.
+  if (name === "start_helper") return mode !== "full-auto";
+  if (name === "merge_helper") return true;
   if (isMcpTool(name)) return !opts.mcp?.find((t) => t.name === name)?.readOnly && mode !== "full-auto" && !opts.rules.includes(name);
   const kind = toolKind(name);
   if (kind === "read" || kind === "page" || kind === null) return false;
@@ -554,6 +610,16 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
       return `${args.edit === true ? "Subagent in its own worktree" : "Subagent"}: ${s("description") || (args.edit === true ? "changes" : "research")}`;
     case "multi_edit":
       return `Edited ${s("path")}`;
+    case "team_board":
+      return "Looked at the project's sessions";
+    case "message_session":
+      return `Message to ${s("to")}`;
+    case "wait_for_sessions":
+      return "Waited for other sessions";
+    case "start_helper":
+      return `Helper session: ${s("description") || "a part of the task"}`;
+    case "merge_helper":
+      return `Merged the helper ${s("session")}`;
     case "run_script":
       return "Ran a script of tool calls";
     case "apply_patch": {

@@ -6,7 +6,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { seatbeltProfile } from "./rules";
-import { createWorktree, finishTaskWorktree, mergeRefusal, mergeWorktree, removeWorktree, worktreeBranch, worktreeStatus, type WorktreeStatus } from "./worktrees";
+import { createWorktree, finishTaskWorktree, mergeHelper, mergeRefusal, mergeWorktree, removeWorktree, worktreeBranch, worktreeStatus, type WorktreeStatus } from "./worktrees";
 
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" });
 
@@ -93,6 +93,21 @@ describe("worktree lifecycle (real git)", () => {
     const r = await finishTaskWorktree(main, { root: idle.root, network: false, gitCommonDir: idle.gitCommonDir, branch: idle.branch, baseBranch: idle.baseBranch }, "x");
     expect(r.files).toEqual([]);
     expect(sh(main.root, "branch", "--list", "ngtr/task-2").trim()).toBe("");
+  });
+
+  it("merges a helper's work: what it left uncommitted is committed on its branch first, and its worktree stays", async () => {
+    const wt = await createWorktree(main, dir, "helper-1");
+    const helper = { root: wt.root, network: false, gitCommonDir: wt.gitCommonDir, branch: wt.branch, baseBranch: wt.baseBranch };
+    await expect(mergeHelper(main, helper, "Helper: nothing")).rejects.toThrow(/Nothing to merge/);
+    writeFileSync(path.join(wt.root, "b.txt"), "from the helper\n");
+    await mergeHelper(main, helper, "Helper: add b");
+    expect(readFileSync(path.join(main.root, "b.txt"), "utf8")).toBe("from the helper\n");
+    expect(sh(main.root, "log", "-1", "--format=%s", "main").trim()).toBe("Helper: add b");
+    expect(existsSync(wt.root)).toBe(true);
+    // The lead's folder must be clean, as for any merge: its own edits are never mixed into a merge.
+    writeFileSync(path.join(wt.root, "b.txt"), "again\n");
+    writeFileSync(path.join(main.root, "a.txt"), "lead's edit\n");
+    await expect(mergeHelper(main, helper, "Helper: again")).rejects.toThrow(/uncommitted changes/);
   });
 
   it("makes a merge commit when the project moved on", async () => {

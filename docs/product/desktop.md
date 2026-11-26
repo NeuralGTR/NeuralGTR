@@ -406,8 +406,9 @@ the window closed, and the permission mode still decides what each turn may do.
 
 Several sessions can work on one project at once: each runs on its own, and the sidebar shows under each
 project what every session is doing now (reading, running a command, waiting for you). Sessions that share
-a folder also share its files, so two of them editing the same file get in each other's way; **Rewind** is
-refused while another session works in the folder, and an automation skips a run then.
+a folder also share its files: a file one working session edited is held until its turn ends, so another can't
+change it meanwhile ([Sessions that work together](#sessions-that-work-together)); **Rewind** is refused while
+another session works in the folder, and an automation skips a run then.
 
 #### Worktrees
 
@@ -432,6 +433,60 @@ too: a worktree session's commands may also write the repository's git folder (w
 refs live), as a session in the project itself may write its `.git`. If your git signs commits with a key in
 `~/.ssh` or a keychain, a merge that needs a merge commit can't be signed from the sandbox; the app says so and
 gives the `git merge` command to run yourself (or turn the sandbox off, the default).
+
+### Sessions that work together
+
+Sessions in one project know about each other and can split a task between them. It's on by default and turned
+off in **Settings → Code → Sessions that work together**. The agent host runs it (`web/src/lib/agent/host.ts`; the
+pure parts, such as the board's text, held files and the caps, are in `web/src/lib/agent/team.ts`). These tools are
+offered to every session except automation runs and `ngtr`:
+
+| Tool | What it does | Asked? |
+| --- | --- | --- |
+| `team_board` | Lists the project's sessions: what each is doing (its task list's current step), whether it is working or waiting for you, its folder or branch, which files it is editing now, who leads whom and who waits for whom. | No |
+| `message_session` | Sends another session of the project a message ("I changed the API in `server.ts`, update the client"). | No |
+| `wait_for_sessions` | Waits until the named sessions (by default its own working helpers) end their turns or stop to ask you something, then returns each one's state and last reply. At most 60 minutes (20 by default). A wait that would close a loop (A waits for B, which waits for A) is refused. | No |
+| `start_helper` | Starts a [helper session](#helper-sessions). | Yes, unless the session is in full auto |
+| `merge_helper` | Merges a helper's branch into the lead's folder. | Always, like a commit |
+
+- **Files are held.** A file that a working session edited in its turn (edits, writes, patches, moves, deletes) is
+  held until the turn ends. Another session working in the same folder can't change it meanwhile. Its call fails
+  with a note naming the session that holds it, so its agent works on other files, sends a message or waits.
+  Sessions in their own worktrees never collide, since each has its own copy of the files.
+- **Messages.** A working session gets a message before its next step, as a note in its transcript. An idle
+  session that is the sender's lead, helper or fellow helper starts a turn with it. Any other idle session gets it
+  with its next turn. Agents are told that these notes come from other agents, not from you, and that your
+  instructions win.
+- **The team can't run forever.** Turns a team starts on its own (a helper's end waking its lead, a message waking
+  an idle helper) are capped at 24 per message you send to any of its sessions (`MAX_TEAM_WAKES`). Past that,
+  notes wait for the next turn.
+
+#### Helper sessions
+
+A session becomes a **lead** when it calls `start_helper`. The agent is told to do that when you ask for helpers, a
+team or parallel sessions on a big task. Each call starts a **helper session**:
+
+- **A full session of its own,** listed indented under its lead in the sidebar, with a **Helper of …** chip in
+  its header (the lead shows **Lead · N helpers**). You can open it, watch it, answer its questions, steer it or
+  stop it like any session. Its first message is the lead's brief, marked **From the lead session …**.
+- **In its own worktree,** made from the lead's folder by the desktop app (`code:helper-worktree`) on a branch
+  `ngtr/helper-…`, so helpers never touch the lead's files or each other's. It runs in the lead's permission mode
+  with computer access off, and can't start helpers of its own.
+- **Reports back.** When a helper's turn ends, its lead gets a note with its last reply. An idle lead starts a
+  turn with it, so it can review the branch (`git_diff` with the branch as `ref`), send the helper changes, or merge
+  it. A lead can also `wait_for_sessions` instead of going on with its own part.
+- **Merging** (`merge_helper`, asked every time): what the helper left uncommitted is committed on its branch
+  (unsigned, the same way a [subagent's](#subagents-that-edit) is), then the branch is merged into the lead's folder
+  the way a [worktree session's](#worktrees) is. The same refusals apply: the lead's folder must be clean and on
+  its base branch, and on a conflict nothing is merged and the files are named. A merge is also refused while
+  another session works in the lead's folder. The helper's worktree stays, so it can go on if asked. Remove it
+  from the helper's branch menu when you're done.
+- **Caps:** at most 4 helpers of one lead work at once (`MAX_RUNNING_HELPERS`), and 8 in all that aren't archived
+  (`MAX_HELPERS`). Plan mode doesn't start helpers. Propose the split in the plan, and the helpers start once it's
+  approved.
+- A helper's model calls go through the same `/api/chat` as every turn's, each counted against the same limits.
+  An idle helper or lead is woken only while the app's background process has its run context from this launch.
+  After a restart, notes wait for your next message.
 
 ### Finding past work
 
@@ -877,6 +932,7 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | Instructions for every project | none | Your own rules, sent after the project's `AGENTS.md` (which wins where they differ); for one project, use `.neuralgtr/AGENTS.local.md`. |
 | Steps per message | 60 | Model calls for one message before it stops and waits (5–300). |
 | Subagents / steps per subagent | On / 30 | The `task` tool, and how far one helper goes. |
+| Sessions that work together | On | The project board, messages between sessions, held files and [helper sessions](#helper-sessions). |
 | Web search in Code | On | `web_search` and `fetch_url`. |
 | Checkpoints | On | A checkpoint before each message, for rewind. |
 | Subfolder instructions | On | A subfolder's `AGENTS.md` added to tool results. The root `AGENTS.md` is always read first. |
@@ -1019,8 +1075,9 @@ but every piece below is in scope:
   before any change.
 - **Subagents:** the agent can hand searches, reviews or independent parts to sub-agents with
   their own context, and get the results back. Built: read-only research subagents
-  ([subagents](#subagents)) and subagents that edit in their own worktree
-  ([subagents that edit](#subagents-that-edit)).
+  ([subagents](#subagents)), subagents that edit in their own worktree
+  ([subagents that edit](#subagents-that-edit)), and whole helper sessions a lead starts and merges
+  ([sessions that work together](#sessions-that-work-together)).
 - **Task list:** a live checklist of the agent's steps shown under its messages.
 - **Extensions:** MCP servers (tools and data from other apps), custom slash commands and
   reusable skills per project or per user, hooks (run a script before or after a tool call, e.g.

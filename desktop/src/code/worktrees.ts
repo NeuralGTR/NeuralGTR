@@ -154,20 +154,41 @@ export interface TaskResult {
  * branch (the user approved that with the `task` call), the folder is removed, and the branch stays for the main
  * agent or the user to review and merge. A subagent that changed nothing leaves no branch behind.
  */
-export async function finishTaskWorktree(main: Project, wt: Project & { branch: string; baseBranch: string }, message: string): Promise<TaskResult> {
+/**
+ * Commits everything changed in a worktree on its own branch, unsigned (the sandbox keeps the user's keys private),
+ * under a stand-in name when git has no identity set up. Nothing to commit is fine.
+ */
+async function commitAll(wt: Project & { branch: string; root: string }, message: string, whose: string): Promise<void> {
   const add = await git(wt, ["add", "-A"]);
-  if (add.code !== 0) throw new ToolError(`Couldn't save the subagent's work: ${out(add)}`);
+  if (add.code !== 0) throw new ToolError(`Couldn't save the ${whose} work: ${out(add)}`);
   const staged = await git(wt, ["diff", "--cached", "--quiet"]);
-  if (staged.code === 1) {
-    // Not signed: the sandbox keeps the user's keys private. The commit is on the subagent's own branch only.
-    let r = await git(wt, ["-c", "commit.gpgsign=false", "commit", "-q", "-m", message]);
-    // No git identity set up: the branch still needs its commit, under a name that says who made it.
-    if (r.code !== 0 && /user\.(name|email)|identity/i.test(r.stderr))
-      r = await git(wt, ["-c", "commit.gpgsign=false", "-c", "user.name=NeuralGTR Code", "-c", "user.email=code@neuralgtr.invalid", "commit", "-q", "-m", message]);
-    if (r.code !== 0) throw new ToolError(`Couldn't commit the subagent's work on ${wt.branch}: ${out(r)}. Its folder is kept at ${wt.root}.`);
-  }
+  if (staged.code !== 1) return;
+  let r = await git(wt, ["-c", "commit.gpgsign=false", "commit", "-q", "-m", message]);
+  // No git identity set up: the branch still needs its commit, under a name that says who made it.
+  if (r.code !== 0 && /user\.(name|email)|identity/i.test(r.stderr))
+    r = await git(wt, ["-c", "commit.gpgsign=false", "-c", "user.name=NeuralGTR Code", "-c", "user.email=code@neuralgtr.invalid", "commit", "-q", "-m", message]);
+  if (r.code !== 0) throw new ToolError(`Couldn't commit the ${whose} work on ${wt.branch}: ${out(r)}. Its folder is kept at ${wt.root}.`);
+}
+
+/**
+ * Ends a subagent's worktree (docs/product/desktop.md#subagents-that-edit): its changes are committed on its own
+ * branch (the user approved that with the `task` call), the folder is removed, and the branch stays for the main
+ * agent or the user to review and merge. A subagent that changed nothing leaves no branch behind.
+ */
+export async function finishTaskWorktree(main: Project, wt: Project & { branch: string; baseBranch: string }, message: string): Promise<TaskResult> {
+  await commitAll(wt, message, "subagent's");
   const diff = await git(main, ["diff", "--name-only", `${wt.baseBranch}...${wt.branch}`]);
   const files = diff.code === 0 ? diff.stdout.split("\n").filter(Boolean) : [];
   await removeWorktree(main, wt, { deleteBranch: files.length === 0, force: false });
   return { branch: wt.branch, baseBranch: wt.baseBranch, files };
+}
+
+/**
+ * Merges a helper session's work into the lead's folder (docs/product/desktop.md#helper-sessions): what the helper left
+ * uncommitted is committed on its branch first (the user approved the merge_helper call, which covers that commit), then
+ * the branch is merged like a worktree session's. The worktree stays, so the helper can go on if asked.
+ */
+export async function mergeHelper(main: Project, wt: Project & { branch: string; baseBranch: string }, message: string): Promise<{ output: string }> {
+  await commitAll(wt, message, "helper's");
+  return mergeWorktree(main, wt);
 }

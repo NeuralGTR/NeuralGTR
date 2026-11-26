@@ -40,6 +40,7 @@ import { displayPath, turnFiles } from "@/lib/agent/files";
 import { sessionStats } from "@/lib/agent/stats";
 import { sessionActivity } from "@/lib/agent/activity";
 import { searchSessions, type SessionHit } from "@/lib/agent/session-search";
+import { teamOrder } from "@/lib/agent/team";
 import { errorSummary, readAttachments } from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
 import { AttachmentChip } from "@/components/chat/attachment-chip";
@@ -202,6 +203,14 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   const workProject = session?.workProjectId ? (projects.find((p) => p.id === session.workProjectId) ?? null) : project;
   // A session uses the model it last ran with (or was picked in), when that model is still offered; a new one the last pick.
   const model = session?.model && models.some((m) => m.id === session.model) ? session.model : lastModel;
+
+  // A lead's helper sessions get worktrees the agent host made: read the project list again when one isn't in it yet.
+  const unknownWorktrees = sessions
+    .flatMap((s) => (s.workProjectId && !projects.some((p) => p.id === s.workProjectId) ? [s.workProjectId] : []))
+    .join(",");
+  useEffect(() => {
+    if (unknownWorktrees) codeCall<CodeProject[]>("code:projects").then(setProjects, () => undefined);
+  }, [unknownWorktrees]);
 
   const openFolder = async () => {
     setError(null);
@@ -403,7 +412,7 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
             key={p.id}
             project={p}
             active={p.id === projectId}
-            sessions={sessions.filter((s) => s.projectId === p.id && (matches(s) || (!!q && !s.archived && p.name.toLowerCase().includes(q))))}
+            sessions={teamOrder(sessions.filter((s) => s.projectId === p.id && (matches(s) || (!!q && !s.archived && p.name.toLowerCase().includes(q)))))}
             archived={q ? [] : sessions.filter((s) => s.projectId === p.id && s.archived)}
             hits={hits}
             running={code.running}
@@ -474,6 +483,9 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
             onSandbox={(on) => void setSandbox(project, on)}
             onNetwork={(on) => void setNetwork(project, on)}
             onDeleted={() => setSessionId(null)}
+            lead={session.lead ? code.sessions[session.lead] : undefined}
+            helpers={sessions.filter((s) => s.lead === session.id).length}
+            onOpenSession={setSessionId}
             onNew={() => setSessionId(createSession(project.id, session.mode === "plan" ? (session.workMode ?? "ask") : session.mode).id)}
           />
         ) : project ? (
@@ -525,8 +537,9 @@ function ProjectGroup(props: {
   const [showArchived, setShowArchived] = useState(false);
   const remote = useRemoteCode();
   const p = props.project;
-  const row = (s: CodeSession) => (
-    <div key={s.id} className={`group flex items-center rounded-lg ${s.id === props.sessionId ? "bg-hover" : "hover:bg-hover"}`}>
+  // A lead's helper sessions sit indented under it (lib/agent/team.ts teamOrder).
+  const row = (s: CodeSession, _k: number, list: readonly CodeSession[]) => (
+    <div key={s.id} className={`group flex items-center rounded-lg ${s.id === props.sessionId ? "bg-hover" : "hover:bg-hover"} ${s.lead && list.some((x) => x.id === s.lead) ? "ml-4" : ""}`}>
       <SessionRow session={s} run={props.running[s.id]} hit={props.hits.get(s.id)} open={s.id === props.sessionId} onSelect={() => props.onSelect(s.id)} />
       <button
         type="button"
@@ -802,6 +815,10 @@ function SessionView(props: {
   onSandbox: (on: boolean) => void;
   onNetwork: (on: boolean) => void;
   onDeleted: () => void;
+  /** A helper session's lead, and how many helpers this session leads (docs/product/desktop.md#helper-sessions). */
+  lead?: CodeSession;
+  helpers: number;
+  onOpenSession: (id: string) => void;
   onNew: () => void;
 }) {
   const { session, project } = props;
@@ -1033,6 +1050,21 @@ function SessionView(props: {
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-2">
               <p className="truncate text-sm font-medium">{session.title}</p>
+              {props.lead && (
+                <button
+                  type="button"
+                  onClick={() => props.onOpenSession(props.lead!.id)}
+                  className="max-w-40 shrink-0 truncate rounded-full bg-hover px-2 py-0.5 text-xs text-muted hover:text-foreground"
+                  title="A helper session: its lead gave it one part of a task and merges its branch"
+                >
+                  Helper of {props.lead.title}
+                </button>
+              )}
+              {props.helpers > 0 && (
+                <span className="shrink-0 rounded-full bg-hover px-2 py-0.5 text-xs text-muted" title="This session leads helper sessions, listed under it">
+                  Lead · {props.helpers} {props.helpers === 1 ? "helper" : "helpers"}
+                </span>
+              )}
               {project.worktreeOf && <WorktreeMenu worktree={project} running={props.running} onRemoved={props.onWorktreeRemoved} />}
               {props.worktreeGone && (
                 <span className="shrink-0 rounded-full bg-hover px-2 py-0.5 text-xs text-muted" title={`Its branch ${session.branch ?? ""} is kept`}>
@@ -1476,6 +1508,14 @@ function Item(props: {
     case "compaction":
       return <CompactionNote item={it} />;
     case "user":
+      // A note from another session (lib/agent/team.ts): folded, since a helper's report can be long.
+      if (it.auto === "team")
+        return (
+          <details className="mx-auto w-full max-w-[85%] text-xs text-muted">
+            <summary className="cursor-pointer text-center">{it.from ? `Note from “${it.from.title}”` : "Note from another session"}</summary>
+            <p className="mt-1 rounded-2xl bg-surface px-3 py-2 whitespace-pre-wrap">{it.text.replace(/^\(Sent by NeuralGTR Code, not the user\.\)\s*/, "")}</p>
+          </details>
+        );
       if (it.auto)
         return (
           <p className="text-center text-xs text-muted">
@@ -1500,6 +1540,7 @@ function Item(props: {
             </LongText>
           </div>
           {it.steer && <span className="text-xs text-muted">Sent while it worked</span>}
+          {it.from && <span className="text-xs text-muted">From the lead session “{it.from.title}”</span>}
           {!props.running && (
             <RewindMenu quiet hasCheckpoint={props.prev?.kind === "checkpoint"} onRewind={(restore) => props.onRewind(it.id, restore)} />
           )}

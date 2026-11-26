@@ -1944,3 +1944,32 @@ environment like the web server.
   a separate call that could fail; the app lists itself again after its session rotates.
 - **Flag dropped:** with account pairing in, `NEURALGTR_REMOTE_CODE` and every check of it are gone; full control is
   offered in every build, and remote Code runs wherever the relay does.
+
+## 2026-11-26: Sessions that work together
+
+Code sessions in one project can now see each other, send each other messages and split a task: a lead starts
+helper sessions and merges their branches ([desktop.md](../product/desktop.md#sessions-that-work-together)).
+
+- **Helpers are whole sessions, not subagents.** You can open, steer, stop or answer a helper like any session, and
+  it keeps its transcript. A `task` subagent stays the light option for research and small parallel edits.
+- **Each helper gets its own worktree.** Helpers that share the lead's folder would need locks on every file, and a
+  half-done part would sit in the lead's working tree. A worktree keeps each part apart until it is merged, and the
+  merge reuses the worktree session's checks and conflict handling.
+- **Files are held per turn, not claimed by hand.** A file a working session edited is held until its turn ends.
+  Asking models to claim files first would be a step that any model can forget. Holding what was edited works
+  with every model, and it also covers two sessions you started yourself in one folder.
+- **Approvals:** `start_helper` is asked unless the session is in full auto (a helper edits only its own worktree,
+  in the mode you chose). `merge_helper` is always asked, because it changes the lead's folder and commits on the
+  helper's branch, the way `git_commit` is always asked. The desktop app makes and merges only worktrees flagged as
+  helpers through the host (`code:helper-worktree`, `code:helper-merge`). A worktree session's merge stays a click
+  in the window.
+- **Caps:** 4 helpers working at once and 8 in all per lead. A team may start 24 turns on its own per message you
+  send. A wait that would close a loop is refused. These keep two agents from running each other (and the model
+  bill) without end.
+- **Not in automations or `ngtr`:** an automation run has no one to approve a helper or a merge, and `ngtr` has no
+  app to make worktrees.
+- **Messages from other sessions are agent text,** shown and sent as notes, never as your messages. The prompt says
+  your instructions win over them, because another session's text can carry what it read in a file.
+- **Not probed on hosted models yet.** The cloud session that built this couldn't reach them. Probe Qwen, Gemma and
+  Mistral with "split this into two helpers" before calling the feature done. Fix slips in the prompt or tool
+  descriptions so the fix works for every model.

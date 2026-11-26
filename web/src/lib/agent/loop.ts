@@ -29,7 +29,18 @@ export type AgentItem =
   /** `auto`: sent by the app, not typed by the user, and which note it is: shown as a line, never as their message. */
   /** `attachments`: files and images the user attached to the task (sent like a chat message's). */
   /** `steer`: typed while the agent was working and added to that turn (docs/product/desktop.md#steering). */
-  | { kind: "user"; id: string; text: string; at: number; auto?: "file-nudge" | "step-limit" | "hook" | "background" | "files-restored" | "goal"; attachments?: Attachment[]; command?: string; steer?: boolean }
+  /** `auto: "team"`: from another session of the project (a lead's brief, a helper's end, a message; lib/agent/team.ts); `from` names it. */
+  | {
+      kind: "user";
+      id: string;
+      text: string;
+      at: number;
+      auto?: "file-nudge" | "step-limit" | "hook" | "background" | "files-restored" | "goal" | "team";
+      attachments?: Attachment[];
+      command?: string;
+      steer?: boolean;
+      from?: { id: string; title: string };
+    }
   | {
       kind: "assistant";
       id: string;
@@ -308,6 +319,8 @@ export interface RunOptions {
   background?: (job: BackgroundJob) => string | null;
   /** Code mode (Settings → Code, docs/product/desktop.md#code-mode): runs a script of tool calls. Only the agent host has the engine. */
   runScript?: RunScript;
+  /** The team tools (docs/product/desktop.md#sessions-that-work-together): a session's full set, or a helper's. */
+  team?: "full" | "helper";
 }
 
 /** Runs one Code-mode script (lib/agent/script.ts); the desktop agent host supplies it through `HostEnv.runScript`. */
@@ -351,8 +364,8 @@ export const backgroundNote = (lines: readonly string[]) =>
 
 /** Tools whose output is a page of something the model can already read in parts: never cut and saved again. */
 const PAGED = new Set(["read_output", "read_file"]);
-/** Tools a script can't call: the ones that end the turn, ask the user, keep the task list or start subagents, and itself. */
-const NOT_IN_SCRIPTS = new Set(["run_script", "task", "ask_user", "propose_plan", "update_todos", "read_output"]);
+/** Tools a script can't call: the ones that end the turn, ask the user, keep the task list, start subagents or work with other sessions, and itself. */
+const NOT_IN_SCRIPTS = new Set(["run_script", "task", "ask_user", "propose_plan", "update_todos", "read_output", "start_helper", "wait_for_sessions", "merge_helper", "message_session"]);
 
 export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end: RunEnd }> {
   let items = [...o.items];
@@ -615,7 +628,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         if (o.signal.aborted) return "stopped";
       }
       const mode = o.mode();
-      const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp, codeMode: !!o.runScript });
+      const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp, codeMode: !!o.runScript, team: o.team });
       // read_output once a result was cut and saved in this session.
       const tools =
         items.some((it) => it.kind === "tool" && it.outputId) && !base.some((t) => isOutputTool(t.function.name))

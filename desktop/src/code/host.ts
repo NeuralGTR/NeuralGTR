@@ -42,7 +42,7 @@ import { isTool, runHooks, runTool, turnEndHooks } from "./run-tool.js";
 import { Snapshots } from "./snapshots.js";
 import { closeTerminal, openTerminal, stopAllTerminals, terminalClear, terminalInput, terminalInterrupt, terminalState } from "./terminal.js";
 import { backgroundEnded, gitCommit, projectInstructions, sandboxAvailable, stopAllBackground, type Project } from "./tools.js";
-import { createWorktree, finishTaskWorktree, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
+import { createWorktree, finishTaskWorktree, mergeHelper, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
 
 export interface StoredProject extends Project {
   id: string;
@@ -56,6 +56,8 @@ export interface StoredProject extends Project {
   baseBranch?: string;
   /** Made for an editing subagent (code:task-worktree), not a session; removed when it ends. */
   task?: boolean;
+  /** Made for a helper session a lead started (code:helper-worktree, docs/product/desktop.md#helper-sessions). */
+  helper?: boolean;
 }
 
 const file = () => path.join(app.getPath("userData"), "code-projects.json");
@@ -118,6 +120,11 @@ const HOST_CHANNELS = new Set([
   // call that asks for one, in the page, before the host makes it. Only worktrees made this way can be ended here.
   "code:task-worktree",
   "code:task-worktree-done",
+  // A helper session's worktree, and merging it into the lead's folder (docs/product/desktop.md#helper-sessions): the
+  // host asks the user about each start_helper call (unless the session is in full auto) and each merge_helper call.
+  // Only worktrees made this way can be merged here; a worktree session's merge stays a click in the window.
+  "code:helper-worktree",
+  "code:helper-merge",
 ]);
 type Handler = (e: IpcMainInvokeEvent | null, arg: Args) => Promise<unknown>;
 const handlers = new Map<string, Handler>();
@@ -266,6 +273,36 @@ export function installCodeHost(): void {
     };
     save([...load(), p]);
     return { project: p.id, branch: w.branch, root: w.root };
+  });
+  handle("code:helper-worktree", async (_e, a) => {
+    // From the lead's folder, a worktree session's too (its branch is then the base, and merges go back into it).
+    const from = project(a.project);
+    if (from.task) throw new ToolError("A subagent's worktree can't have helpers.");
+    const top = from.worktreeOf ? project(from.worktreeOf) : from;
+    const name = `helper-${randomUUID().slice(0, 6)}`;
+    const dir = path.join(os.homedir(), SCRATCH_DIR, ".worktrees", `${top.name.replace(/[^\w.-]+/g, "-").slice(0, 40)}-${top.id.slice(0, 8)}`, name);
+    const w = await createWorktree(from, dir, name);
+    const p: StoredProject = {
+      id: randomUUID(),
+      root: w.root,
+      name: from.name,
+      network: from.network,
+      ...(from.sandbox === true ? { sandbox: true } : {}),
+      addedAt: Date.now(),
+      worktreeOf: from.id,
+      branch: w.branch,
+      baseBranch: w.baseBranch,
+      gitCommonDir: w.gitCommonDir,
+      helper: true,
+    };
+    save([...load(), p]);
+    return p;
+  });
+  handle("code:helper-merge", async (_e, a) => {
+    const { wt, main } = worktreeOf(a.project);
+    if (!project(a.project).helper) throw new ToolError("Only a helper session's worktree can be merged this way.");
+    const message = String(a.message ?? "").trim().slice(0, 200) || "Helper session's work";
+    return mergeHelper(main, wt, message);
   });
   handle("code:task-worktree-done", async (_e, a) => {
     const wt = project(a.project);

@@ -17,6 +17,11 @@ export interface CodeSettings {
   subagentSteps: number;
   /** The `task` tool: read-only subagents that explore in parallel. */
   subagents: boolean;
+  /**
+   * Sessions that work together (docs/product/desktop.md#sessions-that-work-together): the project board, messages
+   * between sessions, and helper sessions a lead starts.
+   */
+  team: boolean;
   /** web_search and fetch_url in Code. */
   web: boolean;
   /** A checkpoint of the project before each message, so it can be rewound. */
@@ -41,6 +46,7 @@ export const DEFAULT_CODE_SETTINGS: CodeSettings = {
   maxSteps: 60,
   subagentSteps: 30,
   subagents: true,
+  team: true,
   web: true,
   checkpoints: true,
   nestedInstructions: true,
@@ -80,6 +86,7 @@ export function parseCodeSettings(raw: string | null): CodeSettings {
     maxSteps: steps(v.maxSteps, d.maxSteps),
     subagentSteps: steps(v.subagentSteps, d.subagentSteps),
     subagents: bool("subagents"),
+    team: bool("team"),
     web: bool("web"),
     checkpoints: bool("checkpoints"),
     nestedInstructions: bool("nestedInstructions"),

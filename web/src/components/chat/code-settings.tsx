@@ -68,6 +68,12 @@ export function CodeSettingsSection() {
           <StepsInput value={s.subagentSteps} onChange={(n) => set({ subagentSteps: n })} label="Steps per subagent" />
         </Row>
       )}
+      <Row
+        title="Sessions that work together"
+        hint="Sessions in a project see what the others are doing, message each other and never edit the same file at once. A session can lead a big task: it starts helper sessions, each in its own worktree, and merges their work. You approve each helper (unless in full auto) and each merge."
+      >
+        <Switch checked={s.team} onChange={(v) => set({ team: v })} label="Sessions that work together" />
+      </Row>
       <Row title="Code mode" hint="Let the agent write a short script that calls several tools in one step. Each call in it is still checked and asked about on its own.">
         <Switch checked={s.codeMode} onChange={(v) => set({ codeMode: v })} label="Code mode" />
       </Row>

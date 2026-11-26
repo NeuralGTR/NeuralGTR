@@ -150,7 +150,8 @@ async function main(): Promise<void> {
     complete: streamCompletion,
     webTool: runWebTool,
     describe: describeAttachments,
-    settings: () => DEFAULT_CODE_SETTINGS,
+    // One session in one folder, with no app to make worktrees: no helper sessions or project board.
+    settings: () => ({ ...DEFAULT_CODE_SETTINGS, team: false }),
     skillsOff: () => new Set(),
     // "Always" lasts for this run only: ngtr doesn't write the app's saved approvals.
     rules: { read: (id, kind) => rules[`${id}:${kind}`] ?? [], write: (id, kind, list) => void (rules[`${id}:${kind}`] = [...list]) },

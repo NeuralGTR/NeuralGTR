@@ -5,7 +5,7 @@
  * model, settings, rules, storage) comes in through `HostEnv`; nothing here touches the window, React or storage.
  */
 
-import type { ToolRunResult } from "@/lib/desktop/desktop-bridge";
+import type { CodeProject, ToolRunResult } from "@/lib/desktop/desktop-bridge";
 import { identityBlock } from "@/lib/models/identity";
 import { isComputerTool } from "@/lib/desktop/computer";
 import { isWebTool, type runWebTool } from "@/lib/tools/web-tools";
@@ -34,7 +34,26 @@ import {
   type RunContext,
   type RunView,
 } from "./protocol";
-import { COMMAND_TOOLS, commandRule, denyReason, isMcpTool, needsApproval, type McpToolInfo } from "./tools";
+import {
+  MAX_HELPERS,
+  MAX_RUNNING_HELPERS,
+  MAX_TEAM_WAKES,
+  MESSAGE_CHARS,
+  WAIT_MINUTES,
+  boardReport,
+  findSession,
+  heldConflict,
+  heldFiles,
+  heldRefusal,
+  helperBrief,
+  helperEndedLine,
+  mailLine,
+  waitCycle,
+  waitReport,
+  wakeNote,
+  type BoardEntry,
+} from "./team";
+import { COMMAND_TOOLS, TEAM_TOOLS, commandRule, denyReason, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
 
 export interface HostEnv {
   /** A call to the desktop app's main process (tools, checkpoints, MCP, hooks). */
@@ -93,7 +112,30 @@ interface Run {
   abort: AbortController;
   pending: { toolId: string; resolve: (a: Approval) => void } | null;
   queue: AgentItem[];
+  /** The folder the turn works in, and where its items start: the files it edited from there on are held (team.ts). */
+  ctx: RunContext;
+  from: number;
 }
+
+/** What `send` takes besides the text. `from`: the session that sent it (a lead's brief); `auto`: a note, not a message. */
+interface SendOptions {
+  attachments?: Attachment[];
+  command?: string;
+  goal?: boolean;
+  auto?: "team";
+  from?: { id: string; title: string };
+}
+
+/** A note for a session from another one, given to its agent between steps (or when it's woken). */
+interface Mail {
+  from: string;
+  line: string;
+  /** A helper's turn ended: wait_for_sessions reports that itself, so the note is dropped then. */
+  ended?: boolean;
+}
+
+/** Calls that are asked about but whose "Always" doesn't widen anything: each one is asked again. */
+const ASKED_EACH_TIME = new Set(["task", "start_helper", "merge_helper"]);
 
 /** How many times turn_end hooks may send the agent back to work for one message. */
 const TURN_END_ROUNDS = 3;
@@ -136,6 +178,12 @@ export function createHost(env: HostEnv): AgentHost {
   let loading: Promise<void> | null = null;
   let loaded = false;
   let automations: Automation[] = [];
+  // Sessions that work together (lib/agent/team.ts): each session's last run context (to wake it), notes from other
+  // sessions not yet given to its agent, the sessions each one waits for, and the turns a team started on its own.
+  const ctxs = new Map<string, RunContext>();
+  const mail = new Map<string, Mail[]>();
+  const waits = new Map<string, { targets: string[]; done: () => void }>();
+  const wakes = new Map<string, number>();
 
   // Events go out with the `seq` added here, so every event has one and they only ever grow.
   type EventBody = HostEvent extends infer E ? (E extends HostEvent ? Omit<E, "seq"> : never) : never;
@@ -188,6 +236,8 @@ export function createHost(env: HostEnv): AgentHost {
     if (r) runs.set(id, r);
     else runs.delete(id);
     emit({ type: "run.changed", id, run: r ? view(r) : null });
+    // A session waiting for others goes on once none of them is working (one waiting for the user counts as stopped).
+    for (const w of waits.values()) if (w.targets.every((t) => !runs.get(t) || runs.get(t)?.pending)) w.done();
   };
 
   /** Starts a background subagent for a session's turn (loop.ts `background`); returns why it can't, or null. */
@@ -253,9 +303,14 @@ export function createHost(env: HostEnv): AgentHost {
   };
 
   /** Sends a message and runs the agent until it finishes, stops or proposes a plan. */
-  async function send(id: string, text: string, ctx: RunContext, attachments: Attachment[] = [], command?: string, goal?: boolean): Promise<void> {
+  async function send(id: string, text: string, ctx: RunContext, o: SendOptions = {}): Promise<void> {
+    let { attachments = [], command } = o;
+    const { goal } = o;
     const s0 = sessions.get(id);
     if (!s0 || runs.has(id) || (!text.trim() && !attachments.length)) return;
+    ctxs.set(id, ctx);
+    // The user's own message gives the team its budget of turns it may start on its own again.
+    if (!o.auto && !o.from) wakes.delete(s0.lead ?? id);
     // Goal mode (lib/agent/goal.ts): `text` is the objective. Any other message ends the goal shown before it.
     let goalState: GoalState | undefined = goal ? startGoal(text.trim().slice(0, 2000)) : undefined;
     if (goalState) {
@@ -267,8 +322,9 @@ export function createHost(env: HostEnv): AgentHost {
     for (const [toolId, bg] of background.get(id) ?? []) if (bg.state.background.status !== "running") background.get(id)?.delete(toolId);
     const abort = new AbortController();
     // Claimed before the first await, so a second send can't start another turn.
-    setRun(id, { abort, pending: null, queue: [] });
+    setRun(id, { abort, pending: null, queue: [], ctx, from: s0.items.length });
     let left: AgentItem[] = [];
+    let end: "done" | "stopped" | "failed" | "waiting" = "failed";
     try {
       const items: AgentItem[] = [...s0.items];
       const prefs = env.settings();
@@ -294,7 +350,16 @@ export function createHost(env: HostEnv): AgentHost {
           items.push({ kind: "error", id: newId(), text: e instanceof Error ? e.message : String(e) });
         }
       }
-      items.push({ kind: "user", id: newId(), text, at: Date.now(), ...(attachments.length ? { attachments } : {}), ...(command ? { command } : {}) });
+      items.push({
+        kind: "user",
+        id: newId(),
+        text,
+        at: Date.now(),
+        ...(attachments.length ? { attachments } : {}),
+        ...(command ? { command } : {}),
+        ...(o.auto ? { auto: o.auto } : {}),
+        ...(o.from ? { from: o.from } : {}),
+      });
       const title = s0.title === "New session" ? ((command ?? text).trim() || attachments.map((a) => a.name).join(", ")).replace(/\s+/g, " ").trim().slice(0, 60) : s0.title;
       patch(id, { items, title, model: ctx.model });
 
@@ -309,6 +374,9 @@ export function createHost(env: HostEnv): AgentHost {
       const mode = () => sessions.get(id)?.mode ?? "ask";
       // MCP servers (docs/product/desktop.md#mcp-servers): started or reused by the desktop app; one that fails is
       // reported once (until its error changes), the others still work.
+      // Team tools (lib/agent/team.ts): not in an automation run, which has no one to approve a helper or a merge.
+      const team = prefs.team && !s0.automation ? (s0.lead ? ("helper" as const) : ("full" as const)) : undefined;
+      const leadTitle = s0.lead ? (sessions.get(s0.lead)?.title ?? "your lead") : "";
       const mcp = prefs.mcp ? await loadMcpTools(ctx.project.id) : { tools: [], servers: [], errors: [] };
       const freshErrors = mcp.errors.filter((e) => mcpErrorsShown.get(`${ctx.project.id}:${e.name}`) !== e.error);
       for (const e of mcp.errors) mcpErrorsShown.set(`${ctx.project.id}:${e.name}`, e.error);
@@ -333,6 +401,7 @@ export function createHost(env: HostEnv): AgentHost {
           subagents: prefs.subagents,
           codeMode,
           mcpServers: mcp.servers,
+          team: team === "helper" ? { role: "helper", lead: leadTitle, branch: s0.branch } : team ? { role: "lead" } : undefined,
         }),
         subagent: prefs.subagents
           ? {
@@ -349,6 +418,7 @@ export function createHost(env: HostEnv): AgentHost {
         maxSteps: s0.automation ? Math.min(prefs.maxSteps, MAX_AUTOMATION_STEPS) : prefs.maxSteps,
         web: prefs.web,
         runScript: codeMode ? env.runScript : undefined,
+        team,
         mcp: mcp.tools,
         model: ctx.model,
         vision: ctx.modelInfo?.vision,
@@ -380,7 +450,9 @@ export function createHost(env: HostEnv): AgentHost {
           const commands = await env.call<string[]>("code:background-ended", { project: ctx.project.id }).catch(() => [] as string[]);
           const ended = endings.get(id) ?? [];
           endings.delete(id);
-          return [...commands, ...ended];
+          const notes = (mail.get(id) ?? []).map((m) => m.line);
+          mail.delete(id);
+          return [...commands, ...ended, ...notes];
         },
         background: (job) => startBackground(id, job),
         approve: (tool) =>
@@ -398,7 +470,7 @@ export function createHost(env: HostEnv): AgentHost {
                     else if (tool.name === "run_command") {
                       const rule = commandRule(String(tool.args.command ?? ""));
                       if (rule) env.rules.write(rulesId, "allow", [...allowed, rule]);
-                    } else if (tool.name !== "task" && mode() === "ask") patch(id, { mode: "auto-edit" });
+                    } else if (!ASKED_EACH_TIME.has(tool.name) && mode() === "ask") patch(id, { mode: "auto-edit" });
                   }
                   resolve(a);
                 },
@@ -426,6 +498,13 @@ export function createHost(env: HostEnv): AgentHost {
             if (!query) throw new Error("query is required: words to look for in earlier sessions.");
             const mine = [...sessions.values()].filter((x) => x.id !== id && x.projectId === s0.projectId);
             return { output: sessionSearchReport(searchSessions(mine, query, 8), query) };
+          }
+          if (team && TEAM_TOOLS.has(name)) return { output: await teamTool(id, ctx, name, args, abort.signal) };
+          // Two sessions never edit the same file in one folder at once: a file another working session there edited
+          // in its turn waits until that turn ends (lib/agent/team.ts).
+          if (prefs.team && toolKind(name) === "edit") {
+            const conflict = heldConflict(touchedPaths(name, args), holders(id, project));
+            if (conflict) throw new Error(heldRefusal(conflict));
           }
           if (isComputerTool(name)) return env.call<ToolRunResult>("computer:tool", { project: ctx.project.id, name, args, callId });
           if (isMcpTool(name)) return env.call<ToolRunResult>("code:mcp-call", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks });
@@ -492,6 +571,14 @@ export function createHost(env: HostEnv): AgentHost {
           patch(id, { goal: goalState });
         }
       }
+      const lastTool = [...run.items].reverse().find((it) => it.kind === "tool");
+      end = abort.signal.aborted
+        ? "stopped"
+        : run.end === "error"
+          ? "failed"
+          : run.end === "plan" || (lastTool?.kind === "tool" && lastTool.name === "ask_user" && run.items.at(-1)?.kind === "assistant")
+            ? "waiting"
+            : "done";
     } finally {
       left = abort.signal.aborted ? [] : (runs.get(id)?.queue ?? []);
       setRun(id, null);
@@ -499,12 +586,159 @@ export function createHost(env: HostEnv): AgentHost {
       patch(id, { unread: true, ...(sessions.get(id)?.archived ? { archived: false } : {}) });
     }
     // Sent while the turn was ending (or while it waited on the user): the next message.
-    if (left.length)
-      await send(
-        id,
-        left.map((it) => (it.kind === "user" ? it.text : "")).join("\n\n"),
-        ctx,
-      );
+    if (left.length) await send(id, left.map((it) => (it.kind === "user" ? it.text : "")).join("\n\n"), ctx);
+    else turnEnded(id, end);
+  }
+
+  // ---- sessions that work together (lib/agent/team.ts) ----
+
+  /** The sessions working in `folder` now, other than `id`, with the files their turns hold. */
+  const holders = (id: string, folder: string) =>
+    [...runs]
+      .filter(([x, r]) => x !== id && r.ctx.project.id === folder)
+      .map(([x, r]) => ({ id: x, title: sessions.get(x)?.title ?? x, held: heldFiles(sessions.get(x)?.items ?? [], r.from) }));
+
+  const entry = (s: CodeSession): BoardEntry => {
+    const r = runs.get(s.id);
+    return { session: s, state: !r ? "idle" : r.pending ? "waiting" : "working", held: r ? heldFiles(s.items, r.from) : [], waitingOn: waits.get(s.id)?.targets ?? [] };
+  };
+
+  /** The project's sessions a team tool may name: the same project, not archived (an archived one is still found by its id). */
+  const projectSessions = (s: CodeSession) => [...sessions.values()].filter((x) => x.projectId === s.projectId).sort((a, b) => b.updatedAt - a.updatedAt);
+  const helpersOf = (id: string) => [...sessions.values()].filter((x) => x.lead === id);
+  const sameTeam = (a: CodeSession, b: CodeSession) => a.lead === b.id || b.lead === a.id || (!!a.lead && a.lead === b.lead);
+
+  /**
+   * Gives `to` a note from another session: before its next step when it is working; when it is idle and may be woken
+   * (its lead or helper sent it), a turn of its own, while the team has wakes left; else with its next turn.
+   */
+  function deliver(to: string, m: Mail, wake: boolean): "delivered" | "woke" | "queued" {
+    mail.set(to, [...(mail.get(to) ?? []), m]);
+    if (runs.has(to)) return "delivered";
+    return wake && wakeUp(to) ? "woke" : "queued";
+  }
+
+  /** Starts a turn in an idle session with the notes waiting for it. False when it can't (no context yet, out of wakes). */
+  function wakeUp(id: string): boolean {
+    const s = sessions.get(id);
+    const ctx = ctxs.get(id);
+    const notes = mail.get(id) ?? [];
+    if (!s || !ctx || runs.has(id) || !notes.length || s.archived) return false;
+    const root = s.lead ?? id;
+    const used = wakes.get(root) ?? 0;
+    if (used >= MAX_TEAM_WAKES) return false;
+    wakes.set(root, used + 1);
+    mail.delete(id);
+    const from = sessions.get(notes.at(-1)!.from);
+    void send(id, wakeNote(notes.map((n) => n.line)), ctx, { auto: "team", ...(from ? { from: { id: from.id, title: from.title } } : {}) });
+    return true;
+  }
+
+  /** After a turn: its lead hears how it ended, and notes that came in as it ended start the next one. */
+  function turnEnded(id: string, end: "done" | "stopped" | "failed" | "waiting"): void {
+    const s = sessions.get(id);
+    if (!s) return;
+    const lead = s.lead ? sessions.get(s.lead) : undefined;
+    if (lead) deliver(lead.id, { from: id, line: helperEndedLine(s, end), ended: true }, end !== "stopped");
+    if (mail.get(id)?.length && (s.lead || helpersOf(id).length)) wakeUp(id);
+  }
+
+  async function teamTool(id: string, ctx: RunContext, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<string> {
+    const me = sessions.get(id);
+    if (!me) throw new Error("This session is gone.");
+    const others = projectSessions(me);
+    const find = (ref: unknown) => {
+      const s = findSession(others, String(ref ?? ""));
+      if (!s) throw new Error(`No session “${String(ref ?? "")}” in this project. Look it up with team_board and use its id.`);
+      return s;
+    };
+    switch (name) {
+      case "team_board":
+        return boardReport(others.filter((x) => !x.archived || x.id === id).slice(0, 20).map(entry), id);
+      case "message_session": {
+        const to = find(args.to);
+        if (to.id === id) throw new Error("That's this session.");
+        const text = String(args.text ?? "").trim().slice(0, MESSAGE_CHARS);
+        if (!text) throw new Error("text is required: the message.");
+        const r = deliver(to.id, { from: id, line: mailLine(me, text) }, sameTeam(me, to));
+        return r === "delivered"
+          ? `Sent. “${to.title}” is working and gets it before its next step.`
+          : r === "woke"
+            ? `Sent. “${to.title}” was idle; your message started a turn there.`
+            : `Sent. “${to.title}” isn't working now; it gets your message with its next turn.`;
+      }
+      case "wait_for_sessions": {
+        const named = Array.isArray(args.sessions) ? args.sessions.map(find) : helpersOf(id).filter((h) => runs.has(h.id));
+        const targets = [...new Set(named.filter((x) => x.id !== id))];
+        if (!targets.length) return Array.isArray(args.sessions) ? "Nothing to wait for." : "None of your helpers is working.";
+        if (waitCycle(new Map([...waits].map(([k, w]) => [k, w.targets])), id, targets.map((t) => t.id)))
+          throw new Error("Not waiting: one of them is waiting for you, so neither would go on. Message it instead.");
+        const minutes = Math.max(1, Math.min(WAIT_MINUTES.max, Math.round(Number(args.minutes) || WAIT_MINUTES.default)));
+        const ids = targets.map((t) => t.id);
+        let timedOut = false;
+        await new Promise<void>((resolve) => {
+          const done = () => {
+            clearTimeout(timer);
+            signal.removeEventListener("abort", done);
+            waits.delete(id);
+            resolve();
+          };
+          const timer = setTimeout(() => ((timedOut = true), done()), minutes * 60_000);
+          signal.addEventListener("abort", done);
+          waits.set(id, { targets: ids, done });
+          if (ids.every((t) => !runs.get(t) || runs.get(t)?.pending)) done();
+        });
+        // What the report says about a helper's end needn't come again as a note.
+        const left = (mail.get(id) ?? []).filter((m) => !(m.ended && ids.includes(m.from)));
+        if (left.length) mail.set(id, left);
+        else mail.delete(id);
+        return waitReport(ids.flatMap((t) => (sessions.get(t) ? [entry(sessions.get(t)!)] : [])), timedOut);
+      }
+      case "start_helper": {
+        if (me.lead) throw new Error("A helper can't start helpers of its own. Ask your lead with message_session if the part is too big.");
+        if (me.mode === "plan") throw new Error("Not in plan mode: helpers edit. Propose the split in your plan; start them once it's approved.");
+        const mine = helpersOf(id).filter((h) => !h.archived);
+        if (mine.filter((h) => runs.has(h.id)).length >= MAX_RUNNING_HELPERS)
+          throw new Error(`Not started: ${MAX_RUNNING_HELPERS} of your helpers are working. Wait for one with wait_for_sessions, then start this one.`);
+        if (mine.length >= MAX_HELPERS) throw new Error(`Not started: this session has ${MAX_HELPERS} helpers already. Merge or archive some first, or do this part yourself.`);
+        const title = String(args.description ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+        const prompt = String(args.prompt ?? "").trim();
+        if (!title || !prompt) throw new Error("description and prompt are required.");
+        const wt = await env.call<CodeProject>("code:helper-worktree", { project: ctx.project.id });
+        const now = Date.now();
+        const h: CodeSession = {
+          id: newId(),
+          projectId: me.projectId,
+          title,
+          createdAt: now,
+          updatedAt: now,
+          items: [],
+          todos: [],
+          mode: me.mode,
+          model: ctx.model,
+          computer: false,
+          lead: id,
+          workProjectId: wt.id,
+          ...(wt.branch ? { branch: wt.branch } : {}),
+        };
+        sessions.set(h.id, h);
+        emit({ type: "session.put", session: h });
+        persist(h.id);
+        void send(h.id, helperBrief(me.title, prompt), { ...ctx, project: wt }, { from: { id, title: me.title } });
+        return `Started the helper session “${title}” (id ${h.id})${wt.branch ? ` on the branch ${wt.branch}` : ""}, in its own worktree. It works on its own; you're told when its turn ends (or wait_for_sessions). Tell it more with message_session.`;
+      }
+      case "merge_helper": {
+        const h = find(args.session);
+        if (h.lead !== id) throw new Error(`“${h.title}” isn't one of your helpers.`);
+        if (runs.has(h.id)) throw new Error(`“${h.title}” is still working. Wait for it with wait_for_sessions first.`);
+        if (!h.workProjectId) throw new Error(`“${h.title}” has no worktree to merge.`);
+        const busy = othersRunning(id, ctx.project.id);
+        if (busy.length) throw new Error(`“${busy[0].title}” is working in your folder. Wait until it ends, so the merge doesn't change files under it.`);
+        const r = await env.call<{ output: string }>("code:helper-merge", { project: h.workProjectId, message: `${h.title} (helper session)` });
+        return `${r.output}\nRun the project's checks on the merged result before you report.`;
+      }
+    }
+    throw new Error(`Unknown team tool ${name}.`);
   }
 
   /** Other sessions running in the same folder (the same project id: a worktree session has its own). */
@@ -587,7 +821,10 @@ export function createHost(env: HostEnv): AgentHost {
   async function run(cmd: HostCommand): Promise<unknown> {
     switch (cmd.type) {
       case "session.create": {
-        const s = { ...cmd.session, updatedAt: Date.now() };
+        // Only start_helper makes a helper: a client can't tie a session to a lead.
+        const { lead: _lead, ...made } = cmd.session;
+        void _lead;
+        const s = { ...made, updatedAt: Date.now() };
         sessions.set(s.id, s);
         emit({ type: "session.put", session: s });
         persist(s.id);
@@ -597,6 +834,9 @@ export function createHost(env: HostEnv): AgentHost {
         stop(cmd.id);
         background.delete(cmd.id);
         endings.delete(cmd.id);
+        mail.delete(cmd.id);
+        ctxs.delete(cmd.id);
+        waits.get(cmd.id)?.done();
         if (!sessions.delete(cmd.id)) return;
         clearTimeout(saveTimers.get(cmd.id));
         emit({ type: "session.deleted", id: cmd.id });
@@ -621,7 +861,7 @@ export function createHost(env: HostEnv): AgentHost {
         return;
       }
       case "session.send":
-        return send(cmd.id, cmd.text, cmd.ctx, cmd.attachments, cmd.command, cmd.goal);
+        return send(cmd.id, cmd.text, cmd.ctx, { attachments: cmd.attachments, command: cmd.command, goal: cmd.goal });
       case "session.steer": {
         // Added to the running turn before its next step (loop.ts `inbox`); messages the turn ends without taking are
         // sent as the next message.

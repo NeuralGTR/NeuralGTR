@@ -36,6 +36,11 @@ export interface CodeSession {
   workProjectId?: string;
   /** The worktree's branch, shown in the session's header. */
   branch?: string;
+  /**
+   * A helper session: the lead session that started it for one part of a task (docs/product/desktop.md#helper-sessions).
+   * It works in its own worktree (`workProjectId`), and the lead merges its branch.
+   */
+  lead?: string;
   /** Computer access: terminal commands and files outside the project, each asked about in the app (docs/product/desktop.md#computer-access). */
   computer?: boolean;
   /**
