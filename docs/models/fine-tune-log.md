@@ -376,3 +376,15 @@ app's chat-tool rows (`apptools.py`) and the Code tools trimmed to fit 4,096 tok
 and 379 val rows, uploaded as `neuralgtr-sft-jsonl` version 6 (six gzipped train parts). The
 notebook was re-imported from `scripts/kaggle/finetune.py` (Kaggle still had the v7 cells:
 2,048 tokens, rank 16) and queued as `neuralgtr-finetune` Version 8 on GPU T4 x2.
+
+## v8 session 1 (2026-11-27)
+
+`neuralgtr-finetune` Version 8 ran 40,531 s (11 h 15 m) on GPU T4 x2 (Unsloth trains on one) and stopped at
+the notebook's time limit: step 724 of 1,163 (epoch 0.62), train loss 0.369, about 54 s per step.
+Checkpoints 200, 400, 600 and 724 are in its output (746 MB); there is no GGUF yet. 4 of the 18,611 rows were
+dropped for having no reply left after truncation. The base rebuild matched v5's (68 tensors changed).
+Session 2 (add this notebook's output as an input, Save & Run All) needs about 439 more steps, ~6.6 h, plus the
+GGUF export. GTR stays hidden in the app (`GTR_HIDDEN`) until v8 is downloaded and passes the gate.
+
+Session 2 was started the same day as Version 9 ("v8 session 2 (resume from 724)", GPU T4 x2), with Version 8's
+output added as the `neuralgtr-finetune` input so it resumes from checkpoint 724.
