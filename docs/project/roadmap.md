@@ -63,6 +63,9 @@ status page ([model-versions.md](../models/model-versions.md)).
 - [ ] More provider adapters (Bedrock, Vertex, Azure) and presets for local hosts (Ollama, LM Studio; they work as
       Custom today); sign-ins with a provider subscription only where that provider's terms allow it. Prompt
       caching is under [Durable agent core](#durable-agent-core-and-editor-clients-2026-11-26)
+- [ ] **OpenAI Responses API** next to `/chat/completions` for OpenAI models: reasoning carried between turns,
+      the provider's own compaction for Code (an encrypted checkpoint that only works with the same model, so a
+      model switch goes on from the full conversation), and its WebSocket mode
 - [ ] Later: one-command self-hosting of GTR (GGUF exports published under a license the owner picks, `ollama run` / LM Studio steps, a one-line installer); needs the license decision first
 - [ ] Store builds: report button on replies, age rating, `no-explicit` for GTR
 - [ ] Owner: pricing, end-to-end encryption, explicit content on the web (age checks, payment processor)
@@ -142,6 +145,15 @@ build it once in `web/src/lib/` and use it in both.
       `NEURALGTR_SCHEDULED_CHATS`)
 - [x] **A cron for scheduled chats on Modal,** so they run on time while the site sleeps
       ([hosting.md](../operations/hosting.md#scheduled-chats))
+- [ ] **Word and Excel attachments:** read the text of `.docx` and `.xlsx` files (sheets as tables) like PDFs,
+      in the browser, in chats and Code
+- [ ] **Smaller images before sending:** scale an attached image or screenshot down to a maximum size and byte
+      count the model takes, instead of sending it as it is
+- [ ] **Realtime voice:** speech-to-speech with a provider's realtime model where the user has one, next to
+      today's speech-to-text → model → text-to-speech voice mode
+- [ ] **Translations:** a translation layer for the web app, the desktop app and `ngtr` (English as the source,
+      plurals by locale, no hardcoded visible strings), after the hardcoded-English audit under
+      [To check later](#to-check-later-not-scheduled)
 
 ## Next: NeuralGTR Code (see desktop.md)
 - [x] Desktop parity (owner, 2026-11-26): Scheduled and sharing in the desktop app, the account page inside the app (password, two-step, sessions, export, deletion; session rotation kept), synced data cleared on every sign-out ([desktop.md](../product/desktop.md#signing-in), [sync.md](../product/sync.md#signing-out))
@@ -365,6 +377,8 @@ client attaches to, and reach into editors. In rough order; each works with any 
       generated from the protocol instead of written by hand
 - [ ] **Editor clients:** the Agent Client Protocol (ACP) so NeuralGTR Code runs inside editors that speak it
       (Zed, JetBrains), and a VS Code extension
+  - [ ] A first VS Code extension before ACP: a key that opens `ngtr` in a split terminal and passes the open file
+        or selection as `@path#L37-42`
 - [x] **One policy vocabulary:** managed policy, permission rules and saved approvals as one list of allow/deny
       statements (provider, tool, MCP server, skill, plugin, web search backend), last match wins, in the order
       project → user → team policy (2026-11-27, [desktop.md](../product/desktop.md#permission-rules))
@@ -391,6 +405,69 @@ client attaches to, and reach into editors. In rough order; each works with any 
 - [ ] **Test infrastructure:** recorded provider traffic replayed in tests (real request and reply shapes for every
       provider, no network in CI), full-flow simulations of the agent host with its clients, and stories for
       `ngtr`'s full-screen components
+
+### Agents, ngtr and remote machines (2026-11-27)
+What NeuralGTR Code still lacks next to opencode, from a comparison of the two on 2026-11-27 (items already
+listed above are left out). Roughly in order of value for the effort.
+
+- [ ] **Custom agents:** `.neuralgtr/agents/<name>.md` (and `~/.neuralgtr/agents/`), each with its own system
+      prompt, model, permission rules, step limit and mode (main agent, subagent or both). The main agent picks
+      subagents by their description, and a permission rule says which ones it may start. Built-ins stay as they
+      are (read-only and editing subagents, plan mode) and can be changed by a file of the same name.
+  - [ ] A model per subagent (a cheaper one for searching), the parent's when none is set
+  - [ ] Continue a subagent: `task` returns its id, and a later call with that id sends it more work with its context
+- [ ] **Richer custom commands:** `$1`, `$2`, … for separate arguments (quotes group words, the last takes the
+      rest), `` !`command` `` blocks whose output goes into the prompt (run like the agent's commands, in the
+      sandbox when it is on; arguments never inside them unquoted), and front matter `agent:`, `model:` and
+      `subagent: true` (run as a background helper that reports back)
+- [ ] **A real shell parser for permission rules:** split commands into their subcommands and `cd` targets with a
+      parser for Bash, Zsh, sh and PowerShell instead of the regex in `web/src/lib/agent/policy.ts`; a command it
+      can't read (`eval`, broken quoting, heredocs it doesn't follow) is asked about, or refused when a deny rule
+      applies (fails closed)
+- [ ] **Model variants:** named presets of a model's settings (`fast`: low effort; `deep`: high effort and a
+      bigger reply), picked per session, command or agent (`model#deep`) and in `ngtr --model`
+- [ ] **Cache warming,** off by default: a keep-alive request just before the provider's prompt cache runs out
+      (90% of its lifetime), for at most 30 minutes after the last real request, never while a request runs,
+      stopped after a cache miss; reply thrown away, nothing added to the session. Cost note and cap per AGENTS.md
+- [ ] **MCP tools through Code mode:** with Code mode on, a server's tools sit under its namespace in `run_script`
+      instead of every definition going with every request (a setting per server lists them directly); also the
+      session id in MCP `_meta` for the server's own logs
+- [ ] **References:** named folders and git repositories outside the project (`docs: ../product-docs`,
+      `effect: Effect-TS/effect`), cloned and refreshed once a day in the app's data folder, read-only, listed to the
+      agent with a line on when to use each, and attachable in the composer by name
+- [ ] **Session and worktree tools for the agent:** rename its session, make, list and remove a worktree (removing
+      one asked like an edit), move the session into one
+- [ ] **More in the agent browser:** network requests and responses, performance traces, heap inspection and
+      Lighthouse audits, next to today's console
+- [ ] **Skill catalogs:** a URL with a versioned `index.json` that a team publishes skills from, downloaded into
+      the skills folder and refreshed when the version changes (approval-gated like other files that run)
+- [ ] **Team settings from a URL:** managed policy fetched from the organization's `.well-known` address, the
+      last copy kept for when it is unreachable, next to the file on each machine
+- [ ] **Code session export and import** as JSON, with an option that removes secrets, file contents and paths
+      before sharing
+- [ ] **`ngtr` composer:** `@file` with line ranges (`@src/a.ts#20-45`) and completion, `!` shell mode (output
+      stays in the session), editing the prompt in `$VISUAL` / `$EDITOR`, pasted images
+- [ ] **`ngtr` commands:** `/undo` and `/redo` (the host's rewind), `/btw`, `/sessions` (pick and switch), a
+      command palette (Ctrl+P)
+- [ ] **`ngtr` display:** tabs for several sessions, keybinds of your own with a leader key, themes, a diff
+      viewer with a file tree, Mermaid diagrams and LaTeX drawn as text, Markdown that stays well-formed while it
+      streams, and what's new shown once after an update
+- [ ] **`ngtr` for scripts, more:** `--file` (attach files), `--session <id>`, `--agent`, `--archived` (kept out of
+      lists) for `-p`; `ngtr session list|delete|export|import`, `ngtr mcp add|auth|logout`, `ngtr models`,
+      `ngtr reload` and `ngtr debug config|paths|heap-dump`
+- [ ] **`ngtr` without a NeuralGTR server:** provider keys from the environment (`--standalone`), so it runs in CI
+      with the user's own key
+- [ ] **Coding agent in GitHub and GitLab:** `/ngtr fix this` in an issue or pull request comment runs `ngtr` on
+      the repository's own Actions runner with the user's key, on a new branch, and opens a pull request; set up
+      with `ngtr github install` (a workflow file and secrets). Needs no sandbox provider, unlike
+      [cloud coding](#next-neuralgtr-code-see-desktopmd)
+- [ ] **Projects on other machines:** open a project over SSH (the agent host runs on the server) and in a WSL
+      distro on Windows, in the desktop app and `ngtr`
+- [ ] **Push notifications to a paired phone,** encrypted for that phone, when a session needs an answer or finishes
+- [ ] **Corporate networks:** proxy settings, extra certificate authorities (antivirus and HTTPS inspection) and
+      client certificates, for the desktop app, its agent host and `ngtr`
+- [ ] **Troubleshooting:** a doc and commands for logs, the agent host's state, heap and CPU profiles, and what to
+      attach to a bug report (nothing private by default)
 
 ## Later: gtr-1-lite and beyond
 - [ ] Multi-GPU DDP run; FSDP if memory requires it
