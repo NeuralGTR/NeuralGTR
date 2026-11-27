@@ -31,7 +31,8 @@ import { contextUsage } from "@/lib/chat/context-usage";
 import { chatUsage, spendState } from "@/lib/chat/chat-usage";
 import { useLocalModels } from "@/hooks/use-local-models";
 import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop/desktop-app";
-import { modelName } from "@/lib/models/providers";
+import { externalModelId, modelName } from "@/lib/models/providers";
+import { identityBlock } from "@/lib/models/identity";
 import { modelCard } from "@/lib/models/model-strengths";
 import { schedulesOffered } from "@/lib/schedules/schedules-machine";
 import { canvasTitle, takeCanvasRequest, useCanvasRequest, withVersion } from "@/lib/chat/canvas";
@@ -46,6 +47,8 @@ import { useIsClient } from "@/hooks/use-is-client";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useTheme } from "@/hooks/use-theme";
 import { useVoiceMode } from "@/hooks/use-voice-mode";
+import { useRealtimeVoice } from "@/hooks/use-realtime-voice";
+import { REALTIME_MODEL, REALTIME_VOICES, type RealtimeVoice } from "@/lib/voice/realtime-request";
 import { chatSideRequest, useSideQuestion } from "@/hooks/use-side-question";
 import { quoteBlock } from "@/lib/chat/side-question";
 import type { Conversation, Project, SpendLimits } from "@/types/chat";
@@ -385,7 +388,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const liveContent = streamingReply?.content;
   const live = useMemo(() => (liveId !== undefined ? { id: liveId, content: liveContent ?? "" } : null), [liveId, liveContent]);
   const activeMessages = chat.active?.messages;
-  const voice = useVoiceMode({
+  const pipelineVoice = useVoiceMode({
     send,
     live,
     stopReply: chat.stop,
@@ -394,6 +397,32 @@ function ChatView({ initialView }: { initialView: AppView }) {
     model: chat.settings.model,
     history: () => activeMessages ?? [],
   });
+  // Realtime voice (docs/product/web.md#realtime-voice): speech to speech on the chat's OpenAI connection when it's on.
+  const voiceModel = chat.models.find((m) => m.id === chat.settings.model);
+  const realtimeOn = chat.settings.realtimeVoice && voiceModel?.provider?.kind === "openai";
+  const realtime = useRealtimeVoice({
+    model: chat.settings.model,
+    voice: (REALTIME_VOICES as readonly string[]).includes(chat.settings.realtimeVoiceName) ? (chat.settings.realtimeVoiceName as RealtimeVoice) : "marin",
+    language: chat.settings.voiceLanguage || "auto",
+    instructions: () =>
+      [
+        voiceModel?.provider ? identityBlock({ id: externalModelId(voiceModel.provider.id, REALTIME_MODEL), provider: voiceModel.provider }, "chat") : "",
+        "The user is talking to you by voice and hears your replies spoken: answer the way you'd talk, briefly, with no Markdown, lists or links read out.",
+        chat.settings.systemPrompt.trim() ? `The user's own instructions:\n${chat.settings.systemPrompt.trim()}` : "",
+        activeMessages?.length
+          ? `The chat so far (most recent last):\n${activeMessages
+              .slice(-20)
+              .map((m) => `${m.role === "user" ? "User" : "You"}: ${m.content.slice(0, 1500)}`)
+              .join("\n")}`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+    onTurn: chat.addSpoken,
+  });
+  const voice = realtimeOn
+    ? { ...pipelineVoice, ...realtime, detail: realtime.status === "starting" ? "Connecting to OpenAI's realtime voice…" : null, since: 0, talkOver: true }
+    : pipelineVoice;
   // First-run tips (docs/product/web.md#tips): seen ones and the on/off switch live in the synced settings.
   const { setSettings } = chat;
   const seeTip = useCallback(
@@ -879,7 +908,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
           provider={currentModel?.provider?.label}
           searching={streamingReply?.search?.status === "searching" || streamingReply?.search?.status === "reading"}
           answering={!!streamingReply?.content}
-          naturalVoice={chat.settings.naturalVoice}
+          naturalVoice={!realtimeOn && chat.settings.naturalVoice}
           talkOver={voice.talkOver}
           onLevel={voice.onLevel}
           onInterrupt={voice.interrupt}

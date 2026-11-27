@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+
+import { readRealtimeRequest, realtimeSession, REALTIME_MODEL } from "./realtime-request";
+
+const ok = { model: "ext:abc:gpt-5", sdp: "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\n" };
+
+describe("realtime voice requests", () => {
+  it("takes a WebRTC offer for one of the user's connections, with defaults", () => {
+    expect(readRealtimeRequest(ok)).toEqual({ ...ok, voice: "marin", language: "auto", instructions: "" });
+  });
+
+  it("refuses our own models, anything that isn't an offer, unknown voices and oversized instructions", () => {
+    expect(readRealtimeRequest({ ...ok, model: "qwen3.8-27b" })).toMatch(/connections' models/);
+    expect(readRealtimeRequest({ ...ok, sdp: "hello" })).toMatch(/WebRTC offer/);
+    expect(readRealtimeRequest({ ...ok, voice: "robot" })).toMatch(/voice must be/);
+    expect(readRealtimeRequest({ ...ok, language: "en-US; DROP" })).toMatch(/language/);
+    expect(readRealtimeRequest({ ...ok, instructions: "x".repeat(16_001) })).toMatch(/instructions/);
+    expect(readRealtimeRequest(null)).toMatch(/JSON body/);
+  });
+
+  it("asks OpenAI for its realtime model, the voice, transcripts in the chosen language and semantic turn-taking", () => {
+    const r = readRealtimeRequest({ ...ok, voice: "cedar", language: "de", instructions: "Be brief." });
+    if (typeof r === "string") throw new Error(r);
+    expect(realtimeSession(r)).toEqual({
+      type: "realtime",
+      model: REALTIME_MODEL,
+      instructions: "Be brief.",
+      audio: { input: { transcription: { model: "gpt-4o-mini-transcribe", language: "de" }, turn_detection: { type: "semantic_vad" } }, output: { voice: "cedar" } },
+    });
+  });
+});

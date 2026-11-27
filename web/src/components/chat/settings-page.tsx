@@ -1,5 +1,6 @@
 "use client";
 
+import { REALTIME_VOICES } from "@/lib/voice/realtime-request";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import {
@@ -453,6 +454,28 @@ function SettingsBody(props: SettingsPageProps) {
               >
                 <Switch checked={settings.naturalVoice} onChange={(v) => set("naturalVoice", v)} label="Natural voice" />
               </Row>
+              <Row
+                title="Realtime voice"
+                hint="With a model from your OpenAI connection, voice mode talks to OpenAI's realtime model directly, speech to speech: quicker turns, and you can talk over it. It's billed to your OpenAI key by the minute, and calls end after 30 minutes. What you both say is kept in the chat as text. Tools and web search aren't used in a realtime call. With other models, voice mode works as before."
+              >
+                <Switch checked={!!settings.realtimeVoice} onChange={(v) => set("realtimeVoice", v)} label="Realtime voice" />
+              </Row>
+              {settings.realtimeVoice && (
+                <Row title="Realtime voice's voice" hint="The voice OpenAI's realtime model speaks with.">
+                  <select
+                    value={settings.realtimeVoiceName || "marin"}
+                    onChange={(e) => set("realtimeVoiceName", e.target.value)}
+                    aria-label="Realtime voice's voice"
+                    className="max-w-44 rounded-lg border border-border bg-background px-2.5 py-2 text-sm capitalize outline-none focus:border-muted"
+                  >
+                    {REALTIME_VOICES.map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </Row>
+              )}
               <Row
                 title="Speech language"
                 hint="What you speak in voice mode and with the mic, when local Whisper transcribes it. Auto-detect hears any language each turn; choosing yours makes each turn about a second faster."

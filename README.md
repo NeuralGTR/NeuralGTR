@@ -72,7 +72,8 @@ A Next.js chat app ([docs](docs/product/web.md)) that talks to any OpenAI-compat
 
 - **Voice mode:** local Whisper speech-to-text in your language (or Whisper in the browser, on the device,
   where there is no server, as in the desktop app), replies spoken while they are written, and talking over a
-  reply interrupts it. → [Voice mode](docs/product/web.md#voice-mode), [Voice input](docs/product/web.md#voice-input)
+  reply interrupts it; with your OpenAI key, speech to speech with its realtime model.
+  → [Voice mode](docs/product/web.md#voice-mode), [Realtime voice](docs/product/web.md#realtime-voice), [Voice input](docs/product/web.md#voice-input)
 - **Models know who they are:** each chat tells the model its name, maker and that it runs in NeuralGTR, so
   any model answers "which model are you?" correctly. → [Model identity](docs/product/web.md#model-identity)
 - **Model picker** split into GTR Family (hidden until v8), Hosted open models (Qwen, Gemma, Mistral, gpt-oss) and Your

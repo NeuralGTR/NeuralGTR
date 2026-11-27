@@ -7,7 +7,7 @@ app that talks to the Python model server over its OpenAI-compatible API.
 
 - **Basics:** [Run it](#run-it) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
 - **Models:** [Model picker](#model-picker) · [Model identity](#model-identity) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost) · [Spending limits](#spending-limits)
-- **Replies:** [Visual answers](#visual-answers) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Image and video generation](#image-and-video-generation) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode)
+- **Replies:** [Visual answers](#visual-answers) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Image and video generation](#image-and-video-generation) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode) · [Realtime voice](#realtime-voice)
 - **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Installing the web app](#installing-the-web-app) · [Updates](#updates)
 - **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
 
@@ -947,6 +947,34 @@ A story request in the app went from end of speech to first sound in about 12 s:
 - **Dictation** (fallback) uses the browser's `SpeechRecognition`. In Chrome this sends the
   audio to Google's speech service; Safari uses Apple's. The mic button only
   appears when the browser supports it, and nothing is recorded until you press it.
+
+## Realtime voice
+
+With **Settings → Voice → Realtime voice** on and a model from the user's **OpenAI** connection picked, voice mode
+talks to OpenAI's realtime model (`gpt-realtime`) speech to speech instead of transcribing, asking the chat's model
+and reading the reply aloud. Turns are quicker, the model hears tone and pauses, and talking over it cuts it off.
+With any other model, or with the setting off, voice mode works as above.
+
+- **The key stays on the server.** The page makes a WebRTC offer and sends it to `POST /api/voice/realtime` with the
+  chat's model id; the server checks it (`readRealtimeRequest`, `lib/voice/realtime-request.ts`), finds the
+  connection, refuses anything that isn't OpenAI, and passes the offer to OpenAI's `/realtime/calls` with the key and
+  the session settings (`openaiRealtimeCall` in `lib/server/providers/openai.ts`). Only the call's audio then goes
+  between the browser and OpenAI. The per-minute and concurrent request limits apply; the usage allowance doesn't
+  (the user's key pays).
+- **The session:** the voice from **Realtime voice's voice** (Marin by default), the user's speech transcribed in the
+  **Speech language**, semantic turn detection (it waits while a sentence sounds unfinished), and instructions made of
+  the [model identity](#model-identity) (it says it is OpenAI's realtime model, in NeuralGTR, on the user's
+  connection), a line to answer the way one talks, the user's own instructions and the last 20 messages of the chat.
+- **Kept in the chat:** each finished turn's transcript is added to the chat as text (`addSpoken` in
+  `hooks/use-chat.ts`), so the conversation can go on typed, with any model.
+- **Not in a call:** tools, web search, memory and attachments. A call ends after 30 minutes, and fails with a
+  plain message if it can't connect in 20 seconds, the microphone isn't allowed, or the page isn't HTTPS.
+- **Cost:** OpenAI bills realtime audio by the token on the user's own key (about $32 per million audio input
+  tokens and $64 per million output on `gpt-realtime`, OpenAI's pricing page, 2026-11); a minute of talk is a few
+  cents. NeuralGTR pays nothing.
+- **Internals:** the lifecycle is `lib/voice/realtime-machine.ts` (connecting, then listening, hearing, thinking and
+  speaking, or failed), driven by `hooks/use-realtime-voice.ts`, which reads OpenAI's events off the call's data
+  channel; the same voice-mode screen shows it.
 
 ## Interface
 

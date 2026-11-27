@@ -310,6 +310,13 @@ export interface ChatSettings {
   naturalVoice: boolean;
   /** The language voice input expects ("auto" detects it every turn; a fixed one is about 0.8 s faster per turn). */
   voiceLanguage: string;
+  /**
+   * Voice mode talks to OpenAI's realtime model (speech to speech) when the chat's model is on an OpenAI connection
+   * (docs/product/web.md#realtime-voice); off, or with any other model, it transcribes, asks the model and reads aloud.
+   */
+  realtimeVoice: boolean;
+  /** The realtime model's voice. */
+  realtimeVoiceName: string;
   /** Where the user is, as they typed it or Detect found it ("" = unset; GTR then goes by the time zone). */
   location: string;
   /** First-run feature tips next to their controls (docs/product/web.md#tips; Settings -> General -> Show tips). */

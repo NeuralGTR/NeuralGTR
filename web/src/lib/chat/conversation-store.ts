@@ -28,6 +28,8 @@ export const DEFAULT_SETTINGS: ChatSettings = {
   research: false,
   naturalVoice: true,
   voiceLanguage: "auto",
+  realtimeVoice: false,
+  realtimeVoiceName: "marin",
   location: "",
   tips: true,
   tipsSeen: [],

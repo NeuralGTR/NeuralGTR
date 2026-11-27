@@ -1283,7 +1283,17 @@ export function useChat(me: ChatIdentity | null = null) {
     [active, isStreaming, settings, updateConversation, beginStream, endStream],
   );
 
+  /** Realtime voice (docs/product/web.md#realtime-voice): a spoken turn kept in the chat as text, without a request. */
+  const addSpoken = useCallback(
+    (role: "user" | "assistant", text: string) => {
+      if (!activeId || !text.trim()) return;
+      updateConversation(activeId, (c) => ({ ...c, messages: [...c.messages, { id: createId(), role, content: text.trim() }], updatedAt: Date.now() }));
+    },
+    [activeId, updateConversation],
+  );
+
   return {
+    addSpoken,
     canvas: active?.canvas,
     setCanvas,
     editCanvas,

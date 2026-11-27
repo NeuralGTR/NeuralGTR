@@ -181,3 +181,20 @@ export async function openaiModels(conn: ResolvedConnection, signal: AbortSignal
     }))
     .sort((a, b) => a.id.localeCompare(b.id));
 }
+
+/**
+ * Starts a realtime voice call (docs/product/web.md#realtime-voice) on the user's own OpenAI key: the page's WebRTC
+ * offer goes to OpenAI's `/realtime/calls` with the session settings, and the answer comes back for the page. The
+ * key never reaches the browser; only the call's audio then flows between the browser and OpenAI.
+ */
+export async function openaiRealtimeCall(conn: ResolvedConnection, sdp: string, session: Record<string, unknown>, signal: AbortSignal): Promise<Response> {
+  const form = new FormData();
+  form.set("sdp", sdp);
+  form.set("session", JSON.stringify(session));
+  // FormData sets its own multipart Content-Type.
+  const auth = headers(conn);
+  delete auth["Content-Type"];
+  const res = await guardedFetch(`${conn.baseUrl}/realtime/calls`, { method: "POST", headers: auth, body: form, signal });
+  if (!res.ok) return providerError(conn, res.status, await res.text());
+  return new Response(await res.text(), { headers: { "Content-Type": "application/sdp", "Cache-Control": "no-store" } });
+}
