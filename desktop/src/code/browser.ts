@@ -208,9 +208,13 @@ export async function browserTool(p: Project & { id: string; name?: string }, na
     case "browser_screenshot": {
       // stayHidden: the holder window is never shown, and the page still draws for the capture.
       const img = await wc.capturePage(undefined, { stayHidden: true });
+      // Resized to its page size (getSize is in page pixels; a 2x screen's capture holds twice that), longest
+      // side at most 1568 (models scale anything bigger down), as JPEG: a PNG of a busy page can be megabytes
+      // in every later request.
       const size = img.getSize();
-      const shot = size.width > 1280 ? img.resize({ width: 1280 }) : img;
-      return { output: `Screenshot of ${wc.getURL()} (${size.width}×${size.height})`, image: shot.toDataURL() };
+      const fit = Math.min(1, 1568 / Math.max(size.width, size.height));
+      const shot = img.resize({ width: Math.round(size.width * fit), height: Math.round(size.height * fit), quality: "good" });
+      return { output: `Screenshot of ${wc.getURL()} (${size.width}×${size.height})`, image: `data:image/jpeg;base64,${shot.toJPEG(80).toString("base64")}` };
     }
     case "browser_console": {
       const lines = tab.console.slice(-Math.min(300, Math.max(1, Number(a.lines) || 100)));

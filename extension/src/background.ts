@@ -18,6 +18,7 @@ import { loadAccount } from "./account";
 import { parseKeys } from "./keys";
 import { GLIDE_MS, type OverlayCommand, overlayExpression } from "./overlay";
 import { needsAsk, refusal, siteOf, type SiteAnswer } from "./policy";
+import { shotClip, type Viewport } from "./shot";
 import { type AXNode, findNodes, formatTree, Refs } from "./snapshot";
 
 const VERSION = chrome.runtime.getManifest().version;
@@ -667,9 +668,12 @@ async function act(name: BrowserToolName, a: Record<string, any>, tabId: number,
       return ok(`${await where(tabId)}\n\n${String((await evaluate(tabId, READABLE)) ?? "") || "(The page has no text.)"}`);
     case "user_browser_screenshot": {
       // The model sees the page itself, without NeuralGTR's glow and cursor.
+      const view = (await evaluate(tabId, "({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio })")) as Viewport;
+      const { clip, factor } = shotClip(view);
       await overlay(tabId, { type: "hide-for-shot" });
-      const { data } = await cdp<{ data: string }>(tabId, "Page.captureScreenshot", { format: "jpeg", quality: 70, optimizeForSpeed: true }).finally(() => overlay(tabId, { type: "unhide" }));
-      return ok(`Screenshot of ${await where(tabId)}`, `data:image/jpeg;base64,${data}`);
+      const { data } = await cdp<{ data: string }>(tabId, "Page.captureScreenshot", { format: "jpeg", quality: 70, optimizeForSpeed: true, clip }).finally(() => overlay(tabId, { type: "unhide" }));
+      const scaled = factor === 1 ? "" : ` Scaled down: multiply a point in it by ${factor.toFixed(2)} to get page coordinates for user_browser_click.`;
+      return ok(`Screenshot of ${await where(tabId)}.${scaled}`, `data:image/jpeg;base64,${data}`);
     }
     case "user_browser_click": {
       let x = a.x as number | undefined;

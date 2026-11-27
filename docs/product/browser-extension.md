@@ -191,7 +191,7 @@ The extension decides; NeuralGTR only asks it. Its rules are in `extension/src/p
 | `user_browser_snapshot` | The page as an accessibility tree, controls tagged with refs (`[e12]`); `interactive` for controls only |
 | `user_browser_find` | Elements matching words, with refs |
 | `user_browser_read` | The page's readable text |
-| `user_browser_screenshot` | A screenshot of what the tab shows, which the model sees if it takes images |
+| `user_browser_screenshot` | A screenshot of what the tab shows, which the model sees if it takes images. Taken in page pixels (not a Retina screen's device pixels), so a point read off it is where `user_browser_click` clicks; a viewport wider or taller than 1,568 pixels is scaled down and the result says by how much (`extension/src/shot.ts`) |
 | `user_browser_click` | Clicks a ref (or a point from a screenshot) with real mouse events; double or right click |
 | `user_browser_type` | Types into a field (replacing its text unless told not to), Enter after with `submit` |
 | `user_browser_select` | Picks an option of a select, or ticks a checkbox or radio |

@@ -1168,7 +1168,7 @@ dev server on this computer, or a page in the project. Its tools:
 | --- | --- | --- |
 | `browser_open` | Opens `http://localhost:<port>` (a bare port works), `127.0.0.1`, `[::1]`, `*.localhost`, or a file in the project (`index.html`), and returns the page's text, its elements with refs, and console errors | No |
 | `browser_read` | The page's text and elements again | No |
-| `browser_screenshot` | A screenshot for the model to look at | No |
+| `browser_screenshot` | A screenshot for the model to look at, in page pixels with the longest side at most 1,568, as JPEG | No |
 | `browser_console` | The console: errors, warnings, logs, failed loads, blocked pages | No |
 | `browser_click` | Clicks an element by ref, CSS selector or visible text, with real mouse events | In **Ask first** |
 | `browser_type` | Types into a field (replacing what is there unless `clear` is false), Enter after with `submit` | In **Ask first** |
