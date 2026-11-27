@@ -5,6 +5,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command};
 use std::sync::Arc;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 
 use interprocess::local_socket::{Stream, prelude::*};
@@ -45,10 +46,16 @@ fn start() -> (Svc, Value) {
     (svc, info)
 }
 
+/// How long any one reply or event may take before the test fails (instead of hanging on a read).
+const WAIT: Duration = Duration::from_secs(20);
+
 struct Conn {
     stream: Arc<Stream>,
-    lines: BufReader<StreamRef>,
+    /// Lines from the service, read on a thread of their own so a missing reply times out.
+    lines: Receiver<Option<Value>>,
     seq: u64,
+    /// Everything the terminal printed so far, for the failure message.
+    seen: String,
 }
 
 /// `&Stream` reads and writes; this owns a share of it so the reader can live beside the writer.
@@ -72,10 +79,26 @@ fn connect(info: &Value, token: &str) -> Conn {
         ep.trim_start_matches(r"\\.\pipe\").to_ns_name::<GenericNamespaced>().unwrap()
     };
     let stream = Arc::new(Stream::connect(name).unwrap());
+    let (tx, rx) = channel();
+    let mut reader = BufReader::new(StreamRef(Arc::clone(&stream)));
+    std::thread::spawn(move || {
+        loop {
+            let mut l = String::new();
+            let v = match reader.read_line(&mut l) {
+                Ok(0) | Err(_) => None,
+                Ok(_) => Some(serde_json::from_str(&l).unwrap()),
+            };
+            let end = v.is_none();
+            if tx.send(v).is_err() || end {
+                break;
+            }
+        }
+    });
     let mut c = Conn {
-        lines: BufReader::new(StreamRef(Arc::clone(&stream))),
+        lines: rx,
         stream,
         seq: 0,
+        seen: String::new(),
     };
     c.send(&json!({ "hello": token }));
     c
@@ -87,10 +110,15 @@ impl Conn {
         w.write_all(format!("{v}\n").as_bytes()).unwrap();
     }
     fn next(&mut self) -> Option<Value> {
-        let mut l = String::new();
-        match self.lines.read_line(&mut l) {
-            Ok(0) | Err(_) => None,
-            Ok(_) => Some(serde_json::from_str(&l).unwrap()),
+        match self.lines.recv_timeout(WAIT) {
+            Ok(v) => {
+                if let Some(d) = v.as_ref().and_then(|v| v["data"].as_str()) {
+                    self.seen.push_str(d);
+                }
+                v
+            }
+            Err(RecvTimeoutError::Disconnected) => None,
+            Err(RecvTimeoutError::Timeout) => panic!("nothing from the service for {WAIT:?}; the terminal printed: {:?}", self.seen),
         }
     }
     /// Sends a request and returns its reply; events that arrive meanwhile are kept in `events`.
@@ -108,7 +136,7 @@ impl Conn {
     }
     /// Reads events until `want` holds for the output so far and the latest state.
     fn wait_for(&mut self, events: &mut Vec<Value>, want: impl Fn(&str, &Value) -> bool) -> (String, Value) {
-        let until = Instant::now() + Duration::from_secs(20);
+        let until = Instant::now() + WAIT;
         let mut text: String = events.iter().filter_map(|e| e["data"].as_str()).collect();
         let mut state = events.iter().rev().find_map(|e| e.get("state").cloned()).unwrap_or(Value::Null);
         while !want(&text, &state) {
