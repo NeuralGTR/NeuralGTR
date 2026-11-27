@@ -19,6 +19,8 @@ import { applyHunks, parsePatch } from "./patch.js";
 import {
   NETWORK_NOTE,
   ToolError,
+  artifactLang,
+  type ArtifactLang,
   WHOLE_OUTPUT,
   bwrapArgs,
   clip,
@@ -74,7 +76,9 @@ export interface EditResult {
 
 /** `image`: a picture for the model (a screenshot), as a data URL. `edits`: every file a call changed when it changed
  * several (apply_patch); `edit` is then the first of them. */
-export type ToolResult = { output: string; edit?: EditResult; edits?: EditResult[]; exitCode?: number; image?: string };
+/** A file the agent shared with `show_artifact`: what it is, and its content then (text, or a data URL for a picture). */
+export type Artifact = { title: string; path: string; lang: ArtifactLang; content: string };
+export type ToolResult = { output: string; edit?: EditResult; edits?: EditResult[]; exitCode?: number; image?: string; artifact?: Artifact };
 
 const MAX_FILE = 2_000_000;
 const SKIP_DIRS = new Set([".git", "node_modules", ".next", "dist", "build", "target", ".venv", "venv", "__pycache__", ".cache"]);
@@ -105,6 +109,43 @@ export async function readFileTool(p: Project, a: { path: string; offset?: numbe
   const abs = await safePath(p, a.path);
   const text = await readText(abs);
   return { output: text ? numberLines(text, a.offset ?? 1, a.limit ?? 2000) : "(empty file)" };
+}
+
+/** Text artifacts up to 1 MB, pictures up to 4 MB: kept in the session, so a copy of it is what the user opens later. */
+const ARTIFACT_TEXT = 1_000_000;
+const ARTIFACT_IMAGE = 4_000_000;
+const IMAGE_TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
+
+/** `show_artifact`: a page, picture, document or diagram in the project, shown to the user as a card they open. */
+export async function showArtifact(p: Project, a: { path: string; title?: string }): Promise<ToolResult> {
+  const lang = artifactLang(a.path);
+  if (!lang) throw new ToolError("Only .html, .svg, .md, .mmd (Mermaid) and pictures (.png, .jpg, .gif, .webp) can be shown as an artifact. Write the file as one of these first.");
+  const abs = await safePath(p, a.path);
+  const info = await stat(abs).catch(() => null);
+  if (!info?.isFile()) throw new ToolError(`No such file: ${a.path}. Write it first, then show it.`);
+  const cap = lang === "image" ? ARTIFACT_IMAGE : ARTIFACT_TEXT;
+  if (info.size > cap) throw new ToolError(`${a.path} is ${Math.round(info.size / 1000)} KB; an artifact can be at most ${cap / 1_000_000} MB.`);
+  const buf = await readFile(abs);
+  const content = lang === "image" ? `data:${IMAGE_TYPES[path.extname(abs).toLowerCase()]};base64,${buf.toString("base64")}` : buf.toString("utf8");
+  const rel = path.relative(p.root, abs);
+  const title = (a.title ?? "").trim().slice(0, 120) || path.basename(rel);
+  return { output: `Shown to the user as an artifact, "${title}" (${rel}): they open it from the session. Showing it again after a change shows the new version.`, artifact: { title, path: rel, lang, content } };
+}
+
+/** What generate_image / generate_video may save (the agent host names the file, lib/media/media.ts `mediaPath`). */
+const MEDIA_EXT = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4"]);
+const MAX_MEDIA = 60_000_000;
+
+/** `write_media`: a picture or video the agent host made, saved into the project. Never offered to the model itself. */
+export async function writeMedia(p: Project, a: { path: string; data: string }): Promise<ToolResult> {
+  if (!MEDIA_EXT.has(path.extname(a.path).toLowerCase())) throw new ToolError("Only pictures (.png, .jpg, .webp, .gif) and .mp4 videos are saved this way.");
+  if (typeof a.data !== "string" || !/^[A-Za-z0-9+/]*={0,2}$/.test(a.data)) throw new ToolError("The file isn't base64.");
+  const bytes = Buffer.from(a.data, "base64");
+  if (!bytes.length || bytes.length > MAX_MEDIA) throw new ToolError("The file is empty or larger than 60 MB.");
+  const abs = await safePath(p, a.path);
+  await mkdir(path.dirname(abs), { recursive: true });
+  await writeFile(abs, bytes);
+  return { output: `Saved ${path.relative(p.root, abs)} (${Math.round(bytes.length / 1000)} KB).` };
 }
 
 export async function listDir(p: Project, a: { path?: string }): Promise<ToolResult> {

@@ -14,7 +14,7 @@ import { hostname } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { BrowserWindow, Notification, app, dialog, ipcMain, safeStorage, utilityProcess, type UtilityProcess } from "electron";
+import { BrowserWindow, Notification, app, dialog, ipcMain, safeStorage, shell, utilityProcess, type UtilityProcess } from "electron";
 
 import { accountRequest, signedInService, watchAccount } from "../account.js";
 import { isAppUrl } from "../policy.js";
@@ -25,7 +25,7 @@ type FromHost =
   | ({ t: "reply"; id: number } & Result)
   | { t: "event"; ev: unknown }
   | { t: "call"; id: number; channel: string; arg: unknown }
-  | { t: "rules"; projectId: string; kind: string; rules: string[] }
+  | { t: "rules"; projectId: string; rules: string[] }
   | { t: "paired"; pairing: Pairing }
   | { t: "lobby-offer"; offer: { room: string; desktopKey: string } | null }
   | { t: "lobby-ask"; id: number; name: string; code: string }
@@ -184,19 +184,36 @@ const broadcast = (channel: string, data: unknown) => {
 export function installAgentHost(server: { origin: string; token: string }, onWork: (w: Work) => void, openWindow: () => void): { stop: () => void } {
   let child: UtilityProcess | null = null;
   const running = new Set<string>();
-  const waitingShown = new Set<string>();
   const titles = new Map<string, string>();
   let automationsOn = 0;
   const report = () => onWork({ running: running.size, automations: automationsOn });
 
-  // A turn that waits for an answer with no window open: a system notification says so (once per wait).
-  const noticeWaiting = (id: string, waiting: boolean) => {
-    if (!waiting) return void waitingShown.delete(id);
-    if (waitingShown.has(id) || BrowserWindow.getAllWindows().length || !Notification.isSupported()) return;
-    waitingShown.add(id);
-    const n = new Notification({ title: "Code is waiting for you", body: `“${titles.get(id) ?? "A session"}” needs your answer before it can go on.` });
-    n.on("click", openWindow);
-    n.show();
+  // Attention (docs/product/desktop.md#attention): a session that needs an answer or finished, while no window of the
+  // app is in front, gets a system notification and a sound, each as Settings → Code says (sent with the page's config;
+  // both on until it is). The web app's twin is web/src/lib/agent/attention.ts.
+  let attention = { sound: true, notify: true };
+  const started = new Map<string, number>();
+  const waitingShown = new Set<string>();
+  const announce = (title: string, body: string) => {
+    if (BrowserWindow.getFocusedWindow()) return;
+    if (attention.notify && Notification.isSupported()) {
+      const n = new Notification({ title, body, silent: !attention.sound });
+      n.on("click", openWindow);
+      n.show();
+    } else if (attention.sound) shell.beep();
+  };
+  const noticeRun = (id: string, run: { pending: unknown } | null) => {
+    const name = titles.get(id) ?? "A session";
+    if (run) {
+      if (!started.has(id)) started.set(id, Date.now());
+      if (!run.pending) return void waitingShown.delete(id);
+      if (waitingShown.has(id)) return;
+      waitingShown.add(id);
+      return announce("Code is waiting for you", `“${name}” needs your answer before it can go on.`);
+    }
+    waitingShown.delete(id);
+    if (!started.delete(id)) return;
+    announce("Code finished", `“${name}” is done and waiting for your next message.`);
   };
 
   const seen = (ev: Seen) => {
@@ -214,7 +231,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
       case "run.changed":
         if (ev.run) running.add(ev.id);
         else running.delete(ev.id);
-        noticeWaiting(ev.id, !!ev.run?.pending);
+        noticeRun(ev.id, ev.run ?? null);
         return report();
       case "automations.changed":
         automationsOn = ev.automations.filter((a) => a.enabled).length;
@@ -270,7 +287,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
           seen(m.ev as Seen);
           return broadcast("agent:event", m.ev);
         case "rules":
-          return broadcast("agent:rules", { projectId: m.projectId, kind: m.kind, rules: m.rules });
+          return broadcast("agent:rules", { projectId: m.projectId, rules: m.rules });
         case "paired": {
           const pairing = asPairing(m.pairing);
           if (!pairing) return;
@@ -312,7 +329,8 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
         void ask({ t: "snapshot" });
       }
     });
-    proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers, search, phones });
+    // Session logs (docs/product/agent-host.md#session-logs) stay behind NEURALGTR_SESSION_LOG until they are the default.
+    proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers, search, phones, sessionLog: process.env.NEURALGTR_SESSION_LOG === "1" });
     proc.postMessage({ t: "lobby", relay: lobbyRelay() });
     child = proc;
     return proc;
@@ -339,6 +357,8 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
   handle("agent:command", async (cmd) => (typeof cmd.type === "string" ? ask({ t: "command", cmd }) : { ok: false, error: "Not a command." }));
   handle("agent:snapshot", async () => ask({ t: "snapshot" }));
   handle("agent:config", async (config) => {
+    const a = (config.settings as { attention?: { sound?: unknown; notify?: unknown } } | undefined)?.attention;
+    if (a) attention = { sound: a.sound !== false, notify: a.notify !== false };
     start().postMessage({ t: "config", config });
     return { ok: true, value: true };
   });

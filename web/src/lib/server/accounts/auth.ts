@@ -226,6 +226,17 @@ export async function userForSession(
   return { user, sessionId: id, method: row.method };
 }
 
+/** Whether the user has the browser extension signed in now: a live session it made (EXTENSION_METHOD). */
+export async function hasExtensionSession(userId: string): Promise<boolean> {
+  const row = await get<{ n: number }>(
+    "SELECT 1 AS n FROM sessions WHERE user_id = ? AND kind = 'session' AND method = ? AND expires_at > ? LIMIT 1",
+    userId,
+    EXTENSION_METHOD,
+    Date.now(),
+  );
+  return !!row;
+}
+
 export async function endSession(token: string | undefined) {
   if (token) await run("DELETE FROM sessions WHERE id = ?", sha256(token));
 }

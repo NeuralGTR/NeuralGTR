@@ -1,0 +1,21 @@
+[package]
+name = "ngtr-terminal"
+version = "0.1.0"
+edition = "2024"
+description = "NeuralGTR Code's terminal service: real terminals that outlive the app (docs/product/desktop.md#terminal)"
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+getrandom = "0.4.3"
+interprocess = "2.4.10"
+portable-pty = "0.9.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+vt100 = "0.18.1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

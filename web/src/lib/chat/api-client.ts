@@ -2,7 +2,7 @@ import { toolOff } from "@/lib/managed-policy";
 import type { ModelPricing } from "@/lib/models/catalog";
 import type { ContentPart } from "@/lib/chat/attachments";
 import { errorText } from "@/lib/chat/api-errors";
-import { ConnectionLost, newProgress, readReply, type ReplyProgress, type StreamHandlers } from "@/lib/chat/sse";
+import { ConnectionLost, newProgress, readReply, StreamCut, type ReplyProgress, type StreamHandlers } from "@/lib/chat/sse";
 import { RUN_PYTHON_TOOL } from "@/lib/chat/code-tool";
 import { chatToolSet, chatToolSpecs } from "@/lib/tools/chat-tools";
 import { READ_OUTPUT_TOOL } from "@/lib/tools/tool-output";
@@ -14,6 +14,7 @@ import { offeredModels } from "@/lib/models/model-choice";
 import type { ChatSettings, Role } from "@/types/chat";
 
 export type { StreamHandlers, Usage } from "@/lib/chat/sse";
+export { StreamCut } from "@/lib/chat/sse";
 
 /** Extra tokens a reply may use for reasoning when Think is on. */
 export const THINK_TOKENS = 4096;
@@ -125,7 +126,7 @@ export async function fetchMemoryOps(model: string, message: string, known: stri
 
 /** The tools a chat request offers: Python, and computer access when it is on (use-chat turns it off where it doesn't apply). */
 export function chatTools(
-  settings: Pick<ChatSettings, "codeTool" | "computerAccess" | "browserTools" | "mcpTools" | "webSearch" | "autoSearch" | "research" | "memoryTools" | "skillsTool" | "outputTool" | "noTools" | "managedPolicy">,
+  settings: Pick<ChatSettings, "codeTool" | "computerAccess" | "browserTools" | "mcpTools" | "webSearch" | "autoSearch" | "research" | "memoryTools" | "skillsTool" | "mediaTools" | "outputTool" | "noTools" | "managedPolicy">,
 ): unknown[] {
   if (settings.noTools) return [];
   const set = chatToolSet({
@@ -137,6 +138,7 @@ export function chatTools(
     memory: !!settings.memoryTools,
     skills: !!settings.skillsTool,
     mcp: settings.mcpTools,
+    media: settings.mediaTools,
     privateOrShared: false,
   });
   const all = [...(settings.codeTool ? [RUN_PYTHON_TOOL] : []), ...chatToolSpecs(set), ...(settings.outputTool ? [READ_OUTPUT_TOOL] : [])];
@@ -347,6 +349,9 @@ async function postReply(payload: string, handlers: StreamHandlers, signal: Abor
     }
     const wait = retryWait(failure, attempt, networkMs);
     if (wait === null) throw new Error(lastError);
+    // Cut off after it started, for a caller that continues it from what came (the agent loop): its next request
+    // goes through these same waits.
+    if (got && !replyId && handlers.keepPartial) throw new StreamCut(lastError, failure.kind === "stalled" ? "The model stopped answering mid-reply." : "The connection dropped mid-reply.");
     // Without a reply id it is sent again from the start: what came so far is dropped now, so the reply shows the
     // note while it waits. With one, what came stays: the reply goes on from there if the server still has it.
     if (!replyId) startOver();

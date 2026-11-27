@@ -34,14 +34,20 @@
         <p class="hello">What should I do in this tab?</p>
       </section>
       <ol class="log" id="log" aria-live="polite"></ol>
-      <p class="working" id="working" hidden><span class="pulse"></span><span id="working-text"></span></p>
+      <div class="working" id="working" hidden>
+        <span class="pulse"></span>
+        <span class="working-lines"><span id="working-text"></span><span class="working-detail" id="working-detail" hidden></span></span>
+      </div>
     </main>
 
     <footer class="dock">
       <p class="error" id="error" hidden></p>
       <form class="composer" id="composer">
+        <div class="images" id="images" hidden></div>
         <textarea id="input" rows="1" placeholder="Ask NeuralGTR to do something here" aria-label="Message"></textarea>
         <div class="tools">
+          <button class="icon attach" id="attach-btn" type="button" title="Attach images" aria-label="Attach images" data-icon="image"></button>
+          <input id="file-input" type="file" accept="image/*" multiple hidden />
           <button class="chip" id="tab-chip" type="button" aria-pressed="true" title="Let NeuralGTR use this tab"></button>
           <span class="grow"></span>
           <label class="model" title="Model"><select id="model" aria-label="Model"></select></label>

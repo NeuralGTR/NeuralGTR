@@ -1,5 +1,6 @@
 import type { McpToolInfo } from "@/lib/agent/tools";
 import type { ManagedPolicy } from "@/lib/managed-policy";
+import type { MediaKind } from "@/lib/media/media";
 import type { ModelOptions } from "@/lib/models/model-options";
 
 export type Role = "system" | "user" | "assistant";
@@ -41,6 +42,8 @@ export interface CodeRun {
   tool?: string;
   /** take_screenshot: the screen as a data URL, sent to the model as an image after the tool result. */
   image?: string;
+  /** generate_image / generate_video: what was made, kept in this browser under `id` as a data URL (lib/chat/file-store.ts). */
+  media?: { kind: MediaKind; id: string };
   /** The output was long: `output` is its head and tail, the whole of it is kept in this browser under this id (lib/tools/tool-output.ts). */
   outputId?: string;
 }
@@ -272,6 +275,8 @@ export interface ChatSettings {
   memoryTools?: boolean;
   /** Per request, set by use-chat (never saved): offer the user's browser (the extension is connected; lib/browser/client.ts). */
   browserTools?: boolean;
+  /** Per request, set by use-chat (never saved): what the user's providers can make (generate_image / generate_video, lib/media/media.ts). */
+  mediaTools?: MediaKind[];
   /** Per request, set by use-chat (never saved): offer the skill tool (there are skills to list). */
   skillsTool?: boolean;
   /** Per request, set by use-chat (never saved): offer read_output (a tool result in this chat was cut and saved). */

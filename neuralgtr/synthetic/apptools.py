@@ -48,8 +48,8 @@ TODAY = date(2026, 11, 25)
 @cache
 def app_tools(computer: bool, web: bool, memory: bool) -> tuple[list[dict], str]:
     """The app's tool specs and prompt lines for one set of tools (needs Node)."""
-    # The whole ChatToolSet (web/src/lib/tools/chat-tools.ts): no skill tool, no MCP servers in these rows.
-    s = {"computer": computer, "web": web, "memory": memory, "skills": False, "mcp": []}
+    # The whole ChatToolSet (web/src/lib/tools/chat-tools.ts): no skill tool, MCP servers or media tools in these rows.
+    s = {"computer": computer, "web": web, "memory": memory, "skills": False, "mcp": [], "media": []}
     specs, prompt = app_prompts.call_many([("chatTools", "chatToolSpecs", [s]), ("chatTools", "chatToolsPrompt", [s])])
     return specs, prompt
 

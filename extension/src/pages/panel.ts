@@ -11,6 +11,7 @@
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { readReply } from "@/lib/chat/sse";
 import { errorText } from "@/lib/chat/api-errors";
+import { markModelActive, modelWarm } from "@/lib/chat/wait-status";
 import { BROWSER_PROTOCOL, BROWSER_PROMPT, describeBrowserCall, type FromExtension, type ToExtension, USER_BROWSER_TOOLS } from "@/lib/browser/tools";
 import { identityBlock } from "@/lib/models/identity";
 import { chooseModel, offeredModels } from "@/lib/models/model-choice";
@@ -32,8 +33,12 @@ import {
   type ChatState,
   type Effect,
   type Item,
+  MAX_IMAGES,
+  needsVision,
   newChat,
+  pickable,
   type RoundCall,
+  slimChat,
   startAccount,
   startPanel,
   transition,
@@ -58,6 +63,8 @@ let accountAttempt = 1;
 let replyAbort: AbortController | null = null;
 let showHistory = false;
 let useTab = true;
+/** Images attached to the message being written (data URLs, scaled down). */
+let images: string[] = [];
 
 function dispatchAccount(ev: AccountEvent) {
   const before = account;
@@ -97,7 +104,7 @@ async function drainTools() {
     for (let e = toolQueue.shift(); e; e = toolQueue.shift()) {
       if (chat.status !== "replying" || chat.attempt !== e.attempt) continue;
       const r = await callTool(e.id, e.name, e.args);
-      dispatch({ type: "tool-done", attempt: e.attempt, id: e.id, ok: r.ok, output: r.output, image: r.image });
+      dispatch({ type: "tool-done", attempt: e.attempt, id: e.id, ok: r.ok, output: r.output, image: r.image, see: !!modelInfo()?.vision, now: Date.now() });
     }
   } finally {
     toolRunning = false;
@@ -114,11 +121,17 @@ function systemPrompt(model: ModelInfo | string): string {
   ].join("\n\n");
 }
 
+const modelInfo = (): ModelInfo | undefined => (models.status === "ready" ? models.list.find((m) => m.id === chat.chat.model) : undefined);
+
 async function request(at: number) {
   if (chat.status !== "replying" || chat.attempt !== at) return;
   const a = await loadAccount();
   const model = chat.chat.model;
-  const info = models.status === "ready" ? models.list.find((m) => m.id === model) : undefined;
+  const info = modelInfo();
+  // Our own GPU answered: the next wait within a couple of minutes isn't a cold start (lib/chat/wait-status.ts).
+  const answered = () => {
+    if (!info?.provider) markModelActive();
+  };
   const tools = info?.tools === false ? [] : USER_BROWSER_TOOLS;
   replyAbort?.abort();
   const ac = new AbortController();
@@ -149,11 +162,18 @@ async function request(at: number) {
       return dispatch({ type: "failed", attempt: at, error: errorText(err.error, `The server answered ${res.status}.`), now: Date.now() });
     }
     await readReply(res.body, {
-      onDelta: (text) => dispatch({ type: "delta", attempt: at, text }),
-      onReasoning: (text) => dispatch({ type: "reasoning", attempt: at, text }),
+      onDelta: (text) => {
+        answered();
+        dispatch({ type: "delta", attempt: at, text });
+      },
+      onReasoning: (text) => {
+        answered();
+        dispatch({ type: "reasoning", attempt: at, text });
+      },
       onRestart: () => dispatch({ type: "restart", attempt: at }),
       onRetry: (note) => dispatch({ type: "retry", attempt: at, note }),
       onFinish: (reason, _usage, toolCalls) => {
+        answered();
         const calls = toolCalls.map((c): RoundCall => {
           const r = repairToolCall(c, tools);
           if (!r.ok) return { id: c.id, name: c.name, json: c.arguments || "{}", label: c.name, error: r.error };
@@ -238,6 +258,129 @@ async function shareCurrentTab(): Promise<{ note: string; tab: { title: string; 
   return { note: `\n\n(I'm looking at tab ${current.id}: “${title}” — ${current.url})`, tab: { title, url: current.url! } };
 }
 
+// ---------- images attached to the next message ----------
+
+/** Longest side of an image sent to the model, as in the main app (MAX_IMAGE_SIDE in lib/chat/attachments.ts). */
+const MAX_IMAGE_SIDE = 1024;
+
+async function imageDataUrl(file: Blob): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = new OffscreenCanvas(Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Couldn't read the image.");
+  ctx.fillStyle = "#fff"; // transparent PNGs get a white background in JPEG
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.85 });
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(new Error("Couldn't read the image."));
+    r.readAsDataURL(blob);
+  });
+}
+
+let imageNote: string | null = null;
+
+/** Adds pasted, dropped or picked files: images only, up to MAX_IMAGES; anything else is said, not dropped silently. */
+async function addImages(files: Iterable<File>) {
+  imageNote = null;
+  for (const f of files) {
+    if (!f.type.startsWith("image/")) {
+      imageNote = `${f.name || "That file"} isn't an image. The side panel takes images; for other files use NeuralGTR itself.`;
+      continue;
+    }
+    if (images.length >= MAX_IMAGES) {
+      imageNote = `Up to ${MAX_IMAGES} images a message.`;
+      break;
+    }
+    try {
+      images = [...images, await imageDataUrl(f)];
+    } catch {
+      imageNote = `Couldn't read ${f.name || "the image"}.`;
+    }
+  }
+  // With images, only models that read them are offered: switch if this one doesn't.
+  pickVisionModel();
+  render();
+}
+
+function pickVisionModel() {
+  if (models.status !== "ready" || !needsVision(chat.chat, images.length)) return;
+  const list = pickable(models.list, true);
+  if (!list.length || list.some((m) => m.id === chat.chat.model)) return;
+  dispatch({ type: "model", model: chooseModel(list, "", false) || list[0].id });
+}
+
+/** Why it can't send with images now, if it can't: no served model reads them. */
+function visionProblem(): string | null {
+  if (imageNote) return imageNote;
+  if (models.status !== "ready" || !needsVision(chat.chat, images.length) || pickable(models.list, true).length) return null;
+  return "None of your models can read images. Remove the image, or connect a model that sees images in NeuralGTR (Settings → Models).";
+}
+
+let shownImages: string[] | null = null;
+
+function renderImages() {
+  ($("attach-btn") as HTMLButtonElement).disabled = images.length >= MAX_IMAGES;
+  if (images === shownImages) return;
+  shownImages = images;
+  const row = $("images");
+  row.replaceChildren(
+    ...images.map((src, i) => {
+      const img = el("img", "thumb");
+      img.src = src;
+      img.alt = `Image ${i + 1}`;
+      const del = el("button", "thumb-del", "");
+      setIcon(del, "cross");
+      del.type = "button";
+      del.title = "Remove this image";
+      del.setAttribute("aria-label", "Remove this image");
+      del.addEventListener("click", () => {
+        images = images.filter((_, j) => j !== i);
+        imageNote = null;
+        render();
+      });
+      return el("span", "thumb-wrap", img, del);
+    }),
+  );
+  row.hidden = !images.length;
+}
+
+$("attach-btn").addEventListener("click", () => $<HTMLInputElement>("file-input").click());
+$<HTMLInputElement>("file-input").addEventListener("change", (e) => {
+  const inp = e.target as HTMLInputElement;
+  const files = [...(inp.files ?? [])];
+  inp.value = "";
+  void addImages(files);
+});
+document.addEventListener("paste", (e) => {
+  const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+  if (!files.length) return;
+  e.preventDefault();
+  void addImages(files);
+});
+const dock = document.querySelector<HTMLElement>(".dock")!;
+dock.addEventListener("dragover", (e) => {
+  if (![...(e.dataTransfer?.types ?? [])].includes("Files")) return;
+  e.preventDefault();
+  dock.classList.add("dropping");
+});
+dock.addEventListener("dragleave", () => dock.classList.remove("dropping"));
+dock.addEventListener("drop", (e) => {
+  dock.classList.remove("dropping");
+  if (!e.dataTransfer?.files.length) return;
+  e.preventDefault();
+  void addImages([...e.dataTransfer.files]);
+});
+
+// The wait line moves on by the second ("Connecting…" → "Starting the GPU…") while a reply hasn't started.
+setInterval(() => {
+  if (busy(chat)) renderWorking();
+}, 1000);
+
 // ---------- account and models ----------
 
 async function loadAccountState() {
@@ -285,6 +428,7 @@ async function loadModels() {
     const saved = ((await chrome.storage.local.get("model")).model as string) ?? "";
     const pick = chooseModel(list, chat.chat.model || saved, !chat.chat.model);
     dispatch({ type: "model", model: pick });
+    pickVisionModel();
   } catch (e) {
     models = { status: "failed", error: e instanceof Error && e.name !== "TimeoutError" ? e.message : "The models didn't load. Try again in a moment." };
     render();
@@ -299,8 +443,8 @@ async function savedChats(): Promise<Chat[]> {
 
 async function saveChat(c: Chat) {
   if (!c.messages.length) return;
-  // Screenshots stay out of storage (they're big); the step keeps its text.
-  const slim: Chat = { ...c, items: c.items.map((it) => (it.kind === "step" && it.step.image ? { ...it, step: { ...it.step, image: undefined } } : it)) };
+  // Images and screenshots stay out of storage (they're big); steps keep their text.
+  const slim = slimChat(c);
   const rest = (await savedChats()).filter((x) => x.id !== c.id);
   await chrome.storage.local.set({ chats: [slim, ...rest].slice(0, MAX_CHATS) });
 }
@@ -363,7 +507,18 @@ function blockNodes(blocks: Block[]): Node[] {
 function itemNode(it: Item): HTMLElement {
   switch (it.kind) {
     case "user": {
-      const li = el("li", "msg user", el("div", "bubble", it.text));
+      const li = el("li", "msg user");
+      if (it.images?.length) {
+        const row = el("div", "user-images");
+        for (const src of it.images) {
+          const img = el("img", "thumb");
+          img.src = src;
+          img.alt = "Attached image";
+          row.append(img);
+        }
+        li.append(row);
+      }
+      if (it.text) li.append(el("div", "bubble", it.text));
       if (it.tab) {
         const chip = el("span", "on-tab", el("span", "", ""), it.tab.title);
         setIcon(chip.firstChild as HTMLElement, "tab");
@@ -449,8 +604,14 @@ function renderModels() {
     select.disabled = true;
     return;
   }
+  const list = pickable(models.list, needsVision(chat.chat, images.length));
+  if (!list.length) {
+    select.append(el("option", "", "No model reads images"));
+    select.disabled = true;
+    return;
+  }
   select.disabled = false;
-  for (const m of models.list) {
+  for (const m of list) {
     const o = el("option", "", modelCard(m)?.title ?? modelName(m.id));
     o.value = m.id;
     if (m.provider) o.textContent += ` · ${m.provider.label}`;
@@ -499,6 +660,15 @@ function renderGate() {
   }
 }
 
+function renderWorking() {
+  const info = modelInfo();
+  const label = workingLabel(chat, Date.now(), { provider: info?.provider?.label, warm: !info?.provider && modelWarm() });
+  $("working").hidden = !label || showHistory || !canChat(account);
+  $("working-text").textContent = label?.title ?? "";
+  $("working-detail").textContent = label?.detail ?? "";
+  $("working-detail").hidden = !label?.detail;
+}
+
 function render() {
   renderGate();
   const ready = canChat(account);
@@ -510,10 +680,9 @@ function render() {
   for (const id of ["history-btn", "new-btn"]) ($(id) as HTMLButtonElement).disabled = !ready;
   renderLog();
   renderModels();
-  const label = workingLabel(chat);
-  $("working").hidden = !label || showHistory || !ready;
-  $("working-text").textContent = label ?? "";
-  const err = chat.status === "idle" ? chat.error : models.status === "failed" ? models.error : null;
+  renderWorking();
+  renderImages();
+  const err = chat.status === "idle" ? chat.error : models.status === "failed" ? models.error : visionProblem();
   $("error").hidden = !err;
   $("error").textContent = err ?? "";
   const send = $<HTMLButtonElement>("send");
@@ -522,7 +691,7 @@ function render() {
   send.title = replying ? "Stop" : "Send";
   send.setAttribute("aria-label", send.title);
   send.classList.toggle("stopping", replying);
-  send.disabled = !replying && !canSend(chat, $<HTMLTextAreaElement>("input").value, chat.chat.model);
+  send.disabled = !replying && (!canSend(chat, $<HTMLTextAreaElement>("input").value, chat.chat.model, images.length) || !!visionProblem());
   renderAccountMenu();
   stickToBottom();
 }
@@ -652,8 +821,10 @@ $("composer").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (busy(chat)) return stop();
   const text = input.value;
-  if (!canSend(chat, text, chat.chat.model)) return;
+  if (!canSend(chat, text, chat.chat.model, images.length) || visionProblem()) return;
   const at = ++attempt;
+  const sent = images;
+  images = [];
   input.value = "";
   grow();
   showHistory = false;
@@ -670,7 +841,7 @@ $("composer").addEventListener("submit", async (e) => {
     renderTab();
     $("tab-chip").title = shared.error;
   }
-  dispatch({ type: "send", attempt: at, text: text.trim(), wire, tab, now: Date.now() });
+  dispatch({ type: "send", attempt: at, text: text.trim(), wire, images: sent, tab, now: Date.now() });
 });
 
 $("tab-chip").addEventListener("click", () => {
@@ -687,6 +858,7 @@ $<HTMLSelectElement>("model").addEventListener("change", (e) => {
 $("new-btn").addEventListener("click", () => {
   if (busy(chat)) stop();
   showHistory = false;
+  images = [];
   dispatch({ type: "open", chat: newChat(uid(), chat.chat.model, Date.now()) });
   input.focus();
 });

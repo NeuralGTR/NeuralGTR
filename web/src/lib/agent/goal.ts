@@ -43,6 +43,7 @@ export function goalTransition(s: GoalState, e: GoalEvent): GoalState {
     if (e.end === "stopped") return { ...base, status: "stopped", reason: "Stopped by you." };
     if (e.end === "plan") return { ...base, status: "waiting", reason: "The agent proposed a plan: approve it or reply to go on." };
     if (e.end === "error") return { ...base, status: "blocked", reason: "The turn ended with an error." };
+    if (e.end === "limit") return { ...base, status: "blocked", reason: "A usage cap was reached (Settings → Code → Usage limits)." };
     const quiet = e.progress ? 0 : s.quiet + 1;
     if (quiet >= GOAL_STALL) return { ...base, status: "stalled", reason: `${GOAL_STALL} turns in a row changed nothing.` };
     return { ...base, status: "checking", quiet };

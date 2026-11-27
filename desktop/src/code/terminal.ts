@@ -1,16 +1,18 @@
 /**
  * The terminal in NeuralGTR Code (docs/product/desktop.md#terminal): one shell per project that the user types
  * into and the agent can read (its `read_terminal` tool). It runs in the same sandbox as the agent's commands
- * (`seatbeltProfile`, `commandEnv`), so it writes only inside the project and temp folders and reaches the
- * network only when the project allows it.
+ * (`seatbeltProfile`, `bwrapArgs`, the Windows helper; `commandEnv`), so it writes only inside the project and temp
+ * folders and reaches the network only when the project allows it.
  *
- * There is no pseudo-terminal (no native module): bash runs with its input and output in files of a private folder
- * (`terminalDir`), so it outlives the app and is picked up again when the app starts. Each line the user types goes
- * through a FIFO the shell reads with `read` and runs with `eval`; around it the shell writes a start marker, the
- * line, and an end marker with the exit code and folder, so the panel knows when a command ran and where it is, also
- * after a restart. While a command runs, typed lines go to its stdin (a second FIFO), so programs that ask for input
- * still work. The output goes to a log file the app reads as it grows. Full-screen programs (vim, top, less) need a
- * real terminal and don't work.
+ * Normally the shell runs in a real terminal owned by the terminal service (`ngtr-terminal`, terminal-service.ts):
+ * a PTY (ConPTY on Windows) whose screen the service keeps, so full-screen programs work and the shell survives the
+ * app quitting. The shell prints two marks the service reads: OSC 133;D with the exit code when the prompt comes
+ * back, and OSC 7 with its folder.
+ *
+ * Without the service binary (a build made without it) macOS and Linux fall back to the line terminal below (class
+ * `Terminal`): bash with its input and output in files of a private folder (`terminalDir`). Each line goes through a
+ * FIFO the shell reads with `read` and runs with `eval`; around it the shell writes markers with the exit code and
+ * folder. While a command runs, typed lines go to its stdin (a second FIFO). Full-screen programs don't work there.
  */
 
 import { execFileSync, spawn } from "node:child_process";
@@ -21,6 +23,7 @@ import path from "node:path";
 
 import { onHost } from "./host-command.js";
 import { ToolError, commandEnv } from "./rules.js";
+import { connectService, terminalServiceAvailable, type ServiceClient, type ServiceEvent, type ServiceScreen, type ServiceSnapshot } from "./terminal-service.js";
 import { commandPolicy, sandboxArgv, sandboxed, type Project, type ToolResult } from "./tools.js";
 
 /** Marks around a command: RS + RS when it starts, RS code US folder RS when it ends. Written by the shell's loop only. */
@@ -80,6 +83,8 @@ export interface TerminalState {
   alive: boolean;
   /** Exit code of the last command. */
   code: number | null;
+  /** A full-screen program's screen (the service's terminals only), else null. */
+  screen?: ServiceScreen | null;
 }
 
 const MAX_OUTPUT = 200_000;
@@ -317,12 +322,125 @@ export class Terminal {
   }
 }
 
+// ---------- a terminal in the service ----------
+
+/** Escapes and odd characters a typed key may carry are fine; only the size is limited. */
+const MAX_KEYS = 10_000;
+
+/** A shell in the terminal service: the same face as `Terminal`, the work done by the service. */
+class ServiceTerminal {
+  readonly pty = true;
+  state: TerminalState;
+  readonly network: boolean;
+
+  constructor(
+    private id: string,
+    private client: () => Promise<ServiceClient>,
+    snap: ServiceSnapshot,
+    private onChange: (added: string, s: TerminalState) => void,
+  ) {
+    this.network = snap.state.network;
+    this.state = { output: snap.history.slice(-MAX_OUTPUT), cwd: snap.state.cwd, busy: snap.state.busy, alive: snap.state.alive, code: snap.state.code, screen: snap.state.alt ? snap.screen : null };
+  }
+
+  take(e: ServiceEvent) {
+    const added = e.ev === "output" ? e.data : "";
+    this.state.output = (this.state.output + added).slice(-MAX_OUTPUT);
+    Object.assign(this.state, { busy: e.state.busy, alive: e.state.alive, cwd: e.state.cwd, code: e.state.code, screen: e.state.alt && e.ev === "output" ? (e.screen ?? null) : null });
+    this.onChange(added, this.state);
+  }
+
+  private async call(op: string, args: Record<string, unknown> = {}) {
+    await (await this.client()).call(op, { id: this.id, ...args });
+  }
+
+  /** A typed line, ended with Enter: the shell echoes it, so nothing is added here. */
+  async input(line: string): Promise<void> {
+    if (line.length > MAX_LINE) throw new ToolError("That line is too long.");
+    await this.call("input", { data: `${line.replace(/\r?\n/g, " ")}\r` });
+  }
+
+  /** Keys as the terminal sends them (a full-screen program's input). */
+  async keys(data: string): Promise<void> {
+    if (data.length > MAX_KEYS) throw new ToolError("That's too much input at once.");
+    await this.call("input", { data });
+  }
+
+  async resize(cols: number, rows: number): Promise<void> {
+    await this.call("resize", { cols: Math.round(cols), rows: Math.round(rows) });
+  }
+
+  async interrupt(): Promise<void> {
+    if (this.state.alive) await this.call("interrupt");
+  }
+
+  async clear(): Promise<void> {
+    this.state.output = "";
+    await this.call("clear");
+  }
+
+  async stop(): Promise<void> {
+    await this.call("close");
+    Object.assign(this.state, { alive: false, busy: false, screen: null });
+  }
+
+  detach(): void {
+    // The connection is shared; closing it is detachAllTerminals' job.
+  }
+}
+
+let service: Promise<ServiceClient> | null = null;
+const inService = new Map<string, ServiceTerminal>();
+
+/** The service connection, made once and again after it drops (the service restarted). */
+function client(): Promise<ServiceClient> {
+  service ??= connectService(
+    (e) => inService.get(e.id)?.take(e),
+    () => {
+      // Followed terminals are forgotten with the connection; the next use attaches again.
+      service = null;
+      inService.clear();
+    },
+  ).catch((e: unknown) => {
+    service = null;
+    throw e;
+  });
+  return service;
+}
+
+/**
+ * How the shell in a real terminal starts: bash on macOS and Linux, PowerShell on Windows, each set up to print the
+ * marks the service reads (the exit code with the prompt, and the folder).
+ */
+export function ptyShell(platform: NodeJS.Platform, env: Record<string, string>): { argv: string[]; env: Record<string, string> } {
+  if (platform === "win32") {
+    const prompt =
+      "function prompt { $ok = $?; $c = if ($global:LASTEXITCODE) { $global:LASTEXITCODE } elseif ($ok) { 0 } else { 1 }; $global:LASTEXITCODE = 0; " +
+      "$p = $PWD.ProviderPath; \"$([char]27)]133;D;$c$([char]7)$([char]27)]7;file://localhost/$($p -replace '\\\\','/')$([char]7)PS $p> \" }";
+    const ps = path.win32.join(env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    return { argv: [ps, "-NoLogo", "-NoProfile", "-NoExit", "-Command", prompt], env };
+  }
+  return {
+    argv: ["/bin/bash", "--noprofile", "--norc", "-i"],
+    env: {
+      ...env,
+      TERM: "xterm-256color",
+      PS1: "\\w \\$ ",
+      PROMPT_COMMAND: 'printf "\\033]133;D;%s\\007\\033]7;file://localhost%s\\007" "$?" "$PWD"',
+      // macOS's bash otherwise opens with a note about zsh.
+      BASH_SILENCE_DEPRECATION_WARNING: "1",
+    },
+  };
+}
+
 // ---------- one terminal per project ----------
+
 
 export interface TerminalProject extends Project {
   id: string;
 }
 
+/** The line terminals this launch has (the fallback without the service); the service's are in `inService`. */
 const terminals = new Map<string, Terminal>();
 let emit: (projectId: string, added: string, s: TerminalState) => void = () => undefined;
 
@@ -331,8 +449,27 @@ export function setTerminalEmitter(fn: typeof emit): void {
   emit = fn;
 }
 
-/** The project's terminal: the one this launch has, else one an earlier launch left running. */
-function found(id: string): Terminal | null {
+type AnyTerminal = Terminal | ServiceTerminal;
+
+/** The service's terminal for a project, attaching to it when this connection doesn't follow it yet. */
+async function inServiceTerminal(id: string): Promise<ServiceTerminal | null> {
+  const t = inService.get(id);
+  if (t) return t;
+  const c = await client();
+  const snap = await c.call<ServiceSnapshot | null>("attach", { id });
+  if (!snap) return null;
+  const term = inService.get(id) ?? new ServiceTerminal(id, client, snap, (added, s) => emit(id, added, s));
+  inService.set(id, term);
+  return term;
+}
+
+/** The project's terminal: the one this launch has, else one still running from an earlier launch. */
+async function found(id: string): Promise<AnyTerminal | null> {
+  if (terminalServiceAvailable()) {
+    // A service file left by a service that is gone: fall back to what this launch has.
+    const t = await inServiceTerminal(id).catch(() => null);
+    if (t) return t;
+  }
   const t = terminals.get(id);
   if (t?.state.alive) return t;
   const back = existsSync(terminalDir(id)) ? Terminal.attach(terminalDir(id), (added, s) => emit(id, added, s)) : null;
@@ -340,53 +477,87 @@ function found(id: string): Terminal | null {
   return back;
 }
 
-/** What the page gets: the state plus the network setting the shell started with. */
-const snapshot = (t: Terminal | null) => (t ? { ...t.state, network: t.network } : null);
+/** What the page gets: the state, the network setting the shell started with, and whether it is a real terminal. */
+const snapshot = (t: AnyTerminal | null) => (t ? { ...t.state, network: t.network, pty: t instanceof ServiceTerminal } : null);
+
+/** The size a new real terminal starts at, until the panel says its own. */
+const START_SIZE = { cols: 100, rows: 30 };
 
 /** Opens the project's terminal (or returns the running one, also one from before the app restarted). */
 export async function openTerminal(p: TerminalProject) {
-  const running = found(p.id);
-  if (running) return snapshot(running);
-  if (process.platform === "win32") throw new ToolError("The terminal needs macOS or Linux for now.");
+  const running = await found(p.id);
+  if (running?.state.alive) return snapshot(running);
   const root = await realpath(p.root);
   const env = commandEnv(process.env, root);
+  if (terminalServiceAvailable()) {
+    const shell = ptyShell(process.platform, env);
+    const [cmd, args] = sandboxed(p) ? sandboxArgv(await commandPolicy(p, root), shell.argv) : [shell.argv[0], shell.argv.slice(1)];
+    const [c, a, e] = onHost(cmd, args, root, shell.env);
+    inService.delete(p.id);
+    const snap = await (await client()).call<ServiceSnapshot>("open", { id: p.id, cwd: root, argv: [c, ...a], env: e, network: p.network, ...START_SIZE });
+    const term = new ServiceTerminal(p.id, client, snap, (added, s) => emit(p.id, added, s));
+    inService.set(p.id, term);
+    return snapshot(term);
+  }
+  if (process.platform === "win32") throw new ToolError("The terminal needs the terminal service (ngtr-terminal), which this build doesn't have.");
   const [cmd, args] = sandboxed(p) ? sandboxArgv(await commandPolicy(p, root), []) : ["/usr/bin/env", []];
   const term = Terminal.start(cmd, args, { cwd: root, env, dir: terminalDir(p.id), network: p.network }, (added, s) => emit(p.id, added, s));
   terminals.set(p.id, term);
   return snapshot(term);
 }
 
-const own = (id: string) => {
-  const t = found(id);
+async function own(id: string): Promise<AnyTerminal> {
+  const t = await found(id);
   if (!t) throw new ToolError("No terminal is open in this project.");
   return t;
-};
-
-export const terminalState = (id: string) => snapshot(found(id));
-export const terminalInput = (id: string, line: string) => own(id).input(line);
-export const terminalInterrupt = (id: string) => own(id).interrupt();
-export const terminalClear = (id: string) => own(id).clear();
-
-export function closeTerminal(id: string): void {
-  found(id)?.stop();
-  terminals.delete(id);
 }
 
-/** When the app quits: stop reading, and leave the shells running for the next launch. */
+async function ownPty(id: string): Promise<ServiceTerminal> {
+  const t = await own(id);
+  if (!(t instanceof ServiceTerminal)) throw new ToolError("This terminal takes whole lines only.");
+  return t;
+}
+
+export const terminalState = async (id: string) => snapshot(await found(id));
+export const terminalInput = async (id: string, line: string) => (await own(id)).input(line);
+export const terminalKeys = async (id: string, data: string) => (await ownPty(id)).keys(data);
+export const terminalResize = async (id: string, cols: number, rows: number) => (await ownPty(id)).resize(cols, rows);
+export const terminalInterrupt = async (id: string) => (await own(id)).interrupt();
+export const terminalClear = async (id: string) => (await own(id)).clear();
+
+/** Ends the project's shell; a service that is gone has ended it already. */
+export async function closeTerminal(id: string): Promise<void> {
+  try {
+    await (await found(id))?.stop();
+  } catch {
+    // Nothing left to end.
+  }
+  terminals.delete(id);
+  inService.delete(id);
+}
+
+/** When the app quits: stop following, and leave the shells running for the next launch. */
 export function detachAllTerminals(): void {
   for (const t of terminals.values()) t.detach();
   terminals.clear();
+  void service?.then((c) => c.close(), () => undefined);
+  service = null;
+  inService.clear();
 }
 
 /** The agent's `read_terminal` tool: the last lines of the user's terminal, read only. */
 export async function readTerminalTool(p: TerminalProject, a: { lines?: number }): Promise<ToolResult> {
-  const t = found(p.id);
+  const t = await found(p.id).catch(() => null);
   if (!t) return { output: "The user has no terminal open in this project." };
   const n = Math.min(500, Math.max(1, Math.floor(Number(a.lines) || 100)));
-  // eslint-disable-next-line no-control-regex -- colour escapes from the shell
-  const lines = t.state.output.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").trimEnd().split("\n");
+  // A full-screen program shows its screen; otherwise the output, without colour and title escapes or carriage returns.
+  const text = t.state.screen
+    ? t.state.screen.lines.join("\n")
+    : // eslint-disable-next-line no-control-regex -- escapes from the shell
+      t.state.output.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "").replace(/\r+\n/g, "\n");
+  const lines = text.trimEnd().split("\n");
   const shown = lines.slice(-n).join("\n");
   const s = t.state;
-  const status = !s.alive ? "[the shell has ended]" : s.busy ? "[a command is still running]" : `[idle in ${s.cwd}; last exit code ${s.code ?? 0}]`;
+  const status = !s.alive ? "[the shell has ended]" : s.screen ? "[a full-screen program is showing; this is its screen]" : s.busy ? "[a command is still running]" : `[idle in ${s.cwd}; last exit code ${s.code ?? 0}]`;
   return { output: `${lines.length > n ? `[last ${n} of ${lines.length} lines]\n` : ""}${shown || "(empty)"}\n${status}` };
 }

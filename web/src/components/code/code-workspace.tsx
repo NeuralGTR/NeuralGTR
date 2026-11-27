@@ -1,5 +1,6 @@
 "use client";
 
+import { mediaKinds } from "@/lib/media/media";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
@@ -10,6 +11,8 @@ import { onDeviceConnections } from "@/lib/models/device-providers";
 import { chooseModel } from "@/lib/models/model-choice";
 import { imageDescriber } from "@/lib/chat/image-describe";
 import type { AgentItem } from "@/lib/agent/loop";
+import { codeSettings, onCodeSettings } from "@/lib/agent/code-settings";
+import { limitState, type UsageLimits } from "@/lib/agent/limits";
 import {
   answer,
   approvePlan,
@@ -363,6 +366,7 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
           contextTokens: selected?.context_length ?? 32_768,
           sandbox: sandboxOn(workProject),
           platform: info.platform,
+          media: mediaKinds(models),
         }
       : null;
 
@@ -1238,6 +1242,7 @@ function SessionView(props: {
 
         <div className="mx-auto w-full max-w-3xl px-4 pb-4 sm:px-6">
           {session.goal && <GoalBar goal={session.goal} />}
+          <LimitLine items={items} />
           {session.todos.length > 0 && (
             <ul className="mb-2 rounded-xl border border-border px-3 py-2 text-sm" aria-label="Task list">
               {session.todos.map((t, i) => (
@@ -1593,6 +1598,14 @@ function Item(props: {
             <p className="mt-1 rounded-2xl bg-surface px-3 py-2 whitespace-pre-wrap">{it.text.replace(/^\(Sent by NeuralGTR Code, not the user\.\)\s*/, "")}</p>
           </details>
         );
+      // Instructions that changed mid-session (lib/agent/instruction-updates.ts): folded, with what the agent was told.
+      if (it.auto === "instructions")
+        return (
+          <details className="mx-auto w-full max-w-[85%] text-xs text-muted">
+            <summary className="cursor-pointer text-center">The instructions changed, so the agent was told what changed</summary>
+            <p className="mt-1 rounded-2xl bg-surface px-3 py-2 font-mono whitespace-pre-wrap">{it.text.replace(/^\(Sent by NeuralGTR Code, not the user\.\)\s*/, "")}</p>
+          </details>
+        );
       if (it.auto)
         return (
           <p className="text-center text-xs text-muted">
@@ -1608,6 +1621,8 @@ function Item(props: {
                       ? it.text.replace(/^\(Sent by NeuralGTR Code, not the user\.\)\s*/, "").replace(/\nKeep going toward the goal:[\s\S]*$/, "")
                       : it.auto === "recovery"
                         ? "The app stopped in the middle of this turn, so NeuralGTR Code continued it. Calls that were running are marked stopped."
+                        : it.auto === "continue"
+                          ? "The reply was cut off, so NeuralGTR Code kept what came and asked the model to go on."
                   : "The model showed code instead of writing files, so NeuralGTR Code asked it to save them."}
           </p>
         );
@@ -1625,11 +1640,23 @@ function Item(props: {
           )}
         </div>
       );
-    case "assistant":
+    case "assistant": {
+      // Every retry the step needed, kept in the transcript (docs/product/desktop.md#retries).
+      const retried = !it.streaming && it.retries?.length ? (
+        <details className="text-xs text-muted">
+          <summary className="cursor-default">{it.retries.length === 1 ? "Retried once" : `Retried ${it.retries.length} times`}</summary>
+          <ul className="mt-1 list-disc pl-5">
+            {it.retries.map((r, i) => (
+              <li key={i}>{r}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null;
       // Only tool calls: the cards below say it all.
-      if (emptyAssistant(it)) return null;
+      if (emptyAssistant(it)) return retried;
       return (
         <div className="flex flex-col gap-2">
+          {retried}
           {it.reasoning && (
             <details className="text-sm text-muted">
               <summary className="cursor-default">Thinking</summary>
@@ -1655,6 +1682,7 @@ function Item(props: {
           )}
         </div>
       );
+    }
     case "tool":
       return <ToolCard item={it} onAnswer={props.pending ? props.onAnswer : undefined} onChoose={props.onChoose} />;
     case "plan":
@@ -1678,4 +1706,18 @@ function Item(props: {
     case "error":
       return <p className="rounded-xl border border-danger/40 px-3 py-2 text-sm text-danger">{it.text}</p>;
   }
+}
+
+/** Says when a usage cap is close (docs/product/desktop.md#usage-limits), before the turn is stopped by it. */
+function LimitLine({ items }: { items: readonly AgentItem[] }) {
+  const limits = useSyncExternalStore(onCodeSettings, () => JSON.stringify(codeSettings().limits), () => "{}");
+  const parsed = JSON.parse(limits) as Partial<UsageLimits>;
+  if (!parsed.turnTokens && !parsed.sessionTokens && !parsed.sessionCost) return null;
+  const { near } = limitState(items, parsed as UsageLimits);
+  if (!near) return null;
+  return (
+    <p role="status" className="mb-2 rounded-xl border border-accent/40 bg-accent-soft px-3 py-2 text-sm">
+      {near} At the cap the turn stops; raise it in Settings → Code → Usage limits.
+    </p>
+  );
 }

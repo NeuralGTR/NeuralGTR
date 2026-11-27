@@ -16,6 +16,7 @@ on:
       - desktop/packaging/**
       - desktop/native/**
       - desktop/scripts/build-sandbox.mjs
+      - desktop/scripts/build-terminal.mjs
       - .github/workflows/desktop-builds.yml
 
 permissions:
@@ -59,7 +60,16 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y fakeroot rpm squashfs-tools flatpak flatpak-builder
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-      - name: Windows sandbox targets
+      # The terminal service is built for both processors on every system (scripts/build-terminal.mjs).
+      - name: macOS terminal service targets
+        if: runner.os == 'macOS'
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - name: Linux terminal service targets
+        if: runner.os == 'Linux'
+        run: |
+          rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
+          sudo apt-get install -y gcc-aarch64-linux-gnu
+      - name: Windows sandbox and terminal service targets
         if: runner.os == 'Windows'
         run: rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc
       - run: npm ci
@@ -73,6 +83,7 @@ jobs:
         run: |
           foreach ($arch in "x64", "arm64") {
             if (-not (Test-Path "out/NeuralGTR-win32-$arch/resources/bin/ngtr-sandbox.exe")) { throw "no sandbox in the $arch package" }
+            if (-not (Test-Path "out/NeuralGTR-win32-$arch/resources/bin/ngtr-terminal.exe")) { throw "no terminal service in the $arch package" }
           }
           $exe = (Resolve-Path "out/NeuralGTR-win32-x64/resources/bin/ngtr-sandbox.exe").Path
           $dir = (New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/sandbox-check").FullName

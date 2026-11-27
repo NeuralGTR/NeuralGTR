@@ -1,8 +1,9 @@
 /**
  * Managed policy for teams (docs/product/desktop.md#managed-policy): a JSON file an admin puts at a system path, which
  * fixes command rules, permission modes, the sandbox, tools and providers on every machine. Users can't loosen it:
- * it lives where only an admin can write, the app never writes it, and its rules are added to the user's own (deny
- * wins over any allow; an allowed mode list hides the rest).
+ * it lives where only an admin can write, the app never writes it, and its rules come last in the one allow/deny
+ * list (project, then the user's own, then the team's; the last rule that matches a call decides,
+ * docs/product/desktop.md#permission-rules). An allowed mode list hides the rest.
  *
  * Read here, in plain Node (the main process and `ngtr` both use it), and enforced where the work happens: project
  * tool calls (run-tool.ts), MCP and computer-access calls and the sandbox switch (code/host.ts). The parsed policy is
@@ -28,6 +29,8 @@ export interface ManagedPolicy {
   sandbox: "required" | null;
   /** Tool names never offered or run (`*` wildcards: `browser_*`, `mcp__*`, `*`). */
   tools: { deny: string[] };
+  /** Permission rules in the shared vocabulary ("allow command(npm test)", "deny mcp__*"), after the keys above. */
+  rules: string[];
   /** Bring-your-own-model limits: provider kinds allowed (null: all), and for custom endpoints the origins allowed (null: any). */
   providers: { allow: string[] | null; endpoints: string[] | null };
   /** The problem with the file, when it couldn't be used (the policy is then the locked one). */
@@ -40,6 +43,7 @@ export const LOCKED: Omit<ManagedPolicy, "error"> = {
   modes: ["plan"],
   sandbox: "required",
   tools: { deny: ["*"] },
+  rules: [],
   providers: { allow: [], endpoints: [] },
 };
 
@@ -78,7 +82,7 @@ export function parsePolicy(text: string): ManagedPolicy {
     throw new PolicyError("managed-policy.json is not valid JSON.");
   }
   const o = section(v, "The policy");
-  const known = new Set(["version", "commands", "modes", "sandbox", "tools", "providers"]);
+  const known = new Set(["version", "commands", "modes", "sandbox", "tools", "rules", "providers"]);
   const unknown = Object.keys(o).find((k) => !known.has(k));
   // An unknown key is likely a rule this version doesn't know: refusing it beats silently not enforcing it.
   if (unknown) throw new PolicyError(`Unknown setting "${unknown}".`);
@@ -111,6 +115,7 @@ export function parsePolicy(text: string): ManagedPolicy {
     modes,
     sandbox: o.sandbox === "required" ? "required" : null,
     tools: { deny: strings(tools.deny, "tools.deny", (s) => /^[\w*-]{1,100}$/.test(s)) },
+    rules: strings(o.rules, "rules", (s) => parseStatement(s) !== null),
     providers: {
       allow: providers.allow === undefined ? null : strings(providers.allow, "providers.allow", (s) => /^[a-z-]{1,40}$/.test(s)),
       endpoints,
@@ -151,41 +156,94 @@ export function managedPolicy(): ManagedPolicy | null {
 
 const wildcard = (pattern: string, name: string) => new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`).test(name);
 
-/** The policy's tool rule that matches `name`, or null. */
-export function toolDeniedBy(policy: ManagedPolicy | null, name: string): string | null {
-  return policy?.tools.deny.find((p) => wildcard(p, name)) ?? null;
+/*
+ * Permission rules (docs/product/desktop.md#permission-rules). The agent host's twin is web/src/lib/agent/policy.ts
+ * (the main process can't import the web app's code); the two are tested on the same cases.
+ */
+
+/** A rule: "allow" or "deny", then a tool name pattern (`mcp__*`) or `command(<command rule>)`. */
+export interface Statement {
+  effect: "allow" | "deny";
+  target: string;
 }
 
-/**
- * Whether a command rule matches one simple command. The same rule language as saved approvals; the agent host's twin
- * is web/src/lib/agent/tools.ts ruleMatches / deniedBy (the main process can't import the web app's code).
- */
+/** Tools whose `command` argument `command(...)` rules look at. */
+const COMMAND_TOOLS = new Set(["run_command", "start_background", "run_terminal"]);
+const CHAINING = /[;&|`$<>(){}\n]/;
+
+/** "deny command(git push *)" or "allow mcp__docs__*" as a rule, or null when it isn't one. */
+export function parseStatement(text: string): Statement | null {
+  const m = /^(allow|deny) (.+)$/.exec(text.trim().replace(/\s+/g, " "));
+  if (!m) return null;
+  const effect = m[1] as Statement["effect"];
+  const command = /^command\((.+)\)$/.exec(m[2]);
+  if (command) {
+    const rule = command[1].trim();
+    // An allow rule never covers a whole shell (a lone `*`) or a rule with chaining characters; a deny rule may be `*`.
+    if (CHAINING.test(rule) || (rule === "*" && effect === "allow")) return null;
+    return { effect, target: `command(${rule})` };
+  }
+  return /^[\w*-]{1,100}$/.test(m[2]) ? { effect, target: m[2] } : null;
+}
+
+/** Whether a command rule matches one simple command: a word prefix, or with `*` a pattern (a trailing " *" also matches nothing). */
 function ruleMatches(rule: string, command: string): boolean {
   const c = command.trim().replace(/\s+/g, " ");
+  if (rule === "*") return true;
   if (!rule.includes("*")) return c === rule || c.startsWith(rule + " ");
   const body = rule.endsWith(" *") ? rule.slice(0, -2) : rule;
   const re = body.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*");
   return new RegExp(`^${re}${rule.endsWith(" *") ? "( .*)?" : ""}$`).test(c);
 }
 
-/** The policy's deny rule that matches any part of a command (chains, pipes and substitutions looked into), or null. */
-export function commandDeniedBy(policy: ManagedPolicy | null, command: string): string | null {
-  if (!policy?.commands.deny.length) return null;
+/** The simple commands in a shell line: chains, pipes and substitutions split, leading `VAR=value` settings skipped. */
+function commandParts(command: string): string[] {
   const parts = command
     .split(/;|&&|\|\||\||&|\n|`|\$\(|\)|\(/)
     .map((p) => p.trim().replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+/, ""))
     .filter(Boolean);
-  if (!parts.length) parts.push("");
-  return policy.commands.deny.find((r) => parts.some((p) => r === "*" || ruleMatches(r, p))) ?? null;
+  return parts.length ? parts : [""];
 }
 
-/** Why a call is refused by the policy, or null: the tool rules first, then the command rules for tools that run one. */
+/**
+ * Whether a rule applies to a call. A deny command rule matches any part of the command; an allow one only a simple
+ * command it covers whole (nothing chained, piped or redirected).
+ */
+export function statementMatches(s: Statement, name: string, args: Record<string, unknown>): boolean {
+  const command = /^command\((.+)\)$/.exec(s.target);
+  if (!command) return wildcard(s.target, name);
+  if (!COMMAND_TOOLS.has(name)) return false;
+  const line = String(args.command ?? "");
+  if (s.effect === "deny") return commandParts(line).some((p) => ruleMatches(command[1], p));
+  return !CHAINING.test(line.trim()) && ruleMatches(command[1], line);
+}
+
+/** The policy as rules, in order: its command allows, command denies, tool denies, then its `rules`. */
+export function policyStatements(policy: ManagedPolicy): Statement[] {
+  return [
+    ...policy.commands.allow.map((r): Statement => ({ effect: "allow", target: `command(${r})` })),
+    ...policy.commands.deny.map((r): Statement => ({ effect: "deny", target: `command(${r})` })),
+    ...policy.tools.deny.map((t): Statement => ({ effect: "deny", target: t })),
+    ...policy.rules.flatMap((r) => parseStatement(r) ?? []),
+  ];
+}
+
+/** The policy's rule that decides a call (the last one that matches), or null when none does. */
+export function policyDecision(policy: ManagedPolicy | null, name: string, args: Record<string, unknown>): Statement | null {
+  if (!policy) return null;
+  return policyStatements(policy).findLast((s) => statementMatches(s, name, args)) ?? null;
+}
+
+/**
+ * Why a call is refused by the policy, or null. The team's rules come last in the list, so a team rule that matches
+ * decides: the user's and the project's rules can't undo it.
+ */
 export function policyRefusal(policy: ManagedPolicy | null, name: string, args: Record<string, unknown>): string | null {
   if (!policy) return null;
   if (policy.error) return policy.error;
-  const tool = toolDeniedBy(policy, name);
-  if (tool) return `Not run: your organization's policy turns off ${name} (rule "${tool}"). Do it another way, or ask the user.`;
-  const command = name === "run_command" || name === "start_background" || name === "run_terminal" ? String(args.command ?? "") : null;
-  const rule = command === null ? null : commandDeniedBy(policy, command);
-  return rule ? `Not run: your organization's policy blocks commands matching "${rule}". Do it another way, or ask the user.` : null;
+  const d = policyDecision(policy, name, args);
+  if (d?.effect !== "deny") return null;
+  return d.target.startsWith("command(")
+    ? `Not run: your organization's policy blocks this command (rule "${d.target}"). Do it another way, or ask the user.`
+    : `Not run: your organization's policy turns off ${name} (rule "${d.target}"). Do it another way, or ask the user.`;
 }

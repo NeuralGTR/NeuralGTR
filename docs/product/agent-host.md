@@ -23,6 +23,7 @@ Several roadmap items need the loop to run without a window:
 - [SDK](#sdk)
 - [Approvals with no window open](#approvals-with-no-window-open)
 - [Sessions on disk](#sessions-on-disk)
+- [Session logs](#session-logs)
 - [Steps](#steps)
 - [Decisions](#decisions)
 
@@ -171,6 +172,30 @@ than after the usual 600 ms save delay, so the desktop app can continue a turn a
 because a repo must not be able to grant itself anything. The window's IndexedDB sessions (from before the host) are
 copied over once (`sessions.import`). Automations are kept the same way in `code-automations.json`. Big tool outputs (`keepWhole`, for `read_output`) stay in the host's memory for now, so they last until the
 app quits rather than 7 days.
+
+## Session logs
+
+Status: behind `NEURALGTR_SESSION_LOG=1` (set it where the desktop app or `ngtr` starts) until it is the default.
+
+With the flag on, a session is an **append-only log** instead of a file rewritten on every save: `<id>.log`, one JSON
+event per line (`web/src/lib/agent/node/session-log.ts`). The first line is a snapshot of the whole session; each save
+then appends only what changed:
+
+| Event | Written when |
+| --- | --- |
+| `snapshot` | The log starts (a new session, one moved over from `<id>.json`, or a log that has grown too long) |
+| `item` | An item is new or changed (a reply's text as it grows, a tool call's result), with the id of the item before it |
+| `drop` | Items are removed (a rewind, a cut-off reply joined into the one before it) |
+| `meta` | The session's other fields change (title, mode, todos, goal, ...); `null` removes one |
+
+- **Replay:** loading a session plays its lines in order. A crash mid-append leaves at most a half-written last line,
+  which is skipped, and the next save starts the log over with a snapshot instead of appending to it.
+- **Follow:** `ngtr log --follow` reads only the bytes each save appends ([ngtr](desktop.md#ngtr)).
+- **Size:** a log that grows past 256 KB and four times its session's size starts over with a new snapshot, replaced
+  in one rename, so a long session's file stays near its real size.
+- **Moving over:** a session still in `<id>.json` is read as before and moves to the log on its next save; the JSON file
+  is then removed. Logs are always read, so with the flag turned off again each session moves back to `<id>.json` on
+  its next save.
 
 ## Steps
 

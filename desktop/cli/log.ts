@@ -1,8 +1,9 @@
 import { watch } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { open, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
 import type { AgentItem } from "@/lib/agent/loop";
+import { applyLogEvent, readLog } from "@/lib/agent/node/session-log";
 import type { CodeSession } from "@/lib/agent/protocol";
 
 /**
@@ -53,15 +54,49 @@ export function logPrinter(format: LogFormat, from: number): (items: readonly Ag
 }
 
 /**
- * Prints session `id` from `<dir>/<id>.json`; with `follow`, keeps printing what each save adds until `signal` aborts.
- * Saves are atomic renames, so the folder is watched rather than the file.
+ * Prints session `id`; with `follow`, keeps printing what each save adds until `signal` aborts. A session kept as a log
+ * (`<id>.log`, docs/product/agent-host.md#session-logs) is replayed, then followed by reading only the bytes each save
+ * appends; one kept whole (`<id>.json`) is read again on each save. Saves that replace a file are renames, so the folder
+ * is watched rather than the file.
  */
 export async function followSession(dir: string, id: string, o: { format: LogFormat; from: number; follow: boolean; write: (s: string) => void; signal: AbortSignal }): Promise<void> {
-  const file = path.join(dir, `${id}.json`);
+  const json = path.join(dir, `${id}.json`);
+  const log = path.join(dir, `${id}.log`);
   const print = logPrinter(o.format, o.from);
+  // The log as read so far: the session it builds, how many bytes were used, and a line not finished yet.
+  let session: CodeSession | null = null;
+  let offset = 0;
+  let size = -1;
+  const readTail = async (): Promise<boolean> => {
+    let st;
+    try {
+      st = await stat(log);
+    } catch {
+      return false;
+    }
+    // Smaller than what was read: the log started over with a snapshot; read it from the top (printed items aren't repeated).
+    if (st.size < size || st.size < offset) [session, offset] = [null, 0];
+    size = st.size;
+    if (st.size === offset) return true;
+    const fh = await open(log, "r");
+    try {
+      const buf = Buffer.alloc(st.size - offset);
+      await fh.read(buf, 0, buf.length, offset);
+      const text = buf.toString("utf8");
+      // Only whole lines: a save mid-append finishes its line before the next read.
+      const end = text.lastIndexOf("\n") + 1;
+      for (const e of readLog(text.slice(0, end))) session = applyLogEvent(session, e);
+      offset += Buffer.byteLength(text.slice(0, end));
+    } finally {
+      await fh.close();
+    }
+    if (session) o.write(print(session.items));
+    return true;
+  };
   const read = async () => {
     try {
-      const s = JSON.parse(await readFile(file, "utf8")) as CodeSession;
+      if (await readTail()) return;
+      const s = JSON.parse(await readFile(json, "utf8")) as CodeSession;
       if (Array.isArray(s.items)) o.write(print(s.items));
     } catch {
       // Mid-rename or deleted: the next save is read.
@@ -72,7 +107,7 @@ export async function followSession(dir: string, id: string, o: { format: LogFor
   await new Promise<void>((resolve) => {
     let reading = Promise.resolve();
     const watcher = watch(dir, (_event, name) => {
-      if (name === `${id}.json`) reading = reading.then(read);
+      if (name === `${id}.json` || name === `${id}.log`) reading = reading.then(read);
     });
     o.signal.addEventListener("abort", () => {
       watcher.close();

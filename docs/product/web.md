@@ -7,7 +7,7 @@ app that talks to the Python model server over its OpenAI-compatible API.
 
 - **Basics:** [Run it](#run-it) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
 - **Models:** [Model picker](#model-picker) · [Model identity](#model-identity) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost) · [Spending limits](#spending-limits)
-- **Replies:** [Visual answers](#visual-answers) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode)
+- **Replies:** [Visual answers](#visual-answers) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Image and video generation](#image-and-video-generation) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode)
 - **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Updates](#updates)
 - **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
 
@@ -566,6 +566,7 @@ results back, up to 12 rounds per message (Settings → Tools → **Tool rounds 
 | `skill` | Skills in chats is on and there are skills ([Skills](#skills)) | This page (built-in and browser skills), or the desktop app (your `~/.neuralgtr/skills`) |
 | `run_terminal`, `read_computer_file`, `list_computer_dir`, `write_computer_file`, `open_url`, `read_clipboard`, `write_clipboard`, `take_screenshot`, `notify` | NeuralGTR Desktop with computer access on, not in shared chats | The desktop app, asked in a native dialog ([Computer access](desktop.md#computer-access)) |
 | `user_browser_*` (tabs, navigate, snapshot, find, read, click, type, fill, select, press, scroll, hover, screenshot, wait, console, network) | The NeuralGTR browser extension is connected to this page (or, in NeuralGTR Desktop, paired with the app), not in shared chats | Your own Chrome, in its **NeuralGTR** tab group; it acts there without asking unless you turn a question on in the extension's settings ([Browser extension](browser-extension.md)) |
+| `generate_image`, `generate_video` | One of your providers makes pictures or videos (OpenAI, xAI, Google Gemini), not in private or shared chats | Your provider, through our server's `api/media` ([Image and video generation](#image-and-video-generation)) |
 | `mcp__<server>__<tool>` | NeuralGTR Desktop with **MCP servers in chats** on, not in shared chats | Your MCP servers, started by the desktop app; a tool that may change something is asked about in a native dialog ([MCP servers in chats](desktop.md#mcp-servers-in-chats)) |
 
 Each call shows as a card with a one-line summary ("Searched the web: …", "Remembered: …", "Ran in
@@ -613,6 +614,44 @@ Tools](#tools)) would stop mid-way with nothing said. Instead every call in that
 result saying it wasn't run, and the message is sent once more with no tools offered, so the reply
 answers from what it already has and says what it couldn't check (`TOOL_LIMIT_NOTE` in
 `lib/tools/chat-tools.ts`, `hooks/use-chat.ts`).
+
+## Image and video generation
+
+When one of your providers ([Bring your own model](providers.md)) has an image or video API, chats and
+NeuralGTR Code offer the model `generate_image` and `generate_video`. They are plain tool calls, so any
+model that calls tools can use them, whichever provider the chat itself talks to. The provider is the chat's
+own connection when it makes that kind, else the first of yours that does (`pickConnection` in
+`lib/media/media.ts`). Nothing is offered when none of your providers makes media, and the tools never appear
+in private or shared chats (the file would stay in the browser, or others would spend your key) or in Code
+automations.
+
+| Provider | Pictures | Videos |
+| --- | --- | --- |
+| OpenAI | `gpt-image-2`, medium quality: about $0.053 per 1024×1024 picture | None (OpenAI shut down its video API on 2026-09-24) |
+| xAI | `grok-imagine-image`: $0.02 per picture | `grok-imagine-video` at 720p: $0.05 per second |
+| Google Gemini | `imagen-4.0-generate-001`: $0.04 per picture | `veo-3.1-fast-generate-preview` at 720p: $0.10 per second (4, 6 or 8 s) |
+
+Prices are the providers' list prices checked on 2026-11-27 (OpenAI's pricing page, x.ai/api, Google's Gemini
+API pricing) and kept in `MEDIA_OFFERS`. The provider bills your own key, so the app's figure is only an
+estimate; the call's card and the note the model reads both give it.
+
+**Caps.** One picture or video per call; a video is at most 8 seconds; a description at most 4,000
+characters; and at most 50 pictures and 10 videos per account a day (per network for guests), counted on the
+server before the provider is called and given back when the provider refuses (`MEDIA_LIMITS`,
+`claimMedia` in `lib/server/media.ts`). The worst day at list prices is about $10.65. The count lives in the
+server's memory, so a restart forgets it: it guards against a looping model, it isn't an allowance. A team's
+managed policy can turn either tool off ([Managed policy](desktop.md#managed-policy)).
+
+**How it runs.** The page (or the agent host) posts the ask to `api/media`, which calls the provider through
+the SSRF guard with the key from your connection. A picture comes back whole. A video starts as a job that
+the client asks about every 5 seconds, for up to 10 minutes (`lib/media/client.ts`); the finished file is
+fetched by the server, following the provider's download link by hand so the key only goes to the
+provider's own host, up to 60 MB. Nothing asked or made is stored on the server.
+
+**Where it ends up.** In a chat, the file is kept in this browser (IndexedDB, `lib/chat/file-store.ts`) and
+shown under its card with a **Download** link; the saved chat holds only its id, so another device or a
+shared link shows a note instead. In NeuralGTR Code it is saved in the project (`media/<words>-<id>.png`
+unless the model gives a path) and shown as an artifact ([desktop.md](desktop.md#pictures-and-videos)).
 
 ## Skills
 

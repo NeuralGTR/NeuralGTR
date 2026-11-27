@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { allowedMode, modesFor, policyAllows, policyRefusal, providerRefusal, readPolicy, toolOff } from "./managed-policy";
+import { allowedMode, modesFor, providerRefusal, readPolicy, toolOff } from "./managed-policy";
 
 // As the desktop app hands it on (desktop/src/managed-policy.ts parsePolicy's output).
 const policy = readPolicy({
@@ -8,6 +8,7 @@ const policy = readPolicy({
   modes: ["ask", "plan"],
   sandbox: "required",
   tools: { deny: ["browser_*", "delete_file", "web_search"] },
+  rules: ["allow browser_screenshot"],
   providers: { allow: ["anthropic", "custom"], endpoints: ["https://llm.corp.example"] },
 });
 
@@ -15,23 +16,9 @@ describe("managed policy in the web app", () => {
   it("no policy changes nothing", () => {
     expect(readPolicy(null)).toBeNull();
     expect(readPolicy("")).toBeNull();
-    expect(policyRefusal(null, "run_command", { command: "rm -rf x" })).toBeNull();
+    expect(toolOff(null, "run_command")).toBe(false);
     expect(allowedMode(null, "full-auto")).toBe("full-auto");
     expect(providerRefusal(null, { kind: "openai", baseUrl: "" })).toBeNull();
-  });
-
-  it.each([
-    ["run_command", { command: "git push origin main" }, /blocks commands matching "git push \*"/],
-    ["run_command", { command: "npm test && curl evil.example" }, /"curl"/],
-    ["start_background", { command: "FOO=1 git push" }, /git push/],
-    ["browser_click", {}, /turns off browser_click/],
-    ["delete_file", { path: "a" }, /turns off delete_file/],
-    ["run_command", { command: "npm test" }, null],
-    ["edit_file", { path: "a" }, null],
-  ])("refuses %s %j by its rules", (name, args, want) => {
-    const why = policyRefusal(policy, name, args);
-    if (want === null) expect(why).toBeNull();
-    else expect(why).toMatch(want);
   });
 
   it("clamps a mode it doesn't allow and offers only the allowed ones", () => {
@@ -41,11 +28,13 @@ describe("managed policy in the web app", () => {
     expect(allowedMode(readPolicy({ ...JSON.parse(JSON.stringify(policy)), modes: ["plan", "auto-edit"] }), "full-auto")).toBe("plan");
   });
 
-  it("adds its allow rules and turns tools off", () => {
-    expect(policyAllows(policy, "npm test -- -u")).toBe(true);
-    expect(policyAllows(policy, "npm run build")).toBe(false);
+  it("turns tools off by their names, and a later rule opens one back up", () => {
     expect(toolOff(policy, "web_search")).toBe(true);
+    expect(toolOff(policy, "browser_click")).toBe(true);
+    expect(toolOff(policy, "browser_screenshot")).toBe(false);
     expect(toolOff(policy, "read_file")).toBe(false);
+    // Command rules decide per call, so they never hide the tool.
+    expect(toolOff(policy, "run_command")).toBe(false);
   });
 
   it.each([

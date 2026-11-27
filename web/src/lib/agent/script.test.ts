@@ -123,7 +123,7 @@ return a.length;`;
       mode: () => "ask",
       contextTokens: 32_000,
       runScript: withScripts ? runScriptInHost : undefined,
-      needsApproval: (name, args) => needsApproval(name, args, "ask", { rules: [] }),
+      needsApproval: (name, args) => needsApproval(name, args, "ask", {}),
       blocked: (name, args) => (name === "run_command" && String(args.command).startsWith("rm ") ? "A deny rule covers rm." : null),
       approve: async (t) => {
         asked.push({ id: t.id, name: t.name });

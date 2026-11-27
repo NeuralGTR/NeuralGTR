@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { LOCKED, commandDeniedBy, parsePolicy, policyPath, policyRefusal, toolDeniedBy } from "./managed-policy";
+import { LOCKED, parsePolicy, parseStatement, policyDecision, policyPath, policyRefusal } from "./managed-policy";
 
 const realPlatform = process.platform;
 afterEach(() => Object.defineProperty(process, "platform", { value: realPlatform }));
@@ -29,6 +29,7 @@ describe("managed policy file", () => {
         modes: ["ask", "plan"],
         sandbox: "required",
         tools: { deny: ["browser_*", "mcp__*"] },
+        rules: ["allow   mcp__docs__*", "deny command(rm -rf *)"],
         providers: { allow: ["anthropic", "custom"], endpoints: ["https://llm.corp.example/v1/"] },
       }),
     );
@@ -37,9 +38,10 @@ describe("managed policy file", () => {
       modes: ["ask", "plan"],
       sandbox: "required",
       tools: { deny: ["browser_*", "mcp__*"] },
+      rules: ["allow mcp__docs__*", "deny command(rm -rf *)"],
       providers: { allow: ["anthropic", "custom"], endpoints: ["https://llm.corp.example"] },
     });
-    expect(parsePolicy("{}")).toEqual({ commands: { allow: [], deny: [] }, modes: null, sandbox: null, tools: { deny: [] }, providers: { allow: null, endpoints: null } });
+    expect(parsePolicy("{}")).toEqual({ commands: { allow: [], deny: [] }, modes: null, sandbox: null, tools: { deny: [] }, rules: [], providers: { allow: null, endpoints: null } });
   });
 
   // Anything it can't be sure of is refused whole: a half-read policy would be looser than the admin meant.
@@ -55,11 +57,21 @@ describe("managed policy file", () => {
     ['{"tools": {"deny": ["rm -rf"]}}', /tools.deny/],
     ['{"providers": {"endpoints": ["ftp://x"]}}', /providers.endpoints/],
     ['{"providers": "all"}', /providers must be an object/],
+    ['{"rules": ["permit read_file"]}', /rules/],
+    ['{"rules": ["allow command(*)"]}', /rules/],
+    ['{"rules": ["allow command(make; rm -rf /)"]}', /rules/],
   ])("refuses %s", (text, want) => {
     expect(() => parsePolicy(text)).toThrow(want);
   });
 
-  const policy = parsePolicy(JSON.stringify({ commands: { deny: ["git push", "curl *"] }, tools: { deny: ["delete_file", "mcp__github__*"] } }));
+  const policy = parsePolicy(
+    JSON.stringify({
+      commands: { deny: ["git push", "curl *"] },
+      tools: { deny: ["delete_file", "mcp__github__*"] },
+      // Last match wins: this opens one GitHub tool back up after the tool rule above turned them all off.
+      rules: ["allow mcp__github__search", "deny command(npm publish)"],
+    }),
+  );
 
   it.each([
     ["run_command", { command: "git push origin" }, /git push/],
@@ -68,6 +80,8 @@ describe("managed policy file", () => {
     ["run_terminal", { command: "echo $(curl x)" }, /curl/],
     ["delete_file", { path: "a.ts" }, /turns off delete_file/],
     ["mcp__github__create_issue", {}, /mcp__github__\*/],
+    ["mcp__github__search", {}, null],
+    ["run_command", { command: "npm test && npm publish" }, /npm publish/],
     ["run_command", { command: "git pushy" }, null],
     ["run_command", { command: "npm test" }, null],
     ["read_file", { path: "a.ts" }, null],
@@ -80,8 +94,20 @@ describe("managed policy file", () => {
   it("the locked policy (a broken file) refuses every tool and command", () => {
     const locked = { ...LOCKED, error: "broken" };
     expect(policyRefusal(locked, "read_file", {})).toBe("broken");
-    expect(toolDeniedBy(LOCKED, "anything")).toBe("*");
-    expect(commandDeniedBy(LOCKED, "ls")).toBe("*");
+    expect(policyDecision(LOCKED, "anything", {})).toEqual({ effect: "deny", target: "*" });
+    expect(policyDecision(LOCKED, "run_command", { command: "ls" })?.effect).toBe("deny");
     expect(policyRefusal(null, "run_command", { command: "rm -rf /" })).toBeNull();
+  });
+
+  it.each([
+    ["allow command(npm test)", { effect: "allow", target: "command(npm test)" }],
+    ["deny   command(*)", { effect: "deny", target: "command(*)" }],
+    ["deny mcp__*", { effect: "deny", target: "mcp__*" }],
+    ["allow command(*)", null],
+    ["deny command(a | b)", null],
+    ["allow rm -rf", null],
+    ["maybe read_file", null],
+  ])("reads the rule %j", (text, want) => {
+    expect(parseStatement(text)).toEqual(want);
   });
 });

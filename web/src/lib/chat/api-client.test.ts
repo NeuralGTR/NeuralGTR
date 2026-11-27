@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FIRST_BYTE_MS, MAX_RETRY_AFTER_MS, NETWORK_BUDGET_MS, retryWait, streamChat, streamCompletion, type Failure, type StreamHandlers } from "./api-client";
+import { FIRST_BYTE_MS, MAX_RETRY_AFTER_MS, NETWORK_BUDGET_MS, retryWait, StreamCut, streamChat, streamCompletion, type Failure, type StreamHandlers } from "./api-client";
 import { DEFAULT_SETTINGS } from "./conversation-store";
 
 const status = (s: number, retryAfter: number | null = null, rateLimit = false): Failure => ({ kind: "status", status: s, retryAfter, rateLimit });
@@ -132,6 +132,36 @@ describe("sending a reply again", () => {
     await vi.runAllTimersAsync();
     await done;
     expect(text).toBe("whole");
+  });
+
+  it("hands a reply cut off after it started back to a caller that continues it, instead of sending it again", async () => {
+    vi.useFakeTimers();
+    // Sends a piece, then breaks on the next read (an error right away would drop the queued piece).
+    const fetch = vi.fn(async () => {
+      let pulls = 0;
+      return new Response(
+        new ReadableStream({
+          pull(c) {
+            if (pulls++) return c.error(new TypeError("network error"));
+            c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ delta: { content: "half" }, finish_reason: null }] })}\n\n`));
+          },
+        }),
+        { status: 200 },
+      );
+    });
+    vi.stubGlobal("fetch", fetch);
+    let text = "";
+    let restarts = 0;
+    const h: StreamHandlers = { onDelta: (t) => (text += t), onFinish: () => undefined, onRestart: () => restarts++, keepPartial: true };
+    const done = streamCompletion({}, h, new AbortController().signal);
+    const caught = done.catch((e: unknown) => e);
+    await vi.runAllTimersAsync();
+    const e = await caught;
+    expect(e).toBeInstanceOf(StreamCut);
+    expect((e as StreamCut).note).toBe("The connection dropped mid-reply.");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(text).toBe("half");
+    expect(restarts).toBe(0);
   });
 
   it("shows a request error at once", async () => {

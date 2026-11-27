@@ -2271,3 +2271,45 @@ helper sessions and merges their branches ([desktop.md](../product/desktop.md#se
   the desktop app. Their calls aren't recorded on the System page (it records only our own servers), and a per-key cap
   of 40 searches a minute stops a loop from running up the user's bill. Prices are in docs/product/search.md#search-backends.
 
+
+## 2026-11-27: Image and video generation on the user's own provider; attention; artifacts in Code
+
+- **Media goes through the user's own providers only** (OpenAI, xAI, Google Gemini), never a service we pay for:
+  it needs no new account, no new secret and no price we set, and it fits bring-your-own-model. OpenAI offers
+  pictures only, since it shut down its video API (Sora) on 2026-09-24. Prices and the caps (50 pictures and 10
+  videos a day, 8 seconds a video, about $10.65 on the worst day) are in docs/product/web.md#image-and-video-generation.
+- **The server makes the calls** (`api/media`), not the browser: the key may be kept in the account, the SSRF guard
+  applies, and the daily cap holds even if a page or the agent host is changed. The count is in memory: it guards
+  against a looping model, and the provider bills the user's own key either way.
+- **A chat keeps the file in the browser** (IndexedDB), not in the saved chat: saved chats live in localStorage, which
+  holds a few MB in all. So the tools aren't offered in private chats (the file would outlive the chat) or shared ones
+  (the others would spend the owner's key).
+- **Attention** (a sound and a notification when Code needs an answer or finishes) uses the system's notifications in
+  the desktop app and the browser, and BEL plus OSC 9 in `ngtr`, announced only when you aren't looking (focus
+  reporting) or, where that can't be known, for questions and turns over a minute.
+- **Artifacts in Code are files in the project shown as a card**, not content the model streams: the file stays where
+  the user can edit and commit it, and the card keeps a copy so it still opens after the file changes.
+
+## 2026-11-27: The Code terminal moves to a Rust terminal service
+
+The Code terminal was bash over two FIFOs and a log file: no pseudo-terminal, so no full-screen programs, and no
+Windows version. It now runs in `ngtr-terminal` (`desktop/native/terminal`), a small Rust program that ships with the
+app and owns every project's terminal.
+
+- **A separate process, not node-pty:** node-pty is a native module rebuilt for every Electron version and signed with
+  the app, and its terminals die with the process that holds them. A service of its own keeps the terminals through an
+  app restart or update (what the FIFO terminal did), and `ngtr` can reach the same terminals.
+- **Rust**, as for the Windows sandbox: one small static binary per platform (about 0.7 MB), no runtime. Crates:
+  `portable-pty` (PTY on macOS and Linux, ConPTY on Windows; MIT), `vt100` (the screen, for full-screen programs and
+  for the app after a restart; MIT), `interprocess` (Unix socket / named pipe; MIT or Apache-2.0), `serde_json`,
+  `getrandom`.
+- **Access:** the socket is in a folder only the user can open (a named pipe on Windows), and a client must say hello
+  with a 32-byte token from a file readable only by the user, so another account on the computer can't type into a
+  terminal. The service clears the environment and gives each shell only the command environment the app built;
+  the sandbox wraps the shell exactly as before.
+- **Its lifetime:** started by the app on first use, detached; it ends itself a minute after the last terminal and
+  client are gone. A request line is capped at 1 MB, and a client that falls 4,096 events behind loses the follow of
+  that output rather than slowing the terminal.
+- **Fallback:** without the binary (a build from source before `npm run terminal`) macOS and Linux keep the FIFO
+  terminal; Windows says the build has no terminal service.
+

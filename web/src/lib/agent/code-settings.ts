@@ -5,6 +5,9 @@
  * next message. Nothing here can loosen the sandbox or the computer-access question: those stay in the desktop app.
  */
 
+import { DEFAULT_ATTENTION, type AttentionSettings } from "./attention";
+import type { UsageLimits } from "./limits";
+import { tidyRules } from "./project-rules";
 import type { Mode } from "./tools";
 
 export interface CodeSettings {
@@ -42,6 +45,12 @@ export interface CodeSettings {
   codeMode: boolean;
   /** Your instructions for every project, sent after the project's AGENTS.md. */
   instructions: string;
+  /** Caps on tokens per turn and tokens and dollars per session (docs/product/desktop.md#usage-limits); 0 is no cap. */
+  limits: UsageLimits;
+  /** Your own permission rules for every project ("allow …" / "deny …"), between the project's and the team's (docs/product/desktop.md#permission-rules). */
+  rules: string[];
+  /** A sound and a system notification when a session needs your answer or finishes, while you look elsewhere (docs/product/desktop.md#attention). */
+  attention: AttentionSettings;
 }
 
 export const DEFAULT_CODE_SETTINGS: CodeSettings = {
@@ -61,6 +70,9 @@ export const DEFAULT_CODE_SETTINGS: CodeSettings = {
   mcp: true,
   codeMode: false,
   instructions: "",
+  limits: { turnTokens: 0, sessionTokens: 0, sessionCost: 0 },
+  rules: [],
+  attention: DEFAULT_ATTENTION,
 };
 
 export const STEP_LIMITS = { min: 5, max: 300 } as const;
@@ -69,6 +81,13 @@ const KEY = "neuralgtr.code.settings";
 const MODES = new Set(["ask", "auto-edit", "full-auto", "plan"]);
 const listeners = new Set<() => void>();
 let cache: { raw: string | null; value: CodeSettings } | null = null;
+
+/** A cap from storage: a whole number of tokens or a dollar amount (cents), never negative; anything else is no cap. */
+const cap = (v: unknown, cents = false) => {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return cents ? Math.round(n * 100) / 100 : Math.round(n);
+};
 
 const steps = (v: unknown, fallback: number) => {
   const n = Math.round(Number(v));
@@ -103,6 +122,15 @@ export function parseCodeSettings(raw: string | null): CodeSettings {
     mcp: bool("mcp"),
     codeMode: bool("codeMode"),
     instructions: typeof v.instructions === "string" ? v.instructions.slice(0, 20_000) : d.instructions,
+    limits: (() => {
+      const l = v.limits && typeof v.limits === "object" ? (v.limits as Record<string, unknown>) : {};
+      return { turnTokens: cap(l.turnTokens), sessionTokens: cap(l.sessionTokens), sessionCost: cap(l.sessionCost, true) };
+    })(),
+    attention: (() => {
+      const a = v.attention && typeof v.attention === "object" ? (v.attention as Record<string, unknown>) : {};
+      return { sound: typeof a.sound === "boolean" ? a.sound : DEFAULT_ATTENTION.sound, notify: typeof a.notify === "boolean" ? a.notify : DEFAULT_ATTENTION.notify };
+    })(),
+    rules: Array.isArray(v.rules) ? tidyRules(v.rules.filter((r): r is string => typeof r === "string")) : [],
   };
 }
 

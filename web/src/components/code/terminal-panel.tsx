@@ -11,8 +11,13 @@ import {
   onTerminal,
   openTerminal,
   pushHistory,
+  resizeTerminal,
+  sendTerminalKeys,
   sendTerminalLine,
+  terminalKeyBytes,
+  terminalSize,
   trimOutput,
+  type TerminalScreen,
   type TerminalSnapshot,
 } from "@/lib/agent/terminal";
 
@@ -30,7 +35,8 @@ export function shortCwd(cwd: string, root: string): string {
 /**
  * The Inspector's Terminal tab (docs/product/desktop.md#terminal): the project's sandboxed shell. One command per
  * line; while a command runs, typed lines go to its input. Ctrl+C stops the running command, Ctrl+L clears.
- * The agent can read what is here (read_terminal), never type into it.
+ * In a real terminal (the terminal service), a full-screen program (vim, top, less) shows as its screen and gets
+ * every key. The agent can read what is here (read_terminal), never type into it.
  */
 export function TerminalPanel({ project }: { project: CodeProject }) {
   const [term, setTerm] = useState<TerminalSnapshot | null>(null);
@@ -46,7 +52,9 @@ export function TerminalPanel({ project }: { project: CodeProject }) {
     let live = true;
     const off = onTerminal((e) => {
       if (e.project !== project.id) return;
-      setTerm((t) => (t ? { ...t, output: trimOutput(t.output + e.added), busy: e.busy, alive: e.alive, cwd: e.cwd, code: e.code } : t));
+      setTerm((t) =>
+        t ? { ...t, output: trimOutput(t.output + e.added), busy: e.busy, alive: e.alive, cwd: e.cwd, code: e.code, screen: e.screen ?? null } : t,
+      );
     });
     void openTerminal(project.id).then(
       (s) => live && setTerm(s),
@@ -57,6 +65,32 @@ export function TerminalPanel({ project }: { project: CodeProject }) {
       off();
     };
   }, [project.id]);
+
+  // A real terminal is told the panel's size in characters, so programs lay out for it.
+  const pty = !!term?.pty && term.alive;
+  useEffect(() => {
+    const el = out.current;
+    if (!pty || !el) return;
+    let last = "";
+    const fit = () => {
+      if (!el.clientWidth) return;
+      const probe = document.createElement("span");
+      probe.textContent = "M".repeat(10);
+      el.appendChild(probe);
+      const r = probe.getBoundingClientRect();
+      probe.remove();
+      const cs = getComputedStyle(el);
+      const w = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const h = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      const { cols, rows } = terminalSize(w, h, r.width / 10, parseFloat(cs.lineHeight) || r.height);
+      if (`${cols}x${rows}` === last) return;
+      last = `${cols}x${rows}`;
+      void resizeTerminal(project.id, cols, rows).catch(() => {});
+    };
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [pty, project.id]);
 
   // Follow new output unless the user scrolled up to read.
   useEffect(() => {
@@ -95,6 +129,7 @@ export function TerminalPanel({ project }: { project: CodeProject }) {
   if (error && !term) return <p className="p-4 text-sm text-danger">{error}</p>;
   if (!term) return <p className="p-4 text-sm text-muted">Starting the terminal…</p>;
   const networkChanged = term.alive && term.network !== project.network;
+  const screen = term.alive ? term.screen : null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -119,8 +154,10 @@ export function TerminalPanel({ project }: { project: CodeProject }) {
           Network is now {project.network ? "on" : "off"} for this project. Restart the terminal to apply it.
         </p>
       )}
+      {screen && <ScreenView screen={screen} onKeys={(d) => void run(() => sendTerminalKeys(project.id, d))} />}
       <pre
         ref={out}
+        hidden={!!screen}
         onScroll={(e) => {
           const el = e.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
@@ -141,6 +178,7 @@ export function TerminalPanel({ project }: { project: CodeProject }) {
       </pre>
       {error && <p className="shrink-0 px-4 pb-1 text-xs text-danger">{error}</p>}
       <form
+        hidden={!!screen}
         onSubmit={(e) => {
           e.preventDefault();
           if (term.alive) send();
@@ -182,5 +220,46 @@ export function TerminalPanel({ project }: { project: CodeProject }) {
         />
       </form>
     </div>
+  );
+}
+
+/** A full-screen program's screen: drawn as the terminal shows it, and every key goes to the program. */
+function ScreenView({ screen, onKeys }: { screen: TerminalScreen; onKeys: (data: string) => void }) {
+  const ref = useRef<HTMLPreElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  const [row, col] = screen.cursor;
+  return (
+    <pre
+      ref={ref}
+      tabIndex={0}
+      role="application"
+      aria-label="Full-screen program. Keys go to the program."
+      onKeyDown={(e) => {
+        const data = terminalKeyBytes(e);
+        if (data === null) return;
+        e.preventDefault();
+        onKeys(data);
+      }}
+      onPaste={(e) => {
+        e.preventDefault();
+        const text = e.clipboardData.getData("text");
+        if (text) onKeys(text.replace(/\r?\n/g, "\r"));
+      }}
+      className="min-h-0 flex-1 overflow-hidden px-4 py-3 font-mono text-[12.5px] leading-relaxed whitespace-pre text-foreground outline-none"
+    >
+      {screen.lines.map((l, i) => (
+        <div key={i}>
+          {i === row ? (
+            <>
+              {l.slice(0, col)}
+              <span className="bg-foreground text-background">{l[col] ?? " "}</span>
+              {l.slice(col + 1)}
+            </>
+          ) : (
+            l || " "
+          )}
+        </div>
+      ))}
+    </pre>
   );
 }

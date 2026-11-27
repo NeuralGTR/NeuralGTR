@@ -128,7 +128,8 @@ build it once in `web/src/lib/` and use it in both.
 - [ ] **Load test the hosted models** with the allowance on and record the numbers in hosting.md (owner: needs the GPU key)
 - [x] **Reasoning effort per model:** Settings → Models offers only the levels a model takes (Qwen3.8, gpt-oss and
       external models), and the server drops any other (2026-11-26)
-- [ ] **Image and video generation** in chats with any provider that offers it (cost note and cap per AGENTS.md)
+- [x] **Image and video generation** in chats with any provider that offers it (cost note and cap per AGENTS.md;
+      2026-11-27, [web.md](../product/web.md#image-and-video-generation))
 - [x] **Usage and cost per chat:** tokens per reply and per chat and, for the user's own keys, the price from the
       model catalog (`lib/chat/chat-usage.ts`, 2026-11-26)
 - [x] **A spending cap** per chat or per day for the user's own keys, from the same usage ([web.md](../product/web.md#spending-limits), 2026-11-26)
@@ -181,7 +182,8 @@ build it once in `web/src/lib/` and use it in both.
         policy for writes and reads ([desktop.md](../product/desktop.md#the-sandbox-on-windows))
   - [x] Network off for sandboxed commands on Windows: a hidden sandbox account and a firewall rule, set up once by an
         administrator ([desktop.md](../product/desktop.md#network-off-on-windows))
-  - [ ] The Code terminal on Windows (bash and FIFOs today)
+  - [x] The Code terminal on Windows: PowerShell in ConPTY, through the terminal service below (2026-11-27,
+        [desktop.md](../product/desktop.md#terminal))
 - [x] A terminal version of NeuralGTR Code: the same agent, tools and sandbox run from a command, for SSH sessions,
       scripts and CI, with a headless mode (`-p`, `--no-input`). Named **NeuralGTR Code** like the app's, run as
       `ngtr` (owner, 2026-11-25; built 2026-11-26, [desktop.md](../product/desktop.md#ngtr))
@@ -304,15 +306,21 @@ the cost. Each item works with any model, not only GTR.
         with your models and the browser tools on the page you're on, and popup and approval pages in the web app's
         look, light and dark ([Signing in](../product/browser-extension.md#signing-in),
         [The side-panel chat](../product/browser-extension.md#the-side-panel-chat))
+  - [x] **Side-panel images, wait line, and the account knowing the extension** (2026-11-27): attach images (only
+        models that read them are offered), screenshots go to models that see, "Starting the GPU…" as in the web app,
+        the glow and cursor on strict pages too, and chats know whether the extension is signed in elsewhere
+        ([The side-panel chat](../product/browser-extension.md#the-side-panel-chat))
 - [x] **Code mode:** the model writes a short script that calls several tools at once, run in QuickJS in the
       desktop app's agent host, instead of one tool call per step. Each call inside is still checked and approved
       on its own; off by default in Settings → Code ([desktop.md](../product/desktop.md#code-mode), 2026-11-26)
-- [ ] **Image and video generation tools** the agent and chats can call, with any provider that offers them
-      (cost note and cap per AGENTS.md)
+- [x] **Image and video generation tools** the agent and chats can call, with any provider that offers them
+      (cost note and cap per AGENTS.md; 2026-11-27, [web.md](../product/web.md#image-and-video-generation),
+      [desktop.md](../product/desktop.md#pictures-and-videos))
 - [x] **A stronger review command:** `/review` takes a commit, branch or pull request as well as the working
       tree, and reads each changed file in full before judging (2026-11-26,
       [desktop.md](../product/desktop.md#skills-and-slash-commands))
-- [ ] **Usage limits per session:** a cap on tokens and cost for a turn or a session, shown before it is reached
+- [x] **Usage limits per session:** a cap on tokens and cost for a turn or a session, shown before it is reached
+      (2026-11-27, [desktop.md](../product/desktop.md#usage-limits))
 - [x] **Managed policy** for teams: an admin-set file that fixes permission rules, providers and tools on
       every machine, which users can't loosen ([desktop.md](../product/desktop.md#managed-policy), 2026-11-26)
 - [x] **Language-server diagnostics after edits** ([desktop.md](../product/desktop.md#diagnostics-after-edits), 2026-11-26)
@@ -328,18 +336,19 @@ client attaches to, and reach into editors. In rough order; each works with any 
       [providers.md](../product/providers.md#prompt-caching))
   - [x] Keep the chat system prompt's minute-level time out of the cached prefix: it is a note on the newest message,
         so chats cache across turns too (2026-11-27, [web.md](../product/web.md#context))
-- [ ] **Durable sessions:** each Code session as an append-only event log (prompt, tool call recorded before it
-      runs, result, reply) with the UI's state built from it, instead of rewriting the whole session file
+- [x] **Durable sessions:** each Code session as an append-only event log (prompt, tool call recorded before it
+      runs, result, reply) with the UI's state built from it, instead of rewriting the whole session file (2026-11-27,
+      behind `NEURALGTR_SESSION_LOG=1` until it is the default, [agent-host.md](../product/agent-host.md#session-logs))
   - [x] Crash recovery: a turn interrupted by a crash or quit resumes on the next start, tool calls left running are
         marked stopped (never run twice), at most twice in a row; desktop app only (2026-11-26,
         [desktop.md](../product/desktop.md#after-a-crash))
-  - [ ] Replay and follow: a client reads a session's events after a given point, then follows live ones
+  - [x] Replay and follow: a client reads a session's events after a given point, then follows live ones
     - [x] `ngtr log`: a saved session from a given message, then `--follow` for what it does live, from any `ngtr`
           (2026-11-27, [desktop.md](../product/desktop.md#ngtr)); the host's own replay from a `seq` already existed
-    - [ ] The same per session from the append-only event log, once sessions are logs
+    - [x] The same per session from the append-only event log: `ngtr log --follow` reads only the appended bytes (2026-11-27)
   - [x] Full-text search over sessions from an index kept beside the session files (SQLite FTS5 via `node:sqlite`), used
         by `search_sessions` in the desktop app and `ngtr` (2026-11-27, [desktop.md](../product/desktop.md#finding-past-work))
-- [ ] **Clear retry rules in the agent loop:** jittered backoff with a fixed budget; a retry before any output keeps
+- [x] **Clear retry rules in the agent loop** ([desktop.md](../product/desktop.md#retries), 2026-11-27): jittered backoff with a fixed budget; a retry before any output keeps
       the same step, a stream cut after output keeps the partial reply and continues it, a context overflow
       compacts once and retries the step; every retry shown in the transcript
   - [x] Context overflow: checkpoint once and send the step again, fitted tighter (2026-11-26,
@@ -356,25 +365,29 @@ client attaches to, and reach into editors. In rough order; each works with any 
       generated from the protocol instead of written by hand
 - [ ] **Editor clients:** the Agent Client Protocol (ACP) so NeuralGTR Code runs inside editors that speak it
       (Zed, JetBrains), and a VS Code extension
-- [ ] **One policy vocabulary:** managed policy, permission rules and saved approvals as one list of allow/deny
+- [x] **One policy vocabulary:** managed policy, permission rules and saved approvals as one list of allow/deny
       statements (provider, tool, MCP server, skill, plugin, web search backend), last match wins, in the order
-      project → user → team policy
-- [ ] **Instruction updates as deltas:** when AGENTS.md, a skill or an MCP server's instructions change during a
-      session, the model gets a dated note of what changed instead of a silently different system prompt
+      project → user → team policy (2026-11-27, [desktop.md](../product/desktop.md#permission-rules))
+- [x] **Instruction updates as deltas:** when AGENTS.md, a skill or an MCP server's instructions change during a
+      session, the model gets a dated note of what changed instead of a silently different system prompt (2026-11-27,
+      [desktop.md](../product/desktop.md#instruction-updates))
 - [x] **More web search backends** with the user's own key (Exa, Tavily, Firecrawl, Parallel) next to SearXNG, in
       Settings → Tools → **Search with**, key kept in the browser (2026-11-27,
       [search.md](../product/search.md#search-backends))
   - [ ] For `ngtr` and scheduled chats (no browser behind them): a key from the environment or the account
-- [ ] **An artifact tool** in Code: the agent publishes a file or page the user can open from the session
-- [ ] **A persistent terminal service:** terminals owned by a small native service that keeps real terminal state
-      and survives app restarts (also closes the Windows terminal gap above)
+- [x] **An artifact tool** in Code: the agent publishes a file or page the user can open from the session
+      (`show_artifact`, 2026-11-27, [desktop.md](../product/desktop.md#artifacts))
+- [x] **A persistent terminal service:** terminals owned by a small native service that keeps real terminal state
+      and survives app restarts (also closes the Windows terminal gap above): `ngtr-terminal` in Rust, a pseudo-terminal
+      per project with its screen, so full-screen programs work in the panel (2026-11-27,
+      [desktop.md](../product/desktop.md#terminal))
 - [ ] **`ngtr` for scripts and upkeep:**
   - [x] `--output-format json` / `stream-json` for `-p`, and `ngtr stats` (sessions, tool calls, the providers' own
         token counts kept on each reply, also in the Inspector) ([desktop.md](../product/desktop.md#ngtr), 2026-11-26)
   - [x] Cost in `ngtr stats`, from the catalog prices on the server's model list (2026-11-27)
   - [ ] `ngtr upgrade` and `ngtr uninstall`
-- [ ] **Attention:** a sound and a system notification when a session needs an answer or finishes, in the app and
-      in `ngtr`, each switchable
+- [x] **Attention:** a sound and a system notification when a session needs an answer or finishes, in the app and
+      in `ngtr`, each switchable (2026-11-27, [desktop.md](../product/desktop.md#attention))
 - [ ] **Test infrastructure:** recorded provider traffic replayed in tests (real request and reply shapes for every
       provider, no network in CI), full-flow simulations of the agent host with its clients, and stories for
       `ngtr`'s full-screen components

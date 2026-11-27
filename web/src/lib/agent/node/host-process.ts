@@ -7,7 +7,7 @@
  * - model and web-tool requests go to the bundled web server on loopback, with this launch's secret header and the
  *   This-device connections the main process keeps (decrypted there with the OS keychain), like the window's own.
  *
- * Settings, turned-off skills and saved command rules live in the window's storage; the window sends them here when
+ * Settings, turned-off skills and projects' permission rules live in the window's storage; the window sends them here when
  * they change, and a rule the host saves ("Always") goes back to the window to be stored.
  *
  * Paired devices (phones.ts) connect here through their relay, so they reach running turns with no window open; the
@@ -27,8 +27,8 @@ import { DESKTOP_HEADER } from "@/lib/surface";
 import { runWebTool } from "@/lib/tools/web-tools";
 
 import { DEFAULT_CODE_SETTINGS, type CodeSettings } from "../code-settings";
+import { tidyRules } from "../project-rules";
 import { createHost, type AgentHost } from "../host";
-import type { RuleKind } from "../project-rules";
 import type { HostCommand, HostEvent } from "../protocol";
 import { LINK_PORTS } from "@/lib/browser/link";
 
@@ -41,12 +41,12 @@ import { quickjs, runScriptInHost } from "./script-engine";
 export interface HostConfig {
   settings: CodeSettings;
   skillsOff: string[];
-  rules: Record<string, { allow: string[]; deny: string[] }>;
+  rules: Record<string, string[]>;
 }
 
 /** Main process -> host. */
 export type ToHost =
-  | { t: "init"; origin: string; token: string; dir: string; providers: string | null; search?: string | null; phones: PhonePairing[] }
+  | { t: "init"; origin: string; token: string; dir: string; providers: string | null; search?: string | null; phones: PhonePairing[]; sessionLog?: boolean }
   | { t: "command"; id: number; cmd: HostCommand }
   | { t: "snapshot"; id: number }
   | { t: "config"; config: HostConfig }
@@ -68,7 +68,7 @@ export type FromHost =
   | { t: "call"; id: number; channel: string; arg: unknown }
   /** A paired device's call: the main process answers it only from its remote allowlist. */
   | { t: "remote-call"; id: number; channel: string; arg: unknown }
-  | { t: "rules"; projectId: string; kind: RuleKind; rules: string[] }
+  | { t: "rules"; projectId: string; rules: string[] }
   | { t: "paired"; pairing: PhonePairing }
   /** The offer to list in the account (null: stop listing). */
   | { t: "lobby-offer"; offer: PairingOffer | null }
@@ -129,15 +129,14 @@ export function startHostProcess(port: Port): void {
       settings: () => config.settings,
       skillsOff: () => new Set(config.skillsOff),
       rules: {
-        read: (projectId, kind) => config.rules[projectId]?.[kind] ?? [],
-        write: (projectId, kind, list) => {
-          const rules = [...new Set(list)].slice(0, 100);
-          const was = config.rules[projectId] ?? { allow: [], deny: [] };
-          config = { ...config, rules: { ...config.rules, [projectId]: { ...was, [kind]: rules } } };
-          port.postMessage({ t: "rules", projectId, kind, rules });
+        read: (projectId) => config.rules[projectId] ?? [],
+        write: (projectId, list) => {
+          const rules = tidyRules(list);
+          config = { ...config, rules: { ...config.rules, [projectId]: rules } };
+          port.postMessage({ t: "rules", projectId, rules });
         },
       },
-      store: fileStore(path.join(m.dir, "code-sessions")),
+      store: fileStore(path.join(m.dir, "code-sessions"), { log: m.sessionLog === true }),
       // The app's one host owns this folder, so it continues turns a crash or quit cut off (ngtr's hosts share theirs).
       recover: true,
       automations: automationStore(path.join(m.dir, "code-automations.json")),

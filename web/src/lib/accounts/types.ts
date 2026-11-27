@@ -56,6 +56,11 @@ export interface SessionInfo {
   appUrl?: string;
   /** True on the admin console's own host (NEURALGTR_SURFACE=admin). */
   console?: boolean;
+  /**
+   * The signed-in account has the browser extension signed in (a live extension session), in this browser or
+   * another, so a chat can tell "not set up" from "not connected to this page" (docs/product/browser-extension.md).
+   */
+  extension?: boolean;
 }
 
 export interface DeviceSession {

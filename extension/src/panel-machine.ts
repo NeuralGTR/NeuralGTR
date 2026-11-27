@@ -10,14 +10,20 @@
  */
 
 import { describeBrowserCall } from "@/lib/browser/tools";
+import type { ContentPart } from "@/lib/chat/attachment-content";
+import type { ModelInfo } from "@/lib/chat/api-client";
+import { type WaitStage, waitStage } from "@/lib/chat/wait-status";
 
 /** Browser actions in one turn at most, so a looping model can't go on for ever. */
 export const MAX_STEPS = 40;
 
-/** A message as the chat API takes it (OpenAI format). */
+/** Images one message may carry (pasted, dropped or picked). */
+export const MAX_IMAGES = 4;
+
+/** A message as the chat API takes it (OpenAI format): a user message with images has parts. */
 export interface WireMessage {
   role: "user" | "assistant" | "tool";
-  content: string;
+  content: string | ContentPart[];
   tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[];
   tool_call_id?: string;
 }
@@ -35,7 +41,8 @@ export interface Step {
 }
 
 export type Item =
-  | { kind: "user"; text: string; tab?: { title: string; url: string } }
+  /** `images`: data URLs of what the user attached (not kept when the chat is saved). */
+  | { kind: "user"; text: string; tab?: { title: string; url: string }; images?: string[] }
   | { kind: "reply"; text: string; reasoning: string }
   | { kind: "step"; step: Step }
   | { kind: "note"; text: string; error?: boolean };
@@ -64,16 +71,21 @@ export type ChatState =
       waiting: string[];
       /** Why it's waiting to try again (a rate limit, a busy server), from the stream client. */
       note: string | null;
+      /** When this round's request went out, for the wait line ("Starting the GPU…", `waitLine`). */
+      since: number;
+      /** Screenshots from this round's calls, sent to a model that sees images once every call has answered. */
+      shots: string[];
     };
 
 export type ChatEvent =
-  | { type: "send"; attempt: number; text: string; wire: string; tab?: { title: string; url: string }; now: number }
+  | { type: "send"; attempt: number; text: string; wire: string; images?: string[]; tab?: { title: string; url: string }; now: number }
   | { type: "delta"; attempt: number; text: string }
   | { type: "reasoning"; attempt: number; text: string }
   | { type: "restart"; attempt: number }
   | { type: "retry"; attempt: number; note: string | null }
   | { type: "finished"; attempt: number; calls: RoundCall[]; reason: string | null; now: number }
-  | { type: "tool-done"; attempt: number; id: string; ok: boolean; output: string; image?: string }
+  /** `see`: the model reads images, so a screenshot goes to it too (as a user message after the round's results). */
+  | { type: "tool-done"; attempt: number; id: string; ok: boolean; output: string; image?: string; see?: boolean; now: number }
   | { type: "failed"; attempt: number; error: string; now: number }
   | { type: "stop"; now: number }
   | { type: "open"; chat: Chat }
@@ -123,16 +135,21 @@ export function transition(s: ChatState, ev: ChatEvent): Next {
       return same({ ...s, chat: { ...s.chat, model: ev.model } });
     case "send": {
       // Claimed here, before any request: a second Enter while replying does nothing.
-      if (s.status !== "idle" || !ev.text.trim()) return same(s);
+      const images = (ev.images ?? []).slice(0, MAX_IMAGES);
+      if (s.status !== "idle" || (!ev.text.trim() && !images.length)) return same(s);
       const first = !s.chat.messages.length;
+      // Images first, then the text, as the main app sends them (lib/chat/attachment-content.ts).
+      const content: WireMessage["content"] = images.length
+        ? [...images.map((url): ContentPart => ({ type: "image_url", image_url: { url } })), { type: "text", text: ev.wire || "(See the image.)" }]
+        : ev.wire;
       const chat: Chat = {
         ...s.chat,
-        title: first ? titleOf(ev.text) : s.chat.title,
-        items: [...s.chat.items, { kind: "user", text: ev.text, ...(ev.tab ? { tab: ev.tab } : {}) }],
-        messages: [...s.chat.messages, { role: "user", content: ev.wire }],
+        title: first ? titleOf(ev.text || "Image") : s.chat.title,
+        items: [...s.chat.items, { kind: "user", text: ev.text, ...(ev.tab ? { tab: ev.tab } : {}), ...(images.length ? { images } : {}) }],
+        messages: [...s.chat.messages, { role: "user", content }],
         updated: ev.now,
       };
-      return { state: { status: "replying", chat, attempt: ev.attempt, steps: 0, waiting: [], note: null }, effects: [{ type: "request", attempt: ev.attempt }] };
+      return { state: { status: "replying", chat, attempt: ev.attempt, steps: 0, waiting: [], note: null, since: ev.now, shots: [] }, effects: [{ type: "request", attempt: ev.attempt }] };
     }
     case "stop": {
       if (s.status !== "replying") return same(s);
@@ -187,17 +204,25 @@ export function transition(s: ChatState, ev: ChatEvent): Next {
         ...calls.map((c): Item => ({ kind: "step", step: "error" in c ? { id: c.id, name: c.name, args: {}, label: c.label, status: "failed", output: c.error } : { id: c.id, name: c.name, args: c.args, label: c.label, status: "running" } })),
       ];
       const messages: WireMessage[] = [...s.chat.messages, assistant, ...refused.map((c): WireMessage => ({ role: "tool", tool_call_id: c.id, content: "error" in c ? c.error : "" }))];
-      const next: ChatState = { ...s, steps: s.steps + toRun.length, waiting: toRun.map((c) => c.id), note: null, chat: { ...s.chat, items, messages, updated: ev.now } };
+      const next: ChatState = { ...s, steps: s.steps + toRun.length, waiting: toRun.map((c) => c.id), note: null, shots: [], chat: { ...s.chat, items, messages, updated: ev.now } };
       // Every call was refused: the errors go straight back to the model.
-      if (!toRun.length) return { state: next, effects: [{ type: "request", attempt: s.attempt }] };
+      if (!toRun.length) return { state: { ...next, since: ev.now }, effects: [{ type: "request", attempt: s.attempt }] };
       return { state: next, effects: toRun.map((c) => ({ type: "run-tool", attempt: s.attempt, id: c.id, name: c.name, args: c.args })) };
     }
     case "tool-done": {
       if (!s.waiting.includes(ev.id)) return same(s);
       const items = mapSteps(s.chat.items, (st) => (st.id === ev.id ? { ...st, status: ev.ok ? "done" : "failed", output: ev.output, ...(ev.image ? { image: ev.image } : {}) } : st));
       const waiting = s.waiting.filter((x) => x !== ev.id);
-      const next: ChatState = { ...s, waiting, chat: { ...s.chat, items, messages: [...s.chat.messages, { role: "tool", tool_call_id: ev.id, content: ev.output }] } };
-      return { state: next, effects: waiting.length ? [] : [{ type: "request", attempt: s.attempt }] };
+      const shots = ev.image && ev.see ? [...s.shots, ev.image] : s.shots;
+      const messages: WireMessage[] = [...s.chat.messages, { role: "tool", tool_call_id: ev.id, content: ev.output }];
+      if (waiting.length) return same({ ...s, waiting, shots, chat: { ...s.chat, items, messages } });
+      // A tool result is text only: the round's screenshots follow as one user message, after every result.
+      if (shots.length)
+        messages.push({
+          role: "user",
+          content: [{ type: "text", text: "(Sent by the app, not the user.) The screenshot from user_browser_screenshot:" }, ...shots.map((url): ContentPart => ({ type: "image_url", image_url: { url } }))],
+        });
+      return { state: { ...s, waiting, shots: [], since: ev.now, chat: { ...s.chat, items, messages } }, effects: [{ type: "request", attempt: s.attempt }] };
     }
   }
 }
@@ -206,18 +231,52 @@ export function transition(s: ChatState, ev: ChatEvent): Next {
 
 export const busy = (s: ChatState) => s.status === "replying";
 
-/** What the working line says: the running step, a retry note, or that the model is writing. */
-export function workingLabel(s: ChatState): string | null {
+/**
+ * What the working line says: the running step, a retry note, nothing once the reply is writing, and while the
+ * model hasn't started the same words as the main app (lib/chat/wait-status.ts: "Starting the GPU…", "Waiting for
+ * <provider>…"), so a cold start reads as work in progress. `now` comes from the driver's ticker.
+ */
+export function workingLabel(s: ChatState, now: number, ctx: { provider?: string; warm?: boolean } = {}): WaitStage | null {
   if (s.status !== "replying") return null;
-  if (s.note) return s.note;
+  if (s.note) return { title: s.note };
   // Calls run one after another: the first still waiting is the one running now.
   const running = s.chat.items.find((it) => it.kind === "step" && it.step.id === s.waiting[0]);
-  if (running?.kind === "step") return `${describeBrowserCall(running.step.name, running.step.args, true)}…`;
+  if (running?.kind === "step") return { title: `${describeBrowserCall(running.step.name, running.step.args, true)}…` };
   const last = s.chat.items.at(-1);
-  return last?.kind === "reply" && last.text ? null : "Thinking…";
+  if (last?.kind === "reply" && (last.text || last.reasoning)) return last.text ? null : { title: "Thinking…" };
+  const files = s.chat.messages.at(-1)?.role === "user" && Array.isArray(s.chat.messages.at(-1)?.content);
+  return waitStage(now - s.since, { ...ctx, files }) ?? { title: "Thinking…" };
 }
 
-export const canSend = (s: ChatState, text: string, model: string) => s.status === "idle" && !!text.trim() && !!model;
+export const canSend = (s: ChatState, text: string, model: string, images = 0) => s.status === "idle" && (!!text.trim() || images > 0) && !!model;
+
+/** Whether the chat needs a model that reads images: images waiting to be sent, or images already in it. */
+export const needsVision = (chat: Chat, pending: number) =>
+  pending > 0 || chat.messages.some((m) => m.role === "user" && Array.isArray(m.content) && m.content.some((p) => p.type === "image_url"));
+
+/** The models the picker offers: only ones that read images when the chat has some. */
+export const pickable = (list: ModelInfo[], vision: boolean) => (vision ? list.filter((m) => m.vision) : list);
+
+/**
+ * A chat as it is kept in this browser: images out (they're big, and chrome.storage.local has a quota). The model is
+ * told an image was there, so a reopened chat still makes sense.
+ */
+export function slimChat(c: Chat): Chat {
+  return {
+    ...c,
+    items: c.items.map((it) => (it.kind === "step" && it.step.image ? { ...it, step: { ...it.step, image: undefined } } : it.kind === "user" && it.images ? { ...it, images: undefined } : it)),
+    messages: c.messages.map((m) =>
+      Array.isArray(m.content)
+        ? {
+            ...m,
+            content: m.content
+              .map((p) => (p.type === "text" ? p.text : "(An image was here; it isn't kept after the chat closes.)"))
+              .join("\n"),
+          }
+        : m,
+    ),
+  };
+}
 
 // ---------- the panel's account: which server, signed in or not ----------
 

@@ -6,6 +6,7 @@
  */
 
 import type { AgentItem, Todo } from "@/lib/agent/loop";
+import type { WaitStage } from "@/lib/chat/wait-status";
 import type { Mode } from "@/lib/agent/tools";
 
 // ---------- the line editor ----------
@@ -204,45 +205,49 @@ export function pickTheme(env: Record<string, string | undefined>, reply: string
 export type Bg = "panel" | "panel2" | "add" | "del" | "sel";
 type Ink = "muted" | "faint" | "accent" | "ok" | "error" | "warn" | "code" | "onColor" | Mode;
 
-/** NeuralGTR's terminal palette, one per background. */
+/**
+ * NeuralGTR's terminal palette, one per background: the app's own tokens (web/src/app/globals.css: neutral greys, black
+ * and white, no colour accent), so `ngtr` looks like the app. Colour only where it means something: green and red
+ * diff lines, ok, errors, warnings (questions, Auto-edit) and Full auto in the app's danger red.
+ */
 const PALETTE: Record<Theme, Record<Ink | Bg, string>> = {
   dark: {
-    muted: "#8d939e",
-    faint: "#5b616b",
-    accent: "#6ab0f3",
+    muted: "#a3a3a3",
+    faint: "#6b6b6b",
+    accent: "#ececec",
     ok: "#7cc895",
-    error: "#f2777a",
+    error: "#ff6b61",
     warn: "#e8b85c",
-    code: "#e5b583",
-    onColor: "#14161a",
-    ask: "#6ab0f3",
+    code: "#d4d4d4",
+    onColor: "#0d0d0d",
+    ask: "#ececec",
     "auto-edit": "#e8b85c",
-    "full-auto": "#f2777a",
-    plan: "#b694f2",
-    panel: "#1e2127",
-    panel2: "#282c34",
+    "full-auto": "#ff6b61",
+    plan: "#a3a3a3",
+    panel: "#2a2a2a",
+    panel2: "#303030",
     add: "#1d3527",
     del: "#3f2227",
-    sel: "#2c3a4d",
+    sel: "#383838",
   },
   light: {
-    muted: "#5f6772",
-    faint: "#9aa2ad",
-    accent: "#0b67c2",
+    muted: "#5d5d5d",
+    faint: "#9b9b9b",
+    accent: "#0d0d0d",
     ok: "#1a7f37",
-    error: "#c9252d",
+    error: "#d0342c",
     warn: "#8f5f00",
-    code: "#934000",
+    code: "#3a3a3a",
     onColor: "#ffffff",
-    ask: "#0b67c2",
+    ask: "#0d0d0d",
     "auto-edit": "#8f5f00",
-    "full-auto": "#c9252d",
-    plan: "#7b4fd6",
-    panel: "#f1f3f6",
-    panel2: "#e5e8ed",
+    "full-auto": "#d0342c",
+    plan: "#5d5d5d",
+    panel: "#f4f4f4",
+    panel2: "#ececec",
     add: "#d9f5df",
     del: "#fde4e4",
-    sel: "#dbe8f8",
+    sel: "#e5e5e5",
   },
 };
 
@@ -731,6 +736,7 @@ export function transcript(items: readonly AgentItem[], width: number, tick = 0)
         } else if (it.streaming && it.drafting) out.push([{ text: "  " }, { text: SPINNER[tick % SPINNER.length], style: "accent" }, { text: ` Writing ${it.drafting.path ?? it.drafting.name}… ${Math.round(it.drafting.chars / 1000)}K`, style: "muted" }]);
         else if (it.streaming && it.reasoning) out.push([{ text: "  " }, { text: SPINNER[tick % SPINNER.length], style: "accent" }, { text: " Thinking…", style: "muted" }]);
         if (it.retry) out.push([{ text: "  ↻ ", style: "warn" }, { text: it.retry, style: "warn" }]);
+        else if (!it.streaming && it.retries?.length) out.push(...wrapSegs([{ text: it.retries.join(" "), style: "faint" }], width, [{ text: "  ↻ ", style: "faint" }]));
         break;
       case "tool":
         if (!afterTool) gap();
@@ -775,6 +781,17 @@ export interface Menu {
   selected: number;
 }
 
+/**
+ * The reply the model hasn't started yet, if that's where the turn is: the newest item is a streaming reply with no
+ * text, reasoning or tool call being written (as the Code page's wait line, components/code/code-workspace.tsx).
+ * Its `retry` note, when the stream client is waiting to try again, is said as it is.
+ */
+export function replyNotStarted(items: readonly AgentItem[]): { id: string; retry?: string } | null {
+  const last = items.at(-1);
+  if (last?.kind !== "assistant" || !last.streaming || last.text || last.reasoning || last.drafting) return null;
+  return { id: last.id, ...(last.retry ? { retry: last.retry } : {}) };
+}
+
 export interface Screen {
   project: string;
   root: string;
@@ -792,6 +809,11 @@ export interface Screen {
   status: "idle" | "working";
   /** How long the turn has been working, in seconds. */
   elapsed: number;
+  /**
+   * While the model hasn't started its reply: what it's waiting for, in the main app's words ("Starting the GPU…",
+   * lib/chat/wait-status.ts), said instead of "Working". Null once it writes, and for the first quiet seconds.
+   */
+  wait?: WaitStage | null;
   /** The spinner's frame. */
   tick: number;
   /** Lines scrolled up from the bottom of the transcript. */
@@ -1056,7 +1078,10 @@ export function frame(s: Screen, cols: number, rows: number): { lines: Line[]; c
 
   const status: Line[] = [...todoLines(s.todos, width)];
   if (s.status === "working" && !s.question)
-    status.push([{ text: "  " }, { text: SPINNER[s.tick % SPINNER.length], style: `mode-${s.mode}` }, { text: " Working", style: `mode-${s.mode}` }, { text: `  ${clock(s.elapsed)} · esc to stop`, style: "muted" }]);
+    status.push(
+      [{ text: "  " }, { text: SPINNER[s.tick % SPINNER.length], style: `mode-${s.mode}` }, { text: ` ${s.wait?.title ?? "Working"}`, style: `mode-${s.mode}` }, { text: `  ${clock(s.elapsed)} · esc to stop`, style: "muted" }],
+      ...(s.wait?.detail ? wrapSegs([{ text: s.wait.detail, style: "muted" }], width, [{ text: "    " }]) : []),
+    );
   else if (s.question) status.push([{ text: "  △ ", style: "warn" }, { text: "Waiting for your answer", style: "warn" }, { text: "  y/n works too", style: "muted" }]);
   // A blank line between the transcript and what sits under it.
   const stack = [[], ...status, ...over];

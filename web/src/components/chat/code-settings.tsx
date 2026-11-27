@@ -5,6 +5,9 @@ import { useState, useSyncExternalStore } from "react";
 import { DEFAULT_CODE_SETTINGS, STEP_LIMITS, codeSettings, onCodeSettings, resetCodeSettings, setCodeSettings, type CodeSettings } from "@/lib/agent/code-settings";
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 import { allowedMode, modesFor } from "@/lib/managed-policy";
+import { RulesEditor } from "@/components/code/rules-editor";
+import { askToNotify, canNotify } from "@/lib/agent/attention-client";
+import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 
 import { BrowserExtensionSettings } from "./browser-extension-settings";
 import { HooksEditor } from "./hooks-settings";
@@ -22,6 +25,7 @@ const key = () => JSON.stringify(codeSettings());
 export function CodeSettingsSection() {
   const { policy } = useManagedPolicy();
   const s = JSON.parse(useSyncExternalStore(onCodeSettings, key, () => JSON.stringify(DEFAULT_CODE_SETTINGS))) as CodeSettings;
+  const desktop = useDesktopBridge();
   const [instructions, setInstructions] = useState<string | null>(null);
   const set = (change: Partial<CodeSettings>) => setCodeSettings(change);
 
@@ -63,6 +67,45 @@ export function CodeSettingsSection() {
       </Row>
       <Row title="Steps per message" hint={`Model calls the agent makes for one message before it stops and waits for you (${STEP_LIMITS.min}–${STEP_LIMITS.max}).`}>
         <StepsInput value={s.maxSteps} onChange={(n) => set({ maxSteps: n })} label="Steps per message" />
+      </Row>
+      <Row
+        title="Usage limits"
+        hint="Caps on what the agent may use, counted from the providers' own token counts (subagents included) and the catalog's list prices. Past 80% the session says so; at a cap the turn stops before its next model call. Empty or 0 is no cap."
+        stack
+      >
+        <div className="grid gap-2 sm:grid-cols-3">
+          <CapInput value={s.limits.turnTokens} onChange={(n) => set({ limits: { ...s.limits, turnTokens: n } })} label="Tokens per turn" placeholder="e.g. 500000" />
+          <CapInput value={s.limits.sessionTokens} onChange={(n) => set({ limits: { ...s.limits, sessionTokens: n } })} label="Tokens per session" placeholder="e.g. 5000000" />
+          <CapInput value={s.limits.sessionCost} onChange={(n) => set({ limits: { ...s.limits, sessionCost: n } })} label="Dollars per session" placeholder="e.g. 5" step={0.5} />
+        </div>
+      </Row>
+      <Row title="Sound when Code needs you" hint="A short sound when a session needs your answer or finishes its turn, while you're looking at another window or tab.">
+        <Switch checked={s.attention.sound} onChange={(v) => set({ attention: { ...s.attention, sound: v } })} label="Sound when Code needs you" />
+      </Row>
+      <Row
+        title="Notification when Code needs you"
+        hint={
+          desktop || canNotify()
+            ? "A system notification when a session needs your answer or finishes its turn, while you're looking elsewhere. Clicking it brings the app back."
+            : "A system notification when a session needs your answer or finishes. This page needs HTTPS for notifications; the sound still works."
+        }
+      >
+        <Switch
+          checked={s.attention.notify}
+          onChange={(v) => {
+            set({ attention: { ...s.attention, notify: v } });
+            // A web page needs the browser's permission, asked from this click; the desktop app shows its own.
+            if (v && !desktop) void askToNotify();
+          }}
+          label="Notification when Code needs you"
+        />
+      </Row>
+      <Row
+        title="Permission rules"
+        hint="Your own allow and deny rules for every project. They come after a project's rules (Inspector → Permission rules) and before your organization's; the last rule that matches a call decides it. Allow skips the question, except for commits, merges and computer access; deny refuses the call in every mode."
+        stack
+      >
+        <RulesEditor rules={s.rules} onChange={(rules) => set({ rules })} empty="None. Add one, e.g. Deny git push *." />
       </Row>
       <Row title="Subagents" hint="Let the agent hand research to read-only helpers that explore in parallel and report back.">
         <Switch checked={s.subagents} onChange={(v) => set({ subagents: v })} label="Subagents" />
@@ -159,5 +202,33 @@ function StepsInput({ value, onChange, label }: { value: number; onChange: (n: n
       aria-label={label}
       className={`${input} sm:w-28`}
     />
+  );
+}
+
+/** A usage cap: empty or 0 is no cap. */
+function CapInput({ value, onChange, label, placeholder, step = 1000 }: { value: number; onChange: (n: number) => void; label: string; placeholder: string; step?: number }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    const n = Number(draft);
+    onChange(draft.trim() && Number.isFinite(n) && n > 0 ? n : 0);
+    setDraft(null);
+  };
+  return (
+    <label className="flex flex-col gap-1 text-xs text-muted">
+      {label}
+      <input
+        type="number"
+        min={0}
+        step={step}
+        value={draft ?? (value || "")}
+        placeholder={placeholder}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === "Enter" && commit()}
+        aria-label={label}
+        className={input}
+      />
+    </label>
   );
 }

@@ -54,10 +54,13 @@ toolbar badge shows **on** while something is connected, **•••** while a s
 
 The tab NeuralGTR is working in glows with a soft blue frame, and NeuralGTR's own cursor, a blue arrow labelled
 **NeuralGTR**, glides to each point before it clicks, types into a field, chooses an option or points at something,
-with a ripple where it clicks. The glow fades 3 seconds after the last step. It is drawn in the page over the debugger
-the extension already uses (`extension/src/overlay.ts`): a closed shadow root outside the page's body, hidden from the
-accessibility tree and never in the way of the mouse, so it changes nothing the page or the model sees; it's hidden
-while a screenshot is taken. Your own mouse stays yours: NeuralGTR's clicks are sent to the page directly.
+with a ripple where it clicks; between those it waits where it last acted. The glow fades 3 seconds after the last
+step. It is drawn in the page over the debugger the extension already uses (`extension/src/overlay.ts`): a closed
+shadow root outside the page's body, hidden from the accessibility tree and never in the way of the mouse, so it
+changes nothing the page or the model sees; it's hidden while a screenshot is taken. It is built with DOM calls, inline
+styles and the Web Animations API only, never `innerHTML` or a `<style>` element, so pages with Trusted Types or a
+strict style policy (YouTube, Google, GitHub) show it too; if a page still throws, the service worker logs it as
+`NeuralGTR overlay:`. Your own mouse stays yours: NeuralGTR's clicks are sent to the page directly.
 
 **Pause NeuralGTR** in the side panel's **More** menu (or the pause button on the settings page) stops everything at once: running steps end, the debugger detaches and every call is refused
 until you resume. Chrome's own "is debugging this browser" bar does the same (its **Cancel** pauses the extension).
@@ -100,10 +103,17 @@ pages, desktop apps and `ngtr`.
   ([What it asks and refuses](#what-it-asks-and-refuses)). Click the chip to leave the tab out.
 - **Any of your models.** The model menu lists the models your account offers (`/api/models`), with the same choice of
   default as the web app. A model that can't call tools still chats, without the browser tools.
+- **Images.** Attach up to 4 images to a message with the image button, by pasting or by dropping them on the text
+  box; they're scaled to 1024 px on the longest side, as in the web app. While a chat has images the model menu lists
+  only models that read images (and switches to one), and says so if none of yours do. A model that reads images
+  also sees the screenshots it takes (`user_browser_screenshot`), sent after the round's tool results as in web chats.
+- **Says what it's waiting for.** Before a reply starts, the working line says what the main app says
+  (`web/src/lib/chat/wait-status.ts`): **Connecting to the model…**, then **Starting the GPU…** and **Loading the
+  model…** when our GPU is waking from a quiet spell, or **Waiting for <provider>…** for your own provider's model.
 - **Each step is shown** as it runs (open, read, click, type), with a screenshot's thumbnail when a step took one, and
   **Stop** ends the reply and any running step. **Ask before every action** in the menu asks before each one.
-- **Chats stay in the extension.** The last 30 are kept in the extension's local storage (without screenshots) under
-  **History**; they never go to your account's chat history.
+- **Chats stay in the extension.** The last 30 are kept in the extension's local storage (without images or
+  screenshots: the model is told an image was there) under **History**; they never go to your account's chat history.
 
 The side panel's logic is a state machine (`extension/src/panel-machine.ts`, tested without a browser); the page
 (`extension/src/pages/panel.ts`) only runs its effects: the reply stream (`POST /api/chat`, the web app's own reader),
@@ -119,8 +129,11 @@ its top frame; signing out of it or changing the server takes the bridge away ag
 version of the extension stay connected and are listed under **Connected** on the settings page, with
 **Disconnect**.
 
-While the extension isn't connected, a chat's prompt says so and how to connect it, so a model asked to use the
-browser tells you what to do instead of saying it can't (`BROWSER_NOT_CONNECTED_PROMPT`, `web/src/lib/browser/tools.ts`).
+While the extension isn't connected to the page, a chat's prompt says so, so a model asked to use the browser tells
+you what to do instead of saying it can't or writing code for it, and gives the site as a link you can open now
+(`browserNotConnectedPrompt`, `web/src/lib/browser/tools.ts`). The account knows whether the extension is signed in
+to it (`extension` in `GET /api/auth/session`: a live extension session), so the model can tell "not set up yet"
+(install it) from "set up, but not on this page" (reload the page, or use NeuralGTR in the browser that has it).
 
 ## Connecting the desktop app and ngtr
 

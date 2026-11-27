@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AgentItem } from "@/lib/agent/loop";
 
-import { backgroundTheme, colorDepth, diffPreview, diffRows, edit, emptyEditor, frame, hardWrap, lineChanges, markdown, paint, pickTheme, plainText, submit, textWidth, transcript, wrap, type Editor, type Key, type Screen } from "./tui.js";
+import { backgroundTheme, colorDepth, diffPreview, diffRows, edit, emptyEditor, frame, hardWrap, lineChanges, markdown, paint, pickTheme, plainText, replyNotStarted, submit, textWidth, transcript, wrap, type Editor, type Key, type Screen } from "./tui.js";
 
 const keys = (e: Editor, list: (Key | string)[]) => list.reduce<Editor>((x, k) => (typeof k === "string" ? edit(x, {}, k) : edit(x, k)), e);
 
@@ -135,6 +135,21 @@ describe("ngtr's screen", () => {
     expect(text(frame({ ...base, items: [] }, 40, 24).lines).join("\n")).toContain("NeuralGTR");
     const working = text(frame({ ...base, status: "working", elapsed: 75 }, 50, 14).lines).join("\n");
     expect(working).toContain("Working  1m 15s · esc to stop");
+    // Before the reply starts, what it waits for, with the detail under it.
+    const waking = text(frame({ ...base, status: "working", elapsed: 12, wait: { title: "Starting the GPU…", detail: "After a quiet spell it takes up to a minute." } }, 60, 16).lines).join("\n");
+    expect(waking).toContain("Starting the GPU…  12s · esc to stop");
+    expect(waking).toContain("After a quiet spell it takes up to a minute.");
+    expect(waking).not.toContain("Working");
+  });
+
+  it("knows when the model hasn't started its reply: a streaming reply with nothing in it yet", () => {
+    const reply = (extra: Partial<Extract<AgentItem, { kind: "assistant" }>>) => ({ kind: "assistant", id: "r", text: "", calls: [], at: 0, streaming: true, ...extra }) as AgentItem;
+    const user: AgentItem = { kind: "user", id: "u", text: "hi", at: 0 };
+    expect(replyNotStarted([user, reply({})])).toEqual({ id: "r" });
+    expect(replyNotStarted([user, reply({ retry: "Busy, trying again in 5 s…" })])).toEqual({ id: "r", retry: "Busy, trying again in 5 s…" });
+    for (const started of [{ text: "Hel" }, { reasoning: "hmm" }, { drafting: { name: "write_file", path: "a.ts", chars: 3 } }, { streaming: false }])
+      expect(replyNotStarted([user, reply(started)])).toBeNull();
+    expect(replyNotStarted([user])).toBeNull();
   });
 
   it("asks about a tool call over the input box: the command, the plugin's note, the choices; no cursor", () => {
@@ -158,8 +173,11 @@ describe("ngtr's screen", () => {
 
   it("paints styles in 24-bit or 256 colours on their backgrounds, and only bold, dim and reverse without colour", () => {
     const err = [{ text: "x", style: "error" as const }];
-    expect(paint(err, { depth: "truecolor", theme: "dark" })).toBe("\x1b[38;2;242;119;122mx\x1b[0m");
-    expect(paint(err, { depth: "truecolor", theme: "light" })).toBe("\x1b[38;2;201;37;45mx\x1b[0m");
+    // The app's own tokens (web/src/app/globals.css): --danger for errors, the text colour (no blue) for the accent.
+    expect(paint(err, { depth: "truecolor", theme: "dark" })).toBe("\x1b[38;2;255;107;97mx\x1b[0m");
+    expect(paint(err, { depth: "truecolor", theme: "light" })).toBe("\x1b[38;2;208;52;44mx\x1b[0m");
+    expect(paint([{ text: "x", style: "accent" }], { depth: "truecolor", theme: "dark" })).toBe("\x1b[38;2;236;236;236mx\x1b[0m");
+    expect(paint([{ text: "x", style: "accent" }], { depth: "truecolor", theme: "light" })).toBe("\x1b[38;2;13;13;13mx\x1b[0m");
     const in256 = paint(err, { depth: "256", theme: "dark" });
     expect(in256.startsWith("\x1b[38;5;") && in256.endsWith("mx\x1b[0m")).toBe(true);
     expect(paint([{ text: "x", bg: "add" }], { depth: "truecolor", theme: "dark" })).toBe("\x1b[48;2;29;53;39mx\x1b[0m");

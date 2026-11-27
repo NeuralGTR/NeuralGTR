@@ -60,8 +60,8 @@ import { helperModel } from "@/lib/models/model-options";
 import { outgoing, withSpeakers } from "@/lib/chat/outgoing";
 import { runPython } from "@/lib/chat/python-runner";
 import { isComputerTool, runComputerTool, stopComputerTool } from "@/lib/desktop/computer";
-import { browserState, desktopBrowserStatus, runBrowserTool } from "@/lib/browser/client";
-import { BROWSER_NOT_CONNECTED_PROMPT, isUserBrowserTool } from "@/lib/browser/tools";
+import { accountHasExtension, browserState, desktopBrowserStatus, runBrowserTool } from "@/lib/browser/client";
+import { browserNotConnectedPrompt, isUserBrowserTool } from "@/lib/browser/tools";
 import { isMcpTool, loadMcpTools, runMcpTool, type McpToolInfo } from "@/lib/tools/mcp-tools";
 import {
   BROWSER_OUTPUT_CHARS,
@@ -82,7 +82,10 @@ import { isWebTool, runWebTool } from "@/lib/tools/web-tools";
 import { chatSkills, isSkillTool, loadChatSkill, parseSkillCommand, ranSkillPrompt, skillsPrompt } from "@/lib/tools/skill-tools";
 import { desktopBridge } from "@/lib/desktop/desktop-bridge";
 import { answerKeyComment, answerKeyPrompt, unansweredQuestions } from "@/lib/visuals/quiz";
-import { pruneFullTexts } from "@/lib/chat/file-store";
+import { pruneFullTexts, putFullText } from "@/lib/chat/file-store";
+import { generateMedia, madeNote } from "@/lib/media/client";
+import { isMediaTool, mediaKindOf, mediaKinds, type MediaKind } from "@/lib/media/media";
+import { parseExternalId } from "@/lib/models/providers";
 import { denseScores, fitDocumentsHybrid } from "@/lib/chat/retrieval";
 import { VISUALS_MIN_CONTEXT, VISUALS_PROMPT, visualHint, visualRequest, visualSkipsSearch } from "@/lib/visuals/visuals";
 import { markModelActive } from "@/lib/chat/wait-status";
@@ -138,7 +141,7 @@ function browserOn(conv: Conversation | undefined): boolean {
 }
 
 /** The tools a chat offers (lib/tools/chat-tools.ts): memory tools only where memory is used (not private or shared chats). */
-function toolsOf(settings: ChatSettings, conv: Conversation | undefined, mcp: readonly McpToolInfo[] = []): ChatToolSet {
+function toolsOf(settings: ChatSettings, conv: Conversation | undefined, mcp: readonly McpToolInfo[] = [], media: readonly MediaKind[] = []): ChatToolSet {
   return chatToolSet({
     computer: computerOn(settings, conv),
     browser: browserOn(conv),
@@ -148,6 +151,7 @@ function toolsOf(settings: ChatSettings, conv: Conversation | undefined, mcp: re
     research: settings.research,
     memory: settings.memory,
     skills: settings.skills,
+    media,
     privateOrShared: !!conv?.private || !!conv?.shared,
   });
 }
@@ -169,12 +173,13 @@ export function useChat(me: ChatIdentity | null = null) {
   const [settings, setSettings] = useState<ChatSettings>(loadSettings);
   const { memories, setMemories, memoriesRef, addMemory, updateMemory, deleteMemory, clearMemories } = useMemories();
   const [projects, setProjects] = useState<Project[]>(loadProjects);
-  // Once per load: drop the kept full texts of files no saved chat or project has (lib/chat/file-store.ts).
+  // Once per load: drop the kept full texts of files, and pictures or videos made, that no saved chat or project has (lib/chat/file-store.ts).
   const pruned = useRef(false);
   useEffect(() => {
     if (pruned.current) return;
     pruned.current = true;
     const keep = new Set([...conversations.flatMap((c) => c.messages), { attachments: projects.flatMap((p) => p.files ?? []) }].flatMap((m) => m.attachments?.map((a) => a.id) ?? []));
+    for (const c of conversations) for (const m of c.messages) if (m.codeRun?.media) keep.add(m.codeRun.media.id);
     void pruneFullTexts(keep);
   }, [conversations, projects]);
   const { models, serverError, setServerError, refreshModels } = useModels(settings.customModels, setSettings);
@@ -578,9 +583,10 @@ export function useChat(me: ChatIdentity | null = null) {
           localityBlock(locality),
           // Tables, charts, diagrams, quizzes (lib/visuals/visuals.ts); skipped for small-context models.
           settings.visuals && context >= VISUALS_MIN_CONTEXT ? VISUALS_PROMPT : "",
-          chatToolsPrompt(toolsOf(settings, conv, mcpTools)),
-          // Without the extension a model asked to use the browser says how to connect it (shared chats never get it).
-          !browserState().connected && !conv?.shared ? BROWSER_NOT_CONNECTED_PROMPT : "",
+          chatToolsPrompt(toolsOf(settings, conv, mcpTools, mediaKinds(models))),
+          // Without the extension on this page a model asked to use the browser says how to connect it, knowing whether
+          // the account has one signed in elsewhere (shared chats never get it).
+          !browserState().connected && !conv?.shared ? browserNotConnectedPrompt(accountHasExtension()) : "",
           skillsPrompt(skillList),
           ranText,
           shared
@@ -661,6 +667,7 @@ export function useChat(me: ChatIdentity | null = null) {
           managedPolicy: currentPolicy(),
           mcpTools: toolsOf(settings, conv, mcpTools).mcp as McpToolInfo[],
           memoryTools: toolsOf(settings, conv).memory,
+          mediaTools: [...toolsOf(settings, conv, [], mediaKinds(models)).media],
           skillsTool: skillList.length > 0,
           // read_output once a tool result in this chat was cut and saved (lib/tools/tool-output.ts).
           outputTool: history.some((m) => m.codeRun?.outputId),
@@ -865,7 +872,7 @@ export function useChat(me: ChatIdentity | null = null) {
         setQueue((q) => q.filter((x) => !ids.has(x.id)));
         return taken.map((q) => ({ id: createId(), role: "user", content: q.text, createdAt: Date.now(), steer: true }));
       };
-      const set = toolsOf(settings, conv, mcpToolsRef.current);
+      const set = toolsOf(settings, conv, mcpToolsRef.current, mediaKinds(models));
       // The tools this chat offers, as the model saw them: calls are repaired against them (lib/tools/repair.ts).
       const offered = () =>
         chatTools({
@@ -875,6 +882,7 @@ export function useChat(me: ChatIdentity | null = null) {
           memoryTools: set.memory,
           skillsTool: set.skills,
           mcpTools: set.mcp as McpToolInfo[],
+          mediaTools: [...set.media],
           outputTool: result.history.some((m) => m.codeRun?.outputId),
           managedPolicy: currentPolicy(),
         }) as ToolSchema[];
@@ -892,7 +900,7 @@ export function useChat(me: ChatIdentity | null = null) {
         };
         updateConversation(convId, (c) => ({ ...c, messages: [...c.messages, run], updatedAt: Date.now() }));
         const controller = beginStream(convId);
-        let out: { output: string; ok: boolean; image?: string; outputId?: string };
+        let out: { output: string; ok: boolean; image?: string; outputId?: string; media?: { kind: MediaKind; id: string } };
         // Each tool's own limit on what the model reads at once; longer results are saved whole (read_output).
         const kept = async (r: { output: string; ok: boolean; image?: string }, max: number) => ({ ...r, ...(await keepWhole(r.output, createId, max)) });
         if (!fixed.ok) out = { output: fixed.error, ok: false };
@@ -924,6 +932,16 @@ export function useChat(me: ChatIdentity | null = null) {
           controller.signal.addEventListener("abort", onAbort, { once: true });
           out = await kept(await runMcpTool(name, args, call.id), COMPUTER_OUTPUT_CHARS);
           controller.signal.removeEventListener("abort", onAbort);
+        } else if (isMediaTool(name)) {
+          // The user's own provider makes it (app/api/media, capped per day); the file stays in this browser, never in the saved chat.
+          out = await generateMedia(name, args, { connection: parseExternalId(settings.model)?.connectionId ?? null, signal: controller.signal }).then(
+            async (made) => {
+              const id = createId();
+              await putFullText(id, `data:${made.mime};base64,${made.data}`);
+              return { output: madeNote(name, made, "It is shown to the user in the chat."), ok: true, media: { kind: mediaKindOf(name), id } };
+            },
+            (e: unknown) => ({ output: e instanceof Error ? e.message : String(e), ok: false }),
+          );
         } else out = { output: `${name} isn't available.`, ok: false };
         endStream(convId, controller);
         const done: ChatMessage = {
@@ -935,6 +953,7 @@ export function useChat(me: ChatIdentity | null = null) {
             running: false,
             ...(out.image ? { image: out.image } : {}),
             ...(out.outputId ? { outputId: out.outputId } : {}),
+            ...(out.media ? { media: out.media } : {}),
           },
         };
         updateConversation(convId, (c) => ({ ...c, messages: c.messages.map((m) => (m.id === run.id ? done : m)) }));
@@ -1008,7 +1027,7 @@ export function useChat(me: ChatIdentity | null = null) {
       if (!result.aborted && last) summarizeAhead(convId, last);
       return result.reply;
     },
-    [complete, settings, conversations, updateConversation, beginStream, endStream, memoriesRef, setMemories, summarizeAhead],
+    [complete, settings, models, conversations, updateConversation, beginStream, endStream, memoriesRef, setMemories, summarizeAhead],
   );
 
   /** Sends a message now (the caller made sure no reply is running). */

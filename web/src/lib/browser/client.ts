@@ -21,6 +21,8 @@ const CALL_TIMEOUT_MS = 180_000;
 export type BrowserState = { connected: false } | { connected: true; browser: string; version: string };
 
 let state: BrowserState = { connected: false };
+/** The signed-in account has the extension signed in somewhere (SessionInfo.extension, set by useAccount). */
+let onAccount = false;
 const listeners = new Set<() => void>();
 const pending = new Map<string, (r: BrowserCallResult) => void>();
 let started = false;
@@ -65,6 +67,14 @@ export function browserState(): BrowserState {
   start();
   return state;
 }
+
+/** Notes what the account says (useAccount): whether the extension is signed in to it, in this browser or another. */
+export function noteAccountExtension(on: boolean) {
+  onAccount = on;
+}
+
+/** Whether the extension is signed in to the user's account, connected to this page or not. */
+export const accountHasExtension = () => onAccount;
 
 export function onBrowserChange(f: () => void): () => void {
   start();

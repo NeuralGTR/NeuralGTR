@@ -10,6 +10,7 @@ import {
   EditIcon,
   FlagIcon,
   ForwardIcon,
+  ImageIcon,
   RefreshIcon,
   SpeakerIcon,
   StopIcon,
@@ -19,6 +20,8 @@ import {
   TrashIcon,
 } from "@/components/ui/icons";
 import { canvasTitle, openCanvas } from "@/lib/chat/canvas";
+import { getFullText } from "@/lib/chat/file-store";
+import { isMediaTool } from "@/lib/media/media";
 import { formatCost, replyUsageNote } from "@/lib/chat/chat-usage";
 import { linkCitations, stripCitations } from "@/lib/search/citations";
 import { modelWarm, waitStage } from "@/lib/chat/wait-status";
@@ -109,14 +112,15 @@ function CodeRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
 function ComputerRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
   const web = run.tool === "web_search" || run.tool === "fetch_url";
   const memory = run.tool === "remember" || run.tool === "forget" || run.tool === "recall";
-  const Icon = web ? GlobeIcon : memory ? SparkleIcon : TerminalIcon;
+  const media = !!run.tool && isMediaTool(run.tool);
+  const Icon = web ? GlobeIcon : memory ? SparkleIcon : media ? ImageIcon : TerminalIcon;
   return (
-    <details className="group/run rounded-2xl border border-border text-sm" open={!run.ok && !run.running}>
+    <details className="group/run rounded-2xl border border-border text-sm" open={(!run.ok && !run.running) || !!run.media}>
       <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-muted select-none hover:text-foreground">
         <Icon size={15} className="shrink-0" />
         <span className={`min-w-0 flex-1 truncate ${run.tool === "run_terminal" ? "font-mono text-[13px]" : ""}`}>{run.code}</span>
         {run.running ? (
-          <span className="shrink-0 animate-pulse text-xs">{web || memory || run.tool === "notify" ? "Working…" : "Asking you…"}</span>
+          <span className="shrink-0 animate-pulse text-xs">{web || memory || media || run.tool === "notify" ? "Working…" : "Asking you…"}</span>
         ) : (
           !run.ok && <span className="shrink-0 text-xs text-danger">Failed</span>
         )}
@@ -126,12 +130,48 @@ function ComputerRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) 
         // eslint-disable-next-line @next/next/no-img-element -- a data URL from the desktop app
         <img src={run.image} alt="Screenshot" className="max-h-80 w-full border-t border-border object-contain" />
       )}
+      {run.media && <MadeMedia media={run.media} alt={run.code} />}
       {!run.running && (
         <pre className={`max-h-80 overflow-auto border-t border-border px-4 py-3 font-mono text-xs leading-5 whitespace-pre-wrap ${run.ok ? "" : "text-danger"}`}>
           {run.output || "(no output)"}
         </pre>
       )}
     </details>
+  );
+}
+
+/**
+ * A picture or video generate_image / generate_video made (docs/product/web.md#image-and-video-generation), shown
+ * open under its card. The file is kept in the browser that made it (lib/chat/file-store.ts), not in the chat, so a
+ * synced copy of the chat on another device shows a note instead.
+ */
+function MadeMedia({ media, alt }: { media: NonNullable<NonNullable<ChatMessage["codeRun"]>["media"]>; alt: string }) {
+  const [url, setUrl] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    getFullText(media.id).then(
+      (u) => live && setUrl(u),
+      () => live && setUrl(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [media.id]);
+  if (url === undefined) return null;
+  if (!url) return <p className="border-t border-border px-4 py-3 text-xs text-muted">The file is kept in the browser that made it.</p>;
+  const name = `${alt.replace(/^Made an? \w+: /, "").replace(/[^\w -]+/g, "").trim().slice(0, 40) || "made"}.${media.kind === "image" ? url.slice(11, url.indexOf(";")).replace("jpeg", "jpg") : "mp4"}`;
+  return (
+    <div className="border-t border-border">
+      {media.kind === "image" ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a data URL kept in this browser
+        <img src={url} alt={alt} className="max-h-[32rem] w-full object-contain" />
+      ) : (
+        <video src={url} controls playsInline className="max-h-[32rem] w-full" />
+      )}
+      <a href={url} download={name} className="block px-4 py-2 text-xs text-muted hover:text-foreground">
+        Download
+      </a>
+    </div>
   );
 }
 

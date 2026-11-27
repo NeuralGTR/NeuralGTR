@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { AgentItem } from "@/lib/agent/loop";
+import { fileStore } from "@/lib/agent/node/file-store";
 import type { CodeSession } from "@/lib/agent/protocol";
 
 import { followSession, logPrinter } from "./log";
@@ -45,6 +46,21 @@ describe("ngtr log", () => {
     await expect.poll(() => out).toBe("\n› go\n\n");
     await save([you("1", "go"), reply("2", "Done.")]);
     await expect.poll(() => out).toBe("\n› go\n\nDone.");
+    stop.abort();
+    await done;
+  });
+
+  it("replays a session kept as a log and follows what each save appends", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "ngtr-log-"));
+    const store = fileStore(dir, { log: true });
+    const save = (items: AgentItem[]) => store.put({ id: "s1", projectId: "p", title: "t", createdAt: 0, updatedAt: 0, items, todos: [], mode: "ask" });
+    await save([you("1", "go"), reply("2", "Lo")]);
+    let out = "";
+    const stop = new AbortController();
+    const done = followSession(dir, "s1", { format: "text", from: 0, follow: true, write: (t) => (out += t), signal: stop.signal });
+    await expect.poll(() => out).toBe("\n› go\n\nLo");
+    await save([you("1", "go"), reply("2", "Looking."), tool("3", "done")]);
+    await expect.poll(() => out).toBe("\n› go\n\nLooking.\n  ✓ run_command\n");
     stop.abort();
     await done;
   });

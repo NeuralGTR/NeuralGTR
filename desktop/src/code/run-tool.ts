@@ -31,9 +31,11 @@ import {
   readBackground,
   readFileTool,
   runCommand,
+  showArtifact,
   startBackground,
   stopBackground,
   writeFileTool,
+  writeMedia,
   type EditResult,
   type Project,
   type ToolResult,
@@ -64,6 +66,8 @@ const TOOLS: Record<string, (p: ProjectWithId, a: Args, signal: AbortSignal) => 
   read_background: (p, a) => readBackground(p, a as { id: string }),
   stop_background: (p, a) => stopBackground(p, a as { id: string }),
   read_terminal: (p, a) => readTerminalTool(p, a as { lines?: number }),
+  show_artifact: (p, a) => showArtifact(p, a as { path: string; title?: string }),
+  write_media: (p, a) => writeMedia(p, a as { path: string; data: string }),
 };
 
 export const isTool = (name: string) => Object.hasOwn(TOOLS, name);

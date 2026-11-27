@@ -61,7 +61,7 @@ or security-boundary work, and only once profiling or a missing OS feature shows
 | File watching | **Rust**, `notify` crate | not needed yet: the agent re-reads files it touches |
 | Command sandbox | macOS Seatbelt, Linux bubblewrap, Windows restricted token (Rust helper) | **as built:** one policy per project (`projectPolicy` in `desktop/src/code/rules.ts`) run by `/usr/bin/sandbox-exec` on macOS, bubblewrap (`bwrap`) on Linux ([The sandbox on Linux](#the-sandbox-on-linux)) or `ngtr-sandbox.exe` on Windows ([The sandbox on Windows](#the-sandbox-on-windows)) |
 | Code structure (repo map) | tree-sitter (existing Node bindings) | not built yet |
-| Terminal | bash over pipes | **as built:** one sandboxed shell per project (`desktop/src/code/terminal.ts`), no pseudo-terminal, so no native module; node-pty only if full-screen programs are needed ([Terminal](#terminal)) |
+| Terminal | a Rust terminal service | **as built:** one sandboxed shell per project in `ngtr-terminal` (`desktop/native/terminal`: portable-pty, vt100), a pseudo-terminal (ConPTY on Windows) that outlives the app, so no native Node module; bash over FIFOs when the service is missing ([Terminal](#terminal)) |
 | Secrets | Electron `safeStorage` (Keychain on macOS) | provider keys stay where the web app keeps them; never in the agent's commands |
 | Local models | llama-server (C++), as `scripts/serve/gguf.sh` runs it | **as built:** the user's Homebrew `llama-server`, or one bundled in `Resources/bin` |
 
@@ -156,6 +156,11 @@ runs all three and keeps the files as the run's artifacts. Its builds are unsign
 | `npm run make:snap` | this computer's processor, after `make:linux` | a classic Snap (`out/make/snap/`, [Snap](#snap)) |
 | `packaging/aur/PKGBUILD` | x86_64 and aarch64, from a release's zip | the AUR package `neuralgtr-bin` ([AUR](#aur)) |
 
+`make:mac` builds the terminal service for both processors, so it needs both Rust targets
+(`rustup target add aarch64-apple-darwin x86_64-apple-darwin`). Without `APPLE_SIGN_IDENTITY` the app is signed ad
+hoc and without the hardened runtime: with it, macOS treats the app and its Electron Framework as different teams and
+the app crashes at launch ("Library not loaded … different Team IDs").
+
 **Every rebuild that should sign in sets the account service.** The address is fixed at build time, so build with it set
 (an `https://` origin, the site from [Hosting](../operations/hosting.md), e.g. `https://<workspace>--neuralgtr.modal.run`):
 
@@ -169,11 +174,18 @@ variable `NEURALGTR_ACCOUNT_SERVER` (**Settings → Secrets and variables → Ac
 
 The **Desktop builds** workflow also makes the x64 Flatpak and Snap, builds and installs the AUR package on Arch from
 the Linux zip (and checks its `.SRCINFO`), and runs each Windows package's sandbox once. Besides by hand, it runs on
-pull requests that change the packaging (`desktop/forge.config.js`, `desktop/packaging/`, `desktop/native/`).
+pull requests that change the packaging (`desktop/forge.config.js`, `desktop/packaging/`, `desktop/native/`, the
+build scripts).
 
 - **Linux** packages install the app in `/usr/lib/neuralgtr` with a `neuralgtr` command and a menu entry. The
   `.deb` recommends `bubblewrap` (the [command sandbox](#the-sandbox-on-linux)). Building them needs `fakeroot`,
   `rpm` and `squashfs-tools` (`mksquashfs`, for the AppImage).
+- **Every package** carries the [terminal service](#terminal) built for its processor (`resources/bin/ngtr-terminal`,
+  `.exe` on Windows): the `make` scripts build it with cargo (`scripts/build-terminal.mjs`), so they need Rust with the
+  targets of both processors (`x86_64-apple-darwin` and `aarch64-apple-darwin`; `x86_64-unknown-linux-gnu` and
+  `aarch64-unknown-linux-gnu`, plus `gcc-aarch64-linux-gnu` as the arm64 linker on an x64 Linux; the Windows pair
+  below). Forge's `packageAfterCopy` hook refuses a package without it. `npm run terminal` builds it for this
+  computer, for `npm start` and the tests.
 - **Windows:** each package carries the [command sandbox](#the-sandbox-on-windows) built for its processor
   (`resources/bin/ngtr-sandbox.exe`; `make:win` builds both with cargo, so it needs Rust with the
   `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc` targets; Forge's `packageAfterCopy` hook refuses a package
@@ -195,7 +207,7 @@ hooks, formatters, MCP servers and the terminal run through `flatpak-spawn --hos
 permission lets the app run anything as you. Until it is on Flathub, the Flatpak is a bundle to install with
 `flatpak install NeuralGTR.flatpak`: Flathub's rules don't accept a manifest written with AI tools or a submission made
 by one, so that step is the owner's ([decisions.md](../project/decisions.md#2026-11-26-windows-command-sandbox-is-a-restricted-token-flatpak-snap-and-aur-packages)). One difference: the Code terminal ends
-when the app quits (`--watch-bus`), where elsewhere it carries on to the next launch.
+when the app quits (its service lives in the app's sandbox), where elsewhere it carries on to the next launch.
 
 #### Snap
 
@@ -394,7 +406,7 @@ tries) instead of ending the turn with "You're sending messages quickly"; the da
    says what is coming instead, such as "Writing index.html… · 2,400 characters".
 4. Every edit shows as a diff; commands show their output; a call that needs the user's OK waits
    with **Decline**, **Always allow** (a command prefix for this project, or all edits for the
-   session; [saved approvals](#saved-approvals)) and **Run**/**Allow**.
+   session; [permission rules](#permission-rules)) and **Run**/**Allow**.
    While it works, the box stays open: a message sent then [steers the running turn](#steering).
 5. **Changes** (in the Inspector) shows every file changed in the session as a diff, **Undo all changes in this
    session**, and **Commit all** with the user's own message (the agent never commits).
@@ -672,8 +684,9 @@ it writes files instead of pasting them ([evals.md](../models/evals.md)).
 ### Project instructions: AGENTS.md first
 
 The agent **always reads `AGENTS.md` before doing anything else.** The app reads the project's
-`AGENTS.md` fresh at the start of every message and puts it in the system prompt, and the prompt's
-first rule tells the agent to follow it (`web/src/lib/agent/prompt.ts`). Its rules win over the
+`AGENTS.md` fresh at the start of every message, puts it in the system prompt when the session starts, and the
+prompt's first rule tells the agent to follow it (`web/src/lib/agent/prompt.ts`). A later edit reaches the agent
+as a dated note ([Instruction updates](#instruction-updates)). Its rules win over the
 agent's own habits, except where they would break the sandbox or the user's latest message.
 
 Those habits, from the prompt: files and changes the agent didn't make are the user's work, so it
@@ -695,6 +708,27 @@ under a heading that says they are yours (they win where the two differ), for ru
 (your branch names, a local database, how you like replies). Keep the file out of git (see
 [The .neuralgtr folder](#the-neuralgtr-folder)). **Settings → Code → Instructions for every project** is the same
 for all your projects. Neither file is read if it links out of the project.
+
+#### Instruction updates
+
+A session's system prompt keeps the instructions it started with: the project's `AGENTS.md`, your own
+instructions, the list of skills, the MCP servers and what plugins add. When one of them changes while the
+session is open, the prompt stays as it was and the next message is preceded by a note, dated to the minute in
+UTC, that says what changed and that it replaces the prompt on those points
+(`web/src/lib/agent/instruction-updates.ts`). The model sees that the rules moved and when, instead of a prompt
+that is silently different, and the provider's prompt cache keeps matching.
+
+| What changed | What the note carries |
+| --- | --- |
+| `AGENTS.md`, your instructions, plugins' text | A diff of the lines (`-` gone, `+` new). A rewrite whose diff passes 6,000 characters is sent whole (cut at 20,000). Added: the whole text. Removed: that it no longer applies. |
+| Skills | New ones and ones described differently (name and description), and the names of ones that are gone. |
+| MCP servers | The servers connected now, which are new and which are gone. |
+
+Each change is told once: the session keeps what the model has been told, so the next message says nothing
+unless something changed again. The note shows in the transcript as a folded line, **The instructions changed,
+so the agent was told what changed**, that opens to the note. After a [compaction](#compaction) the history is
+rewritten anyway, so the system prompt takes the current instructions and the notes start over. Subfolder
+`AGENTS.md` files work as before (added to a tool result once per session).
 
 ### Prompts per model family
 
@@ -1084,31 +1118,42 @@ any model, the same `mcp__<server>__<tool>` tools (`web/src/lib/tools/mcp-tools.
 ### Terminal
 
 **Inspector → Terminal** (or **⌃`**, or **Terminal** in the session's header) is a shell in the project folder
-(`components/code/terminal-panel.tsx`; the shell itself is `desktop/src/code/terminal.ts`). One per project: it
+(`components/code/terminal-panel.tsx`; the app's side is `desktop/src/code/terminal.ts`). One per project: it
 keeps running when you switch sessions or close the Inspector, and **when you quit or restart the app**: the
-next launch picks the same shell up, with its recent output, folder and a command that is still running. It ends
-when you press **Close** in the panel, remove the project, turn the sandbox on or off, or type `exit` (and with the
-computer: it doesn't survive a restart of macOS or Linux).
+next launch picks the same shell up, with its screen, recent output, folder and a command that is still running. It
+ends when you press **Close** in the panel, remove the project, turn the sandbox on or off, or type `exit` (and with
+the computer: it doesn't survive a restart of the system).
 
+- **A real terminal, in a service of its own:** the shells belong to `ngtr-terminal`, a small Rust program that ships
+  with the app (`desktop/native/terminal`, built by `scripts/build-terminal.mjs` into `resources/bin/`). It gives each
+  shell a pseudo-terminal (ConPTY on Windows), keeps its screen (`vt100`, with 2,000 lines of scrollback) and its last
+  200 KB of output, and runs apart from the app, so nothing is lost when the app quits. The app starts it the first
+  time a terminal is needed (`desktop/src/code/terminal-service.ts`); it ends itself a minute after its last
+  terminal and the last app or `ngtr` connected to it are gone. It listens on a local socket in a folder only you can
+  open (`neuralgtr-terminals-<uid>/service` in the temp folder; a named pipe on Windows) and answers only a client
+  that says hello with the token from the service file there (readable only by you).
+- **The shell:** bash on macOS and Linux, PowerShell on Windows, started without your profile and set up to report
+  each command's exit code and folder (OSC 133 and OSC 7 marks), which the panel shows and `read_terminal` returns.
 - **Same rules as the agent's commands:** the command environment (no app secrets) and, when the project's
   sandbox is on, the project's sandbox policy: it writes only in the project and temp folders, can't read private folders,
   and reaches the network only when **Network for commands** is on. Turning **Network** after the shell
   started asks you to **Restart** it; turning the sandbox on or off restarts it. With the sandbox off (and on Linux
-  without bubblewrap) it is a plain shell in the project folder. Not on Windows yet: it is built on bash and FIFOs,
-  and needs a Windows version of its own ([What is left](#what-is-left)).
-- **Line by line, not a full terminal:** bash runs with its input and output in files, with no pseudo-terminal
-  (no native module to build and sign, and no app process it depends on). They are in a folder only you can open
-  in the temp folder (`neuralgtr-terminals-<uid>/<project>`): two FIFOs for your lines and the running command's
-  input, a log the app reads as it grows, and the shell's pid (checked against its command line before the app uses
-  it again). Type a command and press Enter; while it runs, lines you type go to its input (a prompt, a
-  REPL). **Ctrl+C** (or **Stop command**) stops the running command and keeps the shell; **Ctrl+L** clears;
-  ↑ and ↓ go through your commands. Colours are dropped and a redrawn line (a progress bar) shows its last
-  state. Full-screen programs (`vim`, `top`, `less`) need a real terminal and don't work; pagers are set to
-  `cat`.
+  without bubblewrap) it is a plain shell in the project folder.
+- **Typing:** type a command and press Enter; while it runs, lines you type go to its input (a prompt, a REPL).
+  **Ctrl+C** (or **Stop command**) stops the running command and keeps the shell; **Ctrl+L** clears; ↑ and ↓ go
+  through your commands. Colours are dropped and a redrawn line (a progress bar) shows its last state. The panel
+  tells the terminal its size in characters as you resize it.
+- **Full-screen programs** (`vim`, `top`, `less`, `htop`): while one runs, the panel shows its screen as the
+  terminal draws it, with the cursor, and every key (arrows, Ctrl and Alt keys, function keys, paste) goes to the
+  program. When it ends, the panel goes back to the shell's output.
 - **The agent can read it, not type into it:** `read_terminal` returns the last lines (100 by default, at most
-  500) and whether a command is running, so you can say "see the error in my terminal". It is a read tool:
-  never asked about, offered in plan mode and to subagents. The agent runs its own commands with `run_command`.
-- The app shows the last 200 KB of output; the log is emptied past 4 MB. The terminal needs macOS or Linux.
+  500), whether a command is running, and a full-screen program's screen while one shows, so you can say "see the
+  error in my terminal". It is a read tool: never asked about, offered in plan mode and to subagents. The agent runs
+  its own commands with `run_command`.
+- **Without the service** (a build from source before `npm run terminal`): on macOS and Linux the terminal falls back
+  to bash with its input and output in files (two FIFOs and a log in `neuralgtr-terminals-<uid>/<project>`), line by
+  line, with pagers set to `cat` and no full-screen programs; it still survives a restart of the app. Windows needs
+  the service.
 
 ### The agent browser
 
@@ -1155,10 +1200,25 @@ last window doesn't stop them:
   they are now; **Quit and stop running turns** ends them.
 - On Windows and Linux the app quits by itself when the last turn ends and no automation is on. On macOS it stays
   open, as apps do there.
-- A turn that needs your answer while no window is open shows a system notification, **Code is waiting for you**.
-  Clicking it opens the window.
+- A turn that needs your answer or finishes while you're not looking shows a system notification
+  ([Attention](#attention)). Clicking it opens the window.
 
 The rules are a state machine in `desktop/src/lifecycle.ts`, driven by `main.ts`.
+
+### Attention
+
+When a session needs your answer (an approval) or finishes its turn while you're looking elsewhere, Code tells you:
+a short sound and a system notification, each switched on its own in **Settings → Code** (both on by default).
+What to announce is decided in `web/src/lib/agent/attention.ts` from the host's `run.changed` events: each wait once,
+each turn's end once.
+
+| Where | "Looking elsewhere" means | Sound | Notification |
+| --- | --- | --- | --- |
+| Desktop app | no NeuralGTR window has focus (`desktop/src/code/agent-host.ts`) | the system beep, when notifications are off; else the notification's own sound | a system notification; clicking it opens the window |
+| Web browser | the tab is hidden or the window isn't focused (`attention-client.ts`) | a short chime (rising: waiting, falling: done) | a browser notification, after you allow them (HTTPS only) |
+| `ngtr` | the terminal reports it lost focus (focus reporting, mode 1004); without reports, a question always and a turn that ran 20 s or more | the terminal bell | OSC 9, which iTerm2, WezTerm, kitty, Ghostty and Windows Terminal show; other terminals ignore it |
+
+In `ngtr`, `--no-bell` and `--no-notify` turn them off.
 
 ### Automations
 
@@ -1171,7 +1231,7 @@ An automation runs a prompt in a project on a schedule, with no one at the machi
   running; see [Running without a window](#running-without-a-window)). A run that is due while another session is
   running in the project is skipped, with the reason in **Last run**, so two turns never edit the same files at once.
 - **What it may do:** the mode you pick (**Ask first**, **Auto-edit** or **Full auto**; plan mode doesn't apply). No
-  one is there to answer, so only [saved approvals](#saved-approvals) apply: a call that would need asking is denied,
+  one is there to answer, so only [permission rules](#permission-rules) apply: a call that would need asking is denied,
   and the agent is told so. Computer access is always off. A run takes at most 60 steps.
 - **Model and cost:** it runs with the model picked when it was saved. On your own provider key each run costs
   tokens, so there are caps: 24 runs per automation per day, 100 for all automations together, and 50 automations.
@@ -1223,6 +1283,9 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | `--dir <path>` | the current folder | The project folder (not your home folder or a system folder). |
 | `--plain` | off | Line by line instead of the full-screen interface. |
 | `--no-plugins` | off | Don't load [plugins](#plugins). |
+| `--no-bell`, `--no-notify` | both on | No bell, no terminal notification when a session needs you or finishes ([Attention](#attention)). |
+| `--max-turn-tokens <n>`, `--max-session-tokens <n>`, `--max-cost <usd>` | no cap | [Usage limits](#usage-limits): stop a turn or the session at that many tokens or dollars. |
+| `--allow <rule>`, `--deny <rule>` | none | [Permission rules](#permission-rules) for this run, in the place your own rules have in the app (after the project's, before the team's); repeat for more. |
 | `--output-format <f>` | `text` | With `-p`: `text` (the reply), `json` or `stream-json`; see below. With `log`: `text` or `stream-json`. |
 | `--from <n>` | `0` | With `log`: start at message `n` (`-3`: the third from the end). |
 | `-f`, `--follow` | off | With `log`: keep printing what the session does until Ctrl+C. |
@@ -1243,10 +1306,11 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
   messages, the replies and a line per tool call, from `--from <n>`. With `--follow` it keeps printing what the session
   does as it is saved, from whichever `ngtr` is running it (it watches the session files and never changes them), until
   Ctrl+C. `--output-format stream-json` prints the same `text`, `tool` and `error` events as `-p`, plus `user`
-  (`desktop/cli/log.ts`).
+  (`desktop/cli/log.ts`). A session kept as a [session log](agent-host.md#session-logs) is replayed from its log and
+  followed by reading only what each save appends.
 
 - **Approvals:** in a terminal, `ngtr` asks before each call that needs it (**y**es, **a**lways, **n**o). **Always**
-  lasts for that run only: `ngtr` doesn't write the app's saved approvals.
+  lasts for that run only: `ngtr` doesn't write the app's [permission rules](#permission-rules).
 - **What only the app does stays off:** computer access (its question lives in the app's native dialog), MCP
   servers and a project's own hooks (both need the app's approval of the file). Your own hooks in
   `~/.neuralgtr/hooks.json` run. Connections kept on **This device** live in the app, so `ngtr` uses the server's
@@ -1264,8 +1328,8 @@ terminal, `TERM` is `dumb`, `--no-input` is set or `--plain` is given, it works 
 
 - **Start screen:** the NeuralGTR mark in block letters, centred, with the project, the mode, the sandbox and the keys
   to start with (plain text when the terminal is too narrow for the letters).
-- **The prompt** is a raised panel with a bar in the mode's colour (blue Ask, amber Auto-edit, red Full auto, purple
-  Plan) and the mode and model under the text. Under it, a footer with `folder:branch`, the sandbox, plugins and key
+- **The prompt** is a raised panel with a bar in the mode's colour (Ask in the text colour, Plan grey, Auto-edit
+  amber, Full auto red) and the mode and model under the text. Under it, a footer with `folder:branch`, the sandbox, plugins and key
   hints that fit the width.
 - **The transcript:** your messages on raised panels; tool calls as quiet rows with an icon per kind (→ read,
   ✱ search, ✎ edit, ◍ web, ± git) and a spinner while they run; commands as a panel with `$ command` and the end of
@@ -1273,8 +1337,11 @@ terminal, `TERM` is `dumb`, `--no-input` is set or `--plain` is given, it works 
   green with line numbers; code blocks on a panel.
 - **Questions** (a tool approval, a plugin) are a warning-coloured panel with the command or the diff and the
   choices; the **/** menu is a floating panel over the prompt; the todo list and a working line in the mode's
-  colour with the clock sit above it.
-- **Colour:** 24-bit when `COLORTERM` is `truecolor` or `24bit`, else the 256-colour table. Dark or light follows the
+  colour with the clock sit above it. Until the model starts its reply, the working line says what it waits for in
+  the web app's words (`web/src/lib/chat/wait-status.ts`): **Connecting to the model…**, then **Starting the GPU…**
+  and **Loading the model…** while our GPU wakes from a quiet spell, or **Waiting for <provider>…**.
+- **Colour:** the app's own palette (neutral greys, black and white, `web/src/app/globals.css`), with colour only
+  where it means something: diff lines, errors, warnings and the Auto-edit and Full auto bars. 24-bit when `COLORTERM` is `truecolor` or `24bit`, else the 256-colour table. Dark or light follows the
   terminal's background, which `ngtr` asks the terminal for at start (OSC 11; dark when it doesn't answer within
   150 ms). `NGTR_THEME=dark` or `light` picks one; `NO_COLOR` turns colour off and keeps bold and reverse.
 
@@ -1328,6 +1395,8 @@ publicly until the licence is settled ([Licensing](../../AGENTS.md#licensing-nee
 | Computer access in new sessions | On | Whether new sessions offer the computer tools (still asked about every time). |
 | Instructions for every project | none | Your own rules, sent after the project's `AGENTS.md` (which wins where they differ); for one project, use `.neuralgtr/AGENTS.local.md`. |
 | Steps per message | 60 | Model calls for one message before it stops and waits (5–300). |
+| Usage limits | off | Tokens per turn, tokens and dollars per session ([Usage limits](#usage-limits)). |
+| Sound / Notification when Code needs you | On / On | [Attention](#attention): when a session waits for your answer or finishes while you look elsewhere. |
 | Subagents / steps per subagent | On / 30 | The `task` tool, and how far one helper goes. |
 | Sessions that work together | On | The project board, messages between sessions, held files and [helper sessions](#helper-sessions). |
 | Web search in Code | On | `web_search` and `fetch_url`. |
@@ -1372,7 +1441,7 @@ project paths and the computer-access question are not settings: they stay fixed
 - **Prompt:** no identity claims (the user may pick an external model), the platform, the sandbox and
   network state, the mode, the date, and the project's `AGENTS.md`.
 
-Limits today: no language-server diagnostics, full-screen terminal programs,
+Limits today: no language-server diagnostics,
 browser preview, images as input, or headless `neuralgtr` command yet; the
 [target](#target-as-capable-as-the-best-coding-agents) keeps them in scope.
 
@@ -1488,7 +1557,7 @@ but every piece below is in scope:
   per project.
 - **Code review:** review the current diff, a commit, a branch or a pull request and report findings by
   severity (built: `/review`, [skills](#skills-and-slash-commands)).
-- **Built-in tools beyond files:** integrated terminal (built, line by line: [Terminal](#terminal)), a browser preview of the user's dev server
+- **Built-in tools beyond files:** integrated terminal (built, a real terminal: [Terminal](#terminal)), a browser preview of the user's dev server
   the agent can open, click and screenshot, language-server diagnostics (type errors) after edits (built:
   [Diagnostics after edits](#diagnostics-after-edits)),
   images and screenshots as input.
@@ -1508,6 +1577,8 @@ process, `desktop/src/code/tools.ts`):
 | Edit | `edit_file` (exact string replace, which smaller models handle best; the same text on both sides is reported as "no change needed", not a failure, so a model doesn't loop re-reading an edit it already made; when the text isn't found exactly, the usual slips are forgiven if the match is still unique: line numbers copied from `read_file`, CRLF, trailing spaces, other indentation (the new text takes the file's), `\n` written as an escape; otherwise the error shows the closest lines to copy from; `replaceExact` in `desktop/src/code/rules.ts`; every Code request turns the server's DRY repeat penalty off (`dry_multiplier: 0`), since it pushes the model away from text already in the context and so bends copied `old_string`s), `multi_edit` (several replacements in one file, all or none), `apply_patch` ([several files in one patch](#apply-patch)), `write_file`, `move_file`, `delete_file` (a file or an empty folder) |
 | Run | `run_command` (sandboxed, with a timeout; one still running at its timeout moves to the background instead of being killed, unless all 5 background slots are taken; with **Network** off, a download or install that fails, or any failure that names a DNS or connect error, gets a note saying the network is off and retrying won't help, `networkBlocked` in `desktop/src/code/rules.ts`), `start_background` / `read_background` / `stop_background` (dev servers and watchers, same sandbox, at most 5, stopped when the app quits), `git_branch` (list, switch or create), `git_commit` |
 | Web | `web_search`, `fetch_url`, run on our server like in chats ([web.md](web.md#tools)) |
+| Show | `show_artifact` (a page, picture, document or diagram the agent made, as a card you open; [artifacts](#artifacts)) |
+| Make | `generate_image`, `generate_video` (with your own provider, saved in the project; only when one of your providers makes them; [pictures and videos](#pictures-and-videos)) |
 | The page | `update_todos`, `task` ([subagents](#subagents); `edit: true` for [one that edits](#subagents-that-edit)), `propose_plan`, `ask_user` (a question with clickable choices; the turn ends and the answer comes as the next message), `run_script` ([code mode](#code-mode); off by default) |
 
 Plan mode gets the reading, web and page tools only; read-only subagents get the reading and web tools. A
@@ -1552,21 +1623,78 @@ Probed 2026-11-26 with "add docstrings and a README in one apply_patch call": Ge
 first time, gpt-oss once the copied line numbers and extra indentation were forgiven; Mistral sent the patch to
 `write_file` (now refused with a pointer to `apply_patch`).
 
+#### Artifacts
+
+`show_artifact` shares something the agent made for you to look at rather than read in the diff: a one-file
+`.html` page, an `.svg`, a `.md` document, a `.mmd` Mermaid diagram, or a picture (`.png`, `.jpg`, `.gif`, `.webp`).
+The agent writes the file in the project first, then shows it; the session gets a card with its name and path, and
+**Open** shows it in the preview panel beside the session (the same sandboxed frame as previews in chats,
+`web/src/lib/visuals/preview.ts`; Markdown is drawn the way replies are).
+
+- The card keeps the file as it was when shown (`artifact` on the tool item), so it still opens after the file
+  changes or the session moves to another computer; showing it again after a change adds a new card. A text file
+  can be at most 1 MB, a picture 4 MB (`showArtifact` in `desktop/src/code/tools.ts`).
+- Only files inside the project, through the same path checks as `read_file`; it only reads, so it is never asked
+  about. It isn't offered to subagents. The content isn't sent back to the model, only a line saying it was shown.
+- In `ngtr` the transcript shows "Shared <name> (<path>)"; open the file yourself.
+
+#### Pictures and videos
+
+When one of your providers makes pictures or videos (OpenAI, xAI or Google Gemini; prices, caps and how a call
+runs are in [Image and video generation](web.md#image-and-video-generation)), the session offers
+`generate_image` and `generate_video`. The agent host asks the app's server for it the same way it asks for
+model replies, then saves the file in the project with `write_media` (`desktop/src/code/tools.ts`: only `.png`,
+`.jpg`, `.webp`, `.gif` or `.mp4`, inside the project, at most 60 MB), at the path the model gave with the file's
+real extension, or `media/<words of the prompt>-<id>.<ext>`. A picture up to 4 MB is also shown as an artifact
+card.
+
+- Each call costs money and writes a file, so it is an edit: asked about in **Ask** mode, left out in **Plan**
+  mode, never given to subagents, and never offered in automations.
+- The provider is the session model's own connection when it makes that kind, else the first of yours that does.
+- `ngtr` offers them too and prints where the file was saved.
+
 When a background command ends (one started with `start_background`, or a command moved there at its
 timeout), the agent is told at its next step, once, with the exit code (`backgroundEnded` in
 `desktop/src/code/tools.ts`, asked for over `code:background-ended`), so it doesn't poll `read_background`.
 A command that ends while the agent is idle is reported with your next message.
 
-A model call that hits a rate limit, a busy server or a lost connection waits and tries again
-([Retries](web.md#retries)), and the waiting line says what it is waiting for; a background reply
-that was lost is followed by its id, never sent twice. A call that hangs (no answer at all for 5
-minutes, or nothing more for 2 minutes once the reply has started) is cut off and sent again, twice at
-most, before the error is shown. A step the provider rejects because the prompt is longer than the model's window
-(`contextOverflow` in `loop.ts`; the size estimate is rough) is sent once more after a checkpoint of the history is
-written and older output is fitted tighter. A second overflow in the same step is shown as the error. At the step limit, one more turn runs with
+### Retries
+
+Every model call follows the same rules (`web/src/lib/agent/loop.ts`, `web/src/lib/chat/api-client.ts`):
+
+| What happened | What the agent does |
+| --- | --- |
+| A rate limit, a busy server or a lost connection **before any of the reply came** | Waits and sends the same step again ([Retries](web.md#retries)): the time a rate limit names, else about 1, 2, 4, 8 s with jitter, within a fixed budget per kind (8 rate-limit waits, 4 server waits, an hour without a connection). The waiting line says what it is waiting for. |
+| No answer at all for 5 minutes | Cut off as hung and sent again, twice at most. Nothing more for 2 minutes once the reply started counts as a cut (next row). |
+| The stream is **cut after text arrived** | Keeps the text, asks the model to continue exactly where it stopped (`CONTINUE_NOTE`), and joins the two parts into one reply, so the history reads as if it was never cut. A cut while a tool call was being written (its JSON can't be continued), or with only reasoning so far, sends the step again instead. At most 3 cuts per step (`MAX_STEP_RETRIES`); the next one is shown as the error. |
+| The prompt is longer than the model's window (`contextOverflow`; the size estimate is rough) | Writes a checkpoint of the history once, fits older output tighter and sends the step again. A second overflow in the same step is shown as the error. |
+| Any other error (a bad key, a refused request) | Shown at once, not retried. |
+
+Every retry stays in the transcript: a reply that needed one shows **Retried once** (or **Retried n times**) with what
+happened each time, and `ngtr` prints them in a faint line under the reply. A background reply that was lost is
+followed by its id, never sent twice.
+
+At the step limit, one more turn runs with
 tool calls off (`STEP_LIMIT_NOTE`, `web/src/lib/agent/loop.ts`) and says what is done, what is left and
 what to do next, instead of the session stopping. Its tools stay listed with `tool_choice: "none"`, so the
 provider's [prompt cache](providers.md#prompt-caching) still matches; a call the model makes anyway is dropped.
+
+### Usage limits
+
+**Settings → Code → Usage limits** caps what the agent may use (`web/src/lib/agent/limits.ts`). Each is off until you
+set it:
+
+| Cap | Counts |
+| --- | --- |
+| **Tokens per turn** | Tokens read and written since your last message (hook and goal rounds are part of the same turn). |
+| **Tokens per session** | Every step of the session. |
+| **Dollars per session** | Every step at the [model catalog](providers.md#model-catalog)'s list price (cached input at its cache price). Models without a price, such as our hosted ones and local models, count nothing here. |
+
+The counts are the providers' own (the same numbers as the Inspector and `ngtr stats`), subagents' steps included;
+a step whose provider sent no count isn't guessed. Past 80% of a cap a line above the message box says how much is
+used. At a cap, the turn stops before its next model call (never during a tool call) with a message that says which
+cap and what to do: send a message for a new turn, start a new session, or raise the cap. A goal run stops as
+blocked. In `ngtr` the same caps are `--max-turn-tokens`, `--max-session-tokens` and `--max-cost`.
 
 ### Code mode
 
@@ -1594,7 +1722,7 @@ counted), 64 MB and 20 KB of log. It can't call `task`, `ask_user`, `propose_pla
   commands free; deletes and MCP tools that act asked), **full auto** (also deletes and MCP tools free). The modes
   work the same with the sandbox on or off. Commits and [computer access](#computer-access) (`run_terminal` and
   the other computer tools) are asked in every mode.
-- [Saved approvals](#saved-approvals): allow and deny rules per project, edited in the Inspector.
+- [Permission rules](#permission-rules): one allow/deny list, the project's rules then yours then your team's, last match wins.
 - The sandbox, off by default and turned on per project ([Turning the sandbox on or off](#turning-the-sandbox-on-or-off)):
   writes limited to the project folder and temp; network on by default for commands (installs and downloads
   work), with a per-project switch to turn it off.
@@ -1617,7 +1745,7 @@ restarts with the new setting. In `ngtr`, pass `--sandbox`.
 | **Where commands run** | as you, like your own terminal | `sandbox-exec` (macOS), bubblewrap (Linux) or a restricted token (Windows), limited to the project and temp folders |
 | **Your keys** (`~/.ssh`, keychains) | readable, so signed commits and `git push` over SSH work | unreadable |
 | **Network** | always (the **Network** switch has no effect) | the project's **Network** switch |
-| **Asking** | by [mode](#permissions) and [saved approvals](#saved-approvals) | the same |
+| **Asking** | by [mode](#permissions) and [permission rules](#permission-rules) | the same |
 | **Covers** | the agent's commands, git, hooks, formatters, the Code terminal | the same, all sandboxed |
 
 Commands get the trimmed environment either way (no app or provider keys), and MCP servers keep their own
@@ -1693,25 +1821,43 @@ To remove the account, its profile and the rules, run `ngtr-sandbox.exe --remove
 folder; Windows asks for an administrator). `--status` says whether it is set up. CI sets it up, checks every row of
 the table with the network off, and removes it on a real Windows machine (`tests/sandbox.rs`).
 
-### Saved approvals
+### Permission rules
 
-Each project has two lists of command rules, in the Inspector under **Command rules**
-(`web/src/lib/agent/project-rules.ts`, matching in `web/src/lib/agent/tools.ts`):
+One list of **allow** and **deny** rules decides what the agent may do without asking and what it may never do
+(`web/src/lib/agent/policy.ts`). It is made of three parts, read in this order:
 
-| List | What it does | Added by |
+| Part | Where you edit it | Kept |
 | --- | --- | --- |
-| **Allowed without asking** | A command it covers runs without the question, in any mode. Never covers a command that chains, pipes, redirects or substitutes. | **Always allow** on a command (its program and first word), or typed in |
-| **Never run** | A command with any part it matches (also inside `&&`, `;`, pipes and `$(…)`, after `VAR=value` settings) isn't run, in every mode including full auto; the agent is told it was blocked. Wins over the allow list. | Typed in |
+| **The project's rules** | Inspector → **Permission rules**; **Always allow** on a command or MCP tool adds one | This app's storage on this device, never the project's `.neuralgtr/` folder, so a repository can't allow itself anything |
+| **Your own rules** | **Settings → Code → Permission rules**, for every project | Settings on this device |
+| **Your team's rules** | The [managed policy](#managed-policy) file | Where only an admin can write |
 
-A rule without `*` matches as a word prefix (`npm test` covers `npm test -- -u`, not `npm testing`); `*`
-matches any text, and a trailing ` *` also matches nothing (`git status *` covers `git status` and
-`git status -s`). A rule can't contain `;`, `&`, `|`, `$`, redirects or be `*` alone.
+**The last rule that matches a call decides it.** So your own rules win over a project's, and a team's over both.
+With no matching rule, the [permission mode](#permissions) decides.
 
-The rules apply to `run_command` and `start_background` only. They live in this app's own storage on
-this device, never in the project's `.neuralgtr/` folder, so a repository can't allow itself anything.
-[Computer access](#computer-access) asks every time whatever the rules say. Deny rules keep the agent off
-commands; they aren't a security boundary (a determined script could spell a command another way): the
-sandbox is, when it is on.
+- **Allow** skips the question in any mode. Commits, merges of helper sessions, subagents that edit,
+  [computer access](#computer-access) and the user's own browser are still asked every time.
+- **Deny** refuses the call in every mode, full auto included, and the agent is told which rule refused it and whose
+  it is. A deny on a tool's name also keeps the tool away from the model, unless a later rule could still allow some calls.
+
+A rule is `allow` or `deny`, then a target:
+
+| Target | Matches | Example |
+| --- | --- | --- |
+| A command | Commands the agent runs (`run_command`, `start_background`, and `run_terminal` for deny rules) | `npm test`, `git push *` |
+| `command(…)` | The same, written out; use it for a program named like a tool | `command(grep -r TODO)` |
+| A tool name, `*` wildcards | Any tool: Code's own, MCP tools (`mcp__server__tool`), the browser, computer access, web tools | `delete_file`, `mcp__github__*`, `browser_*` |
+
+A command rule without `*` matches as a word prefix (`npm test` covers `npm test -- -u`, not `npm testing`); `*`
+matches any text, and a trailing ` *` also matches nothing (`git status *` covers `git status` and `git status -s`).
+An allow rule covers a simple command only: one that chains, pipes, redirects or substitutes always falls back to the
+mode. A deny rule looks at every part (also inside `&&`, `;`, pipes and `$(…)`, after `VAR=value` settings). A rule
+can't contain `;`, `&`, `|`, `$` or redirects, and you can't write `*` alone (that is what the modes are for; a team
+can). Typing a rule that is already there moves it to the end.
+
+The project's rules from before this list (two lists, **Allowed without asking** and **Never run**) are read into it
+once, the allow rules first, so a deny still wins as it did. Deny rules keep the agent off commands; they aren't a
+security boundary (a determined script could spell a command another way): the sandbox is, when it is on.
 
 ### Managed policy
 
@@ -1733,6 +1879,7 @@ writes it:
   "modes": ["ask", "auto-edit", "plan"],
   "sandbox": "required",
   "tools": { "deny": ["browser_*", "mcp__*", "run_terminal", "delete_file"] },
+  "rules": ["allow mcp__docs__*", "deny command(npm publish)"],
   "providers": { "allow": ["anthropic", "custom"], "endpoints": ["https://llm.corp.example"] }
 }
 ```
@@ -1741,8 +1888,9 @@ Every key is optional:
 
 | Key | What it fixes |
 | --- | --- |
-| `commands.deny` | [Command rules](#saved-approvals) that never run, added to each project's own; `*` alone blocks every command. Wins over any allow rule. |
-| `commands.allow` | Command rules that run without asking in Ask mode, added to each project's own. |
+| `commands.allow` | Commands that run without asking: `allow` [permission rules](#permission-rules). |
+| `commands.deny` | Commands that never run: `deny` rules; `*` alone blocks every command. |
+| `rules` | Permission rules written out, after the keys above: `"allow mcp__docs__*"`, `"deny command(npm publish)"`. A later rule wins, so a team can turn a group of tools off and one back on. |
 | `modes` | The permission modes users may pick. Others aren't offered, and a session set to one runs in Ask (or the first allowed mode). |
 | `sandbox` | `"required"`: every project's commands, hooks, formatters, language servers and terminal run in the sandbox, and it can't be turned off. Where this computer has no sandbox (Linux without bubblewrap), they don't run at all. |
 | `tools.deny` | Tool names never offered or run, with `*` wildcards: Code's tools, MCP tools (`mcp__server__tool`), [computer access](#computer-access) (`run_terminal`, `read_computer_file`, ...), the browser (`browser_*`), and the chat tools (`web_search` also stops the app's own searching, `run_python`, ...). |
@@ -1903,8 +2051,8 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
 3. **Local models:** done: add, download, start, stop, remove; in the picker.
 4. **Windows and Linux:** done: frameless windows with the system's buttons, x64 and arm64 builds, the Windows
    installer, `.deb`, `.rpm`, AppImage, Flatpak, Snap and the AUR package, the command sandbox on Linux (bubblewrap)
-   and Windows (restricted token; network off after a one-time administrator setup). Left: the Code terminal on Windows,
-   Windows code signing (certificate) and updates for both.
+   and Windows (restricted token; network off after a one-time administrator setup), and the Code terminal on Windows
+   (the terminal service). Left: Windows code signing (certificate) and updates for both.
 5. **Cloud coding:** not started; needs a hosted sandbox and a GitHub App (owner).
 
 ## What is left
@@ -1922,8 +2070,7 @@ Needs the owner (accounts, money or keys):
 | Flatpak, Snap and AUR published | the owner's Flathub (a submission the owner writes and sends: Flathub accepts none made with AI tools), Snap Store (classic review) and AUR accounts, and a public download of the release zips for the AUR package ([Builds](#builds)) |
 | DMG | wait for Forge's DMG maker to drop `appdmg`'s vulnerable packages, or build the DMG with `hdiutil` |
 
-Can be built without the owner: the rest of the agent's target, the Code terminal on Windows (bash and FIFOs today), and
-bundling llama-server in the app. Signing `ngtr-sandbox.exe` comes with the Windows certificate.
+Can be built without the owner: the rest of the agent's target and bundling llama-server in the app. Signing `ngtr-sandbox.exe` comes with the Windows certificate.
 
 ## Owner decisions (2026-11-25)
 

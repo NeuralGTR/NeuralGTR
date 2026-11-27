@@ -127,4 +127,14 @@ export interface ToolRunResult {
   exitCode?: number;
   /** take_screenshot: the screen as a data URL, sent to the model as an image. */
   image?: string;
+  /** show_artifact: the file it shared, kept in the session for the user to open (docs/product/desktop.md#artifacts). */
+  artifact?: Artifact;
+}
+
+/** A file the agent shared: its content when it was shown (text, or a data URL for a picture). */
+export interface Artifact {
+  title: string;
+  path: string;
+  lang: "html" | "svg" | "markdown" | "mermaid" | "image";
+  content: string;
 }

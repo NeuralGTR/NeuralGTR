@@ -5,6 +5,7 @@
  * folding events into it with `applyEvent`; it never changes sessions itself. Pure, so it is tested.
  */
 
+import type { MediaKind } from "@/lib/media/media";
 import type { BrowserCallResult, BrowserLinkStatus } from "@/lib/browser/link";
 import type { ModelInfo } from "@/lib/chat/api-client";
 import type { CodeProject } from "@/lib/desktop/desktop-bridge";
@@ -12,6 +13,7 @@ import type { Attachment } from "@/types/chat";
 
 import type { Automation, AutomationInput } from "./automations";
 import type { GoalState } from "./goal";
+import type { InstructionBaseline } from "./instruction-updates";
 import type { AgentItem, Todo } from "./loop";
 import type { Mode } from "./tools";
 
@@ -57,6 +59,8 @@ export interface CodeSession {
   archived?: boolean;
   /** What plugins' `sessionStart` hooks gave when the session's first turn started: added to its instructions each turn. */
   pluginContext?: string;
+  /** The instructions its system prompt is built from and what the model was told since (lib/agent/instruction-updates.ts). */
+  instructionBaseline?: InstructionBaseline;
   /**
    * A turn is running (docs/product/desktop.md#after-a-crash): written to disk as soon as it starts and cleared when it
    * ends, so one found on load means the app stopped mid-turn. `attempts` counts turns already started to recover it.
@@ -84,6 +88,8 @@ export interface RunContext {
   sandbox: boolean;
   platform: string;
   extra?: Record<string, unknown>;
+  /** What the user's providers can make (lib/media/media.ts `mediaKinds`): offers generate_image / generate_video. */
+  media?: MediaKind[];
 }
 
 /** A running turn, as clients see it. */

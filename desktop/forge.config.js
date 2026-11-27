@@ -54,9 +54,11 @@ export default {
     },
     // Without a Developer ID the app is signed ad hoc ("-"): Apple silicon runs only signed code, and the universal app
     // has to be signed once, after its two halves are joined (signing each half, as the fuses would, breaks the join).
+    // Ad hoc goes without the hardened runtime (on by default in the signer): its library validation treats each ad hoc
+    // signature as a different team, so the app would refuse to load its own Electron Framework and crash at launch.
     osxSign: identity
       ? { identity, optionsForFile: () => ({ hardenedRuntime: true, entitlements: "entitlements.mac.plist" }) }
-      : { identity: "-", identityValidation: false },
+      : { identity: "-", identityValidation: false, optionsForFile: () => ({ hardenedRuntime: false }) },
     osxNotarize: notarize,
   },
   makers: [
@@ -81,14 +83,19 @@ export default {
     { name: "@reforged/maker-appimage", platforms: ["linux"], config: { options: linux } },
   ],
   hooks: {
-    // Each Windows package gets the command sandbox built for its processor (scripts/build-sandbox.mjs), in
-    // resources/bin (docs/product/desktop.md#the-sandbox-on-windows). A Windows package without it is not made.
+    // Each package gets the terminal service built for its processor (scripts/build-terminal.mjs,
+    // docs/product/desktop.md#terminal), and each Windows package the command sandbox (scripts/build-sandbox.mjs,
+    // docs/product/desktop.md#the-sandbox-on-windows), in resources/bin. A package without them is not made.
     packageAfterCopy: async (_config, buildPath, _electronVersion, platform, arch) => {
+      const bin = path.join(buildPath, "..", "bin");
+      mkdirSync(bin, { recursive: true });
+      const terminal = platform === "win32" ? "ngtr-terminal.exe" : "ngtr-terminal";
+      const service = path.resolve("build", "bin", arch, terminal);
+      if (!existsSync(service)) throw new Error(`No terminal service for ${platform} ${arch}: run node scripts/build-terminal.mjs ${arch} first.`);
+      copyFileSync(service, path.join(bin, terminal));
       if (platform !== "win32") return;
       const helper = path.resolve("build", "bin", arch, "ngtr-sandbox.exe");
       if (!existsSync(helper)) throw new Error(`No command sandbox for Windows ${arch}: run node scripts/build-sandbox.mjs ${arch} first.`);
-      const bin = path.join(buildPath, "..", "bin");
-      mkdirSync(bin, { recursive: true });
       copyFileSync(helper, path.join(bin, "ngtr-sandbox.exe"));
     },
   },

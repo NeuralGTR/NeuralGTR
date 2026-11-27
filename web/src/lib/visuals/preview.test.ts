@@ -17,4 +17,10 @@ describe("preview", () => {
     expect(m).toContain(MERMAID_URL);
     expect(m).toContain("A--&gt;B");
   });
+
+  it("shows an artifact's picture only when it is an image data URL", () => {
+    expect(previewDocument({ lang: "image", code: "data:image/png;base64,iVBORw==" }, false)).toContain('<img alt="" src="data:image/png;base64,iVBORw=="');
+    for (const code of ['data:text/html;base64,PHA+', 'x" onerror="alert(1)', "https://example.com/a.png"]) expect(previewDocument({ lang: "image", code }, false)).not.toContain("<img");
+    expect(previewDocument({ lang: "markdown", code: "# <b>" }, false)).toContain("# &lt;b&gt;");
+  });
 });

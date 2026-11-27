@@ -379,7 +379,7 @@ All JSON. Errors are `{"error": "..."}` with a 4xx status.
 
 | Route | Methods | What |
 | --- | --- | --- |
-| `/api/auth/session` | GET | mode, current user, sign-up mode, announcement, prompt interval |
+| `/api/auth/session` | GET | mode, current user, sign-up mode, announcement, prompt interval, whether the browser extension is signed in to the account |
 | `/api/auth/signup` | POST | `{email, password, name?, invite?}` |
 | `/api/auth/login` | POST | `{email, password}` → signed in, or `{mfa: true}` |
 | `/api/auth/login/verify` | POST | `{code}` (TOTP or recovery code) |

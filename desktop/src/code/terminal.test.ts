@@ -1,10 +1,25 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { Terminal, parseOutput, type TerminalState } from "./terminal.js";
+import { useTerminalService } from "./terminal-service.js";
+import {
+  Terminal,
+  closeTerminal,
+  detachAllTerminals,
+  openTerminal,
+  parseOutput,
+  ptyShell,
+  readTerminalTool,
+  setTerminalEmitter,
+  terminalInput,
+  terminalKeys,
+  terminalResize,
+  terminalState,
+  type TerminalState,
+} from "./terminal.js";
 
 const RS = "\x1e";
 const US = "\x1f";
@@ -98,5 +113,75 @@ describe.skipIf(process.platform === "win32")("Terminal", () => {
     await until(back ?? t, (s) => !s.alive);
     // Gone for good: nothing to attach to.
     expect(Terminal.attach(dir, () => undefined)).toBeNull();
+  });
+});
+
+// The terminal service itself (desktop/native/terminal), built by scripts/build-terminal.mjs; CI builds it first.
+const service = path.resolve("build", "bin", "ngtr-terminal");
+
+describe.skipIf(process.platform === "win32" || !existsSync(service))("a terminal in the terminal service", () => {
+  // A temp folder of its own, so the test never reaches the service of an app running on this computer.
+  vi.stubEnv("TMPDIR", mkdtempSync(path.join(os.tmpdir(), "svc-")));
+  useTerminalService(service);
+  const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "proj-")));
+  const project = { id: `t${Date.now()}`, root, network: false };
+  const seen: string[] = [];
+  setTerminalEmitter((_id, added) => seen.push(added));
+  afterAll(async () => {
+    await closeTerminal(project.id);
+    detachAllTerminals();
+    vi.unstubAllEnvs();
+  });
+
+  const state = async (pred: (s: NonNullable<Awaited<ReturnType<typeof terminalState>>>) => boolean, ms = 10_000) => {
+    const started = Date.now();
+    for (;;) {
+      const s = await terminalState(project.id);
+      if (s && pred(s)) return s;
+      if (Date.now() - started > ms) throw new Error(`timed out: ${JSON.stringify(s)?.slice(-600)}`);
+      await new Promise((r) => setTimeout(r, 30));
+    }
+  };
+
+  it("runs a real shell that reports its exit codes and folder, shows full-screen programs, and outlives the app", async () => {
+    const opened = await openTerminal(project);
+    expect(opened).toMatchObject({ pty: true, alive: true, network: false });
+    await state((s) => !s.busy);
+
+    await terminalInput(project.id, "echo hi-$((40+2)); false");
+    let s = await state((s) => !s.busy && s.output.includes("hi-42"));
+    expect(s.code).toBe(1);
+    expect(s.cwd).toBe(root);
+    await terminalInput(project.id, "cd /");
+    await state((s) => !s.busy && s.cwd === "/");
+
+    // A full-screen program: the panel and read_terminal get its screen, sized as the panel asked.
+    await terminalResize(project.id, 60, 12);
+    await terminalInput(project.id, "printf '\\033[?1049hFULL SCREEN'; read x; printf '\\033[?1049l'");
+    s = await state((s) => !!s.screen?.lines.some((l) => l.includes("FULL SCREEN")));
+    expect(s.screen).toMatchObject({ cols: 60, rows: 12 });
+    expect((await readTerminalTool(project, {})).output).toContain("full-screen program");
+    await terminalKeys(project.id, "\r");
+    await state((s) => !s.screen && !s.busy);
+
+    // The app quits and starts again: the shell is still there, with its output.
+    detachAllTerminals();
+    s = await state((s) => s.output.includes("hi-42"));
+    expect(s).toMatchObject({ alive: true, cwd: "/", pty: true });
+    expect(seen.join("")).toContain("hi-42");
+
+    await closeTerminal(project.id);
+    expect(await terminalState(project.id)).toBeNull();
+    await expect(terminalInput(project.id, "ls")).rejects.toThrow(/No terminal/);
+  });
+
+  it("starts bash or PowerShell set up to print the exit code and folder marks", () => {
+    const unix = ptyShell("linux", { PATH: "/bin" });
+    expect(unix.argv).toEqual(["/bin/bash", "--noprofile", "--norc", "-i"]);
+    expect(unix.env.PROMPT_COMMAND).toContain("133;D;%s");
+    expect(unix.env.PATH).toBe("/bin");
+    const win = ptyShell("win32", { SystemRoot: "D:\\Win" });
+    expect(win.argv[0]).toBe("D:\\Win\\System32\\WindowsPowerShell\\v1.0\\powershell.exe");
+    expect(win.argv.at(-1)).toMatch(/function prompt .*133;D;\$c.*\]7;file:\/\/localhost\//);
   });
 });

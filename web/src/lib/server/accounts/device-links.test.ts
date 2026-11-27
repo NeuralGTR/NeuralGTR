@@ -165,6 +165,26 @@ describe("desktop sign-in", () => {
     expect((await who(me))?.email).toBe("a@example.com");
   });
 
+  it("the browser's session says whether the account has the extension signed in, and stops once it signs out", async () => {
+    const me = await signedIn("a@example.com");
+    const info = async (headers: Record<string, string>) => (await (await sessionGet(new Request("http://localhost/api/auth/session", { headers }))).json()) as { extension?: boolean };
+    expect((await info(me)).extension).toBe(false);
+    // A desktop sign-in isn't the extension.
+    const d = appLink();
+    await redeem((await codeFrom(await approve(d.link, me))).searchParams.get("code"), d.verifier);
+    expect((await info(me)).extension).toBe(false);
+    const { verifier, link } = appLink();
+    const { port, ...rest } = link;
+    expect(port).toBeTruthy();
+    const code = (await codeFrom(await approve({ ...rest, extension: EXT_ID }, me))).searchParams.get("code");
+    const { token } = (await (await redeem(code, verifier)).json()) as { token: string };
+    expect((await info(me)).extension).toBe(true);
+    // Another account doesn't see it.
+    expect((await info(await signedIn("b@example.com"))).extension).toBe(false);
+    await logoutPost(post("/api/auth/logout", {}, { authorization: `Bearer ${token}`, origin: `chrome-extension://${EXT_ID}` }));
+    expect((await info(me)).extension).toBe(false);
+  });
+
   it("404 when accounts are off (the desktop app's own server)", async () => {
     process.env.NEURALGTR_ACCOUNTS = "off";
     expect((await redeem("x", "y".repeat(43))).status).toBe(404);

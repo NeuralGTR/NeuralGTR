@@ -3,17 +3,20 @@
  * main process reads and checks the admin's file (desktop/src/managed-policy.ts, the format's one parser) and
  * enforces it on every tool call; it hands the parsed policy to the agent host (the `code:managed-policy` call), the
  * bundled server (`NEURALGTR_MANAGED_POLICY`) and the page. Here it hides what the policy turns off, clamps the
- * permission mode, adds its command rules and drops providers it doesn't allow. Without the desktop app there is
- * no policy.
+ * permission mode and drops providers it doesn't allow; its rules join the end of the one allow/deny list
+ * (lib/agent/policy.ts). Without the desktop app there is no policy.
  */
 
-import { MODES, deniedBy, ruleMatches, type Mode } from "@/lib/agent/tools";
+import { hiddenBy, policyList, teamStatements } from "@/lib/agent/policy";
+import { MODES, type Mode } from "@/lib/agent/tools";
 
 export interface ManagedPolicy {
   commands: { allow: string[]; deny: string[] };
   modes: Mode[] | null;
   sandbox: "required" | null;
   tools: { deny: string[] };
+  /** Permission rules in the shared vocabulary ("allow command(npm test)", "deny mcp__*"). */
+  rules: string[];
   providers: { allow: string[] | null; endpoints: string[] | null };
   error?: string;
 }
@@ -41,13 +44,15 @@ export function readPolicy(v: unknown): ManagedPolicy | null {
   const allow = list(commands.allow);
   const deny = list(commands.deny);
   const toolDeny = list(tools.deny);
+  const rules = r.rules === undefined ? [] : list(r.rules);
   const modes = r.modes === null ? null : list(r.modes);
-  if (!allow || !deny || !toolDeny || (r.modes !== null && !modes)) return { ...LOCKED, error: "The managed policy couldn't be read." };
+  if (!allow || !deny || !toolDeny || !rules || (r.modes !== null && !modes)) return { ...LOCKED, error: "The managed policy couldn't be read." };
   return {
     commands: { allow, deny },
     modes: modes as Mode[] | null,
     sandbox: r.sandbox === "required" ? "required" : null,
     tools: { deny: toolDeny },
+    rules,
     providers: { allow: providers.allow === null ? null : (list(providers.allow) ?? []), endpoints: providers.endpoints === null ? null : (list(providers.endpoints) ?? []) },
     ...(typeof r.error === "string" ? { error: r.error } : {}),
   };
@@ -58,14 +63,13 @@ const LOCKED: ManagedPolicy = {
   modes: ["plan"],
   sandbox: "required",
   tools: { deny: ["*"] },
+  rules: [],
   providers: { allow: [], endpoints: [] },
 };
 
-const wildcard = (pattern: string, name: string) => new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`).test(name);
-
-/** Whether the policy turns this tool off (never offered, never run). */
+/** Whether the policy turns this tool off whatever its arguments (never offered, never run). */
 export function toolOff(policy: ManagedPolicy | null, name: string): boolean {
-  return !!policy && (!!policy.error || policy.tools.deny.some((p) => wildcard(p, name)));
+  return !!policy && (!!policy.error || !!hiddenBy(policyList({ project: [], user: [], team: teamStatements(policy) }), name));
 }
 
 /** The mode a session runs in: its own when the policy allows it, else the policy's first allowed one. */
@@ -76,20 +80,6 @@ export function allowedMode(policy: ManagedPolicy | null, mode: Mode): Mode {
 
 /** The permission modes to offer in pickers: the ones the policy allows. */
 export const modesFor = (policy: ManagedPolicy | null) => MODES.filter((m) => !policy?.modes || policy.modes.includes(m.id));
-
-/** Why the policy refuses a call (its tool rules, then its command rules), or null. The main process checks it again. */
-export function policyRefusal(policy: ManagedPolicy | null, name: string, args: Record<string, unknown>): string | null {
-  if (!policy) return null;
-  if (policy.error) return policy.error;
-  if (toolOff(policy, name)) return `Not run: your organization's policy turns off ${name}. Do it another way, or ask the user.`;
-  if (name !== "run_command" && name !== "start_background") return null;
-  const command = String(args.command ?? "");
-  const rule = policy.commands.deny.includes("*") ? "*" : deniedBy(policy.commands.deny, command);
-  return rule ? `Not run: your organization's policy blocks commands matching "${rule}". Do it another way, or ask the user.` : null;
-}
-
-/** Whether a command is one the policy lets run without asking (its allow rules, added to the project's own). */
-export const policyAllows = (policy: ManagedPolicy | null, command: string) => !!policy?.commands.allow.some((r) => ruleMatches(r, command));
 
 /** Why the policy doesn't allow a provider connection, or null: its kind, then (for a custom endpoint) its origin. */
 export function providerRefusal(policy: ManagedPolicy | null, c: { kind: string; baseUrl: string; label?: string }): string | null {

@@ -323,6 +323,8 @@ describe("calls from a paired device with full access", () => {
     ["code:tool", { project: "p", name: "edit_file", args: {} }, false],
     ["code:tool", { project: "p" }, false],
     ["code:terminal-input", { project: "p", line: "ls" }, false],
+    ["code:terminal-keys", { project: "p", data: "\r" }, false],
+    ["code:terminal-resize", { project: "p", cols: 80, rows: 24 }, false],
     ["code:terminal-open", { project: "p" }, false],
     ["code:set-sandbox", { project: "p", on: false }, false],
     ["code:set-network", { project: "p", on: true }, false],

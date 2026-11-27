@@ -5,8 +5,11 @@
  * model, settings, rules, storage) comes in through `HostEnv`; nothing here touches the window, React or storage.
  */
 
+import { generateMedia, madeNote } from "@/lib/media/client";
+import { isMediaTool, mediaPath } from "@/lib/media/media";
 import type { CodeProject, ToolRunResult } from "@/lib/desktop/desktop-bridge";
 import { identityBlock } from "@/lib/models/identity";
+import { parseExternalId } from "@/lib/models/providers";
 import { isUserBrowserTool } from "@/lib/browser/tools";
 import { isComputerTool } from "@/lib/desktop/computer";
 import { isWebTool, type runWebTool } from "@/lib/tools/web-tools";
@@ -19,12 +22,14 @@ import type { CodeSettings } from "./code-settings";
 import { shownInstructions, touchedPaths, withInstructions } from "./instructions";
 import { filesRestoredNote, newId, runAgent, type AgentItem, type BackgroundJob, type RunOptions, type RunScript } from "./loop";
 import { sessionTranscript } from "./compaction";
+import { limitState } from "./limits";
+import { settleInstructions } from "./instruction-updates";
 import { goalActive, goalCheckPrompt, goalContinue, goalMessage, goalTransition, madeProgress, parseVerdict, startGoal, type GoalState } from "./goal";
 import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
 import { searchSessions, sessionSearchReport, type HitField } from "./session-search";
-import { allowedMode, policyRefusal, readPolicy, toolOff } from "@/lib/managed-policy";
+import { allowedMode, readPolicy } from "@/lib/managed-policy";
 
-import type { RuleKind } from "./project-rules";
+import { decide, hiddenBy, policyList, readStatements, refusalText, teamStatements } from "./policy";
 import {
   firstChange,
   type Approval,
@@ -59,7 +64,10 @@ import {
 import { pluginHooks, type PluginInfo } from "./plugins";
 import type { BrowserLink } from "./node/browser-link";
 import type { ScriptEngine } from "./script";
-import { COMMAND_TOOLS, TEAM_TOOLS, commandRule, denyReason, isBrowserTool, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
+import { COMMAND_TOOLS, TEAM_TOOLS, commandRule, isBrowserTool, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
+
+/** A picture made in Code is also kept on its card up to this size, like a shared artifact (desktop/src/code/tools.ts). */
+const ARTIFACT_IMAGE_BYTES = 4_000_000;
 
 export interface HostEnv {
   /** A call to the desktop app's main process (tools, checkpoints, MCP, hooks). */
@@ -74,8 +82,8 @@ export interface HostEnv {
   settings: () => CodeSettings;
   /** Skills turned off in Settings → Skills. */
   skillsOff: () => Set<string>;
-  /** Saved command rules per project (docs/product/desktop.md#saved-approvals). */
-  rules: { read: (projectId: string, kind: RuleKind) => string[]; write: (projectId: string, kind: RuleKind, rules: readonly string[]) => void };
+  /** Each project's permission rules, "allow …" / "deny …" in order (docs/product/desktop.md#permission-rules). */
+  rules: { read: (projectId: string) => string[]; write: (projectId: string, rules: readonly string[]) => void };
   store: {
     loadAll: () => Promise<CodeSession[]>;
     put: (s: CodeSession) => Promise<void>;
@@ -250,7 +258,9 @@ export function createHost(env: HostEnv): AgentHost {
   // is laid over it on every change, so neither the turn nor the subagent undoes the other's updates.
   const overlay = (id: string, items: AgentItem[]): AgentItem[] => {
     const jobs = background.get(id);
-    if (!jobs?.size) return items;
+    // Always a new array: a turn keeps mutating its own list (push, splice), so storing that same array would make the
+    // next patch compare the list with itself and send the view nothing.
+    if (!jobs?.size) return [...items];
     return items.map((it) => {
       const job = it.kind === "tool" ? jobs.get(it.id) : undefined;
       return job ? ({ ...it, ...job.state } as AgentItem) : it;
@@ -438,7 +448,9 @@ export function createHost(env: HostEnv): AgentHost {
         ...(startContext || s0.pluginContext ? [startContext || s0.pluginContext!] : []),
         ...pluginSystem.flatMap((o) => ("value" in o ? [`From the plugin ${o.plugin}:\n${typeof o.value === "string" ? o.value : o.value.text}`] : [])),
       ];
-      const allowRules = () => [...(policy?.commands.allow ?? []), ...env.rules.read(rulesId, "allow")];
+      // Permission rules (lib/agent/policy.ts): the project's, then the user's own, then the team's; the last match decides.
+      const rulesList = () => policyList({ project: readStatements(env.rules.read(rulesId)), user: readStatements(prefs.rules), team: teamStatements(policy) });
+      const ruleAllows = (name: string, args: Record<string, unknown>) => decide(rulesList(), name, args)?.effect === "allow";
       // MCP servers (docs/product/desktop.md#mcp-servers): started or reused by the desktop app; one that fails is
       // reported once (until its error changes), the others still work.
       // Team tools (lib/agent/team.ts): not in an automation run, which has no one to approve a helper or a merge.
@@ -451,6 +463,19 @@ export function createHost(env: HostEnv): AgentHost {
         items.push(...freshErrors.map((e): AgentItem => ({ kind: "error", id: newId(), text: `MCP server ${e.name} isn't available: ${e.error}` })));
         patch(id, { items });
       }
+      // Instructions are fixed in the system prompt for the session; a later change reaches the model as a dated note
+      // before this message (lib/agent/instruction-updates.ts, docs/product/desktop.md#instruction-updates).
+      const settled = settleInstructions(
+        sessions.get(id)?.instructionBaseline,
+        { agents: instructions ?? "", user: prefs.instructions, skills: skills.map((k) => ({ name: k.name, description: k.description })), mcp: mcp.servers, plugins: pluginInstructions.join("\n\n") },
+        items.findLast((it) => it.kind === "compaction" && it.status === "done")?.id ?? null,
+        new Date(),
+      );
+      if (settled.note) {
+        const at = items.findLastIndex((it) => it.kind === "user");
+        items.splice(at < 0 ? items.length : at, 0, { kind: "user", id: newId(), text: settled.note, at: Date.now(), auto: "instructions" });
+      }
+      patch(id, { items, instructionBaseline: settled.baseline });
       const options: RunOptions = {
         items,
         system: agentSystemPrompt({
@@ -461,16 +486,16 @@ export function createHost(env: HostEnv): AgentHost {
           sandbox: ctx.sandbox,
           network: ctx.project.network,
           mode: mode(),
-          instructions,
+          instructions: settled.prompt.agents,
           computer: sessions.get(id)?.computer !== false,
           userBrowser: userBrowserPaired(),
-          skills,
-          userInstructions: prefs.instructions,
+          skills: settled.prompt.skills,
+          userInstructions: settled.prompt.user,
           subagents: prefs.subagents,
           codeMode,
-          mcpServers: mcp.servers,
+          mcpServers: settled.prompt.mcp,
           team: team === "helper" ? { role: "helper", lead: leadTitle, branch: s0.branch } : team ? { role: "lead" } : undefined,
-        }) + (pluginInstructions.length ? `\n\n# Plugins\n\n${pluginInstructions.join("\n\n")}` : ""),
+        }) + (settled.prompt.plugins ? `\n\n# Plugins\n\n${settled.prompt.plugins}` : ""),
         subagent: prefs.subagents
           ? {
               system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions }),
@@ -489,6 +514,8 @@ export function createHost(env: HostEnv): AgentHost {
         browser: prefs.browser && !!env.browser,
         userBrowser: userBrowserPaired,
         team,
+        // Paid, so never in an automation, where no one chose to spend.
+        media: s0.automation ? [] : ctx.media,
         mcp: mcp.tools,
         model: ctx.model,
         vision: ctx.modelInfo?.vision,
@@ -497,20 +524,25 @@ export function createHost(env: HostEnv): AgentHost {
         skills: skills.length > 0,
         contextTokens: ctx.contextTokens,
         extra: ctx.extra,
+        pricing: ctx.modelInfo?.pricing,
+        // Usage caps (Settings → Code, docs/product/desktop.md#usage-limits), over the whole session as it is now.
+        limit: () => limitState(sessions.get(id)?.items ?? [], prefs.limits).over,
         // Long sessions fold their work into a checkpoint near the window (lib/agent/compaction.ts).
         compact: true,
-        needsApproval: (name, args) => needsApproval(name, args, mode(), { rules: allowRules(), mcp: mcp.tools }),
-        hidden: policy ? (name) => toolOff(policy, name) : undefined,
-        // Deny rules always win: such a command never runs, whatever the mode or an allow rule says.
+        needsApproval: (name, args) => needsApproval(name, args, mode(), { allowed: ruleAllows(name, args), mcp: mcp.tools }),
+        // A broken policy file turns every tool off; otherwise a deny on a tool's name hides it.
+        hidden: (name) => !!policy?.error || !!hiddenBy(rulesList(), name),
+        // A deny rule that decides a call refuses it, whatever the mode.
         // An automation run has no one to ask: a call that would need asking is refused, and the agent is told why.
         // Nor does it run commands outside the sandbox, whatever its mode: no one is watching what they do.
-        blocked: (name, args) =>
-          policyRefusal(policy, name, args) ??
-          denyReason(name, args, env.rules.read(rulesId, "deny")) ??
-          (s0.automation &&
-          ((!ctx.sandbox && COMMAND_TOOLS.has(name)) || needsApproval(name, args, mode(), { rules: allowRules(), mcp: mcp.tools }))
+        blocked: (name, args) => {
+          if (policy?.error) return policy.error;
+          const rule = decide(rulesList(), name, args);
+          if (rule?.effect === "deny") return refusalText(rule, name);
+          return s0.automation && ((!ctx.sandbox && COMMAND_TOOLS.has(name)) || needsApproval(name, args, mode(), { allowed: rule?.effect === "allow", mcp: mcp.tools }))
             ? UNATTENDED
-            : null),
+            : null;
+        },
         // Steered messages join before the next step; queued ones stay until the turn ends (then they're the next message).
         inbox: () => {
           const r = runs.get(id);
@@ -539,11 +571,11 @@ export function createHost(env: HostEnv): AgentHost {
                 toolId: tool.id,
                 resolve: (a) => {
                   if (a === "always") {
-                    const allowed = env.rules.read(rulesId, "allow");
-                    if (isMcpTool(tool.name)) env.rules.write(rulesId, "allow", [...allowed, tool.name]);
+                    const saved = env.rules.read(rulesId);
+                    if (isMcpTool(tool.name)) env.rules.write(rulesId, [...saved, `allow ${tool.name}`]);
                     else if (tool.name === "run_command") {
                       const rule = commandRule(String(tool.args.command ?? ""));
-                      if (rule) env.rules.write(rulesId, "allow", [...allowed, rule]);
+                      if (rule) env.rules.write(rulesId, [...saved, `allow command(${rule})`]);
                     } else if (!ASKED_EACH_TIME.has(tool.name) && mode() === "ask") patch(id, { mode: "auto-edit" });
                   }
                   resolve(a);
@@ -586,6 +618,19 @@ export function createHost(env: HostEnv): AgentHost {
           if (prefs.team && toolKind(name) === "edit") {
             const conflict = heldConflict(touchedPaths(name, args), holders(id, project));
             if (conflict) throw new Error(heldRefusal(conflict));
+          }
+          // Pictures and videos (docs/product/desktop.md#pictures-and-videos): made through our server with the user's
+          // own key (the session model's provider first), then saved into the project like any written file.
+          if (isMediaTool(name)) {
+            const made = await generateMedia(name, args, { connection: parseExternalId(ctx.model)?.connectionId ?? null, signal: abort.signal });
+            const path = mediaPath(args.path, String(args.prompt ?? ""), made.mime, newId().slice(-4));
+            await env.call<ToolRunResult>("code:tool", { project, name: "write_media", args: { path, data: made.data }, callId, hooks: prefs.hooks, format: false, diagnostics: false });
+            const card = made.mime.startsWith("image/") && made.data.length * 0.75 <= ARTIFACT_IMAGE_BYTES;
+            const title = String(args.prompt ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || path;
+            return {
+              output: madeNote(name, made, `Saved to ${path}${card ? ", shown to the user as a card" : ""}.`),
+              ...(card ? { artifact: { title, path, lang: "image" as const, content: `data:${made.mime};base64,${made.data}` } } : {}),
+            };
           }
           if (isComputerTool(name)) return env.call<ToolRunResult>("computer:tool", { project: ctx.project.id, name, args, callId });
           if (isUserBrowserTool(name)) {
@@ -713,7 +758,7 @@ export function createHost(env: HostEnv): AgentHost {
         ? "stopped"
         : run.end === "error"
           ? "failed"
-          : run.end === "plan" || (lastTool?.kind === "tool" && lastTool.name === "ask_user" && run.items.at(-1)?.kind === "assistant")
+          : run.end === "plan" || run.end === "limit" || (lastTool?.kind === "tool" && lastTool.name === "ask_user" && run.items.at(-1)?.kind === "assistant")
             ? "waiting"
             : "done";
     } finally {

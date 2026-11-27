@@ -59,7 +59,7 @@ function setup(steps: Step[], over: Partial<HostEnv> = {}) {
     describe: async (a) => a,
     settings: () => ({ ...DEFAULT_CODE_SETTINGS, mcp: false, hooks: false }),
     skillsOff: () => new Set(),
-    rules: { read: (p, k) => rules[`${p}:${k}`] ?? [], write: (p, k, list) => void (rules[`${p}:${k}`] = [...list]) },
+    rules: { read: (p) => rules[p] ?? [], write: (p, list) => void (rules[p] = [...list]) },
     store: { loadAll: async () => [], put: async (s) => void saved.set(s.id, s), delete: async (id) => void saved.delete(id) },
     ...over,
   };
@@ -135,6 +135,29 @@ describe("agent host", () => {
     expect(Math.max(...froms)).toBeGreaterThan(0);
     // Seqs grow by one, so a client can ask for everything after the last one it saw.
     expect(t.events.map((e) => e.seq)).toEqual(t.events.map((_, k) => k + 1));
+  });
+
+  it("keeps a session's system prompt when AGENTS.md changes, and tells the agent what changed before the next message", async () => {
+    let agents = "Use tabs.";
+    const t = setup([], {
+      call: async <T,>(channel: string) => {
+        if (channel === "code:instructions") return agents as T;
+        if (channel === "code:checkpoint") return "snap" as T;
+        if (channel === "code:custom") return { skills: [], commands: [] } as T;
+        return null as T;
+      },
+    });
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.send", id: "s1", text: "one", ctx });
+    agents = "Use spaces.";
+    await t.host.handle({ type: "session.send", id: "s1", text: "two", ctx });
+    const system = (b: Record<string, unknown>) => (b.messages as { role: string; content: string }[])[0].content;
+    expect(system(t.bodies[0])).toContain("Use tabs.");
+    expect(system(t.bodies[1])).toBe(system(t.bodies[0]));
+    const users = t.view().sessions.s1.items.filter((it) => it.kind === "user");
+    expect(users.map((u) => u.kind === "user" && (u.auto ?? u.text))).toEqual(["one", "instructions", "two"]);
+    const sent = (t.bodies[1].messages as { role: string; content: string }[]).map((m) => m.content);
+    expect(sent.find((c) => c.includes("+ Use spaces."))).toBeDefined();
   });
 
   it("goal mode: checks after each turn, sends the agent back with what's left, and ends when the check says it's met", async () => {
@@ -349,19 +372,56 @@ describe("agent host", () => {
     for (let k = 0; k < 20 && !t.view().running.s1?.pending; k++) await tick();
     await t.host.handle({ type: "session.answer", id: "s1", approval: "always" });
     await turn;
-    expect(t.rules["p1:allow"]).toEqual(["npm test"]);
+    expect(t.rules.p1).toEqual(["allow command(npm test)"]);
     expect(t.view().sessions.s1.mode).toBe("ask");
   });
 
   it("runs a worktree session's tools in its worktree, with its project's saved rules", async () => {
     const t = setup([{ calls: [{ name: "run_command", args: { command: "npm test" } }] }, { text: "Passed." }]);
-    t.rules["p1:allow"] = ["npm test"];
+    t.rules.p1 = ["allow command(npm test)"];
     const wt: CodeProject = { id: "w1", name: "proj", root: "/wt/s1", network: true, addedAt: 0, worktreeOf: "p1", branch: "ngtr/s1", baseBranch: "main" };
     await t.host.handle({ type: "session.create", session: session({ workProjectId: "w1", branch: "ngtr/s1" }) });
     await t.host.handle({ type: "session.send", id: "s1", text: "test", ctx: { ...ctx, project: wt } });
     // Not asked: the project's rule applies, and the command ran in the worktree.
     expect(t.view().sessions.s1.items.at(-1)).toMatchObject({ kind: "assistant", text: "Passed." });
     expect(t.calls.find((c) => c.channel === "code:tool")?.arg).toMatchObject({ project: "w1", name: "run_command" });
+  });
+
+  it("checks a call against one list, project then user then team, and the last rule that matches decides", async () => {
+    const commands = ["npm run lint", "git push", "npm test", "rm -rf dist"];
+    const t = setup([{ calls: commands.map((command) => ({ name: "run_command", args: { command } })) }, { text: "Done." }], {
+      settings: () => ({ ...DEFAULT_CODE_SETTINGS, mcp: false, hooks: false, rules: ["deny command(npm run lint)", "allow command(git push)"] }),
+      call: async <T,>(channel: string) =>
+        (channel === "code:tool"
+          ? { output: "ok", exitCode: 0 }
+          : channel === "code:custom"
+            ? { skills: [], commands: [] }
+            : channel === "code:managed-policy"
+              ? { policy: { commands: { allow: [], deny: ["git push"] }, modes: null, tools: { deny: ["delete_file"] }, rules: ["allow command(npm test)"], providers: { allow: null, endpoints: null } } }
+              : channel === "code:hooks-turn-end"
+                ? { feedback: null, notes: [] }
+                : channel === "code:checkpoint"
+                  ? "snap"
+                  : channel === "code:background-ended" || channel === "code:restore" || channel === "code:nested-instructions"
+                    ? []
+                    : null) as T,
+    });
+    t.rules.p1 = ["allow command(npm run *)", "allow command(rm *)"];
+    await t.host.handle({ type: "session.create", session: session({ mode: "ask" }) });
+    await t.host.handle({ type: "session.send", id: "s1", text: "go", ctx });
+    const out = Object.fromEntries(
+      t.view().sessions.s1.items.flatMap((it) => (it.kind === "tool" ? [[String(it.args.command), it.status === "error" ? it.output : "ran"]] : [])),
+    );
+    // Project allows lint, the user's deny comes later; the user allows git push, the team's deny comes last.
+    expect(out["npm run lint"]).toMatch(/the user's own permission rules block this command/);
+    expect(out["git push"]).toMatch(/your organization's policy blocks this command/);
+    // Allowed by the team (npm test) and by the project (rm): run without asking, in Ask mode.
+    expect(out["npm test"]).toBe("ran");
+    expect(out["rm -rf dist"]).toBe("ran");
+    // A team deny on a tool name keeps it from the model.
+    const offered = ((t.bodies[0].tools as { function: { name: string } }[] | undefined) ?? []).map((x) => x.function.name);
+    expect(offered).not.toContain("delete_file");
+    expect(offered).toContain("run_command");
   });
 
   it("adds a steered message to the running turn before its next step", async () => {

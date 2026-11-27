@@ -411,7 +411,15 @@ async function attach(tabId: number): Promise<TabState> {
 
 // ---------- what the user sees while NeuralGTR works in a tab (overlay.ts) ----------
 
-const overlay = (tabId: number, cmd: OverlayCommand) => cdp(tabId, "Runtime.evaluate", { expression: overlayExpression(cmd) }).then(() => undefined, () => undefined);
+/** Never fails a step: the overlay is only a picture. A page that throws in it is logged, so a missing glow can be traced. */
+async function overlay(tabId: number, cmd: OverlayCommand): Promise<void> {
+  try {
+    const r = await cdp<{ exceptionDetails?: { exception?: { description?: string }; text?: string } }>(tabId, "Runtime.evaluate", { expression: overlayExpression(cmd) });
+    if (r.exceptionDetails) console.warn("NeuralGTR overlay:", r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+  } catch {
+    // The tab closed or moved on mid-step.
+  }
+}
 /** The glow fades this long after the last step on a tab, so a run of steps keeps it on. */
 const GLOW_LINGER_MS = 3000;
 const glowTimers = new Map<number, ReturnType<typeof setTimeout>>();

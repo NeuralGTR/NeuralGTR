@@ -10,15 +10,17 @@ import readline from "node:readline";
 
 import type { BrowserLinkStatus } from "@/lib/browser/link";
 import type { ModelInfo } from "@/lib/chat/api-client";
+import { WARM_MS, waitStage, type WaitStage } from "@/lib/chat/wait-status";
 import { builtInSkill, fillCommand, matchCommands, parseCommand, skillMessage, slashCommands, type CustomList, type SlashCommand } from "@/lib/agent/commands";
 import type { AgentHost } from "@/lib/agent/host";
 import { newId, type AgentItem } from "@/lib/agent/loop";
+import { attentionWatcher, worthAnnouncing, type AttentionSettings } from "@/lib/agent/attention";
 import { applyEvent, type Approval, type CodeSession, type HostView, type RunContext } from "@/lib/agent/protocol";
 import type { Mode } from "@/lib/agent/tools";
 
 import type { AskPlugin, LocalPlugin } from "../src/code/local-calls.js";
 
-import { colorDepth, edit, emptyEditor, frame, HELP_LINES, MODE_HELP, MODE_LABEL, paint, pickTheme, setText, type Colors, type Editor, type Key, type Line, type Menu, type Question, type Screen } from "./tui.js";
+import { colorDepth, edit, emptyEditor, frame, HELP_LINES, MODE_HELP, MODE_LABEL, paint, pickTheme, replyNotStarted, setText, type Colors, type Editor, type Key, type Line, type Menu, type Question, type Screen } from "./tui.js";
 
 const MODES: Mode[] = ["ask", "auto-edit", "full-auto", "plan"];
 type ToolItem = Extract<AgentItem, { kind: "tool" }>;
@@ -52,6 +54,8 @@ export interface TuiOptions {
   call: <T>(channel: string, arg?: unknown) => Promise<T>;
   /** Plugins are asked about through this: ngtr points its asker here while the interface runs. */
   setPluginAsker: (ask: AskPlugin | null) => void;
+  /** The bell and the terminal's notification when a session needs you or finishes (docs/product/desktop.md#attention). */
+  attention: AttentionSettings;
 }
 
 export function runTui(o: TuiOptions): Promise<void> {
@@ -73,6 +77,9 @@ export function runTui(o: TuiOptions): Promise<void> {
   let plugins: LocalPlugin[] = [];
   let tick = 0;
   let startedAt = 0;
+  /** The reply being waited for and since when; when our own model last answered (a GPU answering stays on a while). */
+  let waitFor: { id: string; since: number; warm: boolean } | null = null;
+  let answeredAt = 0;
   let drawn = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -98,6 +105,22 @@ export function runTui(o: TuiOptions): Promise<void> {
       })
       .catch(() => {});
 
+  /** The wait line, as in the web app (lib/chat/wait-status.ts): "Connecting to the model…", "Starting the GPU…". */
+  const waitLine = (items: readonly AgentItem[]): WaitStage | null => {
+    const now = Date.now();
+    const provider = o.models.find((m) => m.id === ctx.model)?.provider?.label;
+    const pending = running() ? replyNotStarted(items) : null;
+    if (!pending) {
+      // The reply it waited for started: our model is warm for the next one.
+      const started = waitFor && items.find((it) => it.id === waitFor!.id);
+      if (started?.kind === "assistant" && (started.text || started.reasoning || started.drafting) && !provider) answeredAt = now;
+      waitFor = null;
+      return null;
+    }
+    if (waitFor?.id !== pending.id) waitFor = { id: pending.id, since: now, warm: now - answeredAt < WARM_MS };
+    return pending.retry ? { title: pending.retry } : waitStage(now - waitFor.since, { provider, warm: !provider && waitFor.warm });
+  };
+
   const draw = () => {
     timer = null;
     const s = session();
@@ -117,6 +140,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       editor,
       status: running() ? "working" : "idle",
       elapsed: startedAt ? Math.floor((Date.now() - startedAt) / 1000) : 0,
+      wait: waitLine(s?.items ?? []),
       tick,
       scroll,
       note,
@@ -180,14 +204,24 @@ export function runTui(o: TuiOptions): Promise<void> {
       out.off("resize", redraw);
       if (input.isTTY) input.setRawMode(false);
       input.pause();
-      out.write("\x1b[?25h\x1b[?1049l");
+      out.write("\x1b[?1004l\x1b[?25h\x1b[?1049l");
       process.stderr.write(`Session saved. Go on with: ngtr -c\n`);
       resolve();
     };
 
+    // Attention: the terminal reports focus (mode 1004) where it can; without a report, announce what is worth it anyway.
+    const watch = attentionWatcher();
+    let focus: boolean | null = null;
     const unsubscribe = o.host.subscribe((ev) => {
       const was = running();
       view = applyEvent(view, ev);
+      const a = ev.type === "run.changed" ? watch(ev.id, ev.run, view.sessions[ev.id]?.title ?? "") : null;
+      if (a && (focus === null ? worthAnnouncing(a) : !focus)) {
+        // OSC 9 is the notification iTerm2, WezTerm, kitty, Ghostty and Windows Terminal show; others ignore it.
+        // eslint-disable-next-line no-control-regex -- control characters would end the escape sequence early
+        if (o.attention.notify) out.write(`\x1b]9;${`${a.title}: ${a.body}`.replace(/[\x00-\x1f\x7f]/g, " ")}\x07`);
+        if (o.attention.sound) out.write("\x07");
+      }
       if (!was && running()) startedAt = Date.now();
       // A plugin turned on during the turn shows in the footer once the turn ends.
       if (was && !running()) refreshPlugins();
@@ -448,6 +482,10 @@ export function runTui(o: TuiOptions): Promise<void> {
 
     const onKey = (typed: string | undefined, key: Key | undefined) => {
       const k: Key = key ?? { sequence: typed };
+      if (k.sequence === "\x1b[I" || k.sequence === "\x1b[O") {
+        focus = k.sequence === "\x1b[I";
+        return;
+      }
       const a = asking();
       if (a) {
         const n = a.q.kind === "tool" ? a.q.choices.length : 2;
@@ -540,7 +578,7 @@ export function runTui(o: TuiOptions): Promise<void> {
     if (input.isTTY) input.setRawMode(true);
     input.resume();
     // However the process ends, the terminal comes back as it was.
-    process.once("exit", () => !done && out.write("\x1b[?25h\x1b[?1049l"));
+    process.once("exit", () => !done && out.write("\x1b[?1004l\x1b[?25h\x1b[?1049l"));
     execFile("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: ctx.project.root, timeout: 2000 }, (err, stdout) => {
       if (err || done) return;
       branch = stdout.trim() || undefined;
@@ -553,7 +591,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       readline.emitKeypressEvents(input);
       input.on("keypress", onKey);
       out.on("resize", redraw);
-      out.write("\x1b[?1049h\x1b[H\x1b[2J");
+      out.write("\x1b[?1049h\x1b[?1004h\x1b[H\x1b[2J");
       o.setPluginAsker(askPlugin);
       refreshCustom();
       refreshPlugins();

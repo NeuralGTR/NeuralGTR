@@ -18,6 +18,10 @@ import readline from "node:readline/promises";
 import { fetchModels, streamCompletion, type ModelInfo } from "@/lib/chat/api-client";
 import { describeAttachments, imageDescriber } from "@/lib/chat/image-describe";
 import { DEFAULT_CODE_SETTINGS } from "@/lib/agent/code-settings";
+import { DEFAULT_ATTENTION, type AttentionSettings } from "@/lib/agent/attention";
+import { mediaKinds } from "@/lib/media/media";
+import type { UsageLimits } from "@/lib/agent/limits";
+import { cleanTarget } from "@/lib/agent/policy";
 import { createHost } from "@/lib/agent/host";
 import { browserLink } from "@/lib/agent/node/browser-link";
 import { LINK_PORTS } from "@/lib/browser/link";
@@ -59,10 +63,17 @@ Options:
   --dir <path>     the project folder (default: the current folder)
   --plain          line by line instead of the full-screen interface
   --no-plugins     don't load plugins (docs/product/desktop.md#plugins)
+  --no-bell, --no-notify  no bell / no terminal notification when a session needs you or finishes
+                   (docs/product/desktop.md#attention)
   --output-format <f>  with -p: text (the reply), json (one result object at the end) or
                    stream-json (one JSON event per line as it works); with log: text or stream-json
   --from <n>       with log: start at message n (0 is the first, -3 the third from the end)
   -f, --follow     with log: keep printing until Ctrl+C
+  --max-turn-tokens <n>     stop a turn once it used n tokens (docs/product/desktop.md#usage-limits)
+  --max-session-tokens <n>  stop once the session used n tokens
+  --max-cost <usd>          stop once the session cost this much at list prices
+  --allow <rule>, --deny <rule>  a permission rule for this run, after the project's (repeatable; a command like
+                   "npm test", a tool like mcp__github__*; docs/product/desktop.md#permission-rules)
   -h, --help       this text`;
 
 const MODES: Mode[] = ["ask", "auto-edit", "full-auto", "plan"];
@@ -84,6 +95,11 @@ interface Options {
   /** `ngtr log`: the first message shown, and whether to keep following. */
   from: number;
   follow: boolean;
+  /** Usage caps (docs/product/desktop.md#usage-limits); 0 is no cap. */
+  limits: UsageLimits;
+  /** Permission rules from --allow / --deny, as the user layer (docs/product/desktop.md#permission-rules). */
+  rules: string[];
+  attention: AttentionSettings;
 }
 
 type OutputFormat = "text" | "json" | "stream-json";
@@ -111,6 +127,9 @@ function parseArgs(argv: string[]): Options {
     all: false,
     from: 0,
     follow: false,
+    limits: { turnTokens: 0, sessionTokens: 0, sessionCost: 0 },
+    rules: [],
+    attention: { ...DEFAULT_ATTENTION },
   };
   const rest: string[] = [];
   const value = (i: number, flag: string) => argv[i + 1] ?? fail(`${flag} needs a value.`);
@@ -135,8 +154,21 @@ function parseArgs(argv: string[]): Options {
     }
     else if (a === "-c" || a === "--continue") o.resume = true;
     else if (a === "--dir") o.dir = value(i++, a);
+    else if (a === "--max-turn-tokens" || a === "--max-session-tokens" || a === "--max-cost") {
+      const n = Number(value(i++, a));
+      if (!Number.isFinite(n) || n < 0) fail(`${a} needs a number (0 is no cap).`);
+      o.limits = { ...o.limits, [a === "--max-turn-tokens" ? "turnTokens" : a === "--max-session-tokens" ? "sessionTokens" : "sessionCost"]: n };
+    }
+    else if (a === "--allow" || a === "--deny") {
+      const text = value(i++, a);
+      const target = cleanTarget(text);
+      if (!target) fail(`${a} "${text}" isn't a rule: a command (optionally with *, no ; & | $ or redirects) or a tool name.`);
+      o.rules.push(`${a.slice(2)} ${target}`);
+    }
     else if (a === "--plain") o.plain = true;
     else if (a === "--no-plugins") o.plugins = false;
+    else if (a === "--no-bell") o.attention.sound = false;
+    else if (a === "--no-notify") o.attention.notify = false;
     else if (a === "--output-format") {
       const f = value(i++, a) as OutputFormat;
       if (!FORMATS.includes(f)) fail(`--output-format is one of ${FORMATS.join(", ")}.`);
@@ -225,11 +257,11 @@ async function main(): Promise<void> {
     webTool: runWebTool,
     describe: describeAttachments,
     // One session in one folder, with no app to make worktrees: no helper sessions or project board.
-    settings: () => ({ ...DEFAULT_CODE_SETTINGS, team: false }),
+    settings: () => ({ ...DEFAULT_CODE_SETTINGS, team: false, limits: o.limits, rules: o.rules }),
     skillsOff: () => new Set(),
     // "Always" lasts for this run only: ngtr doesn't write the app's saved approvals.
-    rules: { read: (id, kind) => rules[`${id}:${kind}`] ?? [], write: (id, kind, list) => void (rules[`${id}:${kind}`] = [...list]) },
-    store: fileStore(path.join(dir, "sessions")),
+    rules: { read: (id) => rules[id] ?? [], write: (id, list) => void (rules[id] = [...list]) },
+    store: fileStore(path.join(dir, "sessions"), { log: process.env.NEURALGTR_SESSION_LOG === "1" }),
     // The user's own browser, through the extension: ngtr takes the first free port after the desktop app's.
     userBrowser: browserLink({ dir, ports: LINK_PORTS.slice(1), name: "ngtr", client: "ngtr" }),
   });
@@ -285,6 +317,7 @@ async function main(): Promise<void> {
     contextTokens: info?.context_length ?? 32_768,
     sandbox: o.sandbox,
     platform: process.platform,
+    media: mediaKinds(models),
   };
 
   await host.load();
@@ -308,6 +341,7 @@ async function main(): Promise<void> {
       version: VERSION,
       call,
       setPluginAsker: (a) => (askPlugin = a),
+      attention: o.attention,
     });
     // The last save is 600 ms behind (host.ts); then nothing keeps the process alive.
     setTimeout(() => process.exit(0), 800);

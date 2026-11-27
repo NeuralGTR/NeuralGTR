@@ -1,6 +1,6 @@
 import type { SessionInfo } from "@/lib/accounts/types";
 import { accountsMode, currentUser, json } from "@/lib/server/accounts/http";
-import { getSettings, toPublic } from "@/lib/server/accounts/store";
+import { getSettings, hasExtensionSession, toPublic } from "@/lib/server/accounts/store";
 import { adminLink, appLink, surface } from "@/lib/surface";
 
 /** Who is signed in, and how accounts work on this server. The app asks this once on load. */
@@ -20,5 +20,6 @@ export async function GET(request: Request) {
     adminUrl: s?.user.role === "admin" ? adminLink() : null,
     appUrl: appLink(),
     console,
+    extension: s ? await hasExtensionSession(s.user.id) : false,
   } satisfies SessionInfo);
 }

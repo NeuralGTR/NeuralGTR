@@ -31,6 +31,12 @@ export interface StreamHandlers {
   onRestart?: () => void;
   /** Waiting to try again (`note` says why and for how long, for the user); null once it goes on. */
   onRetry?: (note: string | null) => void;
+  /**
+   * The caller continues a reply that was cut off after it started (the Code agent loop keeps what came and asks the
+   * model to go on), so a dropped or stalled stream isn't sent again from the start: the request fails with `StreamCut`.
+   * A reply followed by id goes on where it broke off either way.
+   */
+  keepPartial?: boolean;
 }
 
 /**
@@ -50,6 +56,16 @@ export const newProgress = (): ReplyProgress => ({ bytes: 0, finish: null, usage
 
 /** The connection broke while a reply was being read (not a stop, not an error the server sent). */
 export class ConnectionLost extends Error {}
+
+/** A reply cut off after it started, for a caller that continues it (`keepPartial`); `note` says what happened. */
+export class StreamCut extends Error {
+  constructor(
+    message: string,
+    readonly note: string,
+  ) {
+    super(message);
+  }
+}
 
 /** Reads a reply's OpenAI-style SSE chunks (plus NeuralGTR's search events) into `handlers`. */
 export async function readReply(

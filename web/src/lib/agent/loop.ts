@@ -6,10 +6,13 @@
  * desktop app's main process. Kept free of React so it can be tested with a fake model.
  */
 
-import type { StreamHandlers } from "@/lib/chat/api-client";
+import { StreamCut, type StreamHandlers } from "@/lib/chat/api-client";
 import { messageContent, type ContentPart } from "@/lib/chat/attachment-content";
 import type { Attachment } from "@/types/chat";
 import type { ToolRunResult } from "@/lib/desktop/desktop-bridge";
+import type { MediaKind } from "@/lib/media/media";
+import { replyCost } from "@/lib/chat/chat-usage";
+import type { ModelPricing } from "@/lib/models/catalog";
 import { repairToolCall } from "@/lib/tools/repair";
 import { CODE_OUTPUT_CHARS, CODE_OUTPUT_LINES, READ_OUTPUT_TOOL, isOutputTool, keepWhole, runOutputTool } from "@/lib/tools/tool-output";
 
@@ -36,7 +39,7 @@ export type AgentItem =
       id: string;
       text: string;
       at: number;
-      auto?: "file-nudge" | "step-limit" | "hook" | "background" | "files-restored" | "goal" | "team" | "recovery";
+      auto?: "file-nudge" | "step-limit" | "hook" | "background" | "files-restored" | "goal" | "team" | "recovery" | "continue" | "instructions";
       attachments?: Attachment[];
       command?: string;
       steer?: boolean;
@@ -55,8 +58,12 @@ export type AgentItem =
       drafting?: { name: string; path?: string; chars: number };
       /** While waiting to try again (a lost connection, a rate limit), what the waiting line says. */
       retry?: string;
+      /** Every retry this step needed (waits, a reply cut off and continued, a checkpoint after an overflow), kept for the transcript. */
+      retries?: string[];
       /** The provider's own token count for this step, when it sent one (`cached` is inside `input`). */
       usage?: { input: number; output: number; cached?: number };
+      /** US dollars for this step at the catalog's list price, when the model has one and the provider sent a count. */
+      cost?: number;
     }
   | {
       kind: "tool";
@@ -72,6 +79,8 @@ export type AgentItem =
       exitCode?: number;
       /** take_screenshot's image (a data URL): sent to the model in a message after the tool results. */
       image?: string;
+      /** show_artifact's file, as it was then: the card the user opens (never sent to the model). */
+      artifact?: ToolRunResult["artifact"];
       /** A `task` call's subagent: its own steps, shown under the call (only its report goes to the model). */
       sub?: AgentItem[];
       /** A `task` call run in the background: the call returns at once, and its report reaches the model when it ends. */
@@ -325,7 +334,7 @@ export interface RunOptions {
   inbox?: () => AgentItem[];
   /** Background commands that ended since the last call, one line each (desktop code:background-ended). */
   notices?: () => Promise<string[]>;
-  /** Why a call may not run at all (a deny rule, docs/product/desktop.md#saved-approvals), or null. Checked before asking. */
+  /** Why a call may not run at all (a deny rule, docs/product/desktop.md#permission-rules), or null. Checked before asking. */
   blocked?: (name: string, args: Record<string, unknown>) => string | null;
   /**
    * Starts a `task` call with background: true apart from this turn (docs/product/desktop.md#subagents-in-the-background):
@@ -340,6 +349,15 @@ export interface RunOptions {
   userBrowser?: () => boolean;
   /** The team tools (docs/product/desktop.md#sessions-that-work-together): a session's full set, or a helper's. */
   team?: "full" | "helper";
+  /** What the user's providers can make: offers generate_image / generate_video (docs/product/desktop.md#pictures-and-videos). */
+  media?: readonly MediaKind[];
+  /** The model's list price, for each step's `cost` (usage limits and stats). */
+  pricing?: ModelPricing;
+  /**
+   * Checked before every model call (docs/product/desktop.md#usage-limits): why the turn must stop now (a usage cap is
+   * reached), or null. Subagents share it, so their steps count against the session too.
+   */
+  limit?: () => string | null;
 }
 
 /** Runs one Code-mode script (lib/agent/script.ts); the desktop agent host supplies it through `HostEnv.runScript`. */
@@ -353,7 +371,7 @@ export interface BackgroundJob {
   run: (signal: AbortSignal, onItems: (items: AgentItem[]) => void) => Promise<{ ok: boolean; output: string }>;
 }
 
-export type RunEnd = "done" | "plan" | "stopped" | "steps" | "error";
+export type RunEnd = "done" | "plan" | "stopped" | "steps" | "error" | "limit";
 
 function validTodos(v: unknown): Todo[] | null {
   if (!Array.isArray(v)) return null;
@@ -375,6 +393,13 @@ export const contextOverflow = (e: unknown): boolean =>
   /context(?:[ _-]length| window| size)|maximum context|prompt is too long|too many (?:input )?tokens|input is too long|exceeds? the (?:available |maximum )?context|reduce the length of the (?:messages|input)/i.test(
     e instanceof Error ? e.message : String(e),
   );
+
+/** How many times one step is sent again after its reply was cut off (on top of the API client's own waits). */
+export const MAX_STEP_RETRIES = 3;
+
+/** Asked after a reply was cut off mid-way (`StreamCut`): the partial reply stays, and the model goes on from it. */
+export const CONTINUE_NOTE =
+  "(Sent by NeuralGTR Code, not the user.) The connection dropped while you were writing, so your reply above stops mid-way. Continue exactly where it stopped, without repeating what is already written.";
 
 /** What the app says when the step limit is reached: one more reply, with tool calls off, to hand over. */
 export const STEP_LIMIT_NOTE = (n: number) =>
@@ -431,7 +456,19 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
    * One model call: streams the reply into a new assistant item. Null when it failed or was stopped (`end` says which).
    * `final` is the step-limit reply: tools stay listed with tool choice off, and any call the model makes anyway is dropped.
    */
-  const step = async (tools: ToolSpec[] | null, final = false, overflowed = false): Promise<{ text: string; calls: AgentToolCall[] } | { end: RunEnd }> => {
+  /**
+   * `retries`: what this step already went through (shown under its reply). `cut`: the reply this call continues, after
+   * it was cut off mid-way (`StreamCut`): on success the two are joined into one reply and the continue note dropped.
+   */
+  const step = async (
+    tools: ToolSpec[] | null,
+    final = false,
+    overflowed = false,
+    retries: string[] = [],
+    /** How many times this step was cut off so far (MAX_STEP_RETRIES). */
+    tries = 0,
+    cut?: { reply: Extract<AgentItem, { kind: "assistant" }>; noteId: string },
+  ): Promise<{ text: string; calls: AgentToolCall[] } | { end: RunEnd }> => {
     const budget = Math.max(8000, o.contextTokens * 3 - 12_000);
     const messages = fitMessages(toMessages(items, o.system, o.vision), overflowed ? Math.floor(budget / 2) : budget);
     const tuned = o.requestFields ? await o.requestFields({ step: ++steps, tools: (tools ?? []).map((t) => t.function.name), messages: messages.length }).catch(() => ({})) : {};
@@ -448,9 +485,10 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
     let text = "";
     let reasoning = "";
     let usage: Extract<AgentItem, { kind: "assistant" }>["usage"];
+    let cost: number | undefined;
+    let drafting: { name: string; path?: string; chars: number } | undefined;
     try {
       let last = 0;
-      let drafting: { name: string; path?: string; chars: number } | undefined;
       const flush = (force = false) => {
         if (!force && Date.now() - last < 50) return;
         last = Date.now();
@@ -487,8 +525,12 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
             drafting = { name: c.name, path: draftPath(c.arguments), chars: c.arguments.length };
             flush();
           },
-          // Waiting to try again (lib/chat/api-client.ts#retries): said in place of the stage line.
-          onRetry: (note) => patch(reply.id, { retry: note ?? undefined }),
+          // Waiting to try again (lib/chat/api-client.ts#retries): said in place of the stage line, and kept.
+          onRetry: (note) => {
+            if (note) retries = [...retries, note.replace(/ Trying again in .*$| It goes on when .*$/, "")];
+            patch(reply.id, { retry: note ?? undefined, retries: retries.length ? retries : undefined });
+          },
+          keepPartial: true,
           // The connection dropped mid-reply and the step is sent again: start the reply over.
           onRestart: () => {
             text = "";
@@ -498,6 +540,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           },
           onFinish: (_reason, u, toolCalls) => {
             if (u) usage = { input: u.prompt_tokens, output: u.completion_tokens, ...(u.prompt_tokens_details?.cached_tokens ? { cached: u.prompt_tokens_details.cached_tokens } : {}) };
+            if (u && o.pricing) cost = replyCost(u.prompt_tokens, u.completion_tokens, o.pricing, u.prompt_tokens_details?.cached_tokens);
             calls = toolCalls.map((c) => ({
               id: c.id,
               name: c.name,
@@ -508,8 +551,21 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         o.signal,
       );
     } catch (e) {
+      const cutWhile = drafting;
       patch(reply.id, { streaming: false, drafting: undefined, retry: undefined });
       if (o.signal.aborted) return { end: "stopped" };
+      // Cut off after it started (docs/product/desktop.md#retries): text so far is kept and the model continues it; a
+      // tool call half written (its JSON can't be continued) or only reasoning means the step is sent again.
+      if (e instanceof StreamCut && tries < MAX_STEP_RETRIES) {
+        if (text.trim() && !cutWhile) {
+          const kept = { ...reply, text, reasoning: reasoning || undefined, streaming: false, retries: [...retries, `${e.note} Kept what came and asked it to go on.`] };
+          const note: AgentItem = { kind: "user", id: newId(), text: CONTINUE_NOTE, at: Date.now(), auto: "continue" };
+          set([...items.map((it) => (it.id === reply.id ? kept : it)), note]);
+          return step(tools, final, overflowed, [], tries + 1, { reply: kept, noteId: note.id });
+        }
+        set(items.filter((it) => it.id !== reply.id));
+        return step(tools, final, overflowed, [...retries, `${e.note} Sent it again.`], tries + 1, cut);
+      }
       // The model's window couldn't hold the prompt (the size estimate is rough, and a provider's limit can be lower
       // than its listing): once per step, write a checkpoint of the history now and send it again, fitted tighter.
       if (!overflowed && !text && !calls.length && contextOverflow(e)) {
@@ -517,7 +573,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         if (!compacting) startCheckpoint();
         while (compacting) await compacting;
         if (o.signal.aborted) return { end: "stopped" };
-        return step(tools, final, true);
+        return step(tools, final, true, [...retries, "The prompt was longer than the model's window: wrote a checkpoint and sent it again."], tries, cut);
       }
       set([
         ...items,
@@ -537,6 +593,21 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           const r = tools ? repairToolCall(c, tools) : null;
           return r?.ok ? { ...c, name: r.name, arguments: r.json } : c;
         });
+    if (cut) {
+      // The continuation joins the reply it continues: one assistant message, as if it had never been cut.
+      const a = cut.reply;
+      const joined: Extract<AgentItem, { kind: "assistant" }> = {
+        ...a,
+        text: a.text + text,
+        reasoning: [a.reasoning, reasoning].filter(Boolean).join("\n") || undefined,
+        calls,
+        usage: a.usage && usage ? { input: a.usage.input + usage.input, output: a.usage.output + usage.output, cached: (a.usage.cached ?? 0) + (usage.cached ?? 0) || undefined } : (usage ?? a.usage),
+        cost: a.cost !== undefined || cost !== undefined ? (a.cost ?? 0) + (cost ?? 0) : undefined,
+        retries: [...(a.retries ?? []), ...retries],
+      };
+      set(items.filter((it) => it.id !== cut.noteId && it.id !== reply.id).map((it) => (it.id === a.id ? joined : it)));
+      return { text: joined.text, calls };
+    }
     patch(reply.id, {
       text,
       reasoning: reasoning || undefined,
@@ -545,6 +616,8 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
       drafting: undefined,
       retry: undefined,
       usage,
+      cost,
+      retries: retries.length ? retries : undefined,
     });
     return { text, calls };
   };
@@ -617,6 +690,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         ...(r.edits ? { edits: r.edits } : {}),
         exitCode: r.exitCode,
         image: r.image,
+        ...(r.artifact ? { artifact: r.artifact } : {}),
       });
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
@@ -683,8 +757,14 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         if (compacting && chars() > compactAtChars(o.contextTokens)) await compacting;
         if (o.signal.aborted) return "stopped";
       }
+      // A usage cap reached (docs/product/desktop.md#usage-limits): stop between steps, saying which and what to do.
+      const over = o.limit?.();
+      if (over) {
+        set([...items, { kind: "error", id: newId(), text: over }]);
+        return "limit";
+      }
       const mode = o.mode();
-      const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp, codeMode: !!o.runScript, browser: o.browser, userBrowser: o.userBrowser?.(), team: o.team });
+      const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp, codeMode: !!o.runScript, browser: o.browser, userBrowser: o.userBrowser?.(), team: o.team, media: o.media });
       // read_output once a result was cut and saved in this session.
       const offered =
         items.some((it) => it.kind === "tool" && it.outputId) && !base.some((t) => isOutputTool(t.function.name))

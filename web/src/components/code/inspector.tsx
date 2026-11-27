@@ -22,7 +22,7 @@ import {
   type HookList,
   type McpServerList,
 } from "@/lib/agent/sessions";
-import { addRule, onRules, readRules, writeRules, type RuleKind } from "@/lib/agent/project-rules";
+import { onRules, readRules, writeRules } from "@/lib/agent/project-rules";
 import { ago, sessionStats } from "@/lib/agent/stats";
 import type { Mode } from "@/lib/agent/tools";
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
@@ -36,6 +36,7 @@ import { McpSignIn } from "@/components/chat/mcp-settings";
 import { BrowserPanel } from "./browser-panel";
 import { ChangesView } from "./changes-view";
 import { RewindMenu } from "./rewind-menu";
+import { RulesEditor } from "./rules-editor";
 import { FilesList, reveal } from "./files-panel";
 import { SkillsPanel } from "./skills-panel";
 import { TerminalPanel } from "./terminal-panel";
@@ -143,72 +144,14 @@ function Section({ title, children, aside }: { title: string; children: ReactNod
   );
 }
 
-const RULE_TEXT: Record<RuleKind, { title: string; empty: string; placeholder: string }> = {
-  allow: { title: "Allowed without asking", empty: "None yet. “Always allow” on a command adds it here.", placeholder: "npm test, git status *" },
-  deny: { title: "Never run", empty: "None. Blocked even in full auto.", placeholder: "git push, rm *" },
-};
-
-/**
- * A project's allow or deny rules (lib/agent/project-rules.ts), with a field to add one. Words match as a prefix;
- * `*` matches anything. They apply to sandboxed commands only; computer access always asks.
- */
-function RuleList({ projectId, kind }: { projectId: string; kind: RuleKind }) {
-  const raw = useSyncExternalStore(onRules, () => JSON.stringify(readRules(projectId, kind)), () => "[]");
-  const rules = JSON.parse(raw) as string[];
-  const [draft, setDraft] = useState("");
-  const [error, setError] = useState(false);
-  const text = RULE_TEXT[kind];
-  const add = () => {
-    if (!draft.trim()) return;
-    if (addRule(projectId, kind, draft)) setDraft("");
-    else setError(true);
-  };
+/** A project's permission rules (lib/agent/project-rules.ts), first in the one list (then yours, then your team's). */
+function ProjectRules({ projectId }: { projectId: string }) {
+  const raw = useSyncExternalStore(onRules, () => JSON.stringify(readRules(projectId)), () => "[]");
   return (
-    <div className="mb-3 last:mb-0">
-      <p className="mb-1 text-sm">{text.title}</p>
-      {rules.length ? (
-        <ul className="flex flex-col gap-1">
-          {rules.map((r) => (
-            <li key={r} className="flex min-h-8 items-center gap-2">
-              <code className="min-w-0 flex-1 truncate font-mono text-[13px]">{r}</code>
-              <button
-                type="button"
-                aria-label={`Remove ${r}`}
-                onClick={() => writeRules(projectId, kind, rules.filter((x) => x !== r))}
-                className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground"
-              >
-                <CloseIcon size={13} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-muted">{text.empty}</p>
-      )}
-      <form
-        className="mt-1.5 flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add();
-        }}
-      >
-        <input
-          value={draft}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            setError(false);
-          }}
-          placeholder={text.placeholder}
-          aria-label={`Add to ${text.title.toLowerCase()}`}
-          aria-invalid={error}
-          className="min-h-9 min-w-0 flex-1 rounded-lg border border-border bg-transparent px-3 font-mono text-[13px] outline-none focus:border-foreground/40 aria-invalid:border-danger"
-        />
-        <button type="submit" disabled={!draft.trim()} className="min-h-9 shrink-0 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-foreground disabled:opacity-40">
-          Add
-        </button>
-      </form>
-      {error && <p className="mt-1 text-xs text-danger">A rule is a command, optionally with *; no ;, &amp;, |, $ or redirects, and not * alone.</p>}
-    </div>
+    <>
+      <p className="mb-2 text-xs text-muted">The last rule that matches a call decides it; your own rules in Settings → Code come after these.</p>
+      <RulesEditor rules={JSON.parse(raw) as string[]} onChange={(rules) => writeRules(projectId, rules)} empty="None yet. “Always allow” on a command adds one here." />
+    </>
   );
 }
 
@@ -450,9 +393,8 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         )}
       </Section>
 
-      <Section title="Command rules">
-        <RuleList projectId={project.id} kind="allow" />
-        <RuleList projectId={project.id} kind="deny" />
+      <Section title="Permission rules">
+        <ProjectRules projectId={project.id} />
       </Section>
 
       <PluginSections projectId={project.id} />

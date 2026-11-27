@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { shortCwd } from "@/components/code/terminal-panel";
 
-import { cleanTerminalText, pushHistory, trimOutput } from "./terminal";
+import { cleanTerminalText, pushHistory, terminalKeyBytes, terminalSize, trimOutput } from "./terminal";
 
 describe("terminal helpers", () => {
   it("drops colour escapes and keeps the last redraw of a line", () => {
@@ -25,5 +25,34 @@ describe("terminal helpers", () => {
     expect(shortCwd("/private/var/x/app", "/var/x/app")).toBe("app");
     expect(shortCwd("/private/var/x/app/src/lib", "/var/x/app")).toBe("app/src/lib");
     expect(shortCwd("/etc", "/var/x/app")).toBe("/etc");
+  });
+});
+
+describe("keys for a full-screen program", () => {
+  const k = (key: string, mods: Partial<{ ctrlKey: boolean; altKey: boolean; metaKey: boolean; shiftKey: boolean }> = {}) =>
+    terminalKeyBytes({ key, ctrlKey: false, altKey: false, metaKey: false, ...mods });
+  it.each([
+    ["a", {}, "a"],
+    ["Q", { shiftKey: true }, "Q"],
+    ["Enter", {}, "\r"],
+    ["Backspace", {}, "\x7f"],
+    ["ArrowUp", {}, "\x1b[A"],
+    ["ArrowLeft", { altKey: true }, "\x1b\x1b[D"],
+    ["c", { ctrlKey: true }, "\x03"],
+    ["[", { ctrlKey: true }, "\x1b"],
+    [" ", { ctrlKey: true }, "\x00"],
+    ["x", { altKey: true }, "\x1bx"],
+    ["Tab", { shiftKey: true }, "\x1b[Z"],
+    ["F1", {}, "\x1bOP"],
+    ["F12", {}, "\x1b[24~"],
+    ["é", {}, "é"],
+    ["c", { metaKey: true }, null],
+    ["Shift", { shiftKey: true }, null],
+    ["1", { ctrlKey: true }, null],
+  ] as const)("%s %o -> %j", (key, mods, want) => expect(k(key, mods)).toBe(want));
+
+  it("fits the panel in characters, within the service's limits", () => {
+    expect(terminalSize(800, 390, 7.5, 19.5)).toEqual({ cols: 106, rows: 20 });
+    expect(terminalSize(10, 10, 7.5, 19.5)).toEqual({ cols: 20, rows: 5 });
   });
 });

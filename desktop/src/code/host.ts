@@ -45,7 +45,7 @@ import { isTool, runHooks, runTool, turnEndHooks } from "./run-tool.js";
 import { stopLanguageServers } from "./lsp.js";
 import { loadPlugins, pluginSummary, type Plugin } from "./plugins.js";
 import { Snapshots } from "./snapshots.js";
-import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalState } from "./terminal.js";
+import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalKeys, terminalResize, terminalState, type TerminalState } from "./terminal.js";
 import { backgroundEnded, gitCommit, networkOffReady, projectInstructions, sandboxAvailable, sandboxCovers, setUpNetworkOff, stopAllBackground, type Project } from "./tools.js";
 import { createWorktree, finishTaskWorktree, mergeHelper, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
 
@@ -288,7 +288,7 @@ export function installCodeHost(): void {
     closeBrowser(String(a.project));
     // Its worktree sessions' entries go too (their folders stay until git's `worktree prune` or you remove them).
     save(load().filter((p) => p.id !== a.project && p.worktreeOf !== a.project));
-    closeTerminal(String(a.project));
+    void closeTerminal(String(a.project));
     return true;
   });
 
@@ -379,7 +379,7 @@ export function installCodeHost(): void {
     if (!wt.task || !wt.worktreeOf || !wt.branch || !wt.baseBranch) throw new ToolError("This isn't a subagent's worktree.");
     const main = { ...project(wt.worktreeOf), gitCommonDir: wt.gitCommonDir };
     const message = String(a.message ?? "").trim().slice(0, 200) || "Subagent's work";
-    closeTerminal(wt.id);
+    void closeTerminal(wt.id);
     closeConnections(wt.id);
     const r = await finishTaskWorktree(main, { ...wt, branch: wt.branch, baseBranch: wt.baseBranch }, message);
     save(load().filter((p) => p.id !== wt.id));
@@ -395,7 +395,7 @@ export function installCodeHost(): void {
   });
   handle("code:worktree-remove", async (_e, a) => {
     const { wt, main } = worktreeOf(a.project);
-    closeTerminal(wt.id);
+    void closeTerminal(wt.id);
     closeConnections(wt.id);
     await removeWorktree(main, wt, { deleteBranch: a.deleteBranch === true, force: a.force === true });
     save(load().filter((p) => p.id !== wt.id));
@@ -459,7 +459,7 @@ export function installCodeHost(): void {
       if (x.id !== p.id && x.worktreeOf !== p.id) continue;
       if (on) x.sandbox = true;
       else delete x.sandbox;
-      closeTerminal(x.id);
+      void closeTerminal(x.id);
     }
     save(list);
     return p;
@@ -679,26 +679,39 @@ export function installCodeHost(): void {
   });
 
   // The terminal (docs/product/desktop.md#terminal): one sandboxed shell per project; output goes to every app window.
-  const emitTerminal = (project: string, added: string, s: { busy: boolean; alive: boolean; cwd: string; code: number | null }) => {
-    for (const w of BrowserWindow.getAllWindows()) if (isAppUrl(w.webContents.getURL())) w.webContents.send("code:terminal", { project, added, busy: s.busy, alive: s.alive, cwd: s.cwd, code: s.code });
+  const emitTerminal = (project: string, added: string, s: TerminalState) => {
+    const ev = { project, added, busy: s.busy, alive: s.alive, cwd: s.cwd, code: s.code, screen: s.screen ?? null };
+    for (const w of BrowserWindow.getAllWindows()) if (isAppUrl(w.webContents.getURL())) w.webContents.send("code:terminal", ev);
   };
   setTerminalEmitter(emitTerminal);
   handle("code:terminal-open", async (_e, a) => openTerminal(project(a.project)));
   handle("code:terminal-state", async (_e, a) => terminalState(project(a.project).id));
   handle("code:terminal-input", async (_e, a) => {
-    terminalInput(project(a.project).id, String(a.line ?? ""));
+    await terminalInput(project(a.project).id, String(a.line ?? ""));
+    return true;
+  });
+  // Keys as a terminal sends them, for a full-screen program in a real terminal; and the panel's size in characters.
+  handle("code:terminal-keys", async (_e, a) => {
+    await terminalKeys(project(a.project).id, String(a.data ?? ""));
+    return true;
+  });
+  handle("code:terminal-resize", async (_e, a) => {
+    const cols = Number(a.cols);
+    const rows = Number(a.rows);
+    if (!Number.isFinite(cols) || !Number.isFinite(rows)) throw new ToolError("A terminal size is a number of columns and rows.");
+    await terminalResize(project(a.project).id, cols, rows);
     return true;
   });
   handle("code:terminal-interrupt", async (_e, a) => {
-    terminalInterrupt(project(a.project).id);
+    await terminalInterrupt(project(a.project).id);
     return true;
   });
   handle("code:terminal-clear", async (_e, a) => {
-    terminalClear(project(a.project).id);
+    await terminalClear(project(a.project).id);
     return true;
   });
   handle("code:terminal-close", async (_e, a) => {
-    closeTerminal(project(a.project).id);
+    await closeTerminal(project(a.project).id);
     return true;
   });
 

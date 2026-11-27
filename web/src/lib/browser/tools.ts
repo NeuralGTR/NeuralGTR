@@ -195,8 +195,17 @@ export const BROWSER_PROMPT = `You can use the user's own web browser through th
 export const BROWSER_CONNECT_HOW =
   "install the NeuralGTR browser extension in Chrome or Edge; in a browser chat, sign it in to this NeuralGTR from its side panel (its toolbar button) and reload this page; for the desktop app or ngtr, enter the code from Settings → Code → Browser extension or ngtr's /browser in the extension's settings (side panel → More → Settings)";
 
-/** Added to a chat's prompt while the extension isn't connected, so a model asked to use the browser says how. */
-export const BROWSER_NOT_CONNECTED_PROMPT = `You can use the user's own web browser through the NeuralGTR browser extension, but it isn't connected in this chat, so you have no browser tools right now. If the user asks you to open, read or do something in their browser, don't say it's impossible: say the extension isn't connected and how to connect it (${BROWSER_CONNECT_HOW}), then try again.`;
+/**
+ * Added to a chat's prompt while the extension isn't connected to this page, so a model asked to use the browser
+ * says what to do instead of writing code for it. `elsewhere`: the extension is signed in to the user's account
+ * (SessionInfo.extension), just not here: in another browser, or this page opened before it signed in.
+ */
+export function browserNotConnectedPrompt(elsewhere: boolean): string {
+  const state = elsewhere
+    ? "The user has the NeuralGTR browser extension signed in to their account, but it isn't connected to this page (it is in another browser, or this page was open before it signed in), so you have no browser tools right now. If they ask you to open, read or do something in their browser, say so and ask them to reload this page, or to use NeuralGTR in the browser where the extension is."
+    : `The user hasn't connected the NeuralGTR browser extension, so you have no browser tools right now. If they ask you to open, read or do something in their browser, don't say it's impossible: say it works once the extension is connected (${BROWSER_CONNECT_HOW}).`;
+  return `You can use the user's own web browser through the NeuralGTR browser extension. ${state} When a site is asked for, also give it as a clickable Markdown link so they can open it themselves now. Never answer such a request with HTML or code that opens the site.`;
+}
 
 /** The /browser skill: the user runs it to have a task done in their browser. */
 export const BROWSER_SKILL_BODY = `${BROWSER_PROMPT}

@@ -1,14 +1,18 @@
 /**
- * Live preview of code GTR wrote (HTML, SVG, Mermaid): a tiny store the code blocks write
- * to and the preview panel reads, plus the sandboxed document the panel renders.
+ * Live preview of code GTR wrote (HTML, SVG, Mermaid) and of artifacts Code shared (also Markdown and pictures,
+ * docs/product/desktop.md#artifacts): a tiny store the code blocks and artifact cards write to and the preview panel
+ * reads, plus the sandboxed document the panel renders.
  */
 import { useSyncExternalStore } from "react";
 
-export type PreviewLang = "html" | "svg" | "mermaid";
+export type PreviewLang = "html" | "svg" | "mermaid" | "markdown" | "image";
 
 export interface Preview {
   lang: PreviewLang;
+  /** The source; for `image`, a data URL. */
   code: string;
+  /** Shown in the panel's header instead of "Preview" (an artifact's name). */
+  title?: string;
 }
 
 /** Mermaid loaded inside the preview frame (sandboxed, from the jsDelivr CDN). */
@@ -33,6 +37,10 @@ export function previewDocument({ lang, code }: Preview, dark: boolean): string 
   };color:${dark ? "#eee" : "#111"};font-family:system-ui,sans-serif}svg{max-width:100%;height:auto}</style>`;
   if (lang === "html") return /<html[\s>]|<!doctype/i.test(code) ? code : `<!doctype html>${base}${code}`;
   if (lang === "svg") return `<!doctype html>${base}${center}${code}`;
+  // A picture is only ever a data URL of an image (a shared artifact); anything else shows nothing.
+  if (lang === "image") return `<!doctype html>${base}${center}${/^data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]*$/.test(code) ? `<img alt="" src="${code}" style="max-width:100%;height:auto">` : ""}`;
+  // Markdown is drawn by the panel itself (components/chat/preview-panel.tsx); as a document, it is plain text.
+  if (lang === "markdown") return `<!doctype html>${base}<pre style="white-space:pre-wrap;font-family:system-ui,sans-serif;padding:16px">${escapeHtml(code)}</pre>`;
   return `<!doctype html>${base}${center}<pre class="mermaid">${escapeHtml(code)}</pre>
 <script type="module">import mermaid from "${MERMAID_URL}";
 mermaid.initialize({ startOnLoad: false, theme: "${dark ? "dark" : "default"}" });

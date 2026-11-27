@@ -27,7 +27,7 @@ export interface PromptContext {
   /** The user's own browser is paired through the extension: the user_browser_* tools are offered (docs/product/browser-extension.md). */
   userBrowser?: boolean;
   /** Skills the agent can load with the skill tool. */
-  skills?: SkillInfo[];
+  skills?: Pick<SkillInfo, "name" | "description">[];
   /** The user's own instructions for every project (Settings → Code), after the project's. */
   userInstructions?: string;
   /** The task tool is offered (Settings → Code → Subagents). */

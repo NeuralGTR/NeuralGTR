@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { accountTransition, canSend, type ChatEvent, type ChatState, MAX_STEPS, newChat, type RoundCall, startAccount, startPanel, transition, workingLabel } from "./panel-machine";
+import type { ModelInfo } from "@/lib/chat/api-client";
+
+import { accountTransition, canSend, type ChatEvent, type ChatState, MAX_STEPS, needsVision, newChat, pickable, type RoundCall, slimChat, startAccount, startPanel, transition, workingLabel } from "./panel-machine";
 
 const idle = () => startPanel(newChat("c1", "m", 0));
 const play = (s: ChatState, ...evs: ChatEvent[]) => evs.reduce((st, ev) => transition(st, ev).state, s);
 const send = (attempt = 1): ChatEvent => ({ type: "send", attempt, text: "open example", wire: "open example\n\n(I'm looking at tab 7)", now: 1 });
 const call = (id: string, ref = "e1"): RoundCall => ({ id, name: "user_browser_click", json: JSON.stringify({ tab: 7, ref }), label: `Clicked ${ref}`, args: { tab: 7, ref } });
+
+const IMG = "data:image/jpeg;base64,AAAA";
 
 describe("side-panel chat", () => {
   it("sends once: a second send while replying does nothing", () => {
@@ -24,10 +28,10 @@ describe("side-panel chat", () => {
     expect(fin.effects.map((e) => e.type === "run-tool" && e.id)).toEqual(["call_0", "call_1"]);
     s = fin.state;
     expect(s.chat.messages.at(-1)).toMatchObject({ role: "assistant", content: "On it.", tool_calls: [{ id: "call_0" }, { id: "call_1" }] });
-    expect(workingLabel(s)).toBe("Clicking e1…");
-    const one = transition(s, { type: "tool-done", attempt: 1, id: "call_0", ok: true, output: "Clicked e1." });
+    expect(workingLabel(s, 3)).toEqual({ title: "Clicking e1…" });
+    const one = transition(s, { type: "tool-done", attempt: 1, id: "call_0", ok: true, output: "Clicked e1.", now: 5 });
     expect(one.effects).toEqual([]);
-    const two = transition(one.state, { type: "tool-done", attempt: 1, id: "call_1", ok: false, output: "No element e2." });
+    const two = transition(one.state, { type: "tool-done", attempt: 1, id: "call_1", ok: false, output: "No element e2.", now: 5 });
     expect(two.effects).toEqual([{ type: "request", attempt: 1 }]);
     expect(two.state.chat.messages.slice(-2)).toEqual([
       { role: "tool", tool_call_id: "call_0", content: "Clicked e1." },
@@ -39,10 +43,10 @@ describe("side-panel chat", () => {
   });
 
   it("gives reused call ids (call_0 every round) their own id, so results land on the right step", () => {
-    let s = play(idle(), send(), { type: "finished", attempt: 1, calls: [call("call_0")], reason: null, now: 2 }, { type: "tool-done", attempt: 1, id: "call_0", ok: true, output: "a" });
+    let s = play(idle(), send(), { type: "finished", attempt: 1, calls: [call("call_0")], reason: null, now: 2 }, { type: "tool-done", attempt: 1, id: "call_0", ok: true, output: "a", now: 5 });
     const r = transition(s, { type: "finished", attempt: 1, calls: [call("call_0")], reason: null, now: 3 });
     expect(r.effects).toEqual([expect.objectContaining({ type: "run-tool", id: "call_0_2" })]);
-    s = play(r.state, { type: "tool-done", attempt: 1, id: "call_0_2", ok: true, output: "b" });
+    s = play(r.state, { type: "tool-done", attempt: 1, id: "call_0_2", ok: true, output: "b", now: 5 });
     expect(s.chat.items.filter((i) => i.kind === "step").map((i) => i.kind === "step" && i.step.output)).toEqual(["a", "b"]);
   });
 
@@ -61,7 +65,7 @@ describe("side-panel chat", () => {
   });
 
   it("stop answers every unfinished call, so the next request is well-formed", () => {
-    const s = play(idle(), send(), { type: "finished", attempt: 1, calls: [call("a"), call("b")], reason: null, now: 2 }, { type: "tool-done", attempt: 1, id: "a", ok: true, output: "ok" }, { type: "stop", now: 3 });
+    const s = play(idle(), send(), { type: "finished", attempt: 1, calls: [call("a"), call("b")], reason: null, now: 2 }, { type: "tool-done", attempt: 1, id: "a", ok: true, output: "ok", now: 5 }, { type: "stop", now: 3 });
     expect(s.status).toBe("idle");
     const msgs = s.chat.messages;
     expect(msgs.at(-1)).toMatchObject({ role: "tool", tool_call_id: "b" });
@@ -116,5 +120,60 @@ describe("panel account", () => {
   it("ignores a load for an earlier server", () => {
     const a = accountTransition(startAccount("old"), { type: "load", attempt: 2, server: "new" });
     expect(accountTransition(a, { type: "loaded", attempt: 1, access: true, mode: "off", user: null })).toBe(a);
+  });
+});
+
+describe("side-panel chat: images and the wait line", () => {
+  it("sends attached images as image parts before the text, and an image alone is enough", () => {
+    const r = transition(idle(), { type: "send", attempt: 1, text: "", wire: "", images: [IMG], now: 1 });
+    expect(r.state.status).toBe("replying");
+    expect(r.state.chat.messages[0].content).toEqual([
+      { type: "image_url", image_url: { url: IMG } },
+      { type: "text", text: "(See the image.)" },
+    ]);
+    expect(r.state.chat.items[0]).toMatchObject({ kind: "user", images: [IMG] });
+    // Nothing typed and nothing attached is still not a message.
+    expect(transition(idle(), { type: "send", attempt: 1, text: " ", wire: "", images: [], now: 1 }).effects).toEqual([]);
+    expect(canSend(idle(), "", "m", 1)).toBe(true);
+    expect(canSend(idle(), "", "m", 0)).toBe(false);
+  });
+
+  it("offers only models that read images while the chat has images, and keeps them out of storage", () => {
+    const list = [{ id: "a", vision: true }, { id: "b" }] as ModelInfo[];
+    const s = play(idle(), { type: "send", attempt: 1, text: "what's this", wire: "what's this", images: [IMG], now: 1 });
+    expect(needsVision(idle().chat, 0)).toBe(false);
+    expect(needsVision(idle().chat, 1)).toBe(true);
+    expect(needsVision(s.chat, 0)).toBe(true);
+    expect(pickable(list, true).map((m) => m.id)).toEqual(["a"]);
+    expect(pickable(list, false)).toHaveLength(2);
+    const kept = slimChat(s.chat);
+    expect(JSON.stringify(kept)).not.toContain(IMG);
+    expect(needsVision(kept, 0)).toBe(false);
+    expect(kept.messages[0].content).toContain("what's this");
+  });
+
+  it("sends a round's screenshots to a model that sees, after every tool result", () => {
+    const shot = (id: string): ChatEvent => ({ type: "tool-done", attempt: 1, id, ok: true, output: "Screenshot of x", image: IMG, see: true, now: 5 });
+    const s = play(idle(), send(), { type: "finished", attempt: 1, calls: [call("a"), call("b")], reason: null, now: 2 }, shot("a"), shot("b"));
+    const tail = s.chat.messages.slice(-3);
+    expect(tail.map((m) => m.role)).toEqual(["tool", "tool", "user"]);
+    expect(tail[2].content).toEqual([expect.objectContaining({ type: "text" }), { type: "image_url", image_url: { url: IMG } }, { type: "image_url", image_url: { url: IMG } }]);
+    // A model that doesn't see images gets the text result only.
+    const blind = play(idle(), send(), { type: "finished", attempt: 1, calls: [call("a")], reason: null, now: 2 }, { ...shot("a"), see: false } as ChatEvent);
+    expect(blind.chat.messages.at(-1)).toMatchObject({ role: "tool" });
+  });
+
+  it("says what the main app says while our model hasn't started: connecting, then the GPU starting", () => {
+    const s = play(idle(), send());
+    expect(workingLabel(s, 1000)).toEqual({ title: "Thinking…" });
+    expect(workingLabel(s, 4000)?.title).toBe("Connecting to the model…");
+    expect(workingLabel(s, 12_000)?.title).toBe("Starting the GPU…");
+    expect(workingLabel(s, 12_000, { warm: true })?.title).toBe("Working on it…");
+    expect(workingLabel(s, 12_000, { provider: "OpenAI" })?.title).toBe("Waiting for OpenAI…");
+    // Once text streams the line goes; after a round of tools the clock starts again from the tool's answer.
+    expect(workingLabel(play(s, { type: "delta", attempt: 1, text: "Hi" }), 12_000)).toBeNull();
+    const after = play(s, { type: "finished", attempt: 1, calls: [call("a")], reason: null, now: 2 }, { type: "tool-done", attempt: 1, id: "a", ok: true, output: "ok", now: 50_000 });
+    expect(workingLabel(after, 51_000)).toEqual({ title: "Thinking…" });
+    expect(workingLabel(after, 62_000)?.title).toBe("Starting the GPU…");
   });
 });

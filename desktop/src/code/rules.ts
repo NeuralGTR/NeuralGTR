@@ -35,6 +35,27 @@ export function canPreview(rel: string): boolean {
   return PREVIEWABLE.has(path.extname(rel).toLowerCase());
 }
 
+/**
+ * What a file shows as when the agent shares it as an artifact (`show_artifact`, docs/product/desktop.md#artifacts):
+ * a page, a picture, a document or a diagram, by its extension. Null: not something the preview can show.
+ */
+export type ArtifactLang = "html" | "svg" | "markdown" | "mermaid" | "image";
+const ARTIFACT_LANGS: Record<string, ArtifactLang> = {
+  ".html": "html",
+  ".htm": "html",
+  ".svg": "svg",
+  ".md": "markdown",
+  ".markdown": "markdown",
+  ".mmd": "mermaid",
+  ".mermaid": "mermaid",
+  ".png": "image",
+  ".jpg": "image",
+  ".jpeg": "image",
+  ".gif": "image",
+  ".webp": "image",
+};
+export const artifactLang = (rel: string): ArtifactLang | null => ARTIFACT_LANGS[path.extname(rel).toLowerCase()] ?? null;
+
 /** Folders a project may never be: the whole disk, the home folder itself, system folders. */
 export function projectFolderAllowed(dir: string, home: string): boolean {
   const d = path.resolve(dir);

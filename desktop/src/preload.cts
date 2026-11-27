@@ -61,6 +61,8 @@ const CALLS = new Set([
   "code:terminal-open",
   "code:terminal-state",
   "code:terminal-input",
+  "code:terminal-keys",
+  "code:terminal-resize",
   "code:terminal-interrupt",
   "code:terminal-clear",
   "code:terminal-close",

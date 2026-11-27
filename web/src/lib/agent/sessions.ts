@@ -27,7 +27,9 @@ import { onSkillsOff, skillsOff } from "./skill-settings";
 import type { AgentClient } from "./sdk";
 import { createHost, type AgentHost } from "./host";
 import { newId, type AgentItem } from "./loop";
-import { onRules, readRules, writeRules, type RuleKind } from "./project-rules";
+import { attentionWatcher } from "./attention";
+import { announceInPage } from "./attention-client";
+import { onRules, readRules, writeRules } from "./project-rules";
 import { applyEvent, emptyView, type Approval, type CodeSession, type HostEvent, type HostView, type RewindRestore, type RunContext } from "./protocol";
 import type { Mode } from "./tools";
 
@@ -93,7 +95,14 @@ function pageLink(): Link {
     },
   });
   // Only while it is the link: when this page works in a paired computer, its view comes from there.
-  host.subscribe((ev) => link === host && setView(applyEvent(view, ev)));
+  const watch = attentionWatcher();
+  host.subscribe((ev) => {
+    if (link !== host) return;
+    setView(applyEvent(view, ev));
+    // A session that needs an answer or finished, while the user looks elsewhere (docs/product/desktop.md#attention).
+    const a = ev.type === "run.changed" ? watch(ev.id, ev.run, view.sessions[ev.id]?.title ?? "") : null;
+    if (a) announceInPage(a, codeSettings().attention);
+  });
   return host;
 }
 
@@ -122,13 +131,13 @@ function backgroundLink(): Link {
   });
   // A rule the agent saved ("Always") is stored here, with the others.
   onDesktopEvent("agent:rules", (data) => {
-    const r = data as { projectId: string; kind: RuleKind; rules: string[] };
-    writeRules(r.projectId, r.kind, r.rules);
+    const r = data as { projectId: string; rules: string[] };
+    writeRules(r.projectId, r.rules);
   });
 
   const pushConfig = async () => {
     const projects = await desktopCall<CodeProject[]>("code:projects").catch(() => []);
-    const rules = Object.fromEntries(projects.map((p) => [p.id, { allow: readRules(p.id, "allow"), deny: readRules(p.id, "deny") }]));
+    const rules = Object.fromEntries(projects.map((p) => [p.id, readRules(p.id)]));
     await desktopCall("agent:config", { settings: codeSettings(), skillsOff: [...skillsOff()], rules }).catch(() => undefined);
   };
   const pushProviders = () => {

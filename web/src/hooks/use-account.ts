@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api } from "@/lib/accounts/client";
+import { noteAccountExtension } from "@/lib/browser/client";
 import { clearSyncedLocalData } from "@/lib/sync/client";
 import type { SessionInfo } from "@/lib/accounts/types";
 
@@ -22,6 +23,8 @@ export function useAccount() {
     // Signed out some other way than Sign out here (the session expired or was revoked, or NeuralGTR Desktop signed
     // out and reloaded first): what came from the account still has to go. Start again from the emptied storage.
     if (!s.user && clearSyncedLocalData()) return window.location.reload();
+    // Chats tell a model whether the user has the browser extension elsewhere (lib/browser/tools.ts).
+    noteAccountExtension(!!s.extension);
     setInfo(s);
   }, []);
 

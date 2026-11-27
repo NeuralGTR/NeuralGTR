@@ -7,6 +7,7 @@
  * desktop app asks the user about itself, in a native dialog, before each call.
  */
 
+import { describeMediaCall, isMediaTool, mediaKindOf, type MediaKind } from "@/lib/media/media";
 import { describeBrowserCall, isUserBrowserTool, READING_USER_BROWSER_TOOLS, USER_BROWSER_TOOLS } from "@/lib/browser/tools";
 import { ACTING_COMPUTER_TOOLS, COMPUTER_TOOLS, describeComputerCall, isComputerTool } from "@/lib/desktop/computer";
 import { WEB_TOOLS, describeWebCall, isWebTool } from "@/lib/tools/web-tools";
@@ -73,6 +74,30 @@ export const TOOL_DEFS: ToolDef[] = [
         limit: int("How many lines (default 2000)"),
       },
       ["path"],
+    ),
+  },
+  {
+    name: "show_artifact",
+    kind: "read",
+    description:
+      "Show the user a page, picture, document or diagram you made, as a card they open in a preview beside the session: an .html page (one file; scripts and styles inline or from a CDN), an .svg, a .md document, a .mmd Mermaid diagram, or a picture (.png, .jpg, .gif, .webp). Write the file first, then show it; after changing it, show it again. Use it for something the user should look at, not for code they will read in the diff.",
+    parameters: obj({ path: str("Path of the file, relative to the project folder"), title: str("A short name for the card, a few words") }, ["path"]),
+  },
+  {
+    name: "generate_image",
+    kind: "edit",
+    description:
+      "Make a picture from a description with the user's own image provider and save it in the project (default media/<name>.png), shown to the user as a card. It costs the user money (a few cents each), so make one only when they ask for a picture or the task needs one (an icon, a hero image).",
+    parameters: obj({ prompt: str("What to make, in detail: subject, setting, style, light, composition"), aspect: { type: "string", enum: ["1:1", "16:9", "9:16"], description: "Shape (default 1:1)" }, path: str("Optional: where to save it in the project") }, ["prompt"]),
+  },
+  {
+    name: "generate_video",
+    kind: "edit",
+    description:
+      "Make a short video clip (at most 8 seconds) from a description with the user's own video provider and save it in the project (default media/<name>.mp4). It costs the user money (cents per second) and takes a minute or more, so make one only when they ask for a video.",
+    parameters: obj(
+      { prompt: str("What to make, in detail"), aspect: { type: "string", enum: ["1:1", "16:9", "9:16"], description: "Shape (default 16:9)" }, seconds: int("Length, 1-8 (default 6)"), path: str("Optional: where to save it in the project") },
+      ["prompt"],
     ),
   },
   {
@@ -473,7 +498,19 @@ export const mcpToolsFor = (mode: Mode, tools: readonly McpToolInfo[]): ToolSpec
  */
 export function toolsFor(
   mode: Mode,
-  opts: { computer?: boolean; skills?: boolean; web?: boolean; subagents?: boolean; mcp?: readonly McpToolInfo[]; codeMode?: boolean; browser?: boolean; userBrowser?: boolean; team?: "full" | "helper" } = {},
+  opts: {
+    computer?: boolean;
+    skills?: boolean;
+    web?: boolean;
+    subagents?: boolean;
+    mcp?: readonly McpToolInfo[];
+    codeMode?: boolean;
+    browser?: boolean;
+    userBrowser?: boolean;
+    team?: "full" | "helper";
+    /** What the user's providers can make (lib/media/media.ts): generate_image / generate_video only then. */
+    media?: readonly MediaKind[];
+  } = {},
 ): ToolSpec[] {
   const own = TOOL_DEFS.filter((t) =>
     (opts.web === false && WEB.includes(t.name)) ||
@@ -481,7 +518,8 @@ export function toolsFor(
     (!opts.codeMode && t.name === "run_script") ||
     (!opts.browser && isBrowserTool(t.name)) ||
     (TEAM_TOOLS.has(t.name) && !opts.team) ||
-    (LEAD_TOOLS.has(t.name) && opts.team !== "full")
+    (LEAD_TOOLS.has(t.name) && opts.team !== "full") ||
+    (isMediaTool(t.name) && !opts.media?.includes(mediaKindOf(t.name)))
       ? false
       : t.name === "skill"
       ? !!opts.skills
@@ -507,13 +545,17 @@ const WEB = ["web_search", "fetch_url"];
 /** A subagent's tools: reading the project and the web only (no edits, commands, task lists, plans or subagents of its own). */
 export const subagentTools = (opts: { skills?: boolean; web?: boolean } = {}): ToolSpec[] =>
   TOOL_DEFS.filter((t) =>
-    t.name === "skill" ? !!opts.skills : WEB.includes(t.name) ? opts.web !== false : t.kind === "read" && !BACKGROUND.has(t.name) && !isBrowserTool(t.name),
+    t.name === "skill"
+      ? !!opts.skills
+      : WEB.includes(t.name)
+      ? opts.web !== false
+      : t.kind === "read" && !BACKGROUND.has(t.name) && !isBrowserTool(t.name) && t.name !== "show_artifact",
   ).map(spec);
 
 /** Tools a subagent that edits can't use: it can't ask, plan, keep the session's task list, start subagents, commit or
  * switch branches (the host commits its work at the end), or use what belongs to the session's own folder (its
  * background commands and terminal). */
-const NOT_FOR_EDITING_SUBAGENTS = new Set(["task", "propose_plan", "ask_user", "update_todos", "git_commit", "git_branch", "read_terminal", "start_background", "read_background", "stop_background"]);
+const NOT_FOR_EDITING_SUBAGENTS = new Set(["show_artifact", "generate_image", "generate_video", "task", "propose_plan", "ask_user", "update_todos", "git_commit", "git_branch", "read_terminal", "start_background", "read_background", "stop_background"]);
 
 /** An editing subagent's tools: the auto-edit set without the ones above, and no computer or MCP tools. */
 export const editingSubagentTools = (opts: { skills?: boolean; web?: boolean } = {}): ToolSpec[] =>
@@ -538,7 +580,7 @@ export function commandRule(command: string): string | null {
 }
 
 /**
- * Whether a rule matches one simple command (docs/product/desktop.md#saved-approvals). A rule without `*` is a word
+ * Whether a rule matches one simple command (docs/product/desktop.md#permission-rules). A rule without `*` is a word
  * prefix ("npm test" matches "npm test -- -u", not "npm testing"). With `*` it is a pattern: `*` matches any text, and
  * a trailing " *" also matches nothing ("git status *" matches "git status" and "git status -s").
  */
@@ -552,25 +594,6 @@ export function ruleMatches(rule: string, command: string): boolean {
   return new RegExp(`^${re}${r.endsWith(" *") ? "( .*)?" : ""}$`).test(c);
 }
 
-export function ruleCovers(rules: readonly string[], command: string): boolean {
-  if (CHAINING.test(command.trim())) return false;
-  return rules.some((r) => ruleMatches(r, command));
-}
-
-/**
- * The deny rule that matches any part of a command, or null. Unlike allow rules, a deny rule looks inside chains,
- * pipes and substitutions ("npm test && git push" is caught by "git push"), and leading `VAR=value` settings are
- * skipped. A convenience for keeping the agent off commands: the sandbox stays the boundary.
- */
-export function deniedBy(rules: readonly string[], command: string): string | null {
-  if (!rules.length) return null;
-  const parts = command
-    .split(/;|&&|\|\||\||&|\n|`|\$\(|\)|\(/)
-    .map((p) => p.trim().replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+/, ""))
-    .filter(Boolean);
-  return rules.find((r) => parts.some((p) => ruleMatches(r, p))) ?? null;
-}
-
 /** A rule as the user typed it, cleaned, or null when it can't be one (empty, chaining characters, a lone `*`). */
 export function cleanRule(text: string): string | null {
   const r = text.trim().replace(/\s+/g, " ");
@@ -578,32 +601,27 @@ export function cleanRule(text: string): string | null {
   return r;
 }
 
-/** Tools that run a shell command from `args.command` (allow and deny rules apply to them). */
+/** Tools that run a shell command from `args.command` in the project. */
 export const COMMAND_TOOLS = new Set(["run_command", "start_background"]);
-
-/** Why a call is refused by the project's deny rules, or null. Applies in every mode, full auto included. */
-export function denyReason(name: string, args: Record<string, unknown>, deny: readonly string[]): string | null {
-  if (!COMMAND_TOOLS.has(name)) return null;
-  const rule = deniedBy(deny, String(args.command ?? ""));
-  return rule ? `Not run: the user blocked commands matching "${rule}" in this project. Do it another way, or ask the user.` : null;
-}
 
 /**
  * Whether a tool call needs the user's OK first. Reads never do. Edits do in "ask" mode. Commands do in
- * "ask" mode unless a project rule covers them; in auto-edit and full auto they run without asking, in the sandbox
- * when the project has it on, else as the user (their choice, confirmed when they turned it off).
+ * "ask" mode; in auto-edit and full auto they run without asking, in the sandbox when the project has it on, else as
+ * the user (their choice, confirmed when they turned it off). `allowed`: an allow rule decides this call
+ * (lib/agent/policy.ts), which skips the question, except for the calls asked every time (commits, merges, subagents
+ * that edit; computer access and the user's browser ask in their own windows).
  */
 export function needsApproval(
   name: string,
   args: Record<string, unknown>,
   mode: Mode,
-  opts: { rules: readonly string[]; mcp?: readonly McpToolInfo[] },
+  opts: { allowed?: boolean; mcp?: readonly McpToolInfo[] },
 ): boolean {
   // Computer access: the desktop app asks in its own dialog, every time (desktop/src/code/host.ts). The user's own
   // browser: the extension asks in its own window before the first call on each site, whatever the mode.
   if (isComputerTool(name) || isUserBrowserTool(name)) return false;
   // MCP tools act outside the project (an API, a database, a browser): asked unless they only read, the mode is
-  // full auto, or the user allowed that tool for the project ("Always").
+  // full auto, or an allow rule covers the tool ("Always" adds one to the project's rules).
   // A subagent that edits (docs/product/desktop.md#subagents-that-edit) gets its own worktree and a commit on its own
   // branch: the user's call each time, like a commit.
   if (name === "task") return args.edit === true;
@@ -611,19 +629,19 @@ export function needsApproval(
   // merge into the lead's folder commits on the helper's branch and changes the folder: always the user's call, like a commit.
   if (name === "start_helper") return mode !== "full-auto";
   if (name === "merge_helper") return true;
-  if (isMcpTool(name)) return !opts.mcp?.find((t) => t.name === name)?.readOnly && mode !== "full-auto" && !opts.rules.includes(name);
+  if (name === "git_commit") return true;
+  if (opts.allowed) return false;
+  if (isMcpTool(name)) return !opts.mcp?.find((t) => t.name === name)?.readOnly && mode !== "full-auto";
   // Clicking and typing in the agent's browser act on the user's running app: asked in Ask mode, like an edit.
   if (name === "browser_click" || name === "browser_type") return mode === "ask";
   const kind = toolKind(name);
   if (kind === "read" || kind === "page" || kind === null) return false;
-  // A commit is always the user's call; a delete too, unless they chose full auto.
-  if (name === "git_commit") return true;
+  // A commit is always the user's call (above); a delete too, unless they chose full auto.
   if (name === "delete_file") return mode !== "full-auto";
   if (kind === "edit") return mode === "ask";
   // Listing branches only reads.
   if (name === "git_branch" && !args.name) return false;
-  if (mode !== "ask") return false;
-  return !ruleCovers(opts.rules, String(args.command ?? ""));
+  return mode === "ask";
 }
 
 /** The files an apply_patch names (added, changed, deleted or moved to), for the transcript and AGENTS.md lookups. */
@@ -640,6 +658,11 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
   switch (name) {
     case "read_file":
       return `Read ${s("path")}`;
+    case "generate_image":
+    case "generate_video":
+      return describeMediaCall(name, args);
+    case "show_artifact":
+      return s("title") ? `Shared ${s("title")} (${s("path")})` : `Shared ${s("path")}`;
     case "list_dir":
       return `Listed ${s("path") || "the project"}`;
     case "glob":

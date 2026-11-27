@@ -21,7 +21,9 @@ import {
   run,
   runCommand,
   sandboxAvailable,
+  showArtifact,
   stopAllBackground,
+  writeMedia,
   writeFileTool,
   type BackgroundState,
   type Project,
@@ -65,6 +67,58 @@ describe("file tools", () => {
     await expect(readFileTool(p, { path: "link/secret" })).rejects.toThrow(/outside/);
     await expect(writeFileTool(p, { path: "link/new", content: "x" })).rejects.toThrow(/outside/);
     await expect(globTool(p, { pattern: "../*" })).rejects.toThrow();
+  });
+});
+
+describe("write_media", () => {
+  it("saves a made picture or video inside the project, and refuses other types, bad data and paths outside", async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString("base64");
+    const cases: [string, string, RegExp][] = [
+      ["media/fox-ab12.png", png, /Saved media\/fox-ab12\.png/],
+      ["clip.mp4", Buffer.from("mp4").toString("base64"), /Saved clip\.mp4/],
+      ["run.sh", png, /Only pictures/],
+      ["a.png", "not base64!", /isn't base64/],
+      ["a.png", "", /empty/],
+      ["../outside.png", png, /outside/],
+    ];
+    for (const [file, data, want] of cases) {
+      const got = await writeMedia(p, { path: file, data }).then(
+        (r) => r.output,
+        (e: Error) => e.message,
+      );
+      expect(got, file).toMatch(want);
+    }
+    expect(readFileSync(path.join(p.root, "media", "fox-ab12.png")).toString("base64")).toBe(png);
+  });
+});
+
+describe("show_artifact", () => {
+  it("shares pages, documents, diagrams and pictures inside the project, and refuses the rest", async () => {
+    writeFileSync(path.join(p.root, "chart.html"), "<p>hi</p>");
+    writeFileSync(path.join(p.root, "dot.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    writeFileSync(path.join(p.root, "run.sh"), "echo");
+    writeFileSync(path.join(p.root, "big.md"), "x".repeat(1_000_001));
+    const cases: [string, string | RegExp][] = [
+      ["chart.html", "html:<p>hi</p>"],
+      ["README.md", "markdown:# hi\n"],
+      ["dot.png", "image:data:image/png;base64,iVBORw=="],
+      ["run.sh", /Only \.html/],
+      ["missing.svg", /No such file/],
+      ["big.md", /at most 1 MB/],
+      ["../outside.html", /outside/],
+    ];
+    for (const [file, want] of cases) {
+      const got = await showArtifact(p, { path: file }).then(
+        (r) => `${r.artifact?.lang}:${r.artifact?.content}`,
+        (e: Error) => e.message,
+      );
+      if (typeof want === "string") expect(got, file).toBe(want);
+      else expect(got, file).toMatch(want);
+    }
+    const r = await showArtifact(p, { path: "./chart.html", title: "  Sales chart " });
+    expect(r.artifact).toMatchObject({ title: "Sales chart", path: "chart.html" });
+    expect(r.output).toContain("Sales chart");
+    expect(r.output).not.toContain("<p>hi</p>");
   });
 });
 

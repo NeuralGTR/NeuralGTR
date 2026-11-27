@@ -7,7 +7,8 @@ import { toolEdits, type AgentItem } from "@/lib/agent/loop";
 import { commandRule, describeCall } from "@/lib/agent/tools";
 import type { Approval } from "@/lib/agent/sessions";
 import { isComputerTool } from "@/lib/desktop/computer";
-import { ChevronDownIcon, EditIcon, FileIcon, SearchIcon, SparkleIcon, TerminalIcon } from "@/components/ui/icons";
+import { openPreview } from "@/lib/visuals/preview";
+import { ChevronDownIcon, EditIcon, FileIcon, ImageIcon, SearchIcon, SparkleIcon, TerminalIcon } from "@/components/ui/icons";
 
 import { Markdown } from "@/components/chat/markdown";
 
@@ -51,6 +52,8 @@ function approvalQuestion(name: string, isCommand: boolean): string {
   if (name === "move_file") return "Move this?";
   if (name === "git_commit") return "Make this commit?";
   if (name === "git_branch") return "Switch branch?";
+  if (name === "generate_image") return "Make this picture with your provider? It costs a few cents.";
+  if (name === "generate_video") return "Make this video with your provider? It costs cents per second and takes a minute or more.";
   if (name === "task") return "Let a subagent change files in its own worktree? Its work is committed on a branch of its own.";
   return "Make this edit?";
 }
@@ -78,6 +81,7 @@ const BACKGROUND_STATUS: Record<NonNullable<ToolItem["background"]>["status"], s
  */
 export function ToolCard({ item, onAnswer, onChoose }: { item: ToolItem; onAnswer?: (a: Approval) => void; onChoose?: (answer: string) => void }) {
   if (item.name === "ask_user" && item.status === "done") return <AskCard item={item} onChoose={onChoose} />;
+  if (item.artifact) return <ArtifactCard artifact={item.artifact} />;
   // A run_script call waiting for the user: the approval is for one call inside it, shown with that call's own card.
   const inner = item.name === "run_script" && item.status === "waiting" ? item.sub?.find((s): s is ToolItem => s.kind === "tool" && s.status === "waiting") : undefined;
   if (inner)
@@ -88,6 +92,23 @@ export function ToolCard({ item, onAnswer, onChoose }: { item: ToolItem; onAnswe
       </div>
     );
   return <ToolCardInner item={item} onAnswer={onAnswer} />;
+}
+
+/** show_artifact (docs/product/desktop.md#artifacts): the file it shared, opened in the preview beside the session. */
+function ArtifactCard({ artifact }: { artifact: NonNullable<ToolItem["artifact"]> }) {
+  const open = () => openPreview({ lang: artifact.lang, code: artifact.content, title: artifact.title });
+  return (
+    <button type="button" onClick={open} className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-border px-4 py-2.5 text-left hover:bg-hover">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface text-muted">
+        <ImageIcon size={16} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{artifact.title}</span>
+        <span className="block truncate font-mono text-xs text-muted">{artifact.path}</span>
+      </span>
+      <span className="shrink-0 text-sm text-muted">Open</span>
+    </button>
+  );
 }
 
 /** ask_user: the question, and its choices as buttons while it is the open question. */
