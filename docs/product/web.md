@@ -62,16 +62,19 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   The server stores only accounts, sessions and usage counts (optional accounts:
   [accounts.md](accounts.md)), plus the chats you choose to share, encrypted
   ([sharing.md](sharing.md)).
-- **Attachments:** the paperclip, drag and drop, or paste adds text, code, PDF
-  and zip files (up to 20 MB each), as many at a time as you
+- **Attachments:** the paperclip, drag and drop, or paste adds text, code, PDF,
+  Word (`.docx`), Excel (`.xlsx`) and zip files (up to 20 MB each), as many at a time as you
   like and again before sending; they are read four at a time and problems are shown
   in one line (the first, then how many more were skipped). A **zip archive** (up to
-  200 MB) is opened in the browser (`fflate`, MIT) and its text, code and PDF files
+  200 MB) is opened in the browser (`fflate`, MIT) and its text, code, PDF, Word and Excel files
   are attached (images too when the model sees), up to 200, skipping `node_modules`,
   `.git`, build output, dotfiles and `__MACOSX`; each is named `archive.zip/path`
   (`zipFiles` and `readAttachments` in `lib/chat/attachments.ts`). Projects take zips the
   same way. Files are converted to
-  text in the browser (PDFs with `pdfjs-dist`; scanned PDFs have no text) and sent
+  text in the browser (PDFs with `pdfjs-dist`; scanned PDFs have no text; Word and Excel files by
+  `lib/chat/office-text.ts`, which reads their XML: a document's paragraphs, headings and list items, its
+  tables as Markdown tables; a workbook's sheets each as a Markdown table under its name, with the cached
+  values of formulas, up to 5,000 rows and 100 columns a sheet; older `.doc` and `.xls` files aren't read) and sent
   inside the user message as `<attachment name="...">...</attachment>` blocks
   before the typed text. A saved message keeps the first 100K characters of a file
   (chats live in localStorage); a bigger file's **whole text** (up to 20M characters) is
@@ -81,7 +84,7 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   other devices search the opening only) and is pruned on load once no saved chat or
   project has the file, so private chats' files go then. Excerpts are picked by what
   the user **typed**, not by the attached text. The **+** menu attaches files; files dragged or pasted (⌘V / Ctrl+V) anywhere on the page are attached, not only on the box (a paste into another field stays there; `pastedFiles`, `isEditable` in `lib/chat/attachments.ts`, page listeners in `components/chat/composer.tsx`); dragging a folder attaches the whole folder (its text,
-  code, PDF and zip files, up to 200, skipping `node_modules`, `.git` and build output;
+  code, PDF, Word, Excel and zip files, up to 200, skipping `node_modules`, `.git` and build output;
   each file is named by its path). When attachments are bigger than about 60% of
   the model's context, GTR sends only the excerpts that best match the question,
   so long PDFs, folders and chat exports can be chatted with. Only passages that

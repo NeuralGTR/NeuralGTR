@@ -106,7 +106,7 @@ function ProjectForm({ project, onSave, onDelete, onClose }: ProjectDialogProps 
           type="file"
           multiple
           hidden
-          accept=".zip,application/zip,.pdf,.txt,.md,.csv,.json,.jsonl,.yaml,.yml,.xml,.html,.py,.js,.ts,.tsx,.jsx,.java,.go,.rs,.c,.cpp,.h,.cs,.rb,.php,.sh,.sql,.swift,.kt,text/*,application/pdf,application/json"
+          accept=".zip,application/zip,.pdf,.docx,.xlsx,.txt,.md,.csv,.json,.jsonl,.yaml,.yml,.xml,.html,.py,.js,.ts,.tsx,.jsx,.java,.go,.rs,.c,.cpp,.h,.cs,.rb,.php,.sh,.sql,.swift,.kt,text/*,application/pdf,application/json"
           onChange={(e) => {
             void addFiles(Array.from(e.target.files ?? []));
             e.target.value = "";

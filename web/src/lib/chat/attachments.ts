@@ -3,6 +3,7 @@ import { getFullText, putFullText } from "@/lib/chat/file-store";
 import { focusPassages, pickExcerpts, rankPassages } from "@/lib/search/rank";
 import type { Attachment, ChatMessage } from "@/types/chat";
 import { isDocument } from "@/lib/chat/attachment-content";
+import { OFFICE_EXTENSIONS } from "@/lib/chat/office-text";
 
 export { codeRunText, messageContent, messageText, type ContentPart } from "@/lib/chat/attachment-content";
 
@@ -25,6 +26,17 @@ const extension = (name: string) => name.toLowerCase().split(".").pop() ?? "";
 
 function isText(file: File): boolean {
   return file.type.startsWith("text/") || /json|xml|yaml|javascript|typescript/.test(file.type) || TEXT_EXTENSIONS.has(extension(file.name));
+}
+
+const isOffice = (name: string) => OFFICE_EXTENSIONS.has(extension(name));
+
+async function officeFileText(file: File): Promise<string> {
+  const { officeText } = await import("@/lib/chat/office-text");
+  try {
+    return officeText(file.name, new Uint8Array(await file.arrayBuffer()));
+  } catch {
+    throw new Error(`${file.name} could not be read. Save it again from Word or Excel (.docx or .xlsx) and attach that.`);
+  }
 }
 
 async function pdfText(file: File): Promise<string> {
@@ -109,13 +121,13 @@ const IMAGE_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg
 
 export const isZip = (file: File) => extension(file.name) === "zip" || /^application\/(x-)?zip(-compressed)?$/.test(file.type);
 
-/** Whether a path inside a zip is worth reading: text, code, PDFs (and images when the model sees). */
+/** Whether a path inside a zip is worth reading: text, code, PDFs, Word and Excel (and images when the model sees). */
 export function zipEntryWanted(path: string, opts: { images?: boolean } = {}): boolean {
   if (path.endsWith("/") || path.startsWith("__MACOSX/") || SKIP_DIRS.test(path)) return false;
   const name = path.split("/").pop() ?? "";
   if (!name || name.startsWith(".")) return false;
   const ext = extension(name);
-  return ext === "pdf" || TEXT_EXTENSIONS.has(ext) || (!!opts.images && ext in IMAGE_TYPES);
+  return ext === "pdf" || OFFICE_EXTENSIONS.has(ext) || TEXT_EXTENSIONS.has(ext) || (!!opts.images && ext in IMAGE_TYPES);
 }
 
 /**
@@ -172,7 +184,7 @@ export async function readAttachments(
     }
     try {
       const inner = await zipFiles(f, opts);
-      if (!inner.length) errors.push(`${f.name}: no text, code or PDF files inside.`);
+      if (!inner.length) errors.push(`${f.name}: no text, code, PDF, Word or Excel files inside.`);
       queue.push(...inner);
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e));
@@ -227,11 +239,11 @@ export async function droppedFiles(entries: FileSystemEntry[]): Promise<File[]> 
   return out;
 }
 
-/** The files of a picked folder worth reading: text, code, PDFs and zip archives outside dependency folders. */
+/** The files of a picked folder worth reading: text, code, PDFs, Word, Excel and zip archives outside dependency folders. */
 export function folderFiles(files: File[]): File[] {
   return files
     .filter((f) => !SKIP_DIRS.test(f.webkitRelativePath) && !f.name.startsWith("."))
-    .filter((f) => f.type === "application/pdf" || extension(f.name) === "pdf" || isText(f) || isZip(f))
+    .filter((f) => f.type === "application/pdf" || extension(f.name) === "pdf" || isOffice(f.name) || isText(f) || isZip(f))
     .slice(0, MAX_FOLDER_FILES);
 }
 
@@ -250,9 +262,11 @@ export async function readAttachment(file: File, opts: { images?: boolean; video
       throw new Error(`${file.name}: this model can't read images. Pick a model marked Images in the model picker.`);
     return { id: createId(), name: file.name, size: file.size, kind: "image", text: "", truncated: false, dataUrl: await imageDataUrl(file) };
   }
-  if (!isPdf && !isText(file)) throw new Error(`${file.name}: unsupported file type. Attach images, text, code, PDF or zip files.`);
+  const office = isOffice(file.name);
+  if (!isPdf && !office && !isText(file))
+    throw new Error(`${file.name}: unsupported file type. Attach images, text, code, PDF, Word, Excel or zip files.`);
 
-  const raw = (isPdf ? await pdfText(file) : await file.text()).slice(0, MAX_FULL_CHARS);
+  const raw = (isPdf ? await pdfText(file) : office ? await officeFileText(file) : await file.text()).slice(0, MAX_FULL_CHARS);
   if (!raw.trim()) throw new Error(`${file.name} has no readable text${isPdf ? " (scanned PDFs are not supported yet)" : ""}.`);
   const truncated = raw.length > MAX_CHARS_PER_FILE;
   const id = createId();
