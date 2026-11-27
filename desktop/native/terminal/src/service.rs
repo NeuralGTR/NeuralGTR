@@ -117,6 +117,8 @@ struct Term {
     parser: vt100::Parser,
     history: History,
     marks: Scanner,
+    /// The last bytes of output, so a cursor-position query split across reads is still seen.
+    tail: Vec<u8>,
     state: State,
 }
 
@@ -329,6 +331,15 @@ impl Service {
         let Some(t) = g.terms.get_mut(id) else { return };
         t.parser.process(data);
         t.history.push(data);
+        // A program (and ConPTY itself, before it draws anything) asks where the cursor is and waits for the answer,
+        // as a real terminal gives it.
+        for _ in 0..cursor_queries(&mut t.tail, data) {
+            let (r, c) = t.parser.screen().cursor_position();
+            let _ = t
+                .writer
+                .write_all(format!("\x1b[{};{}R", r + 1, c + 1).as_bytes())
+                .and_then(|_| t.writer.flush());
+        }
         for m in t.marks.feed(data) {
             match m {
                 Mark::Prompt(code) => {
@@ -343,6 +354,17 @@ impl Service {
         let ev = json!({ "ev": "output", "id": id, "data": String::from_utf8_lossy(data), "state": t.state, "screen": screen }).to_string();
         broadcast(&mut g, id, &ev);
     }
+}
+
+const CURSOR_QUERY: &[u8] = b"\x1b[6n";
+
+/// How many cursor-position queries (`ESC [ 6 n`) this output holds, counting one that began in the last read.
+fn cursor_queries(tail: &mut Vec<u8>, data: &[u8]) -> usize {
+    tail.extend_from_slice(data);
+    let n = tail.windows(CURSOR_QUERY.len()).filter(|w| *w == CURSOR_QUERY).count();
+    let keep = tail.len().min(CURSOR_QUERY.len() - 1);
+    tail.drain(..tail.len() - keep);
+    n
 }
 
 fn live<'a>(g: &'a mut Inner, id: &str) -> Result<&'a mut Term, String> {
@@ -414,6 +436,7 @@ fn spawn(argv: &[String], cwd: &str, env: &HashMap<String, String>, cols: u16, r
         parser: vt100::Parser::new(nz(rows), nz(cols), SCROLLBACK_ROWS),
         history: History::new(HISTORY_BYTES),
         marks: Scanner::default(),
+        tail: Vec::new(),
         state: State {
             busy: true,
             alive: true,
@@ -429,6 +452,15 @@ fn spawn(argv: &[String], cwd: &str, env: &HashMap<String, String>, cols: u16, r
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn counts_cursor_queries_also_split_across_reads() {
+        let mut tail = Vec::new();
+        assert_eq!(cursor_queries(&mut tail, b"\x1b[6n"), 1);
+        assert_eq!(cursor_queries(&mut tail, b"x\x1b[6nab\x1b["), 1);
+        assert_eq!(cursor_queries(&mut tail, b"6n"), 1);
+        assert_eq!(cursor_queries(&mut tail, b"6n\x1b[5n"), 0);
+    }
 
     #[test]
     fn history_keeps_the_tail_from_a_whole_character() {
