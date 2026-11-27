@@ -5,7 +5,6 @@ import type { Usage } from "@/lib/chat/sse";
 
 import { diffLines, diffStats, hunks, splitUnifiedDiff } from "./diff";
 import { CONTINUE_NOTE, FILE_NUDGE, MAX_STEP_RETRIES, backgroundNote, fitMessages, runAgent, sameFailures, toMessages, wantsFileNudge, type AgentItem, type Todo } from "./loop";
-import { BUILT_IN_AGENTS, type AgentDef } from "./agents";
 import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
 import { sessionStats } from "./stats";
 import { agentReady, cleanRule, commandRule, describeCall, editingSubagentTools, needsApproval, ruleMatches, subagentTools, toolsFor, type McpToolInfo } from "./tools";
@@ -613,13 +612,12 @@ describe("subagents", () => {
     let most = 0;
     const complete = async (body: Record<string, unknown>, h: StreamHandlers) => {
       const msgs = body.messages as { role: string; content: string }[];
-      if (!msgs[0].content.startsWith(SUB)) return mainModel.complete(body, h);
+      if (msgs[0].content !== SUB) return mainModel.complete(body, h);
       active++;
       most = Math.max(most, active);
       await new Promise((r) => setTimeout(r, 5));
       active--;
-      // Keyed by the task it was given: the last message from the user (a resumed one has its earlier work before it).
-      return subs.get(msgs.findLast((x) => x.role === "user")!.content)!.complete(body, h);
+      return subs.get(msgs[1].content)!.complete(body, h);
     };
     return { complete, main: mainModel, subs, most: () => most };
   }
@@ -657,8 +655,7 @@ describe("subagents", () => {
     );
     expect(r.end).toBe("done");
     const task = r.items.find((x) => x.kind === "tool" && x.name === "task");
-    expect(task).toMatchObject({ status: "done", output: expect.stringMatching(/^Found it: src\/auth.ts:12.\n\n\[Subagent id: sa-\w+\./) });
-    expect(task).toMatchObject({ subagent: { agent: "explore", id: expect.stringMatching(/^sa-/) } });
+    expect(task).toMatchObject({ status: "done", output: "Found it: src/auth.ts:12." });
     expect(task?.kind === "tool" && task.sub?.some((s) => s.kind === "tool" && s.name === "grep" && s.status === "done")).toBe(true);
     // Its reads never ask (approval is only for the main agent's edits and commands), and run under the parent call.
     expect(ids).toEqual(["call1_0/call1_0"]);
@@ -686,7 +683,7 @@ describe("subagents", () => {
     const r = await runAgent(opts(m.complete));
     expect(m.most()).toBe(2);
     const outputs = r.items.filter((x) => x.kind === "tool").map((x) => x.kind === "tool" && x.output);
-    expect(outputs).toEqual([expect.stringMatching(/^A is here\./), expect.stringMatching(/^B is there\./)]);
+    expect(outputs).toEqual(["A is here.", "B is there."]);
   });
 
   it("never lets a subagent edit, even if it tries", async () => {
@@ -804,97 +801,6 @@ describe("subagents", () => {
     // A read-only task is never asked about; one that edits always is, even in full auto.
     expect(needsApproval("task", { prompt: "x" }, "ask", {})).toBe(false);
     expect(needsApproval("task", { prompt: "x", edit: true }, "full-auto", {})).toBe(true);
-  });
-
-  const agent = (over: Partial<AgentDef> & { name: string }): AgentDef => ({ description: "d", source: "user", mode: "subagent", prompt: "", rules: [], ...over });
-
-  it("starts a named agent with its own instructions and settings, and refuses unknown, main-only and denied ones", async () => {
-    const agents = [...BUILT_IN_AGENTS, agent({ name: "reviewer", prompt: "Review like a hawk." }), agent({ name: "boss", mode: "main" }), agent({ name: "secret" })];
-    const m = router(
-      [
-        {
-          calls: [
-            { name: "task", args: { description: "r", prompt: "Review it.", agent: "reviewer" } },
-            { name: "task", args: { description: "n", prompt: "N", agent: "nobody" } },
-            { name: "task", args: { description: "b", prompt: "B", agent: "boss" } },
-            { name: "task", args: { description: "s", prompt: "S", agent: "secret" } },
-          ],
-        },
-        { text: "ok" },
-      ],
-      { "Review it.": [{ text: "Looks fine." }] },
-    );
-    const configured: string[] = [];
-    const r = await runAgent(
-      opts(m.complete, {
-        subagent: {
-          system: SUB,
-          agents,
-          configure: (a) => (configured.push(a.name), a.name === "secret" ? "Not run: a rule says no." : { model: "other-model", extra: { reasoning_effort: "high" } }),
-        },
-      }),
-    );
-    const tools = r.items.filter((x) => x.kind === "tool");
-    expect(tools[0]).toMatchObject({ status: "done", subagent: { agent: "reviewer" }, output: expect.stringContaining("Looks fine.") });
-    expect(tools[1]).toMatchObject({ status: "error", output: expect.stringContaining('no subagent "nobody". Subagents: explore, edit, reviewer, secret') });
-    expect(tools[2]).toMatchObject({ status: "error", output: expect.stringContaining('no subagent "boss"') });
-    expect(tools[3]).toMatchObject({ status: "error", output: "Not run: a rule says no." });
-    // Its instructions come after the subagent prompt; its model and fields replace the session's.
-    const body = m.subs.get("Review it.")!.seen[0];
-    expect((body.messages as { content: string }[])[0].content).toContain("Review like a hawk.");
-    expect(body).toMatchObject({ model: "other-model", reasoning_effort: "high" });
-    expect(configured).toEqual(["reviewer", "secret"]);
-  });
-
-  it("gives an earlier subagent more work with what it did before, and refuses an unknown id", async () => {
-    const m = router([{ calls: [{ name: "task", args: { description: "a", prompt: "Find auth." } }] }, { text: "first" }], {
-      "Find auth.": [{ calls: [{ name: "grep", args: { pattern: "auth" } }] }, { text: "In src/auth.ts." }],
-      "Now find its tests.": [{ text: "In tests/auth.test.ts." }],
-    });
-    const first = await runAgent(opts(m.complete));
-    const id = (first.items.find((x) => x.kind === "tool" && x.name === "task") as Extract<AgentItem, { kind: "tool" }>).subagent!.id;
-    const m2 = router(
-      [
-        {
-          calls: [
-            { name: "task", args: { description: "b", prompt: "Now find its tests.", resume: id } },
-            { name: "task", args: { description: "c", prompt: "X", resume: "sa-nothere" } },
-          ],
-        },
-        { text: "second" },
-      ],
-      { "Now find its tests.": [{ text: "In tests/auth.test.ts." }] },
-    );
-    const r = await runAgent(opts(m2.complete, { items: [...first.items, { kind: "user", id: "u2", text: "and tests?", at: 1 }] }));
-    const [, again, unknown] = r.items.filter((x) => x.kind === "tool" && x.name === "task") as Extract<AgentItem, { kind: "tool" }>[];
-    expect(again).toMatchObject({ status: "done", subagent: { id }, output: expect.stringContaining("In tests/auth.test.ts.") });
-    // It saw its earlier task, its grep and its report before the new prompt; its card shows only the new steps.
-    const seen = JSON.stringify(m2.subs.get("Now find its tests.")!.seen[0].messages);
-    expect(seen).toContain("Find auth.");
-    expect(seen).toContain("In src/auth.ts.");
-    expect(again.sub?.some((x) => x.kind === "user" && x.text === "Find auth.")).toBe(false);
-    expect(unknown).toMatchObject({ status: "error", output: expect.stringContaining('No subagent has the id "sa-nothere"') });
-  });
-
-  it("continues an editing subagent on its own branch", async () => {
-    const opened: (string | undefined)[] = [];
-    const worktree = {
-      open: async (branch?: string) => (opened.push(branch), { project: "wt", branch: branch ?? "ngtr/task-1" }),
-      done: async () => ({ branch: "ngtr/task-1", baseBranch: "main", files: ["a.ts"] }),
-    };
-    const run = (calls: { name: string; args: unknown }[], items?: AgentItem[]) =>
-      runAgent(
-        opts(router([{ calls }, { text: "ok" }], { "Add it.": [{ text: "Added." }], "Fix it.": [{ text: "Fixed." }] }).complete, {
-          approve: async () => "once",
-          subagent: { system: SUB, worktree },
-          ...(items ? { items } : {}),
-        }),
-      );
-    const first = await run([{ name: "task", args: { description: "a", prompt: "Add it.", agent: "edit" } }]);
-    const task = first.items.find((x) => x.kind === "tool" && x.name === "task") as Extract<AgentItem, { kind: "tool" }>;
-    expect(task.subagent).toMatchObject({ agent: "edit", branch: "ngtr/task-1" });
-    await run([{ name: "task", args: { description: "b", prompt: "Fix it.", resume: task.subagent!.id } }], first.items);
-    expect(opened).toEqual([undefined, "ngtr/task-1"]);
   });
 
   it("offers MCP tools (read-only ones in plan mode) and asks before ones that act", () => {
