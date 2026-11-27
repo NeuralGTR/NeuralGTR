@@ -1876,14 +1876,36 @@ A rule is `allow` or `deny`, then a target:
 
 A command rule without `*` matches as a word prefix (`npm test` covers `npm test -- -u`, not `npm testing`); `*`
 matches any text, and a trailing ` *` also matches nothing (`git status *` covers `git status` and `git status -s`).
-An allow rule covers a simple command only: one that chains, pipes, redirects or substitutes always falls back to the
-mode. A deny rule looks at every part (also inside `&&`, `;`, pipes and `$(…)`, after `VAR=value` settings). A rule
-can't contain `;`, `&`, `|`, `$` or redirects, and you can't write `*` alone (that is what the modes are for; a team
-can). Typing a rule that is already there moves it to the end.
+A rule can't contain `;`, `&`, `|`, `$` or redirects, and you can't write `*` alone (that is what the modes are for; a
+team can). Typing a rule that is already there moves it to the end.
+
+#### How commands are read
+
+Commands are read with a shell parser (`web/src/lib/agent/shell-parse.ts`), in the shell they run in: Bash or Zsh on
+macOS and Linux, cmd.exe on Windows, and PowerShell where a command starts it (`pwsh -Command …`). It splits a line
+into every simple command that will run: through `;`, `&&`, `||`, pipes, subshells, `$(…)`, backticks, process
+substitution, `bash -c '…'`, `cmd /c …`, `find -exec`, script blocks and wrappers such as `sudo`, `env`, `timeout` and
+`xargs`, skipping `VAR=value` settings, comments and the text of a quoted heredoc.
+
+- **A deny rule** looks at every one of those commands, also by the program's base name (`/usr/bin/git push` is
+  `git push`) and, on Windows, by its other names (`rm *` covers `Remove-Item`, `del` and `erase`). A part known only
+  when the command runs (`$X`, `$(…)`, a glob, `{a,b}`) counts as anything: `git $SUB` is refused by `deny git push`.
+- **An allow rule** must cover every command in the line (`npm test && npm run lint` runs without asking when both
+  are allowed). A `cd` into a folder inside the project needs no rule of its own; after a `cd` anywhere else, or with
+  output written to a file (`> out.txt`; `/dev/null` and `2>&1` are fine), the mode decides. A run-time part is
+  covered only where the rule already covers whatever it becomes (`ls *` covers `ls $DIR`; `git status` doesn't cover
+  `git status$X`).
+- **A line it can't read for sure** (`eval`, `Invoke-Expression`, a quote or bracket that's never closed, a heredoc
+  that never ends or runs `$(…)`, `case`, a function definition, an encoded PowerShell command, a `bash -c` script
+  built at run time, very deep nesting) isn't covered by any allow rule, and it is refused whenever any deny command
+  rule is in force, since that rule might apply to what can't be seen. The agent is told why, and to run it as plain
+  commands.
 
 The project's rules from before this list (two lists, **Allowed without asking** and **Never run**) are read into it
 once, the allow rules first, so a deny still wins as it did. Deny rules keep the agent off commands; they aren't a
-security boundary (a determined script could spell a command another way): the sandbox is, when it is on.
+security boundary (a script the agent writes to a file and then runs is a new command the rules can't see into): the
+sandbox is, when it is on. The desktop main process checks the team's rules again with a copy of the same parser
+(`desktop/src/shell-parse.ts`, kept identical by a test).
 
 ### Managed policy
 

@@ -16,7 +16,8 @@ import { isComputerTool } from "@/lib/desktop/computer";
 import type { ManagedPolicy } from "@/lib/managed-policy";
 import { isWebTool } from "@/lib/tools/web-tools";
 
-import { TEAM_TOOLS, cleanRule, ruleMatches, toolKind } from "./tools";
+import { type Dialect, judgeCommand, shellDialect } from "./shell-parse";
+import { TEAM_TOOLS, cleanRule, toolKind } from "./tools";
 
 export type Effect = "allow" | "deny";
 export type Layer = "project" | "user" | "team";
@@ -79,31 +80,40 @@ export function cleanTarget(text: string): string | null {
   return rule ? `command(${rule})` : null;
 }
 
-/** The simple commands in a shell line: chains, pipes and substitutions split, leading `VAR=value` settings skipped. */
-function commandParts(command: string): string[] {
-  const parts = command
-    .split(/;|&&|\|\||\||&|\n|`|\$\(|\)|\(/)
-    .map((p) => p.trim().replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+/, ""))
-    .filter(Boolean);
-  return parts.length ? parts : [""];
+/** The shell this process's agent commands run in (cmd.exe on Windows, bash or zsh elsewhere). */
+const dialect = (): Dialect => shellDialect(typeof process === "undefined" ? undefined : process.platform);
+
+/**
+ * Whether a tool-name rule applies to a call. `command(...)` rules are judged over the whole command line by
+ * `decide` (lib/agent/shell-parse.ts), since one rule's match depends on the other commands in the line.
+ */
+const nameMatches = (s: Statement, name: string) => commandOf(s.target) === null && wildcard(s.target, name);
+
+export interface Decision extends PlacedStatement {
+  /** Why the command couldn't be read for sure, when that is why a deny rule refuses it. */
+  unreadable?: string;
 }
 
 /**
- * Whether a rule applies to a call. A deny command rule matches any part of the command (also inside `&&`, pipes and
- * `$(…)`); an allow one only a simple command it covers whole, so it never lets a chained command through.
+ * The rule that decides a call, or null when none does. Tool-name rules: the last one that matches. For a command
+ * tool, its `command(...)` rules too, over the parsed line (shell-parse.ts `judgeCommand`): a deny rule matches any
+ * command in it (inside `&&`, pipes, `$(…)`, `bash -c`, `sudo`…); an allow rule must cover every command in it; a line
+ * the parser can't read is refused when any deny command rule is in force, and no allow rule covers it. Between a
+ * tool-name rule and the command judgement, the later rule in the list wins.
  */
-export function statementMatches(s: Statement, name: string, args: Record<string, unknown>): boolean {
-  const command = commandOf(s.target);
-  if (command === null) return wildcard(s.target, name);
-  if (!COMMAND_TOOLS.has(name)) return false;
-  const line = String(args.command ?? "");
-  if (s.effect === "deny") return commandParts(line).some((p) => command === "*" || ruleMatches(command, p));
-  return !CHAINING.test(line.trim()) && ruleMatches(command, line);
+export function decide(rules: readonly PlacedStatement[], name: string, args: Record<string, unknown>): Decision | null {
+  const byName = rules.findLastIndex((s) => nameMatches(s, name));
+  if (!COMMAND_TOOLS.has(name)) return byName >= 0 ? rules[byName] : null;
+  const commandRules = rules.flatMap((s, index) => {
+    const rule = commandOf(s.target);
+    return rule === null ? [] : [{ effect: s.effect, rule, index }];
+  });
+  const j = judgeCommand(String(args.command ?? ""), dialect(), commandRules);
+  const byCommand = j.verdict === "none" ? -1 : commandRules[j.rule].index;
+  if (byName > byCommand) return rules[byName];
+  if (byCommand < 0) return null;
+  return j.verdict === "deny" && j.unreadable ? { ...rules[byCommand], unreadable: j.unreadable } : rules[byCommand];
 }
-
-/** The rule that decides a call: the last one in the list that matches it, or null when none does. */
-export const decide = (rules: readonly PlacedStatement[], name: string, args: Record<string, unknown>): PlacedStatement | null =>
-  rules.findLast((s) => statementMatches(s, name, args)) ?? null;
 
 /**
  * Whether a tool is turned off whatever its arguments: the last rule that could apply to it is a deny on its name.
@@ -115,8 +125,12 @@ export function hiddenBy(rules: readonly PlacedStatement[], name: string): Place
 }
 
 /** What the model is told when a deny rule refuses its call. */
-export function refusalText(s: PlacedStatement, name: string): string {
+export function refusalText(s: Decision, name: string): string {
   const command = commandOf(s.target) !== null;
+  if (s.unreadable) {
+    const whose = s.layer === "team" ? "your organization's" : s.layer === "project" ? "this project's" : "the user's own";
+    return `Not run: this command can't be checked against ${whose} deny rules because ${s.unreadable} (rule "${formatStatement(s)}" may apply). Run it as plain commands, or ask the user.`;
+  }
   const why =
     s.layer === "team"
       ? `your organization's policy ${command ? "blocks this command" : `turns off ${name}`}`

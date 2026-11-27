@@ -17,6 +17,8 @@
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
+import { judgeCommand, shellDialect } from "./shell-parse.js";
+
 export const MODES = ["ask", "auto-edit", "full-auto", "plan"] as const;
 export type Mode = (typeof MODES)[number];
 
@@ -158,7 +160,8 @@ const wildcard = (pattern: string, name: string) => new RegExp(`^${pattern.repla
 
 /*
  * Permission rules (docs/product/desktop.md#permission-rules). The agent host's twin is web/src/lib/agent/policy.ts
- * (the main process can't import the web app's code); the two are tested on the same cases.
+ * (the main process can't import the web app's code); the two are tested on the same cases, and the shell parser
+ * both use (./shell-parse.ts) is a copy of web/src/lib/agent/shell-parse.ts, kept identical by a test.
  */
 
 /** A rule: "allow" or "deny", then a tool name pattern (`mcp__*`) or `command(<command rule>)`. */
@@ -186,37 +189,8 @@ export function parseStatement(text: string): Statement | null {
   return /^[\w*-]{1,100}$/.test(m[2]) ? { effect, target: m[2] } : null;
 }
 
-/** Whether a command rule matches one simple command: a word prefix, or with `*` a pattern (a trailing " *" also matches nothing). */
-function ruleMatches(rule: string, command: string): boolean {
-  const c = command.trim().replace(/\s+/g, " ");
-  if (rule === "*") return true;
-  if (!rule.includes("*")) return c === rule || c.startsWith(rule + " ");
-  const body = rule.endsWith(" *") ? rule.slice(0, -2) : rule;
-  const re = body.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*");
-  return new RegExp(`^${re}${rule.endsWith(" *") ? "( .*)?" : ""}$`).test(c);
-}
-
-/** The simple commands in a shell line: chains, pipes and substitutions split, leading `VAR=value` settings skipped. */
-function commandParts(command: string): string[] {
-  const parts = command
-    .split(/;|&&|\|\||\||&|\n|`|\$\(|\)|\(/)
-    .map((p) => p.trim().replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+/, ""))
-    .filter(Boolean);
-  return parts.length ? parts : [""];
-}
-
-/**
- * Whether a rule applies to a call. A deny command rule matches any part of the command; an allow one only a simple
- * command it covers whole (nothing chained, piped or redirected).
- */
-export function statementMatches(s: Statement, name: string, args: Record<string, unknown>): boolean {
-  const command = /^command\((.+)\)$/.exec(s.target);
-  if (!command) return wildcard(s.target, name);
-  if (!COMMAND_TOOLS.has(name)) return false;
-  const line = String(args.command ?? "");
-  if (s.effect === "deny") return commandParts(line).some((p) => ruleMatches(command[1], p));
-  return !CHAINING.test(line.trim()) && ruleMatches(command[1], line);
-}
+/** Whether a tool-name rule applies to a call (`command(...)` rules are judged over the whole line in policyDecision). */
+const nameMatches = (s: Statement, name: string) => !s.target.startsWith("command(") && wildcard(s.target, name);
 
 /** The policy as rules, in order: its command allows, command denies, tool denies, then its `rules`. */
 export function policyStatements(policy: ManagedPolicy): Statement[] {
@@ -228,10 +202,26 @@ export function policyStatements(policy: ManagedPolicy): Statement[] {
   ];
 }
 
-/** The policy's rule that decides a call (the last one that matches), or null when none does. */
-export function policyDecision(policy: ManagedPolicy | null, name: string, args: Record<string, unknown>): Statement | null {
+export interface Decision extends Statement {
+  /** Why the command couldn't be read for sure, when that is why a deny rule refuses it. */
+  unreadable?: string;
+}
+
+/**
+ * The policy's rule that decides a call, or null when none does: the last tool-name rule that matches, or for a
+ * command tool the judgement of its `command(...)` rules over the parsed line (shell-parse.ts), whichever comes later.
+ */
+export function policyDecision(policy: ManagedPolicy | null, name: string, args: Record<string, unknown>): Decision | null {
   if (!policy) return null;
-  return policyStatements(policy).findLast((s) => statementMatches(s, name, args)) ?? null;
+  const rules = policyStatements(policy);
+  const byName = rules.findLastIndex((s) => nameMatches(s, name));
+  if (!COMMAND_TOOLS.has(name)) return byName >= 0 ? rules[byName] : null;
+  const commandRules = rules.flatMap((s, index) => (s.target.startsWith("command(") ? [{ effect: s.effect, rule: s.target.slice(8, -1), index }] : []));
+  const j = judgeCommand(String(args.command ?? ""), shellDialect(process.platform), commandRules);
+  const byCommand = j.verdict === "none" ? -1 : commandRules[j.rule].index;
+  if (byName > byCommand) return rules[byName];
+  if (byCommand < 0) return null;
+  return j.verdict === "deny" && j.unreadable ? { ...rules[byCommand], unreadable: j.unreadable } : rules[byCommand];
 }
 
 /**
@@ -243,6 +233,7 @@ export function policyRefusal(policy: ManagedPolicy | null, name: string, args: 
   if (policy.error) return policy.error;
   const d = policyDecision(policy, name, args);
   if (d?.effect !== "deny") return null;
+  if (d.unreadable) return `Not run: this command can't be checked against your organization's deny rules because ${d.unreadable} (rule "${d.target}" may apply). Run it as plain commands, or ask the user.`;
   return d.target.startsWith("command(")
     ? `Not run: your organization's policy blocks this command (rule "${d.target}"). Do it another way, or ask the user.`
     : `Not run: your organization's policy turns off ${name} (rule "${d.target}"). Do it another way, or ask the user.`;

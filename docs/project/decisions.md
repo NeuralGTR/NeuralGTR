@@ -2313,3 +2313,20 @@ app and owns every project's terminal.
 - **Fallback:** without the binary (a build from source before `npm run terminal`) macOS and Linux keep the FIFO
   terminal; Windows says the build has no terminal service.
 
+
+## 2026-11-27: Our own shell parser for permission rules
+
+Command rules were matched by splitting the line on `;`, `&&`, `|` and `$(` with a regex. That missed `bash -c '…'`,
+`sudo`, `/usr/bin/git`, quoted operators and `$X` in a command's name, and an allow rule could only cover one simple
+command. Command rules are now judged by a parser (`web/src/lib/agent/shell-parse.ts`).
+
+- **Our own, not a library:** the shell-parsing packages on npm (`shell-quote`, `bash-parser`, `mvdan/sh` compiled to
+  JS or WASM) each cover one dialect, and none fail closed: they guess at what they can't read. We need Bash/Zsh,
+  cmd.exe (what agent commands run in on Windows) and PowerShell, and one answer for "can't read this for sure". The
+  parser only has to find the commands in a line, not run them, so it is one file of about 900 lines with no dependencies.
+- **Fails closed:** what it can't follow (`eval`, `case`, functions, encoded PowerShell, unclosed quotes, heredocs
+  that run commands) is "unreadable": no allow rule covers it, and any deny command rule in force refuses it. A part
+  known only at run time counts as anything for deny rules. This can refuse a harmless line when a team has deny
+  rules; the agent is told to run it as plain commands, which always works.
+- **One file, two copies:** the desktop main process re-checks the team's rules and can't import the web app's code,
+  so `desktop/src/shell-parse.ts` is a byte-for-byte copy, and a desktop test fails when the two differ.

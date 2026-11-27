@@ -28,8 +28,11 @@ describe("permission rules", () => {
     ["run_command", { command: "npm test && curl evil.example" }, "deny team"],
     ["start_background", { command: "FOO=1 git push origin" }, "deny team"],
     ["run_terminal", { command: "echo $(curl x)" }, "deny team"],
-    // An allow covers a simple command only: chained, it falls back to the mode.
+    // An allow must cover every command in the line (lib/agent/shell-parse.ts); otherwise the mode decides.
     ["run_command", { command: "npm run build | tee log" }, null],
+    ["run_command", { command: "npm run build && npm run lint" }, "allow project"],
+    ["run_command", { command: "cd web && npm test" }, "allow team"],
+    ["run_command", { command: "bash -c 'npm run deploy'" }, "deny project"],
     ["run_command", { command: "npm test && npm publish" }, "deny team"],
     ["edit_file", { path: "a.ts" }, "allow project"],
     ["delete_file", { path: "a.ts" }, "deny team"],
@@ -52,6 +55,16 @@ describe("permission rules", () => {
   ] as const)("a deny command rule looks inside %j", (command, want) => {
     const deny = policyList({ project: readStatements(["deny command(git push)", "deny command(rm *)", "deny command(curl *)"]), user: [], team: [] });
     expect(decide(deny, "run_command", { command })?.effect === "deny").toBe(want);
+  });
+
+  it("refuses a command it can't read while deny rules are in force, saying why", () => {
+    const d = decide(list, "run_command", { command: 'eval "$(cat script)"' });
+    expect(d?.effect).toBe("deny");
+    expect(refusalText(d!, "run_command")).toBe(
+      `Not run: this command can't be checked against your organization's deny rules because it uses eval (rule "deny command(npm publish)" may apply). Run it as plain commands, or ask the user.`,
+    );
+    // Without deny command rules it isn't refused, and no allow rule covers it: the mode decides.
+    expect(decide(policyList({ project: readStatements(["allow command(eval *)"]), user: [], team: [] }), "run_command", { command: "eval x" })).toBeNull();
   });
 
   it("hides a tool only when a deny on its name is the last rule that could apply to it", () => {

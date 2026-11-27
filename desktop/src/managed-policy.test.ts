@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
+import { readFileSync } from "node:fs";
+
 import { LOCKED, parsePolicy, parseStatement, policyDecision, policyPath, policyRefusal } from "./managed-policy";
 
 const realPlatform = process.platform;
@@ -83,6 +85,15 @@ describe("managed policy file", () => {
     ["mcp__github__search", {}, null],
     ["run_command", { command: "npm test && npm publish" }, /npm publish/],
     ["run_command", { command: "git pushy" }, null],
+    // The shell parser (shell-parse.ts): wrappers, nested shells and run-time parts can't hide a denied command…
+    ["run_command", { command: "sudo env X=1 /usr/bin/git push" }, /git push/],
+    ["run_command", { command: "bash -c 'git push'" }, /git push/],
+    ["run_command", { command: "git $SUB origin" }, /git push/],
+    ["run_command", { command: "find . -exec curl {} +" }, /curl \*/],
+    // …and a line it can't read is refused while deny rules are in force.
+    ["run_command", { command: 'eval "$X"' }, /can't be checked against your organization's deny rules because it uses eval/],
+    ["run_command", { command: "echo 'unclosed" }, /never closed/],
+    ["run_command", { command: "echo 'git push'" }, null],
     ["run_command", { command: "npm test" }, null],
     ["read_file", { path: "a.ts" }, null],
   ])("enforces on %s %j", (name, args, want) => {
@@ -109,5 +120,15 @@ describe("managed policy file", () => {
     ["maybe read_file", null],
   ])("reads the rule %j", (text, want) => {
     expect(parseStatement(text)).toEqual(want);
+  });
+});
+
+describe("the shell parser copy", () => {
+  // The main process can't import the web app's code, so it carries a copy of the agent host's parser; both must
+  // judge commands the same way, or the team's rules would mean one thing in the host and another here.
+  it("is the same file as the agent host's", () => {
+    const web = readFileSync(new URL("../../web/src/lib/agent/shell-parse.ts", import.meta.url), "utf8");
+    const here = readFileSync(new URL("./shell-parse.ts", import.meta.url), "utf8");
+    expect(here).toBe(web);
   });
 });
