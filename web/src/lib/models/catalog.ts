@@ -20,6 +20,8 @@ export interface CatalogEntry {
   context?: number;
   output?: number;
   vision?: boolean;
+  /** The model watches videos (models.dev lists "video" in its input). */
+  video?: boolean;
   tools?: boolean;
   reasoning?: boolean;
   pricing?: ModelPricing;
@@ -61,7 +63,10 @@ function entry(raw: unknown): CatalogEntry | null {
   // 0 means "not listed" in the catalog.
   if (context) e.context = context;
   if (output) e.output = output;
-  if (Array.isArray(input)) e.vision = input.includes("image");
+  if (Array.isArray(input)) {
+    e.vision = input.includes("image");
+    e.video = input.includes("video");
+  }
   if (typeof m.tool_call === "boolean") e.tools = m.tool_call;
   if (typeof m.reasoning === "boolean") e.reasoning = m.reasoning;
   if (cost && num(cost.input) !== undefined && num(cost.output) !== undefined) {

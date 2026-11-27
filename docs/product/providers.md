@@ -81,6 +81,8 @@ host only.
   applies, because it comes from the hosting and store terms, not from us.
 - **Errors** name the provider ("*name* didn't accept the API key …"). A rejected key is a 502, so it
   isn't mistaken for "sign in to NeuralGTR".
+- **Videos in.** A model on an OpenRouter or custom OpenAI-compatible connection that watches videos is marked
+  **Video**, and clips attached in chats go to it as `video_url` parts ([Video](web.md#video)).
 - **Pictures and videos.** An OpenAI, xAI or Google Gemini connection also lets chats and Code make
   pictures (and, with xAI or Gemini, videos) on that key, capped per day
   ([Image and video generation](web.md#image-and-video-generation)).

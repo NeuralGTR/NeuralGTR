@@ -30,10 +30,19 @@ export interface OpenAIMessage {
   tool_call_id?: string;
 }
 
+/**
+ * Connections that take a video as an OpenAI-style `video_url` part, the way our own servers do: OpenRouter and any
+ * OpenAI-compatible endpoint (llama-server, vLLM, a local host). The others either have no video models or want
+ * their own format (Gemini's native API), so video never goes to them (docs/product/web.md#video).
+ */
+export const takesVideo = (kind: string) => kind === "openrouter" || kind === "custom";
+
 export interface ListedModel {
   id: string;
   context_length?: number;
   vision: boolean;
+  /** Watches videos, sent as OpenAI-style `video_url` parts; only on connections that take them (`takesVideo`). */
+  video?: boolean;
   /** From the model catalog (lib/models/catalog.ts): the longest reply, and US dollars per million tokens. */
   max_output?: number;
   pricing?: ModelPricing;

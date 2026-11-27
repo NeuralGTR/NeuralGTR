@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { encodeDeviceConnections, externalModelId, normalizeConnection, PROVIDERS_HEADER } from "@/lib/models/providers";
+
 import { askModel, chatCompletions } from "./models";
+import { withConnections } from "./providers/context";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -63,6 +66,29 @@ describe("chatCompletions", () => {
     expect((await refused.json()).error).toMatch(/marked Video/);
     expect((await chatCompletions({ model: "watcher", messages }, new AbortController().signal)).status).toBe(200);
     expect(posts).toEqual(["watcher"]);
+  });
+
+  it("refuses video for the user's own connection unless it takes video_url parts", async () => {
+    const fetch = vi.fn(async () => Response.json({ choices: [] }));
+    vi.stubGlobal("fetch", fetch);
+    const anthropic = normalizeConnection({ kind: "anthropic", key: "sk-ant-0123456789" });
+    const request = new Request("http://x/api/chat", { headers: { [PROVIDERS_HEADER]: encodeDeviceConnections([anthropic]) } });
+    const messages = [{ role: "user", content: [{ type: "video_url", video_url: { url: "data:video/mp4;base64,AA" } }, { type: "text", text: "hi" }] }];
+    const res = await withConnections(request, null, () => chatCompletions({ model: externalModelId(anthropic.id, "claude-x"), messages }, new AbortController().signal));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/marked Video/);
+    expect(fetch).not.toHaveBeenCalled();
+
+    // An OpenAI-compatible endpoint (here a local llama-server) gets the clip as it is.
+    vi.stubEnv("NEURALGTR_LOCAL_PROVIDERS", "1");
+    const local = normalizeConnection({ kind: "custom", baseUrl: "http://127.0.0.1:8090/v1" });
+    const localRequest = new Request("http://x/api/chat", { headers: { [PROVIDERS_HEADER]: encodeDeviceConnections([local]) } });
+    const ok = await withConnections(localRequest, null, () => chatCompletions({ model: externalModelId(local.id, "qwen-vl"), messages, stream: false }, new AbortController().signal));
+    expect(ok.status).toBe(200);
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(String(url)).toBe("http://127.0.0.1:8090/v1/chat/completions");
+    expect(JSON.parse(String(init.body)).messages[0].content[0].type).toBe("video_url");
+    vi.unstubAllEnvs();
   });
 
   it("keeps provider options out of our servers' requests", async () => {

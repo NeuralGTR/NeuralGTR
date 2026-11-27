@@ -8,7 +8,7 @@ import { anthropicChat, anthropicModels } from "./anthropic";
 import { currentConnections } from "./context";
 import { EndpointError } from "./endpoint";
 import { openaiChat, openaiModels } from "./openai";
-import type { ChatBody, ListedModel } from "./shared";
+import { takesVideo, type ChatBody, type ListedModel } from "./shared";
 
 /**
  * External models (docs/product/providers.md): ids `ext:<connection>:<model>` are routed to the user's own
@@ -62,6 +62,7 @@ async function withCatalog(conn: ResolvedConnection, models: ListedModel[]): Pro
       ...m,
       ...(context ? { context_length: context } : {}),
       vision: e.vision ?? m.vision,
+      ...(takesVideo(conn.kind) && (e.video ?? m.video) ? { video: true } : {}),
       ...(e.output ? { max_output: e.output } : {}),
       ...(e.pricing ? { pricing: e.pricing } : {}),
       ...(e.tools === false ? { tools: false as const } : {}),

@@ -552,8 +552,13 @@ goes to the model as an OpenAI-style `video_url` part, which llama-server decode
   the same words (`noVideo` in `lib/server/models.ts`). Switching to such a model mid-chat sends earlier clips
   as the note. There is no stand-in description as there is for [images](#images-for-text-only-models): a
   description of a video loses too much.
-- **Where:** chats on the web and in the desktop app. Not yet in Code, and not yet with the user's own providers
-  or local models (each provider has its own video format).
+- **Where:** chats on the web and in the desktop app, with our models and with the user's own connections that
+  take a video the same way (a `video_url` part): **OpenRouter** and **custom** OpenAI-compatible endpoints, local
+  ones included (llama-server, vLLM). Such a model is marked Video when its listing (`input_modalities`) or the
+  [model catalog](providers.md#model-catalog) says it watches videos (`takesVideo` in
+  `lib/server/providers/shared.ts`). Other providers never get a clip, and the server refuses one for them with the
+  same words: OpenAI and Anthropic have no video input, and Gemini wants its own format, which isn't built. Not
+  yet in Code.
 - **A server offers video** with `+video` on its entry in `NEURALGTR_API_URLS` (`url#id@131072+vision+video`,
   [hosting.md](../operations/hosting.md#web-app-settings-for-hosting)); `/api/models` reports it as `video` and in
   `input_modalities`.

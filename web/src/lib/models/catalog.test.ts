@@ -20,7 +20,12 @@ const raw = {
   },
   google: { models: { "gemini-y": { name: "Gemini Y", modalities: { input: ["text"] }, limit: { context: 0, output: 8192 }, cost: { input: 0.1, output: 0.4 } } } },
   openrouter: { models: { "qwen/qwen-z": { name: "Qwen Z", limit: { context: 262_144 }, cost: { input: 0.2, output: 0.6 } } } },
-  somehost: { models: { "acme/open-w": { name: "Open W", limit: { context: 131_072 }, modalities: { input: ["text", "image"] }, cost: { input: 1, output: 2 } } } },
+  somehost: {
+    models: {
+      "acme/open-w": { name: "Open W", limit: { context: 131_072 }, modalities: { input: ["text", "image"] }, cost: { input: 1, output: 2 } },
+      "acme/watch-v": { name: "Watch V", limit: { context: 131_072 }, modalities: { input: ["text", "image", "video"] } },
+    },
+  },
   broken: { models: "nope" },
   junk: null,
 };
@@ -34,6 +39,7 @@ describe("model catalog", () => {
       context: 1_000_000,
       output: 128_000,
       vision: true,
+      video: false,
       tools: true,
       reasoning: true,
       pricing: { input: 10, output: 50, cache_read: 1, cache_write: 12.5 },
@@ -57,6 +63,8 @@ describe("model catalog", () => {
     expect(e?.vision).toBe(true);
     expect(e?.pricing).toBeUndefined();
     expect(lookupModel(catalog, "custom", "qwen3:8b")).toBeNull();
+    expect(e?.video).toBe(false);
+    expect(lookupModel(catalog, "custom", "watch-v")?.video).toBe(true);
   });
 
   it("skips malformed input and works without a catalog", () => {

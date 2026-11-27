@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import type { ResolvedConnection } from "@/lib/models/providers";
 
 import { guardedFetch } from "./endpoint";
-import { mergeOptions, providerError, type ChatBody, type ListedModel } from "./shared";
+import { mergeOptions, providerError, takesVideo, type ChatBody, type ListedModel } from "./shared";
 
 /**
  * OpenAI-compatible providers: OpenAI itself, OpenRouter and any custom endpoint (vLLM, Ollama,
@@ -177,6 +177,7 @@ export async function openaiModels(conn: ResolvedConnection, signal: AbortSignal
       id: m.id,
       context_length: typeof m.context_length === "number" ? m.context_length : undefined,
       vision: m.architecture?.input_modalities?.includes("image") ?? (conn.kind === "openai" && /^(gpt-4o|gpt-4\.1|gpt-5|o\d)/.test(m.id)),
+      ...(takesVideo(conn.kind) && m.architecture?.input_modalities?.includes("video") ? { video: true } : {}),
     }))
     .sort((a, b) => a.id.localeCompare(b.id));
 }

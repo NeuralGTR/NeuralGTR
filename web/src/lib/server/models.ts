@@ -8,7 +8,7 @@ import { isExternalModel, type ProviderInfo } from "@/lib/models/providers";
 import { MODEL_API_KEY, MODEL_API_URL, MODEL_SERVERS, RESEARCH_MODELS } from "./config";
 import { externalContext, externalModels, notConnected, providerChat, resolveExternal } from "./providers";
 import { recordCall, timed } from "./health";
-import type { ChatBody } from "./providers/shared";
+import { takesVideo, type ChatBody } from "./providers/shared";
 
 interface UpstreamModel {
   id: string;
@@ -47,7 +47,7 @@ const authHeaders = (): Record<string, string> => (MODEL_API_KEY ? { Authorizati
 export async function listModels(): Promise<{ models: ServedModel[]; down: string[] }> {
   const [own, external] = await Promise.all([ownModels(), externalModels()]);
   return {
-    models: [...own.models, ...external.models.map((m) => ({ ...m, video: false, research: false }))],
+    models: [...own.models, ...external.models.map((m) => ({ ...m, video: !!m.video, research: false }))],
     down: [...own.down, ...external.down],
   };
 }
@@ -124,11 +124,17 @@ export async function modelContext(model: string): Promise<number | undefined> {
  * `LOADING_WAIT_MS`, so the first chat after a quiet spell is slow instead of failing.
  */
 export async function chatCompletions(body: { model?: string; [key: string]: unknown }, signal: AbortSignal): Promise<Response> {
-  // Video goes only to a model one of our servers watches videos with: the page shows only those, but a
-  // direct request, a stale tab or a model switch mid-chat must not reach a server or provider that can't.
+  // Video goes only to a model one of our servers watches videos with, or to a connection that takes `video_url`
+  // parts: the page offers it only for those, but a direct request, a stale tab or a model switch mid-chat must
+  // not reach a server or provider that can't.
   if (hasVideo(body.messages)) {
-    if (!isExternalModel(body.model) && !routes.has(body.model ?? "")) await listModels();
-    if (isExternalModel(body.model) || !videoModels.has(body.model ?? "")) return noVideo();
+    if (isExternalModel(body.model)) {
+      const ext = resolveExternal(body.model);
+      if (ext && !takesVideo(ext.conn.kind)) return noVideo();
+    } else {
+      if (!routes.has(body.model ?? "")) await listModels();
+      if (!videoModels.has(body.model ?? "")) return noVideo();
+    }
   }
   // The user's own provider (`ext:` ids): their connection of this request, never our servers.
   if (isExternalModel(body.model)) {
