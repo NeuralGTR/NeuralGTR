@@ -20,7 +20,9 @@ await build({
   format: "cjs",
   target: "node22",
   banner: { js: "#!/usr/bin/env node" },
-  alias: { "@": path.join(web, "src") },
+  // `--standalone` uses the web app's server-side provider code in this process (cli/standalone.ts); `server-only`
+  // only guards against bundling it into a page, so it is an empty module here.
+  alias: { "@": path.join(web, "src"), "server-only": path.join(web, "node_modules", "server-only", "empty.js") },
   define: { "process.env.NODE_ENV": '"production"', __NGTR_VERSION__: JSON.stringify(`v${version}`) },
   logLevel: "warning",
 });

@@ -1283,7 +1283,8 @@ on a new branch from the branch the project is on), not in the project folder:
 
 `ngtr` is NeuralGTR Code in a terminal (`desktop/cli/ngtr.ts`). It runs the same agent host in its own process, with
 the same tools, sandbox and checkpoints (`desktop/src/code/local-calls.ts`), in the folder it is started in. It needs
-no desktop app, only Node and a NeuralGTR server for the models.
+no desktop app, only Node and a NeuralGTR server for the models, or a provider key in the environment
+([without a NeuralGTR server](#without-a-neuralgtr-server)).
 
 ```bash
 cd desktop && npm run cli          # builds build/cli/ngtr.cjs; npm link puts `ngtr` on your PATH
@@ -1312,6 +1313,12 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | `--allow <rule>`, `--deny <rule>` | none | [Permission rules](#permission-rules) for this run, in the place your own rules have in the app (after the project's, before the team's); repeat for more. |
 | `--output-format <f>` | `text` | With `-p`: `text` (the reply), `json` or `stream-json`; see below. With `log`: `text` or `stream-json`. |
 | `--from <n>` | `0` | With `log`: start at message `n` (`-3`: the third from the end). |
+| `--standalone` | `NGTR_STANDALONE`, off | No NeuralGTR server: models from the provider keys in the environment ([below](#without-a-neuralgtr-server)). |
+| `--env-keys` | `NGTR_ENV_KEYS`, off | Send the provider and search keys in the environment to `--server` with each request, as the web app sends keys kept on **This device**. |
+| `--file <path>` | none | Attach a file to the first message (repeat for more): text, or an image for a model that sees. |
+| `--session <id>` | a new session | Go on with that session (an id or its start; `ngtr session list` shows them). |
+| `--archived` | off | With `-p`: keep the session out of lists once the task ends (`ngtr session list --archived` shows it). |
+| `--agent <name>` | none | Run as one of the project's custom agents. Not in `ngtr` yet: it waits for custom agents in the agent host, and says so. |
 | `-f`, `--follow` | off | With `log`: keep printing what the session does until Ctrl+C. |
 
 - **Output for scripts:** with `--output-format json`, stdout is one JSON object when the task ends:
@@ -1334,6 +1341,10 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
   followed by reading only what each save appends.
 
 - **Approvals:** in a terminal, `ngtr` asks before each call that needs it (**y**es, **a**lways, **n**o). **Always**
+- **Files in a message:** `@path` attaches a file from the project (or `~/…`) to the message, `@src/a.ts#20-45` or
+  `@src/a.ts#L37-42` only those lines, with a note of which (`desktop/cli/attach.ts`). Images go as pictures; a binary
+  file, a PDF or a text file over 2 MB without a range is refused with the reason, and the message is still sent. An
+  `@word` that isn't a file (`@here`) stays text, and an e-mail address is never one.
   lasts for that run only: `ngtr` doesn't write the app's [permission rules](#permission-rules).
 - **What only the app does stays off:** computer access (its question lives in the app's native dialog), MCP
   servers and a project's own hooks (both need the app's approval of the file). Your own hooks in
@@ -1345,6 +1356,50 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 - **Ctrl+C** stops the running turn; a second one quits. `/exit` or Ctrl+D ends the session.
 
 #### The full-screen interface
+#### ngtr for scripts
+
+| Command | What it does |
+| --- | --- |
+| `ngtr session list [--all] [--archived] [--json]` | The saved sessions in this folder, newest first (`--all`: every folder). |
+| `ngtr session delete <id> [--yes]` | Delete a session (asks first unless `--yes`). |
+| `ngtr session export <id>... [--out <file>]` | Sessions as JSON (`{"format": "neuralgtr-code-sessions/v1", "sessions": [...]}`), to stdout or a file. |
+| `ngtr session import <file>` | Read an export (or one session, or a list of them; `-` reads stdin) into this folder; a session whose id is already here is skipped. |
+| `ngtr models [--json]` | The models the server (or the keys, with `--standalone`) offers: id, provider, window, price. |
+| `ngtr reload [--pid <n>]` | Running `ngtr`s re-read the models, skills, commands and plugins. |
+| `ngtr debug config` | The settings `ngtr` runs with, as JSON: version, install, server, which key variables are set (names only, never keys). |
+| `ngtr debug paths` | Where `ngtr` keeps its state, sessions, your own files and the project's. |
+| `ngtr debug heap-dump [--pid <n>]` | A V8 heap snapshot of a running `ngtr` (or of this one), for a memory report. |
+| `ngtr upgrade [--check]` | Install the newest `@neuralgtr/ngtr` from npm. The app's `ngtr` updates with the app, and one built from a checkout says to pull and rebuild. |
+| `ngtr uninstall [--purge] [--yes]` | Remove the npm package; `--purge` also deletes `ngtr`'s own folder (sessions, checkpoints, approvals) after asking. |
+
+Each running `ngtr` registers itself in `<state>/run/<pid>.json` and watches `<pid>.cmd` for `reload` and
+`heap-dump` (`desktop/cli/upkeep.ts`); entries of processes that are gone are cleared the next time they are listed.
+`--model` takes an id as listed or a provider's own model name (`--model claude-sonnet-4-5` matches
+`ext:envanthropic:claude-sonnet-4-5`).
+
+#### Without a NeuralGTR server
+
+`ngtr --standalone` answers the three app paths the agent host calls itself (`/api/models`, `/api/chat`, `/api/tools`)
+with the web app's own provider code (`web/src/lib/server/providers`), run in `ngtr`'s process
+(`desktop/cli/standalone.ts`). The keys come from the environment (`desktop/cli/env-keys.ts`), so it runs in CI:
+
+```bash
+ANTHROPIC_API_KEY=... ngtr --standalone -p "fix the failing test" --output-format json
+NGTR_BASE_URL=http://127.0.0.1:11434/v1 ngtr --standalone      # Ollama, LM Studio, vLLM: any OpenAI-compatible server
+```
+
+| Variable | What it gives |
+| --- | --- |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `XAI_API_KEY`, `MISTRAL_API_KEY`, `GROQ_API_KEY`, `CEREBRAS_API_KEY`, `TOGETHER_API_KEY`, `FIREWORKS_API_KEY` | That provider's models, at its own address. |
+| `NGTR_BASE_URL`, `NGTR_API_KEY`, `NGTR_MODELS` | An OpenAI-compatible server; the key is optional, and `NGTR_MODELS=a,b` names the models when it lists none. A local address is allowed here, as on a self-hosted server. |
+| `NGTR_PROVIDER` | Only that one of the above (`anthropic`, `custom`, …). |
+| `NGTR_SEARCH=<backend>:<key>`, or `EXA_API_KEY`, `TAVILY_API_KEY`, `FIRECRAWL_API_KEY`, `PARALLEL_API_KEY` | Web search with that [search backend](search.md#search-backends). Without one, `web_search` says it needs a key. |
+
+`fetch_url` reads public pages only, checking each redirect's address as the server's guard does. What needs a server
+(helper calls such as titles and summaries, the media tools, our own GTR models) says so plainly instead of failing
+quietly. With a server, keys in the environment are sent only with `--env-keys`: a shell's environment often holds
+keys meant for other tools.
+
 
 In a terminal, `ngtr` opens a full-screen interface (`desktop/cli/tui.ts` draws it, `desktop/cli/tui-app.ts` reads the
 keys). It uses the terminal's alternate screen, so your scrollback is as it was when `ngtr` ends. When stdout isn't a

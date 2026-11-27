@@ -18,7 +18,11 @@ import { attentionWatcher, worthAnnouncing, type AttentionSettings } from "@/lib
 import { applyEvent, type Approval, type CodeSession, type HostView, type RunContext } from "@/lib/agent/protocol";
 import type { Mode } from "@/lib/agent/tools";
 
+import type { Attachment } from "@/types/chat";
+
 import type { AskPlugin, LocalPlugin } from "../src/code/local-calls.js";
+
+import { mentionAttachments } from "./attach.js";
 
 import { colorDepth, edit, emptyEditor, frame, HELP_LINES, MODE_HELP, MODE_LABEL, paint, pickTheme, replyNotStarted, setText, type Colors, type Editor, type Key, type Line, type Menu, type Question, type Screen } from "./tui.js";
 
@@ -48,12 +52,16 @@ export interface TuiOptions {
   mode: Mode;
   /** A first message given on the command line. */
   task: string;
+  /** Files given with `--file`, sent with the first message. */
+  files: Attachment[];
   models: ModelInfo[];
   version: string;
   /** The desktop calls ngtr answers itself (src/code/local-calls.ts): skills, custom commands, plugins. */
   call: <T>(channel: string, arg?: unknown) => Promise<T>;
   /** Plugins are asked about through this: ngtr points its asker here while the interface runs. */
   setPluginAsker: (ask: AskPlugin | null) => void;
+  /** Called on `ngtr reload` from another terminal. */
+  onReload: (f: () => void) => void;
   /** The bell and the terminal's notification when a session needs you or finishes (docs/product/desktop.md#attention). */
   attention: AttentionSettings;
 }
@@ -81,6 +89,8 @@ export function runTui(o: TuiOptions): Promise<void> {
   let waitFor: { id: string; since: number; warm: boolean } | null = null;
   let answeredAt = 0;
   let drawn = false;
+  /** Files waiting for the next message: `--file` ones and pasted images. */
+  const pendingFiles: Attachment[] = [...o.files];
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   /** What is asked over the input box, one at a time: tool approvals and plugin questions. */
@@ -257,8 +267,13 @@ export function runTui(o: TuiOptions): Promise<void> {
         return;
       }
       startedAt = Date.now();
-      void o.host
-        .handle({ type: "session.send", id: sessionId, text, ctx, ...(extra.command ? { command: extra.command } : {}), ...(extra.goal ? { goal: true } : {}) })
+      const files = pendingFiles.splice(0);
+      void mentionAttachments(text, ctx.project.root)
+        .then(({ attachments, errors }) => {
+          if (errors.length) note = errors.join(" ");
+          const all = [...files, ...attachments];
+          return o.host.handle({ type: "session.send", id: sessionId, text, ctx, ...(all.length ? { attachments: all } : {}), ...(extra.command ? { command: extra.command } : {}), ...(extra.goal ? { goal: true } : {}) });
+        })
         .catch((e: unknown) => {
           note = e instanceof Error ? e.message : String(e);
           redraw();
@@ -595,6 +610,12 @@ export function runTui(o: TuiOptions): Promise<void> {
       o.setPluginAsker(askPlugin);
       refreshCustom();
       refreshPlugins();
+      o.onReload(() => {
+        refreshCustom();
+        refreshPlugins();
+        note = "Reloaded: models, skills, commands and plugins.";
+        redraw();
+      });
       if (o.task.trim()) void run(o.task.trim());
       draw();
     });
