@@ -64,6 +64,8 @@ import {
 import { pluginHooks, type PluginInfo } from "./plugins";
 import type { BrowserLink } from "./node/browser-link";
 import type { ScriptEngine } from "./script";
+import { cacheWarmer } from "./cache-warm";
+import { cacheLifetime } from "./cache-warm-machine";
 import { COMMAND_TOOLS, TEAM_TOOLS, commandRule, isBrowserTool, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
 
 /** A picture made in Code is also kept on its card up to this size, like a shared artifact (desktop/src/code/tools.ts). */
@@ -218,6 +220,8 @@ export function createHost(env: HostEnv): AgentHost {
   const listeners = new Set<(ev: HostEvent) => void>();
   const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const mcpErrorsShown = new Map<string, string>();
+  /** Keep-alives for providers' prompt caches between turns (docs/product/desktop.md#cache-warming). */
+  const warmer = cacheWarmer();
   let seq = 0;
   let loading: Promise<void> | null = null;
   let loaded = false;
@@ -653,7 +657,13 @@ export function createHost(env: HostEnv): AgentHost {
           return { ...r, output: withInstructions(r.output, found, callId.includes("/") ? new Set(shown) : shown) };
         },
         onTodos: (todos) => patch(id, { todos }),
-        complete: env.complete,
+        // Watched for cache warming (cache-warm.ts): off unless Settings → Code turns it on, and never past a usage cap.
+        complete: warmer.wrap(id, env.complete, {
+          enabled: () => env.settings().cacheWarming,
+          ttl: cacheLifetime(ctx.modelInfo),
+          system: () => options.system,
+          allowed: () => !limitState(sessions.get(id)?.items ?? [], env.settings().limits).over,
+        }),
         update: (next) => patch(id, { items: next }),
         signal: abort.signal,
       };
@@ -1092,6 +1102,7 @@ export function createHost(env: HostEnv): AgentHost {
       }
       case "session.delete":
         stop(cmd.id);
+        warmer.forget(cmd.id);
         background.delete(cmd.id);
         endings.delete(cmd.id);
         mail.delete(cmd.id);

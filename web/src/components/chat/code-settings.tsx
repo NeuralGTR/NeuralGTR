@@ -124,6 +124,12 @@ export function CodeSettingsSection() {
       <Row title="Code mode" hint="Let the agent write a short script that calls several tools in one step. Each call in it is still checked and asked about on its own.">
         <Switch checked={s.codeMode} onChange={(v) => set({ codeMode: v })} label="Code mode" />
       </Row>
+      <Row
+        title="Keep the prompt cache warm"
+        hint="While a session waits for you, send a tiny keep-alive just before the provider's prompt cache runs out (Anthropic and OpenAI), for up to 30 minutes after your last message. Each one is billed as a cached read of the conversation, usually cheaper than writing the cache again; it stops after a cache miss."
+      >
+        <Switch checked={s.cacheWarming} onChange={(v) => set({ cacheWarming: v })} label="Keep the prompt cache warm" />
+      </Row>
       <Row title="Web search in Code" hint="web_search and fetch_url, for docs, error messages and package versions. Run by this app's server, like in chats.">
         <Switch checked={s.web} onChange={(v) => set({ web: v })} label="Web search in Code" />
       </Row>

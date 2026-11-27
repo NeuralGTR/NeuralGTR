@@ -1396,6 +1396,7 @@ publicly until the licence is settled ([Licensing](../../AGENTS.md#licensing-nee
 | Instructions for every project | none | Your own rules, sent after the project's `AGENTS.md` (which wins where they differ); for one project, use `.neuralgtr/AGENTS.local.md`. |
 | Steps per message | 60 | Model calls for one message before it stops and waits (5–300). |
 | Usage limits | off | Tokens per turn, tokens and dollars per session ([Usage limits](#usage-limits)). |
+| Keep the prompt cache warm | off | Keep-alives before the provider's prompt cache runs out ([Cache warming](#cache-warming)). |
 | Sound / Notification when Code needs you | On / On | [Attention](#attention): when a session waits for your answer or finishes while you look elsewhere. |
 | Subagents / steps per subagent | On / 30 | The `task` tool, and how far one helper goes. |
 | Sessions that work together | On | The project board, messages between sessions, held files and [helper sessions](#helper-sessions). |
@@ -1695,6 +1696,31 @@ a step whose provider sent no count isn't guessed. Past 80% of a cap a line abov
 used. At a cap, the turn stops before its next model call (never during a tool call) with a message that says which
 cap and what to do: send a message for a new turn, start a new session, or raise the cap. A goal run stops as
 blocked. In `ngtr` the same caps are `--max-turn-tokens`, `--max-session-tokens` and `--max-cost`.
+
+### Cache warming
+
+**Settings → Code → Keep the prompt cache warm** (off by default; `web/src/lib/agent/cache-warm-machine.ts` and
+`cache-warm.ts`) keeps the provider's [prompt cache](providers.md#prompt-caching) alive while a session waits for
+your next message. Anthropic's cache lives 5 minutes from its last use and OpenAI's 5 to 10, so a message sent after a
+short break would otherwise pay to write the whole conversation into the cache again.
+
+With it on, the agent host sends the session's last request again as it was, with a one-token reply, at 90% of the
+cache's lifetime (every 4.5 minutes). The reply is thrown away and nothing is added to the session. It:
+
+- runs only for providers whose cache lifetime is known (Anthropic and OpenAI connections), and only for the main
+  agent's requests (not a subagent's or a goal check);
+- never sends while a real request runs, and drops a keep-alive in flight when one starts;
+- stops 30 minutes after the last real request (6 keep-alives at most, never more than 8 per request);
+- stops after a cache miss (less than half the prompt read from the cache), a failure, a keep-alive with no token
+  count, or one that hasn't answered in 60 seconds;
+- doesn't send past the session's [usage limits](#usage-limits), and isn't used when thinking is on for the request
+  (Anthropic needs room for a longer reply then, and turning thinking off would change the cached prompt).
+
+**Cost.** Each keep-alive is billed as a cache read of the prompt plus one output token, at the provider's prices:
+Anthropic charges 0.1× the input price for cache reads (writing the cache costs 1.25×), and OpenAI 0.1×–0.5× depending
+on the model. A 100K-token conversation on a model with a $3 per million input price costs about $0.03 per
+keep-alive, at most $0.18 for the 30 minutes, against $0.375 to write the cache again. Keep-alives aren't added to the
+session's token counts or cost.
 
 ### Code mode
 

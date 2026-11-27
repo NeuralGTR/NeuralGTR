@@ -43,6 +43,11 @@ export interface CodeSettings {
   mcp: boolean;
   /** Code mode (docs/product/desktop.md#code-mode): the run_script tool, a short script that calls several tools in one step. Off by default. */
   codeMode: boolean;
+  /**
+   * Cache warming (docs/product/desktop.md#cache-warming): a keep-alive request just before the provider's prompt cache
+   * runs out, for up to 30 minutes after the last request. It costs a cache read each time; off by default.
+   */
+  cacheWarming: boolean;
   /** Your instructions for every project, sent after the project's AGENTS.md. */
   instructions: string;
   /** Caps on tokens per turn and tokens and dollars per session (docs/product/desktop.md#usage-limits); 0 is no cap. */
@@ -69,6 +74,7 @@ export const DEFAULT_CODE_SETTINGS: CodeSettings = {
   diagnostics: true,
   mcp: true,
   codeMode: false,
+  cacheWarming: false,
   instructions: "",
   limits: { turnTokens: 0, sessionTokens: 0, sessionCost: 0 },
   rules: [],
@@ -121,6 +127,7 @@ export function parseCodeSettings(raw: string | null): CodeSettings {
     diagnostics: bool("diagnostics"),
     mcp: bool("mcp"),
     codeMode: bool("codeMode"),
+    cacheWarming: bool("cacheWarming"),
     instructions: typeof v.instructions === "string" ? v.instructions.slice(0, 20_000) : d.instructions,
     limits: (() => {
       const l = v.limits && typeof v.limits === "object" ? (v.limits as Record<string, unknown>) : {};
