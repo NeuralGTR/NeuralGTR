@@ -8,7 +8,7 @@ app that talks to the Python model server over its OpenAI-compatible API.
 - **Basics:** [Run it](#run-it) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
 - **Models:** [Model picker](#model-picker) · [Model identity](#model-identity) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost) · [Spending limits](#spending-limits)
 - **Replies:** [Visual answers](#visual-answers) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Image and video generation](#image-and-video-generation) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode)
-- **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Updates](#updates)
+- **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Installing the web app](#installing-the-web-app) · [Updates](#updates)
 - **Development:** [Layout and naming](#layout-and-naming) · [README images](#readme-images) · [Checks](#checks)
 
 ## Run it
@@ -1134,6 +1134,16 @@ with **Full control** gets the same workspace, driving the computer's sessions o
 (`src/components/code/remote-code.tsx`, [remote.md](remote.md)); **Code Remotely** lists **Your computers** from the
 account, or explains pairing with a code.
 Claims on the page stay within [direction.md](direction.md).
+
+## Installing the web app
+
+NeuralGTR installs as an app from the browser: **Install** in Chrome and Edge's address bar (or their menu), **Add to
+Home Screen** on Android and in Safari on iPhone and iPad, **Add to Dock** in Safari on a Mac. It then opens in its own
+window with its own icon, and its shortcuts open a new chat or Code. The manifest is `app/manifest.ts` (icons in
+`public/icons/`, served on every host by `isAsset`; the admin host answers 404 for the manifest, so the console isn't
+installable). There is no service worker: browsers install without one, and every reply needs the network anyway.
+Chats, settings and attached files live in the same browser storage as the tab's, so an installed app and a tab of
+the same address share them.
 
 ## Updates
 

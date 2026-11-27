@@ -24,6 +24,8 @@ export const metadata: Metadata = {
   // Icons and the share banner come from app/icon.png, apple-icon.png, favicon.ico and opengraph-image.png.
   openGraph: { title: "NeuralGTR", description: DESCRIPTION, siteName: "NeuralGTR" },
   twitter: { card: "summary_large_image", title: "NeuralGTR", description: DESCRIPTION },
+  // Installed from Safari's Add to Home Screen, the app opens in its own window (app/manifest.ts for the rest).
+  appleWebApp: { capable: true, title: "NeuralGTR", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {

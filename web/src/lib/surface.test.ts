@@ -23,10 +23,10 @@ describe("surfaces", () => {
 
   it("serves only the console, sign-in and the admin API on the admin host", () => {
     expect(routeFor("admin", "/")).toEqual({ action: "rewrite", to: "/admin" });
-    for (const p of ["/admin", "/api/admin/stats", "/login", "/api/auth/login", "/api/auth/login/verify", "/api/auth/session", "/api/auth/logout", "/_next/static/x.js", "/favicon.ico", "/brand/logo.svg"]) {
+    for (const p of ["/admin", "/api/admin/stats", "/login", "/api/auth/login", "/api/auth/login/verify", "/api/auth/session", "/api/auth/logout", "/_next/static/x.js", "/favicon.ico", "/brand/logo.svg", "/icons/icon-192.png"]) {
       expect(routeFor("admin", p)).toEqual({ action: "serve" });
     }
-    for (const p of ["/account", "/api/chat", "/api/auth/signup", "/api/auth/reset", "/api/account", "/share/abc", "/api/models", "/api/geo"]) {
+    for (const p of ["/account", "/api/chat", "/api/auth/signup", "/api/auth/reset", "/api/account", "/share/abc", "/api/models", "/api/geo", "/manifest.webmanifest"]) {
       expect(routeFor("admin", p)).toEqual({ action: "404" });
     }
   });

@@ -51,10 +51,11 @@ const isAdminPath = (p: string) => p === "/admin" || p.startsWith("/admin/") || 
 /** Sign-in routes the admin console needs (no sign-up, no password reset page). */
 const ADMIN_AUTH = new Set(["/api/auth/session", "/api/auth/login", "/api/auth/login/verify", "/api/auth/passkey", "/api/auth/logout"]);
 
-/** Files every page needs: Next's assets, icons, brand images. */
+/** Files every page needs: Next's assets, icons, brand images. (The product's manifest.webmanifest is not one: the admin console isn't installable.) */
 export const isAsset = (p: string) =>
   p.startsWith("/_next/") ||
   p.startsWith("/brand/") ||
+  p.startsWith("/icons/") ||
   /^\/(favicon\.ico|icon\.png|apple-icon\.png|opengraph-image\.png|twitter-image\.png|robots\.txt)$/.test(p);
 
 /**
