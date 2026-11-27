@@ -298,6 +298,42 @@ export const TOOL_DEFS: ToolDef[] = [
     parameters: obj({ lines: int("How many of the last lines (default 100, at most 300)") }, []),
   },
   {
+    name: "browser_network",
+    kind: "read",
+    description:
+      "The requests the page open in your browser made (recorded since it opened): method, URL, status, type, size, time, failures. Pass id for one request's headers and body (sign-in cookies and tokens are hidden), filter to keep URLs containing a text, failed for failures and 4xx/5xx only. Use it to debug API calls the page makes.",
+    parameters: obj(
+      {
+        id: str("A request's id from the list, for its headers and body"),
+        filter: str("Keep requests whose URL contains this"),
+        failed: { type: "boolean", description: "Only failed requests and error statuses" },
+        limit: int("How many of the newest (default 100, at most 200)"),
+      },
+      [],
+    ),
+  },
+  {
+    name: "browser_performance",
+    kind: "read",
+    description:
+      "Profile the page open in your browser: reloads it (unless reload is false) while recording a CPU profile, then reports load timing (first paint, largest paint, layout shift, long tasks), main-thread time by kind, and the functions that took the most time. Use it when the page is slow.",
+    parameters: obj({ reload: { type: "boolean", description: "Reload the page while recording (default true)" }, seconds: int("Seconds to record without a reload (default 5, at most 30)") }, []),
+  },
+  {
+    name: "browser_heap",
+    kind: "read",
+    description:
+      "Inspect the memory of the page open in your browser: collects garbage, takes a heap snapshot, and reports memory by constructor and detached DOM nodes (a sign of leaks). Run it before and after an action to see what grows.",
+    parameters: obj({}, []),
+  },
+  {
+    name: "browser_audit",
+    kind: "read",
+    description:
+      "Audit the page open in your browser like Lighthouse: performance (paint timing, layout shift, blocking, page weight, compression, image sizes), accessibility (alt text, labels, names, contrast, language, headings), best practices (console errors, failed requests) and SEO (title, description, viewport). Returns a score per category and each failed check with examples.",
+    parameters: obj({ categories: { type: "array", items: { type: "string", enum: ["performance", "accessibility", "best-practices", "seo"] }, description: "Only these categories (default all)" } }, []),
+  },
+  {
     name: "browser_click",
     kind: "exec",
     description: "Click an element of the page open in your browser: by its ref from browser_read (best), a CSS selector, or its visible text. Returns the page after the click.",
@@ -368,12 +404,14 @@ export const TOOL_DEFS: ToolDef[] = [
     name: "task",
     kind: "page",
     description:
-      "Hand a self-contained task to a subagent: a helper with its own context that returns a short report. Use it when the user asks for subagents or parallel work (call it more than once in one reply and they run at the same time). By default it only reads the project. With edit: true it may also edit files and run commands, in its own git worktree of the project; its changes come back committed on a branch of their own (named in the report) and reach the project only when merged. The user approves each edit: true call. With background: true the call returns at once and you are told when it ends (at most 4 at a time). It doesn't see this conversation, so say everything it needs in the prompt. Do quick lookups and small changes yourself.",
+      "Hand a self-contained task to a subagent: a helper with its own context that returns a short report. Use it when the user asks for subagents or parallel work (call it more than once in one reply and they run at the same time). By default it only reads the project. With edit: true it may also edit files and run commands, in its own git worktree of the project; its changes come back committed on a branch of their own (named in the report) and reach the project only when merged. The user approves each edit: true call. Set agent to start one of the project's own subagents. Each report ends with the subagent's id: pass it as resume to give that subagent more work with what it already knows. With background: true the call returns at once and you are told when it ends (at most 4 at a time). It doesn't see this conversation, so say everything it needs in the prompt. Do quick lookups and small changes yourself.",
     parameters: obj(
       {
         description: str("What it does, in a few words (shown to the user)"),
         prompt: str("The full task: what to find out or change, where to look, and what the report should contain"),
         edit: { type: "boolean", description: "true: the subagent may edit and run commands in its own worktree (not in plan mode). Default false: it only reads." },
+        agent: str("Which subagent runs it, by name (the list in your instructions). Its own setting decides whether it edits. Default: explore, or edit with edit: true"),
+        resume: str("A subagent's id from an earlier task report: it goes on with this prompt and everything it did before, instead of a new subagent starting fresh"),
         background: {
           type: "boolean",
           description: "true: it runs in the background while you go on with other work; you're told when it ends, with its report. Default false: you get its report before your next step.",
@@ -735,6 +773,14 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
       return "Took a screenshot of the page";
     case "browser_console":
       return "Read the page's console";
+    case "browser_network":
+      return args.id !== undefined ? `Read request ${s("id")}` : "Read the page's network requests";
+    case "browser_performance":
+      return "Profiled the page";
+    case "browser_heap":
+      return "Inspected the page's memory";
+    case "browser_audit":
+      return "Audited the page";
     case "browser_click":
       return `Clicked ${s("text") || (args.ref !== undefined ? `element ${s("ref")}` : s("selector"))}`;
     case "browser_type":

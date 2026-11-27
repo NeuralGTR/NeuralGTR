@@ -1170,8 +1170,32 @@ dev server on this computer, or a page in the project. Its tools:
 | `browser_read` | The page's text and elements again | No |
 | `browser_screenshot` | A screenshot for the model to look at, in page pixels with the longest side at most 1,568, as JPEG | No |
 | `browser_console` | The console: errors, warnings, logs, failed loads, blocked pages | No |
+| `browser_network` | The page's requests (method, URL, status, type, size, time, failures), filtered by URL or failures; with an `id`, one request's headers and body | No |
+| `browser_performance` | Reloads the page (or waits a few seconds) while recording a CPU profile, then load timing, main-thread time by kind and the functions that took the most time | No |
+| `browser_heap` | Collects garbage, takes a heap snapshot, and reports memory by constructor and detached DOM nodes | No |
+| `browser_audit` | A Lighthouse-style audit: a score per category (performance, accessibility, best practices, SEO) and each failed check with examples | No |
 | `browser_click` | Clicks an element by ref, CSS selector or visible text, with real mouse events | In **Ask first** |
 | `browser_type` | Types into a field (replacing what is there unless `clear` is false), Enter after with `submit` | In **Ask first** |
+
+#### Developer tools in the agent browser
+
+The last four tools read the page through the Chrome DevTools Protocol (`webContents.debugger`, attached to the
+agent's page only; summaries in `desktop/src/code/browser-devtools.ts`):
+
+- **Network:** recorded from the moment the page opens (the last 500 requests). Values of sign-in headers (`Cookie`,
+  `Set-Cookie`, `Authorization`, API-key and CSRF headers) are shown as `(hidden)`; bodies are cut at 20,000
+  characters and binary ones aren't shown.
+- **Performance:** a CPU profile of at most 30 seconds, summed by function (self time), with the page's own metrics
+  (script, layout and style time, DOM nodes, JS heap) and web-vitals timing. Paint timings show as `?` while the page
+  isn't drawn (the Browser tab closed).
+- **Heap:** a V8 heap snapshot summed by constructor, the engine's own objects folded into one line, and the count of
+  detached DOM nodes (removed from the page but still held by script). A snapshot over 300 MB isn't read.
+- **Audit:** our own checks in the spirit of Lighthouse, run in the page and against its network log and console:
+  paint timing, layout shift, main-thread blocking, page weight, render-blocking scripts, compression, image sizes;
+  alt text, labels, button and link names, text contrast, language, heading order, unique ids, tap targets; console
+  errors, failed and insecure requests, doctype, image dimensions; title, description, viewport. Each category scores
+  0–100 by the weighted share of its checks that pass. It isn't Lighthouse itself, so its scores aren't comparable
+  with Lighthouse's.
 
 - **Only your own work:** the window opens and goes only to this computer's servers and the project's files; a link,
   redirect or script that leads anywhere else is stopped and noted in the console. Other sites are for `fetch_url`.

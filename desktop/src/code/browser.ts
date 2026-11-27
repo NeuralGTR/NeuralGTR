@@ -16,10 +16,42 @@ import { pathToFileURL } from "node:url";
 import { BrowserWindow, WebContentsView, session, type Session } from "electron";
 
 import { READ_SCRIPT, dockRect, findScript, normalizeAddress, pageAllowed, type ViewOp } from "./browser-rules.js";
+import {
+  AUDIT_SCRIPT,
+  BODY_CHARS,
+  MAX_NET_ENTRIES,
+  auditCategories,
+  auditReport,
+  heapSummary,
+  networkDetail,
+  networkList,
+  profileSummary,
+  redactHeaders,
+  type CpuProfile,
+  type HeapSnapshot,
+  type NetEntry,
+  type PageFacts,
+} from "./browser-devtools.js";
 import { ToolError, resolveInside } from "./rules.js";
 import type { Project, ToolResult } from "./tools.js";
 
-export const BROWSER_TOOLS = new Set(["browser_open", "browser_read", "browser_screenshot", "browser_click", "browser_type", "browser_console"]);
+export const BROWSER_TOOLS = new Set([
+  "browser_open",
+  "browser_read",
+  "browser_screenshot",
+  "browser_click",
+  "browser_type",
+  "browser_console",
+  "browser_network",
+  "browser_performance",
+  "browser_heap",
+  "browser_audit",
+]);
+
+/** A heap snapshot bigger than this isn't read (it would take the main process's memory with it). */
+const MAX_HEAP_SNAPSHOT_CHARS = 300_000_000;
+/** The longest CPU profile `browser_performance` records. */
+const MAX_PROFILE_SECONDS = 30;
 
 /** What the Browser panel shows about a project's page (`code:browser-state` events, `state` answers). */
 export interface BrowserState {
@@ -42,6 +74,10 @@ interface Tab {
   docked: BrowserWindow | null;
   root: string;
   console: string[];
+  /** The page's requests, recorded through the DevTools Protocol from the moment the tab opens (browser_network). */
+  net: NetEntry[];
+  /** Each logged request's DevTools id, for its body. */
+  netIds: Map<string, string>;
 }
 const tabs = new Map<string, Tab>();
 /** Where scripts run in a page: a world of our own, apart from the page's scripts. */
@@ -68,7 +104,7 @@ function browserSession(): Session {
 
 function stateOf(project: string, tab: Tab | undefined, opened?: boolean): BrowserState {
   const wc = tab && !tab.view.webContents.isDestroyed() ? tab.view.webContents : null;
-  const url = wc?.getURL() ?? "";
+  const url = pageUrl(wc?.getURL());
   return {
     project,
     open: !!url,
@@ -80,6 +116,9 @@ function stateOf(project: string, tab: Tab | undefined, opened?: boolean): Brows
     ...(opened ? { opened } : {}),
   };
 }
+
+/** The page's address, with the blank page a tab starts on counted as none. */
+const pageUrl = (url: string | undefined) => (!url || url === "about:blank" ? "" : url);
 
 async function tabFor(p: Project & { id: string; name?: string }): Promise<Tab> {
   const old = tabs.get(p.id);
@@ -96,7 +135,7 @@ async function tabFor(p: Project & { id: string; name?: string }): Promise<Tab> 
   });
   holder.contentView.addChildView(view);
   view.setBounds(HIDDEN);
-  const tab: Tab = { project: p.id, view, holder, docked: null, root, console: [] };
+  const tab: Tab = { project: p.id, view, holder, docked: null, root, console: [], net: [], netIds: new Map() };
   const log = (line: string) => {
     tab.console.push(line.slice(0, 2000));
     if (tab.console.length > 300) tab.console.splice(0, tab.console.length - 300);
@@ -121,10 +160,147 @@ async function tabFor(p: Project & { id: string; name?: string }): Promise<Tab> 
   wc.on("console-message", (e) => log(`[${e.level}] ${e.message}${e.sourceId ? ` (${e.sourceId}:${e.lineNumber})` : ""}`));
   wc.on("did-fail-load", (_e, code, desc, url, main) => main && code !== -3 && log(`[load failed] ${url}: ${desc} (${code})`));
   wc.on("render-process-gone", (_e, d) => log(`[page crashed] ${d.reason}`));
+  // The DevTools Protocol answers only once the page has a document: a blank one first, then the recording starts
+  // before the first real page loads, so its own requests are recorded too.
+  await wc.loadURL("about:blank").catch(() => undefined);
+  await recordNetwork(tab);
   const changed = () => emit(stateOf(p.id, tab));
   for (const ev of ["did-start-loading", "did-stop-loading", "did-navigate", "did-navigate-in-page", "page-title-updated"] as const) wc.on(ev as "did-stop-loading", changed);
   tabs.set(p.id, tab);
   return tab;
+}
+
+/** A DevTools Protocol command on the tab's page. */
+const cdp = <T = unknown>(tab: Tab, method: string, params?: Record<string, unknown>) => tab.view.webContents.debugger.sendCommand(method, params) as Promise<T>;
+
+/**
+ * Attaches the DevTools Protocol to the page and records its requests (browser_network, the audit's page weight). The
+ * debugger belongs to this tab only: the page can't see or reach it, and nothing else attaches to the agent's browser.
+ */
+async function recordNetwork(tab: Tab): Promise<void> {
+  const dbg = tab.view.webContents.debugger;
+  try {
+    dbg.attach("1.3");
+  } catch {
+    return; // Already attached, or the page is gone: the other tools still work.
+  }
+  const byId = new Map<string, NetEntry>();
+  dbg.on("message", (_e, method, raw) => {
+    const m = raw as Record<string, never>;
+    if (method === "Network.requestWillBeSent") {
+      const r = m.request as { url: string; method: string; headers: Record<string, unknown>; postData?: string };
+      // A redirect reuses the id: the hop before it ends here with its status.
+      const prev = byId.get(m.requestId);
+      if (prev && m.redirectResponse) prev.status = (m.redirectResponse as { status: number }).status;
+      const e: NetEntry = {
+        id: String(tab.net.length ? Number(tab.net.at(-1)!.id) + 1 : 1),
+        method: r.method,
+        url: r.url,
+        type: String(m.type ?? "Other"),
+        started: Number(m.timestamp) * 1000,
+        requestHeaders: redactHeaders(r.headers),
+        ...(r.postData ? { postData: r.postData.slice(0, BODY_CHARS) } : {}),
+      };
+      byId.set(m.requestId, e);
+      tab.netIds.set(e.id, m.requestId);
+      tab.net.push(e);
+      for (const old of tab.net.length > MAX_NET_ENTRIES ? tab.net.splice(0, tab.net.length - MAX_NET_ENTRIES) : []) {
+        if (byId.get(tab.netIds.get(old.id) ?? "") === old) byId.delete(tab.netIds.get(old.id)!);
+        tab.netIds.delete(old.id);
+      }
+    } else if (method === "Network.responseReceived") {
+      const e = byId.get(m.requestId);
+      const r = m.response as { status: number; statusText: string; mimeType: string; headers: Record<string, unknown>; fromDiskCache?: boolean; fromServiceWorker?: boolean };
+      if (e) Object.assign(e, { status: r.status, statusText: r.statusText, mime: r.mimeType, responseHeaders: redactHeaders(r.headers), fromCache: !!(r.fromDiskCache || r.fromServiceWorker) });
+    } else if (method === "Network.loadingFinished") {
+      const e = byId.get(m.requestId);
+      if (e) Object.assign(e, { bytes: Number(m.encodedDataLength), ms: Number(m.timestamp) * 1000 - e.started });
+    } else if (method === "Network.loadingFailed") {
+      const e = byId.get(m.requestId);
+      if (e) Object.assign(e, { failed: String(m.errorText || "failed") + (m.blockedReason ? ` (${String(m.blockedReason)})` : ""), ms: Number(m.timestamp) * 1000 - e.started });
+    }
+  });
+  // Bodies are kept for the last requests only (browser_network with an id), up to Chromium's own buffer. Awaited, so
+  // the first page's own requests are recorded too.
+  await dbg.sendCommand("Network.enable", { maxTotalBufferSize: 50_000_000, maxResourceBufferSize: 5_000_000 }).catch(() => undefined);
+}
+
+/** browser_network: the log, or one request in full with its body. */
+async function networkTool(tab: Tab, a: Record<string, unknown>): Promise<string> {
+  if (a.id === undefined) return networkList(tab.net, { filter: typeof a.filter === "string" ? a.filter : undefined, failed: a.failed === true, limit: Number(a.limit) || undefined });
+  const e = tab.net.find((x) => x.id === String(a.id));
+  if (!e) throw new ToolError(`No request ${String(a.id)} in the log (it keeps the last ${MAX_NET_ENTRIES}). List them with browser_network.`);
+  const cdpId = tab.netIds.get(e.id);
+  const body = cdpId && e.status !== undefined && e.bytes !== undefined
+    ? await cdp<{ body: string; base64Encoded: boolean }>(tab, "Network.getResponseBody", { requestId: cdpId })
+        .then((r) => ({ text: r.body, base64: r.base64Encoded }))
+        .catch(() => null)
+    : null;
+  return networkDetail(e, body);
+}
+
+/** browser_performance: a CPU profile while the page reloads (or for a few seconds), with the page's own metrics. */
+async function performanceTool(tab: Tab, a: Record<string, unknown>): Promise<string> {
+  const seconds = Math.min(MAX_PROFILE_SECONDS, Math.max(1, Number(a.seconds) || 5));
+  await cdp(tab, "Profiler.enable");
+  await cdp(tab, "Performance.enable");
+  await cdp(tab, "Profiler.setSamplingInterval", { interval: 200 });
+  await cdp(tab, "Profiler.start");
+  let profile: CpuProfile;
+  try {
+    if (a.reload !== false) {
+      tab.view.webContents.reload();
+      await settle(200);
+      await loaded(tab);
+    }
+    await settle(a.reload !== false ? Math.min(seconds * 1000, 3000) : seconds * 1000);
+  } finally {
+    profile = (await cdp<{ profile: CpuProfile }>(tab, "Profiler.stop")).profile;
+  }
+  const { metrics } = await cdp<{ metrics: { name: string; value: number }[] }>(tab, "Performance.getMetrics");
+  const mv = (n: string) => metrics.find((m) => m.name === n)?.value ?? 0;
+  const ms = (n: string) => `${(mv(n) * 1000).toFixed(0)} ms`;
+  const facts = await inPage<PageFacts>(tab, AUDIT_SCRIPT).catch(() => null);
+  const t = facts?.timing;
+  const f = (v: number | undefined) => (v === undefined ? "?" : `${Math.round(v)} ms`);
+  return [
+    `Performance of ${tab.view.webContents.getURL()}${a.reload !== false ? " (reloaded while recording)" : ""}`,
+    t ? `Timing: first byte ${f(t.ttfb)}, first paint ${f(t.fcp)}, largest paint ${f(t.lcp)}, DOM ready ${f(t.domContentLoaded)}, load ${f(t.load)}, layout shift ${t.cls?.toFixed(3) ?? "?"}, long tasks ${t.longTasks ?? 0} (${f(t.blocking)} blocking)` : "",
+    `Main thread since the page opened: scripts ${ms("ScriptDuration")}, layout ${ms("LayoutDuration")} (${mv("LayoutCount")} layouts), style ${ms("RecalcStyleDuration")}, tasks ${ms("TaskDuration")}. DOM nodes ${mv("Nodes")}, JS heap ${(mv("JSHeapUsedSize") / 1048576).toFixed(1)} MB.`,
+    profileSummary(profile),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** browser_heap: garbage collected first, then a snapshot summed by constructor, with detached DOM nodes. */
+async function heapTool(tab: Tab): Promise<string> {
+  const dbg = tab.view.webContents.debugger;
+  await cdp(tab, "HeapProfiler.enable");
+  await cdp(tab, "HeapProfiler.collectGarbage");
+  const chunks: string[] = [];
+  let size = 0;
+  let tooBig = false;
+  const onChunk = (_e: unknown, method: string, params: unknown) => {
+    if (method !== "HeapProfiler.addHeapSnapshotChunk" || tooBig) return;
+    const c = (params as { chunk: string }).chunk;
+    size += c.length;
+    if (size > MAX_HEAP_SNAPSHOT_CHARS) {
+      tooBig = true;
+      chunks.length = 0;
+    } else chunks.push(c);
+  };
+  dbg.on("message", onChunk);
+  try {
+    await cdp(tab, "HeapProfiler.takeHeapSnapshot", { reportProgress: false, captureNumericValue: false });
+  } finally {
+    dbg.removeListener("message", onChunk);
+    void cdp(tab, "HeapProfiler.disable").catch(() => undefined);
+  }
+  const usage = await cdp<{ usedSize: number; totalSize: number }>(tab, "Runtime.getHeapUsage").catch(() => null);
+  const head = usage ? `JS heap after garbage collection: ${(usage.usedSize / 1048576).toFixed(1)} MB used of ${(usage.totalSize / 1048576).toFixed(1)} MB.\n` : "";
+  if (tooBig) return `${head}The heap snapshot is over ${MAX_HEAP_SNAPSHOT_CHARS / 1_000_000} MB, too big to read here.`;
+  return head + heapSummary(JSON.parse(chunks.join("")) as HeapSnapshot);
 }
 
 /** Back into the hidden holder, at desktop size. */
@@ -140,6 +316,11 @@ function undock(tab: Tab) {
 
 function destroy(tab: Tab) {
   undock(tab);
+  try {
+    if (!tab.view.webContents.isDestroyed()) tab.view.webContents.debugger.detach();
+  } catch {
+    // not attached
+  }
   tabs.delete(tab.project);
   if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close();
   if (!tab.holder.isDestroyed()) tab.holder.destroy();
@@ -162,7 +343,7 @@ async function inPage<T>(tab: Tab, code: string): Promise<T> {
 }
 
 const need = (tab: Tab | undefined) => {
-  if (!tab || tab.view.webContents.isDestroyed() || !tab.view.webContents.getURL()) throw new ToolError("No page is open in the agent's browser. Open one with browser_open first.");
+  if (!tab || tab.view.webContents.isDestroyed() || !pageUrl(tab.view.webContents.getURL())) throw new ToolError("No page is open in the agent's browser. Open one with browser_open first.");
   return tab;
 };
 
@@ -187,8 +368,12 @@ async function openAddress(tab: Tab, address: string): Promise<string> {
     throw new ToolError(`Couldn't open ${url}: ${e instanceof Error ? e.message : String(e)}. Is the dev server running?`);
   });
   await loaded(tab);
+  // Back never leads to the blank page the tab started on.
+  if (wc0(tab).navigationHistory.getEntryAtIndex(0)?.url === "about:blank") wc0(tab).navigationHistory.removeEntryAtIndex(0);
   return url;
 }
+
+const wc0 = (tab: Tab) => tab.view.webContents;
 
 /** Runs one browser tool for the project's agent. */
 export async function browserTool(p: Project & { id: string; name?: string }, name: string, a: Record<string, unknown>): Promise<ToolResult> {
@@ -219,6 +404,19 @@ export async function browserTool(p: Project & { id: string; name?: string }, na
     case "browser_console": {
       const lines = tab.console.slice(-Math.min(300, Math.max(1, Number(a.lines) || 100)));
       return { output: lines.length ? lines.join("\n") : "Nothing in the console." };
+    }
+    case "browser_network":
+      return { output: await networkTool(tab, a) };
+    case "browser_performance":
+      return { output: await performanceTool(tab, a) };
+    case "browser_heap":
+      return { output: await heapTool(tab) };
+    case "browser_audit": {
+      const page = await inPage<PageFacts>(tab, AUDIT_SCRIPT);
+      const errors = tab.console.filter((l) => /^\[(error|load failed|page crashed)/.test(l)).slice(-50);
+      // Requests of the page as it is now (since its last load), not of pages before it.
+      const nav = tab.net.findLastIndex((e) => e.type === "Document" && e.url.split("#")[0] === page.url.split("#")[0]);
+      return { output: auditReport(page, nav >= 0 ? tab.net.slice(nav) : tab.net, errors, auditCategories(a.categories)) };
     }
     case "browser_click":
     case "browser_type": {
@@ -269,7 +467,7 @@ export async function browserView(p: Project & { id: string; name?: string }, wi
   switch (op.op) {
     case "dock": {
       const rect = dockRect(op.rect, win.webContents.getZoomFactor(), win.getContentBounds());
-      if (!rect || !wc.getURL()) {
+      if (!rect || !pageUrl(wc.getURL())) {
         undock(tab);
         break;
       }
