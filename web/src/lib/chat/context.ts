@@ -56,6 +56,9 @@ export function localityBlock(l: Locality): string {
     `${NOW_PREFIX} ${date} (${iso}), time zone ${l.timeZone} (UTC${utcOffset(l.now, l.timeZone)}). Their language setting is ${l.locale}.`,
     place,
     "Use these and the local time noted on the newest message for anything about today, dates, times or places near the user. Your training data ends earlier, so for recent events say what you know may be out of date, or search.",
+    // Without this, models asked "what's my IP" made one up or claimed a tool that finds it (probed 2026-11-27).
+    // A lookup through web tools wouldn't help: they fetch from our server, so they'd see its address, not the user's.
+    "Beyond these you can't see the user's device or connection (their IP address, network, browser or hardware): when asked, say so plainly and tell them how to find it themselves, never guess.",
   ]
     .filter(Boolean)
     .join("\n");

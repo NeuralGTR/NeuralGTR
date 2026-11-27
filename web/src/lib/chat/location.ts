@@ -4,6 +4,8 @@
  * file decides when a message would go wrong without it and finds it with the browser.
  */
 
+import { ownWords } from "@/lib/chat/side-question";
+
 /** Places near the user: "near me", "nearest pharmacy", "around here", "in my area". */
 const NEAR =
   /\b(near (me|here|us)|nearby|nearest|closest|around (here|me|us)|close to (me|here)|in my (area|city|town|neighbou?rhood|region|country|state)|my (area|city|town|neighbou?rhood|location)|where i (am|live)|local (news|weather|time|events?|restaurants?|shops?|stores?|places|doctors?|dentists?|services|laws?|elections?)|open (now|today|tonight)|delivery to me)\b/i;
@@ -15,9 +17,12 @@ const PLACE_WORDS =
 /** "weather in Paris", "forecast for Lagos", "sunset at Big Sur": a capitalized place after in/for/at. */
 const NAMED_PLACE = /\b(in|for|at|near|around)\s+(the\s+)?\p{Lu}/u;
 
-/** Whether `text` asks something whose answer depends on where the user is and names no place. */
+/**
+ * Whether `text` asks something whose answer depends on where the user is and names no place. Only the user's own
+ * words count: a reply they quoted (Ask about this) may say "near you" without the question being about their place.
+ */
 export function needsLocation(text: string): boolean {
-  const t = text.slice(0, 2000);
+  const t = ownWords(text).slice(0, 2000);
   if (NEAR.test(t)) return true;
   return PLACE_WORDS.test(t) && !NAMED_PLACE.test(t);
 }

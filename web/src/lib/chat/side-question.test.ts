@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import type { ChatMessage } from "@/types/chat";
 
-import { isLongMessage, MAX_QUOTE_CHARS, quoteBlock, SIDE_QUESTION_PROMPT, sideQuestionMessages } from "./side-question";
+import { autoDecision } from "@/lib/search/decide";
+
+import { BARE_QUOTE_ASK, isLongMessage, MAX_QUOTE_CHARS, ownWords, quoteBlock, quoteParts, SIDE_QUESTION_PROMPT, sideQuestionMessages, withQuestion } from "./side-question";
 import { closedSide, sideBusy, sideComposing, sideTransition, type SideEvent, type SideQuestion } from "./side-question-machine";
 
 describe("quoteBlock", () => {
@@ -18,6 +20,41 @@ describe("quoteBlock", () => {
 
   it("an empty selection quotes nothing", () => {
     expect(quoteBlock(" \n ")).toBe("");
+  });
+});
+
+describe("quoteParts and ownWords", () => {
+  const reply = "I'm doing well, thank you! It's lovely to see you're starting your day.\nHow can I assist you today?";
+  it("splits a quoted reply from the user's own words, in order", () => {
+    const message = `Before\n\n${quoteBlock(reply)}what did you mean?`;
+    expect(quoteParts(message)).toEqual([
+      { quote: false, text: "Before" },
+      { quote: true, text: reply },
+      { quote: false, text: "what did you mean?" },
+    ]);
+    expect(ownWords(message)).toBe("Before\n\nwhat did you mean?");
+  });
+  it("leaves a message without quotes as it is, and a bare quote with no own words", () => {
+    expect(quoteParts("a > b")).toEqual([{ quote: false, text: "a > b" }]);
+    expect(ownWords(quoteBlock(reply))).toBe("");
+  });
+  // The bug: a quoted greeting with "today" in it made Auto search the web before answering.
+  it("keeps quoted words out of the search decision", () => {
+    expect(autoDecision(quoteBlock(reply), "2026-11-27")).toBe("search");
+    expect(autoDecision(ownWords(quoteBlock(reply)), "2026-11-27")).toBe("skip");
+    expect(autoDecision(ownWords(`${quoteBlock(reply)}what's the latest news?`), "2026-11-27")).toBe("search");
+  });
+});
+
+describe("withQuestion", () => {
+  // The bug: a message that was only a quote had no question, and the model answered something beside the point.
+  it("asks to explain a message that is only a quote", () => {
+    const bare = quoteBlock("Your IP address is assigned by your connection.");
+    expect(withQuestion(bare)).toBe(`> Your IP address is assigned by your connection.\n\n${BARE_QUOTE_ASK}`);
+    expect(ownWords(withQuestion(bare))).toBe(BARE_QUOTE_ASK);
+  });
+  it("sends anything with words of its own as typed", () => {
+    for (const text of [`${quoteBlock("a reply")}why?`, "plain question", "", "a > b"]) expect(withQuestion(text)).toBe(text);
   });
 });
 

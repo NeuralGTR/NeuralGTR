@@ -32,6 +32,7 @@ import type { Attachment } from "@/types/chat";
 
 import { SlashMenu } from "@/components/code/slash-menu";
 import { matchCommands, type SlashCommand } from "@/lib/agent/commands";
+import { withQuestion } from "@/lib/chat/side-question";
 
 import { ActionMenu } from "./action-menu";
 import { AttachmentChip } from "./attachment-chip";
@@ -218,7 +219,7 @@ export function Composer({
     // Drop any words still in flight, so they can't land in the cleared box.
     if (dictation.listening) dictation.cancel();
     if (recorder.recording) recorder.cancel();
-    onSend(text, attachments);
+    onSend(withQuestion(text), attachments);
     setText("");
     setAttachments([]);
     setError(null);

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { quoteBlock } from "./side-question";
 import { LOCATION_ASK_KEY, LOCATION_SKIP_KEY, needsLocation, shouldAskLocation } from "./location";
 
 describe("needsLocation", () => {
@@ -22,6 +23,14 @@ describe("needsLocation", () => {
     "what's the capital of Peru?",
     "here is my code, why does it fail?",
   ])("doesn't ask for %s", (text) => expect(needsLocation(text)).toBe(false));
+
+  // A quoted reply (Ask about this) is what the user asks about, not a question about their place.
+  it("goes by the user's own words, not a reply they quoted", () => {
+    const reply = "Visit a site near you, or search the local news.";
+    expect(needsLocation(quoteBlock(reply))).toBe(false);
+    expect(needsLocation(`${quoteBlock(reply)}what did you mean?`)).toBe(false);
+    expect(needsLocation(`${quoteBlock(reply)}ok, any good ramen near me?`)).toBe(true);
+  });
 });
 
 describe("shouldAskLocation", () => {

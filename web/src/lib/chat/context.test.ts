@@ -17,6 +17,8 @@ describe("localityBlock", () => {
     expect(text).toContain("Europe/Istanbul (UTC+03:00)");
     expect(text).toContain("tr-TR");
     expect(text).toContain("near Istanbul (approximate)");
+    // Models asked for the user's IP guessed one; the prompt says it can't be seen.
+    expect(text).toContain("can't see the user's device or connection (their IP address");
   });
 
   it("uses the location the user set, and the local date across midnight", () => {

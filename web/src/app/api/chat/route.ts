@@ -1,4 +1,5 @@
 import { joinMessage, splitMessage } from "@/lib/chat/attachment-text";
+import { ownWords } from "@/lib/chat/side-question";
 import { applyPolicy } from "@/lib/content-policy";
 import { readPolicy, toolOff } from "@/lib/managed-policy";
 import { localityFacts } from "@/lib/chat/context";
@@ -136,10 +137,12 @@ async function reply(request: Request, parsed: ChatBody, { user, release, charge
   const picked = last?.role === "user" && !!lastReply && answersChoices(typed, textOf(lastReply.content ?? ""));
   // A model with the web_search tool decides for itself, unless the rules are sure (lib/search/decide.ts).
   const today = new Date().toISOString().slice(0, 10);
-  const mode = asked === "auto" && (leaveToModel(body.tools, typed, today) || skipForChat(typed, hasDocuments) || picked) ? null : asked;
+  // Decisions and links come from the user's own words, not from a reply they quoted (lib/chat/side-question.ts).
+  const own = ownWords(typed);
+  const mode = asked === "auto" && (leaveToModel(body.tools, own, today) || skipForChat(own, hasDocuments) || picked) ? null : asked;
   // Links the user typed are read instead of searching (they named the source); deep research still
   // searches. Links inside attached files are content, never fetched.
-  const links = last?.role === "user" && read_links !== false && mode !== "research" ? extractLinks(typed) : [];
+  const links = last?.role === "user" && read_links !== false && mode !== "research" ? extractLinks(own) : [];
 
   if ((!mode && !links.length) || last?.role !== "user") {
     let upstream: Response;

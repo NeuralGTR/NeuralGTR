@@ -20,6 +20,43 @@ export function quoteBlock(selected: string): string {
     .join("\n")}\n\n`;
 }
 
+/**
+ * A message split into Markdown quotes ("> …" lines, as `quoteBlock` writes them) and the user's own words, in
+ * order, each run without its "> ". Your messages show the quotes as quotes; the server takes search decisions and
+ * links only from your own words (`ownWords`), since a quoted reply is what you ask about, not what you ask.
+ */
+export function quoteParts(text: string): { quote: boolean; text: string }[] {
+  const parts: { quote: boolean; text: string }[] = [];
+  for (const line of text.replace(/\r\n?/g, "\n").split("\n")) {
+    const quote = /^ {0,3}>/.test(line);
+    const body = quote ? line.replace(/^ {0,3}> ?/, "") : line;
+    const prev = parts.at(-1);
+    if (prev?.quote === quote) prev.text += `\n${body}`;
+    else parts.push({ quote, text: body });
+  }
+  return parts.map((p) => ({ quote: p.quote, text: p.text.trim() })).filter((p) => p.text);
+}
+
+/** What the user wrote themself, without the parts they quoted ("" for a message that is only a quote). */
+export const ownWords = (text: string) =>
+  quoteParts(text)
+    .filter((p) => !p.quote)
+    .map((p) => p.text)
+    .join("\n\n");
+
+/** What a message that is only a quote asks, added to it where it's sent and shown in the chat. */
+export const BARE_QUOTE_ASK = "Explain this part.";
+
+/**
+ * A message as sent from the box: one that is only a quote (Ask about this, then Enter) gets `BARE_QUOTE_ASK` under
+ * it, the way other chat apps read it. Without words of its own, models answered something off to the side (probed
+ * 2026-11-27: "The user's local time is 13:21."). Anything else is sent as typed.
+ */
+export function withQuestion(text: string): string {
+  const parts = quoteParts(text);
+  return parts.length && parts.every((p) => p.quote) ? `${text.trimEnd()}\n\n${BARE_QUOTE_ASK}` : text;
+}
+
 /** Your own messages fold past this many characters or lines (a pasted document, a log). */
 export const LONG_MESSAGE_CHARS = 1200;
 export const LONG_MESSAGE_LINES = 16;

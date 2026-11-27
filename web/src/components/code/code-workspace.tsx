@@ -57,9 +57,9 @@ import { onSkillsOff, skillsOff } from "@/lib/agent/skill-settings";
 import { emptyAssistant, lookupsState, lookupsSummary, sessionAsMessages, transcriptEntries } from "@/lib/agent/transcript";
 import { codeCommentBlock } from "@/lib/agent/code-comment";
 import { modelName } from "@/lib/models/providers";
-import { quoteBlock } from "@/lib/chat/side-question";
+import { quoteBlock, withQuestion } from "@/lib/chat/side-question";
 import { codeSideRequest, useSideQuestion } from "@/hooks/use-side-question";
-import { LongText } from "@/components/chat/long-text";
+import { LongText, Quoted } from "@/components/chat/long-text";
 import { Markdown } from "@/components/chat/markdown";
 import { WaitLine } from "@/components/chat/message-bubble";
 import { SelectionToolbar } from "@/components/chat/selection-toolbar";
@@ -941,7 +941,7 @@ function SessionView(props: {
   const side = useSideQuestion(codeSideRequest(props.models.find((m) => m.id === props.model) ?? props.model, sideHistory), session.id);
 
   const submit = useCallback(async (typed?: string, queue = false) => {
-    const text = (typed ?? draft).trim();
+    const text = withQuestion((typed ?? draft).trim());
     const action = parseCommand(text, custom, skillsOff());
     // A side question (/btw) can be asked while the agent works: it never touches the turn.
     if (action?.kind === "side") {
@@ -1630,7 +1630,7 @@ function Item(props: {
         <div id={`item-${it.id}`} className="group flex scroll-mt-20 flex-col items-end gap-1">
           <div className="flex max-w-[85%] flex-col items-end gap-1">
             <LongText text={it.command ?? it.text} title={it.command ? it.text : undefined} className="rounded-3xl bg-surface px-4 py-2.5 text-[15px] break-words whitespace-pre-wrap">
-              {it.command ? <span className="font-mono text-[14px]">{it.command}</span> : it.text}
+              {it.command ? <span className="font-mono text-[14px]">{it.command}</span> : <Quoted text={it.text} />}
             </LongText>
           </div>
           {it.steer && <span className="text-xs text-muted">Sent while it worked</span>}

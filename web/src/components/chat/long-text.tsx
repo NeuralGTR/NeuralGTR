@@ -3,7 +3,29 @@
 import { useState, type ReactNode } from "react";
 
 import { ChevronDownIcon } from "@/components/ui/icons";
-import { isLongMessage } from "@/lib/chat/side-question";
+import { isLongMessage, quoteParts } from "@/lib/chat/side-question";
+
+/**
+ * Your text with the parts you quoted from a reply ("> …", Ask about this) shown as quotes, not as raw "> " lines.
+ * A message with no quote is the plain text.
+ */
+export function Quoted({ text }: { text: string }) {
+  const parts = quoteParts(text);
+  if (!parts.some((p) => p.quote)) return text;
+  return (
+    <span className="flex flex-col gap-2">
+      {parts.map((p, i) =>
+        p.quote ? (
+          <span key={i} className="border-l-2 border-foreground/30 pl-3 text-muted">
+            {p.text}
+          </span>
+        ) : (
+          <span key={i}>{p.text}</span>
+        ),
+      )}
+    </span>
+  );
+}
 
 /**
  * A message you sent, folded to its first lines with **Show more** when it is long (a pasted document, a log;
@@ -17,7 +39,7 @@ export function LongText({ text, className, title, children }: { text: string; c
   return (
     <>
       <div title={title} className={`${className} ${folded ? "max-h-56 overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,transparent)]" : ""}`}>
-        {children ?? text}
+        {children ?? <Quoted text={text} />}
       </div>
       {long && (
         <button

@@ -219,12 +219,16 @@ What GTR knows besides the chat itself (`lib/chat/context.ts`):
   the time zone suggests, marked approximate. `NEURALGTR_GEOCODER_URL` sets another
   Nominatim-compatible service; `off` turns Detect off. `/api/geo` keeps to Nominatim's usage
   policy: one request a second for the whole server, cached answers, a generic User-Agent.
+- **Nothing else about your device:** the prompt also says the model can't see your IP address, network,
+  browser or hardware, so asked "what's my IP" it says so and tells you how to look it up instead of making one
+  up. The app doesn't send your IP to the model, and a lookup through its web tools would show the server's
+  address, not yours.
 - **Asking for the location:** when a typed message depends on where you are ("restaurants near
   me", "weather tomorrow", "pharmacy open now") and no location is set, the message waits above the
   composer with **Share location** (the browser asks for permission, then Detect as above), **Type a
   place**, **Send without** (not asked again until the tab is closed) and **Don't ask again**
   (remembered in this browser). Once a place is set the message is sent with it. Messages that name
-  a place ("weather in Paris") don't ask (`needsLocation`, `lib/chat/location.ts`; the card is
+  a place ("weather in Paris") don't ask, and neither do words inside a [quoted reply](#ask-about-part-of-a-reply) (`needsLocation`, `lib/chat/location.ts`; the card is
   `components/chat/location-prompt.tsx`). Voice mode never stops to ask.
 - **Search uses them:** questions about your own date, time or place ("what day is it") are not
   searched, since the answer is already in the prompt. Local questions ("weather here", "near me")
@@ -691,7 +695,10 @@ phones, and below the selection, where a phone's own copy menu isn't):
 
 - **Ask about this** puts the selection into the message box as a Markdown quote (`> ...`, cut at 1,500
   characters, `quoteBlock` in `lib/chat/side-question.ts`), under anything already typed, with the cursor after it.
-  The quote is part of the next message, so any model sees which part you mean.
+  The quote is part of the next message, so any model sees which part you mean. Your sent message shows it as a
+  quote (`Quoted` in `components/chat/long-text.tsx`), and Auto search and link reading go by your own words only
+  (`ownWords`): a quoted reply that says "today" doesn't send it to the web, and a message that is only a quote never searches.
+  Sent with nothing of your own under it, the quote goes with **Explain this part.** added (`withQuestion`), shown in your message.
 - **Side question** opens the [side question](#side-questions) panel with the selection quoted.
 
 ## Side questions

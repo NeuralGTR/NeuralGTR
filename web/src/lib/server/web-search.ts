@@ -2,6 +2,7 @@ import "server-only";
 
 import { lookup } from "node:dns/promises";
 
+import { ownWords } from "@/lib/chat/side-question";
 import { htmlToText } from "@/lib/search/html";
 import { autoDecision, parsePlan, planPrompt, searchAsTyped } from "@/lib/search/decide";
 import { pageExcerpt } from "@/lib/search/links";
@@ -56,7 +57,8 @@ export async function planSearch(
 ): Promise<string[] | null> {
   const today = new Date().toISOString().slice(0, 10);
   const input = (context ? `${context}\n\n${question}` : question).slice(-1500);
-  const decision = mode === "auto" ? autoDecision(question, today) : "search";
+  // A quoted reply is what the user asks about; only their own words decide (a quote alone doesn't search).
+  const decision = mode === "auto" ? autoDecision(ownWords(question), today) : "search";
   if (decision === "skip") return null;
   if (decision === "search" && searchAsTyped(question, context)) return parseQueries("", question);
   try {
