@@ -125,7 +125,7 @@ function StepCard({ n, step, checking, onOpen }: { n: number; step: Step; checki
     <li className={`flex items-center gap-3 rounded-xl border p-3 sm:p-4 ${ok ? "border-border/60" : "border-border"}`}>
       <span
         aria-hidden
-        className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${ok ? "bg-[var(--accent)] text-white" : "border border-border text-muted"}`}
+        className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${ok ? "bg-foreground text-background" : "border border-border text-muted"}`}
       >
         {ok ? <CheckIcon size={16} /> : n}
       </span>
