@@ -89,6 +89,14 @@ describe("worktree lifecycle (real git)", () => {
     expect(readFileSync(path.join(main.root, "a.txt"), "utf8")).toBe("one\n");
     expect(sh(main.root, "status", "--porcelain").trim()).toBe("");
 
+    // Resumed, the subagent goes on on its own branch: its earlier work is there.
+    const again = await createWorktree(main, path.join(dir, "..", "t1b"), "task-1", "ngtr/task-1");
+    expect(again.branch).toBe("ngtr/task-1");
+    expect(readFileSync(path.join(again.root, "new.txt"), "utf8")).toBe("new\n");
+    writeFileSync(path.join(again.root, "more.txt"), "more\n");
+    const more = await finishTaskWorktree(main, { root: again.root, network: false, gitCommonDir: again.gitCommonDir, branch: again.branch, baseBranch: again.baseBranch }, "Subagent: more");
+    expect(more.files).toEqual(["a.txt", "more.txt", "new.txt"]);
+
     const idle = await createWorktree(main, path.join(dir, "..", "t2"), "task-2");
     const r = await finishTaskWorktree(main, { root: idle.root, network: false, gitCommonDir: idle.gitCommonDir, branch: idle.branch, baseBranch: idle.baseBranch }, "x");
     expect(r.files).toEqual([]);

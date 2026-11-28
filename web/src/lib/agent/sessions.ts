@@ -20,6 +20,7 @@ import { SEARCH_HEADER } from "@/lib/search/backends";
 import { onDeviceSearchBackend } from "@/lib/search/device-search";
 import { runWebTool } from "@/lib/tools/web-tools";
 
+import type { AgentFile } from "./agents";
 import type { AutomationInput } from "./automations";
 import { builtInSkill, type CustomList } from "./commands";
 import { codeSettings, onCodeSettings } from "./code-settings";
@@ -246,6 +247,8 @@ export const deleteSession = (id: string) => void link.handle({ type: "session.d
 export const renameSession = (id: string, title: string) => void link.handle({ type: "session.set", id, set: { title } });
 /** Remembers the model picked in a session. */
 export const setSessionModel = (id: string, model: string) => void link.handle({ type: "session.set", id, set: { model } });
+/** The custom agent a session runs as and its model variant ("" for the default; docs/product/desktop.md#custom-agents). */
+export const setSessionAgent = (id: string, set: { agent?: string; variant?: string }) => void link.handle({ type: "session.set", id, set });
 /** Turns computer access on or off for a session; it applies from the next step. */
 export const setComputerAccess = (id: string, on: boolean) => void link.handle({ type: "session.set", id, set: { computer: on } });
 /** Switching to plan mode remembers the mode to go back to when the plan is approved. */
@@ -304,6 +307,11 @@ export const runAutomation = (id: string) => link.handle({ type: "automation.run
 
 /** The first checkpoint of a session: what "Review changes" compares against. */
 export const firstCheckpoint = (s: CodeSession) => s.items.find((it): it is Extract<AgentItem, { kind: "checkpoint" }> => it.kind === "checkpoint") ?? null;
+
+/** The project's and user's agent files (agents.ts reads them; docs/product/desktop.md#custom-agents). */
+export async function loadAgentFiles(projectId: string): Promise<AgentFile[]> {
+  return codeCall<AgentFile[]>("code:agents", { project: projectId }).catch(() => []);
+}
 
 /** The project's and user's skills and custom slash commands, read fresh (docs/product/desktop.md#skills-and-slash-commands). */
 export async function loadCustom(projectId: string): Promise<CustomList> {

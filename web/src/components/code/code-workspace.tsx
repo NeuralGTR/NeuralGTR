@@ -23,6 +23,7 @@ import {
   skillInstructions,
   deleteSession,
   firstCheckpoint,
+  loadAgentFiles,
   loadCustom,
   loadSessions,
   rewind,
@@ -34,11 +35,13 @@ import {
   steer,
   stop,
   setSessionModel,
+  setSessionAgent,
   useCodeState,
   type CodeSession,
   type RewindRestore,
   type RunContext,
 } from "@/lib/agent/sessions";
+import { MODEL_VARIANTS, mainAgents, resolveAgents, type AgentFile } from "@/lib/agent/agents";
 import { displayPath, filesByTurn } from "@/lib/agent/files";
 import { sessionStats } from "@/lib/agent/stats";
 import { sessionActivity } from "@/lib/agent/activity";
@@ -921,6 +924,10 @@ function SessionView(props: {
     if (slashOpen) void loadCustom(project.id).then(setCustom);
   }, [slashOpen, project.id]);
   useEffect(() => void loadCustom(project.id).then(setCustom), [project.id]);
+  // Custom agents a session can run as (docs/product/desktop.md#custom-agents), read with the project.
+  const [agentFiles, setAgentFiles] = useState<AgentFile[]>([]);
+  useEffect(() => void loadAgentFiles(project.id).then(setAgentFiles), [project.id]);
+  const sessionAgents = useMemo(() => mainAgents(resolveAgents(agentFiles).agents), [agentFiles]);
   const pickCommand = (c: SlashCommand) => {
     setDraft(`/${c.name} `);
     setMenuIndex(0);
@@ -1387,8 +1394,39 @@ function SessionView(props: {
                   </option>
                 ))}
               </select>
+              {(sessionAgents.length > 0 || session.agent) && (
+                <select
+                  value={session.agent ?? ""}
+                  onChange={(e) => setSessionAgent(session.id, { agent: e.target.value })}
+                  aria-label="Agent"
+                  title={sessionAgents.find((a) => a.name === session.agent)?.description ?? "The agent this session runs as"}
+                  className="h-9 max-w-28 truncate rounded-full bg-transparent px-2 text-sm text-muted hover:bg-hover hover:text-foreground"
+                >
+                  <option value="">Default agent</option>
+                  {session.agent && !sessionAgents.some((a) => a.name === session.agent) && <option value={session.agent}>{session.agent} (missing)</option>}
+                  {sessionAgents.map((a) => (
+                    <option key={a.name} value={a.name}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              )}
               <div className="ml-auto flex items-center gap-1">
                 <ContextMeter info={meter} draft={Math.round(draft.length / 4)} />
+                <select
+                  value={session.variant ?? ""}
+                  onChange={(e) => setSessionAgent(session.id, { variant: e.target.value })}
+                  aria-label="Model variant"
+                  title={session.variant ? MODEL_VARIANTS[session.variant]?.hint : "The model's own settings"}
+                  className="h-9 rounded-full bg-transparent px-1.5 text-sm text-muted hover:bg-hover hover:text-foreground"
+                >
+                  <option value="">Normal</option>
+                  {Object.entries(MODEL_VARIANTS).map(([id, v]) => (
+                    <option key={id} value={id}>
+                      {v.label}
+                    </option>
+                  ))}
+                </select>
                 <ModelPicker models={props.models} value={props.model} online={!props.modelError} onChange={props.onModel} />
                 {props.running ? (
                   <>

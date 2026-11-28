@@ -762,6 +762,7 @@ needed: the app makes the folder only when you save something there (a skill, fo
 | --- | --- | --- | --- |
 | `skills/<name>/SKILL.md` | The project's [skills](#skills-and-slash-commands) | Yours, in every project and in chats | `desktop/src/code/skills.ts` |
 | `commands/<name>.md` | The project's [custom commands](#skills-and-slash-commands) | Yours, in every project | `skills.ts` |
+| `agents/<name>.md` | The project's [custom agents](#custom-agents) (deny rules only) | Yours, in every project | `skills.ts`, `web/src/lib/agent/agents.ts` |
 | `hooks.json` | The project's [hooks](#hooks), run once you approve the file | Yours (**Settings → Code → Your hooks**) | `hooks.ts` |
 | `mcp.json` | The project's [MCP servers](#mcp-servers), started once you approve the file | (yours are in **Settings → Code**) | `mcp-host.ts` |
 | `AGENTS.local.md` | Your own instructions for this project, not for the repo | (yours are in **Settings → Code**) | `tools.ts` |
@@ -1571,6 +1572,13 @@ itself; several `task` calls in one reply run at the same time, and the next ste
 - **In the transcript:** the call shows as **Subagent: …** with its step count. Opened, it lists
   the subagent's steps and then its report. **Stop** stops subagents too, along with their
   commands' process groups.
+- **Continued:** every report ends with the subagent's id (`sa-…`). A later `task` call with `resume` set to it
+  gives that subagent more work: it starts from everything it did before (its earlier steps, from every call with
+  that id), with the new prompt after them, and its card shows only the new steps. An editing one goes on on its
+  own branch (`code:task-worktree` with `branch`, only an `ngtr/task-…` branch that isn't checked out elsewhere). A
+  subagent still running (in the background, say) can't be resumed until it reports (`taskRun` in `loop.ts`).
+- **Which one:** `agent` names the subagent (`explore` reads, `edit` edits, or one of your
+  [custom agents](#custom-agents)); without it, `explore`, or `edit` with `edit: true`.
 
 ### Subagents that edit
 
@@ -1612,6 +1620,55 @@ once, the subagent's steps keep showing under it, and the main agent goes on wit
 Probed 2026-11-26 with "find every use of mean() in the background while you add a docstring": Gemma, Qwen 3.8
 and Mistral started it in the background, made their own edit meanwhile, and didn't poll for it (they did once the
 note told them to use `read_background`, which is now said only after a command ends).
+
+### Custom agents
+
+An agent is a Markdown file: `.neuralgtr/agents/<name>.md` in the project, or `~/.neuralgtr/agents/<name>.md` for
+every project (the project's wins on a name). The file name is its name; the body is its instructions, added after
+`AGENTS.md`; front matter sets the rest (`web/src/lib/agent/agents.ts`, files found by `listAgents` in
+`desktop/src/code/skills.ts`, `code:agents`). They are read fresh every message, like skills.
+
+```markdown
+---
+description: Reviews a diff for bugs and missing tests; changes nothing.
+mode: subagent
+model: claude-sonnet-x#deep
+steps: 40
+rules:
+  - deny run_command
+  - deny task(*)
+---
+Read every changed file in full. List findings by severity with path:line.
+```
+
+| Key | What it does |
+| --- | --- |
+| `description` | Required for a new agent: how the main agent knows when to start it (it is listed in its prompt). |
+| `mode` | `subagent` (started with `task`), `main` (a session runs as it) or `both` (the default). |
+| `model` | Its model id, with a [variant](#model-variants) if wanted (`id#deep`); unset, the session's. A subagent on another model gets only its variant's settings, not the session model's own options. |
+| `steps` | Its step limit per message (at most 200); unset, the session's (or 30 for a subagent). |
+| `rules` | [Permission rules](#permission-rules), placed after yours and before the team's. `task(<name>)` rules (wildcards allowed) say which subagents it may start; the last match decides. A **project's** agent file keeps only its `deny` rules: a repository never grants itself anything. |
+| `edit` | `true`: a subagent that edits in its own worktree, like `edit` (always asked first). |
+
+- **Main agents:** the **Agent** menu in the composer (shown when there is one) picks the agent a session runs as
+  (`session.set` with `agent`, kept with the session): its instructions, model, rules and step limit apply from the
+  next message. One whose file is gone is reported and the session runs as the default agent.
+- **Subagents:** the main agent's prompt lists the subagents it may start, by name and description, and it starts
+  one with `task` and `agent`. `task(<name>)` rules from the project, you, the running agent and the team are checked
+  before anyone is asked; a refused one never starts.
+- **Built-ins:** `explore` (reads), `edit` (edits in a worktree) and `plan` (**Plan** mode, [Permissions](#permissions)). A file of the
+  same name changes what it sets (instructions, model, rules, steps) and keeps the built-in's mode.
+- A broken file (a bad `mode`, a line in `rules` that isn't a rule, no `description`) is reported once in the
+  session; the other agents still work.
+
+### Model variants
+
+A variant is a named preset of request settings over a model's own: **Fast** (`reasoning_effort: low`, replies up
+to 4,096 tokens) and **Deep** (`reasoning_effort: high`, up to 32,768). Pick one per session in the composer's
+variant menu (`session.set` with `variant`), per agent (`model: id#deep`), or wherever a model id is taken:
+`id#deep` in a turn's model (what `ngtr --model id#deep` sends) runs that turn with it, and the session keeps the
+plain id. A variant in the model id wins over the session's (`MODEL_VARIANTS`, `splitModel` in `agents.ts`). A
+provider that has no reasoning effort ignores it.
 
 ### Target: as capable as the best coding agents
 

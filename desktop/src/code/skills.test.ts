@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { commandText, deleteSkill, exportSkill, frontMatter, getSkill, installSkill, listCustom, nestedInstructions, saveSkill, skillFromFiles, skillTool } from "./skills";
+import { commandText, deleteSkill, listAgents, exportSkill, frontMatter, getSkill, installSkill, listCustom, nestedInstructions, saveSkill, skillFromFiles, skillTool } from "./skills";
 import { readZip, writeZip } from "./zip";
 import type { Project } from "./tools";
 
@@ -63,6 +63,17 @@ describe("skills and commands", () => {
     mkdirSync(path.join(p.root, ".agents/skills/leak"));
     symlinkSync(outside, path.join(p.root, ".agents/skills/leak/SKILL.md"));
     expect((await listCustom(p, home)).skills.map((s) => s.name)).not.toContain("leak");
+  });
+  it("lists agents' files, the project's first, skipping bad names and links out of the folder", async () => {
+    put(path.join(p.root, ".neuralgtr/agents/reviewer.md"), "---\ndescription: Reviews\n---\nBe strict.");
+    put(path.join(p.root, ".neuralgtr/agents/Bad Name.md"), "x");
+    put(path.join(home, ".neuralgtr/agents/plan.md"), "---\nmodel: m#deep\n---\n");
+    put(path.join(home, "outside.md"), "secret");
+    symlinkSync(path.join(home, "outside.md"), path.join(p.root, ".neuralgtr/agents/leak.md"));
+    expect(await listAgents(p, home)).toEqual([
+      { name: "reviewer", source: "project", text: "---\ndescription: Reviews\n---\nBe strict." },
+      { name: "plan", source: "user", text: "---\nmodel: m#deep\n---\n" },
+    ]);
   });
   it("returns a command's prompt", async () => {
     expect(await commandText(p, "ship", home)).toBe("Run the tests for $ARGUMENTS, then commit.");

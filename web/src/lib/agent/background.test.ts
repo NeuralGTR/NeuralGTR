@@ -111,7 +111,9 @@ describe("subagents in the background", () => {
     t.finish();
     await settle();
     [task] = tasks(t.view().sessions.s1.items);
-    expect(task.background).toEqual({ status: "done", report: "Found it in a.ts:3." });
+    // The report ends with the subagent's id, so the agent can give it more work later (task with resume).
+    expect(task.background).toEqual({ status: "done", report: expect.stringMatching(/^Found it in a\.ts:3\.\n\n\[Subagent id: sa-\w+\. /) });
+    expect(task.subagent).toMatchObject({ agent: "explore" });
     expect(t.view().sessions.s1.unread).toBe(true);
 
     // Told once, with the next message, like a background command that ended while the session was idle.

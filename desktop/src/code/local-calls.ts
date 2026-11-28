@@ -18,7 +18,7 @@ import { loadHooks, type Hook } from "./hooks.js";
 import { ToolError, projectFolderAllowed } from "./rules.js";
 import { isTool, runTool, turnEndHooks } from "./run-tool.js";
 import { HOOK_POINTS, loadPlugins, pluginSummary, type Plugin } from "./plugins.js";
-import { commandText, listCustom, nestedInstructions } from "./skills.js";
+import { commandText, listAgents, listCustom, nestedInstructions } from "./skills.js";
 import { Snapshots } from "./snapshots.js";
 import { backgroundEnded, projectInstructions, type Project } from "./tools.js";
 
@@ -166,6 +166,7 @@ export function localCalls(p: LocalProject, stateDir: string, o: { askPlugin?: (
     "code:checkpoint": async (a) => snaps.take(p.root, String(a.label ?? "checkpoint")),
     "code:restore": async (a) => snaps.restore(p.root, String(a.id)),
     "code:custom": async () => listCustom(p),
+    "code:agents": async () => listAgents(p, o.home),
     "code:instructions": async () => projectInstructions(p),
     "code:nested-instructions": async (a) => nestedInstructions(p, String(a.path ?? "")),
   };

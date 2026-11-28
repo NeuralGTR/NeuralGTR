@@ -84,6 +84,10 @@ export function searchDirs(root: string, home = os.homedir()) {
       { dir: path.join(root, ".neuralgtr", "commands"), source: "project" as const },
       { dir: path.join(home, ".neuralgtr", "commands"), source: "user" as const },
     ],
+    agents: [
+      { dir: path.join(root, ".neuralgtr", "agents"), source: "project" as const },
+      { dir: path.join(home, ".neuralgtr", "agents"), source: "user" as const },
+    ],
   };
 }
 
@@ -134,6 +138,26 @@ async function findCommands(root: string, home?: string): Promise<Found<CommandI
 export async function listCustom(p: Project, home?: string): Promise<{ skills: SkillInfo[]; commands: CommandInfo[] }> {
   const [skills, commands] = await Promise.all([findSkills(p.root, home), findCommands(p.root, home)]);
   return { skills: skills.map((s) => s.info), commands: commands.map((c) => c.info) };
+}
+
+/**
+ * Custom agents' files (docs/product/desktop.md#custom-agents): every `<name>.md` in the project's `.neuralgtr/agents/`
+ * and in `~/.neuralgtr/agents/`, as text. The page reads them (web/src/lib/agent/agents.ts), so one broken file is
+ * reported there instead of hiding the rest.
+ */
+export async function listAgents(p: Project, home?: string): Promise<{ name: string; source: Source; text: string }[]> {
+  const out: { name: string; source: Source; text: string }[] = [];
+  for (const { dir, source } of searchDirs(p.root, home).agents) {
+    const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+    for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (out.length >= MAX_SKILLS || !e.name.endsWith(".md")) continue;
+      const file = path.join(dir, e.name);
+      const name = e.name.slice(0, -3).toLowerCase();
+      if (!NAME.test(name) || !(await really(dir, file))) continue;
+      out.push({ name, source, text: clip(await readFile(file, "utf8").catch(() => ""), MAX_TEXT) });
+    }
+  }
+  return out;
 }
 
 /** A custom command's prompt (its body, front matter removed). */

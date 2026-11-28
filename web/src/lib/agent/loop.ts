@@ -16,6 +16,7 @@ import type { ModelPricing } from "@/lib/models/catalog";
 import { repairToolCall } from "@/lib/tools/repair";
 import { CODE_OUTPUT_CHARS, CODE_OUTPUT_LINES, READ_OUTPUT_TOOL, isOutputTool, keepWhole, runOutputTool } from "@/lib/tools/tool-output";
 
+import { BUILT_IN_AGENTS, subagents as subagentsOf, type AgentDef } from "./agents";
 import { compactAtChars, compactionMessage, lastCompaction, shouldCompact, startCompaction } from "./compaction";
 import { splitForScript, type ScriptMcpTool } from "./mcp-script";
 import type { ScriptCall, ScriptResult } from "./script";
@@ -84,6 +85,11 @@ export type AgentItem =
       artifact?: ToolRunResult["artifact"];
       /** A `task` call's subagent: its own steps, shown under the call (only its report goes to the model). */
       sub?: AgentItem[];
+      /**
+       * A `task` call's subagent: its id (a later `task` with `resume` gives it more work with this context), which agent
+       * it is, and the branch an editing one's work is on.
+       */
+      subagent?: { id: string; agent: string; branch?: string };
       /** A `task` call run in the background: the call returns at once, and its report reaches the model when it ends. */
       background?: { status: "running" | "done" | "error" | "stopped"; report?: string };
       /** The output was long: the model got its head and tail, the whole text is saved under this id (read_output). */
@@ -326,8 +332,16 @@ export interface RunOptions {
     system: string;
     editSystem?: string;
     maxSteps?: number;
+    /** The subagents `task` may start (agents.ts); the built-ins when unset. */
+    agents?: readonly AgentDef[];
+    /**
+     * One agent's settings over the session's (its model, extra fields, price, rules as `blocked`), or why it may not be
+     * started (a `task(...)` deny rule, a model that isn't there). Asked before the user is.
+     */
+    configure?: (agent: AgentDef) => Partial<RunOptions> | string;
     worktree?: {
-      open: () => Promise<{ project: string; branch: string }>;
+      /** `branch`: an earlier editing subagent's branch, checked out again to continue its work. */
+      open: (branch?: string) => Promise<{ project: string; branch: string }>;
       done: (project: string, message: string) => Promise<{ branch: string; baseBranch: string; files: string[] }>;
     };
   };
@@ -371,7 +385,9 @@ export interface BackgroundJob {
   toolId: string;
   callId: string;
   description: string;
-  run: (signal: AbortSignal, onItems: (items: AgentItem[]) => void) => Promise<{ ok: boolean; output: string }>;
+  /** The task item's subagent (its id and agent); the branch an editing one ends on is added to it. */
+  subagent?: { id: string; agent: string; branch?: string };
+  run: (signal: AbortSignal, onItems: (items: AgentItem[]) => void) => Promise<SubagentResult>;
 }
 
 export type RunEnd = "done" | "plan" | "stopped" | "steps" | "error" | "limit";
@@ -815,16 +831,20 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           continue;
         }
         if (call.name === "task") {
-          // One that edits is asked about first (its worktree and the commit on its branch); one that reads isn't.
-          const refusal =
-            args.edit !== true ? null : mode === "plan" ? PLAN_NO_EDITING_SUBAGENT : !o.subagent?.worktree ? NO_EDITING_SUBAGENT : o.blocked?.(call.name, args);
-          if (refusal) {
-            set([...items, { ...tool, status: "error", output: refusal }]);
+          const found = taskRun(o, args, items, mode);
+          if (typeof found === "string") {
+            set([...items, { ...tool, status: "error", output: found }]);
             continue;
           }
-          if (args.edit === true && o.needsApproval(call.name, args)) {
-            set([...items, { ...tool, status: "waiting" }]);
-            const answer = await o.approve({ ...tool, status: "waiting" });
+          const run = found;
+          // The arguments as they run: the agent's own edit setting decides, so the question and the rules see it.
+          const norm = { ...args, agent: run.agent.name, edit: !!run.agent.edit };
+          const meta = { id: run.id, agent: run.agent.name, ...(run.branch ? { branch: run.branch } : {}) };
+          tool.args = norm;
+          // One that edits is asked about first (its worktree and the commit on its branch); one that reads isn't.
+          if (norm.edit && o.needsApproval(call.name, norm)) {
+            set([...items, { ...tool, status: "waiting", subagent: meta }]);
+            const answer = await o.approve({ ...tool, status: "waiting", subagent: meta });
             if (o.signal.aborted) {
               patch(tool.id, { status: "stopped" });
               continue;
@@ -834,18 +854,22 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
               continue;
             }
             patch(tool.id, { status: "running", sub: [] });
-          } else set([...items, { ...tool, sub: [] }]);
+          } else set([...items, { ...tool, sub: [], subagent: meta }]);
           if (args.background === true) {
             const description = String(args.description ?? args.prompt ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
             const refusal = o.background
-              ? o.background({ toolId: tool.id, callId: call.id, description, run: (signal, onItems) => runSubagent({ ...o, signal }, args, call.id, onItems) })
+              ? o.background({ toolId: tool.id, callId: call.id, description, subagent: meta, run: (signal, onItems) => runSubagent({ ...o, signal }, norm, call.id, onItems, run) })
               : NO_BACKGROUND_SUBAGENT;
             patch(tool.id, refusal ? { status: "error", output: refusal, sub: undefined } : { status: "done", output: BACKGROUND_STARTED, background: { status: "running" } });
             continue;
           }
           subagents.push(
-            runSubagent(o, args, call.id, (sub) => patch(tool.id, { sub })).then((r) =>
-              patch(tool.id, { status: o.signal.aborted ? "stopped" : r.ok ? "done" : "error", output: r.output }),
+            runSubagent(o, norm, call.id, (sub) => patch(tool.id, { sub }), run).then((r) =>
+              patch(tool.id, {
+                status: o.signal.aborted ? "stopped" : r.ok ? "done" : "error",
+                output: r.output,
+                ...(r.branch ? { subagent: { ...meta, branch: r.branch } } : {}),
+              }),
             ),
           );
           continue;
@@ -921,26 +945,86 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
   return { items, end };
 }
 
+/** A `task` call worked out: which agent runs, its id, what it did before (when resumed) and its settings. */
+export interface SubagentRun {
+  agent: AgentDef;
+  id: string;
+  /** A resumed subagent's earlier steps (every earlier call with its id, in order); empty for a new one. */
+  prior: AgentItem[];
+  /** A resumed editing subagent's branch. */
+  branch?: string;
+  overrides: Partial<RunOptions>;
+}
+
+export type SubagentResult = { ok: boolean; output: string; branch?: string };
+
 /**
- * Runs a `task` call: a fresh agent with only the reading tools and its own context (the main
- * conversation isn't sent), whose last reply is the report the main agent gets back. It shares the
- * session's model, signal and tool runner; its tool calls get ids of their own under the parent call,
- * so stopping the session stops them too.
+ * Which subagent a `task` call starts, or why it can't: `resume` continues an earlier one (same agent, its steps so
+ * far), `agent` names one (agents.ts), and without either it is `explore`, or `edit` with edit: true. Rules (deny rules,
+ * `task(...)` rules, the agent's model) are checked here, before anyone is asked.
+ */
+export function taskRun(o: RunOptions, args: Record<string, unknown>, items: readonly AgentItem[], mode: Mode): SubagentRun | string {
+  if (!o.subagent) return "Subagents aren't available here.";
+  const list = subagentsOf(o.subagent.agents ?? BUILT_IN_AGENTS);
+  const resume = typeof args.resume === "string" ? args.resume.trim() : "";
+  let agent: AgentDef | undefined;
+  let prior: AgentItem[] = [];
+  let branch: string | undefined;
+  let id = `sa-${newId().slice(0, 8)}`;
+  if (resume) {
+    const earlier = items.filter((it): it is Extract<AgentItem, { kind: "tool" }> => it.kind === "tool" && it.name === "task" && it.subagent?.id === resume);
+    if (!earlier.length) return `No subagent has the id "${resume}". Leave resume out to start a new one.`;
+    if (earlier.some((it) => it.background?.status === "running" || it.status === "running" || it.status === "waiting"))
+      return `Subagent ${resume} is still working. Wait for its report, then resume it.`;
+    const last = earlier.at(-1)!.subagent!;
+    agent = list.find((a) => a.name === last.agent);
+    if (!agent) return `Subagent ${resume} was a "${last.agent}" agent, which isn't there any more. Start a new subagent.`;
+    prior = earlier.flatMap((it) => it.sub ?? []);
+    branch = earlier.findLast((it) => it.subagent?.branch)?.subagent?.branch;
+    id = resume;
+  } else {
+    const name = typeof args.agent === "string" && args.agent.trim() ? args.agent.trim().toLowerCase() : args.edit === true ? "edit" : "explore";
+    agent = list.find((a) => a.name === name);
+    if (!agent) return `There is no subagent "${name}". Subagents: ${list.map((a) => a.name).join(", ")}.`;
+  }
+  const norm = { ...args, agent: agent.name, edit: !!agent.edit };
+  if (agent.edit) {
+    if (mode === "plan") return PLAN_NO_EDITING_SUBAGENT;
+    if (!o.subagent.worktree) return NO_EDITING_SUBAGENT;
+  }
+  const blocked = o.blocked?.("task", norm);
+  if (blocked) return blocked;
+  const overrides = o.subagent.configure?.(agent) ?? {};
+  if (typeof overrides === "string") return overrides;
+  return { agent, id, prior, branch, overrides };
+}
+
+/**
+ * Runs a `task` call: a fresh agent with its own context (the main conversation isn't sent) whose last reply is the
+ * report the main agent gets back. A reading one gets only the reading tools; an editing one works in its own worktree.
+ * Its agent (agents.ts) adds instructions and may bring its own model, step limit and rules. It shares the session's
+ * signal and tool runner; its tool calls get ids of their own under the parent call, so stopping the session stops
+ * them too. Resumed, it starts from its earlier steps with the new prompt after them.
  */
 export async function runSubagent(
   o: RunOptions,
   args: Record<string, unknown>,
   parentCallId: string,
   onItems: (items: AgentItem[]) => void,
-): Promise<{ ok: boolean; output: string }> {
+  run?: SubagentRun,
+): Promise<SubagentResult> {
   if (!o.subagent) return { ok: false, output: "Subagents aren't available here." };
   const prompt = String(args.prompt ?? "").trim();
   if (!prompt) return { ok: false, output: "prompt is required: say what the subagent should find out." };
+  const agent = run?.agent ?? (args.edit === true ? BUILT_IN_AGENTS[1] : BUILT_IN_AGENTS[0]);
+  const prior = run?.prior ?? [];
+  const withAgent = (system: string) => (agent.prompt ? `${system}\n\n# Your instructions (the ${agent.name} agent)\n\n${agent.prompt}` : system);
+  const idLine = run ? `\n\n[Subagent id: ${run.id}. To give it more work with what it knows now, call task with resume: "${run.id}".]` : "";
   const sub = (extra: Partial<RunOptions>) =>
     runAgent({
       ...o,
-      items: [{ kind: "user", id: newId(), text: prompt, at: Date.now() }],
-      system: o.subagent!.system,
+      items: [...prior, { kind: "user", id: newId(), text: prompt, at: Date.now() }],
+      system: withAgent(o.subagent!.system),
       tools: subagentTools({ skills: o.skills, web: o.web }),
       // The main turn's own: what the user sends, background endings and background starts never go to a subagent.
       subagent: undefined,
@@ -948,31 +1032,37 @@ export async function runSubagent(
       notices: undefined,
       background: undefined,
       compact: false,
-      maxSteps: o.subagent!.maxSteps ?? 30,
+      maxSteps: agent.steps ?? o.subagent!.maxSteps ?? 30,
       needsApproval: () => false,
       approve: async () => "deny",
       exec: (name, a, callId) => o.exec(name, a, `${parentCallId}/${callId}`),
       onTodos: () => undefined,
-      update: onItems,
+      // Only this call's own steps are shown under it; the earlier ones are under the earlier calls.
+      update: (items) => onItems(items.slice(prior.length)),
+      ...run?.overrides,
       ...extra,
     });
-  if (args.edit !== true) return report(await sub({}));
+  if (!agent.edit) {
+    const r = report(await sub({}));
+    return { ...r, output: r.output + idLine };
+  }
 
   if (o.mode() === "plan") return { ok: false, output: PLAN_NO_EDITING_SUBAGENT };
   const wt = o.subagent.worktree;
   if (!wt) return { ok: false, output: NO_EDITING_SUBAGENT };
   let place: { project: string; branch: string };
   try {
-    place = await wt.open();
+    place = await wt.open(run?.branch);
   } catch (e) {
     return { ok: false, output: `The subagent's worktree couldn't be made: ${e instanceof Error ? e.message : String(e)}` };
   }
+  const blocked = run?.overrides.blocked ?? o.blocked;
   const r = await sub({
-    system: o.subagent.editSystem ?? o.subagent.system,
+    system: withAgent(o.subagent.editSystem ?? o.subagent.system),
     tools: editingSubagentTools({ skills: o.skills, web: o.web }),
     // It can't ask: what the session's mode would ask about (a command in Ask first, say) is refused, except edits,
     // which stay in its own worktree. Deny rules and automation limits still apply.
-    blocked: (name, a) => o.blocked?.(name, a) ?? (toolKind(name) !== "edit" && o.needsApproval(name, a) ? SUBAGENT_NEEDS_OK : null),
+    blocked: (name, a) => blocked?.(name, a) ?? (toolKind(name) !== "edit" && o.needsApproval(name, a) ? SUBAGENT_NEEDS_OK : null),
     exec: (name, a, callId) => o.exec(name, a, `${parentCallId}/${callId}`, place.project),
   });
   const done = report(r);
@@ -980,13 +1070,13 @@ export async function runSubagent(
   try {
     end = await wt.done(place.project, `Subagent: ${String(args.description ?? prompt).replace(/\s+/g, " ").trim().slice(0, 72)}`);
   } catch (e) {
-    return { ok: false, output: `${done.output}\n\n[Its work couldn't be saved on ${place.branch}: ${e instanceof Error ? e.message : String(e)}]` };
+    return { ok: false, output: `${done.output}\n\n[Its work couldn't be saved on ${place.branch}: ${e instanceof Error ? e.message : String(e)}]${idLine}`, branch: place.branch };
   }
   const files = end.files.length > 20 ? [...end.files.slice(0, 20), `and ${end.files.length - 20} more`] : end.files;
   const where = end.files.length
     ? `[Its changes are committed on branch ${end.branch} (from ${end.baseBranch}): ${files.join(", ")}. They aren't in the project's folder yet. See them with git diff ${end.baseBranch}...${end.branch}; merge with git merge ${end.branch}.]`
     : "[It changed no files, so there is no branch to merge.]";
-  return { ok: done.ok, output: `${done.output}\n\n${where}` };
+  return { ok: done.ok, output: `${done.output}\n\n${where}${idLine}`, branch: end.files.length || run?.branch ? end.branch : undefined };
 }
 
 const NO_BACKGROUND_SUBAGENT = "Background subagents aren't available here. Leave background off.";

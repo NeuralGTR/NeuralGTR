@@ -17,6 +17,7 @@ import type { Attachment } from "@/types/chat";
 import type { ModelInfo } from "@/lib/chat/api-client";
 
 import { MAX_AUTOMATIONS, MAX_AUTOMATION_STEPS, blockedReason, checkInput, counted, dayOf, nextRun, type Automation, type AutomationRun } from "./automations";
+import { MODEL_VARIANTS, agentStatements, mainAgents, resolveAgents, splitModel, subagents as subagentsOf, taskAllowed, variantFields, type AgentDef, type AgentFile } from "./agents";
 import { allSkills, builtInSkill, type CustomList } from "./commands";
 import type { CodeSettings } from "./code-settings";
 import { shownInstructions, touchedPaths, withInstructions } from "./instructions";
@@ -208,7 +209,7 @@ const BACKGROUND_REPORT_CHARS = 20_000;
 /** A background subagent: its own signal, and what the host lays over its `task` item (steps, status, report). */
 interface BackgroundRun {
   abort: AbortController;
-  state: { sub: AgentItem[]; background: NonNullable<Extract<AgentItem, { kind: "tool" }>["background"]> };
+  state: { sub: AgentItem[]; background: NonNullable<Extract<AgentItem, { kind: "tool" }>["background"]>; subagent?: Extract<AgentItem, { kind: "tool" }>["subagent"] };
 }
 
 export function createHost(env: HostEnv): AgentHost {
@@ -308,10 +309,11 @@ export function createHost(env: HostEnv): AgentHost {
     };
     void job
       .run(bg.abort.signal, (sub) => update({ sub }))
-      .catch((e: unknown) => ({ ok: false, output: e instanceof Error ? e.message : String(e) }))
+      .catch((e: unknown): Awaited<ReturnType<BackgroundJob["run"]>> => ({ ok: false, output: e instanceof Error ? e.message : String(e) }))
       .then((r) => {
         const status = bg.abort.signal.aborted ? "stopped" : r.ok ? "done" : "error";
-        update({ background: { status, report: r.output } });
+        // An editing subagent's branch, so resuming it goes on there.
+        update({ background: { status, report: r.output }, ...(r.branch && job.subagent ? { subagent: { ...job.subagent, branch: r.branch } } : {}) });
         if (status === "stopped" || !sessions.has(id)) return;
         // Told at the agent's next step, or with the next message when the session is idle (like a background command).
         const report = r.output.length > BACKGROUND_REPORT_CHARS ? `${r.output.slice(0, BACKGROUND_REPORT_CHARS)}\n[report cut]` : r.output;
@@ -360,6 +362,9 @@ export function createHost(env: HostEnv): AgentHost {
     const { goal } = o;
     const s0 = sessions.get(id);
     if (!s0 || runs.has(id) || (!text.trim() && !attachments.length)) return;
+    // A model id may name a variant (`gpt-x#deep`, agents.ts): the turn runs with it; the session keeps the plain id.
+    const asked = splitModel(ctx.model);
+    ctx = { ...ctx, model: asked.model };
     ctxs.set(id, ctx);
     // The user's own message gives the team its budget of turns it may start on its own again.
     if (!o.auto && !o.from) wakes.delete(s0.lead ?? id);
@@ -421,7 +426,11 @@ export function createHost(env: HostEnv): AgentHost {
       // Saved command rules belong to the project: a worktree session uses its project's.
       const rulesId = ctx.project.worktreeOf ?? ctx.project.id;
       // Read fresh every turn, so edits to AGENTS.md and new skills apply right away.
-      const [instructions, custom] = await Promise.all([env.call<string | null>("code:instructions", { project: ctx.project.id }).catch(() => null), loadCustom(ctx.project.id)]);
+      const [instructions, custom, agentFiles] = await Promise.all([
+        env.call<string | null>("code:instructions", { project: ctx.project.id }).catch(() => null),
+        loadCustom(ctx.project.id),
+        env.call<AgentFile[]>("code:agents", { project: ctx.project.id }).catch(() => [] as AgentFile[]),
+      ]);
       const off = env.skillsOff();
       const skills = allSkills(custom, off);
       // Subfolder AGENTS.md files already shown in this session; each is added to a tool result once.
@@ -453,8 +462,56 @@ export function createHost(env: HostEnv): AgentHost {
         ...pluginSystem.flatMap((o) => ("value" in o ? [`From the plugin ${o.plugin}:\n${typeof o.value === "string" ? o.value : o.value.text}`] : [])),
       ];
       // Permission rules (lib/agent/policy.ts): the project's, then the user's own, then the team's; the last match decides.
-      const rulesList = () => policyList({ project: readStatements(env.rules.read(rulesId)), user: readStatements(prefs.rules), team: teamStatements(policy) });
+      // Custom agents (agents.ts, docs/product/desktop.md#custom-agents), read fresh each turn like skills. A broken file is
+      // reported once, until it changes; the others still work.
+      const { agents, errors: agentErrors } = resolveAgents(Array.isArray(agentFiles) ? agentFiles : []);
+      const freshAgentErrors = agentErrors.filter((e) => !mcpErrorsShown.has(`${ctx.project.id}:agent:${e}`));
+      for (const e of agentErrors) mcpErrorsShown.set(`${ctx.project.id}:agent:${e}`, e);
+      // The agent this session runs as: the one picked for it, or plan mode's (a plan.md file can change it).
+      const wantedAgent = sessions.get(id)?.agent;
+      const mainAgent: AgentDef | undefined = wantedAgent ? mainAgents(agents).find((a) => a.name === wantedAgent) : mode() === "plan" ? agents.find((a) => a.name === "plan") : undefined;
+      if (wantedAgent && !mainAgent) freshAgentErrors.push(`The agent ${wantedAgent} isn't there any more (.neuralgtr/agents/${wantedAgent}.md), so this turn runs as the default agent.`);
+      // Its model, and the variant: one named in the model id wins over the session's.
+      const picked = mainAgent?.model ? splitModel(mainAgent.model) : asked;
+      const variant = picked.variant ?? asked.variant ?? sessions.get(id)?.variant;
+      let fields = variantFields(variant);
+      if ("error" in fields) {
+        freshAgentErrors.push(fields.error as string);
+        fields = {};
+      }
+      const sameModel = picked.model === ctx.model;
+      if (freshAgentErrors.length) {
+        items.push(...freshAgentErrors.map((e): AgentItem => ({ kind: "error", id: newId(), text: e })));
+        patch(id, { items });
+      }
+      // The running agent's rules come after the user's own and before the team's; a project's agent file only denies.
+      const rulesList = () =>
+        policyList({ project: readStatements(env.rules.read(rulesId)), user: [...readStatements(prefs.rules), ...agentStatements(mainAgent)], team: teamStatements(policy) });
       const ruleAllows = (name: string, args: Record<string, unknown>) => decide(rulesList(), name, args)?.effect === "allow";
+      // `task(name)` rules (agents.ts), read in the same order.
+      const taskRules = () => [...env.rules.read(rulesId), ...prefs.rules, ...(mainAgent?.rules ?? []), ...(policy?.rules ?? [])];
+      /** A subagent's settings: its own model (and variant), else the session's; its rules over the session's. */
+      const configureSubagent = (a: AgentDef): Partial<RunOptions> | string => {
+        if (!taskAllowed(taskRules(), a.name)) return `Not run: a permission rule doesn't let this session start the ${a.name} subagent (task(${a.name})). Do it another way, or ask the user.`;
+        const out: Partial<RunOptions> = {};
+        if (a.model) {
+          const m = splitModel(a.model);
+          const f = variantFields(m.variant);
+          if ("error" in f) return `The ${a.name} agent's model setting is wrong: ${f.error}`;
+          const same = m.model === picked.model;
+          Object.assign(out, { model: m.model, extra: same ? { ...(sameModel ? ctx.extra : {}), ...fields, ...f } : f });
+          if (!same || !sameModel) Object.assign(out, { pricing: undefined, vision: undefined });
+        }
+        if (a.rules.length) {
+          const list = () =>
+            policyList({ project: readStatements(env.rules.read(rulesId)), user: [...readStatements(prefs.rules), ...agentStatements(mainAgent), ...agentStatements(a)], team: teamStatements(policy) });
+          out.blocked = (name, args) => {
+            const rule = decide(list(), name, args);
+            return rule?.effect === "deny" ? refusalText(rule, name) : options.blocked!(name, args);
+          };
+        }
+        return out;
+      };
       // MCP servers (docs/product/desktop.md#mcp-servers): started or reused by the desktop app; one that fails is
       // reported once (until its error changes), the others still work.
       // Team tools (lib/agent/team.ts): not in an automation run, which has no one to approve a helper or a merge.
@@ -483,7 +540,7 @@ export function createHost(env: HostEnv): AgentHost {
       const options: RunOptions = {
         items,
         system: agentSystemPrompt({
-          identity: identityBlock(ctx.modelInfo ?? ctx.model, "code"),
+          identity: identityBlock(sameModel ? (ctx.modelInfo ?? ctx.model) : picked.model, "code"),
           projectName: ctx.project.name,
           root: ctx.project.root,
           platform: ctx.platform,
@@ -496,6 +553,8 @@ export function createHost(env: HostEnv): AgentHost {
           skills: settled.prompt.skills,
           userInstructions: settled.prompt.user,
           subagents: prefs.subagents,
+          agents: subagentsOf(agents).filter((a) => taskAllowed(taskRules(), a.name)),
+          agent: mainAgent,
           codeMode,
           mcpServers: settled.prompt.mcp,
           team: team === "helper" ? { role: "helper", lead: leadTitle, branch: s0.branch } : team ? { role: "lead" } : undefined,
@@ -505,14 +564,16 @@ export function createHost(env: HostEnv): AgentHost {
               system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions }),
               editSystem: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions, edit: true }),
               maxSteps: prefs.subagentSteps,
+              agents,
+              configure: configureSubagent,
               // Subagents that edit (docs/product/desktop.md#subagents-that-edit): a worktree each, ended into a branch.
               worktree: {
-                open: () => env.call<{ project: string; branch: string }>("code:task-worktree", { project: ctx.project.id }),
+                open: (branch) => env.call<{ project: string; branch: string }>("code:task-worktree", { project: ctx.project.id, ...(branch ? { branch } : {}) }),
                 done: (project, message) => env.call<{ branch: string; baseBranch: string; files: string[] }>("code:task-worktree-done", { project, message }),
               },
             }
           : undefined,
-        maxSteps: s0.automation ? Math.min(prefs.maxSteps, MAX_AUTOMATION_STEPS) : prefs.maxSteps,
+        maxSteps: Math.min(mainAgent?.steps ?? prefs.maxSteps, s0.automation ? MAX_AUTOMATION_STEPS : Infinity),
         web: prefs.web,
         runScript: codeMode ? env.runScript : undefined,
         browser: prefs.browser && !!env.browser,
@@ -522,14 +583,14 @@ export function createHost(env: HostEnv): AgentHost {
         media: s0.automation ? [] : ctx.media,
         mcp: mcp.tools,
         mcpDirect: prefs.mcpDirect,
-        model: ctx.model,
-        vision: ctx.modelInfo?.vision,
+        model: picked.model,
+        vision: sameModel ? ctx.modelInfo?.vision : undefined,
         mode,
         computer: () => sessions.get(id)?.computer !== false,
         skills: skills.length > 0,
         contextTokens: ctx.contextTokens,
-        extra: ctx.extra,
-        pricing: ctx.modelInfo?.pricing,
+        extra: { ...(sameModel ? ctx.extra : {}), ...fields },
+        pricing: sameModel ? ctx.modelInfo?.pricing : undefined,
         // Usage caps (Settings → Code, docs/product/desktop.md#usage-limits), over the whole session as it is now.
         limit: () => limitState(sessions.get(id)?.items ?? [], prefs.limits).over,
         // Long sessions fold their work into a checkpoint near the window (lib/agent/compaction.ts).
@@ -1117,13 +1178,16 @@ export function createHost(env: HostEnv): AgentHost {
       case "session.set": {
         const s = sessions.get(cmd.id);
         if (!s) return;
-        const { title, model, computer, mode, unread, archived } = cmd.set;
+        const { title, model, variant, agent, computer, mode, unread, archived } = cmd.set;
         const change: Partial<CodeSession> = {};
         if (title !== undefined) {
           const t = title.replace(/\s+/g, " ").trim().slice(0, 80);
           if (t) change.title = t;
         }
         if (model !== undefined && model !== s.model) change.model = model;
+        // "" goes back to the default; a name that can't be an agent or variant is ignored (the turn reports a missing one).
+        if (variant !== undefined && (variant === "" || Object.hasOwn(MODEL_VARIANTS, variant))) change.variant = variant || undefined;
+        if (agent !== undefined && (agent === "" || /^[a-z0-9][a-z0-9-]{0,63}$/.test(agent))) change.agent = agent || undefined;
         if (computer !== undefined) change.computer = computer;
         // Switching to plan mode remembers the mode to go back to when the plan is approved.
         if (mode !== undefined) Object.assign(change, mode === "plan" && s.mode !== "plan" ? { mode, workMode: s.mode } : { mode });

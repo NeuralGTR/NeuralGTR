@@ -28,6 +28,7 @@ import {
   folderFiles,
   getSkill,
   installSkill,
+  listAgents,
   listCustom,
   nestedInstructions,
   saveSkill,
@@ -126,6 +127,7 @@ const HOST_CHANNELS = new Set([
   "code:checkpoint",
   "code:restore",
   "code:custom",
+  "code:agents",
   "code:instructions",
   "code:nested-instructions",
   "code:hooks-turn-end",
@@ -321,13 +323,18 @@ export function installCodeHost(): void {
     save([...load(), p]);
     return p;
   });
+  const TASK_BRANCH = /^ngtr\/task-[a-z0-9-]{1,40}$/;
   handle("code:task-worktree", async (_e, a) => {
     // From the session's folder, a worktree session's too (its branch is then the base).
     const from = project(a.project);
-    const name = `task-${randomUUID().slice(0, 6)}`;
+    // A resumed editing subagent goes on on its own branch, and only a subagent's branch can be named.
+    const existing = a.branch === undefined ? undefined : String(a.branch);
+    if (existing !== undefined && !TASK_BRANCH.test(existing)) throw new ToolError("Only a subagent's branch (ngtr/task-...) can be continued.");
+    const name = existing ? existing.slice("ngtr/".length) : `task-${randomUUID().slice(0, 6)}`;
     const top = from.worktreeOf ? project(from.worktreeOf) : from;
     const dir = path.join(os.homedir(), SCRATCH_DIR, ".worktrees", `${top.name.replace(/[^\w.-]+/g, "-").slice(0, 40)}-${top.id.slice(0, 8)}`, name);
-    const w = await createWorktree(from, dir, name);
+    if (existing && load().some((p) => p.branch === existing)) throw new ToolError(`${existing} is checked out in another worktree already.`);
+    const w = await createWorktree(from, dir, name, existing);
     const p: StoredProject = {
       id: randomUUID(),
       root: w.root,
@@ -492,6 +499,7 @@ export function installCodeHost(): void {
   // Without a project (chats, Settings → Skills) only your own skills count: ~/.neuralgtr/skills and ~/.agents/skills.
   const skillHost = (a: Args): Project => (a.project ? project(a.project) : { root: path.join(app.getPath("userData"), "no-project"), network: false });
   handle("code:custom", async (_e, a) => listCustom(skillHost(a)));
+  handle("code:agents", async (_e, a) => listAgents(skillHost(a)));
   handle("code:skill-load", async (_e, a) => skillTool(skillHost(a), { name: String(a.name ?? ""), file: typeof a.file === "string" ? a.file : undefined }));
   handle("code:command", async (_e, a) => commandText(project(a.project), String(a.name ?? "")));
   // Managing skills from the Inspector and the / menu. Import and export go through native dialogs, so the page

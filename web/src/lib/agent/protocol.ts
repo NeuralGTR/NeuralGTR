@@ -32,6 +32,10 @@ export interface CodeSession {
   workMode?: Mode;
   /** The model the session last ran with; opening the session picks it again. */
   model?: string;
+  /** The model variant it runs with (agents.ts MODEL_VARIANTS: fast, deep); unset: the model's own settings. */
+  variant?: string;
+  /** The custom agent it runs as (docs/product/desktop.md#custom-agents); unset: the default agent. */
+  agent?: string;
   /**
    * The project the session's tools work in, when it isn't `projectId`: its own git worktree
    * (docs/product/desktop.md#worktrees). The session is still listed under `projectId`.
@@ -101,7 +105,7 @@ export interface RunView {
 }
 
 /** Session fields a client may change with `session.set`. */
-export type SessionSettings = Partial<Pick<CodeSession, "title" | "model" | "computer" | "mode" | "unread" | "archived">>;
+export type SessionSettings = Partial<Pick<CodeSession, "title" | "model" | "variant" | "agent" | "computer" | "mode" | "unread" | "archived">>;
 
 export type HostCommand =
   | { type: "session.create"; session: CodeSession }

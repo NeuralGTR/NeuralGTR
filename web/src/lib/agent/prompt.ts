@@ -9,6 +9,7 @@
  */
 
 import { BROWSER_HOW } from "@/lib/browser/tools";
+import { subagentLines, type AgentDef } from "./agents";
 import type { SkillInfo } from "./commands";
 import type { Mode } from "./tools";
 
@@ -32,6 +33,10 @@ export interface PromptContext {
   userInstructions?: string;
   /** The task tool is offered (Settings → Code → Subagents). */
   subagents?: boolean;
+  /** The subagents task may start, by name and description (agents.ts); the built-ins when unset. */
+  agents?: Pick<AgentDef, "name" | "description" | "edit">[];
+  /** The custom agent this session runs as (agents.ts): its instructions come after the project's. */
+  agent?: Pick<AgentDef, "name" | "prompt">;
   /** Code mode: the run_script tool is offered (docs/product/desktop.md#code-mode). */
   codeMode?: boolean;
   /** Names of the MCP servers whose tools are offered (docs/product/desktop.md#mcp-servers). */
@@ -88,7 +93,8 @@ export function agentSystemPrompt(o: PromptContext): string {
       : []),
     "- Use web_search and fetch_url for docs, error messages or versions you aren't sure of.",
     "- If you need the user's decision to go on, ask with ask_user (give short choices when there are a few options); don't guess on things that matter.",
-    "- Use task only when the user asks for subagents or parallel work: each runs a subagent with its own context that returns a report, and several task calls in one reply run at the same time. Otherwise do the work yourself. A subagent only reads, unless you set edit: then it works in its own git worktree and its changes come back as a branch (the user approves each one). Review a branch with git diff and merge it with git merge in run_command, or tell the user it's there. Set background when you have other work to do meanwhile: the call returns at once and its report comes as a note when it ends, so don't wait or poll for it.",
+    "- Use task only when the user asks for subagents or parallel work: each runs a subagent with its own context that returns a report, and several task calls in one reply run at the same time. Otherwise do the work yourself. A subagent only reads, unless you set edit: then it works in its own git worktree and its changes come back as a branch (the user approves each one). Review a branch with git diff and merge it with git merge in run_command, or tell the user it's there. Set background when you have other work to do meanwhile: the call returns at once and its report comes as a note when it ends, so don't wait or poll for it. To give a subagent more work with what it already knows, call task with resume set to the id its report ended with.",
+    ...(o.subagents ? subagentLines(o.agents ?? []).slice(1).map((l) => (l.startsWith("- ") ? `  ${l}` : `- ${l}`)) : []),
     ...teamLines(o.team),
     ...(o.userBrowser
       ? [`- The user's own browser (their Chrome or Edge, signed in as them) is connected through the NeuralGTR extension: the user_browser_* tools. They are not your agent browser (browser_open, for checking the app you build): use them when the user asks for something on a website in their browser, or a task needs a page behind their sign-in. ${BROWSER_HOW}`]
@@ -131,6 +137,8 @@ export function agentSystemPrompt(o: PromptContext): string {
     );
   if (o.userInstructions?.trim())
     lines.push("", "The user's own instructions for every project (the project's AGENTS.md comes first where they differ):", "<user_instructions>", o.userInstructions.trim(), "</user_instructions>");
+  if (o.agent?.prompt.trim())
+    lines.push("", `You are running as the ${o.agent.name} agent. Its own instructions, on top of the ones above:`, "<agent_instructions>", o.agent.prompt.trim(), "</agent_instructions>");
   return lines.join("\n");
 }
 

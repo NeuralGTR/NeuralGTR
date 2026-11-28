@@ -27,6 +27,7 @@ const CALLS = new Set([
   "code:open",
   "code:instructions",
   "code:custom",
+  "code:agents",
   "code:command",
   "code:nested-instructions",
   "code:skill-get",

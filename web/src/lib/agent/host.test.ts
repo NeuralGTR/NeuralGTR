@@ -566,6 +566,72 @@ function wired(host: ReturnType<typeof setup>["host"]) {
   return { conn, transport, client: createClient(transport) };
 }
 
+describe("custom agents and model variants", () => {
+  const files = [
+    { name: "lead", source: "user", text: "---\ndescription: Leads\nmode: main\nmodel: big#deep\nsteps: 3\nrules:\n  - deny command(ls)\n  - deny task(edit)\n---\nLead with the plan." },
+    { name: "reviewer", source: "project", text: "---\ndescription: Reviews diffs\nmodel: small#fast\nrules: allow run_command\n---\nBe strict." },
+    { name: "broken", source: "project", text: "---\nmode: boss\n---\n" },
+  ];
+  const withAgents = (steps: Step[]) =>
+    setup(steps, {
+      call: async <T,>(channel: string) => {
+        if (channel === "code:agents") return files as T;
+        if (channel === "code:checkpoint") return "snap" as T;
+        if (channel === "code:custom") return { skills: [], commands: [] } as T;
+        if (channel === "code:mcp-tools") return { servers: [] } as T;
+        if (channel === "code:tool") return { output: "ok" } as T;
+        if (channel === "code:background-ended" || channel === "code:nested-instructions") return [] as T;
+        return null as T;
+      },
+    });
+
+  it("runs a session as its agent: its instructions, model with variant and rules", async () => {
+    const t = withAgents([
+      {
+        calls: [
+          { name: "run_command", args: { command: "ls" } },
+          { name: "task", args: { description: "e", prompt: "E", agent: "edit" } },
+        ],
+      },
+      { text: "done" },
+    ]);
+    await t.host.handle({ type: "session.create", session: session({ mode: "full-auto" }) });
+    await t.host.handle({ type: "session.set", id: "s1", set: { agent: "lead" } });
+    await t.host.handle({ type: "session.send", id: "s1", text: "go", ctx });
+    const body = t.bodies[0];
+    expect(body).toMatchObject({ model: "big", reasoning_effort: "high", max_tokens: 32_768 });
+    const system = String((body.messages as { content: string }[])[0].content);
+    expect(system).toContain("Lead with the plan.");
+    // Its subagents are listed, but not the one its rules don't let it start.
+    expect(system).toContain("- reviewer: Reviews diffs");
+    expect(system).not.toContain("- edit (edits");
+    const items = t.view().sessions.s1.items;
+    expect(items.find((x) => x.kind === "tool" && x.name === "run_command")).toMatchObject({ status: "error", output: expect.stringContaining("deny command(ls)") });
+    expect(items.find((x) => x.kind === "tool" && x.name === "task")).toMatchObject({ status: "error", output: expect.stringContaining("task(edit)") });
+    // A broken file is reported, once; the session keeps its plain model id.
+    expect(items.filter((x) => x.kind === "error" && x.text.includes("broken: mode must be"))).toHaveLength(1);
+    expect(t.view().sessions.s1.model).toBe("m");
+  });
+
+  it("runs a subagent on its own model and variant, and takes a variant from the session or the model id", async () => {
+    const t = withAgents([{ calls: [{ name: "task", args: { description: "r", prompt: "Review.", agent: "reviewer" } }] }, { text: "Fine." }, { text: "ok" }, { text: "ok" }]);
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.send", id: "s1", text: "review", ctx: { ...ctx, extra: { temperature: 0.7 } } });
+    // The main agent on the session's model; the reviewer on its own, with only its variant's fields.
+    expect(t.bodies[0]).toMatchObject({ model: "m", temperature: 0.7 });
+    expect(t.bodies[1]).toMatchObject({ model: "small", reasoning_effort: "low" });
+    expect(t.bodies[1].temperature).not.toBe(0.7);
+    await t.host.handle({ type: "session.set", id: "s1", set: { variant: "deep" } });
+    await t.host.handle({ type: "session.send", id: "s1", text: "again", ctx });
+    expect(t.bodies.at(-1)).toMatchObject({ model: "m", reasoning_effort: "high" });
+    await t.host.handle({ type: "session.send", id: "s1", text: "fast now", ctx: { ...ctx, model: "m#fast" } });
+    expect(t.bodies.at(-1)).toMatchObject({ model: "m", reasoning_effort: "low" });
+    // A variant that doesn't exist is ignored by session.set.
+    await t.host.handle({ type: "session.set", id: "s1", set: { variant: "turbo" } });
+    expect(t.view().sessions.s1.variant).toBe("deep");
+  });
+});
+
 describe("after a crash", () => {
   it("writes a turn's claim to disk as soon as it starts, and clears it when the turn ends", async () => {
     const t = setup([{ text: "ok" }]);

@@ -75,6 +75,7 @@ export const REMOTE_CALLS: ReadonlySet<string> = new Set([
   "code:info",
   "code:instructions",
   "code:custom",
+  "code:agents",
   "code:command",
   "code:skill-get",
   "code:worktree-status",

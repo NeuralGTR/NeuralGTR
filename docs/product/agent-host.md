@@ -76,8 +76,8 @@ host runs in the desktop app's utility process, in `ngtr`, and in tests.
 | --- | --- | --- |
 | `session.create` | the new session (id, project id, mode, computer access) | — |
 | `session.delete` | session id | — |
-| `session.set` | session id, any of title, model, mode, computer access | — |
-| `session.send` | session id, text, run context (project, model, window size, sandbox), attachments, command | when the turn ends |
+| `session.set` | session id, any of title, model, model variant, [agent](desktop.md#custom-agents) (`""` for the default), mode, computer access | — |
+| `session.send` | session id, text, run context (project, model, window size, sandbox), attachments, command; the model may name a [variant](desktop.md#model-variants) (`id#deep`) for this turn | when the turn ends |
 | `session.steer` | session id, text (added before the next step, as today) | false when nothing is running |
 | `session.stop` | session id | — |
 | `session.answer` | session id, decision (allow once, always, deny) | — |

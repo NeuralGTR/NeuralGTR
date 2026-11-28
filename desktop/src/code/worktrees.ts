@@ -57,8 +57,11 @@ export function mergeRefusal(s: WorktreeStatus): string | null {
 
 const out = (r: { stdout: string; stderr: string }) => clip((r.stderr || r.stdout).trim(), 600);
 
-/** Makes a worktree of `main` at `dir` on a new branch from what `main` has checked out now. */
-export async function createWorktree(main: Project, dir: string, name: string): Promise<Worktree> {
+/**
+ * Makes a worktree of `main` at `dir` on a new branch from what `main` has checked out now, or, with `existing`, on that
+ * branch as it is (an editing subagent resumed on its earlier branch).
+ */
+export async function createWorktree(main: Project, dir: string, name: string, existing?: string): Promise<Worktree> {
   const head = await git(main, ["rev-parse", "--path-format=absolute", "--git-common-dir", "--abbrev-ref", "HEAD"]);
   if (head.code !== 0) {
     throw new ToolError(head.stderr.includes("not a git repository") ? "This project isn't a git repository, so a session can't get its own worktree." : out(head));
@@ -68,14 +71,14 @@ export async function createWorktree(main: Project, dir: string, name: string): 
   if (baseBranch === "HEAD") throw new ToolError("The project's folder isn't on a branch (detached HEAD). Switch to a branch first.");
   const commit = await git(main, ["rev-parse", "--verify", "--quiet", "HEAD"]);
   if (commit.code !== 0) throw new ToolError("This repository has no commits yet. Make a first commit, then start a worktree session.");
-  const branch = worktreeBranch(name);
+  const branch = existing ?? worktreeBranch(name);
   const parent = path.dirname(dir);
   await mkdir(parent, { recursive: true });
   const realParent = await realpath(parent);
   const root = path.join(realParent, path.basename(dir));
   const common = await realpath(gitCommonDir);
   // The git folder is usually inside the project already; not when the project is itself a linked worktree.
-  const r = await git(main, ["worktree", "add", "-b", branch, root, "HEAD"], 120_000, [realParent, common]);
+  const r = await git(main, existing ? ["worktree", "add", root, branch] : ["worktree", "add", "-b", branch, root, "HEAD"], 120_000, [realParent, common]);
   if (r.code !== 0) throw new ToolError(`Couldn't make the worktree: ${out(r)}`);
   return { root, branch, baseBranch, gitCommonDir: common };
 }
