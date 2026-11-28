@@ -458,7 +458,11 @@ client attaches to, and reach into editors. In rough order; each works with any 
    layout, commands (`cd vscode && npm install && npm run lint && npm test && npm run build`) and CI section (the
    **VS Code extension** job is already in `.github/workflows/ci.yml`, e0d495e); `vscode/src/extension.ts` and
    `mention.ts`, and `desktop/cli/prefs.ts`, `diffview.ts`, `whats-new.ts`, `references.ts`, `skill-catalogs.ts`,
-   `web-push.ts` in the layout; README.md features for the extension, references, phone notifications and
+   `web-push.ts` in the layout, and from the code-ops work `web/src/lib/agent/cache-warm*.ts`, `browser-devtools.ts`,
+   `lib/network/corporate.ts`, `node/diagnostics.ts`, `lib/pairing/push-machine.ts`, `hooks/use-phone-push.ts`,
+   `public/pair-sw.js`, `src/test/provider-replay.ts` + `src/test/fixtures/`, `scripts/record-provider.mts`,
+   `desktop/src/network.ts`, `network-electron.ts`, `log-file.ts`, `troubleshooting.ts`; `docs/README.md` rows
+   for `docs/operations/corporate-networks.md` and `docs/operations/troubleshooting.md`; README.md features for the extension, references, phone notifications and
    corporate networks.
 5. **Needs a person (can't be checked from here):**
    - `ngtr` in iTerm2 and Terminal.app. The headless check (pyte through a pseudo-terminal, light and dark, 80 and
@@ -482,6 +486,14 @@ client attaches to, and reach into editors. In rough order; each works with any 
    - The new desktop UI in a rebuilt app (export/import buttons, references, the Help menu's troubleshooting
      items, phone notifications on a real phone). Rebuild with `NEURALGTR_ACCOUNT_SERVER` set.
    - Publish the Chrome extension (store listing, privacy form).
+   - Troubleshooting in the real app: **Help → Troubleshooting** → Show Logs, Save Bug Report… (read the saved report
+     for anything private: home folder, keys, e-mail addresses, titles with the box unticked), Profile the Agent
+     Host… and Save Agent Host Memory…; only their parts were tested.
+   - Phone notifications on a real phone: pair it, turn **Notifications** on (on iPhone add the page to the Home
+     Screen first), close the page, and check one arrives when a session needs an answer and when it finishes;
+     only tested end to end in Node.
+   - Corporate networks on a real company network (its own CA, client certificates, a proxy with a password);
+     only checked in tests.
 6. **Gaps in committed work:**
    - `ngtr --agent` is parsed but refused (`AGENT_NOT_YET` in `desktop/cli/ngtr.ts`) until custom agents work in
      `-p`.
@@ -499,7 +511,17 @@ client attaches to, and reach into editors. In rough order; each works with any 
    - A web search key for `ngtr` and scheduled chats (no browser behind them): from the environment or the account.
    - Video input with the user's own providers (each has its own format).
    - Attached images scaled down before sending, like screenshots already are.
-   - Fixtures recorded from real providers (`web/scripts/record-provider.mts`); stories for `ngtr`'s components.
+   - Test infrastructure: fixtures recorded from the real providers (today's are hand-written to the documented
+     formats; record with `web/scripts/record-provider.mts` and your own key, read the file, add the test),
+     fixtures for the other kinds (DeepSeek, Gemini, xAI, Mistral, Groq), a replay through the real `/api/chat`
+     route with its account and rate-limit checks, and stories for `ngtr`'s components.
+   - Deeper tests (docs/product/agent-host.md#tests): a table of the tools' own rules (paths outside the project,
+     the sandbox, permission rules, read-before-edit, long outputs and `read_output`), compaction in the middle of
+     a replayed turn, subagents and `task` against replayed streams, plan and goal mode end to end, and a 429 with
+     Retry-After (needs fake timers: the client waits for real).
+   - With an Anthropic connection, a stream that breaks upstream mid-reply ends the turn with an error, while an
+     OpenAI-compatible one is continued from what came: `anthropicChat`
+     (`web/src/lib/server/providers/anthropic.ts`) turns the broken stream into an error event.
 7. **Not started, in rough order of value:**
    - One local agent service (below): the host as one long-lived service the window, `ngtr` and the extension
      attach to, with a typed client generated from the protocol.
