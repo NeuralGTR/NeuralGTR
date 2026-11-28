@@ -126,6 +126,17 @@ describe("ngtr's screen", () => {
     for (const l of wide.lines) expect(textWidth(plainText(l))).toBeLessThanOrEqual(30);
   });
 
+  it("the box says Shell for a ! command, lists what goes with the next message, and keeps line breaks", () => {
+    const shell = text(frame({ ...base, editor: { ...emptyEditor(), text: "!npm test", cursor: 9 } }, 90, 14).lines);
+    expect(shell.join("\n")).toMatch(/┃ Shell · runs in the project/);
+    const attached = text(frame({ ...base, attached: ["a.ts#3-4", "$ npm test"] }, 90, 14).lines);
+    expect(attached.join("\n")).toContain("Ask · m · + a.ts#3-4, $ npm test");
+    expect(hardWrap("one\ntwo three", 6)).toEqual(["one", "two th", "ree"]);
+    const two = frame({ ...base, editor: { ...emptyEditor(), text: "first\nsecond", cursor: 12 } }, 50, 14);
+    expect(text(two.lines).slice(-7, -3)).toEqual(["┃", "┃ › first", "┃ second", "┃"]);
+    expect(two.cursor?.col).toBe(2 + "second".length);
+  });
+
   it("shows the start screen on an empty session, and the working line with the clock", () => {
     const start = text(frame({ ...base, items: [] }, 70, 24).lines).join("\n");
     expect(start).toContain("█▄ █");

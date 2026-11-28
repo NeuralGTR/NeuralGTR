@@ -147,6 +147,12 @@ export function hardWrap(text: string, width: number): string[] {
   const out: string[] = [""];
   let lw = 0;
   for (const ch of text) {
+    // A line break in the text (from a paste or $EDITOR) starts a new line.
+    if (ch === "\n") {
+      out.push("");
+      lw = 0;
+      continue;
+    }
     const cw = charWidth(ch);
     if (lw + cw > w) {
       out.push("");
@@ -826,6 +832,8 @@ export interface Screen {
   menu: Menu | null;
   /** Help, plugins, ...: shown over the transcript until Esc. */
   panel: { title: string; lines: Line[] } | null;
+  /** Files and command output waiting to go with the next message. */
+  attached?: string[];
 }
 
 /** Turns a line into terminal text in the given colours; without colour only bold, dim and reverse are kept. */
@@ -894,7 +902,11 @@ export const HELP_LINES: Line[] = [
       ["Esc", "stop the agent; close a menu or panel"],
       ["Shift+Tab", "next mode: Ask → Auto-edit → Full auto → Plan"],
       ["↑ ↓", "earlier messages; move in a menu"],
-      ["Tab", "complete a / command"],
+      ["Tab", "complete a / command or an @file"],
+      ["@path", "attach a file (@src/a.ts#20-45: those lines)"],
+      ["!command", "run it in the project; the output goes with your next message"],
+      ["Ctrl+G", "write the message in $VISUAL / $EDITOR"],
+      ["Ctrl+V", "attach the image on the clipboard (or paste an image's path)"],
       ["PgUp PgDn", "scroll the transcript"],
       ["Ctrl+A / E", "start / end of the line"],
       ["Ctrl+W / U / K", "delete a word / to the start / to the end"],
@@ -930,7 +942,7 @@ export const HELP_LINES: Line[] = [
 function inputBox(s: Screen, width: number): { lines: Line[]; cursor: { row: number; col: number } } {
   const inner = width - 4;
   const prompt = "› ";
-  const placeholder = s.status === "working" ? "Add to the task, or Esc to stop" : "Ask anything, or / for commands";
+  const placeholder = s.status === "working" ? "Add to the task, or Esc to stop" : "Ask anything: / for commands, @ for files, ! for a shell command";
   const all = hardWrap(prompt + s.editor.text, inner);
   const shownFrom = Math.max(0, all.length - 6);
   const shown = all.slice(shownFrom);
@@ -942,7 +954,11 @@ function inputBox(s: Screen, width: number): { lines: Line[]; cursor: { row: num
       ? [{ text: prompt, style }, ...(s.editor.text ? [{ text: t.slice(prompt.length) }] : [{ text: placeholder, style: "faint" as const }])]
       : [{ text: t }],
   );
-  const info: Line = [{ text: MODE_LABEL[s.mode], style }, { text: " · ", style: "faint" }, { text: s.model }];
+  const shell = s.editor.text.startsWith("!");
+  const info: Line = shell
+    ? [{ text: "Shell", style: "warn" }, { text: " · ", style: "faint" }, { text: "runs in the project; the output goes with your next message", style: "muted" }]
+    : [{ text: MODE_LABEL[s.mode], style }, { text: " · ", style: "faint" }, { text: s.model }];
+  if (s.attached?.length) info.push({ text: " · ", style: "faint" }, { text: `+ ${s.attached.join(", ")}`, style: "accent" });
   return { lines: panel([[], ...content, [], info, []], width, { bar: style }), cursor: { row: 1 + row, col: 2 + textWidth(before.at(-1) ?? "") } };
 }
 

@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { findMentions, matchFiles, mentionAt, mentionAttachments, pastedImagePath } from "./attach";
+import { cleanPaste, completeMention, findMentions, matchFiles, mentionAt, mentionAttachments, pastedImagePath, shellAttachment } from "./attach";
 
 describe("@path mentions", () => {
   it.each([
@@ -59,4 +59,23 @@ describe("pasted images", () => {
     ["/tmp/notes.txt", null],
     ["two\n/tmp/a.png", null],
   ])("%j", (pasted, want) => expect(pastedImagePath(pasted)).toBe(want));
+});
+
+describe("the composer", () => {
+  it.each([
+    ["fix @sr", 7, "src/a b.ts", "fix @src/a\\ b.ts ", 17],
+    ["fix @sr and more", 7, "src/a.ts", "fix @src/a.ts and more", 14],
+    ["@READ|ME tail", 5, "README.md", "@README.md tail", 11],
+  ])("%s completes to %s", (text, cursor, file, want, at) => {
+    const start = mentionAt(text, cursor)!.start;
+    expect(completeMention(text, cursor, start, file)).toEqual({ text: want, cursor: at });
+  });
+
+  it("a ! command's output becomes an attachment, with its exit code", () => {
+    const a = shellAttachment("npm test", "1 failed\n", 1);
+    expect(a).toMatchObject({ name: "$ npm test", kind: "text", text: "$ npm test\n1 failed\n(exit code 1)", truncated: false });
+    expect(shellAttachment("x".repeat(80), "").name).toHaveLength(62);
+  });
+
+  it("a paste keeps its line breaks and drops other control characters", () => expect(cleanPaste("a\r\nb\tc\x1b[0m\x07")).toBe("a\nb  c[0m"));
 });

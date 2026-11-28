@@ -38,7 +38,7 @@ import { runWebTool } from "@/lib/tools/web-tools";
 import { localCalls, localProject, pluginApprovals, type AskPlugin } from "../src/code/local-calls.js";
 import { sandboxAvailable, useSandboxHelper } from "../src/code/tools.js";
 
-import { fileAttachment, mentionAttachments, resolvePath } from "./attach.js";
+import { fileAttachment, mentionAttachments, resolvePath, shellAttachment } from "./attach.js";
 import { envConnections, envHeaders, envKeyNames, envSearchBackend } from "./env-keys.js";
 import { followSession } from "./log.js";
 import { addUserServer, mcpAuth, mcpCalls, mcpListText, openInBrowser, remoteServer, removeUserServer } from "./mcp.js";
@@ -656,6 +656,18 @@ async function main(): Promise<void> {
     if (/^\/browser(\s+pair)?\s*$/.test(text.trim())) {
       const s = await host.handle({ type: "browser.pair" });
       process.stderr.write(s.error ? `${s.error}\n` : `Enter this code in the NeuralGTR extension (toolbar button → More → Settings): ${s.pairing?.code} (works once, for 5 minutes)\n`);
+      continue;
+    }
+    // `!command`: run in the project; its output goes with the next message (docs/product/desktop.md#ngtr).
+    if (text.trim().startsWith("!")) {
+      const command = text.trim().slice(1).trim();
+      const r = command
+        ? await call<{ output: string; exitCode?: number }>("code:tool", { name: "run_command", args: { command } }).catch((e: unknown) => ({ output: `Error: ${e instanceof Error ? e.message : String(e)}`, exitCode: 1 }))
+        : null;
+      if (r) {
+        process.stderr.write(`${r.output.trimEnd()}\n${r.exitCode ? `(exit code ${r.exitCode}) ` : ""}This output goes with your next message.\n`);
+        pending.push(shellAttachment(command, r.output, r.exitCode));
+      } else process.stderr.write("!<command> runs it in the project; its output goes with your next message.\n");
       continue;
     }
     if (text.trim()) await turn(text);

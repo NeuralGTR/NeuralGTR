@@ -1406,6 +1406,10 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
   `@src/a.ts#L37-42` only those lines, with a note of which (`desktop/cli/attach.ts`). Images go as pictures; a binary
   file, a PDF or a text file over 2 MB without a range is refused with the reason, and the message is still sent. An
   `@word` that isn't a file (`@here`) stays text, and an e-mail address is never one.
+- **Shell lines:** a message that starts with `!` (`!npm test`) runs that command in the project, through the same
+  tool, sandbox and approvals as the agent's `run_command`, and shows its output. The output stays in the session: it
+  goes with your next message as an attachment named `$ npm test` (with the exit code when it failed), so you can ask
+  about it without pasting it.
   lasts for that run only: `ngtr` doesn't write the app's [permission rules](#permission-rules).
 - **What only the app does stays off:** computer access (its question lives in the app's native dialog) and a
   project's own hooks (they need the app's approval of the file). Your own hooks in `~/.neuralgtr/hooks.json` run.
@@ -1523,7 +1527,9 @@ terminal, `TERM` is `dumb`, `--no-input` is set or `--plain` is given, it works 
 | **Ctrl+C** | Stop the running turn, else clear the editor, else quit. |
 | **Ctrl+D**, `/exit` | Quit (Ctrl+D on an empty line). The session is kept: `ngtr -c` goes on with it. |
 | **Ctrl+L** | Redraw. |
-| **Tab** | Complete a `/` command; **/** alone opens the command menu (↑ ↓ to move, Enter to pick). |
+| **Tab** | Complete a `/` command or an `@file`; **/** alone opens the command menu, **@** the project's files, best match first (↑ ↓ to move, Enter or Tab to pick). |
+| **Ctrl+G** | Edit the prompt in `$VISUAL` or `$EDITOR` (else `vi`, Notepad on Windows); saving and quitting puts the text back. |
+| **Ctrl+V**, paste | Paste an image: Ctrl+V reads a picture from the clipboard (`osascript` on macOS, `wl-paste` or `xclip` on Linux, PowerShell on Windows); pasting or dragging an image file's path attaches the file. Pasted text keeps its line breaks (bracketed paste) and isn't sent until Enter. What goes with the next message is listed under the prompt (`+ shot.png, $ npm test`). |
 
 | Command | What it does |
 | --- | --- |

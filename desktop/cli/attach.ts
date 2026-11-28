@@ -196,3 +196,26 @@ export async function clipboardImage(): Promise<string | null> {
   if (!ok) return null;
   return (await stat(out).catch(() => null))?.size ? out : null;
 }
+
+/** The completed `@word`: the file's path (spaces escaped) and a space after it, the cursor after that. */
+export function completeMention(text: string, cursor: number, start: number, file: string): { text: string; cursor: number } {
+  const put = `@${file.replace(/ /g, "\\ ")} `;
+  const rest = text.slice(cursor).replace(/^\S*/, "");
+  return { text: text.slice(0, start) + put + rest.replace(/^ /, ""), cursor: start + put.length };
+}
+
+// ---------- ! shell mode ----------
+
+/**
+ * A command run with `!` (docs/product/desktop.md#ngtr): its output, as the attachment that goes with the next message,
+ * so it stays in the session and the agent sees what you saw.
+ */
+export function shellAttachment(command: string, output: string, exitCode?: number): Attachment {
+  const text = `$ ${command}\n${output.trimEnd()}${exitCode ? `\n(exit code ${exitCode})` : ""}`;
+  const truncated = text.length > MAX_CHARS;
+  return { id: id(), name: `$ ${command.length > 60 ? `${command.slice(0, 59)}…` : command}`, size: Buffer.byteLength(text), kind: "text", text: truncated ? text.slice(0, MAX_CHARS) : text, truncated };
+}
+
+/** Pasted text as it goes into the box: line breaks kept (as \n), tabs as spaces, other control characters dropped. */
+// eslint-disable-next-line no-control-regex -- removing terminal control characters
+export const cleanPaste = (t: string) => t.replace(/\r\n?/g, "\n").replace(/\t/g, "  ").replace(/[\x00-\x09\x0b-\x1f\x7f]/g, "");

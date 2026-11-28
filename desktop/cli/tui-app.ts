@@ -5,7 +5,10 @@
  * as it was however ngtr ends.
  */
 
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import readline from "node:readline";
 
 import type { BrowserLinkStatus } from "@/lib/browser/link";
@@ -22,7 +25,7 @@ import type { Attachment } from "@/types/chat";
 
 import type { AskPlugin, LocalPlugin } from "../src/code/local-calls.js";
 
-import { mentionAttachments } from "./attach.js";
+import { cleanPaste, clipboardImage, completeMention, fileAttachment, matchFiles, mentionAt, mentionAttachments, pastedImagePath, projectFiles, resolvePath, shellAttachment } from "./attach.js";
 
 import { colorDepth, edit, emptyEditor, frame, HELP_LINES, MODE_HELP, MODE_LABEL, paint, pickTheme, replyNotStarted, setText, type Colors, type Editor, type Key, type Line, type Menu, type Question, type Screen } from "./tui.js";
 
@@ -81,7 +84,11 @@ export function runTui(o: TuiOptions): Promise<void> {
   let scroll = 0;
   let note: string | null = null;
   let maxScroll = 0;
-  let menu: (Menu & { pick: (i: number) => void; kind: "slash" | "pick" }) | null = null;
+  let menu: (Menu & { pick: (i: number) => void; kind: "slash" | "pick" | "mention" }) | null = null;
+  /** The project's files for @ completion, read once (and again on reload). */
+  let files: string[] | null = null;
+  /** Text arriving inside a bracketed paste, until it ends. */
+  let pasting: string | null = null;
   let panel: Screen["panel"] = null;
   let custom: CustomList | null = null;
   let plugins: LocalPlugin[] = [];
@@ -159,6 +166,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       question: a?.q ?? null,
       menu,
       panel,
+      attached: pendingFiles.map((f) => f.name),
     };
     const f = frame(screen, out.columns || 80, out.rows || 24);
     maxScroll = f.maxScroll;
@@ -217,7 +225,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       out.off("resize", redraw);
       if (input.isTTY) input.setRawMode(false);
       input.pause();
-      out.write("\x1b[?1004l\x1b[?25h\x1b[?1049l");
+      out.write("\x1b[?2004l\x1b[?1004l\x1b[?25h\x1b[?1049l");
       process.stderr.write(`Session saved. Go on with: ngtr -c\n`);
       resolve();
     };
@@ -394,8 +402,70 @@ export function runTui(o: TuiOptions): Promise<void> {
       redraw();
     };
 
-    /** Runs a typed line: a slash command, or a message. */
+    /** `!command`: run in the project like the agent's commands (sandbox, hooks, policy); the output joins the next message. */
+    const runShell = async (command: string) => {
+      if (!command) {
+        note = "!<command> runs it in the project; its output goes with your next message.";
+        return;
+      }
+      note = `Running ${command}…`;
+      redraw();
+      const r = await o
+        .call<{ output: string; exitCode?: number }>("code:tool", { name: "run_command", args: { command } })
+        .catch((e: unknown) => ({ output: `Error: ${e instanceof Error ? e.message : String(e)}`, exitCode: 1 }));
+      pendingFiles.push(shellAttachment(command, r.output, r.exitCode));
+      note = null;
+      const lines: Line[] = r.output.trimEnd().split("\n").slice(-200).map((l) => [{ text: l, style: "code" as const }]);
+      if (r.exitCode) lines.push([{ text: `exit code ${r.exitCode}`, style: "error" }]);
+      lines.push([], [{ text: "This output goes with your next message. Esc closes this.", style: "faint" }]);
+      panel = { title: `$ ${command}`, lines };
+    };
+
+    /** Ctrl+G: the message in $VISUAL or $EDITOR, in a file; what is saved there comes back into the box. */
+    const openEditor = async () => {
+      const cmd = process.env.VISUAL || process.env.EDITOR || (process.platform === "win32" ? "notepad" : "vi");
+      const file = path.join(os.tmpdir(), `ngtr-message-${process.pid}.md`);
+      writeFileSync(file, editor.text, { mode: 0o600 });
+      input.off("keypress", onKey);
+      if (input.isTTY) input.setRawMode(false);
+      out.write("\x1b[?2004l\x1b[?1004l\x1b[?1049l\x1b[?25h");
+      // A shell runs it, so EDITOR="code --wait" works; the file name is quoted.
+      const code = await new Promise<number>((resolve) => spawn(`${cmd} "${file}"`, { shell: true, stdio: "inherit" }).on("exit", (c) => resolve(c ?? 1)).on("error", () => resolve(127)));
+      const text = existsSync(file) ? readFileSync(file, "utf8").replace(/\s+$/, "") : editor.text;
+      rmSync(file, { force: true });
+      if (input.isTTY) input.setRawMode(true);
+      input.resume();
+      input.on("keypress", onKey);
+      out.write("\x1b[?1049h\x1b[?1004h\x1b[?2004h\x1b[H\x1b[2J");
+      drawn = false;
+      if (code === 0) editor = setText(editor, text);
+      else note = `${cmd} ended with ${code === 127 ? "an error (is it installed? set VISUAL or EDITOR)" : `code ${code}`}; the message is as it was.`;
+      updateMenus();
+      draw();
+    };
+
+    const attachImage = async (file: string) => {
+      try {
+        const a = await fileAttachment(resolvePath(ctx.project.root, file), path.basename(file));
+        pendingFiles.push(a);
+        note = `Attached ${a.name}: it goes with your next message.`;
+      } catch (e) {
+        note = e instanceof Error ? e.message : String(e);
+      }
+      redraw();
+    };
+
+    /** The end of a paste: one image file's path is attached; anything else goes into the box, line breaks kept. */
+    const pasted = (t: string) => {
+      const img = pastedImagePath(t);
+      if (img && existsSync(resolvePath(ctx.project.root, img))) return void attachImage(img);
+      const clean = cleanPaste(t);
+      editor = { ...editor, text: editor.text.slice(0, editor.cursor) + clean + editor.text.slice(editor.cursor), cursor: editor.cursor + clean.length, browse: null };
+    };
+
+    /** Runs a typed line: a slash command, a `!` command, or a message. */
     const run = async (text: string, queue = false) => {
+      if (text.startsWith("!")) return runShell(text.slice(1).trim());
       const m = /^\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(text);
       const name = m?.[1].toLowerCase();
       const args = (m?.[2] ?? "").trim();
@@ -477,6 +547,30 @@ export function runTui(o: TuiOptions): Promise<void> {
       }
     };
 
+    /** The @ menu: the project's files matching the @word the cursor is in. */
+    const updateMentionMenu = (): boolean => {
+      const at = files && mentionAt(editor.text, editor.cursor);
+      if (!at || !files) return false;
+      const found = matchFiles(files, at.query, 50);
+      if (!found.length) return false;
+      menu = {
+        kind: "mention",
+        title: "Files",
+        items: found.map((f) => ({ label: f })),
+        selected: menu?.kind === "mention" ? Math.min(menu.selected, found.length - 1) : 0,
+        pick: (i) => {
+          const done = completeMention(editor.text, editor.cursor, at.start, found[i]);
+          editor = { ...editor, ...done, browse: null };
+        },
+      };
+      return true;
+    };
+
+    const updateMenus = () => {
+      if (menu?.kind === "pick") return;
+      if (!updateMentionMenu()) updateSlashMenu();
+    };
+
     /** The / menu follows what is typed while it is a lone /word. */
     const updateSlashMenu = () => {
       if (menu?.kind === "pick") return;
@@ -503,6 +597,21 @@ export function runTui(o: TuiOptions): Promise<void> {
       if (k.sequence === "\x1b[I" || k.sequence === "\x1b[O") {
         focus = k.sequence === "\x1b[I";
         return;
+      }
+      if (k.name === "paste-start") {
+        pasting = "";
+        return;
+      }
+      if (pasting !== null) {
+        if (k.name !== "paste-end") {
+          pasting += typed ?? (k.name === "return" || k.name === "enter" ? "\n" : "");
+          return;
+        }
+        const t = pasting;
+        pasting = null;
+        if (!asking() && !panel) pasted(t);
+        updateMenus();
+        return redraw();
       }
       const a = asking();
       if (a) {
@@ -539,10 +648,10 @@ export function runTui(o: TuiOptions): Promise<void> {
           if (editor.text.startsWith("/")) editor = setText(editor, "");
           return redraw();
         }
-        if (k.name === "tab" && !k.shift && menu.kind === "slash") {
+        if (k.name === "tab" && !k.shift && menu.kind !== "pick") {
           menu.pick(menu.selected);
           menu = null;
-          updateSlashMenu();
+          if (editor.text.startsWith("/")) updateSlashMenu();
           return redraw();
         }
         if (k.name === "return" || k.name === "enter") {
@@ -569,6 +678,14 @@ export function runTui(o: TuiOptions): Promise<void> {
           void o.host.handle({ type: "session.stop", id: sessionId });
           note = "Stopped.";
         } else note = null;
+      } else if (k.ctrl && k.name === "g") {
+        return void openEditor();
+      } else if (k.ctrl && k.name === "v") {
+        void clipboardImage().then((file) => {
+          if (file) return attachImage(file);
+          note = "There's no image on the clipboard. Paste text with your terminal's paste (Cmd+V, Ctrl+Shift+V).";
+          redraw();
+        });
       } else if (k.ctrl && k.name === "l") {
         drawn = false;
         out.write("\x1b[2J");
@@ -589,14 +706,14 @@ export function runTui(o: TuiOptions): Promise<void> {
         editor = edit(editor, k, typed);
         if (note && editor.text) note = null;
       }
-      updateSlashMenu();
+      updateMenus();
       redraw();
     };
 
     if (input.isTTY) input.setRawMode(true);
     input.resume();
     // However the process ends, the terminal comes back as it was.
-    process.once("exit", () => !done && out.write("\x1b[?1004l\x1b[?25h\x1b[?1049l"));
+    process.once("exit", () => !done && out.write("\x1b[?2004l\x1b[?1004l\x1b[?25h\x1b[?1049l"));
     execFile("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: ctx.project.root, timeout: 2000 }, (err, stdout) => {
       if (err || done) return;
       branch = stdout.trim() || undefined;
@@ -609,12 +726,15 @@ export function runTui(o: TuiOptions): Promise<void> {
       readline.emitKeypressEvents(input);
       input.on("keypress", onKey);
       out.on("resize", redraw);
-      out.write("\x1b[?1049h\x1b[?1004h\x1b[H\x1b[2J");
+      // Alternate screen, focus reports, and bracketed paste (a pasted image path is attached, not typed).
+      out.write("\x1b[?1049h\x1b[?1004h\x1b[?2004h\x1b[H\x1b[2J");
+      void projectFiles(ctx.project.root).then((f) => (files = f));
       o.setPluginAsker(askPlugin);
       o.setConfirmAsker((title, text) => new Promise<boolean>((resolve) => ask({ kind: "confirm", title, text, selected: 0 }, (c) => resolve(c === 0))));
       refreshCustom();
       refreshPlugins();
       o.onReload(() => {
+        void projectFiles(ctx.project.root).then((f) => (files = f));
         refreshCustom();
         refreshPlugins();
         note = "Reloaded: models, skills, commands and plugins.";
