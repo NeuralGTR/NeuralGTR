@@ -101,8 +101,13 @@ describe("a Code turn against recorded provider streams", () => {
 });
 
 describe("a Code turn when the stream breaks", () => {
-  it("cut off mid-text: keeps what came, asks the model to go on, and joins the two into one reply", async () => {
-    const r = replay("openai-cut-text", "openai");
+  // Every provider kind the same way: Anthropic's adapter used to turn the broken stream into an error event, which
+  // ended the turn instead of continuing it.
+  it.each([
+    ["openai-cut-text", "openai"],
+    ["anthropic-cut-text", "anthropic"],
+  ] as const)("cut off mid-text (%s): keeps what came, asks the model to go on, and joins the two into one reply", async (fixture, kind) => {
+    const r = replay(fixture, kind);
     const out = await turn().run();
     expect(out.end).toBe("done");
     const all = replies(out.items);

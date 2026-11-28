@@ -202,8 +202,9 @@ build it once in `web/src/lib/` and use it in both.
 - [x] **Word and Excel attachments:** read the text of `.docx` and `.xlsx` files (sheets as tables) like PDFs,
       in the browser, in chats and Code (580c118, 2026-11-27)
 - [ ] **Smaller images before sending:** scale an attached image or screenshot down to a maximum size and byte
-      count the model takes, instead of sending it as it is (screenshots done in 1922d65, 2026-11-27; attached
-      images still go as they are)
+      count the model takes, instead of sending it as it is (screenshots done in 1922d65, 2026-11-27; the web app
+      and desktop Code already scale attached images to 1,024 px JPEG, `MAX_IMAGE_SIDE` in `lib/chat/attachments.ts`;
+      `ngtr`'s attached and pasted images, `desktop/cli/attach.ts`, still go as they are)
 - [x] **Realtime voice:** speech-to-speech with a provider's realtime model where the user has one, next to
       today's speech-to-text → model → text-to-speech voice mode (bd6ae78, 2026-11-27)
 - [ ] **Translations:** a translation layer for the web app, the desktop app and `ngtr` (English as the source,
@@ -510,7 +511,7 @@ client attaches to, and reach into editors. In rough order; each works with any 
      compares with `HEAD` only (no choice of branch or staged-only).
    - A web search key for `ngtr` and scheduled chats (no browser behind them): from the environment or the account.
    - Video input with the user's own providers (each has its own format).
-   - Attached images scaled down before sending, like screenshots already are.
+   - `ngtr`'s attached and pasted images scaled down before sending, as the web app's already are.
    - Test infrastructure: fixtures recorded from the real providers (today's are hand-written to the documented
      formats; record with `web/scripts/record-provider.mts` and your own key, read the file, add the test),
      fixtures for the other kinds (DeepSeek, Gemini, xAI, Mistral, Groq), a replay through the real `/api/chat`
@@ -519,9 +520,6 @@ client attaches to, and reach into editors. In rough order; each works with any 
      the sandbox, permission rules, read-before-edit, long outputs and `read_output`), compaction in the middle of
      a replayed turn, subagents and `task` against replayed streams, plan and goal mode end to end, and a 429 with
      Retry-After (needs fake timers: the client waits for real).
-   - With an Anthropic connection, a stream that breaks upstream mid-reply ends the turn with an error, while an
-     OpenAI-compatible one is continued from what came: `anthropicChat`
-     (`web/src/lib/server/providers/anthropic.ts`) turns the broken stream into an error event.
 7. **Not started, in rough order of value:**
    - One local agent service (below): the host as one long-lived service the window, `ngtr` and the extension
      attach to, with a typed client generated from the protocol.
