@@ -24,11 +24,10 @@ impl Drop for Svc {
 }
 
 fn start() -> (Svc, Value) {
-    let tag = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_nanos()
-        % 1_000_000_000;
+    // Tests run in parallel in one process, and macOS's clock ticks in microseconds: a counter keeps two that start
+    // together out of each other's folder (they would remove each other's socket).
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let tag = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!("ngtr-t-{}-{tag}", std::process::id()));
     let child = Command::new(env!("CARGO_BIN_EXE_ngtr-terminal"))
         .args(["serve", "--dir"])

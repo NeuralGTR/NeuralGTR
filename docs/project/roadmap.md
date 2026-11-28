@@ -220,6 +220,13 @@ build it once in `web/src/lib/` and use it in both.
 - [x] Coding agent in a folder: sandboxed commands, diffs, checkpoints, plan mode, read-only subagents, Inspector
 - [x] Computer access: terminal and files outside the project, asked in a native dialog every time ([desktop.md](../product/desktop.md#computer-access))
 - [x] Computer access on by default in the desktop app (owner, 2026-11-25): no button to click first, the native dialog is the ask; Settings and Inspector switches turn it off
+- [ ] **Screen control** (owner, 2026-11-28): chats and Code in the desktop app can see and use the computer's
+      apps, not only its terminal and files: screenshots, then clicks, typing, scrolling and keys, on macOS, Windows
+      and Linux (X11 and Wayland's portal). While it runs, the screen's edges glow and a visible cursor moves
+      smoothly to each click, as the browser extension does on a page, with a bar to pause or stop it at any time
+      (Esc too). Asked first per app in the main process's native dialog, like computer access; apps such as
+      Terminal, password managers and System Settings are refused or read-only; standard tools so any capable
+      model can use it, with GTR training rows in the next fine-tune
 - [x] Several Code sessions on the same project at once, each shown with what it is doing (owner, 2026-11-25; [desktop.md](../product/desktop.md#several-sessions-and-worktrees))
 - [x] Sessions that coordinate: a project board (`team_board`) of what each session is doing and which files it
       holds, messages between sessions (`message_session`), waiting for one another (`wait_for_sessions`), and a
