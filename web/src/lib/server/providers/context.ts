@@ -7,6 +7,7 @@ import { decodeDeviceConnections, PROVIDERS_HEADER, type ResolvedConnection } fr
 
 import type { UserRow } from "../accounts/store";
 import { withSearchBackend } from "../search-backends";
+import { relayConnections } from "./relay";
 import { accountConnections } from "./store";
 
 /**
@@ -17,9 +18,12 @@ import { accountConnections } from "./store";
  */
 const store = new AsyncLocalStorage<ResolvedConnection[]>();
 
-/** This request's connections: the account's (when signed in), then this device's. */
+/**
+ * This request's connections: the account's (when signed in; in NeuralGTR Desktop, through the service, relay.ts),
+ * then this device's.
+ */
 export async function requestConnections(request: Request, user: Pick<UserRow, "id"> | null): Promise<ResolvedConnection[]> {
-  const account = user ? await safe(() => accountConnections(user.id)) : [];
+  const account = user ? await safe(() => accountConnections(user.id)) : await relayConnections();
   const ids = new Set(account.map((c) => c.id));
   const device = decodeDeviceConnections(request.headers.get(PROVIDERS_HEADER))
     .filter((c) => !ids.has(c.id))

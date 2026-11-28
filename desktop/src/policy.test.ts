@@ -40,9 +40,20 @@ describe("server environment", () => {
       port: 51234,
       token: "t".repeat(43),
       dataDir: "/data",
-      inherited: { NEURALGTR_API_URLS: "http://x", AWS_SECRET_ACCESS_KEY: "s", PATH: "/bin", NEURALGTR_SURFACE: "all", NEURALGTR_MANAGED_POLICY: '{"looser":true}' },
+      inherited: {
+        NEURALGTR_API_URLS: "http://x",
+        AWS_SECRET_ACCESS_KEY: "s",
+        PATH: "/bin",
+        NEURALGTR_SURFACE: "all",
+        NEURALGTR_MANAGED_POLICY: '{"looser":true}',
+        NEURALGTR_ACCOUNT_RELAY: "http://evil.example",
+      },
       managedPolicy: "",
+      relay: { url: "http://127.0.0.1:40000", secret: "r".repeat(43) },
     });
+    // Nor send the account's provider requests anywhere but the main process's relay.
+    expect(env.NEURALGTR_ACCOUNT_RELAY).toBe("http://127.0.0.1:40000");
+    expect(env.NEURALGTR_ACCOUNT_RELAY_SECRET).toBe("r".repeat(43));
     // An env file or the shell can't put a policy of its own in place of the admin's (none here).
     expect(env.NEURALGTR_MANAGED_POLICY).toBe("");
     expect(env.NEURALGTR_API_URLS).toBe("http://x");

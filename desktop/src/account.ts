@@ -7,31 +7,39 @@
  * waits. When the person approves, the service sends the browser back to the loopback port with a one-time code, and
  * the app trades the code and its verifier for a session. The session token is kept
  * encrypted with the system keychain (`safeStorage`) and never reaches the page: the window's account requests (sync,
- * scheduled chats; `forwardsToAccount`) are sent to the service from here with the token as the session
- * cookie, and everything else stays on the bundled server.
+ * scheduled chats, shared chats, the account's provider list; `accountRoute`) are sent to the service from here with
+ * the token as the session cookie, and everything else stays on the bundled server. The bundled server reaches the
+ * account's providers through the relay below. Each of those features can be turned off in Settings → Your data.
  */
 
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { hostname } from "node:os";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
 import { BrowserWindow, app, ipcMain, net, safeStorage, shell } from "electron";
 
 import {
+  ACCOUNT_FEATURES,
   accountOrigin,
+  accountRoute,
   desktopUserAgent,
-  forwardsToAccount,
+  featureOffMessage,
   linkPageUrl,
   readCallback,
+  readFeatures,
+  savedFeatures,
   sessionFromSetCookie,
   startAccount,
   transition,
   viewOf,
   type AccountEffect,
   type AccountEvent,
+  type AccountFeature,
+  type AccountFeatures,
   type AccountState,
   type AccountUser,
 } from "./account-rules.js";
@@ -44,6 +52,7 @@ const REQUEST_TIMEOUT = 15_000;
 type Result = { ok: true; value: unknown } | { ok: false; error: string };
 
 const accountFile = () => path.join(app.getPath("userData"), "account.bin");
+const featuresFile = () => path.join(app.getPath("userData"), "account-features.json");
 
 /**
  * The service this build offers (scripts/build-info.mjs, NEURALGTR_ACCOUNT_SERVER). A run from source without one
@@ -79,10 +88,13 @@ function load(): AccountState {
 }
 
 let state: AccountState = startAccount("");
+/** Settings → Your data's switches (account-rules.ts ACCOUNT_FEATURES), kept here so the page can't get around them. */
+let features: AccountFeatures = readFeatures(null);
 const userAgent = () => desktopUserAgent(app.getVersion(), process.platform);
+const viewNow = () => ({ ...viewOf(state), features });
 
 function broadcast(): void {
-  for (const w of BrowserWindow.getAllWindows()) if (isAppUrl(w.webContents.getURL())) w.webContents.send("account:changed", viewOf(state));
+  for (const w of BrowserWindow.getAllWindows()) if (isAppUrl(w.webContents.getURL())) w.webContents.send("account:changed", viewNow());
 }
 
 const watchers = new Set<() => void>();
@@ -91,6 +103,7 @@ function dispatch(ev: AccountEvent): void {
   const r = transition(state, ev);
   if (r.state === state) return;
   state = r.state;
+  providerList = null;
   for (const e of r.effects) run(e);
   broadcast();
   for (const fn of watchers) fn();
@@ -271,7 +284,11 @@ export async function accountForward(req: Request, url: URL): Promise<Response |
     dispatch({ type: "sign-out" });
     return Response.json({ ok: true });
   }
-  if (!forwardsToAccount(req.method, url.pathname)) return null;
+  const route = accountRoute(req.method, url.pathname);
+  if (!route) return null;
+  if (route !== "account" && !features[route]) return Response.json({ error: featureOffMessage(route) }, { status: 403 });
+  // A provider saved or removed in Settings → Models: the relay lists the account's providers afresh.
+  if (route === "providers" && req.method !== "GET") providerList = null;
   const { server, token } = state;
   const headers = new Headers();
   for (const h of ["content-type", "accept"]) {
@@ -315,14 +332,111 @@ export async function accountForward(req: Request, url: URL): Promise<Response |
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: out });
 }
 
+/** The account's provider list as the service last gave it (no keys), for the relay; cleared on any change. */
+let providerList: { token: string; at: number; body: string } | null = null;
+const LIST_TTL = 60_000;
+
+async function relayList(): Promise<string> {
+  const none = JSON.stringify({ connections: [] });
+  if (state.status !== "signed-in" || !features.providers) return none;
+  const { server, token } = state;
+  if (providerList?.token === token && Date.now() - providerList.at < LIST_TTL) return providerList.body;
+  try {
+    const res = await net.fetch(`${server}/api/providers`, {
+      headers: { "user-agent": userAgent(), cookie: `ngtr_session=${token}` },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+    });
+    if (res.status === 401 && state.status === "signed-in" && state.token === token) dispatch({ type: "ended" });
+    if (!res.ok) return none;
+    const body = await res.text();
+    if (state.status === "signed-in" && state.token === token) providerList = { token, at: Date.now(), body };
+    return body;
+  } catch {
+    // The service is down: the account's providers are left out until it answers again.
+    return none;
+  }
+}
+
+async function relayRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const fail = (status: number, error: string) => {
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(JSON.stringify({ error }));
+  };
+  if (state.status !== "signed-in") return fail(401, "Sign in to use your account's providers in this app.");
+  if (!features.providers) return fail(403, featureOffMessage("providers"));
+  const { server, token } = state;
+  const abort = new AbortController();
+  res.on("close", () => abort.abort());
+  let up: Response;
+  try {
+    up = await net.fetch(`${server}/api/providers/relay`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "user-agent": userAgent(), cookie: `ngtr_session=${token}` },
+      body: Readable.toWeb(req) as ReadableStream,
+      duplex: "half",
+      signal: abort.signal,
+    } as RequestInit);
+  } catch {
+    return abort.signal.aborted ? undefined : fail(502, unreachable(server));
+  }
+  if (up.status === 401 && state.status === "signed-in" && state.token === token) dispatch({ type: "ended" });
+  res.writeHead(up.status, { "content-type": up.headers.get("content-type") ?? "application/json", "cache-control": "no-store" });
+  if (!up.body) return void res.end();
+  Readable.fromWeb(up.body as import("node:stream/web").ReadableStream).on("error", () => res.destroy()).pipe(res);
+}
+
+/**
+ * The bundled server's way to the account's providers (web/src/lib/server/providers/relay.ts): a loopback listener that
+ * only answers with the per-launch secret the server was started with, and only these two requests. The session
+ * token is added here, so the server never has it.
+ */
+export function startRelay(): Promise<{ url: string; secret: string }> {
+  const secret = randomBytes(32).toString("base64url");
+  const expected = Buffer.from(secret);
+  const http = createServer((req, res) => {
+    const given = Buffer.from(String(req.headers["x-neuralgtr-relay"] ?? ""));
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+      res.writeHead(403).end();
+      return;
+    }
+    if (req.method === "GET" && req.url === "/api/providers") {
+      void relayList().then((body) => {
+        res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+        res.end(body);
+      });
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/providers/relay") return void relayRequest(req, res);
+    res.writeHead(404).end();
+  });
+  return new Promise((resolve, reject) => {
+    http.once("error", reject);
+    // Loopback only, on a port the system picks.
+    http.listen(0, "127.0.0.1", () => {
+      const address = http.address();
+      if (!address || typeof address === "string") return reject(new Error("The account relay couldn't start."));
+      resolve({ url: `http://127.0.0.1:${address.port}`, secret });
+    });
+  });
+}
+
+function loadFeatures(): AccountFeatures {
+  try {
+    return readFeatures(JSON.parse(readFileSync(featuresFile(), "utf8")));
+  } catch {
+    return readFeatures(null);
+  }
+}
+
 export function installAccount(): void {
   state = load();
+  features = loadFeatures();
   const handle = (channel: string, fn: (arg: Record<string, unknown>) => Result) =>
     ipcMain.handle(channel, (e, arg: unknown) => {
       fromApp(e);
       return fn((arg && typeof arg === "object" ? arg : {}) as Record<string, unknown>);
     });
-  const view = (): Result => ({ ok: true, value: { ...viewOf(state), keychain: safeStorage.isEncryptionAvailable() } });
+  const view = (): Result => ({ ok: true, value: { ...viewNow(), keychain: safeStorage.isEncryptionAvailable() } });
 
   handle("account:status", view);
   handle("account:sign-in", (a) => {
@@ -340,6 +454,20 @@ export function installAccount(): void {
   /** Opens the same /link page again (the person closed the tab). */
   handle("account:reopen", () => {
     if (listening) void shell.openExternal(listening.url);
+    return view();
+  });
+  /** One of Settings → Your data's switches (account-rules.ts ACCOUNT_FEATURES). */
+  handle("account:set-feature", (a) => {
+    const feature = ACCOUNT_FEATURES.find((f) => f === a.feature);
+    if (!feature || typeof a.on !== "boolean") return { ok: false, error: "Unknown setting." };
+    features = { ...features, [feature satisfies AccountFeature]: a.on };
+    providerList = null;
+    try {
+      writeFileSync(featuresFile(), JSON.stringify(savedFeatures(features)));
+    } catch {
+      // Kept for this launch; the next one starts from the last saved choice.
+    }
+    broadcast();
     return view();
   });
   handle("account:sign-out", () => {

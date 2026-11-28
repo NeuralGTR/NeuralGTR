@@ -72,11 +72,14 @@ export interface AccountConnection extends ProviderConnection {
   createdAt: number;
 }
 
-/** A connection on the server with its key, for one request. */
+/**
+ * A connection on the server with its key, for one request. `relay`: the account's, in NeuralGTR Desktop, where the
+ * key stays on the service and requests go through it (lib/server/providers/relay.ts); its key here is empty.
+ */
 export interface ResolvedConnection extends ProviderConnection {
   key: string;
   headers: ProviderHeaders;
-  where: "account" | "device";
+  where: "account" | "device" | "relay";
 }
 
 /** The model picker's view of a connection. */

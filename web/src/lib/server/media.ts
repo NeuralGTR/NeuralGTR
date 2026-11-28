@@ -4,6 +4,7 @@ import { MEDIA_LIMITS, type Aspect, type MediaKind, type MediaOffer } from "@/li
 import type { ResolvedConnection } from "@/lib/models/providers";
 
 import { checkEndpoint, guardedFetch } from "./providers/endpoint";
+import { relayJson } from "./providers/relay";
 
 /**
  * Image and video generation against the user's own provider (lib/media/media.ts,
@@ -56,7 +57,18 @@ export function sniffImage(base64: string): string {
 
 const OPENAI_SIZE: Record<Aspect, string> = { "1:1": "1024x1024", "16:9": "1536x1024", "9:16": "1024x1536" };
 
+/** The account's connection in NeuralGTR Desktop: the service makes the call with the key (providers/relay.ts). */
+async function viaRelay<T>(req: Parameters<typeof relayJson>[0], signal: AbortSignal): Promise<T> {
+  try {
+    return await relayJson<T>(req, signal);
+  } catch (e) {
+    if (signal.aborted) throw e;
+    throw new MediaError(e instanceof Error ? e.message : String(e));
+  }
+}
+
 export async function generateImage(c: ResolvedConnection, offer: MediaOffer, prompt: string, aspect: Aspect, signal: AbortSignal): Promise<MediaFile> {
+  if (c.where === "relay") return (await viaRelay<{ file: MediaFile }>({ op: "image", id: c.id, prompt, aspect }, signal)).file;
   let data: unknown;
   if (c.kind === "gemini") {
     const r = await call(
@@ -82,6 +94,7 @@ const XAI_ID = /^[\w-]{1,200}$/;
 const GEMINI_OP = /^models\/[\w.-]{1,100}\/operations\/[\w-]{1,200}$/;
 
 export async function startVideo(c: ResolvedConnection, offer: MediaOffer, prompt: string, aspect: Aspect, seconds: number, signal: AbortSignal): Promise<string> {
+  if (c.where === "relay") return (await viaRelay<{ job: string }>({ op: "video", id: c.id, prompt, aspect, seconds }, signal)).job;
   if (c.kind === "gemini") {
     // Veo makes wide or tall clips only: a square ask becomes wide.
     const parameters = { aspectRatio: aspect === "9:16" ? "9:16" : "16:9", durationSeconds: seconds, resolution: "720p" };
@@ -101,6 +114,7 @@ export async function startVideo(c: ResolvedConnection, offer: MediaOffer, promp
 
 /** Where a video stands: still running, failed (thrown), or done with its file. */
 export async function pollVideo(c: ResolvedConnection, job: string, signal: AbortSignal): Promise<MediaFile | null> {
+  if (c.where === "relay") return (await viaRelay<{ file: MediaFile | null }>({ op: "poll", id: c.id, job }, signal)).file;
   if (c.kind === "gemini") {
     if (!GEMINI_OP.test(job)) throw new MediaError("That isn't a video this server started.");
     const r = await call(c, `${geminiBase(c)}/${job}`, { headers: google(c) }, signal);

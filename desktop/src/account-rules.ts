@@ -127,22 +127,50 @@ export function accountOrigin(raw: string): string | null {
 }
 
 /**
- * Which of the window's requests go to the service once signed in, with the app's session: who is signed in, account
- * sync and scheduled chats. Everything else (models, tools, chats, sharing)
- * stays on the bundled server. Account security pages (password, two-step, deleting the account) are on the
- * service's own site, opened in the browser.
+ * What the app sends to the service while signed in, besides signing in itself, each with its own switch in
+ * Settings → Your data (docs/product/desktop.md#what-goes-through-your-account). All on after signing in; the main
+ * process keeps the choice and checks it for every request, so turning one off can't be undone from the page.
  */
-export function forwardsToAccount(method: string, pathname: string): boolean {
-  if (pathname === "/api/auth/session") return method === "GET";
-  if (pathname === "/api/sync") return method === "GET" || method === "POST";
-  if (pathname === "/api/schedules" || pathname.startsWith("/api/schedules/")) return pathname !== "/api/schedules/tick";
+export const ACCOUNT_FEATURES = ["providers", "sync", "schedules", "sharing"] as const;
+export type AccountFeature = (typeof ACCOUNT_FEATURES)[number];
+export type AccountFeatures = Record<AccountFeature, boolean>;
+
+const FEATURE_NAMES: Record<AccountFeature, string> = {
+  providers: "Your account's providers are",
+  sync: "Sync is",
+  schedules: "Scheduled chats are",
+  sharing: "Shared chats are",
+};
+
+/** What a request to a feature that is off gets back, in the page's own words. */
+export const featureOffMessage = (f: AccountFeature) => `${FEATURE_NAMES[f]} turned off for this app in Settings → Your data.`;
+
+/** The saved switches (`{ off: [...] }`); anything unreadable leaves everything on. */
+export function readFeatures(input: unknown): AccountFeatures {
+  const off = input && typeof input === "object" && Array.isArray((input as { off?: unknown }).off) ? (input as { off: unknown[] }).off : [];
+  return Object.fromEntries(ACCOUNT_FEATURES.map((f) => [f, !off.includes(f)])) as AccountFeatures;
+}
+
+export const savedFeatures = (f: AccountFeatures) => ({ off: ACCOUNT_FEATURES.filter((k) => !f[k]) });
+
+/**
+ * Which of the window's requests go to the service once signed in, and under which switch: "account" for the account
+ * itself (always), a feature for one that can be turned off, or null for the bundled server. Testing a provider key
+ * stays on this computer: a key kept on this device must not reach the service.
+ */
+export function accountRoute(method: string, pathname: string): AccountFeature | "account" | null {
+  if (pathname === "/api/auth/session") return method === "GET" ? "account" : null;
+  if (pathname === "/api/sync") return method === "GET" || method === "POST" ? "sync" : null;
+  if (pathname === "/api/schedules" || pathname.startsWith("/api/schedules/")) return pathname !== "/api/schedules/tick" ? "schedules" : null;
   // Shared chats and reports about them live on the service: people on other devices read and write them there.
-  if (pathname === "/api/shared" || pathname.startsWith("/api/shared/")) return true;
-  if (pathname === "/api/reports") return method === "POST";
+  if (pathname === "/api/shared" || pathname.startsWith("/api/shared/")) return "sharing";
+  if (pathname === "/api/reports") return method === "POST" ? "sharing" : null;
+  // Listing, saving and removing the account's provider keys (Settings → Models); using them goes through the relay.
+  if (pathname === "/api/providers") return method === "GET" || method === "POST" || method === "DELETE" ? "providers" : null;
   // The account page, inside the app. Adding a passkey stays on the service's site: a passkey belongs to its address.
-  if (pathname === "/api/account/passkeys") return method === "GET";
-  if (pathname === "/api/account" || pathname.startsWith("/api/account/")) return true;
-  return false;
+  if (pathname === "/api/account/passkeys") return method === "GET" ? "account" : null;
+  if (pathname === "/api/account" || pathname.startsWith("/api/account/")) return "account";
+  return null;
 }
 
 const SESSION_COOKIES = new Set(["ngtr_session", "__Host-ngtr_session"]);

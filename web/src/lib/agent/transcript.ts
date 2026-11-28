@@ -3,13 +3,18 @@ import { describeCall } from "./tools";
 
 /**
  * How a Code session's transcript is shown (docs/product/desktop.md#a-quieter-transcript): runs of lookups (reads,
- * searches, listings) fold into one line, and the session as plain messages for a side question.
+ * searches, listings) and commands fold into one line, and the session as plain messages for a side question.
  */
 
 type ToolItem = Extract<AgentItem, { kind: "tool" }>;
 
-/** Calls that only look at things: in a run of two or more they fold into one line that opens to the cards. */
+/**
+ * Calls that fold: one, or a run of them, becomes one quiet line that opens to the cards. Lookups only look at things;
+ * commands are there because an agent often runs a dozen in a row (tests, lint, git) and each card would take a row.
+ * Edits stay out: what changed should show on its own.
+ */
 const QUIET = new Set([
+  "run_command",
   "read_file",
   "list_dir",
   "glob",
@@ -29,7 +34,7 @@ const QUIET = new Set([
   "skill",
 ]);
 
-/** A finished (or running) lookup; one waiting for the user's OK always shows on its own. */
+/** A finished (or running) quiet call; one waiting for the user's OK always shows on its own. */
 const quiet = (it: AgentItem): it is ToolItem => it.kind === "tool" && QUIET.has(it.name) && (it.status === "done" || it.status === "running" || it.status === "error");
 
 /** An assistant message that shows nothing: only tool calls, no text or thinking, and no longer streaming. */
@@ -38,31 +43,25 @@ export const emptyAssistant = (it: AgentItem) => it.kind === "assistant" && !it.
 export type TranscriptEntry = { kind: "item"; item: AgentItem; index: number } | { kind: "lookups"; id: string; tools: ToolItem[] };
 
 /**
- * The transcript's rows: every item as itself, except that two or more lookups in a row (with only empty assistant
- * messages and checkpoints between them) become one `lookups` row. Its id is its first call's, so an open row stays
- * open while more calls join it.
+ * The transcript's rows: every item as itself, except that lookups (commands count as lookups here) become one quiet
+ * `lookups` row, alone or in a run with only empty assistant messages and checkpoints between them. Its id is its first
+ * call's, so an open row stays open while more calls join it.
  */
 export function transcriptEntries(items: readonly AgentItem[]): TranscriptEntry[] {
   const out: TranscriptEntry[] = [];
-  let run: { tools: ToolItem[]; skipped: { item: AgentItem; index: number }[] } | null = null;
+  let run: ToolItem[] | null = null;
   const flush = () => {
-    if (!run) return;
-    if (run.tools.length >= 2) out.push({ kind: "lookups", id: run.tools[0].id, tools: run.tools });
-    else for (const s of run.skipped) out.push({ kind: "item", ...s });
+    if (run) out.push({ kind: "lookups", id: run[0].id, tools: run });
     run = null;
   };
   items.forEach((item, index) => {
     if (quiet(item)) {
-      run ??= { tools: [], skipped: [] };
-      run.tools.push(item);
-      run.skipped.push({ item, index });
+      run ??= [];
+      run.push(item);
       return;
     }
     // Nothing between two lookups that the user would see: the run goes on.
-    if (run && (emptyAssistant(item) || item.kind === "checkpoint")) {
-      run.skipped.push({ item, index });
-      return;
-    }
+    if (run && (emptyAssistant(item) || item.kind === "checkpoint")) return;
     flush();
     out.push({ kind: "item", item, index });
   });
@@ -72,10 +71,12 @@ export function transcriptEntries(items: readonly AgentItem[]): TranscriptEntry[
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** The folded row's line: "Read 3 files, searched 2 times", or what the running call is doing. */
+/** The folded row's line: "Ran 4 commands, read 3 files, searched twice", or a lone call's own line ("Read a.ts"). */
 export function lookupsSummary(tools: readonly ToolItem[]): string {
+  if (tools.length === 1) return describeCall(tools[0].name, tools[0].args);
   const n = (names: string[]) => tools.filter((t) => names.includes(t.name)).length;
   const parts = [
+    [n(["run_command"]), "ran", "command", "commands"],
     [n(["read_file", "read_computer_file"]), "read", "file", "files"],
     [n(["grep", "glob", "search_sessions"]), "searched", "time", "times"],
     [n(["list_dir", "list_computer_dir"]), "listed", "folder", "folders"],

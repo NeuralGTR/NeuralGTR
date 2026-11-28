@@ -41,6 +41,7 @@ import { markSeen, normalizeSeen, type TipId } from "@/lib/feature-tips";
 import { LOCATION_ASK_KEY, LOCATION_SKIP_KEY, shouldAskLocation } from "@/lib/chat/location";
 import { closePreview, usePreview } from "@/lib/visuals/preview";
 import { useAccount } from "@/hooks/use-account";
+import { featureOff, useDesktopAccount } from "@/hooks/use-desktop-account";
 import { useChat } from "@/hooks/use-chat";
 import { useIsClient } from "@/hooks/use-is-client";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -152,9 +153,13 @@ function ChatView({ initialView }: { initialView: AppView }) {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   useEffect(() => {
-    if (view === "code") document.title = "Code · NeuralGTR";
+    // Switching views loads no page, so the tab title has to follow both ways (app/code/page.tsx sets the first one).
+    document.title = view === "code" ? "Code · NeuralGTR" : "NeuralGTR";
   }, [view]);
   const account = useAccount();
+  // Sharing needs accounts; the desktop app can turn it off (Settings → Your data).
+  const desktopAccount = useDesktopAccount().account;
+  const sharingOn = !!account.info && account.info.mode !== "off" && !featureOff(desktopAccount, "sharing");
   const user = account.info?.user ?? null;
   const me = useMemo(() => (user ? { id: user.id, name: user.name || user.email.split("@")[0] } : null), [user]);
   const chat = useChat(me);
@@ -266,8 +271,11 @@ function ChatView({ initialView }: { initialView: AppView }) {
         sidebarOpen: sidebarVisible,
         openSidebar: () => (isDesktop ? toggleDesktop(true) : setMobileOpen(true)),
         closeOnPhone: () => setMobileOpen(false),
-        onChats: () => goView("chat"),
         modEnter: chat.settings.sendKey === "mod-enter",
+        onConnect: () => openSettings("models"),
+        customModels: chat.settings.customModels,
+        onCustomModel: (model) => chat.setSettings((s) => ({ ...s, customModels: [...s.customModels.filter((id) => id !== model), model].slice(-50) })),
+        modelOptions: chat.settings.modelOptions,
       }}
     />
   );
@@ -599,6 +607,10 @@ function ChatView({ initialView }: { initialView: AppView }) {
             goView("code");
             if (!isDesktop) setMobileOpen(false);
           }}
+          onChats={() => {
+            goView("chat");
+            if (!isDesktop) setMobileOpen(false);
+          }}
           codeSlot={codeHere ? setCodeSlot : undefined}
           account={<AccountMenu info={account.info} onSignOut={() => void chat.accountSync.syncNow().finally(account.signOut)} />}
         />
@@ -672,7 +684,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
                 <span className="max-w-40 truncate">{activeProject.name}</span>
               </button>
             )}
-            {chat.active && !isPrivate && account.info && account.info.mode !== "off" && (
+            {chat.active && !isPrivate && sharingOn && (
               <button
                 type="button"
                 onClick={() => setShareFor(chat.active!.id)}
@@ -691,7 +703,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
               onClick={() => setDonateOpen(true)}
               aria-label="Donate"
               title="Support NeuralGTR with a donation"
-              className={`${chat.active && !isPrivate && account.info && account.info.mode !== "off" ? "" : "ml-auto"} flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm text-muted max-sm:hidden transition-colors hover:bg-hover hover:text-foreground`}
+              className={`${chat.active && !isPrivate && sharingOn ? "" : "ml-auto"} flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm text-muted max-sm:hidden transition-colors hover:bg-hover hover:text-foreground`}
             >
               <HeartIcon size={16} />
               <span className="hidden sm:inline">Donate</span>
@@ -729,7 +741,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
                 align="right"
                 buttonClassName={`${iconBtn} h-10 w-10 aria-expanded:bg-hover aria-expanded:text-foreground`}
                 items={[
-                  ...(chat.active && !isPrivate && account.info && account.info.mode !== "off"
+                  ...(chat.active && !isPrivate && sharingOn
                     ? [{ label: chat.active.shared ? `Shared · ${chat.active.shared.members}` : "Share", icon: chat.active.shared ? UsersIcon : ShareIcon, onSelect: () => setShareFor(chat.active!.id) }]
                     : []),
                   ...(activeProject ? [{ label: activeProject.name, hint: "Project settings", icon: FolderIcon, onSelect: () => setProjectOpen(activeProject) }] : []),
@@ -997,7 +1009,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
         onClose={() => setShareFor(null)}
         conversation={chat.conversations.find((c) => c.id === shareFor) ?? null}
         meId={me?.id ?? null}
-        accountsOn={!!account.info && account.info.mode !== "off"}
+        accountsOn={sharingOn}
         onShare={chat.sync.share}
         onStop={chat.sync.stopSharing}
         onLeave={chat.sync.leave}

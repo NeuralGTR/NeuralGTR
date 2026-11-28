@@ -19,7 +19,9 @@ export async function POST(request: Request) {
         const c = normalizeConnection(b.connection, { requireKey: false });
         // Testing an edit without retyping the key: use the saved one.
         const saved = currentConnections().find((x) => x.id === c.id);
-        conn = { ...c, key: c.key || saved?.key || "", headers: Object.keys(c.headers).length ? c.headers : (saved?.headers ?? {}), where: "device" };
+        // NeuralGTR Desktop has no key for the account's connections: without a retyped key, the service tests the saved one.
+        if (saved?.where === "relay" && !c.key) conn = { ...saved, models: [] };
+        else conn = { ...c, key: c.key || saved?.key || "", headers: Object.keys(c.headers).length ? c.headers : (saved?.headers ?? {}), where: "device" };
       } else if (typeof b.id === "string") conn = currentConnections().find((x) => x.id === b.id);
     } catch (e) {
       if (e instanceof ConnectionError) return Response.json({ ok: false, error: e.message }, { status: 400 });

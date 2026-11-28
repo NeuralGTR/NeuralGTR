@@ -9,6 +9,7 @@ import { codeCall, isRemoteCode, onDesktopEvent, useRemoteCode, type CodeProject
 import { useLocalModels } from "@/hooks/use-local-models";
 import { onDeviceConnections } from "@/lib/models/device-providers";
 import { chooseModel } from "@/lib/models/model-choice";
+import { withCustomModels, type ModelOptions } from "@/lib/models/model-options";
 import { imageDescriber } from "@/lib/chat/image-describe";
 import type { AgentItem } from "@/lib/agent/loop";
 import { codeSettings, onCodeSettings } from "@/lib/agent/code-settings";
@@ -73,15 +74,12 @@ import { SideQuestionPanel } from "@/components/chat/side-question-panel";
 import { ModelPicker } from "@/components/chat/model-picker";
 import {
   ArchiveIcon,
-  ArrowLeftIcon,
   ArrowUpIcon,
   BranchIcon,
   CheckIcon,
   ChevronDownIcon,
   ClockIcon,
   CodeIcon,
-  EditIcon,
-  FileIcon,
   TerminalIcon,
   FolderIcon,
   GlobeIcon,
@@ -135,10 +133,14 @@ export interface CodeShell {
   openSidebar: () => void;
   /** Closes the sidebar on phones after picking something. */
   closeOnPhone: () => void;
-  /** Back to chats. */
-  onChats: () => void;
   /** Send with Cmd/Ctrl+Enter (Settings → Responses → Send with). */
   modEnter?: boolean;
+  /** The model picker's extras, shared with chats: connect a provider (Settings → Models), any model id typed into
+   * the picker, and per-model options (Settings → Models). */
+  onConnect?: () => void;
+  customModels?: string[];
+  onCustomModel?: (id: string) => void;
+  modelOptions?: Record<string, ModelOptions>;
 }
 
 /**
@@ -157,7 +159,7 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   const [projects, setProjects] = useState<CodeProject[]>([]);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [models, setModels] = useState<ModelInfo[]>([]);
+  const [listed, setModels] = useState<ModelInfo[]>([]);
   const [lastModel, setModelState] = useState("");
   const [modelError, setModelError] = useState<string | null>(null);
   const sidebar = shell.sidebarOpen;
@@ -165,6 +167,9 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   const [error, setError] = useState<string | null>(null);
   // Working in a paired computer's Code from a browser: the desktop-only controls are hidden (docs/product/remote.md).
   const remote = useRemoteCode();
+  // A paired computer has its own models, so ids typed on this device aren't added there.
+  const customModels = remote ? undefined : shell.customModels;
+  const models = useMemo(() => withCustomModels(listed, customModels ?? []), [listed, customModels]);
 
   useEffect(() => {
     void loadSessions();
@@ -380,10 +385,6 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   const nav = (
     <>
       <div className="flex flex-col px-3 pb-2">
-        <button type="button" onClick={shell.onChats} className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm text-muted hover:bg-hover hover:text-foreground">
-          <ArrowLeftIcon size={17} />
-          Chats
-        </button>
         {!remote && (
           <button
             type="button"
@@ -499,6 +500,9 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
             onOpenSidebar={() => setSidebar(true)}
             ctx={ctx}
             models={models}
+            onConnect={remote ? undefined : shell.onConnect}
+            onCustomModel={remote ? undefined : shell.onCustomModel}
+            modelOptions={shell.modelOptions}
             model={model}
             onModel={setModel}
             modelError={modelError}
@@ -597,6 +601,7 @@ function ProjectGroup(props: {
   );
   return (
     <section className="mt-3">
+      {/* New session and the project menu show on hover (always on phones, and while the menu is open). */}
       <div className="group flex items-center gap-1 px-3 py-1">
         <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted" title={p.root}>
           {p.name}
@@ -606,7 +611,7 @@ function ProjectGroup(props: {
           onClick={props.onNew}
           aria-label={`New session in ${p.name}`}
           title="New session"
-          className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground"
+          className="flex size-8 items-center justify-center rounded-full text-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-hover hover:text-foreground max-md:opacity-100"
         >
           <PlusIcon size={15} />
         </button>
@@ -616,7 +621,7 @@ function ProjectGroup(props: {
             onClick={() => setMenu(!menu)}
             aria-label={`${p.name} options`}
             aria-expanded={menu}
-            className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground"
+            className={`flex size-8 items-center justify-center rounded-full text-muted group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-hover hover:text-foreground max-md:opacity-100 ${menu ? "" : "opacity-0"}`}
           >
             <MoreIcon size={15} />
           </button>
@@ -843,7 +848,6 @@ function Empty({
   );
 }
 
-const INSPECTOR_KEY = "neuralgtr.code.inspector";
 const wide = () => window.matchMedia("(min-width: 1024px)").matches;
 
 function SessionView(props: {
@@ -862,6 +866,9 @@ function SessionView(props: {
   models: ModelInfo[];
   model: string;
   onModel: (id: string) => void;
+  onConnect?: () => void;
+  onCustomModel?: (id: string) => void;
+  modelOptions?: Record<string, ModelOptions>;
   modelError: string | null;
   /** Commands run in the sandbox (the platform has one and it isn't turned off). */
   sandbox: boolean;
@@ -877,8 +884,6 @@ function SessionView(props: {
 }) {
   const { policy } = useManagedPolicy();
   const { session, project } = props;
-  // The agent's browser is this computer's own (a paired browser doesn't get it, docs/product/remote.md).
-  const remote = useRemoteCode();
   // Composer buttons from turned-on plugins (docs/product/desktop.md#plugins): each fills in its prompt.
   const { plugins } = usePlugins(project.id);
   const pluginPrompts = (plugins ?? []).flatMap((p) => (p.slots ?? []).flatMap((sl) => (sl.slot === "composer" ? [{ key: `${p.id}/${sl.label}`, label: sl.label, prompt: sl.prompt, plugin: p.name }] : [])));
@@ -887,22 +892,8 @@ function SessionView(props: {
   const [reading, setReading] = useState(0);
   const [attachError, setAttachError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  // The Inspector: docked open on wide windows unless the user closed it; a drawer on narrow ones.
-  const [inspector, setInspector] = useState<InspectorTab | null>(() => {
-    try {
-      return wide() && localStorage.getItem(INSPECTOR_KEY) !== "closed" ? "overview" : null;
-    } catch {
-      return wide() ? "overview" : null;
-    }
-  });
-  const showInspector = (tab: InspectorTab | null) => {
-    setInspector(tab);
-    try {
-      if (wide()) localStorage.setItem(INSPECTOR_KEY, tab ? "open" : "closed");
-    } catch {
-      // not saved
-    }
-  };
+  // The Inspector: each session opens on Overview, docked on wide windows; a drawer on narrow ones, opened from the header.
+  const [inspector, setInspector] = useState<InspectorTab | null>(() => (wide() ? "overview" : null));
   // When the agent opens a page, its browser shows in the Inspector, so you see what it checks
   // (docs/product/desktop.md#the-agent-browser). Wide windows only: on narrow ones it would cover the chat.
   useEffect(
@@ -1038,7 +1029,7 @@ function SessionView(props: {
     }
     if (action.kind === "skills" || action.kind === "import-skill") {
       setDraft("");
-      showInspector("skills");
+      setInspector("skills");
       if (action.kind === "import-skill") void importSkill(project.id, "project", "zip").then(() => loadCustom(project.id).then(setCustom), (e: Error) => setAttachError(e.message));
       return;
     }
@@ -1054,7 +1045,7 @@ function SessionView(props: {
     } catch (e) {
       setAttachError(e instanceof Error ? e.message : String(e));
     }
-  }, [draft, attachments, reading, props, session.id, custom, project.id, side]);
+  }, [draft, attachments, reading, props, session.id, custom, project.id, side, setInspector]);
 
   // What goes back is picked in the Rewind menu (docs/product/desktop.md#rewind), which is the confirmation.
   const doRewind = async (itemId: string, restore: RewindRestore) => {
@@ -1173,26 +1164,9 @@ function SessionView(props: {
               </span>
             </button>
           </div>
-          <div className="flex shrink-0 items-center gap-1 max-sm:hidden">
-            <button type="button" onClick={() => showInspector("files")} className={pill(inspector === "files")}>
-              <FileIcon size={14} /> Files
-            </button>
-            <button type="button" onClick={() => showInspector("changes")} className={pill(inspector === "changes")}>
-              <EditIcon size={14} /> Changes
-              {stats.filesChanged > 0 && <span className="rounded-full bg-hover px-1.5 text-xs tabular-nums">{stats.filesChanged}</span>}
-            </button>
-            <button type="button" onClick={() => showInspector(inspector === "terminal" ? null : "terminal")} className={pill(inspector === "terminal")} title="Terminal (⌃`)">
-              <TerminalIcon size={14} /> Terminal
-            </button>
-            {!remote && (
-              <button type="button" onClick={() => showInspector(inspector === "browser" ? null : "browser")} className={pill(inspector === "browser")} title="The agent's browser">
-                <GlobeIcon size={14} /> Browser
-              </button>
-            )}
-          </div>
           <button
             type="button"
-            onClick={() => showInspector(inspector ? null : "overview")}
+            onClick={() => setInspector(inspector ? null : "overview")}
             aria-label={inspector ? "Close inspector" : "Open inspector"}
             aria-pressed={!!inspector}
             title="Inspector"
@@ -1467,7 +1441,21 @@ function SessionView(props: {
                     </option>
                   ))}
                 </select>
-                <ModelPicker models={props.models} value={props.model} online={!props.modelError} onChange={props.onModel} />
+                <ModelPicker
+                  models={props.models}
+                  value={props.model}
+                  online={!props.modelError}
+                  onChange={props.onModel}
+                  options={props.modelOptions}
+                  onConnect={props.onConnect}
+                  onCustom={
+                    props.onCustomModel &&
+                    ((id) => {
+                      props.onCustomModel!(id);
+                      props.onModel(id);
+                    })
+                  }
+                />
                 {props.running ? (
                   <>
                     {draft.trim() && (
@@ -1548,12 +1536,12 @@ function SessionView(props: {
       />
       {inspector && (
         <>
-          <button type="button" aria-label="Close inspector" className="fixed inset-0 z-30 bg-[var(--overlay)] lg:hidden" onClick={() => showInspector(null)} />
+          <button type="button" aria-label="Close inspector" className="fixed inset-0 z-30 bg-[var(--overlay)] lg:hidden" onClick={() => setInspector(null)} />
           <div className="max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:w-full max-lg:max-w-md lg:flex">
             <Inspector
               tab={inspector}
-              onTab={showInspector}
-              onClose={() => showInspector(null)}
+              onTab={setInspector}
+              onClose={() => setInspector(null)}
               session={session}
               project={project}
               running={props.running}
@@ -1578,9 +1566,6 @@ function SessionView(props: {
     </div>
   );
 }
-
-const pill = (on: boolean) =>
-  `flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors ${on ? "border-foreground/30 bg-hover" : "border-border hover:bg-hover"}`;
 
 function draftingLabel(d: { name: string; path?: string }): string {
   const where = d.path ? ` ${d.path}` : "";
@@ -1618,8 +1603,8 @@ function CompactionNote({ item }: { item: Extract<AgentItem, { kind: "compaction
 }
 
 /**
- * Two or more lookups in a row (reads, searches, listings; lib/agent/transcript.ts) as one quiet line, "Read 3 files,
- * searched twice", or what the running one does; it opens to their cards.
+ * Lookups and commands (reads, searches, listings, commands; lib/agent/transcript.ts), one or a run of them, as one quiet
+ * line: "Ran 4 commands, read 3 files", a lone call's own line, or what the running one does; it opens to their cards.
  */
 function Lookups({ tools }: { tools: Extract<AgentItem, { kind: "tool" }>[] }) {
   const [open, setOpen] = useState(false);
@@ -1632,7 +1617,7 @@ function Lookups({ tools }: { tools: Extract<AgentItem, { kind: "tool" }>[] }) {
         aria-expanded={open}
         className="flex min-h-9 max-w-full items-center gap-2 rounded-lg px-1 text-left text-sm text-muted hover:text-foreground"
       >
-        <SearchIcon size={14} className="shrink-0" />
+        {tools.some((t) => t.name === "run_command") ? <TerminalIcon size={14} className="shrink-0" /> : <SearchIcon size={14} className="shrink-0" />}
         <span className={`min-w-0 truncate ${running ? "shimmer-text" : ""}`}>{running ?? lookupsSummary(tools)}</span>
         {failed > 0 && <span className="shrink-0 text-danger">· {failed} failed</span>}
         <ChevronDownIcon size={12} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />

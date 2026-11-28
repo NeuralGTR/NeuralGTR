@@ -2347,3 +2347,16 @@ command. Command rules are now judged by a parser (`web/src/lib/agent/shell-pars
   read OS settings or PAC files; per-host PAC choices are followed only by the window.
 - The main process keeps its own copy of the parsing rules (it can't import web code); `desktop/src/network.test.ts`
   holds both copies to one table.
+
+## 2026-11-28: The account's providers reach the desktop app through the service
+
+Providers connected to the account didn't show in NeuralGTR Desktop: the bundled server has no account, and the keys
+are encrypted on the service and never returned. We considered sending the keys to the app (simple, but it breaks the
+"never returned after saving" rule for keys and puts them on every signed-in computer) and chose to relay instead: the
+desktop server sends the request it would have made to the service (`POST /api/providers/relay`, through a loopback
+listener in the main process that adds the session), and the service makes it with the key and streams the reply
+back. The cost is a hop through the service for those providers only, and they need the service to be up; GTR, local
+models and keys kept on the computer don't. At the owner's request (2026-11-28) each thing that uses the account in
+the app (the providers, sync, scheduled chats, shared chats) is a switch in Settings → Your data, on by default and
+enforced in the main process, so someone who wants nothing of a kind to go through our servers can turn it off
+([desktop.md](../product/desktop.md#what-goes-through-your-account)).

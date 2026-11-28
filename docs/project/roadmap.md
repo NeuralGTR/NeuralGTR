@@ -213,6 +213,7 @@ build it once in `web/src/lib/` and use it in both.
 
 ## Next: NeuralGTR Code (see desktop.md)
 - [x] Desktop parity (owner, 2026-11-26): Scheduled and sharing in the desktop app, the account page inside the app (password, two-step, sessions, export, deletion; session rotation kept), synced data cleared on every sign-out ([desktop.md](../product/desktop.md#signing-in), [sync.md](../product/sync.md#signing-out))
+- [x] The account's model providers in the desktop app, through the account service (keys stay there), with a switch per account feature in Settings → Your data ([desktop.md](../product/desktop.md#your-accounts-providers))
 - [x] Check the parity work live in a desktop build: synced chats gone after sign-out, Account opens in the app, share links use the service address (checked live 2026-11-26)
 - [x] Redesign the web Code page (`web/src/components/code/code-page.tsx`, owner, 2026-11-26): clear hero, short feature rows, real screenshots of NeuralGTR Code in light and dark (`web/public/code/changes-*`, 1600px; originals in `docs/images/code-shots/`), checked at 375px
 - [x] Owner's decision: let tool-capable models decide when to search (the `web_search` tool, as other assistants do) instead of searching before every reply in auto mode; keep pre-search for **Always** and models without tools (2026-11-26, [search.md](../product/search.md#when-the-search-runs-before-the-reply)). GTR v8 grounded rows use the pre-search format

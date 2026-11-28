@@ -65,6 +65,8 @@ providers allow it only in their own apps ([decisions.md](../project/decisions.m
   the row's identity as associated data. Header values are encrypted the same way. Listings return
   the key's last four characters and the header names only; a key is never sent back to the browser.
   Editing without retyping the key keeps the saved one.
+  NeuralGTR Desktop, signed in, uses these too without ever holding the key: its requests go through the account
+  service, which makes them with the key ([desktop.md](desktop.md#your-accounts-providers)).
 
 Adding, changing and removing a connection is written to the audit log with the provider kind and
 host only.

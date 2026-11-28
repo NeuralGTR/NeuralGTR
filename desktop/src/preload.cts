@@ -82,6 +82,7 @@ const CALLS = new Set([
   "account:reopen",
   "account:cancel",
   "account:sign-out",
+  "account:set-feature",
   "phone:list",
   "phone:pair",
   "phone:cancel",

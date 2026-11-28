@@ -8,6 +8,7 @@ import { anthropicChat, anthropicModels } from "./anthropic";
 import { currentConnections } from "./context";
 import { EndpointError } from "./endpoint";
 import { openaiChat, openaiModels } from "./openai";
+import { relayFetch, relayJson } from "./relay";
 import { takesVideo, type ChatBody, type ListedModel } from "./shared";
 
 /**
@@ -32,6 +33,7 @@ export const notConnected = () =>
 
 export async function providerChat(conn: ResolvedConnection, model: string, body: ChatBody, signal: AbortSignal): Promise<Response> {
   try {
+    if (conn.where === "relay") return await relayFetch({ op: "chat", id: conn.id, model, body }, signal);
     return conn.kind === "anthropic" ? await anthropicChat(conn, model, body, signal) : await openaiChat(conn, model, body, signal);
   } catch (e) {
     if (e instanceof EndpointError) return Response.json({ error: `${conn.label}: ${e.message}` }, { status: 400 });
@@ -71,6 +73,8 @@ async function withCatalog(conn: ResolvedConnection, models: ListedModel[]): Pro
 }
 
 export async function providerModels(conn: ResolvedConnection, signal: AbortSignal): Promise<ListedModel[]> {
+  // The service lists them with its catalog; an empty `models` (Test connection) asks for the provider's own list.
+  if (conn.where === "relay") return (await relayJson<{ models: ListedModel[] }>({ op: "models", id: conn.id, all: !conn.models.length }, signal)).models;
   // Models the user listed for the connection win: some endpoints have no /models, or too many.
   if (conn.models.length) return withCatalog(conn, conn.models.map((id) => ({ id, vision: conn.kind === "anthropic" })));
   const key = cacheKey(conn);

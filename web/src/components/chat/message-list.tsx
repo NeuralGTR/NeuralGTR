@@ -6,7 +6,9 @@ import { ArrowDownIcon } from "@/components/ui/icons";
 import { useSpeech } from "@/hooks/use-speech";
 import type { ChatMessage } from "@/types/chat";
 
-import { MessageBubble } from "./message-bubble";
+import { chatEntries } from "@/lib/chat/tool-runs";
+
+import { MessageBubble, ToolRuns } from "./message-bubble";
 
 /** Shared chats: who you are and what you may do (docs/product/sharing.md). */
 export interface SharedListMode {
@@ -93,40 +95,44 @@ export function MessageList({
     <div className="relative min-h-0 flex-1">
       <div ref={scrollRef} onScroll={onScroll} className="h-full overflow-y-auto">
         <div className="mx-auto flex max-w-3xl flex-col gap-7 px-4 pt-4 pb-10 sm:px-6">
-          {messages.map((m) => (
-            <MessageBubble
-              key={m.id}
-              message={m}
-              isStreaming={isStreaming && m.id === last.id && m.role === "assistant"}
-              isLast={m.id === last.id && m.role === "assistant"}
-              busy={isStreaming}
-              onRegenerate={onRegenerate}
-              onContinue={onContinue}
-              onEdit={(text) => onEdit(m.id, text)}
-              onBranch={(to) => onBranch(m.id, to)}
-              provider={provider}
-              citations={citations}
-              files={files && m.id === last.id}
-              shared={
-                shared && {
-                  // No author yet: written here and not on the server yet, so it is yours.
-                  mine: !m.author || m.author.id === shared.meId,
-                  author: m.author?.name,
-                  canRemove: shared.owner || !m.author || m.author.id === shared.meId,
-                  onReport: () => shared.onReport(m.id),
-                  onRemove: () => shared.onRemove(m.id),
+          {chatEntries(messages, isStreaming ? last.id : undefined).map((e) => {
+            if (e.kind === "tools") return <ToolRuns key={e.id} runs={e.runs} />;
+            const m = e.message;
+            return (
+              <MessageBubble
+                key={m.id}
+                message={m}
+                isStreaming={isStreaming && m.id === last.id && m.role === "assistant"}
+                isLast={m.id === last.id && m.role === "assistant"}
+                busy={isStreaming}
+                onRegenerate={onRegenerate}
+                onContinue={onContinue}
+                onEdit={(text) => onEdit(m.id, text)}
+                onBranch={(to) => onBranch(m.id, to)}
+                provider={provider}
+                citations={citations}
+                files={files && m.id === last.id}
+                shared={
+                  shared && {
+                    // No author yet: written here and not on the server yet, so it is yours.
+                    mine: !m.author || m.author.id === shared.meId,
+                    author: m.author?.name,
+                    canRemove: shared.owner || !m.author || m.author.id === shared.meId,
+                    onReport: () => shared.onReport(m.id),
+                    onRemove: () => shared.onRemove(m.id),
+                  }
                 }
-              }
-              speech={
-                speech.supported
-                  ? {
-                      speaking: speech.speakingId === m.id,
-                      toggle: () => (speech.speakingId === m.id ? speech.stop() : speech.speak(m.id, m.content)),
-                    }
-                  : undefined
-              }
-            />
-          ))}
+                speech={
+                  speech.supported
+                    ? {
+                        speaking: speech.speakingId === m.id,
+                        toggle: () => (speech.speakingId === m.id ? speech.stop() : speech.speak(m.id, m.content)),
+                      }
+                    : undefined
+                }
+              />
+            );
+          })}
         </div>
       </div>
       {!atBottom && (

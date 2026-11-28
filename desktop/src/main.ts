@@ -35,7 +35,7 @@ import {
   type UtilityProcess,
 } from "electron";
 
-import { accountForward, installAccount } from "./account.js";
+import { accountForward, installAccount, startRelay } from "./account.js";
 import { installAgentHost } from "./code/agent-host.js";
 import { installCodeHost, stopAllCommands } from "./code/host.js";
 import { useTerminalService } from "./code/terminal-service.js";
@@ -156,14 +156,14 @@ function envFileSettings(): Record<string, string> {
   return out;
 }
 
-function startServer(port: number, token: string): UtilityProcess {
+function startServer(port: number, token: string, relay: { url: string; secret: string }): UtilityProcess {
   const script = serverScript();
   if (!existsSync(script)) throw new Error(`The web app isn't built (${script}). Run \`npm run web\` in desktop/.`);
   const dataDir = path.join(app.getPath("userData"), "data");
   mkdirSync(dataDir, { recursive: true });
   const child = utilityProcess.fork(script, [], {
     cwd: path.dirname(script),
-    env: serverEnv({ port, token, dataDir, inherited: { ...envFileSettings(), ...process.env, ...networkChildEnv() }, managedPolicy: currentPolicyJson() }),
+    env: serverEnv({ port, token, dataDir, inherited: { ...envFileSettings(), ...process.env, ...networkChildEnv() }, managedPolicy: currentPolicyJson(), relay }),
     serviceName: "NeuralGTR web server",
     stdio: "pipe",
   });
@@ -322,7 +322,8 @@ async function start(): Promise<void> {
   // reads the policy once; waited on for a few seconds at most, then checked hourly.
   await Promise.race([syncRemotePolicy(), new Promise((r) => setTimeout(r, 5_000))]);
   setInterval(() => void syncRemotePolicy(), 60 * 60 * 1000).unref();
-  server = startServer(port, token);
+  // The bundled server's way to the account's providers (src/account.ts), listening before the server starts.
+  server = startServer(port, token, await startRelay());
   await waitForServer(serverOrigin, token);
   serveApp(serverOrigin, token);
   lockDown(origin);

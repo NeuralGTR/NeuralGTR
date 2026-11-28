@@ -236,7 +236,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       steer.ts (queued messages that join a running reply between tool rounds),
                       side-question.ts + side-question-machine.ts (quotes from a reply, side questions, the long-message fold; also in Code, components/chat/long-text.tsx),
                       checkpoint.ts (the structured summary format + prompt, shared with Code compaction),
-                      context-usage.ts (context meter count; components/chat/context-meter.tsx), chat-usage.ts (tokens and cost per reply and chat), loop-guard.ts (ends looping replies),
+                      context-usage.ts (context meter count; components/chat/context-meter.tsx), chat-usage.ts (tokens and cost per reply and chat), loop-guard.ts (ends looping replies), tool-runs.ts (a run of tool calls as one quiet line, like Code's),
                       wait-status.ts (what a slow reply start says); attachments.ts + attachment-content.ts (messages as model content, no PDF code: the agent loop and ngtr use it), image-describe.ts (our vision model describes images for our text-only models), attachment-text.ts (attached files vs typed text:
                       links and queries only from the typed part), file-store.ts (whole text of big attachments in IndexedDB, searched
                       in full), retrieval.ts (hybrid BM25 + embedding document search); canvas.ts (side editor GTR edits);
@@ -683,8 +683,8 @@ consistent:
   Windows and Linux), and list a gap that is blocked, with the reason, in docs/product/desktop.md; "later" is not a
   block. A gap on one platform is a bug to close, not a design.
 - **Every web feature works in the desktop app too** (owner, 2026-11-26). The bundled server has accounts off, so a
-  feature that needs the account (sync, scheduled chats, sharing) goes through `forwardsToAccount` in
-  `desktop/src/account-rules.ts` when signed in, and shows a way to sign in when signed out instead of hiding.
+  feature that needs the account (the account's providers, sync, scheduled chats, sharing) goes through `accountRoute` in
+  `desktop/src/account-rules.ts` when signed in (each one a switch in Settings → Your data, enforced in the main process), and shows a way to sign in when signed out instead of hiding.
   Links others open point at the account service, never at the app. When you add or change a web feature, check it in
   the desktop app in the same change; a gap that can't be closed yet is listed in docs/product/desktop.md.
 - New main-process calls go through the preload's allowlist and a handler that checks the sender (`isAppUrl`);

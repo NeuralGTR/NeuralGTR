@@ -19,6 +19,7 @@ import {
   TerminalIcon,
 } from "@/components/ui/icons";
 import type { AccountSync } from "@/hooks/use-account-sync";
+import { ACCOUNT_FEATURES, featureOff, useDesktopAccount } from "@/hooks/use-desktop-account";
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { ago } from "@/lib/accounts/client";
 import { backupJson, downloadFile, parseBackup } from "@/lib/chat/chat-export";
@@ -174,6 +175,7 @@ export function SettingsPage(props: SettingsPageProps) {
 
 function SettingsBody(props: SettingsPageProps) {
   const desktop = useDesktopBridge();
+  const desktopAccount = useDesktopAccount();
   const { onClose, settings, onChange } = props;
   const [section, setSection] = useState<SectionId>(props.section ?? "general");
   const [confirmClear, setConfirmClear] = useState(false);
@@ -306,7 +308,11 @@ function SettingsBody(props: SettingsPageProps) {
               settings={settings}
               onChange={onChange}
               models={props.models ?? []}
-              signedIn={!!props.accountSync && props.accountSync.status !== "off"}
+              // The desktop app is signed in whether or not sync is on; its own switch decides the account's providers.
+              signedIn={
+                ((!!props.accountSync && props.accountSync.status !== "off") || desktopAccount.account?.status === "signed-in") &&
+                !featureOff(desktopAccount.account, "providers")
+              }
               onModelsChanged={props.onRetryServer}
             />
           )}
@@ -498,6 +504,7 @@ function SettingsBody(props: SettingsPageProps) {
 
           {section === "data" && (
             <>
+              {desktopAccount.account?.status === "signed-in" && <AccountFeaturesRow desktop={desktopAccount} />}
               {props.accountSync && props.accountSync.status !== "off" && <SyncRow sync={props.accountSync} />}
               <Row title="Export chats" hint={`Download all ${saved.length} saved chats as a backup file.`}>
                 <button
@@ -636,6 +643,41 @@ function LocationRow({ value, onChange }: { value: string; onChange: (v: string)
 }
 
 /** Settings -> Your data: where account sync stands, and a button to sync now. */
+/**
+ * NeuralGTR Desktop, signed in: what goes through the account's service, each with its own switch (the main process
+ * keeps and enforces them; docs/product/desktop.md#what-goes-through-your-account).
+ */
+function AccountFeaturesRow({ desktop }: { desktop: ReturnType<typeof useDesktopAccount> }) {
+  const account = desktop.account;
+  if (account?.status !== "signed-in") return null;
+  let host = account.server;
+  try {
+    host = new URL(account.server).host;
+  } catch {
+    // shown as saved
+  }
+  return (
+    <Row
+      stack
+      title="Through your account"
+      hint={`Signed in to ${host}. These send data to that service; turn off any you'd rather keep on this computer. Chats, Code and keys saved on this device never go there.`}
+    >
+      <div className="flex flex-col gap-3">
+        {ACCOUNT_FEATURES.map((f) => (
+          <div key={f.id} className="flex items-center justify-between gap-6">
+            <div className="min-w-0">
+              <p className="text-sm">{f.title}</p>
+              <p className="text-xs leading-5 text-muted">{f.hint}</p>
+            </div>
+            <Switch checked={account.features?.[f.id] !== false} onChange={(on) => void desktop.setFeature(f.id, on)} label={f.title} />
+          </div>
+        ))}
+        {desktop.error && <p className="text-xs text-danger">{desktop.error}</p>}
+      </div>
+    </Row>
+  );
+}
+
 function SyncRow({ sync }: { sync: AccountSync }) {
   const bytes = sync.usage?.bytes ?? 0;
   const mb = sync.usage ? (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`) : null;

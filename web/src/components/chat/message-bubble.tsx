@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/icons";
 import { canvasTitle, openCanvas } from "@/lib/chat/canvas";
 import { getFullText } from "@/lib/chat/file-store";
+import { toolRunsState, toolRunsSummary, type ToolRunMessage } from "@/lib/chat/tool-runs";
 import { isMediaTool } from "@/lib/media/media";
 import { formatCost, replyUsageNote } from "@/lib/chat/chat-usage";
 import { linkCitations, stripCitations } from "@/lib/search/citations";
@@ -75,6 +76,39 @@ const actionBtn =
 export function MessageBubble(props: MessageBubbleProps) {
   if (props.message.codeRun) return <CodeRunCard run={props.message.codeRun} />;
   return props.message.role === "user" ? <UserMessage {...props} /> : <AssistantMessage {...props} />;
+}
+
+/**
+ * A run of tool calls (lib/chat/tool-runs.ts) as one quiet line: "Searched the web twice, read 3 pages", a lone call's
+ * own line, or what the running one does; it opens to their cards.
+ */
+export function ToolRuns({ runs }: { runs: ToolRunMessage[] }) {
+  const { failed, running } = toolRunsState(runs);
+  const [open, setOpen] = useState(false);
+  const tool = (runs.find((r) => r.codeRun.running) ?? runs[0]).codeRun.tool;
+  const Icon = tool === "web_search" || tool === "fetch_url" ? GlobeIcon : tool === "remember" || tool === "forget" || tool === "recall" ? SparkleIcon : TerminalIcon;
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="flex min-h-9 max-w-full items-center gap-2 rounded-lg px-1 text-left text-sm text-muted hover:text-foreground"
+      >
+        <Icon size={14} className="shrink-0" />
+        <span className={`min-w-0 truncate ${running ? "shimmer-text" : ""}`}>{running ?? toolRunsSummary(runs)}</span>
+        {failed > 0 && <span className="shrink-0 text-danger">· {failed} failed</span>}
+        <ChevronDownIcon size={12} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="mt-1 flex flex-col gap-2 border-l border-border pl-3">
+          {runs.map((r) => (
+            <CodeRunCard key={r.id} run={r.codeRun} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** Python GTR wrote and the browser ran, or a computer-access call the desktop app ran; the output went back to the model. */

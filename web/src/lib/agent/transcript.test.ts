@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { AgentItem } from "./loop";
+import { describeCall } from "./tools";
 import { lookupsState, lookupsSummary, sessionAsMessages, transcriptEntries } from "./transcript";
 
 type Tool = Extract<AgentItem, { kind: "tool" }>;
@@ -24,16 +25,24 @@ describe("a quieter transcript", () => {
     expect(shape(items)).toEqual(["u", "a1", "lookups:r1,g1", "e1"]);
   });
 
-  it("keeps a single lookup, edits, commands and calls waiting for you as their own cards", () => {
-    expect(shape([tool("r1", "read_file"), tool("c1", "run_command"), tool("r2", "read_file")])).toEqual(["r1", "c1", "r2"]);
-    expect(shape([tool("r1", "read_file"), tool("f1", "fetch_url", {}, "waiting")])).toEqual(["r1", "f1"]);
+  it("folds commands with lookups, so a dozen checks in a row take one line", () => {
+    const items = [tool("c1", "run_command"), said("a", ""), tool("c2", "run_command", {}, "error"), tool("r1", "read_file"), tool("c3", "run_command")];
+    expect(shape(items)).toEqual(["lookups:c1,c2,r1,c3"]);
+    expect(lookupsSummary(items.filter((i) => i.kind === "tool"))).toBe("Ran 3 commands, read 1 file");
+  });
+
+  it("folds a lone lookup too, into its own line, and keeps edits, background starts and calls waiting for you as cards", () => {
+    expect(shape([tool("r1", "read_file"), tool("e1", "edit_file"), tool("r2", "read_file")])).toEqual(["lookups:r1", "e1", "lookups:r2"]);
+    expect(shape([tool("c1", "run_command"), tool("b1", "start_background"), tool("c2", "run_command")])).toEqual(["lookups:c1", "b1", "lookups:c2"]);
+    expect(shape([tool("r1", "read_file"), tool("c1", "run_command", {}, "waiting")])).toEqual(["lookups:r1", "c1"]);
+    expect(lookupsSummary([tool("s", "skill", { name: "browser" })])).toBe(describeCall("skill", { name: "browser" }));
   });
 
   it("ends a run at anything the user sees: text from the agent, or a reply still streaming", () => {
-    expect(shape([tool("r1", "read_file"), said("a", "Found it."), tool("r2", "read_file")])).toEqual(["r1", "a", "r2"]);
+    expect(shape([tool("r1", "read_file"), said("a", "Found it."), tool("r2", "read_file")])).toEqual(["lookups:r1", "a", "lookups:r2"]);
     expect(shape([tool("r1", "read_file"), tool("r2", "read_file"), said("a", "", true)])).toEqual(["lookups:r1,r2", "a"]);
-    // A message with only calls and a lone lookup stay as they were, at their places.
-    expect(transcriptEntries([said("a", ""), tool("r1", "read_file")]).map((e) => e.kind === "item" && e.index)).toEqual([0, 1]);
+    // A message with only calls keeps its place before the run.
+    expect(transcriptEntries([said("a", ""), tool("r1", "read_file")]).map((e) => (e.kind === "item" ? e.index : e.kind))).toEqual([0, "lookups"]);
   });
 
   it("says what the run did, and what the running call does", () => {

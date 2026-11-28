@@ -59,6 +59,8 @@ interface SidebarProps {
   view?: "chat" | "code";
   /** Opens Code in the same window (no page load); without it, Code is a link. */
   onCode?: () => void;
+  /** Back to chats from Code, shown above Code while Code's projects fill the sidebar. */
+  onChats?: () => void;
   /** Receives the element Code renders its projects into while `view` is "code". */
   codeSlot?: (el: HTMLElement | null) => void;
 }
@@ -177,6 +179,16 @@ export function Sidebar(props: SidebarProps) {
             )}
           </>
         )}
+        {props.view === "code" && props.codeSlot && props.onChats && (
+          <button
+            type="button"
+            onClick={props.onChats}
+            className="flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-sm text-muted hover:bg-hover hover:text-foreground"
+          >
+            <ArrowLeftIcon size={17} />
+            Chats
+          </button>
+        )}
         {/* Code: the coding agent in NeuralGTR Desktop (docs/product/desktop.md), opened in this same shell; in a browser, the page about it. */}
         {props.onCode ? (
           <button
@@ -257,8 +269,8 @@ export function Sidebar(props: SidebarProps) {
       </nav>
 
       <div className="flex flex-col gap-1 p-3">
-        {props.account}
-        {props.onDonate && (
+        {/* Chats have Donate in their header (and the phone's More menu); Code has no header, so it's here. */}
+        {props.onDonate && props.view === "code" && (
           <button type="button" onClick={props.onDonate} className={rowBtn}>
             <HeartIcon size={17} />
             Donate
@@ -268,6 +280,7 @@ export function Sidebar(props: SidebarProps) {
           <SettingsIcon size={17} />
           Settings
         </button>
+        {props.account}
       </div>
     </aside>
   );

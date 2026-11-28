@@ -124,7 +124,7 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   `run_python` tool. When GTR calls it (or ends a reply with a runnable
   ```python block), the code runs **in the browser** with Pyodide (CPython in
   WebAssembly, loaded from the jsDelivr CDN in a module worker; numpy, pandas and
-  sympy load on import; 60 s limit), shown as a "Ran Python" card, and the output
+  sympy load on import; 60 s limit), shown as a quiet "Ran Python" line that opens to the code and output, and the output
   goes back to GTR to finish the answer (up to 3 rounds).
 - **Memory:** with Settings → Memory on (default), when a message says something
   lasting about you ("I'm a nurse", "call me Sam", "I moved to Berlin"), GTR
@@ -581,8 +581,12 @@ results back, up to 12 rounds per message (Settings → Tools → **Tool rounds 
 | `generate_image`, `generate_video` | One of your providers makes pictures or videos (OpenAI, xAI, Google Gemini), not in private or shared chats | Your provider, through our server's `api/media` ([Image and video generation](#image-and-video-generation)) |
 | `mcp__<server>__<tool>` | NeuralGTR Desktop with **MCP servers in chats** on, not in shared chats | Your MCP servers, started by the desktop app; a tool that may change something is asked about in a native dialog ([MCP servers in chats](desktop.md#mcp-servers-in-chats)) |
 
-Each call shows as a card with a one-line summary ("Searched the web: …", "Remembered: …", "Ran in
-Terminal: …") that opens to its output. A screenshot is shown in its card and sent to the model as an image
+The calls stay out of the way of the answer: a run of them (Python included) folds into one quiet line that
+says what they did ("Searched the web twice, read 3 pages", a lone call's own line such as "Recalled: …", or
+what the running one does now, with **· 1 failed** after it when one failed), as in Code's transcript
+([desktop.md](desktop.md#a-quieter-transcript)). It opens to a card per call with its one-line summary
+("Searched the web: …", "Remembered: …", "Ran in Terminal: …"), each opening to its output
+(`web/src/lib/chat/tool-runs.ts`). A picture or video the model made keeps its own card, open. A screenshot is shown in its card and sent to the model as an image
 in a message after the tool result (tool results are text only). In a shared chat or link, web results are
 shared as they are, while memory, computer and MCP calls keep only their summary (`shareableField`).
 
@@ -1133,8 +1137,8 @@ reduced motion. To add a tip, put `data-tip` on the control and an entry in `TIP
 
 ### Donate
 
-A **Donate** button sits in the chat header (a heart; the word shows from tablet width up) and in
-the sidebar above Settings. It opens a dialog (`components/chat/donate-dialog.tsx`) with crypto
+A **Donate** button sits in the chat header (a heart; the word shows from tablet width up; on phones in
+the header's **More** menu). Code has no such header, so there it is in the sidebar, above **Settings**. It opens a dialog (`components/chat/donate-dialog.tsx`) with crypto
 addresses (USDT, BTC, SOL and ETH, all on BNB Smart Chain (BEP20), with a warning that coins sent
 on another network can be lost) and Binance Pay (username and email), each with a Copy button.
 The addresses live in `lib/donate.ts`.
@@ -1143,7 +1147,7 @@ The addresses live in `lib/donate.ts`.
 
 The sidebar's **Code** entry (under New chat and Search chats) switches to `/code` inside the same shell as
 chats (`components/chat/chat-app.tsx`; `app/code/page.tsx` renders `ChatApp` with `initialView="code"`). The
-sidebar stays as it is, with the same width, **Account**, **Donate** and **Settings**; only the main column
+sidebar stays as it is, with the same width, **Settings** and **Account** (plus **Donate**, which chats keep in their header); only the main column
 changes, without loading a page (`history.pushState`, and Back returns). In a browser the main column is a
 page about NeuralGTR Code (`src/components/code/code-page.tsx`, `embedded`): a short hero with the Mac download
 ("Coming soon" until the app is released), a real screenshot of a finished session with its Changes panel in the
@@ -1152,7 +1156,7 @@ six short feature rows; the chat list stays in the sidebar. Where the site offer
 **Code Remotely** ([remote.md](remote.md#using-it)). The screenshot is a real session on a demo project (`tidy-urls`, two
 failing tests), captured from a desktop app with its own data folder so no one's own projects show.
 Inside NeuralGTR Desktop it is the coding agent itself (`src/components/code/code-workspace.tsx`), whose
-projects take the chat list's place in the sidebar, with **← Chats** to go back
+projects take the chat list's place in the sidebar, with **← Chats** above **Code** to go back
 ([desktop.md](desktop.md#the-coding-agent)). There the sidebar has no **New chat** or **Search chats** rows, and
 their shortcuts act on Code: ⌘O (and File → New Chat) starts a new session in the open project (or one without a
 folder), and ⌘K opens a **Search sessions** box at the top of the project list that filters sessions and projects by

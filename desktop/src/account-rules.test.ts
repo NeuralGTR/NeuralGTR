@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { accountOrigin, desktopUserAgent, forwardsToAccount, linkPageUrl, readCallback, sessionFromSetCookie, startAccount, transition, viewOf, type AccountEvent, type AccountState } from "./account-rules";
+import {
+  accountOrigin,
+  accountRoute,
+  desktopUserAgent,
+  featureOffMessage,
+  linkPageUrl,
+  readCallback,
+  readFeatures,
+  savedFeatures,
+  sessionFromSetCookie,
+  startAccount,
+  transition,
+  viewOf,
+  type AccountEvent,
+  type AccountState,
+} from "./account-rules";
 
 const S = "https://neuralgtr.example";
 const user = { id: "u1", email: "a@example.com", name: "A" };
@@ -88,31 +103,53 @@ describe("service addresses", () => {
 });
 
 describe("requests sent to the service once signed in", () => {
+  // Which switch in Settings → Your data a request belongs to; "account" ones always go, null ones stay on this computer.
   it.each([
-    ["GET", "/api/auth/session", true],
-    ["POST", "/api/auth/session", false],
-    ["GET", "/api/sync", true],
-    ["POST", "/api/sync", true],
-    ["GET", "/api/schedules", true],
-    ["POST", "/api/schedules/abc/run", true],
-    ["POST", "/api/schedules/tick", false],
-    ["POST", "/api/shared", true],
-    ["GET", "/api/shared/abc/events", true],
-    ["DELETE", "/api/shared/abc/members/u2", true],
-    ["POST", "/api/reports", true],
-    ["GET", "/api/share/token123", false],
-    ["GET", "/api/account", true],
-    ["POST", "/api/account/password", true],
-    ["DELETE", "/api/account/sessions/s1", true],
-    ["GET", "/api/account/passkeys", true],
-    ["POST", "/api/account/passkeys", false],
-    ["DELETE", "/api/account/passkeys/p1", true],
-    ["POST", "/api/chat", false],
-    ["GET", "/api/models", false],
-    ["POST", "/api/auth/logout", false],
-    ["GET", "/api/admin/users", false],
+    ["GET", "/api/auth/session", "account"],
+    ["POST", "/api/auth/session", null],
+    ["GET", "/api/sync", "sync"],
+    ["POST", "/api/sync", "sync"],
+    ["GET", "/api/schedules", "schedules"],
+    ["POST", "/api/schedules/abc/run", "schedules"],
+    ["POST", "/api/schedules/tick", null],
+    ["POST", "/api/shared", "sharing"],
+    ["GET", "/api/shared/abc/events", "sharing"],
+    ["DELETE", "/api/shared/abc/members/u2", "sharing"],
+    ["POST", "/api/reports", "sharing"],
+    ["GET", "/api/share/token123", null],
+    ["GET", "/api/providers", "providers"],
+    ["POST", "/api/providers", "providers"],
+    ["DELETE", "/api/providers", "providers"],
+    // A key typed for this device is tested here, never sent to the service; the page never calls the relay itself.
+    ["POST", "/api/providers/test", null],
+    ["POST", "/api/providers/relay", null],
+    ["GET", "/api/account", "account"],
+    ["POST", "/api/account/password", "account"],
+    ["DELETE", "/api/account/sessions/s1", "account"],
+    ["GET", "/api/account/passkeys", "account"],
+    ["POST", "/api/account/passkeys", null],
+    ["DELETE", "/api/account/passkeys/p1", "account"],
+    ["POST", "/api/chat", null],
+    ["GET", "/api/models", null],
+    ["POST", "/api/auth/logout", null],
+    ["GET", "/api/admin/users", null],
   ])("%s %s -> %s", (method, path, want) => {
-    expect(forwardsToAccount(method, path)).toBe(want);
+    expect(accountRoute(method, path)).toBe(want);
+  });
+
+  it.each<[string, unknown, string[]]>([
+    ["nothing saved: all on", null, []],
+    ["a saved choice", { off: ["sync", "providers"] }, ["providers", "sync"]],
+    ["unknown names are ignored", { off: ["telemetry", "sharing"] }, ["sharing"]],
+    ["a broken file: all on", { off: "sync" }, []],
+  ])("reads the switches: %s", (_n, saved, off) => {
+    const f = readFeatures(saved);
+    expect(savedFeatures(f).off).toEqual(off);
+    expect(readFeatures(savedFeatures(f))).toEqual(f);
+  });
+
+  it("says which switch to turn back on", () => {
+    expect(featureOffMessage("providers")).toBe("Your account's providers are turned off for this app in Settings → Your data.");
   });
 
   it("names the app in its user agent", () => {

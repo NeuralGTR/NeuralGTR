@@ -16,6 +16,7 @@ import {
   type Usage,
 } from "@/lib/chat/api-client";
 import { useAccountSync } from "@/hooks/use-account-sync";
+import { featureOff, useDesktopAccount } from "@/hooks/use-desktop-account";
 import { useSchedules } from "@/hooks/use-schedules";
 import { contextOverflow, documentBudget, estimateTokens, messageText, shrinkFor, withFullTexts, withVideos } from "@/lib/chat/attachments";
 import { forkAt, forkBranches, switchBranch as switchTo } from "@/lib/chat/branches";
@@ -290,8 +291,10 @@ export function useChat(me: ChatIdentity | null = null) {
     setMemories([]);
     setSettings(DEFAULT_SETTINGS);
   }, [abortAll, setMemories]);
+  // The desktop app can turn sync and scheduled chats off (Settings → Your data): then they run as if signed out.
+  const desktopAccount = useDesktopAccount().account;
   const accountSync = useAccountSync({
-    meId: me?.id ?? null,
+    meId: featureOff(desktopAccount, "sync") ? null : (me?.id ?? null),
     data: { conversations, projects, memories, settings },
     setConversations,
     setProjects,
@@ -300,7 +303,7 @@ export function useChat(me: ChatIdentity | null = null) {
     resetLocal,
     replyingRef,
   });
-  const schedules = useSchedules({ meId: me?.id ?? null, setConversations, replyingRef });
+  const schedules = useSchedules({ meId: featureOff(desktopAccount, "schedules") ? null : (me?.id ?? null), setConversations, replyingRef });
 
   const active = conversations.find((c) => c.id === activeId) ?? null;
   // Titles, memory and summaries run on the helper model when one is set (Settings → Models).

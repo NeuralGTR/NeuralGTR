@@ -327,8 +327,9 @@ The session token is kept encrypted with the system keychain (`safeStorage`, `ac
 and never reaches the page. Without a keychain the app still signs in, but keeps the session only until it quits, and
 the dialog says so.
 
-Once signed in, the main process forwards only the account requests (`forwardsToAccount`: who is signed in,
-`/api/sync`, `/api/schedules*`, shared chats `/api/shared*`, reports and the account page's `/api/account*`) to the service with the token as its cookie,
+Once signed in, the main process forwards only the account requests (`accountRoute` in `desktop/src/account-rules.ts`:
+who is signed in, the account's provider list `/api/providers`, `/api/sync`, `/api/schedules*`, shared chats
+`/api/shared*`, reports and the account page's `/api/account*`) to the service with the token as its cookie,
 and strips any `set-cookie` from replies; when a password or two-step change rotates the session, it keeps the new
 token from that reply so the app stays signed in. Share links point at the service, where other people open them. Models,
 tools and chats stay on the bundled server. Signed out, **Scheduled** still shows in the sidebar and offers to sign in,
@@ -340,6 +341,36 @@ there. Adding a passkey is the one step that opens the browser, since a passkey 
 
 Code sessions and automations don't sync: they belong to the computer they run on ([sync.md](sync.md#what-syncs)).
 To use them from elsewhere, see [remote control](remote.md).
+
+### Your account's providers
+
+Status (2026-11-28): built. Providers you connected to your account (in the web app or here) show in the model
+pickers of chats and Code, next to the ones kept on this computer. Their keys stay encrypted on the service and
+never come to the app ([providers.md](providers.md#where-keys-are-kept)), so the bundled server can't call the
+provider itself. Instead:
+
+1. At launch the main process listens on a free port on `127.0.0.1` with a per-launch secret (`startRelay` in
+   `desktop/src/account.ts`) and gives both to the bundled server, set last in its environment
+   (`NEURALGTR_ACCOUNT_RELAY`, `NEURALGTR_ACCOUNT_RELAY_SECRET`), so nothing else on the computer can use it.
+2. The bundled server lists the account's connections from it (no keys; cached 60 s, cleared when you add, edit or
+   remove one) as connections `where: "relay"` (`web/src/lib/server/providers/relay.ts`).
+3. A chat, a model list, Test connection, a picture or a video for one of them goes to the relay, which sends it on to
+   the service's `POST /api/providers/relay` with your session. The service makes the request with the key and passes
+   the provider's reply back as it came, streamed. It stores nothing asked or answered; it's rate-limited per account
+   (240 a minute) and pictures and videos count toward the same daily caps as in the web app.
+
+Signed out, offline or turned off (below), the list is just empty: GTR, local models and this computer's own keys
+keep working. A connection that was removed from the account answers **This provider isn't in your account any
+more.**
+
+### What goes through your account
+
+Each thing that uses the service can be turned off for this app in **Settings → Your data → Through your account**,
+so nothing of that kind leaves the computer: **Your account's model providers**, **Sync**, **Scheduled chats** and
+**Shared chats**. All are on after signing in. The main process keeps the choice (`account-features.json` in the
+app's data folder) and enforces it: a request for a feature that's off gets a 403 saying so, whatever the page sends,
+and the relay lists no providers. With **Shared chats** off, the **Share** buttons are hidden; with **Sync** off,
+nothing syncs, as when signed out.
 
 ## Security
 
@@ -371,11 +402,11 @@ To use them from elsewhere, see [remote control](remote.md).
 ## The coding agent
 
 **NeuralGTR Code**, the app's `/code` page (**File → Open Code**, ⌘⇧C, or **Code** in the sidebar). It
-opens in the same window shell as chats: the sidebar keeps its width, **Account**, **Donate** and
-**Settings**, and switching between chats and Code changes only what is in the sidebar's middle (chats, or
-Code's projects with **← Chats**) and the main column, without loading a new page
+opens in the same window shell as chats: the sidebar keeps its width, **Settings** and **Account**
+(Code adds **Donate** there, since it has no chat header), and switching between chats and Code changes only what is in the sidebar's middle (chats, or
+Code's projects, with **← Chats** above **Code** to go back) and the main column, without loading a new page
 (`components/chat/chat-app.tsx`; the address is `/code` or `/`, and Back works). In Code the sidebar drops
-**New chat** and **Search chats**; ⌘O (**File → New Chat**) starts a new session in the open project, and ⌘K
+**New chat** and **Search chats**, and a project's **+** and **⋯** buttons show on hover; ⌘O (**File → New Chat**) starts a new session in the open project, and ⌘K
 (**Search Chats**) opens **Search sessions** above the project list (`CODE_NEW_EVENT`, `CODE_SEARCH_EVENT` in
 `code-workspace.tsx`). In chats both act on chats as before.
 
@@ -394,8 +425,8 @@ tries) instead of ending the turn with "You're sending messages quickly"; the da
    while one runs or waits for you, the sidebar shows what it is doing under its title ("Running npm test",
    "Editing lib/posts.ts", "Waiting for your OK" in amber; `lib/agent/activity.ts`). **Rewind** and **Undo all changes** are
    refused while another session on the same project is running, so it can't undo that session's edits.
-3. Describe the task, pick a model (the same picker as chats; the line under the box says where the
-   task goes; each session keeps its own model, also after a restart) and a mode: **Ask first**, **Auto-edit**, **Full auto** or
+3. Describe the task, pick a model (the same picker as chats, with **Connect a provider** and any model id typed into its box,
+   shared with chats; the line under the box says where the task goes; each session keeps its own model, also after a restart) and a mode: **Ask first**, **Auto-edit**, **Full auto** or
    **Plan** (read-only; it ends with a plan to approve with **Approve and start**).
    **+** (or dropping files on the session, or pasting) attaches text, code, PDF and zip files, and
    images when the model can see them; they go with the task the same way as in chats. The ring next to
@@ -487,11 +518,11 @@ never touches the turn; **Ask the agent** puts the question in the message box i
 
 ### A quieter transcript
 
-Two or more lookups in a row (reads, searches, listings, git status and diffs, web searches and fetched pages,
-reading output, loading a skill, task-list updates) fold into one line such as "Read 3 files, searched twice", or
-what the running one is doing; it opens to their cards, and a failed one is counted in red (`transcriptEntries` in
-`web/src/lib/agent/transcript.ts`). Edits, commands, subagents, questions and anything waiting for your OK always
-show as their own cards, and a reply with only tool calls takes no room. Only the view changes: the model gets
+Lookups and commands (reads, searches, listings, git status and diffs, web searches and fetched pages, reading
+output, loading a skill, task-list updates, and commands the agent runs) show as one quiet line, alone or in a run:
+"Ran 4 commands, read 3 files", a lone call's own line ("Loaded the skill browser"), or what the running one is doing; it opens to their cards, and a failed one is
+counted in red (`transcriptEntries` in `web/src/lib/agent/transcript.ts`). Edits, background commands, subagents,
+questions and anything waiting for your OK (a command you're asked to allow) always show as their own cards, and a reply with only tool calls takes no room. Only the view changes: the model gets
 every call and result as before.
 
 ### Goal mode
@@ -656,7 +687,8 @@ the shape the app reads, is refused whole with the reason.
 ### Inspector
 
 The panel on the right of a session (`components/code/inspector.tsx`; docked on windows 1024 px and wider,
-a drawer on narrower ones; the button at the top right opens and closes it, remembered per device). Tabs:
+a drawer on narrower ones; the button at the top right opens and closes it). On wide windows every session opens
+with it on **Overview**. Tabs:
 
 | Tab | What it shows and does |
 | --- | --- |
@@ -667,8 +699,8 @@ a drawer on narrower ones; the button at the top right opens and closes it, reme
 | **Browser** | The agent's browser for this project, docked here: back, forward, reload, an address field and **Close page**. The Inspector widens on this tab so pages get room ([The agent browser](#the-agent-browser)). |
 | **Skills** | Every skill (this project's, yours, built in) with an on/off switch; new, edit, delete, import and export ([Skills and slash commands](#skills-and-slash-commands)). |
 
-The header shows a status chip while the agent works or waits for an OK, and **Files**, **Changes**
-(with the number of files saved), **Terminal** and **Browser** open those tabs; **⌃`** opens and closes the terminal. Numbers come from `lib/agent/stats.ts`.
+The header shows a status chip while the agent works or waits for an OK; the tabs are only in the Inspector, so the
+header stays short. **⌃`** opens and closes the terminal. Numbers come from `lib/agent/stats.ts`.
 
 ### Where your files are
 
