@@ -5,10 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { Markdown } from "@/components/chat/markdown";
 import { ArrowLeftIcon, ArrowUpIcon, ClockIcon, LogoLockup, StopIcon } from "@/components/ui/icons";
 import { usePhone } from "@/hooks/use-phone";
+import { usePhonePush } from "@/hooks/use-phone-push";
 import type { AgentItem } from "@/lib/agent/loop";
 import type { Approval, CodeSession, HostCommand, RunView } from "@/lib/agent/protocol";
 import { describeCall } from "@/lib/agent/tools";
 import { statusLine } from "@/lib/pairing/phone-machine";
+import { pushBusy, pushLine } from "@/lib/pairing/push-machine";
 
 /** The relay's refusal, said for a phone that is paired to watch only. */
 const explain = (e: unknown) => {
@@ -23,7 +25,8 @@ const explain = (e: unknown) => {
  * a phone may do: answer the agent's questions, steer a running turn and stop it. Starting work stays on the computer.
  */
 export function PhoneApp() {
-  const { state, view, command, forget, client } = usePhone();
+  const { state, view, command, forget, client, push } = usePhone();
+  const notifications = usePhonePush(push);
   const [open, setOpen] = useState<string | null>(null);
   // A device with full access works in the whole Code workspace instead (docs/product/remote.md), where the site offers it.
   const checked = useRef(false);
@@ -96,12 +99,40 @@ export function PhoneApp() {
             {state.status === "live" && sessions.length === 0 && <p className="py-6 text-sm text-muted">No Code sessions on your computer yet.</p>}
           </ul>
         )}
+        {!session && live && <NotificationsSwitch {...notifications} />}
         {!session && (state.status === "live" || state.status === "waiting") && (
           <button type="button" onClick={forget} className="mt-auto self-center pt-10 text-sm text-muted underline">
             Unpair this phone
           </button>
         )}
       </main>
+    </div>
+  );
+}
+
+/** Notifications on this phone when a session waits for an answer or finishes (docs/product/phone.md#notifications). */
+function NotificationsSwitch({ state, enable, disable }: ReturnType<typeof usePhonePush>) {
+  if (state.status === "checking") return null;
+  const on = state.status === "on" || (state.status === "working" && state.goal === "off");
+  const can = state.status === "on" || state.status === "off";
+  const line = pushLine(state);
+  return (
+    <div className="mt-6 border-t border-border pt-4">
+      <label className="flex min-h-11 items-center gap-3">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px]">Notifications</span>
+          <span className="block text-xs text-muted">When a session waits for your answer or finishes</span>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={on}
+          disabled={!can || pushBusy(state)}
+          onChange={() => (on ? disable() : enable())}
+          className="h-6 w-6 shrink-0 accent-[var(--accent)]"
+        />
+      </label>
+      {line && <p className={`mt-1 text-xs leading-5 ${state.status === "off" ? "text-red-500" : "text-muted"}`}>{line}</p>}
     </div>
   );
 }

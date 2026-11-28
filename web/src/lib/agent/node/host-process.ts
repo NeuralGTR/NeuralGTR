@@ -22,7 +22,7 @@ import { describeAttachments } from "@/lib/chat/image-describe";
 import { PROVIDERS_HEADER } from "@/lib/models/providers";
 import { SEARCH_HEADER } from "@/lib/search/backends";
 import type { PairingOffer } from "@/lib/pairing/channel";
-import { ACCESS_LEVELS, type Access, type PhonePairing } from "@/lib/pairing/pairing";
+import { ACCESS_LEVELS, type Access, type PhonePairing, type PushTarget } from "@/lib/pairing/pairing";
 import { DESKTOP_HEADER } from "@/lib/surface";
 import { runWebTool } from "@/lib/tools/web-tools";
 
@@ -35,6 +35,7 @@ import { LINK_PORTS } from "@/lib/browser/link";
 import { browserLink } from "./browser-link";
 import { automationStore, fileStore } from "./file-store";
 import { phoneLinks, type PhoneLinks } from "./phones";
+import type { PushMessage } from "./web-push";
 import { quickjs, runScriptInHost } from "./script-engine";
 
 /** What the window keeps and the host reads. */
@@ -57,6 +58,8 @@ export type ToHost =
   | { t: "pair-cancel" }
   /** Pairing through the account: the service to keep an offer open on while signed in, or null. */
   | { t: "lobby"; relay: string | null }
+  /** Attention said a session needs an answer or finished while nobody looked: push it to phones that asked. */
+  | { t: "push"; message: PushMessage }
   | { t: "called"; id: number; ok: true; value: unknown }
   | { t: "called"; id: number; ok: false; error: string };
 
@@ -70,6 +73,8 @@ export type FromHost =
   | { t: "remote-call"; id: number; channel: string; arg: unknown }
   | { t: "rules"; projectId: string; rules: string[] }
   | { t: "paired"; pairing: PhonePairing }
+  /** A phone turned notifications on (its subscription) or off (null), or its subscription expired. */
+  | { t: "phone-push"; id: string; push: PushTarget | null }
   /** The offer to list in the account (null: stop listing). */
   | { t: "lobby-offer"; offer: PairingOffer | null }
   /** A browser asked through the account: answered with `called`, the access the person chose or null. */
@@ -161,6 +166,7 @@ export function startHostProcess(port: Port): void {
           return ACCESS_LEVELS.find((a) => a === access) ?? null;
         },
       },
+      (id, push) => port.postMessage({ t: "phone-push", id, push }),
     );
     phones.set(m.phones);
   }
@@ -189,6 +195,8 @@ export function startHostProcess(port: Port): void {
         return phones?.cancel();
       case "lobby":
         return phones?.lobby(m.relay);
+      case "push":
+        return phones?.notify(m.message);
       case "called": {
         const p = pending.get(m.id);
         pending.delete(m.id);

@@ -31,7 +31,27 @@ export interface PhonePairing {
   access: Access;
   /** Pairings saved before access levels: off = watch, on = steer. Read by `accessOf` only. */
   canAct?: boolean;
+  /** Notifications the phone turned on (docs/product/phone.md#notifications): its push subscription. */
+  push?: PushTarget;
 }
+
+/** A pairing's VAPID key (RFC 8292): the public key as browsers take it (65 bytes) and the private scalar, base64url. */
+export interface VapidKeys {
+  publicKey: string;
+  privateKey: string;
+}
+
+/** Where to push to a phone: its subscription (endpoint and keys) and the pairing's own VAPID key, which it signed up with. */
+export interface PushTarget {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  vapid: VapidKeys;
+}
+
+/** The phone↔computer messages about notifications, beside agent-protocol/v1 on the pairing's channel. */
+export type PushRequest = { push: "key" } | { push: "subscribe"; endpoint: string; p256dh: string; auth: string } | { push: "off" };
+export type PushReply = { push: "key"; key: string } | { push: "saved"; on: boolean } | { push: "error"; error: string };
 
 /** A stored pairing's access, also for pairings saved before access levels (never more than they had). */
 export function accessOf(p: Pick<PhonePairing, "access" | "canAct">): Access {

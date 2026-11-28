@@ -10,12 +10,13 @@
 import { randomUUID } from "node:crypto";
 
 import { createChannel, exportKey, importKey, offerToFragment, startPairing, type PairingOffer } from "@/lib/pairing/channel";
-import { accessOf, commandsFor, PAIRING_TTL_MS, remoteCallAllowed, type Access, type PhonePairing } from "@/lib/pairing/pairing";
+import { accessOf, commandsFor, PAIRING_TTL_MS, remoteCallAllowed, type Access, type PhonePairing, type PushReply, type PushRequest, type PushTarget, type VapidKeys } from "@/lib/pairing/pairing";
 import { guardCommand, type DesktopFacts } from "@/lib/pairing/remote-guard";
 import { connectRelay, relayOrigin, RelayPostError, type RelayLink, type RelayState } from "@/lib/pairing/relay-client";
 
 import type { AgentHost } from "../host";
 import { serveHost, type Connection, type ServeOptions } from "../wire";
+import { pushEndpointAllowed, pushSender, vapidKeys, type PushMessage } from "./web-push";
 import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 
 /** A call to the desktop's main process, answered only from its remote allowlist (desktop/src/code/host.ts callFromRemote). */
@@ -32,6 +33,8 @@ export interface PhoneLinks {
    * offer open on it for a browser signed in to the same account; null closes it. Each offer is used once.
    */
   lobby(relay: string | null): void;
+  /** Tells every phone that turned notifications on (docs/product/phone.md#notifications). */
+  notify(m: PushMessage): void;
   stop(): void;
 }
 
@@ -43,7 +46,31 @@ export interface Lobby {
   ask(j: { name: string; code: string }): Promise<Access | null>;
 }
 
-export function phoneLinks(host: AgentHost, onPaired: (p: PhonePairing) => void, remote: RemoteCall, lobby: Lobby): PhoneLinks {
+/** A push message from the phone, or null for agent-protocol traffic. */
+function pushRequest(text: string): PushRequest | null {
+  if (!text.startsWith('{"push"')) return null;
+  try {
+    const m = JSON.parse(text) as Record<string, unknown>;
+    if (m.push === "key" || m.push === "off") return { push: m.push };
+    if (m.push === "subscribe" && typeof m.endpoint === "string" && typeof m.p256dh === "string" && typeof m.auth === "string")
+      return { push: "subscribe", endpoint: m.endpoint, p256dh: m.p256dh, auth: m.auth };
+  } catch {
+    // not ours
+  }
+  return null;
+}
+
+/**
+ * `onPush` stores a pairing's push subscription (or forgets it with null) in the main process, which sends the list
+ * back through `set`.
+ */
+export function phoneLinks(
+  host: AgentHost,
+  onPaired: (p: PhonePairing) => void,
+  remote: RemoteCall,
+  lobby: Lobby,
+  onPush: (id: string, push: PushTarget | null) => void,
+): PhoneLinks {
   // What a connection may do, from the pairing's access. Facts are read fresh for every command, so a project removed
   // or a sandbox turned off a moment ago is what counts.
   const serving = (p: PhonePairing): ServeOptions => {
@@ -64,10 +91,16 @@ export function phoneLinks(host: AgentHost, onPaired: (p: PhonePairing) => void,
   };
 
   const links = new Map<string, { same: string; close: () => void }>();
+  /** The pairings as last stored, push subscriptions included. */
+  const current = new Map<string, PhonePairing>();
+  const send = pushSender();
+  // What decides whether a link must reconnect: a changed push subscription doesn't.
+  const same = (p: PhonePairing) => JSON.stringify({ ...p, push: undefined });
   let pending: { close: () => void } | null = null;
 
   function connect(p: PhonePairing): () => void {
     let stopped = false;
+    let vapid: VapidKeys | undefined;
     let relay: RelayLink | null = null;
     let conn: Connection | null = null;
     void importKey(p.key).then((key) => {
@@ -81,7 +114,24 @@ export function phoneLinks(host: AgentHost, onPaired: (p: PhonePairing) => void,
         key,
         role: "desktop",
         post: (f) => relay!.post(f),
-        onMessage: (text) => conn?.receive(text),
+        onMessage: (text) => {
+          const req = pushRequest(text);
+          if (!req) return conn?.receive(text);
+          const reply = (r: PushReply) => void channel.send(JSON.stringify(r)).catch(() => {});
+          if (req.push === "key") {
+            // The pairing's key, made once: a phone that subscribes again keeps the same one.
+            vapid ??= current.get(p.id)?.push?.vapid ?? vapidKeys();
+            return reply({ push: "key", key: vapid.publicKey });
+          }
+          if (req.push === "off") {
+            onPush(p.id, null);
+            return reply({ push: "saved", on: false });
+          }
+          if (!vapid) return reply({ push: "error", error: "Ask for the computer's key first." });
+          if (!pushEndpointAllowed(req.endpoint)) return reply({ push: "error", error: "This browser's push service isn't one NeuralGTR sends to." });
+          onPush(p.id, { endpoint: req.endpoint, p256dh: req.p256dh, auth: req.auth, vapid });
+          return reply({ push: "saved", on: true });
+        },
         // The phone opened the page again: a fresh protocol connection, which it subscribes on.
         onPeer: () => {
           drop();
@@ -169,13 +219,25 @@ export function phoneLinks(host: AgentHost, onPaired: (p: PhonePairing) => void,
   return {
     set(list) {
       const next = new Map(list.map((p) => [p.id, p]));
+      current.clear();
+      for (const p of list) current.set(p.id, p);
       for (const [id, l] of links) {
         const p = next.get(id);
-        if (p && JSON.stringify(p) === l.same) continue;
+        if (p && same(p) === l.same) continue;
         l.close();
         links.delete(id);
       }
-      for (const p of list) if (!links.has(p.id)) links.set(p.id, { same: JSON.stringify(p), close: connect(p) });
+      for (const p of list) if (!links.has(p.id)) links.set(p.id, { same: same(p), close: connect(p) });
+    },
+    notify(m) {
+      for (const p of current.values()) {
+        if (!p.push) continue;
+        const target = p.push;
+        void send(p.id, target, p.relay, m).then((r) => {
+          // The phone dropped the subscription (notifications turned off in its settings, the site's data cleared).
+          if (r === "gone" && current.get(p.id)?.push === target) onPush(p.id, null);
+        });
+      }
     },
     async pair(raw, access) {
       cancel();

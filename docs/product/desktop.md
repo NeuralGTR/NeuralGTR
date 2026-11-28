@@ -1374,6 +1374,7 @@ each turn's end once.
 | --- | --- | --- | --- |
 | Desktop app | no NeuralGTR window has focus (`desktop/src/code/agent-host.ts`) | the system beep, when notifications are off; else the notification's own sound | a system notification; clicking it opens the window |
 | Web browser | the tab is hidden or the window isn't focused (`attention-client.ts`) | a short chime (rising: waiting, falling: done) | a browser notification, after you allow them (HTTPS only) |
+| A paired phone | no NeuralGTR window has focus | the phone's own | a Web Push notification, after you turn **Notifications** on in the phone page ([phone.md](phone.md#notifications)) |
 | `ngtr` | the terminal reports it lost focus (focus reporting, mode 1004); without reports, a question always and a turn that ran 20 s or more | the terminal bell | OSC 9, which iTerm2, WezTerm, kitty, Ghostty and Windows Terminal show; other terminals ignore it |
 
 In `ngtr`, `--no-bell` and `--no-notify` turn them off.

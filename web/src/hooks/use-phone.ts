@@ -8,12 +8,15 @@ import type { ServerMessage } from "@/lib/agent/wire";
 import { createChannel, joinPairing, offerFromFragment, type Channel, type PairingOffer } from "@/lib/pairing/channel";
 import { startPhone, transition, type PhoneEffect, type PhoneEvent, type PhoneState } from "@/lib/pairing/phone-machine";
 import { clearPairing, deviceName, loadPairing, savePairing } from "@/lib/pairing/phone-store";
+import type { PushReply, PushRequest } from "@/lib/pairing/pairing";
 import { connectRelay, RelayPostError, type RelayLink } from "@/lib/pairing/relay-client";
 
 /** How often the phone says hello again while the computer hasn't answered. */
 const HELLO_MS = 4_000;
 /** How long a scanned link's join keeps trying to reach the computer. */
 const JOIN_MS = 60_000;
+/** How long a notification request waits for the computer's answer. */
+const PUSH_MS = 20_000;
 
 type Machine = { state: PhoneState; effects: PhoneEffect[] };
 const reduce = (m: Machine, ev: PhoneEvent): Machine => {
@@ -35,6 +38,7 @@ export function usePhone() {
     relay: RelayLink;
     client: AgentClient;
     timer: ReturnType<typeof setInterval>;
+    push: (req: PushRequest) => Promise<PushReply>;
   } | null>(null);
   const done = useRef(new Set<PhoneEffect>());
   /** The scanned link's fragment, read once (React may run the effect twice in development). */
@@ -95,6 +99,11 @@ export function usePhone() {
     command,
     /** The SDK client while connected: a remote Code workspace runs on it (components/code/remote-code.tsx). */
     client: useCallback(() => link.current?.client ?? null, []),
+    /** Asks the computer about notifications (docs/product/phone.md#notifications), beside agent-protocol on the channel. */
+    push: useCallback(async (req: PushRequest) => {
+      if (!link.current) throw new Error("Not connected to your computer.");
+      return link.current.push(req);
+    }, []),
     forget: () => dispatch({ type: "forget" }),
   };
 }
@@ -154,6 +163,8 @@ async function connect(attempt: number, dispatch: (e: PhoneEvent) => void, setVi
     return null;
   }
   const handlers = new Set<(m: ServerMessage) => void>();
+  // One notification request at a time: the computer answers each in order.
+  let pushWaiting: ((r: PushReply) => void) | null = null;
   let live = false;
   // Subscribe (again) from the last seq this page has; live once the computer answered with the view.
   const subscribe = () =>
@@ -179,6 +190,15 @@ async function connect(attempt: number, dispatch: (e: PhoneEvent) => void, setVi
     role: "phone",
     post: (f) => relay.post(f),
     onMessage: (text) => {
+      if (text.startsWith('{"push"')) {
+        try {
+          pushWaiting?.(JSON.parse(text) as PushReply);
+        } catch {
+          // not a reply we can read
+        }
+        pushWaiting = null;
+        return;
+      }
       let msg: ServerMessage;
       try {
         msg = JSON.parse(text) as ServerMessage;
@@ -212,5 +232,22 @@ async function connect(attempt: number, dispatch: (e: PhoneEvent) => void, setVi
     if (channel.peered()) subscribe();
     else void channel.open().catch(() => {});
   }, HELLO_MS);
-  return { relay, client, timer };
+  const push = (req: PushRequest) =>
+    new Promise<PushReply>((resolve, reject) => {
+      if (pushWaiting) return reject(new Error("Still waiting for your computer's answer."));
+      const t = setTimeout(() => {
+        pushWaiting = null;
+        reject(new Error("Your computer didn't answer. Check that NeuralGTR is open on it."));
+      }, PUSH_MS);
+      pushWaiting = (r) => {
+        clearTimeout(t);
+        resolve(r);
+      };
+      void channel.send(JSON.stringify(req)).catch((e: unknown) => {
+        clearTimeout(t);
+        pushWaiting = null;
+        reject(e instanceof Error ? e : new Error(String(e)));
+      });
+    });
+  return { relay, client, timer, push };
 }

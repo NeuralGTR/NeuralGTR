@@ -391,16 +391,13 @@ nothing pushed; the working tree holds uncommitted work, listed below, that hasn
 - **Uncommitted, unfinished:**
   - ngtr commands: `desktop/cli/commands.ts` + `commands.test.ts`, changes in `ngtr.ts`, `tui.ts`, `tui-app.ts`
     (the `/undo` `/redo` `/btw` `/sessions` style commands). Finish, run `cd desktop && npm run lint && npm test`.
-  - Push notifications to a paired phone (code-ops): `web/src/lib/agent/node/web-push.ts`,
-    `web/src/lib/pairing/push-machine.ts`, `web/public/pair-sw.js`, changes in `phones.ts`, `pairing.ts`,
-    `host-process.ts`. Needs tests, `docs/product/phone.md`, and any VAPID key env vars told to the owner.
   - `docs/product/desktop.md` and `docs/models/fine-tune-log.md` have edits from the sessions above; commit
     them with the work they describe.
 - **Still open from the parallel sessions:**
   - ngtr: line-range completion; display (tabs, keybinds, themes); `--file` `--session` `--agent` `--archived`;
     `ngtr upgrade`/`uninstall`; the VS Code extension
   - code-extensions: session export/import
-  - code-ops: push (above), the troubleshooting doc and commands
+  - code-ops: the troubleshooting doc and commands
 - **GTR rows still to write (v9):** `generate_image`/`generate_video`/`show_artifact` rows in `apptools.py` and
   `codeagent.py` (see docs/models/model-versions.md "Needed changes").
 - **Not started:** one local agent service, ACP editor clients, the coding agent in GitHub/GitLab, projects over
@@ -504,8 +501,9 @@ listed above are left out). Roughly in order of value for the effort.
       [cloud coding](#next-neuralgtr-code-see-desktopmd)
 - [ ] **Projects on other machines:** open a project over SSH (the agent host runs on the server) and in a WSL
       distro on Windows, in the desktop app and `ngtr`
-- [ ] **Push notifications to a paired phone,** encrypted for that phone, when a session needs an answer or finishes
-      (half done, uncommitted: see code-ops above for what's written and what's left)
+- [x] **Push notifications to a paired phone,** encrypted for that phone, when a session needs an answer or finishes
+      (2026-11-28, standard Web Push with a VAPID key per pairing, no accounts or env vars;
+      [phone.md](../product/phone.md#notifications))
 - [x] **Corporate networks:** proxy settings, extra certificate authorities (antivirus and HTTPS inspection) and
       client certificates, for the desktop app, its agent host and `ngtr` (d94122a, restored in 311f4da;
       docs/operations/corporate-networks.md)

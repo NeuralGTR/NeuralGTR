@@ -28,6 +28,7 @@ type FromHost =
   | { t: "call"; id: number; channel: string; arg: unknown }
   | { t: "rules"; projectId: string; rules: string[] }
   | { t: "paired"; pairing: Pairing }
+  | { t: "phone-push"; id: string; push: unknown }
   | { t: "lobby-offer"; offer: { room: string; desktopKey: string } | null }
   | { t: "lobby-ask"; id: number; name: string; code: string }
   | { t: "remote-call"; id: number; channel: string; arg: unknown };
@@ -44,6 +45,14 @@ interface Pairing {
   key: string;
   createdAt: number;
   access: Access;
+  /** web/src/lib/pairing/pairing.ts PushTarget: the phone's push subscription and the pairing's VAPID key. */
+  push?: PushTarget;
+}
+interface PushTarget {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  vapid: { publicKey: string; privateKey: string };
 }
 /** web/src/lib/pairing/pairing.ts MAX_PHONES */
 const MAX_PHONES = 10;
@@ -87,7 +96,15 @@ function asPairing(p: unknown): Pairing | null {
   const x = p as (Partial<Pairing> & { canAct?: unknown }) | null;
   if (!x || typeof x.id !== "string" || typeof x.name !== "string" || typeof x.relay !== "string" || typeof x.room !== "string" || typeof x.key !== "string") return null;
   const access: Access = x.access && ACCESS.includes(x.access) ? x.access : x.canAct === true ? "steer" : "watch";
-  return { id: x.id, name: x.name, relay: x.relay, room: x.room, key: x.key, createdAt: typeof x.createdAt === "number" ? x.createdAt : 0, access };
+  const push = asPushTarget(x.push);
+  return { id: x.id, name: x.name, relay: x.relay, room: x.room, key: x.key, createdAt: typeof x.createdAt === "number" ? x.createdAt : 0, access, ...(push ? { push } : {}) };
+}
+
+function asPushTarget(v: unknown): PushTarget | null {
+  const t = v as Partial<PushTarget> | null | undefined;
+  const str = (x: unknown) => typeof x === "string" && x.length > 0 && x.length < 2048;
+  if (!t || !str(t.endpoint) || !str(t.p256dh) || !str(t.auth) || !t.vapid || !str(t.vapid.publicKey) || !str(t.vapid.privateKey)) return null;
+  return { endpoint: t.endpoint!, p256dh: t.p256dh!, auth: t.auth!, vapid: { publicKey: t.vapid.publicKey, privateKey: t.vapid.privateKey } };
 }
 
 const listedFile = () => path.join(app.getPath("userData"), "computer-listed.txt");
@@ -157,7 +174,7 @@ function savePhones(list: Pairing[]): void {
 }
 
 /** What the window sees of a pairing: everything but the key. */
-const shown = (p: Pairing) => ({ id: p.id, name: p.name, relay: p.relay, createdAt: p.createdAt, access: p.access });
+const shown = (p: Pairing) => ({ id: p.id, name: p.name, relay: p.relay, createdAt: p.createdAt, access: p.access, notifications: !!p.push });
 
 /** The parts of the host's events the main process reads (web/src/lib/agent/protocol.ts HostEvent). */
 type Seen =
@@ -195,8 +212,10 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
   let attention = { sound: true, notify: true };
   const started = new Map<string, number>();
   const waitingShown = new Set<string>();
-  const announce = (title: string, body: string) => {
+  const announce = (kind: "waiting" | "finished", session: string, title: string, body: string) => {
     if (BrowserWindow.getFocusedWindow()) return;
+    // Phones that turned notifications on (docs/product/phone.md#notifications), whatever this computer's own settings.
+    child?.postMessage({ t: "push", message: { kind, session, title, body } });
     if (attention.notify && Notification.isSupported()) {
       const n = new Notification({ title, body, silent: !attention.sound });
       n.on("click", openWindow);
@@ -210,11 +229,11 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
       if (!run.pending) return void waitingShown.delete(id);
       if (waitingShown.has(id)) return;
       waitingShown.add(id);
-      return announce("Code is waiting for you", `“${name}” needs your answer before it can go on.`);
+      return announce("waiting", id, "Code is waiting for you", `“${name}” needs your answer before it can go on.`);
     }
     waitingShown.delete(id);
     if (!started.delete(id)) return;
-    announce("Code finished", `“${name}” is done and waiting for your next message.`);
+    announce("finished", id, "Code finished", `“${name}” is done and waiting for your next message.`);
   };
 
   const seen = (ev: Seen) => {
@@ -297,6 +316,21 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
             broadcast("phone:paired", shown(pairing));
           } catch (e) {
             broadcast("phone:paired", { error: e instanceof Error ? e.message : String(e) });
+          }
+          return;
+        }
+        case "phone-push": {
+          const push = m.push === null ? null : asPushTarget(m.push);
+          if (m.push !== null && !push) return;
+          const at = phones.findIndex((p) => p.id === m.id);
+          if (at < 0) return;
+          const next: Pairing = { ...phones[at] };
+          if (push) next.push = push;
+          else delete next.push;
+          try {
+            setPhones(phones.with(at, next));
+          } catch (e) {
+            console.error(`The phone's notification setting couldn't be saved: ${e instanceof Error ? e.message : String(e)}`);
           }
           return;
         }

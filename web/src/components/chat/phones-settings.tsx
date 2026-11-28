@@ -18,6 +18,8 @@ interface ShownPhone {
   relay: string;
   createdAt: number;
   access: Access;
+  /** The phone turned notifications on (docs/product/phone.md#notifications). */
+  notifications?: boolean;
 }
 
 const ACCESS_LABELS: Record<Access, string> = { watch: "Watch only", steer: "Answer and steer", full: "Full control" };
@@ -160,7 +162,7 @@ export function PhonesSettings() {
         <Switch checked={listed && !!account} onChange={list} label="Connect through your account" />
       </Row>
       {phones.map((p) => (
-        <Row key={p.id} title={p.name} hint={`Through ${hostOf(p.relay)} · paired ${new Date(p.createdAt).toLocaleDateString()}`}>
+        <Row key={p.id} title={p.name} hint={`Through ${hostOf(p.relay)} · paired ${new Date(p.createdAt).toLocaleDateString()}${p.notifications ? " · notifications on" : ""}`}>
           <div className="flex flex-wrap items-center gap-3">
             <AccessPicker value={p.access} onChange={(a) => change(p.id, { access: a })} label={`What ${p.name} may do`} />
             <button type="button" onClick={() => remove(p.id)} className={secondaryBtn}>

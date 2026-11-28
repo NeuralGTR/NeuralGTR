@@ -16,6 +16,7 @@ import type { ServerMessage } from "../wire";
 import { startHostProcess, type FromHost, type ToHost } from "./host-process";
 
 const RELAY = "https://relay.test";
+const subtle = globalThis.crypto.subtle;
 const session = (id: string): CodeSession => ({
   id,
   projectId: "p",
@@ -113,6 +114,8 @@ function connectPhone(room: string, key: CryptoKey) {
   return {
     client: createClient(transport),
     peers: () => peers,
+    /** Every message from the computer, push replies included. */
+    onMessage: (fn: (m: object) => void) => handlers.add(fn),
     channel,
     close: () => relay.close(),
   };
@@ -204,6 +207,69 @@ describe("paired phones", () => {
     h.send({ t: "pair", id: 1, relay: "http://relay.example", access: "steer" });
     const r = await h.reply(1);
     expect(r.ok ? null : r.error).toMatch(/https/);
+  });
+});
+
+describe("notifications to a paired phone", () => {
+  it("hands its key, takes only a known push service, pushes ciphertext and forgets an expired subscription", async () => {
+    const pushes: Request[] = [];
+    let status = 201;
+    const relay = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).startsWith("https://fcm.googleapis.com/")) return relay(input, init);
+      pushes.push(new Request(input, init));
+      return new Response(null, { status });
+    });
+    const h = await startHost();
+    h.send({ t: "pair", id: 1, relay: RELAY, access: "watch" });
+    const r = await h.reply(1);
+    const p = await phone(((r.ok ? r.value : {}) as { link: string }).link);
+    await vi.waitFor(() => expect(h.out.some((m) => m.t === "paired")).toBe(true));
+    const pairing = (h.out.find((m) => m.t === "paired") as { pairing: PhonePairing }).pairing;
+    h.send({ t: "phones", list: [pairing] });
+    const ph = connectPhone(p.offer.room, p.key);
+    await vi.waitFor(() => expect(ph.peers()).toBe(1), { timeout: 3000 });
+
+    // The phone page's side (hooks/use-phone.ts): raw requests on the channel, replies picked out by their "push" key.
+    const replies: unknown[] = [];
+    const ask = async (req: object) => {
+      const before = replies.length;
+      await ph.channel.send(JSON.stringify(req));
+      await vi.waitFor(() => expect(replies.length).toBe(before + 1));
+      return replies.at(-1) as Record<string, unknown>;
+    };
+    ph.onMessage((m) => void ("push" in m && replies.push(m)));
+
+    const sub = { endpoint: "https://fcm.googleapis.com/fcm/send/abc", p256dh: "", auth: "" };
+    const ua = await subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+    sub.p256dh = Buffer.from(await subtle.exportKey("raw", ua.publicKey)).toString("base64url");
+    sub.auth = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url");
+
+    expect(await ask({ push: "subscribe", ...sub })).toEqual({ push: "error", error: "Ask for the computer's key first." });
+    const key = await ask({ push: "key" });
+    expect(key.push).toBe("key");
+    expect(await ask({ push: "key" })).toEqual(key); // one key per pairing
+    expect((await ask({ push: "subscribe", ...sub, endpoint: "https://intranet.corp/push" })).push).toBe("error");
+    expect(await ask({ push: "subscribe", ...sub })).toEqual({ push: "saved", on: true });
+    const stored = h.out.findLast((m) => m.t === "phone-push") as Extract<FromHost, { t: "phone-push" }>;
+    expect(stored).toMatchObject({ id: pairing.id, push: { ...sub, vapid: { publicKey: key.key } } });
+
+    // The main process stores it and sends the list back; a changed subscription doesn't reconnect the phone.
+    h.send({ t: "phones", list: [{ ...pairing, push: stored.push! }] });
+    h.send({ t: "push", message: { kind: "finished", session: "s1", title: "Fix tests", body: "Finished" } });
+    await vi.waitFor(() => expect(pushes).toHaveLength(1));
+    const body = new Uint8Array(await pushes[0].arrayBuffer());
+    expect(Buffer.from(body).includes(Buffer.from("Fix tests"))).toBe(false); // the push service sees ciphertext only
+    expect(pushes[0].headers.get("authorization")).toContain(`k=${key.key}`);
+    expect(ph.peers()).toBe(1);
+
+    // The phone dropped the subscription: the push service says 410 and the computer forgets it.
+    status = 410;
+    h.send({ t: "push", message: { kind: "waiting", session: "s1", title: "Fix tests", body: "Waiting" } });
+    await vi.waitFor(() => expect(h.out.at(-1)).toEqual({ t: "phone-push", id: pairing.id, push: null }));
+
+    expect(await ask({ push: "off" })).toEqual({ push: "saved", on: false });
+    ph.close();
   });
 });
 

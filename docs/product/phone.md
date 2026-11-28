@@ -12,6 +12,7 @@ sees. The phone gets a page, not an app: it opens a link from the desktop app an
 
 - [Pairing a phone](#pairing-a-phone)
 - [The phone page](#the-phone-page)
+- [Notifications](#notifications)
 - [What a phone may do](#what-a-phone-may-do)
 - [The channel](#the-channel)
 - [The relay](#the-relay)
@@ -54,12 +55,50 @@ certificate; the relay works the same at home, on mobile data and behind any rou
 - **Approvals:** when the agent asks to run something, **Allow**, **Always** or **Deny**.
 - **Steer and stop:** a box that sends a message into the running turn, the clock button that keeps it until the turn
   ends instead ([steering](desktop.md#steering)), and **Stop**. Messages waiting to be taken show under the transcript.
+- **Notifications:** a switch that has the computer tell this phone when a session waits for an answer or finishes
+  ([Notifications](#notifications)).
 - **Unpair this phone** forgets the pairing on the phone.
 
 The status dot in the header says whether the computer is reachable. The phone keeps its key in IndexedDB as a
 non-extractable `CryptoKey`, so page scripts can use it but not read it out. The link's secret part is in the `#`
 fragment, which browsers never send to a server, and the page removes it from the address bar as soon as it has read
 it. Over plain HTTP the page can't use Web Crypto and says it needs HTTPS.
+
+## Notifications
+
+A paired phone can get a notification when a Code session waits for your answer or finishes while nobody is looking at
+the computer (the same moments as [Attention](desktop.md#attention), whatever the computer's own sound and notification
+settings). Turn it on with the **Notifications** switch on the phone page.
+
+It is standard Web Push (RFC 8030, 8291, 8292), so it needs no account with Google, Apple, Mozilla or Microsoft and
+costs nothing:
+
+1. The phone asks the computer for its key over the pairing's encrypted channel. The computer makes a VAPID key pair
+   for that pairing (`web/src/lib/agent/node/web-push.ts`) and keeps it with the pairing, next to the channel key.
+2. The phone registers a small service worker for `/pair` (`web/public/pair-sw.js`), subscribes with the browser's push
+   service using that key, and sends the subscription back over the channel (`web/src/hooks/use-phone-push.ts`).
+3. When a session needs you, the computer posts to the phone's push service, signed with the pairing's VAPID key and
+   encrypted for the phone's subscription keys.
+
+| Who | Sees |
+| --- | --- |
+| The relay | nothing new: the request and the subscription travel sealed in the channel |
+| The push service (Google for Chrome and Android, Apple for Safari, Mozilla for Firefox, Microsoft for Edge on Windows) | that a message went to this phone, when, and its size; never the text, which is encrypted for the phone |
+| The phone | "Code is waiting for you" or "Code finished" with the session's title; tapping it opens the phone page |
+
+Rules:
+
+- **Only known push services.** The computer sends only to `https://` addresses on Google's, Mozilla's, Apple's and
+  Microsoft's push hosts (`pushEndpointAllowed`); a subscription that names anything else (an intranet host, a local
+  server) is refused, so a phone can't make the computer post somewhere else.
+- **A cap.** At most 30 pushes per phone per hour; a message waits at most 4 hours for a phone that's off, and a newer
+  one about the same session replaces one not yet delivered.
+- **Turning it off.** The switch tells the computer to forget the subscription, then unsubscribes. **Unpair** on either
+  side forgets it with the pairing. If the browser drops the subscription (site data cleared, notifications turned off
+  in its settings), the push service answers 404 or 410 and the computer forgets it.
+- **iPhone and iPad.** Safari offers Web Push only to a page added to the Home Screen; the page says so and how
+  (Share → **Add to Home Screen**). Over plain HTTP there's no Web Push at all, and the page says it needs HTTPS.
+- **Blocked.** If notifications are blocked for the site, the page says to allow them in the browser's site settings.
 
 ## What a phone may do
 
