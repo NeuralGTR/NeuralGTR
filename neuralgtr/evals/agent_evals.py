@@ -30,6 +30,7 @@ from typing import Any
 
 from neuralgtr.evals.skill_evals import NO_THINK, Ask
 from neuralgtr.evals.stats import rates
+from neuralgtr.evals.suites import history_call
 
 MAX_STEPS = 14
 WRITE_TOOLS = {
@@ -304,8 +305,9 @@ def run_case(ask: Ask, mode: str, prompt: str, files: dict[str, str], name: str)
         for _ in range(MAX_STEPS):
             msg = ask(msgs, 2048, NO_THINK | {"tools": tools})["message"]
             tcs = msg.get("tool_calls") or []
+            sent = [history_call(t) for t in tcs]
             msgs.append(
-                {"role": "assistant", "content": msg.get("content") or "", **({"tool_calls": tcs} if tcs else {})}
+                {"role": "assistant", "content": msg.get("content") or "", **({"tool_calls": sent} if sent else {})}
             )
             if not tcs:
                 final = msg.get("content") or ""
@@ -357,7 +359,10 @@ def run_chat_case(ask: Ask, prompt: str) -> dict[str, Any]:
     for _ in range(4):
         msg = ask(msgs, 1024, NO_THINK | {"tools": tools})["message"]
         tcs = msg.get("tool_calls") or []
-        msgs.append({"role": "assistant", "content": msg.get("content") or "", **({"tool_calls": tcs} if tcs else {})})
+        sent = [history_call(t) for t in tcs]
+        msgs.append(
+            {"role": "assistant", "content": msg.get("content") or "", **({"tool_calls": sent} if sent else {})}
+        )
         if not tcs:
             final = msg.get("content") or ""
             break

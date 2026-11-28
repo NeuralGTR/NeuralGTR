@@ -23,7 +23,7 @@ chats default to Qwen3.6 35B, Code to Qwen3.8 27B. Turn it back on when v8 passe
 | v5 | finished 2026-11-17 | HauhauCS Qwen3.5-9B | 4K | new base, same data as v4 | refusals 0, tool calls 1.0; contradicts its identity |
 | v6 | finished 2026-11-20, **served** | HauhauCS Qwen3.5-9B | 4K | identity fix ("Are you GTR?" → yes), identity cap 400 | citations 0.83, hard citations 0.50, invents facts 0.50 |
 | v7 | **skipped** (queued 2026-11-24, cancelled before it started) | HauhauCS Qwen3.5-9B | 4.5K | 1,200 hard grounded rows, updated grounded instructions | - |
-| v8 | **trained** 2026-11-27 on Kaggle (Versions 8 + 9, no traces): all 1,163 steps, Q4_K_M GGUF + mmproj in Version 9's output; not yet downloaded or gated ([log](fine-tune-log.md#v8-session-2-2026-11-27)) | HauhauCS Qwen3.5-9B | 18.6K | everything below, in one run ([v8 plan](#v8-plan-one-big-run)) | - |
+| v8 | **trained** 2026-11-27 on Kaggle (Versions 8 + 9, no traces): all 1,163 steps, Q4_K_M GGUF + mmproj in Version 9's output; downloaded, upload and gate paused 2026-11-28 (next steps in [roadmap.md](../project/roadmap.md)) ([log](fine-tune-log.md#v8-session-2-2026-11-27)) | HauhauCS Qwen3.5-9B | 18.6K | everything below, in one run ([v8 plan](#v8-plan-one-big-run)) | - |
 
 ## Versions
 

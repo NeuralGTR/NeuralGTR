@@ -309,6 +309,22 @@ def _code_of(call: dict[str, Any]) -> str:
     return str(args.get("code", "")) if isinstance(args, dict) else ""
 
 
+def history_call(call: dict[str, Any]) -> dict[str, Any]:
+    """A tool call safe to send back, as the app does (`toolArguments`, web/src/lib/chat/code-tool.ts): a model
+    cut off mid-call by max tokens leaves arguments that are not JSON, and llama-server rejects (500) any later
+    request whose history holds them. Broken arguments are re-encoded; the case is still scored on the original."""
+    fn = call.get("function", {})
+    args = fn.get("arguments", "")
+    if not isinstance(args, str):
+        return call
+    try:
+        json.loads(args)
+        return call
+    except json.JSONDecodeError:
+        fixed = json.dumps({"code": args.strip()}) if fn.get("name") == "run_python" else "{}"
+        return call | {"function": fn | {"arguments": fixed}}
+
+
 def run_tool_evals(chat: Chat, n: int = 200, seed: int = 1234) -> dict:
     """``n`` calculation questions (seeded; the first 12 are the ones every report since v4 used)."""
     rng = random.Random(seed)
@@ -329,7 +345,7 @@ def _tool_case(chat: Chat, question: str, expected: str) -> dict:
         final = chat(
             [
                 {"role": "user", "content": question},
-                {"role": "assistant", "content": msg.get("content") or "", "tool_calls": [call]},
+                {"role": "assistant", "content": msg.get("content") or "", "tool_calls": [history_call(call)]},
                 {"role": "tool", "tool_call_id": call.get("id", "call_0"), "content": output},
             ],
             [RUN_PYTHON],

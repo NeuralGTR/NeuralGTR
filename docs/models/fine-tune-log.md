@@ -388,3 +388,13 @@ GGUF export. GTR stays hidden in the app (`GTR_HIDDEN`) until v8 is downloaded a
 
 Session 2 was started the same day as Version 9 ("v8 session 2 (resume from 724)", GPU T4 x2), with Version 8's
 output added as the `neuralgtr-finetune` input so it resumes from checkpoint 724.
+
+## v8 session 2 (2026-11-27)
+
+`neuralgtr-finetune` Version 9 ran 24,625 s (6 h 50 m) on GPU T4 x2 and finished: it resumed from checkpoint 724
+(checkpoint 800 came about 70 minutes in) and reached step 1,163 of 1,163 (epoch 1.0). The trainer's reported
+train loss for this session is 0.117 (training time 22,756 s). The base rebuild matched session 1 (68 tensors changed).
+Output (7.75 GB): checkpoints 1000 and 1163, the LoRA (`gtr-1-9b-ft-chat-lora`) and
+`gtr-1-9b-ft-chat-gguf/` with `gtr-1-9b-ft-chat.Q4_K_M.gguf` (5.5 GB) and `gtr-1-9b-ft-chat.F16-mmproj.gguf`
+(876 MB). Next: download the GGUF, run the v2 evals and `neuralgtr gate` against v6 and the base, and only then
+serve it and turn off `GTR_HIDDEN`.

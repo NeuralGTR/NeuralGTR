@@ -64,6 +64,29 @@ def test_tool_evals_score_calls_and_answers():
     assert r["summary"]["tool_code_correct_rate"] == 0
 
 
+def test_tool_call_cut_off_by_max_tokens_is_scored_not_fatal():
+    """A model looping inside a call is cut off mid-JSON (v6, 2026-11-28); llama-server answers 500 to any request
+    whose history holds such arguments, which stopped the whole eval run. The case is scored as wrong instead."""
+    import json
+
+    from neuralgtr.evals.suites import run_tool_evals
+
+    cut = '{"code":"n = 7\\nq = q - q\\nq = q - q\\nq = q'
+
+    def looping(messages, tools):
+        for m in messages:
+            for c in m.get("tool_calls") or []:
+                json.loads(c["function"]["arguments"])  # llama-server's check on the history
+        if messages[-1]["role"] == "tool":
+            return {"role": "assistant", "content": "Done."}
+        call = {"id": "c1", "type": "function", "function": {"name": "run_python", "arguments": cut}}
+        return {"role": "assistant", "content": "", "tool_calls": [call]}
+
+    r = run_tool_evals(looping, n=2)
+    assert r["summary"]["tool_call_rate"] == 1
+    assert r["summary"]["tool_code_correct_rate"] == 0 and r["summary"]["tool_answer_correct_rate"] == 0
+
+
 def test_citation_evals():
     from neuralgtr.evals.suites import CITATION_CASES, CITATION_HARD_CASES, run_citation_evals
 
