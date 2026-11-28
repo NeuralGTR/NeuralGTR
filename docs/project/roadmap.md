@@ -447,13 +447,14 @@ nothing pushed; the working tree holds uncommitted work, listed below, that hasn
 What NeuralGTR Code still lacks next to opencode, from a comparison of the two on 2026-11-27 (items already
 listed above are left out). Roughly in order of value for the effort.
 
-- [ ] **Custom agents:** `.neuralgtr/agents/<name>.md` (and `~/.neuralgtr/agents/`), each with its own system
+- [x] **Custom agents** (508e09e, 2026-11-28): `.neuralgtr/agents/<name>.md` (and `~/.neuralgtr/agents/`), each with its own system
       prompt, model, permission rules, step limit and mode (main agent, subagent or both). The main agent picks
       subagents by their description, and a permission rule says which ones it may start. Built-ins stay as they
       are (read-only and editing subagents, plan mode) and can be changed by a file of the same name.
-  - [ ] A model per subagent (a cheaper one for searching), the parent's when none is set
-  - [ ] Continue a subagent: `task` returns its id, and a later call with that id sends it more work with its context
-- [ ] **Richer custom commands:** `$1`, `$2`, … for separate arguments (quotes group words, the last takes the
+  - [x] A model per subagent (a cheaper one for searching), the parent's when none is set
+  - [x] Continue a subagent: `task` returns its id, and a later call with that id sends it more work with its context
+- [x] **Richer custom commands** (4677519, 2026-11-28; desktop and the page; ngtr's `tui-app.ts` still uses the old
+      `code:command` + `fillCommand` and should switch to `code:command-run`): `$1`, `$2`, … for separate arguments (quotes group words, the last takes the
       rest), `` !`command` `` blocks whose output goes into the prompt (run like the agent's commands, in the
       sandbox when it is on; arguments never inside them unquoted), and front matter `agent:`, `model:` and
       `subagent: true` (run as a background helper that reports back)
@@ -461,7 +462,7 @@ listed above are left out). Roughly in order of value for the effort.
       parser for Bash, Zsh, sh and PowerShell instead of the regex in `web/src/lib/agent/policy.ts`; a command it
       can't read (`eval`, broken quoting, heredocs it doesn't follow) is asked about, or refused when a deny rule
       applies (fails closed)
-- [ ] **Model variants:** named presets of a model's settings (`fast`: low effort; `deep`: high effort and a
+- [x] **Model variants** (508e09e, 2026-11-28; `ngtr --model id#variant` parsing left to the ngtr work): named presets of a model's settings (`fast`: low effort; `deep`: high effort and a
       bigger reply), picked per session, command or agent (`model#deep`) and in `ngtr --model`
 - [x] **Cache warming,** off by default (d1051d5): a keep-alive request just before the provider's prompt cache runs out
       (90% of its lifetime), for at most 30 minutes after the last real request, never while a request runs,
@@ -474,7 +475,7 @@ listed above are left out). Roughly in order of value for the effort.
       agent with a line on when to use each, and attachable in the composer by name (`@docs`;
       [desktop.md](../product/desktop.md#references)). Follow-up: a worktree session reads relative folder paths from
       its worktree, not the project's folder; a references picker in the composer's `@` menu
-- [ ] **Session and worktree tools for the agent:** rename its session, make, list and remove a worktree (removing
+- [x] **Session and worktree tools for the agent** (0c86618, 2026-11-28): rename its session, make, list and remove a worktree (removing
       one asked like an edit), move the session into one
 - [x] **More in the agent browser:** network requests and responses, performance traces, heap inspection and
       Lighthouse-style audits, next to today's console (e675644)
@@ -482,8 +483,9 @@ listed above are left out). Roughly in order of value for the effort.
       the skills folder and refreshed when the version changes (approval-gated like other files that run)
 - [x] **Team settings from a URL** (8a92cb9, 2026-11-28): managed policy fetched from the organization's `.well-known` address, the
       last copy kept for when it is unreachable, next to the file on each machine
-- [ ] **Code session export and import** as JSON, with an option that removes secrets, file contents and paths
-      before sharing
+- [x] **Code session export and import** (2026-11-28) as JSON, with an option that removes secrets, file contents and paths
+      before sharing (`web/src/lib/agent/session-export.ts`; Inspector **Export session** / **Export to share**, project
+      menu **Import a session…**)
 - [ ] **`ngtr` composer:** `@file` with line ranges (`@src/a.ts#20-45`) and completion, `!` shell mode (output
       stays in the session), editing the prompt in `$VISUAL` / `$EDITOR`, pasted images
 - [ ] **`ngtr` commands:** `/undo` and `/redo` (the host's rewind), `/btw`, `/sessions` (pick and switch), a

@@ -636,6 +636,23 @@ it ranks by relevance with title matches first and matches word starts, so "depl
 cache, rebuilt from the session files when they load; if it can't be opened, the search runs over the sessions in
 memory as before.
 
+### Exporting and importing a session
+
+A session can go into a file and come back, to keep it, move it to another computer or share it
+(`web/src/lib/agent/session-export.ts`, format `neuralgtr-code-session/v1`). The Inspector's **Overview** has two buttons:
+
+| Button | What the `.json` file holds |
+| --- | --- |
+| **Export session** | The whole conversation: messages, the agent's steps and tool outputs, subagents' steps, the task list, its mode, model, variant and agent. |
+| **Export to share (no secrets, files or paths)** | The same, with common secret shapes redacted (API keys and tokens, private keys, `password=`/`token=` values, passwords in URLs); file contents removed (every tool output, the text a write, edit, patch or script call carried, attachments' contents, diffs, screenshots and artifacts); the project's folder replaced by `<project>` and home folders by `~`. |
+
+Neither keeps what belongs to this computer: checkpoints (the files' snapshots), the worktree, a running turn, a lead or
+automation, plugin context. Redaction catches the usual shapes, not every secret, so read a file before you share it.
+
+**Import a session…** in a project's **⋯** menu reads such a file into a new session of that project, with a new id;
+steps that were running when it was exported show as stopped. A file that isn't a session, or whose steps don't have
+the shape the app reads, is refused whole with the reason.
+
 ### Inspector
 
 The panel on the right of a session (`components/code/inspector.tsx`; docked on windows 1024 px and wider,
@@ -643,7 +660,7 @@ a drawer on narrower ones; the button at the top right opens and closes it, reme
 
 | Tab | What it shows and does |
 | --- | --- |
-| **Overview** | Status (working, waiting for you, done) with **Stop**; the model and where it sends the code; the permission mode as a choice with each mode's meaning; the project folder (**Show in Finder**), sandbox, a **Network** switch for commands, whether there is an AGENTS.md and a git repository; the session's name (editable), when it started, messages, tool calls (reads, edits), files saved, commands (failed ones in red), subagents, errors, **Tokens used** (the providers' own counts, in and out, with the share read from the [prompt cache](providers.md#prompt-caching); shown once a provider has sent a count) and a context bar; the task list; every checkpoint with **Rewind**; the project's always-allowed commands (remove one with ×); **Delete session**. |
+| **Overview** | Status (working, waiting for you, done) with **Stop**; the model and where it sends the code; the permission mode as a choice with each mode's meaning; the project folder (**Show in Finder**), sandbox, a **Network** switch for commands, whether there is an AGENTS.md and a git repository; the session's name (editable), when it started, messages, tool calls (reads, edits), files saved, commands (failed ones in red), subagents, errors, **Tokens used** (the providers' own counts, in and out, with the share read from the [prompt cache](providers.md#prompt-caching); shown once a provider has sent a count) and a context bar; the task list; every checkpoint with **Rewind**; the project's always-allowed commands (remove one with ×); **Export session** and **Export to share** ([Exporting and importing a session](#exporting-and-importing-a-session)); **Delete session**. |
 | **Files** | Every file in the project with a filter; see below. |
 | **Changes** | The session's changes as diffs, **Undo all changes in this session**, **Commit all**. |
 | **Terminal** | The project's own shell, with the same sandbox setting as the agent's commands; the agent can read it ([Terminal](#terminal)). |
