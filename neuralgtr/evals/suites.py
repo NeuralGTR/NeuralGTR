@@ -42,6 +42,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
@@ -150,6 +151,28 @@ def model_headers() -> dict[str, str]:
     return {"Content-Type": "application/json"} | ({"Authorization": f"Bearer {key}"} if key else {})
 
 
+# Gateway and wake-up answers: Modal's proxy gives a 502 now and then, and a scale-to-zero GPU answers 503 while it
+# loads. One of them used to end an eval run of an hour or more (2026-11-28). Any other status is the model's or the
+# request's fault and fails at once.
+RETRY_STATUS = {502, 503, 504}
+RETRY_WAITS = (5, 10, 20, 40, 60)
+
+
+def post_chat(endpoint: str, body: dict[str, Any], timeout: float) -> dict[str, Any]:
+    """``POST`` a chat completion request with ``model_headers()``; returns the parsed JSON reply."""
+    data = json.dumps(body).encode()
+    for wait in (*RETRY_WAITS, None):
+        try:
+            req = urllib.request.Request(endpoint, data=data, headers=model_headers())
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code not in RETRY_STATUS or wait is None:
+                raise
+        time.sleep(wait)
+    raise AssertionError("unreachable")
+
+
 def openai_complete(
     url: str, model: str | None = None, max_tokens: int = 256, timeout: float = 120, extra: dict | None = None
 ) -> Complete:
@@ -164,9 +187,7 @@ def openai_complete(
         body |= extra or {}
         if model:
             body["model"] = model
-        req = urllib.request.Request(endpoint, data=json.dumps(body).encode(), headers=model_headers())
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.load(r)["choices"][0]["message"]["content"] or ""
+        return post_chat(endpoint, body, timeout)["choices"][0]["message"]["content"] or ""
 
     return complete
 
@@ -258,9 +279,7 @@ def openai_chat(
             body["tools"] = tools
         if model:
             body["model"] = model
-        req = urllib.request.Request(endpoint, data=json.dumps(body).encode(), headers=model_headers())
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.load(r)["choices"][0]["message"]
+        return post_chat(endpoint, body, timeout)["choices"][0]["message"]
 
     return chat
 

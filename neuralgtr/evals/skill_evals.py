@@ -17,12 +17,11 @@ from __future__ import annotations
 import datetime as dt
 import json
 import re
-import urllib.request
 from collections.abc import Callable
 from typing import Any
 
 from neuralgtr.evals.stats import rates
-from neuralgtr.evals.suites import GROUNDED_SAMPLING, _numbers, is_refusal, model_headers, run_untrusted_python
+from neuralgtr.evals.suites import GROUNDED_SAMPLING, _numbers, is_refusal, post_chat, run_untrusted_python
 from neuralgtr.synthetic.grounded import grounded_message
 
 # (messages, max_tokens, extra body fields) -> the first choice ({"message": ..., "finish_reason": ...})
@@ -37,9 +36,7 @@ def openai_ask(url: str, model: str | None = None, timeout: float = 600) -> Ask:
         body: dict[str, Any] = {"messages": messages, "max_tokens": max_tokens, "temperature": 0} | (extra or {})
         if model:
             body["model"] = model
-        req = urllib.request.Request(endpoint, data=json.dumps(body).encode(), headers=model_headers())
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.load(r)["choices"][0]
+        return post_chat(endpoint, body, timeout)["choices"][0]
 
     return ask
 
