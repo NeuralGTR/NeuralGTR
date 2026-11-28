@@ -2,9 +2,20 @@ import { describe, expect, it } from "vitest";
 
 import type { AgentItem } from "@/lib/agent/loop";
 
-import { backgroundTheme, colorDepth, diffPreview, diffRows, edit, emptyEditor, frame, hardWrap, lineChanges, markdown, paint, pickTheme, plainText, replyNotStarted, submit, textWidth, transcript, wrap, type Editor, type Key, type Screen } from "./tui.js";
+import { backgroundTheme, colorDepth, HELP_LINES, diffPreview, diffRows, edit, emptyEditor, frame, hardWrap, lineChanges, markdown, paint, pickTheme, plainText, replyNotStarted, submit, textWidth, transcript, wrap, type Editor, type Key, type Screen } from "./tui.js";
 
 const keys = (e: Editor, list: (Key | string)[]) => list.reduce<Editor>((x, k) => (typeof k === "string" ? edit(x, {}, k) : edit(x, k)), e);
+
+describe("Markdown tables in ngtr", () => {
+  const md = "| Step | Time |\n| --- | ---: |\n| build | 2 s |\n| **test** | 9 s |";
+  it("lines the columns up when they fit", () => {
+    expect(markdown(md, 40).map(plainText)).toEqual(["  Step  │ Time", "  ──────┼─────", "  build │ 2 s", "  test  │ 9 s"]);
+  });
+  it("shows each row as header: value lines when they don't", () => {
+    const narrow = markdown("| Name | What it does |\n|---|---|\n| ngtr | NeuralGTR Code in a terminal, with tabs |", 30).map(plainText);
+    expect(narrow).toEqual(["  Name: ngtr", "  What it does: NeuralGTR Code", "    in a terminal, with tabs"]);
+  });
+});
 
 describe("ngtr's line editor", () => {
   it("types, moves and deletes like a shell line", () => {
@@ -124,6 +135,14 @@ describe("ngtr's screen", () => {
     // Every line fits the width, even with wide text.
     const wide = frame({ ...base, items: [{ kind: "user", id: "w", text: "日本".repeat(60), at: 0 }] }, 30, 10);
     for (const l of wide.lines) expect(textWidth(plainText(l))).toBeLessThanOrEqual(30);
+  });
+
+  it("wraps a key's description under itself in a panel (/help at 50 columns)", () => {
+    const help = text(frame({ ...base, panel: { title: "Help", lines: HELP_LINES } }, 50, 60).lines);
+    const at = help.findIndex((l) => l.includes("Ctrl+X <key>"));
+    expect(help[at]).toMatch(/Ctrl\+X <key> {5}the leader/);
+    // The next line goes on under the description, not under the key.
+    expect(help[at + 1]).toMatch(/^┃ {20}\S/);
   });
 
   it("the box says Shell for a ! command, lists what goes with the next message, and keeps line breaks", () => {

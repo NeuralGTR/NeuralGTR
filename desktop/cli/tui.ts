@@ -501,6 +501,29 @@ export function markdown(text: string, width: number, indent = "  ", opts: { str
     block([...(code.lang ? [[{ text: drawn ? "diagram" : isMath ? "math" : code.lang, style: "muted" as const }]] : []), ...body]);
     code = null;
   };
+  let table: string[] | null = null;
+  // A table: columns lined up when they fit, else each row as "header: value" lines.
+  const flushTable = () => {
+    if (!table) return;
+    const rows = table.map((l) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim()));
+    table = null;
+    const isRule = (r: string[]) => r.every((c) => /^:?-{2,}:?$/.test(c));
+    const head = rows[0];
+    const body = rows.slice(1).filter((r) => !isRule(r));
+    const n = Math.max(...rows.map((r) => r.length));
+    const cells = [head, ...body].map((r) => Array.from({ length: n }, (_, i) => inline(r[i] ?? "")));
+    const widths = Array.from({ length: n }, (_, i) => Math.max(...cells.map((r) => lineWidth(r[i]))));
+    const room = width - indent.length;
+    if (widths.reduce((a, w) => a + w, 0) + 3 * (n - 1) <= room) {
+      const row = (r: Line[], bold: boolean): Line => [{ text: indent }, ...r.flatMap((c, i): Line => [...c.map((x) => (bold ? { ...x, style: "bold" as const } : x)), ...(i < n - 1 ? [{ text: " ".repeat(widths[i] - lineWidth(c)) }, { text: " │ ", style: "faint" as const }] : [])])];
+      out.push(row(cells[0], true), [{ text: indent }, { text: widths.map((w) => "─".repeat(w)).join("─┼─"), style: "faint" }], ...cells.slice(1).map((r) => row(r, false)));
+      return;
+    }
+    for (const r of cells.slice(1)) {
+      if (out.length && plainText(out.at(-1)!).trim()) out.push([]);
+      r.forEach((c, i) => out.push(...wrapSegs(c, width, [...pre, { text: `${plainText(cells[0][i]) || `${i + 1}`}: `, style: "muted" }], [...pre, { text: "  " }])));
+    }
+  };
   const flushMath = () => {
     if (!math) return;
     const w = Math.max(8, width - indent.length);
@@ -508,6 +531,11 @@ export function markdown(text: string, width: number, indent = "  ", opts: { str
     math = null;
   };
   for (const raw of clean(opts.streaming ? closeStreaming(text.trim()) : text.trim()).split("\n")) {
+    if (!code && !math && /^\s*\|.*\|\s*$/.test(raw)) {
+      (table ??= []).push(raw);
+      continue;
+    }
+    flushTable();
     const open = /^\s*(```|~~~)\s*([\w+-]*)/.exec(raw);
     if (code) {
       if (open && !open[2]) {
@@ -568,6 +596,7 @@ export function markdown(text: string, width: number, indent = "  ", opts: { str
   }
   flush();
   flushMath();
+  flushTable();
   return out;
 }
 
@@ -1073,7 +1102,7 @@ export const HELP_LINES: Line[] = [
       ["!command", "run it in the project; the output goes with your next message"],
       ["Ctrl+G", "write the message in $VISUAL / $EDITOR"],
       ["Ctrl+P", "the command palette: type to filter, Enter to run"],
-      ["Ctrl+X, then a key", "the leader: N new tab, ←/→ switch tabs, W close tab, D /diff; /keys lists them"],
+      ["Ctrl+X <key>", "the leader: N new tab, ←/→ switch tabs, W close tab, D /diff; /keys lists them"],
       ["Ctrl+V", "attach the image on the clipboard (or paste an image's path)"],
       ["PgUp PgDn", "scroll the transcript"],
       ["Ctrl+A / E", "start / end of the line"],
@@ -1082,7 +1111,7 @@ export const HELP_LINES: Line[] = [
       ["Ctrl+C", "stop; on an empty line, quit"],
       ["Ctrl+D", "quit on an empty line (the session is kept: ngtr -c)"],
     ] as const
-  ).map(([k, v]): Line => [{ text: `  ${k.padEnd(16)}`, style: "accent" }, { text: v, style: "muted" }]),
+  ).map(([k, v]): Line => [{ text: `  ${k.padEnd(16)} `, style: "accent" }, { text: v, style: "muted" }]),
   [],
   [{ text: "Commands", style: "bold" }],
   ...(
@@ -1103,9 +1132,9 @@ export const HELP_LINES: Line[] = [
       ["/review, /test …", "skills: the built-ins and the project's (/ lists them)"],
       ["/exit", "quit"],
     ] as const
-  ).map(([k, v]): Line => [{ text: `  ${k.padEnd(16)}`, style: "accent" }, { text: v, style: "muted" }]),
+  ).map(([k, v]): Line => [{ text: `  ${k.padEnd(16)} `, style: "accent" }, { text: v, style: "muted" }]),
   [],
-  [{ text: "Colours follow the terminal's background; NGTR_THEME=dark or light picks one, NO_COLOR turns them off.", style: "faint" }],
+  [{ text: "Colours follow the terminal's background; /theme or NGTR_THEME picks a theme, NO_COLOR turns them off.", style: "faint" }],
 ];
 
 /**
@@ -1290,7 +1319,9 @@ export function frame(s: Screen, cols: number, rows: number): { lines: Line[]; c
   const empty = !s.items.length && !s.panel && !s.viewer;
   if (s.viewer) body = diffViewLines(s.viewer, width, room);
   else if (s.panel) {
-    const inner = s.panel.lines.flatMap((l) => (lineWidth(l) > width - 4 ? wrapSegs(l, width - 4) : [l]));
+    // A key and what it does (an accent column ending in a space): what it does wraps under itself.
+    const hangs = (l: Line) => l.length > 1 && l[0].style === "accent" && l[0].text.endsWith(" ") && lineWidth([l[0]]) <= (width - 4) / 2;
+    const inner = s.panel.lines.flatMap((l) => (lineWidth(l) <= width - 4 ? [l] : hangs(l) ? wrapSegs(l.slice(1), width - 4, [l[0]]) : wrapSegs(l, width - 4)));
     body = panel([[], [{ text: s.panel.title, style: "bold" }, { text: "  esc closes", style: "faint" }], [], ...inner, []], width, { bar: "accent" }).slice(0, room);
   } else if (empty) body = welcome(s, width).slice(0, room);
   else {

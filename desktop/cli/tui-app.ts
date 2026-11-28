@@ -537,7 +537,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       const lines: Line[] = [
         [{ text: "Leader ", style: "bold" }, { text: lead, style: "accent" }, { text: ": press it, then the key.", style: "muted" }],
         [],
-        ...prefs.keymap.bindings.map((b): Line => [{ text: `  ${b.label.padEnd(18)}`, style: "accent" }, { text: "line" in b.target ? b.target.line : `${ACTIONS[b.target.action]}`, style: "muted" }]),
+        ...prefs.keymap.bindings.map((b): Line => [{ text: `  ${b.label.padEnd(18)} `, style: "accent" }, { text: "line" in b.target ? b.target.line : `${ACTIONS[b.target.action]}`, style: "muted" }]),
         [],
         [{ text: 'Change them in ~/.neuralgtr/ngtr.json: {"leader": "ctrl+x", "keys": {"leader g": "/goal", "f5": "/diff", "leader d": null}}', style: "faint" }],
         ...prefs.errors.map((e): Line => [{ text: e, style: "warn" }]),

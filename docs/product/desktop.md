@@ -1586,7 +1586,8 @@ terminal, `TERM` is `dumb`, `--no-input` is set or `--plain` is given, it works 
   half-typed fence is held back, so the text doesn't jump when the rest arrives. **Mermaid** flowcharts and sequence
   diagrams are drawn as text once the block is whole (one row per edge, `Start ─▼ Ok?`, or per message), other
   kinds show their source; **math** (`$…$`, `$$…$$`, `\[…\]`, ```` ```latex ````) is shown as the Unicode it reads as
-  (`∑ₖ₌₁ⁿ k`, `(a+b)/2`, `√(x²+1)`), and prices like `$5` are left alone (`desktop/cli/textart.ts`).
+  (`∑ₖ₌₁ⁿ k`, `(a+b)/2`, `√(x²+1)`), and prices like `$5` are left alone (`desktop/cli/textart.ts`). **Tables**
+  have their columns lined up, or show each row as `header: value` lines when they don't fit the width.
 - **Questions** (a tool approval, a plugin) are a warning-coloured panel with the command or the diff and the
   choices; the **/** menu is a floating panel over the prompt; the todo list and a working line in the mode's
   colour with the clock sit above it. Until the model starts its reply, the working line says what it waits for in
