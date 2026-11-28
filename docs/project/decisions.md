@@ -2406,3 +2406,16 @@ Screen control ([desktop.md](../product/desktop.md#screen-control)) lets chats a
   "always allow".
 - **Behind `NEURALGTR_SCREEN_CONTROL`** (off by default) until it has been used on each platform.
 
+**Update, same day (owner):** asking the model to use the screen is the go-ahead, so the start and per-app questions are
+off by default. They come back with **Settings → Ask before using each app**, kept in the main process
+(`screen-control.json`), not the page. The trade-off: a prompt injection in a page or file the model reads could now
+make it click in an allowed app without a question. What still holds: it only runs while the model is in a turn the
+user started, the glow, the cursor and the bar show every action, Esc or Stop end it, password managers and credential
+prompts stay refused, terminals and system settings stay read-only, NeuralGTR's own windows are refused, and Wayland
+still asks about every action (no app is known there, so no list can be applied).
+
+On macOS the permissions are set up in the app window instead of through macOS's prompts: a dialog with each
+permission's state and a button to its pane, and **Restart NeuralGTR** for a new Screen Recording grant, a normal quit and
+relaunch rather than macOS's **Quit & Reopen**, which kills the app mid-work. The helper no longer shows the system's
+Accessibility prompt.
+

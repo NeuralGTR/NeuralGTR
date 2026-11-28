@@ -1,9 +1,10 @@
 /**
  * Screen control (docs/product/desktop.md#screen-control): tools that look at the computer's screen and click, type,
  * scroll and press keys in its apps, for chats and Code in the desktop app with computer access on. Standard OpenAI
- * function specs, so any capable model can use them. The desktop's main process runs every call (`computer:tool`) and
- * asks the user in native dialogs: once to start, then per app; terminals, system settings and password managers are
- * off limits. Offered only while the desktop app reports it on (NEURALGTR_SCREEN_CONTROL while it lands).
+ * function specs, so any capable model can use them. The desktop's main process runs every call (`computer:tool`):
+ * the user's request is the go-ahead (native questions only if they turned on "Ask before using each app"), and
+ * terminals, system settings and password managers are off limits. On macOS the first use opens the permission setup
+ * (screen-setup-machine.ts). Offered only while the desktop app reports it on (NEURALGTR_SCREEN_CONTROL while it lands).
  */
 
 import { desktopBridge, desktopCall } from "./desktop-bridge";
@@ -22,7 +23,7 @@ export const SCREEN_TOOLS = [
     function: {
       name: "screen_screenshot",
       description:
-        "Take a screenshot of the user's screen to see their apps. Do this first, and again after each action to see what changed: screen_click and screen_scroll take x and y in the pixels of the latest screenshot. The first use asks the user to start screen control.",
+        "Take a screenshot of the user's screen to see their apps. Do this first, and again after each action to see what changed: screen_click and screen_scroll take x and y in the pixels of the latest screenshot.",
       parameters: obj({ display: { type: "integer", minimum: 0, description: "Which screen: 0 is the main one (default)" } }, []),
     },
   },
@@ -31,7 +32,7 @@ export const SCREEN_TOOLS = [
     function: {
       name: "screen_click",
       description:
-        "Click at a point in the latest screenshot (x, y in its pixels): a button, a field, a menu, a window to bring it forward. The user is asked once per app before the first click or key in it. Aim at the middle of the thing.",
+        "Click at a point in the latest screenshot (x, y in its pixels): a button, a field, a menu, a window to bring it forward. Aim at the middle of the thing.",
       parameters: obj(
         {
           x: px("Pixels from the left of the latest screenshot"),
@@ -106,7 +107,7 @@ export function describeScreenCall(name: string, args: Record<string, unknown>, 
 
 /** The system-prompt line when the screen tools are offered. */
 export const SCREEN_PROMPT =
-  "Screen control is on: you can see the user's screen and use their apps with screen_screenshot, screen_click, screen_scroll, screen_type and screen_key, when they ask for something done in an app. Take a screenshot first and after each step; click into a field before typing. The user approves each app once; terminals, system settings and password managers can't be used (use run_terminal for commands). Don't use the screen for what other tools do directly (files, commands, web pages).";
+  "Screen control is on: you can see the user's screen and use their apps with screen_screenshot, screen_click, screen_scroll, screen_type and screen_key, when they ask for something done in an app. Take a screenshot first and after each step; click into a field before typing. Terminals, system settings and password managers can't be used (use run_terminal for commands). If a tool says screen control needs setting up, tell the user to finish the steps NeuralGTR is showing them, then try again. Don't use the screen for what other tools do directly (files, commands, web pages).";
 
 let status: boolean | null = null;
 
@@ -122,3 +123,17 @@ export async function screenControlOn(): Promise<boolean> {
 
 /** The answer once it is known (false until then), for code that can't wait. */
 export const screenControlKnown = (): boolean => status === true;
+
+// ── Setup and settings (the desktop app's window only) ─────────────────────────────────────────────────────────────
+
+export interface ScreenSettings {
+  /** Ask to start, then before the first click or key in each app. Off by default: asking the model is the go-ahead. */
+  ask: boolean;
+}
+
+export const readScreenSettings = () => desktopCall<ScreenSettings>("screen:settings");
+export const saveScreenSettings = (s: ScreenSettings) => desktopCall<ScreenSettings>("screen:set-settings", s);
+
+/** Opens the setup dialog from anywhere in the window (Settings' Set up button); the main process opens it too. */
+export const SETUP_EVENT = "neuralgtr:screen-setup";
+export const openScreenSetup = () => window.dispatchEvent(new Event(SETUP_EVENT));

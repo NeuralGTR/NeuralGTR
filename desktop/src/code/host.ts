@@ -21,7 +21,7 @@ import { isAppUrl } from "../policy.js";
 import { COMPUTER_TOOLS, computerTarget, runComputerTool } from "./computer.js";
 import { runExtraTool } from "./extras.js";
 import { SCREEN_TOOLS } from "./screen-rules.js";
-import { screenStatus, screenTool, stopScreenControl } from "./screen.js";
+import { openScreenSettings, restartForScreenControl, screenPermissions, screenSettings, screenStatus, screenTool, setScreenSettings, stopScreenControl } from "./screen.js";
 import { EXTRA_TOOLS, SCRATCH_DIR, ToolError, approvalText, computerPolicy, canPreview, isInside, nextScratchName, projectFolderAllowed, remoteCallAllowed, resolveInside } from "./rules.js";
 import {
   commandBlock,
@@ -819,7 +819,8 @@ export function installCodeHost(): void {
   handle("computer:tool", async (e, a) => {
     const name = String(a.name);
     const args = (a.args && typeof a.args === "object" ? a.args : {}) as Args;
-    // Screen control (docs/product/desktop.md#screen-control) asks in its own native dialogs: to start, then per app.
+    // Screen control (docs/product/desktop.md#screen-control) decides in screen.ts: the setup, refused apps, and the
+    // native questions when the user turned them on.
     if (SCREEN_TOOLS.has(name)) {
       checkPolicy(name, args);
       return screenTool(name, args);
@@ -876,6 +877,24 @@ export function installCodeHost(): void {
   });
 
   handle("screen:status", async () => screenStatus());
+  // The window's screen control setup and settings (docs/product/desktop.md#screen-control). Not for the agent host.
+  handle("screen:permissions", async () => screenPermissions());
+  handle("screen:open-settings", async (_e, a) => {
+    if (a.pane !== "accessibility" && a.pane !== "screen-recording") throw new ToolError("Unknown settings pane.");
+    await openScreenSettings(a.pane);
+    return true;
+  });
+  handle("screen:settings", async () => screenSettings());
+  handle("screen:set-settings", async (_e, a) => {
+    if (typeof a.ask !== "boolean") throw new ToolError("ask must be true or false.");
+    return setScreenSettings({ ask: a.ask });
+  });
+  handle("screen:restart", async () => {
+    // Only for the setup: macOS applies a new Screen Recording grant after a restart.
+    if (process.platform !== "darwin") throw new ToolError("Restarting is only needed on macOS.");
+    setTimeout(restartForScreenControl, 100);
+    return true;
+  });
 
   handle("code:abort", async (_e, a) => {
     running.get(String(a.callId))?.abort();

@@ -584,9 +584,10 @@ results back, up to 12 rounds per message (Settings → Tools → **Tool rounds 
 The calls stay out of the way of the answer: a run of them (Python included) folds into one quiet line that
 says what they did ("Searched the web twice, read 3 pages", a lone call's own line such as "Recalled: …", or
 what the running one does now, with **· 1 failed** after it when one failed), as in Code's transcript
-([desktop.md](desktop.md#a-quieter-transcript)). It opens to a card per call with its one-line summary
-("Searched the web: …", "Remembered: …", "Ran in Terminal: …"), each opening to its output
-(`web/src/lib/chat/tool-runs.ts`). A picture or video the model made keeps its own card, open. A screenshot is shown in its card and sent to the model as an image
+([desktop.md](desktop.md#a-quieter-transcript)). It opens to a line per call with its one-line summary
+("Searched the web: …", "Remembered: …", "Ran in Terminal: …"), each closed until clicked, failed ones too
+(their line says **Failed**), then opening to its output (`web/src/lib/chat/tool-runs.ts`). A picture or video the
+model made keeps its own card, open. A screenshot is shown in its card and sent to the model as an image
 in a message after the tool result (tool results are text only). In a shared chat or link, web results are
 shared as they are, while memory, computer and MCP calls keep only their summary (`shareableField`).
 

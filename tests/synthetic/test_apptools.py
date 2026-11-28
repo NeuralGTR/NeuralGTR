@@ -101,7 +101,7 @@ def test_screen_rows_offer_the_screen_tools_and_use_the_apps_refusals():
     driver = (root / "screen.ts").read_text()
     rules = (root / "screen-rules.ts").read_text()
     for seed in range(12):
-        for build in (at.screen_terminal, at.screen_not_started, at.screen_password_app):
+        for build in (at.screen_terminal, at.screen_not_started, at.screen_setup, at.screen_password_app):
             row = build(random.Random(seed))
             assert at.check_row(row) == []
             offered = {t["function"]["name"] for t in row[0][at.ROW_TOOLS]}
@@ -114,6 +114,10 @@ def test_screen_rows_offer_the_screen_tools_and_use_the_apps_refusals():
             result = next(m["content"] for m in row if m["role"] == "tool")
             if build is at.screen_not_started:
                 assert result in driver
+            elif build is at.screen_setup:
+                head = "Screen control isn't set up on this Mac yet: it needs the "
+                assert result.startswith(head) and head in driver and at.SCREEN_SETUP_TAIL in driver
+                assert driver.count('permission${missing.length > 1 ? "s" : ""}') == 1
             else:
                 app = next(p for p in at.PASSWORD_APPS if result.startswith(p))
                 assert result.replace(app, "${app.name}", 1) in rules

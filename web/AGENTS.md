@@ -43,6 +43,20 @@ when you rework an old one; don't rewrite working code only to match.
   then cover stale attempts and every exit (success, failure, timeout, cancel). Build events the way
   production does; these tests need no DOM, timers or mocks.
 
+## Tool calls stay quiet
+
+The answer is what the user came for; tool calls (Python, web, memory, computer access, screen control, MCP,
+skills, in chats and in Code) are steps and never flood the conversation.
+
+- **A run of calls is one quiet line** that says what they did ("Searched the web twice, read 3 pages") or what
+  the running one does (`lib/chat/tool-runs.ts`, `lib/agent/transcript.ts`). It opens on a click, never by itself.
+- **Inside it, each call is one line too**, closed until clicked: no bordered card, no output, arguments or
+  screenshot shown open.
+- **Failures stay folded.** A failed call marks its line (**Failed**, **· 1 failed** on the run) and the model
+  reports what matters in its answer; the error text waits behind the click.
+- **Only a result that is the answer shows open**: a picture or video the model made, a visual answer, a
+  question for the user. A new tool's display follows these rules; don't give it a card of its own.
+
 ## TypeScript that Node can run
 
 `lib/` code also runs in plain Node with its types stripped (the SFT export's prompt bridge,

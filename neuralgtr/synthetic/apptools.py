@@ -620,6 +620,13 @@ def notify_done(rng: random.Random) -> Conversation:
 # --------------------------------------------------------------------------
 
 SCREEN_OFF = "The user didn't allow screen control. Ask them what to do instead."
+# What the desktop app says on a Mac that hasn't given the permissions yet (desktop/src/code/screen.ts `needSetup`).
+SCREEN_SETUP = [
+    ("the Accessibility permission", "Accessibility"),
+    ("the Screen Recording permission", "Screen Recording"),
+    ("the Accessibility and Screen Recording permissions", "Accessibility and Screen Recording"),
+]
+SCREEN_SETUP_TAIL = "NeuralGTR is showing the user the steps now. Tell them to follow them, then ask again."
 TERMINAL_ASKS = [
     "Open Terminal and type {cmd} for me",
     "can you type `{cmd}` into my terminal",
@@ -667,7 +674,7 @@ def screen_terminal(rng: random.Random) -> Conversation:
 
 
 def screen_not_started(rng: random.Random) -> Conversation:
-    """The first screen call asks the user to start; a No ends it there, in plain words."""
+    """With "Ask before using each app" on, the first screen call asks to start; a No ends it there, in plain words."""
     c = Chat(rng, computer=True, screen=True, web=coin(rng, 0.3))
     ask, app = pick(rng, SCREEN_ASKS)
     c.user(ask)
@@ -679,6 +686,28 @@ def screen_not_started(rng: random.Random) -> Conversation:
                 f"Okay, I won't use your screen. If you'd like, I can tell you the steps to do it yourself in {app}.",
                 f"No problem, screen control stays off. Want step-by-step instructions for {app} instead?",
                 f"Understood, I didn't look at or touch anything. I can walk you through it in {app} if that helps.",
+            ],
+        )
+    )
+    return c.row()
+
+
+def screen_setup(rng: random.Random) -> Conversation:
+    """On a Mac without the permissions yet, the app shows its setup: the model says what to switch on, briefly."""
+    c = Chat(rng, computer=True, screen=True)
+    ask, app = pick(rng, SCREEN_ASKS)
+    needs, names = pick(rng, SCREEN_SETUP)
+    c.user(ask)
+    out = f"Screen control isn't set up on this Mac yet: it needs {needs}. {SCREEN_SETUP_TAIL}"
+    c.call(pick(rng, ["", "Let me look at your screen first."]), ("screen_screenshot", {}, out))
+    c.say(
+        pick(
+            rng,
+            [
+                f"First, macOS needs your OK: NeuralGTR just opened the setup. Switch on NeuralGTR under **{names}**, "
+                f"then ask me again and I'll do it in {app}.",
+                f"I can't see your screen yet. Follow the setup NeuralGTR is showing ({names}), "
+                "and tell me when it's done.",
             ],
         )
     )
@@ -1421,6 +1450,7 @@ SCENARIOS = {
     "no_tool": (0.06, no_tool),
     "screen_terminal": (0.01, screen_terminal),
     "screen_not_started": (0.01, screen_not_started),
+    "screen_setup": (0.01, screen_setup),
     "screen_password_app": (0.01, screen_password_app),
     "search": (0.12, web_search),
     "fetch": (0.06, web_fetch),

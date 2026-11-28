@@ -655,7 +655,7 @@ consistent:
   (`[tool.ruff]` in `pyproject.toml`).
 
 ### Web (`web/`)
-- **More rules for this folder are in `web/AGENTS.md`** (lifecycles as state machines, plain-HTTP pages);
+- **More rules for this folder are in `web/AGENTS.md`** (lifecycles as state machines, tool calls that never flood the chat, plain-HTTP pages);
   read it before changing `web/`.
 - TypeScript only, strict mode. Next.js App Router conventions; read the
   version-specific docs in `web/node_modules/next/dist/docs/` before using Next APIs.
@@ -701,10 +701,12 @@ consistent:
 - Computer access (terminal and files outside the project, docs/product/desktop.md#computer-access) is asked about in
   the main process's native dialog for every call (`computer:tool`); never move that question into the page, add an
   "always allow" for commands or writes, or let it reach `PRIVATE_HOME_PATHS` without the per-command credentials tick.
-- Screen control (docs/product/desktop.md#screen-control) asks in the main process too: to start, then per app (every
-  action on Wayland). Never add an "always allow", let it act in NeuralGTR's own windows, or move an app out of the
-  refused (password managers, credential prompts) or read-only (terminals, system settings) lists in `screen-rules.ts`;
-  extend them. `ngtr-input` keeps its own check that the app is still the approved one right before it posts.
+- Screen control (docs/product/desktop.md#screen-control) is decided in the main process: the user's request is the go-ahead
+  (owner, 2026-11-28), with native questions to start and per app only when they turn on "Ask before using each app", and
+  every action asked on Wayland (no way to tell which app is there). Never let it act in NeuralGTR's own windows, or move an
+  app out of the refused (password managers, credential prompts) or read-only (terminals, system settings) lists in
+  `screen-rules.ts`; extend them. `ngtr-input` keeps its own check that the app is still the one under the point right
+  before it posts. On macOS a missing permission opens the window's setup (`screen:setup`); never trigger macOS's own prompts instead.
 - The agent reads the project's `AGENTS.md` before anything else (`web/src/lib/agent/prompt.ts`), fresh every message; keep that rule
   first. Then your own `.neuralgtr/AGENTS.local.md` for that project, if there is one. Subfolder `AGENTS.md` files are added to tool
   results when the agent touches files below them (`lib/agent/instructions.ts`).

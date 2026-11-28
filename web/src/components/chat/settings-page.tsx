@@ -34,6 +34,7 @@ import type { ChatSettings, Conversation, Memory, MemoryCategory, Project } from
 
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 
+import { ScreenControlSettings } from "./screen-control-settings";
 import { CodeSettingsSection } from "./code-settings";
 import { MemorySettings, type MemoryPatch } from "./memory-settings";
 import { SkillsSettings } from "./skills-settings";
@@ -424,6 +425,7 @@ function SettingsBody(props: SettingsPageProps) {
                   <Switch checked={settings.computerAccess} onChange={(v) => set("computerAccess", v)} label="Computer access" />
                 </Row>
               )}
+              {desktop && settings.computerAccess && <ScreenControlSettings />}
               {desktop && (
                 <Row
                   title="MCP servers in chats"

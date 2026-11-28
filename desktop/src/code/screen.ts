@@ -2,10 +2,11 @@
  * Screen control (docs/product/desktop.md#screen-control): chats and Code see the screen and click, type, scroll and
  * press keys in the computer's apps. Behind NEURALGTR_SCREEN_CONTROL (off by default) while it lands.
  *
- * Everything is decided here, in the main process, never in the page: the first call of a session asks whether to
- * start; each app is asked about before the first click or key in it (terminals, system settings and password
- * managers are refused, screen-rules.ts); on Wayland, where no program can tell which app is where, every action is
- * asked about. The input itself goes through `ngtr-input` (desktop/native/input), which checks right before posting
+ * Everything is decided here, in the main process, never in the page. Asking the model to use the screen is the go-ahead
+ * (owner, 2026-11-28): nothing is asked unless the user turned on "Ask before using each app" (`screen-control.json`),
+ * which asks to start and then per app. Terminals, system settings and password managers are refused either way
+ * (screen-rules.ts); on Wayland, where no program can tell which app is where, every action is asked about. On macOS
+ * the first use needs Accessibility and Screen Recording: the window shows its setup (`screen:setup`) instead. The input itself goes through `ngtr-input` (desktop/native/input), which checks right before posting
  * that the approved app is still the one there.
  *
  * While it runs the screen's edges glow and NeuralGTR's cursor glides to each point (an overlay window that ignores
@@ -13,10 +14,13 @@
  */
 
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import readline from "node:readline";
 
-import { BrowserWindow, app, desktopCapturer, dialog, globalShortcut, screen, session, type Display } from "electron";
+import { BrowserWindow, app, desktopCapturer, dialog, globalShortcut, screen, session, shell, systemPreferences, type Display } from "electron";
+
+import { isAppUrl } from "../policy.js";
 
 import { ToolError } from "./rules.js";
 import {
@@ -49,15 +53,104 @@ const START_MS = 180_000;
 
 let binary: string | null = null;
 let enabled = false;
+/** Whether Screen Recording was allowed when the app started: macOS applies a new grant only after a restart. */
+let recordingAtLaunch = false;
+
+const recordingNow = () => systemPreferences.getMediaAccessStatus("screen") === "granted";
 
 /** Set once at start: where `ngtr-input` is, and whether NEURALGTR_SCREEN_CONTROL turned the feature on. */
 export function useScreenControl(file: string, on: boolean): void {
   binary = existsSync(file) ? file : null;
   enabled = on;
+  recordingAtLaunch = process.platform === "darwin" && recordingNow();
 }
 
 /** For the page: whether to offer the screen tools. Off unless the flag is on and the input helper is installed. */
 export const screenStatus = () => ({ enabled: enabled && binary !== null });
+
+// ── Setup and settings ────────────────────────────────────────────────────────────────────────────────────────────
+
+/** `restart`: allowed in System Settings, but macOS applies it only once NeuralGTR restarts. */
+export type Permission = "granted" | "missing" | "restart";
+export interface ScreenPermissions {
+  /** Only macOS asks the user for these; elsewhere both are always granted. */
+  needed: boolean;
+  accessibility: Permission;
+  screenRecording: Permission;
+}
+
+/** What the system lets NeuralGTR do: Accessibility to click and type, Screen Recording to take screenshots. */
+export function screenPermissions(): ScreenPermissions {
+  if (process.platform !== "darwin") return { needed: false, accessibility: "granted", screenRecording: "granted" };
+  const recording = recordingNow();
+  return {
+    needed: true,
+    accessibility: systemPreferences.isTrustedAccessibilityClient(false) ? "granted" : "missing",
+    screenRecording: !recording ? "missing" : recordingAtLaunch ? "granted" : "restart",
+  };
+}
+
+export type SettingsPane = "accessibility" | "screen-recording";
+
+/** Opens the pane in System Settings, with NeuralGTR already listed there (the system adds it on its first request). */
+export async function openScreenSettings(pane: SettingsPane): Promise<void> {
+  if (process.platform !== "darwin") return;
+  if (pane === "accessibility") systemPreferences.isTrustedAccessibilityClient(true);
+  else await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 1, height: 1 } }).catch(() => []);
+  await shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?Privacy_${pane === "accessibility" ? "Accessibility" : "ScreenCapture"}`);
+}
+
+/**
+ * Restarts NeuralGTR the normal way (running turns stop as on any quit; chats and sessions are saved), so a new Screen
+ * Recording grant applies without macOS's own "Quit & Reopen", which ends the app abruptly.
+ */
+export function restartForScreenControl(): void {
+  app.relaunch();
+  app.quit();
+}
+
+export interface ScreenSettings {
+  /** Ask to start, then before the first click or key in each app. Off: asking the model is the go-ahead. */
+  ask: boolean;
+}
+
+const settingsFile = () => path.join(app.getPath("userData"), "screen-control.json");
+
+export function screenSettings(): ScreenSettings {
+  try {
+    const s = JSON.parse(readFileSync(settingsFile(), "utf8")) as Partial<ScreenSettings>;
+    return { ask: s.ask === true };
+  } catch {
+    return { ask: false };
+  }
+}
+
+export function setScreenSettings(s: ScreenSettings): ScreenSettings {
+  writeFileSync(settingsFile(), JSON.stringify(s));
+  // Turning the questions on applies now: apps allowed so far are asked about again.
+  if (s.ask && isOn(phase)) stopScreenControl();
+  return s;
+}
+
+/** Throws (and shows the window's setup) when macOS hasn't given NeuralGTR what screen control needs. */
+function needSetup(trusted = true): void {
+  const p = screenPermissions();
+  if (!trusted) p.accessibility = "missing";
+  const missing = [p.accessibility !== "granted" && "Accessibility", p.screenRecording === "missing" && "Screen Recording"].filter(Boolean);
+  if (!missing.length && p.screenRecording !== "restart") return;
+  const wins = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && isAppUrl(w.webContents.getURL()));
+  for (const w of wins) w.webContents.send("screen:setup", p);
+  const w = wins.find((x) => x.isFocused()) ?? wins[0];
+  if (w) {
+    if (w.isMinimized()) w.restore();
+    w.show();
+  }
+  throw new ToolError(
+    missing.length
+      ? `Screen control isn't set up on this Mac yet: it needs the ${missing.join(" and ")} permission${missing.length > 1 ? "s" : ""}. NeuralGTR is showing the user the steps now. Tell them to follow them, then ask again.`
+      : "Screen Recording is allowed, but macOS applies it only after NeuralGTR restarts. NeuralGTR is showing the user a Restart button; tell them to use it, then ask again.",
+  );
+}
 
 // ── The input helper ──────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -271,14 +364,13 @@ async function ask(q: { message: string; detail: string }, allow = "Allow"): Pro
 async function start(): Promise<void> {
   if (isOn(phase)) return;
   if (!binary) throw new ToolError("Screen control isn't installed in this copy of NeuralGTR.");
-  if (!(await ask(START_QUESTION, "Start"))) throw new ToolError("The user didn't allow screen control. Ask them what to do instead.");
+  needSetup();
+  if (screenSettings().ask && !(await ask(START_QUESTION, "Start"))) throw new ToolError("The user didn't allow screen control. Ask them what to do instead.");
   const h = new Helper(binary);
   try {
-    const hello = await h.call({ op: "hello", prompt: true });
-    if (!hello.trusted)
-      throw new ToolError(
-        "Screen control needs the Accessibility permission: the user should allow NeuralGTR under System Settings → Privacy & Security → Accessibility, then ask again.",
-      );
+    // The setup asks for Accessibility in the window; the helper's own system prompt stays off.
+    const hello = await h.call({ op: "hello", prompt: false });
+    if (!hello.trusted) needSetup(false);
     identifies = hello.identifies !== false;
     await h.call({ op: "start" }, START_MS);
   } catch (e) {
@@ -339,12 +431,11 @@ async function screenshot(display: number | null): Promise<ToolResult> {
     // Without the Screen Recording permission macOS gives no sources and Electron rejects ("Failed to get sources").
     const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: size }).catch(() => []);
     const src = sources.find((s) => s.display_id === String(d.id)) ?? sources[display ?? 0] ?? sources[0];
-    if (!src || src.thumbnail.isEmpty())
-      throw new ToolError(
-        process.platform === "darwin"
-          ? "No screenshot: the user should allow NeuralGTR under System Settings → Privacy & Security → Screen Recording, then ask again."
-          : "No screenshot: the system didn't share the screen.",
-      );
+    if (!src || src.thumbnail.isEmpty()) {
+      // Screen Recording was taken away (or not applied yet) since screen control started: show the setup again.
+      if (process.platform === "darwin") needSetup();
+      throw new ToolError("No screenshot: the system didn't share the screen.");
+    }
     const { width, height } = src.thumbnail.getSize();
     shot = { displayId: d.id, bounds: d.bounds, scaleFactor: d.scaleFactor, width, height };
     const image = `data:image/jpeg;base64,${src.thumbnail.toJPEG(70).toString("base64")}`;
@@ -375,7 +466,7 @@ async function allow(target: ScreenApp | null, a: ScreenAction): Promise<boolean
   const why = refusal(target, "input", target.pid === process.pid);
   if (why) throw new ToolError(why);
   const key = appKey(target);
-  if (approved(phase, key)) return false;
+  if (!screenSettings().ask || approved(phase, key)) return false;
   if (!(await ask(appQuestion(target)))) throw new ToolError(`The user didn't allow screen control in ${target.name}. Ask them what to do instead.`);
   whileOn();
   send({ type: "approve", app: key });

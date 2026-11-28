@@ -2497,12 +2497,14 @@ reports screen control on (`screen:status`), so any model that calls tools can u
 Plan mode gets only `screen_screenshot`.
 
 **What is asked, and where.** Everything is decided in the main process (`desktop/src/code/screen.ts`, reached through
-`computer:tool`), in native dialogs, never in the page:
+`computer:tool`), never in the page:
 
-1. The first screen call asks **Let NeuralGTR see and use your screen?** (**Don't allow** is the default).
-2. Before the first click, scroll, typing or key in an app, it asks **Let it use** that app. The answer holds until
-   screen control ends. There is no "always allow".
-3. Some apps are refused without asking (`screen-rules.ts`, matched on the app's name, program file and bundle):
+1. **Asking the model to use your screen is the go-ahead** (owner, 2026-11-28): by default nothing more is asked.
+2. With **Settings → Ask before using each app** on (kept by the main process in `screen-control.json` in the app's data
+   folder), the first screen call asks **Let NeuralGTR see and use your screen?** in a native dialog (**Don't allow** is
+   the default), and the first click, scroll, typing or key in each app asks **Let it use** that app; the answer holds
+   until screen control ends. Turning the setting on ends a running screen control, so apps are asked about again.
+3. Some apps are refused either way, without asking (`screen-rules.ts`, matched on the app's name, program file and bundle):
    - **Password managers and the system's credential prompts** (1Password, Bitwarden, KeePassXC, Keychain Access,
      Passwords, macOS's SecurityAgent, Windows' credential and UAC prompts, ...): no input, and no screenshot while one
      is in front.
@@ -2512,7 +2514,7 @@ Plan mode gets only `screen_screenshot`.
    - **NeuralGTR's own windows and dialogs**, so the model can't answer its own questions.
 
 The input itself goes through `ngtr-input` (`desktop/native/input`), a small Rust helper that ships with the app. The main
-process asks it which app is under the point (or has the keyboard), checks and asks about that app, and then sends the
+process asks it which app is under the point (or has the keyboard), checks that app (and asks about it, if that's on), then sends the
 action with that app's process id. The helper checks again right before it posts that the same app is still there, and
 refuses if it isn't.
 
@@ -2522,9 +2524,18 @@ where it lands, as the [browser extension](browser-extension.md) does in a tab. 
 the bar ignore the mouse, are kept out of screenshots, and run with no Node, no navigation and no permissions. Screen
 control ends by itself after 2 minutes without a call; ending it forgets every app approval.
 
-**Permissions on macOS:** **Accessibility** (asked the first time, for input and to see which app is where) and
-**Screen Recording** (for screenshots), both under **System Settings → Privacy & Security**. Without them the tool says
-which one to turn on.
+**Setting up on macOS.** macOS asks the user to allow two things: **Accessibility** (input, and seeing which app is
+where) and **Screen Recording** (screenshots). When a screen tool finds one missing, the app window opens **Set up screen
+control** (`web/src/components/chat/screen-setup-dialog.tsx`, also under **Settings → Screen control → Set up**): each
+permission with its state, checked every moment and when you come back to the window, and **Open Settings**, which opens
+that pane of **System Settings → Privacy & Security** with NeuralGTR already listed. macOS applies a new Screen Recording
+grant only after the app restarts, so the dialog then offers **Restart NeuralGTR**: a normal quit and relaunch (running
+turns stop as on any quit, chats and sessions are saved), so nobody needs macOS's own **Quit & Reopen**, which ends the
+app abruptly; the dialog says to choose **Later** there. The model is told the setup is showing and to wait for the user.
+Windows and X11 need no permission; Wayland's portal shows its own dialog.
+
+Each local build is signed ad hoc, so macOS sees every rebuild as a new app and its permissions have to be given again.
+Builds signed with the Developer ID certificate ([builds](#builds)) keep them across updates.
 
 | Platform | Input | Which app is where |
 | --- | --- | --- |
