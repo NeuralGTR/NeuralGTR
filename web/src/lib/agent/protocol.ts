@@ -104,6 +104,17 @@ export interface RunView {
   queue: AgentItem[];
 }
 
+/**
+ * A custom command's front matter for the turn it sends (docs/product/desktop.md#custom-commands): the agent it runs
+ * as, its model (`id#variant` allowed), or with `subagent` a background helper that reports back (then `agent` names
+ * the subagent and `model` is the helper's).
+ */
+export interface CommandRun {
+  agent?: string;
+  model?: string;
+  subagent?: boolean;
+}
+
 /** Session fields a client may change with `session.set`. */
 export type SessionSettings = Partial<Pick<CodeSession, "title" | "model" | "variant" | "agent" | "computer" | "mode" | "unread" | "archived">>;
 
@@ -112,7 +123,7 @@ export type HostCommand =
   | { type: "session.delete"; id: string }
   | { type: "session.set"; id: string; set: SessionSettings }
   /** `goal`: `text` is an objective to work toward across turns (docs/product/desktop.md#goal-mode). */
-  | { type: "session.send"; id: string; text: string; ctx: RunContext; attachments?: Attachment[]; command?: string; goal?: boolean }
+  | { type: "session.send"; id: string; text: string; ctx: RunContext; attachments?: Attachment[]; command?: string; goal?: boolean; run?: CommandRun }
   /** `queue`: keep it for when the turn ends (the next message) instead of adding it before the next step. */
   | { type: "session.steer"; id: string; text: string; queue?: boolean }
   | { type: "session.stop"; id: string }

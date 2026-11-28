@@ -10,6 +10,7 @@
  */
 
 import { readStatements, type Statement } from "./policy";
+import type { CommandRun } from "./protocol";
 
 export type AgentMode = "main" | "subagent" | "both";
 export type AgentSource = "built-in" | "project" | "user";
@@ -195,6 +196,17 @@ export function subagentLines(list: readonly Pick<AgentDef, "name" | "descriptio
     "Subagents you can start with task (set agent to its name; without one, explore reads and edit: true edits):",
     ...list.map((a) => `- ${a.name}${a.edit ? " (edits in its own worktree)" : ""}: ${a.description}`),
   ];
+}
+
+/** A command's `run` from a client, checked where it enters (session.send): unknown fields and bad values are dropped. */
+export function commandRun(raw: unknown): CommandRun | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  const out: CommandRun = {};
+  if (typeof r.agent === "string" && NAME.test(r.agent)) out.agent = r.agent;
+  if (typeof r.model === "string" && r.model.trim() && r.model.length <= 200) out.model = r.model.trim();
+  if (r.subagent === true) out.subagent = true;
+  return Object.keys(out).length ? out : undefined;
 }
 
 // ---- model variants ----

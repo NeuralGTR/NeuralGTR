@@ -18,7 +18,7 @@ import { loadHooks, type Hook } from "./hooks.js";
 import { ToolError, projectFolderAllowed } from "./rules.js";
 import { isTool, runTool, turnEndHooks } from "./run-tool.js";
 import { HOOK_POINTS, loadPlugins, pluginSummary, type Plugin } from "./plugins.js";
-import { commandText, listAgents, listCustom, nestedInstructions } from "./skills.js";
+import { commandBlock, commandText, listAgents, listCustom, nestedInstructions, runCommandFile } from "./skills.js";
 import { Snapshots } from "./snapshots.js";
 import { backgroundEnded, projectInstructions, type Project } from "./tools.js";
 
@@ -137,6 +137,9 @@ export function localCalls(p: LocalProject, stateDir: string, o: { askPlugin?: (
     // Approved plugins (docs/product/desktop.md#plugins); with `ask`, new ones are asked about in the terminal.
     "code:plugins": async (a) => ({ plugins: o.plugins === false ? [] : await approvals.list(a.ask === true ? (o.askPlugin?.() ?? null) : null) }),
     "code:command": async (a) => commandText(p, String(a.name ?? ""), o.home),
+    // A project's command with !`…` blocks needs the desktop app's approval (trust.ts), which ngtr can't give: refused.
+    "code:command-run": async (a) =>
+      runCommandFile(p, String(a.name ?? ""), String(a.args ?? "").slice(0, 10_000), { approve: async () => false, run: (command) => commandBlock(p, command), home: o.home }),
     "code:tool": async (a) => {
       const name = String(a.name);
       if (!isTool(name)) throw new ToolError(`Unknown tool ${name}.`);

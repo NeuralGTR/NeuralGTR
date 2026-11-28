@@ -529,6 +529,7 @@ const REMOTE_CALLS = new Set([
   "code:custom",
   "code:agents",
   "code:command",
+  "code:command-run",
   "code:skill-get",
   "code:worktree-status",
   "code:worktree-create",

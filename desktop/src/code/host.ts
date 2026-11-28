@@ -22,6 +22,7 @@ import { COMPUTER_TOOLS, computerTarget, runComputerTool } from "./computer.js";
 import { runExtraTool } from "./extras.js";
 import { EXTRA_TOOLS, SCRATCH_DIR, ToolError, approvalText, computerPolicy, canPreview, isInside, nextScratchName, projectFolderAllowed, remoteCallAllowed, resolveInside } from "./rules.js";
 import {
+  commandBlock,
   commandText,
   deleteSkill,
   exportSkill,
@@ -31,6 +32,7 @@ import {
   listAgents,
   listCustom,
   nestedInstructions,
+  runCommandFile,
   saveSkill,
   skillTool,
   type Scope,
@@ -38,7 +40,7 @@ import {
 import { readZip } from "./zip.js";
 import { approveFile, forget, isTrusted } from "./trust.js";
 import { addCatalog, readCatalogs, refreshCatalog, refreshDue, removeCatalog } from "./skill-catalogs.js";
-import { blocks, hookNote, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
+import { blocks, hookNote, hooksHash, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
 import { browserTool, browserView, closeBrowser, setBrowserEmitter } from "./browser.js";
 import { parseViewOp } from "./browser-rules.js";
 import { callChatTool, callTool as callMcpTool, chatToolReadOnly, chatTools, closeConnections, listServers, projectTools, saveUserServers, setFormAsker, signInServer, untrustProject } from "./mcp-host.js";
@@ -129,6 +131,7 @@ const HOST_CHANNELS = new Set([
   "code:restore",
   "code:custom",
   "code:agents",
+  "code:command-run",
   "code:instructions",
   "code:nested-instructions",
   "code:hooks-turn-end",
@@ -503,6 +506,20 @@ export function installCodeHost(): void {
   handle("code:agents", async (_e, a) => listAgents(skillHost(a)));
   handle("code:skill-load", async (_e, a) => skillTool(skillHost(a), { name: String(a.name ?? ""), file: typeof a.file === "string" ? a.file : undefined }));
   handle("code:command", async (_e, a) => commandText(project(a.project), String(a.name ?? "")));
+  // A command run with its arguments (docs/product/desktop.md#custom-commands): its !`…` blocks run like the agent's
+  // commands (in the sandbox when it is on), a project's only once its file is approved here, per command and text.
+  handle("code:command-run", async (e, a) => {
+    const p = project(a.project);
+    const name = String(a.name ?? "");
+    return runCommandFile(p, name, String(a.args ?? "").slice(0, 10_000), {
+      approve: (text) =>
+        approveFile(e, "command", `${p.worktreeOf ?? p.id}:${name}`, hooksHash(text), {
+          message: `Run the commands in this project's /${name}?`,
+          detail: `${path.join(".neuralgtr", "commands", `${name}.md`)} (or .agents/commands) runs commands on your computer when you use it:\n\n${text}`,
+          allow: "Run",
+        }),
+      run: (command) => commandBlock(p, command),
+    });
   // Managing skills from the Inspector and the / menu. Import and export go through native dialogs, so the page
   // never names a path; a project skill lands in the project's .neuralgtr/skills, yours in ~/.neuralgtr/skills.
   const scopeOf = (a: Args): Scope => (a.scope === "user" || !a.project ? "user" : "project");

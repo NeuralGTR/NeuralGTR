@@ -17,7 +17,7 @@ import type { Attachment } from "@/types/chat";
 import type { ModelInfo } from "@/lib/chat/api-client";
 
 import { MAX_AUTOMATIONS, MAX_AUTOMATION_STEPS, blockedReason, checkInput, counted, dayOf, nextRun, type Automation, type AutomationRun } from "./automations";
-import { MODEL_VARIANTS, agentStatements, mainAgents, resolveAgents, splitModel, subagents as subagentsOf, taskAllowed, variantFields, type AgentDef, type AgentFile } from "./agents";
+import { MODEL_VARIANTS, agentStatements, commandRun, mainAgents, resolveAgents, splitModel, subagents as subagentsOf, taskAllowed, variantFields, type AgentDef, type AgentFile } from "./agents";
 import { allSkills, builtInSkill, type CustomList } from "./commands";
 import type { CodeSettings } from "./code-settings";
 import { shownInstructions, touchedPaths, withInstructions } from "./instructions";
@@ -35,6 +35,7 @@ import {
   firstChange,
   type Approval,
   type CodeSession,
+  type CommandRun,
   type HostCommand,
   type HostEvent,
   type HostResults,
@@ -164,6 +165,8 @@ interface SendOptions {
   from?: { id: string; title: string };
   /** Turns already started to recover this one (`CodeSession.claim`). */
   attempts?: number;
+  /** A custom command's front matter (docs/product/desktop.md#custom-commands): the agent and model this turn runs with, or a background helper. */
+  run?: CommandRun;
 }
 
 /** Turns started to recover one that the app stopped in the middle of, before giving up (docs/product/desktop.md#after-a-crash). */
@@ -363,8 +366,9 @@ export function createHost(env: HostEnv): AgentHost {
     const s0 = sessions.get(id);
     if (!s0 || runs.has(id) || (!text.trim() && !attachments.length)) return;
     // A model id may name a variant (`gpt-x#deep`, agents.ts): the turn runs with it; the session keeps the plain id.
-    const asked = splitModel(ctx.model);
-    ctx = { ...ctx, model: asked.model };
+    // A command's `model:` runs this turn with it (its helper's, with `subagent: true`), never kept with the session.
+    const asked = splitModel(o.run?.model && !o.run.subagent ? o.run.model : ctx.model);
+    ctx = { ...ctx, model: splitModel(ctx.model).model };
     ctxs.set(id, ctx);
     // The user's own message gives the team its budget of turns it may start on its own again.
     if (!o.auto && !o.from) wakes.delete(s0.lead ?? id);
@@ -468,11 +472,14 @@ export function createHost(env: HostEnv): AgentHost {
       const freshAgentErrors = agentErrors.filter((e) => !mcpErrorsShown.has(`${ctx.project.id}:agent:${e}`));
       for (const e of agentErrors) mcpErrorsShown.set(`${ctx.project.id}:agent:${e}`, e);
       // The agent this session runs as: the one picked for it, or plan mode's (a plan.md file can change it).
-      const wantedAgent = sessions.get(id)?.agent;
+      const wantedAgent = (o.run?.subagent ? undefined : o.run?.agent) ?? sessions.get(id)?.agent;
       const mainAgent: AgentDef | undefined = wantedAgent ? mainAgents(agents).find((a) => a.name === wantedAgent) : mode() === "plan" ? agents.find((a) => a.name === "plan") : undefined;
-      if (wantedAgent && !mainAgent) freshAgentErrors.push(`The agent ${wantedAgent} isn't there any more (.neuralgtr/agents/${wantedAgent}.md), so this turn runs as the default agent.`);
+      if (wantedAgent && !mainAgent) freshAgentErrors.push(`There is no main agent ${wantedAgent} (.neuralgtr/agents/${wantedAgent}.md), so this turn runs as the default agent.`);
+      const helper = !!o.run?.subagent && prefs.subagents;
+      if (o.run?.subagent && !helper) freshAgentErrors.push("Subagents are off (Settings → Code), so this command runs in the session instead of as a background helper.");
       // Its model, and the variant: one named in the model id wins over the session's.
-      const picked = mainAgent?.model ? splitModel(mainAgent.model) : asked;
+      // A command's own model wins over its agent's.
+      const picked = mainAgent?.model && !(o.run?.model && !o.run.subagent) ? splitModel(mainAgent.model) : asked;
       const variant = picked.variant ?? asked.variant ?? sessions.get(id)?.variant;
       let fields = variantFields(variant);
       if ("error" in fields) {
@@ -565,7 +572,8 @@ export function createHost(env: HostEnv): AgentHost {
               editSystem: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions, edit: true }),
               maxSteps: prefs.subagentSteps,
               agents,
-              configure: configureSubagent,
+              // A command's helper runs on the command's model, if it names one.
+              configure: o.run?.subagent && o.run.model ? (a) => configureSubagent({ ...a, model: o.run!.model }) : configureSubagent,
               // Subagents that edit (docs/product/desktop.md#subagents-that-edit): a worktree each, ended into a branch.
               worktree: {
                 open: (branch) => env.call<{ project: string; branch: string }>("code:task-worktree", { project: ctx.project.id, ...(branch ? { branch } : {}) }),
@@ -574,6 +582,16 @@ export function createHost(env: HostEnv): AgentHost {
             }
           : undefined,
         maxSteps: Math.min(mainAgent?.steps ?? prefs.maxSteps, s0.automation ? MAX_AUTOMATION_STEPS : Infinity),
+        // `subagent: true`: the command's prompt goes to a background helper that reports back; no model step here.
+        start: helper
+          ? [
+              {
+                id: `call_${newId()}`,
+                name: "task",
+                arguments: JSON.stringify({ prompt: text, description: (command ?? text).replace(/\s+/g, " ").trim().slice(0, 80), background: true, ...(o.run?.agent ? { agent: o.run.agent } : {}) }),
+              },
+            ]
+          : undefined,
         web: prefs.web,
         runScript: codeMode ? env.runScript : undefined,
         browser: prefs.browser && !!env.browser,
@@ -1197,7 +1215,7 @@ export function createHost(env: HostEnv): AgentHost {
         return;
       }
       case "session.send":
-        return send(cmd.id, cmd.text, cmd.ctx, { attachments: cmd.attachments, command: cmd.command, goal: cmd.goal });
+        return send(cmd.id, cmd.text, cmd.ctx, { attachments: cmd.attachments, command: cmd.command, goal: cmd.goal, run: commandRun(cmd.run) });
       case "session.steer": {
         // Added to the running turn before its next step (loop.ts `inbox`); messages the turn ends without taking are
         // sent as the next message.

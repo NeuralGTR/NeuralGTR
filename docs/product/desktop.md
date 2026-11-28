@@ -761,7 +761,7 @@ needed: the app makes the folder only when you save something there (a skill, fo
 | Path | In the project (`.neuralgtr/`) | In your home (`~/.neuralgtr/`) | Read by |
 | --- | --- | --- | --- |
 | `skills/<name>/SKILL.md` | The project's [skills](#skills-and-slash-commands) | Yours, in every project and in chats | `desktop/src/code/skills.ts` |
-| `commands/<name>.md` | The project's [custom commands](#skills-and-slash-commands) | Yours, in every project | `skills.ts` |
+| `commands/<name>.md` | The project's [custom commands](#custom-commands) (blocks run once approved) | Yours, in every project | `skills.ts` |
 | `agents/<name>.md` | The project's [custom agents](#custom-agents) (deny rules only) | Yours, in every project | `skills.ts`, `web/src/lib/agent/agents.ts` |
 | `hooks.json` | The project's [hooks](#hooks), run once you approve the file | Yours (**Settings → Code → Your hooks**) | `hooks.ts` |
 | `mcp.json` | The project's [MCP servers](#mcp-servers), started once you approve the file | (yours are in **Settings → Code**) | `mcp-host.ts` |
@@ -882,11 +882,38 @@ skills folder (`~/.neuralgtr/skills`), so they work in chats and every project
   tries again. A small `.catalog.json` in each installed skill's folder records where it came from.
 - Only the window can add, refresh or remove a catalog. The agent and paired devices can't.
 
-**Custom commands** are Markdown files whose body is the prompt: `.neuralgtr/commands/<name>.md` or
+#### Custom commands
+
+A custom command is a Markdown file whose body is the prompt: `.neuralgtr/commands/<name>.md` or
 `.agents/commands/<name>.md` in the project, and `~/.neuralgtr/commands/<name>.md` for your own in every
-project. `$ARGUMENTS` in the body becomes what you type after the command (without it, that text is
-added at the end); an optional front-matter `description:` shows in the menu. A skill's or app
-command's name wins.
+project. A skill's or app command's name wins. The desktop app fills it in and runs it (`code:command-run`,
+`runCommandFile` in `desktop/src/code/skills.ts`):
+
+```markdown
+---
+description: Review a file for one concern
+agent: reviewer
+model: claude-sonnet-x#deep
+subagent: true
+---
+Review $1 for $2. Its recent history:
+
+!`git log --oneline -5 -- $1`
+```
+
+- **Arguments:** `$ARGUMENTS` is everything typed after the command; `$1`, `$2`… are its words, quotes grouping
+  words (`/review api.ts "slow queries"`), and the highest one used takes the rest. With no placeholder, what you
+  typed is added at the end.
+- **`` !`command` `` blocks** put the command's output into the prompt. They run like the agent's commands (in the
+  [sandbox](#turning-the-sandbox-on-or-off) when it is on, in the project folder), one at a time, at most 10, each stopped after 60 s.
+  An argument inside a block is always one quoted shell word, so it can't add a command (on Windows one with `"`,
+  `%`, `!` or a line break is refused). A **project's** command with blocks runs only once you approve its text in a
+  native dialog (per command, asked again when it changes; `trust.ts`); your own run as they are. `ngtr` doesn't run a
+  project's command blocks.
+- **Front matter:** `description:` shows in the menu. `agent:` runs this message as that [main agent](#custom-agents);
+  `model:` on that model (a [variant](#model-variants) allowed, winning over the agent's). Neither changes the
+  session's own. `subagent: true` sends the prompt to a background [subagent](#subagents-in-the-background) instead
+  (`agent:` names it, `model:` is its), which reports back when it ends; with subagents off it runs in the session.
 
 ### Formatters
 

@@ -1,7 +1,7 @@
 /**
  * Approvals of files that come with a project and make the app run commands: its hooks (.neuralgtr/hooks.json)
  * and MCP servers (.neuralgtr/mcp.json, .mcp.json); and of every plugin, yours or a project's (plugins.ts), keyed by
- * where it lives and its folder. The user approves the exact file in a native dialog, here in the main process;
+ * where it lives and its folder; and of a project's custom command that runs commands (its !`…` blocks), per command. The user approves the exact file in a native dialog, here in the main process;
  * the approval is stored as the file's hash per project, so any change is asked about again. "Don't run" holds
  * for that file until the app quits. docs/product/desktop.md#hooks, #mcp-servers
  */
@@ -11,7 +11,7 @@ import path from "node:path";
 
 import { BrowserWindow, app, dialog, type IpcMainInvokeEvent } from "electron";
 
-export type TrustKind = "hooks" | "mcp" | "plugin";
+export type TrustKind = "hooks" | "mcp" | "plugin" | "command";
 
 const file = () => path.join(app.getPath("userData"), "code-hooks-trust.json");
 // Hooks were stored under the bare project id before MCP servers needed approval too.

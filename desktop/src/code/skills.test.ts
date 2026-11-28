@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { commandText, deleteSkill, listAgents, exportSkill, frontMatter, getSkill, installSkill, listCustom, nestedInstructions, saveSkill, skillFromFiles, skillTool } from "./skills";
+import { commandBlock, commandText, deleteSkill, fillCommand, listAgents, exportSkill, frontMatter, runCommandFile, shellQuote, splitArgs, getSkill, installSkill, listCustom, nestedInstructions, saveSkill, skillFromFiles, skillTool } from "./skills";
 import { readZip, writeZip } from "./zip";
 import type { Project } from "./tools";
 
@@ -78,6 +78,44 @@ describe("skills and commands", () => {
   it("returns a command's prompt", async () => {
     expect(await commandText(p, "ship", home)).toBe("Run the tests for $ARGUMENTS, then commit.");
     await expect(commandText(p, "nope", home)).rejects.toThrow();
+  });
+});
+
+describe("custom commands with arguments", () => {
+  it("splits arguments, quotes grouping words", () => {
+    expect(splitArgs(`fix "the login page" 'and tests'  now`)).toEqual(["fix", "the login page", "and tests", "now"]);
+  });
+
+  it.each([
+    ["Review $1 for $2.", `api.ts "slow queries and leaks"`, "Review api.ts for slow queries and leaks."],
+    ["Review $1 for $2.", "api.ts slow queries", "Review api.ts for slow queries."],
+    ["Only $1.", "", "Only ."],
+    ["All: $ARGUMENTS", "a  b", "All: a  b"],
+    ["No placeholder.", "extra words", "No placeholder.\n\nextra words"],
+    ["Cost $0 and $1", "x", "Cost $0 and x"],
+  ])("fills %j with %j", (body, args, want) => {
+    expect(fillCommand(body, args, "darwin").text).toBe(want);
+  });
+
+  it("puts each value into a !`…` block as one quoted word, so an argument can't add a command", () => {
+    const r = fillCommand("Diff: !`git diff $1` for $1", `"x'; rm -rf ~; '"`, "linux");
+    expect(r.blocks).toEqual(["git diff 'x'\\''; rm -rf ~; '\\'''"]);
+    expect(r.text).toBe("Diff: \u00000\u0000 for x'; rm -rf ~; '");
+    expect(shellQuote("a b", "win32")).toBe('"a b"');
+    expect(() => shellQuote("%PATH%", "win32")).toThrow("can't go into");
+  });
+
+  it("runs a command's blocks and reads its front matter; a project's runs only once approved", async () => {
+    put(path.join(p.root, ".neuralgtr/commands/count.md"), "---\nagent: Reviewer\nmodel: gpt-x#deep\nsubagent: true\n---\nWords: !`printf %s $1 | wc -c | tr -d ' '`.");
+    const asked: string[] = [];
+    const run = (command: string) => commandBlock(p, command);
+    await expect(runCommandFile(p, "count", "hello", { run, approve: async (t) => (asked.push(t), false), home })).rejects.toThrow("weren't allowed");
+    expect(asked[0]).toContain("printf");
+    expect(await runCommandFile(p, "count", "hello", { run, approve: async () => true, home })).toEqual({ prompt: "Words: 5.", agent: "reviewer", model: "gpt-x#deep", subagent: true });
+    // Your own commands aren't asked about.
+    put(path.join(home, ".neuralgtr/commands/mine.md"), "Exit: !`exit 3`");
+    expect((await runCommandFile(p, "mine", "", { run, approve: async () => false, home })).prompt).toBe("Exit: (no output)\n[exit code 3]");
+    expect(asked).toHaveLength(1);
   });
 });
 

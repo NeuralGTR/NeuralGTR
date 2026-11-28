@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agentStatements, mainAgents, parseAgentFile, readFrontMatter, resolveAgents, splitModel, subagentLines, subagents, taskAllowed, variantFields } from "./agents";
+import { agentStatements, commandRun, mainAgents, parseAgentFile, readFrontMatter, resolveAgents, splitModel, subagentLines, subagents, taskAllowed, variantFields } from "./agents";
 
 describe("agent files", () => {
   it("reads front matter with lists, inline lists and quotes", () => {
@@ -82,5 +82,13 @@ describe("model variants", () => {
     expect(variantFields("deep")).toMatchObject({ reasoning_effort: "high" });
     expect(variantFields(undefined)).toEqual({});
     expect(variantFields("turbo")).toEqual({ error: expect.stringContaining("fast, deep") });
+  });
+});
+
+describe("a command's run settings from a client", () => {
+  it("keeps only valid fields", () => {
+    expect(commandRun({ agent: "reviewer", model: " m#deep ", subagent: true, extra: 1 })).toEqual({ agent: "reviewer", model: "m#deep", subagent: true });
+    expect(commandRun({ agent: "../x", subagent: "yes" })).toBeUndefined();
+    expect(commandRun("nope")).toBeUndefined();
   });
 });

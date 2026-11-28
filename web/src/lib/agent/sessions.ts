@@ -31,10 +31,10 @@ import { newId, type AgentItem } from "./loop";
 import { attentionWatcher } from "./attention";
 import { announceInPage } from "./attention-client";
 import { onRules, readRules, writeRules } from "./project-rules";
-import { applyEvent, emptyView, type Approval, type CodeSession, type HostEvent, type HostView, type RewindRestore, type RunContext } from "./protocol";
+import { applyEvent, emptyView, type Approval, type CodeSession, type CommandRun, type HostEvent, type HostView, type RewindRestore, type RunContext } from "./protocol";
 import type { Mode } from "./tools";
 
-export type { Approval, CodeSession, RewindRestore, RunContext } from "./protocol";
+export type { Approval, CodeSession, CommandRun, RewindRestore, RunContext } from "./protocol";
 
 // ---- storage (IndexedDB) ----
 
@@ -279,8 +279,8 @@ export const answer = (id: string, approval: Approval) => void link.handle({ typ
  * Sends a message and runs the agent until it finishes, stops or proposes a plan. `command`: the slash
  * command the user typed, shown in the transcript in place of the prompt it became.
  */
-export const send = (id: string, text: string, ctx: RunContext, attachments: Attachment[] = [], command?: string) =>
-  link.handle({ type: "session.send", id, text, ctx, attachments, command });
+export const send = (id: string, text: string, ctx: RunContext, attachments: Attachment[] = [], command?: string, run?: CommandRun) =>
+  link.handle({ type: "session.send", id, text, ctx, attachments, command, ...(run ? { run } : {}) });
 
 /** Starts goal mode (docs/product/desktop.md#goal-mode): the agent works toward `objective` across turns until it's met. */
 export const sendGoal = (id: string, objective: string, ctx: RunContext, attachments: Attachment[] = []) =>
@@ -346,6 +346,13 @@ export const exportSkill = (projectId: string | undefined, name: string) => desk
 
 /** A custom slash command's prompt. */
 export const commandPrompt = (projectId: string, name: string) => codeCall<string>("code:command", { project: projectId, name });
+
+/**
+ * A custom command run with what the user typed after it (docs/product/desktop.md#custom-commands): the desktop app
+ * fills `$1`, `$2`, `$ARGUMENTS`, runs its `` !`command` `` blocks and reads its front matter.
+ */
+export const runCommandFile = (projectId: string, name: string, args: string) =>
+  codeCall<{ prompt: string } & CommandRun>("code:command-run", { project: projectId, name, args });
 
 /** A hook (docs/product/desktop.md#hooks), as in hooks.json. */
 export interface CodeHook {

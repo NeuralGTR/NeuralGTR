@@ -16,7 +16,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { ToolError, clip, isInside, resolveInside } from "./rules.js";
-import { readText, type Project, type ToolResult } from "./tools.js";
+import { readText, runCommand, type Project, type ToolResult } from "./tools.js";
 import { writeZip, type ZipEntry } from "./zip.js";
 
 export type Source = "project" | "user";
@@ -165,6 +165,99 @@ export async function commandText(p: Project, name: string, home?: string): Prom
   const c = (await findCommands(p.root, home)).find((x) => x.info.name === name);
   if (!c) throw new ToolError(`No command /${name}.`);
   return clip(frontMatter(await readFile(c.where, "utf8")).body, MAX_TEXT);
+}
+
+/** What the user typed after a command, as words: quotes ("…" or '…') group words and are taken off. */
+export function splitArgs(args: string): string[] {
+  return [...args.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]);
+}
+
+/**
+ * A value as one shell word for a command's `` !`…` `` block: POSIX single quotes; on Windows (cmd.exe) double quotes,
+ * refusing the characters cmd still reads inside them. Never unquoted, so an argument can't add a command.
+ */
+export function shellQuote(v: string, platform: NodeJS.Platform = process.platform): string {
+  if (platform !== "win32") return `'${v.replace(/'/g, "'\\''")}'`;
+  if (/["%!\r\n]/.test(v)) throw new ToolError("On Windows an argument with \" % ! or a line break can't go into a command's !`…` block.");
+  return `"${v}"`;
+}
+
+const BLOCK = /!`([^`\n]+)`/g;
+const PLACEHOLDER = /\$(ARGUMENTS|[1-9]\d*)/g;
+export const MAX_COMMAND_BLOCKS = 10;
+
+/**
+ * A command's body with what the user typed (docs/product/desktop.md#custom-commands): `$ARGUMENTS` is all of it, `$1`,
+ * `$2`… its words, and the highest one used takes the rest. With no placeholder the arguments go after the body. Inside
+ * `` !`…` `` blocks each value is one quoted shell word. The blocks' commands come back in order, with a `\0N\0` mark
+ * where each one's output goes.
+ */
+export function fillCommand(body: string, args: string, platform: NodeJS.Platform = process.platform): { text: string; blocks: string[] } {
+  const words = splitArgs(args);
+  const top = Math.max(0, ...[...body.matchAll(PLACEHOLDER)].map((m) => (m[1] === "ARGUMENTS" ? 0 : Number(m[1]))));
+  const value = (k: string) => (k === "ARGUMENTS" ? args.trim() : Number(k) === top ? words.slice(top - 1).join(" ") : (words[Number(k) - 1] ?? ""));
+  const sub = (s: string, quote: boolean) => s.replace(PLACEHOLDER, (_, k: string) => (quote ? shellQuote(value(k), platform) : value(k)));
+  const blocks: string[] = [];
+  let text = "";
+  let last = 0;
+  for (const m of body.matchAll(BLOCK)) {
+    text += `${sub(body.slice(last, m.index), false)}\0${blocks.length}\0`;
+    blocks.push(sub(m[1], true));
+    last = m.index + m[0].length;
+  }
+  text += sub(body.slice(last), false);
+  if (body.search(PLACEHOLDER) < 0 && args.trim()) text = `${text.trimEnd()}\n\n${args.trim()}`;
+  return { text: text.trim(), blocks };
+}
+
+/** A command block's output: run like the agent's commands (runCommand: the sandbox when it is on), stopped after 60 s. */
+export async function commandBlock(p: Project, command: string): Promise<string> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 60_000);
+  try {
+    const r = await runCommand(p, { command, timeout_ms: 120_000 }, ctl.signal);
+    const out = r.output.replace(/\n\[exit code 0\]$/, "");
+    return ctl.signal.aborted ? `${out}\n[stopped after 60 s]` : out;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** What a custom command sends: its prompt, and the front matter that says how (an agent, a model, a background helper). */
+export interface CommandRun {
+  prompt: string;
+  agent?: string;
+  model?: string;
+  subagent?: boolean;
+}
+
+/**
+ * A custom command run with the user's arguments: placeholders filled, then its `` !`…` `` blocks run (one at a time, at
+ * most MAX_COMMAND_BLOCKS) and their output put in their place. A project's command with blocks runs only once
+ * `approve` says yes to its text (a repository must not run commands on its own); yours run as they are.
+ */
+export async function runCommandFile(
+  p: Project,
+  name: string,
+  args: string,
+  o: { run: (command: string) => Promise<string>; approve: (text: string) => Promise<boolean>; home?: string; platform?: NodeJS.Platform },
+): Promise<CommandRun> {
+  const c = (await findCommands(p.root, o.home)).find((x) => x.info.name === name);
+  if (!c) throw new ToolError(`No command /${name}.`);
+  const text = await readFile(c.where, "utf8");
+  const { meta, body } = frontMatter(text);
+  const filled = fillCommand(clip(body, MAX_TEXT), args, o.platform);
+  if (filled.blocks.length > MAX_COMMAND_BLOCKS) throw new ToolError(`/${name} has ${filled.blocks.length} !\`…\` blocks; at most ${MAX_COMMAND_BLOCKS} run.`);
+  if (filled.blocks.length && c.info.source === "project" && !(await o.approve(text)))
+    throw new ToolError(`Not run: /${name} is the project's command and runs commands (its !\`…\` blocks), which weren't allowed.`);
+  const outputs: string[] = [];
+  for (const command of filled.blocks) outputs.push(clip(await o.run(command), 20_000));
+  const out: CommandRun = { prompt: filled.text.replace(/\0(\d+)\0/g, (_, i: string) => outputs[Number(i)] ?? "") };
+  const agent = (meta.agent ?? "").toLowerCase();
+  if (agent && NAME.test(agent)) out.agent = agent;
+  if (meta.model) out.model = meta.model.slice(0, 200);
+  if (/^(true|yes|on)$/i.test(meta.subagent ?? "")) out.subagent = true;
+  return out;
 }
 
 /** The files in a skill's folder (for the model to know what it can open), at most 50. */

@@ -16,7 +16,6 @@ import { limitState, type UsageLimits } from "@/lib/agent/limits";
 import {
   answer,
   approvePlan,
-  commandPrompt,
   createSession,
   exportSkill,
   importSkill,
@@ -28,6 +27,7 @@ import {
   loadSessions,
   rewind,
   queuedMessages,
+  runCommandFile,
   send,
   setMode,
   setSessionFlags,
@@ -38,6 +38,7 @@ import {
   setSessionAgent,
   useCodeState,
   type CodeSession,
+  type CommandRun,
   type RewindRestore,
   type RunContext,
 } from "@/lib/agent/sessions";
@@ -55,7 +56,7 @@ import { MODES, agentReady, type Mode } from "@/lib/agent/tools";
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 import { usePlugins } from "@/lib/desktop/plugins-client";
 import { allowedMode, modesFor } from "@/lib/managed-policy";
-import { fillCommand, matchCommands, parseCommand, skillMessage, slashCommands, type CustomList, type SlashCommand } from "@/lib/agent/commands";
+import { matchCommands, parseCommand, skillMessage, slashCommands, type CustomList, type SlashCommand } from "@/lib/agent/commands";
 import { onSkillsOff, skillsOff } from "@/lib/agent/skill-settings";
 import { emptyAssistant, lookupsState, lookupsSummary, sessionAsMessages, transcriptEntries } from "@/lib/agent/transcript";
 import { codeCommentBlock } from "@/lib/agent/code-comment";
@@ -969,12 +970,12 @@ function SessionView(props: {
     }
     if ((!text && !attachments.length) || !props.ctx || reading) return;
     const ctx = props.ctx;
-    const go = (message: string, command?: string) => {
+    const go = (message: string, command?: string, run?: CommandRun) => {
       setDraft("");
       setAttachments([]);
       setAttachError(null);
       stick.current = true;
-      void send(session.id, message, ctx, attachments, command);
+      void send(session.id, message, ctx, attachments, command, run);
     };
     if (!action) return go(text);
     if (action.kind === "new") {
@@ -1010,7 +1011,8 @@ function SessionView(props: {
         return;
       }
       if (action.kind === "skill") return go(skillMessage(action.name, await skillInstructions(project.id, action.name, custom), action.args), text);
-      go(fillCommand(await commandPrompt(project.id, action.name), action.args), text);
+      const { prompt, ...run } = await runCommandFile(project.id, action.name, action.args);
+      go(prompt, text, run);
     } catch (e) {
       setAttachError(e instanceof Error ? e.message : String(e));
     }

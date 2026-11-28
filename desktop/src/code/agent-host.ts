@@ -17,7 +17,6 @@ import { fileURLToPath } from "node:url";
 import { BrowserWindow, Notification, app, dialog, ipcMain, safeStorage, shell, utilityProcess, type UtilityProcess } from "electron";
 
 import { accountRequest, signedInService, watchAccount } from "../account.js";
-import { networkChildEnv } from "../network-electron.js";
 import { isAppUrl } from "../policy.js";
 import { callFromHost, callFromRemote, fromApp } from "./host.js";
 
@@ -272,8 +271,8 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     if (child) return child;
     const script = hostScript();
     if (!existsSync(script)) throw new Error(`The agent host isn't built (${script}). Run \`npm run build\` in desktop/.`);
-    // Its environment starts empty, like the web server's: it needs nothing from the app's but the network settings.
-    const proc = utilityProcess.fork(script, [], { env: networkChildEnv(), serviceName: "NeuralGTR agent host", stdio: "pipe" });
+    // Its environment starts empty, like the web server's: it needs nothing from the app's.
+    const proc = utilityProcess.fork(script, [], { env: {}, serviceName: "NeuralGTR agent host", stdio: "pipe" });
     proc.stdout?.on("data", (d: Buffer) => process.stdout.write(`[agent] ${d}`));
     proc.stderr?.on("data", (d: Buffer) => process.stderr.write(`[agent] ${d}`));
     proc.on("message", (m: FromHost) => {

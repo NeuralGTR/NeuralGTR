@@ -33,7 +33,6 @@ import { applyEvent, type Approval, type CodeSession, type RunContext } from "@/
 import type { Mode } from "@/lib/agent/tools";
 import { sessionStats } from "@/lib/agent/stats";
 import { serveHost } from "@/lib/agent/wire";
-import { applyNetwork, describeNetwork, loadNetworkSettings } from "@/lib/network/corporate";
 import { runWebTool } from "@/lib/tools/web-tools";
 
 import { localCalls, localProject, pluginApprovals, type AskPlugin } from "../src/code/local-calls.js";
@@ -327,12 +326,6 @@ async function main(): Promise<void> {
   const here = path.dirname(process.argv[1] ?? ".");
   useSandboxHelper([path.join(here, "ngtr-sandbox.exe"), path.join(here, "..", "bin", "ngtr-sandbox.exe")].find((f) => existsSync(f)) ?? path.join(here, "ngtr-sandbox.exe"));
   const o = parseArgs(process.argv.slice(2));
-  // Corporate networks: ~/.neuralgtr/network.json and NEURALGTR_* variables (docs/operations/corporate-networks.md).
-  try {
-    applyNetwork(loadNetworkSettings());
-  } catch (e) {
-    return fail(e instanceof Error ? e.message : String(e));
-  }
   const project = (() => {
     try {
       return { ...localProject(o.dir), ...(o.sandbox ? { sandbox: true } : {}) };
@@ -798,8 +791,6 @@ async function debugCommand(o: Options, where: Paths, root: string): Promise<voi
       model: o.model,
       mode: o.mode,
       sandbox_available: sandboxAvailable(),
-      // Without passwords or passphrases (docs/operations/corporate-networks.md).
-      network: describeNetwork(loadNetworkSettings()),
       plugins: o.plugins,
       theme: process.env.NGTR_THEME ?? "from the terminal",
       color: process.env.NO_COLOR ? "off" : (process.env.COLORTERM ?? "256"),

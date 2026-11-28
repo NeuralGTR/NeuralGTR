@@ -2330,20 +2330,3 @@ command. Command rules are now judged by a parser (`web/src/lib/agent/shell-pars
   rules; the agent is told to run it as plain commands, which always works.
 - **One file, two copies:** the desktop main process re-checks the team's rules and can't import the web app's code,
   so `desktop/src/shell-parse.ts` is a byte-for-byte copy, and a desktop test fails when the two differ.
-
-## 2026-11-28: Corporate networks through Node's own proxy support and undici
-
-- **Settings in one file, `~/.neuralgtr/network.json`, plus `NEURALGTR_*` variables** (docs/operations/corporate-networks.md),
-  read by the desktop app and `ngtr`. The desktop app hands them to the bundled server and the agent host as
-  variables, so every Node process applies the same thing; never from a project's folder, so a repo can't route the
-  app's traffic.
-- **`http.setGlobalProxyFromEnv` and `tls.setDefaultCACertificates`** (Node 24+) cover `http`/`https` requests and
-  the trusted authorities. Node's built-in `fetch` (which our provider, MCP and search code uses) takes a client
-  certificate and a proxy only from undici's global dispatcher, so **`undici` is a dependency** of the web app and the
-  desktop app: `setGlobalDispatcher(new EnvHttpProxyAgent({..., connect, requestTls}))`. Checked in Node 26 and in
-  Electron 45's Node 24 against a real mutual-TLS server and a `CONNECT` proxy (corporate.test.ts).
-- **SOCKS is refused, not ignored**, so a setting can never quietly send traffic around the proxy.
-- **"system" in the desktop app asks Chromium** (`session.resolveProxy`) for the internet proxy, since Node doesn't
-  read OS settings or PAC files; per-host PAC choices are followed only by the window.
-- The main process keeps its own copy of the parsing rules (it can't import web code); `desktop/src/network.test.ts`
-  holds both copies to one table.

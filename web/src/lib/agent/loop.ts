@@ -293,6 +293,11 @@ export interface RunOptions {
   /** The model reads images; false sends attached images as their descriptions (lib/chat/image-describe.ts). */
   vision?: boolean;
   maxSteps?: number;
+  /**
+   * Tool calls made for the user before any model step, shown as a step with no text; the turn ends after them. A
+   * custom command with `subagent: true` starts its background helper this way (docs/product/desktop.md#custom-commands).
+   */
+  start?: AgentToolCall[];
   /** Extra request fields (the model's own options). */
   extra?: Record<string, unknown>;
   needsApproval: (name: string, args: Record<string, unknown>) => boolean;
@@ -793,7 +798,9 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
       // Code mode: MCP tools move into run_script instead of each going with every request (lib/agent/mcp-script.ts).
       const { sent, scripted } = o.runScript ? splitForScript(tools, o.mcp ?? [], o.mcpDirect ?? []) : { sent: tools, scripted: [] };
       lastTools = sent;
-      const r = await step(sent);
+      const starting = n === 0 && !!o.start?.length;
+      if (starting) set([...items, { kind: "assistant", id: newId(), text: "", calls: o.start!, at: Date.now() }]);
+      const r = starting ? { text: "", calls: o.start! } : await step(sent);
       if ("end" in r) return r.end;
       const { text, calls } = r;
       if (!calls.length) {
@@ -921,6 +928,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         await callTool(tool, mainPlace);
       }
       await Promise.all(subagents);
+      if (starting) return o.signal.aborted ? "stopped" : "done";
     }
     // Out of steps: one more reply with tool calls off, so the user hears where it stands instead of a bare stop.
     if (!o.signal.aborted) {
@@ -1026,8 +1034,10 @@ export async function runSubagent(
       items: [...prior, { kind: "user", id: newId(), text: prompt, at: Date.now() }],
       system: withAgent(o.subagent!.system),
       tools: subagentTools({ skills: o.skills, web: o.web }),
-      // The main turn's own: what the user sends, background endings and background starts never go to a subagent.
+      // The main turn's own: what the user sends, background endings and background starts (and a command's start
+      // calls) never go to a subagent.
       subagent: undefined,
+      start: undefined,
       inbox: undefined,
       notices: undefined,
       background: undefined,

@@ -630,6 +630,27 @@ describe("custom agents and model variants", () => {
     await t.host.handle({ type: "session.set", id: "s1", set: { variant: "turbo" } });
     expect(t.view().sessions.s1.variant).toBe("deep");
   });
+
+  it("runs a command's turn as its agent and model, and the session keeps its own", async () => {
+    const t = withAgents([{ text: "ok" }]);
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.send", id: "s1", text: "Plan it.", ctx, command: "/plan-it", run: { agent: "lead", model: "other#fast" } });
+    expect(t.bodies[0]).toMatchObject({ model: "other", reasoning_effort: "low" });
+    expect(String((t.bodies[0].messages as { content: string }[])[0].content)).toContain("Lead with the plan.");
+    expect(t.view().sessions.s1).toMatchObject({ model: "m" });
+    expect(t.view().sessions.s1.agent).toBeUndefined();
+  });
+
+  it("starts a subagent command as a background helper with no model step of its own", async () => {
+    const t = withAgents([{ text: "Reviewed: fine." }]);
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.send", id: "s1", text: "Review the diff.", ctx, command: "/review", run: { subagent: true, agent: "reviewer", model: "other#deep", bogus: 1 } as never });
+    await vi.waitFor(() => expect(t.bodies).toHaveLength(1));
+    // The one request is the helper's, on the command's model; its prompt is the command's.
+    expect(t.bodies[0]).toMatchObject({ model: "other", reasoning_effort: "high" });
+    expect(JSON.stringify(t.bodies[0].messages)).toContain("Review the diff.");
+    await vi.waitFor(() => expect(t.view().sessions.s1.items.find((x) => x.kind === "tool")).toMatchObject({ name: "task", args: { agent: "reviewer", background: true }, background: { status: "done" } }));
+  });
 });
 
 describe("after a crash", () => {
@@ -666,6 +687,7 @@ describe("after a crash", () => {
   it("continues a turn the app stopped in the middle of, with running calls marked stopped and the agent told", async () => {
     const t = setup([{ text: "Checked; carrying on." }], { recover: true, store: { loadAll: async () => [crashed(0)], put: async () => undefined, delete: async () => undefined } });
     await t.host.load();
+    await tick(); console.log(JSON.stringify(t.view().sessions.s1.items.map((x) => ({ k: x.kind, n: (x as { name?: string }).name, s: (x as { status?: string }).status, o: (x as { output?: string; text?: string }).output ?? (x as { text?: string }).text }))));
     await vi.waitFor(() => expect(t.bodies).toHaveLength(1));
     await vi.waitFor(() => expect(t.view().running.s1).toBeUndefined());
     const s = t.view().sessions.s1;
