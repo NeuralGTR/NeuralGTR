@@ -455,23 +455,47 @@ client attaches to, and reach into editors. In rough order; each works with any 
 3. **Serve GTR v8:** upload the GGUF, deploy the candidate, run eval set v2 on base, v6 and v8, `neuralgtr gate`,
    then serve (steps under "Serve GTR v8" near the top of this file).
 4. **Docs the sessions left:** a `docs/README.md` row for `docs/product/vscode.md`; `vscode/` in AGENTS.md's
-   layout, commands and CI section (and a CI job: `cd vscode && npm install && npm run lint && npm test && npm run
-   build`); `desktop/cli/prefs.ts`, `diffview.ts`, `whats-new.ts`, `references.ts`, `skill-catalogs.ts`,
+   layout, commands (`cd vscode && npm install && npm run lint && npm test && npm run build`) and CI section (the
+   **VS Code extension** job is already in `.github/workflows/ci.yml`, e0d495e); `vscode/src/extension.ts` and
+   `mention.ts`, and `desktop/cli/prefs.ts`, `diffview.ts`, `whats-new.ts`, `references.ts`, `skill-catalogs.ts`,
    `web-push.ts` in the layout; README.md features for the extension, references, phone notifications and
    corporate networks.
 5. **Needs a person (can't be checked from here):**
-   - `ngtr` in iTerm2 and Terminal.app, light and dark: real backgrounds against the panels, Ctrl+X / Alt keys,
-     Ctrl+V with a picture, Ctrl+G with `$EDITOR`, wide characters (∑, ▼, emoji).
-   - The VS Code extension installed from a `.vsix` (Cmd+Alt+G, docs/product/vscode.md).
+   - `ngtr` in iTerm2 and Terminal.app. The headless check (pyte through a pseudo-terminal, light and dark, 80 and
+     50 columns, a fake model; 2026-11-28) passed, but it only sees the colours `ngtr` sets, not the terminal's own.
+     In each app, with a light and a dark profile, check:
+     - the panels (`#2a2a2a` dark, `#f4f4f4` light) against the real background, the mode bars, the diff's green and
+       red, and the `dark-contrast` / `light-contrast` themes from `/theme`;
+     - keys: Ctrl+X then N, ← →, W (tabs), Ctrl+P, Shift+Tab, Alt+Enter, Alt+← →. Terminal.app sends Alt only with
+       **Use Option as Meta key**; if that's needed, say so in desktop.md's key table;
+     - Ctrl+V with a screenshot on the clipboard, and dragging an image file in;
+     - Ctrl+G with `$EDITOR` set to `vim`, `nano` and `code --wait`; the screen should come back whole after;
+     - wide characters lining up: `∑ₖ₌₁ⁿ`, the Mermaid arrows `─▼`, emoji in a tab title, CJK text;
+     - `/diff` in a big repository: it reads at most 500 new files and 256 KB a file; check it stays quick.
+   - The VS Code extension in real VS Code: `cd vscode && npm ci && npm run build && npx @vscode/vsce package
+     --no-dependencies`, then `code --install-extension neuralgtr-vscode-0.1.0.vsix`. Check Cmd+Alt+G with no
+     selection, one line and several lines; a second press adds to the open ngtr; a multi-root workspace gets one
+     ngtr per folder; a file outside the folder shows the warning; a wrong `neuralgtr.ngtr.path` shows the install
+     message; Windows (`ngtr.cmd` may need `neuralgtr.ngtr.path` set). It was only checked through its tests and
+     `NGTR_PREFILL` in a pseudo-terminal. Before the Marketplace or Open VSX: a publisher account, an icon, a
+     licence decision (it says `UNLICENSED`) and a store README.
    - The new desktop UI in a rebuilt app (export/import buttons, references, the Help menu's troubleshooting
      items, phone notifications on a real phone). Rebuild with `NEURALGTR_ACCOUNT_SERVER` set.
    - Publish the Chrome extension (store listing, privacy form).
 6. **Gaps in committed work:**
-   - `ngtr --agent` is parsed but custom agents aren't wired into `-p` yet; `ngtr --model id#variant` isn't parsed.
-   - `tui-app.ts` still runs commands through `code:command` + `fillCommand`, not `code:command-run`.
-   - The `ngtr` edit preview shows an empty last row when a file ends with a newline.
-   - Session export doesn't strip secrets yet.
-   - `ngtr`'s MCP sign-ins sit in a mode-600 `mcp-auth.json`, not the keychain.
+   - `ngtr --agent` is parsed but refused (`AGENT_NOT_YET` in `desktop/cli/ngtr.ts`) until custom agents work in
+     `-p`.
+   - `ngtr --model id#variant` isn't parsed: split on `#` and pass the variant the way the app does (508e09e).
+   - `desktop/cli/tui-app.ts` runs custom commands with `code:command` + `fillCommand` (around line 880); switch it
+     to `code:command-run` so `$1` and `` !`cmd` `` work as in the app.
+   - The `ngtr` edit preview shows an empty last numbered row when a file ends with a newline.
+   - `ngtr session export` writes the whole session: add `--share` that goes through
+     `exportSession(s, { strip: true, ... })` (`web/src/lib/agent/session-export.ts`), as the Inspector's
+     **Export to share** does.
+   - `ngtr`'s MCP sign-ins sit in a mode-600 `<state>/mcp-auth.json`, not the keychain the desktop app uses
+     (`desktop/src/code/mcp-auth.ts`).
+   - `ngtr` tabs last one run (reopening starts with one tab; `ngtr -c` resumes only the last session), and `/diff`
+     compares with `HEAD` only (no choice of branch or staged-only).
    - A web search key for `ngtr` and scheduled chats (no browser behind them): from the environment or the account.
    - Video input with the user's own providers (each has its own format).
    - Attached images scaled down before sending, like screenshots already are.
