@@ -2,3 +2,5 @@ node_modules/
 dist/
 build/
 out/
+# Build settings belong in dist/ (scripts/build-info.mjs); a stray copy here is never read.
+/build-info.json
