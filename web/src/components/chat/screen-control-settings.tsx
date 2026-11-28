@@ -49,7 +49,7 @@ export function ScreenControlSettings() {
     <>
       <Row
         title="Screen control"
-        hint={`When you ask, the model can see your screen and click, type and scroll in your apps. The screen's edges glow while it works; Esc or Stop ends it. Password managers, terminals and system settings stay off limits.${
+        hint={`When you ask, the model can see your screen and click, type and scroll in your apps.${
           perms?.needed ? (ready ? " macOS permissions: allowed." : " macOS needs your permission first.") : ""
         }`}
       >

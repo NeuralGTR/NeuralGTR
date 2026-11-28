@@ -2529,7 +2529,9 @@ control ends by itself after 2 minutes without a call; ending it forgets every a
 where) and **Screen Recording** (screenshots). When a screen tool finds one missing, the app window opens **Set up screen
 control** (`web/src/components/chat/screen-setup-dialog.tsx`, also under **Settings → Screen control → Set up**): each
 permission with its state, checked every moment and when you come back to the window, and **Open Settings**, which opens
-that pane of **System Settings → Privacy & Security** with NeuralGTR already listed. macOS applies a new Screen Recording
+that pane of **System Settings → Privacy & Security** with NeuralGTR already listed. A permission that is still
+missing is first cleared for NeuralGTR alone (`tccutil reset`, only its own bundle id): after an update with a new
+signature, macOS keeps showing the old switch on while it no longer applies, and turning it on again does nothing. macOS applies a new Screen Recording
 grant only after the app restarts, so the dialog then offers **Restart NeuralGTR**: a normal quit and relaunch (running
 turns stop as on any quit, chats and sessions are saved), so nobody needs macOS's own **Quit & Reopen**, which ends the
 app abruptly; the dialog says to choose **Later** there. The model is told the setup is showing and to wait for the user.

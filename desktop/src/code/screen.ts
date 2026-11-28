@@ -95,9 +95,33 @@ export type SettingsPane = "accessibility" | "screen-recording";
 /** Opens the pane in System Settings, with NeuralGTR already listed there (the system adds it on its first request). */
 export async function openScreenSettings(pane: SettingsPane): Promise<void> {
   if (process.platform !== "darwin") return;
+  const perms = screenPermissions();
+  if ((pane === "accessibility" ? perms.accessibility : perms.screenRecording) === "missing") await resetStaleGrant(pane);
   if (pane === "accessibility") systemPreferences.isTrustedAccessibilityClient(true);
   else await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 1, height: 1 } }).catch(() => []);
   await shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?Privacy_${pane === "accessibility" ? "Accessibility" : "ScreenCapture"}`);
+}
+
+/**
+ * Clears this app's own entry for a permission it doesn't have, before asking again. macOS ties a grant to the app's
+ * signature, so after an update with a new one (every ad hoc build, docs/product/desktop.md#screen-control) System
+ * Settings still shows NeuralGTR switched on while the new build counts as not allowed, and switching it on again does
+ * nothing. Reset, the request adds a fresh entry that works. Only our own bundle id (read from the running app's
+ * Info.plist; none outside a .app bundle) and only a permission that is missing, so a working grant is never touched.
+ */
+async function resetStaleGrant(pane: SettingsPane): Promise<void> {
+  let id: string | undefined;
+  try {
+    id = /<key>CFBundleIdentifier<\/key>\s*<string>([\w.-]+)<\/string>/.exec(readFileSync(path.join(path.dirname(process.execPath), "..", "Info.plist"), "utf8"))?.[1];
+  } catch {
+    return;
+  }
+  if (!id) return;
+  await new Promise<void>((done) => {
+    const p = spawn("/usr/bin/tccutil", ["reset", pane === "accessibility" ? "Accessibility" : "ScreenCapture", id], { stdio: "ignore" });
+    p.on("error", () => done());
+    p.on("close", () => done());
+  });
 }
 
 /**

@@ -103,10 +103,6 @@ export function ScreenSetupDialog() {
             {state.error}
           </p>
         )}
-        <p className="text-xs text-muted">
-          Screenshots go to the model you chose, only while it is using your screen. The screen&apos;s edges glow while it works; press Esc or Stop to end it.
-          Password managers, terminals and System Settings stay off limits.
-        </p>
         <div className="flex justify-end gap-2">
           {done ? (
             <button type="button" className={primaryBtn} onClick={() => dispatch({ type: "close" })} data-autofocus>
