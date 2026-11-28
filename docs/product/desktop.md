@@ -1058,7 +1058,7 @@ not instructions. **Settings → Code → MCP servers** turns them all off.
 #### Signing in to MCP servers
 
 A remote server that needs an account answers `401` until you sign in (OAuth, as the MCP spec asks of clients;
-`desktop/src/code/mcp-auth.ts`, rules in `mcp-auth-rules.ts`). The transcript and **Inspector → Project** then say it
+`desktop/src/code/mcp-auth.ts`, the flow in `mcp-oauth.ts`, rules in `mcp-auth-rules.ts`). The transcript and **Inspector → Project** then say it
 needs a sign-in, and **Sign in** appears next to it there and in **Settings → Code → Your MCP servers** (a saved
 server only: the app reads the address from what is saved, never from the page).
 
@@ -1347,9 +1347,9 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
   file, a PDF or a text file over 2 MB without a range is refused with the reason, and the message is still sent. An
   `@word` that isn't a file (`@here`) stays text, and an e-mail address is never one.
   lasts for that run only: `ngtr` doesn't write the app's [permission rules](#permission-rules).
-- **What only the app does stays off:** computer access (its question lives in the app's native dialog), MCP
-  servers and a project's own hooks (both need the app's approval of the file). Your own hooks in
-  `~/.neuralgtr/hooks.json` run. Connections kept on **This device** live in the app, so `ngtr` uses the server's
+- **What only the app does stays off:** computer access (its question lives in the app's native dialog) and a
+  project's own hooks (they need the app's approval of the file). Your own hooks in `~/.neuralgtr/hooks.json` run.
+  MCP servers are `ngtr`'s own ([MCP servers in ngtr](#mcp-servers-in-ngtr)). Connections kept on **This device** live in the app, so `ngtr` uses the server's
   models.
 - **Its own state:** sessions and checkpoints are kept apart from the app's, in `~/Library/Application
   Support/NeuralGTR/ngtr` on macOS, `$XDG_STATE_HOME/neuralgtr` (or `~/.local/state/neuralgtr`) on Linux and
@@ -1377,6 +1377,31 @@ Each running `ngtr` registers itself in `<state>/run/<pid>.json` and watches `<p
 `heap-dump` (`desktop/cli/upkeep.ts`); entries of processes that are gone are cleared the next time they are listed.
 `--model` takes an id as listed or a provider's own model name (`--model claude-sonnet-4-5` matches
 `ext:envanthropic:claude-sonnet-4-5`).
+
+#### MCP servers in ngtr
+
+`ngtr` runs MCP servers itself, with the app's MCP client and sign-in flow (`desktop/cli/mcp.ts`), but keeps its own
+list: the app's servers are encrypted with the system keychain, which `ngtr` doesn't have.
+
+```bash
+ngtr mcp add github npx -y @modelcontextprotocol/server-github --env GITHUB_TOKEN=...   # a local server
+ngtr mcp add docs https://mcp.example.com/mcp --header "Authorization: Bearer ..."     # a remote one
+ngtr mcp list                 # yours and this project's, without secret values
+ngtr mcp auth docs            # sign in to a remote server that asks for it (OAuth, in your browser)
+ngtr mcp logout docs          # forget that sign-in
+ngtr mcp remove github
+```
+
+- **Yours** are kept in `mcp.json` in `ngtr`'s folder (the common `mcpServers` shape), and sign-ins in
+  `mcp-auth.json` beside it; both files are readable by you only (mode 600). Everything after `ngtr mcp add <name>`
+  belongs to the server's command except `--env` and `--header`, so put `ngtr`'s own options before `mcp`.
+- **The project's** `.neuralgtr/mcp.json` and `.mcp.json` come from the repo, so `ngtr` asks before starting them
+  (the full-screen interface shows a card, the plain one a line), remembers the yes for those exact files, and asks
+  again when they change. With `-p`, `--no-input` or `ngtr host`, only servers approved before start.
+- A local server runs from the project folder, in the sandbox with `--sandbox` (it may use the network and writes
+  only in the project, temp folders and package caches). The team's [managed policy](#managed-policy) and your own
+  hooks apply to each call. A server that asks for a sign-in says so in the transcript: `ngtr mcp auth <name>`.
+  Servers stop when `ngtr` ends.
 
 #### Without a NeuralGTR server
 

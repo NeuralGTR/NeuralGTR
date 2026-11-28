@@ -41,6 +41,7 @@ import { sandboxAvailable, useSandboxHelper } from "../src/code/tools.js";
 import { fileAttachment, mentionAttachments, resolvePath } from "./attach.js";
 import { envConnections, envHeaders, envKeyNames, envSearchBackend } from "./env-keys.js";
 import { followSession } from "./log.js";
+import { addUserServer, mcpAuth, mcpCalls, mcpListText, openInBrowser, remoteServer, removeUserServer } from "./mcp.js";
 import { exportJson, findSession, modelsText, parseExport, sessionsText } from "./sessions.js";
 import { standalone } from "./standalone.js";
 import { awaitAnswer, installKind, paths, registerRunning, runningList, sendControl, uninstall, upgrade, type Paths } from "./upkeep.js";
@@ -353,6 +354,7 @@ async function main(): Promise<void> {
     return;
   }
   if (o.command === "debug") return debugCommand(o, where, project.root);
+  if (o.command === "mcp") return mcpCommand(o, dir, project.root);
 
   // The keys in the environment (env-keys.ts): what --standalone runs on, or what --env-keys sends to the server.
   const envConns = o.standalone || o.envKeys ? envConnections(process.env) : [];
@@ -381,7 +383,30 @@ async function main(): Promise<void> {
   // Who is asked about a plugin that isn't on yet: the full-screen interface's card, a line on stderr in the plain
   // one, nobody with -p, --no-input or host (only plugins turned on before run there).
   let askPlugin: AskPlugin | null = null;
-  const call = localCalls(project, dir, { askPlugin: () => askPlugin, plugins: o.plugins }) as <T>(channel: string, arg?: unknown) => Promise<T>;
+  // Other yes/no questions (a project's MCP servers): the interface's card, a line on stderr, or nobody.
+  let askConfirm: ((title: string, text: string) => Promise<boolean>) | null = null;
+  const localCall = localCalls(project, dir, { askPlugin: () => askPlugin, plugins: o.plugins }) as <T>(channel: string, arg?: unknown) => Promise<T>;
+  // MCP servers are ngtr's own (cli/mcp.ts); every other desktop call is answered by local-calls.ts.
+  const mcp = mcpCalls({ state: dir, root: project.root, sandbox: o.sandbox, ask: () => (askConfirm ? (q) => askConfirm!("MCP servers", q) : null) });
+  process.once("exit", () => mcp.close());
+  const mcpRunning = new Map<string, AbortController>();
+  const call = (async (channel: string, arg?: unknown) => {
+    const a = (arg ?? {}) as Record<string, unknown>;
+    if (channel === "code:mcp-tools") return mcp.tools();
+    if (channel === "code:mcp-call") {
+      const id = typeof a.callId === "string" ? a.callId : String(Math.random());
+      const ctl = new AbortController();
+      mcpRunning.set(id, ctl);
+      try {
+        const session = typeof a.session === "string" && /^[\w-]{1,100}$/.test(a.session) ? a.session : undefined;
+        return await mcp.call(String(a.name), (a.args && typeof a.args === "object" ? a.args : {}) as Record<string, unknown>, ctl.signal, session);
+      } finally {
+        mcpRunning.delete(id);
+      }
+    }
+    if (channel === "code:abort") mcpRunning.get(String(a.callId))?.abort();
+    return localCall(channel, arg);
+  }) as <T>(channel: string, arg?: unknown) => Promise<T>;
   const host = createHost({
     call,
     pluginEngine: o.plugins ? quickjs : undefined,
@@ -502,6 +527,7 @@ async function main(): Promise<void> {
       version: VERSION,
       call,
       setPluginAsker: (a) => (askPlugin = a),
+      setConfirmAsker: (a) => (askConfirm = a),
       onReload: (f) => reloaders.add(f),
       attention: o.attention,
     });
@@ -515,6 +541,12 @@ async function main(): Promise<void> {
   const out = o.command === "print" && !json ? process.stdout : process.stderr;
   const emit = (event: Record<string, unknown>) => o.format === "stream-json" && process.stdout.write(`${JSON.stringify(event)}\n`);
   const rl = o.input ? readline.createInterface({ input: process.stdin, output: process.stderr }) : null;
+  if (rl && o.command === "chat")
+    askConfirm = async (title, text) => {
+      process.stderr.write(`\n  ${title}: ${text.replace(/\n/g, "\n  ")}\n`);
+      const a = (await rl.question("  [y]es, [n]o: ")).trim().toLowerCase();
+      return a === "y" || a === "yes";
+    };
   if (rl && o.command === "chat")
     askPlugin = async (q) => {
       process.stderr.write(`\n  Plugin ${q.name}${q.scope === "project" ? " (from this project)" : ""}: ${q.summary.replace(/\n/g, "\n  ")}\n  From ${q.dir}\n`);
@@ -608,6 +640,8 @@ async function main(): Promise<void> {
       process.stdout.write(`${JSON.stringify(result)}\n`);
     }
     // Not process.exit: that drops stdout still on its way to a pipe and the session's last save (host.ts waits 600 ms).
+    // A local MCP server would keep the process alive: they stop with the task.
+    mcp.close();
     process.exitCode = ok ? 0 : 1;
     return;
   }
@@ -627,6 +661,7 @@ async function main(): Promise<void> {
     if (text.trim()) await turn(text);
   }
   prompt.close();
+  mcp.close();
 }
 
 declare const __NGTR_VERSION__: string | undefined;
@@ -834,3 +869,51 @@ function jsonPrinter(old: ReadonlySet<string>, emit: (event: Record<string, unkn
 }
 
 void main();
+
+/** `ngtr mcp list|add|remove|auth|logout` (docs/product/desktop.md#mcp-servers-in-ngtr). */
+async function mcpCommand(o: Options, state: string, root: string): Promise<void> {
+  const [sub, name, ...words] = o.args;
+  const need = () => name ?? fail(`ngtr mcp ${sub} needs a server name.`);
+  switch (sub) {
+    case undefined:
+    case "list":
+      process.stdout.write(await mcpListText(state, root));
+      return;
+    case "add": {
+      try {
+        const s = addUserServer(state, need(), words, o.env, o.headers);
+        process.stdout.write(`Added ${name}: ${s.type === "http" ? s.url : [s.command, ...s.args].join(" ")}. Its tools come with the next message${s.type === "http" ? `; if it asks for a sign-in, run ngtr mcp auth ${name}` : ""}.\n`);
+      } catch (e) {
+        fail(e instanceof Error ? e.message : String(e));
+      }
+      return;
+    }
+    case "remove":
+      if (words.length) fail("ngtr mcp remove takes one name.");
+      process.stdout.write(removeUserServer(state, need()) ? `Removed ${name}.\n` : `You have no MCP server named ${name}.\n`);
+      return;
+    case "auth":
+    case "logout": {
+      if (words.length) fail(`ngtr mcp ${sub} takes one name.`);
+      try {
+        const url = await remoteServer(state, root, need());
+        const auth = mcpAuth(state, openInBrowser);
+        if (sub === "logout") {
+          auth.signOut(url);
+          process.stdout.write(`Signed out of ${name}.\n`);
+        } else {
+          // The server's refusal may say where its sign-in settings are (WWW-Authenticate); ask it once first.
+          const probe = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: "{}", signal: AbortSignal.timeout(15_000) }).catch(() => null);
+          await probe?.body?.cancel();
+          await auth.signIn(url, probe?.status === 401 ? (probe.headers.get("www-authenticate") ?? "") : "");
+          process.stdout.write(`Signed in to ${name}.\n`);
+        }
+      } catch (e) {
+        fail(e instanceof Error ? e.message : String(e));
+      }
+      return;
+    }
+    default:
+      fail(`Unknown: ngtr mcp ${sub}. Use list, add, remove, auth or logout.`);
+  }
+}

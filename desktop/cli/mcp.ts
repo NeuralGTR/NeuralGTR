@@ -1,0 +1,306 @@
+/**
+ * MCP servers in `ngtr` (docs/product/desktop.md#mcp-servers-in-ngtr): the agent host's `code:mcp-tools` and
+ * `code:mcp-call` answered in ngtr's own process, with the app's MCP client (src/code/mcp.ts) and its OAuth sign-in
+ * flow (src/code/mcp-oauth.ts).
+ *
+ * - Yours: `<state>/mcp.json` (the common `mcpServers` shape), made with `ngtr mcp add`. ngtr has no system keychain,
+ *   so the file, and the sign-ins in `<state>/mcp-auth.json`, are readable by you only (mode 600), like ~/.npmrc.
+ * - The project's: `.neuralgtr/mcp.json` and `.mcp.json` come from the repo, so they start only after you said yes to
+ *   those exact files in the terminal (kept by their hash in `<state>/mcp-approvals.json`; asked again when they
+ *   change). With `-p`, `--no-input` or `ngtr host`, nobody is asked and only approved ones start.
+ *
+ * A local server runs from the project folder, in the sandbox when ngtr runs with `--sandbox` (the app's MCP policy:
+ * it may use the network and writes only in the project, temp folders and package caches). Your own hooks and the
+ * team's managed policy apply to each call, as to the other tools.
+ */
+
+import { spawn } from "node:child_process";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+import { managedPolicy, policyRefusal } from "../src/managed-policy.js";
+import { blocks, hookNote, loadHooks } from "../src/code/hooks.js";
+import { HttpTransport, McpAuthRequired, McpClient, PROJECT_MCP_FILES, StdioTransport, mcpToolName, parseMcpConfig, parseServer, projectMcpConfig, withTimeout, type McpServer, type McpTool } from "../src/code/mcp.js";
+import { oauth, type Entry } from "../src/code/mcp-oauth.js";
+import { ToolError, commandEnv, mcpPolicy } from "../src/code/rules.js";
+import { runHooks } from "../src/code/run-tool.js";
+import { sandboxArgv, sandboxAvailable, tempDirs, type Project } from "../src/code/tools.js";
+
+const CONNECT_MS = 30_000;
+const CALL_MS = 5 * 60_000;
+
+type Scope = "user" | "project";
+
+function readJson(file: string): Record<string, unknown> {
+  try {
+    const v: unknown = JSON.parse(readFileSync(file, "utf8"));
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeJson(dir: string, file: string, v: unknown): void {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  writeFileSync(file, `${JSON.stringify(v, null, 2)}\n`, { mode: 0o600 });
+}
+
+// ---------- your servers ----------
+
+export const userMcpFile = (state: string) => path.join(state, "mcp.json");
+
+/** Your servers; a broken file is an error naming it, not an empty list. */
+export function readUserServers(state: string): Record<string, McpServer> {
+  let text: string;
+  try {
+    text = readFileSync(userMcpFile(state), "utf8");
+  } catch {
+    return {};
+  }
+  return parseMcpConfig(text, userMcpFile(state));
+}
+
+/**
+ * `ngtr mcp add <name> <command> [args...]` or `ngtr mcp add <name> <url>`, with `--env K=V` and `--header K:V`.
+ * Checked as the app checks a server (src/code/mcp.ts parseServer) before it is saved; the same name is replaced.
+ */
+export function addUserServer(state: string, name: string, words: string[], env: string[], headers: string[]): McpServer {
+  if (!words.length) throw new ToolError("ngtr mcp add <name> <command> [args...], or ngtr mcp add <name> <https://url>.");
+  const pairs = (list: string[], sep: string, what: string) =>
+    Object.fromEntries(
+      list.map((x) => {
+        const i = x.indexOf(sep);
+        if (i < 1) throw new ToolError(`${what} ${x.slice(0, 40)} needs the form NAME${sep}value.`);
+        return [x.slice(0, i).trim(), x.slice(i + 1).trim()];
+      }),
+    );
+  const remote = /^https?:\/\//i.test(words[0]);
+  if (remote && words.length > 1) throw new ToolError("A remote server is only its address; local servers take a command and arguments.");
+  if (remote && env.length) throw new ToolError("--env is for a local server; a remote one takes --header.");
+  if (!remote && headers.length) throw new ToolError("--header is for a remote server; a local one takes --env.");
+  const server = parseServer(name, remote ? { url: words[0], headers: pairs(headers, ":", "--header") } : { command: words[0], args: words.slice(1), env: pairs(env, "=", "--env") });
+  const all = readJson(userMcpFile(state));
+  const servers = { ...((all.mcpServers as Record<string, unknown>) ?? {}), [name]: server.type === "http" ? { url: server.url, headers: server.headers } : { command: server.command, args: server.args, env: server.env } };
+  if (Object.keys(servers).length > 20) throw new ToolError("At most 20 MCP servers.");
+  writeJson(state, userMcpFile(state), { ...all, mcpServers: servers });
+  return server;
+}
+
+export function removeUserServer(state: string, name: string): boolean {
+  const all = readJson(userMcpFile(state));
+  const servers = { ...((all.mcpServers as Record<string, unknown>) ?? {}) };
+  if (!(name in servers)) return false;
+  delete servers[name];
+  writeJson(state, userMcpFile(state), { ...all, mcpServers: servers });
+  return true;
+}
+
+// ---------- the project's servers ----------
+
+async function readProject(root: string) {
+  const found: { file: string; text: string }[] = [];
+  for (const file of PROJECT_MCP_FILES) {
+    const text = await readFile(path.join(root, file), "utf8").catch(() => null);
+    if (text !== null) found.push({ file, text });
+  }
+  return projectMcpConfig(found);
+}
+
+const approvalsFile = (state: string) => path.join(state, "mcp-approvals.json");
+const approved = (state: string, root: string, hash: string) => readJson(approvalsFile(state))[root] === hash;
+function approve(state: string, root: string, hash: string): void {
+  writeJson(state, approvalsFile(state), { ...readJson(approvalsFile(state)), [root]: hash });
+}
+
+// ---------- sign-ins ----------
+
+/** Sign-ins to remote servers, kept in `<state>/mcp-auth.json`, readable by you only. */
+export function mcpAuth(state: string, open: (url: string) => void) {
+  const file = path.join(state, "mcp-auth.json");
+  return oauth({
+    load: (key) => (readJson(file)[key] as Entry | undefined) ?? null,
+    save: (key, entry) => {
+      const all = readJson(file);
+      if (entry) all[key] = entry;
+      else delete all[key];
+      writeJson(state, file, all);
+    },
+    open,
+    app: "ngtr",
+  });
+}
+
+/** Opens a page in the system's browser, and always prints it too (a terminal over SSH has no browser to open). */
+export function openInBrowser(url: string): void {
+  process.stderr.write(`Opening your browser to sign in. If it doesn't open, go to:\n  ${url}\n`);
+  const [cmd, args] = process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
+  spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => undefined).unref();
+}
+
+// ---------- the agent host's calls ----------
+
+export interface McpToolView {
+  name: string;
+  server: string;
+  tool: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  readOnly: boolean;
+}
+
+export interface McpServerView {
+  name: string;
+  scope: Scope;
+  tools: McpToolView[];
+  error: string | null;
+  needsSignIn: boolean;
+}
+
+/**
+ * The `code:mcp-tools` / `code:mcp-call` answers for one project. `ask` puts a yes/no question to the person at the
+ * terminal; null when nobody is there. Servers start on the first `tools()` and stay up until `close()`.
+ */
+export function mcpCalls(o: { state: string; root: string; sandbox: boolean; ask: () => ((question: string) => Promise<boolean>) | null; open?: (url: string) => void }) {
+  const auth = mcpAuth(o.state, o.open ?? openInBrowser);
+  const conns = new Map<string, Promise<{ client: McpClient; tools: McpTool[] }>>();
+  const routes = new Map<string, { key: string; tool: string }>();
+  const declined = new Set<string>();
+
+  const connect = async (s: McpServer) => {
+    let client: McpClient;
+    if (s.type === "http") client = new McpClient(new HttpTransport(s.url, s.headers, auth.tokenSource(s.url)));
+    else {
+      const root = realpathSync(o.root);
+      const env = { ...commandEnv(process.env, root), ...s.env };
+      const [cmd, args] = o.sandbox && sandboxAvailable() ? sandboxArgv(mcpPolicy({ root, home: os.homedir(), tmp: await tempDirs() }), [s.command, ...s.args]) : [s.command, s.args];
+      client = new McpClient(new StdioTransport(cmd, args, { cwd: root, env }));
+    }
+    try {
+      await withTimeout(CONNECT_MS, undefined, (signal) => client.connect(signal), "Starting the MCP server");
+      return { client, tools: await withTimeout(CONNECT_MS, undefined, (signal) => client.listTools(signal), "Listing the MCP server's tools") };
+    } catch (e) {
+      client.close();
+      throw e;
+    }
+  };
+
+  const servers = async (): Promise<{ list: { name: string; scope: Scope; server: McpServer }[]; errors: McpServerView[] }> => {
+    const errors: McpServerView[] = [];
+    let mine: Record<string, McpServer> = {};
+    try {
+      mine = readUserServers(o.state);
+    } catch (e) {
+      errors.push({ name: "mcp.json", scope: "user", tools: [], error: e instanceof Error ? e.message : String(e), needsSignIn: false });
+    }
+    const list = Object.entries(mine).map(([name, server]) => ({ name, scope: "user" as Scope, server }));
+    const proj = await readProject(o.root);
+    if (proj?.error) errors.push({ name: proj.files.join(", "), scope: "project", tools: [], error: proj.error, needsSignIn: false });
+    else if (proj && Object.keys(proj.servers).length) {
+      let ok = approved(o.state, o.root, proj.hash);
+      const ask = o.ask();
+      if (!ok && ask && !declined.has(proj.hash)) {
+        const names = Object.entries(proj.servers).map(([n, s]) => `    ${n}: ${s.type === "http" ? s.url : [s.command, ...s.args].join(" ")}`);
+        ok = await ask(`This project's ${proj.files.join(" and ")} add${proj.files.length > 1 ? "" : "s"} MCP servers for the agent:\n${names.join("\n").slice(0, 3000)}\n  Local servers run commands on this computer${o.sandbox ? " (in the sandbox)" : ""} and may use the network. Start them?`);
+        if (ok) approve(o.state, o.root, proj.hash);
+        else declined.add(proj.hash);
+      }
+      if (ok) {
+        for (const [name, server] of Object.entries(proj.servers)) if (!(name in mine)) list.push({ name, scope: "project", server });
+      } else errors.push({ name: proj.files.join(", "), scope: "project", tools: [], error: "Not started: this project's MCP servers start once you approve them (ngtr asks in a terminal).", needsSignIn: false });
+    }
+    return { list, errors };
+  };
+
+  return {
+    async tools(): Promise<{ servers: McpServerView[] }> {
+      const { list, errors } = await servers();
+      routes.clear();
+      const out = await Promise.all(
+        list.map(async ({ name, scope, server }): Promise<McpServerView> => {
+          const key = `${scope}:${name}:${JSON.stringify(server)}`;
+          let c = conns.get(key);
+          if (!c) {
+            c = connect(server);
+            conns.set(key, c);
+            c.catch(() => conns.delete(key));
+          }
+          try {
+            const { tools } = await c;
+            return {
+              name,
+              scope,
+              error: null,
+              needsSignIn: false,
+              tools: tools.map((t) => {
+                const full = mcpToolName(name, t.name);
+                routes.set(full, { key, tool: t.name });
+                return { name: full, server: name, tool: t.name, description: t.description, inputSchema: t.inputSchema, readOnly: t.readOnly };
+              }),
+            };
+          } catch (e) {
+            const signIn = e instanceof McpAuthRequired;
+            return { name, scope, tools: [], needsSignIn: signIn, error: signIn ? `${name} asks you to sign in: ngtr mcp auth ${name}` : e instanceof Error ? e.message : String(e) };
+          }
+        }),
+      );
+      return { servers: [...out, ...errors] };
+    },
+
+    async call(name: string, args: Record<string, unknown>, signal: AbortSignal, session?: string): Promise<{ output: string; image?: string }> {
+      const refused = policyRefusal(managedPolicy(), name, args);
+      if (refused) throw new ToolError(refused);
+      const r = routes.get(name);
+      const c = r && (await conns.get(r.key)?.catch(() => null));
+      if (!r || !c) throw new ToolError(`The MCP tool ${name} isn't available (its server stopped or was removed).`);
+      const p: Project = { root: o.root, network: true };
+      const hooks = (await loadHooks(null)).user;
+      const notes: string[] = [];
+      for (const h of await runHooks(p, hooks, "before_tool", { tool: name, args }, signal)) {
+        if (blocks(h)) throw new ToolError(`A hook blocked this call.\n${hookNote(h)}`);
+        if (h.code !== 0) notes.push(hookNote(h));
+      }
+      const out = await withTimeout(CALL_MS, signal, (s) => c.client.callTool(r.tool, args, s, session), `The MCP tool ${name}`);
+      for (const h of await runHooks(p, hooks, "after_tool", { tool: name, args, output: out.output.slice(0, 20_000) }, signal)) if (h.code !== 0) notes.push(hookNote(h));
+      return notes.length ? { ...out, output: `${out.output}\n\n${notes.join("\n\n")}` } : out;
+    },
+
+    close() {
+      for (const c of conns.values()) void c.then((x) => x.client.close()).catch(() => undefined);
+      conns.clear();
+    },
+  };
+}
+
+/** `ngtr mcp list`: your servers and the project's, without secret values (env and header values are hidden). */
+export async function mcpListText(state: string, root: string): Promise<string> {
+  const lines: string[] = [];
+  const show = (name: string, s: McpServer, note = "") =>
+    `  ${name}  ${s.type === "http" ? s.url : [s.command, ...s.args].join(" ")}${Object.keys(s.type === "http" ? s.headers : s.env).length ? `  (${Object.keys(s.type === "http" ? s.headers : s.env).join(", ")} set)` : ""}${note}`;
+  const auth = mcpAuth(state, () => undefined);
+  try {
+    const mine = Object.entries(readUserServers(state));
+    lines.push(`Yours (${userMcpFile(state)}):`, ...(mine.length ? mine.map(([n, s]) => show(n, s, s.type === "http" && auth.signedIn(s.url) ? "  signed in" : "")) : ["  none: ngtr mcp add <name> <command...> | <url>"]));
+  } catch (e) {
+    lines.push(`Yours: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  const proj = await readProject(root);
+  if (proj) {
+    lines.push("", `This project's (${proj.files.join(", ")}):`);
+    if (proj.error) lines.push(`  ${proj.error}`);
+    else {
+      const ok = approved(state, root, proj.hash);
+      lines.push(...Object.entries(proj.servers).map(([n, s]) => show(n, s)), ok ? "  approved" : "  not approved yet: ngtr asks before starting them, in a terminal");
+    }
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+/** The address of a remote server by its name (yours, or the project's), for `ngtr mcp auth|logout`. */
+export async function remoteServer(state: string, root: string, name: string): Promise<string> {
+  const s = readUserServers(state)[name] ?? (await readProject(root))?.servers[name];
+  if (!s) throw new ToolError(`There is no MCP server named ${name} (ngtr mcp list shows them).`);
+  if (s.type !== "http") throw new ToolError(`${name} runs on this computer; only remote servers sign in.`);
+  return s.url;
+}

@@ -60,6 +60,8 @@ export interface TuiOptions {
   call: <T>(channel: string, arg?: unknown) => Promise<T>;
   /** Plugins are asked about through this: ngtr points its asker here while the interface runs. */
   setPluginAsker: (ask: AskPlugin | null) => void;
+  /** Other yes/no questions (a project's MCP servers) are asked through this while the interface runs. */
+  setConfirmAsker: (ask: ((title: string, text: string) => Promise<boolean>) | null) => void;
   /** Called on `ngtr reload` from another terminal. */
   onReload: (f: () => void) => void;
   /** The bell and the terminal's notification when a session needs you or finishes (docs/product/desktop.md#attention). */
@@ -208,6 +210,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       clearInterval(spin);
       if (browserWatch) clearInterval(browserWatch);
       o.setPluginAsker(null);
+      o.setConfirmAsker(null);
       while (queue.length) settle("cancel");
       unsubscribe();
       input.off("keypress", onKey);
@@ -512,7 +515,7 @@ export function runTui(o: TuiOptions): Promise<void> {
         else if (a.q.kind === "tool" && c === "y") settle(0);
         else if (a.q.kind === "tool" && c === "a" && n === 3) settle(1);
         else if (c === "n") settle(n - 1);
-        else if (a.q.kind === "plugin" && c === "y") settle(0);
+        else if (a.q.kind !== "tool" && c === "y") settle(0);
         else if (/^[1-9]$/.test(c) && Number(c) <= n) settle(Number(c) - 1);
         redraw();
         return;
@@ -608,6 +611,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       out.on("resize", redraw);
       out.write("\x1b[?1049h\x1b[?1004h\x1b[H\x1b[2J");
       o.setPluginAsker(askPlugin);
+      o.setConfirmAsker((title, text) => new Promise<boolean>((resolve) => ask({ kind: "confirm", title, text, selected: 0 }, (c) => resolve(c === 0))));
       refreshCustom();
       refreshPlugins();
       o.onReload(() => {
