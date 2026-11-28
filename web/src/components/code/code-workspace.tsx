@@ -492,6 +492,7 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
             key={session.id}
             session={session}
             project={workProject ?? project}
+            mainRoot={project.root}
             worktreeGone={!!session.workProjectId && !workProject}
             onWorktreeRemoved={() => session.workProjectId && forgetWorktree(session.workProjectId)}
             running={!!code.running[session.id]}
@@ -855,6 +856,8 @@ function SessionView(props: {
   session: CodeSession;
   /** Where the session works: the project, or its own worktree of it. */
   project: CodeProject;
+  /** The session's own project's folder (differs from `project.root` in a worktree session). */
+  mainRoot: string;
   /** A worktree session whose worktree was removed: it can be read, not run. */
   worktreeGone: boolean;
   onWorktreeRemoved: () => void;
@@ -1425,7 +1428,8 @@ function SessionView(props: {
                   ))}
                 </select>
               )}
-              <div className="ml-auto flex items-center gap-1">
+              {/* Capped at the row's width so on a phone the model's name truncates instead of the row overflowing. */}
+              <div className="ml-auto flex max-w-full min-w-0 items-center gap-1">
                 <ContextMeter info={meter} draft={Math.round(draft.length / 4)} />
                 <select
                   value={session.variant ?? ""}
@@ -1465,7 +1469,7 @@ function SessionView(props: {
                           onClick={() => void submit(undefined, true)}
                           aria-label="Send when this turn ends"
                           title="Send when this turn ends (Alt+Enter)"
-                          className="flex size-9 items-center justify-center rounded-full border border-border text-foreground hover:bg-hover"
+                          className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-foreground hover:bg-hover"
                         >
                           <ClockIcon size={16} />
                         </button>
@@ -1474,7 +1478,7 @@ function SessionView(props: {
                           onClick={() => void submit()}
                           aria-label="Add to the task"
                           title="Add to the task: the agent reads it before its next step (Enter)"
-                          className="flex size-9 items-center justify-center rounded-full border border-border text-foreground hover:bg-hover"
+                          className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-foreground hover:bg-hover"
                         >
                           <ArrowUpIcon size={17} />
                         </button>
@@ -1484,7 +1488,7 @@ function SessionView(props: {
                       type="button"
                       onClick={() => stop(session.id)}
                       aria-label="Stop"
-                      className="flex size-9 items-center justify-center rounded-full bg-foreground text-background"
+                      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background"
                     >
                       <StopIcon size={14} />
                     </button>
@@ -1495,7 +1499,7 @@ function SessionView(props: {
                     onClick={() => void submit()}
                     disabled={(!draft.trim() && !attachments.length) || !props.ctx || reading > 0}
                     aria-label="Send"
-                    className="flex size-9 items-center justify-center rounded-full bg-foreground text-background disabled:opacity-30"
+                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background disabled:opacity-30"
                   >
                     <ArrowUpIcon size={17} />
                   </button>
@@ -1544,6 +1548,7 @@ function SessionView(props: {
               onClose={() => setInspector(null)}
               session={session}
               project={project}
+              mainRoot={props.mainRoot}
               running={props.running}
               waiting={waiting}
               sandbox={props.sandbox}

@@ -67,7 +67,10 @@ export function Inspector(props: {
   onTab: (t: InspectorTab) => void;
   onClose: () => void;
   session: CodeSession;
+  /** Where the session works: the project, or its own worktree of it. */
   project: CodeProject;
+  /** A worktree session's own project folder: **Export to share** replaces it as well as the worktree's. */
+  mainRoot?: string;
   running: boolean;
   waiting: boolean;
   sandbox: boolean;
@@ -407,7 +410,7 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
             key={String(strip)}
             type="button"
             onClick={() => {
-              const file = exportSession(session, { strip, root: project.root, now: Date.now() });
+              const file = exportSession(session, { strip, roots: [project.root, props.mainRoot ?? ""], now: Date.now() });
               downloadFile(`${fileSlug(session.title) || "session"}${strip ? "-shared" : ""}.json`, JSON.stringify(file, null, 2), "application/json");
             }}
             title={strip ? "Secrets, file contents and paths removed: fit to share" : "The whole session, to keep or move to another computer"}

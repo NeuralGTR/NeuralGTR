@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { allSkills, builtInSkill, fillCommand, matchCommands, parseCommand, skillMessage, slashCommands, type CustomList } from "./commands";
+import { allSkills, builtInSkill, matchCommands, parseCommand, skillMessage, slashCommands, type CustomList } from "./commands";
 import { shownInstructions, touchedPaths, withInstructions } from "./instructions";
 import type { AgentItem } from "./loop";
 import { agentSystemPrompt } from "./prompt";
@@ -56,11 +56,6 @@ describe("slash commands", () => {
     expect(m).toBe('Use the skill "release". Its instructions:\n\nBump it.\n\nTask: v2.1');
     expect(builtInSkill("review", null)?.body).toMatch(/Don't change any files/);
     expect(builtInSkill("review", { commands: [], skills: [{ name: "review", description: "", source: "user" }] })).toBeUndefined();
-  });
-  it("fills $ARGUMENTS, or adds the text at the end", () => {
-    expect(fillCommand("Test $ARGUMENTS now", "web")).toBe("Test web now");
-    expect(fillCommand("Do it.", "carefully")).toBe("Do it.\n\ncarefully");
-    expect(fillCommand("Do it.", "")).toBe("Do it.");
   });
 });
 

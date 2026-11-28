@@ -506,13 +506,7 @@ client attaches to, and reach into editors. In rough order; each works with any 
 6. **Gaps in committed work:**
    - `ngtr --agent` is parsed but refused (`AGENT_NOT_YET` in `desktop/cli/ngtr.ts`) until custom agents work in
      `-p`.
-   - `ngtr --model id#variant` isn't parsed: split on `#` and pass the variant the way the app does (508e09e).
-   - `desktop/cli/tui-app.ts` runs custom commands with `code:command` + `fillCommand` (around line 880); switch it
-     to `code:command-run` so `$1` and `` !`cmd` `` work as in the app.
    - The `ngtr` edit preview shows an empty last numbered row when a file ends with a newline.
-   - `ngtr session export` writes the whole session: add `--share` that goes through
-     `exportSession(s, { strip: true, ... })` (`web/src/lib/agent/session-export.ts`), as the Inspector's
-     **Export to share** does.
    - `ngtr`'s MCP sign-ins sit in a mode-600 `<state>/mcp-auth.json`, not the keychain the desktop app uses
      (`desktop/src/code/mcp-auth.ts`).
    - `ngtr` tabs last one run (reopening starts with one tab; `ngtr -c` resumes only the last session), and `/diff`
@@ -586,33 +580,35 @@ listed above are left out). Roughly in order of value for the effort.
       are (read-only and editing subagents, plan mode) and can be changed by a file of the same name.
   - [x] A model per subagent (a cheaper one for searching), the parent's when none is set
   - [x] Continue a subagent: `task` returns its id, and a later call with that id sends it more work with its context
-  - [ ] Left: check the agent picker and variant picker in the Code composer at 375 px wide (not looked at yet);
-        a desktop IPC test that `code:task-worktree` refuses a branch that isn't `ngtr/task-…` (`desktop/src/code/host.ts`
-        has no IPC test harness yet, so the refusal is covered only by the `worktrees.ts` unit test)
-- [x] **Richer custom commands** (4677519, 2026-11-28; desktop and the page; ngtr's `tui-app.ts` still uses the old
-      `code:command` + `fillCommand` and should switch to `code:command-run`): `$1`, `$2`, … for separate arguments (quotes group words, the last takes the
+  - [x] The agent and variant pickers at 375 px (2026-11-28): both native selects, so no clipped menus; the composer's
+        right-hand group overflowed the row by 8 px (more while a turn runs) and is now capped, the model's name
+        truncating instead. Measured with the app's classes in the browser, since the web app has no Code workspace;
+        not looked at in the desktop app's own window
+  - [x] An IPC test that `code:task-worktree` refuses a branch that isn't `ngtr/task-…`, from the window and the agent
+        host (`desktop/src/code/host.test.ts`, the new IPC harness for `host.ts`)
+- [x] **Richer custom commands** (4677519, 2026-11-28; desktop, the page and `ngtr`): `$1`, `$2`, … for separate arguments (quotes group words, the last takes the
       rest), `` !`command` `` blocks whose output goes into the prompt (run like the agent's commands, in the
       sandbox when it is on; arguments never inside them unquoted), and front matter `agent:`, `model:` and
       `subagent: true` (run as a background helper that reports back)
-  - [ ] Left: ngtr still runs custom commands the old way: `desktop/cli/tui-app.ts` (around line 880) calls
-        `code:command` and fills it with web's `fillCommand`, so `$1`/`$2` work but `` !`command` `` blocks and the
-        `agent:`/`model:`/`subagent:` front matter don't. Switch it to `code:command-run` (answered in
-        `desktop/src/code/local-calls.ts`, which refuses a project's blocks because ngtr has no approval dialog; yours run)
-        and pass the returned `{agent, model, subagent}` as `run` with the turn, like `code-workspace.tsx` does. Then
-        web's `fillCommand` in `lib/agent/commands.ts` has no caller left and can go
+  - [x] `ngtr` runs custom commands through `code:command-run` (2026-11-28): `$1`, blocks (yours; a project's are
+        refused, as `ngtr` has no approval dialog) and the front matter sent as the turn's `run`; web's old `fillCommand` is
+        gone. (Its call, and `/plugins`'s, also lacked the project id, which `local-calls.ts` refuses, so both had
+        silently failed.)
+  - [x] An IPC test that `code:command-run` asks before a project's block runs, runs nothing on a no, and keeps
+        "Don't run" until the file changes (`host.test.ts`)
   - [ ] Left: the Windows quoting of arguments inside a block (`shellQuote` in `desktop/src/code/skills.ts`: `"…"`,
-        refusing `"`, `%`, `!` and newlines) has only a unit test; try it on a real Windows machine. Also an IPC test
-        that `code:command-run` asks before a project's block runs and runs nothing on a no
+        refusing `"`, `%`, `!` and newlines, trailing backslashes doubled since 2026-11-28) has only unit tests (a table
+        of cmd.exe and MSVCRT cases; the POSIX side round-trips through real bash). Try it on a real Windows machine:
+        it can't be run here
 - [x] **A real shell parser for permission rules** (4683834, 2026-11-27): split commands into their subcommands and `cd` targets with a
       parser for Bash, Zsh, sh and PowerShell instead of the regex in `web/src/lib/agent/policy.ts`; a command it
       can't read (`eval`, broken quoting, heredocs it doesn't follow) is asked about, or refused when a deny rule
       applies (fails closed)
-- [x] **Model variants** (508e09e, 2026-11-28; `ngtr --model id#variant` parsing left to the ngtr work): named presets of a model's settings (`fast`: low effort; `deep`: high effort and a
+- [x] **Model variants** (508e09e, 2026-11-28): named presets of a model's settings (`fast`: low effort; `deep`: high effort and a
       bigger reply), picked per session, command or agent (`model#deep`) and in `ngtr --model`
-  - [ ] Left: `ngtr --model id#variant` (and `-p --model`): ngtr doesn't split the `#variant` off yet. The host
-        already does (`splitModel` in `web/src/lib/agent/agents.ts`, used by `lib/agent/host.ts`), so ngtr only needs
-        to pass the whole string as the session's model, or set `variant` with `session.set`; add a flag test in
-        `desktop/cli/` and a line in docs/product/desktop.md#ngtr
+  - [x] `ngtr --model id#variant` (and `-p --model`, 2026-11-28): split with `splitModel`, the plain id matched as
+        before and the session's `variant` set (`session.set` for `--session`/`-c`); an unknown variant is refused
+        (`pickModel` in `desktop/cli/sessions.ts`)
 - [x] **Cache warming,** off by default (d1051d5): a keep-alive request just before the provider's prompt cache runs out
       (90% of its lifetime), for at most 30 minutes after the last real request, never while a request runs,
       stopped after a cache miss; reply thrown away, nothing added to the session. Cost note and cap per AGENTS.md
@@ -626,10 +622,9 @@ listed above are left out). Roughly in order of value for the effort.
       (code-extensions)
 - [x] **Session and worktree tools for the agent** (0c86618, 2026-11-28): rename its session, make, list and remove a worktree (removing
       one asked like an edit), move the session into one
-  - [ ] Left: IPC tests for `code:agent-worktree-create`, `-list` and `-remove` in `desktop/src/code/host.ts`
-        (remove refuses another project's worktree, a branch that isn't `ngtr/session-…`, the session's own worktree
-        and one another session is in). Today the host tests in `web/src/lib/agent/host.test.ts` cover the tools with
-        a fake desktop, and `worktrees.test.ts` the merged-only branch deletion
+  - [x] IPC tests for `code:agent-worktree-create`, `-list` and `-remove` (2026-11-28, `desktop/src/code/host.test.ts`,
+        real git): remove refuses another project's worktree, a subagent's or helper's branch, the session's own
+        worktree and one another session is in
 - [x] **More in the agent browser:** network requests and responses, performance traces, heap inspection and
       Lighthouse-style audits, next to today's console (e675644)
 - [x] **Skill catalogs** (c5eeb51, 2026-11-28): a URL with a versioned `index.json` that a team publishes skills from, downloaded into
@@ -639,15 +634,14 @@ listed above are left out). Roughly in order of value for the effort.
 - [x] **Code session export and import** (2026-11-28) as JSON, with an option that removes secrets, file contents and paths
       before sharing (`web/src/lib/agent/session-export.ts`; Inspector **Export session** / **Export to share**, project
       menu **Import a session…**)
-  - [ ] Left: try **Export session**, **Export to share** and **Import a session…** in the desktop app (only the
-        unit tests in `session-export.test.ts` ran; not clicked in the app or checked at 375 px). In a worktree session
-        the strip replaces the main project's folder, not the worktree's: pass the work project's root too
-        (`inspector.tsx` has only `project`).
-  - [ ] Left: two export formats. ngtr's `ngtr session export|import` (`desktop/cli/ngtr.ts`, `exportJson` /
-        `parseExport`, added by the ngtr work the same day) writes its own format (a list of sessions, imported with
-        `sessions.import`) with no strip option, while the app writes `neuralgtr-code-session/v1`
-        (`web/src/lib/agent/session-export.ts`). Make one format: ngtr calls `exportSession`/`importSession` (adding a
-        `--strip` flag, and reading old ngtr files as well), so a file from either opens in the other
+  - [x] In a worktree session **Export to share** replaces both the worktree's folder and the project's (2026-11-28;
+        the Inspector had only the worktree's)
+  - [ ] Left: try **Export session**, **Export to share** and **Import a session…** in the desktop app's window, also
+        at 375 px. Not done: the web app has no Code workspace to click, and rebuilding the desktop app needs the account
+        service address (desktop/AGENTS.md); only the unit tests ran
+  - [x] One format (2026-11-28): `ngtr session export [--strip]` writes `neuralgtr-code-session/v1` and
+        `ngtr session import` reads it through the app's `importSession`, plus `ngtr`'s older files; tested both ways
+        (`desktop/cli/sessions.test.ts`)
 - [x] **`ngtr` composer:** `@file` with line ranges (`@src/a.ts#20-45`) and completion, `!` shell mode (output
       stays in the session), editing the prompt in `$VISUAL` / `$EDITOR`, pasted images (42c8b2a, 9a94ce2,
       2026-11-28, [desktop.md](../product/desktop.md#the-full-screen-interface))

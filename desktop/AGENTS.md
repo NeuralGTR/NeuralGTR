@@ -16,6 +16,9 @@ windows) that branch only on selectors of the machine. Use them for new lifecycl
 - **Test IPC through the raw message the page sends**, through the real handler and its sender check,
   not through a mock client. Test the refusals (wrong sender, a path outside the project, a missing
   approval) as well as the happy path.
+- **`src/code/host.test.ts` is the IPC harness** for `host.ts`: only `electron` is stood in for (ipcMain collects the
+  real handlers, `invoke` sends the page's raw message from a sender URL, the native dialogs answer as the test says),
+  with `HOME` and `userData` in a temporary folder and real git. Add new `code:*` channel tests there.
 - **Write contracts as tables.** Sandbox rules, path rules, IPC validation, approvals and packaging are
   contracts: one table of cases across channels or paths, not one test per case.
 - Never add test-only parameters or exports to production modules (`now`, `delay`, a budget); use

@@ -1,10 +1,12 @@
 /**
  * `ngtr session …` and `ngtr models` as text (docs/product/desktop.md#ngtr-for-scripts): the saved sessions as a
- * table, picking one by an id or its start, and the JSON a session is exported as and read back from.
+ * table, picking one by an id or its start, `--model` with its variant, and session files written and read back.
  */
 
 import type { ModelInfo } from "@/lib/chat/api-client";
+import { MODEL_VARIANTS, splitModel } from "@/lib/agent/agents";
 import type { CodeSession } from "@/lib/agent/protocol";
+import { exportSession, importSession, SESSION_FORMAT, SessionFileError } from "@/lib/agent/session-export";
 
 /** A session by its id or the start of it; null when none or more than one match. */
 export function findSession(list: readonly CodeSession[], id: string): CodeSession | null {
@@ -34,30 +36,53 @@ export function sessionsText(list: readonly CodeSession[], opts: { archived: boo
   return `${rows.map((r) => r.map((c, i) => (i === r.length - 1 ? c : c.padEnd(widths[i]))).join("  ")).join("\n")}\n`;
 }
 
-export const EXPORT_FORMAT = "neuralgtr-code-sessions/v1";
-
-export const exportJson = (sessions: CodeSession[]) => `${JSON.stringify({ format: EXPORT_FORMAT, sessions }, null, 2)}\n`;
+/** ngtr's own export format before it used the app's (2026-11-28): a list of whole sessions. Still read. */
+const OLD_FORMAT = "neuralgtr-code-sessions/v1";
 
 /**
- * Sessions read back from an export (or a bare session, or a list of them), checked at the door: each needs an id, a
- * title and its items. They join this folder's project; a running turn's claim is dropped.
+ * `ngtr session export`: the app's session file (lib/agent/session-export.ts, `neuralgtr-code-session/v1`), so the
+ * app's **Import a session…** opens it. `strip`: secrets, file contents and paths removed, `root` (the session's
+ * folder) becomes `<project>`.
  */
-export function parseExport(text: string, projectId: string): CodeSession[] {
+export const exportText = (s: CodeSession, o: { strip: boolean; root: string; now: number }) => `${JSON.stringify(exportSession(s, { strip: o.strip, roots: [o.root], now: o.now }), null, 2)}\n`;
+
+/**
+ * Sessions read back from a file (`ngtr session import`), each a new session in `projectId` with a new id: the app's
+ * session file, or ngtr's older export (a list of sessions, `{"format": "neuralgtr-code-sessions/v1", "sessions"}`, or
+ * one bare session). Every session goes through the app's import checks; a file that fails them is refused whole.
+ */
+export function readSessionFile(text: string, projectId: string, now: number): CodeSession[] {
   let data: unknown;
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error("That isn't JSON (an export from ngtr session export, or the app's Export).");
+    throw new SessionFileError("That isn't JSON (a file from ngtr session export, or the app's Export session).");
   }
-  const list = Array.isArray(data) ? data : data && typeof data === "object" && Array.isArray((data as { sessions?: unknown }).sessions) ? (data as { sessions: unknown[] }).sessions : [data];
-  return list.map((raw, i) => {
-    const s = raw as Partial<CodeSession>;
-    if (!s || typeof s !== "object" || typeof s.id !== "string" || !/^[\w-]{4,80}$/.test(s.id) || !Array.isArray(s.items)) throw new Error(`Session ${i + 1} in the file isn't one (it needs an id and its items).`);
-    const now = Date.now();
-    const rest = { ...s } as CodeSession;
-    for (const k of ["claim", "workProjectId", "lead", "automation"] as const) delete rest[k];
-    return { ...rest, projectId, title: typeof s.title === "string" ? s.title : "Imported session", createdAt: Number(s.createdAt) || now, updatedAt: Number(s.updatedAt) || now, todos: Array.isArray(s.todos) ? s.todos : [], mode: s.mode ?? "ask" };
+  const format = data && typeof data === "object" && !Array.isArray(data) ? (data as { format?: unknown }).format : undefined;
+  if (format === SESSION_FORMAT) return [importSession(text, projectId, now)];
+  if (format !== undefined && format !== OLD_FORMAT) throw new SessionFileError("That isn't a NeuralGTR Code session file.");
+  const sessions = (data as { sessions?: unknown }).sessions;
+  const list: unknown[] = Array.isArray(data) ? data : Array.isArray(sessions) ? sessions : [data];
+  return list.map((session, i) => {
+    try {
+      return importSession(JSON.stringify({ format: SESSION_FORMAT, session }), projectId, now);
+    } catch (e) {
+      throw new SessionFileError(`Session ${i + 1} in the file: ${e instanceof Error ? e.message : String(e)}`);
+    }
   });
+}
+
+/**
+ * `--model` as typed: an id as listed, or a provider's own model name (`ext:<connection>:<name>` is matched by its end),
+ * with an optional `#variant` (`gpt-x#deep`, docs/product/desktop.md#model-variants) split off the way the agent host
+ * splits it. An id listed with a `#` in it is taken whole. An unknown variant is an error, not ignored.
+ */
+export function pickModel(models: readonly ModelInfo[], asked: string): { model: string; variant?: string } | { error: string } {
+  if (models.some((m) => m.id === asked)) return { model: asked };
+  const { model: name, variant } = splitModel(asked);
+  if (variant !== undefined && !Object.hasOwn(MODEL_VARIANTS, variant)) return { error: `There is no model variant "${variant}" (in --model ${asked}). Variants: ${Object.keys(MODEL_VARIANTS).join(", ")}.` };
+  const id = (models.find((m) => m.id === name) ?? models.find((m) => m.id.endsWith(`:${name}`)))?.id ?? name;
+  return variant ? { model: id, variant } : { model: id };
 }
 
 /** `ngtr models`: id, provider, window and price per million tokens. */

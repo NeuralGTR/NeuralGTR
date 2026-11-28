@@ -45,7 +45,7 @@ import { fileAttachment, mentionAttachments, resolvePath, shellAttachment } from
 import { envConnections, envHeaders, envKeyNames, envSearchBackend } from "./env-keys.js";
 import { followSession } from "./log.js";
 import { addUserServer, mcpAuth, mcpCalls, mcpListText, openInBrowser, remoteServer, removeUserServer } from "./mcp.js";
-import { exportJson, findSession, modelsText, parseExport, sessionsText } from "./sessions.js";
+import { exportText, findSession, modelsText, pickModel, readSessionFile, sessionsText } from "./sessions.js";
 import { standalone } from "./standalone.js";
 import { awaitAnswer, installKind, paths, registerRunning, runningList, sendControl, uninstall, upgrade, type Paths } from "./upkeep.js";
 import { statsText } from "./stats.js";
@@ -64,8 +64,9 @@ Usage:
                                --follow keeps printing what it does (also stream-json)
   ngtr session list [--all] [--archived] [--json]   the saved sessions in this folder (--all: every folder)
   ngtr session delete <id>     delete a saved session (an id or its start)
-  ngtr session export <id> [--out <file>]   a session as JSON (stdout without --out)
-  ngtr session import <file>   add sessions from an export (- reads stdin)
+  ngtr session export <id> [--out <file>] [--strip]   a session as the app's session file (stdout without --out);
+                               --strip removes secrets, file contents and paths before sharing
+  ngtr session import <file>   add sessions from a file (the app's or ngtr's; - reads stdin)
   ngtr mcp list                the MCP servers ngtr uses here: yours and the project's
   ngtr mcp add <name> <command...> | <url>   add one of yours (--env K=V, --header K:V; repeatable)
   ngtr mcp remove <name>       remove one of yours
@@ -89,7 +90,7 @@ Options:
                    NGTR_API_KEY; web search with NGTR_SEARCH=<exa|tavily|firecrawl|parallel>:<key>) (NGTR_STANDALONE=1)
   --env-keys       with a server: send those environment keys with each request, as the app sends keys kept on
                    a device (NGTR_ENV_KEYS=1)
-  --model <id>     model to use (NGTR_MODEL, default the same as the app's Code)
+  --model <id>     model to use, id#fast or id#deep for a variant (NGTR_MODEL, default the same as the app's Code)
   --mode <mode>    ask | auto-edit | full-auto | plan (default ask)
   --agent <name>   the agent to work as (built-in or from .neuralgtr/agents/)
   --file <path>    attach a file to the first message (repeatable; images too). @path#20-45 in a message works too
@@ -156,6 +157,8 @@ interface Options {
   /** `ngtr debug cpu-profile --seconds`, `ngtr debug state|report --with-titles`. */
   seconds: number;
   withTitles: boolean;
+  /** `ngtr session export --strip`: fit to share (lib/agent/session-export.ts). */
+  strip: boolean;
   purge: boolean;
   yes: boolean;
   check: boolean;
@@ -208,6 +211,7 @@ function parseArgs(argv: string[]): Options {
     pid: null,
     seconds: 10,
     withTitles: false,
+    strip: false,
     purge: false,
     yes: false,
     check: false,
@@ -276,6 +280,7 @@ function parseArgs(argv: string[]): Options {
     } else if (a === "--all") o.all = true;
     else if (a === "--json") o.json = true;
     else if (a === "--out") o.out = value(i++, a);
+    else if (a === "--strip") o.strip = true;
     else if (a === "--env") o.env.push(value(i++, a));
     else if (a === "--header") o.headers.push(value(i++, a));
     else if (a === "--pid") {
@@ -316,6 +321,7 @@ function parseArgs(argv: string[]): Options {
   if (o.all && o.command !== "stats" && o.command !== "session") fail("--all goes with ngtr stats or ngtr session list.");
   if (o.json && o.command !== "session" && o.command !== "models" && o.command !== "mcp") fail("--json goes with ngtr session list, ngtr models or ngtr mcp list.");
   if ((o.files.length || (o.archived && o.command !== "session") || o.session || o.agent) && o.command !== "print" && o.command !== "chat") fail("--file, --session, --archived and --agent go with -p or the interface.");
+  if (o.strip && !(o.command === "session" && o.args[0] === "export")) fail("--strip goes with ngtr session export.");
   if (o.session && o.resume) fail("--session and --continue both pick a session; use one.");
   if (o.standalone && o.envKeys) fail("--env-keys goes with a server; --standalone uses the keys itself.");
   // Without a terminal on stdin there is no one to ask.
@@ -497,10 +503,13 @@ async function main(): Promise<void> {
     return fail(local ? `Couldn't list your providers' models (${e instanceof Error ? e.message : String(e)}).` : `Couldn't reach ${origin} (${e instanceof Error ? e.message : String(e)}). Start the web app (cd web && npm run dev), pass --server, or run --standalone with a provider key in the environment.`);
   }
   if (o.agent) fail(AGENT_NOT_YET);
-  // --model takes the id as listed, or a provider's own model name (`ext:<connection>:<name>` is matched by its end).
-  // Without one, the same default as the app's Code (lib/models/model-choice.ts), which never picks a research model or
-  // one of your own providers' for you. With --standalone every model is your own, so the first is taken.
-  const model = o.model ? (models.find((m) => m.id === o.model) ?? models.find((m) => m.id.endsWith(`:${o.model}`)))?.id ?? o.model : local ? models[0]?.id : chooseModel(models, "", true, "code");
+  // --model takes the id as listed or a provider's own model name, with an optional #variant (pickModel). Without one,
+  // the same default as the app's Code (lib/models/model-choice.ts), which never picks a research model or one of your
+  // own providers' for you. With --standalone every model is your own, so the first is taken.
+  const picked = o.model ? pickModel(models, o.model) : null;
+  if (picked && "error" in picked) return fail(picked.error);
+  const variant = picked?.variant;
+  const model = picked ? picked.model : local ? models[0]?.id : chooseModel(models, "", true, "code");
   if (!model)
     return fail(
       local ? "Your providers list no models. With NGTR_BASE_URL, NGTR_MODELS=<id,...> names them." : models.length ? `${origin} only offers models from your own providers; pick one with --model (ngtr models lists them).` : `${origin} offers no models.`,
@@ -524,8 +533,10 @@ async function main(): Promise<void> {
     : o.resume
       ? Object.values(view.sessions).filter((s) => s.projectId === project.id).sort((a, b) => b.updatedAt - a.updatedAt)[0]
       : undefined;
-  const session: CodeSession = last ?? { id: newId(), projectId: project.id, title: "New session", createdAt: Date.now(), updatedAt: Date.now(), items: [], todos: [], mode: o.mode, model, ...(o.archived ? { archived: true } : {}) };
+  const session: CodeSession = last ?? { id: newId(), projectId: project.id, title: "New session", createdAt: Date.now(), updatedAt: Date.now(), items: [], todos: [], mode: o.mode, model, ...(variant ? { variant } : {}), ...(o.archived ? { archived: true } : {}) };
   if (last && o.archived && !last.archived) await host.handle({ type: "session.set", id: last.id, set: { archived: true } });
+  // The session keeps the plain id and the variant on its own, as the app's variant menu sets it.
+  if (last && variant && last.variant !== variant) await host.handle({ type: "session.set", id: last.id, set: { variant } });
   // --file: attached to the first message, as `@path` mentions are to each one.
   const files = await Promise.all(o.files.map((f) => fileAttachment(resolvePath(process.cwd(), f), path.basename(f)))).catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)));
 
@@ -788,10 +799,15 @@ async function sessionCommand(o: Options, host: ReturnType<typeof createHost>, p
     }
     case "export": {
       const s = pick(args[0]);
-      const text = exportJson([s]);
+      // The session's own folder is the one --strip replaces (it may be another folder's, with --all's ids).
+      const text = exportText(s, { strip: o.strip, root: s.projectId.replace(/^local:/, ""), now: Date.now() });
       if (o.out) {
         writeFileSync(o.out, text, { mode: 0o600 });
-        process.stderr.write(`Wrote ${s.title} to ${o.out}. It holds the whole session as it is (your messages, file contents the agent read, command output): check it before sharing.\n`);
+        process.stderr.write(
+          o.strip
+            ? `Wrote ${s.title} to ${o.out}, with common secret shapes, file contents and paths removed. Redaction catches the usual shapes, not every secret: read it before sharing.\n`
+            : `Wrote ${s.title} to ${o.out}. It holds the whole session as it is (your messages, file contents the agent read, command output): check it before sharing, or export with --strip.\n`,
+        );
       } else process.stdout.write(text);
       return;
     }
@@ -800,12 +816,13 @@ async function sessionCommand(o: Options, host: ReturnType<typeof createHost>, p
       const text = file === "-" ? readFileSync(0, "utf8") : readFileSync(file, "utf8");
       let sessions;
       try {
-        sessions = parseExport(text, project.id);
+        sessions = readSessionFile(text, project.id, Date.now());
       } catch (e) {
         return fail(e instanceof Error ? e.message : String(e));
       }
-      const added = await host.handle({ type: "sessions.import", sessions });
-      process.stdout.write(`Added ${added} of ${sessions.length} to ${project.name}${added < sessions.length ? " (the others were here already)" : ""}. Go on with one: ngtr --session <id>\n`);
+      // Each gets a new id, as in the app, so importing a file twice gives two sessions.
+      await host.handle({ type: "sessions.import", sessions });
+      process.stdout.write(`Added ${sessions.map((x) => `${x.id.slice(0, 10)} (${x.title})`).join(", ")} to ${project.name}. Go on with one: ngtr --session <id>\n`);
       await new Promise((r) => setTimeout(r, 800));
       return;
     }

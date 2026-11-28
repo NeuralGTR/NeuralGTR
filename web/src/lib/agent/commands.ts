@@ -216,9 +216,3 @@ export function skillMessage(name: string, instructions: string, args: string): 
   const body = instructions.replace(/^Skill "[^"]+"\. Follow these instructions:\s*/, "").trim();
   return `Use the skill "${name}". Its instructions:\n\n${body}${args ? `\n\nTask: ${args}` : ""}`;
 }
-
-/** A custom command's prompt with what the user typed after it (`$ARGUMENTS`, or added at the end). */
-export function fillCommand(body: string, args: string): string {
-  if (body.includes("$ARGUMENTS")) return body.replaceAll("$ARGUMENTS", args).trim();
-  return args ? `${body}\n\n${args}` : body;
-}

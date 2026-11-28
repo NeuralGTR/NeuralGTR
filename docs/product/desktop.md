@@ -676,14 +676,15 @@ A session can go into a file and come back, to keep it, move it to another compu
 | Button | What the `.json` file holds |
 | --- | --- |
 | **Export session** | The whole conversation: messages, the agent's steps and tool outputs, subagents' steps, the task list, its mode, model, variant and agent. |
-| **Export to share (no secrets, files or paths)** | The same, with common secret shapes redacted (API keys and tokens, private keys, `password=`/`token=` values, passwords in URLs); file contents removed (every tool output, the text a write, edit, patch or script call carried, attachments' contents, diffs, screenshots and artifacts); the project's folder replaced by `<project>` and home folders by `~`. |
+| **Export to share (no secrets, files or paths)** | The same, with common secret shapes redacted (API keys and tokens, private keys, `password=`/`token=` values, passwords in URLs); file contents removed (every tool output, the text a write, edit, patch or script call carried, attachments' contents, diffs, screenshots and artifacts); the project's folder (and in a worktree session the worktree's too) replaced by `<project>` and home folders by `~`. |
 
 Neither keeps what belongs to this computer: checkpoints (the files' snapshots), the worktree, a running turn, a lead or
 automation, plugin context. Redaction catches the usual shapes, not every secret, so read a file before you share it.
 
 **Import a session…** in a project's **⋯** menu reads such a file into a new session of that project, with a new id;
 steps that were running when it was exported show as stopped. A file that isn't a session, or whose steps don't have
-the shape the app reads, is refused whole with the reason.
+the shape the app reads, is refused whole with the reason. `ngtr session export|import` read and write the same file
+([ngtr for scripts](#ngtr-for-scripts)), so a session moves between the app and a terminal either way.
 
 ### Inspector
 
@@ -992,8 +993,8 @@ skills folder (`~/.neuralgtr/skills`), so they work in chats and every project
 
 A custom command is a Markdown file whose body is the prompt: `.neuralgtr/commands/<name>.md` or
 `.agents/commands/<name>.md` in the project, and `~/.neuralgtr/commands/<name>.md` for your own in every
-project. A skill's or app command's name wins. The desktop app fills it in and runs it (`code:command-run`,
-`runCommandFile` in `desktop/src/code/skills.ts`):
+project. A skill's or app command's name wins. The desktop app and `ngtr` fill it in and run it the same way
+(`code:command-run`, `runCommandFile` in `desktop/src/code/skills.ts`; `ngtr` answers it in `local-calls.ts`):
 
 ```markdown
 ---
@@ -1012,10 +1013,12 @@ Review $1 for $2. Its recent history:
   typed is added at the end.
 - **`` !`command` `` blocks** put the command's output into the prompt. They run like the agent's commands (in the
   [sandbox](#turning-the-sandbox-on-or-off) when it is on, in the project folder), one at a time, at most 10, each stopped after 60 s.
-  An argument inside a block is always one quoted shell word, so it can't add a command (on Windows one with `"`,
-  `%`, `!` or a line break is refused). A **project's** command with blocks runs only once you approve its text in a
-  native dialog (per command, asked again when it changes; `trust.ts`); your own run as they are. `ngtr` doesn't run a
-  project's command blocks.
+  An argument inside a block is always one quoted shell word, so it can't add a command (on Windows, in cmd.exe's
+  double quotes: one with `"`, `%`, `!` or a line break is refused, and trailing backslashes are doubled so a path
+  like `C:\dir\` stays one argument). A **project's** command with blocks runs only once you approve its text in a
+  native dialog (per command, asked again when it changes; **Don't run** holds until the app quits; `trust.ts`); your
+  own run as they are. `ngtr` has no such dialog, so it refuses a project's command that has blocks, with the reason,
+  and runs your own; the front matter works there as in the app.
 - **Front matter:** `description:` shows in the menu. `agent:` runs this message as that [main agent](#custom-agents);
   `model:` on that model (a [variant](#model-variants) allowed, winning over the agent's). Neither changes the
   session's own. `subagent: true` sends the prompt to a background [subagent](#subagents-in-the-background) instead
@@ -1469,7 +1472,7 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | Option | Default | What it does |
 | --- | --- | --- |
 | `--server <url>` | `NGTR_SERVER`, or `http://127.0.0.1:3000` | The NeuralGTR server model requests go to (`/api/models`, `/api/chat`), as a guest. |
-| `--model <id>` | `NGTR_MODEL`, or the app's Code default ([Qwen3.8 27B](web.md#hosted-open-models) when served; never a research model or one of your own providers'); with `--standalone`, your providers' first | The model. |
+| `--model <id>` | `NGTR_MODEL`, or the app's Code default ([Qwen3.8 27B](web.md#hosted-open-models) when served; never a research model or one of your own providers'); with `--standalone`, your providers' first | The model; `id#fast` or `id#deep` also sets the session's [variant](#model-variants) (an unknown variant is refused). |
 | `--mode <mode>` | `ask` | `ask`, `auto-edit`, `full-auto` or `plan`. |
 | `--no-input` | off; on when stdin isn't a terminal | Never ask: a call that needs approval is denied. |
 | `--sandbox` | off | Run commands in the sandbox, as in a project with it on in the app (macOS, Linux with bubblewrap, or Windows with `ngtr-sandbox.exe` beside `ngtr`, which the npm package packed on Windows carries). |
@@ -1533,8 +1536,8 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | --- | --- |
 | `ngtr session list [--all] [--archived] [--json]` | The saved sessions in this folder, newest first (`--all`: every folder). |
 | `ngtr session delete <id> [--yes]` | Delete a session (asks first unless `--yes`). |
-| `ngtr session export <id>... [--out <file>]` | Sessions as JSON (`{"format": "neuralgtr-code-sessions/v1", "sessions": [...]}`), to stdout or a file. |
-| `ngtr session import <file>` | Read an export (or one session, or a list of them; `-` reads stdin) into this folder; a session whose id is already here is skipped. |
+| `ngtr session export <id> [--out <file>] [--strip]` | A session as the app's session file (`neuralgtr-code-session/v1`, [Exporting and importing a session](#exporting-and-importing-a-session)), to stdout or a file. `--strip` is the app's **Export to share**: secrets, file contents and paths removed. |
+| `ngtr session import <file>` | Read a session file into this folder as a new session (`-` reads stdin): one from the app's **Export session** or `ngtr session export`, or `ngtr`'s older export (a list of sessions, `neuralgtr-code-sessions/v1`). Each import gets a new id, as in the app. |
 | `ngtr models [--json]` | The models the server (or the keys, with `--standalone`) offers: id, provider, window, price. |
 | `ngtr reload [--pid <n>]` | Running `ngtr`s re-read the models, skills, commands and plugins. |
 | `ngtr debug config` | The settings `ngtr` runs with, as JSON: version, install, server, which key variables are set (names only, never keys). |
@@ -1550,7 +1553,9 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 Each running `ngtr` registers itself in `<state>/run/<pid>.json` and watches `<pid>.cmd` for `reload`, `state`,
 `cpu-profile` and `heap-dump` (`desktop/cli/upkeep.ts`); entries of processes that are gone are cleared the next time they are listed.
 `--model` takes an id as listed or a provider's own model name (`--model claude-sonnet-4-5` matches
-`ext:envanthropic:claude-sonnet-4-5`).
+`ext:envanthropic:claude-sonnet-4-5`), with an optional `#fast` or `#deep` [variant](#model-variants)
+(`--model claude-sonnet-4-5#deep`, also with `-p`): the session keeps the plain id and the variant on its own, as the
+app's variant menu sets it, and `--session`/`-c` sets it on the session it goes on with (`pickModel` in `cli/sessions.ts`).
 
 #### MCP servers in ngtr
 
@@ -1930,8 +1935,8 @@ Read every changed file in full. List findings by severity with path:line.
 A variant is a named preset of request settings over a model's own: **Fast** (`reasoning_effort: low`, replies up
 to 4,096 tokens) and **Deep** (`reasoning_effort: high`, up to 32,768). Pick one per session in the composer's
 variant menu (`session.set` with `variant`), per agent (`model: id#deep`), or wherever a model id is taken:
-`id#deep` in a turn's model (what `ngtr --model id#deep` sends) runs that turn with it, and the session keeps the
-plain id. A variant in the model id wins over the session's (`MODEL_VARIANTS`, `splitModel` in `agents.ts`). A
+`id#deep` in a turn's model runs that turn with it, and the session keeps the plain id. `ngtr --model id#deep`
+splits it itself and sets the session's variant ([ngtr for scripts](#ngtr-for-scripts)). A variant in the model id wins over the session's (`MODEL_VARIANTS`, `splitModel` in `agents.ts`). A
 provider that has no reasoning effort ignores it.
 
 ### Target: as capable as the best coding agents

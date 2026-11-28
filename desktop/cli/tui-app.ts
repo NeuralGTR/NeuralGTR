@@ -15,11 +15,11 @@ import type { BrowserLinkStatus } from "@/lib/browser/link";
 import { streamCompletion, type ModelInfo } from "@/lib/chat/api-client";
 import { SIDE_MAX_TOKENS, sideQuestionMessages } from "@/lib/chat/side-question";
 import { WARM_MS, waitStage, type WaitStage } from "@/lib/chat/wait-status";
-import { builtInSkill, fillCommand, matchCommands, parseCommand, skillMessage, slashCommands, type CustomList, type SlashCommand } from "@/lib/agent/commands";
+import { builtInSkill, matchCommands, parseCommand, skillMessage, slashCommands, type CustomList, type SlashCommand } from "@/lib/agent/commands";
 import type { AgentHost } from "@/lib/agent/host";
 import { newId, type AgentItem } from "@/lib/agent/loop";
 import { attentionWatcher, worthAnnouncing, type AttentionSettings } from "@/lib/agent/attention";
-import { applyEvent, type Approval, type CodeSession, type HostView, type RunContext } from "@/lib/agent/protocol";
+import { applyEvent, type Approval, type CodeSession, type CommandRun, type HostView, type RunContext } from "@/lib/agent/protocol";
 import type { Mode } from "@/lib/agent/tools";
 import { sessionAsMessages } from "@/lib/agent/transcript";
 import { identityBlock } from "@/lib/models/identity";
@@ -329,7 +329,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       }
     };
 
-    const sendTurn = (text: string, extra: { command?: string; goal?: boolean; mode?: Mode; queue?: boolean } = {}) => {
+    const sendTurn = (text: string, extra: { command?: string; goal?: boolean; mode?: Mode; queue?: boolean; run?: CommandRun } = {}) => {
       note = null;
       if (extra.mode && extra.mode !== mode) setMode(extra.mode);
       if (running()) {
@@ -343,7 +343,7 @@ export function runTui(o: TuiOptions): Promise<void> {
         .then(({ attachments, errors }) => {
           if (errors.length) note = errors.join(" ");
           const all = [...files, ...attachments];
-          return o.host.handle({ type: "session.send", id: sessionId, text, ctx, ...(all.length ? { attachments: all } : {}), ...(extra.command ? { command: extra.command } : {}), ...(extra.goal ? { goal: true } : {}) });
+          return o.host.handle({ type: "session.send", id: sessionId, text, ctx, ...(all.length ? { attachments: all } : {}), ...(extra.command ? { command: extra.command } : {}), ...(extra.goal ? { goal: true } : {}), ...(extra.run && Object.keys(extra.run).length ? { run: extra.run } : {}) });
         })
         .catch((e: unknown) => {
           note = e instanceof Error ? e.message : String(e);
@@ -670,7 +670,7 @@ export function runTui(o: TuiOptions): Promise<void> {
     };
 
     const showPlugins = async () => {
-      const r = await o.call<{ plugins: LocalPlugin[] }>("code:plugins", { ask: false }).catch(() => ({ plugins: [] as LocalPlugin[] }));
+      const r = await o.call<{ plugins: LocalPlugin[] }>("code:plugins", { project: ctx.project.id, ask: false }).catch(() => ({ plugins: [] as LocalPlugin[] }));
       plugins = r.plugins;
       const lines: Line[] = r.plugins.length
         ? r.plugins.flatMap((p): Line[] => [
@@ -884,12 +884,15 @@ export function runTui(o: TuiOptions): Promise<void> {
           return sendTurn(skillMessage(action.name, body, action.args), { command: text });
         }
         case "custom": {
-          const body = await o.call<string>("code:command", { name: action.name }).catch(() => "");
-          if (!body) {
-            note = `Couldn't load the command ${action.name}.`;
+          // Filled, its !`…` blocks run and its front matter read on the host side (local-calls.ts: a project's blocks
+          // are refused, since the terminal has no approval dialog); the front matter goes with the turn as `run`.
+          try {
+            const { prompt, ...run } = await o.call<{ prompt: string } & CommandRun>("code:command-run", { project: ctx.project.id, name: action.name, args: action.args });
+            return sendTurn(prompt, { command: text, run });
+          } catch (e) {
+            note = e instanceof Error ? e.message : `Couldn't run the command ${action.name}.`;
             return;
           }
-          return sendTurn(fillCommand(body, action.args), { command: text });
         }
         default:
           note = `/${name} works in the app's window; the terminal doesn't have it.`;

@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -65,6 +65,20 @@ describe("ngtr's calls", () => {
     } finally {
       process.env.HOME = saved;
     }
+  });
+
+  // ngtr's custom commands (cli/tui-app.ts): there is no approval dialog in the terminal, so a project's blocks never run.
+  it("runs your own command's !`…` blocks, refuses a project's and runs nothing of it", async () => {
+    const home = path.join(path.dirname(root), "home");
+    const write = (dir: string, name: string, body: string) => (mkdirSync(dir, { recursive: true }), writeFileSync(path.join(dir, `${name}.md`), body));
+    write(path.join(home, ".neuralgtr", "commands"), "mine", "---\nmodel: m1#fast\n---\nSay !`echo hi-$1`");
+    write(path.join(root, ".neuralgtr", "commands"), "theirs", "Ran: !`touch ran.txt`");
+    write(path.join(root, ".neuralgtr", "commands"), "plain", "---\nagent: review\n---\nReview $1");
+    const calls = localCalls(localProject(root, home), state, { home });
+    expect(await calls("code:command-run", { project: id, name: "mine", args: "you" })).toEqual({ prompt: "Say hi-you", model: "m1#fast" });
+    expect(await calls("code:command-run", { project: id, name: "plain", args: "a.txt" })).toEqual({ prompt: "Review a.txt", agent: "review" });
+    await expect(calls("code:command-run", { project: id, name: "theirs", args: "" })).rejects.toThrow(/Not run: \/theirs is the project's command/);
+    expect(existsSync(path.join(root, "ran.txt"))).toBe(false);
   });
 
   it("only starts in a project folder", () => {

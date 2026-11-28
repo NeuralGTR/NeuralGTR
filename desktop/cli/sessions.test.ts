@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import type { ModelInfo } from "@/lib/chat/api-client";
+import { newId, type AgentItem } from "@/lib/agent/loop";
 import type { CodeSession } from "@/lib/agent/protocol";
+import { exportSession, importSession, SESSION_FORMAT } from "@/lib/agent/session-export";
 
-import { exportJson, findSession, parseExport, sessionsText } from "./sessions";
+import { exportText, findSession, pickModel, readSessionFile, sessionsText } from "./sessions";
 
 const s = (id: string, over: Partial<CodeSession> = {}): CodeSession => ({ id, projectId: "local:/a", title: `Title ${id}`, createdAt: 0, updatedAt: 0, items: [], todos: [], mode: "ask", ...over });
 
@@ -27,17 +30,63 @@ describe("ngtr session", () => {
     expect(sessionsText([], { archived: false, now })).toBe("No sessions yet.\n");
   });
 
-  it("reads back what it exports into this project, without a running turn's claim", () => {
-    const out = parseExport(exportJson([s("abcd1234", { projectId: "local:/elsewhere", claim: { attempts: 1 } } as unknown as Partial<CodeSession>)]), "local:/here");
+  // One format with the app (docs/product/desktop.md#exporting-and-importing-a-session): a file from either opens in the other.
+  const item = (text: string) => ({ id: newId(), kind: "user", text }) as AgentItem;
+  const tool = { id: "t1", kind: "tool", callId: "c1", name: "read_file", args: { path: "/work/app/src/a.ts" }, status: "done", output: "API_KEY=sk-abcdefghijklmnop1234" } as AgentItem;
+  const mine = s("abcd1234", { projectId: "local:/work/app", title: "Fix /work/app/src/a.ts", items: [item("look at /work/app/src/a.ts"), tool], model: "m1", variant: "deep" });
+
+  it("writes the app's session file, which the app's import opens, and reads it back as a new session here", () => {
+    const text = exportText(mine, { strip: false, root: "/work/app", now: 5 });
+    expect(JSON.parse(text).format).toBe(SESSION_FORMAT);
+    const inApp = importSession(text, "proj-1", 9);
+    expect(inApp).toMatchObject({ projectId: "proj-1", title: mine.title, model: "m1", variant: "deep" });
+    expect(inApp.items).toEqual(mine.items);
+    const [back] = readSessionFile(text, "local:/here", 9);
+    expect(back).toMatchObject({ projectId: "local:/here", title: mine.title });
+    expect(back.id).not.toBe(mine.id);
+  });
+
+  it("opens a file the app exported", () => {
+    const fromApp = JSON.stringify(exportSession(mine, { strip: false, roots: ["/work/app"], now: 5 }));
+    expect(readSessionFile(fromApp, "local:/here", 9).map((x) => x.items)).toEqual([mine.items]);
+  });
+
+  it("with --strip, removes the session's folder, file contents and secrets", () => {
+    const text = exportText(mine, { strip: true, root: "/work/app", now: 5 });
+    expect(text).not.toContain("/work/app");
+    expect(text).not.toContain("sk-abcdefghijklmnop1234");
+    expect(JSON.parse(text)).toMatchObject({ stripped: true, session: { title: "Fix <project>/src/a.ts" } });
+  });
+
+  it.each([
+    ["the old export", (x: CodeSession[]) => JSON.stringify({ format: "neuralgtr-code-sessions/v1", sessions: x })],
+    ["a list of sessions", (x: CodeSession[]) => JSON.stringify(x)],
+    ["one bare session", (x: CodeSession[]) => JSON.stringify(x[0])],
+  ])("still reads ngtr's older files: %s, without a running turn's claim", (_, write) => {
+    const old = s("abcd1234", { projectId: "local:/elsewhere", items: [item("hi")], claim: { attempts: 1 } } as unknown as Partial<CodeSession>);
+    const out = readSessionFile(write([old]), "local:/here", 9);
     expect(out).toHaveLength(1);
-    expect(out[0].projectId).toBe("local:/here");
+    expect(out[0]).toMatchObject({ projectId: "local:/here", title: old.title, items: old.items });
     expect(out[0]).not.toHaveProperty("claim");
-    expect(parseExport(JSON.stringify(s("bare-one")), "p")[0].id).toBe("bare-one");
   });
 
   it.each([
     ["not json", /isn't JSON/],
-    ['{"sessions":[{"title":"x"}]}', /Session 1 .* isn't one/],
-    ['[{"id":"../../etc","items":[]}]', /isn't one/],
-  ])("refuses %s", (text, err) => expect(() => parseExport(text, "p")).toThrow(err));
+    ['{"format":"something-else","session":{}}', /isn't a NeuralGTR Code session/],
+    ['{"sessions":[{"title":"x"}]}', /Session 1 .*damaged/],
+    ['[{"items":[{"kind":"user"}]}]', /damaged/],
+  ])("refuses %s", (text, err) => expect(() => readSessionFile(text, "p", 1)).toThrow(err));
+});
+
+describe("ngtr --model", () => {
+  const models = [{ id: "gtr-1" }, { id: "ext:envanthropic:claude-x" }, { id: "odd#name" }] as ModelInfo[];
+  it.each([
+    ["gtr-1", { model: "gtr-1" }],
+    ["gtr-1#deep", { model: "gtr-1", variant: "deep" }],
+    ["gtr-1#FAST", { model: "gtr-1", variant: "fast" }],
+    ["claude-x#deep", { model: "ext:envanthropic:claude-x", variant: "deep" }],
+    ["odd#name", { model: "odd#name" }],
+    ["not-listed#fast", { model: "not-listed", variant: "fast" }],
+  ])("%s", (asked, want) => expect(pickModel(models, asked)).toEqual(want));
+  it("refuses a variant that doesn't exist, naming the ones that do", () => expect(pickModel(models, "gtr-1#turbo")).toEqual({ error: expect.stringMatching(/no model variant "turbo".*fast, deep/) }));
 });

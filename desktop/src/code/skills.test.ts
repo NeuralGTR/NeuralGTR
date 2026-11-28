@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -101,8 +102,23 @@ describe("custom commands with arguments", () => {
     const r = fillCommand("Diff: !`git diff $1` for $1", `"x'; rm -rf ~; '"`, "linux");
     expect(r.blocks).toEqual(["git diff 'x'\\''; rm -rf ~; '\\'''"]);
     expect(r.text).toBe("Diff: \u00000\u0000 for x'; rm -rf ~; '");
-    expect(shellQuote("a b", "win32")).toBe('"a b"');
-    expect(() => shellQuote("%PATH%", "win32")).toThrow("can't go into");
+  });
+
+  // Windows can only really be tried on Windows (docs/project/roadmap.md); this is cmd.exe's and MSVCRT's rules as written.
+  it.each([
+    ["a b", '"a b"'],
+    ["a&b|c>d<e^f(g)", '"a&b|c>d<e^f(g)"'],
+    ["it's", `"it's"`],
+    ["C:\\dir\\", '"C:\\dir\\\\"'],
+    ["x\\\\", '"x\\\\\\\\"'],
+    ["a\\b", '"a\\b"'],
+    ["", '""'],
+  ])("quotes %j for cmd.exe as %s", (v, want) => expect(shellQuote(v, "win32")).toBe(want));
+
+  it.each(['say "hi"', "%PATH%", "wow!", "a\nb", "a\rb"])("refuses %j on Windows", (v) => expect(() => shellQuote(v, "win32")).toThrow("can't go into"));
+
+  it.each(["it's", "$(touch x)", "`touch x`", "a; rm -rf ~", "'; echo hi; '", "line\nbreak", "\\", "*", ""])("bash reads %j back as the same one word", (v) => {
+    expect(execFileSync("/bin/bash", ["-c", `printf %s ${shellQuote(v, "linux")}`], { encoding: "utf8" })).toBe(v);
   });
 
   it("runs a command's blocks and reads its front matter; a project's runs only once approved", async () => {

@@ -57,7 +57,7 @@ const items: AgentItem[] = [
 
 describe("exportSession", () => {
   it("keeps the conversation but never this computer's state or checkpoints", () => {
-    const f = exportSession(session(items), { strip: false, root: ROOT, now: 5 });
+    const f = exportSession(session(items), { strip: false, roots: [ROOT], now: 5 });
     expect(f.format).toBe(SESSION_FORMAT);
     expect(f.session).not.toHaveProperty("claim");
     expect(f.session).not.toHaveProperty("workProjectId");
@@ -69,11 +69,19 @@ describe("exportSession", () => {
   });
 
   it("strip removes secrets, file contents and paths everywhere", () => {
-    const text = JSON.stringify(exportSession(session(items), { strip: true, root: ROOT, now: 5 }));
+    const text = JSON.stringify(exportSession(session(items), { strip: true, roots: [ROOT], now: 5 }));
     for (const gone of ["sk-abcdefghij", "hunter22", "abc123456", "file text", "/Users/ana", "Wrote src"]) expect(text).not.toContain(gone);
     expect(text).toContain("<project>/src/a.ts");
     expect(text).toContain("~/notes.txt");
     expect(text).toContain("env.txt");
+  });
+
+  it("strip replaces a worktree session's folders, the worktree's inside the project's whole", () => {
+    const main = "/srv/shop";
+    const wt = "/srv/shop/.neuralgtr/worktrees/fix-login";
+    const s = { ...session([{ kind: "user", id: "u1", at: 1, text: `edit ${wt}/src/a.ts, not ${main}/src/a.ts` }]), title: "t", todos: [] };
+    const out = exportSession(s, { strip: true, roots: [main, wt], now: 5 }).session.items[0];
+    expect(out.kind === "user" && out.text).toBe("edit <project>/src/a.ts, not <project>/src/a.ts");
   });
 });
 
@@ -90,7 +98,7 @@ describe("redactSecrets", () => {
 
 describe("importSession", () => {
   it("round-trips into a new session in this project, with running steps stopped", () => {
-    const file = JSON.stringify(exportSession(session(items), { strip: false, root: ROOT, now: 5 }));
+    const file = JSON.stringify(exportSession(session(items), { strip: false, roots: [ROOT], now: 5 }));
     const s = importSession(file, "p9", 10);
     expect(s.id).not.toBe("s1");
     expect(s.projectId).toBe("p9");

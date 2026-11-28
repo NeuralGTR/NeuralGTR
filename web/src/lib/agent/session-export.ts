@@ -48,76 +48,80 @@ export function redactSecrets(text: string): string {
 
 const HOME = /(?:\/Users\/|\/home\/)[^/\s"'`]+|[A-Za-z]:\\Users\\[^\\\s"'`]+/g;
 
-/** Text fit to share: the project's folder becomes `<project>`, any home folder `~`, secrets `[secret]`. */
-function cleanText(text: string, root: string): string {
-  const inProject = root ? text.split(root).join("<project>") : text;
+/**
+ * Text fit to share: the project's folders become `<project>`, any home folder `~`, secrets `[secret]`. `roots` is
+ * longest first, so a worktree inside the main project's folder is replaced whole, not as `<project>/…/worktree`.
+ */
+function cleanText(text: string, roots: readonly string[]): string {
+  let inProject = text;
+  for (const root of roots) inProject = inProject.split(root).join("<project>");
   return redactSecrets(inProject.replace(HOME, "~"));
 }
 
 /** Arguments that carry a file's text (write_file, edit_file, multi_edit, apply_patch, run_script) go entirely. */
 const CONTENT_ARGS = new Set(["content", "old_string", "new_string", "edits", "patch", "script"]);
 
-function cleanArgs(args: Record<string, unknown>, root: string): Record<string, unknown> {
+function cleanArgs(args: Record<string, unknown>, roots: readonly string[]): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(args)) {
     if (CONTENT_ARGS.has(k)) out[k] = REMOVED;
-    else if (typeof v === "string") out[k] = cleanText(v, root);
-    else if (v && typeof v === "object") out[k] = JSON.parse(cleanText(JSON.stringify(v), root)) as unknown;
+    else if (typeof v === "string") out[k] = cleanText(v, roots);
+    else if (v && typeof v === "object") out[k] = JSON.parse(cleanText(JSON.stringify(v), roots)) as unknown;
     else out[k] = v;
   }
   return out;
 }
 
 /** A call's arguments as the model wrote them (JSON text, maybe cut off while streaming). */
-function cleanCallArguments(raw: string, root: string): string {
+function cleanCallArguments(raw: string, roots: readonly string[]): string {
   try {
     const args: unknown = JSON.parse(raw);
-    if (args && typeof args === "object" && !Array.isArray(args)) return JSON.stringify(cleanArgs(args as Record<string, unknown>, root));
+    if (args && typeof args === "object" && !Array.isArray(args)) return JSON.stringify(cleanArgs(args as Record<string, unknown>, roots));
   } catch {
     // Not whole JSON: nothing can say which part is a file's text, so none of it is kept.
   }
   return raw ? JSON.stringify({ arguments: REMOVED }) : raw;
 }
 
-const cleanAttachment = (a: Attachment, root: string): Attachment => ({
+const cleanAttachment = (a: Attachment, roots: readonly string[]): Attachment => ({
   id: a.id,
-  name: cleanText(a.name, root),
+  name: cleanText(a.name, roots),
   size: a.size,
   kind: a.kind,
   text: "",
   truncated: false,
 });
 
-function cleanItem(it: AgentItem, root: string): AgentItem {
+function cleanItem(it: AgentItem, roots: readonly string[]): AgentItem {
   switch (it.kind) {
     case "user":
-      return { ...it, text: cleanText(it.text, root), ...(it.attachments ? { attachments: it.attachments.map((a) => cleanAttachment(a, root)) } : {}), ...(it.from ? { from: { ...it.from, title: cleanText(it.from.title, root) } } : {}) };
+      return { ...it, text: cleanText(it.text, roots), ...(it.attachments ? { attachments: it.attachments.map((a) => cleanAttachment(a, roots)) } : {}), ...(it.from ? { from: { ...it.from, title: cleanText(it.from.title, roots) } } : {}) };
     case "assistant":
       return {
         ...it,
-        text: cleanText(it.text, root),
-        ...(it.reasoning ? { reasoning: cleanText(it.reasoning, root) } : {}),
-        calls: it.calls.map((c) => ({ ...c, arguments: cleanCallArguments(c.arguments, root) })),
-        ...(it.retries ? { retries: it.retries.map((r) => cleanText(r, root)) } : {}),
+        text: cleanText(it.text, roots),
+        ...(it.reasoning ? { reasoning: cleanText(it.reasoning, roots) } : {}),
+        calls: it.calls.map((c) => ({ ...c, arguments: cleanCallArguments(c.arguments, roots) })),
+        ...(it.retries ? { retries: it.retries.map((r) => cleanText(r, roots)) } : {}),
       };
     case "tool": {
       const { edit: _edit, edits: _edits, image: _image, artifact: _artifact, outputId: _outputId, ...rest } = it;
       void [_edit, _edits, _image, _artifact, _outputId];
       return {
         ...rest,
-        args: cleanArgs(it.args, root),
+        args: cleanArgs(it.args, roots),
         output: it.output ? REMOVED : "",
-        ...(it.sub ? { sub: it.sub.map((s) => cleanItem(s, root)) } : {}),
-        ...(it.background ? { background: { ...it.background, ...(it.background.report ? { report: cleanText(it.background.report, root) } : {}) } } : {}),
-        ...(it.notice ? { notice: cleanText(it.notice, root) } : {}),
+        ...(it.sub ? { sub: it.sub.map((s) => cleanItem(s, roots)) } : {}),
+        ...(it.background ? { background: { ...it.background, ...(it.background.report ? { report: cleanText(it.background.report, roots) } : {}) } } : {}),
+        ...(it.notice ? { notice: cleanText(it.notice, roots) } : {}),
       };
     }
     case "plan":
-      return { ...it, plan: cleanText(it.plan, root) };
+      return { ...it, plan: cleanText(it.plan, roots) };
     case "compaction":
-      return { ...it, text: cleanText(it.text, root), ...(it.error ? { error: cleanText(it.error, root) } : {}) };
+      return { ...it, text: cleanText(it.text, roots), ...(it.error ? { error: cleanText(it.error, roots) } : {}) };
     case "error":
-      return { ...it, text: cleanText(it.text, root) };
+      return { ...it, text: cleanText(it.text, roots) };
     case "checkpoint":
       return it;
   }
@@ -129,12 +133,13 @@ function withoutCheckpoints(items: AgentItem[]): AgentItem[] {
 }
 
 /**
- * The session as a file. `strip`: secrets, file contents and paths removed (`root` is the project's folder, replaced
- * by `<project>`; home folders become `~`). Titles and todos are cleaned too.
+ * The session as a file. `strip`: secrets, file contents and paths removed (`roots` are the folders it worked in, the
+ * project's and its worktree's, each replaced by `<project>`; home folders become `~`). Titles and todos are cleaned too.
  */
-export function exportSession(s: CodeSession, o: { strip: boolean; root: string; now: number }): SessionFile {
+export function exportSession(s: CodeSession, o: { strip: boolean; roots: readonly string[]; now: number }): SessionFile {
   const items = withoutCheckpoints(s.items);
-  const clean = (t: string) => (o.strip ? cleanText(t, o.root) : t);
+  const roots = [...new Set(o.roots.filter(Boolean))].sort((a, b) => b.length - a.length);
+  const clean = (t: string) => (o.strip ? cleanText(t, roots) : t);
   return {
     format: SESSION_FORMAT,
     exportedAt: o.now,
@@ -143,7 +148,7 @@ export function exportSession(s: CodeSession, o: { strip: boolean; root: string;
       title: clean(s.title),
       createdAt: s.createdAt,
       updatedAt: s.updatedAt,
-      items: o.strip ? items.map((it) => cleanItem(it, o.root)) : items,
+      items: o.strip ? items.map((it) => cleanItem(it, roots)) : items,
       todos: s.todos.map((t) => ({ ...t, content: clean(t.content) })),
       mode: s.mode,
       ...(s.model ? { model: s.model } : {}),

@@ -174,12 +174,14 @@ export function splitArgs(args: string): string[] {
 
 /**
  * A value as one shell word for a command's `` !`…` `` block: POSIX single quotes; on Windows (cmd.exe) double quotes,
- * refusing the characters cmd still reads inside them. Never unquoted, so an argument can't add a command.
+ * refusing the characters cmd still reads inside them. Never unquoted, so an argument can't add a command. Trailing
+ * backslashes are doubled on Windows: programs split their command line the MSVCRT way, where `\"` is a literal quote,
+ * so `C:\dir\` would otherwise run into the next argument.
  */
 export function shellQuote(v: string, platform: NodeJS.Platform = process.platform): string {
   if (platform !== "win32") return `'${v.replace(/'/g, "'\\''")}'`;
   if (/["%!\r\n]/.test(v)) throw new ToolError("On Windows an argument with \" % ! or a line break can't go into a command's !`…` block.");
-  return `"${v}"`;
+  return `"${v.replace(/\\+$/, (m) => m + m)}"`;
 }
 
 const BLOCK = /!`([^`\n]+)`/g;
