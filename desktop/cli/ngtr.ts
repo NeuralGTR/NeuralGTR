@@ -17,6 +17,7 @@ import path from "node:path";
 import readline from "node:readline/promises";
 
 import { fetchModels, streamCompletion, type ModelInfo } from "@/lib/chat/api-client";
+import { chooseModel } from "@/lib/models/model-choice";
 import { describeAttachments, imageDescriber } from "@/lib/chat/image-describe";
 import { DEFAULT_CODE_SETTINGS } from "@/lib/agent/code-settings";
 import { DEFAULT_ATTENTION, type AttentionSettings } from "@/lib/agent/attention";
@@ -88,7 +89,7 @@ Options:
                    NGTR_API_KEY; web search with NGTR_SEARCH=<exa|tavily|firecrawl|parallel>:<key>) (NGTR_STANDALONE=1)
   --env-keys       with a server: send those environment keys with each request, as the app sends keys kept on
                    a device (NGTR_ENV_KEYS=1)
-  --model <id>     model to use (NGTR_MODEL, default the server's first)
+  --model <id>     model to use (NGTR_MODEL, default the same as the app's Code)
   --mode <mode>    ask | auto-edit | full-auto | plan (default ask)
   --agent <name>   the agent to work as (built-in or from .neuralgtr/agents/)
   --file <path>    attach a file to the first message (repeatable; images too). @path#20-45 in a message works too
@@ -497,8 +498,13 @@ async function main(): Promise<void> {
   }
   if (o.agent) fail(AGENT_NOT_YET);
   // --model takes the id as listed, or a provider's own model name (`ext:<connection>:<name>` is matched by its end).
-  const model = o.model ? (models.find((m) => m.id === o.model) ?? models.find((m) => m.id.endsWith(`:${o.model}`)))?.id ?? o.model : models[0]?.id;
-  if (!model) return fail(local ? "Your providers list no models. With NGTR_BASE_URL, NGTR_MODELS=<id,...> names them." : `${origin} offers no models.`);
+  // Without one, the same default as the app's Code (lib/models/model-choice.ts), which never picks a research model or
+  // one of your own providers' for you. With --standalone every model is your own, so the first is taken.
+  const model = o.model ? (models.find((m) => m.id === o.model) ?? models.find((m) => m.id.endsWith(`:${o.model}`)))?.id ?? o.model : local ? models[0]?.id : chooseModel(models, "", true, "code");
+  if (!model)
+    return fail(
+      local ? "Your providers list no models. With NGTR_BASE_URL, NGTR_MODELS=<id,...> names them." : models.length ? `${origin} only offers models from your own providers; pick one with --model (ngtr models lists them).` : `${origin} offers no models.`,
+    );
   const info = models.find((m) => m.id === model);
   const ctx: RunContext = {
     project: { ...project, addedAt: 0 },
