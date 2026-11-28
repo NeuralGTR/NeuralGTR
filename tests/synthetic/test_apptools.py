@@ -45,3 +45,18 @@ def test_check_row_flags_unanswered_call():
         },
     ]
     assert "tool call without a result" in at.check_row(row)
+
+
+@needs_node
+def test_other_products_words_keep_the_offered_tool_names():
+    """'google this', 'use bash': the call is still web_search / run_terminal, never a harness's own name."""
+    seen = set()
+    for seed in range(60):
+        for build, tool in ((at.web_search, "web_search"), (at.disk_space, "run_terminal")):
+            row = build(random.Random(seed))
+            ask = next(m["content"] for m in row if m["role"] == "user")
+            if any(w in ask.lower() for w in ("google", "brave", "internet", "web search:", "bash", "shell")):
+                seen.add(tool)
+                assert next(m for m in row if m.get("tool_calls"))["tool_calls"][0]["function"]["name"] == tool
+                assert at.check_row(row) == []
+    assert seen == {"web_search", "run_terminal"}

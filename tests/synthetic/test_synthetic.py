@@ -272,3 +272,13 @@ def test_visual_helpers():
         "21st",
         "22nd",
     ]
+
+
+def test_harness_words_still_call_run_python():
+    """'Use the code interpreter' names another product's tool: the row still calls run_python."""
+    from neuralgtr.synthetic.tooluse import HARNESS_WORDS
+
+    convs = tool_conversations(200, seed=2)
+    worded = [c for c in convs if any(c[0]["content"].startswith(w) for w in HARNESS_WORDS)]
+    assert 5 < len(worded) < 60
+    assert all(c[1]["tool_calls"][0]["function"]["name"] == "run_python" for c in worded)

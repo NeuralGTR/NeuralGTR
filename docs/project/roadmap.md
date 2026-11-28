@@ -224,8 +224,9 @@ the cost. Each item works with any model, not only GTR.
       sent as a JSON string, numbers and booleans as text (`"20"`), `null` placeholders, unknown extra
       fields, tool names from other harnesses (`bash` → `run_command`); one module shared with chats
       (`lib/tools/repair.ts`, 2026-11-25)
-- [ ] GTR training rows for the slips tool-call repair fixes, so the model makes fewer of them (v9; repair
-      works with any model without it)
+- [x] GTR training rows for the slips tool-call repair fixes, so the model makes fewer of them (v9; repair
+      works with any model without it): clean calls where requests invite a slip (`plain_calls` in
+      `codeagent.py`, other products' tool words in `tooluse.py` and `apptools.py`, 2026-11-28)
 - [x] **Compaction** so a session can run for hours: a structured checkpoint (objective, requirements,
       decisions, files, done, open with the next move; the chat summary's format) that later passes update
       rather than rewrite; 15% of the window (at least 16K tokens) kept free; detail given up in steps

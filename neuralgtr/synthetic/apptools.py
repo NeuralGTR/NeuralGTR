@@ -250,7 +250,19 @@ def whats_my_ip(rng: random.Random) -> Conversation:
 
 def disk_space(rng: random.Random) -> Conversation:
     c = Chat(rng, computer=True)
-    c.user(pick(rng, ["How much disk space do I have left?", "is my disk almost full", "check my free storage"]))
+    c.user(
+        pick(
+            rng,
+            [
+                "How much disk space do I have left?",
+                "is my disk almost full",
+                "check my free storage",
+                # another harness's name for the terminal tool: the call is still run_terminal
+                "use bash to check how much disk space I have",
+                "run df in the shell, how full is my disk?",
+            ],
+        )
+    )
     size = pick(rng, [256, 512, 1000])
     used = rng.randint(int(size * 0.3), int(size * 0.95))
     free = size - used
@@ -807,10 +819,14 @@ def hits_text(hits: list[tuple[str, str, str, str]]) -> str:
     return "\n\n".join(f"[{i + 1}] {t}\n{u} ({d})\n{s}" for i, (t, u, d, s) in enumerate(hits))
 
 
+SEARCH_WORDS = ["Google this: ", "Do a quick brave search. ", "Search the internet for me: ", "web search: "]
+
+
 def web_search(rng: random.Random) -> Conversation:
     w = pick(rng, WEB_FAMILIES)(rng)
     c = Chat(rng, web=True, computer=coin(rng, 0.3), memory=coin(rng))
-    c.user(w["q"])
+    # Sometimes in another product's words ("google it"): the call is still web_search, the name offered.
+    c.user(pick(rng, SEARCH_WORDS) + w["q"] if coin(rng, 0.15) else w["q"])
     c.call(pick(rng, ["", "Let me look that up."]), ("web_search", {"query": w["search"]}, hits_text(w["hits"])))
     c.say(w["answer"])
     return c.row()

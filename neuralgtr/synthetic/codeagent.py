@@ -2936,6 +2936,130 @@ def helper_part(rng: random.Random) -> tuple[Setup, Session] | None:
 
 
 # --------------------------------------------------------------------------
+# Plain calls where the request invites a slip (docs/product/web.md#tool-call-repair)
+# --------------------------------------------------------------------------
+
+NUMBERS = {2: "two", 3: "three", 4: "four", 5: "five"}
+
+
+def plain_calls(rng: random.Random) -> tuple[Setup, Session] | None:
+    """Requests worded the way slips start: line numbers and counts in words, "true" settings, another harness's
+    tool names (bash, cat, str_replace). The calls stay clean: the offered names, numbers as numbers, booleans as
+    booleans, no null or made-up fields. The app repairs those slips for any model (lib/tools/repair.ts); a model
+    that doesn't make them saves the round and the tokens."""
+    i = rng.randrange(4)  # the Python repos
+    repo = REPOS[i]
+    slug = pick(rng, repo.names)
+    st = _setup(rng, slug)
+    sb = Sandbox(repo_files(repo, slug), st.root, network=st.network)
+    s = Session(sb, rng)
+    kind = pick(rng, ["lines", "bash", "log", "replace_all", "stat"])
+    try:
+        if kind == "lines":
+            text = sb.text(repo.main)
+            defs = [(n + 1, m.group(1)) for n, ln in enumerate(text.split("\n")) if (m := re.match(r"def (\w+)", ln))]
+            if len(defs) < 2:
+                raise Drop("too few functions")
+            k = rng.randrange(len(defs) - 1)
+            (a, name), b = defs[k], defs[k + 1][0] - 1
+            while b > a and not text.split("\n")[b - 1].strip():
+                b -= 1
+            s.user(
+                pick(
+                    rng,
+                    [
+                        f"show me lines {a} to {b} of {repo.main}",
+                        f"cat {repo.main}, just lines {a}-{b}",
+                        f"What's on lines {a} through {b} in {repo.main}?",
+                    ],
+                )
+            )
+            out = s.step("", ("read_file", {"path": repo.main, "offset": a, "limit": b - a + 1}))[0]
+            if f"def {name}" not in out:
+                raise Drop("range")
+            s.say(f"Lines {a}-{b} of {repo.main} are the whole `{name}` function, shown above.")
+        elif kind == "bash":
+            s.user(
+                pick(
+                    rng,
+                    [
+                        "Use bash to run the tests.",
+                        "run the test suite in your shell",
+                        "Can you exec the tests in a terminal?",
+                    ],
+                )
+            )
+            _agents_check(s, st)
+            out = s.run("", repo.test)
+            s.say(tests_line(rng, repo.test, out))
+        elif kind == "log":
+            for f, msg in ((repo.main, "Tidy up spacing"), ("README.md", "Note how to run the tests")):
+                (sb.root / f).write_text((sb.text(f) if (sb.root / f).exists() else "") + "\n")
+                sb._git("add", "-A")
+                sb._git("-c", "user.name=sam", "-c", "user.email=sam@example.com", "commit", "-qm", msg)
+            n = pick(rng, [2, 3])
+            only = rng.random() < 0.4
+            word = pick(rng, [str(n), NUMBERS[n]])
+            s.user(f"What were the last {word} commits{f' that touched {repo.main}' if only else ''}?")
+            args = {"count": n, **({"path": repo.main} if only else {})}
+            out = s.step("", ("git_log", args))[0]
+            # tools.ts gitLog: "%h %ad %an  %s"
+            subjects = [f"{m[1]} ({m[0]})" for m in re.findall(r"^[0-9a-f]{7,} \S+ (\S+)  (.+)$", out, re.M)]
+            if not subjects:
+                raise Drop(f"log: {out[:200]}")
+            lines = "\n".join(f"{j}. {x}" for j, x in enumerate(subjects, 1))
+            s.say(f"The last {len(subjects)}{f' touching {repo.main}' if only else ''}, newest first:\n\n{lines}")
+        elif kind == "replace_all":
+            text = sb.text(repo.main)
+            words = [w for w in ("amount", "text", "total", "items", "qty") if len(re.findall(rf"\b{w}\b", text)) >= 3]
+            if not words:
+                raise Drop("no repeated word")
+            old = pick(rng, words)
+            new = {"amount": "value", "text": "source", "total": "seconds", "items": "lines", "qty": "count"}[old]
+            n = text.count(old)
+            if new in text or len(re.findall(rf"\b{old}\b", text)) != n:
+                raise Drop("not a clean rename")
+            s.user(
+                pick(
+                    rng,
+                    [
+                        f"In {repo.main}, str_replace every `{old}` with `{new}`.",
+                        f"rename {old} to {new} everywhere in {repo.main}, all occurrences",
+                    ],
+                )
+            )
+            s.step("", ("read_file", {"path": repo.main}))
+            s.step("", ("edit_file", {"path": repo.main, "old_string": old, "new_string": new, "replace_all": True}))
+            out = s.run(pick(rng, ["", "Checking the tests still pass."]), repo.test)
+            done = f"Replaced all {n} occurrences of `{old}` with `{new}` in {repo.main}."
+            s.say(f"{done} {tests_line(rng, repo.test, out)}")
+        else:
+            for f in rng.sample([p for p in sb_files(sb) if p.endswith(".py")], 2):
+                (sb.root / f).write_text(sb.text(f).rstrip("\n") + "\n# TODO: check this\n")
+            s.user(
+                pick(
+                    rng,
+                    [
+                        "which files have I changed? just the list",
+                        "List the files with uncommitted changes, no diff please.",
+                    ],
+                )
+            )
+            out = s.step("", ("git_diff", {"stat": True}))[0]
+            files = re.findall(r"^\s*(\S+)\s+\|", out, re.M)
+            if len(files) != 2:
+                raise Drop(f"stat: {out[:200]}")
+            s.say(f"Two files have uncommitted changes: {files[0]} and {files[1]} (one added line each).")
+        return st, s
+    finally:
+        sb.close()
+
+
+def sb_files(sb: Sandbox) -> list[str]:
+    return sorted(str(p.relative_to(sb.root)) for p in sb.root.rglob("*") if p.is_file() and ".git" not in p.parts)
+
+
+# --------------------------------------------------------------------------
 # Rows
 # --------------------------------------------------------------------------
 
@@ -2963,6 +3087,8 @@ SCENARIOS: dict[str, tuple[float, Callable[[random.Random], object]]] = {
     "team_lead": (0.03, team_lead),
     "held_file": (0.02, held_file),
     "helper": (0.02, helper_part),
+    # requests worded the way tool-call slips start
+    "plain_calls": (0.03, plain_calls),
 }
 
 # The fine-tune's training length (scripts/kaggle/finetune.py reads the same variable); longer rows would

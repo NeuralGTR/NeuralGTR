@@ -162,3 +162,28 @@ def test_team_scenarios_use_the_team_tools_as_the_app_offers_them(kind):
             # A helper never commits or switches branches; the lead merges what it leaves.
             assert st.team == "helper" and not {"git_commit", "git_branch", "start_helper", "merge_helper"} & set(names)
             assert "start_helper" not in offered and "message_session" in offered
+
+
+def test_plain_calls_stay_clean_where_requests_invite_slips():
+    """Requests say "bash", "str_replace", "lines 3-9", "last three": the calls still use the offered names, numbers
+    as numbers and booleans as booleans, the way lib/tools/repair.ts would otherwise have to fix them."""
+    kinds = set()
+    offered = {"read_file", "edit_file", "run_command", "git_log", "git_diff", "glob", "grep"}
+    for seed in range(30):
+        try:
+            got = ca.SCENARIOS["plain_calls"][1](random.Random(seed))
+        except ca.Drop:  # a repo with one function, a rename that isn't clean: the export skips these too
+            continue
+        _, s = got
+        row = [{"role": "system", "content": "", ca.ROW_TOOLS: [{"function": {"name": n}} for n in offered]}, *s.msgs]
+        assert ca.check_row(row) == []
+        for name, args, ok, _ in s.calls:
+            assert name in offered and ok
+            assert all(v is not None for v in args.values())
+            for key in ("offset", "limit", "count"):
+                assert key not in args or type(args[key]) is int
+            for key in ("replace_all", "stat"):
+                assert key not in args or args[key] is True
+            kinds.add(name if name not in {"read_file", "run_command"} else (name, tuple(sorted(args))))
+        assert s.msgs[-1]["role"] == "assistant" and not s.msgs[-1].get("tool_calls")
+    assert {"git_log", "git_diff", "edit_file", ("read_file", ("limit", "offset", "path"))} <= kinds

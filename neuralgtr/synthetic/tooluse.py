@@ -175,6 +175,14 @@ PROBLEMS: list[Callable[[random.Random], Problem]] = [
 ]
 
 PREFACES = ["", "", "I'll calculate that exactly.", "Let me compute this.", "I'll run the numbers."]
+# Other harnesses' names for the tool, as users (and other models' training data) say them: the call is still
+# run_python, the name offered (the app maps a slip like `python` back, lib/tools/repair.ts, but costs nothing then).
+HARNESS_WORDS = [
+    "Use your Python interpreter: ",
+    "Run it in the code interpreter. ",
+    "use python for this: ",
+    "With code execution: ",
+]
 
 
 def run_code(code: str) -> str:
@@ -191,6 +199,8 @@ def tool_conversations(n: int, seed: int = 0) -> list[list[dict]]:
     out = []
     for i in range(n):
         question, code, template = PROBLEMS[i % len(PROBLEMS)](rng)
+        if rng.random() < 0.12:
+            question = rng.choice(HARNESS_WORDS) + question
         output = run_code(code)
         lines = output.splitlines()
         answer = template.replace("{out}", output)
