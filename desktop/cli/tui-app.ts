@@ -34,7 +34,7 @@ import { filterPalette, keepRedo, lastUndoable, sessionChoices, type RedoEntry }
 import { parseUnifiedDiff, untrackedFile, type DiffView } from "./diffview.js";
 import { ACTIONS, bindingFor, keyLabel, loadPrefs, loadThemes, matches, savePrefs, type Target } from "./prefs.js";
 import { whatsNew } from "./whats-new.js";
-import { colorDepth, edit, emptyEditor, frame, HELP_LINES, markdown, MODE_HELP, MODE_LABEL, paint, themeColors, replyNotStarted, setText, type Colors, type Editor, type Key, type Line, type Menu, type Question, type Screen } from "./tui.js";
+import { colorDepth, edit, emptyEditor, frame, HELP_LINES, markdown, MODE_HELP, MODE_LABEL, paint, readMouse, SCREEN_OFF, SCREEN_ON, themeColors, replyNotStarted, setText, type Colors, type Editor, type Key, type Line, type Menu, type Question, type Screen } from "./tui.js";
 
 const MODES: Mode[] = ["ask", "auto-edit", "full-auto", "plan"];
 type ToolItem = Extract<AgentItem, { kind: "tool" }>;
@@ -118,6 +118,8 @@ export function runTui(o: TuiOptions): Promise<void> {
   let side: AbortController | null = null;
   /** The project's files for @ completion, read once (and again on reload). */
   let files: string[] | null = null;
+  /** A mouse report being read, key by key (readMouse in tui.ts). */
+  let mouse: string | null = null;
   /** Text arriving inside a bracketed paste, until it ends. */
   let pasting: string | null = null;
   let panel: Screen["panel"] = null;
@@ -209,7 +211,12 @@ export function runTui(o: TuiOptions): Promise<void> {
       tabs: tabs.map((id) => ({ title: view.sessions[id]?.title ?? "Session", current: id === sessionId, running: !!view.running[id], waiting: id !== sessionId && !!view.running[id]?.pending })),
       viewer,
     };
-    const f = frame(screen, out.columns || 80, out.rows || 24);
+    let f = frame(screen, out.columns || 80, out.rows || 24);
+    // Scrolled up, the lines read stay put as the transcript grows under them: `scroll` counts from the bottom.
+    if (scroll && f.maxScroll > maxScroll) {
+      scroll += f.maxScroll - maxScroll;
+      f = frame({ ...screen, scroll }, out.columns || 80, out.rows || 24);
+    }
     maxScroll = f.maxScroll;
     // Home, each line cleared to its end, then the cursor where the editor's is (hidden while a question is open).
     const cursor = f.cursor ? `\x1b[${f.cursor.row + 1};${f.cursor.col + 1}H\x1b[?25h` : "";
@@ -266,7 +273,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       out.off("resize", redraw);
       if (input.isTTY) input.setRawMode(false);
       input.pause();
-      out.write("\x1b[?2004l\x1b[?1004l\x1b[?25h\x1b[?1049l");
+      out.write(SCREEN_OFF);
       process.stderr.write(`Session saved. Go on with: ngtr -c\n`);
       resolve();
     };
@@ -290,8 +297,8 @@ export function runTui(o: TuiOptions): Promise<void> {
       // A plugin turned on during the turn shows in the footer once the turn ends.
       if (was && !running()) refreshPlugins();
       askPending();
-      // A new reply brings the view back to the bottom.
-      if (ev.type === "session.changed" && ev.id === sessionId && scroll && running()) scroll = 0;
+      // A new turn brings the view back to the bottom; while one streams, a view scrolled up stays where it is (draw).
+      if (!was && running()) scroll = 0;
       redraw();
     });
 
@@ -756,7 +763,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       writeFileSync(file, editor.text, { mode: 0o600 });
       input.off("keypress", onKey);
       if (input.isTTY) input.setRawMode(false);
-      out.write("\x1b[?2004l\x1b[?1004l\x1b[?1049l\x1b[?25h");
+      out.write(SCREEN_OFF);
       // A shell runs it, so EDITOR="code --wait" works; the file name is quoted.
       const code = await new Promise<number>((resolve) => spawn(`${cmd} "${file}"`, { shell: true, stdio: "inherit" }).on("exit", (c) => resolve(c ?? 1)).on("error", () => resolve(127)));
       const text = existsSync(file) ? readFileSync(file, "utf8").replace(/\s+$/, "") : editor.text;
@@ -764,7 +771,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       if (input.isTTY) input.setRawMode(true);
       input.resume();
       input.on("keypress", onKey);
-      out.write("\x1b[?1049h\x1b[?1004h\x1b[?2004h\x1b[H\x1b[2J");
+      out.write(SCREEN_ON);
       drawn = false;
       if (code === 0) editor = setText(editor, text);
       else note = `${cmd} ended with ${code === 127 ? "an error (is it installed? set VISUAL or EDITOR)" : `code ${code}`}; the message is as it was.`;
@@ -939,6 +946,17 @@ export function runTui(o: TuiOptions): Promise<void> {
       if (k.sequence === "\x1b[I" || k.sequence === "\x1b[O") {
         focus = k.sequence === "\x1b[I";
         return;
+      }
+      const m = readMouse(mouse, k);
+      mouse = m.pending;
+      if (m.consumed) {
+        // The wheel scrolls what is open: a diff in /diff, else the transcript (not under a question).
+        const by = m.wheel === "up" ? -3 : m.wheel === "down" ? 3 : 0;
+        if (!by || asking()) return;
+        const f = viewer?.files[viewer.selected];
+        if (viewer && f) viewer = { ...viewer, scroll: Math.min(Math.max(0, f.rows.length - 1), Math.max(0, viewer.scroll + by)) };
+        else if (!viewer) scroll = Math.min(maxScroll, Math.max(0, scroll - by));
+        return redraw();
       }
       if (k.name === "paste-start") {
         pasting = "";
@@ -1115,7 +1133,7 @@ export function runTui(o: TuiOptions): Promise<void> {
     if (input.isTTY) input.setRawMode(true);
     input.resume();
     // However the process ends, the terminal comes back as it was.
-    process.once("exit", () => !done && out.write("\x1b[?2004l\x1b[?1004l\x1b[?25h\x1b[?1049l"));
+    process.once("exit", () => !done && out.write(SCREEN_OFF));
     execFile("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: ctx.project.root, timeout: 2000 }, (err, stdout) => {
       if (err || done) return;
       branch = stdout.trim() || undefined;
@@ -1129,8 +1147,8 @@ export function runTui(o: TuiOptions): Promise<void> {
       readline.emitKeypressEvents(input);
       input.on("keypress", onKey);
       out.on("resize", redraw);
-      // Alternate screen, focus reports, and bracketed paste (a pasted image path is attached, not typed).
-      out.write("\x1b[?1049h\x1b[?1004h\x1b[?2004h\x1b[H\x1b[2J");
+      // Alternate screen, focus reports, bracketed paste (a pasted image path is attached, not typed) and the wheel.
+      out.write(SCREEN_ON);
       void projectFiles(ctx.project.root).then((f) => (files = f));
       o.setPluginAsker(askPlugin);
       o.setConfirmAsker((title, text) => new Promise<boolean>((resolve) => ask({ kind: "confirm", title, text, selected: 0 }, (c) => resolve(c === 0))));

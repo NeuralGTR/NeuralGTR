@@ -1570,8 +1570,10 @@ keys meant for other tools.
 #### The full-screen interface
 
 In a terminal, `ngtr` opens a full-screen interface (`desktop/cli/tui.ts` draws it, `desktop/cli/tui-app.ts` reads the
-keys). It uses the terminal's alternate screen, so your scrollback is as it was when `ngtr` ends. When stdout isn't a
-terminal, `TERM` is `dumb`, `--no-input` is set or `--plain` is given, it works line by line as before.
+keys). It uses the terminal's alternate screen, so your scrollback is as it was when `ngtr` ends. It also takes the
+mouse wheel (SGR mouse reports), so the wheel scrolls the transcript rather than the terminal's own scrollback, which
+holds only the shell from before `ngtr` started. To select text with the mouse while it runs, hold **Fn** (Terminal.app),
+**Option** (iTerm2) or **Shift** (most others) as you drag. When stdout isn't a terminal, `TERM` is `dumb`, `--no-input` is set or `--plain` is given, it works line by line as before.
 
 - **Start screen:** the NeuralGTR mark in block letters, centred, with the project, the mode, the sandbox and the keys
   to start with (plain text when the terminal is too narrow for the letters).
@@ -1605,7 +1607,7 @@ terminal, `TERM` is `dumb`, `--no-input` is set or `--plain` is given, it works 
   one when the current tab is still working.
 - **The diff viewer:** `/diff` shows the folder's changes against the last commit, new files too, with the changed
   files as a tree on the left and the selected file's diff on the right with line numbers. Under 80 columns it shows
-  one side at a time. ↑ ↓ pick a file; PgUp, PgDn and space scroll; Enter opens a file when narrow; `r` reloads; Esc
+  one side at a time. ↑ ↓ pick a file; PgUp, PgDn, space and the wheel scroll; Enter opens a file when narrow; `r` reloads; Esc
   or `q` closes it (`desktop/cli/diffview.ts`). It needs a git repository.
 - **What's new:** the first start after an update shows what changed in a panel, once (`desktop/cli/whats-new.ts`). A
   first install shows nothing.
@@ -1619,7 +1621,7 @@ terminal, `TERM` is `dumb`, `--no-input` is set or `--plain` is given, it works 
 | **↑ / ↓** | Earlier messages, back to what you were typing. |
 | **Ctrl+A / Ctrl+E**, **Home / End** | Start or end of the line. **Alt+← / Alt+→** move by word. |
 | **Ctrl+U / Ctrl+K / Ctrl+W** | Delete to the start, to the end, or the word before the cursor. |
-| **PgUp / PgDn** | Scroll the transcript; a new reply brings it back to the bottom. |
+| **PgUp / PgDn**, the wheel | Scroll the transcript. Scrolled up, it stays still while a reply streams in; your next message brings it back to the bottom. |
 | **Shift+Tab** | Next mode: ask, auto-edit, full-auto, plan. |
 | **y / a / n** | Answer an approval: yes, always (this run), no. **Esc** also says no. |
 | **Esc** | Stop the running turn. |

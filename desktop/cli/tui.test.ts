@@ -1,8 +1,11 @@
+import { PassThrough } from "node:stream";
+import readline from "node:readline";
+
 import { describe, expect, it } from "vitest";
 
 import type { AgentItem } from "@/lib/agent/loop";
 
-import { backgroundTheme, colorDepth, HELP_LINES, diffPreview, diffRows, edit, emptyEditor, frame, hardWrap, lineChanges, markdown, paint, pickTheme, plainText, replyNotStarted, submit, textWidth, transcript, wrap, type Editor, type Key, type Screen } from "./tui.js";
+import { backgroundTheme, colorDepth, HELP_LINES, diffPreview, diffRows, edit, emptyEditor, frame, hardWrap, lineChanges, markdown, paint, pickTheme, plainText, readMouse, replyNotStarted, submit, textWidth, transcript, wrap, type Editor, type Key, type Screen } from "./tui.js";
 
 const keys = (e: Editor, list: (Key | string)[]) => list.reduce<Editor>((x, k) => (typeof k === "string" ? edit(x, {}, k) : edit(x, k)), e);
 
@@ -238,5 +241,34 @@ describe("ngtr's screen", () => {
     expect(shown).toEqual([" 1 l1", " 2 l2", "-3 l3", "+3 L3", " 4 l4", " 5 l5", "⋯", " 15 l15", " 16 l16", "-17 l17", "+17 L17", " 18 l18", " 19 l19"]);
     expect(diffRows("a", "a")).toEqual([]);
     expect(diffRows("", "x\ny").map((r) => r?.kind)).toEqual(["+", "+"]);
+  });
+});
+
+describe("the mouse wheel in ngtr", () => {
+  /** What the terminal sends, through Node's readline as the app reads it: wheel turns, and the keys left typed. */
+  const read = (bytes: string) => {
+    const s = new PassThrough();
+    readline.emitKeypressEvents(s);
+    const wheel: string[] = [];
+    let typed = "";
+    let pending: string | null = null;
+    s.on("keypress", (t: string | undefined, k: Key) => {
+      const m = readMouse(pending, k ?? { sequence: t });
+      pending = m.pending;
+      if (m.wheel) wheel.push(m.wheel);
+      if (!m.consumed) typed += t ?? "";
+    });
+    s.write(bytes);
+    return { wheel, typed };
+  };
+  it.each([
+    ["wheel up", "\x1b[<64;10;5M", ["up"], ""],
+    ["wheel down", "\x1b[<65;120;40M", ["down"], ""],
+    ["wheel with Ctrl held", "\x1b[<81;3;3M", ["down"], ""],
+    ["a click and its release type nothing", "\x1b[<0;5;5M\x1b[<0;5;5m", [], ""],
+    ["a sideways wheel is ignored", "\x1b[<66;5;5M", [], ""],
+    ["keys around reports stay typed", "a\x1b[<64;1;1Mb\x1b[<65;1;1Mc", ["up", "down"], "abc"],
+  ])("%s", (_, bytes, wheel, typed) => {
+    expect(read(bytes)).toEqual({ wheel, typed });
   });
 });

@@ -34,6 +34,34 @@ export interface Key {
   ctrl?: boolean;
   meta?: boolean;
   shift?: boolean;
+  /** The escape code readline parsed, e.g. `[<` at the start of a mouse report. */
+  code?: string;
+}
+
+/**
+ * The full screen ngtr draws on, turned on and off as a whole: the alternate screen, focus reports (1004), bracketed
+ * paste (2004), and mouse reports in SGR form (1000 + 1006) so the wheel scrolls the transcript instead of the
+ * terminal's own scrollback (which shows the shell from before ngtr started). With mouse reports on, the terminal's
+ * own text selection takes a modifier: Fn-drag in Terminal.app, Option-drag in iTerm2, Shift-drag in most others.
+ */
+export const SCREEN_ON = "\x1b[?1049h\x1b[?1004h\x1b[?2004h\x1b[?1000h\x1b[?1006h\x1b[H\x1b[2J";
+export const SCREEN_OFF = "\x1b[?1006l\x1b[?1000l\x1b[?2004l\x1b[?1004l\x1b[?25h\x1b[?1049l";
+
+/**
+ * One keypress of an SGR mouse report (`ESC [ < button ; col ; row M|m`), which readline hands over as `[<` and then
+ * one key per character. `pending` is the report read so far (null outside one). Every key of a report is consumed;
+ * a finished report is a wheel turn (`up` / `down`) or nothing (clicks, moves and sideways wheels are ignored). A key
+ * that can't belong to a report ends it and is not consumed.
+ */
+export function readMouse(pending: string | null, key: Key): { pending: string | null; consumed: boolean; wheel: "up" | "down" | null } {
+  if (key.code === "[<") return { pending: "", consumed: true, wheel: null };
+  if (pending === null) return { pending: null, consumed: false, wheel: null };
+  const ch = key.sequence ?? "";
+  if (/^[0-9;]$/.test(ch)) return { pending: pending + ch, consumed: true, wheel: null };
+  if (ch !== "M" && ch !== "m") return { pending: null, consumed: false, wheel: null };
+  // Bits 4, 8 and 16 are Shift, Alt and Ctrl; 64 and 65 are the wheel turned up and down.
+  const button = Number(pending.split(";")[0]) & ~(4 | 8 | 16);
+  return { pending: null, consumed: true, wheel: button === 64 ? "up" : button === 65 ? "down" : null };
 }
 
 const wordLeft = (t: string, i: number) => {
@@ -1104,7 +1132,7 @@ export const HELP_LINES: Line[] = [
       ["Ctrl+P", "the command palette: type to filter, Enter to run"],
       ["Ctrl+X <key>", "the leader: N new tab, ←/→ switch tabs, W close tab, D /diff; /keys lists them"],
       ["Ctrl+V", "attach the image on the clipboard (or paste an image's path)"],
-      ["PgUp PgDn", "scroll the transcript"],
+      ["PgUp PgDn, wheel", "scroll the transcript (select text with Fn-, Option- or Shift-drag)"],
       ["Ctrl+A / E", "start / end of the line"],
       ["Ctrl+W / U / K", "delete a word / to the start / to the end"],
       ["Ctrl+L", "redraw the screen"],
