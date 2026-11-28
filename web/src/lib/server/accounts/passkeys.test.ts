@@ -55,10 +55,12 @@ class SoftKey {
   readonly id = randomBytes(16);
   private readonly key: { privateKey: KeyObject; publicKey: KeyObject } = generateKeyPairSync("ec", { namedCurve: "P-256" });
   counter = 0;
-  constructor(
-    readonly rpID = "localhost",
-    readonly origin = "http://localhost:3000",
-  ) {}
+  readonly rpID: string;
+  readonly origin: string;
+  constructor(rpID = "localhost", origin = "http://localhost:3000") {
+    this.rpID = rpID;
+    this.origin = origin;
+  }
 
   private cose(): Buffer {
     const jwk = this.key.publicKey.export({ format: "jwk" });

@@ -1,6 +1,7 @@
 """NeuralGTR Code agent rows: the tool copies match the desktop formats, scenarios check themselves."""
 
 import random
+import re
 
 import pytest
 
@@ -109,3 +110,55 @@ def test_new_tool_scenarios_run(kind, tool):
     for _, s in pairs:
         assert all("ngtr-agent-" not in (m.get("content") or "") for m in s.msgs)
         assert s.msgs[-1]["role"] == "assistant"
+
+
+needs_node = pytest.mark.skipif(not ca.app_prompts.available(), reason="needs Node and web/node_modules")
+
+
+def test_team_replies_match_the_agent_host():
+    """The host's own replies to team tools, copied for rows: every literal part must still be in host.ts."""
+    host = ca.HOST_TS.read_text()
+    for template in (ca.HELPER_STARTED, ca.SENT_WORKING, ca.MERGE_TAIL):
+        # host.ts adds " on the branch …" only when there is one, so split at ")" too.
+        for part in re.split(r"\{\w+\}|\)", template.replace("\n", "\\n")):
+            assert part in host, part
+
+
+def test_git_diff_ref_matches_desktop():
+    with ca.Sandbox({"a.py": "x = 1\n"}, "/Users/u/code/demo") as sb:
+        sb._git("switch", "-q", "-c", "feature")
+        (sb.root / "a.py").write_text("x = 2\n")
+        sb._git("-c", "user.name=d", "-c", "user.email=d@example.com", "commit", "-qam", "Two")
+        sb._git("switch", "-q", "main")
+        assert "+x = 2" in sb.call("git_diff", {"ref": "main...feature"})[1]
+        assert "a.py | 2" in sb.call("git_diff", {"ref": "main...feature", "stat": True})[1]
+        assert sb.call("git_diff", {"ref": "--output=x"}) == (
+            False,
+            'Error: "--output=x" isn\'t a commit, branch or range.',
+        )
+
+
+@needs_node
+@pytest.mark.parametrize("kind", ["team_lead", "held_file", "helper"])
+def test_team_scenarios_use_the_team_tools_as_the_app_offers_them(kind):
+    parts = ca.app_parts()
+    for seed in range(4):
+        st, s = ca.SCENARIOS[kind][1](random.Random(seed))
+        names = [c[0] for c in s.calls]
+        offered = {t["function"]["name"] for t in (parts.helper_tools if st.team == "helper" else parts.tools)[st.mode]}
+        assert set(names) <= offered | {"propose_plan"}
+        row = [{"role": "system", "content": "", ca.ROW_TOOLS: [{"function": {"name": n}} for n in offered]}, *s.msgs]
+        assert ca.check_row(row) == []
+        assert s.msgs[-1]["role"] == "assistant" and not s.msgs[-1].get("tool_calls")
+        if kind == "team_lead":
+            assert names.count("start_helper") == 2 and names.count("merge_helper") == 2
+            assert names.index("wait_for_sessions") < names.index("git_diff") < names.index("merge_helper")
+            assert s.calls[-1][0] == "run_command" and s.calls[-1][2]
+        if kind == "held_file":
+            refused = next(c for c in s.calls if c[0] == "edit_file")
+            assert not refused[2] and refused[3].startswith("Error: Not changed: pricing.py is being edited")
+            assert "team_board" in names and ("message_session" in names or "wait_for_sessions" in names)
+        if kind == "helper":
+            # A helper never commits or switches branches; the lead merges what it leaves.
+            assert st.team == "helper" and not {"git_commit", "git_branch", "start_helper", "merge_helper"} & set(names)
+            assert "start_helper" not in offered and "message_session" in offered

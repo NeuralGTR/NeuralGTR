@@ -171,8 +171,9 @@ build it once in `web/src/lib/` and use it in both.
 - [x] A lead session that splits a task, starts helper sessions for the parts (each a full session in its own
       worktree) and merges their branches (`start_helper`, `merge_helper`; 2026-11-26,
       [desktop.md](../product/desktop.md#helper-sessions))
-- [ ] GTR training rows for the team tools (board, messages, helpers, merges), so GTR leads a team well (v9; the
-      tools work with any capable model without them)
+- [x] GTR training rows for the team tools (board, messages, helpers, merges), so GTR leads a team well (v9; the
+      tools work with any capable model without them): `team_lead`, `held_file` and `helper` scenarios in
+      `neuralgtr/synthetic/codeagent.py`, every row offering the team tools as the app does (2026-11-28)
 - [x] Sandbox on or off per project, off by default, turning it off confirmed in a native dialog; the permission modes work the same either way (owner, 2026-11-26; [desktop.md](../product/desktop.md#turning-the-sandbox-on-or-off))
 - [x] Per-session worktrees (opt-in) so parallel sessions can work on separate branches and be merged after review ([desktop.md](../product/desktop.md#worktrees))
 - [x] **Accounts and sync in the desktop app** (2026-11-26): sign in to the hosted NeuralGTR service from the app
@@ -372,6 +373,32 @@ client attaches to, and reach into editors. In rough order; each works with any 
       (steer, Enter) or waits until the turn ends (queue, Alt+Enter or the clock button), chosen per message (2026-11-26,
       [desktop.md](../product/desktop.md#steering))
   - [x] Queue from `ngtr` (Alt+Enter) and the phone page (the clock button) (2026-11-27)
+**Where the parallel work stopped (2026-11-27, every session stopped by the owner; the working tree holds their
+uncommitted changes on `main`, some of `host.ts` and `loop.ts` staged; nothing below is tested together yet):**
+- Committed but not yet ticked here: Word/Excel attachments (580c118), smaller screenshots (1922d65), video input
+  (c9bc14d), cache warming (d1051d5), installable web app (3aaaa9e), shell parser for permission rules (4683834),
+  realtime voice (bd6ae78), agent browser network/profile/heap/audit (e675644), ngtr commands for scripts,
+  `--standalone` and `@file` (42c8b2a). Tick each after checking its doc.
+- **agent-core** ("Code: custom agents, commands, variants, sessions"): uncommitted `web/src/lib/agent/agents.ts` +
+  `agents.test.ts`, changes in `host.ts`, `loop.ts`, `prompt.ts`, `protocol.ts`, `sessions.ts`, `code-settings.ts`,
+  `desktop/src/code/worktrees.ts`, `skills.ts`. Left: finish and test custom agents (model per subagent, continue a
+  subagent), richer custom commands, model variants, session and worktree tools; tsc errors in `host.ts`
+  (`MODEL_VARIANTS`) and `prompt.ts` (`AgentDef`) were from this work.
+- **code-extensions** ("Code: shell parser, MCP Code mode, catalogs, refs"): shell parser committed. Uncommitted
+  `web/src/lib/agent/mcp-script.ts`, `script.ts`/`script.test.ts`. Left: MCP tools through Code mode, skill
+  catalogs, references, team settings from a URL, session export/import.
+- **ngtr** ("ngtr: composer, commands, flags, standalone, VS Code"): 42c8b2a committed. Was writing
+  `desktop/cli/mcp.ts` (ngtr's own MCP servers, OAuth through the shared flow; uncommitted `desktop/src/code/mcp*.ts`,
+  `mcp-oauth.ts`). Left: the rest of the composer (`!` shell mode, line-range completion), `/undo` `/redo` `/btw`
+  `/sessions`, display (tabs, keybinds, themes), `--file` `--session` `--agent` `--archived`, `ngtr upgrade`/
+  `uninstall`, the VS Code extension.
+- **code-ops** ("Code: cache warming, browser, proxy, push, debug"): cache warming and browser committed. Was writing
+  proxy and mutual-TLS tests (uncommitted `web/src/lib/network/`, package.json changes). Left: corporate networks
+  (proxy, extra CAs), push notifications to a paired phone, troubleshooting doc and commands.
+- Not started: one local agent service, ACP editor clients, coding agent in GitHub/GitLab, projects over SSH/WSL,
+  translations, deeper tests, recorded provider traffic. Before committing any of the above: run web lint/test/build,
+  desktop lint/test, extension, pytest/ruff, and commit each session's files separately.
+
 - [ ] **One local agent service:** the agent host as one long-lived background service that the desktop window,
       `ngtr` and the browser extension all attach to (several clients may watch one session), with a typed client
       generated from the protocol instead of written by hand
@@ -486,7 +513,7 @@ listed above are left out). Roughly in order of value for the effort.
 - [ ] **Hardcoded English and other hardcoding** (owner, 2026-11-24). Audit what assumes English
       or is fixed in code instead of config: web UI strings (no i18n layer), the app's system
       prompt blocks and grounded instructions, word lists and regexes (SFT refusal and identity
-      filters, eval checks in `evals.py` / `skill_evals.py`, the loop guard, the name check's
+      filters, eval checks in `neuralgtr/evals/suites.py` / `skill_evals.py`, the loop guard, the name check's
       common words in `lib/search/verify.ts`, `location.ts`), synthetic training rows (identity,
       grounded, visuals: English only), date and number formats, plus hardcoded model ids, URLs
       and limits that belong in config. Output: a list of what to make language-aware or

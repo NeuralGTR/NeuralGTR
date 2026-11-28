@@ -36,11 +36,10 @@ const today = () => Math.floor(Date.now() / 86_400_000);
 export const other = (r: Role): Role => (r === "desktop" ? "phone" : "desktop");
 
 export class RelayError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
+  readonly status: number;
+  constructor(message: string, status: number) {
     super(message);
+    this.status = status;
   }
 }
 

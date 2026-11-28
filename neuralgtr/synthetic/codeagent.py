@@ -48,7 +48,7 @@ from neuralgtr.synthetic.tooluse import ROW_TOOLS
 Conversation = list[dict]
 
 ROOT = Path(__file__).resolve().parents[2]
-SESSIONS_TS = ROOT / "web" / "src" / "lib" / "agent" / "sessions.ts"
+HOST_TS = ROOT / "web" / "src" / "lib" / "agent" / "host.ts"  # the agent host: approves plans, answers team tools
 
 # --------------------------------------------------------------------------
 # The app's pieces
@@ -61,20 +61,42 @@ UNTRAINED_TOOLS = {"task"}
 
 @dataclass(frozen=True)
 class AppParts:
-    tools: dict[str, list[dict]]  # mode -> toolsFor(mode)
+    tools: dict[str, list[dict]]  # mode -> toolsFor(mode, {team: "full"}): a session that may lead (the app's default)
+    helper_tools: dict[str, list[dict]]  # mode -> toolsFor(mode, {team: "helper"}): a lead's helper session
     file_nudge: str
     plan_approved: str
+    system_tokens: int  # the agent system prompt's size before the project's AGENTS.md (the longest mode, a helper)
 
 
 @cache
 def app_parts() -> AppParts:
-    """The app's tool schemas per mode, its file nudge and plan-approval message (needs Node)."""
-    calls = [("agentTools", "toolsFor", [m]) for m in MODES] + [("agentLoop", "FILE_NUDGE", [])]
-    *tools, nudge = app_prompts.call_many(calls)
-    m = re.search(r'await send\(id, "([^"]+)", ctx\);', SESSIONS_TS.read_text())
+    """The app's tool schemas per mode, its file nudge, plan-approval message and prompt size (needs Node)."""
+    # Sessions that work together is on by default (Settings → Code): every session but an automation has team tools.
+    calls = [("agentTools", "toolsFor", [m, {"team": t}]) for t in ("full", "helper") for m in MODES]
+    longest = {
+        "projectName": "x" * 24,
+        "root": "/Users/someone/Documents/code/" + "x" * 24,
+        "platform": "darwin",
+        "sandbox": True,
+        "network": True,
+        "mode": "plan",
+        "now": {"$date": "2026-11-28T10:00:00"},
+        "team": {"role": "helper", "lead": "x" * 24, "branch": "ngtr/helper-000000"},
+    }
+    *tools, nudge, system = app_prompts.call_many(
+        [*calls, ("agentLoop", "FILE_NUDGE", []), ("agentPrompt", "agentSystemPrompt", [longest])]
+    )
+    m = re.search(r'return send\(cmd\.id, "(The plan is approved[^"]*)", cmd\.ctx\);', HOST_TS.read_text())
     if not m:
-        raise RuntimeError(f"can't find the plan-approval message in {SESSIONS_TS}")
-    return AppParts(dict(zip(MODES, tools, strict=True)), nudge, m.group(1))
+        raise RuntimeError(f"can't find the plan-approval message in {HOST_TS}")
+    lead, helper = tools[: len(MODES)], tools[len(MODES) :]
+    return AppParts(
+        dict(zip(MODES, lead, strict=True)),
+        dict(zip(MODES, helper, strict=True)),
+        nudge,
+        m.group(1),
+        int(len(system) / 3.6) + 50,
+    )
 
 
 def system_ref(batch: app_prompts.Batch, ctx: dict) -> str:
@@ -378,8 +400,24 @@ class Sandbox:
             return "This folder is not a git repository." if "not a git repository" in r.stderr else clip(r.stderr)
         return r.stdout.strip() or "Clean."
 
-    def git_diff(self, staged: bool = False, path: str | None = None) -> str:
-        args = ["diff", "--no-color", *(["--staged"] if staged else [])]
+    def git_diff(
+        self, staged: bool = False, path: str | None = None, ref: str | None = None, stat: bool = False
+    ) -> str:
+        ref = (ref or "").strip()
+        if ref and (not re.fullmatch(r"(?!-)[\w./@^~{}-]+(\.{2,3}[\w./@^~{}-]+)?", ref) or "...." in ref):
+            raise ToolError(f'"{ref[:80]}" isn\'t a commit, branch or range.')
+        # tools.ts gitDiff: a commit id shows that commit; a range or branch, a diff against it.
+        if re.fullmatch(r"[0-9a-f]{7,40}", ref, re.I):
+            args = [
+                "show",
+                "--no-color",
+                "--format=commit %H%nAuthor: %an%nDate: %ad%n%n%B",
+                *(["--stat"] if stat else []),
+                ref,
+            ]
+        else:
+            args = ["diff", "--no-color", *(["--stat"] if stat else []), *(["--staged"] if staged and not ref else [])]
+            args += [ref] if ref else []
         if path:
             args += ["--", self._rel(self._inside(path))]
         r = self._git(*args)
@@ -586,6 +624,22 @@ class Session:
 
     def say(self, text: str) -> None:
         self.msgs.append({"role": "assistant", "content": text})
+
+    def answered(self, text: str, *calls: tuple[str, dict, str]) -> list[str]:
+        """One assistant turn whose calls the agent host answers, not the project's tools (the team tools, an
+        edit refused because another session holds the file): ``(name, args, the host's reply)``."""
+        tool_calls = []
+        for name, args, out in calls:
+            self.n += 1
+            cid = f"call_{self.n}"
+            tool_calls.append({"id": cid, "type": "function", "function": {"name": name, "arguments": args}})
+            self.calls.append((name, args, not out.startswith("Error: "), out))
+        self.msgs.append({"role": "assistant", "content": text, "tool_calls": tool_calls})
+        self.msgs.extend(
+            {"role": "tool", "tool_call_id": c["id"], "content": out}
+            for c, (_, _, out) in zip(tool_calls, calls, strict=True)
+        )
+        return [out for _, _, out in calls]
 
     def run(self, text: str, command: str, code: int | None = 0) -> str:
         out = self.step(text, ("run_command", {"command": command}))[0]
@@ -1450,6 +1504,10 @@ class Setup:
     network: bool
     instructions: str | None
     now: str
+    # The prompt's team lines: "lead" (any session the user starts) or a helper of the lead titled ``lead``.
+    team: str = "lead"
+    lead: str = ""
+    branch: str = ""
 
 
 def _setup(
@@ -2604,6 +2662,280 @@ def recent_log(rng: random.Random) -> tuple[Setup, Session] | None:
 
 
 # --------------------------------------------------------------------------
+# Sessions that work together (docs/product/desktop.md#sessions-that-work-together)
+# --------------------------------------------------------------------------
+
+# What the agent host (HOST_TS, teamTool) answers; tests/synthetic/test_codeagent.py checks each
+# literal part still appears there. The longer texts (the board, wait reports, briefs, refusals) come from
+# web/src/lib/agent/team.ts itself through the bridge.
+HELPER_STARTED = (
+    "Started the helper session “{title}” (id {id}) on the branch {branch}, in its own worktree. It works on its own; "
+    "you're told when its turn ends (or wait_for_sessions). Tell it more with message_session."
+)
+SENT_WORKING = "Sent. “{title}” is working and gets it before its next step."
+MERGE_TAIL = "\nRun the project's checks on the merged result before you report."
+
+# The batch of the export being built (code_agent_conversations): team.ts texts become refs filled after its one Node
+# run. Without one (tests), each is called at once.
+_batch: list[app_prompts.Batch] = []
+
+
+def team_text(name: str, *args: object) -> str:
+    if _batch:
+        return _batch[-1].ref("agentTeam", name, *args)
+    return app_prompts.call("agentTeam", name, *args)
+
+
+def _session_id(rng: random.Random) -> str:
+    """loop.ts ``newId``: 8 base-36 characters and a base-36 timestamp."""
+    abc = "0123456789abcdefghijklmnopqrstuvwxyz"
+    return "".join(rng.choice(abc) for _ in range(8)) + "m" + "".join(rng.choice(abc) for _ in range(7))
+
+
+def _entry(
+    sid: str, title: str, state: str, *, held=(), doing: str = "", lead: str = "", branch: str = "", reply: str = ""
+):
+    """A board entry (team.ts ``BoardEntry``) with just what the board and wait reports read."""
+    session = {
+        "id": sid,
+        "title": title,
+        "todos": [{"content": doing, "status": "in_progress"}] if doing else [],
+        "items": [{"kind": "assistant", "text": reply}] if reply else [],
+        **({"lead": lead} if lead else {}),
+        **({"branch": branch} if branch else {}),
+    }
+    return {"session": session, "state": state, "held": list(held), "waitingOn": []}
+
+
+def _apply(sb: Sandbox, edits: list[tuple[str, str, str]]) -> None:
+    for path, old, new in edits:
+        p = sb.root / path
+        if old == "":
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(new)
+        else:
+            text = p.read_text()
+            if old not in text:
+                raise Drop(f"edit doesn't apply to {path}")
+            p.write_text(text.replace(old, new, 1))
+
+
+def _git_ok(sb: Sandbox, *args: str) -> str:
+    r = sb._git("-c", "user.name=dev", "-c", "user.email=dev@example.com", *args)
+    if r.returncode != 0:
+        raise Drop(f"git {args[0]}: {r.stderr[-300:]}")
+    return r.stdout
+
+
+SPLIT_ASKS = [
+    "Use helper sessions for this, one per part: {a} Also: {b}",
+    "Two separate things, do them in parallel with helpers.\n\n1. {a}\n2. {b}",
+    "Split this into helper sessions so they run at the same time: {a} And second: {b}",
+]
+HELPER_TITLES = [
+    ("Pricing: format_money", "Receipt module"),
+    ("textkit: initials", "Small CLI"),
+    ("Inventory: low_stock", "Save and load"),
+]
+
+
+def team_lead(rng: random.Random) -> tuple[Setup, Session] | None:
+    """The user asks for helpers: two start_helper calls, wait_for_sessions, each branch reviewed, merged, tested."""
+    i = rng.randrange(3)
+    repo = REPOS[i]
+    fa, fb = repo.features[0], repo.features[1]
+    if {p for p, _, _ in fa.edits} & {p for p, _, _ in fb.edits}:
+        raise Drop("parts share files")
+    slug = pick(rng, repo.names)
+    st = _setup(rng, slug, mode=pick(rng, ["auto-edit", "full-auto"]))
+    sb = Sandbox(repo_files(repo, slug), st.root, network=st.network)
+    s = Session(sb, rng)
+    try:
+        s.user(pick(rng, SPLIT_ASKS).format(a=pick(rng, fa.asks), b=pick(rng, fb.asks)))
+        _agents_check(s, st)
+        reads = list(dict.fromkeys([repo.main, *(p for p, old, _ in fa.edits + fb.edits if old)]))
+        s.step(
+            maybe(rng, "Reading the code first, so each helper gets a precise brief.", 0.5),
+            *[("read_file", {"path": p}) for p in reads],
+        )
+        helpers = []
+        for title, feat in zip(HELPER_TITLES[i], (fa, fb), strict=True):
+            files = ", ".join(dict.fromkeys(p for p, _, _ in feat.edits))
+            prompt = (
+                f"In this project ({repo.lang}), {feat.asks[0][0].lower()}{feat.asks[0][1:]}\n\n"
+                f"Only touch {files}; another helper works on other files at the same time. "
+                f"Check it with `{repo.test}`. Report the files you changed and the test result."
+            )
+            sid = _session_id(rng)
+            branch = f"ngtr/helper-{rng.randrange(16**6):06x}"
+            helpers.append((title, feat, prompt, sid, branch))
+        s.answered(
+            pick(
+                rng,
+                [
+                    "Starting two helpers, one per part; their files don't overlap.",
+                    "Two helpers, one for each part.",
+                    "",
+                ],
+            ),
+            *[
+                ("start_helper", {"description": t, "prompt": p}, HELPER_STARTED.format(title=t, id=sid, branch=b))
+                for t, _, p, sid, b in helpers
+            ],
+        )
+        # Each helper's work, as its worktree leaves it: committed on its branch when the lead merges it.
+        replies = {}
+        for title, feat, _, sid, branch in helpers:
+            _git_ok(sb, "switch", "-q", "-c", branch)
+            _apply(sb, feat.edits)
+            out = sb.run_command(repo.test)
+            if not out.rstrip().endswith("[exit code 0]"):
+                raise Drop(f"helper's tests fail: {out[-300:]}")
+            _git_ok(sb, "add", "-A")
+            _git_ok(sb, "commit", "-q", "-m", f"{title} (helper session)")
+            _git_ok(sb, "switch", "-q", "main")
+            changed = ", ".join(dict.fromkeys(p for p, _, _ in feat.edits))
+            replies[sid] = f"Done. Changed {changed}. `{repo.test}`: {passed_count(out)}. Nothing left."
+        report = team_text(
+            "waitReport",
+            [_entry(sid, t, "idle", lead="lead", branch=b, reply=replies[sid]) for t, _, _, sid, b in helpers],
+            False,
+        )
+        s.answered(maybe(rng, "Waiting for both helpers.", 0.5), ("wait_for_sessions", {}, report))
+        s.step(
+            maybe(rng, "Both finished. Reviewing their branches.", 0.6),
+            *[("git_diff", {"ref": f"main...{b}"}) for *_, b in helpers],
+        )
+        for _, _, _, sid, branch in helpers:
+            out = _git_ok(sb, "merge", "--no-edit", branch).strip() or f"Merged {branch} into main."
+            s.answered("", ("merge_helper", {"session": sid}, clip(out, 600) + MERGE_TAIL))
+        out = s.run(pick(rng, ["Running the tests on the merged result.", "Now the checks on main.", ""]), repo.test)
+        done = " ".join(f"**{t}:** {f.done}" for t, f, *_ in helpers)
+        s.say(
+            f"Both helpers finished and their branches are merged into main. {done} {tests_line(rng, repo.test, out)}"
+        )
+        return st, s
+    finally:
+        sb.close()
+
+
+def held_file(rng: random.Random) -> tuple[Setup, Session] | None:
+    """An edit refused because another working session holds the file: the board, then a message or a wait."""
+    repo = REPOS[0]
+    bug = repo.bugs[0]
+    slug = pick(rng, repo.names)
+    files = repo_files(repo, slug)
+    files[bug.file] = files[bug.file].replace(bug.good, bug.bad, 1)
+    st = _setup(rng, slug, mode=pick(rng, ["auto-edit", "full-auto"]))
+    sb = Sandbox(files, st.root, network=st.network)
+    s = Session(sb, rng)
+    me, other = _session_id(rng), _session_id(rng)
+    title, doing, did = pick(
+        rng,
+        [
+            ("Type hints for pricing", "Add type hints to pricing.py", "Added type hints to pricing.py"),
+            ("Tidy pricing docstrings", "Rewrite the docstrings in pricing.py", "Rewrote the docstrings in pricing.py"),
+            ("Pricing: rounding rules", "Round results to cents", "Rounded results to cents"),
+        ],
+    )
+    wait = rng.random() < 0.5
+    try:
+        s.user(pick(rng, bug.asks))
+        _agents_check(s, st)
+        if not failing(s.run(pick(rng, RUN_TESTS), repo.test, code=None)):
+            raise Drop("tests passed before the fix")
+        s.step(pick(rng, READ_SRC), ("read_file", {"path": bug.file}))
+        edit = {"path": bug.file, "old_string": bug.bad, "new_string": bug.good}
+        refusal = team_text("heldRefusal", {"path": bug.file, "title": title, "id": other})
+        s.answered("", ("edit_file", edit, f"Error: {refusal}"))
+        board = team_text(
+            "boardReport",
+            [
+                _entry(other, title, "working", held=[bug.file], doing=doing),
+                _entry(me, pick(rng, ["Fix discount", "Discount bug"]), "working"),
+            ],
+            me,
+        )
+        s.answered(
+            pick(
+                rng, ["Another session is editing that file. Let me see what it's doing.", "Checking the board first."]
+            ),
+            ("team_board", {}, board),
+        )
+        if wait:
+            reply = f"{did}. Tests: the discount test still fails, not my part."
+            report = team_text("waitReport", [_entry(other, title, "idle", reply=reply)], False)
+            s.answered(
+                f"“{title}” should finish soon and the fix is one line, so I'll wait for it "
+                "rather than work around it.",
+                ("wait_for_sessions", {"sessions": [other]}, report),
+            )
+            # What the other session left in the file (its own change; the bug line is still there).
+            held = sb.root / bug.file
+            held.write_text('"""Prices, discounts and tax for the shop."""\n\n' + held.read_text())
+            s.step("It's done. Reading the file again, since it changed.", ("read_file", {"path": bug.file}))
+            s.step("", ("edit_file", edit))
+            out = s.run(pick(rng, AFTER_FIX), repo.test)
+            s.say(
+                f"Fixed: {bug.why}. I waited for the session “{title}”, which was editing {bug.file}, "
+                f"then made the change. "
+                f"{tests_line(rng, repo.test, out)}"
+            )
+        else:
+            text = (
+                f"The user asked me to fix a bug in {bug.file}, which you're editing, "
+                "so I can't change it until you end. "
+                f"Please make this change while you're in it: replace `{bug.bad.strip()}` with `{bug.good.strip()}` "
+                f"({bug.why}). Then `{repo.test}` should pass."
+            )
+            s.answered("", ("message_session", {"to": other, "text": text}, SENT_WORKING.format(title=title)))
+            s.say(
+                f"The bug: {bug.why}. I couldn't make the change myself: the session “{title}” is editing {bug.file} "
+                f"right now ({doing.lower()}), and two sessions can't edit one file at once. I sent it the exact fix, "
+                "so it gets it before its next step. Ask me again once it's done if you want me to check the tests."
+            )
+        return st, s
+    finally:
+        sb.close()
+
+
+def helper_part(rng: random.Random) -> tuple[Setup, Session] | None:
+    """A helper session's turn: the lead's brief, the part done in its worktree, a short report, no commit."""
+    i = rng.randrange(3)
+    repo = REPOS[i]
+    j = rng.randrange(2)
+    feat = repo.features[j]
+    slug = pick(rng, repo.names)
+    lead = pick(rng, ["Pricing and receipts", "Two features", "Split: helpers", "Parallel work"])
+    st = _setup(rng, slug, mode=pick(rng, ["auto-edit", "full-auto"]))
+    user = st.root.split("/")[2]
+    branch = f"ngtr/helper-{rng.randrange(16**6):06x}"
+    st.root = f"/Users/{user}/NeuralGTR Code/.worktrees/{slug}-{rng.randrange(16**8):08x}/{branch.split('/')[1]}"
+    st.team, st.lead, st.branch = "helper", lead, branch
+    sb = Sandbox(repo_files(repo, slug), st.root, network=st.network)
+    s = Session(sb, rng)
+    files = ", ".join(dict.fromkeys(p for p, _, _ in feat.edits))
+    try:
+        prompt = (
+            f"{feat.asks[0]}\n\nOnly touch {files}; another helper works on other files. "
+            f"Check it with `{repo.test}` and report what you changed."
+        )
+        s.user(team_text("helperBrief", lead, prompt))
+        _agents_check(s, st)
+        _explore(s, repo, feat)
+        for path, old, new in feat.edits:
+            if old == "":
+                s.step("", ("write_file", {"path": path, "content": new}))
+            else:
+                s.step("", ("edit_file", {"path": path, "old_string": old, "new_string": new}))
+        out = s.run(pick(rng, ["", "Running the tests."]), repo.test)
+        s.say(f"Done: {feat.done}\n\nChanged: {files}. Checked: `{repo.test}`, {passed_count(out)}. Left: nothing.")
+        return st, s
+    finally:
+        sb.close()
+
+
+# --------------------------------------------------------------------------
 # Rows
 # --------------------------------------------------------------------------
 
@@ -2627,13 +2959,16 @@ SCENARIOS: dict[str, tuple[float, Callable[[random.Random], object]]] = {
     "ask_choice": (0.03, ask_choice),
     "background": (0.02, background),
     "git_log": (0.02, recent_log),
+    # sessions that work together
+    "team_lead": (0.03, team_lead),
+    "held_file": (0.02, held_file),
+    "helper": (0.02, helper_part),
 }
 
 # The fine-tune's training length (scripts/kaggle/finetune.py reads the same variable); longer rows would
 # lose their final reply. 196 tokens of room for the chat template's own tokens.
 MAX_TOKENS = int(os.environ.get("NEURALGTR_MAX_SEQ_LEN", 4096)) - 196
 FINAL_MAX = 900
-SYSTEM_TOKENS = 700  # the agent system prompt is about 600-660 tokens before the project's AGENTS.md
 # Offered first when the whole tool list doesn't fit (the tools a row calls are always offered).
 CORE_TOOLS = ["read_file", "edit_file", "write_file", "run_command", "list_dir", "glob", "grep", "git_status",
               "git_diff", "update_todos", "ask_user", "propose_plan"]  # fmt: skip
@@ -2695,39 +3030,47 @@ def code_agent_conversations(n: int, seed: int = 0) -> list[Conversation]:
     names = list(SCENARIOS)
     weights = [SCENARIOS[k][0] for k in names]
     batch = app_prompts.Batch()
+    _batch.append(batch)
     rows: list[Conversation] = []
     stats: dict[str, int] = {}
     tries = 0
-    while len(rows) < n and tries < n * 4:
-        tries += 1
-        kind = rng.choices(names, weights)[0]
-        try:
-            got = SCENARIOS[kind][1](random.Random(rng.random()))
-        except Drop:
-            continue
-        if got is None:
-            continue
-        for st, s in got if isinstance(got, list) else [got]:
-            ctx = {
-                "projectName": st.name,
-                "root": st.root,
-                "platform": "darwin",
-                "sandbox": True,
-                "network": st.network,
-                "mode": st.mode,
-                "instructions": st.instructions,
-                "now": {"$date": st.now},
-            }
-            # The system prompt is still a placeholder here: count it as SYSTEM_TOKENS plus the AGENTS.md text.
-            fixed = estimate_tokens(s.msgs, []) + SYSTEM_TOKENS + int(len(st.instructions or "") / 3.6)
-            tools = fit_tools(parts.tools[st.mode], s.msgs, MAX_TOKENS - fixed, rng)
-            if tools is None:
+    try:
+        while len(rows) < n and tries < n * 4:
+            tries += 1
+            kind = rng.choices(names, weights)[0]
+            try:
+                got = SCENARIOS[kind][1](random.Random(rng.random()))
+            except Drop:
                 continue
-            row = [{"role": "system", "content": system_ref(batch, ctx), ROW_TOOLS: tools}, *s.msgs]
-            if not _final_ok(row):
+            if got is None:
                 continue
-            rows.append(row)
-            stats[kind] = stats.get(kind, 0) + 1
+            for st, s in got if isinstance(got, list) else [got]:
+                ctx = {
+                    "projectName": st.name,
+                    "root": st.root,
+                    "platform": "darwin",
+                    "sandbox": True,
+                    "network": st.network,
+                    "mode": st.mode,
+                    "instructions": st.instructions,
+                    "now": {"$date": st.now},
+                    "team": {"role": "helper", "lead": st.lead, "branch": st.branch}
+                    if st.team == "helper"
+                    else {"role": "lead"},
+                }
+                # The system prompt is still a placeholder here: the measured prompt plus the AGENTS.md text.
+                fixed = estimate_tokens(s.msgs, []) + parts.system_tokens + int(len(st.instructions or "") / 3.6)
+                offered = parts.helper_tools if st.team == "helper" else parts.tools
+                tools = fit_tools(offered[st.mode], s.msgs, MAX_TOKENS - fixed, rng)
+                if tools is None:
+                    continue
+                row = [{"role": "system", "content": system_ref(batch, ctx), ROW_TOOLS: tools}, *s.msgs]
+                if not _final_ok(row):
+                    continue
+                rows.append(row)
+                stats[kind] = stats.get(kind, 0) + 1
+    finally:
+        _batch.pop()
     batch.run()
     out = batch.fill(rows)
     print(f"[sft] code agent rows by scenario: {dict(sorted(stats.items()))}")

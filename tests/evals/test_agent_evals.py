@@ -25,7 +25,7 @@ TOOLS = [
 
 @pytest.fixture(autouse=True)
 def no_node(monkeypatch):
-    parts = ca.AppParts({m: TOOLS for m in ca.MODES}, "nudge", "approved")
+    parts = ca.AppParts({m: TOOLS for m in ca.MODES}, {m: TOOLS for m in ca.MODES}, "nudge", "approved", 1600)
     monkeypatch.setattr(ca, "app_parts", lambda: parts)
     monkeypatch.setattr(ae, "_system", lambda mode, name, root: f"system {mode}")
 

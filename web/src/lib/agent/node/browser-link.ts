@@ -102,7 +102,9 @@ export function browserLink(o: { dir: string; ports: readonly number[]; name: st
     private parts: Buffer[] = [];
     readonly calls = new Map<string, (r: BrowserCallResult) => void>();
     private timer = setTimeout(() => this.end(), HANDSHAKE_MS).unref();
-    constructor(private sock: Duplex) {
+    private sock: Duplex;
+    constructor(sock: Duplex) {
+      this.sock = sock;
       // The link never keeps the process running by itself (ngtr -p ends when its turn does).
       (sock as Duplex & { unref?: () => void }).unref?.();
       sock.on("data", (d: Buffer) => this.data(d));

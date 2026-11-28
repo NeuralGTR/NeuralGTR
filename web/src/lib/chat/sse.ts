@@ -59,11 +59,10 @@ export class ConnectionLost extends Error {}
 
 /** A reply cut off after it started, for a caller that continues it (`keepPartial`); `note` says what happened. */
 export class StreamCut extends Error {
-  constructor(
-    message: string,
-    readonly note: string,
-  ) {
+  readonly note: string;
+  constructor(message: string, note: string) {
     super(message);
+    this.note = note;
   }
 }
 

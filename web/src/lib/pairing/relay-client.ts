@@ -39,11 +39,10 @@ export interface RelayOptions {
 
 /** Thrown by `post` with the relay's own words ("The phone isn't connected."). */
 export class RelayPostError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
+  readonly status: number;
+  constructor(message: string, status: number) {
     super(message);
+    this.status = status;
   }
 }
 

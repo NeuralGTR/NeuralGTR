@@ -43,6 +43,13 @@ when you rework an old one; don't rewrite working code only to match.
   then cover stale attempts and every exit (success, failure, timeout, cancel). Build events the way
   production does; these tests need no DOM, timers or mocks.
 
+## TypeScript that Node can run
+
+`lib/` code also runs in plain Node with its types stripped (the SFT export's prompt bridge,
+`scripts/app-prompts/bridge.mjs`), so it uses only syntax that can be erased: no parameter properties
+(`constructor(readonly status: number)`), enums or namespaces. `erasableSyntaxOnly` in `tsconfig.json`
+enforces it.
+
 ## Plain-HTTP pages
 
 A self-hosted app can be opened over plain HTTP at a LAN or Tailscale address

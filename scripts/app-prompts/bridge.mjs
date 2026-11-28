@@ -16,6 +16,7 @@ const MODULES = {
   agentPrompt: "@/lib/agent/prompt",
   agentTools: "@/lib/agent/tools",
   agentLoop: "@/lib/agent/loop",
+  agentTeam: "@/lib/agent/team",
   // The chat's tools (neuralgtr/synthetic/apptools.py): web, memory and computer-access specs and prompt lines
   chatTools: "@/lib/tools/chat-tools",
 };

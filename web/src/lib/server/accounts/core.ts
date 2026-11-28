@@ -10,13 +10,13 @@ import { all, count, run, transaction } from "./db";
 
 /** A failure the user should see, with its HTTP status. */
 export class AccountError extends Error {
-  constructor(
-    message: string,
-    readonly status = 400,
-    /** For 429: how long to wait, sent as Retry-After. */
-    readonly retryAfterMs?: number,
-  ) {
+  readonly status: number;
+  /** For 429: how long to wait, sent as Retry-After. */
+  readonly retryAfterMs?: number;
+  constructor(message: string, status = 400, retryAfterMs?: number) {
     super(message);
+    this.status = status;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 
