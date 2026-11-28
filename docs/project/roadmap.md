@@ -398,7 +398,30 @@ nothing pushed; the working tree holds uncommitted work, listed below, that hasn
 - **Still open from the parallel sessions:**
   - ngtr: line-range completion; display (tabs, keybinds, themes); `--file` `--session` `--agent` `--archived`;
     `ngtr upgrade`/`uninstall`; the VS Code extension
-  - code-extensions: session export/import
+  - code-extensions (shell parser 4683834, MCP in Code mode 4edaadc, skill catalogs c5eeb51, team settings from a
+    URL 8a92cb9, references a41eb02 are done; tests pass, but none of it was tried in a rebuilt desktop app):
+    - **Check in the app** (needs a rebuild with `NEURALGTR_ACCOUNT_SERVER`): Settings → Skills → catalogs (add,
+      approve, update waiting for approval, remove); Settings → the team-policy line with its URL and "last fetched";
+      a project's `.neuralgtr/references.json` asking in the native dialog, then `@docs` in a Code message and the
+      agent calling `reference`; Settings → Code → "MCP servers listed directly" with Code mode on.
+    - **References, left:** a worktree session resolves a relative folder (`../product-docs`) from its worktree
+      folder, not the project's, so it can point at the wrong place: resolve against the main project's root
+      (`worktreeOf`) in `desktop/src/code/references.ts` callers (`run-tool.ts` only has the worktree's root today).
+      The composer's `@` menu doesn't offer references yet (typing `@name` works): add them next to files in
+      `components/code/` and in `ngtr`'s `@` completion. No settings screen lists or refreshes references; clones
+      are never deleted when a reference is removed (clean up `references/` in the app data folder). Clones run
+      `git` directly and ignore the corporate proxy settings unless git's own config has them.
+    - **Session export/import** (roadmap item below): not started; `ngtr` has an export without secret removal.
+    - **Small follow-ups:** `web/src/lib/agent/tools.ts` still has its own `ruleMatches` beside `policy.ts`'s
+      (remove the duplicate); `commandRule` never suggests a rule for chained commands though the shell parser
+      could split them; `desktop/src/net-guard.ts` (skill catalogs, team policy) doesn't use the corporate proxy
+      from `network.ts` yet; `ngtr` doesn't fetch the team policy URL itself (it reads the app's kept copy only if
+      the app ran); `ngtr` can't approve a project's `references.json` (only your own file works there).
+    - **AGENTS.md layout lines to add** (the owner's file): `web/src/lib/agent/shell-parse.ts` (+ its byte-identical
+      copy `desktop/src/shell-parse.ts`, checked by a test), `web/src/lib/agent/mcp-script.ts`,
+      `desktop/src/net-guard.ts`, `desktop/src/code/skill-catalogs.ts`,
+      `web/src/components/chat/skill-catalogs-settings.tsx`, the remote functions in `desktop/src/managed-policy.ts`,
+      `desktop/src/code/references.ts`; and `references.json` in the `.neuralgtr/` folder line.
 - **GTR rows (v9), done 2026-11-28:** `generate_image`/`generate_video` chat rows in `apptools.py`, `show_artifact`
   and `generate_image` Code rows in `codeagent.py` (docs/models/model-versions.md "Needed changes").
 - **Not started:** one local agent service, ACP editor clients, the coding agent in GitHub/GitLab, projects over
@@ -474,8 +497,8 @@ listed above are left out). Roughly in order of value for the effort.
 - [x] **References** (2026-11-28): named folders and git repositories outside the project (`docs: ../product-docs`,
       `effect: Effect-TS/effect`), cloned and refreshed once a day in the app's data folder, read-only, listed to the
       agent with a line on when to use each, and attachable in the composer by name (`@docs`;
-      [desktop.md](../product/desktop.md#references)). Follow-up: a worktree session reads relative folder paths from
-      its worktree, not the project's folder; a references picker in the composer's `@` menu
+      [desktop.md](../product/desktop.md#references), a41eb02). What's left is under "Still open" above
+      (code-extensions)
 - [x] **Session and worktree tools for the agent** (0c86618, 2026-11-28): rename its session, make, list and remove a worktree (removing
       one asked like an edit), move the session into one
 - [x] **More in the agent browser:** network requests and responses, performance traces, heap inspection and
