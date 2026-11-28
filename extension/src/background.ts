@@ -15,6 +15,7 @@ import { checkArgs, BROWSER_PROTOCOL, type BrowserClient, type BrowserToolName, 
 import { LINK_PATH, LINK_PORTS, linkMac, randomNonce, sameMac, codeKey, type LinkDone, type LinkProof } from "@/lib/browser/link";
 
 import { authHeaders, hasServerAccess, loadAccount } from "./account";
+import { type Misses, noteTry, portsToTry } from "./scan";
 import { parseKeys } from "./keys";
 import { GLIDE_MS, type OverlayCommand, overlayExpression } from "./overlay";
 import { needsAsk, refusal, siteOf, type SiteAnswer } from "./policy";
@@ -206,12 +207,14 @@ function connect(port: number, pair?: string): Promise<string | null> {
     let linkId = "";
     let key: string | null = null;
     let viaAccount = false;
+    let opened = false;
     let ping: ReturnType<typeof setInterval> | undefined;
     const timer = setTimeout(() => {
       finish("The app didn't answer.");
       ws.close();
     }, 8000);
     ws.onopen = async () => {
+      opened = true;
       const { links } = await settings();
       key = pair ? null : await accountKey();
       if (!pair && !links.length && !key) return ws.close();
@@ -281,23 +284,33 @@ function connect(port: number, pair?: string): Promise<string | null> {
       if (ping) clearInterval(ping);
       if (sockets.get(port) === ws) sockets.delete(port);
       callers.delete(`link:${port}`);
-      finish("Couldn't connect: is the app running?");
+      finish(opened ? "The app closed the link." : NOT_LISTENING);
       void badge();
     };
     ws.onerror = () => undefined;
   });
 }
 
-/** Looks for linked apps on the ports they use (every 30 s while links exist or it is signed in, and at start). */
-async function scan() {
+/** What connect() says when nothing listens on the port (the app isn't running). */
+const NOT_LISTENING = "Couldn't connect: is the app running?";
+const misses: Misses = new Map();
+
+/**
+ * Looks for the apps it can link to (scan.ts: only ports that can answer, backing off on ones that keep refusing),
+ * every 30 s while it has links or is signed in, and at start. `fresh` forgets the back-off (signing in, Chrome starting).
+ */
+async function scan(fresh = false) {
+  if (fresh) misses.clear();
   const { links, paused, accountLink } = await settings();
-  if (paused || (!links.length && !(accountLink && (await loadAccount()).token))) return;
-  await Promise.all(LINK_PORTS.filter((p) => !sockets.has(p)).map((p) => connect(p)));
+  const account = accountLink && !!(await loadAccount()).token;
+  if (paused) return;
+  const ports = portsToTry({ links, account, open: new Set(sockets.keys()), misses, now: Date.now() });
+  await Promise.all(ports.map(async (p) => noteTry(misses, p, (await connect(p)) !== NOT_LISTENING, Date.now())));
 }
 chrome.alarms.create("scan", { periodInMinutes: 0.5 });
 chrome.alarms.onAlarm.addListener((a) => a.name === "scan" && void scan());
-chrome.runtime.onStartup.addListener(() => void scan());
-chrome.runtime.onInstalled.addListener(() => void scan());
+chrome.runtime.onStartup.addListener(() => void scan(true));
+chrome.runtime.onInstalled.addListener(() => void scan(true));
 
 // ---------- the tab group ----------
 
@@ -967,7 +980,7 @@ chrome.runtime.onMessage.addListener((raw, sender, reply) => {
       case "pause":
         await save({ paused: m.paused });
         if (m.paused) await stopAll();
-        else void scan();
+        else void scan(true);
         await badge();
         return reply(true);
       case "share-tab": {
@@ -985,7 +998,7 @@ chrome.runtime.onMessage.addListener((raw, sender, reply) => {
           if (sockets.has(port)) continue;
           const e = await connect(port, m.code);
           if (e === null) return reply({ error: null });
-          if (!/Couldn't connect|didn't answer|not waiting/i.test(e)) error = e;
+          if (!/Couldn't connect|didn't answer|not waiting|closed the link/i.test(e)) error = e;
         }
         return reply({ error });
       }
@@ -1042,7 +1055,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   void registerBridge();
   // A new sign-in pairs through the account again (and looks for the desktop app now); signing out forgets the key.
   accountKeyCache = null;
-  if (changes.token?.newValue) void save({ accountLink: true }).then(scan);
+  if (changes.token?.newValue) void save({ accountLink: true }).then(() => scan(true));
 });
 chrome.permissions.onAdded.addListener(() => void registerBridge());
 chrome.permissions.onRemoved.addListener(() => void registerBridge());

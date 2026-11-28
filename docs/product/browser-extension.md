@@ -167,7 +167,7 @@ signing the extension in again turns it on. `ngtr` has no account sign-in, so it
 3. In the extension's side panel choose **More → Settings**, type the code under **Connected** and choose **Connect**.
 
 After that they reconnect by themselves whenever both are running. The desktop app listens on `127.0.0.1:47391`, and
-each `ngtr` on the first free port of `47392`–`47399`. The extension looks for them every 30 seconds. In the desktop app the link lives in the agent host's background process, so both Code and chats in the
+each `ngtr` on the first free port of `47392`–`47399`. The extension looks for them every 30 seconds, only on the ports that can answer: the desktop app's while the extension is signed in or has a desktop link, the `ngtr` ports only while it has an `ngtr` link. Chrome lists every refused try on the extension's **Errors** page, so a port where nothing listens is tried less often, up to every 2 minutes, until signing in, Chrome restarting or a new pairing starts it over. In the desktop app the link lives in the agent host's background process, so both Code and chats in the
 app use it.
 
 **The handshake.** Before anything else is said, both sides prove they hold the same secret (the code while pairing,
