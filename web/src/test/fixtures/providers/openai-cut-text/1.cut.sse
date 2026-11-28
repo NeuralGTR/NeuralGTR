@@ -1,0 +1,4 @@
+data: {"id":"chatcmpl-c1","object":"chat.completion.chunk","created":1764300000,"model":"gpt-test","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-c1","object":"chat.completion.chunk","created":1764300000,"model":"gpt-test","choices":[{"index":0,"delta":{"content":"Plan:\n1. Read"},"finish_reason":null}]}
+

@@ -339,6 +339,8 @@ the cost. Each item works with any model, not only GTR.
       every machine, which users can't loosen ([desktop.md](../product/desktop.md#managed-policy), 2026-11-26)
 - [x] **Language-server diagnostics after edits** ([desktop.md](../product/desktop.md#diagnostics-after-edits), 2026-11-26)
 - [ ] **Deeper tests** of the agent loop and tools: a test for every rule the loop and the tools must keep
+      (started 2026-11-28: whole turns against providers' streams, cuts, stops, parallel calls and refused keys in
+      `provider-replay.test.ts`, [agent-host.md](../product/agent-host.md#tests); the tools' own rules are next)
 
 ### Durable agent core and editor clients (2026-11-26)
 The next layer for NeuralGTR Code: sessions that survive crashes, lower cost per turn, one local service every
@@ -397,11 +399,10 @@ nothing pushed; the working tree holds uncommitted work, listed below, that hasn
   - ngtr: line-range completion; display (tabs, keybinds, themes); `--file` `--session` `--agent` `--archived`;
     `ngtr upgrade`/`uninstall`; the VS Code extension
   - code-extensions: session export/import
-  - code-ops: the troubleshooting doc and commands
 - **GTR rows (v9), done 2026-11-28:** `generate_image`/`generate_video` chat rows in `apptools.py`, `show_artifact`
   and `generate_image` Code rows in `codeagent.py` (docs/models/model-versions.md "Needed changes").
 - **Not started:** one local agent service, ACP editor clients, the coding agent in GitHub/GitLab, projects over
-  SSH/WSL, translations, deeper tests, recorded provider traffic.
+  SSH/WSL, translations, the rest of the deeper tests.
 - **Before committing anything above:** run web lint/test/build, desktop lint/test, the extension checks,
   pytest and ruff. Commit each piece's files on their own (`git commit -- <paths>`). Then update README.md and
   docs/README.md for the new features, and tick the items in this file.
@@ -436,9 +437,12 @@ nothing pushed; the working tree holds uncommitted work, listed below, that hasn
   - [ ] `ngtr upgrade` and `ngtr uninstall`
 - [x] **Attention:** a sound and a system notification when a session needs an answer or finishes, in the app and
       in `ngtr`, each switchable (2026-11-27, [desktop.md](../product/desktop.md#attention))
-- [ ] **Test infrastructure:** recorded provider traffic replayed in tests (real request and reply shapes for every
-      provider, no network in CI), full-flow simulations of the agent host with its clients, and stories for
-      `ngtr`'s full-screen components
+- [x] **Test infrastructure:** provider traffic replayed in tests through the real adapters (OpenAI-compatible,
+      Anthropic, OpenRouter, llama-server; no network in CI) and full-flow simulations of the agent host with a
+      client on the wire (2026-11-28, [agent-host.md](../product/agent-host.md#tests))
+  - [ ] Stories for `ngtr`'s full-screen components
+  - [ ] Fixtures recorded from the real providers with `web/scripts/record-provider.mts` (today's are written by
+        hand to their documented formats)
 
 ### Agents, ngtr and remote machines (2026-11-27)
 What NeuralGTR Code still lacks next to opencode, from a comparison of the two on 2026-11-27 (items already
@@ -507,8 +511,8 @@ listed above are left out). Roughly in order of value for the effort.
 - [x] **Corporate networks:** proxy settings, extra certificate authorities (antivirus and HTTPS inspection) and
       client certificates, for the desktop app, its agent host and `ngtr` (d94122a, restored in 311f4da;
       docs/operations/corporate-networks.md)
-- [ ] **Troubleshooting:** a doc and commands for logs, the agent host's state, heap and CPU profiles, and what to
-      attach to a bug report (nothing private by default)
+- [x] **Troubleshooting:** a doc and commands for logs, the agent host's state, heap and CPU profiles, and what to
+      attach to a bug report (nothing private by default) (8286d2c, [troubleshooting.md](../operations/troubleshooting.md), 2026-11-28)
 
 ## Later: gtr-1-lite and beyond
 - [ ] Multi-GPU DDP run; FSDP if memory requires it

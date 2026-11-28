@@ -1,0 +1,12 @@
+data: {"id":"gen-r1","object":"chat.completion.chunk","created":1764300000,"model":"x/test","choices":[{"index":0,"delta":{"role":"assistant","content":"","reasoning":"Two plus "},"finish_reason":null}]}
+
+data: {"id":"gen-r1","object":"chat.completion.chunk","created":1764300000,"model":"x/test","choices":[{"index":0,"delta":{"content":"","reasoning":"two is four."},"finish_reason":null}]}
+
+data: {"id":"gen-r1","object":"chat.completion.chunk","created":1764300000,"model":"x/test","choices":[{"index":0,"delta":{"content":"4"},"finish_reason":null}]}
+
+data: {"id":"gen-r1","object":"chat.completion.chunk","created":1764300000,"model":"x/test","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+
+data: {"id":"gen-r1","object":"chat.completion.chunk","created":1764300000,"model":"x/test","choices":[],"usage":{"prompt_tokens":30,"completion_tokens":8,"total_tokens":38}}
+
+data: [DONE]
+

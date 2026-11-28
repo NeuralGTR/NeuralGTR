@@ -79,8 +79,9 @@ host only.
 - **Content.** We add no filter and no system prompt naming GTR: the provider's own rules apply.
   The hosting channel's content setting (`NEURALGTR_CONTENT_POLICY`, [hosting.md](../operations/hosting.md)) still
   applies, because it comes from the hosting and store terms, not from us.
-- **Errors** name the provider ("*name* didn't accept the API key …"). A rejected key is a 502, so it
-  isn't mistaken for "sign in to NeuralGTR".
+- **Errors** name the provider ("*name* didn't accept the API key …"). A refused request (a rejected key, no
+  credit left, a bad request) is a 400, so it isn't mistaken for "sign in to NeuralGTR" and is shown at once instead
+  of being tried again; only the provider being down or slow (5xx) is a 502, which the app tries again.
 - **Videos in.** A model on an OpenRouter or custom OpenAI-compatible connection that watches videos is marked
   **Video**, and clips attached in chats go to it as `video_url` parts ([Video](web.md#video)).
 - **Pictures and videos.** An OpenAI, xAI or Google Gemini connection also lets chats and Code make

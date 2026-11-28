@@ -24,6 +24,7 @@ Several roadmap items need the loop to run without a window:
 - [Approvals with no window open](#approvals-with-no-window-open)
 - [Sessions on disk](#sessions-on-disk)
 - [Session logs](#session-logs)
+- [Tests](#tests)
 - [Steps](#steps)
 - [Decisions](#decisions)
 
@@ -196,6 +197,31 @@ then appends only what changed:
 - **Moving over:** a session still in `<id>.json` is read as before and moves to the log on its next save; the JSON file
   is then removed. Logs are always read, so with the flag turned off again each session moves back to `<id>.json` on
   its next save.
+
+## Tests
+
+Code's tests run at three depths, all in `npm test` (no network, no keys):
+
+| Depth | Files | What is real |
+| --- | --- | --- |
+| Loop and tools | `web/src/lib/agent/agent.test.ts`, `host.test.ts` | the loop and the host, with a scripted model that hands over finished replies |
+| Provider replay | `web/src/lib/agent/provider-replay.test.ts` | everything from a provider's bytes to the loop |
+| Host flows | `web/src/lib/agent/host-flow.test.ts` | a client on the wire, the host, the loop and a provider's bytes |
+
+- **Provider replay.** `web/src/test/provider-replay.ts` stubs `fetch` on both sides of the app: the page's request to
+  `/api/chat` goes to the real provider adapter (`providerChat`: the OpenAI-compatible one, or Anthropic's SDK), and
+  the adapter's request to the provider gets the next body from a fixture folder in `web/src/test/fixtures/providers/`
+  (one file per answer; `.cut` and `.hang` streams, and error statuses). Bodies are sent a few bytes at a time, so every
+  parser meets events split mid-way. Only the `/api/chat` route's own checks (accounts, rate limits, picking the
+  connection) are left out. The tests cover tool calls in pieces, Anthropic `tool_use` and thinking, OpenRouter
+  reasoning, parallel calls from llama-server, usage and cache counts, a reply cut mid-text (continued) or mid-call
+  (sent again), a stop mid-stream and a rejected key (said at once, never retried).
+- **Host flows.** A client speaks `agent-protocol/v1` as JSON text to the real host, which runs replayed provider
+  turns against a fake desktop app that records the tool calls it runs and the sessions it saves: an approval answered
+  or declined from the client, an error turn followed by a working one, and a late client catching up to the same view.
+- **Recording.** The fixtures were written by hand to each provider's documented stream format.
+  `web/scripts/record-provider.mts` records a real answer with your own key and prompts written for the purpose; it
+  saves only the answer body (the fixtures' README has the steps).
 
 ## Steps
 

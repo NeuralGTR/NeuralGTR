@@ -1,0 +1,2 @@
+data: {"id":"chatcmpl-h1","object":"chat.completion.chunk","created":1764300000,"model":"gpt-test","choices":[{"index":0,"delta":{"content":"Working on"},"finish_reason":null}]}
+

@@ -1,0 +1,6 @@
+data: {"id":"chatcmpl-l2","object":"chat.completion.chunk","created":1764300000,"model":"gtr-test","choices":[{"index":0,"delta":{"content":"Both are fine."},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-l2","object":"chat.completion.chunk","created":1764300000,"model":"gtr-test","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+
+data: [DONE]
+

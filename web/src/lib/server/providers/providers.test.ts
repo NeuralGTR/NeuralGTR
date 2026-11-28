@@ -207,9 +207,24 @@ describe("Anthropic translation", () => {
 describe("provider errors", () => {
   it("names the provider and keeps our 401 for our own sign-in", async () => {
     const res = providerError({ label: "Work" }, 401, '{"error":{"message":"bad key"}}');
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(400);
     expect(((await res.json()) as { error: string }).error).toMatch(/^Work didn't accept the API key: bad key/);
-    expect(providerError({ label: "Work" }, 429, "slow down").status).toBe(429);
+  });
+  // A refusal is an answer to show (400, never retried by the page); only the provider being down is retried (502).
+  it.each([
+    [400, 400],
+    [401, 400],
+    [402, 400],
+    [403, 400],
+    [404, 404],
+    [408, 502],
+    [422, 400],
+    [429, 429],
+    [500, 502],
+    [503, 502],
+    [529, 502],
+  ])("provider %i -> ours %i", (theirs, ours) => {
+    expect(providerError({ label: "Work" }, theirs, "x").status).toBe(ours);
   });
 });
 
