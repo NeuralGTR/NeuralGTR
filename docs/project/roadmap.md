@@ -398,30 +398,36 @@ nothing pushed; the working tree holds uncommitted work, listed below, that hasn
 - **Still open from the parallel sessions:**
   - ngtr: line-range completion; display (tabs, keybinds, themes); `--file` `--session` `--agent` `--archived`;
     `ngtr upgrade`/`uninstall`; the VS Code extension
-  - code-extensions (shell parser 4683834, MCP in Code mode 4edaadc, skill catalogs c5eeb51, team settings from a
-    URL 8a92cb9, references a41eb02 are done; tests pass, but none of it was tried in a rebuilt desktop app):
-    - **Check in the app** (needs a rebuild with `NEURALGTR_ACCOUNT_SERVER`): Settings → Skills → catalogs (add,
-      approve, update waiting for approval, remove); Settings → the team-policy line with its URL and "last fetched";
-      a project's `.neuralgtr/references.json` asking in the native dialog, then `@docs` in a Code message and the
-      agent calling `reference`; Settings → Code → "MCP servers listed directly" with Code mode on.
-    - **References, left:** a worktree session resolves a relative folder (`../product-docs`) from its worktree
-      folder, not the project's, so it can point at the wrong place: resolve against the main project's root
-      (`worktreeOf`) in `desktop/src/code/references.ts` callers (`run-tool.ts` only has the worktree's root today).
-      The composer's `@` menu doesn't offer references yet (typing `@name` works): add them next to files in
-      `components/code/` and in `ngtr`'s `@` completion. No settings screen lists or refreshes references; clones
-      are never deleted when a reference is removed (clean up `references/` in the app data folder). Clones run
-      `git` directly and ignore the corporate proxy settings unless git's own config has them.
-    - **Session export/import** (roadmap item below): not started; `ngtr` has an export without secret removal.
-    - **Small follow-ups:** `web/src/lib/agent/tools.ts` still has its own `ruleMatches` beside `policy.ts`'s
-      (remove the duplicate); `commandRule` never suggests a rule for chained commands though the shell parser
-      could split them; `desktop/src/net-guard.ts` (skill catalogs, team policy) doesn't use the corporate proxy
-      from `network.ts` yet; `ngtr` doesn't fetch the team policy URL itself (it reads the app's kept copy only if
-      the app ran); `ngtr` can't approve a project's `references.json` (only your own file works there).
-    - **AGENTS.md layout lines to add** (the owner's file): `web/src/lib/agent/shell-parse.ts` (+ its byte-identical
-      copy `desktop/src/shell-parse.ts`, checked by a test), `web/src/lib/agent/mcp-script.ts`,
-      `desktop/src/net-guard.ts`, `desktop/src/code/skill-catalogs.ts`,
-      `web/src/components/chat/skill-catalogs-settings.tsx`, the remote functions in `desktop/src/managed-policy.ts`,
-      `desktop/src/code/references.ts`; and `references.json` in the `.neuralgtr/` folder line.
+  - code-extensions: session export/import
+  - code-ops (cache warming, browser tools, corporate networks, phone push, troubleshooting, tests), all committed:
+    d1051d5, e675644, 61a9088, d94122a + 311f4da, 4124d50, 8286d2c, b434db2. What is left:
+    - **Needs a person to check:**
+      - The desktop app's **Help → Troubleshooting** menu (Show Logs, Save Bug Report…, Profile the Agent Host…,
+        Save Agent Host Memory…) was never run in the real Electron app, only its parts in tests. Run `npm start`,
+        try each item, and read a saved report for anything private.
+      - Phone notifications (`docs/product/phone.md#notifications`) were only tested end to end in Node: pair a real
+        phone, turn **Notifications** on (on iPhone the page must be added to the Home Screen first), close the
+        page, and check a notification arrives when a session needs an answer or finishes.
+      - Corporate networks (`docs/operations/corporate-networks.md`) were checked in tests only, not on a
+        real company network with its own CA or client certificates.
+    - **Deeper tests, still open** (`docs/product/agent-host.md#tests`): the provider replay covers turns, cuts, stops,
+      parallel calls and a rejected key. Not yet: a table of the tools' own rules (paths outside the project, the
+      sandbox, permission rules, read-before-edit, long outputs and `read_output`), compaction in the middle of a
+      replayed turn, subagents and `task` against replayed streams, plan mode and goal mode end to end, and a 429
+      with Retry-After (needs fake timers, since the client waits for real).
+    - **Test infrastructure, still open:** fixtures recorded from the real providers (today's are hand-written to
+      their documented formats; record with `web/scripts/record-provider.mts` and your own key, read the file, then
+      add the test), fixtures for the other kinds (DeepSeek, Gemini, xAI, Mistral, Groq), a replay through the real
+      `/api/chat` route with its account and rate-limit checks, and stories for `ngtr`'s full-screen components.
+    - **Found while testing, not fixed:** with an Anthropic connection, a stream that breaks upstream mid-reply
+      ends the turn with an error, while an OpenAI-compatible one is continued from what came (the Anthropic
+      adapter turns the broken stream into an error event, `anthropicChat` in `web/src/lib/server/providers/anthropic.ts`).
+    - **Docs only the owner edits:** AGENTS.md's layout needs `web/src/lib/agent/cache-warm*.ts`, `browser-devtools.ts`,
+      `lib/network/corporate.ts`, `node/web-push.ts`, `node/diagnostics.ts`, `lib/pairing/push-machine.ts`,
+      `hooks/use-phone-push.ts`, `public/pair-sw.js`, `src/test/provider-replay.ts` + `src/test/fixtures/`,
+      `scripts/record-provider.mts`, and on the desktop side `src/network.ts`, `network-electron.ts`, `log-file.ts`,
+      `troubleshooting.ts`; `docs/README.md` needs rows for `docs/operations/corporate-networks.md` and
+      `docs/operations/troubleshooting.md`; README.md could mention phone notifications and the troubleshooting tools.
 - **GTR rows (v9), done 2026-11-28:** `generate_image`/`generate_video` chat rows in `apptools.py`, `show_artifact`
   and `generate_image` Code rows in `codeagent.py` (docs/models/model-versions.md "Needed changes").
 - **Not started:** one local agent service, ACP editor clients, the coding agent in GitHub/GitLab, projects over
@@ -497,8 +503,8 @@ listed above are left out). Roughly in order of value for the effort.
 - [x] **References** (2026-11-28): named folders and git repositories outside the project (`docs: ../product-docs`,
       `effect: Effect-TS/effect`), cloned and refreshed once a day in the app's data folder, read-only, listed to the
       agent with a line on when to use each, and attachable in the composer by name (`@docs`;
-      [desktop.md](../product/desktop.md#references), a41eb02). What's left is under "Still open" above
-      (code-extensions)
+      [desktop.md](../product/desktop.md#references)). Follow-up: a worktree session reads relative folder paths from
+      its worktree, not the project's folder; a references picker in the composer's `@` menu
 - [x] **Session and worktree tools for the agent** (0c86618, 2026-11-28): rename its session, make, list and remove a worktree (removing
       one asked like an edit), move the session into one
 - [x] **More in the agent browser:** network requests and responses, performance traces, heap inspection and
