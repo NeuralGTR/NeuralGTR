@@ -6,6 +6,7 @@
 
 import { BrowserWindow, Menu, app, clipboard, shell, type MenuItemConstructorOptions, type WebContents } from "electron";
 
+import { troubleshootingItems } from "./troubleshooting.js";
 import { checkForUpdatesNow } from "./updates.js";
 
 const send = (command: string) => () => BrowserWindow.getFocusedWindow()?.webContents.send("command", command);
@@ -74,6 +75,8 @@ export function installAppMenu(): void {
       role: "help",
       submenu: [
         pageShortcut("Keyboard Shortcuts", "CmdOrCtrl+/", "shortcuts"),
+        { type: "separator" },
+        { label: "Troubleshooting", submenu: troubleshootingItems() },
       ],
     },
   ];

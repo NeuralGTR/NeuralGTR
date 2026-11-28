@@ -33,6 +33,7 @@ import { applyEvent, type Approval, type CodeSession, type RunContext } from "@/
 import type { Mode } from "@/lib/agent/tools";
 import { sessionStats } from "@/lib/agent/stats";
 import { serveHost } from "@/lib/agent/wire";
+import { bugReport, hostState, logTo, MAX_PROFILE_MS, tailLog } from "@/lib/agent/node/diagnostics";
 import { applyNetwork, describeNetwork, loadNetworkSettings } from "@/lib/network/corporate";
 import { runWebTool } from "@/lib/tools/web-tools";
 
@@ -72,7 +73,11 @@ Usage:
   ngtr models [--json]         the models ngtr can use (from the server, or the environment's keys)
   ngtr reload                  running ngtrs re-read skills, commands, plugins, MCP servers and models
   ngtr debug config|paths      what ngtr runs with, and where it keeps things (no keys shown)
+  ngtr debug logs              where ngtr's log is, and its last lines
+  ngtr debug state [--pid <n>] what a running ngtr's agent host is doing (counts and states; --with-titles adds titles)
+  ngtr debug cpu-profile [--pid <n>] [--seconds 10]   a CPU profile of a running ngtr
   ngtr debug heap-dump [--pid <n>]   a heap snapshot of a running ngtr (or of this one)
+  ngtr debug report [--out <file>] [--with-titles]   a bug report to read and share yourself (nothing is sent)
   ngtr upgrade [--check]       install the newest ngtr from npm
   ngtr uninstall [--purge]     remove ngtr (--purge: its saved sessions too, after asking)
 
@@ -147,6 +152,9 @@ interface Options {
   env: string[];
   headers: string[];
   pid: number | null;
+  /** `ngtr debug cpu-profile --seconds`, `ngtr debug state|report --with-titles`. */
+  seconds: number;
+  withTitles: boolean;
   purge: boolean;
   yes: boolean;
   check: boolean;
@@ -197,6 +205,8 @@ function parseArgs(argv: string[]): Options {
     env: [],
     headers: [],
     pid: null,
+    seconds: 10,
+    withTitles: false,
     purge: false,
     yes: false,
     check: false,
@@ -271,7 +281,12 @@ function parseArgs(argv: string[]): Options {
       const v = value(i++, a);
       if (!/^\d+$/.test(v)) fail("--pid takes a process id.");
       o.pid = Number(v);
-    } else if (a === "--purge") o.purge = true;
+    } else if (a === "--seconds") {
+      const v = Number(value(i++, a));
+      if (!Number.isInteger(v) || v < 1 || v * 1000 > MAX_PROFILE_MS) fail(`--seconds takes a whole number from 1 to ${MAX_PROFILE_MS / 1000}.`);
+      o.seconds = v;
+    } else if (a === "--with-titles") o.withTitles = true;
+    else if (a === "--purge") o.purge = true;
     else if (a === "--yes" || a === "-y") o.yes = true;
     else if (a === "--check") o.check = true;
     else if (a === "--from") {
@@ -515,7 +530,19 @@ async function main(): Promise<void> {
         .then((list) => models.splice(0, models.length, ...list))
         .catch(() => {}),
   ]);
-  if (o.command === "chat") registerRunning(where.run, { project: project.id, root: project.root }, { reload: () => reloaders.forEach((f) => f()) });
+  if (o.command === "chat")
+    registerRunning(where.run, { project: project.id, root: project.root }, { reload: () => reloaders.forEach((f) => f()), state: (titles) => hostState(host.snapshot(), titles) });
+  // Errors and warnings also go to ngtr's log (`ngtr debug logs`, docs/operations/troubleshooting.md#logs).
+  if (o.command === "chat" || o.command === "print") {
+    const log = logTo(path.join(where.state, "ngtr.log"));
+    for (const level of ["error", "warn"] as const) {
+      const print = console[level].bind(console);
+      console[level] = (...parts: unknown[]) => {
+        print(...parts);
+        log(level, ...parts);
+      };
+    }
+  }
 
   // The full-screen interface, in a terminal that can show it (a pipe or a dumb terminal gets the plain one).
   if (o.command === "chat" && !o.plain && o.input && process.stdout.isTTY && process.env.TERM !== "dumb") {
@@ -781,7 +808,7 @@ async function sessionCommand(o: Options, host: ReturnType<typeof createHost>, p
   }
 }
 
-/** `ngtr debug config|paths|heap-dump`: nothing secret is printed, only which keys are set. */
+/** `ngtr debug config|paths|logs|state|cpu-profile|heap-dump|report`: nothing secret is printed, only which keys are set. */
 async function debugCommand(o: Options, where: Paths, root: string): Promise<void> {
   const [sub] = o.args;
   if (sub === "paths") {
@@ -796,28 +823,72 @@ async function debugCommand(o: Options, where: Paths, root: string): Promise<voi
     for (const [k, v] of rows) process.stdout.write(`${k.padEnd(42)} ${v}\n`);
     return;
   }
+  const config = () => ({
+    version: VERSION,
+    install: installKind(where.script),
+    node: process.version,
+    platform: `${process.platform} ${process.arch}`,
+    project: root,
+    server: o.standalone ? null : o.server,
+    standalone: o.standalone,
+    env_keys: o.envKeys,
+    keys_in_environment: envKeyNames(process.env),
+    model: o.model,
+    mode: o.mode,
+    sandbox_available: sandboxAvailable(),
+    // Without passwords or passphrases (docs/operations/corporate-networks.md).
+    network: describeNetwork(loadNetworkSettings()),
+    plugins: o.plugins,
+    theme: process.env.NGTR_THEME ?? "from the terminal",
+    color: process.env.NO_COLOR ? "off" : (process.env.COLORTERM ?? "256"),
+    running: runningList(where.run).map((r) => ({ pid: r.pid, project: r.project })),
+  });
   if (sub === "config") {
-    const config = {
-      version: VERSION,
-      install: installKind(where.script),
-      node: process.version,
-      platform: `${process.platform} ${process.arch}`,
-      project: root,
-      server: o.standalone ? null : o.server,
-      standalone: o.standalone,
-      env_keys: o.envKeys,
-      keys_in_environment: envKeyNames(process.env),
-      model: o.model,
-      mode: o.mode,
-      sandbox_available: sandboxAvailable(),
-      // Without passwords or passphrases (docs/operations/corporate-networks.md).
-      network: describeNetwork(loadNetworkSettings()),
-      plugins: o.plugins,
-      theme: process.env.NGTR_THEME ?? "from the terminal",
-      color: process.env.NO_COLOR ? "off" : (process.env.COLORTERM ?? "256"),
-      running: runningList(where.run).map((r) => ({ pid: r.pid, project: r.project })),
-    };
-    process.stdout.write(`${JSON.stringify(config, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify(config(), null, 2)}\n`);
+    return;
+  }
+  const logFile = path.join(where.state, "ngtr.log");
+  if (sub === "logs") {
+    const tail = tailLog(logFile, 50);
+    process.stdout.write(`${logFile}\n${tail ? `\n${tail}\n` : "Nothing logged yet.\n"}`);
+    return;
+  }
+  // One running ngtr: the one --pid names, or the only one.
+  const pick = () => {
+    const running = runningList(where.run).filter((r) => o.pid === null || r.pid === o.pid);
+    if (o.pid !== null && !running.length) fail(`No ngtr with process id ${o.pid} is running (ngtr debug config lists them).`);
+    if (running.length > 1 && o.pid === null) fail(`${running.length} ngtr's are running; pick one with --pid (${running.map((r) => `${r.pid}: ${r.project}`).join(", ")}).`);
+    return running[0] ?? null;
+  };
+  const stateOf = async (pid: number) => {
+    sendControl(where.run, "state", pid, o.withTitles ? "titles" : "");
+    const text = await awaitAnswer(where.run, pid, 10_000);
+    return text ? (JSON.parse(text) as ReturnType<typeof hostState>) : null;
+  };
+  if (sub === "state") {
+    const r = pick();
+    if (!r) fail("No ngtr is running. Start one, then ask again from another terminal.");
+    const state = await stateOf(r.pid);
+    if (!state) fail("It didn't answer within 10 seconds.");
+    process.stdout.write(`${JSON.stringify(state, null, 2)}\n`);
+    return;
+  }
+  if (sub === "cpu-profile") {
+    const r = pick();
+    if (!r) fail("No ngtr is running. Start one, then profile it from another terminal while it does the slow thing.");
+    sendControl(where.run, "cpu-profile", r.pid, String(o.seconds * 1000));
+    process.stdout.write(`Profiling ngtr ${r.pid} for ${o.seconds} s: do the slow thing in it now.\n`);
+    const file = await awaitAnswer(where.run, r.pid, o.seconds * 1000 + 20_000);
+    if (!file) fail("It didn't answer.");
+    process.stdout.write(`Wrote ${file}. Open it in a browser's developer tools (Performance).\n`);
+    return;
+  }
+  if (sub === "report") {
+    const r = runningList(where.run).filter((x) => o.pid === null || x.pid === o.pid)[0];
+    const report = bugReport({ app: "ngtr", facts: config(), host: r ? await stateOf(r.pid) : null, log: tailLog(logFile), withTitles: o.withTitles });
+    const out = resolvePath(process.cwd(), o.out ?? `ngtr-bug-report-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.md`);
+    writeFileSync(out, report, { mode: 0o600 });
+    process.stdout.write(`Wrote ${out}. Nothing was sent: read it, then attach it where you report the problem.\n`);
     return;
   }
   if (sub === "heap-dump") {
@@ -835,7 +906,7 @@ async function debugCommand(o: Options, where: Paths, root: string): Promise<voi
     process.stdout.write(`Wrote ${file}. It holds what ngtr had in memory (your session's text included): check before sharing.\n`);
     return;
   }
-  fail("Use ngtr debug config, ngtr debug paths or ngtr debug heap-dump.");
+  fail("Use ngtr debug config, paths, logs, state, cpu-profile, heap-dump or report.");
 }
 
 const summary = (args: Record<string, unknown>) => {

@@ -102,8 +102,8 @@ keychain instead: install the certificate there too if a page in the window need
 ## Checking it works
 
 ```bash
-ngtr debug
+ngtr debug config
 ```
 
-shows the network settings in force without secrets (see [Troubleshooting](../product/desktop.md)). For a
+shows the network settings in force without secrets (see [Troubleshooting](troubleshooting.md)). For a
 client certificate, `curl --cert` against the same gateway tells a bad certificate apart from a bad setting.

@@ -33,6 +33,7 @@ import type { HostCommand, HostEvent } from "../protocol";
 import { LINK_PORTS } from "@/lib/browser/link";
 
 import { browserLink } from "./browser-link";
+import { diagnose, type Diagnose } from "./diagnostics";
 import { automationStore, fileStore } from "./file-store";
 import { phoneLinks, type PhoneLinks } from "./phones";
 import type { PushMessage } from "./web-push";
@@ -60,6 +61,8 @@ export type ToHost =
   | { t: "lobby"; relay: string | null }
   /** Attention said a session needs an answer or finished while nobody looked: push it to phones that asked. */
   | { t: "push"; message: PushMessage }
+  /** The Help menu's troubleshooting items (docs/operations/troubleshooting.md). */
+  | { t: "diagnose"; id: number; ask: Diagnose }
   | { t: "called"; id: number; ok: true; value: unknown }
   | { t: "called"; id: number; ok: false; error: string };
 
@@ -216,6 +219,8 @@ export function startHostProcess(port: Port): void {
           await host.load();
           return host.snapshot();
         });
+      case "diagnose":
+        return reply(m.id, () => diagnose(host?.snapshot() ?? null, m.ask));
     }
   });
 }

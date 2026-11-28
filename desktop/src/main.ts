@@ -43,7 +43,9 @@ import { useSandboxHelper } from "./code/tools.js";
 import { dockBadge, startLife, trayLabel, transition, type Life, type LifeEvent } from "./lifecycle.js";
 import { installLocalModels, stopLocalModels } from "./local-models.js";
 import { managedPolicy, syncRemotePolicy } from "./managed-policy.js";
+import { logConsole } from "./log-file.js";
 import { installAppMenu, installContextMenu } from "./menu.js";
+import { mainLogFile } from "./troubleshooting.js";
 import { networkChildEnv, useNetwork } from "./network-electron.js";
 import { installUpdates } from "./updates.js";
 
@@ -306,6 +308,8 @@ async function createWindow(origin: string): Promise<void> {
 }
 
 async function start(): Promise<void> {
+  // The log file Help → Troubleshooting shows and bug reports read (docs/operations/troubleshooting.md#logs).
+  logConsole(mainLogFile());
   // While developing, the Dock shows Electron's icon unless we set ours (the packaged app has it in its bundle).
   if (!app.isPackaged && process.platform === "darwin") app.dock?.setIcon(path.join(here, "..", "assets", "icon.png"));
   const token = randomBytes(32).toString("base64url");

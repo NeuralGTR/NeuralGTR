@@ -10,6 +10,8 @@ import os from "node:os";
 import path from "node:path";
 import v8 from "node:v8";
 
+import { cpuProfile } from "@/lib/agent/node/diagnostics";
+
 export const PACKAGE = "@neuralgtr/ngtr";
 
 /** How this `ngtr` came to be: the npm package, inside the desktop app, or built from a checkout (`npm run cli`). */
@@ -151,20 +153,28 @@ export function runningList(runDir: string): Running[] {
   return out;
 }
 
-export type ControlCommand = "reload" | "heap-dump";
+export type ControlCommand = "reload" | "heap-dump" | "state" | "cpu-profile";
 
-/** Asks running `ngtr`s to do something: all of them, or the one with `pid`. Returns which were asked. */
-export function sendControl(runDir: string, command: ControlCommand, pid?: number): Running[] {
+/**
+ * Asks running `ngtr`s to do something: all of them, or the one with `pid`. Returns which were asked. `arg`: for
+ * `state`, "titles" to include session titles; for `cpu-profile`, how many milliseconds.
+ */
+export function sendControl(runDir: string, command: ControlCommand, pid?: number, arg = ""): Running[] {
   const targets = runningList(runDir).filter((r) => pid === undefined || r.pid === pid);
-  for (const r of targets) writeFileSync(path.join(runDir, `${r.pid}.cmd`), `${command}\n${Date.now()}\n`, { mode: 0o600 });
+  for (const r of targets) writeFileSync(path.join(runDir, `${r.pid}.cmd`), `${command}\n${Date.now()}\n${arg}\n`, { mode: 0o600 });
   return targets;
 }
 
 /**
- * Registers this process and watches its control file until `stop()`. `reload` and `heap-dump` arrive as calls to
- * `on`; a heap dump is written here, and its path is handed back in the answer file `<pid>.out`.
+ * Registers this process and watches its control file until `stop()`. `reload` arrives as a call to `on`; a heap dump
+ * or CPU profile is written here and its path handed back in the answer file `<pid>.out`, and `state` answers with
+ * the host's state as JSON there (docs/operations/troubleshooting.md).
  */
-export function registerRunning(runDir: string, me: Omit<Running, "pid" | "started">, on: { reload: () => void }): () => void {
+export function registerRunning(
+  runDir: string,
+  me: Omit<Running, "pid" | "started">,
+  on: { reload: () => void; state?: (titles: boolean) => unknown },
+): () => void {
   mkdirSync(runDir, { recursive: true, mode: 0o700 });
   const entry = path.join(runDir, `${process.pid}.json`);
   const cmd = path.join(runDir, `${process.pid}.cmd`);
@@ -177,12 +187,17 @@ export function registerRunning(runDir: string, me: Omit<Running, "pid" | "start
     } catch {
       return;
     }
-    const command = text.split("\n")[0];
+    const [command, , arg = ""] = text.split("\n");
+    const answer = (s: string) => writeFileSync(path.join(runDir, `${process.pid}.out`), s, { mode: 0o600 });
     if (command === "reload") on.reload();
-    else if (command === "heap-dump") {
-      const file = v8.writeHeapSnapshot(path.join(runDir, `ngtr-${process.pid}-${Date.now()}.heapsnapshot`));
-      writeFileSync(path.join(runDir, `${process.pid}.out`), file, { mode: 0o600 });
-    }
+    else if (command === "heap-dump") answer(v8.writeHeapSnapshot(path.join(runDir, `ngtr-${process.pid}-${Date.now()}.heapsnapshot`)));
+    else if (command === "state") answer(JSON.stringify(on.state?.(arg === "titles") ?? null));
+    else if (command === "cpu-profile")
+      void cpuProfile(Number(arg) || 10_000).then((json) => {
+        const file = path.join(runDir, `ngtr-${process.pid}-${Date.now()}.cpuprofile`);
+        writeFileSync(file, json, { mode: 0o600 });
+        answer(file);
+      });
   };
   watchFile(cmd, { interval: 1000, persistent: false }, check);
   const stop = () => {

@@ -17,8 +17,10 @@ import { fileURLToPath } from "node:url";
 import { BrowserWindow, Notification, app, dialog, ipcMain, safeStorage, shell, utilityProcess, type UtilityProcess } from "electron";
 
 import { accountRequest, signedInService, watchAccount } from "../account.js";
+import { appendLog } from "../log-file.js";
 import { networkChildEnv } from "../network-electron.js";
 import { isAppUrl } from "../policy.js";
+import { mainLogFile, useDiagnostics } from "../troubleshooting.js";
 import { callFromHost, callFromRemote, fromApp } from "./host.js";
 
 type Result = { ok: true; value: unknown } | { ok: false; error: string };
@@ -294,7 +296,10 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     // Its environment starts empty, like the web server's: it needs nothing from the app's but the network settings.
     const proc = utilityProcess.fork(script, [], { env: networkChildEnv(), serviceName: "NeuralGTR agent host", stdio: "pipe" });
     proc.stdout?.on("data", (d: Buffer) => process.stdout.write(`[agent] ${d}`));
-    proc.stderr?.on("data", (d: Buffer) => process.stderr.write(`[agent] ${d}`));
+    proc.stderr?.on("data", (d: Buffer) => {
+      process.stderr.write(`[agent] ${d}`);
+      appendLog(mainLogFile(), "info", `[agent] ${d}`);
+    });
     proc.on("message", (m: FromHost) => {
       switch (m.t) {
         case "reply": {
@@ -371,7 +376,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     return proc;
   }
 
-  const ask = (msg: { t: "command"; cmd: unknown } | { t: "snapshot" } | { t: "pair"; relay: string; access: Access }) =>
+  const ask = (msg: { t: "command"; cmd: unknown } | { t: "snapshot" } | { t: "pair"; relay: string; access: Access } | { t: "diagnose"; ask: unknown }) =>
     new Promise<Result>((resolve) => {
       const id = ++nextId;
       waiting.set(id, resolve);
@@ -453,6 +458,9 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
 
   // Started now, so saved automations run from launch.
   void ask({ t: "snapshot" });
+
+  // Help → Troubleshooting asks the host for its state, a profile or a report (docs/operations/troubleshooting.md).
+  useDiagnostics((d) => ask({ t: "diagnose", ask: d }));
 
   return {
     stop: () => {

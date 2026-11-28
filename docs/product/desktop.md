@@ -254,7 +254,7 @@ The app should feel like a Mac app, not a web page in a frame:
 - **Vibrancy:** the sidebar is translucent over the window's `sidebar` material.
 - **Menus** (`desktop/src/menu.ts`): the app menu (About, Check for Updates…, Settings ⌘,), File
   (New Chat ⌘N, New Private Chat, Search Chats ⌘K, Open Code ⌘⇧C), Edit, View (Toggle Sidebar ⌘B, zoom, full screen), Window, Help
-  (Keyboard Shortcuts). Items for shortcuts the page already handles show their key without taking
+  (Keyboard Shortcuts, Troubleshooting: [logs, a bug report, profiles](../operations/troubleshooting.md)). Items for shortcuts the page already handles show their key without taking
   it; clicks reach the page as `neuralgtr:<command>` events (`web/src/lib/desktop/desktop-app.ts`).
 - **Right-click menu:** spelling suggestions, cut/copy/paste, open or copy a link, Look Up.
 - **No web-page behavior:** no rubber-band scrolling or pinch zoom, the arrow cursor on controls,
@@ -1507,12 +1507,16 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | `ngtr reload [--pid <n>]` | Running `ngtr`s re-read the models, skills, commands and plugins. |
 | `ngtr debug config` | The settings `ngtr` runs with, as JSON: version, install, server, which key variables are set (names only, never keys). |
 | `ngtr debug paths` | Where `ngtr` keeps its state, sessions, your own files and the project's. |
+| `ngtr debug logs` | Where `ngtr`'s log is and its last lines ([Troubleshooting](../operations/troubleshooting.md)). |
+| `ngtr debug state [--pid <n>] [--with-titles]` | What a running `ngtr`'s agent host is doing: sessions, running turns, waits, memory (counts and states; titles only when asked). |
+| `ngtr debug cpu-profile [--pid <n>] [--seconds 10]` | A CPU profile of a running `ngtr` (at most 60 s), to open in a browser's developer tools. |
 | `ngtr debug heap-dump [--pid <n>]` | A V8 heap snapshot of a running `ngtr` (or of this one), for a memory report. |
+| `ngtr debug report [--out <file>] [--with-titles]` | A bug report to read and share yourself, private by default; nothing is sent ([Troubleshooting](../operations/troubleshooting.md#bug-reports)). |
 | `ngtr upgrade [--check]` | Install the newest `@neuralgtr/ngtr` from npm. The app's `ngtr` updates with the app, and one built from a checkout says to pull and rebuild. |
 | `ngtr uninstall [--purge] [--yes]` | Remove the npm package; `--purge` also deletes `ngtr`'s own folder (sessions, checkpoints, approvals) after asking. |
 
-Each running `ngtr` registers itself in `<state>/run/<pid>.json` and watches `<pid>.cmd` for `reload` and
-`heap-dump` (`desktop/cli/upkeep.ts`); entries of processes that are gone are cleared the next time they are listed.
+Each running `ngtr` registers itself in `<state>/run/<pid>.json` and watches `<pid>.cmd` for `reload`, `state`,
+`cpu-profile` and `heap-dump` (`desktop/cli/upkeep.ts`); entries of processes that are gone are cleared the next time they are listed.
 `--model` takes an id as listed or a provider's own model name (`--model claude-sonnet-4-5` matches
 `ext:envanthropic:claude-sonnet-4-5`).
 

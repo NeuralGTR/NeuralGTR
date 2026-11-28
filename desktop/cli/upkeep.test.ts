@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { installKind, newer, registerRunning, runningList, sendControl } from "./upkeep";
+import { awaitAnswer, installKind, newer, registerRunning, runningList, sendControl } from "./upkeep";
 
 describe("upgrade", () => {
   it.each([
@@ -42,4 +42,24 @@ describe("control of a running ngtr", () => {
       vi.useRealTimers();
     }
   });
+
+  it("answers state and a CPU profile through its answer file (ngtr debug state, cpu-profile)", async () => {
+    const dir = path.join(mkdtempSync(path.join(os.tmpdir(), "ngtr-run-")), "run");
+    const asked: boolean[] = [];
+    const stop = registerRunning(dir, { project: "local:/a", root: "/a" }, { reload: () => {}, state: (titles) => (asked.push(titles), { sessions: 2 }) });
+    try {
+      sendControl(dir, "state", process.pid, "titles");
+      expect(JSON.parse((await awaitAnswer(dir, process.pid, 5000))!)).toEqual({ sessions: 2 });
+      expect(asked).toEqual([true]);
+
+      sendControl(dir, "cpu-profile", process.pid, "200");
+      const file = (await awaitAnswer(dir, process.pid, 8000))!;
+      expect(file).toMatch(/\.cpuprofile$/);
+      const profile = JSON.parse(readFileSync(file, "utf8")) as { nodes: unknown[]; startTime: number; endTime: number };
+      expect(profile.nodes.length).toBeGreaterThan(0);
+      expect(profile.endTime).toBeGreaterThan(profile.startTime);
+    } finally {
+      stop();
+    }
+  }, 15_000);
 });

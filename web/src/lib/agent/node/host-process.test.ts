@@ -57,4 +57,29 @@ describe("host process", () => {
     const snap = out.find((m) => m.t === "reply" && m.id === 2);
     expect(snap?.t === "reply" && snap.ok && Object.keys((snap.value as { sessions: object }).sessions)).toEqual(["s1"]);
   });
+
+  it("answers the Help menu's troubleshooting: its state without titles, and a report", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{}"));
+    const out: FromHost[] = [];
+    let deliver: (e: { data: unknown }) => void = () => {};
+    startHostProcess({ on: (_e, fn) => void (deliver = fn), postMessage: (m) => void out.push(m) });
+    const send = (m: ToHost) => deliver({ data: m });
+    send({ t: "init", origin: "http://127.0.0.1:9", token: "secret", dir: await mkdtemp(path.join(os.tmpdir(), "ngtr-host-")), providers: null, phones: [] });
+    send({ t: "command", id: 1, cmd: { type: "session.create", session: { ...session("s1"), title: "Secret project" } } });
+    const reply = async (id: number) => {
+      await vi.waitFor(() => expect(out.find((m) => m.t === "reply" && m.id === id)).toBeTruthy());
+      const r = out.find((m) => m.t === "reply" && m.id === id) as Extract<FromHost, { t: "reply" }>;
+      if (!r.ok) throw new Error(r.error);
+      return r.value;
+    };
+    await reply(1);
+
+    send({ t: "diagnose", id: 2, ask: { what: "state" } });
+    expect(await reply(2)).toMatchObject({ loaded: true, sessions: 1, running: [] });
+    send({ t: "diagnose", id: 3, ask: { what: "report", app: "NeuralGTR Desktop", facts: { version: "1.2.3" }, log: "", titles: false } });
+    const report = String(await reply(3));
+    expect(report).toContain("# NeuralGTR Desktop bug report");
+    expect(report).toContain('"sessions": 1');
+    expect(report).not.toContain("Secret project");
+  });
 });
