@@ -2438,7 +2438,8 @@ in Code, your home folder in chat), `read_computer_file`, `list_computer_dir` an
 (full paths, `/...` or `~/...`). Five more act on the desktop (`desktop/src/code/extras.ts`): `open_url`
 (http or https only, no credentials in the URL, in your default browser), `read_clipboard` and
 `write_clipboard` (text), `take_screenshot` (the main screen, sent to the model as an image; macOS asks for
-Screen Recording the first time) and `notify` (a desktop notification, at most 5 a minute). The first four are
+Screen Recording the first time; while [screen control](#screen-control) is on, its `screen_screenshot` is offered
+instead, so there is one way to see the screen and it asks only as that setting says) and `notify` (a desktop notification, at most 5 a minute). The first four are
 asked in the same dialog; a notification isn't. Plan mode gets only the ones that look
 (`read_computer_file`, `list_computer_dir`, `read_clipboard`, `take_screenshot`).
 

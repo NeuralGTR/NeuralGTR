@@ -168,6 +168,13 @@ export function describeComputerCall(name: string, args: Record<string, unknown>
 /** Rounds of calls and answers per message in a chat (a Code session has its own step limit). */
 export const MAX_COMPUTER_ROUNDS = 12;
 
-/** The chat's system-prompt line when computer access is on. */
-export const COMPUTER_PROMPT =
-  "Computer access is on: you are running in the NeuralGTR desktop app on the user's own computer, and you can use run_terminal, read_computer_file, list_computer_dir and write_computer_file when the user asks for something on their computer (a command, a file, a folder), plus open_url, read_clipboard, write_clipboard, take_screenshot and notify. The user approves each call in a dialog. Use full paths (~/... is the home folder). Don't use these tools for questions you can answer without the computer.";
+/**
+ * The computer tools a chat or Code session is offered. With screen control on, its screen_screenshot takes
+ * take_screenshot's place: one way to see the screen, asked about only as Settings → Ask before using each app says
+ * (two tools for the same thing and the model picks the one that asks every time).
+ */
+export const computerTools = (screen: boolean) => (screen ? COMPUTER_TOOLS.filter((t) => t.function.name !== "take_screenshot") : COMPUTER_TOOLS);
+
+/** The chat's system-prompt line when computer access is on (`screen`: screen control is offered too). */
+export const computerPrompt = (screen: boolean) =>
+  `Computer access is on: you are running in the NeuralGTR desktop app on the user's own computer, and you can use run_terminal, read_computer_file, list_computer_dir and write_computer_file when the user asks for something on their computer (a command, a file, a folder), plus open_url, read_clipboard, write_clipboard, ${screen ? "" : "take_screenshot, "}and notify. The user approves each call in a dialog. Use full paths (~/... is the home folder). Don't use these tools for questions you can answer without the computer.`;

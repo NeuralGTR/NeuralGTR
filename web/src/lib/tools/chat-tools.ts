@@ -8,7 +8,7 @@
  */
 
 import { BROWSER_PROMPT, USER_BROWSER_TOOLS, describeBrowserCall, isUserBrowserTool } from "@/lib/browser/tools";
-import { COMPUTER_PROMPT, COMPUTER_TOOLS, describeComputerCall, isComputerTool } from "@/lib/desktop/computer";
+import { computerPrompt, computerTools, describeComputerCall, isComputerTool } from "@/lib/desktop/computer";
 import { SCREEN_PROMPT, SCREEN_TOOLS, isScreenTool, screenControlKnown } from "@/lib/desktop/screen";
 import { describeMediaCall, isMediaTool, mediaKindOf, mediaToolSpecs, type MediaKind } from "@/lib/media/media";
 
@@ -60,17 +60,17 @@ export function chatToolSet(o: {
 }
 
 export function chatToolSpecs(set: ChatToolSet): unknown[] {
-  return [...(set.web ? WEB_TOOLS : []), ...(set.memory ? MEMORY_TOOLS : []), ...(set.computer ? COMPUTER_TOOLS : []), ...(set.screen ? SCREEN_TOOLS : []), ...(set.browser ? USER_BROWSER_TOOLS : []), ...(set.skills ? [SKILL_TOOL] : []), ...mcpToolSpecs(set.mcp), ...mediaToolSpecs(set.media)];
+  return [...(set.web ? WEB_TOOLS : []), ...(set.memory ? MEMORY_TOOLS : []), ...(set.computer ? computerTools(set.screen) : []), ...(set.screen ? SCREEN_TOOLS : []), ...(set.browser ? USER_BROWSER_TOOLS : []), ...(set.skills ? [SKILL_TOOL] : []), ...mcpToolSpecs(set.mcp), ...mediaToolSpecs(set.media)];
 }
 
 /** The system-prompt lines for the offered sets. */
 export function chatToolsPrompt(set: ChatToolSet): string {
-  return [set.web ? WEB_TOOLS_PROMPT : "", set.memory ? MEMORY_TOOLS_PROMPT : "", set.computer ? COMPUTER_PROMPT : "", set.screen ? SCREEN_PROMPT : "", set.browser ? BROWSER_PROMPT : "", mcpPrompt(set.mcp)].filter(Boolean).join("\n");
+  return [set.web ? WEB_TOOLS_PROMPT : "", set.memory ? MEMORY_TOOLS_PROMPT : "", set.computer ? computerPrompt(set.screen) : "", set.screen ? SCREEN_PROMPT : "", set.browser ? BROWSER_PROMPT : "", mcpPrompt(set.mcp)].filter(Boolean).join("\n");
 }
 
 /** Whether a call is one of the offered tools (anything else, e.g. a tool from an earlier setting, is ignored). */
 export function offeredTool(name: string, set: ChatToolSet): boolean {
-  return (set.web && isWebTool(name)) || (set.memory && isMemoryTool(name)) || (set.computer && isComputerTool(name) && (set.screen || !isScreenTool(name))) || (set.browser && isUserBrowserTool(name)) || (set.skills && isSkillTool(name)) || (isMcpTool(name) && set.mcp.some((t) => t.name === name)) || (isMediaTool(name) && set.media.includes(mediaKindOf(name)));
+  return (set.web && isWebTool(name)) || (set.memory && isMemoryTool(name)) || (set.computer && isComputerTool(name) && (set.screen ? name !== "take_screenshot" : !isScreenTool(name))) || (set.browser && isUserBrowserTool(name)) || (set.skills && isSkillTool(name)) || (isMcpTool(name) && set.mcp.some((t) => t.name === name)) || (isMediaTool(name) && set.media.includes(mediaKindOf(name)));
 }
 
 export function describeToolCall(name: string, args: Record<string, unknown>, running = false): string {

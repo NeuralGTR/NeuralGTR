@@ -31,6 +31,18 @@ describe("screen control tools", () => {
     expect(plan.filter((n) => n.startsWith("screen_"))).toEqual(["screen_screenshot"]);
   });
 
+  it("replace take_screenshot, so the model can't pick the screenshot that asks every time", () => {
+    expect(names(toolsFor("ask", { computer: true }))).toContain("take_screenshot");
+    for (const mode of ["ask", "plan"] as const) expect(names(toolsFor(mode, { computer: true, screen: true }))).not.toContain("take_screenshot");
+    const set = { ...chatToolSet({ computer: true, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false }), screen: true };
+    expect(names(chatToolSpecs(set))).not.toContain("take_screenshot");
+    expect(chatToolsPrompt(set)).not.toContain("take_screenshot");
+    expect(offeredTool("take_screenshot", set)).toBe(false);
+    expect(names(chatToolSpecs({ ...set, screen: false }))).toContain("take_screenshot");
+    expect(chatToolsPrompt({ ...set, screen: false })).toContain("take_screenshot");
+    expect(offeredTool("take_screenshot", { ...set, screen: false })).toBe(true);
+  });
+
   it("leave every question to the desktop app's dialogs, in every mode", () => {
     for (const mode of ["ask", "auto-edit", "full-auto"] as const) expect(needsApproval("screen_click", { x: 1, y: 2 }, mode, { allowed: true })).toBe(false);
     expect(isComputerTool("screen_type")).toBe(true);
