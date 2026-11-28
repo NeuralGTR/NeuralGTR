@@ -9,6 +9,8 @@ import type { AgentItem, Todo } from "@/lib/agent/loop";
 import type { WaitStage } from "@/lib/chat/wait-status";
 import type { Mode } from "@/lib/agent/tools";
 
+import { inlineMath, latexText, mermaidText } from "./textart.js";
+
 // ---------- the line editor ----------
 
 export interface Editor {
@@ -422,42 +424,99 @@ export function wrapSegs(segs: Line, width: number, first: Line = [], rest: Line
   return out;
 }
 
-/** Inline Markdown in a line: **bold**, `code`; the rest as it is. */
+/** Inline Markdown in a line: **bold**, `code`, $math$ as Unicode (textart.ts); the rest as it is. */
 export function inline(text: string, base?: Style): Line {
   const out: Line = [];
   const re = /(\*\*[^*]+\*\*|`[^`]+`)/g;
   let at = 0;
   for (const m of text.matchAll(re)) {
-    if (m.index > at) out.push({ text: text.slice(at, m.index), style: base });
+    if (m.index > at) out.push({ text: inlineMath(text.slice(at, m.index)), style: base });
     const t = m[0];
     out.push(t.startsWith("`") ? { text: t.slice(1, -1), style: "code" } : { text: t.slice(2, -2), style: "bold" });
     at = m.index + t.length;
   }
-  if (at < text.length) out.push({ text: text.slice(at), style: base });
+  if (at < text.length) out.push({ text: inlineMath(text.slice(at)), style: base });
   return out.length ? out : [{ text: "", style: base }];
 }
 
-/** A reply's Markdown as lines: headings, lists, quotes, code blocks on a panel, rules; tables as they are. */
-export function markdown(text: string, width: number, indent = "  "): Line[] {
+/**
+ * A reply still being written, made well-formed so it doesn't jump when the rest arrives: a half-typed fence (`` ` ``,
+ * ``` `` ```) at the end is held back, and a last line with an open `**` or `` ` `` is closed for now.
+ */
+export function closeStreaming(text: string): string {
+  const lines = text.replace(/\s+$/, "").split("\n");
+  if (/^\s*`{1,2}$/.test(lines.at(-1) ?? "")) lines.pop();
+  const fences = lines.filter((l) => /^\s*(```|~~~)/.test(l)).length;
+  if (fences % 2 === 0 && lines.length) {
+    let last = lines[lines.length - 1];
+    if ((last.match(/`/g)?.length ?? 0) % 2) last += "`";
+    if ((last.replace(/`[^`]*`/g, "").match(/\*\*/g)?.length ?? 0) % 2) last = last.replace(/\*\*\s*$/, "") + (/\*\*\s*$/.test(last) ? "" : "**");
+    lines[lines.length - 1] = last;
+  }
+  return lines.join("\n");
+}
+
+/**
+ * A reply's Markdown as lines: headings, lists, quotes, code blocks on a panel, rules, tables as they are; Mermaid
+ * blocks and math ($$…$$, ```latex) drawn as text (textart.ts). `streaming`: it is still being written.
+ */
+export function markdown(text: string, width: number, indent = "  ", opts: { streaming?: boolean } = {}): Line[] {
   const out: Line[] = [];
   const pre: Line = [{ text: indent }];
-  let code: { lang: string; lines: string[] } | null = null;
+  let code: { lang: string; lines: string[]; open: boolean } | null = null;
+  let math: string[] | null = null;
+  const block = (rows: Line[]) => {
+    const w = Math.max(8, width - indent.length);
+    out.push(...panel(rows.length ? rows : [[]], w, { bg: "panel2" }).map((l) => [{ text: indent }, ...l]));
+  };
   const flush = () => {
     if (!code) return;
     const w = Math.max(8, width - indent.length);
-    const rows: Line[] = [...(code.lang ? [[{ text: code.lang, style: "muted" as const }]] : []), ...code.lines.flatMap((l) => wrapSegs([{ text: l, style: "code" }], w - 4))];
-    out.push(...panel(rows.length ? rows : [[]], w, { bg: "panel2" }).map((l) => [{ text: indent }, ...l]));
+    const lang = code.lang.toLowerCase();
+    // A diagram is drawn once it is whole; while it streams, its source shows.
+    const drawn = lang === "mermaid" && !(opts.streaming && code.open) ? mermaidText(code.lines.join("\n")) : null;
+    const isMath = lang === "latex" || lang === "math" || lang === "tex" || lang === "katex";
+    const body: Line[] = drawn
+      ? drawn.flatMap((l) => wrapSegs([{ text: l }], w - 4))
+      : isMath
+        ? code.lines.filter((l) => l.trim()).flatMap((l) => wrapSegs([{ text: latexText(l) }], w - 4))
+        : code.lines.flatMap((l) => wrapSegs([{ text: l, style: "code" }], w - 4));
+    block([...(code.lang ? [[{ text: drawn ? "diagram" : isMath ? "math" : code.lang, style: "muted" as const }]] : []), ...body]);
     code = null;
   };
-  for (const raw of clean(text.trim()).split("\n")) {
+  const flushMath = () => {
+    if (!math) return;
+    const w = Math.max(8, width - indent.length);
+    block(math.filter((l) => l.trim()).flatMap((l) => wrapSegs([{ text: latexText(l) }], w - 4)));
+    math = null;
+  };
+  for (const raw of clean(opts.streaming ? closeStreaming(text.trim()) : text.trim()).split("\n")) {
     const open = /^\s*(```|~~~)\s*([\w+-]*)/.exec(raw);
     if (code) {
-      if (open && !open[2]) flush();
-      else code.lines.push(raw);
+      if (open && !open[2]) {
+        code.open = false;
+        flush();
+      } else code.lines.push(raw);
       continue;
     }
     if (open) {
-      code = { lang: open[2], lines: [] };
+      code = { lang: open[2], lines: [], open: true };
+      continue;
+    }
+    // Display math: $$ … $$ or \[ … \] on lines of their own, or on one line.
+    const one = /^\s*(?:\$\$(.+)\$\$|\\\[(.+)\\\])\s*$/.exec(raw);
+    if (!math && one) {
+      math = [one[1] ?? one[2]];
+      flushMath();
+      continue;
+    }
+    if (/^\s*(\$\$|\\\[|\\\])\s*$/.test(raw)) {
+      if (math) flushMath();
+      else math = [];
+      continue;
+    }
+    if (math) {
+      math.push(raw);
       continue;
     }
     const heading = /^(#{1,6})\s+(.*)$/.exec(raw);
@@ -491,6 +550,7 @@ export function markdown(text: string, width: number, indent = "  "): Line[] {
     out.push(...wrapSegs(inline(raw), width, pre));
   }
   flush();
+  flushMath();
   return out;
 }
 
@@ -738,7 +798,7 @@ export function transcript(items: readonly AgentItem[], width: number, tick = 0)
       case "assistant":
         if (it.text.trim()) {
           gap();
-          out.push(...markdown(it.text, width));
+          out.push(...markdown(it.text, width, "  ", { streaming: it.streaming }));
         } else if (it.streaming && it.drafting) out.push([{ text: "  " }, { text: SPINNER[tick % SPINNER.length], style: "accent" }, { text: ` Writing ${it.drafting.path ?? it.drafting.name}… ${Math.round(it.drafting.chars / 1000)}K`, style: "muted" }]);
         else if (it.streaming && it.reasoning) out.push([{ text: "  " }, { text: SPINNER[tick % SPINNER.length], style: "accent" }, { text: " Thinking…", style: "muted" }]);
         if (it.retry) out.push([{ text: "  ↻ ", style: "warn" }, { text: it.retry, style: "warn" }]);

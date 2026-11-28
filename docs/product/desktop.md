@@ -1521,6 +1521,11 @@ terminal, `TERM` is `dumb`, `--no-input` is set or `--plain` is given, it works 
   ✱ search, ✎ edit, ◍ web, ± git) and a spinner while they run; commands as a panel with `$ command` and the end of
   their output (a red bar when they failed); edits as their row and then the diff, removed and added lines on red and
   green with line numbers; code blocks on a panel.
+- **Replies while they stream** stay well-formed: an open `**` or `` ` `` on the last line is shown closed and a
+  half-typed fence is held back, so the text doesn't jump when the rest arrives. **Mermaid** flowcharts and sequence
+  diagrams are drawn as text once the block is whole (one row per edge, `Start ─▼ Ok?`, or per message), other
+  kinds show their source; **math** (`$…$`, `$$…$$`, `\[…\]`, ```` ```latex ````) is shown as the Unicode it reads as
+  (`∑ₖ₌₁ⁿ k`, `(a+b)/2`, `√(x²+1)`), and prices like `$5` are left alone (`desktop/cli/textart.ts`).
 - **Questions** (a tool approval, a plugin) are a warning-coloured panel with the command or the diff and the
   choices; the **/** menu is a floating panel over the prompt; the todo list and a working line in the mode's
   colour with the clock sit above it. Until the model starts its reply, the working line says what it waits for in

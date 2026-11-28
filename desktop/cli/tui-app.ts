@@ -420,7 +420,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       const show = (status: string) => {
         if (side !== ctl) return;
         const width = Math.max(20, (out.columns || 80) - 6);
-        panel = { title: `Side question${status}`, lines: [[{ text: question, style: "muted" }], [], ...(answer ? markdown(answer, width, "") : [[{ text: "…", style: "faint" as const }]])] };
+        panel = { title: `Side question${status}`, lines: [[{ text: question, style: "muted" }], [], ...(answer ? markdown(answer, width, "", { streaming: status !== "" }) : [[{ text: "…", style: "faint" as const }]])] };
         redraw();
       };
       show(" · answering");
