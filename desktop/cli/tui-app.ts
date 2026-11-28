@@ -100,6 +100,11 @@ export function runTui(o: TuiOptions): Promise<void> {
   let mode = o.mode;
   const ctx: RunContext = { ...o.ctx };
   let editor: Editor = emptyEditor(o.session.items.flatMap((it) => (it.kind === "user" && !it.auto ? [it.command ?? it.text] : [])).slice(-200));
+  // Text an editor put in the box to start with (the VS Code extension's `@file#L1-5`, docs/product/vscode.md); it is
+  // taken out of the environment so the agent's commands don't see it.
+  const prefill = process.env.NGTR_PREFILL?.replace(/[\r\n]+/g, " ").slice(0, 4000);
+  delete process.env.NGTR_PREFILL;
+  if (prefill && !o.task.trim()) editor = setText(editor, prefill);
   let scroll = 0;
   let note: string | null = null;
   let maxScroll = 0;

@@ -1,0 +1,49 @@
+{
+  "name": "neuralgtr-vscode",
+  "displayName": "NeuralGTR",
+  "description": "Open ngtr, NeuralGTR Code in a terminal, beside your editor, with the open file or selection",
+  "version": "0.1.0",
+  "private": true,
+  "publisher": "neuralgtr",
+  "license": "UNLICENSED",
+  "author": "Cemal Shabinas",
+  "type": "module",
+  "engines": { "vscode": "^1.146.0" },
+  "categories": ["Other"],
+  "main": "./dist/extension.cjs",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      { "command": "neuralgtr.ngtr", "title": "Open ngtr with this file", "category": "NeuralGTR" }
+    ],
+    "keybindings": [
+      { "command": "neuralgtr.ngtr", "key": "ctrl+alt+g", "mac": "cmd+alt+g" }
+    ],
+    "menus": {
+      "editor/context": [{ "command": "neuralgtr.ngtr", "group": "neuralgtr@1" }]
+    },
+    "configuration": {
+      "title": "NeuralGTR",
+      "properties": {
+        "neuralgtr.ngtr.path": { "type": "string", "default": "ngtr", "description": "The ngtr command: a name on your PATH or a full path." },
+        "neuralgtr.ngtr.args": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Extra arguments for ngtr, such as [\"--mode\", \"auto-edit\"] or [\"--standalone\"]." }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lint": "eslint . && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "@types/vscode": "^1.146.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "globals": "^17.14.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

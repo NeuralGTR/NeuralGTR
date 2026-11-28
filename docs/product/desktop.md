@@ -1608,6 +1608,9 @@ terminal, `TERM` is `dumb`, `--no-input` is set or `--plain` is given, it works 
   or `q` closes it (`desktop/cli/diffview.ts`). It needs a git repository.
 - **What's new:** the first start after an update shows what changed in a panel, once (`desktop/cli/whats-new.ts`). A
   first install shows nothing.
+- **From your editor:** the [VS Code extension](vscode.md) opens `ngtr` beside the file with `@path#L37-42` in the
+  box. An editor can do the same by starting `ngtr` with the text in `NGTR_PREFILL`; `ngtr` removes it from its
+  environment.
 
 | Key | What it does |
 | --- | --- |
