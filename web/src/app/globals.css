@@ -338,6 +338,26 @@
   animation: tip-ring 1.4s ease-in-out 2;
 }
 
+/* Chats ↔ Code (switchView in components/chat/chat-app.tsx): a short cross-fade of the page, so what stays the same
+   (most of the sidebar) stays still and only what changes fades. Scoped to that switch. */
+@keyframes view-in {
+  from {
+    opacity: 0;
+  }
+}
+:root[data-view-switch]::view-transition-old(root) {
+  /* The old view stays put under the new one, so the fade never dips toward the background. */
+  animation: none;
+}
+:root[data-view-switch]::view-transition-new(root) {
+  animation: view-in 0.22s ease-out both;
+}
+/* The browser's default blend adds the two images, which would flash brighter midway. */
+:root[data-view-switch]::view-transition-old(root),
+:root[data-view-switch]::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .typing-dot,
   .animate-fade-up,

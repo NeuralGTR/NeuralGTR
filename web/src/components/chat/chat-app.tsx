@@ -3,6 +3,7 @@
 import { chatWindow } from "@/lib/chat/api-client";
 import { imageDescriber } from "@/lib/chat/image-describe";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import {
   BulbIcon,
@@ -95,6 +96,19 @@ function greeting(): string {
 }
 
 /** `initialView`: "code" on /code, where NeuralGTR Code opens in this same shell (docs/product/web.md#code-page). */
+/**
+ * Chats ↔ Code without a cut: the browser cross-fades the old page into the new one (a view transition; the look is
+ * in globals.css). flushSync renders the new view inside the transition's callback, so its snapshot is the new view.
+ * Without the API (older browsers) or with reduced motion, the view just changes.
+ */
+function switchView(next: AppView, set: (v: AppView) => void) {
+  const smooth = typeof document.startViewTransition === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!smooth) return set(next);
+  document.documentElement.dataset.viewSwitch = "";
+  const t = document.startViewTransition(() => flushSync(() => set(next)));
+  void t.finished.finally(() => delete document.documentElement.dataset.viewSwitch);
+}
+
 export function ChatApp({ initialView = "chat" }: { initialView?: AppView } = {}) {
   // Chat state lives in localStorage, so render only in the browser.
   const isClient = useIsClient();
@@ -143,12 +157,12 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const codeHere = useCodeBridge();
   const remoteOn = useRemoteCodeOffered(bridge);
   const goView = useCallback((next: AppView) => {
-    setViewState(next);
+    switchView(next, setViewState);
     const path = next === "code" ? "/code" : "/";
     if (window.location.pathname !== path) window.history.pushState(null, "", path);
   }, []);
   useEffect(() => {
-    const onPop = () => setViewState(viewOf(window.location.pathname));
+    const onPop = () => switchView(viewOf(window.location.pathname), setViewState);
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);

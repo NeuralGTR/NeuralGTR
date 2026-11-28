@@ -405,7 +405,8 @@ nothing syncs, as when signed out.
 opens in the same window shell as chats: the sidebar keeps its width, **Settings** and **Account**
 (Code adds **Donate** there, since it has no chat header), and switching between chats and Code changes only what is in the sidebar's middle (chats, or
 Code's projects, with **← Chats** above **Code** to go back) and the main column, without loading a new page
-(`components/chat/chat-app.tsx`; the address is `/code` or `/`, and Back works). In Code the sidebar drops
+(`components/chat/chat-app.tsx`; the address is `/code` or `/`, and Back works). The new view fades in over the old
+one (a view transition, about a fifth of a second; none with reduced motion). In Code the sidebar drops
 **New chat** and **Search chats**, and a project's **+** and **⋯** buttons show on hover; ⌘O (**File → New Chat**) starts a new session in the open project, and ⌘K
 (**Search Chats**) opens **Search sessions** above the project list (`CODE_NEW_EVENT`, `CODE_SEARCH_EVENT` in
 `code-workspace.tsx`). In chats both act on chats as before.
