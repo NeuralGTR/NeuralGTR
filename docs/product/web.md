@@ -581,7 +581,9 @@ results back, up to 12 rounds per message (Settings → Tools → **Tool rounds 
 | `generate_image`, `generate_video` | One of your providers makes pictures or videos (OpenAI, xAI, Google Gemini), not in private or shared chats | Your provider, through our server's `api/media` ([Image and video generation](#image-and-video-generation)) |
 | `mcp__<server>__<tool>` | NeuralGTR Desktop with **MCP servers in chats** on, not in shared chats | Your MCP servers, started by the desktop app; a tool that may change something is asked about in a native dialog ([MCP servers in chats](desktop.md#mcp-servers-in-chats)) |
 
-The calls stay out of the way of the answer: a run of them (Python included) folds into one quiet line that
+The calls stay out of the way of the answer, and the parts of one reply (words before a search, the search line, the
+answer) sit close together as one turn, with the reply's actions only under its last part (`sameTurn` in
+`web/src/lib/chat/tool-runs.ts`). A run of calls (Python included) folds into one quiet line that
 says what they did ("Searched the web twice, read 3 pages", a lone call's own line such as "Recalled: …", or
 what the running one does now, with **· 1 failed** after it when one failed), as in Code's transcript
 ([desktop.md](desktop.md#a-quieter-transcript)). It opens to a line per call with its one-line summary

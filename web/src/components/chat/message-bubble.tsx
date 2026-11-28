@@ -38,6 +38,8 @@ interface MessageBubbleProps {
   isStreaming: boolean;
   /** Last assistant reply: always shows its actions and offers Regenerate. */
   isLast: boolean;
+  /** More of this reply's turn follows (a search, then the answer): its actions wait for the turn's last message. */
+  step?: boolean;
   busy: boolean;
   onRegenerate: () => void;
   onContinue: () => void;
@@ -413,7 +415,7 @@ function MemoryNote({ changes }: { changes: MemoryChange[] }) {
   );
 }
 
-function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, onContinue, onBranch, speech, shared, provider, files, citations }: MessageBubbleProps) {
+function AssistantMessage({ message, isStreaming, isLast, step, busy, onRegenerate, onContinue, onBranch, speech, shared, provider, files, citations }: MessageBubbleProps) {
   const sources = message.search?.sources ?? [];
   // What is shown and copied: with its [n] citations linked, or without them (the default).
   const shown = citations ? linkCitations(message.content, sources) : stripCitations(message.content, sources);
@@ -461,7 +463,7 @@ function AssistantMessage({ message, isStreaming, isLast, busy, onRegenerate, on
           </button>
         </div>
       )}
-      {!isStreaming && (
+      {!isStreaming && !(step && !message.branches) && (
         <div
           className={`-ml-1.5 flex items-center gap-0.5 transition-opacity ${
             isLast || (message.branches && message.branches.tails.length > 1)

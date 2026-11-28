@@ -44,6 +44,15 @@ export function chatEntries(messages: readonly ChatMessage[], streamingId?: stri
   return out;
 }
 
+/** Part of the model's turn: its replies, tool rows and made pictures (anything but a message the user wrote). */
+const turnPart = (e: ChatEntry) => e.kind === "tools" || e.message.role === "assistant" || !!e.message.codeRun;
+
+/**
+ * Whether `next` carries on the same turn as `e` ("Let me search", the search row, the answer): the list sets such
+ * rows close together, and a reply with more of its turn after it leaves its actions to the turn's last message.
+ */
+export const sameTurn = (e: ChatEntry, next: ChatEntry | undefined): boolean => !!next && turnPart(e) && turnPart(next);
+
 const times = (n: number) => (n === 1 ? "" : n === 2 ? " twice" : ` ${n} times`);
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 

@@ -101,3 +101,23 @@ describe("screen control tools", () => {
     expect(r).toMatchObject({ ok: true, args: { x: 120, y: 45, clicks: 2 } });
   });
 });
+
+describe("messages that plainly ask for the screen", () => {
+  // A text-only model often answers these with "I can't", so the chat switches to a model that sees first; anything
+  // less sure is left to the model.
+  it.each([
+    ["control my desktop and open youtube and open mrbeast", true],
+    ["Take a screenshot and tell me what's on it", true],
+    ["can you use my computer to open Notes", true],
+    ["what's on my screen right now?", true],
+    ["look at the screen and click Save", true],
+    ["take a screen shot", true],
+    ["open youtube and play mrbeast", false],
+    ["how do I take control of my finances", false],
+    ["my screen is cracked, what should I do", false],
+    ["write a screenplay about a desktop computer", false],
+  ])("%s → %s", async (text, sure) => {
+    const { asksForScreen } = await screenModule();
+    expect(asksForScreen(text)).toBe(sure);
+  });
+});

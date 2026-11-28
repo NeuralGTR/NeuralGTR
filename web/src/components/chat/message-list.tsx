@@ -6,7 +6,7 @@ import { ArrowDownIcon } from "@/components/ui/icons";
 import { useSpeech } from "@/hooks/use-speech";
 import type { ChatMessage } from "@/types/chat";
 
-import { chatEntries } from "@/lib/chat/tool-runs";
+import { chatEntries, sameTurn } from "@/lib/chat/tool-runs";
 
 import { MessageBubble, ToolRuns } from "./message-bubble";
 
@@ -89,48 +89,58 @@ export function MessageList({
   };
 
   const last = messages[messages.length - 1];
+  const entries = chatEntries(messages, isStreaming ? last.id : undefined);
   // The latest reply answers a message with files: its wait line says they are being read.
   const files = !!messages.findLast((m) => m.role === "user" && !m.codeRun)?.attachments?.length;
   return (
     <div className="relative min-h-0 flex-1">
       <div ref={scrollRef} onScroll={onScroll} className="h-full overflow-y-auto">
-        <div className="mx-auto flex max-w-3xl flex-col gap-7 px-4 pt-4 pb-10 sm:px-6">
-          {chatEntries(messages, isStreaming ? last.id : undefined).map((e) => {
-            if (e.kind === "tools") return <ToolRuns key={e.id} runs={e.runs} />;
+        <div className="mx-auto flex max-w-3xl flex-col px-4 pt-4 pb-10 sm:px-6">
+          {entries.map((e, i) => {
+            // The parts of one turn (words before a search, the search, the answer) sit together; turns stand apart.
+            const gap = i === 0 ? "" : sameTurn(entries[i - 1], e) ? "mt-2" : "mt-7";
+            if (e.kind === "tools")
+              return (
+                <div key={e.id} className={gap}>
+                  <ToolRuns runs={e.runs} />
+                </div>
+              );
             const m = e.message;
             return (
-              <MessageBubble
-                key={m.id}
-                message={m}
-                isStreaming={isStreaming && m.id === last.id && m.role === "assistant"}
-                isLast={m.id === last.id && m.role === "assistant"}
-                busy={isStreaming}
-                onRegenerate={onRegenerate}
-                onContinue={onContinue}
-                onEdit={(text) => onEdit(m.id, text)}
-                onBranch={(to) => onBranch(m.id, to)}
-                provider={provider}
-                citations={citations}
-                files={files && m.id === last.id}
-                shared={
-                  shared && {
-                    // No author yet: written here and not on the server yet, so it is yours.
-                    mine: !m.author || m.author.id === shared.meId,
-                    author: m.author?.name,
-                    canRemove: shared.owner || !m.author || m.author.id === shared.meId,
-                    onReport: () => shared.onReport(m.id),
-                    onRemove: () => shared.onRemove(m.id),
+              <div key={m.id} className={gap}>
+                <MessageBubble
+                  step={sameTurn(e, entries[i + 1])}
+                  message={m}
+                  isStreaming={isStreaming && m.id === last.id && m.role === "assistant"}
+                  isLast={m.id === last.id && m.role === "assistant"}
+                  busy={isStreaming}
+                  onRegenerate={onRegenerate}
+                  onContinue={onContinue}
+                  onEdit={(text) => onEdit(m.id, text)}
+                  onBranch={(to) => onBranch(m.id, to)}
+                  provider={provider}
+                  citations={citations}
+                  files={files && m.id === last.id}
+                  shared={
+                    shared && {
+                      // No author yet: written here and not on the server yet, so it is yours.
+                      mine: !m.author || m.author.id === shared.meId,
+                      author: m.author?.name,
+                      canRemove: shared.owner || !m.author || m.author.id === shared.meId,
+                      onReport: () => shared.onReport(m.id),
+                      onRemove: () => shared.onRemove(m.id),
+                    }
                   }
-                }
-                speech={
-                  speech.supported
-                    ? {
-                        speaking: speech.speakingId === m.id,
-                        toggle: () => (speech.speakingId === m.id ? speech.stop() : speech.speak(m.id, m.content)),
-                      }
-                    : undefined
-                }
-              />
+                  speech={
+                    speech.supported
+                      ? {
+                          speaking: speech.speakingId === m.id,
+                          toggle: () => (speech.speakingId === m.id ? speech.stop() : speech.speak(m.id, m.content)),
+                        }
+                      : undefined
+                  }
+                />
+              </div>
             );
           })}
         </div>

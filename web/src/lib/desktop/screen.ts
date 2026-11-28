@@ -109,6 +109,21 @@ export function describeScreenCall(name: string, args: Record<string, unknown>, 
 export const SCREEN_PROMPT =
   "Screen control is on: you can see the user's screen and use their apps with screen_screenshot, screen_click, screen_scroll, screen_type and screen_key, when they ask for something done in an app. Take a screenshot first and after each step; click into a field before typing. Terminals, system settings and password managers can't be used (use run_terminal for commands). If a tool says screen control needs setting up, tell the user to finish the steps NeuralGTR is showing them, then try again. Don't use the screen for what other tools do directly (files, commands, web pages).";
 
+/**
+ * Whether a message plainly asks to use the screen ("control my desktop", "take a screenshot", "what's on my
+ * screen"). A text-only model often answers such a message with "I can't" instead of calling a screen tool, so a
+ * chat switches to a model that sees before replying when this is sure, and leaves every other message to the model
+ * (docs/product/desktop.md#screen-control). Only sure phrasings: a miss just leaves it to the model.
+ */
+export function asksForScreen(text: string): boolean {
+  const t = text.toLowerCase();
+  return (
+    /\b(control|use|drive|operate|take over|take control of)\s+(my|the|this)\s+(desktop|computer|screen|mac|macbook|pc|laptop)\b/.test(t) ||
+    /\bscreen ?(shot|grab|capture)s?\b/.test(t) ||
+    /\b(look at|see|read|check|what'?s on|what is on)\s+(my|the)\s+screen\b/.test(t)
+  );
+}
+
 let status: boolean | null = null;
 
 /** Whether the desktop app has screen control on; false outside it (and in ngtr). Asked once. */

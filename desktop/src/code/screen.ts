@@ -98,8 +98,25 @@ export async function openScreenSettings(pane: SettingsPane): Promise<void> {
   const perms = screenPermissions();
   if ((pane === "accessibility" ? perms.accessibility : perms.screenRecording) === "missing") await resetStaleGrant(pane);
   if (pane === "accessibility") systemPreferences.isTrustedAccessibilityClient(true);
-  else await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 1, height: 1 } }).catch(() => []);
+  else await requestRecording();
   await shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?Privacy_${pane === "accessibility" ? "Accessibility" : "ScreenCapture"}`);
+}
+
+/**
+ * Asks macOS for Screen Recording the documented way (CGRequestScreenCaptureAccess, through `ngtr-input`, which macOS
+ * counts as NeuralGTR): that lists NeuralGTR in System Settings → Screen Recording and shows the system's prompt. A
+ * screenshot attempt (desktopCapturer) doesn't list the app on current macOS, which left nothing to switch on.
+ */
+async function requestRecording(): Promise<void> {
+  if (!binary) return;
+  const h = new Helper(binary);
+  try {
+    await h.call({ op: "record", prompt: true });
+  } catch {
+    // The pane still opens; the dialog says what to do if NeuralGTR isn't listed.
+  } finally {
+    h.kill();
+  }
 }
 
 /**

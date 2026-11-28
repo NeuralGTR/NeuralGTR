@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ChatMessage, CodeRun } from "@/types/chat";
 
-import { chatEntries, toolRunsState, toolRunsSummary, type ToolRunMessage } from "./tool-runs";
+import { chatEntries, sameTurn, toolRunsState, toolRunsSummary, type ToolRunMessage } from "./tool-runs";
 
 // Messages shaped as use-chat.ts writes them: an assistant turn with toolCalls, then one user-role message per run.
 const user = (id: string, content = "hi"): ChatMessage => ({ id, role: "user", content });
@@ -29,6 +29,13 @@ describe("chat tool runs", () => {
     expect(shape(chatEntries([run("r1"), picture, run("r2")]))).toEqual(["[r1]", "p", "[r2]"]);
     // A reply that stopped after its calls keeps its Regenerate button.
     expect(shape(chatEntries([calls("a1"), run("r1"), calls("a2")]))).toEqual(["[r1]", "a2"]);
+  });
+
+  it("tells which rows carry on one turn, so words before a search, the search and the answer sit together", () => {
+    const before: ChatMessage = { ...calls("a1"), content: "Let me search for that." };
+    const e = chatEntries([user("u1"), before, run("r1"), reply("a2", "Here it is."), user("u2"), reply("a3", "Hi.")]);
+    expect(shape(e)).toEqual(["u1", "a1", "[r1]", "a2", "u2", "a3"]);
+    expect(e.map((x, i) => sameTurn(x, e[i + 1]))).toEqual([false, true, true, false, false, false]);
   });
 
   it("keeps the row's id while more calls join it, so an open row stays open", () => {

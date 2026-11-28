@@ -31,6 +31,12 @@ unsafe extern "C" {
     fn AXUIElementGetPid(element: AXUIElementRef, pid: *mut i32) -> i32;
 }
 
+#[link(name = "CoreGraphics", kind = "framework")]
+unsafe extern "C" {
+    fn CGPreflightScreenCaptureAccess() -> bool;
+    fn CGRequestScreenCaptureAccess() -> bool;
+}
+
 #[link(name = "CoreFoundation", kind = "framework")]
 unsafe extern "C" {
     fn CFRelease(cf: *const c_void);
@@ -119,6 +125,17 @@ impl Backend for Quartz {
         let key = unsafe { CFString::wrap_under_get_rule(kAXTrustedCheckOptionPrompt) };
         let opts = CFDictionary::from_CFType_pairs(&[(key, CFBoolean::from(prompt))]);
         unsafe { AXIsProcessTrustedWithOptions(opts.as_concrete_TypeRef()) }
+    }
+
+    fn may_record(&mut self, prompt: bool) -> bool {
+        // Asked from this helper, macOS counts the request as NeuralGTR's (the app that started it) and lists the app.
+        unsafe {
+            if prompt {
+                CGRequestScreenCaptureAccess()
+            } else {
+                CGPreflightScreenCaptureAccess()
+            }
+        }
     }
 
     fn at(&mut self, x: f64, y: f64, _skip: &[u64]) -> Result<Option<AppInfo>, String> {

@@ -2502,7 +2502,11 @@ itself, so the screen tools go only to a model that reads images (`vision` in th
 
 - **Chats** offer them when the chosen model sees, or when one of our own models can't but our vision model is there
   (`screenModel` in `web/src/lib/chat/image-describe.ts`). When the text-only model reaches for the screen, the chat
-  switches to that vision model, says so in the tool line, and asks the same question again on it. A model from the
+  switches to that vision model, says so in the tool line, and asks the same question again on it. Since a text-only
+  model often answers "I can't control your desktop" instead of reaching for the screen, a message that plainly asks
+  for it ("control my desktop", "take a screenshot", "what's on my screen"; `asksForScreen` in
+  `web/src/lib/desktop/screen.ts`) switches first, before that model replies; anything less sure is left to the
+  model. A model from the
   user's own provider is never switched away from and never swapped for another provider: without vision it simply
   doesn't get the screen tools.
 - **Code** offers them only when the session's model sees (`web/src/lib/agent/host.ts`); a model whose vision isn't
@@ -2542,7 +2546,10 @@ control ends by itself after 2 minutes without a call; ending it forgets every a
 where) and **Screen Recording** (screenshots). When a screen tool finds one missing, the app window opens **Set up screen
 control** (`web/src/components/chat/screen-setup-dialog.tsx`, also under **Settings → Screen control → Set up**): each
 permission with its state, checked every moment and when you come back to the window, and **Open Settings**, which opens
-that pane of **System Settings → Privacy & Security** with NeuralGTR already listed. A permission that is still
+that pane of **System Settings → Privacy & Security** with NeuralGTR already listed. For Screen Recording that listing
+comes from asking macOS the documented way (`CGRequestScreenCaptureAccess`, through `ngtr-input`, which macOS counts as
+NeuralGTR's own request): a screenshot attempt alone doesn't add the app on current macOS, which left nothing to switch
+on. A permission that is still
 missing is first cleared for NeuralGTR alone (`tccutil reset`, only its own bundle id): after an update with a new
 signature, macOS keeps showing the old switch on while it no longer applies, and turning it on again does nothing. macOS applies a new Screen Recording
 grant only after the app restarts, so the dialog then offers **Restart NeuralGTR**: a normal quit and relaunch (running

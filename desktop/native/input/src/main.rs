@@ -48,6 +48,11 @@ pub trait Backend {
     fn name(&self) -> &'static str;
     /// Whether the app may post input (macOS: Accessibility granted). `prompt` asks the system to show its prompt.
     fn trusted(&mut self, prompt: bool) -> bool;
+    /// Whether the app may take screenshots (macOS: Screen Recording). `prompt` asks the system, which also lists the
+    /// app in System Settings → Screen Recording (without it there is nothing there to switch on). Elsewhere, yes.
+    fn may_record(&mut self, _prompt: bool) -> bool {
+        true
+    }
     /// False where the system doesn't say which app is where (Wayland): the main process then asks per action.
     fn identifies_apps(&self) -> bool {
         true
@@ -81,6 +86,10 @@ pub struct Point {
 #[serde(tag = "op", rename_all = "lowercase")]
 enum Request {
     Hello {
+        #[serde(default)]
+        prompt: bool,
+    },
+    Record {
         #[serde(default)]
         prompt: bool,
     },
@@ -155,6 +164,7 @@ fn check(b: &mut dyn Backend, found: Option<AppInfo>, pid: Option<u32>, parent: 
 fn handle(b: &mut dyn Backend, req: Request, parent: u32) -> Result<Value, String> {
     match req {
         Request::Hello { prompt } => Ok(json!({ "backend": b.name(), "trusted": b.trusted(prompt), "identifies": b.identifies_apps() })),
+        Request::Record { prompt } => Ok(json!({ "allowed": b.may_record(prompt) })),
         Request::Start => b.start().map(|_| json!({})),
         Request::At { x, y, skip } => Ok(json!({ "app": b.at(x, y, &skip)? })),
         Request::Front => Ok(json!({ "app": b.front()? })),
@@ -412,5 +422,8 @@ mod tests {
         assert_eq!(r["app"]["name"], json!("TextEdit"));
         let r = answer(&mut b, r#"{"op":"hello"}"#, 1);
         assert_eq!(r, json!({ "ok": true, "backend": "fake", "trusted": true, "identifies": true }));
+        // Where the system has no Screen Recording permission, recording is always allowed.
+        let r = answer(&mut b, r#"{"op":"record","prompt":true}"#, 1);
+        assert_eq!(r, json!({ "ok": true, "allowed": true }));
     }
 }

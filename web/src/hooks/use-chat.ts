@@ -83,7 +83,7 @@ import { isMemoryTool, runMemoryTool } from "@/lib/tools/memory-tools";
 import { isWebTool, runWebTool } from "@/lib/tools/web-tools";
 import { chatSkills, isSkillTool, loadChatSkill, parseSkillCommand, ranSkillPrompt, skillsPrompt } from "@/lib/tools/skill-tools";
 import { desktopBridge } from "@/lib/desktop/desktop-bridge";
-import { isScreenTool, screenControlOn } from "@/lib/desktop/screen";
+import { asksForScreen, isScreenTool, screenControlOn } from "@/lib/desktop/screen";
 import { answerKeyComment, answerKeyPrompt, unansweredQuestions } from "@/lib/visuals/quiz";
 import { pruneFullTexts, putFullText } from "@/lib/chat/file-store";
 import { generateMedia, madeNote } from "@/lib/media/client";
@@ -176,8 +176,10 @@ export function useChat(me: ChatIdentity | null = null) {
   const [activeId, setActiveId] = useState<string | null>(start.openId);
   const [settings, setSettings] = useState<ChatSettings>(loadSettings);
   // Screen control from a text-only model: the model that sees to switch to, then the reply to ask again (respond).
-  const screenSwitch = useRef<{ convId: string; model: string } | null>(null);
-  const [screenRedo, setScreenRedo] = useState<{ convId: string; model: string } | null>(null);
+  // `turn`: the switch came before the reply (the message asked for the screen), so that turn runs as it was.
+  type ScreenRedo = { convId: string; model: string; turn?: { history: ChatMessage[]; opts: { title?: string; resume?: boolean; branches?: Branches } } };
+  const screenSwitch = useRef<ScreenRedo | null>(null);
+  const [screenRedo, setScreenRedo] = useState<ScreenRedo | null>(null);
   const { memories, setMemories, memoriesRef, addMemory, updateMemory, deleteMemory, clearMemories } = useMemories();
   const [projects, setProjects] = useState<Project[]>(loadProjects);
   // Once per load: drop the kept full texts of files, and pictures or videos made, that no saved chat or project has (lib/chat/file-store.ts).
@@ -866,6 +868,18 @@ export function useChat(me: ChatIdentity | null = null) {
       replyingRef.current.add(convId);
       setReplyingIds((s) => toggleId(s, convId, true));
       try {
+        // A message that plainly asks to use the screen, with a model that can't see: switch first, since such a model
+        // often says it can't instead of reaching for the screen (lib/desktop/screen.ts asksForScreen).
+        const conv = conversationsRef.current.find((c) => c.id === convId);
+        const last = history[history.length - 1];
+        const to =
+          !opts.resume && last?.role === "user" && toolsOf(settings, conv, models).screen && !models.find((m) => m.id === settings.model)?.vision && asksForScreen(last.content)
+            ? screenModel(models, settings.model)
+            : null;
+        if (to) {
+          screenSwitch.current = { convId, model: to.id, turn: { history, opts } };
+          return "";
+        }
         return await respondTurn(convId, history, opts);
       } finally {
         replyingRef.current.delete(convId);
@@ -880,7 +894,7 @@ export function useChat(me: ChatIdentity | null = null) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- respondTurn is defined right below and only uses these
-    [complete, settings.codeTool, updateConversation],
+    [complete, settings, models, updateConversation],
   );
 
   // Once the switch to a model that sees has landed, the reply is asked again with it; the first one stays as a version.
@@ -888,10 +902,14 @@ export function useChat(me: ChatIdentity | null = null) {
     if (!screenRedo || settings.model !== screenRedo.model || replyingRef.current.has(screenRedo.convId)) return;
     const conv = conversationsRef.current.find((c) => c.id === screenRedo.convId);
     setScreenRedo(null);
-    const lastUser = conv && !conv.shared ? conv.messages.findLastIndex((m) => m.role === "user" && !m.codeRun) : -1;
-    if (!conv || lastUser < 0) return;
-    const head: ChatMessage = { id: createId(), role: "assistant", content: "", createdAt: Date.now() };
-    void respond(conv.id, conv.messages.slice(0, lastUser + 1), { branches: forkBranches(conv.messages, lastUser + 1, head) });
+    let turn = screenRedo.turn;
+    if (!turn) {
+      const lastUser = conv && !conv.shared ? conv.messages.findLastIndex((m) => m.role === "user" && !m.codeRun) : -1;
+      if (!conv || lastUser < 0) return;
+      const head: ChatMessage = { id: createId(), role: "assistant", content: "", createdAt: Date.now() };
+      turn = { history: conv.messages.slice(0, lastUser + 1), opts: { branches: forkBranches(conv.messages, lastUser + 1, head) } };
+    }
+    void respond(screenRedo.convId, turn.history, turn.opts);
   }, [screenRedo, settings.model, respond]);
 
   const respondTurn = useCallback(
