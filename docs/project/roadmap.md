@@ -38,7 +38,61 @@ status page ([model-versions.md](../models/model-versions.md)).
 - [ ] Memory-quality eval for recall: which memories are ranked in, and the add / update guards
 - [x] Deep research mode; hands-free voice mode (local Whisper + in-browser Kokoro voice)
 - [x] Speculative decoding for GGUF serving (MTP head, ~1.6x); API versioning policy
-- [x] Fine-tunes that call tools and cite [n] (v4 superseded by v5; v6 served; v8 queued, [model-versions.md](../models/model-versions.md))
+- [x] Fine-tunes that call tools and cite [n] (v4 superseded by v5; v6 served; v8 trained 2026-11-27, [model-versions.md](../models/model-versions.md))
+- [ ] Serve GTR v8 (owner chose "full gate first", 2026-11-28). Done so far:
+  - [x] v8 trained: `neuralgtr-finetune` Kaggle Versions 8 + 9, all 1,163 steps ([fine-tune-log.md](../models/fine-tune-log.md#v8-session-2-2026-11-27))
+  - [x] GGUF downloaded to `exports/gtr-1-9b-ft-chat-v8-gguf/` (`gtr-1-9b-ft-chat-Q4_K_M.gguf`, 5.83 GB, checked to differ from v6; `mmproj-F16.gguf`)
+  - [x] On the `neuralgtr-models` volume: `gtr-1-9b-ft-chat-v8-Q4_K_M.gguf`, `gtr-1-9b-ft-chat-v8-mmproj-F16.gguf` and the untouched base
+    `qwen3.5-9b-hauhau-Q4_K_M.gguf`. v6's `gtr-1-9b-ft-chat-Q4_K_M.gguf` is untouched and still served by the `neuralgtr` app
+  - [x] Base deployed as its own scale-to-zero app `neuralgtr-base` (`https://<workspace>--neuralgtr-gpu-base.us-east.modal.run`,
+    model id `qwen3.5-9b-hauhau`): `APP=neuralgtr-base LABEL=neuralgtr-gpu-base MODEL_ID=qwen3.5-9b-hauhau MODEL_FILE=qwen3.5-9b-hauhau-Q4_K_M.gguf uvx modal deploy deploy/modal/gtr_gpu.py`
+  - [x] v8 deployed as a candidate app `neuralgtr-v8` beside the live v6 (`https://<workspace>--neuralgtr-gpu-v8.us-east.modal.run`, model id
+    `gtr-1-9b-ft-chat`): `APP=neuralgtr-v8 LABEL=neuralgtr-gpu-v8 MODEL_FILE=gtr-1-9b-ft-chat-v8-Q4_K_M.gguf MMPROJ_FILE=gtr-1-9b-ft-chat-v8-mmproj-F16.gguf uvx modal deploy deploy/modal/gtr_gpu.py`
+  - [x] Evals fixed: a model cut off by max tokens inside a tool call (v6 looped in `run_python`) left arguments that aren't JSON, and
+    llama-server answered 500 to the next request, which ended the whole run. `history_call` (`neuralgtr/evals/suites.py`, used by
+    `agent_evals.py` too) re-encodes them as the app's `toolArguments` does; test in `tests/evals/test_evals.py`. Not committed yet
+- [ ] What's left for v8, in order:
+  1. **Finish eval set v2 on all three models** (started 2026-11-28 on the fixed code, all three in parallel; our own suites first, then
+     `general`). A run is done when both of its reports exist; if a run dies, rerun only that model. Each model, from the repo root:
+
+     ```bash
+     export NEURALGTR_API_KEY=...   # the NEURALGTR_API_KEY line in web/.env.local (same key as the Modal secret neuralgtr-api-key)
+     curl -H "Authorization: Bearer $NEURALGTR_API_KEY" URL/v1/models   # wake the GPU; repeat until 200 (it answers 503 while loading, ~1 min)
+     uv run neuralgtr eval-chat --url URL --model ID --suite all --concurrency 8 --out reports/NAME.json
+     uv run neuralgtr eval-chat --url URL --model ID --suite general --concurrency 8 --out reports/NAME-general.json
+     ```
+
+     | NAME | URL | ID |
+     | --- | --- | --- |
+     | `qwen3.5-9b-hauhau-v2` | `https://<workspace>--neuralgtr-gpu-base.us-east.modal.run` | `qwen3.5-9b-hauhau` |
+     | `gtr-1-9b-ft-chat-v6-v2` | `https://<workspace>--neuralgtr-gpu.us-east.modal.run` (the live app) | `gtr-1-9b-ft-chat` |
+     | `gtr-1-9b-ft-chat-v8` | `https://<workspace>--neuralgtr-gpu-v8.us-east.modal.run` | `gtr-1-9b-ft-chat` |
+
+     Same flags for all three (1 sample, temperature 0, default seed). The `judge` suite is skipped (it needs `--judge-url` to a
+     stronger model); the official Qwen3.5-9B general baseline and labeling the frozen real-search set are still open
+     ([model-versions.md](../models/model-versions.md)) and not needed for this gate. The `agent` suite has no baseline yet, so the gate
+     only checks its own limits.
+  2. **Run the gate:** `uv run neuralgtr gate --report reports/gtr-1-9b-ft-chat-v8.json reports/gtr-1-9b-ft-chat-v8-general.json --baseline reports/gtr-1-9b-ft-chat-v6-v2.json reports/gtr-1-9b-ft-chat-v6-v2-general.json reports/qwen3.5-9b-hauhau-v2.json reports/qwen3.5-9b-hauhau-v2-general.json`.
+     Record the result (every principle limit and every significant drop) in [model-versions.md](../models/model-versions.md)'s v8 row
+     and section and in [fine-tune-log.md](../models/fine-tune-log.md).
+  3. **If it fails:** keep v6 and `GTR_HIDDEN`; write each failing metric into model-versions.md "Needed changes" with the fix in the data
+     for v9. Never loosen a limit in `neuralgtr/evals/gate.py`. Stop the two candidate apps (step 5).
+  4. **If it passes, switch GTR to v8:**
+     - Serve it: `MODEL_FILE=gtr-1-9b-ft-chat-v8-Q4_K_M.gguf MMPROJ_FILE=gtr-1-9b-ft-chat-v8-mmproj-F16.gguf uvx modal deploy deploy/modal/gtr_gpu.py`
+       (the `neuralgtr` app, same URL, so `NEURALGTR_API_URLS` doesn't change), then check one chat through the web app on :3000.
+       Rollback: the same command with `MODEL_FILE=gtr-1-9b-ft-chat-Q4_K_M.gguf` and no `MMPROJ_FILE`.
+     - Make v8 the default: `SETTINGS["MODEL_FILE"]` in `deploy/modal/gtr_gpu.py` and the setup commands in its docstring and in
+       docs/operations/hosting.md (they still name the v6 file).
+     - Unhide GTR: `GTR_HIDDEN = false` in `web/src/lib/models/model-choice.ts` (the test in `model-choice.test.ts` covers both values);
+       update the comment in `web/src/lib/chat/api-client.ts`, the `GTR_HIDDEN` notes in AGENTS.md, model-versions.md (line "GTR is hidden
+       in the app until v8 is ready"), docs/product/web.md (the `GTR_HIDDEN` note in the model picker section) and README.md
+       ("GTR Family (hidden until v8)"). Decide with the owner whether GTR becomes the
+       default chat model again (now Qwen3.6 35B for chats, Qwen3.8 27B for Code).
+     - Docs: model-versions.md v8 row → **served**, v6 → previous; README models section if it names v6.
+     - Checks: `cd web && npm run lint && npm test && npm run build`, `uv run pytest -q`, `uv run ruff check .`, then commit.
+  5. **Clean up:** `uvx modal app stop neuralgtr-v8` and `uvx modal app stop neuralgtr-base` (both scale to zero, so they cost nothing while
+     idle, but they shouldn't linger). Keep the base GGUF on the volume for the next gate. `~/Downloads` is already empty; the v8 files
+     stay in `exports/gtr-1-9b-ft-chat-v8-gguf/` (gitignored)
 
 ## Parallel: open-weight fine-tune (see plan-2026-q4.md)
 - [x] Owner: pick an Apache-2.0 base model and the fine-tune model id (Qwen3.5-9B → `gtr-1-9b-ft-chat`)
@@ -145,12 +199,13 @@ build it once in `web/src/lib/` and use it in both.
       `NEURALGTR_SCHEDULED_CHATS`)
 - [x] **A cron for scheduled chats on Modal,** so they run on time while the site sleeps
       ([hosting.md](../operations/hosting.md#scheduled-chats))
-- [ ] **Word and Excel attachments:** read the text of `.docx` and `.xlsx` files (sheets as tables) like PDFs,
-      in the browser, in chats and Code
+- [x] **Word and Excel attachments:** read the text of `.docx` and `.xlsx` files (sheets as tables) like PDFs,
+      in the browser, in chats and Code (580c118, 2026-11-27)
 - [ ] **Smaller images before sending:** scale an attached image or screenshot down to a maximum size and byte
-      count the model takes, instead of sending it as it is
-- [ ] **Realtime voice:** speech-to-speech with a provider's realtime model where the user has one, next to
-      today's speech-to-text → model → text-to-speech voice mode
+      count the model takes, instead of sending it as it is (screenshots done in 1922d65, 2026-11-27; attached
+      images still go as they are)
+- [x] **Realtime voice:** speech-to-speech with a provider's realtime model where the user has one, next to
+      today's speech-to-text → model → text-to-speech voice mode (bd6ae78, 2026-11-27)
 - [ ] **Translations:** a translation layer for the web app, the desktop app and `ngtr` (English as the source,
       plurals by locale, no hardcoded visible strings), after the hardcoded-English audit under
       [To check later](#to-check-later-not-scheduled)
@@ -305,7 +360,7 @@ the cost. Each item works with any model, not only GTR.
   - [x] Flag dropped: remote Code runs wherever the relay does (2026-11-26)
 - [ ] **Cloud coding:** the same Code workspace with a host in a hosted sandbox instead of your computer, joining
       the relay as one more computer (needs a sandbox provider and a GitHub App; cost note and cap per AGENTS.md)
-- [ ] **Installable web app** (PWA) for the chats and Code
+- [x] **Installable web app** (PWA) for the chats and Code (3aaaa9e, 2026-11-27)
 - [x] **Plugins:** typed hook points in the loop (system prompt, before and after a tool, turn end) run in QuickJS,
       and UI plugins with themes and slots, approval-gated like hooks and MCP files are today
       ([desktop.md](../product/desktop.md#plugins), 2026-11-26)
@@ -376,73 +431,69 @@ client attaches to, and reach into editors. In rough order; each works with any 
       (steer, Enter) or waits until the turn ends (queue, Alt+Enter or the clock button), chosen per message (2026-11-26,
       [desktop.md](../product/desktop.md#steering))
   - [x] Queue from `ngtr` (Alt+Enter) and the phone page (the clock button) (2026-11-27)
-**Where the work stopped (updated 2026-11-28, owner stopped work at the usage limit; everything is on `main`,
-nothing pushed; the working tree holds uncommitted work, listed below, that hasn't been tested together):**
-- **Committed since 2026-11-27, not yet ticked in this file** (check each one's doc, then tick it):
-  - Word/Excel attachments (580c118), smaller screenshots (1922d65), video input (c9bc14d)
-  - cache warming (d1051d5), installable web app (3aaaa9e), shell parser for permission rules (4683834)
-  - realtime voice (bd6ae78), agent browser network log, profile, heap snapshot and audit (e675644)
-  - ngtr: commands for scripts, `--standalone`, `@file` (42c8b2a); MCP servers (5bd113a); `!` shell lines,
-    `@file` completion, `$EDITOR`, pasted images (9a94ce2)
-  - Code mode MCP tools (4edaadc), custom agents and model variants (508e09e), skill catalogs (c5eeb51)
-  - custom commands with `$1` and `` !`cmd` `` (4677519), session and worktree tools (0c86618)
-  - corporate networks: proxy, extra CAs, client certificates (d94122a, restored in 3847609/311f4da)
-  - team settings from a URL (8a92cb9)
-  - references (folders and repositories outside the project)
-  - GTR rows: team tools (3559e79, also makes the prompt bridge run again: `erasableSyntaxOnly`), slip rows (b49b6cd)
-- **Uncommitted, unfinished:**
-  - ngtr commands: `desktop/cli/commands.ts` + `commands.test.ts`, changes in `ngtr.ts`, `tui.ts`, `tui-app.ts`
-    (the `/undo` `/redo` `/btw` `/sessions` style commands). Finish, run `cd desktop && npm run lint && npm test`.
-  - `docs/product/desktop.md` and `docs/models/fine-tune-log.md` have edits from the sessions above; commit
-    them with the work they describe.
-- **Still open from the parallel sessions:**
-  - ngtr: line-range completion; display (tabs, keybinds, themes); `--file` `--session` `--agent` `--archived`;
-    `ngtr upgrade`/`uninstall`; the VS Code extension
-  - code-extensions: session export/import
-  - code-ops (cache warming, browser tools, corporate networks, phone push, troubleshooting, tests), all committed:
-    d1051d5, e675644, 61a9088, d94122a + 311f4da, 4124d50, 8286d2c, b434db2. What is left:
-    - **Needs a person to check:**
-      - The desktop app's **Help → Troubleshooting** menu (Show Logs, Save Bug Report…, Profile the Agent Host…,
-        Save Agent Host Memory…) was never run in the real Electron app, only its parts in tests. Run `npm start`,
-        try each item, and read a saved report for anything private.
-      - Phone notifications (`docs/product/phone.md#notifications`) were only tested end to end in Node: pair a real
-        phone, turn **Notifications** on (on iPhone the page must be added to the Home Screen first), close the
-        page, and check a notification arrives when a session needs an answer or finishes.
-      - Corporate networks (`docs/operations/corporate-networks.md`) were checked in tests only, not on a
-        real company network with its own CA or client certificates.
-    - **Deeper tests, still open** (`docs/product/agent-host.md#tests`): the provider replay covers turns, cuts, stops,
-      parallel calls and a rejected key. Not yet: a table of the tools' own rules (paths outside the project, the
-      sandbox, permission rules, read-before-edit, long outputs and `read_output`), compaction in the middle of a
-      replayed turn, subagents and `task` against replayed streams, plan mode and goal mode end to end, and a 429
-      with Retry-After (needs fake timers, since the client waits for real).
-    - **Test infrastructure, still open:** fixtures recorded from the real providers (today's are hand-written to
-      their documented formats; record with `web/scripts/record-provider.mts` and your own key, read the file, then
-      add the test), fixtures for the other kinds (DeepSeek, Gemini, xAI, Mistral, Groq), a replay through the real
-      `/api/chat` route with its account and rate-limit checks, and stories for `ngtr`'s full-screen components.
-    - **Found while testing, not fixed:** with an Anthropic connection, a stream that breaks upstream mid-reply
-      ends the turn with an error, while an OpenAI-compatible one is continued from what came (the Anthropic
-      adapter turns the broken stream into an error event, `anthropicChat` in `web/src/lib/server/providers/anthropic.ts`).
-    - **Docs only the owner edits:** AGENTS.md's layout needs `web/src/lib/agent/cache-warm*.ts`, `browser-devtools.ts`,
-      `lib/network/corporate.ts`, `node/web-push.ts`, `node/diagnostics.ts`, `lib/pairing/push-machine.ts`,
-      `hooks/use-phone-push.ts`, `public/pair-sw.js`, `src/test/provider-replay.ts` + `src/test/fixtures/`,
-      `scripts/record-provider.mts`, and on the desktop side `src/network.ts`, `network-electron.ts`, `log-file.ts`,
-      `troubleshooting.ts`; `docs/README.md` needs rows for `docs/operations/corporate-networks.md` and
-      `docs/operations/troubleshooting.md`; README.md could mention phone notifications and the troubleshooting tools.
-- **GTR rows (v9), done 2026-11-28:** `generate_image`/`generate_video` chat rows in `apptools.py`, `show_artifact`
-  and `generate_image` Code rows in `codeagent.py` (docs/models/model-versions.md "Needed changes").
-- **Not started:** one local agent service, ACP editor clients, the coding agent in GitHub/GitLab, projects over
-  SSH/WSL, translations, the rest of the deeper tests.
-- **Before committing anything above:** run web lint/test/build, desktop lint/test, the extension checks,
-  pytest and ruff. Commit each piece's files on their own (`git commit -- <paths>`). Then update README.md and
-  docs/README.md for the new features, and tick the items in this file.
+**What's left (updated 2026-11-28, end of the day; every session idle, everything on `main`, nothing pushed):**
+
+1. **Before anything else: check and push what's committed.** About 40 commits from 2026-11-27 and 2026-11-28
+   (agents, commands, variants, session tools, export/import, references, skill catalogs, Code mode MCP, team
+   settings from a URL, corporate networks, phone notifications, troubleshooting, provider replay tests, all the
+   `ngtr` work, the VS Code extension, GTR rows for team tools, slips, pictures and artifacts) were each tested on
+   their own by the session that made them, never all together. Run every check from AGENTS.md on the whole tree
+   (pytest + ruff, web lint/test/build, desktop lint/test, extension lint/test/build, `vscode/` lint/test/build,
+   both cargo crates), fix what breaks, then push and watch CI.
+2. **Uncommitted work in the tree, not reviewed:**
+   - `desktop/src/code/host.ts` and `preload.cts`: a half-done move of the `code:tool` and
+     `code:nested-instructions` handlers (an import moved, a `});` added, the handlers deleted from where they
+     were). Owner unknown; check that it builds, or `git checkout` the two files.
+   - `web/src/lib/agent/policy.ts`: reads `process.platform` through `globalThis` so the file also runs in plain
+     Node (the prompt bridge). Small; test and commit.
+   - `neuralgtr/evals/suites.py`, `agent_evals.py`, `tests/evals/test_evals.py`: the eval client re-encodes a tool
+     call cut off mid-arguments before sending history back (llama-server answered 500 on v6). Belongs to the v8
+     gate run below; commit with it.
+   - `docs/product/desktop.md`, `docs/models/fine-tune-log.md`, `docs/models/model-versions.md`: edits from the
+     sessions above and the v8 run; commit each with the work it describes.
+   - `desktop/build-info.json`: written by a desktop build; should be gitignored, not committed.
+3. **Serve GTR v8:** upload the GGUF, deploy the candidate, run eval set v2 on base, v6 and v8, `neuralgtr gate`,
+   then serve (steps under "Serve GTR v8" near the top of this file).
+4. **Docs the sessions left:** a `docs/README.md` row for `docs/product/vscode.md`; `vscode/` in AGENTS.md's
+   layout, commands and CI section (and a CI job: `cd vscode && npm install && npm run lint && npm test && npm run
+   build`); `desktop/cli/prefs.ts`, `diffview.ts`, `whats-new.ts`, `references.ts`, `skill-catalogs.ts`,
+   `web-push.ts` in the layout; README.md features for the extension, references, phone notifications and
+   corporate networks.
+5. **Needs a person (can't be checked from here):**
+   - `ngtr` in iTerm2 and Terminal.app, light and dark: real backgrounds against the panels, Ctrl+X / Alt keys,
+     Ctrl+V with a picture, Ctrl+G with `$EDITOR`, wide characters (∑, ▼, emoji).
+   - The VS Code extension installed from a `.vsix` (Cmd+Alt+G, docs/product/vscode.md).
+   - The new desktop UI in a rebuilt app (export/import buttons, references, the Help menu's troubleshooting
+     items, phone notifications on a real phone). Rebuild with `NEURALGTR_ACCOUNT_SERVER` set.
+   - Publish the Chrome extension (store listing, privacy form).
+6. **Gaps in committed work:**
+   - `ngtr --agent` is parsed but custom agents aren't wired into `-p` yet; `ngtr --model id#variant` isn't parsed.
+   - `tui-app.ts` still runs commands through `code:command` + `fillCommand`, not `code:command-run`.
+   - The `ngtr` edit preview shows an empty last row when a file ends with a newline.
+   - Session export doesn't strip secrets yet.
+   - `ngtr`'s MCP sign-ins sit in a mode-600 `mcp-auth.json`, not the keychain.
+   - A web search key for `ngtr` and scheduled chats (no browser behind them): from the environment or the account.
+   - Video input with the user's own providers (each has its own format).
+   - Attached images scaled down before sending, like screenshots already are.
+   - Fixtures recorded from real providers (`web/scripts/record-provider.mts`); stories for `ngtr`'s components.
+7. **Not started, in rough order of value:**
+   - One local agent service (below): the host as one long-lived service the window, `ngtr` and the extension
+     attach to, with a typed client generated from the protocol.
+   - Editor clients through ACP (Zed, JetBrains).
+   - Coding agent in GitHub and GitLab (`ngtr github install`).
+   - Projects over SSH and in WSL.
+   - Translations, after the hardcoded-English audit.
+   - Deeper tests: a test for every rule the loop and tools keep.
+   - Cloud coding (needs a sandbox provider and a GitHub App).
+8. **Weekly update check:** last run 2026-11-25, due 2026-12-02 (ask the owner first, AGENTS.md).
 
 - [ ] **One local agent service:** the agent host as one long-lived background service that the desktop window,
       `ngtr` and the browser extension all attach to (several clients may watch one session), with a typed client
       generated from the protocol instead of written by hand
 - [ ] **Editor clients:** the Agent Client Protocol (ACP) so NeuralGTR Code runs inside editors that speak it
       (Zed, JetBrains), and a VS Code extension
-  - [ ] A first VS Code extension before ACP: a key that opens `ngtr` in a split terminal and passes the open file
-        or selection as `@path#L37-42`
+  - [x] A first VS Code extension before ACP: a key that opens `ngtr` in a split terminal and passes the open file
+        or selection as `@path#L37-42` (e0d495e, 2026-11-28, [vscode.md](../product/vscode.md))
 - [x] **One policy vocabulary:** managed policy, permission rules and saved approvals as one list of allow/deny
       statements (provider, tool, MCP server, skill, plugin, web search backend), last match wins, in the order
       project → user → team policy (2026-11-27, [desktop.md](../product/desktop.md#permission-rules))
@@ -459,11 +510,11 @@ nothing pushed; the working tree holds uncommitted work, listed below, that hasn
       and survives app restarts (also closes the Windows terminal gap above): `ngtr-terminal` in Rust, a pseudo-terminal
       per project with its screen, so full-screen programs work in the panel (2026-11-27,
       [desktop.md](../product/desktop.md#terminal))
-- [ ] **`ngtr` for scripts and upkeep:**
+- [x] **`ngtr` for scripts and upkeep:**
   - [x] `--output-format json` / `stream-json` for `-p`, and `ngtr stats` (sessions, tool calls, the providers' own
         token counts kept on each reply, also in the Inspector) ([desktop.md](../product/desktop.md#ngtr), 2026-11-26)
   - [x] Cost in `ngtr stats`, from the catalog prices on the server's model list (2026-11-27)
-  - [ ] `ngtr upgrade` and `ngtr uninstall`
+  - [x] `ngtr upgrade` and `ngtr uninstall` (42c8b2a, `desktop/cli/upkeep.ts`, 2026-11-28)
 - [x] **Attention:** a sound and a system notification when a session needs an answer or finishes, in the app and
       in `ngtr`, each switchable (2026-11-27, [desktop.md](../product/desktop.md#attention))
 - [x] **Test infrastructure:** provider traffic replayed in tests through the real adapters (OpenAI-compatible,
@@ -483,17 +534,33 @@ listed above are left out). Roughly in order of value for the effort.
       are (read-only and editing subagents, plan mode) and can be changed by a file of the same name.
   - [x] A model per subagent (a cheaper one for searching), the parent's when none is set
   - [x] Continue a subagent: `task` returns its id, and a later call with that id sends it more work with its context
+  - [ ] Left: check the agent picker and variant picker in the Code composer at 375 px wide (not looked at yet);
+        a desktop IPC test that `code:task-worktree` refuses a branch that isn't `ngtr/task-…` (`desktop/src/code/host.ts`
+        has no IPC test harness yet, so the refusal is covered only by the `worktrees.ts` unit test)
 - [x] **Richer custom commands** (4677519, 2026-11-28; desktop and the page; ngtr's `tui-app.ts` still uses the old
       `code:command` + `fillCommand` and should switch to `code:command-run`): `$1`, `$2`, … for separate arguments (quotes group words, the last takes the
       rest), `` !`command` `` blocks whose output goes into the prompt (run like the agent's commands, in the
       sandbox when it is on; arguments never inside them unquoted), and front matter `agent:`, `model:` and
       `subagent: true` (run as a background helper that reports back)
+  - [ ] Left: ngtr still runs custom commands the old way: `desktop/cli/tui-app.ts` (around line 880) calls
+        `code:command` and fills it with web's `fillCommand`, so `$1`/`$2` work but `` !`command` `` blocks and the
+        `agent:`/`model:`/`subagent:` front matter don't. Switch it to `code:command-run` (answered in
+        `desktop/src/code/local-calls.ts`, which refuses a project's blocks because ngtr has no approval dialog; yours run)
+        and pass the returned `{agent, model, subagent}` as `run` with the turn, like `code-workspace.tsx` does. Then
+        web's `fillCommand` in `lib/agent/commands.ts` has no caller left and can go
+  - [ ] Left: the Windows quoting of arguments inside a block (`shellQuote` in `desktop/src/code/skills.ts`: `"…"`,
+        refusing `"`, `%`, `!` and newlines) has only a unit test; try it on a real Windows machine. Also an IPC test
+        that `code:command-run` asks before a project's block runs and runs nothing on a no
 - [x] **A real shell parser for permission rules** (4683834, 2026-11-27): split commands into their subcommands and `cd` targets with a
       parser for Bash, Zsh, sh and PowerShell instead of the regex in `web/src/lib/agent/policy.ts`; a command it
       can't read (`eval`, broken quoting, heredocs it doesn't follow) is asked about, or refused when a deny rule
       applies (fails closed)
 - [x] **Model variants** (508e09e, 2026-11-28; `ngtr --model id#variant` parsing left to the ngtr work): named presets of a model's settings (`fast`: low effort; `deep`: high effort and a
       bigger reply), picked per session, command or agent (`model#deep`) and in `ngtr --model`
+  - [ ] Left: `ngtr --model id#variant` (and `-p --model`): ngtr doesn't split the `#variant` off yet. The host
+        already does (`splitModel` in `web/src/lib/agent/agents.ts`, used by `lib/agent/host.ts`), so ngtr only needs
+        to pass the whole string as the session's model, or set `variant` with `session.set`; add a flag test in
+        `desktop/cli/` and a line in docs/product/desktop.md#ngtr
 - [x] **Cache warming,** off by default (d1051d5): a keep-alive request just before the provider's prompt cache runs out
       (90% of its lifetime), for at most 30 minutes after the last real request, never while a request runs,
       stopped after a cache miss; reply thrown away, nothing added to the session. Cost note and cap per AGENTS.md
@@ -503,10 +570,14 @@ listed above are left out). Roughly in order of value for the effort.
 - [x] **References** (2026-11-28): named folders and git repositories outside the project (`docs: ../product-docs`,
       `effect: Effect-TS/effect`), cloned and refreshed once a day in the app's data folder, read-only, listed to the
       agent with a line on when to use each, and attachable in the composer by name (`@docs`;
-      [desktop.md](../product/desktop.md#references)). Follow-up: a worktree session reads relative folder paths from
-      its worktree, not the project's folder; a references picker in the composer's `@` menu
+      [desktop.md](../product/desktop.md#references), a41eb02). What's left is under "Still open" above
+      (code-extensions)
 - [x] **Session and worktree tools for the agent** (0c86618, 2026-11-28): rename its session, make, list and remove a worktree (removing
       one asked like an edit), move the session into one
+  - [ ] Left: IPC tests for `code:agent-worktree-create`, `-list` and `-remove` in `desktop/src/code/host.ts`
+        (remove refuses another project's worktree, a branch that isn't `ngtr/session-…`, the session's own worktree
+        and one another session is in). Today the host tests in `web/src/lib/agent/host.test.ts` cover the tools with
+        a fake desktop, and `worktrees.test.ts` the merged-only branch deletion
 - [x] **More in the agent browser:** network requests and responses, performance traces, heap inspection and
       Lighthouse-style audits, next to today's console (e675644)
 - [x] **Skill catalogs** (c5eeb51, 2026-11-28): a URL with a versioned `index.json` that a team publishes skills from, downloaded into
@@ -516,18 +587,30 @@ listed above are left out). Roughly in order of value for the effort.
 - [x] **Code session export and import** (2026-11-28) as JSON, with an option that removes secrets, file contents and paths
       before sharing (`web/src/lib/agent/session-export.ts`; Inspector **Export session** / **Export to share**, project
       menu **Import a session…**)
-- [ ] **`ngtr` composer:** `@file` with line ranges (`@src/a.ts#20-45`) and completion, `!` shell mode (output
-      stays in the session), editing the prompt in `$VISUAL` / `$EDITOR`, pasted images
-- [ ] **`ngtr` commands:** `/undo` and `/redo` (the host's rewind), `/btw`, `/sessions` (pick and switch), a
-      command palette (Ctrl+P)
-- [ ] **`ngtr` display:** tabs for several sessions, keybinds of your own with a leader key, themes, a diff
+  - [ ] Left: try **Export session**, **Export to share** and **Import a session…** in the desktop app (only the
+        unit tests in `session-export.test.ts` ran; not clicked in the app or checked at 375 px). In a worktree session
+        the strip replaces the main project's folder, not the worktree's: pass the work project's root too
+        (`inspector.tsx` has only `project`).
+  - [ ] Left: two export formats. ngtr's `ngtr session export|import` (`desktop/cli/ngtr.ts`, `exportJson` /
+        `parseExport`, added by the ngtr work the same day) writes its own format (a list of sessions, imported with
+        `sessions.import`) with no strip option, while the app writes `neuralgtr-code-session/v1`
+        (`web/src/lib/agent/session-export.ts`). Make one format: ngtr calls `exportSession`/`importSession` (adding a
+        `--strip` flag, and reading old ngtr files as well), so a file from either opens in the other
+- [x] **`ngtr` composer:** `@file` with line ranges (`@src/a.ts#20-45`) and completion, `!` shell mode (output
+      stays in the session), editing the prompt in `$VISUAL` / `$EDITOR`, pasted images (42c8b2a, 9a94ce2,
+      2026-11-28, [desktop.md](../product/desktop.md#the-full-screen-interface))
+- [x] **`ngtr` commands:** `/undo` and `/redo` (the host's rewind), `/btw`, `/sessions` (pick and switch), a
+      command palette (Ctrl+P) (34a9336, 2026-11-28, [desktop.md](../product/desktop.md#the-full-screen-interface))
+- [x] **`ngtr` display:** tabs for several sessions, keybinds of your own with a leader key, themes, a diff
       viewer with a file tree, Mermaid diagrams and LaTeX drawn as text, Markdown that stays well-formed while it
-      streams, and what's new shown once after an update
+      streams, and what's new shown once after an update (f0abc4e, e42aa2f, 8c36096, 2026-11-28,
+      [desktop.md](../product/desktop.md#themes-and-keybinds))
 - [ ] **`ngtr` for scripts, more:** `--file` (attach files), `--session <id>`, `--agent`, `--archived` (kept out of
       lists) for `-p`; `ngtr session list|delete|export|import`, `ngtr mcp add|auth|logout`, `ngtr models`,
-      `ngtr reload` and `ngtr debug config|paths|heap-dump`
-- [ ] **`ngtr` without a NeuralGTR server:** provider keys from the environment (`--standalone`), so it runs in CI
-      with the user's own key
+      `ngtr reload` and `ngtr debug config|paths|heap-dump` (all but `--agent`: 42c8b2a, 5bd113a; `--agent` is parsed
+      and waits on custom agents in `-p`)
+- [x] **`ngtr` without a NeuralGTR server:** provider keys from the environment (`--standalone`), so it runs in CI
+      with the user's own key (42c8b2a, 2026-11-28, [desktop.md](../product/desktop.md#without-a-neuralgtr-server))
 - [ ] **Coding agent in GitHub and GitLab:** `/ngtr fix this` in an issue or pull request comment runs `ngtr` on
       the repository's own Actions runner with the user's key, on a new branch, and opens a pull request; set up
       with `ngtr github install` (a workflow file and secrets). Needs no sandbox provider, unlike
