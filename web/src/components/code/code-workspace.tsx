@@ -16,6 +16,7 @@ import { limitState, type UsageLimits } from "@/lib/agent/limits";
 import {
   answer,
   approvePlan,
+  addSession,
   createSession,
   exportSkill,
   importSkill,
@@ -48,6 +49,7 @@ import { sessionStats } from "@/lib/agent/stats";
 import { sessionActivity } from "@/lib/agent/activity";
 import { searchSessions, type SessionHit } from "@/lib/agent/session-search";
 import { teamOrder } from "@/lib/agent/team";
+import { importSession, SessionFileError } from "@/lib/agent/session-export";
 import { errorSummary, readAttachments } from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
 import { AttachmentChip } from "@/components/chat/attachment-chip";
@@ -90,6 +92,7 @@ import {
   SidebarIcon,
   StopIcon,
   TrashIcon,
+  UploadIcon,
 } from "@/components/ui/icons";
 
 import { AutomationsDialog } from "./automations-dialog";
@@ -443,6 +446,11 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
               setSessionId(createSession(p.id).id);
             }}
             onDelete={(s) => void removeSession(s)}
+            onImport={(s) => {
+              addSession(s);
+              setProjectId(p.id);
+              setSessionId(s.id);
+            }}
             onArchive={(s, archived) => {
               setSessionFlags(s.id, { archived });
               if (archived && s.id === sessionId) setSessionId(null);
@@ -540,6 +548,8 @@ function ProjectGroup(props: {
   onNew: () => void;
   onDelete: (session: CodeSession) => void;
   onArchive: (session: CodeSession, archived: boolean) => void;
+  /** A session read from an exported file (docs/product/desktop.md#exporting-and-importing-a-session). */
+  onImport: (session: CodeSession) => void;
   onNewWorktree: () => void;
   onReveal: () => void;
   onNetwork: (on: boolean) => void;
@@ -551,8 +561,17 @@ function ProjectGroup(props: {
 }) {
   const [menu, setMenu] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const importInput = useRef<HTMLInputElement>(null);
   const remote = useRemoteCode();
   const p = props.project;
+  const importFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      props.onImport(importSession(await file.text(), p.id, Date.now()));
+    } catch (e) {
+      window.alert(e instanceof SessionFileError ? e.message : `Couldn't read ${file.name}.`);
+    }
+  };
   // A lead's helper sessions sit indented under it (lib/agent/team.ts teamOrder).
   const row = (s: CodeSession, _k: number, list: readonly CodeSession[]) => (
     <div key={s.id} className={`group flex items-center rounded-lg ${s.id === props.sessionId ? "bg-hover" : "hover:bg-hover"} ${s.lead && list.some((x) => x.id === s.lead) ? "ml-4" : ""}`}>
@@ -614,6 +633,15 @@ function ProjectGroup(props: {
                 >
                   <BranchIcon size={15} /> New session in a worktree
                 </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => (setMenu(false), importInput.current?.click())}
+                  className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
+                  title="A session someone exported as a .json file"
+                >
+                  <UploadIcon size={15} /> Import a session…
+                </button>
                 {!remote && (
                   <button
                     type="button"
@@ -674,6 +702,16 @@ function ProjectGroup(props: {
           )}
         </div>
       </div>
+      <input
+        ref={importInput}
+        type="file"
+        accept="application/json,.json"
+        hidden
+        onChange={(e) => {
+          void importFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
       {props.sessions.map(row)}
       {props.archived.length > 0 && (
         <>

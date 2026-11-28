@@ -64,6 +64,22 @@ export const TOOL_DEFS: ToolDef[] = [
     parameters: obj({ name: str("The skill's name, as listed"), file: str("Optional: a file of the skill, as listed when you loaded it") }, ["name"]),
   },
   {
+    name: "reference",
+    kind: "read",
+    description:
+      "Read a reference: a folder or repository outside the project, listed under References in the system prompt, for docs or a library's source. With only name, its top folder; with path, a folder's entries or a file's numbered lines (offset, limit); with pattern, matching lines (a regular expression) under path. Read-only.",
+    parameters: obj(
+      {
+        name: str("The reference's name, as listed"),
+        path: str("Optional: a folder or file inside the reference"),
+        pattern: str("Optional: a regular expression to search for (case-insensitive)"),
+        offset: int("First line to read (1-based)"),
+        limit: int("How many lines (default 2000)"),
+      },
+      ["name"],
+    ),
+  },
+  {
     name: "read_file",
     kind: "read",
     description: "Read a text file in the project. Returns numbered lines. Read a file before editing it.",
@@ -573,6 +589,8 @@ export function toolsFor(
   opts: {
     computer?: boolean;
     skills?: boolean;
+    /** The project has references (docs/product/desktop.md#references): the reference tool is offered. */
+    references?: boolean;
     web?: boolean;
     subagents?: boolean;
     mcp?: readonly McpToolInfo[];
@@ -599,6 +617,8 @@ export function toolsFor(
       ? false
       : t.name === "skill"
       ? !!opts.skills
+      : t.name === "reference"
+      ? !!opts.references
       : mode === "plan"
       ? (t.kind === "read" && !BACKGROUND.has(t.name)) || ["propose_plan", "update_todos", "task", "ask_user", "run_script", "team_board", "message_session", "wait_for_sessions", "rename_session", "list_worktrees", ...WEB].includes(t.name)
       : t.name !== "propose_plan",
@@ -622,10 +642,12 @@ const LEAD_TOOLS = new Set(["start_helper", "merge_helper"]);
 const WEB = ["web_search", "fetch_url"];
 
 /** A subagent's tools: reading the project and the web only (no edits, commands, task lists, plans or subagents of its own). */
-export const subagentTools = (opts: { skills?: boolean; web?: boolean } = {}): ToolSpec[] =>
+export const subagentTools = (opts: { skills?: boolean; references?: boolean; web?: boolean } = {}): ToolSpec[] =>
   TOOL_DEFS.filter((t) =>
     t.name === "skill"
       ? !!opts.skills
+      : t.name === "reference"
+      ? !!opts.references
       : WEB.includes(t.name)
       ? opts.web !== false
       : t.kind === "read" && !BACKGROUND.has(t.name) && !isBrowserTool(t.name) && t.name !== "show_artifact",
@@ -637,8 +659,8 @@ export const subagentTools = (opts: { skills?: boolean; web?: boolean } = {}): T
 const NOT_FOR_EDITING_SUBAGENTS = new Set(["show_artifact", "generate_image", "generate_video", "task", "propose_plan", "ask_user", "update_todos", "git_commit", "git_branch", "read_terminal", "start_background", "read_background", "stop_background"]);
 
 /** An editing subagent's tools: the auto-edit set without the ones above, and no computer or MCP tools. */
-export const editingSubagentTools = (opts: { skills?: boolean; web?: boolean } = {}): ToolSpec[] =>
-  toolsFor("auto-edit", { skills: opts.skills, web: opts.web }).filter((t) => !NOT_FOR_EDITING_SUBAGENTS.has(t.function.name));
+export const editingSubagentTools = (opts: { skills?: boolean; references?: boolean; web?: boolean } = {}): ToolSpec[] =>
+  toolsFor("auto-edit", { skills: opts.skills, references: opts.references, web: opts.web }).filter((t) => !NOT_FOR_EDITING_SUBAGENTS.has(t.function.name));
 
 /** Tools that run in the page rather than the desktop app (the loop handles them, or `exec` sends them to our server). */
 export const isPageTool = (name: string) => toolKind(name) === "page";
@@ -800,6 +822,8 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
       return `Deleted ${s("path")}`;
     case "git_log":
       return "Read the git log";
+    case "reference":
+      return args.pattern ? `Searched ${s("name")}${args.path ? `/${s("path")}` : ""} for ${s("pattern")}` : `Read ${s("name")}${args.path ? `/${s("path")}` : ""}`;
     case "skill":
       return args.file ? `Read ${s("file")} from the skill ${s("name")}` : `Loaded the skill ${s("name")}`;
     case "git_branch":

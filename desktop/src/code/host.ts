@@ -38,6 +38,7 @@ import {
   type Scope,
 } from "./skills.js";
 import { readZip } from "./zip.js";
+import { approvalDetail, referencesForPrompt, setReferenceApproval } from "./references.js";
 import { approveFile, forget, isTrusted } from "./trust.js";
 import { addCatalog, readCatalogs, refreshCatalog, refreshDue, removeCatalog } from "./skill-catalogs.js";
 import { blocks, hookNote, hooksHash, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
@@ -133,6 +134,8 @@ const HOST_CHANNELS = new Set([
   "code:agents",
   "code:command-run",
   "code:instructions",
+  // The references the prompt lists (docs/product/desktop.md#references); a project's file is asked about first.
+  "code:references",
   "code:nested-instructions",
   "code:hooks-turn-end",
   // An editing subagent's own worktree (docs/product/desktop.md#subagents-that-edit): the user approves each `task`
@@ -532,6 +535,16 @@ export function installCodeHost(): void {
   });
 
   handle("code:instructions", async (_e, a) => projectInstructions(project(a.project)));
+  // A project's .neuralgtr/references.json is approved like its hooks (a worktree shares the approval); yours isn't asked.
+  setReferenceApproval(async (id, hash, _text, refs) => {
+    const p = project(id);
+    return approveFile(null, "references", p.worktreeOf ?? p.id, hash, {
+      message: `Let the agent read these references in ${p.name}?`,
+      detail: `This project's .neuralgtr/references.json points the agent at folders and repositories outside it, to read only:\n\n${approvalDetail(refs)}\n\nRepositories are cloned into the app's data folder and refreshed once a day. You'll be asked again if the file changes.`,
+      allow: "Allow",
+    });
+  });
+  handle("code:references", async (_e, a) => referencesForPrompt(project(a.project)));
   // Skills and custom slash commands (docs/product/desktop.md#skills-and-slash-commands), read fresh each time.
   // Without a project (chats, Settings → Skills) only your own skills count: ~/.neuralgtr/skills and ~/.agents/skills.
   const skillHost = (a: Args): Project => (a.project ? project(a.project) : { root: path.join(app.getPath("userData"), "no-project"), network: false });

@@ -11,7 +11,7 @@ import path from "node:path";
 
 import { BrowserWindow, app, dialog, type IpcMainInvokeEvent } from "electron";
 
-export type TrustKind = "hooks" | "mcp" | "plugin" | "command";
+export type TrustKind = "hooks" | "mcp" | "plugin" | "command" | "references";
 
 const file = () => path.join(app.getPath("userData"), "code-hooks-trust.json");
 // Hooks were stored under the bare project id before MCP servers needed approval too.

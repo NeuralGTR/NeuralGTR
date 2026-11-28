@@ -100,6 +100,10 @@ addresses inside the connection's own DNS lookup, so the DNS-rebinding gap above
 checked again, and every download has a size cap and a time limit.
 [Team settings from a URL](../product/desktop.md#team-settings-from-a-url) go through it too, `https://` only
 but without the private-address check, because only the admin's file names that address.
+[References](../product/desktop.md#references) are cloned by `git` itself, not through the guard: `https://` only
+(`protocol.allow=never`), no hooks, submodules or credential prompts, with the command environment (no app secrets).
+A project's `references.json` needs the user's approval of its exact text first, and folder references can't be a
+home, system or private folder.
 
 ### Provider endpoints (bring your own model)
 

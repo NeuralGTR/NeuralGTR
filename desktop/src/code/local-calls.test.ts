@@ -51,6 +51,22 @@ describe("ngtr's calls", () => {
     expect(await call("code:mcp-tools", { project: id })).toEqual({ servers: [] });
   });
 
+  it("never uses a project's references.json, which only the app's dialog can approve", async () => {
+    const saved = process.env.HOME;
+    process.env.HOME = path.dirname(state);
+    try {
+      mkdirSync(path.join(root, ".neuralgtr"), { recursive: true });
+      mkdirSync(path.join(root, "..", "docs"));
+      writeFileSync(path.join(root, ".neuralgtr", "references.json"), JSON.stringify({ docs: "../docs" }));
+      const got = (await call("code:references", { project: id })) as { references: unknown[]; notes: string[] };
+      expect(got.references).toEqual([]);
+      expect(got.notes.join()).toContain("isn't approved");
+      await expect(call("code:tool", { project: id, name: "reference", args: { name: "docs" }, hooks: false })).rejects.toThrow("no references");
+    } finally {
+      process.env.HOME = saved;
+    }
+  });
+
   it("only starts in a project folder", () => {
     expect(() => localProject(os.homedir(), os.homedir())).toThrow("project folder");
     expect(() => localProject("/", os.homedir())).toThrow("project folder");

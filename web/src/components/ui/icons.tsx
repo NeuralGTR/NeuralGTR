@@ -194,6 +194,11 @@ export const DownloadIcon = (p: IconProps) => (
     <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
   </Icon>
 );
+export const UploadIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 15V4M7 9l5-5 5 5M5 20h14" />
+  </Icon>
+);
 export const KeyboardIcon = (p: IconProps) => (
   <Icon {...p}>
     <rect x="2.5" y="6" width="19" height="12" rx="2" />

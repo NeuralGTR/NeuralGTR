@@ -319,6 +319,8 @@ export interface RunOptions {
   computer?: () => boolean;
   /** The project has skills: the skill tool is offered (docs/product/desktop.md#skills-and-slash-commands). */
   skills?: boolean;
+  /** The project has references: the reference tool is offered, to subagents too (docs/product/desktop.md#references). */
+  references?: boolean;
   /** web_search and fetch_url offered (default on; Settings → Code). */
   web?: boolean;
   /** Tools from the user's MCP servers (docs/product/desktop.md#mcp-servers); plan mode gets the read-only ones. */
@@ -790,7 +792,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         return "limit";
       }
       const mode = o.mode();
-      const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp, codeMode: !!o.runScript, browser: o.browser, userBrowser: o.userBrowser?.(), team: o.team, session: o.session, media: o.media });
+      const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, references: o.references, web: o.web, subagents: !!o.subagent, mcp: o.mcp, codeMode: !!o.runScript, browser: o.browser, userBrowser: o.userBrowser?.(), team: o.team, session: o.session, media: o.media });
       // read_output once a result was cut and saved in this session.
       const offered =
         items.some((it) => it.kind === "tool" && it.outputId) && !base.some((t) => isOutputTool(t.function.name))
@@ -1035,7 +1037,7 @@ export async function runSubagent(
       ...o,
       items: [...prior, { kind: "user", id: newId(), text: prompt, at: Date.now() }],
       system: withAgent(o.subagent!.system),
-      tools: subagentTools({ skills: o.skills, web: o.web }),
+      tools: subagentTools({ skills: o.skills, references: o.references, web: o.web }),
       // The main turn's own: what the user sends, background endings and background starts (and a command's start
       // calls) never go to a subagent.
       subagent: undefined,
@@ -1071,7 +1073,7 @@ export async function runSubagent(
   const blocked = run?.overrides.blocked ?? o.blocked;
   const r = await sub({
     system: withAgent(o.subagent.editSystem ?? o.subagent.system),
-    tools: editingSubagentTools({ skills: o.skills, web: o.web }),
+    tools: editingSubagentTools({ skills: o.skills, references: o.references, web: o.web }),
     // It can't ask: what the session's mode would ask about (a command in Ask first, say) is refused, except edits,
     // which stay in its own worktree. Deny rules and automation limits still apply.
     blocked: (name, a) => blocked?.(name, a) ?? (toolKind(name) !== "edit" && o.needsApproval(name, a) ? SUBAGENT_NEEDS_OK : null),

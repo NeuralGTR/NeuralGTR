@@ -783,6 +783,7 @@ needed: the app makes the folder only when you save something there (a skill, fo
 | `hooks.json` | The project's [hooks](#hooks), run once you approve the file | Yours (**Settings → Code → Your hooks**) | `hooks.ts` |
 | `mcp.json` | The project's [MCP servers](#mcp-servers), started once you approve the file | (yours are in **Settings → Code**) | `mcp-host.ts` |
 | `AGENTS.local.md` | Your own instructions for this project, not for the repo | (yours are in **Settings → Code**) | `tools.ts` |
+| `references.json` | The project's [references](#references), used once you approve the file | Yours, in every project | `references.ts` |
 
 Files shared with other tools are read too, so a project doesn't need two copies: `AGENTS.md` at the root,
 `.mcp.json` at the root (merged with `.neuralgtr/mcp.json`, which wins on a name), and `.agents/skills/`,
@@ -791,13 +792,51 @@ Files shared with other tools are read too, so a project doesn't need two copies
 What the app keeps for itself (sessions, checkpoints, approvals, "Allow for this project" rules, your MCP
 secrets) is never written into the project: it stays in the app's storage and data folder, so a repo can't
 grant itself permissions. Files in `.neuralgtr/` that make the app run something (`hooks.json`, `mcp.json`) still
-need your approval of their exact text, and the agent editing one makes the app ask again.
+need your approval of their exact text, and the agent editing one makes the app ask again. So does
+`references.json`, which points the agent at folders outside the project.
 
 To keep your own files out of a shared repo, add this to the project's `.gitignore`:
 
 ```gitignore
 .neuralgtr/*.local.*
 ```
+
+### References
+
+References are folders and git repositories outside the project that the agent may read: your product's docs, a
+library's source, another service's API. List them by name in `.neuralgtr/references.json` (the project's) or
+`~/.neuralgtr/references.json` (yours, in every project):
+
+```json
+{
+  "docs": { "source": "../product-docs", "use": "How features should behave; check here before changing billing" },
+  "effect": { "source": "Effect-TS/effect", "use": "The Effect library's source, for its APIs" },
+  "api": "https://git.example.com/team/api.git"
+}
+```
+
+| Source | Read from |
+| --- | --- |
+| A folder (`./`, `../`, `/` or `~/`) | The folder itself; relative paths start at the project (or your home, for your file). Never a home, system or private folder (`~/.ssh` and the others computer access protects) |
+| `owner/repo` | `https://github.com/owner/repo.git`, cloned |
+| An `https://` git URL | That repository, cloned (no user name or password in the URL) |
+
+- **What the agent sees.** The system prompt lists each reference with its name, source and `use` line, and the
+  `reference` tool reads them: with only a name, the top folder; with `path`, a folder's entries or a file's
+  numbered lines; with `pattern`, matching lines under a path (it skips `.git`, dependencies and builds). It only
+  reads: nothing in a reference can be edited or run. Subagents get the tool and the list too.
+- **`@name` in a message** attaches that reference: a note telling the agent to read what the message needs from it.
+- **Repositories** are cloned shallowly (one commit, no tags, no submodules, no hooks, `https://` only, never a
+  password prompt) into the app's data folder (`references/` under **Application Support/NeuralGTR** on macOS,
+  `%APPDATA%\NeuralGTR` on Windows, `~/.config/NeuralGTR` on Linux), on first use. A clone more than a day old is
+  refreshed when the agent next reads it; if that fails, it reads the copy it has, with a note saying from when.
+- **Approval.** Yours is used as it is. The project's file is used only once you approve its exact text in a native
+  dialog that lists every folder and repository (a worktree session shares its project's approval); a changed file
+  asks again. A problem with either file shows once in the session, and never stops the turn.
+- **In `ngtr`** your file works the same; a project's file isn't used, because only the app's dialog can approve it.
+
+Code: `desktop/src/code/references.ts` (parsing, clones, the tool), the `code:references` call in `host.ts` and
+`local-calls.ts`, and `web/src/lib/agent/prompt.ts` (the list and `@name`).
 
 ### Skills and slash commands
 

@@ -31,6 +31,8 @@ export interface PromptContext {
   skills?: Pick<SkillInfo, "name" | "description">[];
   /** The user's own instructions for every project (Settings → Code), after the project's. */
   userInstructions?: string;
+  /** Folders and repositories outside the project the reference tool reads (docs/product/desktop.md#references). */
+  references?: { name: string; source: string; use: string }[];
   /** The task tool is offered (Settings → Code → Subagents). */
   subagents?: boolean;
   /** The subagents task may start, by name and description (agents.ts); the built-ins when unset. */
@@ -122,6 +124,12 @@ export function agentSystemPrompt(o: PromptContext): string {
       "Skills: instructions for kinds of tasks, from the project and the user. When a task matches one, load it with the skill tool first and follow it.",
       ...o.skills.map((k) => `- ${k.name}: ${k.description || "(no description)"}`),
     );
+  if (o.references?.length)
+    lines.push(
+      "",
+      "References: folders and repositories outside the project, to read with the reference tool (they can't be edited). Look there when the task touches what a reference covers, instead of guessing.",
+      ...o.references.map((r) => `- ${r.name} (${r.source}): ${r.use || "(no note on when to use it)"}`),
+    );
   if (o.mode === "plan")
     lines.push(
       "",
@@ -146,6 +154,20 @@ export function agentSystemPrompt(o: PromptContext): string {
  * A subagent's prompt: one task from the main agent, reading tools only, and a short report back. The
  * project's AGENTS.md comes along so it knows the layout and conventions.
  */
+/**
+ * `@name` in a message for each listed reference (docs/product/desktop.md#references): the attachment that points the
+ * agent at it. An e-mail address isn't a mention.
+ */
+export function referenceMentions(text: string, refs: readonly { name: string; source: string; use: string }[]): { name: string; text: string }[] {
+  const named = new Set([...text.matchAll(/(?:^|[\s(])@([\w-]+)/g)].map((m) => m[1].toLowerCase()));
+  return refs
+    .filter((r) => named.has(r.name.toLowerCase()))
+    .map((r) => ({
+      name: `@${r.name}`,
+      text: `The user pointed you at the reference ${r.name} (${r.source})${r.use ? `: ${r.use}` : ""}. Read what the message needs from it with the reference tool (name "${r.name}"; a path, or a pattern to search) before answering.`,
+    }));
+}
+
 export function subagentSystemPrompt(o: Omit<PromptContext, "mode" | "sandbox" | "network" | "skills"> & { edit?: boolean }): string {
   const now = o.now ?? new Date();
   const lines = o.edit
@@ -175,6 +197,8 @@ export function subagentSystemPrompt(o: Omit<PromptContext, "mode" | "sandbox" |
         "",
         `Today is ${now.toISOString().slice(0, 10)}.`,
       ];
+  if (o.references?.length)
+    lines.push("", "References outside the project, read with the reference tool:", ...o.references.map((r) => `- ${r.name} (${r.source}): ${r.use || "(no note)"}`));
   if (o.instructions?.trim())
     lines.push("", "The project's instructions (AGENTS.md at the project root), for context:", "<project_instructions>", o.instructions.trim(), "</project_instructions>");
   return lines.join("\n");

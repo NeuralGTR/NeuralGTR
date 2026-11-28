@@ -242,6 +242,9 @@ export function createSession(projectId: string, mode: Mode = codeSettings().def
   return s;
 }
 
+/** Adds a session made elsewhere (an imported file, lib/agent/session-export.ts); it is in the view at once. */
+export const addSession = (s: CodeSession) => void link.handle({ type: "session.create", session: s });
+
 export const deleteSession = (id: string) => void link.handle({ type: "session.delete", id });
 /** Renames a session (the Inspector's title field). */
 export const renameSession = (id: string, title: string) => void link.handle({ type: "session.set", id, set: { title } });

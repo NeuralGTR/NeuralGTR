@@ -16,6 +16,7 @@ import path from "node:path";
 import { managedPolicy, policyPath } from "../managed-policy.js";
 import { loadHooks, type Hook } from "./hooks.js";
 import { ToolError, projectFolderAllowed } from "./rules.js";
+import { referencesForPrompt } from "./references.js";
 import { isTool, runTool, turnEndHooks } from "./run-tool.js";
 import { HOOK_POINTS, loadPlugins, pluginSummary, type Plugin } from "./plugins.js";
 import { commandBlock, commandText, listAgents, listCustom, nestedInstructions, runCommandFile } from "./skills.js";
@@ -171,6 +172,8 @@ export function localCalls(p: LocalProject, stateDir: string, o: { askPlugin?: (
     "code:custom": async () => listCustom(p),
     "code:agents": async () => listAgents(p, o.home),
     "code:instructions": async () => projectInstructions(p),
+    // Yours only: a project's references.json needs the app's approval dialog (docs/product/desktop.md#references).
+    "code:references": async () => referencesForPrompt({ root: p.root }),
     "code:nested-instructions": async (a) => nestedInstructions(p, String(a.path ?? "")),
   };
 

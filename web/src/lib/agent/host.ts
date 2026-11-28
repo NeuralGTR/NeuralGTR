@@ -26,7 +26,7 @@ import { sessionTranscript } from "./compaction";
 import { limitState } from "./limits";
 import { settleInstructions } from "./instruction-updates";
 import { goalActive, goalCheckPrompt, goalContinue, goalMessage, goalTransition, madeProgress, parseVerdict, startGoal, type GoalState } from "./goal";
-import { agentSystemPrompt, subagentSystemPrompt } from "./prompt";
+import { agentSystemPrompt, referenceMentions, subagentSystemPrompt } from "./prompt";
 import { searchSessions, sessionSearchReport, type HitField } from "./session-search";
 import { allowedMode, readPolicy } from "@/lib/managed-policy";
 
@@ -226,6 +226,8 @@ export function createHost(env: HostEnv): AgentHost {
   const listeners = new Set<(ev: HostEvent) => void>();
   const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const mcpErrorsShown = new Map<string, string>();
+  // Problems with a project's references.json, shown once each (docs/product/desktop.md#references).
+  const referenceNotesShown = new Set<string>();
   /** Keep-alives for providers' prompt caches between turns (docs/product/desktop.md#cache-warming). */
   const warmer = cacheWarmer();
   let seq = 0;
@@ -408,6 +410,19 @@ export function createHost(env: HostEnv): AgentHost {
             text: `No checkpoint for this turn (${e instanceof Error ? e.message : String(e)}). Rewind won't be available for it.`,
           });
         }
+      // References outside the project (docs/product/desktop.md#references), read fresh each turn; `@name` attaches one.
+      type Refs = { references: { name: string; source: string; use: string }[]; notes: string[] };
+      const refs: Refs = await env.call<Refs | null>("code:references", { project: ctx.project.id }).then(
+        (r) => (Array.isArray(r?.references) && Array.isArray(r.notes) ? r : { references: [], notes: [] }),
+        () => ({ references: [], notes: [] }),
+      );
+      for (const note of refs.notes)
+        if (!referenceNotesShown.has(`${ctx.project.id}:${note}`)) {
+          referenceNotesShown.add(`${ctx.project.id}:${note}`);
+          items.push({ kind: "error", id: newId(), text: `References: ${note}` });
+        }
+      const mentioned = referenceMentions(text, refs.references).filter((m) => !attachments.some((a) => a.name === m.name));
+      attachments = [...attachments, ...mentioned.map((m): Attachment => ({ id: newId(), name: m.name, size: m.text.length, kind: "text", text: m.text, truncated: false }))];
       // Images for a model that can't see: described once by one of our vision models (lib/chat/image-describe.ts).
       if (ctx.describer && attachments.some((a) => a.kind === "image")) {
         try {
@@ -610,6 +625,7 @@ export function createHost(env: HostEnv): AgentHost {
           computer: sessions.get(id)?.computer !== false,
           userBrowser: userBrowserPaired(),
           skills: settled.prompt.skills,
+          references: refs.references,
           userInstructions: settled.prompt.user,
           subagents: prefs.subagents,
           agents: subagentsOf(agents).filter((a) => taskAllowed(taskRules(), a.name)),
@@ -620,8 +636,8 @@ export function createHost(env: HostEnv): AgentHost {
         }) + (settled.prompt.plugins ? `\n\n# Plugins\n\n${settled.prompt.plugins}` : ""),
         subagent: prefs.subagents
           ? {
-              system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions }),
-              editSystem: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions, edit: true }),
+              system: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions, references: refs.references }),
+              editSystem: subagentSystemPrompt({ projectName: ctx.project.name, root: ctx.project.root, platform: ctx.platform, instructions, references: refs.references, edit: true }),
               maxSteps: prefs.subagentSteps,
               agents,
               // A command's helper runs on the command's model, if it names one.
@@ -659,6 +675,7 @@ export function createHost(env: HostEnv): AgentHost {
         mode,
         computer: () => sessions.get(id)?.computer !== false,
         skills: skills.length > 0,
+        references: refs.references.length > 0,
         contextTokens: ctx.contextTokens,
         extra: { ...(sameModel ? ctx.extra : {}), ...fields },
         pricing: sameModel ? ctx.modelInfo?.pricing : undefined,

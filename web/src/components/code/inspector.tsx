@@ -28,7 +28,9 @@ import type { Mode } from "@/lib/agent/tools";
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 import { usePlugins } from "@/lib/desktop/plugins-client";
 import { allowedMode, modesFor } from "@/lib/managed-policy";
-import { CloseIcon, FolderIcon, TrashIcon } from "@/components/ui/icons";
+import { CloseIcon, DownloadIcon, FolderIcon, TrashIcon } from "@/components/ui/icons";
+import { downloadFile, fileSlug } from "@/lib/chat/chat-export";
+import { exportSession } from "@/lib/agent/session-export";
 
 import { Markdown } from "@/components/chat/markdown";
 import { McpSignIn } from "@/components/chat/mcp-settings";
@@ -399,7 +401,21 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
 
       <PluginSections projectId={project.id} />
 
-      <div className="px-4 py-4">
+      <div className="flex flex-col items-start gap-1 px-4 py-4">
+        {([false, true] as const).map((strip) => (
+          <button
+            key={String(strip)}
+            type="button"
+            onClick={() => {
+              const file = exportSession(session, { strip, root: project.root, now: Date.now() });
+              downloadFile(`${fileSlug(session.title) || "session"}${strip ? "-shared" : ""}.json`, JSON.stringify(file, null, 2), "application/json");
+            }}
+            title={strip ? "Secrets, file contents and paths removed: fit to share" : "The whole session, to keep or move to another computer"}
+            className="flex min-h-9 items-center gap-2 rounded-full px-3 text-sm hover:bg-hover"
+          >
+            <DownloadIcon size={14} /> {strip ? "Export to share (no secrets, files or paths)" : "Export session"}
+          </button>
+        ))}
         <button
           type="button"
           onClick={() => {

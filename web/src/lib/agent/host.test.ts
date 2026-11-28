@@ -160,6 +160,36 @@ describe("agent host", () => {
     expect(sent.find((c) => c.includes("+ Use spaces."))).toBeDefined();
   });
 
+  it("lists references in the prompt, offers the reference tool, attaches @name and shows a file's problem once", async () => {
+    const refs = { references: [{ name: "docs", source: "../product-docs", use: "How billing should behave" }], notes: [".neuralgtr/references.json isn't approved, so the project's references aren't used."] };
+    const t = setup([], {
+      call: async <T,>(channel: string) => {
+        if (channel === "code:references") return refs as T;
+        if (channel === "code:checkpoint") return "snap" as T;
+        if (channel === "code:custom") return { skills: [], commands: [] } as T;
+        return null as T;
+      },
+    });
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.send", id: "s1", text: "How do refunds work? See @docs, or mail a@docs.example", ctx });
+    await t.host.handle({ type: "session.send", id: "s1", text: "thanks", ctx });
+    const messages = t.bodies[0].messages as { role: string; content: unknown }[];
+    expect(String(messages[0].content)).toContain("- docs (../product-docs): How billing should behave");
+    expect((t.bodies[0].tools as { function: { name: string } }[]).map((x) => x.function.name)).toContain("reference");
+    expect(JSON.stringify(messages.at(-1)?.content)).toContain('The user pointed you at the reference docs');
+    const items = t.view().sessions.s1.items;
+    expect(items.filter((it) => it.kind === "user" && !it.auto).map((u) => u.kind === "user" && (u.attachments ?? []).map((a) => a.name))).toEqual([["@docs"], []]);
+    expect(items.filter((it) => it.kind === "error" && it.text.startsWith("References:"))).toHaveLength(1);
+  });
+
+  it("offers no reference tool when there are no references, or the app can't list them", async () => {
+    const t = setup([]);
+    await t.host.handle({ type: "session.create", session: session() });
+    await t.host.handle({ type: "session.send", id: "s1", text: "see @docs", ctx });
+    expect((t.bodies[0].tools as { function: { name: string } }[]).map((x) => x.function.name)).not.toContain("reference");
+    expect(String((t.bodies[0].messages as { content: unknown }[])[0].content)).not.toContain("References:");
+  });
+
   it("goal mode: checks after each turn, sends the agent back with what's left, and ends when the check says it's met", async () => {
     const t = setup(
       [

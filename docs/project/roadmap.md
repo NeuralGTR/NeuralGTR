@@ -386,12 +386,11 @@ nothing pushed; the working tree holds uncommitted work, listed below, that hasn
   - custom commands with `$1` and `` !`cmd` `` (4677519), session and worktree tools (0c86618)
   - corporate networks: proxy, extra CAs, client certificates (d94122a, restored in 3847609/311f4da)
   - team settings from a URL (8a92cb9)
+  - references (folders and repositories outside the project)
   - GTR rows: team tools (3559e79, also makes the prompt bridge run again: `erasableSyntaxOnly`), slip rows (b49b6cd)
 - **Uncommitted, unfinished:**
   - ngtr commands: `desktop/cli/commands.ts` + `commands.test.ts`, changes in `ngtr.ts`, `tui.ts`, `tui-app.ts`
     (the `/undo` `/redo` `/btw` `/sessions` style commands). Finish, run `cd desktop && npm run lint && npm test`.
-  - References (code-extensions): `desktop/src/code/references.ts` + `references.test.ts`, with changes in
-    `desktop/src/code/host.ts`, `agent-host.ts`, `preload.cts`. Not wired up or documented yet.
   - Push notifications to a paired phone (code-ops): `web/src/lib/agent/node/web-push.ts`,
     `web/src/lib/pairing/push-machine.ts`, `web/public/pair-sw.js`, changes in `phones.ts`, `pairing.ts`,
     `host-process.ts`. Needs tests, `docs/product/phone.md`, and any VAPID key env vars told to the owner.
@@ -400,7 +399,7 @@ nothing pushed; the working tree holds uncommitted work, listed below, that hasn
 - **Still open from the parallel sessions:**
   - ngtr: line-range completion; display (tabs, keybinds, themes); `--file` `--session` `--agent` `--archived`;
     `ngtr upgrade`/`uninstall`; the VS Code extension
-  - code-extensions: references (above), session export/import
+  - code-extensions: session export/import
   - code-ops: push (above), the troubleshooting doc and commands
 - **GTR rows still to write (v9):** `generate_image`/`generate_video`/`show_artifact` rows in `apptools.py` and
   `codeagent.py` (see docs/models/model-versions.md "Needed changes").
@@ -470,19 +469,11 @@ listed above are left out). Roughly in order of value for the effort.
 - [x] **MCP tools through Code mode** (4edaadc, 2026-11-28): with Code mode on, a server's tools sit under its namespace in `run_script`
       instead of every definition going with every request (a setting per server lists them directly); also the
       session id in MCP `_meta` for the server's own logs
-- [ ] **References:** named folders and git repositories outside the project (`docs: ../product-docs`,
+- [x] **References** (2026-11-28): named folders and git repositories outside the project (`docs: ../product-docs`,
       `effect: Effect-TS/effect`), cloned and refreshed once a day in the app's data folder, read-only, listed to the
-      agent with a line on when to use each, and attachable in the composer by name.
-      **Half done (2026-11-28, uncommitted):** `desktop/src/code/references.ts` + `references.test.ts` (29 tests pass):
-      `references.json` parsing (project's `.neuralgtr/` file approval-gated through `setReferenceApproval`, yours in
-      `~/.neuralgtr/`; folders, `owner/repo`, https git URLs; home/system/private folders refused), shallow https-only
-      clones in the app data folder refreshed once a day (old copy kept with a note on failure), the read-only
-      `reference` tool (list, numbered read, regex search) and `mentionedReferences` for `@name`. **Left:** a real
-      clone wasn't checked yet (stopped mid-run); trust.ts kind `"references"` + the approver and a `code:references`
-      handler in `desktop/src/code/host.ts` (HOST_CHANNELS); `reference` in run-tool.ts's TOOLS; in web: a `reference`
-      TOOL_DEF in `lib/agent/tools.ts` (offered only when there are references), a "References:" list in `prompt.ts`,
-      `lib/agent/host.ts` loading them and turning `@name` into an attachment note; docs (desktop.md "### References",
-      security.md); desktop + web lint/tests; commit only these paths.
+      agent with a line on when to use each, and attachable in the composer by name (`@docs`;
+      [desktop.md](../product/desktop.md#references)). Follow-up: a worktree session reads relative folder paths from
+      its worktree, not the project's folder; a references picker in the composer's `@` menu
 - [ ] **Session and worktree tools for the agent:** rename its session, make, list and remove a worktree (removing
       one asked like an edit), move the session into one
 - [x] **More in the agent browser:** network requests and responses, performance traces, heap inspection and

@@ -12,6 +12,7 @@ import { blocks, hookMatches, hookNote, runHook, type Hook, type HookEvent } fro
 import { formatFile } from "./format.js";
 import { diagnoseFile } from "./lsp.js";
 import { ToolError, resolveInside } from "./rules.js";
+import { listReferences, referenceTool } from "./references.js";
 import { skillTool } from "./skills.js";
 import { readTerminalTool } from "./terminal.js";
 import {
@@ -68,6 +69,8 @@ const TOOLS: Record<string, (p: ProjectWithId, a: Args, signal: AbortSignal) => 
   read_terminal: (p, a) => readTerminalTool(p, a as { lines?: number }),
   show_artifact: (p, a) => showArtifact(p, a as { path: string; title?: string }),
   write_media: (p, a) => writeMedia(p, a as { path: string; data: string }),
+  // Read-only, outside the project (docs/product/desktop.md#references); a project's list counts once it is approved.
+  reference: async (p, a, signal) => referenceTool((await listReferences(p)).references, a, signal),
 };
 
 export const isTool = (name: string) => Object.hasOwn(TOOLS, name);
