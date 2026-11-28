@@ -125,7 +125,7 @@ function StepCard({ n, step, checking, onOpen }: { n: number; step: Step; checki
     <li className={`flex items-center gap-3 rounded-xl border p-3 sm:p-4 ${ok ? "border-border/60" : "border-border"}`}>
       <span
         aria-hidden
-        className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${ok ? "bg-foreground text-background" : "border border-border text-muted"}`}
+        className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${ok ? "bg-hover text-foreground" : "border border-border text-muted"}`}
       >
         {ok ? <CheckIcon size={16} /> : n}
       </span>
@@ -135,9 +135,7 @@ function StepCard({ n, step, checking, onOpen }: { n: number; step: Step; checki
           {ok ? "Allowed." : step.status === "restart" ? "Allowed: applies after a restart." : `${step.why} In System Settings, switch on NeuralGTR.`}
         </p>
       </div>
-      {ok ? (
-        <span className="text-xs font-medium text-muted">Done</span>
-      ) : step.status === "restart" ? null : (
+      {ok || step.status === "restart" ? null : (
         <button type="button" className={`${secondaryBtn} shrink-0`} disabled={checking} onClick={onOpen}>
           Open Settings
         </button>

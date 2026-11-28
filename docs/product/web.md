@@ -588,7 +588,9 @@ what the running one does now, with **· 1 failed** after it when one failed), a
 ("Searched the web: …", "Remembered: …", "Ran in Terminal: …"), each closed until clicked, failed ones too
 (their line says **Failed**), then opening to its output (`web/src/lib/chat/tool-runs.ts`). A picture or video the
 model made keeps its own card, open. A screenshot is shown in its card and sent to the model as an image
-in a message after the tool result (tool results are text only). In a shared chat or link, web results are
+in a message after the tool result (tool results are text only). A model that can't read images gets the screenshot
+described by one of our vision models instead ([Images for text-only models](#images-for-text-only-models)); in
+Code, and where no describer is allowed, it gets a note saying to pick a model that reads images. In a shared chat or link, web results are
 shared as they are, while memory, computer and MCP calls keep only their summary (`shareableField`).
 
 In Auto search mode the web tools are how a model that can call tools searches: it decides when, and the

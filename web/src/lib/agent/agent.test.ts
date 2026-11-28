@@ -320,6 +320,15 @@ describe("agent loop", () => {
     expect(model.seen.length).toBe(2);
   });
 
+  it("sends a model that can't read images a note instead of the screenshot its server would reject", async () => {
+    const model = fakeModel([{ calls: [{ name: "take_screenshot", args: {} }] }, { text: "I can't see it." }]);
+    const { opts } = base({ complete: model.complete, vision: false, computer: () => true, exec: async () => ({ output: "Looked at the screen.", image: "data:image/jpeg;base64,AAA" }) });
+    await runAgent(opts);
+    const sent = JSON.stringify(model.seen[1].messages);
+    expect(sent).not.toContain("data:image/jpeg;base64,AAA");
+    expect(sent).toContain("pick a model that reads images");
+  });
+
   it("asks first and respects a denial", async () => {
     let executed = false;
     const model = fakeModel([{ calls: [{ name: "run_command", args: { command: "rm -rf x" } }] }, { text: "OK, I won't." }]);

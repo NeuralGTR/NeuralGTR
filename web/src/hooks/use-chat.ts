@@ -56,7 +56,7 @@ import {
   selectMemories,
 } from "@/lib/chat/memory";
 import { identityBlock } from "@/lib/models/identity";
-import { describeAttachments, imageDescriber } from "@/lib/chat/image-describe";
+import { describeAttachments, describeImage, imageDescriber } from "@/lib/chat/image-describe";
 import { helperModel } from "@/lib/models/model-options";
 import { outgoing, withSpeakers } from "@/lib/chat/outgoing";
 import { runPython } from "@/lib/chat/python-runner";
@@ -635,17 +635,24 @@ export function useChat(me: ChatIdentity | null = null) {
         const video = chosen?.video;
         const payload = [
           ...(fullSystem ? [{ role: "system" as const, content: fullSystem }] : []),
-          // A screenshot can't go in a tool result (text only), so it follows as a user message with the image.
+          // A screenshot can't go in a tool result (text only), so it follows as a user message with the image, or, for a
+          // model that can't see, with its description (described when the tool returned it, below).
           ...(shared ? withSpeakers(recent, meName) : recent).flatMap((m) =>
             m.codeRun?.image
               ? [
                   outgoing(m, { vision, video }),
                   {
                     role: "user" as const,
-                    content: [
-                      { type: "text" as const, text: "(Sent by the app, not the user.) The screenshot from take_screenshot:" },
-                      { type: "image_url" as const, image_url: { url: m.codeRun.image } },
-                    ],
+                    content: vision
+                      ? [
+                          { type: "text" as const, text: "(Sent by the app, not the user.) The screenshot:" },
+                          { type: "image_url" as const, image_url: { url: m.codeRun.image } },
+                        ]
+                      : `(Sent by the app, not the user.) ${
+                          m.codeRun.imageDescription
+                            ? `You can't see images, so the screenshot was described for you:\n\n${m.codeRun.imageDescription}`
+                            : "You can't see images and no model was available to describe the screenshot. Tell the user to pick a model that reads images for screen control."
+                        }`,
                   },
                 ]
               : [outgoing(m, { vision, video })],
@@ -948,6 +955,15 @@ export function useChat(me: ChatIdentity | null = null) {
             (e: unknown) => ({ output: e instanceof Error ? e.message : String(e), ok: false }),
           );
         } else out = { output: `${name} isn't available.`, ok: false };
+        // A screenshot for a model that can't see: described once by one of our vision models (lib/chat/image-describe.ts).
+        let imageDescription: string | undefined;
+        const describer = out.image ? imageDescriber(models, settings.model) : null;
+        if (out.image && describer && !controller.signal.aborted) {
+          imageDescription = await describeImage(out.image, describer, controller.signal).catch((e: unknown) => {
+            if (!controller.signal.aborted) out = { ...out, ok: false, output: `${out.output}\n${e instanceof Error ? e.message : String(e)}` };
+            return undefined;
+          });
+        }
         endStream(convId, controller);
         const done: ChatMessage = {
           ...run,
@@ -957,6 +973,7 @@ export function useChat(me: ChatIdentity | null = null) {
             ok: out.ok,
             running: false,
             ...(out.image ? { image: out.image } : {}),
+            ...(imageDescription ? { imageDescription } : {}),
             ...(out.outputId ? { outputId: out.outputId } : {}),
             ...(out.media ? { media: out.media } : {}),
           },

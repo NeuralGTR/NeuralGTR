@@ -286,7 +286,9 @@ function chromeWindow(bounds: Electron.Rectangle, clickable: boolean): BrowserWi
     webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, spellcheck: false, backgroundThrottling: false },
   });
   w.setAlwaysOnTop(true, "screen-saver");
-  w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  // skipTransformProcessType: without it macOS's process type is switched, which hides every NeuralGTR window and the
+  // Dock icon for a moment each time an overlay is made (the app seemed to vanish when screen control started).
+  w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   w.setContentProtection(true);
   if (!clickable) w.setIgnoreMouseEvents(true);
   w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));

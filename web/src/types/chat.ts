@@ -40,8 +40,10 @@ export interface CodeRun {
   toolCallId?: string;
   /** A tool call other than Python (web, memory or computer access, docs/product/web.md#tools); `code` is its one-line summary. */
   tool?: string;
-  /** take_screenshot: the screen as a data URL, sent to the model as an image after the tool result. */
+  /** take_screenshot, screen_screenshot: the screen as a data URL, sent to the model as an image after the tool result. */
   image?: string;
+  /** For a model that can't see: the screenshot described by one of our vision models (lib/chat/image-describe.ts), sent instead. */
+  imageDescription?: string;
   /** generate_image / generate_video: what was made, kept in this browser under `id` as a data URL (lib/chat/file-store.ts). */
   media?: { kind: MediaKind; id: string };
   /** The output was long: `output` is its head and tail, the whole of it is kept in this browser under this id (lib/tools/tool-output.ts). */

@@ -191,14 +191,19 @@ export function toMessages(items: readonly AgentItem[], system: string, vision?:
       }
       // Tool results are text only in the OpenAI format, so a screenshot follows as a user message with the image.
       const images = it.calls.map((c) => results.get(c.id)).filter((r) => r?.status === "done" && r.image);
+      // A model known not to read images gets a note instead of a picture its server would reject.
       if (images.length)
-        out.push({
-          role: "user",
-          content: [
-            { type: "text", text: "(Sent by the app, not the user.) The screenshot from take_screenshot:" },
-            ...images.map((r) => ({ type: "image_url" as const, image_url: { url: r!.image! } })),
-          ],
-        });
+        out.push(
+          vision === false
+            ? { role: "user", content: "(Sent by the app, not the user.) You can't see images, so the screenshot can't be shown to you. Tell the user to pick a model that reads images to use the screen." }
+            : {
+                role: "user",
+                content: [
+                  { type: "text", text: "(Sent by the app, not the user.) The screenshot:" },
+                  ...images.map((r) => ({ type: "image_url" as const, image_url: { url: r!.image! } })),
+                ],
+              },
+        );
     }
   }
   return out;

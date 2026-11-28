@@ -16,6 +16,7 @@ const ui = vi.hoisted(() => ({
   setup: [] as unknown[],
   restarted: 0,
   userData: "",
+  workspaces: [] as unknown[],
 }));
 
 vi.mock("electron", () => {
@@ -29,7 +30,7 @@ vi.mock("electron", () => {
     setBounds = () => {};
     setOpacity = () => {};
     setAlwaysOnTop = () => {};
-    setVisibleOnAllWorkspaces = () => {};
+    setVisibleOnAllWorkspaces = (_on: boolean, opts: unknown) => ui.workspaces.push(opts);
     setContentProtection = () => {};
     setIgnoreMouseEvents = () => {};
     getMediaSourceId = () => "window:777:0";
@@ -110,7 +111,7 @@ const askEachApp = () => mod.setScreenSettings({ ask: true });
 
 beforeEach(async () => {
   vi.resetModules();
-  Object.assign(ui, { answers: [], asked: [], captureFails: false, trusted: true, recording: "granted", opened: [], setup: [], restarted: 0 });
+  Object.assign(ui, { answers: [], asked: [], captureFails: false, trusted: true, recording: "granted", opened: [], setup: [], restarted: 0, workspaces: [] });
   ui.userData = mkdtempSync(path.join(dir, "user-"));
   mod = await import("./screen");
   mod.useScreenControl(helper, true);
@@ -264,6 +265,12 @@ describe.skipIf(process.platform === "win32")("screen control in the main proces
     setup({ trusted: false });
     await expect(mod.screenTool("screen_screenshot", {})).rejects.toThrow("Accessibility");
     expect(ui.setup).toMatchObject([{ accessibility: "missing" }]);
+  });
+
+  it("puts its glow and bar on every Space without switching macOS's process type (which hides the app's windows)", async () => {
+    await mod.screenTool("screen_screenshot", {});
+    expect(ui.workspaces.length).toBeGreaterThan(0);
+    for (const opts of ui.workspaces) expect(opts).toMatchObject({ skipTransformProcessType: true });
   });
 
   it("opens the right System Settings pane", async () => {
