@@ -44,6 +44,7 @@ import { dockBadge, startLife, trayLabel, transition, type Life, type LifeEvent 
 import { installLocalModels, stopLocalModels } from "./local-models.js";
 import { managedPolicy } from "./managed-policy.js";
 import { installAppMenu, installContextMenu } from "./menu.js";
+import { networkChildEnv, useNetwork } from "./network-electron.js";
 import { installUpdates } from "./updates.js";
 
 import { APP_ORIGIN, APP_SCHEME, isAppUrl, opensExternally, parseEnvFile, permissionAllowed, rewriteLocation, serverEnv, squirrelEvent } from "./policy.js";
@@ -160,7 +161,7 @@ function startServer(port: number, token: string): UtilityProcess {
   mkdirSync(dataDir, { recursive: true });
   const child = utilityProcess.fork(script, [], {
     cwd: path.dirname(script),
-    env: serverEnv({ port, token, dataDir, inherited: { ...envFileSettings(), ...process.env }, managedPolicy: currentPolicyJson() }),
+    env: serverEnv({ port, token, dataDir, inherited: { ...envFileSettings(), ...process.env, ...networkChildEnv() }, managedPolicy: currentPolicyJson() }),
     serviceName: "NeuralGTR web server",
     stdio: "pipe",
   });
@@ -311,6 +312,8 @@ async function start(): Promise<void> {
   const port = await freePort();
   const serverOrigin = `http://127.0.0.1:${port}`;
   const origin = APP_ORIGIN;
+  // Corporate networks (docs/operations/corporate-networks.md): before anything goes out.
+  await useNetwork({ ...envFileSettings(), ...process.env });
   server = startServer(port, token);
   await waitForServer(serverOrigin, token);
   serveApp(serverOrigin, token);
