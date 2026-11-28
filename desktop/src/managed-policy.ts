@@ -12,10 +12,18 @@
  *
  * A file that exists but can't be read or parsed fails closed: every tool and every external provider is refused
  * until the admin fixes it, and the app says so.
+ *
+ * Team settings from a URL (docs/product/desktop.md#team-settings-from-a-url): the file can name the organization
+ * (`"organization": "example.com"`, its `.well-known` address) or a `"url"`. The main process fetches that policy and
+ * keeps the last good copy, which is merged in here; the file's own rules decide last, so the copy (which may sit in
+ * the user's folder) can only add to them. Until a first copy is fetched, the policy is the locked one.
  */
 
-import { readFileSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
+
+import { guardedGet } from "./net-guard.js";
 
 import { judgeCommand, shellDialect } from "./shell-parse.js";
 
@@ -37,6 +45,8 @@ export interface ManagedPolicy {
   providers: { allow: string[] | null; endpoints: string[] | null };
   /** The problem with the file, when it couldn't be used (the policy is then the locked one). */
   error?: string;
+  /** Where the team's settings come from when the file names a URL, and when they were last fetched (for Settings). */
+  remote?: { url: string; fetched: string | null; note?: string };
 }
 
 /** What a broken policy file means: nothing runs and no external provider is used, until the admin fixes it. */
@@ -125,18 +135,166 @@ export function parsePolicy(text: string): ManagedPolicy {
   };
 }
 
-let cache: { key: string; policy: ManagedPolicy | null } | null = null;
+/** The address of a policy the file points to: `organization` (its .well-known address) or `url`; checked, https only. */
+function sourceOf(o: Record<string, unknown>): string | null {
+  if (o.organization !== undefined && o.url !== undefined) throw new PolicyError('Use "organization" or "url", not both.');
+  if (o.organization !== undefined) {
+    const d = typeof o.organization === "string" ? o.organization.trim().toLowerCase() : "";
+    if (!/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(d)) throw new PolicyError('"organization" must be a domain, like example.com.');
+    return `https://${d}/.well-known/neuralgtr/managed-policy.json`;
+  }
+  if (o.url === undefined) return null;
+  let u: URL | null = null;
+  try {
+    u = typeof o.url === "string" ? new URL(o.url) : null;
+  } catch {
+    // reported below
+  }
+  if (!u || u.protocol !== "https:" || u.username || u.password) throw new PolicyError('"url" must be an https:// address.');
+  return u.toString();
+}
+
+/** The admin's file: its own policy, and the address of the team's policy if it names one. */
+export function parsePolicyFile(text: string): { policy: ManagedPolicy; source: string | null } {
+  let v: unknown;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    throw new PolicyError("managed-policy.json is not valid JSON.");
+  }
+  const { organization, url, ...rest } = section(v, "The policy");
+  const source = sourceOf({ organization, url });
+  return { policy: parsePolicy(JSON.stringify(rest)), source };
+}
+
+/** The policy's rules as written-out statements, in its own order. */
+const statementTexts = (p: ManagedPolicy) => policyStatements(p).map((s) => `${s.effect} ${s.target}`);
+const both = <T>(a: T[] | null, b: T[] | null): T[] | null => (a && b ? a.filter((x) => b.includes(x)) : (a ?? b));
 
 /**
- * The policy in force now, or null when there is no file. Read again when the file changes (its size and time), so
- * an admin's update applies without a restart.
+ * The file's policy with the team's fetched one: the fetched rules first and the file's after, so a rule in the file
+ * decides last; modes and providers are only what both allow, and either can require the sandbox.
+ */
+export function combinePolicies(local: ManagedPolicy, remote: ManagedPolicy): ManagedPolicy {
+  const modes = both(remote.modes, local.modes);
+  return {
+    commands: { allow: [], deny: [] },
+    modes: modes && !modes.length ? ["plan"] : modes,
+    sandbox: local.sandbox === "required" || remote.sandbox === "required" ? "required" : null,
+    tools: { deny: [] },
+    rules: [...statementTexts(remote), ...statementTexts(local)],
+    providers: { allow: both(remote.providers.allow, local.providers.allow), endpoints: both(remote.providers.endpoints, local.providers.endpoints) },
+  };
+}
+
+/**
+ * Where the last fetched copy is kept: next to the admin's file when the app may write there (then only an admin
+ * can change it), else in the user's own ~/.neuralgtr. Read in this order.
+ */
+export const remoteCopyPaths = () => [path.join(path.dirname(policyPath()), "managed-policy.remote.json"), path.join(os.homedir(), ".neuralgtr", "managed-policy.remote.json")];
+
+interface RemoteCopy {
+  url: string;
+  fetched: string;
+  etag?: string;
+  text: string;
+  note?: string;
+}
+
+/** The last copy fetched from `url`, checked, or null when there is none (a copy of another address doesn't count). */
+export function readRemoteCopy(url: string): { policy: ManagedPolicy; copy: RemoteCopy } | null {
+  for (const file of remoteCopyPaths()) {
+    try {
+      const copy = JSON.parse(readFileSync(file, "utf8")) as RemoteCopy;
+      if (copy.url !== url || typeof copy.text !== "string") continue;
+      return { policy: parsePolicy(copy.text), copy };
+    } catch {
+      // missing or unreadable: try the next place
+    }
+  }
+  return null;
+}
+
+function writeRemoteCopy(copy: RemoteCopy): void {
+  const text = JSON.stringify(copy, null, 2);
+  for (const file of remoteCopyPaths()) {
+    try {
+      mkdirSync(path.dirname(file), { recursive: true });
+      const tmp = `${file}.${process.pid}.tmp`;
+      writeFileSync(tmp, text);
+      renameSync(tmp, file);
+      return;
+    } catch {
+      // not writable here: the next place
+    }
+  }
+}
+
+/**
+ * Fetches the team's policy from `url` and keeps it when it is valid. When the address can't be reached or answers
+ * something invalid, the last good copy stays in force and only gets a note saying why.
+ */
+export async function refreshRemoteCopy(url: string): Promise<void> {
+  const old = readRemoteCopy(url)?.copy;
+  try {
+    // A team's settings server may be on the company network: https is required, a private address is not refused.
+    const r = await guardedGet(url, { maxBytes: 200_000, publicOnly: false, etag: old?.etag, timeoutMs: 15_000 });
+    const fetched = new Date().toISOString();
+    if (r.notModified) {
+      if (old) writeRemoteCopy({ ...old, fetched, note: undefined });
+      return;
+    }
+    const text = r.body.toString("utf8");
+    parsePolicy(text);
+    writeRemoteCopy({ url, fetched, etag: r.etag, text });
+  } catch (e) {
+    const why = e instanceof Error ? e.message : String(e);
+    if (old) writeRemoteCopy({ ...old, note: `The last fetch failed (${why}), so the copy from ${old.fetched} is in force.` });
+    else lastFailure = { url, why };
+  }
+}
+
+/** Why the first fetch failed, when there is no copy yet (said in the locked policy's message). */
+let lastFailure: { url: string; why: string } | null = null;
+
+/** Fetches the team's policy now if the admin's file names one (the main process calls this at start and hourly). */
+export async function syncRemotePolicy(): Promise<void> {
+  let text: string;
+  try {
+    text = readFileSync(policyPath(), "utf8");
+  } catch {
+    return;
+  }
+  let source: string | null;
+  try {
+    source = parsePolicyFile(text).source;
+  } catch {
+    return;
+  }
+  if (source) await refreshRemoteCopy(source);
+}
+
+let cache: { key: string; policy: ManagedPolicy | null } | null = null;
+
+const stamp = (file: string) => {
+  try {
+    const s = statSync(file);
+    return `${s.size}:${s.mtimeMs}`;
+  } catch {
+    return "-";
+  }
+};
+
+/**
+ * The policy in force now, or null when there is no file. Read again when the file or the fetched copy changes (size
+ * and time), so an admin's update applies without a restart.
  */
 export function managedPolicy(): ManagedPolicy | null {
   const file = policyPath();
   let key: string;
   try {
     const s = statSync(file);
-    key = `${file}:${s.size}:${s.mtimeMs}`;
+    key = `${file}:${s.size}:${s.mtimeMs}:${remoteCopyPaths().map(stamp).join(":")}:${lastFailure?.why ?? ""}`;
   } catch (e) {
     // No file: no policy. Any other reason it can't be looked at (permissions) fails closed.
     if ((e as NodeJS.ErrnoException).code === "ENOENT") return (cache = { key: "", policy: null }).policy;
@@ -147,7 +305,20 @@ export function managedPolicy(): ManagedPolicy | null {
   try {
     const text = readFileSync(file, "utf8");
     if (text.length > 200_000) throw new PolicyError("managed-policy.json is too big.");
-    policy = parsePolicy(text);
+    const { policy: local, source } = parsePolicyFile(text);
+    if (!source) policy = local;
+    else {
+      const got = readRemoteCopy(source);
+      if (got) policy = { ...combinePolicies(local, got.policy), remote: { url: source, fetched: got.copy.fetched, ...(got.copy.note ? { note: got.copy.note } : {}) } };
+      else {
+        const why = lastFailure?.url === source ? ` (${lastFailure.why})` : "";
+        policy = {
+          ...LOCKED,
+          remote: { url: source, fetched: null },
+          error: `Your organization's settings haven't been fetched from ${source} yet${why}, so tools and your own providers are off until they are.`,
+        };
+      }
+    }
   } catch (e) {
     const why = e instanceof PolicyError ? e.message : `It can't be read (${e instanceof Error ? e.message : String(e)}).`;
     policy = { ...LOCKED, error: `The managed policy at ${file} is broken, so tools and your own providers are off until your admin fixes it: ${why}` };

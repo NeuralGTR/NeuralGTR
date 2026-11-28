@@ -28,6 +28,23 @@ describe("managed policy in the web app", () => {
     expect(allowedMode(readPolicy({ ...JSON.parse(JSON.stringify(policy)), modes: ["plan", "auto-edit"] }), "full-auto")).toBe("plan");
   });
 
+  it("reads a policy merged from a URL, where every rule is in rules, and keeps where it came from", () => {
+    // As desktop/src/managed-policy.ts combinePolicies hands it on: the fetched rules, then the file's.
+    const merged = readPolicy({
+      commands: { allow: [], deny: [] },
+      modes: null,
+      sandbox: null,
+      tools: { deny: [] },
+      rules: ["deny browser_*", "allow browser_screenshot", "deny command(git push *)"],
+      providers: { allow: null, endpoints: null },
+      remote: { url: "https://example.com/.well-known/neuralgtr/managed-policy.json", fetched: "2026-11-27T10:00:00.000Z", note: 5 },
+    });
+    expect(merged?.remote).toEqual({ url: "https://example.com/.well-known/neuralgtr/managed-policy.json", fetched: "2026-11-27T10:00:00.000Z" });
+    expect(toolOff(merged, "browser_click")).toBe(true);
+    expect(toolOff(merged, "browser_screenshot")).toBe(false);
+    expect(readPolicy({ ...JSON.parse(JSON.stringify(policy)), remote: "x" })?.remote).toBeUndefined();
+  });
+
   it("turns tools off by their names, and a later rule opens one back up", () => {
     expect(toolOff(policy, "web_search")).toBe(true);
     expect(toolOff(policy, "browser_click")).toBe(true);

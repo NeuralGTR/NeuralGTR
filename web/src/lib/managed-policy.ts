@@ -19,9 +19,17 @@ export interface ManagedPolicy {
   rules: string[];
   providers: { allow: string[] | null; endpoints: string[] | null };
   error?: string;
+  /** When the team's settings come from a URL: where, when last fetched, and why the last fetch failed (shown in Settings). */
+  remote?: { url: string; fetched: string | null; note?: string };
 }
 
 const list = (v: unknown): string[] | null => (Array.isArray(v) && v.every((x) => typeof x === "string") ? (v as string[]) : null);
+
+const remoteOf = (v: unknown): { remote?: ManagedPolicy["remote"] } => {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  if (typeof o.url !== "string") return {};
+  return { remote: { url: o.url, fetched: typeof o.fetched === "string" ? o.fetched : null, ...(typeof o.note === "string" ? { note: o.note } : {}) } };
+};
 
 /**
  * The policy from the desktop app (an IPC answer or an env var), or null for none. It was checked where it was read;
@@ -55,6 +63,7 @@ export function readPolicy(v: unknown): ManagedPolicy | null {
     rules,
     providers: { allow: providers.allow === null ? null : (list(providers.allow) ?? []), endpoints: providers.endpoints === null ? null : (list(providers.endpoints) ?? []) },
     ...(typeof r.error === "string" ? { error: r.error } : {}),
+    ...remoteOf(r.remote),
   };
 }
 

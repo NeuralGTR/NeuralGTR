@@ -95,9 +95,11 @@ what such a request could reach (`web` can still reach `model`, `embed` and `sea
 ### Desktop downloads
 
 The desktop main process fetches skill catalogs and their zips ([Skill catalogs](../product/desktop.md#skill-catalogs))
-through `desktop/src/net-guard.ts`, which uses the same address rules. It allows `https://` only and checks the
-addresses inside the connection's own DNS lookup, so the DNS-rebinding gap above doesn't apply. Each redirect
-is checked again, and every download has a size cap and a time limit.
+through `desktop/src/net-guard.ts`. It uses the same address rules, allows `https://` only and checks the
+addresses inside the connection's own DNS lookup, so the DNS-rebinding gap above doesn't apply. Each redirect is
+checked again, and every download has a size cap and a time limit.
+[Team settings from a URL](../product/desktop.md#team-settings-from-a-url) go through it too, `https://` only
+but without the private-address check, because only the admin's file names that address.
 
 ### Provider endpoints (bring your own model)
 

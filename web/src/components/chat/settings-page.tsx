@@ -675,7 +675,11 @@ function ManagedPolicyRow() {
         policy.tools.deny.length > 0 && `Turned-off tools: ${policy.tools.deny.join(", ")}`,
         policy.providers.allow && `Providers: ${policy.providers.allow.join(", ") || "none"}`,
         policy.providers.endpoints && `Custom endpoints: ${policy.providers.endpoints.join(", ") || "none"}`,
+        policy.rules.length > 0 && `Rules (the last that matches decides): ${policy.rules.join("; ")}`,
       ].filter((l): l is string => !!l);
+  // Team settings from a URL (docs/product/desktop.md#team-settings-from-a-url): where they come from and how fresh.
+  const remote = policy.remote;
+  if (remote) lines.push(remote.note ?? (remote.fetched ? `Fetched from ${remote.url} on ${new Date(remote.fetched).toLocaleString()}` : `From ${remote.url}`));
   return (
     <Row title="Managed by your organization" hint={<>These settings come from your admin&apos;s policy file ({path}) and can&apos;t be changed here.</>} stack>
       <ul className={`flex list-disc flex-col gap-1 pl-5 text-sm break-words ${policy.error ? "text-danger" : "text-muted"}`}>

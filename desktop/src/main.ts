@@ -42,7 +42,7 @@ import { useTerminalService } from "./code/terminal-service.js";
 import { useSandboxHelper } from "./code/tools.js";
 import { dockBadge, startLife, trayLabel, transition, type Life, type LifeEvent } from "./lifecycle.js";
 import { installLocalModels, stopLocalModels } from "./local-models.js";
-import { managedPolicy } from "./managed-policy.js";
+import { managedPolicy, syncRemotePolicy } from "./managed-policy.js";
 import { installAppMenu, installContextMenu } from "./menu.js";
 import { installUpdates } from "./updates.js";
 
@@ -311,6 +311,10 @@ async function start(): Promise<void> {
   const port = await freePort();
   const serverOrigin = `http://127.0.0.1:${port}`;
   const origin = APP_ORIGIN;
+  // Team settings from a URL (docs/product/desktop.md#team-settings-from-a-url): fetched before the server starts, which
+  // reads the policy once; waited on for a few seconds at most, then checked hourly.
+  await Promise.race([syncRemotePolicy(), new Promise((r) => setTimeout(r, 5_000))]);
+  setInterval(() => void syncRemotePolicy(), 60 * 60 * 1000).unref();
   server = startServer(port, token);
   await waitForServer(serverOrigin, token);
   serveApp(serverOrigin, token);

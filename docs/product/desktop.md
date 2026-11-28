@@ -2189,6 +2189,8 @@ Every key is optional:
 | `tools.deny` | Tool names never offered or run, with `*` wildcards: Code's tools, MCP tools (`mcp__server__tool`), [computer access](#computer-access) (`run_terminal`, `read_computer_file`, ...), the browser (`browser_*`), and the chat tools (`web_search` also stops the app's own searching, `run_python`, ...). |
 | `providers.allow` | The [provider](providers.md) kinds users may connect (`openai`, `anthropic`, `deepseek`, `gemini`, `xai`, `openrouter`, `custom`); others aren't offered and existing ones aren't used. |
 | `providers.endpoints` | For `custom` connections and local models: the origins allowed. |
+| `organization` | A domain (`example.com`): the team's settings are also fetched from its `.well-known` address ([below](#team-settings-from-a-url)). |
+| `url` | Instead of `organization`: the full `https://` address of the team's settings. |
 
 **Where it's enforced:** the main process reads the file (again whenever it changes) and checks it on every
 project tool call (`run-tool.ts`, which `ngtr` shares), MCP call, computer-access call, browser call and on the
@@ -2202,6 +2204,32 @@ mode pickers and the provider list leave out what it doesn't allow.
 app doesn't know turns every tool and external provider off (Plan mode only) until the admin fixes it, and
 Settings says why. No file means no policy. `ngtr` follows the same file for tools, commands, modes and the
 sandbox; its models come from the web app it talks to, which the policy doesn't change.
+
+#### Team settings from a URL
+
+Instead of copying a full policy to every machine, the admin's file can just name the organization, and the
+policy is fetched from there (`desktop/src/managed-policy.ts`):
+
+```json
+{ "organization": "example.com" }
+```
+
+That reads `https://example.com/.well-known/neuralgtr/managed-policy.json`. Write `"url": "https://..."`
+instead for another address. The fetched policy has the same format as the file, without `organization` or `url`.
+
+- **When.** The app fetches it at start, before the bundled server reads the policy (waiting 5 seconds at most),
+  and then every hour, sending the last `ETag` so an unchanged policy isn't downloaded again. Only `https://` is
+  used, with a 200 KB limit. The address may be on the company network, since only the admin's file names it.
+- **The last copy.** The last good copy is kept next to the file (`managed-policy.remote.json`) when the app may
+  write there, else in `~/.neuralgtr/`. It stays in force while the address can't be reached or answers
+  something invalid, and **Settings → General → Managed by your organization** shows when it was fetched and why
+  the last fetch failed. Until a first copy is fetched, the policy is the locked one (Plan mode, no tools, no
+  external providers), with a message saying so.
+- **The file comes last.** The fetched rules go first and the file's own rules after them, so a rule in the
+  file decides. Modes and providers are only what both allow, and either can require the sandbox. A copy in your
+  home folder could be edited, but that can only remove the fetched rules, never the file's. Rules that must hold
+  even offline against a user who edits their own files belong in the file itself.
+- `ngtr` uses the copy the app last fetched.
 
 ### Computer access
 
