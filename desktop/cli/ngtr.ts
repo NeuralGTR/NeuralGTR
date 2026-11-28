@@ -669,7 +669,7 @@ async function main(): Promise<void> {
     if (text.trim().startsWith("!")) {
       const command = text.trim().slice(1).trim();
       const r = command
-        ? await call<{ output: string; exitCode?: number }>("code:tool", { name: "run_command", args: { command } }).catch((e: unknown) => ({ output: `Error: ${e instanceof Error ? e.message : String(e)}`, exitCode: 1 }))
+        ? await call<{ output: string; exitCode?: number }>("code:tool", { project: project.id, name: "run_command", args: { command } }).catch((e: unknown) => ({ output: `Error: ${e instanceof Error ? e.message : String(e)}`, exitCode: 1 }))
         : null;
       if (r) {
         process.stderr.write(`${r.output.trimEnd()}\n${r.exitCode ? `(exit code ${r.exitCode}) ` : ""}This output goes with your next message.\n`);

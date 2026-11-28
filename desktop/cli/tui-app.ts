@@ -12,7 +12,8 @@ import path from "node:path";
 import readline from "node:readline";
 
 import type { BrowserLinkStatus } from "@/lib/browser/link";
-import type { ModelInfo } from "@/lib/chat/api-client";
+import { streamCompletion, type ModelInfo } from "@/lib/chat/api-client";
+import { SIDE_MAX_TOKENS, sideQuestionMessages } from "@/lib/chat/side-question";
 import { WARM_MS, waitStage, type WaitStage } from "@/lib/chat/wait-status";
 import { builtInSkill, fillCommand, matchCommands, parseCommand, skillMessage, slashCommands, type CustomList, type SlashCommand } from "@/lib/agent/commands";
 import type { AgentHost } from "@/lib/agent/host";
@@ -20,6 +21,8 @@ import { newId, type AgentItem } from "@/lib/agent/loop";
 import { attentionWatcher, worthAnnouncing, type AttentionSettings } from "@/lib/agent/attention";
 import { applyEvent, type Approval, type CodeSession, type HostView, type RunContext } from "@/lib/agent/protocol";
 import type { Mode } from "@/lib/agent/tools";
+import { sessionAsMessages } from "@/lib/agent/transcript";
+import { identityBlock } from "@/lib/models/identity";
 
 import type { Attachment } from "@/types/chat";
 
@@ -27,7 +30,8 @@ import type { AskPlugin, LocalPlugin } from "../src/code/local-calls.js";
 
 import { cleanPaste, clipboardImage, completeMention, fileAttachment, matchFiles, mentionAt, mentionAttachments, pastedImagePath, projectFiles, resolvePath, shellAttachment } from "./attach.js";
 
-import { colorDepth, edit, emptyEditor, frame, HELP_LINES, MODE_HELP, MODE_LABEL, paint, pickTheme, replyNotStarted, setText, type Colors, type Editor, type Key, type Line, type Menu, type Question, type Screen } from "./tui.js";
+import { filterPalette, keepRedo, lastUndoable, sessionChoices, type RedoEntry } from "./commands.js";
+import { colorDepth, edit, emptyEditor, frame, HELP_LINES, markdown, MODE_HELP, MODE_LABEL, paint, pickTheme, replyNotStarted, setText, type Colors, type Editor, type Key, type Line, type Menu, type Question, type Screen } from "./tui.js";
 
 const MODES: Mode[] = ["ask", "auto-edit", "full-auto", "plan"];
 type ToolItem = Extract<AgentItem, { kind: "tool" }>;
@@ -38,13 +42,16 @@ const TUI_COMMANDS: SlashCommand[] = [
   { name: "model", description: "Pick the model", kind: "app" },
   { name: "mode", description: "Pick the permission mode", kind: "app" },
   { name: "approve", description: "Carry out the plan it proposed", kind: "app" },
+  { name: "undo", description: "Take back the last message: the conversation and its file changes", kind: "app" },
+  { name: "redo", description: "Put back what /undo took", kind: "app" },
+  { name: "sessions", description: "Pick another session in this folder", kind: "app" },
   { name: "plugins", description: "The plugins and their hooks", kind: "app" },
   { name: "browser", description: "Connect your own browser (the NeuralGTR extension), or do a task in it", kind: "app" },
   { name: "clear", description: "Start a new session (same as /new)", kind: "app" },
   { name: "exit", description: "Quit (the session is kept: ngtr -c)", kind: "app" },
 ];
 /** Shared commands that need the app's windows; left out of the terminal's menu. */
-const APP_ONLY = new Set(["skills", "import-skill", "export-skill", "btw"]);
+const APP_ONLY = new Set(["skills", "import-skill", "export-skill"]);
 
 export interface TuiOptions {
   host: AgentHost;
@@ -84,7 +91,14 @@ export function runTui(o: TuiOptions): Promise<void> {
   let scroll = 0;
   let note: string | null = null;
   let maxScroll = 0;
-  let menu: (Menu & { pick: (i: number) => void; kind: "slash" | "pick" | "mention" }) | null = null;
+  let menu: (Menu & { pick: (i: number) => void; kind: "slash" | "pick" | "mention" | "palette" }) | null = null;
+  /** What is typed into the Ctrl+P palette. */
+  let paletteQuery = "";
+  /** What /redo puts back, newest last, and where the session stood after the last /undo (anything new empties it). */
+  let redoStack: RedoEntry[] = [];
+  let undoneAt: { id: string; count: number; lastId?: string } | null = null;
+  /** The side question being answered (/btw), stopped when its panel closes. */
+  let side: AbortController | null = null;
   /** The project's files for @ completion, read once (and again on reload). */
   let files: string[] | null = null;
   /** Text arriving inside a bracketed paste, until it ends. */
@@ -306,6 +320,148 @@ export function runTui(o: TuiOptions): Promise<void> {
       redraw();
     };
 
+    /** Where the session stands now, to tell later whether anything happened since an /undo. */
+    const markUndone = () => {
+      const s = session();
+      undoneAt = s ? { id: s.id, count: s.items.length, lastId: s.items.at(-1)?.id } : null;
+    };
+
+    /** /undo: the host's rewind to before the last message you typed; the message comes back into the box. */
+    const undo = async () => {
+      const s = session();
+      if (running()) return void (note = "Stop the running turn first (Esc), then /undo.");
+      const msg = s && lastUndoable(s.items);
+      if (!s || !msg) return void (note = "There is nothing to undo in this session.");
+      redoStack = keepRedo(redoStack, s, undoneAt);
+      const before = structuredClone(s);
+      // The folder as it is now, so /redo can put the files back too.
+      const snapshot = await o.call<string>("code:checkpoint", { project: ctx.project.id, label: "before /undo" }).catch(() => null);
+      let text: string;
+      try {
+        text = await o.host.handle({ type: "session.rewind", id: sessionId, itemId: msg.id, project: ctx.project });
+        note = "Took back the last message and its file changes. /redo puts them back.";
+      } catch (e) {
+        // No checkpoint before it (checkpoints off) or another session working here: the conversation only.
+        text = await o.host.handle({ type: "session.rewind", id: sessionId, itemId: msg.id, project: ctx.project, restore: "conversation" });
+        note = `${e instanceof Error ? e.message : String(e)} Took back the conversation only; files are as they were.`;
+      }
+      redoStack.push({ session: before, snapshot });
+      markUndone();
+      if (text && !editor.text) editor = setText(editor, text);
+    };
+
+    /** /redo: the session as it was before the last /undo, and the folder as it was then. */
+    const redo = async () => {
+      if (running()) return void (note = "Stop the running turn first (Esc), then /redo.");
+      redoStack = keepRedo(redoStack, session(), undoneAt);
+      const e = redoStack.pop();
+      if (!e) return void (note = "Nothing to redo: /redo puts back what /undo took, until something new happens in the session.");
+      try {
+        if (e.snapshot) await o.call("code:restore", { project: ctx.project.id, id: e.snapshot });
+      } catch (err) {
+        redoStack.push(e);
+        return void (note = `Couldn't put the files back: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      // The host has no command to set a session's items, so it is put back whole under the same id.
+      await o.host.handle({ type: "session.delete", id: e.session.id });
+      await o.host.handle({ type: "sessions.import", sessions: [e.session] });
+      const back = lastUndoable(e.session.items);
+      if (back && editor.text === (back.command ?? back.text)) editor = emptyEditor(editor.history);
+      if (redoStack.length) markUndone();
+      else undoneAt = null;
+      note = e.snapshot ? "Put back the message and its files." : "Put back the message (the files couldn't be checkpointed, so they are as they are).";
+    };
+
+    /** /sessions: this folder's sessions, newest first; picking one switches to it (a running one keeps running). */
+    const pickSession = () => {
+      const list = sessionChoices(view.sessions, ctx.project.id);
+      if (!list.length) return void (note = "There are no other sessions in this folder.");
+      const now = Date.now();
+      const ago = (t: number) => {
+        const m = Math.round((now - t) / 60_000);
+        return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 48 * 60 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
+      };
+      menu = {
+        kind: "pick",
+        title: "Sessions",
+        items: list.map((x) => ({
+          label: x.title.replace(/\s+/g, " ").slice(0, 60) || "New session",
+          detail: `${ago(x.updatedAt)} · ${x.items.filter((it) => it.kind === "user" && !it.auto).length} msg`,
+          hint: x.id === sessionId ? "current" : view.running[x.id] ? "working" : undefined,
+        })),
+        selected: Math.max(0, list.findIndex((x) => x.id === sessionId)),
+        pick: (i) => switchTo(list[i]),
+      };
+    };
+
+    const switchTo = (s: CodeSession) => {
+      if (s.id === sessionId) return;
+      sessionId = s.id;
+      mode = s.mode;
+      if (s.model) {
+        const info = o.models.find((m) => m.id === s.model);
+        ctx.model = s.model;
+        if (info) ctx.modelInfo = info;
+      }
+      editor = emptyEditor(s.items.flatMap((it) => (it.kind === "user" && !it.auto ? [it.command ?? it.text] : [])).slice(-200));
+      scroll = 0;
+      redoStack = [];
+      undoneAt = null;
+      note = `Session: ${s.title}`;
+    };
+
+    /** /btw: a side question about the session, answered by its model in a panel without tools; not added to it. */
+    const sideQuestion = (question: string) => {
+      if (!question) return void (note = "/btw <question>: ask about the session, even while it works; the answer isn't added to it.");
+      side?.abort();
+      const ctl = new AbortController();
+      side = ctl;
+      let answer = "";
+      const show = (status: string) => {
+        if (side !== ctl) return;
+        const width = Math.max(20, (out.columns || 80) - 6);
+        panel = { title: `Side question${status}`, lines: [[{ text: question, style: "muted" }], [], ...(answer ? markdown(answer, width, "") : [[{ text: "…", style: "faint" as const }]])] };
+        redraw();
+      };
+      show(" · answering");
+      const messages = sideQuestionMessages(identityBlock(ctx.modelInfo ?? ctx.model, "code"), sessionAsMessages(session()?.items ?? []), "", question);
+      void streamCompletion(
+        { model: ctx.model, messages, max_tokens: SIDE_MAX_TOKENS, chat_template_kwargs: { enable_thinking: false } },
+        {
+          onDelta: (t) => {
+            answer += t;
+            show(" · answering");
+          },
+          onRestart: () => (answer = ""),
+          onFinish: () => show(""),
+        },
+        ctl.signal,
+      ).catch((e: unknown) => {
+        if (ctl.signal.aborted) return;
+        answer = `${answer}\n\n**Couldn't answer:** ${e instanceof Error ? e.message : String(e)}`;
+        show("");
+      });
+    };
+
+    /** Ctrl+P: every command and a few actions, filtered by what is typed; Enter runs the one picked. */
+    const openPalette = () => {
+      const commands = [...slashCommands(custom).filter((c) => !TUI_COMMANDS.some((t) => t.name === c.name)), ...TUI_COMMANDS].filter((c) => !APP_ONLY.has(c.name));
+      const entries = [
+        ...commands.map((c) => ({ label: `/${c.name}`, detail: c.description, hint: c.kind === "skill" ? "skill" : c.kind === "command" ? "command" : undefined, go: () => (c.hint ? void (editor = setText(editor, `/${c.name} `)) : void run(`/${c.name}`).then(redraw)) })),
+        { label: "Edit the message in $EDITOR", detail: "Ctrl+G", go: () => void openEditor() },
+        { label: "Attach the clipboard's image", detail: "Ctrl+V", go: () => void clipboardImage().then((f) => (f ? attachImage(f) : ((note = "There's no image on the clipboard."), redraw()))) },
+        { label: "Next permission mode", detail: "Shift+Tab", go: () => setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]) },
+      ];
+      const found = filterPalette(entries, paletteQuery);
+      menu = {
+        kind: "palette",
+        title: `Commands  › ${paletteQuery}`,
+        items: found.length ? found : [{ label: "Nothing matches", detail: "Backspace to change what you typed" }],
+        selected: menu?.kind === "palette" ? Math.min(menu.selected, Math.max(0, found.length - 1)) : 0,
+        pick: (i) => found[i]?.go(),
+      };
+    };
+
     const pickModel = () => {
       const list = o.models.length ? o.models : [{ id: ctx.model } as ModelInfo];
       menu = {
@@ -411,7 +567,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       note = `Running ${command}…`;
       redraw();
       const r = await o
-        .call<{ output: string; exitCode?: number }>("code:tool", { name: "run_command", args: { command } })
+        .call<{ output: string; exitCode?: number }>("code:tool", { project: ctx.project.id, name: "run_command", args: { command } })
         .catch((e: unknown) => ({ output: `Error: ${e instanceof Error ? e.message : String(e)}`, exitCode: 1 }));
       pendingFiles.push(shellAttachment(command, r.output, r.exitCode));
       note = null;
@@ -491,6 +647,14 @@ export function runTui(o: TuiOptions): Promise<void> {
         }
         case "clear":
           return newSession();
+        case "undo":
+          return undo();
+        case "redo":
+          return redo();
+        case "sessions":
+          return pickSession();
+        case "btw":
+          return sideQuestion(args);
         case "approve": {
           const last = session()?.items.findLast((it) => it.kind === "plan");
           if (!last || last.kind !== "plan" || last.status !== "proposed") {
@@ -525,7 +689,7 @@ export function runTui(o: TuiOptions): Promise<void> {
           const body = built
             ? built.body
             : await o
-                .call<{ output: string }>("code:tool", { name: "skill", args: { name: action.name } })
+                .call<{ output: string }>("code:tool", { project: ctx.project.id, name: "skill", args: { name: action.name } })
                 .then((r) => r.output)
                 .catch(() => "");
           if (!body) {
@@ -567,13 +731,13 @@ export function runTui(o: TuiOptions): Promise<void> {
     };
 
     const updateMenus = () => {
-      if (menu?.kind === "pick") return;
+      if (menu?.kind === "pick" || menu?.kind === "palette") return;
       if (!updateMentionMenu()) updateSlashMenu();
     };
 
     /** The / menu follows what is typed while it is a lone /word. */
     const updateSlashMenu = () => {
-      if (menu?.kind === "pick") return;
+      if (menu?.kind === "pick" || menu?.kind === "palette") return;
       const all = [...slashCommands(custom).filter((c) => !APP_ONLY.has(c.name) && !TUI_COMMANDS.some((t) => t.name === c.name)), ...TUI_COMMANDS];
       const found = matchCommands(editor.text, all);
       if (!found.length) {
@@ -630,9 +794,19 @@ export function runTui(o: TuiOptions): Promise<void> {
         return;
       }
       if (panel) {
-        if (k.name === "escape" || k.name === "return" || k.name === "q" || (k.ctrl && k.name === "c")) panel = null;
+        if (k.name === "escape" || k.name === "return" || k.name === "q" || (k.ctrl && k.name === "c")) {
+          panel = null;
+          side?.abort();
+          side = null;
+        }
         redraw();
         return;
+      }
+      if (menu?.kind === "palette" && !k.ctrl && !k.meta && k.name !== "up" && k.name !== "down" && k.name !== "escape" && k.name !== "return" && k.name !== "enter" && k.name !== "tab") {
+        if (k.name === "backspace") paletteQuery = paletteQuery.slice(0, -1);
+        else if (typed && typed >= " ") paletteQuery += typed;
+        openPalette();
+        return redraw();
       }
       if (menu) {
         if (k.name === "up") {
@@ -680,6 +854,11 @@ export function runTui(o: TuiOptions): Promise<void> {
         } else note = null;
       } else if (k.ctrl && k.name === "g") {
         return void openEditor();
+      } else if (k.ctrl && k.name === "p") {
+        paletteQuery = "";
+        menu = null;
+        openPalette();
+        return redraw();
       } else if (k.ctrl && k.name === "v") {
         void clipboardImage().then((file) => {
           if (file) return attachImage(file);

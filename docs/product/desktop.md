@@ -1546,6 +1546,7 @@ terminal, `TERM` is `dumb`, `--no-input` is set or `--plain` is given, it works 
 | **Ctrl+L** | Redraw. |
 | **Tab** | Complete a `/` command or an `@file`; **/** alone opens the command menu, **@** the project's files, best match first (↑ ↓ to move, Enter or Tab to pick). |
 | **Ctrl+G** | Edit the prompt in `$VISUAL` or `$EDITOR` (else `vi`, Notepad on Windows); saving and quitting puts the text back. |
+| **Ctrl+P** | The command palette: every command and a few actions (edit in `$EDITOR`, attach the clipboard's image, next mode); type to filter, Enter to run. |
 | **Ctrl+V**, paste | Paste an image: Ctrl+V reads a picture from the clipboard (`osascript` on macOS, `wl-paste` or `xclip` on Linux, PowerShell on Windows); pasting or dragging an image file's path attaches the file. Pasted text keeps its line breaks (bracketed paste) and isn't sent until Enter. What goes with the next message is listed under the prompt (`+ shot.png, $ npm test`). |
 
 | Command | What it does |
@@ -1555,6 +1556,9 @@ terminal, `TERM` is `dumb`, `--no-input` is set or `--plain` is given, it works 
 | `/plan <task>`, `/approve` | Read only and propose a plan; then carry it out. |
 | `/goal <goal>` | [Goal mode](#goal-mode). |
 | `/new`, `/clear` | A new session. |
+| `/sessions` | This folder's sessions, newest first; pick one to switch to it (a running one keeps running). |
+| `/undo`, `/redo` | `/undo` takes back the last message you typed with the host's [rewind](#rewind): the conversation and its file changes (the conversation only, with a note, when there was no checkpoint), and puts the message back in the box. `/redo` puts back what `/undo` took, files as they were at `/undo`, until something new happens in the session. |
+| `/btw <question>` | A [side question](#side-questions-in-code) about the session, also while it works, answered by its model in a panel; not added to the session. Esc closes it. |
 | `/plugins` | The [plugins](#plugins) found for this folder, whether each is on, and their hooks. |
 | `/browser` | Connect your own browser ([browser-extension.md](browser-extension.md#connecting-the-desktop-app-and-ngtr)): shows a pairing code, or the connected browser. `/browser pair` pairs another one; `/browser <task>` does a task in it. |
 | `/review`, `/test`, … | Skills: the built-ins and the project's. |
