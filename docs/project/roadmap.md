@@ -374,31 +374,41 @@ client attaches to, and reach into editors. In rough order; each works with any 
       (steer, Enter) or waits until the turn ends (queue, Alt+Enter or the clock button), chosen per message (2026-11-26,
       [desktop.md](../product/desktop.md#steering))
   - [x] Queue from `ngtr` (Alt+Enter) and the phone page (the clock button) (2026-11-27)
-**Where the parallel work stopped (2026-11-27, every session stopped by the owner; the working tree holds their
-uncommitted changes on `main`, some of `host.ts` and `loop.ts` staged; nothing below is tested together yet):**
-- Committed but not yet ticked here: Word/Excel attachments (580c118), smaller screenshots (1922d65), video input
-  (c9bc14d), cache warming (d1051d5), installable web app (3aaaa9e), shell parser for permission rules (4683834),
-  realtime voice (bd6ae78), agent browser network/profile/heap/audit (e675644), ngtr commands for scripts,
-  `--standalone` and `@file` (42c8b2a). Tick each after checking its doc.
-- **agent-core** ("Code: custom agents, commands, variants, sessions"): uncommitted `web/src/lib/agent/agents.ts` +
-  `agents.test.ts`, changes in `host.ts`, `loop.ts`, `prompt.ts`, `protocol.ts`, `sessions.ts`, `code-settings.ts`,
-  `desktop/src/code/worktrees.ts`, `skills.ts`. Left: finish and test custom agents (model per subagent, continue a
-  subagent), richer custom commands, model variants, session and worktree tools; tsc errors in `host.ts`
-  (`MODEL_VARIANTS`) and `prompt.ts` (`AgentDef`) were from this work.
-- **code-extensions** ("Code: shell parser, MCP Code mode, catalogs, refs"): shell parser committed. Uncommitted
-  `web/src/lib/agent/mcp-script.ts`, `script.ts`/`script.test.ts`. Left: MCP tools through Code mode, skill
-  catalogs, references, team settings from a URL, session export/import.
-- **ngtr** ("ngtr: composer, commands, flags, standalone, VS Code"): 42c8b2a committed. Was writing
-  `desktop/cli/mcp.ts` (ngtr's own MCP servers, OAuth through the shared flow; uncommitted `desktop/src/code/mcp*.ts`,
-  `mcp-oauth.ts`). Left: the rest of the composer (`!` shell mode, line-range completion), `/undo` `/redo` `/btw`
-  `/sessions`, display (tabs, keybinds, themes), `--file` `--session` `--agent` `--archived`, `ngtr upgrade`/
-  `uninstall`, the VS Code extension.
-- **code-ops** ("Code: cache warming, browser, proxy, push, debug"): cache warming and browser committed. Was writing
-  proxy and mutual-TLS tests (uncommitted `web/src/lib/network/`, package.json changes). Left: corporate networks
-  (proxy, extra CAs), push notifications to a paired phone, troubleshooting doc and commands.
-- Not started: one local agent service, ACP editor clients, coding agent in GitHub/GitLab, projects over SSH/WSL,
-  translations, deeper tests, recorded provider traffic. Before committing any of the above: run web lint/test/build,
-  desktop lint/test, extension, pytest/ruff, and commit each session's files separately.
+**Where the work stopped (updated 2026-11-28, owner stopped work at the usage limit; everything is on `main`,
+nothing pushed; the working tree holds uncommitted work, listed below, that hasn't been tested together):**
+- **Committed since 2026-11-27, not yet ticked in this file** (check each one's doc, then tick it):
+  - Word/Excel attachments (580c118), smaller screenshots (1922d65), video input (c9bc14d)
+  - cache warming (d1051d5), installable web app (3aaaa9e), shell parser for permission rules (4683834)
+  - realtime voice (bd6ae78), agent browser network log, profile, heap snapshot and audit (e675644)
+  - ngtr: commands for scripts, `--standalone`, `@file` (42c8b2a); MCP servers (5bd113a); `!` shell lines,
+    `@file` completion, `$EDITOR`, pasted images (9a94ce2)
+  - Code mode MCP tools (4edaadc), custom agents and model variants (508e09e), skill catalogs (c5eeb51)
+  - custom commands with `$1` and `` !`cmd` `` (4677519), session and worktree tools (0c86618)
+  - corporate networks: proxy, extra CAs, client certificates (d94122a, restored in 3847609/311f4da)
+  - team settings from a URL (8a92cb9)
+  - GTR rows: team tools (3559e79, also makes the prompt bridge run again: `erasableSyntaxOnly`), slip rows (b49b6cd)
+- **Uncommitted, unfinished:**
+  - ngtr commands: `desktop/cli/commands.ts` + `commands.test.ts`, changes in `ngtr.ts`, `tui.ts`, `tui-app.ts`
+    (the `/undo` `/redo` `/btw` `/sessions` style commands). Finish, run `cd desktop && npm run lint && npm test`.
+  - References (code-extensions): `desktop/src/code/references.ts` + `references.test.ts`, with changes in
+    `desktop/src/code/host.ts`, `agent-host.ts`, `preload.cts`. Not wired up or documented yet.
+  - Push notifications to a paired phone (code-ops): `web/src/lib/agent/node/web-push.ts`,
+    `web/src/lib/pairing/push-machine.ts`, `web/public/pair-sw.js`, changes in `phones.ts`, `pairing.ts`,
+    `host-process.ts`. Needs tests, `docs/product/phone.md`, and any VAPID key env vars told to the owner.
+  - `docs/product/desktop.md` and `docs/models/fine-tune-log.md` have edits from the sessions above; commit
+    them with the work they describe.
+- **Still open from the parallel sessions:**
+  - ngtr: line-range completion; display (tabs, keybinds, themes); `--file` `--session` `--agent` `--archived`;
+    `ngtr upgrade`/`uninstall`; the VS Code extension
+  - code-extensions: references (above), session export/import
+  - code-ops: push (above), the troubleshooting doc and commands
+- **GTR rows still to write (v9):** `generate_image`/`generate_video`/`show_artifact` rows in `apptools.py` and
+  `codeagent.py` (see docs/models/model-versions.md "Needed changes").
+- **Not started:** one local agent service, ACP editor clients, the coding agent in GitHub/GitLab, projects over
+  SSH/WSL, translations, deeper tests, recorded provider traffic.
+- **Before committing anything above:** run web lint/test/build, desktop lint/test, the extension checks,
+  pytest and ruff. Commit each piece's files on their own (`git commit -- <paths>`). Then update README.md and
+  docs/README.md for the new features, and tick the items in this file.
 
 - [ ] **One local agent service:** the agent host as one long-lived background service that the desktop window,
       `ngtr` and the browser extension all attach to (several clients may watch one session), with a typed client
@@ -448,28 +458,38 @@ listed above are left out). Roughly in order of value for the effort.
       rest), `` !`command` `` blocks whose output goes into the prompt (run like the agent's commands, in the
       sandbox when it is on; arguments never inside them unquoted), and front matter `agent:`, `model:` and
       `subagent: true` (run as a background helper that reports back)
-- [ ] **A real shell parser for permission rules:** split commands into their subcommands and `cd` targets with a
+- [x] **A real shell parser for permission rules** (4683834, 2026-11-27): split commands into their subcommands and `cd` targets with a
       parser for Bash, Zsh, sh and PowerShell instead of the regex in `web/src/lib/agent/policy.ts`; a command it
       can't read (`eval`, broken quoting, heredocs it doesn't follow) is asked about, or refused when a deny rule
       applies (fails closed)
 - [ ] **Model variants:** named presets of a model's settings (`fast`: low effort; `deep`: high effort and a
       bigger reply), picked per session, command or agent (`model#deep`) and in `ngtr --model`
-- [ ] **Cache warming,** off by default: a keep-alive request just before the provider's prompt cache runs out
+- [x] **Cache warming,** off by default (d1051d5): a keep-alive request just before the provider's prompt cache runs out
       (90% of its lifetime), for at most 30 minutes after the last real request, never while a request runs,
       stopped after a cache miss; reply thrown away, nothing added to the session. Cost note and cap per AGENTS.md
-- [ ] **MCP tools through Code mode:** with Code mode on, a server's tools sit under its namespace in `run_script`
+- [x] **MCP tools through Code mode** (4edaadc, 2026-11-28): with Code mode on, a server's tools sit under its namespace in `run_script`
       instead of every definition going with every request (a setting per server lists them directly); also the
       session id in MCP `_meta` for the server's own logs
 - [ ] **References:** named folders and git repositories outside the project (`docs: ../product-docs`,
       `effect: Effect-TS/effect`), cloned and refreshed once a day in the app's data folder, read-only, listed to the
-      agent with a line on when to use each, and attachable in the composer by name
+      agent with a line on when to use each, and attachable in the composer by name.
+      **Half done (2026-11-28, uncommitted):** `desktop/src/code/references.ts` + `references.test.ts` (29 tests pass):
+      `references.json` parsing (project's `.neuralgtr/` file approval-gated through `setReferenceApproval`, yours in
+      `~/.neuralgtr/`; folders, `owner/repo`, https git URLs; home/system/private folders refused), shallow https-only
+      clones in the app data folder refreshed once a day (old copy kept with a note on failure), the read-only
+      `reference` tool (list, numbered read, regex search) and `mentionedReferences` for `@name`. **Left:** a real
+      clone wasn't checked yet (stopped mid-run); trust.ts kind `"references"` + the approver and a `code:references`
+      handler in `desktop/src/code/host.ts` (HOST_CHANNELS); `reference` in run-tool.ts's TOOLS; in web: a `reference`
+      TOOL_DEF in `lib/agent/tools.ts` (offered only when there are references), a "References:" list in `prompt.ts`,
+      `lib/agent/host.ts` loading them and turning `@name` into an attachment note; docs (desktop.md "### References",
+      security.md); desktop + web lint/tests; commit only these paths.
 - [ ] **Session and worktree tools for the agent:** rename its session, make, list and remove a worktree (removing
       one asked like an edit), move the session into one
-- [ ] **More in the agent browser:** network requests and responses, performance traces, heap inspection and
-      Lighthouse audits, next to today's console
-- [ ] **Skill catalogs:** a URL with a versioned `index.json` that a team publishes skills from, downloaded into
+- [x] **More in the agent browser:** network requests and responses, performance traces, heap inspection and
+      Lighthouse-style audits, next to today's console (e675644)
+- [x] **Skill catalogs** (c5eeb51, 2026-11-28): a URL with a versioned `index.json` that a team publishes skills from, downloaded into
       the skills folder and refreshed when the version changes (approval-gated like other files that run)
-- [ ] **Team settings from a URL:** managed policy fetched from the organization's `.well-known` address, the
+- [x] **Team settings from a URL** (8a92cb9, 2026-11-28): managed policy fetched from the organization's `.well-known` address, the
       last copy kept for when it is unreachable, next to the file on each machine
 - [ ] **Code session export and import** as JSON, with an option that removes secrets, file contents and paths
       before sharing
@@ -492,8 +512,10 @@ listed above are left out). Roughly in order of value for the effort.
 - [ ] **Projects on other machines:** open a project over SSH (the agent host runs on the server) and in a WSL
       distro on Windows, in the desktop app and `ngtr`
 - [ ] **Push notifications to a paired phone,** encrypted for that phone, when a session needs an answer or finishes
-- [ ] **Corporate networks:** proxy settings, extra certificate authorities (antivirus and HTTPS inspection) and
-      client certificates, for the desktop app, its agent host and `ngtr`
+      (half done, uncommitted: see code-ops above for what's written and what's left)
+- [x] **Corporate networks:** proxy settings, extra certificate authorities (antivirus and HTTPS inspection) and
+      client certificates, for the desktop app, its agent host and `ngtr` (d94122a, restored in 311f4da;
+      docs/operations/corporate-networks.md)
 - [ ] **Troubleshooting:** a doc and commands for logs, the agent host's state, heap and CPU profiles, and what to
       attach to a bug report (nothing private by default)
 
