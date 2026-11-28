@@ -613,6 +613,8 @@ export function createHost(env: HostEnv): AgentHost {
         items.splice(at < 0 ? items.length : at, 0, { kind: "user", id: newId(), text: settled.note, at: Date.now(), auto: "instructions" });
       }
       patch(id, { items, instructionBaseline: settled.baseline });
+      // Screen control is for a model that sees the screenshots (docs/product/desktop.md#screen-control).
+      const seesScreen = screenOn && sameModel && ctx.modelInfo?.vision === true;
       const options: RunOptions = {
         items,
         system: agentSystemPrompt({
@@ -625,7 +627,7 @@ export function createHost(env: HostEnv): AgentHost {
           mode: mode(),
           instructions: settled.prompt.agents,
           computer: sessions.get(id)?.computer !== false,
-          screen: screenOn && sessions.get(id)?.computer !== false,
+          screen: seesScreen && sessions.get(id)?.computer !== false,
           userBrowser: userBrowserPaired(),
           skills: settled.prompt.skills,
           references: refs.references,
@@ -677,7 +679,7 @@ export function createHost(env: HostEnv): AgentHost {
         vision: sameModel ? ctx.modelInfo?.vision : undefined,
         mode,
         computer: () => sessions.get(id)?.computer !== false,
-        screen: () => screenOn && sessions.get(id)?.computer !== false,
+        screen: () => seesScreen && sessions.get(id)?.computer !== false,
         skills: skills.length > 0,
         references: refs.references.length > 0,
         contextTokens: ctx.contextTokens,

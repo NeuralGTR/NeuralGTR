@@ -2419,3 +2419,9 @@ permission's state and a button to its pane, and **Restart NeuralGTR** for a new
 relaunch rather than macOS's **Quit & Reopen**, which kills the app mid-work. The helper no longer shows the system's
 Accessibility prompt.
 
+**Update, same day: screen control only for models that see.** A text-only model given a description of the screenshot
+can say what's on screen but can't click at the right point, so it fails in a way that looks like a bug. The screen tools
+now go only to a model that reads images. A chat on one of our text-only models switches to our own vision model when
+the model reaches for the screen and asks again there (never to another provider, and never away from the user's own
+provider's model); Code offers the tools only to a model that sees. The browser extension stays as it is: it works from
+a text accessibility tree, so hiding text-only models there would take away choice and fix nothing.

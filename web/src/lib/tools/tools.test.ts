@@ -48,7 +48,7 @@ describe("memory tools", () => {
 
 describe("chat tool sets", () => {
   it("offers memory tools only where memory is used, and web tools only with search on", () => {
-    const base = { computer: false, webSearch: false, autoSearch: true, research: false, memory: true, privateOrShared: false };
+    const base = { computer: false, webSearch: false, autoSearch: true, research: false, memory: true, privateOrShared: false, seesScreen: false };
     expect(chatToolSet(base)).toEqual({ computer: false, screen: false, browser: false, web: true, memory: true, skills: false, mcp: [], media: [] });
     expect(chatToolSet({ ...base, privateOrShared: true }).memory).toBe(false);
     expect(chatToolSet({ ...base, autoSearch: false }).web).toBe(false);
@@ -61,7 +61,7 @@ describe("chat tool sets", () => {
   });
 
   it("offers picture and video generation only for the kinds the user's providers make, never in private or shared chats", () => {
-    const base = { computer: false, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false };
+    const base = { computer: false, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false, seesScreen: false };
     const names = (s: ReturnType<typeof chatToolSet>) => (chatToolSpecs(s) as { function: { name: string } }[]).map((t) => t.function.name);
     expect(names(chatToolSet(base))).toEqual([]);
     const images = chatToolSet({ ...base, media: ["image"] });
@@ -74,7 +74,7 @@ describe("chat tool sets", () => {
   });
 
   it("offers the user's browser only while the extension is connected, with its prompt and its call lines", () => {
-    const base = { computer: false, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false };
+    const base = { computer: false, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false, seesScreen: false };
     expect(offeredTool("user_browser_click", chatToolSet(base))).toBe(false);
     const set = chatToolSet({ ...base, browser: true });
     const names = (chatToolSpecs(set) as { function: { name: string } }[]).map((t) => t.function.name);
@@ -88,7 +88,7 @@ describe("chat tool sets", () => {
   });
 
   it("offers the skill tool when there are skills", () => {
-    const set = chatToolSet({ computer: false, webSearch: false, autoSearch: false, research: false, memory: false, skills: true, privateOrShared: false });
+    const set = chatToolSet({ computer: false, webSearch: false, autoSearch: false, research: false, memory: false, skills: true, privateOrShared: false, seesScreen: false });
     expect(chatToolSpecs(set)).toEqual([SKILL_TOOL]);
     expect(offeredTool("skill", set)).toBe(true);
   });
@@ -98,7 +98,7 @@ describe("chat tool sets", () => {
       { name: "mcp__github__list_issues", server: "github", tool: "list_issues", description: "List issues", inputSchema: { type: "object", properties: {} }, readOnly: true },
       { name: "mcp__github__create_issue", server: "github", tool: "create_issue", description: "", inputSchema: { type: "object", properties: {} }, readOnly: false },
     ];
-    const set = chatToolSet({ computer: false, webSearch: false, autoSearch: false, research: false, memory: false, mcp, privateOrShared: false });
+    const set = chatToolSet({ computer: false, webSearch: false, autoSearch: false, research: false, memory: false, mcp, privateOrShared: false, seesScreen: false });
     const specs = chatToolSpecs(set) as { function: { name: string; description: string } }[];
     expect(specs.map((t) => t.function.name)).toEqual(["mcp__github__list_issues", "mcp__github__create_issue"]);
     expect(specs[1].function.description).toBe("[MCP server github] create_issue");
@@ -107,7 +107,7 @@ describe("chat tool sets", () => {
     expect(offeredTool("mcp__github__delete_repo", set)).toBe(false);
     expect(chatToolsPrompt(set)).toContain("MCP servers (github)");
     expect(describeToolCall("mcp__github__list_issues", {}, true)).toBe("Using list_issues (github)");
-    expect(chatToolsPrompt(chatToolSet({ computer: false, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false }))).toBe("");
+    expect(chatToolsPrompt(chatToolSet({ computer: false, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false, seesScreen: false }))).toBe("");
   });
 
   it("describes web calls", () => {

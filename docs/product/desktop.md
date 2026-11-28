@@ -2497,6 +2497,19 @@ reports screen control on (`screen:status`), so any model that calls tools can u
 
 Plan mode gets only `screen_screenshot`.
 
+**Only a model that sees uses the screen.** Clicking at the right point needs the model to look at the screenshot
+itself, so the screen tools go only to a model that reads images (`vision` in the model list):
+
+- **Chats** offer them when the chosen model sees, or when one of our own models can't but our vision model is there
+  (`screenModel` in `web/src/lib/chat/image-describe.ts`). When the text-only model reaches for the screen, the chat
+  switches to that vision model, says so in the tool line, and asks the same question again on it. A model from the
+  user's own provider is never switched away from and never swapped for another provider: without vision it simply
+  doesn't get the screen tools.
+- **Code** offers them only when the session's model sees (`web/src/lib/agent/host.ts`); a model whose vision isn't
+  known doesn't get them either. A session doesn't change model on its own.
+- The [browser extension](browser-extension.md) is unchanged: it reads a tab as a text accessibility tree with refs, so
+  text-only models work there as well as models that see.
+
 **What is asked, and where.** Everything is decided in the main process (`desktop/src/code/screen.ts`, reached through
 `computer:tool`), never in the page:
 

@@ -13,6 +13,7 @@ import {
   streamChat,
   summarize,
   THINK_TOKENS,
+  type ModelInfo,
   type Usage,
 } from "@/lib/chat/api-client";
 import { useAccountSync } from "@/hooks/use-account-sync";
@@ -56,7 +57,7 @@ import {
   selectMemories,
 } from "@/lib/chat/memory";
 import { identityBlock } from "@/lib/models/identity";
-import { describeAttachments, describeImage, imageDescriber } from "@/lib/chat/image-describe";
+import { describeAttachments, describeImage, describerName, imageDescriber, screenModel } from "@/lib/chat/image-describe";
 import { helperModel } from "@/lib/models/model-options";
 import { outgoing, withSpeakers } from "@/lib/chat/outgoing";
 import { runPython } from "@/lib/chat/python-runner";
@@ -82,7 +83,7 @@ import { isMemoryTool, runMemoryTool } from "@/lib/tools/memory-tools";
 import { isWebTool, runWebTool } from "@/lib/tools/web-tools";
 import { chatSkills, isSkillTool, loadChatSkill, parseSkillCommand, ranSkillPrompt, skillsPrompt } from "@/lib/tools/skill-tools";
 import { desktopBridge } from "@/lib/desktop/desktop-bridge";
-import { screenControlOn } from "@/lib/desktop/screen";
+import { isScreenTool, screenControlOn } from "@/lib/desktop/screen";
 import { answerKeyComment, answerKeyPrompt, unansweredQuestions } from "@/lib/visuals/quiz";
 import { pruneFullTexts, putFullText } from "@/lib/chat/file-store";
 import { generateMedia, madeNote } from "@/lib/media/client";
@@ -143,8 +144,9 @@ function browserOn(conv: Conversation | undefined): boolean {
 }
 
 /** The tools a chat offers (lib/tools/chat-tools.ts): memory tools only where memory is used (not private or shared chats). */
-function toolsOf(settings: ChatSettings, conv: Conversation | undefined, mcp: readonly McpToolInfo[] = [], media: readonly MediaKind[] = []): ChatToolSet {
+function toolsOf(settings: ChatSettings, conv: Conversation | undefined, models: ModelInfo[], mcp: readonly McpToolInfo[] = [], media: readonly MediaKind[] = []): ChatToolSet {
   return chatToolSet({
+    seesScreen: !!screenModel(models, settings.model),
     computer: computerOn(settings, conv),
     browser: browserOn(conv),
     mcp: mcpOn(settings, conv) ? mcp : [],
@@ -173,6 +175,9 @@ export function useChat(me: ChatIdentity | null = null) {
   const [conversations, setConversations] = useState<Conversation[]>(start.list);
   const [activeId, setActiveId] = useState<string | null>(start.openId);
   const [settings, setSettings] = useState<ChatSettings>(loadSettings);
+  // Screen control from a text-only model: the model that sees to switch to, then the reply to ask again (respond).
+  const screenSwitch = useRef<{ convId: string; model: string } | null>(null);
+  const [screenRedo, setScreenRedo] = useState<{ convId: string; model: string } | null>(null);
   const { memories, setMemories, memoriesRef, addMemory, updateMemory, deleteMemory, clearMemories } = useMemories();
   const [projects, setProjects] = useState<Project[]>(loadProjects);
   // Once per load: drop the kept full texts of files, and pictures or videos made, that no saved chat or project has (lib/chat/file-store.ts).
@@ -588,7 +593,7 @@ export function useChat(me: ChatIdentity | null = null) {
           localityBlock(locality),
           // Tables, charts, diagrams, quizzes (lib/visuals/visuals.ts); skipped for small-context models.
           settings.visuals && context >= VISUALS_MIN_CONTEXT ? VISUALS_PROMPT : "",
-          chatToolsPrompt(toolsOf(settings, conv, mcpTools, mediaKinds(models))),
+          chatToolsPrompt(toolsOf(settings, conv, models, mcpTools, mediaKinds(models))),
           // Without the extension on this page a model asked to use the browser says how to connect it, knowing whether
           // the account has one signed in elsewhere (shared chats never get it).
           !browserState().connected && !conv?.shared ? browserNotConnectedPrompt(accountHasExtension()) : "",
@@ -677,9 +682,10 @@ export function useChat(me: ChatIdentity | null = null) {
           computerAccess: computerOn(settings, conv),
           browserTools: browserOn(conv),
           managedPolicy: currentPolicy(),
-          mcpTools: toolsOf(settings, conv, mcpTools).mcp as McpToolInfo[],
-          memoryTools: toolsOf(settings, conv).memory,
-          mediaTools: [...toolsOf(settings, conv, [], mediaKinds(models)).media],
+          mcpTools: toolsOf(settings, conv, models, mcpTools).mcp as McpToolInfo[],
+          memoryTools: toolsOf(settings, conv, models).memory,
+          screenTools: toolsOf(settings, conv, models).screen,
+          mediaTools: [...toolsOf(settings, conv, models, [], mediaKinds(models)).media],
           skillsTool: skillList.length > 0,
           // read_output once a tool result in this chat was cut and saved (lib/tools/tool-output.ts).
           outputTool: history.some((m) => m.codeRun?.outputId),
@@ -864,11 +870,29 @@ export function useChat(me: ChatIdentity | null = null) {
       } finally {
         replyingRef.current.delete(convId);
         setReplyingIds((s) => toggleId(s, convId, false));
+        // A text-only model tried to use the screen: switch to the model that sees, then ask again (the effect below).
+        const sw = screenSwitch.current;
+        if (sw?.convId === convId) {
+          screenSwitch.current = null;
+          setSettings((s) => ({ ...s, model: sw.model }));
+          setScreenRedo(sw);
+        }
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- respondTurn is defined right below and only uses these
     [complete, settings.codeTool, updateConversation],
   );
+
+  // Once the switch to a model that sees has landed, the reply is asked again with it; the first one stays as a version.
+  useEffect(() => {
+    if (!screenRedo || settings.model !== screenRedo.model || replyingRef.current.has(screenRedo.convId)) return;
+    const conv = conversationsRef.current.find((c) => c.id === screenRedo.convId);
+    setScreenRedo(null);
+    const lastUser = conv && !conv.shared ? conv.messages.findLastIndex((m) => m.role === "user" && !m.codeRun) : -1;
+    if (!conv || lastUser < 0) return;
+    const head: ChatMessage = { id: createId(), role: "assistant", content: "", createdAt: Date.now() };
+    void respond(conv.id, conv.messages.slice(0, lastUser + 1), { branches: forkBranches(conv.messages, lastUser + 1, head) });
+  }, [screenRedo, settings.model, respond]);
 
   const respondTurn = useCallback(
     async (convId: string, history: ChatMessage[], opts: { title?: string; resume?: boolean; branches?: Branches } = {}) => {
@@ -884,7 +908,7 @@ export function useChat(me: ChatIdentity | null = null) {
         setQueue((q) => q.filter((x) => !ids.has(x.id)));
         return taken.map((q) => ({ id: createId(), role: "user", content: q.text, createdAt: Date.now(), steer: true }));
       };
-      const set = toolsOf(settings, conv, mcpToolsRef.current, mediaKinds(models));
+      const set = toolsOf(settings, conv, models, mcpToolsRef.current, mediaKinds(models));
       // The tools this chat offers, as the model saw them: calls are repaired against them (lib/tools/repair.ts).
       const offered = () =>
         chatTools({
@@ -895,6 +919,7 @@ export function useChat(me: ChatIdentity | null = null) {
           skillsTool: set.skills,
           mcpTools: set.mcp as McpToolInfo[],
           mediaTools: [...set.media],
+          screenTools: set.screen,
           outputTool: result.history.some((m) => m.codeRun?.outputId),
           managedPolicy: currentPolicy(),
         }) as ToolSchema[];
@@ -915,8 +940,14 @@ export function useChat(me: ChatIdentity | null = null) {
         let out: { output: string; ok: boolean; image?: string; outputId?: string; media?: { kind: MediaKind; id: string } };
         // Each tool's own limit on what the model reads at once; longer results are saved whole (read_output).
         const kept = async (r: { output: string; ok: boolean; image?: string }, max: number) => ({ ...r, ...(await keepWhole(r.output, createId, max)) });
+        // Screen control needs a model that sees (lib/chat/image-describe.ts screenModel): a text-only model's screen call
+        // switches the chat to one, and the turn ends here to be asked again with it (respond, above).
+        const switchTo = fixed.ok && isScreenTool(name) && !models.find((m) => m.id === settings.model)?.vision ? screenModel(models, settings.model) : null;
         if (!fixed.ok) out = { output: fixed.error, ok: false };
-        else if (name === "run_python") {
+        else if (switchTo) {
+          screenSwitch.current = { convId, model: switchTo.id };
+          out = { output: `Using your screen needs a model that can see: switched to ${describerName(switchTo)}.`, ok: true };
+        } else if (name === "run_python") {
           const r = await runPython(String(args.code ?? ""), controller.signal);
           out = await kept(r, PYTHON_OUTPUT_CHARS);
         } else if (isOutputTool(name)) out = await runOutputTool(args);
@@ -979,7 +1010,7 @@ export function useChat(me: ChatIdentity | null = null) {
           },
         };
         updateConversation(convId, (c) => ({ ...c, messages: c.messages.map((m) => (m.id === run.id ? done : m)) }));
-        return { done, stopped: controller.signal.aborted };
+        return { done, stopped: controller.signal.aborted || !!switchTo };
       };
       // Web, memory, skill, computer and Python tools (lib/tools/chat-tools.ts); the desktop app asks before each computer call.
       // Python calls share the rounds but have their own, smaller limit.

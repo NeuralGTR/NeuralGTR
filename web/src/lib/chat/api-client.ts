@@ -126,7 +126,10 @@ export async function fetchMemoryOps(model: string, message: string, known: stri
 
 /** The tools a chat request offers: Python, and computer access when it is on (use-chat turns it off where it doesn't apply). */
 export function chatTools(
-  settings: Pick<ChatSettings, "codeTool" | "computerAccess" | "browserTools" | "mcpTools" | "webSearch" | "autoSearch" | "research" | "memoryTools" | "skillsTool" | "mediaTools" | "outputTool" | "noTools" | "managedPolicy">,
+  settings: Pick<ChatSettings, "codeTool" | "computerAccess" | "browserTools" | "mcpTools" | "webSearch" | "autoSearch" | "research" | "memoryTools" | "skillsTool" | "mediaTools" | "outputTool" | "noTools" | "managedPolicy"> & {
+    /** The chat's model can control the screen (or the chat switches to one that can): screen tools while it's on. */
+    screenTools?: boolean;
+  },
 ): unknown[] {
   if (settings.noTools) return [];
   const set = chatToolSet({
@@ -140,6 +143,7 @@ export function chatTools(
     mcp: settings.mcpTools,
     media: settings.mediaTools,
     privateOrShared: false,
+    seesScreen: !!settings.screenTools,
   });
   const all = [...(settings.codeTool ? [RUN_PYTHON_TOOL] : []), ...chatToolSpecs(set), ...(settings.outputTool ? [READ_OUTPUT_TOOL] : [])];
   // Tools a team's managed policy turns off are never offered (docs/product/desktop.md#managed-policy).

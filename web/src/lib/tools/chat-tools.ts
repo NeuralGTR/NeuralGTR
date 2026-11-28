@@ -45,10 +45,12 @@ export function chatToolSet(o: {
   mcp?: readonly McpToolInfo[];
   media?: readonly MediaKind[];
   privateOrShared: boolean;
+  /** A model that sees can control the screen (lib/chat/image-describe.ts screenModel); false keeps the screen tools away. */
+  seesScreen: boolean;
 }): ChatToolSet {
   return {
     computer: o.computer,
-    screen: o.computer && screenControlKnown(),
+    screen: o.computer && o.seesScreen && screenControlKnown(),
     browser: !!o.browser,
     web: (o.webSearch || o.autoSearch) && !o.research,
     memory: o.memory && !o.privateOrShared,

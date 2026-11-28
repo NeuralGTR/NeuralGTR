@@ -27,7 +27,7 @@ const project: CodeProject = { id: "p1", name: "proj", root: "/proj", network: t
 const ctx: RunContext = { project, model: "test-model", contextTokens: 32_000, sandbox: true, platform: "darwin" };
 const newSession = (): CodeSession => ({ id: "s1", projectId: "p1", title: "New session", createdAt: 0, updatedAt: 0, items: [], todos: [], mode: "ask" });
 
-function desktop() {
+function desktop(answers: Record<string, unknown> = {}) {
   const toolCalls: unknown[] = [];
   const saved = new Map<string, CodeSession>();
   const env: HostEnv = {
@@ -36,6 +36,7 @@ function desktop() {
         toolCalls.push(arg);
         return { output: "12 passed", exitCode: 0 } as T;
       }
+      if (channel in answers) return answers[channel] as T;
       if (channel === "code:checkpoint") return "snap1" as T;
       if (channel === "code:custom") return { skills: [], commands: [] } as T;
       if (channel === "code:mcp-tools") return { servers: [] } as T;
@@ -145,5 +146,23 @@ describe("agent host flows", () => {
     await client.command({ type: "session.send", id: "s1", text: "what is 2+2", ctx });
     await until(client, (v) => !v.running.s1);
     expect(client.view().sessions.s1.items.at(-1)).toMatchObject({ kind: "assistant", text: "4", reasoning: "Two plus two is four." });
+  });
+
+  it.each([
+    [true, true],
+    [false, false],
+    [undefined, false],
+  ])("screen control is offered only to a model that sees (vision %s)", async (vision, offered) => {
+    const provider = replay("openrouter-reasoning", "openrouter");
+    const app = desktop({ "screen:status": { enabled: true } });
+    const client = connect(createHost(app.env));
+    await client.connect();
+    await client.command({ type: "session.create", session: newSession() });
+    await client.command({ type: "session.send", id: "s1", text: "what is 2+2", ctx: { ...ctx, modelInfo: { id: ctx.model, vision } } });
+    await until(client, (v) => !v.running.s1);
+    const names = (provider.requests[0].body.tools as { function: { name: string } }[]).map((t) => t.function.name);
+    expect(names).toContain("run_command");
+    expect(names.includes("screen_screenshot")).toBe(offered);
+    expect(names.includes("take_screenshot")).toBe(!offered);
   });
 });

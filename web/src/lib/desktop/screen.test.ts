@@ -34,7 +34,7 @@ describe("screen control tools", () => {
   it("replace take_screenshot, so the model can't pick the screenshot that asks every time", () => {
     expect(names(toolsFor("ask", { computer: true }))).toContain("take_screenshot");
     for (const mode of ["ask", "plan"] as const) expect(names(toolsFor(mode, { computer: true, screen: true }))).not.toContain("take_screenshot");
-    const set = { ...chatToolSet({ computer: true, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false }), screen: true };
+    const set = { ...chatToolSet({ computer: true, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false, seesScreen: true }), screen: true };
     expect(names(chatToolSpecs(set))).not.toContain("take_screenshot");
     expect(chatToolsPrompt(set)).not.toContain("take_screenshot");
     expect(offeredTool("take_screenshot", set)).toBe(false);
@@ -59,13 +59,14 @@ describe("screen control tools", () => {
     vi.stubGlobal("window", { neuralgtrDesktop: { call, on: () => () => {} } });
     const screen = await screenModule();
     const { chatToolSet: set } = await import("@/lib/tools/chat-tools");
-    const base = { computer: true, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false };
+    const base = { computer: true, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false, seesScreen: true };
     expect(set(base).screen).toBe(false);
     expect(await screen.screenControlOn()).toBe(true);
     expect(await screen.screenControlOn()).toBe(true);
     expect(call).toHaveBeenCalledTimes(1);
     expect(set(base).screen).toBe(true);
     expect(set({ ...base, computer: false }).screen).toBe(false);
+    expect(set({ ...base, seesScreen: false }).screen).toBe(false);
   });
 
   it("stay off when the desktop app says off, errors, or isn't there (the web app, ngtr)", async () => {
@@ -83,7 +84,7 @@ describe("screen control tools", () => {
   });
 
   it("are checked, described and prompted through the chat tool set", () => {
-    const set = { ...chatToolSet({ computer: true, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false }), screen: true };
+    const set = { ...chatToolSet({ computer: true, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false, seesScreen: true }), screen: true };
     expect(names(chatToolSpecs(set))).toEqual(expect.arrayContaining(SCREEN));
     expect(chatToolsPrompt(set)).toContain("Screen control is on");
     expect(offeredTool("screen_click", set)).toBe(true);
@@ -95,7 +96,7 @@ describe("screen control tools", () => {
   });
 
   it("have schemas a model's slips are repaired against", () => {
-    const set = { ...chatToolSet({ computer: true, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false }), screen: true };
+    const set = { ...chatToolSet({ computer: true, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false, seesScreen: true }), screen: true };
     const r = repairToolCall({ name: "screen_click", arguments: '{"x":"120","y":"45","clicks":"2"}' }, chatToolSpecs(set) as never);
     expect(r).toMatchObject({ ok: true, args: { x: 120, y: 45, clicks: 2 } });
   });

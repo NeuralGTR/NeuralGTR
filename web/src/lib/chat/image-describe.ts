@@ -23,6 +23,16 @@ export function imageDescriber(models: ModelInfo[], model: string): ModelInfo | 
   return rankedFor(own, "vision")[0] ?? own[0] ?? null;
 }
 
+/**
+ * The model to control the screen with (docs/product/desktop.md#screen-control): it has to see, since a description of
+ * a screenshot can't say where to click. The chosen model when it reads images, else the vision model of ours a chat
+ * switches to (same rule as describing: never another provider), else null (the screen tools aren't offered).
+ */
+export function screenModel(models: ModelInfo[], model: string): ModelInfo | null {
+  const chosen = models.find((m) => m.id === model);
+  return chosen?.vision ? chosen : imageDescriber(models, model);
+}
+
 /** A short name for the describer, shown with the image ("Described by Qwen3.8 27B"). */
 export const describerName = (m: ModelInfo) => modelCard(m)?.title ?? modelName(m.id);
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { messageContent } from "./attachments";
-import { imageDescriber } from "./image-describe";
+import { imageDescriber, screenModel } from "./image-describe";
 
 const served = [
   { id: "qwen3.6-35b-a3b", vision: false },
@@ -19,6 +19,14 @@ describe("imageDescriber", () => {
     expect(imageDescriber(served, "gemma-4-26b-a4b")).toBeNull();
     expect(imageDescriber(served, "ext:abc:gpt-x")).toBeNull();
     expect(imageDescriber([{ id: "a", vision: false }], "a")).toBeNull();
+  });
+});
+
+describe("screenModel", () => {
+  it("is the chosen model when it sees, else our vision model, and never another provider", () => {
+    expect(screenModel(served, "gemma-4-26b-a4b")?.id).toBe("gemma-4-26b-a4b");
+    expect(screenModel(served, "qwen3.6-35b-a3b")?.id).toBe("qwen3.8-27b");
+    expect(screenModel(served, "ext:abc:gpt-x")).toBeNull();
   });
 });
 
