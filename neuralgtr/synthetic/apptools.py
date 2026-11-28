@@ -1,4 +1,4 @@
-"""Chat rows for the app's own tools: web search, memory and computer access (v8).
+"""Chat rows for the app's own tools: web search, memory, computer access (v8), pictures and videos (v9).
 
 The chat offers these tools to any model with standard OpenAI tool calling (docs/product/web.md#tools).
 gtr-1-9b-ft-chat was never trained on them: asked "what's my IP" with computer access on, it said it
@@ -33,8 +33,8 @@ from datetime import date, timedelta
 from functools import cache
 from pathlib import Path
 
-from neuralgtr.synthetic import app_prompts
-from neuralgtr.synthetic.codeagent import number_lines
+from neuralgtr.synthetic import app_prompts, codeagent
+from neuralgtr.synthetic.codeagent import MEDIA_PROVIDERS, number_lines
 from neuralgtr.synthetic.tooluse import ROW_TOOLS
 
 Conversation = list[dict]
@@ -46,10 +46,10 @@ TODAY = date(2026, 11, 25)
 
 
 @cache
-def app_tools(computer: bool, web: bool, memory: bool) -> tuple[list[dict], str]:
+def app_tools(computer: bool, web: bool, memory: bool, media: tuple[str, ...] = ()) -> tuple[list[dict], str]:
     """The app's tool specs and prompt lines for one set of tools (needs Node)."""
-    # The whole ChatToolSet (web/src/lib/tools/chat-tools.ts): no skill tool, MCP servers or media tools in these rows.
-    s = {"computer": computer, "web": web, "memory": memory, "skills": False, "mcp": [], "media": []}
+    # The whole ChatToolSet (web/src/lib/tools/chat-tools.ts): no skill tool or MCP servers in these rows.
+    s = {"computer": computer, "web": web, "memory": memory, "skills": False, "mcp": [], "media": list(media)}
     specs, prompt = app_prompts.call_many([("chatTools", "chatToolSpecs", [s]), ("chatTools", "chatToolsPrompt", [s])])
     return specs, prompt
 
@@ -57,9 +57,16 @@ def app_tools(computer: bool, web: bool, memory: bool) -> tuple[list[dict], str]
 class Chat:
     """One conversation being built: calls get ids, results follow them."""
 
-    def __init__(self, rng: random.Random, computer: bool = False, web: bool = False, memory: bool = False):
+    def __init__(
+        self,
+        rng: random.Random,
+        computer: bool = False,
+        web: bool = False,
+        memory: bool = False,
+        media: tuple[str, ...] = (),
+    ):
         self.rng = rng
-        self.set = (computer, web, memory)
+        self.set = (computer, web, memory, media)
         self.msgs: Conversation = []
         self.n = 0
 
@@ -1084,6 +1091,212 @@ def recall_nothing(rng: random.Random) -> Conversation:
     return c.row()
 
 
+# --------------------------------------------------------------------------
+# Pictures and videos with the user's own provider (lib/media/media.ts; docs/product/web.md#image-and-video-generation)
+# --------------------------------------------------------------------------
+
+MEDIA_PER_DAY = {"image": 50, "video": 10}  # MEDIA_LIMITS.perDay
+SHOWN_IN_CHAT = "It is shown to the user in the chat."
+
+
+def made_note(name: str, provider: str, model: str, cost: float) -> str:
+    """A chat's call result after a picture or video (use-chat.ts)."""
+    return codeagent.made_note(name, provider, model, cost, SHOWN_IN_CHAT)
+
+
+def limit_note(media: str) -> str:
+    """lib/server/media.ts: the error once today's cap is used."""
+    limit = MEDIA_PER_DAY[media]
+    return (
+        f"You've made today's {limit} {'pictures' if media == 'image' else 'videos'}. The limit resets at midnight UTC."
+    )
+
+
+# (what the user calls it, the subject spelled out for the provider, aspect or None for the 1:1 default)
+PICTURES = [
+    ("a phone wallpaper of a lighthouse", "a red-and-white lighthouse on a rocky point at dusk", "9:16"),
+    ("a desktop wallpaper with mountains", "a wide valley of snow-capped mountains above a still lake", "16:9"),
+    ("a picture of a fox in the snow", "a red fox standing in fresh snow, ears up", None),
+    ("a cover image for my blog post about sourdough", "a rustic sourdough loaf on a floured wooden board", "16:9"),
+    (
+        "an illustration for my kid's birthday card, a dinosaur with balloons",
+        "a friendly green dinosaur holding three balloons",
+        None,
+    ),
+    (
+        "a logo idea for a bike repair shop called Spoke & Chain",
+        "a simple round badge with a bicycle chainring and a wrench",
+        None,
+    ),
+    ("a cosy reading nook picture", "a window seat with cushions, a stack of books and a mug of tea", None),
+    ("a poster for our street's garden party", "a sunny garden with long tables, bunting and potted flowers", "9:16"),
+    ("a banner of a city skyline at night", "a city skyline at night with lit windows reflected in a river", "16:9"),
+    ("an image of a cat astronaut", "a tabby cat in a white space suit floating beside a small planet", None),
+    ("a profile picture of a cartoon owl", "a round cartoon owl with big eyes, head-and-shoulders portrait", None),
+    ("a picture of a cabin in an autumn forest", "a small wooden cabin among orange and yellow autumn trees", None),
+]
+STYLES = [
+    ("", "photorealistic, natural light"),
+    ("in watercolour", "soft watercolour painting, loose brush strokes, white paper showing through"),
+    ("as a flat vector illustration", "flat vector illustration, clean shapes, limited palette"),
+    ("in a pixel-art style", "16-bit pixel art, crisp pixels, bright colours"),
+    ("like an old travel poster", "vintage travel poster style, bold shapes, grainy print texture"),
+    ("in pencil", "detailed graphite pencil drawing, soft shading"),
+]
+PICTURE_ASKS = [
+    "Make me {what}{style}.",
+    "can you generate {what}{style}",
+    "I'd like {what}{style}, please.",
+    "Draw {what}{style}.",
+]
+PICTURE_REPLIES = [
+    "Here it is. Want a different style, colours or framing? Tell me and I'll make another.",
+    "Done, it's above. I can try another version if it isn't quite right.",
+    "Here's your picture. If you'd like changes (lighter, another angle, different colours), say so.",
+]
+VIDEOS = [
+    (
+        "waves rolling onto a beach at sunset",
+        "slow waves rolling onto a sandy beach at sunset, low camera, gentle motion",
+    ),
+    ("a timelapse of clouds over a hill", "timelapse of white clouds drifting over a green hill, fixed camera"),
+    (
+        "a paper boat floating down a stream",
+        "a small paper boat drifting down a clear forest stream, close tracking shot",
+    ),
+    (
+        "snow falling on a quiet street at night",
+        "snow falling softly on an empty street under warm street lamps at night",
+    ),
+    ("a hummingbird at a flower", "a hummingbird hovering at a red flower, slow motion, shallow depth of field"),
+    ("steam rising from a cup of coffee", "steam curling up from a cup of coffee on a wooden table, morning light"),
+]
+SECONDS_WORDS = {3: "three", 4: "four", 5: "five", 6: "six", 8: "eight"}
+NO_PICTURE = [
+    (
+        "What does a capybara look like?",
+        (
+            "A capybara is the largest rodent: a barrel-shaped body about a metre long, short reddish-"
+            "brown fur, a blunt square snout, small ears and eyes set high on the head, and almost no "
+            "tail. It looks a bit like a giant guinea pig."
+        ),
+    ),
+    (
+        "can you make pictures?",
+        (
+            "Yes. I can make a picture (or a short video) from a description with your connected "
+            "provider; each one costs a few cents on your account. Tell me what you'd like."
+        ),
+    ),
+    (
+        "What colours go well with a dark green sofa?",
+        (
+            "Warm neutrals (cream, oatmeal, camel), natural wood, and brass work well. For contrast, try "
+            "mustard, terracotta or blush pink cushions; navy keeps it calm and moody."
+        ),
+    ),
+    (
+        "Describe a good layout for a small kitchen.",
+        (
+            "For a small kitchen, a galley (two parallel runs) or an L-shape usually works best. Keep the"
+            " sink, hob and fridge in a tight triangle, use tall wall cupboards for storage, and leave "
+            "about a metre of clear floor between counters."
+        ),
+    ),
+    (
+        "how should I light a portrait photo at home",
+        (
+            "Put your subject beside a large window, side-on, and use a white sheet or card on the other "
+            "side to bounce light into the shadows. Avoid the ceiling light; turn it off so colours don't"
+            " clash."
+        ),
+    ),
+]
+
+
+def media_set(rng: random.Random, provider: tuple) -> tuple[str, ...]:
+    return ("image", "video") if provider[3] else ("image",)
+
+
+def make_picture(rng: random.Random) -> Conversation:
+    prov = pick(rng, MEDIA_PROVIDERS)
+    c = Chat(rng, web=coin(rng, 0.4), memory=coin(rng), media=media_set(rng, prov))
+    what, subject, aspect = pick(rng, PICTURES)
+    style_ask, style = pick(rng, STYLES)
+    c.user(pick(rng, PICTURE_ASKS).format(what=what, style=f" {style_ask}" if style_ask else ""))
+    args: dict = {"prompt": f"{subject[0].upper()}{subject[1:]}, {style}."}
+    if aspect:
+        args["aspect"] = aspect
+    c.call(
+        pick(rng, ["", "Making it now."]),
+        ("generate_image", args, made_note("generate_image", prov[0], prov[1], prov[2])),
+    )
+    c.say(pick(rng, PICTURE_REPLIES))
+    return c.row()
+
+
+def make_video(rng: random.Random) -> Conversation:
+    prov = pick(rng, [p for p in MEDIA_PROVIDERS if p[3]])
+    c = Chat(rng, web=coin(rng, 0.3), media=("image", "video"))
+    what, subject = pick(rng, VIDEOS)
+    secs = pick(rng, [None, *SECONDS_WORDS])
+    length = "" if secs is None else f"{pick(rng, [str(secs), SECONDS_WORDS[secs]])}-second "
+    tall = coin(rng, 0.3)
+    c.user(
+        pick(rng, ["Make a {len}video of {what}{shape}.", "can you generate a {len}clip of {what}{shape}"]).format(
+            len=length, what=what, shape=" for my phone" if tall else ""
+        )
+    )
+    args: dict = {"prompt": f"{subject[0].upper()}{subject[1:]}."}
+    if tall:
+        args["aspect"] = "9:16"
+    if secs is not None:
+        args["seconds"] = secs  # a number, also when the user wrote it out
+    # Veo only makes 4, 6 or 8 seconds (videoSeconds); the cost is for what was made.
+    made = secs or 6
+    if prov[0] == "Google Gemini":
+        made = 4 if made <= 5 else 6 if made <= 7 else 8
+    note = made_note("generate_video", prov[0], prov[3], round(prov[4] * made, 3))
+    c.call(pick(rng, ["", "Starting it; videos take a minute or two."]), ("generate_video", args, note))
+    c.say(
+        pick(
+            rng,
+            [
+                "Here's the clip. Want it slower, longer or from another angle?",
+                "Done, the video is above. I can make another version if you'd like changes.",
+            ],
+        )
+    )
+    return c.row()
+
+
+def media_limit(rng: random.Random) -> Conversation:
+    prov = pick(rng, MEDIA_PROVIDERS)
+    c = Chat(rng, media=media_set(rng, prov))
+    what, subject, aspect = pick(rng, PICTURES)
+    _, style = pick(rng, STYLES)
+    c.user(pick(rng, PICTURE_ASKS).format(what=what, style=""))
+    args: dict = {"prompt": f"{subject[0].upper()}{subject[1:]}, {style}."}
+    if aspect:
+        args["aspect"] = aspect
+    c.call("", ("generate_image", args, limit_note("image")))
+    c.say(
+        f"I couldn't make it: you've reached today's limit of {MEDIA_PER_DAY['image']} pictures in NeuralGTR. "
+        "It resets at midnight UTC, so ask again after that."
+    )
+    return c.row()
+
+
+def no_picture(rng: random.Random) -> Conversation:
+    """The picture tools are offered, but a description answers it: a picture costs the user money."""
+    prov = pick(rng, MEDIA_PROVIDERS)
+    c = Chat(rng, web=coin(rng, 0.3), memory=coin(rng), media=media_set(rng, prov))
+    q, a = pick(rng, NO_PICTURE)
+    c.user(q)
+    c.say(a)
+    return c.row()
+
+
 SCENARIOS = {
     "ip": (0.14, whats_my_ip),
     "disk": (0.05, disk_space),
@@ -1105,6 +1318,10 @@ SCENARIOS = {
     "forget": (0.04, forget),
     "recall": (0.03, recall),
     "recall_nothing": (0.02, recall_nothing),
+    "picture": (0.04, make_picture),
+    "video": (0.02, make_video),
+    "media_limit": (0.01, media_limit),
+    "no_picture": (0.02, no_picture),
 }
 
 

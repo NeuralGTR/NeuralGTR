@@ -60,3 +60,34 @@ def test_other_products_words_keep_the_offered_tool_names():
                 assert next(m for m in row if m.get("tool_calls"))["tool_calls"][0]["function"]["name"] == tool
                 assert at.check_row(row) == []
     assert seen == {"web_search", "run_terminal"}
+
+
+def test_media_notes_match_the_app():
+    root = at.codeagent.HOST_TS.parents[4]
+    assert f'madeNote(name, made, "{at.SHOWN_IN_CHAT}")' in (root / "web/src/hooks/use-chat.ts").read_text()
+    server = (root / "web/src/lib/server/media.ts").read_text()
+    assert (
+        'return `You\'ve made today\'s ${limit} ${media === "image" ? "pictures" : "videos"}. '
+        "The limit resets at midnight UTC.`" in server
+    )
+    assert at.limit_note("video") == "You've made today's 10 videos. The limit resets at midnight UTC."
+    media = (root / "web/src/lib/media/media.ts").read_text()
+    assert f"perDay: {{ image: {at.MEDIA_PER_DAY['image']}, video: {at.MEDIA_PER_DAY['video']} }}" in media
+
+
+@needs_node
+@pytest.mark.parametrize("make", ["make_picture", "make_video", "media_limit", "no_picture"])
+def test_media_rows(make):
+    for seed in range(8):
+        row = getattr(at, make)(random.Random(seed))
+        assert at.check_row(row) == []
+        offered = {t["function"]["name"] for t in row[0][at.ROW_TOOLS]}
+        assert "generate_image" in offered
+        calls = [c["function"] for m in row for c in m.get("tool_calls") or []]
+        if make == "no_picture":
+            assert not calls  # a picture costs the user money: a description answers these
+        elif make == "make_video":
+            assert "generate_video" in offered and calls[0]["name"] == "generate_video"
+            assert type(calls[0]["arguments"].get("seconds", 6)) is int
+        else:
+            assert calls[0]["name"] == "generate_image" and calls[0]["arguments"]["prompt"].endswith(".")

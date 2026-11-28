@@ -398,8 +398,8 @@ nothing pushed; the working tree holds uncommitted work, listed below, that hasn
     `ngtr upgrade`/`uninstall`; the VS Code extension
   - code-extensions: session export/import
   - code-ops: the troubleshooting doc and commands
-- **GTR rows still to write (v9):** `generate_image`/`generate_video`/`show_artifact` rows in `apptools.py` and
-  `codeagent.py` (see docs/models/model-versions.md "Needed changes").
+- **GTR rows (v9), done 2026-11-28:** `generate_image`/`generate_video` chat rows in `apptools.py`, `show_artifact`
+  and `generate_image` Code rows in `codeagent.py` (docs/models/model-versions.md "Needed changes").
 - **Not started:** one local agent service, ACP editor clients, the coding agent in GitHub/GitLab, projects over
   SSH/WSL, translations, deeper tests, recorded provider traffic.
 - **Before committing anything above:** run web lint/test/build, desktop lint/test, the extension checks,

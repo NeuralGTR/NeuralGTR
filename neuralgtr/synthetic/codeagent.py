@@ -66,6 +66,8 @@ class AppParts:
     file_nudge: str
     plan_approved: str
     system_tokens: int  # the agent system prompt's size before the project's AGENTS.md (the longest mode, a helper)
+    # mode -> toolsFor(mode, {team: "full", media: both}): a user whose provider makes pictures and videos
+    media_tools: dict[str, list[dict]] = field(default_factory=dict)
 
 
 @cache
@@ -73,6 +75,7 @@ def app_parts() -> AppParts:
     """The app's tool schemas per mode, its file nudge, plan-approval message and prompt size (needs Node)."""
     # Sessions that work together is on by default (Settings → Code): every session but an automation has team tools.
     calls = [("agentTools", "toolsFor", [m, {"team": t}]) for t in ("full", "helper") for m in MODES]
+    calls += [("agentTools", "toolsFor", [m, {"team": "full", "media": ["image", "video"]}]) for m in MODES]
     longest = {
         "projectName": "x" * 24,
         "root": "/Users/someone/Documents/code/" + "x" * 24,
@@ -89,13 +92,15 @@ def app_parts() -> AppParts:
     m = re.search(r'return send\(cmd\.id, "(The plan is approved[^"]*)", cmd\.ctx\);', HOST_TS.read_text())
     if not m:
         raise RuntimeError(f"can't find the plan-approval message in {HOST_TS}")
-    lead, helper = tools[: len(MODES)], tools[len(MODES) :]
+    k = len(MODES)
+    lead, helper, media = tools[:k], tools[k : 2 * k], tools[2 * k :]
     return AppParts(
         dict(zip(MODES, lead, strict=True)),
         dict(zip(MODES, helper, strict=True)),
         nudge,
         m.group(1),
         int(len(system) / 3.6) + 50,
+        dict(zip(MODES, media, strict=True)),
     )
 
 
@@ -106,6 +111,23 @@ def system_ref(batch: app_prompts.Batch, ctx: dict) -> str:
 # --------------------------------------------------------------------------
 # The tools, as desktop/src/code/tools.ts runs them
 # --------------------------------------------------------------------------
+
+
+# desktop/src/code/rules.ts ARTIFACT_LANGS
+ARTIFACT_EXTS = {
+    ".html",
+    ".htm",
+    ".svg",
+    ".md",
+    ".markdown",
+    ".mmd",
+    ".mermaid",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".webp",
+}
 
 
 class ToolError(Exception):
@@ -542,6 +564,24 @@ class Sandbox:
             b["proc"].wait(5)
         return f"Stopped {id} ({b['command']})."
 
+    def show_artifact(self, path: str, title: str | None = None) -> str:
+        """desktop/src/code/tools.ts showArtifact."""
+        ext = Path(path).suffix.lower()
+        if ext not in ARTIFACT_EXTS:
+            raise ToolError(
+                "Only .html, .svg, .md, .mmd (Mermaid) and pictures (.png, .jpg, .gif, .webp) can be shown as an "
+                "artifact. Write the file as one of these first."
+            )
+        p = self._inside(path)
+        if not p.is_file():
+            raise ToolError(f"No such file: {path}. Write it first, then show it.")
+        rel = self._rel(p)
+        name = (title or "").strip()[:120] or p.name
+        return (
+            f'Shown to the user as an artifact, "{name}" ({rel}): they open it from the session. Showing it again '
+            "after a change shows the new version."
+        )
+
     def call(self, name: str, args: dict) -> tuple[bool, str]:
         """(ok, the tool message the app sends back)."""
         fns: dict[str, Callable[..., str]] = {
@@ -563,6 +603,7 @@ class Sandbox:
             "start_background": self.start_background,
             "read_background": self.read_background,
             "stop_background": self.stop_background,
+            "show_artifact": self.show_artifact,
         }
         if name == "update_todos":
             return True, "Task list updated."
@@ -1508,6 +1549,8 @@ class Setup:
     team: str = "lead"
     lead: str = ""
     branch: str = ""
+    # The user's provider makes pictures and videos: generate_image / generate_video are offered.
+    media: bool = False
 
 
 def _setup(
@@ -3063,6 +3106,277 @@ def sb_files(sb: Sandbox) -> list[str]:
 # Rows
 # --------------------------------------------------------------------------
 
+# --------------------------------------------------------------------------
+# Artifacts and pictures (docs/product/desktop.md#artifacts, #pictures-and-videos)
+# --------------------------------------------------------------------------
+
+# (provider label, image model, $ per image, video model or None, $ per video second): lib/media/media.ts
+# MEDIA_OFFERS, checked by a test. Chat rows (apptools.py) use the same table.
+MEDIA_PROVIDERS = [
+    ("OpenAI", "gpt-image-2", 0.053, None, 0.0),
+    ("xAI", "grok-imagine-image", 0.02, "grok-imagine-video", 0.05),
+    ("Google Gemini", "imagen-4.0-generate-001", 0.04, "veo-3.1-fast-generate-preview", 0.1),
+]
+# The smallest valid PNG: what a made picture is in a row's project (rows are text; the bytes never reach the model).
+PNG_1PX = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+    "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082"
+)
+
+
+def made_note(name: str, provider: str, model: str, cost: float, where: str) -> str:
+    """lib/media/client.ts madeNote: what the model reads back after a picture or video."""
+    money = f"{cost:.3f}" if cost < 0.1 else f"{cost:.2f}"
+    what = "Made the picture" if name == "generate_image" else "Made the video"
+    return f"{what} with {provider} ({model}, about ${money}). {where}"
+
+
+SALES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]
+CHART_SHOPS = ["Corner Bakery", "Fern & Twine", "Lumen Bikes", "Harbor Books", "Pebble Café"]
+
+
+def bar_chart(title: str, labels: list[str], values: list[int], color: str) -> str:
+    """A one-file HTML bar chart with inline SVG (what show_artifact previews)."""
+    top = max(values)
+    bars = []
+    for i, (lab, v) in enumerate(zip(labels, values, strict=True)):
+        h = round(200 * v / top)
+        x = 40 + i * 60
+        bars.append(
+            f'    <rect x="{x}" y="{230 - h}" width="40" height="{h}" fill="{color}"/>\n'
+            f'    <text x="{x + 20}" y="248" text-anchor="middle">{lab}</text>\n'
+            f'    <text x="{x + 20}" y="{224 - h}" text-anchor="middle">{v}</text>'
+        )
+    width = 40 + len(labels) * 60
+    return (
+        '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+        f"<title>{title}</title>\n"
+        "<style>body { font-family: system-ui, sans-serif; margin: 2rem; } text { font-size: 12px; }</style>\n"
+        f"</head>\n<body>\n<h1>{title}</h1>\n"
+        f'<svg viewBox="0 0 {width} 260" width="{width * 1.5:.0f}" role="img" aria-label="{title}">\n'
+        + "\n".join(bars)
+        + "\n</svg>\n</body>\n</html>\n"
+    )
+
+
+def artifact(rng: random.Random) -> tuple[Setup, Session] | None:
+    """Something to look at (a chart, a logo, a diagram): write the file, then show_artifact; after a change, show it
+    again. Code the user reads stays in the diff."""
+    kind = pick(rng, ["chart", "chart", "logo", "diagram"])
+    if kind == "diagram":
+        repo = REPOS[rng.randrange(4)]
+        slug = pick(rng, repo.names)
+        st = _setup(rng, slug, mode=pick(rng, ["auto-edit", "full-auto"]))
+        sb = Sandbox(repo_files(repo, slug), st.root, network=st.network)
+    else:
+        st = _setup(rng, "", scratch=True, mode=pick(rng, ["auto-edit", "full-auto"]))
+        sb = Sandbox({}, st.root, git=False, network=st.network)
+    s = Session(sb, rng)
+    try:
+        if kind == "chart":
+            shop = pick(rng, CHART_SHOPS)
+            values = [rng.randrange(40, 400) for _ in SALES]
+            listed = ", ".join(f"{m} {v}" for m, v in zip(SALES, values, strict=True))
+            s.user(
+                pick(
+                    rng,
+                    [
+                        f"Make me a bar chart of {shop}'s orders: {listed}",
+                        f"can you chart these monthly orders for {shop}? {listed}",
+                    ],
+                )
+            )
+            title = f"{shop} orders, Jan-Jun"
+            s.step("", ("write_file", {"path": "orders.html", "content": bar_chart(title, SALES, values, "#4f7cac")}))
+            s.step("", ("show_artifact", {"path": "orders.html", "title": title}))
+            best = SALES[values.index(max(values))]
+            if rng.random() < 0.5:
+                s.say(f"The chart is in orders.html; open the card to see it. {best} was the busiest month.")
+                return st, s
+            color = pick(rng, [("green", "#3c9a5f"), ("orange", "#d9822b"), ("purple", "#7a5cc2")])
+            s.say(f"Here's the chart (orders.html). {best} was the busiest month.")
+            s.user(pick(rng, [f"make the bars {color[0]}", f"Can you use {color[0]} instead of blue?"]))
+            s.step(
+                "",
+                (
+                    "edit_file",
+                    {
+                        "path": "orders.html",
+                        "old_string": 'fill="#4f7cac"',
+                        "new_string": f'fill="{color[1]}"',
+                        "replace_all": True,
+                    },
+                ),
+            )
+            s.step("", ("show_artifact", {"path": "orders.html", "title": title}))
+            s.say(f"Done: the bars are {color[0]} now, and the card shows the new version.")
+        elif kind == "logo":
+            name = pick(rng, ["Driftwood", "Copperline", "Fernctl", "Lumen", "Tallow"])
+            s.user(
+                pick(rng, [f"Design a simple SVG logo for my app {name}", f"make a logo for {name}, an svg is fine"])
+            )
+            svg = (
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 80" width="240" height="80">\n'
+                '  <circle cx="40" cy="40" r="28" fill="#2f6f8f"/>\n'
+                f'  <text x="40" y="49" text-anchor="middle" font-family="system-ui, sans-serif" font-size="28" '
+                f'font-weight="700" fill="#fff">{name[0]}</text>\n'
+                f'  <text x="80" y="50" font-family="system-ui, sans-serif" font-size="30" font-weight="600" '
+                f'fill="#1d3b4a">{name}</text>\n'
+                "</svg>\n"
+            )
+            s.step("", ("write_file", {"path": "logo.svg", "content": svg}))
+            s.step("", ("show_artifact", {"path": "logo.svg", "title": f"{name} logo"}))
+            s.say(
+                f"I made logo.svg: a round badge with the letter {name[0]} next to the name. Open the card to see it; "
+                "tell me if you'd like other colours or a different shape."
+            )
+        else:
+            s.user(
+                pick(
+                    rng,
+                    [
+                        "Draw me a diagram of how the files in this project fit together",
+                        "can you make a quick diagram of this repo's structure?",
+                    ],
+                )
+            )
+            _agents_check(s, st)
+            out = s.step("", ("glob", {"pattern": "**/*.py"}))[0]
+            files = [ln.strip() for ln in out.splitlines() if ln.strip().endswith(".py")]
+            tests = [f for f in files if f.startswith("tests/") or "/test_" in f or f.startswith("test_")]
+            src = [f for f in files if f not in tests]
+            if not src or not tests:
+                raise Drop("no tests or sources")
+            for f in tests:
+                if Path(src[0]).stem not in sb.text(f):
+                    raise Drop("tests don't import the module")
+            node = {f: f"n{i}" for i, f in enumerate(files)}
+            lines = ["flowchart LR"]
+            lines += [f'  {node[f]}["{f}"]' for f in files]
+            lines += [f"  {node[t]} -->|imports| {node[src[0]]}" for t in tests]
+            s.step("", ("write_file", {"path": "docs/structure.mmd", "content": "\n".join(lines) + "\n"}))
+            s.step("", ("show_artifact", {"path": "docs/structure.mmd", "title": "Project structure"}))
+            s.say(
+                f"The diagram is in docs/structure.mmd (open the card): {and_words(tests)} "
+                f"{'imports' if len(tests) == 1 else 'import'} {src[0]}, which holds the code."
+            )
+        return st, s
+    finally:
+        sb.close()
+
+
+def and_words(xs: list[str]) -> str:
+    return xs[0] if len(xs) == 1 else f"{', '.join(xs[:-1])} and {xs[-1]}"
+
+
+HERO_SITE = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{name}</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="hero">
+  <h1>{name}</h1>
+  <p>{tagline}</p>
+</header>
+<main>
+  <p>Open every day from 8 to 6.</p>
+</main>
+</body>
+</html>
+"""
+HERO_SITES = [
+    (
+        "Corner Bakery",
+        "Fresh bread every morning",
+        "a rustic bakery counter with fresh loaves and pastries, warm morning light",
+    ),
+    (
+        "Lumen Bikes",
+        "Repairs while you wait",
+        "a tidy bike repair workshop with a bicycle on a stand, tools on the wall, daylight",
+    ),
+    (
+        "Harbor Books",
+        "Second-hand books by the sea",
+        "a cosy second-hand bookshop with tall shelves and a window onto a harbour",
+    ),
+    (
+        "Pebble Café",
+        "Coffee and cake by the beach",
+        "a small seaside café terrace with coffee cups on a wooden table, sunny afternoon",
+    ),
+]
+
+
+def site_image(rng: random.Random) -> tuple[Setup, Session] | None:
+    """A picture the task needs, with the user's provider: generate_image saved where the page wants it, then the page
+    changed to use it. The agent host answers the call and saves the file."""
+    name, tagline, scene = pick(rng, HERO_SITES)
+    slug = name.lower().replace(" ", "-").replace("é", "e")
+    st = _setup(rng, slug, mode=pick(rng, ["auto-edit", "full-auto"]))
+    st.media = True
+    sb = Sandbox(
+        {"index.html": HERO_SITE.format(name=name, tagline=tagline), "styles.css": "body { margin: 0; }\n"}, st.root
+    )
+    s = Session(sb, rng)
+    prov = pick(rng, MEDIA_PROVIDERS)
+    try:
+        s.user(
+            pick(
+                rng,
+                [
+                    "Add a hero image to the landing page, something that fits the shop",
+                    "the top of index.html looks empty, can you make a header picture for it?",
+                ],
+            )
+        )
+        _agents_check(s, st)
+        s.step("", ("read_file", {"path": "index.html"}))
+        path = "images/hero.png"
+        prompt = f"{scene[0].upper()}{scene[1:]}, photographic, wide banner composition with space for a title."
+        (sb.root / "images").mkdir()
+        (sb.root / path).write_bytes(PNG_1PX)
+        note = made_note("generate_image", prov[0], prov[1], prov[2], f"Saved to {path}, shown to the user as a card.")
+        s.answered(
+            pick(rng, ["", "I'll make a wide picture for the header."]),
+            ("generate_image", {"prompt": prompt, "aspect": "16:9", "path": path}, note),
+        )
+        alt = scene.split(",")[0]
+        s.step(
+            "",
+            (
+                "edit_file",
+                {
+                    "path": "index.html",
+                    "old_string": f"  <h1>{name}</h1>",
+                    "new_string": f'  <img src="{path}" alt="{alt[0].upper()}{alt[1:]}">\n  <h1>{name}</h1>',
+                },
+            ),
+            (
+                "edit_file",
+                {
+                    "path": "styles.css",
+                    "old_string": "body { margin: 0; }\n",
+                    "new_string": (
+                        "body { margin: 0; }\n"
+                        ".hero img { display: block; width: 100%; max-height: 360px; object-fit: cover; }\n"
+                    ),
+                },
+            ),
+        )
+        s.say(
+            f"I made a wide header picture with {prov[0]} (about ${prov[2]:.2f}), saved it as {path} and put it at "
+            "the top of index.html, scaled to the page width. Open the card to see it; I can make another if it "
+            "doesn't fit."
+        )
+        return st, s
+    finally:
+        sb.close()
+
+
 SCENARIOS: dict[str, tuple[float, Callable[[random.Random], object]]] = {
     "scratch": (0.17, from_scratch),
     "bug": (0.15, bug_fix),
@@ -3089,6 +3403,9 @@ SCENARIOS: dict[str, tuple[float, Callable[[random.Random], object]]] = {
     "helper": (0.02, helper_part),
     # requests worded the way tool-call slips start
     "plain_calls": (0.03, plain_calls),
+    # things to look at, and pictures the task needs (v9)
+    "artifact": (0.03, artifact),
+    "site_image": (0.02, site_image),
 }
 
 # The fine-tune's training length (scripts/kaggle/finetune.py reads the same variable); longer rows would
@@ -3186,7 +3503,7 @@ def code_agent_conversations(n: int, seed: int = 0) -> list[Conversation]:
                 }
                 # The system prompt is still a placeholder here: the measured prompt plus the AGENTS.md text.
                 fixed = estimate_tokens(s.msgs, []) + parts.system_tokens + int(len(st.instructions or "") / 3.6)
-                offered = parts.helper_tools if st.team == "helper" else parts.tools
+                offered = parts.helper_tools if st.team == "helper" else parts.media_tools if st.media else parts.tools
                 tools = fit_tools(offered[st.mode], s.msgs, MAX_TOKENS - fixed, rng)
                 if tools is None:
                     continue

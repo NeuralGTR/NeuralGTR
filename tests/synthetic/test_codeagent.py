@@ -187,3 +187,67 @@ def test_plain_calls_stay_clean_where_requests_invite_slips():
             kinds.add(name if name not in {"read_file", "run_command"} else (name, tuple(sorted(args))))
         assert s.msgs[-1]["role"] == "assistant" and not s.msgs[-1].get("tool_calls")
     assert {"git_log", "git_diff", "edit_file", ("read_file", ("limit", "offset", "path"))} <= kinds
+
+
+def test_media_and_artifact_texts_match_the_app():
+    """Copies of the app's texts for media and artifact rows: each literal part must still be in its source."""
+    root = ca.HOST_TS.parents[4]
+    media = (root / "web/src/lib/media/media.ts").read_text()
+    labels = (root / "web/src/lib/models/providers.ts").read_text()
+    for label, image, image_price, video, video_price in ca.MEDIA_PROVIDERS:
+        assert f'label: "{label}"' in labels
+        assert f'image: {{ model: "{image}", price: {image_price:g} }}' in media
+        if video:
+            assert f'video: {{ model: "{video}", price: {video_price:g} }}' in media
+    client = (root / "web/src/lib/media/client.ts").read_text()
+    assert '"Made the picture" : "Made the video"} with ${m.provider} (${m.model}, about $' in client
+    assert ca.made_note("generate_image", "xAI", "m", 0.02, "x") == "Made the picture with xAI (m, about $0.020). x"
+    assert ca.made_note("generate_video", "xAI", "m", 0.3, "x") == "Made the video with xAI (m, about $0.30). x"
+    host = ca.HOST_TS.read_text()
+    assert 'Saved to ${path}${card ? ", shown to the user as a card" : ""}.' in host
+    tools = (root / "desktop/src/code/tools.ts").read_text()
+    sb = ca.Sandbox({"a.html": "<p>x</p>\n"}, "/Users/u/code/demo", git=False)
+    try:
+        out = sb.show_artifact("a.html", "A page")
+        for part in re.split(r'"A page"|\(a\.html\)', out):
+            assert part.replace('"', '\\"') in tools or part in tools, part
+        assert sb.call("show_artifact", {"path": "a.py"})[1].startswith("Error: Only .html, .svg, .md, .mmd")
+        assert sb.call("show_artifact", {"path": "b.svg"}) == (
+            False,
+            "Error: No such file: b.svg. Write it first, then show it.",
+        )
+    finally:
+        sb.close()
+    rules = (root / "desktop/src/code/rules.ts").read_text()
+    assert set(re.findall(r'"(\.\w+)": "\w+"', rules.split("ARTIFACT_LANGS")[1].split("};")[0])) == ca.ARTIFACT_EXTS
+
+
+@pytest.mark.parametrize("kind", ["artifact", "site_image"])
+def test_artifact_and_picture_scenarios(kind):
+    for seed in range(6):
+        st, s = ca.SCENARIOS[kind][1](random.Random(seed))
+        names = [c[0] for c in s.calls]
+        assert all(ok for _, _, ok, _ in s.calls)
+        assert s.msgs[-1]["role"] == "assistant" and not s.msgs[-1].get("tool_calls")
+        assert all("ngtr-agent-" not in (m.get("content") or "") for m in s.msgs)
+        if kind == "artifact":
+            # The file is written before it is shown, and shown again after each change.
+            assert names.index("write_file") < names.index("show_artifact") and names[-1] == "show_artifact"
+            assert not st.media
+        else:
+            assert st.media and names.index("generate_image") < names.index("edit_file")
+            gen = next(c for c in s.calls if c[0] == "generate_image")
+            assert gen[1]["aspect"] == "16:9" and gen[1]["path"] == "images/hero.png"
+
+
+@needs_node
+def test_media_tools_offered_only_to_media_rows():
+    parts = ca.app_parts()
+    for mode in ca.MODES:
+        names = {t["function"]["name"] for t in parts.media_tools[mode]}
+        if mode == "plan":  # plan mode only reads: no tool that makes or saves a file
+            assert not {"generate_image", "generate_video"} & names
+            continue
+        plain = {t["function"]["name"] for t in parts.tools[mode]}
+        assert {"generate_image", "generate_video"} <= names - plain
+        assert "show_artifact" in plain
