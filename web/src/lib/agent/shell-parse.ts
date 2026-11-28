@@ -74,13 +74,19 @@ class Parser {
   i = 0;
   private heredocs: { delim: string; strip: boolean; quoted: boolean }[] = [];
 
-  constructor(
-    private s: string,
-    private d: Dialect,
-    private depth: number,
-    private out: Cmd[],
-    private checkOnly: boolean,
-  ) {
+  // Plain fields, not parameter properties: Node's type stripping (scripts/app-prompts/bridge.mjs) can't run those.
+  private s: string;
+  private d: Dialect;
+  private depth: number;
+  private out: Cmd[];
+  private checkOnly: boolean;
+
+  constructor(s: string, d: Dialect, depth: number, out: Cmd[], checkOnly: boolean) {
+    this.s = s;
+    this.d = d;
+    this.depth = depth;
+    this.out = out;
+    this.checkOnly = checkOnly;
   }
 
   private get c(): string {

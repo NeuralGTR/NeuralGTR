@@ -15,6 +15,7 @@ import { CHAT_SKILLS } from "@/lib/tools/skill-tools";
 import type { ChatSettings } from "@/types/chat";
 
 import { Row, Switch, secondaryBtn } from "./settings-controls";
+import { SkillCatalogs } from "./skill-catalogs-settings";
 
 const offKey = () => [...skillsOff()].sort().join("\n");
 const browserKey = () => JSON.stringify(browserSkills());
@@ -224,6 +225,8 @@ export function SkillsSettings({ settings, set }: { settings: ChatSettings; set:
           <p className="text-sm text-muted">None yet.</p>
         )}
       </Row>
+
+      {desktop && <SkillCatalogs onChange={() => void reload()} />}
 
       <Row title="Built in for chats" hint="Turn any off, or customize one: your copy replaces it." stack>
         {builtInRows(CHAT_SKILLS)}

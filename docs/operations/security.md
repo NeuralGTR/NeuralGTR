@@ -92,6 +92,13 @@ One gap remains: the name is resolved twice (check, then fetch), so a DNS server
 differently within a second (DNS rebinding) could slip through. The internal networks above limit
 what such a request could reach (`web` can still reach `model`, `embed` and `searxng`).
 
+### Desktop downloads
+
+The desktop main process fetches skill catalogs and their zips ([Skill catalogs](../product/desktop.md#skill-catalogs))
+through `desktop/src/net-guard.ts`, which uses the same address rules. It allows `https://` only and checks the
+addresses inside the connection's own DNS lookup, so the DNS-rebinding gap above doesn't apply. Each redirect
+is checked again, and every download has a size cap and a time limit.
+
 ### Provider endpoints (bring your own model)
 
 Requests to a user's AI provider go through `guardedFetch` (`web/src/lib/server/providers/endpoint.ts`):

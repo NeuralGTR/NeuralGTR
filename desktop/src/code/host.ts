@@ -37,6 +37,7 @@ import {
 } from "./skills.js";
 import { readZip } from "./zip.js";
 import { approveFile, forget, isTrusted } from "./trust.js";
+import { addCatalog, readCatalogs, refreshCatalog, refreshDue, removeCatalog } from "./skill-catalogs.js";
 import { blocks, hookNote, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
 import { browserTool, browserView, closeBrowser, setBrowserEmitter } from "./browser.js";
 import { parseViewOp } from "./browser-rules.js";
@@ -561,6 +562,25 @@ export function installCodeHost(): void {
     } finally {
       running.delete(callId);
     }
+  // Skill catalogs (docs/product/desktop.md#skill-catalogs): only the window adds, refreshes or removes one, never
+  // the agent host. Installing or updating asks here, in a native dialog, for the exact index.
+  const catalogPaths = { state: path.join(app.getPath("userData"), "skill-catalogs.json"), skills: path.join(os.homedir(), ".neuralgtr", "skills") };
+  const askCatalog = (e: IpcMainInvokeEvent | null) => async (t: { message: string; detail: string; allow: string }) => {
+    const win = windowOf(e);
+    const opts = { type: "warning" as const, message: t.message, detail: t.detail.slice(0, 4000), buttons: [t.allow, "Cancel"], defaultId: 1, cancelId: 1, noLink: true };
+    return (win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)).response === 0;
+  };
+  handle("code:catalogs", async () => readCatalogs(catalogPaths));
+  handle("code:catalog-add", async (e, a) => addCatalog(catalogPaths, String(a.url ?? ""), askCatalog(e)));
+  handle("code:catalog-refresh", async (e, a) => {
+    const url = String(a.url ?? "");
+    if (!(await readCatalogs(catalogPaths)).some((c) => c.url === url)) throw new ToolError("No such catalog.");
+    return refreshCatalog(catalogPaths, url, askCatalog(e));
+  });
+  handle("code:catalog-remove", async (_e, a) => removeCatalog(catalogPaths, String(a.url ?? "")));
+  // Checked in the background once a day; an update found then waits for approval in Settings → Skills.
+  void refreshDue(catalogPaths);
+  setInterval(() => void refreshDue(catalogPaths), 60 * 60 * 1000).unref();
   });
 
   // turn_end hooks, when the agent ends its turn. One that exits 2 sends its output back to the agent, which goes on.

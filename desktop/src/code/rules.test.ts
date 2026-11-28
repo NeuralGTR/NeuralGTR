@@ -332,6 +332,8 @@ describe("calls from a paired device with full access", () => {
     ["code:remove-project", { project: "p" }, false],
     ["code:reveal", { project: "p" }, false],
     ["code:skill-save", { project: "p" }, false],
+    ["code:catalog-add", { url: "https://x.example/index.json" }, false],
+    ["code:catalog-refresh", { url: "https://x.example/index.json" }, false],
     ["code:hooks-save-user", { hooks: [] }, false],
     ["code:mcp-save-user", { servers: [] }, false],
     ["computer:tool", { name: "run_command" }, false],

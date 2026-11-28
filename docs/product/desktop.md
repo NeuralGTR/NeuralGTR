@@ -849,6 +849,39 @@ checked before anything is written (no absolute paths, no `..`, at most 200 file
 required, an existing name refused), and delete only removes a folder directly inside a skills folder
 (`desktop/src/code/zip.ts`, `skills.ts`).
 
+#### Skill catalogs
+
+A team or project can publish its skills as a **catalog**: an `index.json` at an `https://` address that
+lists skills as zips. Add one in **Settings → Skills → Skill catalogs**; its skills go into your own
+skills folder (`~/.neuralgtr/skills`), so they work in chats and every project
+(`desktop/src/code/skill-catalogs.ts`).
+
+```json
+{
+  "name": "Acme skills",
+  "version": "2026.11.2",
+  "skills": [
+    { "name": "release", "description": "Cut a release.", "url": "release.zip", "sha256": "<64 hex characters>" }
+  ]
+}
+```
+
+- **Approval.** Nothing is installed until you approve, in the app's own dialog, the catalog's address,
+  version and the skills it lists. The approval covers that exact index (every skill's name, zip address
+  and SHA-256), so a changed skill is asked about again even under the same version.
+- **Refreshing.** Catalogs are checked once a day in the background. An update found then is not
+  installed: it shows as waiting, and **Review update** asks you. **Refresh** checks now.
+- **Checks.** Only `https://` on the public internet. The address is resolved when the app connects, so a
+  name can't pass the check and then reach this computer or the local network. Redirects are checked the
+  same way (`desktop/src/net-guard.ts`). The index can be 1 MB at most, with 100 skills; each zip can be
+  5 MB, must match its SHA-256 and holds one skill of the listed name (the same archive checks as
+  **Import .zip**).
+- **Your skills stay yours.** A catalog never overwrites a skill it didn't install (that skill is left as
+  it is and named in the catalog's status). It removes only its own skills: ones it no longer lists, or
+  all of them when you remove the catalog. If a download fails, the old copy stays and the next refresh
+  tries again. A small `.catalog.json` in each installed skill's folder records where it came from.
+- Only the window can add, refresh or remove a catalog. The agent and paired devices can't.
+
 **Custom commands** are Markdown files whose body is the prompt: `.neuralgtr/commands/<name>.md` or
 `.agents/commands/<name>.md` in the project, and `~/.neuralgtr/commands/<name>.md` for your own in every
 project. `$ARGUMENTS` in the body becomes what you type after the command (without it, that text is
