@@ -37,10 +37,10 @@ import {
   skillTool,
   type Scope,
 } from "./skills.js";
+import { addCatalog, readCatalogs, refreshCatalog, refreshDue, removeCatalog } from "./skill-catalogs.js";
 import { readZip } from "./zip.js";
 import { approvalDetail, referencesForPrompt, setReferenceApproval } from "./references.js";
 import { approveFile, forget, isTrusted } from "./trust.js";
-import { addCatalog, readCatalogs, refreshCatalog, refreshDue, removeCatalog } from "./skill-catalogs.js";
 import { blocks, hookNote, hooksHash, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
 import { browserTool, browserView, closeBrowser, setBrowserEmitter } from "./browser.js";
 import { parseViewOp } from "./browser-rules.js";
@@ -566,6 +566,7 @@ export function installCodeHost(): void {
         }),
       run: (command) => commandBlock(p, command),
     });
+  });
   // Managing skills from the Inspector and the / menu. Import and export go through native dialogs, so the page
   // never names a path; a project skill lands in the project's .neuralgtr/skills, yours in ~/.neuralgtr/skills.
   const scopeOf = (a: Args): Scope => (a.scope === "user" || !a.project ? "user" : "project");
@@ -607,24 +608,6 @@ export function installCodeHost(): void {
     shell.showItemInFolder(r.filePath);
     return r.filePath;
   });
-  // AGENTS.md files in the folders between the root and a path the agent touched.
-  handle("code:nested-instructions", async (_e, a) => nestedInstructions(project(a.project), String(a.path ?? "")));
-
-  handle("code:tool", async (e, a) => {
-    const p = project(a.project);
-    const name = String(a.name);
-    if (!isTool(name)) throw new ToolError(`Unknown tool ${name}.`);
-    const callId = typeof a.callId === "string" ? a.callId : randomUUID();
-    const ctl = new AbortController();
-    running.set(callId, ctl);
-    const args = (a.args && typeof a.args === "object" ? a.args : {}) as Args;
-    try {
-      // Hooks (docs/product/desktop.md#hooks), unless turned off in Settings → Code.
-      const hooks = a.hooks === false ? [] : await activeHooks(e, p);
-      return await runTool(p, hooks, name, args, ctl.signal, { format: a.format !== false, diagnostics: a.diagnostics !== false });
-    } finally {
-      running.delete(callId);
-    }
   // Skill catalogs (docs/product/desktop.md#skill-catalogs): only the window adds, refreshes or removes one, never
   // the agent host. Installing or updating asks here, in a native dialog, for the exact index.
   const catalogPaths = { state: path.join(app.getPath("userData"), "skill-catalogs.json"), skills: path.join(os.homedir(), ".neuralgtr", "skills") };
@@ -644,6 +627,24 @@ export function installCodeHost(): void {
   // Checked in the background once a day; an update found then waits for approval in Settings → Skills.
   void refreshDue(catalogPaths);
   setInterval(() => void refreshDue(catalogPaths), 60 * 60 * 1000).unref();
+  // AGENTS.md files in the folders between the root and a path the agent touched.
+  handle("code:nested-instructions", async (_e, a) => nestedInstructions(project(a.project), String(a.path ?? "")));
+
+  handle("code:tool", async (e, a) => {
+    const p = project(a.project);
+    const name = String(a.name);
+    if (!isTool(name)) throw new ToolError(`Unknown tool ${name}.`);
+    const callId = typeof a.callId === "string" ? a.callId : randomUUID();
+    const ctl = new AbortController();
+    running.set(callId, ctl);
+    const args = (a.args && typeof a.args === "object" ? a.args : {}) as Args;
+    try {
+      // Hooks (docs/product/desktop.md#hooks), unless turned off in Settings → Code.
+      const hooks = a.hooks === false ? [] : await activeHooks(e, p);
+      return await runTool(p, hooks, name, args, ctl.signal, { format: a.format !== false, diagnostics: a.diagnostics !== false });
+    } finally {
+      running.delete(callId);
+    }
   });
 
   // turn_end hooks, when the agent ends its turn. One that exits 2 sends its output back to the agent, which goes on.

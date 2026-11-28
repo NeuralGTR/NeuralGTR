@@ -1436,7 +1436,7 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | Option | Default | What it does |
 | --- | --- | --- |
 | `--server <url>` | `NGTR_SERVER`, or `http://127.0.0.1:3000` | The NeuralGTR server model requests go to (`/api/models`, `/api/chat`), as a guest. |
-| `--model <id>` | `NGTR_MODEL`, or the server's first | The model. |
+| `--model <id>` | `NGTR_MODEL`, or the app's Code default ([Qwen3.8 27B](web.md#hosted-open-models) when served; never a research model or one of your own providers'); with `--standalone`, your providers' first | The model. |
 | `--mode <mode>` | `ask` | `ask`, `auto-edit`, `full-auto` or `plan`. |
 | `--no-input` | off; on when stdin isn't a terminal | Never ask: a call that needs approval is denied. |
 | `--sandbox` | off | Run commands in the sandbox, as in a project with it on in the app (macOS, Linux with bubblewrap, or Windows with `ngtr-sandbox.exe` beside `ngtr`, which the npm package packed on Windows carries). |
@@ -1447,13 +1447,13 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
 | `--max-turn-tokens <n>`, `--max-session-tokens <n>`, `--max-cost <usd>` | no cap | [Usage limits](#usage-limits): stop a turn or the session at that many tokens or dollars. |
 | `--allow <rule>`, `--deny <rule>` | none | [Permission rules](#permission-rules) for this run, in the place your own rules have in the app (after the project's, before the team's); repeat for more. |
 | `--output-format <f>` | `text` | With `-p`: `text` (the reply), `json` or `stream-json`; see below. With `log`: `text` or `stream-json`. |
-| `--from <n>` | `0` | With `log`: start at message `n` (`-3`: the third from the end). |
 | `--standalone` | `NGTR_STANDALONE`, off | No NeuralGTR server: models from the provider keys in the environment ([below](#without-a-neuralgtr-server)). |
 | `--env-keys` | `NGTR_ENV_KEYS`, off | Send the provider and search keys in the environment to `--server` with each request, as the web app sends keys kept on **This device**. |
 | `--file <path>` | none | Attach a file to the first message (repeat for more): text, or an image for a model that sees. |
 | `--session <id>` | a new session | Go on with that session (an id or its start; `ngtr session list` shows them). |
 | `--archived` | off | With `-p`: keep the session out of lists once the task ends (`ngtr session list --archived` shows it). |
 | `--agent <name>` | none | Run as one of the project's custom agents. Not in `ngtr` yet: it waits for custom agents in the agent host, and says so. |
+| `--from <n>` | `0` | With `log`: start at message `n` (`-3`: the third from the end). |
 | `-f`, `--follow` | off | With `log`: keep printing what the session does until Ctrl+C. |
 
 - **Output for scripts:** with `--output-format json`, stdout is one JSON object when the task ends:
@@ -1475,7 +1475,6 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
   (`desktop/cli/log.ts`). A session kept as a [session log](agent-host.md#session-logs) is replayed from its log and
   followed by reading only what each save appends.
 
-- **Approvals:** in a terminal, `ngtr` asks before each call that needs it (**y**es, **a**lways, **n**o). **Always**
 - **Files in a message:** `@path` attaches a file from the project (or `~/…`) to the message, `@src/a.ts#20-45` or
   `@src/a.ts#L37-42` only those lines, with a note of which (`desktop/cli/attach.ts`). Images go as pictures; a binary
   file, a PDF or a text file over 2 MB without a range is refused with the reason, and the message is still sent. An
@@ -1484,6 +1483,7 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
   tool, sandbox and approvals as the agent's `run_command`, and shows its output. The output stays in the session: it
   goes with your next message as an attachment named `$ npm test` (with the exit code when it failed), so you can ask
   about it without pasting it.
+- **Approvals:** in a terminal, `ngtr` asks before each call that needs it (**y**es, **a**lways, **n**o). **Always**
   lasts for that run only: `ngtr` doesn't write the app's [permission rules](#permission-rules).
 - **What only the app does stays off:** computer access (its question lives in the app's native dialog) and a
   project's own hooks (they need the app's approval of the file). Your own hooks in `~/.neuralgtr/hooks.json` run.
@@ -1494,7 +1494,6 @@ ngtr host                          # agent-protocol/v1 over stdio, one JSON mess
   `%APPDATA%\NeuralGTR\ngtr` on Windows, or `NGTR_HOME`. Never in the project.
 - **Ctrl+C** stops the running turn; a second one quits. `/exit` or Ctrl+D ends the session.
 
-#### The full-screen interface
 #### ngtr for scripts
 
 | Command | What it does |
@@ -1568,6 +1567,7 @@ NGTR_BASE_URL=http://127.0.0.1:11434/v1 ngtr --standalone      # Ollama, LM Stud
 quietly. With a server, keys in the environment are sent only with `--env-keys`: a shell's environment often holds
 keys meant for other tools.
 
+#### The full-screen interface
 
 In a terminal, `ngtr` opens a full-screen interface (`desktop/cli/tui.ts` draws it, `desktop/cli/tui-app.ts` reads the
 keys). It uses the terminal's alternate screen, so your scrollback is as it was when `ngtr` ends. When stdout isn't a
@@ -2107,6 +2107,24 @@ counted), 64 MB and 20 KB of log. It can't call `task`, `ask_user`, `propose_pla
 `read_output` or itself. The engine lives in the desktop app's agent host process, never in the page
 (`lib/agent/script.ts`, `lib/agent/node/script-engine.ts`), so a web browser never offers the tool.
 
+#### MCP tools in Code mode
+
+An MCP server can bring dozens of tools, and each one's description would otherwise go with every message. With
+Code mode on, an [MCP server](#mcp-servers)'s tools aren't sent as tools: the `run_script` description lists them in
+a short catalog (each tool's arguments and first sentence; just the names past about 6,000 characters), and a script
+calls them as `await mcp.<server>.<tool>({ ... })` (`mcp["my-docs"].lookup(...)` for a name with a dash).
+`describeTool("server.tool")` returns a tool's full description and arguments, and `describeTool("server")` lists a
+server's tools. Each call is a tool call of its own, with the same deny rules, approvals (a tool the server marks
+read-only isn't asked about), hooks and server forms as a direct call.
+
+To keep a server's tools listed one by one (a server the model should reach for without writing a script), name it
+in **Settings → Code → MCP servers listed directly** (shown while Code mode is on). Plan mode still gets only the
+read-only tools, and a tool a deny rule turns off isn't in the catalog either (`lib/agent/mcp-script.ts`).
+
+Every MCP tool call, in Code mode or not, carries the Code session's id in the request's `_meta`
+(`"neuralgtr/sessionId"`), so a server's own logs can group one session's calls. It's a random id; nothing about you
+or the conversation goes with it.
+
 ### Permissions
 
 - Modes: **ask** (default: reads free, edits and commands asked), **auto-edit** (edits and
@@ -2164,24 +2182,6 @@ Local MCP servers and [computer access](#computer-access) commands use it too, w
 
 On Windows a command runs with a **restricted, low-integrity copy of your own sign-in** (a restricted token, as
 browsers use for their sandboxed processes), started by a small helper the app ships, `ngtr-sandbox.exe` (Rust,
-#### MCP tools in Code mode
-
-An MCP server can bring dozens of tools, and each one's description would otherwise go with every message. With
-Code mode on, an [MCP server](#mcp-servers)'s tools aren't sent as tools: the `run_script` description lists them in
-a short catalog (each tool's arguments and first sentence; just the names past about 6,000 characters), and a script
-calls them as `await mcp.<server>.<tool>({ ... })` (`mcp["my-docs"].lookup(...)` for a name with a dash).
-`describeTool("server.tool")` returns a tool's full description and arguments, and `describeTool("server")` lists a
-server's tools. Each call is a tool call of its own, with the same deny rules, approvals (a tool the server marks
-read-only isn't asked about), hooks and server forms as a direct call.
-
-To keep a server's tools listed one by one (a server the model should reach for without writing a script), name it
-in **Settings → Code → MCP servers listed directly** (shown while Code mode is on). Plan mode still gets only the
-read-only tools, and a tool a deny rule turns off isn't in the catalog either (`lib/agent/mcp-script.ts`).
-
-Every MCP tool call, in Code mode or not, carries the Code session's id in the request's `_meta`
-(`"neuralgtr/sessionId"`), so a server's own logs can group one session's calls. It's a random id; nothing about you
-or the conversation goes with it.
-
 `desktop/native/sandbox-win/`), the way bubblewrap is started on Linux:
 `ngtr-sandbox [--no-network] --write DIR --read DIR --read-file FILE -- PROGRAM ARGS`. The app decides the policy
 (`windowsSandboxArgs` in `desktop/src/code/rules.ts`); the helper applies it, and the app checks once per launch that

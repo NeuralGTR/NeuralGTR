@@ -80,8 +80,9 @@ export function cleanTarget(text: string): string | null {
   return rule ? `command(${rule})` : null;
 }
 
-/** The shell this process's agent commands run in (cmd.exe on Windows, bash or zsh elsewhere). */
-const dialect = (): Dialect => shellDialect(typeof process === "undefined" ? undefined : process.platform);
+/** The shell the agent's commands run in (cmd.exe on Windows, bash or zsh elsewhere). */
+const platform = (globalThis as { process?: { platform?: string } }).process?.platform;
+const dialect = (): Dialect => shellDialect(platform);
 
 /**
  * Whether a tool-name rule applies to a call. `command(...)` rules are judged over the whole command line by
