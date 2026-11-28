@@ -56,6 +56,8 @@ pub enum Request {
         id: String,
     },
     List,
+    /// Ends the service unless a terminal is still running (a newer app build replacing an older service).
+    Quit,
 }
 
 #[derive(Deserialize)]
@@ -189,6 +191,17 @@ impl Service {
         g.clients.is_empty() && g.terms.values().all(|t| !t.state.alive)
     }
 
+    /// Runs `exit`, which ends the process, unless a terminal is still running; returns only the refusal. The lock is
+    /// held throughout, so no terminal opens in between.
+    pub fn quit(&self, exit: impl FnOnce()) -> String {
+        let g = self.inner.lock().unwrap();
+        if g.terms.values().any(|t| t.state.alive) {
+            return "The terminal service still has open terminals.".into();
+        }
+        exit();
+        unreachable!("exit ends the process")
+    }
+
     /// One request from client `client`: the reply's `result`, or an error message.
     pub fn handle(self: &Arc<Self>, client: u64, req: Request) -> Result<Value, String> {
         *self.last_activity.lock().unwrap() = Instant::now();
@@ -282,6 +295,8 @@ impl Service {
                 }
                 Ok(Value::Bool(true))
             }
+            // The connection's loop answers it (`quit`), since it ends the process.
+            Request::Quit => Err("quit is answered by the connection".into()),
             Request::List => {
                 let g = self.inner.lock().unwrap();
                 Ok(json!(

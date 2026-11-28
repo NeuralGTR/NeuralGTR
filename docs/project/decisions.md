@@ -2360,3 +2360,22 @@ models and keys kept on the computer don't. At the owner's request (2026-11-28) 
 the app (the providers, sync, scheduled chats, shared chats) is a switch in Settings → Your data, on by default and
 enforced in the main process, so someone who wants nothing of a kind to go through our servers can turn it off
 ([desktop.md](../product/desktop.md#what-goes-through-your-account)).
+
+## 2026-11-28: The macOS terminal service runs as a helper app of its own
+
+- **Problem:** after the app was rebuilt or moved, the Dock showed a second NeuralGTR tile marked "running in
+  background" that wouldn't open. The terminal service (`ngtr-terminal`) outlives the app on purpose, and macOS counts
+  a program an app starts as part of that app (its coalition) even after the app quits. Clicking the tile launched
+  the old copy, which handed over to the running app (one instance at a time) and quit.
+- **Tried and dropped:** starting the service with responsibility disclaimed, as browsers do for their helpers, still
+  left it in the app's coalition. A launchd job (`launchctl bootstrap`) left that coalition, but macOS recorded the
+  job as loaded by the app (`loadedJobs`) and kept the tile anyway, even with `launchctl` run disclaimed.
+- **Chosen:** a background-only app bundle (`LSBackgroundOnly`), **NeuralGTR Terminal**, holding a copy of the
+  service and started with `open`. LaunchServices then runs it as an app of its own, with no Dock tile and no tie to
+  any copy of NeuralGTR. It is made at run time beside the service's folder (`terminal-service.ts`, `macHelper`)
+  rather than packaged, so dev runs and every package behave the same and the app's signing is unchanged. Checked
+  with an Electron app launched through LaunchServices: the old way leaves `exited-with-subordinates`, the helper
+  leaves nothing.
+- **And one service per build:** the service records the build that started it (`--build`, a hash of the program).
+  A different build asks it to `quit`, which it refuses while a terminal is open, so an update never cuts off a
+  running shell; services from before `quit` existed are ended only when they have no live terminal.

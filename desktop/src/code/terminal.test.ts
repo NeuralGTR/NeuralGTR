@@ -1,10 +1,11 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-import { existsSync, mkdtempSync, realpathSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { useTerminalService } from "./terminal-service.js";
+import { ServiceClient, serviceDir, useTerminalService } from "./terminal-service.js";
 import {
   Terminal,
   closeTerminal,
@@ -174,6 +175,57 @@ describe.skipIf(process.platform === "win32" || !existsSync(service))("a termina
     expect(await terminalState(project.id)).toBeNull();
     await expect(terminalInput(project.id, "ls")).rejects.toThrow(/No terminal/);
   });
+
+  it("replaces a service from another build of the app once it has no open terminal, and keeps it while one runs", async () => {
+    detachAllTerminals();
+    // A folder of this test's own, beside the describe's (not inside it: a socket path has a short length limit), with
+    // a service an older build started.
+    vi.stubEnv("TMPDIR", mkdtempSync(path.join(path.dirname(os.tmpdir()), "svc-")));
+    const info = () => {
+      try {
+        return JSON.parse(readFileSync(path.join(serviceDir(), "service.json"), "utf8")) as { pid: number; build: string; endpoint: string; token: string };
+      } catch {
+        return null;
+      }
+    };
+    const until = async <T,>(f: () => T | null | undefined, ms = 10_000): Promise<T> => {
+      const started = Date.now();
+      for (;;) {
+        const v = f();
+        if (v) return v;
+        if (Date.now() - started > ms) throw new Error("timed out");
+        await new Promise((r) => setTimeout(r, 30));
+      }
+    };
+    spawn(service, ["serve", "--dir", serviceDir(), "--build", "older"], { stdio: "ignore" }).unref();
+    const older = await until(() => (info()?.build === "older" ? info() : null));
+    const other = await ServiceClient.connect(older, () => undefined, () => undefined);
+    const shell = ptyShell(process.platform, { PATH: "/usr/bin:/bin" });
+    await other.call("open", { id: "busy", cwd: root, argv: shell.argv, env: shell.env, cols: 80, rows: 24, network: false });
+
+    // A terminal is open in it: it stays, and this build uses it.
+    await openTerminal(project);
+    expect(info()).toMatchObject({ pid: older.pid, build: "older" });
+    await closeTerminal(project.id);
+    detachAllTerminals();
+
+    // Nothing open any more: this build's service takes over and the older one ends.
+    await other.call("close", { id: "busy" });
+    other.close();
+    await openTerminal(project);
+    const now = info();
+    expect(now?.build).toMatch(/^[0-9a-f]{16}$/);
+    expect(now?.pid).not.toBe(older.pid);
+    await until(() => {
+      try {
+        process.kill(older.pid, 0);
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    await closeTerminal(project.id);
+  }, 20_000);
 
   it("starts bash or PowerShell set up to print the exit code and folder marks", () => {
     const unix = ptyShell("linux", { PATH: "/bin" });

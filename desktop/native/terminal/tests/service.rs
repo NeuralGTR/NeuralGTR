@@ -1,5 +1,6 @@
 //! The service itself, started as the app starts it: the hello, a real shell's output and prompt marks, a second
-//! client attaching to the same terminal (what the app does after a restart), resize, and close.
+//! client attaching to the same terminal (what the app does after a restart), resize, close, and quitting for a newer
+//! build.
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
@@ -32,6 +33,7 @@ fn start() -> (Svc, Value) {
     let child = Command::new(env!("CARGO_BIN_EXE_ngtr-terminal"))
         .args(["serve", "--dir"])
         .arg(&dir)
+        .args(["--build", "build-1"])
         .spawn()
         .unwrap();
     let svc = Svc { child, dir };
@@ -237,4 +239,40 @@ fn runs_a_shell_that_a_second_client_picks_up() {
     assert_eq!(b.call(json!({ "op": "list" }), &mut Vec::new())["result"], json!([]));
     let bad = b.call(json!({ "op": "format_disk" }), &mut Vec::new());
     assert_eq!(bad["ok"], false);
+}
+
+#[test]
+fn quits_for_a_newer_build_only_once_no_terminal_runs() {
+    let (mut svc, info) = start();
+    assert_eq!(info["build"], "build-1");
+    let token = info["token"].as_str().unwrap().to_string();
+    let mut c = connect(&info, &token);
+    c.next();
+    let mut ev = Vec::new();
+    let (argv, env) = shell();
+    let env: serde_json::Map<String, Value> = env.into_iter().map(|(k, v)| (k, json!(v))).collect();
+    let cwd = std::env::temp_dir().to_string_lossy().into_owned();
+    let open = c.call(
+        json!({ "op": "open", "id": "p1", "cwd": cwd, "argv": argv, "env": env, "cols": 80, "rows": 24, "network": false }),
+        &mut ev,
+    );
+    assert_eq!(open["ok"], true, "{open}");
+
+    // A shell is running: the service stays, and says why.
+    let refused = c.call(json!({ "op": "quit" }), &mut ev);
+    assert_eq!(refused["ok"], false);
+    assert!(refused["error"].as_str().unwrap().contains("open terminals"));
+    assert!(svc.child.try_wait().unwrap().is_none());
+
+    // Once it's closed, quit ends the service: the connection closes, and the service file goes with it.
+    assert_eq!(c.call(json!({ "op": "close", "id": "p1" }), &mut ev)["ok"], true);
+    c.seq += 1;
+    c.send(&json!({ "op": "quit", "seq": c.seq }));
+    while c.next().is_some() {}
+    let until = Instant::now() + WAIT;
+    while svc.child.try_wait().unwrap().is_none() {
+        assert!(Instant::now() < until, "the service didn't end");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(!svc.dir.join("service.json").exists());
 }

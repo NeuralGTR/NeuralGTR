@@ -1302,6 +1302,14 @@ the computer: it doesn't survive a restart of the system).
   terminal and the last app or `ngtr` connected to it are gone. It listens on a local socket in a folder only you can
   open (`neuralgtr-terminals-<uid>/service` in the temp folder; a named pipe on Windows) and answers only a client
   that says hello with the token from the service file there (readable only by you).
+- **One service per build:** the app names its build of the service when it starts it (`--build`, from the
+  program's contents). When it finds a service from another build (the app was rebuilt, moved or updated), it asks it
+  to end (`quit`) and starts its own; a service with an open terminal refuses and stays in use until its terminals
+  end, so a running shell is never cut off by an update.
+- **On macOS it runs as a background app of its own** (**NeuralGTR Terminal**, no Dock tile): a copy of the
+  service in a small background-only app bundle beside the service's folder, started with `open`. macOS counts a
+  program an app starts as part of that app even after it quits, so a service started directly kept the app's Dock
+  tile as "running in background", and after a rebuild or move that tile wouldn't open.
 - **The shell:** bash on macOS and Linux, PowerShell on Windows, started without your profile and set up to report
   each command's exit code and folder (OSC 133 and OSC 7 marks), which the panel shows and `read_terminal` returns.
 - **Same rules as the agent's commands:** the command environment (no app secrets) and, when the project's
