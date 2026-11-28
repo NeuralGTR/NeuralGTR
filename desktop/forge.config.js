@@ -84,7 +84,8 @@ export default {
   ],
   hooks: {
     // Each package gets the terminal service built for its processor (scripts/build-terminal.mjs,
-    // docs/product/desktop.md#terminal), and each Windows package the command sandbox (scripts/build-sandbox.mjs,
+    // docs/product/desktop.md#terminal) and screen control's input helper (scripts/build-input.mjs,
+    // docs/product/desktop.md#screen-control), and each Windows package the command sandbox (scripts/build-sandbox.mjs,
     // docs/product/desktop.md#the-sandbox-on-windows), in resources/bin. A package without them is not made.
     packageAfterCopy: async (_config, buildPath, _electronVersion, platform, arch) => {
       const bin = path.join(buildPath, "..", "bin");
@@ -93,10 +94,14 @@ export default {
       const service = path.resolve("build", "bin", arch, terminal);
       if (!existsSync(service)) throw new Error(`No terminal service for ${platform} ${arch}: run node scripts/build-terminal.mjs ${arch} first.`);
       copyFileSync(service, path.join(bin, terminal));
+      const input = platform === "win32" ? "ngtr-input.exe" : "ngtr-input";
+      const helper = path.resolve("build", "bin", arch, input);
+      if (!existsSync(helper)) throw new Error(`No input helper for ${platform} ${arch}: run node scripts/build-input.mjs ${arch} first.`);
+      copyFileSync(helper, path.join(bin, input));
       if (platform !== "win32") return;
-      const helper = path.resolve("build", "bin", arch, "ngtr-sandbox.exe");
-      if (!existsSync(helper)) throw new Error(`No command sandbox for Windows ${arch}: run node scripts/build-sandbox.mjs ${arch} first.`);
-      copyFileSync(helper, path.join(bin, "ngtr-sandbox.exe"));
+      const sandbox = path.resolve("build", "bin", arch, "ngtr-sandbox.exe");
+      if (!existsSync(sandbox)) throw new Error(`No command sandbox for Windows ${arch}: run node scripts/build-sandbox.mjs ${arch} first.`);
+      copyFileSync(sandbox, path.join(bin, "ngtr-sandbox.exe"));
     },
   },
   plugins: [

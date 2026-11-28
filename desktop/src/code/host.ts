@@ -20,6 +20,8 @@ import { managedPolicy, policyPath, policyRefusal } from "../managed-policy.js";
 import { isAppUrl } from "../policy.js";
 import { COMPUTER_TOOLS, computerTarget, runComputerTool } from "./computer.js";
 import { runExtraTool } from "./extras.js";
+import { SCREEN_TOOLS } from "./screen-rules.js";
+import { screenStatus, screenTool, stopScreenControl } from "./screen.js";
 import { EXTRA_TOOLS, SCRATCH_DIR, ToolError, approvalText, computerPolicy, canPreview, isInside, nextScratchName, projectFolderAllowed, remoteCallAllowed, resolveInside } from "./rules.js";
 import {
   commandBlock,
@@ -126,6 +128,8 @@ const HOST_CHANNELS = new Set([
   "code:mcp-call",
   "code:browser",
   "computer:tool",
+  // Whether screen control is on (docs/product/desktop.md#screen-control): the host offers the screen tools only then.
+  "screen:status",
   "code:abort",
   "code:background-ended",
   "code:checkpoint",
@@ -814,8 +818,13 @@ export function installCodeHost(): void {
   // Reading may be allowed for a folder until the app quits; commands and writes are asked every time.
   handle("computer:tool", async (e, a) => {
     const name = String(a.name);
-    if (!COMPUTER_TOOLS.has(name)) throw new ToolError(`Unknown tool ${name}.`);
     const args = (a.args && typeof a.args === "object" ? a.args : {}) as Args;
+    // Screen control (docs/product/desktop.md#screen-control) asks in its own native dialogs: to start, then per app.
+    if (SCREEN_TOOLS.has(name)) {
+      checkPolicy(name, args);
+      return screenTool(name, args);
+    }
+    if (!COMPUTER_TOOLS.has(name)) throw new ToolError(`Unknown tool ${name}.`);
     checkPolicy(name, args);
     // The desktop extras act on no path; all but notify are asked about too.
     if (EXTRA_TOOLS.has(name)) {
@@ -866,6 +875,8 @@ export function installCodeHost(): void {
     }
   });
 
+  handle("screen:status", async () => screenStatus());
+
   handle("code:abort", async (_e, a) => {
     running.get(String(a.callId))?.abort();
     return true;
@@ -914,4 +925,5 @@ export function stopAllCommands(): void {
   closeBrowser();
   closeConnections();
   stopLanguageServers();
+  stopScreenControl();
 }

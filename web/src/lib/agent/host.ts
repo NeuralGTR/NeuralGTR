@@ -452,6 +452,8 @@ export function createHost(env: HostEnv): AgentHost {
         loadCustom(ctx.project.id),
         env.call<AgentFile[]>("code:agents", { project: ctx.project.id }).catch(() => [] as AgentFile[]),
       ]);
+      // Screen control (docs/product/desktop.md#screen-control): only where the desktop app says it is on (ngtr has no such call).
+      const screenOn = await env.call<{ enabled?: boolean }>("screen:status").then((r) => r?.enabled === true, () => false);
       const off = env.skillsOff();
       const skills = allSkills(custom, off);
       // Subfolder AGENTS.md files already shown in this session; each is added to a tool result once.
@@ -623,6 +625,7 @@ export function createHost(env: HostEnv): AgentHost {
           mode: mode(),
           instructions: settled.prompt.agents,
           computer: sessions.get(id)?.computer !== false,
+          screen: screenOn && sessions.get(id)?.computer !== false,
           userBrowser: userBrowserPaired(),
           skills: settled.prompt.skills,
           references: refs.references,
@@ -674,6 +677,7 @@ export function createHost(env: HostEnv): AgentHost {
         vision: sameModel ? ctx.modelInfo?.vision : undefined,
         mode,
         computer: () => sessions.get(id)?.computer !== false,
+        screen: () => screenOn && sessions.get(id)?.computer !== false,
         skills: skills.length > 0,
         references: refs.references.length > 0,
         contextTokens: ctx.contextTokens,

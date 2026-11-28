@@ -163,6 +163,27 @@ jobs:
       - name: Tests
         run: cargo test --locked
 
+  screen-input:
+    name: Screen control input (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: desktop/native/input
+    steps:
+      - uses: actions/checkout@v7
+      - name: Format
+        run: cargo fmt --check
+      - name: Lint
+        run: cargo clippy --all-targets --locked -- -D warnings
+      # Key parsing, keycode tables, and the check that input only reaches the approved app (a stand-in screen).
+      - name: Tests
+        run: cargo test --locked
+
   windows-sandbox:
     name: Windows sandbox (lint, tests on Windows)
     runs-on: windows-latest

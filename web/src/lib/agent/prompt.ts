@@ -9,6 +9,7 @@
  */
 
 import { BROWSER_HOW } from "@/lib/browser/tools";
+import { SCREEN_PROMPT } from "@/lib/desktop/screen";
 import { subagentLines, type AgentDef } from "./agents";
 import type { SkillInfo } from "./commands";
 import type { Mode } from "./tools";
@@ -25,6 +26,8 @@ export interface PromptContext {
   instructions: string | null;
   /** Computer access on: the computer tools are offered too (docs/product/desktop.md#computer-access). */
   computer?: boolean;
+  /** Screen control on (docs/product/desktop.md#screen-control): the screen_* tools are offered too. */
+  screen?: boolean;
   /** The user's own browser is paired through the extension: the user_browser_* tools are offered (docs/product/browser-extension.md). */
   userBrowser?: boolean;
   /** Skills the agent can load with the skill tool. */
@@ -104,6 +107,7 @@ export function agentSystemPrompt(o: PromptContext): string {
     o.computer
       ? `- Paths are relative to the project folder. Computer access is on: when the task needs ${o.sandbox ? "something outside the project or the sandbox (installing a tool with brew or npm -g, git push, a file elsewhere)" : "a file or folder outside the project"}, use run_terminal, read_computer_file, list_computer_dir or write_computer_file with full paths. The user has to approve every one of those calls in a dialog, even in full auto, so only use them for what the project tools can't do: for every command run_command can do (tests, builds, scripts, git${o.sandbox ? "" : ", network calls, installs"}), use run_command and the git tools, and git_commit for commits, never run_terminal. Keys and credentials can't be read.`
       : "- Paths are relative to the project folder. You cannot work outside it (the user can turn on computer access in the Inspector if the task needs it).",
+    ...(o.screen ? [`- ${SCREEN_PROMPT}`] : []),
     `- Commands run with ${o.platform === "win32" ? "cmd.exe" : "bash"} in the project folder${o.sandbox ? `, in a sandbox: they can write only inside the project and temp folders, and ${o.network ? "have network access" : "have no network (package installs and downloads fail; tell the user if you need it turned on)"}` : ", as the user, without a sandbox: they have network access and can install tools or push"}. Give long commands a timeout; one still running at its timeout moves to the background, and you're told when it ends. For servers and watchers that never exit, use start_background, check them with read_background, and stop them with stop_background when done. The user has a terminal of their own in the app: when they mention something they ran or an error they saw there, read it with read_terminal (you can't type into it).`,
     "- Don't commit, switch branches, push or change git history unless the user asks; they usually review and commit from the app. When they ask for a commit, use git_commit with a message that describes the change.",
     "- If something is unclear or risky (deleting data, large rewrites), ask the user first.",

@@ -17,6 +17,7 @@ on:
       - desktop/native/**
       - desktop/scripts/build-sandbox.mjs
       - desktop/scripts/build-terminal.mjs
+      - desktop/scripts/build-input.mjs
       - .github/workflows/desktop-builds.yml
 
 permissions:
@@ -60,7 +61,8 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y fakeroot rpm squashfs-tools flatpak flatpak-builder
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-      # The terminal service is built for both processors on every system (scripts/build-terminal.mjs).
+      # The terminal service and the input helper are built for both processors on every system (scripts/build-terminal.mjs,
+      # scripts/build-input.mjs).
       - name: macOS terminal service targets
         if: runner.os == 'macOS'
         run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
@@ -84,6 +86,7 @@ jobs:
           foreach ($arch in "x64", "arm64") {
             if (-not (Test-Path "out/NeuralGTR-win32-$arch/resources/bin/ngtr-sandbox.exe")) { throw "no sandbox in the $arch package" }
             if (-not (Test-Path "out/NeuralGTR-win32-$arch/resources/bin/ngtr-terminal.exe")) { throw "no terminal service in the $arch package" }
+            if (-not (Test-Path "out/NeuralGTR-win32-$arch/resources/bin/ngtr-input.exe")) { throw "no input helper in the $arch package" }
           }
           $exe = (Resolve-Path "out/NeuralGTR-win32-x64/resources/bin/ngtr-sandbox.exe").Path
           $dir = (New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/sandbox-check").FullName

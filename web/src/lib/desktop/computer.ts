@@ -6,6 +6,7 @@
  */
 
 import { desktopCall, type ToolRunResult } from "./desktop-bridge";
+import { SCREEN_TOOL_NAMES, describeScreenCall, isScreenTool, type ScreenToolName } from "./screen";
 
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: "object", properties, required, additionalProperties: false });
 const str = (description: string) => ({ type: "string", description });
@@ -21,9 +22,10 @@ export const COMPUTER_TOOL_NAMES = [
   "take_screenshot",
   "notify",
 ] as const;
-export type ComputerToolName = (typeof COMPUTER_TOOL_NAMES)[number];
+/** The screen-control tools (./screen.ts) run the same way, through `computer:tool`, so they count as computer tools too. */
+export type ComputerToolName = (typeof COMPUTER_TOOL_NAMES)[number] | ScreenToolName;
 
-export const isComputerTool = (name: string): name is ComputerToolName => (COMPUTER_TOOL_NAMES as readonly string[]).includes(name);
+export const isComputerTool = (name: string): name is ComputerToolName => (COMPUTER_TOOL_NAMES as readonly string[]).includes(name) || (SCREEN_TOOL_NAMES as readonly string[]).includes(name);
 
 /** OpenAI function specs. The user approves each call in the app, so the descriptions say so (fewer surprised replies). */
 export const COMPUTER_TOOLS = [
@@ -137,6 +139,7 @@ export function parseArgs(args: string): Record<string, unknown> {
 
 /** A short line for the transcript: "Ran in Terminal: brew install jq", "Read ~/notes.txt". */
 export function describeComputerCall(name: string, args: Record<string, unknown>, running = false): string {
+  if (isScreenTool(name)) return describeScreenCall(name, args, running);
   const s = (k: string) => String(args[k] ?? "");
   switch (name) {
     case "run_terminal":

@@ -19,17 +19,18 @@
     "lint": "eslint . && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.cli.json",
     "test": "vitest run",
     "package": "npm run build && npm run web && electron-forge package",
-    "make": "npm run build && npm run web && node scripts/build-terminal.mjs && electron-forge make",
-    "make:mac": "npm run build && npm run web && node scripts/build-terminal.mjs x64 arm64 && electron-forge make --platform darwin --arch universal",
-    "make:win": "npm run build && npm run web && node scripts/build-sandbox.mjs x64 arm64 && node scripts/build-terminal.mjs x64 arm64 && electron-forge make --platform win32 --arch x64 && electron-forge make --platform win32 --arch arm64",
-    "make:linux": "npm run build && npm run web && node scripts/build-terminal.mjs x64 arm64 && electron-forge make --platform linux --arch x64,arm64",
+    "make": "npm run build && npm run web && node scripts/build-terminal.mjs && node scripts/build-input.mjs && electron-forge make",
+    "make:mac": "npm run build && npm run web && node scripts/build-terminal.mjs x64 arm64 && node scripts/build-input.mjs x64 arm64 && electron-forge make --platform darwin --arch universal",
+    "make:win": "npm run build && npm run web && node scripts/build-sandbox.mjs x64 arm64 && node scripts/build-terminal.mjs x64 arm64 && node scripts/build-input.mjs x64 arm64 && electron-forge make --platform win32 --arch x64 && electron-forge make --platform win32 --arch arm64",
+    "make:linux": "npm run build && npm run web && node scripts/build-terminal.mjs x64 arm64 && node scripts/build-input.mjs x64 arm64 && electron-forge make --platform linux --arch x64,arm64",
     "make:flatpak": "flatpak-builder --user --force-clean --install-deps-from=flathub --repo=out/flatpak/repo out/flatpak/build packaging/flatpak/com.neuralgtr.desktop.yml && mkdir -p out/make/flatpak && flatpak build-bundle out/flatpak/repo out/make/flatpak/NeuralGTR.flatpak com.neuralgtr.desktop",
     "make:snap": "cd packaging/snap && snapcraft pack --destructive-mode && mkdir -p ../../out/make/snap && mv *.snap ../../out/make/snap/",
     "feed": "node scripts/release-feed.mjs",
     "cli": "node scripts/build-cli.mjs",
     "cli:pack": "node scripts/pack-cli.mjs",
     "sandbox": "node scripts/build-sandbox.mjs",
-    "terminal": "node scripts/build-terminal.mjs"
+    "terminal": "node scripts/build-terminal.mjs",
+    "input": "node scripts/build-input.mjs"
   },
   "devDependencies": {
     "@electron-forge/cli": "^8.0.1",

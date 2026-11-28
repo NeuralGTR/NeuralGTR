@@ -2,6 +2,7 @@
 
 import collections
 import random
+from pathlib import Path
 
 import pytest
 
@@ -91,3 +92,28 @@ def test_media_rows(make):
             assert type(calls[0]["arguments"].get("seconds", 6)) is int
         else:
             assert calls[0]["name"] == "generate_image" and calls[0]["arguments"]["prompt"].endswith(".")
+
+
+@needs_node
+def test_screen_rows_offer_the_screen_tools_and_use_the_apps_refusals():
+    """Screen rows: the app's screen tools and prompt, and results worded exactly as the desktop app words them."""
+    root = Path(__file__).resolve().parents[2] / "desktop" / "src" / "code"
+    driver = (root / "screen.ts").read_text()
+    rules = (root / "screen-rules.ts").read_text()
+    for seed in range(12):
+        for build in (at.screen_terminal, at.screen_not_started, at.screen_password_app):
+            row = build(random.Random(seed))
+            assert at.check_row(row) == []
+            offered = {t["function"]["name"] for t in row[0][at.ROW_TOOLS]}
+            assert {"screen_screenshot", "screen_click", "run_terminal"} <= offered
+            assert "Screen control is on" in row[0]["content"]
+            calls = [c["function"]["name"] for m in row for c in m.get("tool_calls") or []]
+            if build is at.screen_terminal:
+                assert calls == ["run_terminal"]
+                continue
+            result = next(m["content"] for m in row if m["role"] == "tool")
+            if build is at.screen_not_started:
+                assert result in driver
+            else:
+                app = next(p for p in at.PASSWORD_APPS if result.startswith(p))
+                assert result.replace(app, "${app.name}", 1) in rules

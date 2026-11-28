@@ -73,6 +73,7 @@ const CALLS = new Set([
   "code:terminal-clear",
   "code:terminal-close",
   "computer:tool",
+  "screen:status",
   "agent:command",
   "agent:snapshot",
   "agent:config",

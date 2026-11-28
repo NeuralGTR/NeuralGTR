@@ -186,6 +186,9 @@ build scripts).
   `aarch64-unknown-linux-gnu`, plus `gcc-aarch64-linux-gnu` as the arm64 linker on an x64 Linux; the Windows pair
   below). Forge's `packageAfterCopy` hook refuses a package without it. `npm run terminal` builds it for this
   computer, for `npm start` and the tests.
+- **Every package** also carries [screen control](#screen-control)'s input helper (`resources/bin/ngtr-input`, `.exe`
+  on Windows), built the same way by `scripts/build-input.mjs` with the same Rust targets; the hook refuses a package
+  without it too. `npm run input` builds it for this computer.
 - **Windows:** each package carries the [command sandbox](#the-sandbox-on-windows) built for its processor
   (`resources/bin/ngtr-sandbox.exe`; `make:win` builds both with cargo, so it needs Rust with the
   `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc` targets; Forge's `packageAfterCopy` hook refuses a package
@@ -2470,6 +2473,78 @@ What stays blocked:
 In the transcript a call shows as a card ("Ran in Terminal: brew install jq", "Read ~/notes.txt") that
 opens to its output, with **Asking you in a dialog…** while the dialog is open. A chat runs up to 12
 rounds of calls per message.
+
+### Screen control
+
+Status: built, **off by default** behind `NEURALGTR_SCREEN_CONTROL` while it lands (owner, 2026-11-28).
+
+Computer access reaches the terminal and files; **screen control** reaches the computer's apps. With computer access on,
+chats and Code can take a screenshot and then click, type, scroll and press keys in an app, on macOS, Windows and Linux
+(X11, and Wayland through the system's portal). Turn it on by setting `NEURALGTR_SCREEN_CONTROL=1` in the app's
+environment or in `neuralgtr.env` in its data folder, then restart the app.
+
+The model gets five standard tools (`web/src/lib/desktop/screen.ts`), offered with the computer tools only while the app
+reports screen control on (`screen:status`), so any model that calls tools can use them:
+
+| Tool | What it does |
+| --- | --- |
+| `screen_screenshot` | a picture of a screen (the main one by default), at most 1600 px wide, sent to the model as an image |
+| `screen_click` | a click (left, right or middle; one, two or three times) at a point in the latest screenshot |
+| `screen_scroll` | scrolls the window under a point, 1 to 20 steps in a direction |
+| `screen_type` | types up to 2,000 characters into the app that has the keyboard |
+| `screen_key` | a key or shortcut (`Enter`, `cmd+s`, `ctrl+shift+t`; `cmd` is Ctrl outside macOS) |
+
+Plan mode gets only `screen_screenshot`.
+
+**What is asked, and where.** Everything is decided in the main process (`desktop/src/code/screen.ts`, reached through
+`computer:tool`), in native dialogs, never in the page:
+
+1. The first screen call asks **Let NeuralGTR see and use your screen?** (**Don't allow** is the default).
+2. Before the first click, scroll, typing or key in an app, it asks **Let it use** that app. The answer holds until
+   screen control ends. There is no "always allow".
+3. Some apps are refused without asking (`screen-rules.ts`, matched on the app's name, program file and bundle):
+   - **Password managers and the system's credential prompts** (1Password, Bitwarden, KeePassXC, Keychain Access,
+     Passwords, macOS's SecurityAgent, Windows' credential and UAC prompts, ...): no input, and no screenshot while one
+     is in front.
+   - **Terminals** (Terminal, iTerm2, Windows Terminal, PowerShell, GNOME Terminal, Konsole, ...) and **system
+     settings and process managers** (System Settings, Registry Editor, Task Manager, GNOME Settings, Activity Monitor,
+     ...): read-only, so they show in screenshots but get no input. Commands go through `run_terminal`, asked one by one.
+   - **NeuralGTR's own windows and dialogs**, so the model can't answer its own questions.
+
+The input itself goes through `ngtr-input` (`desktop/native/input`), a small Rust helper that ships with the app. The main
+process asks it which app is under the point (or has the keyboard), checks and asks about that app, and then sends the
+action with that app's process id. The helper checks again right before it posts that the same app is still there, and
+refuses if it isn't.
+
+**While it runs** the screen's edges glow and a NeuralGTR cursor glides to each point before the click, with a ripple
+where it lands, as the [browser extension](browser-extension.md) does in a tab. A bar at the top of the screen offers
+**Pause** and **Stop**, and **Esc** stops it from anywhere (a model's own Escape key still reaches the app). The glow and
+the bar ignore the mouse, are kept out of screenshots, and run with no Node, no navigation and no permissions. Screen
+control ends by itself after 2 minutes without a call; ending it forgets every app approval.
+
+**Permissions on macOS:** **Accessibility** (asked the first time, for input and to see which app is where) and
+**Screen Recording** (for screenshots), both under **System Settings → Privacy & Security**. Without them the tool says
+which one to turn on.
+
+| Platform | Input | Which app is where |
+| --- | --- | --- |
+| macOS | CGEvent | the Accessibility hit test, `NSWorkspace` for the app in front |
+| Windows | `SendInput` (per-monitor DPI aware) | the window stack (`EnumWindows`, cloaked windows skipped), the foreground window |
+| Linux, X11 | XTest (a spare key for characters the keyboard map lacks) | the window manager's stacking list and active window (`_NET_WM_PID`) |
+| Linux, Wayland | the RemoteDesktop portal (pointer, scroll, keys by keysym) | not available: every action is asked about |
+
+#### Screen control on Linux
+
+- **Wayland** gives no program a way to see which app is under a point or has the keyboard, so screen control can't ask
+  per app or refuse terminals and password managers by name there. Instead **every click, scroll, key and typing is
+  asked about on its own**, with what it will do. Starting also shows the desktop's own portal dialog for sharing the
+  screen and input.
+- **Several screens on Wayland:** the screenshot and the portal's input may pick different screens. Choose the same
+  screen in the portal dialog as the one you ask about.
+- **X11 with mixed scaling:** points are converted with each screen's own scale, which assumes one scale per screen
+  (the usual setup).
+- **Flatpak:** works through the portal on Wayland and through X11 where the desktop gives the app an X11 display.
+  App paths aren't visible from inside the sandbox, so apps are recognized by their window class.
 
 ### Safety from repo content
 

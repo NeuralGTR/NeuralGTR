@@ -1,0 +1,90 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { needsApproval, toolsFor } from "@/lib/agent/tools";
+import { agentSystemPrompt } from "@/lib/agent/prompt";
+import { chatToolSet, chatToolSpecs, chatToolsPrompt, describeToolCall, offeredTool } from "@/lib/tools/chat-tools";
+import { repairToolCall } from "@/lib/tools/repair";
+
+import { isComputerTool } from "./computer";
+
+const names = (tools: readonly unknown[]) => (tools as { function: { name: string } }[]).map((t) => t.function.name);
+const SCREEN = ["screen_screenshot", "screen_click", "screen_scroll", "screen_type", "screen_key"];
+
+/** A fresh copy of the module, so its cached answer from the desktop app starts unknown. */
+async function screenModule() {
+  vi.resetModules();
+  return import("./screen");
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.resetModules();
+});
+
+describe("screen control tools", () => {
+  it("are offered to Code only with computer access and screen control both on; plan mode only looks", () => {
+    expect(names(toolsFor("ask", { screen: true }))).not.toContain("screen_click");
+    expect(names(toolsFor("ask", { computer: true }))).not.toContain("screen_screenshot");
+    expect(names(toolsFor("ask", { computer: true, screen: true }))).toEqual(expect.arrayContaining(SCREEN));
+    const plan = names(toolsFor("plan", { computer: true, screen: true }));
+    expect(plan).toContain("screen_screenshot");
+    expect(plan.filter((n) => n.startsWith("screen_"))).toEqual(["screen_screenshot"]);
+  });
+
+  it("leave every question to the desktop app's dialogs, in every mode", () => {
+    for (const mode of ["ask", "auto-edit", "full-auto"] as const) expect(needsApproval("screen_click", { x: 1, y: 2 }, mode, { allowed: true })).toBe(false);
+    expect(isComputerTool("screen_type")).toBe(true);
+  });
+
+  it("tell the Code agent about the screen only when offered", () => {
+    const base = { projectName: "p", root: "/r", platform: "darwin", sandbox: false, network: true, mode: "ask" as const, instructions: null, computer: true };
+    expect(agentSystemPrompt({ ...base, screen: true })).toContain("screen_screenshot");
+    expect(agentSystemPrompt(base)).not.toContain("screen_screenshot");
+  });
+
+  it("are offered in a chat only once the desktop app says screen control is on", async () => {
+    const call = vi.fn(async (channel: string) => (channel === "screen:status" ? { ok: true, value: { enabled: true } } : { ok: false, error: "no" }));
+    vi.stubGlobal("window", { neuralgtrDesktop: { call, on: () => () => {} } });
+    const screen = await screenModule();
+    const { chatToolSet: set } = await import("@/lib/tools/chat-tools");
+    const base = { computer: true, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false };
+    expect(set(base).screen).toBe(false);
+    expect(await screen.screenControlOn()).toBe(true);
+    expect(await screen.screenControlOn()).toBe(true);
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(set(base).screen).toBe(true);
+    expect(set({ ...base, computer: false }).screen).toBe(false);
+  });
+
+  it("stay off when the desktop app says off, errors, or isn't there (the web app, ngtr)", async () => {
+    for (const bridge of [
+      { call: async () => ({ ok: true, value: { enabled: false } }) },
+      { call: async () => ({ ok: false, error: "Not allowed" }) },
+      { call: async () => { throw new Error("gone"); } },
+      undefined,
+    ]) {
+      vi.stubGlobal("window", bridge ? { neuralgtrDesktop: { ...bridge, on: () => () => {} } } : {});
+      const screen = await screenModule();
+      expect(await screen.screenControlOn()).toBe(false);
+      expect(screen.screenControlKnown()).toBe(false);
+    }
+  });
+
+  it("are checked, described and prompted through the chat tool set", () => {
+    const set = { ...chatToolSet({ computer: true, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false }), screen: true };
+    expect(names(chatToolSpecs(set))).toEqual(expect.arrayContaining(SCREEN));
+    expect(chatToolsPrompt(set)).toContain("Screen control is on");
+    expect(offeredTool("screen_click", set)).toBe(true);
+    expect(offeredTool("screen_click", { ...set, screen: false })).toBe(false);
+    expect(offeredTool("run_terminal", { ...set, screen: false })).toBe(true);
+    expect(describeToolCall("screen_click", { x: 10, y: 20, clicks: 2 })).toBe("Double-clicked at (10, 20)");
+    expect(describeToolCall("screen_key", { keys: "cmd+s" }, true)).toBe("Pressing cmd+s");
+    expect(describeToolCall("screen_type", { text: "hello\nworld" })).toBe("Typed: hello world");
+  });
+
+  it("have schemas a model's slips are repaired against", () => {
+    const set = { ...chatToolSet({ computer: true, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false }), screen: true };
+    const r = repairToolCall({ name: "screen_click", arguments: '{"x":"120","y":"45","clicks":"2"}' }, chatToolSpecs(set) as never);
+    expect(r).toMatchObject({ ok: true, args: { x: 120, y: 45, clicks: 2 } });
+  });
+});

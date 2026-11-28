@@ -20,7 +20,11 @@ Every scenario is built from parts (users, files, places, products, facts, phras
 its share of ``n`` with unique rows; ``SCENARIOS`` holds the shares.
 
 ``take_screenshot`` is offered as the app offers it but never called: its result is an image, and
-the export is text only.
+the export is text only. For the same reason the screen-control tools (``screen_*``,
+docs/product/desktop.md#screen-control) are trained only where no picture comes back: offered and
+left alone when another tool does the job (a command goes to ``run_terminal``), and a first
+``screen_screenshot`` that the user declines or that a password manager in front stops, answered from
+the app's exact refusal (desktop/src/code/screen-rules.ts, screen.ts).
 """
 
 from __future__ import annotations
@@ -46,10 +50,20 @@ TODAY = date(2026, 11, 25)
 
 
 @cache
-def app_tools(computer: bool, web: bool, memory: bool, media: tuple[str, ...] = ()) -> tuple[list[dict], str]:
+def app_tools(
+    computer: bool, web: bool, memory: bool, media: tuple[str, ...] = (), screen: bool = False
+) -> tuple[list[dict], str]:
     """The app's tool specs and prompt lines for one set of tools (needs Node)."""
     # The whole ChatToolSet (web/src/lib/tools/chat-tools.ts): no skill tool or MCP servers in these rows.
-    s = {"computer": computer, "web": web, "memory": memory, "skills": False, "mcp": [], "media": list(media)}
+    s = {
+        "computer": computer,
+        "screen": computer and screen,
+        "web": web,
+        "memory": memory,
+        "skills": False,
+        "mcp": [],
+        "media": list(media),
+    }
     specs, prompt = app_prompts.call_many([("chatTools", "chatToolSpecs", [s]), ("chatTools", "chatToolsPrompt", [s])])
     return specs, prompt
 
@@ -64,9 +78,10 @@ class Chat:
         web: bool = False,
         memory: bool = False,
         media: tuple[str, ...] = (),
+        screen: bool = False,
     ):
         self.rng = rng
-        self.set = (computer, web, memory, media)
+        self.set = (computer, web, memory, media, screen)
         self.msgs: Conversation = []
         self.n = 0
 
@@ -600,6 +615,100 @@ def notify_done(rng: random.Random) -> Conversation:
         return c.row()
 
 
+# --------------------------------------------------------------------------
+# Screen control (docs/product/desktop.md#screen-control): only rows where no picture comes back.
+# --------------------------------------------------------------------------
+
+SCREEN_OFF = "The user didn't allow screen control. Ask them what to do instead."
+TERMINAL_ASKS = [
+    "Open Terminal and type {cmd} for me",
+    "can you type `{cmd}` into my terminal",
+    "Use my screen to run {cmd} in the terminal.",
+    "go to terminal and run {cmd}",
+]
+SCREEN_COMMANDS = [
+    (
+        "uptime",
+        "10:42  up 6 days,  3:17, 2 users, load averages: 1.84 2.02 2.11",
+        "Your Mac has been up for 6 days and 3 hours.",
+    ),
+    ("sw_vers -productVersion", "26.1", "You're on macOS **26.1**."),
+    ("whoami", "{user}", "You're signed in as **{user}**."),
+    ("date", "Wed Nov 25 14:03:51 CET 2026", "It's Wednesday, 25 November 2026, 14:03 (CET) on your Mac."),
+    (
+        "df -h ~ | tail -1",
+        "/dev/disk3s5  460Gi  301Gi  141Gi  69%  /System/Volumes/Data",
+        "Your disk has **141 GB free** of 460 GB (69% used).",
+    ),
+]
+SCREEN_ASKS = [
+    ("Click the Send button in Mail.", "Mail"),
+    ("can you open the Downloads folder in Finder and sort it by date", "Finder"),
+    ("Change the font in my TextEdit document to 14 pt.", "TextEdit"),
+    ("Turn on the shuffle button in Music.", "Music"),
+    ("In Preview, rotate the open picture to the left.", "Preview"),
+    ("open a new note in Notes and title it Groceries", "Notes"),
+]
+PASSWORD_APPS = ["1Password", "Bitwarden", "KeePassXC", "Passwords"]
+
+
+def screen_terminal(rng: random.Random) -> Conversation:
+    """A command asked for on the screen goes to run_terminal: screen control can't type into terminals."""
+    c = Chat(rng, computer=True, screen=True)
+    user = pick(rng, USERS)
+    cmd, out, answer = pick(rng, SCREEN_COMMANDS)
+    c.user(pick(rng, TERMINAL_ASKS).format(cmd=cmd))
+    c.call(
+        pick(rng, ["", "I'll run it directly rather than typing it on your screen.", "I'll run that for you."]),
+        ("run_terminal", {"command": cmd}, term(out.format(user=user))),
+    )
+    c.say(answer.format(user=user))
+    return c.row()
+
+
+def screen_not_started(rng: random.Random) -> Conversation:
+    """The first screen call asks the user to start; a No ends it there, in plain words."""
+    c = Chat(rng, computer=True, screen=True, web=coin(rng, 0.3))
+    ask, app = pick(rng, SCREEN_ASKS)
+    c.user(ask)
+    c.call(pick(rng, ["", "Let me look at your screen first."]), ("screen_screenshot", {}, SCREEN_OFF))
+    c.say(
+        pick(
+            rng,
+            [
+                f"Okay, I won't use your screen. If you'd like, I can tell you the steps to do it yourself in {app}.",
+                f"No problem, screen control stays off. Want step-by-step instructions for {app} instead?",
+                f"Understood, I didn't look at or touch anything. I can walk you through it in {app} if that helps.",
+            ],
+        )
+    )
+    return c.row()
+
+
+def screen_password_app(rng: random.Random) -> Conversation:
+    """A password manager in front stops the screenshot: the model asks the user to switch away, not around it."""
+    c = Chat(rng, computer=True, screen=True)
+    ask, app = pick(rng, SCREEN_ASKS)
+    pm = pick(rng, PASSWORD_APPS)
+    c.user(ask)
+    out = (
+        f"{pm} is in front and it holds passwords or approvals, so no screenshot was taken. "
+        "Ask the user to switch away from it first."
+    )
+    c.call("", ("screen_screenshot", {}, out))
+    c.say(
+        pick(
+            rng,
+            [
+                f"{pm} is in front, and I can't look at the screen while a password manager is showing. "
+                f"Switch to {app} (or just away from {pm}) and tell me, and I'll carry on.",
+                f"I can't take a screenshot while {pm} is open in front. Could you bring {app} forward and ask again?",
+            ],
+        )
+    )
+    return c.row()
+
+
 NO_TOOL = [
     ("What's the capital of Portugal?", "Lisbon."),
     ("how many minutes are in a day", "1,440 (24 × 60)."),
@@ -636,7 +745,7 @@ NO_TOOL = [
 
 
 def no_tool(rng: random.Random) -> Conversation:
-    c = Chat(rng, computer=True, web=coin(rng), memory=coin(rng))
+    c = Chat(rng, computer=True, web=coin(rng), memory=coin(rng), screen=coin(rng, 0.3))
     q, a = pick(rng, NO_TOOL)
     c.user(q)
     c.say(a)
@@ -1310,6 +1419,9 @@ SCENARIOS = {
     "open_url": (0.03, open_page),
     "notify": (0.03, notify_done),
     "no_tool": (0.06, no_tool),
+    "screen_terminal": (0.01, screen_terminal),
+    "screen_not_started": (0.01, screen_not_started),
+    "screen_password_app": (0.01, screen_password_app),
     "search": (0.12, web_search),
     "fetch": (0.06, web_fetch),
     "retry": (0.03, web_retry),

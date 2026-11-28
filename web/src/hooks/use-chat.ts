@@ -82,6 +82,7 @@ import { isMemoryTool, runMemoryTool } from "@/lib/tools/memory-tools";
 import { isWebTool, runWebTool } from "@/lib/tools/web-tools";
 import { chatSkills, isSkillTool, loadChatSkill, parseSkillCommand, ranSkillPrompt, skillsPrompt } from "@/lib/tools/skill-tools";
 import { desktopBridge } from "@/lib/desktop/desktop-bridge";
+import { screenControlOn } from "@/lib/desktop/screen";
 import { answerKeyComment, answerKeyPrompt, unansweredQuestions } from "@/lib/visuals/quiz";
 import { pruneFullTexts, putFullText } from "@/lib/chat/file-store";
 import { generateMedia, madeNote } from "@/lib/media/client";
@@ -534,7 +535,8 @@ export function useChat(me: ChatIdentity | null = null) {
       const ranText = ran ? await loadChatSkill(ran.name).then((t) => ranSkillPrompt(ran.name, t), () => "") : "";
       // Your MCP servers' tools (lib/tools/mcp-tools.ts): started in the desktop app, waited for a few seconds at most.
       // In the desktop app the browser's link is in the background process: ask whether one is paired now.
-      if (desktopBridge()) await desktopBrowserStatus();
+      // Whether the desktop app has screen control on (asked once; lib/desktop/screen.ts): chatToolSet reads the answer.
+      if (desktopBridge()) await Promise.all([desktopBrowserStatus(), screenControlOn()]);
       const mcp = mcpOn(settings, conversations.find((c) => c.id === convId)) ? await loadMcpTools() : { tools: [], errors: [] };
       const mcpTools = mcp.tools;
       mcpToolsRef.current = mcpTools;

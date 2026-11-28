@@ -2379,3 +2379,30 @@ enforced in the main process, so someone who wants nothing of a kind to go throu
 - **And one service per build:** the service records the build that started it (`--build`, a hash of the program).
   A different build asks it to `quit`, which it refuses while a terminal is open, so an update never cuts off a
   running shell; services from before `quit` existed are ended only when they have no live terminal.
+
+## 2026-11-28: Screen control: Electron for the screen, a Rust helper for input
+
+Screen control ([desktop.md](../product/desktop.md#screen-control)) lets chats and Code use the computer's apps.
+
+- **Screenshots, the glow, the cursor and the bar stay in Electron:** `desktopCapturer` (as `take_screenshot`
+  already does) and two small windows that are transparent, ignore the mouse (the glow) or only catch their own links
+  (the bar), are content-protected and run with no Node, no navigation and no permissions. No native code is needed
+  for them.
+- **Input goes through `ngtr-input`** (`desktop/native/input`), a small Rust program per platform, like the terminal
+  service and the Windows sandbox. Electron can't send input to other apps. A native Node module (nut.js, robotjs)
+  would be rebuilt for every Electron version and run inside the main process. A separate program speaks JSON lines,
+  starts with an empty environment and refuses the app's own windows. It also checks right before it posts that the
+  app under the point is still the one the user approved, which closes the gap between asking and clicking. Crates:
+  `core-graphics`, `core-foundation` and `objc2` on macOS (CGEvent, the Accessibility hit test, `NSWorkspace`);
+  `windows-sys` on Windows (`SendInput`, `EnumWindows`); `x11rb` with XTest on X11; `zbus` for Wayland's
+  RemoteDesktop portal. All MIT or Apache-2.0.
+- **`zbus` is held at 5:** zbus 6 dropped the blocking API and the `async-io` feature that the helper uses with no
+  async runtime. Move to 6 when the helper is reworked around its new API.
+- **Wayland asks about every action:** the portal can post input but no program can learn which app is under a point
+  or has the keyboard. Per-app approval and refusing terminals and password managers by name can't work there, so
+  each click, scroll, key and typing gets its own native question rather than being allowed blindly.
+- **Approvals last one screen-control session:** Stop, Esc or 2 minutes without a call forget them. Password managers
+  and the system's credential prompts are refused, terminals and system settings are read-only, and there is no
+  "always allow".
+- **Behind `NEURALGTR_SCREEN_CONTROL`** (off by default) until it has been used on each platform.
+

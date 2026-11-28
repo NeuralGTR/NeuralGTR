@@ -10,6 +10,7 @@
 import { describeMediaCall, isMediaTool, mediaKindOf, type MediaKind } from "@/lib/media/media";
 import { describeBrowserCall, isUserBrowserTool, READING_USER_BROWSER_TOOLS, USER_BROWSER_TOOLS } from "@/lib/browser/tools";
 import { ACTING_COMPUTER_TOOLS, COMPUTER_TOOLS, describeComputerCall, isComputerTool } from "@/lib/desktop/computer";
+import { READING_SCREEN_TOOLS, SCREEN_TOOLS } from "@/lib/desktop/screen";
 import { WEB_TOOLS, describeWebCall, isWebTool } from "@/lib/tools/web-tools";
 
 export type Mode = "ask" | "auto-edit" | "full-auto" | "plan";
@@ -588,6 +589,8 @@ export function toolsFor(
   mode: Mode,
   opts: {
     computer?: boolean;
+    /** Screen control on in the desktop app (docs/product/desktop.md#screen-control): with `computer`, the screen tools. */
+    screen?: boolean;
     skills?: boolean;
     /** The project has references (docs/product/desktop.md#references): the reference tool is offered. */
     references?: boolean;
@@ -624,7 +627,9 @@ export function toolsFor(
       : t.name !== "propose_plan",
   ).map(spec);
   // Plan mode only reads, so it gets the computer tools that only look (still asked about in the app).
-  const computer = COMPUTER_TOOLS.filter((t) => mode !== "plan" || !ACTING_COMPUTER_TOOLS.includes(t.function.name));
+  const computer = [...COMPUTER_TOOLS, ...(opts.screen ? SCREEN_TOOLS : [])].filter((t) =>
+    mode !== "plan" ? true : t.function.name.startsWith("screen_") ? READING_SCREEN_TOOLS.includes(t.function.name) : !ACTING_COMPUTER_TOOLS.includes(t.function.name),
+  );
   // The user's own browser, through the extension (docs/product/browser-extension.md): plan mode gets the tools that only look.
   const userBrowser = opts.userBrowser ? USER_BROWSER_TOOLS.filter((t) => mode !== "plan" || READING_USER_BROWSER_TOOLS.includes(t.function.name)) : [];
   return [...own, ...(opts.computer ? (computer as unknown as ToolSpec[]) : []), ...(userBrowser as unknown as ToolSpec[]), ...mcpToolsFor(mode, opts.mcp ?? [])];

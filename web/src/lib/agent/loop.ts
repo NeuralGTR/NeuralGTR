@@ -317,6 +317,8 @@ export interface RunOptions {
   signal: AbortSignal;
   /** Read at each step: computer access on (docs/product/desktop.md#computer-access) adds the computer tools. */
   computer?: () => boolean;
+  /** Read at each step: screen control on in the desktop app adds the screen tools, with computer access on. */
+  screen?: () => boolean;
   /** The project has skills: the skill tool is offered (docs/product/desktop.md#skills-and-slash-commands). */
   skills?: boolean;
   /** The project has references: the reference tool is offered, to subagents too (docs/product/desktop.md#references). */
@@ -792,7 +794,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         return "limit";
       }
       const mode = o.mode();
-      const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, references: o.references, web: o.web, subagents: !!o.subagent, mcp: o.mcp, codeMode: !!o.runScript, browser: o.browser, userBrowser: o.userBrowser?.(), team: o.team, session: o.session, media: o.media });
+      const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), screen: o.screen?.(), skills: o.skills, references: o.references, web: o.web, subagents: !!o.subagent, mcp: o.mcp, codeMode: !!o.runScript, browser: o.browser, userBrowser: o.userBrowser?.(), team: o.team, session: o.session, media: o.media });
       // read_output once a result was cut and saved in this session.
       const offered =
         items.some((it) => it.kind === "tool" && it.outputId) && !base.some((t) => isOutputTool(t.function.name))

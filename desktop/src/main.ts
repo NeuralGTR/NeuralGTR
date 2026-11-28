@@ -38,6 +38,7 @@ import {
 import { accountForward, installAccount, startRelay } from "./account.js";
 import { installAgentHost } from "./code/agent-host.js";
 import { installCodeHost, stopAllCommands } from "./code/host.js";
+import { useScreenControl } from "./code/screen.js";
 import { useTerminalService } from "./code/terminal-service.js";
 import { useSandboxHelper } from "./code/tools.js";
 import { dockBadge, startLife, trayLabel, transition, type Life, type LifeEvent } from "./lifecycle.js";
@@ -333,6 +334,11 @@ async function start(): Promise<void> {
   // The terminal service (desktop/native/terminal, docs/product/desktop.md#terminal), built by scripts/build-terminal.mjs.
   const terminalExe = process.platform === "win32" ? "ngtr-terminal.exe" : "ngtr-terminal";
   useTerminalService(app.isPackaged ? path.join(process.resourcesPath, "bin", terminalExe) : path.join(here, "..", "build", "bin", terminalExe));
+  // Screen control (docs/product/desktop.md#screen-control): off unless NEURALGTR_SCREEN_CONTROL=1 while it lands; its
+  // input helper (desktop/native/input) is built by scripts/build-input.mjs.
+  const inputExe = process.platform === "win32" ? "ngtr-input.exe" : "ngtr-input";
+  const screenFlag = { ...envFileSettings(), ...process.env }.NEURALGTR_SCREEN_CONTROL ?? "";
+  useScreenControl(app.isPackaged ? path.join(process.resourcesPath, "bin", inputExe) : path.join(here, "..", "build", "bin", inputExe), /^(1|on|true)$/i.test(screenFlag));
   installCodeHost();
   installAccount();
   showWindow = () => {

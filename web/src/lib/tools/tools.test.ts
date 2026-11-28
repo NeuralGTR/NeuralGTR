@@ -49,7 +49,7 @@ describe("memory tools", () => {
 describe("chat tool sets", () => {
   it("offers memory tools only where memory is used, and web tools only with search on", () => {
     const base = { computer: false, webSearch: false, autoSearch: true, research: false, memory: true, privateOrShared: false };
-    expect(chatToolSet(base)).toEqual({ computer: false, browser: false, web: true, memory: true, skills: false, mcp: [], media: [] });
+    expect(chatToolSet(base)).toEqual({ computer: false, screen: false, browser: false, web: true, memory: true, skills: false, mcp: [], media: [] });
     expect(chatToolSet({ ...base, privateOrShared: true }).memory).toBe(false);
     expect(chatToolSet({ ...base, autoSearch: false }).web).toBe(false);
     const set = chatToolSet(base);
@@ -57,7 +57,7 @@ describe("chat tool sets", () => {
     expect(offeredTool("remember", set)).toBe(true);
     expect(offeredTool("run_terminal", set)).toBe(false);
     expect(chatToolsPrompt(set)).toContain("web_search");
-    expect(chatToolsPrompt({ computer: false, browser: false, web: false, memory: false, skills: false, mcp: [], media: [] })).toBe("");
+    expect(chatToolsPrompt({ computer: false, screen: false, browser: false, web: false, memory: false, skills: false, mcp: [], media: [] })).toBe("");
   });
 
   it("offers picture and video generation only for the kinds the user's providers make, never in private or shared chats", () => {
