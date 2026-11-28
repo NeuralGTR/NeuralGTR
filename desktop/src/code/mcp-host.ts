@@ -368,7 +368,7 @@ export const callChatTool = (name: string, args: Record<string, unknown>, signal
  * Calls one MCP tool by the name the model used. `present` says someone is at the app (not an automation run), so a
  * form the server asks for during the call may be shown to them.
  */
-export async function callTool(p: McpProject, name: string, args: Record<string, unknown>, signal: AbortSignal, present = true) {
+export async function callTool(p: McpProject, name: string, args: Record<string, unknown>, signal: AbortSignal, present = true, session?: string) {
   const r = routes.get(p.id)?.get(name);
   const c = r && (await conns.get(r.key)?.catch(() => null));
   if (!r || !c) throw new ToolError(`The MCP tool ${name} isn't available (its server stopped or was removed).`);
@@ -384,7 +384,7 @@ export async function callTool(p: McpProject, name: string, args: Record<string,
   }
   if (present) attended.set(r.key, (attended.get(r.key) ?? 0) + 1);
   try {
-    return await withTimeout(CALL_MS, signal, (s) => c.client.callTool(r.tool, args, s), `The MCP tool ${name}`);
+    return await withTimeout(CALL_MS, signal, (s) => c.client.callTool(r.tool, args, s, session), `The MCP tool ${name}`);
   } finally {
     if (present) attended.set(r.key, (attended.get(r.key) ?? 1) - 1);
   }

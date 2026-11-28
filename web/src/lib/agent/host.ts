@@ -521,6 +521,7 @@ export function createHost(env: HostEnv): AgentHost {
         // Paid, so never in an automation, where no one chose to spend.
         media: s0.automation ? [] : ctx.media,
         mcp: mcp.tools,
+        mcpDirect: prefs.mcpDirect,
         model: ctx.model,
         vision: ctx.modelInfo?.vision,
         mode,
@@ -645,7 +646,7 @@ export function createHost(env: HostEnv): AgentHost {
           }
           if (isBrowserTool(name)) return env.call<ToolRunResult>("code:browser", { project: ctx.project.id, name, args });
           // An automation run has no one to fill in a server's form: it is declined (desktop/src/code/mcp-host.ts).
-          if (isMcpTool(name)) return env.call<ToolRunResult>("code:mcp-call", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks, present: !s0.automation });
+          if (isMcpTool(name)) return env.call<ToolRunResult>("code:mcp-call", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks, present: !s0.automation, session: id });
           const r = await env.call<ToolRunResult>("code:tool", { project, name, args, callId, hooks: prefs.hooks, format: prefs.format, diagnostics: prefs.diagnostics });
           // A subfolder's AGENTS.md, the first time the agent works below it. A subagent gets it too, but the main agent
           // hasn't seen it then, so it isn't marked as shown.

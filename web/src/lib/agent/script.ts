@@ -12,6 +12,8 @@
 
 import type { QuickJSContext, QuickJSHandle, QuickJSWASMModule } from "quickjs-emscripten-core";
 
+import type { ScriptMcpTool } from "./mcp-script";
+
 /** Limits on one script. Time is counted only while the script itself runs, never while a tool call or approval is waited on. */
 export const SCRIPT_LIMITS = { calls: 40, cpuMs: 5_000, memoryBytes: 64 * 1024 * 1024, logChars: 20_000 } as const;
 
@@ -70,10 +72,13 @@ function closesAtEnd(s: string, open: number): boolean {
   return false;
 }
 
-/** Runs `source` (the body of an async function) with `tools.<name>` for each of `tools`. */
+/**
+ * Runs `source` (the body of an async function) with `tools.<name>` for each of `tools`, and for each of `mcp`
+ * (docs/product/desktop.md#mcp-tools-in-code-mode) `mcp.<server>.<tool>` plus `describeTool("server.tool")`.
+ */
 export async function runScript(
   source: string,
-  o: { tools: readonly string[]; call: ScriptCall; signal: AbortSignal; engine: ScriptEngine },
+  o: { tools: readonly string[]; mcp?: readonly ScriptMcpTool[]; call: ScriptCall; signal: AbortSignal; engine: ScriptEngine },
 ): Promise<ScriptResult> {
   const vm: QuickJSContext = (await o.engine.get()).newContext();
   const runtime = vm.runtime;
@@ -112,9 +117,9 @@ export async function runScript(
     logFn.dispose();
     consoleObj.dispose();
 
-    const toolsObj = vm.newObject();
-    for (const name of o.tools) {
-      const fn = vm.newFunction(name, (argHandle?: QuickJSHandle) => {
+    /** A function that calls the tool `name`; `label` is how the script wrote it, for error messages. */
+    const toolFn = (name: string, label: string) =>
+      vm.newFunction(name, (argHandle?: QuickJSHandle) => {
         const d = vm.newPromise();
         open.add(d);
         const raw: unknown = argHandle ? vm.dump(argHandle) : {};
@@ -128,7 +133,7 @@ export async function runScript(
           pump();
         };
         let result: Promise<string>;
-        if (!args) result = Promise.reject(new Error(`tools.${name} takes one object of arguments, like tools.${name}({ ... }).`));
+        if (!args) result = Promise.reject(new Error(`${label} takes one object of arguments, like ${label}({ ... }).`));
         else if (++calls > SCRIPT_LIMITS.calls) result = Promise.reject(new Error(`A script can make at most ${SCRIPT_LIMITS.calls} tool calls.`));
         else {
           // One at a time, in the order the script made them.
@@ -142,11 +147,44 @@ export async function runScript(
         );
         return d.handle;
       });
+    const toolsObj = vm.newObject();
+    for (const name of o.tools) {
+      const fn = toolFn(name, `tools.${name}`);
       vm.setProp(toolsObj, name, fn);
       fn.dispose();
     }
     vm.setProp(vm.global, "tools", toolsObj);
     toolsObj.dispose();
+
+    // MCP tools under their server's name, and their full descriptions on request (lib/agent/mcp-script.ts).
+    const mcp = o.mcp ?? [];
+    const mcpObj = vm.newObject();
+    for (const server of new Set(mcp.map((t) => t.server))) {
+      const serverObj = vm.newObject();
+      for (const t of mcp.filter((x) => x.server === server)) {
+        const fn = toolFn(t.name, `mcp.${server}.${t.tool}`);
+        vm.setProp(serverObj, t.tool, fn);
+        fn.dispose();
+      }
+      vm.setProp(mcpObj, server, serverObj);
+      serverObj.dispose();
+    }
+    vm.setProp(vm.global, "mcp", mcpObj);
+    mcpObj.dispose();
+    const describeFn = vm.newFunction("describeTool", (h?: QuickJSHandle) => {
+      const what = h ? String(vm.dump(h)) : "";
+      const [server, tool] = what.includes(".") ? [what.slice(0, what.indexOf(".")), what.slice(what.indexOf(".") + 1)] : [what, ""];
+      const own = mcp.filter((t) => t.server === server);
+      const found = tool ? own.find((t) => t.tool === tool) : undefined;
+      const text = found
+        ? found.doc
+        : own.length && !tool
+        ? own.map((t) => t.doc.split("\n").slice(0, 2).join(" — ")).join("\n")
+        : `No MCP tool "${what}". Servers: ${[...new Set(mcp.map((t) => t.server))].join(", ") || "none"}.`;
+      return vm.newString(text);
+    });
+    vm.setProp(vm.global, "describeTool", describeFn);
+    describeFn.dispose();
 
     const evaluate = (code: string): { value: QuickJSHandle } | { error: unknown } => {
       const r = run(() => vm.evalCode(code, "script.js"));

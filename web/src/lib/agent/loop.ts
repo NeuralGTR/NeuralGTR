@@ -17,6 +17,7 @@ import { repairToolCall } from "@/lib/tools/repair";
 import { CODE_OUTPUT_CHARS, CODE_OUTPUT_LINES, READ_OUTPUT_TOOL, isOutputTool, keepWhole, runOutputTool } from "@/lib/tools/tool-output";
 
 import { compactAtChars, compactionMessage, lastCompaction, shouldCompact, startCompaction } from "./compaction";
+import { splitForScript, type ScriptMcpTool } from "./mcp-script";
 import type { ScriptCall, ScriptResult } from "./script";
 import { editingSubagentTools, subagentTools, toolKind, toolsFor, type McpToolInfo, type Mode, type ToolSpec } from "./tools";
 
@@ -311,6 +312,8 @@ export interface RunOptions {
   web?: boolean;
   /** Tools from the user's MCP servers (docs/product/desktop.md#mcp-servers); plan mode gets the read-only ones. */
   mcp?: readonly McpToolInfo[];
+  /** With Code mode on, the MCP servers whose tools are still sent as tools; the others are reached from run_script (lib/agent/mcp-script.ts). */
+  mcpDirect?: readonly string[];
   /** A fixed tool list instead of the mode's (a subagent's). Calls to tools not offered never run. */
   tools?: ToolSpec[];
   /** Tools never offered to the model (a team's managed policy turned them off; host.ts). */
@@ -361,7 +364,7 @@ export interface RunOptions {
 }
 
 /** Runs one Code-mode script (lib/agent/script.ts); the desktop agent host supplies it through `HostEnv.runScript`. */
-export type RunScript = (source: string, o: { tools: readonly string[]; call: ScriptCall; signal: AbortSignal }) => Promise<ScriptResult>;
+export type RunScript = (source: string, o: { tools: readonly string[]; mcp?: readonly ScriptMcpTool[]; call: ScriptCall; signal: AbortSignal }) => Promise<ScriptResult>;
 
 /** A subagent the agent host runs in the background; `run` is the subagent itself, under the host's own signal. */
 export interface BackgroundJob {
@@ -704,7 +707,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
    * Code mode (docs/product/desktop.md#code-mode): runs the script, each tools.* call a call of its own under the
    * run_script item, through callTool (so deny rules and approvals apply per call).
    */
-  const runScriptCall = async (tool: ToolItem, offered: ToolSpec[]): Promise<void> => {
+  const runScriptCall = async (tool: ToolItem, offered: ToolSpec[], mcp: readonly ScriptMcpTool[]): Promise<void> => {
     const source = String(tool.args.script ?? "").trim();
     if (!source) return set([...items, { ...tool, status: "error", output: "script is required: the body of an async function that calls await tools.<name>({ ... })." }]);
     const script = o.runScript;
@@ -740,7 +743,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
       if (done.status === "done") return done.output;
       throw new Error(done.status === "denied" ? `The user declined ${name}.` : done.output || `${name} was ${done.status}.`);
     };
-    const r = await script(source, { tools: names, call, signal: o.signal }).catch((e: unknown) => ({ ok: false, output: `The script engine failed to start: ${e instanceof Error ? e.message : String(e)}` }));
+    const r = await script(source, { tools: names, mcp, call, signal: o.signal }).catch((e: unknown) => ({ ok: false, output: `The script engine failed to start: ${e instanceof Error ? e.message : String(e)}` }));
     const edits = sub.flatMap((it) => (it.kind === "tool" ? toolEdits(it) : []));
     patch(tool.id, { status: o.signal.aborted ? "stopped" : r.ok ? "done" : "error", output: r.output, ...(edits.length ? { edits } : {}) });
   };
@@ -771,8 +774,10 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           ? [...base, READ_OUTPUT_TOOL as unknown as ToolSpec]
           : base;
       const tools = o.hidden ? offered.filter((t) => !o.hidden!(t.function.name)) : offered;
-      lastTools = tools;
-      const r = await step(tools);
+      // Code mode: MCP tools move into run_script instead of each going with every request (lib/agent/mcp-script.ts).
+      const { sent, scripted } = o.runScript ? splitForScript(tools, o.mcp ?? [], o.mcpDirect ?? []) : { sent: tools, scripted: [] };
+      lastTools = sent;
+      const r = await step(sent);
       if ("end" in r) return r.end;
       const { text, calls } = r;
       if (!calls.length) {
@@ -886,7 +891,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           return "plan";
         }
         if (call.name === "run_script") {
-          await runScriptCall(tool, tools);
+          await runScriptCall(tool, tools, scripted);
           continue;
         }
         await callTool(tool, mainPlace);

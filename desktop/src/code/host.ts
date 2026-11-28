@@ -601,7 +601,9 @@ export function installCodeHost(): void {
         if (r.code !== 0) notes.push(hookNote(r));
       }
       // An automation run says no one is there (`present: false`): a server's form is then declined, not shown.
-      const out = await callMcpTool(p, name, args, ctl.signal, a.present !== false);
+      // The Code session's id goes to the server in `_meta`, for its own logs; only an id of the host's own shape.
+      const session = typeof a.session === "string" && /^[\w-]{1,100}$/.test(a.session) ? a.session : undefined;
+      const out = await callMcpTool(p, name, args, ctl.signal, a.present !== false, session);
       for (const r of await runHooks(p, hooks, "after_tool", { tool: name, args, output: out.output.slice(0, 20_000) }, ctl.signal)) if (r.code !== 0) notes.push(hookNote(r));
       return notes.length ? { ...out, output: `${out.output}\n\n${notes.join("\n\n")}` } : out;
     } finally {

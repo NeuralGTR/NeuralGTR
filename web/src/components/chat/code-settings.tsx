@@ -124,6 +124,14 @@ export function CodeSettingsSection() {
       <Row title="Code mode" hint="Let the agent write a short script that calls several tools in one step. Each call in it is still checked and asked about on its own.">
         <Switch checked={s.codeMode} onChange={(v) => set({ codeMode: v })} label="Code mode" />
       </Row>
+      {s.codeMode && (
+        <Row
+          title="MCP servers listed directly"
+          hint="In Code mode, MCP tools are reached from the agent's scripts instead of every tool's description going with every message. Name the servers whose tools should still be listed one by one, separated by commas."
+        >
+          <NamesInput value={s.mcpDirect} onChange={(names) => set({ mcpDirect: names })} label="MCP servers listed directly" placeholder="github, docs" />
+        </Row>
+      )}
       <Row
         title="Keep the prompt cache warm"
         hint="While a session waits for you, send a tiny keep-alive just before the provider's prompt cache runs out (Anthropic and OpenAI), for up to 30 minutes after your last message. Each one is billed as a cached read of the conversation, usually cheaper than writing the cache again; it stops after a cache miss."
@@ -207,6 +215,28 @@ function StepsInput({ value, onChange, label }: { value: number; onChange: (n: n
       onKeyDown={(e) => e.key === "Enter" && commit()}
       aria-label={label}
       className={`${input} sm:w-28`}
+    />
+  );
+}
+
+/** A list of names typed with commas between them, kept as the list when the field loses focus. */
+function NamesInput({ value, onChange, label, placeholder }: { value: string[]; onChange: (names: string[]) => void; label: string; placeholder: string }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    onChange(draft.split(",").map((n) => n.trim()).filter(Boolean));
+    setDraft(null);
+  };
+  return (
+    <input
+      type="text"
+      value={draft ?? value.join(", ")}
+      placeholder={placeholder}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => e.key === "Enter" && commit()}
+      aria-label={label}
+      className={`${input} sm:w-56`}
     />
   );
 }

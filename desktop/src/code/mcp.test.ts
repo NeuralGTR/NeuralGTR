@@ -19,6 +19,7 @@ rl.on("line", (line) => {
   else if (m.method === "tools/list") send({ jsonrpc: "2.0", id: m.id, result: { tools: [
     { name: "echo", description: "Echo text", inputSchema: { type: "object", properties: { text: { type: "string" } } }, annotations: { readOnlyHint: true } },
     { name: "fail", inputSchema: { type: "object" } } ] } });
+  else if (m.method === "tools/call" && m.params.name === "whoami") send({ jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: JSON.stringify(m.params._meta ?? null) }] } });
   else if (m.method === "tools/call" && m.params.name === "echo") send({ jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: "you said " + m.params.arguments.text }] } });
   else if (m.method === "tools/call") send({ jsonrpc: "2.0", id: m.id, result: { isError: true, content: [{ type: "text", text: "it broke" }] } });
   else send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "no such method" } });
@@ -101,6 +102,9 @@ describe("mcp", () => {
       ]);
       expect(await client.callTool("echo", { text: "hi" }, signal)).toEqual({ output: "you said hi" });
       await expect(client.callTool("fail", {}, signal)).rejects.toThrow("it broke");
+      // The Code session's id rides in _meta for the server's logs, and nothing is sent without one.
+      expect(await client.callTool("whoami", {}, signal, "s-123")).toEqual({ output: '{"neuralgtr/sessionId":"s-123"}' });
+      expect(await client.callTool("whoami", {}, signal)).toEqual({ output: "null" });
     } finally {
       client.close();
     }

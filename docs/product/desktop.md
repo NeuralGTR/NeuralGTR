@@ -1878,6 +1878,24 @@ Local MCP servers and [computer access](#computer-access) commands use it too, w
 
 On Windows a command runs with a **restricted, low-integrity copy of your own sign-in** (a restricted token, as
 browsers use for their sandboxed processes), started by a small helper the app ships, `ngtr-sandbox.exe` (Rust,
+#### MCP tools in Code mode
+
+An MCP server can bring dozens of tools, and each one's description would otherwise go with every message. With
+Code mode on, an [MCP server](#mcp-servers)'s tools aren't sent as tools: the `run_script` description lists them in
+a short catalog (each tool's arguments and first sentence; just the names past about 6,000 characters), and a script
+calls them as `await mcp.<server>.<tool>({ ... })` (`mcp["my-docs"].lookup(...)` for a name with a dash).
+`describeTool("server.tool")` returns a tool's full description and arguments, and `describeTool("server")` lists a
+server's tools. Each call is a tool call of its own, with the same deny rules, approvals (a tool the server marks
+read-only isn't asked about), hooks and server forms as a direct call.
+
+To keep a server's tools listed one by one (a server the model should reach for without writing a script), name it
+in **Settings → Code → MCP servers listed directly** (shown while Code mode is on). Plan mode still gets only the
+read-only tools, and a tool a deny rule turns off isn't in the catalog either (`lib/agent/mcp-script.ts`).
+
+Every MCP tool call, in Code mode or not, carries the Code session's id in the request's `_meta`
+(`"neuralgtr/sessionId"`), so a server's own logs can group one session's calls. It's a random id; nothing about you
+or the conversation goes with it.
+
 `desktop/native/sandbox-win/`), the way bubblewrap is started on Linux:
 `ngtr-sandbox [--no-network] --write DIR --read DIR --read-file FILE -- PROGRAM ARGS`. The app decides the policy
 (`windowsSandboxArgs` in `desktop/src/code/rules.ts`); the helper applies it, and the app checks once per launch that

@@ -5,7 +5,8 @@ import type { StreamHandlers } from "@/lib/chat/api-client";
 import { runAgent, type AgentItem } from "./loop";
 import { runScriptInHost } from "./node/script-engine";
 import { SCRIPT_LIMITS, type ScriptCall } from "./script";
-import { needsApproval, toolsFor } from "./tools";
+import { splitForScript } from "./mcp-script";
+import { needsApproval, toolsFor, type McpToolInfo } from "./tools";
 
 // Code mode's script runner (docs/product/desktop.md#code-mode): the script reaches only tools.*, console.log and its
 // return value; each tool call goes back to the caller one at a time, and a failing call throws inside the script.
@@ -168,5 +169,92 @@ return a.length;`;
     expect(off.offered()).not.toContain("run_script");
     // Not offered, so the model's call never runs.
     expect(off.ran).toEqual([]);
+  });
+});
+
+describe("MCP tools in Code mode", () => {
+  type Tool = Extract<AgentItem, { kind: "tool" }>;
+  const mcp: McpToolInfo[] = [
+    { name: "mcp__github__search", server: "github", tool: "search", description: "Search issues. Returns matches.", inputSchema: { type: "object", properties: { q: { type: "string" } }, required: ["q"] }, readOnly: true },
+    { name: "mcp__github__create_issue", server: "github", tool: "create_issue", description: "Create an issue.", inputSchema: { type: "object", properties: { title: { type: "string" }, body: { type: "string" } }, required: ["title"] }, readOnly: false },
+    { name: "mcp__my-docs__lookup", server: "my-docs", tool: "lookup", description: "Look up a page.", inputSchema: { type: "object", properties: { page: { type: "string" } } }, readOnly: true },
+  ];
+  const script = `const hits = await mcp.github.search({ q: 'bug' });
+console.log(describeTool('github.create_issue').split('\\n')[0]);
+try { await mcp.github.create_issue({ title: 'x' }); } catch (e) { console.log('create:', e.message); }
+return [hits, await mcp["my-docs"].lookup({ page: 'a' })];`;
+
+  const loop = (direct: string[], blocked: (name: string) => string | null = () => null) => {
+    let step = 0;
+    let offered: { function: { name: string; description: string } }[] = [];
+    const ran: string[] = [];
+    const asked: string[] = [];
+    const complete = async (body: Record<string, unknown>, h: StreamHandlers) => {
+      if (step === 0) offered = body.tools as typeof offered;
+      const calls = step++ === 0 ? [{ id: "c1", name: "run_script", arguments: JSON.stringify({ script }) }] : [];
+      if (!calls.length) h.onDelta("Done.");
+      h.onFinish("stop", null, calls);
+    };
+    const run = runAgent({
+      items: [{ kind: "user", id: "u", text: "go", at: 0 }],
+      system: "sys",
+      model: "m",
+      mode: () => "ask",
+      contextTokens: 32_000,
+      mcp,
+      mcpDirect: direct,
+      runScript: runScriptInHost,
+      needsApproval: (name, args) => needsApproval(name, args, "ask", { mcp }),
+      blocked: (name) => blocked(name),
+      approve: async (t) => {
+        asked.push(t.name);
+        return "once";
+      },
+      exec: async (name, args) => {
+        ran.push(`${name} ${JSON.stringify(args)}`);
+        return { output: `${name} ran` };
+      },
+      onTodos: () => undefined,
+      update: () => undefined,
+      signal: new AbortController().signal,
+      complete,
+    });
+    return { run, ran, asked, offered: () => offered };
+  };
+
+  it("moves MCP tools into run_script and runs mcp.<server>.<tool> calls through the loop", async () => {
+    const t = loop([]);
+    const { items } = await t.run;
+    const names = t.offered().map((x) => x.function.name);
+    expect(names.filter((n) => n.startsWith("mcp__"))).toEqual([]);
+    const desc = t.offered().find((x) => x.function.name === "run_script")!.function.description;
+    expect(desc).toContain("- github: search(q) Search issues.; create_issue(title, body?) Create an issue.");
+    expect(desc).toContain("- my-docs: lookup(page?)");
+    // The read-only search runs without asking; create_issue is asked about, like a direct call.
+    expect(t.asked).toEqual(["mcp__github__create_issue"]);
+    expect(t.ran).toEqual(['mcp__github__search {"q":"bug"}', 'mcp__github__create_issue {"title":"x"}', 'mcp__my-docs__lookup {"page":"a"}']);
+    const card = items.find((it): it is Tool => it.kind === "tool" && it.name === "run_script")!;
+    expect(card.output).toContain("mcp.github.create_issue(title, body?)");
+    expect(card.output).toContain('"mcp__github__search ran"');
+  });
+
+  it("applies deny rules to calls made from a script", async () => {
+    const t = loop([], (name) => (name === "mcp__github__create_issue" ? "Not run: a deny rule." : null));
+    const { items } = await t.run;
+    expect(t.ran.map((r) => r.split(" ")[0])).toEqual(["mcp__github__search", "mcp__my-docs__lookup"]);
+    const card = items.find((it): it is Tool => it.kind === "tool" && it.name === "run_script")!;
+    expect(card.output).toContain("create: Not run: a deny rule.");
+  });
+
+  it("keeps a server's tools listed when it is set to be listed directly", async () => {
+    const t = loop(["github"]);
+    await t.run;
+    const names = t.offered().map((x) => x.function.name);
+    expect(names).toEqual(expect.arrayContaining(["mcp__github__search", "mcp__github__create_issue"]));
+    expect(names).not.toContain("mcp__my-docs__lookup");
+  });
+
+  it("sends every MCP tool as before when Code mode is off", () => {
+    expect(splitForScript(toolsFor("ask", { mcp }), mcp, []).sent.filter((t) => t.function.name.startsWith("mcp__"))).toHaveLength(3);
   });
 });

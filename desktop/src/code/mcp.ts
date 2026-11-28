@@ -630,8 +630,12 @@ export class McpClient {
     return out.slice(0, 200);
   }
 
-  async callTool(name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<{ output: string; image?: string }> {
-    return toolResult(await this.call("tools/call", { name, arguments: args }, signal));
+  /**
+   * `session`: the Code session making the call, sent in `_meta` (`neuralgtr/sessionId`) so the server's own logs can
+   * group a session's calls (docs/product/desktop.md#mcp-tools-in-code-mode). A random id, nothing about the user.
+   */
+  async callTool(name: string, args: Record<string, unknown>, signal: AbortSignal, session?: string): Promise<{ output: string; image?: string }> {
+    return toolResult(await this.call("tools/call", { name, arguments: args, ...(session ? { _meta: { "neuralgtr/sessionId": session } } : {}) }, signal));
   }
 
   async listResources(signal: AbortSignal): Promise<McpResource[]> {

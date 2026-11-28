@@ -41,6 +41,8 @@ export interface CodeSettings {
   diagnostics: boolean;
   /** Offer tools from MCP servers (docs/product/desktop.md#mcp-servers): yours, and a project's once you approved them. */
   mcp: boolean;
+  /** With Code mode on, the MCP servers whose tools are still sent as tools; the others are reached from run_script (docs/product/desktop.md#mcp-tools-in-code-mode). */
+  mcpDirect: string[];
   /** Code mode (docs/product/desktop.md#code-mode): the run_script tool, a short script that calls several tools in one step. Off by default. */
   codeMode: boolean;
   /**
@@ -73,6 +75,7 @@ export const DEFAULT_CODE_SETTINGS: CodeSettings = {
   format: true,
   diagnostics: true,
   mcp: true,
+  mcpDirect: [],
   codeMode: false,
   cacheWarming: false,
   instructions: "",
@@ -126,6 +129,7 @@ export function parseCodeSettings(raw: string | null): CodeSettings {
     format: bool("format"),
     diagnostics: bool("diagnostics"),
     mcp: bool("mcp"),
+    mcpDirect: Array.isArray(v.mcpDirect) ? [...new Set(v.mcpDirect.filter((n): n is string => typeof n === "string").map((n) => n.trim()).filter((n) => n && n.length <= 64))].slice(0, 50) : d.mcpDirect,
     codeMode: bool("codeMode"),
     cacheWarming: bool("cacheWarming"),
     instructions: typeof v.instructions === "string" ? v.instructions.slice(0, 20_000) : d.instructions,
