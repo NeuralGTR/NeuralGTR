@@ -6,7 +6,7 @@ import path from "node:path";
 
 // Only electron is stood in for. The input helper is a real process speaking ngtr-input's JSON lines (its own checks
 // are tested in desktop/native/input); the dialogs answer as each test says.
-const ui = vi.hoisted(() => ({ answers: [] as number[], asked: [] as string[] }));
+const ui = vi.hoisted(() => ({ answers: [] as number[], asked: [] as string[], captureFails: false }));
 
 vi.mock("electron", () => {
   class BrowserWindow {
@@ -42,7 +42,10 @@ vi.mock("electron", () => {
     screen: { getPrimaryDisplay: () => display, getAllDisplays: () => [display], dipToScreenPoint: (p: unknown) => p },
     session: { fromPartition: () => ({ setPermissionRequestHandler: () => {}, setPermissionCheckHandler: () => {} }) },
     desktopCapturer: {
-      getSources: async () => [{ display_id: "1", thumbnail: { isEmpty: () => false, getSize: () => ({ width: 1600, height: 900 }), toJPEG: () => Buffer.from("jpeg") } }],
+      getSources: async () => {
+        if (ui.captureFails) throw new Error("Failed to get sources.");
+        return [{ display_id: "1", thumbnail: { isEmpty: () => false, getSize: () => ({ width: 1600, height: 900 }), toJPEG: () => Buffer.from("jpeg") } }];
+      },
     },
   };
 });
@@ -86,6 +89,7 @@ beforeEach(async () => {
   setup({});
   ui.answers = [];
   ui.asked = [];
+  ui.captureFails = false;
 });
 
 afterEach(() => mod.stopScreenControl());
@@ -135,6 +139,13 @@ describe.skipIf(process.platform === "win32")("screen control in the main proces
     await expect(mod.screenTool("screen_click", { x: 900, y: 100 })).rejects.toThrow(why);
     expect(ui.asked).toHaveLength(1);
     expect(sent("click")).toEqual([]);
+  });
+
+  it("says what to allow when the system refuses the screenshot (no Screen Recording permission)", async () => {
+    ui.answers = [0];
+    ui.captureFails = true;
+    await expect(mod.screenTool("screen_screenshot", {})).rejects.toThrow(process.platform === "darwin" ? "Screen Recording" : "didn't share the screen");
+    await expect(mod.screenTool("screen_click", { x: 100, y: 200 })).rejects.toThrow("Take a screenshot first");
   });
 
   it("clicks nothing when the user doesn't allow the app, and asks again next time", async () => {

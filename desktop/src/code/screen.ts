@@ -336,7 +336,8 @@ async function screenshot(display: number | null): Promise<ToolResult> {
   }
   await wait(90);
   try {
-    const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: size });
+    // Without the Screen Recording permission macOS gives no sources and Electron rejects ("Failed to get sources").
+    const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: size }).catch(() => []);
     const src = sources.find((s) => s.display_id === String(d.id)) ?? sources[display ?? 0] ?? sources[0];
     if (!src || src.thumbnail.isEmpty())
       throw new ToolError(
