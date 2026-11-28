@@ -174,8 +174,8 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 - **Visual answers:** tables, charts, diagrams, quizzes, flashcards and callouts in replies;
   see [Visual answers](#visual-answers).
 - **Canvas:** a document or code file beside the chat that you and GTR edit
-  together (`lib/chat/canvas.ts`, `components/chat/canvas-panel.tsx`). Open it with the
-  canvas button in the header (a blank document), **Canvas** on a code block, or
+  together (`lib/chat/canvas.ts`, `components/chat/canvas-panel.tsx`). Open it with **Canvas** in the
+  message box's **+** menu (a blank document), **Canvas** on a code block, or
   **Edit in canvas** under a reply. Type in it directly, or ask GTR in its edit box:
   with text selected, GTR rewrites only the selection (shown the text around it as
   context); otherwise it rewrites the whole canvas, streamed in live. Quick edits:
@@ -1054,7 +1054,7 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   sync holds back other devices' changes to a chat while a reply is running in it. Messages still go through our route handlers to the model server,
   which doesn't store them. With search on, search queries go to SearXNG and on to
   the search engines it uses, the same as in a normal chat.
-- **Composer:** one **+** menu (`components/chat/action-menu.tsx`, 48px rows) with Attach files and the Search, Research and Think switches (a switch that is on shows as a chip next to it; tapping the chip turns it off); folders are attached by dragging them in,
+- **Composer:** one **+** menu (`components/chat/action-menu.tsx`, 48px rows) with Attach files, the Search, Research and Think switches (a switch that is on shows as a chip next to it; tapping the chip turns it off) and Canvas; folders are attached by dragging them in,
   voice mode, and a mic
   button for **voice input**: local Whisper when its server runs
   (`scripts/serve/whisper.sh`, `/api/transcribe`), otherwise the browser's
@@ -1081,7 +1081,7 @@ Not everything fits a phone's width, so phones (under 640px) get their own layou
 squeezed desktop one, with 40px or larger touch targets:
 
 - **Header:** the sidebar button, the model picker as the title in the middle (its menu opens
-  downward), a **More** menu (Share, project, canvas, Save chat, Private chat, Donate) and New chat.
+  downward), a **More** menu (Share, project, Save chat, Private chat, Donate) and New chat.
   While a private chat is open its icon also shows in the header.
 - **Message box:** the same **+** menu as on wider screens (below); a tool that is on shows as an
   icon chip next to it. On
@@ -1112,13 +1112,12 @@ between them, and none while a reply is streaming, a dialog is open or voice mod
 
 | Tip | Points at | Shows |
 | --- | --- | --- |
-| attach | the + button | the first time the message box has focus (mentions images when the model reads them) |
+| attach | the + button | the first time the message box has focus (mentions images when the model reads them, and Canvas) |
 | think | Think | after the first reply |
 | model | the model menu | after the first reply |
 | search | Search | after the second reply |
 | memory | "Memory updated" under a reply | the first time GTR remembers something |
 | mic | the mic | after the second reply |
-| canvas | the canvas button | after the third reply, or once there are two chats |
 | share | Share (when accounts are on) | after the second reply |
 | projects | Projects → + New in the sidebar | once there are two chats (on phones, when the drawer is open) |
 | settings | Settings in the sidebar | once there are three chats |

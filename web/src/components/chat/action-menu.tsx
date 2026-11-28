@@ -34,7 +34,7 @@ interface ActionMenuProps {
 }
 
 /**
- * A menu of large rows: the message box's "+" menu (attaching files and the Search, Research and Think switches)
+ * A menu of large rows: the message box's "+" menu (attaching files, the Search, Research and Think switches, Canvas)
  * and the phone header's More menu (docs/product/web.md#phones), so a few big targets replace a row of small
  * icons. Rows are 48px tall.
  * The menu is placed against the nearest positioned box (the header or the message box).

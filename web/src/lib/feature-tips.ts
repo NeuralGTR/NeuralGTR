@@ -15,7 +15,6 @@ export const TIP_IDS = [
   "search",
   "memory",
   "mic",
-  "canvas",
   "share",
   "projects",
   "settings",
@@ -52,8 +51,8 @@ export const TIPS: readonly Tip[] = [
     id: "attach",
     text: (c) =>
       c.vision
-        ? "Add images, files, a zip or a folder here, or turn on Search, Research and Think."
-        : "Add files, a zip or a folder here, or turn on Search, Research and Think.",
+        ? "Add images, files or a folder here, turn on Search, Research or Think, or open a Canvas."
+        : "Add files or a folder here, turn on Search, Research or Think, or open a Canvas.",
     when: (c) => c.composerFocused,
   },
   { id: "think", text: () => "Think is on, so GTR works hard questions through first; tap it to turn it off.", when: (c) => c.replies >= 1 },
@@ -62,7 +61,6 @@ export const TIPS: readonly Tip[] = [
   // Its control is the "Memory updated" note, so it shows the first time GTR remembers something.
   { id: "memory", text: () => "GTR just remembered something: see and edit what it keeps in Settings → Memory.", when: () => true },
   { id: "mic", text: () => "Tap the mic to talk instead of typing.", when: (c) => c.replies >= 2 },
-  { id: "canvas", text: () => "Canvas opens a side document that you and GTR edit together.", when: (c) => c.replies >= 3 || c.chats >= 2 },
   { id: "share", text: () => "Share a read-only link, or invite people to chat with you and GTR.", when: (c) => c.replies >= 2 },
   { id: "projects", text: () => "Projects keep related chats together, with shared instructions and files.", when: (c) => c.chats >= 2 },
   { id: "settings", text: () => "Memory, voice, search and more live in Settings.", when: (c) => c.chats >= 3 },

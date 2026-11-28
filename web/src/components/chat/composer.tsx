@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ClipboardEvent, type 
 import {
   ArrowUpIcon,
   BulbIcon,
+  CanvasIcon,
   ClockIcon,
   CloseIcon,
   GlobeIcon,
@@ -67,6 +68,8 @@ interface ComposerProps {
   research?: { on: boolean; toggle: () => void };
   /** Think (reasoning) toggle; omitted hides the button. */
   think?: { on: boolean; toggle: () => void };
+  /** The canvas beside the chat (docs/product/web.md, Canvas): open state, the current canvas's title if any; omitted hides it. */
+  canvas?: { on: boolean; title?: string; toggle: () => void };
   /** The model can read images. */
   vision?: boolean;
   /** The model can watch videos (docs/product/web.md#video). */
@@ -110,6 +113,7 @@ export function Composer({
   webSearch,
   research,
   think,
+  canvas,
   vision = false,
   video = false,
   busy = isStreaming,
@@ -180,6 +184,9 @@ export function Composer({
     ...(webSearch ? [{ label: "Search the web", hint: "Always search first", icon: GlobeIcon, onSelect: webSearch.toggle, on: webSearch.on }] : []),
     ...(research ? [{ label: "Deep research", hint: "A long, cited report", icon: SearchIcon, onSelect: research.toggle, on: research.on }] : []),
     ...(think ? [{ label: "Think", hint: "Slower, for hard questions", icon: BulbIcon, onSelect: think.toggle, on: think.on }] : []),
+    ...(canvas
+      ? [{ label: "Canvas", hint: canvas.title ?? "A document to edit together", icon: CanvasIcon, onSelect: canvas.toggle, on: canvas.on }]
+      : []),
   ];
   const attachFiles = {
     label: "Attach files",
@@ -428,7 +435,7 @@ export function Composer({
               show as small chips while on (docs/product/web.md#phones). */}
           <ActionMenu
             label="Attach and tools"
-            title={vision ? "Attach images, files or a folder; Search, Research, Think" : "Attach files or a folder; Search, Research, Think"}
+            title={vision ? "Attach images, files or a folder; Search, Research, Think, Canvas" : "Attach files or a folder; Search, Research, Think, Canvas"}
             tip="attach"
             direction="up"
             align="left"

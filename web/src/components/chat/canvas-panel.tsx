@@ -89,7 +89,7 @@ export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPa
             type="button"
             onClick={() => onChange((c) => (c ? undo(c) : c))}
             disabled={busy || !canvas.versions.length}
-            aria-label="Undo GTR's last edit"
+            aria-label="Undo the model's last edit"
             title={`Undo (${canvas.versions.length} ${canvas.versions.length === 1 ? "version" : "versions"})`}
             className={btn}
           >
@@ -174,7 +174,7 @@ export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPa
               }
             }}
             rows={1}
-            placeholder={busy ? "GTR is editing…" : range ? "How should GTR change the selection?" : "Ask GTR to edit the canvas…"}
+            placeholder={busy ? "Editing…" : range ? "How should the selection change?" : "Ask for an edit…"}
             aria-label="Edit instruction"
             className="max-h-32 min-h-6 flex-1 resize-none bg-transparent text-sm outline-none [field-sizing:content]"
           />

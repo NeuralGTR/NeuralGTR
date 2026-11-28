@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 
 import {
   BulbIcon,
-  CanvasIcon,
   EditIcon,
   FolderIcon,
   HeartIcon,
@@ -510,6 +509,11 @@ function ChatView({ initialView }: { initialView: AppView }) {
         toggle: () => chat.setSettings((s) => ({ ...s, research: !s.research })),
       }}
       think={{ on: chat.settings.think, toggle: () => chat.setSettings((s) => ({ ...s, think: !s.think })) }}
+      canvas={{
+        on: !!chat.canvas?.open && !preview,
+        title: chat.canvas?.content.trim() ? chat.canvas.title || canvasTitle(chat.canvas.content, chat.canvas.language) : undefined,
+        toggle: toggleCanvas,
+      }}
       busy={chat.busy}
       queue={chat.queue}
       onSendNow={chat.sendNow}
@@ -692,17 +696,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
               <HeartIcon size={16} />
               <span className="hidden sm:inline">Donate</span>
             </button>
-            <button
-              type="button"
-              onClick={toggleCanvas}
-              data-tip="canvas"
-              aria-pressed={!!chat.canvas?.open && !preview}
-              aria-label={chat.canvas ? (chat.canvas.open ? "Close canvas" : "Open canvas") : "New canvas"}
-              title={chat.canvas ? `Canvas: ${chat.canvas.title || canvasTitle(chat.canvas.content, chat.canvas.language)}` : "New canvas: a document GTR edits with you"}
-              className={`${iconBtn} max-sm:hidden ${chat.canvas?.open && !preview ? "bg-accent-soft text-accent-ink" : ""}`}
-            >
-              <CanvasIcon size={18} />
-            </button>
             {isPrivate && !!chat.active?.messages.length && (
               <button
                 type="button"
@@ -740,7 +733,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
                     ? [{ label: chat.active.shared ? `Shared · ${chat.active.shared.members}` : "Share", icon: chat.active.shared ? UsersIcon : ShareIcon, onSelect: () => setShareFor(chat.active!.id) }]
                     : []),
                   ...(activeProject ? [{ label: activeProject.name, hint: "Project settings", icon: FolderIcon, onSelect: () => setProjectOpen(activeProject) }] : []),
-                  { label: chat.canvas?.open ? "Close canvas" : chat.canvas ? "Open canvas" : "New canvas", hint: "A document GTR edits with you", icon: CanvasIcon, onSelect: toggleCanvas },
                   ...(isPrivate && chat.active?.messages.length ? [{ label: "Save chat", hint: "Keep it in your chats", icon: SaveIcon, onSelect: chat.saveChat }] : []),
                   { label: "Private chat", hint: "Not saved, no memory", icon: IncognitoIcon, onSelect: togglePrivate, on: isPrivate },
                   { label: "Donate", hint: "Keep NeuralGTR free", icon: HeartIcon, onSelect: () => setDonateOpen(true) },
