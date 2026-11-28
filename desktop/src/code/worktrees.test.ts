@@ -77,6 +77,20 @@ describe("worktree lifecycle (real git)", () => {
     expect(sh(main.root, "branch", "--list", "ngtr/s1").trim()).toBe("");
   });
 
+  it("removing with deleteBranch merged keeps a branch with work nowhere else, and deletes a merged one", async () => {
+    const wt = await createWorktree(main, dir, "s1");
+    const session = { root: wt.root, network: false, gitCommonDir: wt.gitCommonDir, branch: wt.branch, baseBranch: wt.baseBranch };
+    writeFileSync(path.join(wt.root, "b.txt"), "two\n");
+    sh(wt.root, "add", "-A");
+    sh(wt.root, "commit", "-qm", "b");
+    expect(await removeWorktree(main, session, { deleteBranch: "merged", force: false })).toEqual({ branchKept: "ngtr/s1" });
+    expect(existsSync(wt.root)).toBe(false);
+    expect(sh(main.root, "branch", "--list", "ngtr/s1").trim()).not.toBe("");
+    const again = await createWorktree(main, path.join(path.dirname(dir), "s2"), "s2");
+    expect(await removeWorktree(main, { ...session, root: again.root, branch: again.branch }, { deleteBranch: "merged", force: false })).toEqual({});
+    expect(sh(main.root, "branch", "--list", "ngtr/s2").trim()).toBe("");
+  });
+
   it("ends a subagent's worktree: its work committed on its branch, the folder gone; no branch when nothing changed", async () => {
     const wt = await createWorktree(main, dir, "task-1");
     const task = { root: wt.root, network: false, gitCommonDir: wt.gitCommonDir, branch: wt.branch, baseBranch: wt.baseBranch };

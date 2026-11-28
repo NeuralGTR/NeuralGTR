@@ -548,6 +548,23 @@ refs live), as a session in the project itself may write its `.git`. If your git
 `~/.ssh` or a keychain, a merge that needs a merge commit can't be signed from the sandbox; the app says so and
 gives the `git merge` command to run yourself (or turn the sandbox off, the default).
 
+#### Session and worktree tools
+
+The agent can name its session and manage the project's worktrees itself (run by the agent host, `host.ts`;
+channels `code:agent-worktree-*` in `desktop/src/code/host.ts`):
+
+| Tool | What it does | Asked |
+| --- | --- | --- |
+| `rename_session` | Gives the session a new title. | no |
+| `list_worktrees` | The project's worktrees: id, branch, folder, and which session works in each. | no |
+| `create_worktree` | A new session worktree (`ngtr/session-…`) from the project's branch; with `move: true` the session moves into it. | like an edit |
+| `move_to_worktree` | Moves the session into a worktree no other session uses: from the next tool call on, its tools work in that folder, and later messages too. What was left uncommitted in the old folder stays there. | like an edit |
+| `remove_worktree` | Removes a session worktree no session works in. Refused with uncommitted changes (never forced); the branch is deleted only when merged (`git branch -d`), otherwise kept and named. A subagent's or helper's worktree ends with its work, and other worktrees are removed in the window. | like an edit |
+
+The main process checks the rules again (a session's worktree, of this project, not in use). Only the desktop app
+offers the worktree tools; `ngtr` offers `rename_session`. A helper session only renames (its lead owns its
+worktree), and automations and subagents get none.
+
 ### Sessions that work together
 
 Sessions in one project know about each other and can split a task between them. It's on by default and turned

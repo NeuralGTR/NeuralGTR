@@ -458,6 +458,40 @@ export const TOOL_DEFS: ToolDef[] = [
       ["description", "prompt"],
     ),
   },
+  // The session's own name and worktree (docs/product/desktop.md#session-and-worktree-tools); run by the agent host.
+  {
+    name: "rename_session",
+    kind: "page",
+    description: "Give this session a short title that says what it is about (shown in the session list), when the work turned out to be about something else than its first message.",
+    parameters: obj({ title: str("The new title, a few words") }, ["title"]),
+  },
+  {
+    name: "list_worktrees",
+    kind: "page",
+    description: "List this project's git worktrees: each one's id, branch and folder, and which session works in it (this one is marked).",
+    parameters: obj({}),
+  },
+  {
+    name: "create_worktree",
+    kind: "edit",
+    description:
+      "Make a new git worktree of this project: its own folder on a new branch from the project's current branch, so work there doesn't touch the main folder. With move: true this session moves into it at once (like move_to_worktree). The user approves it like an edit.",
+    parameters: obj({ move: { type: "boolean", description: "Move this session into it" } }),
+  },
+  {
+    name: "move_to_worktree",
+    kind: "edit",
+    description:
+      "Move this session into one of the project's worktrees (by id or branch from list_worktrees): from the next tool call on, your tools read, edit and run in its folder. Uncommitted changes in the folder you leave stay there. The user approves it like an edit.",
+    parameters: obj({ worktree: str("The worktree's id or branch") }, ["worktree"]),
+  },
+  {
+    name: "remove_worktree",
+    kind: "edit",
+    description:
+      "Remove one of the project's session worktrees (by id or branch from list_worktrees) that no session works in. Refused when it has uncommitted changes; its branch is deleted only if it is merged, otherwise it is kept and named. The user approves it like an edit.",
+    parameters: obj({ worktree: str("The worktree's id or branch") }, ["worktree"]),
+  },
   {
     name: "merge_helper",
     kind: "page",
@@ -546,6 +580,8 @@ export function toolsFor(
     browser?: boolean;
     userBrowser?: boolean;
     team?: "full" | "helper";
+    /** The session tools: `rename_session`, and with "worktrees" the worktree tools too; unset, none (subagents, automations). */
+    session?: "rename" | "worktrees";
     /** What the user's providers can make (lib/media/media.ts): generate_image / generate_video only then. */
     media?: readonly MediaKind[];
   } = {},
@@ -557,12 +593,14 @@ export function toolsFor(
     (!opts.browser && isBrowserTool(t.name)) ||
     (TEAM_TOOLS.has(t.name) && !opts.team) ||
     (LEAD_TOOLS.has(t.name) && opts.team !== "full") ||
+    (SESSION_TOOLS.has(t.name) && !opts.session) ||
+    (WORKTREE_TOOLS.has(t.name) && opts.session !== "worktrees") ||
     (isMediaTool(t.name) && !opts.media?.includes(mediaKindOf(t.name)))
       ? false
       : t.name === "skill"
       ? !!opts.skills
       : mode === "plan"
-      ? (t.kind === "read" && !BACKGROUND.has(t.name)) || ["propose_plan", "update_todos", "task", "ask_user", "run_script", "team_board", "message_session", "wait_for_sessions", ...WEB].includes(t.name)
+      ? (t.kind === "read" && !BACKGROUND.has(t.name)) || ["propose_plan", "update_todos", "task", "ask_user", "run_script", "team_board", "message_session", "wait_for_sessions", "rename_session", "list_worktrees", ...WEB].includes(t.name)
       : t.name !== "propose_plan",
   ).map(spec);
   // Plan mode only reads, so it gets the computer tools that only look (still asked about in the app).
@@ -577,6 +615,9 @@ const BACKGROUND = new Set(["read_background", "stop_background"]);
 export const isBrowserTool = (name: string) => name.startsWith("browser_");
 /** The team tools (docs/product/desktop.md#sessions-that-work-together), and the ones only a session that isn't a helper gets. */
 export const TEAM_TOOLS = new Set(["team_board", "message_session", "wait_for_sessions", "start_helper", "merge_helper"]);
+/** The session and worktree tools (docs/product/desktop.md#session-and-worktree-tools), run by the agent host. */
+export const SESSION_TOOLS = new Set(["rename_session", "list_worktrees", "create_worktree", "move_to_worktree", "remove_worktree"]);
+const WORKTREE_TOOLS = new Set(["list_worktrees", "create_worktree", "move_to_worktree", "remove_worktree"]);
 const LEAD_TOOLS = new Set(["start_helper", "merge_helper"]);
 const WEB = ["web_search", "fetch_url"];
 
@@ -737,6 +778,16 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
       return `Helper session: ${s("description") || "a part of the task"}`;
     case "merge_helper":
       return `Merged the helper ${s("session")}`;
+    case "rename_session":
+      return `Renamed the session “${s("title")}”`;
+    case "list_worktrees":
+      return "Listed the worktrees";
+    case "create_worktree":
+      return args.move === true ? "Made a worktree and moved into it" : "Made a worktree";
+    case "move_to_worktree":
+      return `Moved into the worktree ${s("worktree")}`;
+    case "remove_worktree":
+      return `Removed the worktree ${s("worktree")}`;
     case "run_script":
       return "Ran a script of tool calls";
     case "apply_patch": {

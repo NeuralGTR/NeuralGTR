@@ -141,6 +141,8 @@ export function startHostProcess(port: Port): void {
       recover: true,
       automations: automationStore(path.join(m.dir, "code-automations.json")),
       browser: true,
+      // The agent's session and worktree tools (docs/product/desktop.md#session-and-worktree-tools).
+      worktrees: true,
       // The user's own browser, through the extension (docs/product/browser-extension.md): the app's port is the first.
       userBrowser: browserLink({ dir: m.dir, ports: LINK_PORTS.slice(0, 1), name: "NeuralGTR Desktop", client: "NeuralGTR Code" }),
       // Code mode's QuickJS engine, in this Node process only (docs/product/desktop.md#code-mode).

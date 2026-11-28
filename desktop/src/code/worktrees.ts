@@ -131,7 +131,7 @@ export async function mergeWorktree(main: Project, wt: Project & { branch: strin
  * Removes the worktree's folder and, with `deleteBranch`, its branch. Without `force`, git refuses when the
  * worktree has uncommitted changes, so nothing is lost by accident.
  */
-export async function removeWorktree(main: Project, wt: Project & { branch: string }, o: { deleteBranch: boolean; force: boolean }): Promise<void> {
+export async function removeWorktree(main: Project, wt: Project & { branch: string }, o: { deleteBranch: boolean | "merged"; force: boolean }): Promise<{ branchKept?: string }> {
   const parent = await realpath(path.dirname(wt.root)).catch(() => path.dirname(wt.root));
   const r = await git(main, ["worktree", "remove", ...(o.force ? ["--force"] : []), wt.root], 60_000, [parent]);
   if (r.code !== 0) {
@@ -140,9 +140,12 @@ export async function removeWorktree(main: Project, wt: Project & { branch: stri
     else throw new ToolError(/modified or untracked|contains modified/i.test(r.stderr) ? "The worktree has uncommitted changes." : out(r));
   }
   if (o.deleteBranch) {
-    const b = await git(main, ["branch", "-D", wt.branch]);
+    // "merged": `branch -d`, so a branch with work nowhere else stays (and is named).
+    const b = await git(main, ["branch", o.deleteBranch === "merged" ? "-d" : "-D", wt.branch]);
+    if (b.code !== 0 && /not fully merged/i.test(b.stderr)) return { branchKept: wt.branch };
     if (b.code !== 0 && !/not found/i.test(b.stderr)) throw new ToolError(out(b));
   }
+  return {};
 }
 
 export interface TaskResult {

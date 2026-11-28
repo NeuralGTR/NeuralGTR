@@ -371,6 +371,8 @@ export interface RunOptions {
   userBrowser?: () => boolean;
   /** The team tools (docs/product/desktop.md#sessions-that-work-together): a session's full set, or a helper's. */
   team?: "full" | "helper";
+  /** The session tools (rename, and the worktree tools where the desktop app keeps worktrees; docs/product/desktop.md#session-and-worktree-tools). */
+  session?: "rename" | "worktrees";
   /** What the user's providers can make: offers generate_image / generate_video (docs/product/desktop.md#pictures-and-videos). */
   media?: readonly MediaKind[];
   /** The model's list price, for each step's `cost` (usage limits and stats). */
@@ -788,7 +790,7 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
         return "limit";
       }
       const mode = o.mode();
-      const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp, codeMode: !!o.runScript, browser: o.browser, userBrowser: o.userBrowser?.(), team: o.team, media: o.media });
+      const base = o.tools ?? toolsFor(mode, { computer: o.computer?.(), skills: o.skills, web: o.web, subagents: !!o.subagent, mcp: o.mcp, codeMode: !!o.runScript, browser: o.browser, userBrowser: o.userBrowser?.(), team: o.team, session: o.session, media: o.media });
       // read_output once a result was cut and saved in this session.
       const offered =
         items.some((it) => it.kind === "tool" && it.outputId) && !base.some((t) => isOutputTool(t.function.name))

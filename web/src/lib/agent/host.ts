@@ -68,7 +68,7 @@ import type { BrowserLink } from "./node/browser-link";
 import type { ScriptEngine } from "./script";
 import { cacheWarmer } from "./cache-warm";
 import { cacheLifetime } from "./cache-warm-machine";
-import { COMMAND_TOOLS, TEAM_TOOLS, commandRule, isBrowserTool, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
+import { COMMAND_TOOLS, SESSION_TOOLS, TEAM_TOOLS, commandRule, isBrowserTool, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
 
 /** A picture made in Code is also kept on its card up to this size, like a shared artifact (desktop/src/code/tools.ts). */
 const ARTIFACT_IMAGE_BYTES = 4_000_000;
@@ -115,6 +115,8 @@ export interface HostEnv {
   automations?: { load: () => Promise<Automation[]>; save: (list: Automation[]) => Promise<void> };
   /** The desktop app runs the agent's browser (`code:browser`); `ngtr` has none. */
   browser?: boolean;
+  /** The desktop app keeps the projects' worktrees, so the agent gets its worktree tools (`code:agent-worktree-*`); `ngtr` doesn't. */
+  worktrees?: boolean;
   /**
    * The link to the user's own browser through the extension (node/browser-link.ts; docs/product/browser-extension.md):
    * its tools are offered while a browser is paired. Each Node host (the desktop app's background process, ngtr) has its own.
@@ -523,6 +525,56 @@ export function createHost(env: HostEnv): AgentHost {
       // reported once (until its error changes), the others still work.
       // Team tools (lib/agent/team.ts): not in an automation run, which has no one to approve a helper or a merge.
       const team = prefs.team && !s0.automation ? (s0.lead ? ("helper" as const) : ("full" as const)) : undefined;
+      // Session and worktree tools (docs/product/desktop.md#session-and-worktree-tools): not in an automation run, and a
+      // helper (which has its own worktree from its lead) only renames. A move changes where the rest of the turn works.
+      const sessionTools = s0.automation ? undefined : env.worktrees && !s0.lead ? ("worktrees" as const) : ("rename" as const);
+      let here = ctx.project;
+      const mainId = ctx.project.worktreeOf ?? ctx.project.id;
+      const sessionTool = async (name: string, args: Record<string, unknown>): Promise<string> => {
+        if (name === "rename_session") {
+          const title = String(args.title ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+          if (!title) throw new Error("title is required.");
+          patch(id, { title });
+          return `This session is now called “${title}”.`;
+        }
+        const list = await env.call<{ id: string; root: string; branch?: string }[]>("code:agent-worktree-list", { project: here.id });
+        const users = (wid: string) => [...sessions.values()].filter((x) => x.id !== id && !x.archived && x.workProjectId === wid);
+        const find = (w: unknown) => {
+          const k = String(w ?? "").trim();
+          const f = list.find((x) => x.id === k || x.branch === k);
+          if (!f) throw new Error(`This project has no worktree ${k || "(none named)"}; list_worktrees shows them.`);
+          return f;
+        };
+        const moveTo = (w: { id: string; root: string; branch?: string }) => {
+          if (w.id === here.id) return `This session already works in ${w.root}.`;
+          const other = users(w.id)[0];
+          if (other) throw new Error(`The session “${other.title}” works in that worktree; pick another or make one.`);
+          const left = here.root;
+          here = { ...ctx.project, id: w.id, root: w.root, worktreeOf: mainId, ...(w.branch ? { branch: w.branch } : {}) };
+          ctxs.set(id, { ...ctx, project: here });
+          patch(id, { workProjectId: w.id, ...(w.branch ? { branch: w.branch } : {}) });
+          return `This session now works in the worktree ${w.root}${w.branch ? ` on the branch ${w.branch}` : ""}: from your next tool call on, your tools read, edit and run there (paths stay relative to the project). Changes left in ${left} stay there.`;
+        };
+        switch (name) {
+          case "list_worktrees":
+            return list.length
+              ? list.map((w) => `- ${w.id}: ${w.branch ?? "(no branch)"} at ${w.root}${w.id === here.id ? " (this session)" : users(w.id).length ? ` (used by “${users(w.id)[0].title}”)` : ""}`).join("\n")
+              : "This project has no worktrees. create_worktree makes one.";
+          case "create_worktree": {
+            const w = await env.call<CodeProject>("code:agent-worktree-create", { project: here.id });
+            const made = `Made the worktree ${w.id}${w.branch ? ` on the branch ${w.branch}` : ""} at ${w.root}.`;
+            return args.move === true ? `${made} ${moveTo(w)}` : made;
+          }
+          case "move_to_worktree":
+            return moveTo(find(args.worktree));
+          default: {
+            const w = find(args.worktree);
+            const inUse = [here.id, ...[...sessions.values()].filter((x) => x.id !== id && !x.archived && x.workProjectId).map((x) => x.workProjectId!)];
+            const r = await env.call<{ branchKept?: string }>("code:agent-worktree-remove", { project: here.id, worktree: w.id, inUse });
+            return `Removed the worktree at ${w.root}.${r.branchKept ? ` Its branch ${r.branchKept} isn't merged, so it was kept.` : w.branch ? ` Its branch ${w.branch} was merged and is deleted.` : ""}`;
+          }
+        }
+      };
       const leadTitle = s0.lead ? (sessions.get(s0.lead)?.title ?? "your lead") : "";
       const mcp = prefs.mcp ? await loadMcpTools(ctx.project.id) : { tools: [], servers: [], errors: [] };
       const freshErrors = mcp.errors.filter((e) => mcpErrorsShown.get(`${ctx.project.id}:${e.name}`) !== e.error);
@@ -597,6 +649,7 @@ export function createHost(env: HostEnv): AgentHost {
         browser: prefs.browser && !!env.browser,
         userBrowser: userBrowserPaired,
         team,
+        session: sessionTools,
         // Paid, so never in an automation, where no one chose to spend.
         media: s0.automation ? [] : ctx.media,
         mcp: mcp.tools,
@@ -667,7 +720,8 @@ export function createHost(env: HostEnv): AgentHost {
               },
             });
           }),
-        exec: async (name, args, callId, project = ctx.project.id) => {
+        exec: async (name, args, callId, project = here.id) => {
+          if (SESSION_TOOLS.has(name)) return { output: await sessionTool(name, args) };
           // Web tools run on our server, like in chats (lib/tools/web-tools.ts).
           if (isWebTool(name)) {
             const r = await env.webTool(name, args, abort.signal);

@@ -144,6 +144,11 @@ const HOST_CHANNELS = new Set([
   // Only worktrees made this way can be merged here; a worktree session's merge stays a click in the window.
   "code:helper-worktree",
   "code:helper-merge",
+  // The agent's own session worktrees (docs/product/desktop.md#session-and-worktree-tools): made, moved into and removed
+  // only after the user's OK in the page, like an edit; removing never forces and keeps an unmerged branch.
+  "code:agent-worktree-create",
+  "code:agent-worktree-list",
+  "code:agent-worktree-remove",
 ]);
 type Handler = (e: IpcMainInvokeEvent | null, arg: Args) => Promise<unknown>;
 const handlers = new Map<string, Handler>();
@@ -306,8 +311,7 @@ export function installCodeHost(): void {
     // The project's own git calls may write its git folder too (it lies outside the folder when the project is itself a linked worktree).
     return { wt: { ...wt, branch: wt.branch, baseBranch: wt.baseBranch }, main: { ...project(wt.worktreeOf), gitCommonDir: wt.gitCommonDir } };
   };
-  handle("code:worktree-create", async (_e, a) => {
-    const main = project(a.project);
+  const sessionWorktree = async (main: StoredProject) => {
     if (main.worktreeOf) throw new ToolError("This session is already in a worktree.");
     const name = `session-${randomUUID().slice(0, 6)}`;
     const dir = path.join(os.homedir(), SCRATCH_DIR, ".worktrees", `${main.name.replace(/[^\w.-]+/g, "-").slice(0, 40)}-${main.id.slice(0, 8)}`, name);
@@ -326,6 +330,35 @@ export function installCodeHost(): void {
     };
     save([...load(), p]);
     return p;
+  };
+  handle("code:worktree-create", async (_e, a) => sessionWorktree(project(a.project)));
+  // The agent's worktree tools (docs/product/desktop.md#session-and-worktree-tools); the host asks the user about making,
+  // moving into and removing one like an edit. Only session worktrees (ngtr/session-…) of the session's project are
+  // removed here, never one a session works in, never with uncommitted changes, and the branch only when it is merged.
+  const SESSION_BRANCH = /^ngtr\/session-[a-z0-9-]{1,40}$/;
+  handle("code:agent-worktree-create", async (_e, a) => {
+    const from = project(a.project);
+    return sessionWorktree(from.worktreeOf ? project(from.worktreeOf) : from);
+  });
+  handle("code:agent-worktree-list", async (_e, a) => {
+    const from = project(a.project);
+    const mainId = from.worktreeOf ?? from.id;
+    return load()
+      .filter((p) => p.worktreeOf === mainId)
+      .map((p) => ({ id: p.id, root: p.root, branch: p.branch, baseBranch: p.baseBranch }));
+  });
+  handle("code:agent-worktree-remove", async (_e, a) => {
+    const from = project(a.project);
+    const mainId = from.worktreeOf ?? from.id;
+    const wt = load().find((p) => p.id === a.worktree && p.worktreeOf === mainId);
+    if (!wt?.branch) throw new ToolError("That isn't one of this project's worktrees.");
+    if (!SESSION_BRANCH.test(wt.branch)) throw new ToolError(`${wt.branch} isn't a session's worktree; a subagent's or helper's ends with its work, and others are removed in the window.`);
+    if (wt.id === from.id || (Array.isArray(a.inUse) && a.inUse.includes(wt.id))) throw new ToolError("A session works in that worktree; it can't be removed while it does.");
+    void closeTerminal(wt.id);
+    closeConnections(wt.id);
+    const r = await removeWorktree({ ...project(mainId), gitCommonDir: wt.gitCommonDir }, { ...wt, branch: wt.branch }, { deleteBranch: "merged", force: false });
+    save(load().filter((p) => p.id !== wt.id));
+    return r;
   });
   const TASK_BRANCH = /^ngtr\/task-[a-z0-9-]{1,40}$/;
   handle("code:task-worktree", async (_e, a) => {

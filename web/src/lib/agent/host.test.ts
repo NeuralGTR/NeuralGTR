@@ -958,3 +958,65 @@ describe("automations", () => {
     await expect(page.host.handle({ type: "automation.save", automation: input() })).rejects.toThrow(/desktop app/);
   });
 });
+
+describe("session and worktree tools", () => {
+  const worktrees = [{ id: "w-old", root: "/wt/old", branch: "ngtr/session-old" }];
+  const withWorktrees = (steps: Step[], seen: { channel: string; arg: Record<string, unknown> }[], over: Partial<HostEnv> = {}) =>
+    setup(steps, {
+      worktrees: true,
+      call: async <T,>(channel: string, arg?: unknown) => {
+        seen.push({ channel, arg: arg as Record<string, unknown> });
+        if (channel === "code:checkpoint") return "snap" as T;
+        if (channel === "code:custom") return { skills: [], commands: [] } as T;
+        if (channel === "code:mcp-tools") return { servers: [] } as T;
+        if (channel === "code:tool") return { output: "ok" } as T;
+        if (channel === "code:agent-worktree-list") return worktrees as T;
+        if (channel === "code:agent-worktree-create") return { id: "w-new", root: "/wt/new", name: "p", branch: "ngtr/session-new" } as T;
+        if (channel === "code:agent-worktree-remove") return { branchKept: "ngtr/session-old" } as T;
+        if (channel === "code:background-ended" || channel === "code:nested-instructions") return [] as T;
+        return null as T;
+      },
+      ...over,
+    });
+
+  it("renames, makes a worktree and moves into it, so the next tool call runs there, and removes one", async () => {
+    const seen: { channel: string; arg: Record<string, unknown> }[] = [];
+    const t = withWorktrees(
+      [
+        { calls: [{ name: "rename_session", args: { title: "Fix  login" } }, { name: "create_worktree", args: { move: true } }] },
+        { calls: [{ name: "read_file", args: { path: "a.ts" } }, { name: "remove_worktree", args: { worktree: "ngtr/session-old" } }] },
+        { text: "done" },
+      ],
+      seen,
+    );
+    await t.host.handle({ type: "session.create", session: session({ mode: "full-auto" }) });
+    await t.host.handle({ type: "session.send", id: "s1", text: "go", ctx });
+    const s = t.view().sessions.s1;
+    expect(s).toMatchObject({ title: "Fix login", workProjectId: "w-new", branch: "ngtr/session-new" });
+    expect(seen.find((c) => c.channel === "code:tool")?.arg).toMatchObject({ project: "w-new", name: "read_file" });
+    expect(seen.find((c) => c.channel === "code:agent-worktree-remove")?.arg).toMatchObject({ worktree: "w-old", inUse: ["w-new"] });
+    const tools = s.items.filter((x) => x.kind === "tool");
+    expect(tools.find((x) => x.name === "create_worktree")).toMatchObject({ status: "done", output: expect.stringContaining("now works in the worktree /wt/new") });
+    expect(tools.find((x) => x.name === "remove_worktree")).toMatchObject({ status: "done", output: expect.stringContaining("isn't merged, so it was kept") });
+  });
+
+  it("asks before making a worktree in Ask mode, and a host without worktrees (ngtr) offers only rename_session", async () => {
+    const seen: { channel: string; arg: Record<string, unknown> }[] = [];
+    const t = withWorktrees([{ calls: [{ name: "create_worktree", args: {} }] }], seen);
+    t.hold();
+    await t.host.handle({ type: "session.create", session: session({ mode: "ask" }) });
+    const sending = t.host.handle({ type: "session.send", id: "s1", text: "go", ctx });
+    t.release();
+    await vi.waitFor(() => expect(t.view().sessions.s1.items.find((x) => x.kind === "tool")).toMatchObject({ name: "create_worktree", status: "waiting" }));
+    expect(seen.some((c) => c.channel === "code:agent-worktree-create")).toBe(false);
+    await t.host.handle({ type: "session.stop", id: "s1" });
+    await sending;
+    const names = (b: Record<string, unknown>) => (b.tools as { function: { name: string } }[]).map((x) => x.function.name);
+    expect(names(t.bodies[0])).toEqual(expect.arrayContaining(["rename_session", "list_worktrees", "remove_worktree"]));
+    const n = setup([{ text: "ok" }]);
+    await n.host.handle({ type: "session.create", session: session() });
+    await n.host.handle({ type: "session.send", id: "s1", text: "go", ctx });
+    expect(names(n.bodies[0])).toContain("rename_session");
+    expect(names(n.bodies[0])).not.toContain("create_worktree");
+  });
+});
