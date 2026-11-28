@@ -9,6 +9,7 @@ import type { AgentItem, Todo } from "@/lib/agent/loop";
 import type { WaitStage } from "@/lib/chat/wait-status";
 import type { Mode } from "@/lib/agent/tools";
 
+import { fileTree, type DiffView } from "./diffview.js";
 import { inlineMath, latexText, mermaidText } from "./textart.js";
 
 // ---------- the line editor ----------
@@ -186,6 +187,8 @@ export type Depth = "none" | "256" | "truecolor";
 export interface Colors {
   depth: Depth;
   theme: Theme;
+  /** A theme's own colours over the base palette (cli/prefs.ts). */
+  palette?: Partial<Record<PaletteKey, string>>;
 }
 
 /** The colour depth from the environment: NO_COLOR or a dumb terminal turns colour off; COLORTERM says 24-bit. */
@@ -209,9 +212,23 @@ export function pickTheme(env: Record<string, string | undefined>, reply: string
   return (reply && backgroundTheme(reply)) || "dark";
 }
 
+/**
+ * The colours to draw with: a named theme (NGTR_THEME, else ngtr.json's `theme`) gives its base and colours; `auto`
+ * (or a name that isn't a theme) follows the terminal's background.
+ */
+export function themeColors(depth: Depth, env: Record<string, string | undefined>, saved: string, themes: readonly { name: string; base: Theme; colors: Partial<Record<PaletteKey, string>> }[], reply: string | null): Colors {
+  const name = env.NGTR_THEME?.toLowerCase() || saved;
+  const t = themes.find((x) => x.name === name);
+  if (t) return { depth, theme: t.base, ...(Object.keys(t.colors).length ? { palette: t.colors } : {}) };
+  return { depth, theme: pickTheme({}, reply) };
+}
+
 /** A line's background: a raised panel, a second step for panels on panels and code, a diff's added or removed line, the menu's selection. */
 export type Bg = "panel" | "panel2" | "add" | "del" | "sel";
 type Ink = "muted" | "faint" | "accent" | "ok" | "error" | "warn" | "code" | "onColor" | Mode;
+/** The colours a theme file may set (docs/product/desktop.md#themes-and-keybinds). */
+export type PaletteKey = Ink | Bg;
+export const PALETTE_KEYS: readonly PaletteKey[] = ["muted", "faint", "accent", "ok", "error", "warn", "code", "onColor", "ask", "auto-edit", "full-auto", "plan", "panel", "panel2", "add", "del", "sel"];
 
 /**
  * NeuralGTR's terminal palette, one per background: the app's own tokens (web/src/app/globals.css: neutral greys, black
@@ -894,11 +911,100 @@ export interface Screen {
   panel: { title: string; lines: Line[] } | null;
   /** Files and command output waiting to go with the next message. */
   attached?: string[];
+  /** The open sessions as tabs; the bar shows when there are two or more. */
+  tabs?: TabInfo[];
+  /** The /diff viewer, over the transcript. */
+  viewer?: DiffView | null;
+}
+
+export interface TabInfo {
+  title: string;
+  current: boolean;
+  running: boolean;
+  /** Waiting for an answer (an approval) while another tab is in front. */
+  waiting: boolean;
+}
+
+/** The tab bar: each open session's number and title, the current one highlighted, ● working, △ waiting for you. */
+export function tabBar(tabs: readonly TabInfo[], width: number): Line {
+  // Each tab takes its title and three spaces around it.
+  const each = Math.max(8, Math.min(28, Math.floor((width - 1) / Math.max(1, tabs.length)) - 3));
+  const line: Line = [{ text: " " }];
+  tabs.forEach((t, i) => {
+    const mark = t.waiting ? "△ " : t.running ? "● " : "";
+    const title = `${i + 1} ${mark}${t.title.replace(/\s+/g, " ")}`;
+    const cut = textWidth(title) > each ? `${[...title].slice(0, each - 1).join("")}…` : title.padEnd(each);
+    line.push({ text: ` ${cut} `, style: t.current ? "select" : t.waiting ? "warn" : "muted" }, { text: " " });
+  });
+  return line;
+}
+
+/** A line cut or padded to exactly `w` columns. */
+const padTo = (l: Line, w: number): Line => {
+  const cut = fitLine(l, w);
+  const n = w - lineWidth(cut);
+  return n > 0 ? [...cut, { text: " ".repeat(n), bg: cut.at(-1)?.bg }] : cut;
+};
+
+const STATUS_STYLE: Record<string, Style> = { M: "warn", A: "ok", "?": "ok", D: "error", R: "accent" };
+
+/**
+ * The /diff viewer: the changed files as a tree on the left and the selected file's diff on the right; under 80
+ * columns one at a time (Enter opens a file, Esc goes back). `height` rows in all.
+ */
+export function diffViewLines(v: DiffView, width: number, height: number): Line[] {
+  const total = v.files.reduce((a, f) => ({ add: a.add + f.added, del: a.del + f.removed }), { add: 0, del: 0 });
+  const head: Line = [{ text: "  Changes", style: "bold" }, { text: ` · ${plural(v.files.length, "file")} `, style: "muted" }, { text: `+${total.add} `, style: "add" }, { text: `−${total.del}`, style: "del" }];
+  const hint: Line = [{ text: "  ↑↓ file · PgUp PgDn scroll · r reload · esc closes", style: "faint" }];
+  const room = Math.max(1, height - 2);
+  if (!v.files.length) return [head, [], [{ text: "  No changes against the last commit.", style: "muted" }], hint];
+  const wide = width >= 80;
+  const tree = fileTree(v.files.map((f) => f.path));
+  const treeLines = (w: number): Line[] =>
+    tree.map((r) => {
+      if (r.file === null) return padTo([{ text: `  ${"  ".repeat(r.depth)}${r.label}`, style: "faint" }], w);
+      const f = v.files[r.file];
+      const sel = r.file === v.selected;
+      return padTo(
+        [
+          { text: `  ${"  ".repeat(r.depth)}`, bg: sel ? "sel" : undefined },
+          { text: `${f.status} `, style: STATUS_STYLE[f.status], bg: sel ? "sel" : undefined },
+          { text: r.label, style: sel ? "bold" : undefined, bg: sel ? "sel" : undefined },
+          { text: f.binary ? " bin" : ` +${f.added} −${f.removed}`, style: "faint", bg: sel ? "sel" : undefined },
+        ],
+        w,
+      );
+    });
+  const f = v.files[Math.min(v.selected, v.files.length - 1)];
+  const diffLines = (w: number): Line[] => {
+    const numW = String(Math.max(1, ...f.rows.map((r) => r?.n ?? 0))).length;
+    const rows: Line[] = f.binary
+      ? [[{ text: "  A binary file: not shown.", style: "muted" }]]
+      : f.rows.map((r) =>
+          r === null
+            ? [{ text: `${" ".repeat(numW + 2)}⋯`, style: "faint" }]
+            : padTo([{ text: ` ${String(r.n).padStart(numW)} `, style: "faint", bg: r.kind === "+" ? "add" : r.kind === "-" ? "del" : undefined }, { text: `${r.kind} ${r.text.replace(/\t/g, "  ")}`, style: r.kind === "+" ? "add" : r.kind === "-" ? "del" : "code", bg: r.kind === "+" ? "add" : r.kind === "-" ? "del" : undefined }], w),
+        );
+    return [[{ text: ` ${f.path}`, style: "bold" }, { text: `  +${f.added} −${f.removed}`, style: "muted" }], ...rows.slice(v.scroll)];
+  };
+  // The tree scrolls to keep the selected file in view.
+  const keep = (lines: Line[], at: number) => lines.slice(Math.max(0, Math.min(at - Math.floor(room / 2), lines.length - room)), Math.max(0, Math.min(at - Math.floor(room / 2), lines.length - room)) + room);
+  const selRow = tree.findIndex((r) => r.file === v.selected);
+  if (!wide) {
+    const body = v.focus === "diff" ? diffLines(width).slice(0, room) : keep(treeLines(width), selRow);
+    return [head, ...body, ...Array.from({ length: room - body.length }, (): Line => []), [{ text: v.focus === "diff" ? "  PgUp PgDn scroll · esc back to the files" : "  ↑↓ file · enter opens it · r reload · esc closes", style: "faint" }]];
+  }
+  const lw = Math.min(40, Math.max(24, Math.floor(width * 0.3)));
+  const left = keep(treeLines(lw), selRow);
+  const right = diffLines(width - lw - 1).slice(0, room);
+  const out: Line[] = [head];
+  for (let i = 0; i < room; i++) out.push([...padTo(left[i] ?? [], lw), { text: "│", style: "faint" }, ...(right[i] ?? [])]);
+  return [...out, hint];
 }
 
 /** Turns a line into terminal text in the given colours; without colour only bold, dim and reverse are kept. */
 export function paint(l: Line, c: Colors = { depth: "256", theme: "dark" }): string {
-  const pal = PALETTE[c.theme];
+  const pal = c.palette ? { ...PALETTE[c.theme], ...c.palette } : PALETTE[c.theme];
   return l
     .map((s) => {
       const def = s.style ? STYLE_DEF[s.style] : {};
@@ -967,6 +1073,7 @@ export const HELP_LINES: Line[] = [
       ["!command", "run it in the project; the output goes with your next message"],
       ["Ctrl+G", "write the message in $VISUAL / $EDITOR"],
       ["Ctrl+P", "the command palette: type to filter, Enter to run"],
+      ["Ctrl+X, then a key", "the leader: N new tab, ←/→ switch tabs, W close tab, D /diff; /keys lists them"],
       ["Ctrl+V", "attach the image on the clipboard (or paste an image's path)"],
       ["PgUp PgDn", "scroll the transcript"],
       ["Ctrl+A / E", "start / end of the line"],
@@ -987,6 +1094,8 @@ export const HELP_LINES: Line[] = [
       ["/approve", "carry out the plan it proposed"],
       ["/new", "start a new session"],
       ["/sessions", "pick another session in this folder"],
+      ["/diff", "the changes in this folder: files as a tree, each file's diff"],
+      ["/theme, /keys", "pick the colours; your keys (~/.neuralgtr/ngtr.json)"],
       ["/undo, /redo", "take back the last message and its file changes; put them back"],
       ["/btw <question>", "a side question, even while it works; not added to the session"],
       ["/plugins", "the plugins and their hooks"],
@@ -1173,12 +1282,14 @@ export function frame(s: Screen, cols: number, rows: number): { lines: Line[]; c
   // A blank line between the transcript and what sits under it.
   const stack = [[], ...status, ...over];
 
-  const fixed = bottom.length + 1 + stack.length;
+  const bar = s.tabs && s.tabs.length > 1 ? [tabBar(s.tabs, width)] : [];
+  const fixed = bottom.length + 1 + stack.length + bar.length;
   const room = Math.max(1, rows - fixed);
   let body: Line[];
   let maxScroll = 0;
-  const empty = !s.items.length && !s.panel;
-  if (s.panel) {
+  const empty = !s.items.length && !s.panel && !s.viewer;
+  if (s.viewer) body = diffViewLines(s.viewer, width, room);
+  else if (s.panel) {
     const inner = s.panel.lines.flatMap((l) => (lineWidth(l) > width - 4 ? wrapSegs(l, width - 4) : [l]));
     body = panel([[], [{ text: s.panel.title, style: "bold" }, { text: "  esc closes", style: "faint" }], [], ...inner, []], width, { bar: "accent" }).slice(0, room);
   } else if (empty) body = welcome(s, width).slice(0, room);
@@ -1193,7 +1304,7 @@ export function frame(s: Screen, cols: number, rows: number): { lines: Line[]; c
   const blank = (n: number) => Array.from({ length: n }, (): Line => []);
   // The start screen sits in the middle; the transcript and panels sit at the bottom, over the prompt.
   const top = empty ? [...blank(Math.floor(free / 2)), ...body, ...blank(free - Math.floor(free / 2))] : [...blank(free), ...body];
-  const lines = [...top, ...stack, ...bottom, footer(s, width)].map((l) => fitLine(l, width));
-  if (cursor) cursor = { row: top.length + stack.length + cursor.row, col: Math.min(width - 1, cursor.col) };
+  const lines = [...bar, ...top, ...stack, ...bottom, footer(s, width)].map((l) => fitLine(l, width));
+  if (cursor) cursor = { row: bar.length + top.length + stack.length + cursor.row, col: Math.min(width - 1, cursor.col) };
   return { lines, cursor, maxScroll };
 }

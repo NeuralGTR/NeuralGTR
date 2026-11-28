@@ -1591,7 +1591,19 @@ terminal, `TERM` is `dumb`, `--no-input` is set or `--plain` is given, it works 
 - **Colour:** the app's own palette (neutral greys, black and white, `web/src/app/globals.css`), with colour only
   where it means something: diff lines, errors, warnings and the Auto-edit and Full auto bars. 24-bit when `COLORTERM` is `truecolor` or `24bit`, else the 256-colour table. Dark or light follows the
   terminal's background, which `ngtr` asks the terminal for at start (OSC 11; dark when it doesn't answer within
-  150 ms). `NGTR_THEME=dark` or `light` picks one; `NO_COLOR` turns colour off and keeps bold and reverse.
+  150 ms). `/theme` picks another one and saves it, `NGTR_THEME=<name>` picks one for a run
+  ([Themes and keybinds](#themes-and-keybinds)); `NO_COLOR` turns colour off and keeps bold and reverse.
+- **Tabs:** with two or more sessions open, a tab bar over the transcript shows each one's number and title, ● while it
+  works and △ when it waits for your answer. **Ctrl+X N** opens a new session in a new tab, **Ctrl+X ←/→** moves
+  between them, **Ctrl+X W** closes one (the session is kept, and a running turn goes on in the background). A tool
+  approval in another tab waits until you switch to it. `/sessions` opens a session in the current tab, or in a new
+  one when the current tab is still working.
+- **The diff viewer:** `/diff` shows the folder's changes against the last commit, new files too, with the changed
+  files as a tree on the left and the selected file's diff on the right with line numbers. Under 80 columns it shows
+  one side at a time. ↑ ↓ pick a file; PgUp, PgDn and space scroll; Enter opens a file when narrow; `r` reloads; Esc
+  or `q` closes it (`desktop/cli/diffview.ts`). It needs a git repository.
+- **What's new:** the first start after an update shows what changed in a panel, once (`desktop/cli/whats-new.ts`). A
+  first install shows nothing.
 
 | Key | What it does |
 | --- | --- |
@@ -1608,6 +1620,7 @@ terminal, `TERM` is `dumb`, `--no-input` is set or `--plain` is given, it works 
 | **Ctrl+L** | Redraw. |
 | **Tab** | Complete a `/` command or an `@file`; **/** alone opens the command menu, **@** the project's files, best match first (↑ ↓ to move, Enter or Tab to pick). |
 | **Ctrl+G** | Edit the prompt in `$VISUAL` or `$EDITOR` (else `vi`, Notepad on Windows); saving and quitting puts the text back. |
+| **Ctrl+X**, then a key | The leader key: **N** new tab, **←/→** next or previous tab, **W** close tab, **S** `/sessions`, **M** `/model`, **U** `/undo`, **R** `/redo`, **D** `/diff`, **T** `/theme`, **P** the palette, **E** `$EDITOR`. The next key counts for 2 seconds; `/keys` lists them all ([Themes and keybinds](#themes-and-keybinds)). |
 | **Ctrl+P** | The command palette: every command and a few actions (edit in `$EDITOR`, attach the clipboard's image, next mode); type to filter, Enter to run. |
 | **Ctrl+V**, paste | Paste an image: Ctrl+V reads a picture from the clipboard (`osascript` on macOS, `wl-paste` or `xclip` on Linux, PowerShell on Windows); pasting or dragging an image file's path attaches the file. Pasted text keeps its line breaks (bracketed paste) and isn't sent until Enter. What goes with the next message is listed under the prompt (`+ shot.png, $ npm test`). |
 
@@ -1620,10 +1633,44 @@ terminal, `TERM` is `dumb`, `--no-input` is set or `--plain` is given, it works 
 | `/new`, `/clear` | A new session. |
 | `/sessions` | This folder's sessions, newest first; pick one to switch to it (a running one keeps running). |
 | `/undo`, `/redo` | `/undo` takes back the last message you typed with the host's [rewind](#rewind): the conversation and its file changes (the conversation only, with a note, when there was no checkpoint), and puts the message back in the box. `/redo` puts back what `/undo` took, files as they were at `/undo`, until something new happens in the session. |
+| `/diff` | The [diff viewer](#the-full-screen-interface): changed files as a tree and each file's diff. |
+| `/theme` | Pick a theme: `auto` (follow the terminal), the built-ins or yours; saved in `~/.neuralgtr/ngtr.json`. |
+| `/keys` | The leader key and every binding, yours over the defaults, and what was wrong in `ngtr.json`. |
 | `/btw <question>` | A [side question](#side-questions-in-code) about the session, also while it works, answered by its model in a panel; not added to the session. Esc closes it. |
 | `/plugins` | The [plugins](#plugins) found for this folder, whether each is on, and their hooks. |
 | `/browser` | Connect your own browser ([browser-extension.md](browser-extension.md#connecting-the-desktop-app-and-ngtr)): shows a pairing code, or the connected browser. `/browser pair` pairs another one; `/browser <task>` does a task in it. |
 | `/review`, `/test`, … | Skills: the built-ins and the project's. |
+
+#### Themes and keybinds
+
+`ngtr` reads `~/.neuralgtr/ngtr.json` at start and on `ngtr reload` (`desktop/cli/prefs.ts`). Each field is optional,
+and `ngtr` keeps fields it doesn't know when it saves:
+
+```json
+{
+  "theme": "light-contrast",
+  "leader": "ctrl+x",
+  "keys": { "leader g": "/goal", "f5": "/diff", "alt+n": "tab-new", "leader d": null }
+}
+```
+
+- **`theme`:** `auto` (the default: dark or light from the terminal's background), `dark`, `light`, `dark-contrast`,
+  `light-contrast`, or one of yours. `/theme` sets it. `NGTR_THEME=<name>` wins for one run.
+- **Your themes** are files in `~/.neuralgtr/themes/<name>.json`: `{"base": "dark" | "light", "description": "…",
+  "colors": {"accent": "#ff8800"}}`. A theme starts from its base palette and changes the colours it names. The keys
+  are `muted`, `faint`, `accent`, `ok`, `error`, `warn`, `code`, `onColor`, the mode colours `ask`, `auto-edit`,
+  `full-auto` and `plan`, and the backgrounds `panel`, `panel2`, `add`, `del` and `sel`. Values are `#rrggbb`. A
+  theme with your name replaces a built-in one.
+- **`leader`:** the leader key, Ctrl+X by default. Ctrl+C, Enter and Esc can't be the leader.
+- **`keys`:** a key, or `leader <key>` for a key pressed after the leader, mapped to a line run as if you typed it
+  (`/undo`, `/plan write tests`, `!npm test`) or to an action: `palette`, `editor`, `paste-image`, `next-mode`,
+  `redraw`, `scroll-up`, `scroll-down`, `tab-new`, `tab-next`, `tab-prev`, `tab-close`. `null` removes a default.
+  Keys are written like `ctrl+o`, `alt+n`, `shift+tab`, `f5` or `leader n`. Ctrl+C, Enter and Esc keep their meaning,
+  and a plain letter can only be bound after the leader, so typing isn't taken over.
+
+Something wrong in the file (bad JSON, a key ngtr can't read, an unknown action, a colour that isn't `#rrggbb`) shows
+as a note at start and in `/keys`, and the rest of the file still applies. A file that isn't valid JSON is never
+overwritten: `/theme` then applies only for that run and says why.
 
 #### Installing ngtr from npm
 

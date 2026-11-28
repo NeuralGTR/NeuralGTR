@@ -31,7 +31,10 @@ import type { AskPlugin, LocalPlugin } from "../src/code/local-calls.js";
 import { cleanPaste, clipboardImage, completeMention, fileAttachment, matchFiles, mentionAt, mentionAttachments, pastedImagePath, projectFiles, resolvePath, shellAttachment } from "./attach.js";
 
 import { filterPalette, keepRedo, lastUndoable, sessionChoices, type RedoEntry } from "./commands.js";
-import { colorDepth, edit, emptyEditor, frame, HELP_LINES, markdown, MODE_HELP, MODE_LABEL, paint, pickTheme, replyNotStarted, setText, type Colors, type Editor, type Key, type Line, type Menu, type Question, type Screen } from "./tui.js";
+import { parseUnifiedDiff, untrackedFile, type DiffView } from "./diffview.js";
+import { ACTIONS, bindingFor, keyLabel, loadPrefs, loadThemes, matches, savePrefs, type Target } from "./prefs.js";
+import { whatsNew } from "./whats-new.js";
+import { colorDepth, edit, emptyEditor, frame, HELP_LINES, markdown, MODE_HELP, MODE_LABEL, paint, themeColors, replyNotStarted, setText, type Colors, type Editor, type Key, type Line, type Menu, type Question, type Screen } from "./tui.js";
 
 const MODES: Mode[] = ["ask", "auto-edit", "full-auto", "plan"];
 type ToolItem = Extract<AgentItem, { kind: "tool" }>;
@@ -45,6 +48,9 @@ const TUI_COMMANDS: SlashCommand[] = [
   { name: "undo", description: "Take back the last message: the conversation and its file changes", kind: "app" },
   { name: "redo", description: "Put back what /undo took", kind: "app" },
   { name: "sessions", description: "Pick another session in this folder", kind: "app" },
+  { name: "diff", description: "The changes in this folder: files as a tree, each file's diff", kind: "app" },
+  { name: "theme", description: "Pick the colours (saved in ~/.neuralgtr/ngtr.json)", kind: "app" },
+  { name: "keys", description: "Your key bindings and the leader key", kind: "app" },
   { name: "plugins", description: "The plugins and their hooks", kind: "app" },
   { name: "browser", description: "Connect your own browser (the NeuralGTR extension), or do a task in it", kind: "app" },
   { name: "clear", description: "Start a new session (same as /new)", kind: "app" },
@@ -81,7 +87,13 @@ export interface TuiOptions {
 export function runTui(o: TuiOptions): Promise<void> {
   const out = process.stdout;
   const input = process.stdin;
-  let colors: Colors = { depth: colorDepth(process.env), theme: pickTheme(process.env, null) };
+  const depth = colorDepth(process.env);
+  /** ngtr.json (theme, leader, keys) and the themes, read at start and on reload (cli/prefs.ts). */
+  let prefs = loadPrefs();
+  let themes = loadThemes();
+  /** The terminal's answer about its background, for the `auto` theme. */
+  let bgReply: string | null = null;
+  let colors: Colors = themeColors(depth, process.env, prefs.theme, themes.themes, null);
   let branch: string | undefined;
   let view = o.view;
   let sessionId = o.session.id;
@@ -108,6 +120,14 @@ export function runTui(o: TuiOptions): Promise<void> {
   let plugins: LocalPlugin[] = [];
   let tick = 0;
   let startedAt = 0;
+  /** When each session's running turn started, so a tab shows its own clock. */
+  const started: Record<string, number> = {};
+  /** The open sessions, one tab each; the current one is `sessionId`. */
+  let tabs: string[] = [o.session.id];
+  /** The /diff viewer while it is open. */
+  let viewer: DiffView | null = null;
+  /** When the leader key was pressed; the next key within 2 s is looked up after it. */
+  let leaderAt = 0;
   /** The reply being waited for and since when; when our own model last answered (a GPU answering stays on a while). */
   let waitFor: { id: string; since: number; warm: boolean } | null = null;
   let answeredAt = 0;
@@ -117,7 +137,7 @@ export function runTui(o: TuiOptions): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   /** What is asked over the input box, one at a time: tool approvals and plugin questions. */
-  type Asking = { q: Question; answer: (choice: number | "cancel") => void };
+  type Asking = { q: Question; answer: (choice: number | "cancel") => void; session?: string };
   const queue: Asking[] = [];
   const asking = () => queue[0] ?? null;
 
@@ -181,6 +201,8 @@ export function runTui(o: TuiOptions): Promise<void> {
       menu,
       panel,
       attached: pendingFiles.map((f) => f.name),
+      tabs: tabs.map((id) => ({ title: view.sessions[id]?.title ?? "Session", current: id === sessionId, running: !!view.running[id], waiting: id !== sessionId && !!view.running[id]?.pending })),
+      viewer,
     };
     const f = frame(screen, out.columns || 80, out.rows || 24);
     maxScroll = f.maxScroll;
@@ -200,8 +222,8 @@ export function runTui(o: TuiOptions): Promise<void> {
     redraw();
   }, 90);
 
-  const ask = (q: Question, answer: Asking["answer"]) => {
-    queue.push({ q, answer });
+  const ask = (q: Question, answer: Asking["answer"], session?: string) => {
+    queue.push({ q, answer, session });
     redraw();
   };
   const settle = (choice: number | "cancel") => {
@@ -257,11 +279,22 @@ export function runTui(o: TuiOptions): Promise<void> {
         if (o.attention.notify) out.write(`\x1b]9;${`${a.title}: ${a.body}`.replace(/[\x00-\x1f\x7f]/g, " ")}\x07`);
         if (o.attention.sound) out.write("\x07");
       }
+      if (ev.type === "run.changed" && ev.run && !started[ev.id]) started[ev.id] = Date.now();
+      if (ev.type === "run.changed" && !ev.run) delete started[ev.id];
       if (!was && running()) startedAt = Date.now();
       // A plugin turned on during the turn shows in the footer once the turn ends.
       if (was && !running()) refreshPlugins();
+      askPending();
+      // A new reply brings the view back to the bottom.
+      if (ev.type === "session.changed" && ev.id === sessionId && scroll && running()) scroll = 0;
+      redraw();
+    });
+
+    /** The current tab's tool approval, asked once; other tabs' wait (△ in the tab bar) until you switch to them. */
+    const askPending = () => {
       const pending = view.running[sessionId]?.pending;
       if (pending && !queue.some((a) => a.q.kind === "tool")) {
+        const sid = sessionId;
         const items = session()?.items ?? [];
         const find = (list: readonly AgentItem[]): ToolItem | undefined => {
           for (const it of list) {
@@ -273,15 +306,16 @@ export function runTui(o: TuiOptions): Promise<void> {
         };
         const tool = find(items);
         const choices = toolChoices(tool);
-        ask({ kind: "tool", tool, choices, selected: 0 }, (c) => {
-          const approval: Approval = c === "cancel" || c === choices.length - 1 ? "deny" : c === 0 ? "once" : "always";
-          void o.host.handle({ type: "session.answer", id: sessionId, approval });
-        });
+        ask(
+          { kind: "tool", tool, choices, selected: 0 },
+          (c) => {
+            const approval: Approval = c === "cancel" || c === choices.length - 1 ? "deny" : c === 0 ? "once" : "always";
+            void o.host.handle({ type: "session.answer", id: sid, approval });
+          },
+          sid,
+        );
       }
-      // A new reply brings the view back to the bottom.
-      if (ev.type === "session.changed" && ev.id === sessionId && scroll && running()) scroll = 0;
-      redraw();
-    });
+    };
 
     const sendTurn = (text: string, extra: { command?: string; goal?: boolean; mode?: Mode; queue?: boolean } = {}) => {
       note = null;
@@ -312,8 +346,15 @@ export function runTui(o: TuiOptions): Promise<void> {
 
     const newSession = async () => {
       if (running()) await o.host.handle({ type: "session.stop", id: sessionId });
+      return openNew(false);
+    };
+
+    /** A new session: in this tab (`/new`), or in a new tab beside it (the running one keeps running). */
+    const openNew = async (tab: boolean) => {
       const s: CodeSession = { id: newId(), projectId: ctx.project.id, title: "New session", createdAt: Date.now(), updatedAt: Date.now(), items: [], todos: [], mode, model: ctx.model };
       await o.host.handle({ type: "session.create", session: s });
+      tabs = tab ? [...tabs, s.id] : tabs.map((id) => (id === sessionId ? s.id : id));
+      leaveSession();
       sessionId = s.id;
       scroll = 0;
       note = null;
@@ -394,9 +435,21 @@ export function runTui(o: TuiOptions): Promise<void> {
       };
     };
 
+    /** Questions about the tab being left wait for it (asked again when you come back). */
+    const leaveSession = () => {
+      for (let i = queue.length - 1; i >= 0; i--) if (queue[i].session === sessionId) queue.splice(i, 1);
+    };
+
+    /**
+     * Shows a session: its tab if it has one; else in this tab, or in a new tab when this one is still working so it
+     * stays in view.
+     */
     const switchTo = (s: CodeSession) => {
       if (s.id === sessionId) return;
+      if (!tabs.includes(s.id)) tabs = running() ? [...tabs, s.id] : tabs.map((id) => (id === sessionId ? s.id : id));
+      leaveSession();
       sessionId = s.id;
+      startedAt = started[s.id] ?? 0;
       mode = s.mode;
       if (s.model) {
         const info = o.models.find((m) => m.id === s.model);
@@ -408,6 +461,120 @@ export function runTui(o: TuiOptions): Promise<void> {
       redoStack = [];
       undoneAt = null;
       note = `Session: ${s.title}`;
+      askPending();
+    };
+
+    /** Tabs: the next or previous one, or close this one (its session is kept; /sessions opens it again). */
+    const cycleTab = (step: number) => {
+      if (tabs.length < 2) return void (note = "One tab open. Ctrl+X N opens another.");
+      const next = view.sessions[tabs[(tabs.indexOf(sessionId) + step + tabs.length) % tabs.length]];
+      if (next) switchTo(next);
+    };
+    const closeTab = () => {
+      if (tabs.length < 2) return void (note = "This is the only tab. /exit quits (the session is kept).");
+      const at = tabs.indexOf(sessionId);
+      const next = view.sessions[tabs[at === tabs.length - 1 ? at - 1 : at + 1]];
+      const closing = sessionId;
+      if (next) switchTo(next);
+      tabs = tabs.filter((id) => id !== closing);
+      note = view.running[closing] ? "Tab closed; its turn goes on in the background (/sessions shows it)." : "Tab closed; the session is kept.";
+    };
+
+    /** /diff: the folder's changes against the last commit, untracked files too, in the viewer. */
+    const openDiff = async (keep = false) => {
+      const root = ctx.project.root;
+      const git = (args: string[]) => new Promise<string | null>((resolve) => execFile("git", args, { cwd: root, timeout: 15_000, maxBuffer: 32 * 1024 * 1024 }, (err, stdout) => resolve(err ? null : stdout)));
+      if ((await git(["rev-parse", "--is-inside-work-tree"]))?.trim() !== "true") return void (note = "/diff shows git's changes, and this folder isn't a git repository.");
+      const hasHead = (await git(["rev-parse", "--verify", "-q", "HEAD"])) !== null;
+      const diff = await git(["diff", ...(hasHead ? ["HEAD"] : ["--cached"]), "--no-color", "--no-ext-diff", "-M", "--"]);
+      if (diff === null) return void (note = "git diff failed in this folder.");
+      const files = parseUnifiedDiff(diff);
+      const others = ((await git(["ls-files", "--others", "--exclude-standard", "-z"])) ?? "").split("\0").filter(Boolean).slice(0, 500);
+      for (const f of others) {
+        let text: string | null;
+        try {
+          const buf = readFileSync(path.join(root, f));
+          text = buf.length <= 256 * 1024 && !buf.includes(0) ? buf.toString("utf8") : null;
+        } catch {
+          text = null;
+        }
+        files.push(untrackedFile(f, text));
+      }
+      const selected = keep && viewer ? Math.min(viewer.selected, Math.max(0, files.length - 1)) : 0;
+      viewer = { files, selected, scroll: 0, focus: keep && viewer ? viewer.focus : "files" };
+      menu = null;
+      panel = null;
+    };
+
+    /** /theme: auto (follow the terminal) or a theme; picked themes are saved in ngtr.json. */
+    const pickThemeMenu = () => {
+      themes = loadThemes();
+      const list = [{ name: "auto", description: "Follow the terminal's background (dark or light)" }, ...themes.themes];
+      menu = {
+        kind: "pick",
+        title: "Theme",
+        items: list.map((t) => ({ label: t.name, detail: t.description, hint: t.name === prefs.theme ? "current" : undefined })),
+        selected: Math.max(0, list.findIndex((t) => t.name === prefs.theme)),
+        pick: (i) => {
+          prefs = { ...prefs, theme: list[i].name };
+          colors = themeColors(depth, process.env, prefs.theme, themes.themes, bgReply);
+          const saved = savePrefs({ theme: prefs.theme });
+          note = process.env.NGTR_THEME ? `NGTR_THEME=${process.env.NGTR_THEME} is set, so it wins over the saved theme.` : saved ? `Theme: ${prefs.theme} (saved in ~/.neuralgtr/ngtr.json)` : `Theme: ${prefs.theme} for this run (ngtr.json couldn't be written; is it valid JSON?)`;
+          drawn = false;
+        },
+      };
+      if (themes.errors.length) note = themes.errors.join(" ");
+    };
+
+    /** /keys: the leader and every binding, from ngtr.json over the defaults. */
+    const showKeys = () => {
+      const lead = keyLabel(prefs.keymap.leader);
+      const lines: Line[] = [
+        [{ text: "Leader ", style: "bold" }, { text: lead, style: "accent" }, { text: ": press it, then the key.", style: "muted" }],
+        [],
+        ...prefs.keymap.bindings.map((b): Line => [{ text: `  ${b.label.padEnd(18)}`, style: "accent" }, { text: "line" in b.target ? b.target.line : `${ACTIONS[b.target.action]}`, style: "muted" }]),
+        [],
+        [{ text: 'Change them in ~/.neuralgtr/ngtr.json: {"leader": "ctrl+x", "keys": {"leader g": "/goal", "f5": "/diff", "leader d": null}}', style: "faint" }],
+        ...prefs.errors.map((e): Line => [{ text: e, style: "warn" }]),
+      ];
+      panel = { title: "Keys", lines };
+    };
+
+    /** What a key binding runs: an action, or a line as if typed. */
+    const runTarget = (t: Target) => {
+      if ("line" in t) return void run(t.line).then(redraw);
+      switch (t.action) {
+        case "palette":
+          paletteQuery = "";
+          menu = null;
+          return openPalette();
+        case "editor":
+          return void openEditor();
+        case "paste-image":
+          return void clipboardImage().then((f) => (f ? attachImage(f) : ((note = "There's no image on the clipboard."), redraw())));
+        case "next-mode":
+          setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
+          note = `${MODE_LABEL[mode]}: ${MODE_HELP[mode]}`;
+          return;
+        case "redraw":
+          drawn = false;
+          out.write("\x1b[2J");
+          return;
+        case "scroll-up":
+          scroll = Math.min(maxScroll, scroll + Math.max(1, (out.rows || 24) - 10));
+          return;
+        case "scroll-down":
+          scroll = Math.max(0, scroll - Math.max(1, (out.rows || 24) - 10));
+          return;
+        case "tab-new":
+          return void openNew(true).then(redraw);
+        case "tab-next":
+          return cycleTab(1);
+        case "tab-prev":
+          return cycleTab(-1);
+        case "tab-close":
+          return closeTab();
+      }
     };
 
     /** /btw: a side question about the session, answered by its model in a panel without tools; not added to it. */
@@ -653,6 +820,12 @@ export function runTui(o: TuiOptions): Promise<void> {
           return redo();
         case "sessions":
           return pickSession();
+        case "diff":
+          return openDiff();
+        case "theme":
+          return pickThemeMenu();
+        case "keys":
+          return showKeys();
         case "btw":
           return sideQuestion(args);
         case "approve": {
@@ -793,6 +966,51 @@ export function runTui(o: TuiOptions): Promise<void> {
         redraw();
         return;
       }
+      if (viewer) {
+        const v = viewer;
+        const f = v.files[v.selected];
+        const page = Math.max(1, (out.rows || 24) - 14);
+        const wide = (out.columns || 80) >= 80;
+        if (k.name === "escape" || typed === "q" || (k.ctrl && k.name === "c")) {
+          if (!wide && v.focus === "diff" && k.name === "escape") v.focus = "files";
+          else viewer = null;
+        } else if (k.name === "up" && (wide || v.focus === "files")) viewer = { ...v, selected: Math.max(0, v.selected - 1), scroll: 0 };
+        else if (k.name === "down" && (wide || v.focus === "files")) viewer = { ...v, selected: Math.min(v.files.length - 1, v.selected + 1), scroll: 0 };
+        else if (k.name === "return" || k.name === "enter") viewer = { ...v, focus: "diff" };
+        else if (f && (k.name === "pagedown" || typed === " " || (k.name === "down" && v.focus === "diff"))) viewer = { ...v, scroll: Math.min(Math.max(0, f.rows.length - 1), v.scroll + (k.name === "down" ? 1 : page)) };
+        else if (k.name === "pageup" || (k.name === "up" && v.focus === "diff")) viewer = { ...v, scroll: Math.max(0, v.scroll - (k.name === "up" ? 1 : page)) };
+        else if (typed === "r") void openDiff(true).then(redraw);
+        redraw();
+        return;
+      }
+      // The leader key, then a key bound after it (cli/prefs.ts); the leader waits 2 seconds.
+      if (leaderAt && !panel && !menu) {
+        const fresh = Date.now() - leaderAt < 2000;
+        leaderAt = 0;
+        note = null;
+        const b = fresh ? bindingFor(prefs.keymap, true, k, typed) : null;
+        if (b) {
+          runTarget(b.target);
+          return redraw();
+        }
+        if (fresh && k.name !== "escape") {
+          note = `${keyLabel(prefs.keymap.leader)} then that key does nothing. /keys lists them.`;
+          return redraw();
+        }
+      }
+      if (!panel && !menu && matches(prefs.keymap.leader, k, typed)) {
+        leaderAt = Date.now();
+        const short = prefs.keymap.bindings.filter((b) => b.leader).slice(0, 8).map((b) => `${b.key.name} ${"line" in b.target ? b.target.line : b.target.action}`);
+        note = `${keyLabel(prefs.keymap.leader)} … ${short.join(" · ")}`;
+        return redraw();
+      }
+      if (!panel && !menu) {
+        const b = bindingFor(prefs.keymap, false, k, typed);
+        if (b) {
+          runTarget(b.target);
+          return redraw();
+        }
+      }
       if (panel) {
         if (k.name === "escape" || k.name === "return" || k.name === "q" || (k.ctrl && k.name === "c")) {
           panel = null;
@@ -901,7 +1119,8 @@ export function runTui(o: TuiOptions): Promise<void> {
     // Ask the terminal its background before keys are read, so the answer isn't taken for typing.
     void terminalBackground(input, out, colors).then((reply) => {
       if (done) return;
-      colors = { ...colors, theme: pickTheme(process.env, reply) };
+      bgReply = reply;
+      colors = themeColors(depth, process.env, prefs.theme, themes.themes, reply);
       readline.emitKeypressEvents(input);
       input.on("keypress", onKey);
       out.on("resize", redraw);
@@ -913,12 +1132,21 @@ export function runTui(o: TuiOptions): Promise<void> {
       refreshCustom();
       refreshPlugins();
       o.onReload(() => {
+        prefs = loadPrefs();
+        themes = loadThemes();
+        colors = themeColors(depth, process.env, prefs.theme, themes.themes, bgReply);
         void projectFiles(ctx.project.root).then((f) => (files = f));
         refreshCustom();
         refreshPlugins();
         note = "Reloaded: models, skills, commands and plugins.";
         redraw();
       });
+      // What's new, once per version (cli/whats-new.ts); and anything wrong in ngtr.json or the themes.
+      const fresh = whatsNew(o.version, prefs.seenVersion, Object.keys(view.sessions).length > 1 || o.session.items.length > 0);
+      if (fresh) panel = { title: `What's new in ngtr ${o.version}`, lines: fresh.map((l): Line => [{ text: "• ", style: "accent" }, { text: l }]) };
+      if (prefs.seenVersion !== o.version) savePrefs({ seenVersion: o.version });
+      const problems = [...prefs.errors, ...themes.errors];
+      if (problems.length) note = problems.join(" ");
       if (o.task.trim()) void run(o.task.trim());
       draw();
     });
