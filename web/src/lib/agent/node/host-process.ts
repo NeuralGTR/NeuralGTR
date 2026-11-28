@@ -32,7 +32,7 @@ import { createHost, type AgentHost } from "../host";
 import type { HostCommand, HostEvent } from "../protocol";
 import { LINK_PORTS } from "@/lib/browser/link";
 
-import { browserLink } from "./browser-link";
+import { type BrowserLink, browserLink } from "./browser-link";
 import { diagnose, type Diagnose } from "./diagnostics";
 import { automationStore, fileStore } from "./file-store";
 import { phoneLinks, type PhoneLinks } from "./phones";
@@ -59,6 +59,8 @@ export type ToHost =
   | { t: "pair-cancel" }
   /** Pairing through the account: the service to keep an offer open on while signed in, or null. */
   | { t: "lobby"; relay: string | null }
+  /** The account's browser-link key while signed in (app/api/browser-link), or null: the extension pairs with no code. */
+  | { t: "browser-account"; key: string | null }
   /** Attention said a session needs an answer or finished while nobody looked: push it to phones that asked. */
   | { t: "push"; message: PushMessage }
   /** The Help menu's troubleshooting items (docs/operations/troubleshooting.md). */
@@ -94,6 +96,9 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function startHostProcess(port: Port): void {
   let host: AgentHost | null = null;
   let phones: PhoneLinks | null = null;
+  let userBrowser: BrowserLink | null = null;
+  // The key can arrive before init (the main process sends it whenever the sign-in changes).
+  let browserKey: string | null = null;
   let config: HostConfig = { settings: DEFAULT_CODE_SETTINGS, skillsOff: [], rules: {} };
   let providers: string | null = null;
   let search: string | null = null;
@@ -152,12 +157,13 @@ export function startHostProcess(port: Port): void {
       // The agent's session and worktree tools (docs/product/desktop.md#session-and-worktree-tools).
       worktrees: true,
       // The user's own browser, through the extension (docs/product/browser-extension.md): the app's port is the first.
-      userBrowser: browserLink({ dir: m.dir, ports: LINK_PORTS.slice(0, 1), name: "NeuralGTR Desktop", client: "NeuralGTR Code" }),
+      userBrowser: (userBrowser = browserLink({ dir: m.dir, ports: LINK_PORTS.slice(0, 1), name: "NeuralGTR Desktop", client: "NeuralGTR Code" })),
       // Code mode's QuickJS engine, in this Node process only (docs/product/desktop.md#code-mode).
       runScript: runScriptInHost,
       // Plugins' hooks (docs/product/desktop.md#plugins) run in the same engine.
       pluginEngine: quickjs,
     });
+    userBrowser.setAccountKey(browserKey);
     host.subscribe((ev) => port.postMessage({ t: "event", ev }));
     phones = phoneLinks(host, (pairing) => port.postMessage({ t: "paired", pairing }), (channel, arg) =>
       // The models this computer offers (its bundled server with its connections), for a remote workspace's picker.
@@ -198,6 +204,9 @@ export function startHostProcess(port: Port): void {
         return phones?.cancel();
       case "lobby":
         return phones?.lobby(m.relay);
+      case "browser-account":
+        browserKey = typeof m.key === "string" && m.key ? m.key : null;
+        return userBrowser?.setAccountKey(browserKey);
       case "push":
         return phones?.notify(m.message);
       case "called": {

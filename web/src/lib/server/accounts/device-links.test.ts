@@ -7,6 +7,7 @@ import { POST as tokenPost } from "@/app/api/auth/device/token/route";
 import { GET as sessionGet } from "@/app/api/auth/session/route";
 import { POST as logoutPost } from "@/app/api/auth/logout/route";
 import { GET as passkeysGet } from "@/app/api/account/passkeys/route";
+import { GET as browserLinkGet } from "@/app/api/browser-link/route";
 
 import { resetDatabaseForTests, run } from "./db";
 import { resetRateLimitsForTests } from "./http";
@@ -163,6 +164,33 @@ describe("desktop sign-in", () => {
     expect((await logoutPost(post("/api/auth/logout", {}, { ...bearer, ...me }))).status).toBe(200);
     expect(await who(bearer)).toBeNull();
     expect((await who(me))?.email).toBe("a@example.com");
+  });
+
+  it("the browser-link key goes to the extension and the desktop app of one account alike, never to a browser's session", async () => {
+    const sessionOf = async (me: Record<string, string>, extension: boolean) => {
+      const { verifier, link } = appLink();
+      const { port, ...rest } = link;
+      const code = (await codeFrom(await approve(extension ? { ...rest, extension: EXT_ID } : { port, ...rest }, me))).searchParams.get("code");
+      return ((await (await redeem(code, verifier)).json()) as { token: string }).token;
+    };
+    const keyFor = async (headers: Record<string, string>) => {
+      const res = await browserLinkGet(new Request("http://localhost/api/browser-link", { headers }));
+      return { status: res.status, key: res.ok ? ((await res.json()) as { key: string }).key : null };
+    };
+    const me = await signedIn("a@example.com");
+    const ext = await keyFor({ authorization: `Bearer ${await sessionOf(me, true)}`, origin: `chrome-extension://${EXT_ID}` });
+    const app = await keyFor({ cookie: `ngtr_session=${await sessionOf(me, false)}` });
+    expect(ext.status).toBe(200);
+    expect(ext.key!.length).toBeGreaterThanOrEqual(32);
+    expect(app.key).toBe(ext.key);
+
+    // A browser's own session can't read it (a page on the site could otherwise), nor can no session.
+    expect((await keyFor(me)).status).toBe(403);
+    expect((await keyFor({})).status).toBe(401);
+
+    // Another account's key is another key.
+    const them = await signedIn("b@example.com");
+    expect((await keyFor({ cookie: `ngtr_session=${await sessionOf(them, false)}` })).key).not.toBe(ext.key);
   });
 
   it("the browser's session says whether the account has the extension signed in, and stops once it signs out", async () => {

@@ -133,6 +133,8 @@ describe("requests sent to the service once signed in", () => {
     ["GET", "/api/models", null],
     ["POST", "/api/auth/logout", null],
     ["GET", "/api/admin/users", null],
+    // The account's browser-link key is the main process's own request (account.ts browserLinkKey), never the page's.
+    ["GET", "/api/browser-link", null],
   ])("%s %s -> %s", (method, path, want) => {
     expect(accountRoute(method, path)).toBe(want);
   });

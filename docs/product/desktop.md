@@ -1768,7 +1768,7 @@ publicly until the licence is settled ([Licensing](../../AGENTS.md#licensing-nee
 | Hooks / your hooks | On / none | Run [hooks](#hooks); yours are edited here and saved to `~/.neuralgtr/hooks.json`. |
 | MCP servers / your servers | On / none | Offer tools from [MCP servers](#mcp-servers); yours are edited here, their secrets encrypted. |
 | Plugins | none | Your [plugins](#plugins): review and turn on, or turn off. |
-| Browser extension | not paired | Pair your Chrome with the app so chats and Code can use it ([browser-extension.md](browser-extension.md#connecting-the-desktop-app-and-ngtr)). |
+| Browser extension | not paired | Pair your Chrome with the app so chats and Code can use it: by itself when the extension and the app are signed in to the same account, or with a code ([browser-extension.md](browser-extension.md#connecting-the-desktop-app-and-ngtr)). |
 | Phones and browsers | none | Pair a phone or browser through a relay to follow Code from it: watch only, answer and steer, or full control of the Code workspace ([phone.md](phone.md), [remote.md](remote.md)). |
 
 **Settings → Responses → Send with** (Enter, or ⌘/Ctrl+Enter) applies to Code's box too. The sandbox, the

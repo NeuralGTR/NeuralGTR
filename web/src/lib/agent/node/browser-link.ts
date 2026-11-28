@@ -5,8 +5,8 @@
  * Code's and the desktop chats' user_browser_* calls go to it.
  *
  * Fails closed: loopback only, a chrome-extension:// Origin only (a web page can't connect), nothing but the handshake
- * before the proof, one pairing code at a time that expires in 5 minutes and dies after 5 wrong tries, and tokens kept
- * in a file only this user can read.
+ * before the proof, one pairing code at a time that expires in 5 minutes and dies after 5 wrong tries, an account key
+ * only while the app is signed in, and tokens kept in a file only this user can read.
  */
 
 import { createHash, randomBytes } from "node:crypto";
@@ -24,6 +24,11 @@ export interface BrowserLink {
   status(): BrowserLinkStatus;
   pair(): BrowserLinkStatus;
   cancelPair(): void;
+  /**
+   * The account's browser-link key while the app is signed in (app/api/browser-link), or null: a browser whose
+   * extension is signed in to the same account then pairs with no code.
+   */
+  setAccountKey(key: string | null): void;
   /** Called with the new status when it changes (a browser connects or goes, a pairing starts or ends). */
   onChange(fn: (s: BrowserLinkStatus) => void): () => void;
   close(): Promise<void>;
@@ -44,8 +49,11 @@ const MAX_FRAME = 24 * 1024 * 1024;
 const RECONNECT_MS = 35_000;
 
 /** What a model is told when no browser is connected (in place of the call's result). */
-export const notConnected = (app: string) =>
-  `The NeuralGTR browser extension isn't connected to ${app}. Tell the user how: install the NeuralGTR extension in Chrome or Edge, get a code from ${app === "ngtr" ? "ngtr's /browser command" : "Settings → Code → Browser extension"}, and enter it in the extension's settings (its toolbar button opens the side panel; then More → Settings, under Connected). Then try again.`;
+export const notConnected = (app: string) => {
+  const code = `get a code from ${app === "ngtr" ? "ngtr's /browser command" : "Settings → Code → Browser extension"} and enter it in the extension's settings (its toolbar button opens the side panel; then More → Settings, under Connected)`;
+  const how = app === "ngtr" ? code : `sign the extension in to the same NeuralGTR account as this app (it connects by itself within 30 seconds), or ${code}`;
+  return `The NeuralGTR browser extension isn't connected to ${app}. Tell the user how: install the NeuralGTR extension in Chrome or Edge, then ${how}. Then try again.`;
+};
 
 export function browserLink(o: { dir: string; ports: readonly number[]; name: string; client: BrowserClient }): BrowserLink {
   const file = path.join(o.dir, "browser-links.json");
@@ -71,6 +79,7 @@ export function browserLink(o: { dir: string; ports: readonly number[]; name: st
   let port: number | null = null;
   let error: string | undefined;
   let pairing: { code: string; expires: number; tries: number } | null = null;
+  let accountKey: string | null = null;
   const peers = new Set<Peer>();
   const listeners = new Set<(s: BrowserLinkStatus) => void>();
   let server: Server | null = null;
@@ -83,6 +92,7 @@ export function browserLink(o: { dir: string; ports: readonly number[]; name: st
       ...(pairing ? { pairing: { code: pairing.code, expires: pairing.expires } } : {}),
       connected: [...peers].filter((p) => p.welcome).map((p) => p.welcome!),
       paired: links?.length ?? 0,
+      ...(accountKey ? { account: true } : {}),
     };
   };
   const changed = () => {
@@ -97,7 +107,8 @@ export function browserLink(o: { dir: string; ports: readonly number[]; name: st
     private appNonce = randomNonce();
     private secret = "";
     private linkId = "";
-    private pairingCode = false;
+    /** How this browser proves itself: a saved link's token, the pairing code, or the account's key. */
+    private via: "link" | "code" | "account" = "link";
     private buf = Buffer.alloc(0);
     private parts: Buffer[] = [];
     readonly calls = new Map<string, (r: BrowserCallResult) => void>();
@@ -188,42 +199,53 @@ export function browserLink(o: { dir: string; ports: readonly number[]; name: st
             this.send({ type: "no", reason: "This app is not waiting to pair." });
             return this.end();
           }
-          this.pairingCode = true;
+          this.via = "code";
           this.secret = codeKey(pairing.code);
         } else {
           const ids = Array.isArray(h.ids) ? h.ids.filter((x): x is string => typeof x === "string").slice(0, 50) : [];
           const l = (await loadLinks()).find((x) => ids.includes(x.id));
-          if (!l) {
-            this.send({ type: "no", reason: "This app doesn't know this browser: connect it again with a new code." });
+          if (l) {
+            this.secret = l.token;
+            this.linkId = l.id;
+          } else if (h.account === true && accountKey) {
+            // Not paired yet, but both say they're signed in: the account's key proves it's the same account.
+            this.via = "account";
+            this.secret = accountKey;
+          } else {
+            this.send({ type: "no", reason: "This app doesn't know this browser: sign both in to the same NeuralGTR account, or connect it with a new code." });
             return this.end();
           }
-          this.secret = l.token;
-          this.linkId = l.id;
         }
         this.stage = "proof";
-        this.send({ type: "proof", id: this.linkId || undefined, nonce: this.appNonce, mac: await linkMac(this.secret, "app", this.extNonce, this.appNonce) } satisfies LinkProof);
+        this.send({
+          type: "proof",
+          id: this.linkId || undefined,
+          nonce: this.appNonce,
+          mac: await linkMac(this.secret, "app", this.extNonce, this.appNonce),
+          ...(this.via === "account" ? { account: true } : {}),
+        } satisfies LinkProof);
         return;
       }
       if (this.stage === "proof") {
         const p = m as LinkProof;
         const good = p.type === "proof" && typeof p.mac === "string" && sameMac(p.mac, await linkMac(this.secret, "ext", this.extNonce, this.appNonce));
         if (!good) {
-          if (this.pairingCode && pairing) {
+          if (this.via === "code" && pairing) {
             pairing.tries++;
             if (pairing.tries >= PAIR_TRIES) pairing = null;
             changed();
           }
-          this.send({ type: "no", reason: "That code doesn't match: check it and try again." });
+          this.send({ type: "no", reason: this.via === "account" ? "This browser is signed in to a different NeuralGTR account." : "That code doesn't match: check it and try again." });
           return this.end();
         }
         clearTimeout(this.timer);
         this.stage = "open";
-        if (this.pairingCode) {
-          // The code is spent: a new, long secret replaces it for this browser from now on.
+        if (this.via !== "link") {
+          // The code is spent (or the account vouched once): a new, long secret is this browser's from now on.
           const id = randomBytes(9).toString("base64url");
           const token = randomBytes(32).toString("base64url");
           await saveLinks([...(await loadLinks()), { id, token, at: Date.now() }]);
-          pairing = null;
+          if (this.via === "code") pairing = null;
           this.send({ type: "paired", id, token, name: o.name });
         } else this.send({ type: "ready", id: this.linkId, name: o.name });
         peers.add(this);
@@ -288,9 +310,10 @@ export function browserLink(o: { dir: string; ports: readonly number[]; name: st
   return {
     async call(tool, args, signal, ask) {
       await ready;
-      // A paired browser reconnects within the extension's next look for apps (every 30 s): wait for it that long.
+      // A paired browser reconnects within the extension's next look for apps (every 30 s), and one signed in to the
+      // same account pairs then: wait for it that long.
       const live = () => [...peers].reverse().find((p) => p.welcome);
-      if (!live() && (await loadLinks()).length) {
+      if (!live() && ((await loadLinks()).length || accountKey)) {
         const end = Date.now() + RECONNECT_MS;
         while (!live() && Date.now() < end && !signal?.aborted) await new Promise((r) => setTimeout(r, 250));
       }
@@ -323,6 +346,11 @@ export function browserLink(o: { dir: string; ports: readonly number[]; name: st
     },
     cancelPair() {
       pairing = null;
+      changed();
+    },
+    setAccountKey(key) {
+      if (key === accountKey) return;
+      accountKey = key;
       changed();
     },
     onChange(fn) {

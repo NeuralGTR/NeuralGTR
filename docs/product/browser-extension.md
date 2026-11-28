@@ -138,7 +138,29 @@ to it (`extension` in `GET /api/auth/session`: a live extension session), so the
 ## Connecting the desktop app and ngtr
 
 The desktop app's window has no extensions, and `ngtr` runs in a terminal, so they link to your browser over a
-loopback WebSocket instead (`web/src/lib/browser/link.ts`, `web/src/lib/agent/node/browser-link.ts`):
+loopback WebSocket instead (`web/src/lib/browser/link.ts`, `web/src/lib/agent/node/browser-link.ts`). There are two
+ways to pair them.
+
+### Through your account
+
+When the desktop app and the extension are signed in to the same NeuralGTR account (the same service), they pair by
+themselves: there is nothing to type. The extension looks for the app within 30 seconds of either side signing in or
+starting, and from then on they have their own link, like one made with a code, which stays after a sign-out. While
+the app is signed in, Code and chats offer the browser tools even before the extension has connected, and a call waits
+for it up to 35 seconds.
+
+Each of them asks the service for the account's **browser-link key** (`GET /api/browser-link`,
+`web/src/app/api/browser-link/route.ts`): a keyed hash of the account id under the server's `NEURALGTR_DATA_KEY`, the
+same for both sides of one account and different for every other account. It takes the place of the code in the
+handshake below, so it never crosses the socket either. Only the extension's session (its bearer token) and the
+desktop app's own session (held by its main process; the app's window can't forward this route) get it; a browser's
+cookie session is refused, so a page on the site can't read it. An extension signed in to another account fails the
+handshake ("signed in to a different NeuralGTR account") and nothing is saved.
+
+**Forget** on a link the account made also stops pairing through the account, so it doesn't come straight back;
+signing the extension in again turns it on. `ngtr` has no account sign-in, so it pairs with a code.
+
+### With a code
 
 1. In the desktop app, **Settings → Code → Browser extension → Pair a browser**. In `ngtr`, type `/browser`.
 2. An 8-character code shows (like `ABCD-EF23`), good for one pairing and 5 minutes.

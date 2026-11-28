@@ -1229,7 +1229,11 @@ export function createHost(env: HostEnv): AgentHost {
   }
 
   /** A browser was paired with this app: its tools are offered (a call while it is closed says how to connect it). */
-  const userBrowserPaired = () => (env.userBrowser?.status().paired ?? 0) > 0;
+  // Paired, or signed in to an account an extension can pair through (it connects within its next look, every 30 s).
+  const userBrowserPaired = () => {
+    const s = env.userBrowser?.status();
+    return !!s && (s.paired > 0 || !!s.account);
+  };
   const noUserBrowser = { port: null, error: "The browser extension can only connect to the desktop app or ngtr.", connected: [], paired: 0 };
 
   async function run(cmd: HostCommand): Promise<unknown> {

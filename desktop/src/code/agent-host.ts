@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 
 import { BrowserWindow, Notification, app, dialog, ipcMain, safeStorage, shell, utilityProcess, type UtilityProcess } from "electron";
 
-import { accountRequest, signedInService, watchAccount } from "../account.js";
+import { accountRequest, browserLinkKey, signedInService, watchAccount } from "../account.js";
 import { appendLog } from "../log-file.js";
 import { networkChildEnv } from "../network-electron.js";
 import { isAppUrl } from "../policy.js";
@@ -282,6 +282,22 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     publish();
   };
   watchAccount(syncLobby);
+  // The extension pairs through the account while the app is signed in (docs/product/browser-extension.md#through-your-account).
+  // Fetched again on every sign-in change; a late answer for an earlier sign-in is dropped.
+  let browserKey: string | null = null;
+  let keyAsk = 0;
+  const syncBrowserKey = () => {
+    const n = ++keyAsk;
+    void browserLinkKey().then((key) => {
+      if (n !== keyAsk) return;
+      browserKey = key;
+      child?.postMessage({ t: "browser-account", key });
+      // Signed in but the service didn't answer (offline at start): ask again in a minute.
+      if (!key && signedInService()) setTimeout(() => n === keyAsk && syncBrowserKey(), 60_000).unref();
+    });
+  };
+  watchAccount(syncBrowserKey);
+  syncBrowserKey();
   const setPhones = (list: Pairing[]) => {
     savePhones(list);
     phones = list;
@@ -372,6 +388,7 @@ export function installAgentHost(server: { origin: string; token: string }, onWo
     // Session logs (docs/product/agent-host.md#session-logs) stay behind NEURALGTR_SESSION_LOG until they are the default.
     proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers, search, phones, sessionLog: process.env.NEURALGTR_SESSION_LOG === "1" });
     proc.postMessage({ t: "lobby", relay: lobbyRelay() });
+    proc.postMessage({ t: "browser-account", key: browserKey });
     child = proc;
     return proc;
   }

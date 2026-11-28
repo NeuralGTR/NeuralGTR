@@ -57,7 +57,7 @@ async function open(port: number, origin = EXT) {
 }
 
 /** The extension's side of the handshake with a secret (a pairing code or a token). */
-async function handshake(port: number, secret: string, hi: { pair?: boolean; ids?: string[] }) {
+async function handshake(port: number, secret: string, hi: { pair?: boolean; ids?: string[]; account?: boolean }) {
   const s = await open(port);
   const nonce = randomNonce();
   s.send({ type: "hi", nonce, ...hi });
@@ -156,6 +156,40 @@ describe("browser link", () => {
     }
     // Five wrong tries end the pairing.
     expect(l.status().pairing).toBeUndefined();
+  });
+
+  it("pairs a browser signed in to the same account with no code, and only while the app is signed in", async () => {
+    const { link: l } = start();
+    await until(() => l.status().port !== null);
+    const port = l.status().port!;
+    const KEY = "k".repeat(43);
+
+    // Signed out: the account offer counts for nothing.
+    expect((await handshake(port, KEY, { ids: [], account: true })).done).toMatchObject({ type: "no", reason: expect.stringMatching(/same NeuralGTR account/) });
+
+    l.setAccountKey(KEY);
+    expect(l.status().account).toBe(true);
+    const { s, proof, done } = await handshake(port, KEY, { ids: ["old"], account: true });
+    expect(proof.account).toBe(true);
+    expect(done).toMatchObject({ type: "paired", name: "NeuralGTR Desktop" });
+    expect(l.status().paired).toBe(1);
+    s.close();
+    await s.closed;
+
+    // From then on the browser has its own token, which still works after the app signs out.
+    l.setAccountKey(null);
+    expect((await handshake(port, String(done.token), { ids: [String(done.id)], account: true })).done).toMatchObject({ type: "ready", id: done.id });
+
+    // Another account's key: the app's proof doesn't match it, and the extension's proof fails at the app.
+    l.setAccountKey(KEY);
+    const other = await open(port);
+    const nonce = randomNonce();
+    other.send({ type: "hi", nonce, ids: [], account: true });
+    const p2 = await other.next();
+    expect(p2.mac).not.toBe(await linkMac("x".repeat(43), "app", nonce, String(p2.nonce)));
+    other.send({ type: "proof", mac: await linkMac("x".repeat(43), "ext", nonce, String(p2.nonce)) });
+    expect(await other.next()).toMatchObject({ type: "no", reason: expect.stringMatching(/different NeuralGTR account/) });
+    expect(l.status().paired).toBe(1);
   });
 
   it("closes a socket that says anything but the handshake first", async () => {

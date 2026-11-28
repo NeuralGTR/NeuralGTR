@@ -88,7 +88,8 @@ export async function desktopBrowserStatus(): Promise<BrowserLinkStatus | null> 
   try {
     const s = await desktopCall<BrowserLinkStatus>("agent:command", { type: "browser.status" });
     const c = s.connected[0];
-    set(s.paired > 0 ? { connected: true, browser: c?.browser ?? "Browser (not open now)", version: c?.version ?? "" } : { connected: false });
+    // Signed in to an account, an extension on the same account pairs within its next look (every 30 s).
+    set(s.paired > 0 || s.account ? { connected: true, browser: c?.browser ?? "Browser (not open now)", version: c?.version ?? "" } : { connected: false });
     return s;
   } catch {
     return null;

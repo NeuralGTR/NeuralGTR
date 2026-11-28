@@ -245,10 +245,11 @@ describe("agent host", () => {
     expect(t.view().sessions.s1).toMatchObject({ unread: false, archived: true });
   });
 
-  it("routes the user's browser tools to the extension's link, offers them only while one is paired, and refuses other tools by that command", async () => {
+  it("routes the user's browser tools to the extension's link, offers them only while one is paired or the app's account can pair one, and refuses other tools by that command", async () => {
     const asked: { tool: string; args: unknown; ask: unknown }[] = [];
-    let paired = 0;
-    const status = () => ({ port: 47391, connected: [], paired });
+    const paired = 0;
+    let account = false;
+    const status = () => ({ port: 47391, connected: [], paired, ...(account ? { account } : {}) });
     const userBrowser: BrowserLink = {
       call: async (tool, args, _signal, ask) => {
         asked.push({ tool, args, ask });
@@ -257,6 +258,7 @@ describe("agent host", () => {
       status,
       pair: () => ({ ...status(), pairing: { code: "ABCD-EF23", expires: 1 } }),
       cancelPair: () => {},
+      setAccountKey: () => {},
       onChange: () => () => {},
       close: async () => {},
     };
@@ -265,7 +267,8 @@ describe("agent host", () => {
     await t.host.handle({ type: "session.send", id: "s1", text: "hello", ctx });
     const offered = (b: Record<string, unknown>) => ((b.tools as { function: { name: string } }[] | undefined) ?? []).map((x) => x.function.name);
     expect(offered(t.bodies[0]).some((n) => n.startsWith("user_browser_"))).toBe(false);
-    paired = 1;
+    // Signed in, not paired yet: an extension on the same account pairs within its next look, so they're offered.
+    account = true;
     await t.host.handle({ type: "session.send", id: "s1", text: "list my tabs", ctx });
     expect(offered(t.bodies[1])).toContain("user_browser_tabs");
     expect(asked).toEqual([{ tool: "user_browser_tabs", args: { action: "list" }, ask: { label: "Check the site" } }]);

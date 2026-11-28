@@ -391,6 +391,9 @@ the cost. Each item works with any model, not only GTR.
         models that read them are offered), screenshots go to models that see, "Starting the GPU…" as in the web app,
         the glow and cursor on strict pages too, and chats know whether the extension is signed in elsewhere
         ([The side-panel chat](../product/browser-extension.md#the-side-panel-chat))
+  - [x] **The desktop app pairs with the extension through the account** (2026-11-28): signed in to the same account,
+        they connect by themselves with no code (a per-account key from `GET /api/browser-link` in place of the code;
+        [Through your account](../product/browser-extension.md#through-your-account))
 - [x] **Code mode:** the model writes a short script that calls several tools at once, run in QuickJS in the
       desktop app's agent host, instead of one tool call per step. Each call inside is still checked and approved
       on its own; off by default in Settings → Code ([desktop.md](../product/desktop.md#code-mode), 2026-11-26)

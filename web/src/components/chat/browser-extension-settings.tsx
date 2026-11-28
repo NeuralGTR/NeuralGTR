@@ -42,7 +42,9 @@ export function BrowserExtensionSettings() {
       ? `Connected: ${browsers}. Chats and Code can use it; it asks you about each new site.`
       : status.paired
         ? `Paired with ${status.paired === 1 ? "a browser" : `${status.paired} browsers`}, not open now. It connects again by itself when Chrome is running.`
-        : "Not paired. Install NeuralGTR for Chrome, then pair it here.";
+        : status.account
+          ? "Not connected yet. Sign NeuralGTR for Chrome in to the same account as this app and it connects by itself within 30 seconds, or pair it with a code."
+          : "Not paired. Install NeuralGTR for Chrome and sign it in to the same account as this app (Sign in in the account menu), or pair it with a code.";
 
   return (
     <Row

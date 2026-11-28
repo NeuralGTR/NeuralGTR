@@ -138,6 +138,28 @@ export async function accountRequest(method: "PUT" | "DELETE", pathname: string,
   }
 }
 
+/**
+ * The account's browser-link key (web/src/app/api/browser-link), for the agent host's link to the extension: a browser
+ * signed in to the same account pairs with no code (docs/product/browser-extension.md#through-your-account). Null when
+ * signed out or the service can't be reached; a 401 signs the app out, as for its other requests.
+ */
+export async function browserLinkKey(): Promise<string | null> {
+  if (state.status !== "signed-in") return null;
+  const { server, token } = state;
+  try {
+    const res = await net.fetch(`${server}/api/browser-link`, {
+      headers: { "user-agent": userAgent(), cookie: `ngtr_session=${token}` },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+    });
+    if (res.status === 401 && state.status === "signed-in" && state.token === token) dispatch({ type: "ended" });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { key?: unknown };
+    return typeof body.key === "string" && body.key.length >= 32 ? body.key : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The service's error text, or a plain one. */
 async function errorOf(res: Response): Promise<string> {
   try {

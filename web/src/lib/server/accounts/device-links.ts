@@ -22,7 +22,7 @@ import { timingSafeEqual } from "node:crypto";
 import { AccountError, audit, toPublic, type Client, type UserRow } from "./core";
 import { newToken, sha256 } from "./crypto";
 import { get, run } from "./db";
-import { EXTENSION_METHOD, assertCanSignIn, startSession } from "./auth";
+import { DESKTOP_METHOD, EXTENSION_METHOD, assertCanSignIn, startSession } from "./auth";
 import { getUser } from "./users";
 
 export const CODE_MINUTES = 2;
@@ -122,6 +122,6 @@ export async function redeemDeviceLink(code: unknown, verifier: unknown, client:
   const user = await getUser(row.user_id);
   if (!user) throw ended();
   await assertCanSignIn(user, client, "password");
-  const token = await startSession(user, client, row.kind === "extension" ? EXTENSION_METHOD : "desktop");
+  const token = await startSession(user, client, row.kind === "extension" ? EXTENSION_METHOD : DESKTOP_METHOD);
   return { token, user: toPublic(user) };
 }

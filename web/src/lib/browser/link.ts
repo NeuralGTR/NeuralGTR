@@ -4,14 +4,19 @@
  * before anything else is said, so neither a local program squatting the port (posing as the app) nor a web page
  * (which can't send a chrome-extension:// Origin) can drive the browser:
  *
- *   ext -> app  { type: "hi", nonce, ids }          ids: the links the extension has (or pair: true, a new pairing)
- *   app -> ext  { type: "proof", id, nonce, mac }    mac over "app|<ext nonce>|<app nonce>" with the link's token (or the code)
+ *   ext -> app  { type: "hi", nonce, ids, account }  ids: the links the extension has (or pair: true, a new pairing);
+ *                                                   account: it is signed in and holds the account's key
+ *   app -> ext  { type: "proof", id, nonce, mac }    mac over "app|<ext nonce>|<app nonce>" with the link's token
+ *                                                   (or the code; or the account key, with account: true)
  *   ext -> app  { type: "proof", mac }               mac over "ext|<ext nonce>|<app nonce>"
  *   app -> ext  { type: "ready", id, name } | { type: "paired", id, token, name }
  *
  * after which the app sends ToExtension messages and the extension answers with FromExtension (tools.ts). A pairing's
  * secret is the 8-character code the app shows, typed into the extension: it never crosses the socket, so a squatter
- * that sees the attempt learns nothing it can use. WebCrypto only, so the extension (a service worker) and Node share it.
+ * that sees the attempt learns nothing it can use. Or, when both are signed in to the same NeuralGTR account, the
+ * account's browser-link key (`account: true` in "hi" and the app's proof; app/api/browser-link): the account pairs
+ * them with no code, and the result is the same saved link with its own token. WebCrypto only, so the extension (a
+ * service worker) and Node share it.
  */
 
 export interface BrowserLinkStatus {
@@ -24,6 +29,8 @@ export interface BrowserLinkStatus {
   connected: { browser: string; version: string }[];
   /** Browsers paired with this app (connected or not). */
   paired: number;
+  /** The app is signed in to an account, so a browser whose extension is signed in to the same one pairs by itself. */
+  account?: boolean;
 }
 
 export interface BrowserCallResult {
@@ -36,8 +43,8 @@ export interface BrowserCallResult {
 export const LINK_PORTS = [47391, 47392, 47393, 47394, 47395, 47396, 47397, 47398, 47399] as const;
 export const LINK_PATH = "/neuralgtr-browser";
 
-export type LinkHello = { type: "hi"; nonce: string; ids?: string[]; pair?: boolean };
-export type LinkProof = { type: "proof"; id?: string; nonce?: string; mac: string };
+export type LinkHello = { type: "hi"; nonce: string; ids?: string[]; pair?: boolean; account?: boolean };
+export type LinkProof = { type: "proof"; id?: string; nonce?: string; mac: string; account?: boolean };
 export type LinkDone = { type: "ready"; id: string; name: string } | { type: "paired"; id: string; token: string; name: string } | { type: "no"; reason: string };
 
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

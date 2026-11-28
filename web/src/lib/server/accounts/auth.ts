@@ -67,6 +67,8 @@ export async function assertCanSignIn(user: UserRow, client: Client, via: "passw
  * sign-out), never as a cookie.
  */
 export const EXTENSION_METHOD = "extension";
+/** NeuralGTR Desktop's sessions (device-links.ts), held by its main process and never by a page. */
+export const DESKTOP_METHOD = "desktop";
 
 /** Sign-in methods that are more than a password: the admin console accepts only these (`adminHandler`). */
 export const STRONG_METHODS = new Set(["totp", "recovery", "passkey"]);

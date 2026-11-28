@@ -193,7 +193,7 @@ export const BROWSER_PROMPT = `You can use the user's own web browser through th
 
 /** How to connect the extension, for the model to tell the user (the skill, and chats without it). */
 export const BROWSER_CONNECT_HOW =
-  "install the NeuralGTR browser extension in Chrome or Edge; in a browser chat, sign it in to this NeuralGTR from its side panel (its toolbar button) and reload this page; for the desktop app or ngtr, enter the code from Settings → Code → Browser extension or ngtr's /browser in the extension's settings (side panel → More → Settings)";
+  "install the NeuralGTR browser extension in Chrome or Edge and sign it in to their NeuralGTR account from its side panel (its toolbar button); in a browser chat, then reload this page; the desktop app, when signed in to the same account, connects to it by itself within 30 seconds, and otherwise (or for ngtr) takes the code from Settings → Code → Browser extension or ngtr's /browser, entered in the extension's settings (side panel → More → Settings)";
 
 /**
  * Added to a chat's prompt while the extension isn't connected to this page, so a model asked to use the browser

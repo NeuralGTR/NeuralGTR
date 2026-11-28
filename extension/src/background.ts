@@ -14,7 +14,7 @@
 import { checkArgs, BROWSER_PROTOCOL, type BrowserClient, type BrowserToolName, type FromExtension, isUserBrowserTool, READING_USER_BROWSER_TOOLS, type ToExtension } from "@/lib/browser/tools";
 import { LINK_PATH, LINK_PORTS, linkMac, randomNonce, sameMac, codeKey, type LinkDone, type LinkProof } from "@/lib/browser/link";
 
-import { loadAccount } from "./account";
+import { authHeaders, hasServerAccess, loadAccount } from "./account";
 import { parseKeys } from "./keys";
 import { GLIDE_MS, type OverlayCommand, overlayExpression } from "./overlay";
 import { needsAsk, refusal, siteOf, type SiteAnswer } from "./policy";
@@ -32,8 +32,13 @@ const MAX_OUTPUT = 30_000;
 export interface Settings {
   /** Origins of NeuralGTR pages paired with the extension (their chats can use it). */
   apps: string[];
-  /** Links to the desktop app and ngtr: id and token from pairing. */
-  links: { id: string; token: string; name: string }[];
+  /** Links to the desktop app and ngtr: id and token from pairing (`account`: the account paired it, not a code). */
+  links: { id: string; token: string; name: string; account?: boolean }[];
+  /**
+   * Pair with a desktop app signed in to the same account, with no code. Forgetting a link the account made turns it
+   * off (so it doesn't come straight back); signing in again turns it on.
+   */
+  accountLink: boolean;
   /** Sites always allowed. */
   allowed: string[];
   /** Sites (or *.domain) never used. */
@@ -44,7 +49,7 @@ export interface Settings {
   askNewSites: boolean;
   paused: boolean;
 }
-const DEFAULTS: Settings = { apps: [], links: [], allowed: [], blocked: [], askEvery: false, askNewSites: false, paused: false };
+const DEFAULTS: Settings = { apps: [], links: [], accountLink: true, allowed: [], blocked: [], askEvery: false, askNewSites: false, paused: false };
 
 async function settings(): Promise<Settings> {
   const got = await chrome.storage.local.get(Object.keys(DEFAULTS));
@@ -152,6 +157,27 @@ chrome.runtime.onConnect.addListener((port) => {
   })();
 });
 
+/**
+ * The account's browser-link key (web/src/app/api/browser-link) while signed in and pairing through the account is on,
+ * or null. Kept in memory for the session it came with; asked for only when an app is listening.
+ */
+let accountKeyCache: { token: string; key: string } | null = null;
+async function accountKey(): Promise<string | null> {
+  const a = await loadAccount();
+  if (!a.token || !(await settings()).accountLink || !(await hasServerAccess(a.server))) return null;
+  if (accountKeyCache?.token === a.token) return accountKeyCache.key;
+  try {
+    const res = await fetch(`${a.server}/api/browser-link`, { headers: authHeaders(a), credentials: "omit", signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { key?: unknown };
+    if (typeof body.key !== "string" || body.key.length < 32) return null;
+    accountKeyCache = { token: a.token, key: body.key };
+    return body.key;
+  } catch {
+    return null;
+  }
+}
+
 /** Open sockets by port, and a pairing in progress. */
 const sockets = new Map<number, WebSocket>();
 
@@ -178,6 +204,8 @@ function connect(port: number, pair?: string): Promise<string | null> {
     let stage: "hi" | "proof" | "open" = "hi";
     let secret = "";
     let linkId = "";
+    let key: string | null = null;
+    let viaAccount = false;
     let ping: ReturnType<typeof setInterval> | undefined;
     const timer = setTimeout(() => {
       finish("The app didn't answer.");
@@ -185,8 +213,9 @@ function connect(port: number, pair?: string): Promise<string | null> {
     }, 8000);
     ws.onopen = async () => {
       const { links } = await settings();
-      if (!pair && !links.length) return ws.close();
-      ws.send(JSON.stringify(pair ? { type: "hi", nonce, pair: true } : { type: "hi", nonce, ids: links.map((l) => l.id) }));
+      key = pair ? null : await accountKey();
+      if (!pair && !links.length && !key) return ws.close();
+      ws.send(JSON.stringify(pair ? { type: "hi", nonce, pair: true } : { type: "hi", nonce, ids: links.map((l) => l.id), ...(key ? { account: true } : {}) }));
     };
     ws.onmessage = async (ev) => {
       let m: (LinkProof | LinkDone | ToExtension) & { type: string };
@@ -202,7 +231,12 @@ function connect(port: number, pair?: string): Promise<string | null> {
         }
         const { links } = await settings();
         if (pair) secret = codeKey(pair);
-        else {
+        else if ((m as LinkProof).account === true) {
+          // The app took the account's key: it is signed in, and its proof below says whether to the same account.
+          if (!key) return ws.close();
+          secret = key;
+          viaAccount = true;
+        } else {
           const l = links.find((x) => x.id === m.id);
           if (!l) return ws.close();
           secret = l.token;
@@ -210,7 +244,7 @@ function connect(port: number, pair?: string): Promise<string | null> {
         }
         // The app proves it holds the secret before the extension says anything that depends on it.
         if (!sameMac(m.mac, await linkMac(secret, "app", nonce, m.nonce))) {
-          finish(pair ? "That code doesn't match: check it and try again." : "The app on that port isn't the one this link was made with.");
+          finish(pair ? "That code doesn't match: check it and try again." : viaAccount ? "That app is signed in to a different NeuralGTR account." : "The app on that port isn't the one this link was made with.");
           return ws.close();
         }
         ws.send(JSON.stringify({ type: "proof", mac: await linkMac(secret, "ext", nonce, m.nonce) }));
@@ -218,11 +252,11 @@ function connect(port: number, pair?: string): Promise<string | null> {
         return;
       }
       if (stage === "proof") {
-        if (m.type === "paired" && pair && typeof m.token === "string" && typeof m.id === "string") {
+        if (m.type === "paired" && (pair || viaAccount) && typeof m.token === "string" && typeof m.id === "string") {
           const s = await settings();
-          await save({ links: [...s.links.filter((l) => l.id !== m.id), { id: m.id, token: m.token, name: String(m.name || "NeuralGTR") }] });
+          await save({ links: [...s.links.filter((l) => l.id !== m.id), { id: m.id, token: m.token, name: String(m.name || "NeuralGTR"), ...(viaAccount ? { account: true } : {}) }] });
           linkId = m.id;
-        } else if (m.type !== "ready" || pair) {
+        } else if (m.type !== "ready" || pair || viaAccount) {
           finish(m.type === "no" ? m.reason : "The app refused the link.");
           return ws.close();
         }
@@ -254,10 +288,10 @@ function connect(port: number, pair?: string): Promise<string | null> {
   });
 }
 
-/** Looks for linked apps on the ports they use (every 30 s while links exist, and at start). */
+/** Looks for linked apps on the ports they use (every 30 s while links exist or it is signed in, and at start). */
 async function scan() {
-  const { links, paused } = await settings();
-  if (!links.length || paused) return;
+  const { links, paused, accountLink } = await settings();
+  if (paused || (!links.length && !(accountLink && (await loadAccount()).token))) return;
   await Promise.all(LINK_PORTS.filter((p) => !sockets.has(p)).map((p) => connect(p)));
 }
 chrome.alarms.create("scan", { periodInMinutes: 0.5 });
@@ -956,7 +990,7 @@ chrome.runtime.onMessage.addListener((raw, sender, reply) => {
         return reply({ error });
       }
       case "forget-link":
-        await save({ links: s.links.filter((l) => l.id !== m.id) });
+        await save({ links: s.links.filter((l) => l.id !== m.id), ...(s.links.some((l) => l.id === m.id && l.account) ? { accountLink: false } : {}) });
         for (const ws of sockets.values()) ws.close();
         void scan();
         return reply(true);
@@ -1004,7 +1038,11 @@ async function registerBridge() {
 }
 // Signing in, changing the server, or Chrome's access to it changing moves the bridge with it.
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && (changes.server || changes.token)) void registerBridge();
+  if (area !== "local" || !(changes.server || changes.token)) return;
+  void registerBridge();
+  // A new sign-in pairs through the account again (and looks for the desktop app now); signing out forgets the key.
+  accountKeyCache = null;
+  if (changes.token?.newValue) void save({ accountLink: true }).then(scan);
 });
 chrome.permissions.onAdded.addListener(() => void registerBridge());
 chrome.permissions.onRemoved.addListener(() => void registerBridge());
