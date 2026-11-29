@@ -55,18 +55,18 @@ const shot = async (name) => {
   fs.writeFileSync(path.join(out, `${name}.png`), Buffer.from(r.result.data, "base64"));
   console.log("saved", `docs/images/${name}.png`);
 };
-const setup = (w, h, scheme, scale = 2, mobile = false) => Promise.all([
-  send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: scale, mobile }),
+const setup = (w, h, scheme, scale = 2) => Promise.all([
+  send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: scale, mobile: false }),
   send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] }),
 ]);
-const open = async (welcome = false) => {
+const open = async () => {
   await send("Page.navigate", { url: `${app}/app` });
   await sleep(2500);
   await evalJs(`localStorage.clear();
     localStorage.setItem("neuralgtr.conversations.v1", ${JSON.stringify(JSON.stringify(convs))});
     localStorage.setItem("neuralgtr.settings.v1", ${JSON.stringify(JSON.stringify(settings))});
     localStorage.setItem("neuralgtr.signupNudge", "0");
-    ${welcome ? "" : 'localStorage.setItem("neuralgtr.welcome", "1");'} true`);
+    localStorage.setItem("neuralgtr.welcome", "1"); true`);
   await send("Page.reload");
   await sleep(6000);
 };
@@ -88,10 +88,6 @@ for (const mode of ["dark", "light"]) {
 }
 const desk = 2000 / 1440; // 2000 px wide files
 await setup(1440, 900, "dark", desk); await open(); await openChart(); await shot("app-chat-dark");
-await setup(1440, 900, "light", desk); await open(); await shot("app-home-light");
-await setup(1440, 900, "light", desk); await open(true); await shot("app-welcome-light");
-await setup(390, 844, "dark", 2, true); await open(); await shot("app-phone-dark");
-await setup(390, 844, "light", 2, true); await open(); await shot("app-phone-light");
 ws.close();
 await new Promise((r) => { proc.once("exit", r); proc.kill(); });
 fs.rmSync(profile, { recursive: true, force: true });

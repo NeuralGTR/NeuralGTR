@@ -509,9 +509,11 @@ consistent:
   commands, env vars and ids; `→` for UI paths and "becomes" in prose (`->` only inside code);
   tables for options, commands and comparisons; fenced code blocks tagged with their language.
   Write dates as YYYY-MM-DD.
-- **README.md** stays a front page: banner, one-line pitch, nav links, features grouped by area
-  with a `→` link to the doc for each, models, principles, quickstart, commands (in collapsible
-  groups) and a docs table. Details go in `docs/`, not the README.
+- **README.md** stays a short, clutter-free front page: banner, one-line pitch, nav links, one
+  screenshot, a features table (one row per area, a line each, `→` links to the docs), a models
+  table, a quickstart (extra commands in collapsible groups; the full list is in this file's
+  Commands), a docs table, contributing and license. Explanations and feature details go in
+  `docs/`, never the README.
 - **Roadmap:** keep `docs/project/roadmap.md` current in the same change: tick an item when the work
   lands (split it if only part is done), add new planned work where it belongs, and mark items that were
   replaced or dropped. A finished feature still shown as open, or planned work missing from it, is a stale doc.
