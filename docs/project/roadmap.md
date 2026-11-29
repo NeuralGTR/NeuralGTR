@@ -1,9 +1,12 @@
 # Roadmap
 
-What's done, what's next, and what is worth checking later. Model versions have their own
-status page ([model-versions.md](../models/model-versions.md)).
+What's done, what's next, and what is worth checking later.
 
-## Now: gtr-1-nano
+**The GTR models are archived (2026-11-30, [decision](decisions.md#2026-11-30-the-gtr-models-are-archived)).** The sections about our own models
+(gtr-1-nano, gtr-1-mini, the open-weight fine-tune, gtr-1-lite) are kept as a record and are not planned work;
+their open items are dropped. Model versions: [model-versions.md](../models/model-versions.md) (archived).
+
+## Archived: gtr-1-nano
 - [x] Architecture, tokenizer, data pipeline, training loop, SFT, CLI, API, tests
 - [x] Smoke run end to end on the M4 (prepare → train → SFT → chat/API)
 - [x] CSAM filter in SFT data (`involves_minor_sexual`, always on)
@@ -16,7 +19,7 @@ status page ([model-versions.md](../models/model-versions.md)).
 - [x] Identity conversations in SFT data (model answers "I'm GTR, made by NeuralGTR")
 - [ ] Larger/more varied chat data so SFT can run longer without overfitting
 
-## Next: gtr-1-mini
+## Archived: gtr-1-mini
 - [x] Kaggle 2x T4 config + time-limited runs (`--max-hours`, docs/compute/kaggle.md)
 - [ ] Pretrain + SFT gtr-1-mini on Kaggle (free quota)
 - [ ] Owner: decide on TPU Research Cloud (docs/compute/trc-application.md)
@@ -39,7 +42,7 @@ status page ([model-versions.md](../models/model-versions.md)).
 - [x] Deep research mode; hands-free voice mode (local Whisper + in-browser Kokoro voice)
 - [x] Speculative decoding for GGUF serving (MTP head, ~1.6x); API versioning policy
 - [x] Fine-tunes that call tools and cite [n] (v4 superseded by v5; v6 served; v8 trained 2026-11-27, [model-versions.md](../models/model-versions.md))
-- [ ] Serve GTR v8 (owner chose "full gate first", 2026-11-28). Done so far:
+- [ ] ~~Serve GTR v8~~ dropped: GTR is archived (2026-11-30). Done before that:
   - [x] v8 trained: `neuralgtr-finetune` Kaggle Versions 8 + 9, all 1,163 steps ([fine-tune-log.md](../models/fine-tune-log.md#v8-session-2-2026-11-27))
   - [x] GGUF downloaded to `exports/gtr-1-9b-ft-chat-v8-gguf/` (`gtr-1-9b-ft-chat-Q4_K_M.gguf`, 5.83 GB, checked to differ from v6; `mmproj-F16.gguf`)
   - [x] On the `neuralgtr-models` volume: `gtr-1-9b-ft-chat-v8-Q4_K_M.gguf`, `gtr-1-9b-ft-chat-v8-mmproj-F16.gguf` and the untouched base
@@ -94,7 +97,7 @@ status page ([model-versions.md](../models/model-versions.md)).
      idle, but they shouldn't linger). Keep the base GGUF on the volume for the next gate. `~/Downloads` is already empty; the v8 files
      stay in `exports/gtr-1-9b-ft-chat-v8-gguf/` (gitignored)
 
-## Parallel: open-weight fine-tune (see plan-2026-q4.md)
+## Archived: open-weight fine-tune (see plan-2026-q4.md)
 - [x] Owner: pick an Apache-2.0 base model and the fine-tune model id (Qwen3.5-9B → `gtr-1-9b-ft-chat`)
 - [x] `neuralgtr export-sft` (filtered chat data as JSONL) and `neuralgtr eval-chat`
 - [x] Export the chat data for it (`export-sft --model-id`, 295K conversations)
@@ -145,8 +148,8 @@ without an account, and the app is free.
 - [ ] **OpenAI Responses API** next to `/chat/completions` for OpenAI models: reasoning carried between turns,
       the provider's own compaction for Code (an encrypted checkpoint that only works with the same model, so a
       model switch goes on from the full conversation), and its WebSocket mode
-- [ ] Later: one-command self-hosting of GTR (GGUF exports published under a license the owner picks, `ollama run` / LM Studio steps, a one-line installer); needs the license decision first
-- [ ] Store builds: report button on replies, age rating, `no-explicit` for GTR
+- [ ] ~~Later: one-command self-hosting of GTR~~ dropped (GTR archived, 2026-11-30) (GGUF exports published under a license the owner picks, `ollama run` / LM Studio steps, a one-line installer); needs the license decision first
+- [ ] Store builds: report button on replies, age rating, `no-explicit` for the hosted models
 - [ ] Owner: end-to-end encryption, explicit content on the web (age checks, payment processor); a paid plan only if
       one is ever added (the app is free, direction.md)
 
@@ -254,7 +257,7 @@ build it once in `web/src/lib/` and use it in both.
       standard tools for any model. Behind `NEURALGTR_SCREEN_CONTROL` while it lands
 - [ ] Screen control on by default: drop `NEURALGTR_SCREEN_CONTROL` once it has been used on each platform
       (Windows and Linux checked by hand, not only in CI)
-- [ ] GTR image rows for screen control: screenshots with the right point to click, once the SFT export carries
+- [ ] ~~GTR image rows for screen control~~ dropped (GTR archived, 2026-11-30): screenshots with the right point to click, once the SFT export carries
       images (text rows are in v9's mix, [model-versions.md](../models/model-versions.md#needed-changes))
 - [x] Several Code sessions on the same project at once, each shown with what it is doing (owner, 2026-11-25; [desktop.md](../product/desktop.md#several-sessions-and-worktrees))
 - [x] Sessions that coordinate: a project board (`team_board`) of what each session is doing and which files it
@@ -478,7 +481,7 @@ client attaches to, and reach into editors. In rough order; each works with any 
    CI on GitHub didn't run: the account's Actions billing is blocked. Fix billing (or make the repository public) and
    re-run CI.
 2. **Done 2026-11-29:** the uncommitted work was checked and committed; the tree is clean.
-3. **Serve GTR v8:** upload the GGUF, deploy the candidate, run eval set v2 on base, v6 and v8, `neuralgtr gate`,
+3. **Dropped 2026-11-30 (GTR archived). Was: serve GTR v8:** upload the GGUF, deploy the candidate, run eval set v2 on base, v6 and v8, `neuralgtr gate`,
    then serve (steps under "Serve GTR v8" near the top of this file).
 4. **Done 2026-11-29:** the docs the sessions left (`vscode/`, corporate networks, troubleshooting, phone notifications,
    provider replay tests and the new `ngtr` files in AGENTS.md, README.md and `docs/README.md`).
@@ -681,7 +684,7 @@ listed above are left out). Roughly in order of value for the effort.
 - [x] **Troubleshooting:** a doc and commands for logs, the agent host's state, heap and CPU profiles, and what to
       attach to a bug report (nothing private by default) (8286d2c, [troubleshooting.md](../operations/troubleshooting.md), 2026-11-28)
 
-## Later: gtr-1-lite and beyond
+## Archived: gtr-1-lite and beyond
 - [ ] Multi-GPU DDP run; FSDP if memory requires it
 - [x] RoPE scaling (YaRN / linear) and a long-context stage config (`gtr-1-mini-long`, 1K → 4K)
 - [ ] Long-document data source for the long-context stage; larger data mix (code, math, multilingual)

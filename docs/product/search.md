@@ -2,7 +2,7 @@
 
 The chat can search the web for a reply in two ways:
 
-- **Automatic (default):** the model decides per message. A model that can call tools (GTR, the hosted
+- **Automatic (default):** the model decides per message. A model that can call tools (the hosted
   open models and most providers' models) gets the `web_search` and `fetch_url` tools and searches by
   calling them, as other assistants do ([web.md](web.md#tools)). A message the rules are sure needs the web
   ("latest", a recent year) still gets the search below before the reply, for every model, because many
@@ -35,7 +35,7 @@ For a model without tools, `web/src/lib/search/decide.ts` settles clear cases wi
 | Rule result | Examples |
 | --- | --- |
 | search | "latest", "today", "current", news, prices, weather, scores, "who won", CEO / president / leader of, net worth, a year from last year on, "look it up" |
-| skip | greetings and small talk, questions about GTR itself ("what is your purpose", "who made you", "what can you do", "are you ChatGPT": its identity is in its training, and pages about "purpose" pulled it off topic), tasks the model does itself (write, translate, summarize, fix, code, make, plan, brainstorm, "give me 5 ideas"), quizzes, games, lessons and practice ("quiz me", "teach me", "let's play", "tell me a joke"), school math and grammar ("multiplication table", "7 x 8"), messages in a chat with attached files (unless they ask for the web outright), messages about the chat itself ("that's not what the .txt says"), questions about the user's own material ("my canvas", "this code", "my document") |
+| skip | greetings and small talk, questions about the assistant itself ("what is your purpose", "who made you", "what can you do", "are you ChatGPT": its identity is in its system prompt, and pages about "purpose" pulled it off topic), tasks the model does itself (write, translate, summarize, fix, code, make, plan, brainstorm, "give me 5 ideas"), quizzes, games, lessons and practice ("quiz me", "teach me", "let's play", "tell me a joke"), school math and grammar ("multiplication table", "7 x 8"), messages in a chat with attached files (unless they ask for the web outright), messages about the chat itself ("that's not what the .txt says"), questions about the user's own material ("my canvas", "this code", "my document") |
 | ask the model | everything else |
 
 When unsure, one short model call (`planPrompt`) either writes the search
@@ -105,7 +105,7 @@ browser ──> /api/chat {web_search: "auto" | "on"}
 **Keeping facts straight.** A reply grounded in sources is only as good as the text it gets:
 - Reference lists (Wikipedia's `ol.references`, footnote markers) are dropped from pages, and
   passages that read like citation lists ("Retrieved …", "↑", ISBNs) rank at a tenth of their
-  score. They list other articles' titles: a B28 page citing "Railways plans B35" made GTR mix
+  score. They list other articles' titles: a B28 page citing "Railways plans B35" made the model mix
   up the two trains.
 - Table cells are kept apart (`E5 | 320 km/h;`), so a comparison table doesn't turn into one
   run of words that mixes the columns.

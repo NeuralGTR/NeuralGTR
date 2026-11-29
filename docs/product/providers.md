@@ -1,6 +1,6 @@
 # Bring your own model
 
-GTR is the default. Users can also connect their own AI providers and use those models with every
+The hosted open models are the default. Users can also connect their own AI providers and use those models with every
 app feature: search, deep research, memory, documents, the Python tool, visual answers, the side
 editor, voice. The direction and the rules behind it are in [direction.md](direction.md).
 
@@ -78,7 +78,7 @@ host only.
   for anyone (`chooseModel`): a chat goes to another company only after someone picks that model.
 - **Limits.** The daily request limit doesn't apply (the user's key pays). The per-minute and
   concurrent-reply limits still do.
-- **Content.** We add no filter and no system prompt naming GTR: the provider's own rules apply.
+- **Content.** We add no filter and no system prompt that names another model: the provider's own rules apply.
   The hosting channel's content setting (`NEURALGTR_CONTENT_POLICY`, [hosting.md](../operations/hosting.md)) still
   applies, because it comes from the hosting and store terms, not from us.
 - **Errors** name the provider ("*name* didn't accept the API key …"). A refused request (a rejected key, no

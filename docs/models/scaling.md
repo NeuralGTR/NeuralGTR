@@ -1,5 +1,8 @@
 # Scaling: 5M → 100M → 500M and beyond
 
+> **Archived (2026-11-30).** NeuralGTR no longer builds its own models; the GTR family is archived
+> ([decision](../project/decisions.md#2026-11-30-the-gtr-models-are-archived)). This page is kept as a record.
+
 The code does not change between sizes; the config does.
 
 | | gtr-1-nano | gtr-1-mini | gtr-1-lite |

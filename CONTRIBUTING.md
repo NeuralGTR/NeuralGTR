@@ -11,7 +11,7 @@ license to it that includes releasing it under other licenses later (open source
 can change or add licenses without asking every contributor again. Everyone else keeps getting the code under the
 AGPL. If you contribute for an employer, make sure it agrees first.
 
-The full rules for this repository (layout, conventions, the model principles, platform terms,
+The full rules for this repository (layout, conventions, platform terms,
 security and CI) are in [AGENTS.md](AGENTS.md). They apply to people and to AI coding agents alike.
 This page is the short version.
 
@@ -63,9 +63,8 @@ And make sure that:
   the doc that describes it in the same pull request ([how docs are written](AGENTS.md#how-docs-are-written-and-kept-tidy)).
 - **Decisions are recorded.** Notable choices and version pins go in
   [docs/project/decisions.md](docs/project/decisions.md), with the reason.
-- **The model principles hold.** No refusal training, output filters or restrictive prompts,
-  no injected opinions, and the one hard block (sexual content involving minors) is never weakened
-  ([model spec](docs/models/model-spec.md)).
+- **Our own models are archived.** The GTR code in `neuralgtr/` is kept as a record: keep its tests passing,
+  but don't add model work ([decision](docs/project/decisions.md#2026-11-30-the-gtr-models-are-archived)).
 - **Commit messages describe the change and nothing else.** No tool or AI attribution lines.
 
 ## Reporting problems

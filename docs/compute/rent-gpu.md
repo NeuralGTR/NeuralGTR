@@ -1,5 +1,8 @@
 # Training gtr-1-mini on a rented GPU
 
+> **Archived (2026-11-30).** NeuralGTR no longer builds its own models; the GTR family is archived
+> ([decision](../project/decisions.md#2026-11-30-the-gtr-models-are-archived)). This page is kept as a record.
+
 The fastest way to finish gtr-1-mini (100M): one rented A100 80GB or H100 for a
 few hours, **about $5-15 in total** (estimate; check prices on the day).
 Data and tokenizer are prepared on the Mac already, so the machine only trains.

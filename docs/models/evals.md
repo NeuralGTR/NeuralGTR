@@ -1,5 +1,8 @@
 # Evals
 
+> **Archived (2026-11-30).** NeuralGTR no longer builds its own models; the GTR family is archived
+> ([decision](../project/decisions.md#2026-11-30-the-gtr-models-are-archived)). This page is kept as a record.
+
 How NeuralGTR measures a model before it is served, and why the numbers can be trusted. This
 follows how labs run evals: big enough sets to tell a real change from noise, several samples
 per prompt, general-ability benchmarks next to our own suites, a frozen test set from real

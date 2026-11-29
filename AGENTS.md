@@ -7,17 +7,21 @@ before changing anything, and update it whenever you change how the project work
 
 **NeuralGTR is a free, open-source AI workspace for every model:** a model running on the user's own
 computer (the desktop app is the main product), the user's own provider keys or any OpenAI-compatible
-endpoint, or our hosted models, with GTR as one of them. Private by default, no account needed. The full
+endpoint, or the open models we host. Private by default, no account needed. The full
 direction, the privacy promises and what each one's status is, and the per-channel plan are in
-`docs/product/direction.md` (owner's decisions, 2026-11-24 and 2026-11-29). Lead with privacy, choice
-and local models in copy and docs; don't lead with "refusal-free", and don't present GTR as the default
-while it is hidden. Never state a privacy claim that `docs/product/direction.md` doesn't
+`docs/product/direction.md` (owner's decisions, 2026-11-24, 2026-11-29 and 2026-11-30). Lead with privacy, choice
+and local models in copy and docs; don't lead with "refusal-free", and don't present GTR (archived). Never state a privacy claim that `docs/product/direction.md` doesn't
 mark true (in particular, never "we can't read your chats": encryption is server-side).
 
-The GTR models are built **from scratch**: our own architecture code,
-our own tokenizer, our own training loop. It is a decoder-only transformer in
-the same family as Llama, Mistral, and Qwen, and it is designed to scale by
-**config file only**:
+**Our own models (GTR) are archived** (owner, 2026-11-30, docs/project/decisions.md#2026-11-30-the-gtr-models-are-archived). NeuralGTR doesn't build models
+any more: don't add GTR work (training, data rows, fine-tunes, v8/v9 plans), and don't present GTR in the README,
+the website, the docs or app text; where text named GTR but meant "the model", say "the model". The code
+(`neuralgtr/`, `configs/`, `scripts/kaggle/`, `scripts/rent/`), its tests and CI, and `docs/models/` +
+`docs/compute/` stay as a record, marked archived; keep them passing, and the GTR rules below still bind
+that code if it is ever used again.
+
+The archived GTR models were built **from scratch** (our own decoder-only transformer, tokenizer and training
+loop, scaled by **config file only**) and as open-weight fine-tunes:
 
 | Config | Params | Where it trains |
 | --- | --- | --- |
@@ -31,8 +35,8 @@ the same family as Llama, Mistral, and Qwen, and it is designed to scale by
 ## Naming
 
 - **NeuralGTR** is the app / product / repository name.
-- **GTR** is the model family name, kept separate from the app name (the way a
-  chat product and its underlying model family have different names).
+- **GTR** was the model family name (archived 2026-11-30), kept separate from the app name. The naming rules below
+  stay for the archived code.
 - Model ids follow `gtr-<generation>-<size>`:
 
   | Id | Params |
@@ -59,23 +63,25 @@ the same family as Llama, Mistral, and Qwen, and it is designed to scale by
   OpenAI-compatible endpoint, and every app feature should work with them. Keys are secrets:
   encrypted per user, never logged, never returned to the browser after saving. User-chosen
   endpoints go through the SSRF guard. The app always shows which provider a chat goes to.
-- **Every feature works with models we didn't fine-tune.** NeuralGTR is not only our GTR fine-tunes:
-  users connect their own providers, and we host non-GTR open models too (hosted open models, docs/product/web.md#hosted-open-models). So
+- **Every feature works with models we didn't make.** Users connect their own providers and local models, and we
+  host open models made by others (hosted open models, docs/product/web.md#hosted-open-models). So
   build app features (tools, visual answers, callouts, choices, memory, search, Code) to work with any
   capable model: standard OpenAI tool calling, clear tool descriptions and prompts, and forgiving
-  parsing with fallbacks for common slips (e.g. a callout marker without its `>`). Fine-tuning makes
-  GTR better at a feature; it is never the only thing that makes the feature work. When you add a
-  feature, check it with a non-GTR model too, and add GTR training rows for it in the next fine-tune.
-  **Nothing is model-dependent:** never ship a feature that only works once a fine-tune lands ("fixed in v8"),
+  parsing with fallbacks for common slips (e.g. a callout marker without its `>`). When you add a feature, check
+  it with more than one model family.
+  **Nothing is model-dependent:** never ship a feature that only works once a model is trained for it,
   and never drop a fallback because one model handles the case. Probe a model-behaviour feature on the hosted
   open models (the default chat and Code models first); where they slip, keep a fallback in the app that works
   for every model (owner, 2026-11-26; e.g. Auto search still searches first when the rules are sure,
   docs/project/decisions.md).
 - **External models follow their providers' rules.** The GTR principles below describe our
-  models. Don't add filters to external models, don't try to get around their providers'
-  policies, and never tell an external model it is GTR.
+  archived models only. Don't add filters to external models, don't try to get around their providers'
+  policies, and tell each model its own name, never another one.
 
 ### GTR models: minimal censorship, no bias
+
+Archived with the models (2026-11-30). These rules still bind the GTR code and data in this repository (the
+CSAM block above all), and come back in full if the owner ever revives GTR.
 
 GTR's goal is a general-purpose model that is **as refusal-free as possible** and
 **unbiased**, described in public as "straight answers, no lectures"
@@ -164,7 +170,7 @@ platform terms win for that distribution channel; flag the conflict to the owner
 ## Layout
 
 ```
-neuralgtr/            Python package (the importable code); tests/ mirrors its subpackages
+neuralgtr/            Python package: the archived GTR models (2026-11-30), kept passing; tests/ mirrors its subpackages
   config.py           dataclasses + YAML loading; ALL hyperparameters live here
   cli.py              `neuralgtr <command>` entry point
   modeling/           the model itself
@@ -247,10 +253,10 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       context-usage.ts (context meter count; components/chat/context-meter.tsx), chat-usage.ts (tokens and cost per reply and chat), loop-guard.ts (ends looping replies), tool-runs.ts (a run of tool calls as one quiet line, like Code's),
                       wait-status.ts (what a slow reply start says); attachments.ts + attachment-content.ts (messages as model content, no PDF code: the agent loop and ngtr use it), image-describe.ts (our vision model describes images for our text-only models), attachment-text.ts (attached files vs typed text:
                       links and queries only from the typed part), file-store.ts (whole text of big attachments in IndexedDB, searched
-                      in full), retrieval.ts (hybrid BM25 + embedding document search); canvas.ts (side editor GTR edits);
+                      in full), retrieval.ts (hybrid BM25 + embedding document search); canvas.ts (side editor the model edits);
                       code-tool.ts + python-runner.ts (in-browser Python); memory.ts (add/update/forget ops, retrieval, earlier-chat
                       lookup; docs/product/memory.md); location.ts (ask for the place when a message needs it), geo.ts (NEURALGTR_GEOCODER_URL)
-    models/           identity.ts (who the model is and where it runs, first in every system prompt) + family-prompts.ts (a note per model family, only where a probe showed one), model-choice.ts (default model per place, GTR hidden until v8 (GTR_HIDDEN); research and external models never auto-picked;
+    models/           identity.ts (who the model is and where it runs, first in every system prompt) + family-prompts.ts (a note per model family, only where a probe showed one), model-choice.ts (default model per place, archived GTR models kept hidden (GTR_HIDDEN); research and external models never auto-picked;
                       NEURALGTR_RESEARCH_MODELS, docs/product/web.md#research-models),
                       catalog.ts (models.dev catalog: windows, prices, vision of external models; server side lib/server/catalog.ts,
                       NEURALGTR_MODEL_CATALOG_URL, docs/product/providers.md#model-catalog),
@@ -345,7 +351,7 @@ vscode/               NeuralGTR for VS Code (TypeScript, esbuild; docs/product/v
                       the editor, src/mention.ts the open file or selection as an @-mention (tested); scripts/build.mjs builds dist/
 evals/real-search/    queries.txt: hand-written queries for the frozen real-search set (results go to data/evals/)
 deploy/               free hosting on Modal (docs/operations/hosting.md, docs/operations/services.md): modal/gtr_gpu.py (llama-server on a scale-to-zero L4, A10G fallback, 8 batched replies; APP/LABEL run each
-                      hosted open model as its own app next to GTR, `::fetch` downloads a GGUF into the volume),
+                      hosted open model as its own app, `::fetch` downloads a GGUF into the volume),
                       modal/neuralgtr_web.py (Modal-only hosting: web app + SearXNG in one CPU container, accounts in a hosted Postgres via NEURALGTR_DATABASE_URL);
                       web/Dockerfile builds the web image
   searxng/            self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
@@ -354,7 +360,7 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
 CONTRIBUTING.md, CLA.md, SECURITY.md, CODE_OF_CONDUCT.md, .editorconfig   community files for a public repo (keep them in line with this file)
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
 configs/mixes/        SFT data mixes for open-weight fine-tunes (`export-sft --mix`, e.g. v8.yaml; SFTConfig keys)
-scripts/readme/       screenshots.mjs (README banner + app screenshots into docs/images/, headless Chrome; banner.html; docs/product/web.md#readme-images)
+scripts/readme/       screenshots.mjs (the README screenshot into docs/images/, headless Chrome; docs/product/web.md#readme-images)
 scripts/app-prompts/  Node bridge (bridge.mjs + loader hooks) that runs web/src/lib prompt code for app_prompts.py
 scripts/kaggle/       Kaggle staging, pretrain, fine-tune, preference (DPO/GRPO) and reasoning-trace (traces.py) notebook cells (docs/compute/kaggle.md, docs/models/fine-tuning.md, run log in docs/models/fine-tune-log.md,
                       version summary + needed changes in docs/models/model-versions.md)
@@ -364,11 +370,11 @@ scripts/rent/         push / train / pull on a rented GPU machine (docs/compute/
 tests/                pytest suite (fast, CPU + MPS), one folder per neuralgtr subpackage (modeling/, training/, ...)
 docs/                 documentation, by topic; index in docs/README.md (docs/README.md#contents)
   product/            the app: direction, web, providers, search, memory, sharing, accounts, sync, admin, desktop, agent-host
-  models/             GTR: architecture, data, training, scaling, api, fine-tuning, model-spec, evals, model-versions, fine-tune-log
+  models/             archived GTR docs: architecture, data, training, scaling, api, fine-tuning, model-spec, evals, model-versions, fine-tune-log
   compute/            where training runs: kaggle, rent-gpu, trc-application
   operations/         running it: services, hosting, security
   project/            decisions, roadmap, plan-2026-q4
-  images/             README banner and screenshots (scripts/readme/screenshots.mjs)
+  images/             README screenshot (scripts/readme/screenshots.mjs) and code-shots/ (the Code page)
 data/ checkpoints/ tokenizers/ exports/ reports/   generated artifacts, gitignored
 ```
 
@@ -378,6 +384,8 @@ data/ checkpoints/ tokenizers/ exports/ reports/   generated artifacts, gitignor
 uv sync                                         # install (Python 3.15, from .python-version)
 uv run pytest -q                                # all tests; must pass before any commit
 uv run ruff check . && uv run ruff format .     # lint + auto-format Python (CI enforces both)
+The `uv run neuralgtr ...`, `scripts/kaggle/`, `scripts/rent/` and fine-tune commands belong to the archived GTR models.
+
 uv run neuralgtr info --config configs/gtr-1-nano.yaml
 uv run neuralgtr prepare --config configs/smoke.yaml
 uv run neuralgtr train   --config configs/smoke.yaml
@@ -475,7 +483,7 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
   No change is done until the docs match it. If you add a flag, config key, endpoint,
   command, feature, model version or service, document it. If you change behavior, update
   the doc that describes it. Stale docs are treated as bugs.
-- `README.md` is the front page: what NeuralGTR is, the models, the app's main features,
+- `README.md` is the front page: what NeuralGTR is, the app's main features,
   how to run it, and the commands. When a change adds or removes something a newcomer would
   look for there (a feature, a model, a command, a way to run or host it), update the
   README too, not only `docs/`. If you find it out of date, fix it.
@@ -509,7 +517,7 @@ consistent:
   commands, env vars and ids; `→` for UI paths and "becomes" in prose (`->` only inside code);
   tables for options, commands and comparisons; fenced code blocks tagged with their language.
   Write dates as YYYY-MM-DD.
-- **README.md** stays a short, clutter-free front page: banner, one-line pitch, nav links, one
+- **README.md** stays a short, clutter-free front page: title, one-line pitch, nav links, one
   screenshot, a features table (one row per area, a line each, `→` links to the docs), a models
   table, a quickstart (extra commands in collapsible groups; the full list is in this file's
   Commands), a docs table, contributing and license. Explanations and feature details go in
@@ -517,7 +525,7 @@ consistent:
 - **Roadmap:** keep `docs/project/roadmap.md` current in the same change: tick an item when the work
   lands (split it if only part is done), add new planned work where it belongs, and mark items that were
   replaced or dropped. A finished feature still shown as open, or planned work missing from it, is a stale doc.
-- **Model versions:** when a fine-tune version is planned, started, finished or evaluated, or a
+- **Model versions** (archived with GTR, 2026-11-30): when a fine-tune version is planned, started, finished or evaluated, or a
   problem turns up that needs training to fix, update `docs/models/model-versions.md` (status table and
   "Needed changes", with the version each fix is assigned to) in the same change.
 - Record notable decisions (why, not just what) in `docs/project/decisions.md`.
@@ -578,6 +586,7 @@ consistent:
   Every config in `configs/` must still load and its param count must match its name
   (`tests/modeling/test_model.py::test_param_counts_match_names`).
 - Keep the KV-cache path exact: `test_kv_cache_matches_full_forward` must pass.
+The model rules below (configs, checkpoints, the gate, evals, preference data) cover the archived GTR code.
 - Checkpoints are dicts with `model`, `config`, `step`, `format`. If you change
   the format, bump `format` and keep loading old ones. They must stay loadable with
   `torch.load(weights_only=True)`: tensors and plain Python values only, never objects.

@@ -1,5 +1,8 @@
 # Training gtr-1-mini for free on Kaggle
 
+> **Archived (2026-11-30).** NeuralGTR no longer builds its own models; the GTR family is archived
+> ([decision](../project/decisions.md#2026-11-30-the-gtr-models-are-archived)). This page is kept as a record.
+
 Kaggle Notebooks give every verified account a free weekly GPU quota (about 30
 GPU-hours, reported to vary week to week) on **2x NVIDIA T4** (16 GB each),
 with sessions capped at 12 hours. That is enough to pretrain and chat-tune

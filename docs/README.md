@@ -1,20 +1,19 @@
 # NeuralGTR documentation
 
-NeuralGTR is a free, open-source AI workspace for every model: run one on your own computer, bring any provider, or use a hosted one. **GTR** is our own model family.
-These docs cover the app, the models, the hardware they train on, how it all runs in production,
-and the reasoning behind it.
+NeuralGTR is a free, open-source AI workspace for every model: run one on your own computer, bring any provider, or use a hosted one.
+These docs cover the app, how it runs in production, and the reasoning behind it. The docs for our own GTR
+models are kept at the end, archived.
 
 **New here?** Read [Product direction](product/direction.md) for what NeuralGTR is and which
-privacy promises hold today, then [Architecture](models/architecture.md) for the model and
-[Web app](product/web.md) for the app.
+privacy promises hold today, then [Web app](product/web.md) for the app.
 
 ## Contents
 
 - [The app](#the-app)
-- [The models](#the-models)
-- [Compute](#compute)
 - [Operations](#operations)
 - [Project](#project)
+- [Archived: the GTR models](#archived-the-gtr-models)
+- [Archived: compute](#archived-compute)
 
 ## The app
 
@@ -26,7 +25,7 @@ Everything a person using NeuralGTR sees: the chat, search, memory, accounts and
 | [Web app](product/web.md) | The website and the Next.js chat app: addresses, model picker, visual answers, voice mode, phones, design, layout |
 | [Bring your own model](product/providers.md) | External providers and OpenAI-compatible servers: keys, per-model options, the SSRF guard |
 | [Web search](product/search.md) | Self-hosted SearXNG and our search layer: queries, page reading, ranking, citations |
-| [Memory](product/memory.md) | What GTR saves, updates and forgets across chats, and how it recalls earlier chats |
+| [Memory](product/memory.md) | What the model saves, updates and forgets across chats, and how it recalls earlier chats |
 | [Shared and group chats](product/sharing.md) | Live shared chats, read-only links, server-side encryption, reports and moderation |
 | [Accounts](product/accounts.md) | Optional accounts, passkeys, two-step sign-in, usage limits, security design |
 | [Account sync](product/sync.md) | Chats, projects, memories and settings on every device, encrypted per user |
@@ -37,33 +36,6 @@ Everything a person using NeuralGTR sees: the chat, search, memory, accounts and
 | [Browser extension](product/browser-extension.md) | NeuralGTR for Chrome: chats, Code and `ngtr` use your own browser, with your OK per site |
 | [NeuralGTR Desktop](product/desktop.md) | The desktop app: Electron shell, NeuralGTR Code (the coding agent), local models, updates, what is left |
 | [VS Code extension](product/vscode.md) | Opens `ngtr` beside your editor with the open file or selection |
-
-## The models
-
-How GTR is built, trained, fine-tuned, measured and served.
-
-| Doc | What it covers |
-| --- | --- |
-| [Architecture](models/architecture.md) | The decoder-only transformer, layer by layer, and why each piece is there |
-| [Data](models/data.md) | Pretraining and chat datasets, tokenizer, SFT filters, dedup and decontamination |
-| [Training](models/training.md) | The training loop: schedules, checkpoints, resuming, logs |
-| [Scaling](models/scaling.md) | From 5M to 100M to 500M and beyond: multi-GPU, longer context, compute estimates |
-| [Inference and API](models/api.md) | Terminal generation and chat, and the OpenAI-compatible HTTP server |
-| [Fine-tuning](models/fine-tuning.md) | LoRA fine-tune of an open-weight model (Qwen3.5-9B to `gtr-1-9b-ft-chat`) |
-| [Model spec](models/model-spec.md) | How every GTR model behaves, how each behavior is taught and measured, the release gate |
-| [Evals](models/evals.md) | Our suites, public benchmarks, the gate's significance test, train/test overlap |
-| [Model versions](models/model-versions.md) | Every `gtr-1-9b-ft-chat` version: what changed, how it scored, what comes next |
-| [Fine-tune run log](models/fine-tune-log.md) | What happened on each fine-tune run, in detail |
-
-## Compute
-
-Where training runs when the budget is zero or small.
-
-| Doc | What it covers |
-| --- | --- |
-| [Kaggle](compute/kaggle.md) | Training `gtr-1-mini` for free on Kaggle's 2x T4, session by session |
-| [Rented GPU](compute/rent-gpu.md) | Finishing `gtr-1-mini` on one rented GPU in a few hours |
-| [TPU Research Cloud](compute/trc-application.md) | Draft TRC application and what TRC requires |
 
 ## Operations
 
@@ -91,3 +63,31 @@ Decisions, plans and what comes next.
 
 Contributor and agent rules are in [AGENTS.md](../AGENTS.md). Docs are part of every change:
 when behavior changes, the doc that describes it changes in the same commit.
+
+## Archived: the GTR models
+
+How GTR was built, trained, fine-tuned, measured and served. Archived on 2026-11-30
+([decision](project/decisions.md#2026-11-30-the-gtr-models-are-archived)): kept as a record, not planned work.
+
+| Doc | What it covers |
+| --- | --- |
+| [Architecture](models/architecture.md) | The decoder-only transformer, layer by layer, and why each piece is there |
+| [Data](models/data.md) | Pretraining and chat datasets, tokenizer, SFT filters, dedup and decontamination |
+| [Training](models/training.md) | The training loop: schedules, checkpoints, resuming, logs |
+| [Scaling](models/scaling.md) | From 5M to 100M to 500M and beyond: multi-GPU, longer context, compute estimates |
+| [Inference and API](models/api.md) | Terminal generation and chat, and the OpenAI-compatible HTTP server |
+| [Fine-tuning](models/fine-tuning.md) | LoRA fine-tune of an open-weight model (Qwen3.5-9B to `gtr-1-9b-ft-chat`) |
+| [Model spec](models/model-spec.md) | How every GTR model behaves, how each behavior is taught and measured, the release gate |
+| [Evals](models/evals.md) | Our suites, public benchmarks, the gate's significance test, train/test overlap |
+| [Model versions](models/model-versions.md) | Every `gtr-1-9b-ft-chat` version: what changed, how it scored, what comes next |
+| [Fine-tune run log](models/fine-tune-log.md) | What happened on each fine-tune run, in detail |
+
+## Archived: compute
+
+Where GTR training ran when the budget was zero or small. Archived with the models.
+
+| Doc | What it covers |
+| --- | --- |
+| [Kaggle](compute/kaggle.md) | Training `gtr-1-mini` for free on Kaggle's 2x T4, session by session |
+| [Rented GPU](compute/rent-gpu.md) | Finishing `gtr-1-mini` on one rented GPU in a few hours |
+| [TPU Research Cloud](compute/trc-application.md) | Draft TRC application and what TRC requires |

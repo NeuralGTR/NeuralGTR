@@ -1,7 +1,7 @@
 # Shared and group chats
 
 A signed-in person can share a chat with other NeuralGTR accounts. Everyone in it sees new
-messages live, can write, and GTR answers each message. A read-only link can also be turned on.
+messages live, can write, and the model answers each message. A read-only link can also be turned on.
 Sharing needs accounts ([accounts.md](accounts.md)); private chats can't be shared.
 
 ## Contents
@@ -19,16 +19,16 @@ Sharing needs accounts ([accounts.md](accounts.md)); private chats can't be shar
 - **Share:** the chat's `...` menu in the sidebar → **Share…**, or the **Share** button in the
   header. The dialog says up front what sharing means:
   - everyone added sees the whole chat, attachments included;
-  - GTR's replies count against the limit of the person who sent the message;
+  - The model's replies count against the limit of the person who sent the message;
   - the chat is stored on the server, encrypted;
   - memory is off in shared chats;
   - anyone in it can report it.
 - **People:** the owner adds people by the email of their account (up to 20) and can remove them.
   Members see the owner's name, not the other members' emails.
-- **Writing:** each message, and GTR's reply to it, is written by the browser of the person who
+- **Writing:** each message, and the model's reply to it, is written by the browser of the person who
   sent it. Only they can change it. Edit and Regenerate are hidden in shared chats; Continue shows
-  only on your own replies. Replies are labeled "GTR · answering Name".
-- **Queue:** while GTR is answering someone else, a new message waits in the queue (see
+  only on your own replies. Replies are labeled with who they answer ("Answering Name").
+- **Queue:** while the model is answering someone else, a new message waits in the queue (see
   [web.md](web.md#message-queue)) and is sent when the reply ends.
 - **Live updates:** `GET /api/shared/[id]/events` is a Server-Sent Events stream with a ping every
   25 s. The browser (`hooks/use-shared-sync.ts`) applies the events (messages, deletions, title,
@@ -110,6 +110,6 @@ Messages also count against the normal chat rate limits ([accounts.md](accounts.
 ## Privacy
 
 - Your other chats stay in your browser. Only chats you share are on the server.
-- Memory facts are never sent in shared chats, so others don't see them in GTR's answers.
+- Memory facts are never sent in shared chats, so others don't see them in the model's answers.
 - Deleting an account removes its memberships and deletes the chats it owns. Its messages in other
   people's chats stay, with the account id cleared.

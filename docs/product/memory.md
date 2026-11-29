@@ -1,6 +1,6 @@
 # Memory
 
-GTR remembers lasting facts about the user across chats, keeps them current, and uses the ones
+The model remembers lasting facts about the user across chats, keeps them current, and uses the ones
 that matter in each reply. It can also look up an earlier chat when the user refers to one. It
 lives in the browser (`localStorage`, key `neuralgtr.memory.v1`), like chats and settings; for a
 signed-in person it also syncs to their account, encrypted ([sync.md](sync.md)). Code: `web/src/lib/chat/memory.ts`, `web/src/app/api/memory/route.ts`,
@@ -12,7 +12,7 @@ and the other people in a group chat would see it.
 ## Contents
 
 - [What a memory is](#what-a-memory-is)
-- [Writing: GTR proposes, the app applies](#writing-gtr-proposes-the-app-applies)
+- [Writing: the model proposes, the app applies](#writing-the-model-proposes-the-app-applies)
 - [Reading: the memories that matter, within a budget](#reading-the-memories-that-matter-within-a-budget)
 - [Forgetting when full](#forgetting-when-full)
 - [Recalling earlier chats](#recalling-earlier-chats)
@@ -30,10 +30,10 @@ interface Memory {
   createdAt: number;
   updatedAt?: number;
   category?: "identity" | "preference" | "work" | "project" | "relationship" | "other";
-  pinned?: boolean;        // always used; GTR never changes or forgets it; never evicted
-  source?: "auto" | "manual";  // GTR picked it up, or you added/edited it
+  pinned?: boolean;        // always used; the model never changes or forgets it; never evicted
+  source?: "auto" | "manual";  // the model picked it up, or you added/edited it
   projectId?: string;      // only in that project's chats; unset = every chat
-  lastUsedAt?: number;     // last time it was given to GTR
+  lastUsedAt?: number;     // last time it was given to the model
   uses?: number;           // how many replies it was given to
 }
 ```
@@ -41,13 +41,13 @@ interface Memory {
 The fields after `createdAt` are optional, so memories saved before they existed load unchanged
 (`normalizeMemories` guesses a category and marks them `auto`). Up to 200 are kept (`MAX_MEMORIES`).
 
-## Writing: GTR proposes, the app applies
+## Writing: the model proposes, the app applies
 
 1. After a reply, if the user's message looks like it says something lasting about them
    (`MEMORY_HINT`: "I'm a nurse", "call me Sam", "I moved to Berlin", "forget that…"), the browser
    sends it to `POST /api/memory` with the reply (for context) and the **30 memories most related
    to the message** (BM25), numbered. Most messages match nothing and cost no extra model call.
-2. GTR answers with JSON changes. The request carries a JSON schema (`MEMORY_SCHEMA`, OpenAI
+2. The model answers with JSON changes. The request carries a JSON schema (`MEMORY_SCHEMA`, OpenAI
    `response_format`), which llama-server enforces as a grammar, so the answer always parses and
    has at most four changes, even from a model that otherwise drifts into long lists:
 
@@ -69,16 +69,16 @@ The fields after `createdAt` are optional, so memories saved before they existed
      "lives in Berlin"). An update aimed at an unrelated memory goes to the related one or becomes
      an addition; an addition that nearly repeats a memory (word overlap >= 0.75) merges into it.
    - **Forgetting needs the user.** A delete is applied only when the message asks to forget or
-     says something stopped being true (`FORGET_HINT`) and mentions the memory. A delete GTR names
+     says something stopped being true (`FORGET_HINT`) and mentions the memory. A delete the model names
      by text goes to the memory that text matches, whatever number it gave. A refused delete paired
      with a related addition (delete "lives in Paris" + add "lives in Berlin") becomes an update.
-   - **Pinned memories are yours.** GTR never updates or deletes them.
+   - **Pinned memories are yours.** The model never updates or deletes them.
    - **Names as the user wrote them.** A capitalized word one letter off from one in the message
      is re-spelled ("Misso" → "Miso").
    - **Project facts stay in the project.** A `project` fact said in a project chat is kept for
      that project only.
 4. What changed shows under the reply as **Memory updated** (expand to see Saved / Updated /
-   Forgot), so the user always sees what GTR wrote down.
+   Forgot), so the user always sees what the model wrote down.
 
 ## Reading: the memories that matter, within a budget
 
@@ -90,13 +90,13 @@ characters). When every memory that applies fits, all of them go. Otherwise `sel
    with embedding similarity when the embedding server runs (`scripts/serve/embed.sh`, the same
    one document search uses); an embedding-only match needs a cosine of at least 0.45.
 
-The chosen memories get `uses` and `lastUsedAt` updated. The block tells GTR to use them only when
+The chosen memories get `uses` and `lastUsedAt` updated. The block tells the model to use them only when
 relevant, not to recite them, and to believe the user over a memory that contradicts what they say.
 
 ## Forgetting when full
 
 Over 200, `pruneMemories` drops the memory with the lowest retention score: pinned ones are never
-dropped, yours (`manual`) outrank GTR's, identity facts get a bonus, and use counts against idle
+dropped, yours (`manual`) outrank the model's, identity facts get a bonus, and use counts against idle
 time (`log(1 + uses) - 0.5 * log(1 + days idle)`).
 
 ## Recalling earlier chats
@@ -106,12 +106,12 @@ With **Reference earlier chats** on (default), a message that refers to an earli
 gets up to three passages from other saved chats, at most one per chat, about 10% of the context.
 `recallChats` scores each message together with the one after it (so a question keeps its answer)
 with BM25 against the message minus the recall phrase itself, and skips private chats, shared chats
-and the open chat. GTR is told to say it can't find the conversation when none of them fits.
+and the open chat. The model is told to say it can't find the conversation when none of them fits.
 
 ## Settings → Memory
 
 - **Remember things about me** (on/off) and **Reference earlier chats** (on/off).
-- Every memory, grouped by category, with who saved it (you or GTR), its project scope and use
+- Every memory, grouped by category, with who saved it (you or the model), its project scope and use
   count. **Pin**, **edit** (text, category, project), and **forget** each one; **add** your own;
   **search** when there are many; **export** as JSON; **forget everything** (asks to confirm).
 
@@ -139,7 +139,6 @@ encrypted for people who sign in.
 
 ## Not yet
 
-- GTR training rows for the memory tools (v8, `neuralgtr/synthetic/apptools.py`); other models use them already.
 - Memory-operation rows in the fine-tune data. v6 follows the schema but misses some facts (it
   skipped "My name is Sam" and "keep answers short") and sometimes invents or mis-numbers them;
   the guards stop the damage, but only training fixes recall.

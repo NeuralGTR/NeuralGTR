@@ -1,4 +1,4 @@
-// README banner and app screenshots (docs/product/web.md#readme-images).
+// README screenshot (docs/product/web.md#readme-images).
 // Needs Google Chrome and the web app running on :3000 (cd web && npm run dev).
 //   node scripts/readme/screenshots.mjs [--chrome PATH] [--url http://localhost:3000]
 // Writes docs/images/*.png. The chats shown are sample data put in localStorage of a
@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -79,13 +79,6 @@ const openChart = async () => {
 
 await send("Page.enable");
 fs.mkdirSync(out, { recursive: true });
-const banner = pathToFileURL(path.join(root, "scripts/readme/banner.html")).href;
-for (const mode of ["dark", "light"]) {
-  await setup(1280, 400, mode);
-  await send("Page.navigate", { url: `${banner}?mode=${mode}` });
-  await sleep(2500);
-  await shot(`banner-${mode}`);
-}
 const desk = 2000 / 1440; // 2000 px wide files
 await setup(1440, 900, "dark", desk); await open(); await openChart(); await shot("app-chat-dark");
 ws.close();

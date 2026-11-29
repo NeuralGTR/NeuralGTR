@@ -1,10 +1,4 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="docs/images/banner-light.png">
-    <img alt="NeuralGTR: a free, open-source AI workspace for every model. Run one on your computer, or bring any model." src="docs/images/banner-dark.png" width="100%">
-  </picture>
-</p>
+<h1 align="center">NeuralGTR</h1>
 
 <p align="center">
   <b>A free, open-source AI workspace for every model.</b> Run one on your own computer, or bring any model.
@@ -17,7 +11,6 @@
 
 <p align="center">
   <a href="#features">Features</a> ·
-  <a href="#the-models">Models</a> ·
   <a href="#quickstart">Quickstart</a> ·
   <a href="docs/README.md">Documentation</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
@@ -29,7 +22,7 @@
 
 **NeuralGTR** is an AI workspace (chat, files, search, memory and a coding agent) that works with any model:
 one running on your own computer, your own key for a provider or any OpenAI-compatible server, or a hosted
-model. It's free, private by default and needs no account. **GTR** is our own model family.
+model. It's free, private by default and needs no account.
 → [Product direction](docs/product/direction.md)
 
 ## Features
@@ -44,45 +37,14 @@ model. It's free, private by default and needs no account. **GTR** is our own mo
 | **Accounts (optional)** | Passkeys, encrypted sync across devices, shared chats, scheduled chats. → [Accounts](docs/product/accounts.md) · [Sync](docs/product/sync.md) |
 | **Hosting** | The whole stack on Modal, with a GPU that scales to zero. → [Hosting](docs/operations/hosting.md) |
 
-## The models
-
-GTR is trained two ways: **from scratch** (our own transformer, tokenizer and training loop; every size is
-the same code with a different config) and as **fine-tuned open weights** (`gtr-1-9b-ft-chat`). Every
-version follows one [model spec](docs/models/model-spec.md): straight answers, no lectures, no side taken
-on contested questions.
-
-| Model | Params | Trains on |
-| --- | ---: | --- |
-| `gtr-1-nano` | 5M | a MacBook |
-| `gtr-1-mini` | 100M | one GPU, or Kaggle's free T4s |
-| `gtr-1-lite` | 502M | 8 GPUs |
-| `gtr-1-9b-ft-chat` | 9B | a LoRA fine-tune on Kaggle |
-
-→ [Architecture](docs/models/architecture.md) · [Fine-tuning](docs/models/fine-tuning.md) · [Model versions](docs/models/model-versions.md)
-
 ## Quickstart
 
-You need [uv](https://docs.astral.sh/uv/) and Node.js.
+You need Node.js. Then add a model in **Settings → Models**: your own API key, or a local server such as Ollama or
+LM Studio ([Bring your own model](docs/product/providers.md)). The desktop app runs local models itself.
 
 ```bash
-uv sync
-uv run neuralgtr serve --checkpoint checkpoints/gtr-1-nano-chat/model.pt   # or any OpenAI-compatible server
-cd web && npm install && npm run dev                                       # the app at http://localhost:3000/app
+cd web && npm install && npm run dev   # the app at http://localhost:3000/app
 ```
-
-<details>
-<summary><b>Train a small model from scratch</b> (a few minutes on a MacBook)</summary>
-
-```bash
-uv run neuralgtr prepare --config configs/smoke.yaml
-uv run neuralgtr train --config configs/smoke.yaml
-uv run neuralgtr prepare-sft --config configs/smoke.yaml
-uv run neuralgtr sft --config configs/smoke.yaml
-uv run neuralgtr chat --checkpoint checkpoints/smoke-chat/model.pt
-```
-
-Larger sizes: [Scaling](docs/models/scaling.md).
-</details>
 
 <details>
 <summary><b>Desktop app, extensions and more commands</b></summary>
@@ -103,8 +65,6 @@ document search, voice): [Web app](docs/product/web.md).
 | | |
 | --- | --- |
 | **[The app](docs/README.md#the-app)** | web app, desktop, providers, search, memory, accounts, sync, extensions |
-| **[The models](docs/README.md#the-models)** | architecture, data, training, fine-tuning, model spec, evals |
-| **[Compute](docs/README.md#compute)** | Kaggle, rented GPUs |
 | **[Operations](docs/README.md#operations)** | hosting, services, security |
 | **[Project](docs/README.md#project)** | decisions, roadmap |
 

@@ -1,7 +1,7 @@
 # Web app
 
 `web/` is NeuralGTR's website and its browser app: chats with any model (local, your own provider keys, or
-hosted ones, GTR among them) and the Code page. It is a TypeScript app that talks to model servers over their
+hosted open models) and the Code page. It is a TypeScript app that talks to model servers over their
 OpenAI-compatible APIs.
 
 ## Contents
@@ -177,7 +177,7 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   the user **typed**, not by the attached text. The **+** menu attaches files; files dragged or pasted (⌘V / Ctrl+V) anywhere on the page are attached, not only on the box (a paste into another field stays there; `pastedFiles`, `isEditable` in `lib/chat/attachments.ts`, page listeners in `components/chat/composer.tsx`); dragging a folder attaches the whole folder (its text,
   code, PDF, Word, Excel and zip files, up to 200, skipping `node_modules`, `.git` and build output;
   each file is named by its path). When attachments are bigger than about 60% of
-  the model's context, GTR sends only the excerpts that best match the question,
+  the model's context, the app sends only the excerpts that best match the question,
   so long PDFs, folders and chat exports can be chatted with. Only passages that
   match strongly are sent (`focusPassages`, `lib/search/rank.ts`): a keyword score of
   at least 30% of the best one, so a rare word such as a name decides and a common one
@@ -212,13 +212,13 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   memory, search plans, summaries; `askModel`) always send `enable_thinking: false`, so a
   server started with thinking on doesn't spend their small token budgets on reasoning.
 - **Code tool:** with Settings → Tools → **Run Python** on (default), requests carry a
-  `run_python` tool. When GTR calls it (or ends a reply with a runnable
+  `run_python` tool. When the model calls it (or ends a reply with a runnable
   ```python block), the code runs **in the browser** with Pyodide (CPython in
   WebAssembly, loaded from the jsDelivr CDN in a module worker; numpy, pandas and
   sympy load on import; 60 s limit), shown as a quiet "Ran Python" line that opens to the code and output, and the output
-  goes back to GTR to finish the answer (up to 3 rounds).
+  goes back to the model to finish the answer (up to 3 rounds).
 - **Memory:** with Settings → Memory on (default), when a message says something
-  lasting about you ("I'm a nurse", "call me Sam", "I moved to Berlin"), GTR
+  lasting about you ("I'm a nurse", "call me Sam", "I moved to Berlin"), the model
   adds, updates or forgets facts (`/api/memory`, with guards: pinned memories are
   never changed, forgetting needs you to ask), and "Memory updated" under the reply
   shows what changed. Each reply gets the pinned and identity memories plus the ones
@@ -235,13 +235,13 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   in copied text, and the warnings about figures not found in the cited pages are off, unless
   **Settings → Tools → Citation numbers** is on (off by default; then `[n]` link to their sources;
   `stripCitations` / `linkCitations` in `lib/search/citations.ts`). See [search.md](search.md).
-- **Links:** when the text you type contains links (up to 3), GTR reads those pages before
+- **Links:** when the text you type contains links (up to 3), the model reads those pages before
   answering, instead of searching, and cites them as `[1]`, `[2]` ("Read 2 linked
   pages" above the reply). The pages are fetched by the route handler with the same
   SSRF-guarded fetcher as search; a page that can't be read (login, bot block, not
   HTML) is reported as such. Links inside attached files are never fetched (a chat
   export full of shared links is content, not a request). Settings → Links → **Read linked pages** (on by default).
-- **Deep research:** the **Research** button runs several rounds of search: GTR
+- **Deep research:** the **Research** button runs several rounds of search: the model
   plans queries, reads the top pages, then writes follow-up queries for what the
   first round missed and reads those pages too (up to 12 sources). The reply is a
   long report (summary, sections, where sources disagree) with `[n]` citations;
@@ -264,26 +264,26 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   **Expand** opens them in the same panel. Mermaid loads from jsDelivr (`lib/visuals/preview.ts`).
 - **Visual answers:** tables, charts, diagrams, quizzes, flashcards and callouts in replies;
   see [Visual answers](#visual-answers).
-- **Canvas:** a document or code file beside the chat that you and GTR edit
+- **Canvas:** a document or code file beside the chat that you and the model edit
   together (`lib/chat/canvas.ts`, `components/chat/canvas-panel.tsx`). Open it with **Canvas** in the
   message box's **+** menu (a blank document), **Canvas** on a code block, or
-  **Edit in canvas** under a reply. Type in it directly, or ask GTR in its edit box:
-  with text selected, GTR rewrites only the selection (shown the text around it as
+  **Edit in canvas** under a reply. Type in it directly, or ask the model in its edit box:
+  with text selected, the model rewrites only the selection (shown the text around it as
   context); otherwise it rewrites the whole canvas, streamed in live. Quick edits:
   Fix grammar / Shorter / Longer / Simpler for documents, Fix bugs / Add comments /
-  Add logs / Clean up for code. Every GTR edit keeps the previous version (**Undo**,
+  Add logs / Clean up for code. Every model edit keeps the previous version (**Undo**,
   up to 30); Preview renders a document as markdown, **Run** opens HTML/SVG/Mermaid in
   the preview panel; Copy and Download (with the language's file extension). While the
-  canvas is open, its content is in GTR's system prompt, so chat questions can refer to
+  canvas is open, its content is in the model's system prompt, so chat questions can refer to
   it. Edits run with the DRY repeat penalty off and a low temperature, since an edit
   copies most of the text. The canvas is saved with the chat (not for private chats).
 - **Voice mode:** the waveform button (shown when the message box is empty)
-  starts a hands-free conversation: GTR listens, notices when you stop talking,
+  starts a hands-free conversation: the model listens, notices when you stop talking,
   transcribes it ([Voice input](#voice-input)), answers, reads the reply
   aloud and listens again. Tap the circle to interrupt, End to stop. Details in
   [Voice mode](#voice-mode) below.
 - **Chat names:** a new chat is titled with the first words of its first
-  message, then GTR names it from what it is about (`/api/title`, a short model
+  message, then the model names it from what it is about (`/api/title`, a short model
   call after the reply, e.g. "Gold Price Today"). A chat that opens with small
   talk ("hi") is named on a later message, up to the third. Renaming a chat by
   hand stops automatic naming. The call asks the model to label the chat for the
@@ -301,7 +301,7 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 
 ## Context
 
-What GTR knows besides the chat itself (`lib/chat/context.ts`):
+What the model knows besides the chat itself (`lib/chat/context.ts`):
 
 - **Date, time and place:** every request's system prompt starts with today's date (weekday and
   ISO date), time zone with UTC offset and the browser's language, taken from the browser. The local
@@ -309,7 +309,7 @@ What GTR knows besides the chat itself (`lib/chat/context.ts`):
   local time is 18:30.)", `timeNote`), so the system prompt and earlier turns stay the same text and
   the provider's [prompt cache](providers.md#prompt-caching) keeps working across turns. The location is what you set in Settings → General → **Location**: type a place, or
   **Detect** (the browser's location, rounded to about 1 km, turned into a city name by `/api/geo`
-  with OpenStreetMap's Nominatim; "© OpenStreetMap contributors"). Unset, GTR is told the region
+  with OpenStreetMap's Nominatim; "© OpenStreetMap contributors"). Unset, the model is told the region
   the time zone suggests, marked approximate. `NEURALGTR_GEOCODER_URL` sets another
   Nominatim-compatible service; `off` turns Detect off. `/api/geo` keeps to Nominatim's usage
   policy: one request a second for the whole server, cached answers, a generic User-Agent.
@@ -370,16 +370,15 @@ order, each a short label:
   what it sees, keeps or does.
 - **Hosted open models**: open models made by others that NeuralGTR runs on its own servers as they are
   ([Hosted open models](#hosted-open-models)).
-- **GTR Family**: our own models. GTR FT models (fine-tuned by NeuralGTR from an open-weight
-  base, `-ft` in the id) first, then GTR built from scratch, research models last. **Hidden for now:**
-  until the v8 fine-tune is ready, `GTR_HIDDEN` in `lib/models/model-choice.ts` leaves every `gtr-*` model
-  out of the picker, Code and the defaults (`offeredModels`, applied to `/api/models` in the browser); set it
-  to `false` to bring them back ([model-versions.md](../models/model-versions.md)).
+- **GTR Family** (archived, never shown): our own models, archived on 2026-11-30
+  ([decision](../project/decisions.md#2026-11-30-the-gtr-models-are-archived)). `GTR_HIDDEN` in
+  `lib/models/model-choice.ts` leaves every `gtr-*` model out of the picker, Code and the defaults (`offeredModels`,
+  applied to `/api/models` in the browser); the section's code stays for the record.
 
 Each section heading has a short note on the right (made by NeuralGTR, on our servers, with your keys). Each
 row has three lines, so it reads at a glance:
 
-1. An avatar (the GTR mark for our models, the provider's logo for the user's own, the maker's initial
+1. An avatar (the provider's logo for the user's own, the maker's initial
    otherwise), the model's name, and a "Best for …" pill when it ranks highest for a use ([Best for](#best-for)),
    or a Research chip.
 2. One line on what it is good at ("Strongest at code and at reading screens"), and "via <provider>" for the
@@ -398,9 +397,9 @@ Every model has three tags, each with a one-line tooltip (`lib/models/model-tags
 
 | Tag | Means |
 | --- | --- |
-| Refusal-free / Censored | GTR has no refusal training (the CSAM block is the one exception); other models are Censored unless their name says refusals were removed (`refusal-free`, `abliterated`, ...) |
+| Refusal-free / Censored | Models are Censored unless their name says refusals were removed (`refusal-free`, `abliterated`, ...) |
 | Filtered / No content filter | Filtered when this deployment's content setting is on (`NEURALGTR_CONTENT_POLICY`, sent as `filtered` on each model by `/api/models`), or for OpenAI, Anthropic, DeepSeek and Gemini, which run their own moderation |
-| Fine-tuned / Not fine-tuned | fine-tuned by NeuralGTR (the GTR FT models); GTR from scratch and every other model are Not fine-tuned |
+| Fine-tuned / Not fine-tuned | fine-tuned by NeuralGTR (only the archived GTR FT models); every model on offer is Not fine-tuned |
 
 ### Best for
 
@@ -439,7 +438,7 @@ label). Asked "which model are you?", a model answers with this instead of guess
 as given and adding nothing it doesn't say (no parameter count, website or "running on its maker's servers", which
 models otherwise fill in from training). No fine-tuning is needed,
 so it works with any model. It is placed before the user's own instructions, which can override it. An external
-model is told its own name, never that it is GTR. Otherwise the model doesn't bring it up.
+model is told its own name, never another one. Otherwise the model doesn't bring it up.
 
 The prompt is the same for every model. A model family gets a short note of its own (`lib/models/family-prompts.ts`,
 matched on the model's name, so it also reaches the family through the user's own provider) only when a probe
@@ -451,9 +450,9 @@ question block, a callout with its marker repeated).
 
 ## Open models
 
-Any GGUF chat model from Hugging Face can sit in the picker next to GTR. The default third
+Any GGUF chat model from Hugging Face can sit in the picker. The default third
 slot is [Qwen3.5-9B-Uncensored-HauhauCS-Aggressive](https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive)
-(Apache-2.0), a refusal-free build of the same Qwen3.5-9B base GTR is fine-tuned from, so it
+(Apache-2.0), a refusal-free build of Qwen3.5-9B, so it
 gets the same 64K context, tools and vision. Its GGUF has no MTP layers, so speculative decoding
 uses the small draft model in `exports/draft/` instead (about 18 tok/s on an M4):
 
@@ -462,19 +461,19 @@ SPEC=draft-simple ALIAS=qwen3.5-9b-hauhau scripts/serve/gguf.sh exports/qwen3.5-
 ```
 
 The files (Q4_K_M + the `mmproj` vision encoder) go in `exports/qwen3.5-9b-hauhau-gguf/`.
-It is listed under its own name, not as GTR. A 16 GB Mac holds one 9B model at a time, so
-stop the GTR 9B server (:8090) while it runs; the picker only lists servers that are up.
+It is listed under its own name. A 16 GB Mac holds one 9B model at a time, so
+stop any other 9B server while it runs; the picker only lists servers that are up.
 
 ## Hosted open models
 
-Besides GTR, NeuralGTR hosts open models made by others on its own servers: any model on our servers whose
+NeuralGTR hosts open models made by others on its own servers: any model on our servers whose
 id isn't a `gtr-*` id. They are full models on offer, not experiments. Each keeps its own name and maker, sits
 in the picker's **Hosted open models** section, and is tagged Not fine-tuned, since we run it as its maker
 (or the refusal-free build's author) ships it. Picking one needs no extra step, and a saved pick stays on the
 next visit. When no model was picked yet (or the saved one is gone), chats start on **Qwen3.6 35B** and Code on
-**Qwen3.8 27B** (`DEFAULTS` and `chooseModel` in `lib/models/model-choice.ts`), then a GTR model, then the first
-other model. The system prompt never tells them they are GTR.
-On Modal each one runs as its own scale-to-zero GPU app next to GTR
+**Qwen3.8 27B** (`DEFAULTS` and `chooseModel` in `lib/models/model-choice.ts`), then the first
+other model. The system prompt tells each one its own name.
+On Modal each one runs as its own scale-to-zero GPU app
 ([hosting.md](../operations/hosting.md#more-open-models)). Five are served, from four families:
 Qwen3.6-35B-A3B, Qwen3.8-27B (the vision and computer-use pick), Gemma 4 26B-A4B, Mistral Small 3.2 24B and
 gpt-oss-20b, all refusal-free builds.
@@ -483,7 +482,7 @@ gpt-oss-20b, all refusal-free builds.
 
 Research models are listed in their own group: tiny models made to test training, not to chat with (`gtr-*-nano`, `smoke`, plus any ids
 in `NEURALGTR_RESEARCH_MODELS`, comma-separated; `isResearchModel` in `lib/models/model-servers.ts`).
-Choosing one asks first ("Use it anyway"). GTR never picks a research model on its own: when the
+Choosing one asks first ("Use it anyway"). The app never picks a research model on its own: when the
 saved model is gone, or a research model was saved from an earlier visit, it switches to the first
 everyday model (`chooseModel` in `lib/models/model-choice.ts`). If only research models are served, one
 is used.
@@ -540,7 +539,7 @@ themself, not protection against someone else: a provider's own budget settings 
 ## Visual answers
 
 Replies can carry visuals the chat draws, not just text (`components/chat/visuals/`,
-wired in `components/chat/markdown.tsx`). GTR writes them as plain markdown or fenced
+wired in `components/chat/markdown.tsx`). The model writes them as plain markdown or fenced
 blocks, so any model can produce them and a reply still reads fine as text (exports,
 shared links, the API):
 
@@ -577,7 +576,7 @@ The parsers accept the variants models tend to write (`labels`, `values`, number
 
 ### Questions
 
-When GTR needs the user to choose before it can go on (which option, what level, what format), it
+When the model needs the user to choose before it can go on (which option, what level, what format), it
 ends the reply with a ` ```choices ` block (`lib/visuals/choices.ts`, `components/chat/visuals/choices-block.tsx`):
 
 ```json
@@ -593,7 +592,6 @@ ends the reply with a ` ```choices ` block (`lib/visuals/choices.ts`, `component
   replies, in a shared chat by someone else, and in shared links it stays as a record of what was asked.
   A message that needs the user's place still asks for it first (lib/chat/location.ts).
 - `VISUALS_PROMPT` tells the model the format and to ask only when the answer really depends on it.
-  GTR has not been trained on it yet ([model-versions.md](../models/model-versions.md#needed-changes)).
 
 ### Asking for a quiz, flashcards, a chart, a diagram or a table
 
@@ -627,7 +625,7 @@ Off with Settings → Visual answers, and never in Research mode.
 
 ## Images for text-only models
 
-Some models can't read images (Qwen3.6 35B, gpt-oss and GTR on our servers run without a vision file, to keep
+Some models can't read images (Qwen3.6 35B and gpt-oss on our servers run without a vision file, to keep
 their memory for long chats). Picking an image for one of our models that can't see still works: when the
 message is sent, our strongest model that reads images (Qwen3.8 27B, by the vision ranks of
 [Best for](#best-for)) describes each picture once, writing out all the text in it, and the chosen model gets
@@ -666,7 +664,7 @@ goes to the model as an OpenAI-style `video_url` part, which llama-server decode
 ## Tools
 
 Besides `run_python`, a chat offers the model tools it can call mid-reply. They are plain OpenAI tool
-calls with clear descriptions, so they work with GTR, the user's own providers and local models alike
+calls with clear descriptions, so they work with the hosted open models, the user's own providers and local models alike
 (AGENTS.md: every feature works with models we didn't fine-tune). `lib/tools/chat-tools.ts` decides which
 sets a chat gets and writes their system-prompt lines; `hooks/use-chat.ts` runs the calls and sends the
 results back, up to 12 rounds per message (Settings → Tools → **Tool rounds per message**, 1–40).
@@ -838,7 +836,7 @@ gets the whole message and Copy copies all of it.
 
 ## Message queue
 
-You can keep typing while GTR answers. **Queue** (the clock button, shown while a reply is
+You can keep typing while the model answers. **Queue** (the clock button, shown while a reply is
 streaming) or Enter puts the message in a queue above the message box; when the reply ends, the
 next one is sent on its own.
 
@@ -852,7 +850,7 @@ instead: the search searches what they ask too and the reply answers them
 and everything queued after it, waits for the reply to end. A reply with no tool round left sends the
 queue as before. Shared chats don't steer, since their queue also waits for other people's replies. Each queued item has **Send now**, which stops the current reply and
 sends that message at once, and an × that puts the text back in the box. The queue lives in
-`useChat` (`hooks/use-chat.ts`) and is not saved; in a shared chat it also waits while GTR is
+`useChat` (`hooks/use-chat.ts`) and is not saved; in a shared chat it also waits while the model is
 answering someone else.
 
 ## Background replies
@@ -1225,7 +1223,7 @@ between them, and none while a reply is streaming, a dialog is open or voice mod
 | think | Think | after the first reply |
 | model | the model menu | after the first reply |
 | search | Search | after the second reply |
-| memory | "Memory updated" under a reply | the first time GTR remembers something |
+| memory | "Memory updated" under a reply | the first time the model remembers something |
 | mic | the mic | after the second reply |
 | share | Share (when accounts are on) | after the second reply |
 | projects | Projects → + New in the sidebar | once there are two chats (on phones, when the drawer is open) |
@@ -1332,8 +1330,7 @@ web/src/
 
 ## README images
 
-The README's banner and screenshots are in `docs/images/` (`banner-dark.png` / `banner-light.png`,
-picked by the reader's theme on GitHub, and `app-*.png`). Regenerate them after a visible UI change
+The README's screenshot is `docs/images/app-chat-dark.png`. Regenerate it after a visible UI change
 with the dev server running on :3000:
 
 ```bash
@@ -1341,10 +1338,8 @@ node scripts/readme/screenshots.mjs
 ```
 
 It starts headless Chrome on a throwaway profile (`--chrome PATH` for another install, `--url` for
-another server), draws the banner from `scripts/readme/banner.html` (the brand lockup, tagline and
-a small network drawing, dark and light), then loads the app (`/app`) with sample chats put in
-`localStorage` and captures the desktop chat (dark), start screen and first-run welcome (light),
-and the phone start screen in both themes. No model is called; the chats shown are sample data.
+another server), loads the app (`/app`) with sample chats put in `localStorage` and captures the
+desktop chat with a chart (dark). No model is called; the chats shown are sample data.
 
 The Code screenshots (`docs/images/code-shots/changes-*.png`) are a real session in NeuralGTR Desktop, since the Code
 workspace runs only there: a small sample project with two failing tests (a `slugify` function, `node --test`), the

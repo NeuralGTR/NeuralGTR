@@ -1,5 +1,8 @@
 # Architecture
 
+> **Archived (2026-11-30).** NeuralGTR no longer builds its own models; the GTR family is archived
+> ([decision](../project/decisions.md#2026-11-30-the-gtr-models-are-archived)). This page is kept as a record.
+
 NeuralGTR is a **decoder-only transformer** (`neuralgtr/modeling/transformer.py`), the design used by
 Llama 2/3, Mistral, and Qwen 2. Only `ModelConfig` changes between sizes.
 

@@ -1,5 +1,8 @@
 # Inference and API
 
+> **Archived (2026-11-30).** NeuralGTR no longer builds its own models; the GTR family is archived
+> ([decision](../project/decisions.md#2026-11-30-the-gtr-models-are-archived)). This page is kept as a record.
+
 Two ways to use a trained checkpoint: from the terminal, or through an OpenAI-compatible HTTP
 server that the web app (and any OpenAI client) can talk to.
 

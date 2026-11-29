@@ -2535,3 +2535,19 @@ the rule against naming other AI companies (AGENTS.md, No self-promotion), limit
 - **The app (web and desktop) and the browser extension keep their own look** (charcoal, pill buttons, Geist). A
   version where the app followed the site's squared, pixel-label style was tried and dropped; it is saved with the
   site of that day on the branch `saved/ui-2026-11-29`, to compare or bring back.
+
+## 2026-11-30: The GTR models are archived
+
+The owner decided to stop building our own models. The whole GTR family is archived: the from-scratch models
+(`gtr-1-nano`, `gtr-1-mini`, `gtr-1-lite`) and the open-weight fine-tunes (`gtr-1-9b-ft-chat`, the planned v8 and v9).
+
+- **Why:** the product is the workspace (local models first, the user's own providers, hosted open models), and
+  every feature already works with models we didn't train ("Nothing is model-dependent", 2026-11-26). Training our own
+  models costs time and compute that the app needs more.
+- **What stays:** the code (`neuralgtr/`, `configs/`, `scripts/kaggle/`, `scripts/rent/`), its tests and CI, and the
+  model docs (`docs/models/`, `docs/compute/`), each marked archived. Nothing is deleted, so the work can come back.
+  The rules in AGENTS.md for GTR's data and behavior (the CSAM block, no refusal training, no bias, own identity)
+  still apply to that code if it is ever used again.
+- **What changes:** the README, the website, the docs and the app stop presenting GTR or GTR-specific plans. App
+  text that named GTR where it meant "the model" says "the model". The picker already hides GTR (`GTR_HIDDEN`);
+  it stays hidden. Serving v8 and the GTR training rows planned for later versions are dropped from the roadmap.

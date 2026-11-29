@@ -163,7 +163,7 @@ plan supports custom domains, or put the web app on another host (any VM with Do
 
 ### More open models
 
-Open models can run next to GTR, each as its own Modal app and URL, listed in the picker under
+Open models run each as its own Modal app and URL, listed in the picker under
 Hosted open models (made by others, not fine-tuned by NeuralGTR, [web.md](../product/web.md#hosted-open-models)). Each one
 scales to zero on its own, so a model nobody is using costs nothing but its file in the volume
 (volume storage is free up to 1 TiB a month): the bill follows chat time, not the number of models.
@@ -194,8 +194,8 @@ APP=neuralgtr-gemma LABEL=neuralgtr-gemma-gpu MODEL_ID=gemma-4-26b-a4b \
   uvx modal deploy deploy/modal/gtr_gpu.py
 ```
 
-Add each URL after GTR's in `NEURALGTR_API_URLS` with its id and context, `+vision` when vision is on and
-`+video` when the app should offer video, so GTR stays first:
+Add each URL to `NEURALGTR_API_URLS` with its id and context, `+vision` when vision is on and
+`+video` when the app should offer video:
 `https://<workspace>--neuralgtr-gemma-gpu.modal.run#gemma-4-26b-a4b@131072+vision+video`.
 Then give it its ranks in `web/src/lib/models/model-strengths.ts` ([web.md](../product/web.md#best-for)).
 
@@ -237,7 +237,7 @@ Measured on 2026-11-25 (one short reply on a warm L4, `llama-server` slots as li
 
 A cold start (GPU wake plus loading the file) took 1.5 to 4 minutes; the web app shows "Starting the GPU…"
 meanwhile. Asked who they are, the external models name their makers (Qwen, Google, Mistral, and ChatGPT for
-gpt-oss): they are never told they are GTR.
+gpt-oss): each is told its own name.
 
 ### Check after the first deploy
 
@@ -253,8 +253,8 @@ gpt-oss): they are never told they are GTR.
 
 Settings for `gtr_gpu.py` go in front of `uvx modal deploy`: `MODEL_ID`, `MODEL_FILE`,
 `MMPROJ_FILE` (images and video), `VIDEO_FPS`, `CTX`, `KV_POOL`, `PARALLEL`, `SAMPLING`, `DRY`, `CACHE_RAM`, `MEMORY` and `MAX_GPUS` (see below). Without
-`MODEL_ID` and `MODEL_FILE` the deploy serves GTR (`gtr-1-9b-ft-chat-Q4_K_M.gguf`, which must be in
-the volume). Pass them on every redeploy of another model, or the GPU starts without one. In
+`MODEL_ID` and `MODEL_FILE` the deploy serves the archived GTR fine-tune (`gtr-1-9b-ft-chat-Q4_K_M.gguf`, which must
+be in the volume), so always set them. Pass them on every redeploy of another model, or the GPU starts without one. In
 `NEURALGTR_API_URLS`, write `#<model id>` after the GPU's URL so the web app never wakes the GPU
 just to list models.
 

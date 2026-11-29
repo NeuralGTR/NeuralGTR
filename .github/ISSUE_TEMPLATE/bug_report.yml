@@ -13,9 +13,8 @@ body:
       options:
         - Web app
         - Desktop app
-        - GTR model (answers, behavior)
-        - Training or data pipeline
-        - Model server / API
+        - Browser or VS Code extension
+        - Archived GTR model code
         - Hosting or deploy scripts
         - Docs
     validations:

@@ -1,5 +1,5 @@
 name: Feature request
-description: An idea for NeuralGTR or the GTR models.
+description: An idea for NeuralGTR.
 labels: [enhancement]
 body:
   - type: textarea

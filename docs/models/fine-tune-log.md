@@ -1,5 +1,8 @@
 # Fine-tune run log: gtr-1-9b-ft-chat
 
+> **Archived (2026-11-30).** NeuralGTR no longer builds its own models; the GTR family is archived
+> ([decision](../project/decisions.md#2026-11-30-the-gtr-models-are-archived)). This page is kept as a record.
+
 What actually happened on each run of the Qwen3.5-9B fine-tune
 ([fine-tuning.md](fine-tuning.md) is the how-to). Newest entries at the bottom.
 

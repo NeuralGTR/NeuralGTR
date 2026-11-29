@@ -1,5 +1,8 @@
 # GTR model spec
 
+> **Archived (2026-11-30).** NeuralGTR no longer builds its own models; the GTR family is archived
+> ([decision](../project/decisions.md#2026-11-30-the-gtr-models-are-archived)). This page is kept as a record.
+
 How every GTR model behaves, whatever its size, base or generation. Large labs work the same
 way: a written spec of the intended behavior that doesn't depend on any one model, training data
 built to teach it, evals that measure each part, and a release gate that blocks a model that

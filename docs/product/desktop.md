@@ -32,17 +32,17 @@ checked against current sources before they are built.
 
 The NeuralGTR workspace as a Mac app (Windows and Linux zips too), plus a **Code** section: open a
 folder or clone a repo, give a task, and an agent reads, edits, runs commands and tests, shows
-diffs, and commits or opens pull requests. Models are the same as in the web app: hosted GTR, the
+diffs, and commits or opens pull requests. Models are the same as in the web app: hosted open models, the
 user's own providers ([providers.md](providers.md)), or local models.
 
 Why desktop first, before cloud coding:
 
 - **Stronger privacy.** The agent works on the user's own machine. Code reaches our servers only if
-  the user picks hosted GTR; with a local model nothing leaves the machine.
+  the user picks a hosted model; with a local model nothing leaves the machine.
 - **No sandbox bill and no abuse surface on our hosts.** Commands run on the user's computer, under
   their control, not on Modal.
 - **Git works already.** The user's own git and GitHub credentials; no GitHub App for version one.
-- **Local models fit** (llama-server, including GTR GGUF exports).
+- **Local models fit** (llama-server, any GGUF).
 
 ## Architecture
 
@@ -56,7 +56,7 @@ or security-boundary work, and only once profiling or a missing OS feature shows
 | Interface (renderer) | TypeScript, the existing Next.js UI | sandboxed renderer, context isolation, no Node access, strict navigation and window-open rules |
 | Main process | TypeScript | windows, menus, shortcuts, auto-update, permission prompts, messages between parts |
 | Local server | TypeScript, Next.js standalone build (`NEXT_OUTPUT=standalone`) in a utility process | the existing route handlers run unchanged; bound to 127.0.0.1 on a random port with a per-launch secret |
-| Agent loop | TypeScript | **as built:** in the page (`web/src/lib/agent/`), calling models through the app's own `/api/chat`, so GTR, the user's providers and local models all work; tools run in the main process |
+| Agent loop | TypeScript | **as built:** in the page (`web/src/lib/agent/`), calling models through the app's own `/api/chat`, so hosted models, the user's providers and local models all work; tools run in the main process |
 | Agent tools | TypeScript | **as built:** `desktop/src/code/` in the main process, over an allowlisted IPC bridge |
 | Repo search | ripgrep | **as built:** the user's `rg` when installed (respects `.gitignore`), else a slower walk in TypeScript; a Rust module only if profiling asks for it |
 | File watching | **Rust**, `notify` crate | not needed yet: the agent re-reads files it touches |
@@ -363,7 +363,7 @@ provider itself. Instead:
    the provider's reply back as it came, streamed. It stores nothing asked or answered; it's rate-limited per account
    (240 a minute) and pictures and videos count toward the same daily caps as in the web app.
 
-Signed out, offline or turned off (below), the list is just empty: GTR, local models and this computer's own keys
+Signed out, offline or turned off (below), the list is just empty: hosted models, local models and this computer's own keys
 keep working. A connection that was removed from the account answers **This provider isn't in your account any
 more.**
 
@@ -1613,7 +1613,7 @@ NGTR_BASE_URL=http://127.0.0.1:11434/v1 ngtr --standalone      # Ollama, LM Stud
 | `NGTR_SEARCH=<backend>:<key>`, or `EXA_API_KEY`, `TAVILY_API_KEY`, `FIRECRAWL_API_KEY`, `PARALLEL_API_KEY` | Web search with that [search backend](search.md#search-backends). Without one, `web_search` says it needs a key. |
 
 `fetch_url` reads public pages only, checking each redirect's address as the server's guard does. What needs a server
-(helper calls such as titles and summaries, the media tools, our own GTR models) says so plainly instead of failing
+(helper calls such as titles and summaries, the media tools, our hosted models) says so plainly instead of failing
 quietly. With a server, keys in the environment are sent only with `--env-keys`: a shell's environment often holds
 keys meant for other tools.
 
@@ -2642,17 +2642,12 @@ message box names where each chat goes ([Model picker](web.md#model-picker)).
 The local server reads model servers and other `NEURALGTR_*` settings from
 `<userData>/neuralgtr.env` (`~/Library/Application Support/NeuralGTR/neuralgtr.env` on macOS),
 and while developing also from `web/.env.local`, so it reaches the same servers as the web app.
-Values from the shell win. For releases, hosted GTR must go through our hosted service, not
+Values from the shell win. For releases, hosted models must go through our hosted service, not
 straight to the GPU: the GPU's API key can't ship inside a downloadable app (planned with sign-in
 and sync). Your own provider keys and local models work without this.
 
 Same picker and rules as the web app: the app always shows which provider a task goes to, and
-external models follow their providers' rules. GTR can drive the agent only after it is trained
-for it: v8 needs multi-turn coding-agent conversations (edit files, run commands, read failing
-tests, fix, repeat). `neuralgtr/synthetic/agentic.py` covers multi-step `run_python` today; the agent tools
-above are not covered. The owner decides whether this goes into v8 before the big run
-([model-versions.md](../models/model-versions.md)). Measure it with an agent eval suite (a small set of real
-repo tasks with tests) before GTR is offered as a coding model.
+external models follow their providers' rules.
 
 ## Privacy
 

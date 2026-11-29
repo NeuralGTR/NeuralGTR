@@ -1,5 +1,8 @@
 # Fine-tuning an open-weight model (free, on Kaggle)
 
+> **Archived (2026-11-30).** NeuralGTR no longer builds its own models; the GTR family is archived
+> ([decision](../project/decisions.md#2026-11-30-the-gtr-models-are-archived)). This page is kept as a record.
+
 The second NeuralGTR track (see [plan-2026-q4.md](../project/plan-2026-q4.md)): take a
 strong open-weight model with a permissive license, QLoRA fine-tune it on our
 refusal-filtered chat data plus GTR identity conversations, and serve it locally.

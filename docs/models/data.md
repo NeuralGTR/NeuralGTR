@@ -1,5 +1,8 @@
 # Data
 
+> **Archived (2026-11-30).** NeuralGTR no longer builds its own models; the GTR family is archived
+> ([decision](../project/decisions.md#2026-11-30-the-gtr-models-are-archived)). This page is kept as a record.
+
 What GTR models learn from: the pretraining corpus, the tokenizer, the chat format, the chat (SFT)
 data and its filters, and how train and test data are kept apart. Every dataset's source and
 license is recorded here.

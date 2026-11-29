@@ -1,5 +1,8 @@
 # Model versions: gtr-1-9b-ft-chat
 
+> **Archived (2026-11-30).** NeuralGTR no longer builds its own models; the GTR family is archived
+> ([decision](../project/decisions.md#2026-11-30-the-gtr-models-are-archived)). This page is kept as a record.
+
 One page per model version: what changed, how it scored, and what the next version has to
 fix. [fine-tune-log.md](fine-tune-log.md) has the full story of each run (Kaggle settings,
 logs, examples); this page is the summary and the to-do list.
