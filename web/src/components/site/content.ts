@@ -203,9 +203,9 @@ export const TEAMS = [
  */
 export const COMPARED_AS_OF = "November 2026";
 export type Mark = boolean | string;
-export const RIVALS: { name: string; logo?: "openai" | "anthropic"; app?: string }[] = [
+export const RIVALS: { name: string; logo?: "openai"; app?: string }[] = [
   { name: "ChatGPT", logo: "openai" },
-  { name: "Claude", logo: "anthropic" },
+  { name: "Claude", app: "Claude" },
   { name: "opencode", app: "opencode" },
   { name: "LM Studio", app: "LM Studio" },
 ];

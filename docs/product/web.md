@@ -86,7 +86,9 @@ Everything the pages say is in `components/site/content.ts`, so the pages, the m
 - **Logos.** The "Works with" strip and **How it works** show each local server's and provider's mark, from the same
   MIT icon set as the app's provider logos (`AppLogo` and `ProviderLogo` in `components/ui/provider-logos.tsx`);
   llama.cpp and generic OpenAI-compatible servers, which have none there, get a line icon. A tint colours only its
-  tile (`--tile`), never what sits on it, so the scenes keep the app's neutral colours.
+  tile (`--tile`), never what sits on it, so the scenes keep the app's neutral colours. The comparison's tiles
+  (`components/site/rival-mark.tsx`) are the exception: each product shows in its own app icon's colours, taken from
+  its own site, and Claude shows the Claude app's mark rather than Anthropic's.
 - **Animated scenes, not still pictures.** `components/site/scenes.tsx` draws short looping clips of real flows in
   code: a chat about a contract answered by a local model offline, the picker switching routes, a local model
   downloading and starting, Code fixing a bug (read, diff, **Allow** / **Deny**, tests, checkpoint), `ngtr` in a

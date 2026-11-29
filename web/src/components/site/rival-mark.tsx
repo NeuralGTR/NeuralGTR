@@ -4,9 +4,17 @@ import { AppLogo, ProviderLogo } from "@/components/ui/provider-logos";
 import type { RIVALS } from "./content";
 
 /**
- * A product's mark in the comparison, from the same MIT icon set as the app's provider logos (OpenAI for ChatGPT,
- * Anthropic for Claude, and opencode's and LM Studio's own). Names and logos belong to their owners.
+ * Each product's tile in its own app icon's colours, taken from the icon on its own site (checked 2026-11-30):
+ * ChatGPT black on white, Claude's orange mark, opencode white on near-black, LM Studio white on its purple
+ * gradient. Marks from the same MIT icon set as the app's provider logos. Names and logos belong to their owners.
  */
+const TILES: Record<string, { background: string; color: string }> = {
+  ChatGPT: { background: "#ffffff", color: "#000000" },
+  Claude: { background: "var(--site-fill-2)", color: "#d97757" },
+  opencode: { background: "#131010", color: "#ffffff" },
+  "LM Studio": { background: "linear-gradient(135deg, #6b74ed, #5018c0)", color: "#ffffff" },
+};
+
 export function RivalMark({ rival, size = 44 }: { rival: (typeof RIVALS)[number] | "neuralgtr"; size?: number }) {
   const box = "flex shrink-0 items-center justify-center rounded-2xl";
   if (rival === "neuralgtr") {
@@ -16,8 +24,11 @@ export function RivalMark({ rival, size = 44 }: { rival: (typeof RIVALS)[number]
       </span>
     );
   }
+  const tile = TILES[rival.name] ?? { background: "var(--site-fill-2)", color: "inherit" };
+  // The white tiles get a hairline so they keep their edge on the light theme.
+  const ring = tile.background === "#ffffff" ? "ring-1 ring-black/10" : "";
   return (
-    <span className={`${box} bg-[var(--site-fill-2)]`} style={{ width: size, height: size }}>
+    <span className={`${box} ${ring}`} style={{ width: size, height: size, ...tile }}>
       {rival.logo ? <ProviderLogo kind={rival.logo} size={Math.round(size * 0.55)} /> : rival.app && <AppLogo name={rival.app} size={Math.round(size * 0.55)} />}
     </span>
   );
