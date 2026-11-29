@@ -19,7 +19,7 @@ export function linkViewToMarkdown(chat: SharedLinkView): string {
   const parts = [`# ${chat.title}`, ""];
   for (const m of chat.messages) {
     if (m.codeRun) continue;
-    parts.push(`## ${m.role === "user" ? m.author : "GTR"}`, "");
+    parts.push(`## ${m.role === "user" ? m.author : "Assistant"}`, "");
     if (m.attachments?.length) parts.push(...m.attachments.map((a) => `- Attachment: ${a.name}`), "");
     parts.push(m.content, "");
   }
@@ -110,7 +110,7 @@ export function SharedLinkPage() {
                     </div>
                   ) : (
                     <div key={m.id} className="group flex flex-col gap-1">
-                      <span className="label text-xs text-muted">GTR</span>
+                      <span className="label text-xs text-muted">Assistant</span>
                       <Markdown text={linkCitations(m.content, m.search?.sources ?? [])} />
                       <button
                         type="button"

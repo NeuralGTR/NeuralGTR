@@ -89,7 +89,7 @@ export function ShareDialog(props: ShareDialogProps) {
           <p className="text-sm leading-6 text-muted">Sharing needs accounts, which are turned off on this server.</p>
         ) : !meId ? (
           <>
-            <p className="text-sm leading-6 text-muted">Sign in to share chats and chat with other people and GTR together.</p>
+            <p className="text-sm leading-6 text-muted">Sign in to share chats and chat with other people and the assistant together.</p>
             <a href="/login?next=/" className="self-start rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground">
               Sign in
             </a>

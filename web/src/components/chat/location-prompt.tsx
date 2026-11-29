@@ -52,7 +52,7 @@ export function LocationPrompt({
           “{message}”
         </p>
         <p className="text-sm leading-5 text-muted">
-          This depends on where you are, so the message waits until you choose. GTR keeps only the city name, in this browser, and sends it with your
+          This depends on where you are, so the message waits until you choose. The app keeps only the city name, in this browser, and sends it with your
           messages. You can change it in Settings. {status && <span className="text-foreground">{status}</span>}
         </p>
       </div>

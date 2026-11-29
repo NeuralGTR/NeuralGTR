@@ -1,0 +1,9 @@
+{
+  "actions": {
+    "delete": "Delete",
+    "notNow": "Not now",
+    "options": "Options",
+    "reload": "Reload",
+    "rename": "Rename"
+  }
+}

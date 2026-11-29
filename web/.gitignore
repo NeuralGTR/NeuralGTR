@@ -43,3 +43,6 @@ next-env.d.ts
 
 # local account database (PGlite in NEURALGTR_DB) and data key, docs/product/accounts.md
 /.data/
+
+# next-intl's generated catalog types (next.config.ts, docs/product/i18n.md#typed-keys)
+*.d.json.ts

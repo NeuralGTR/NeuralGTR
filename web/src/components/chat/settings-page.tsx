@@ -373,14 +373,14 @@ function SettingsBody(props: SettingsPageProps) {
             <>
               <Row
                 title="Automatic web search"
-                hint="GTR searches the web on its own when a question needs current information. The Search button in the message box always searches."
+                hint="The model searches the web on its own when a question needs current information. The Search button in the message box always searches."
               >
                 <Switch checked={settings.autoSearch} onChange={(v) => set("autoSearch", v)} label="Let the model decide when to search" />
               </Row>
               <SearchBackendSettings />
               <Row
                 title="Read linked pages"
-                hint="When a message has links, GTR reads those pages first (up to 3) and cites them. Pages are fetched by this app's server."
+                hint="When a message has links, the model reads those pages first (up to 3) and cites them. Pages are fetched by this app's server."
               >
                 <Switch checked={settings.readLinks} onChange={(v) => set("readLinks", v)} label="Read linked pages" />
               </Row>
@@ -394,7 +394,7 @@ function SettingsBody(props: SettingsPageProps) {
                 title="Visual answers"
                 hint="The model answers with tables, charts, diagrams, quizzes and flashcards when they make things clearer. They always render; this tells the model it can use them."
               >
-                <Switch checked={settings.visuals} onChange={(v) => set("visuals", v)} label="Let GTR answer visually" />
+                <Switch checked={settings.visuals} onChange={(v) => set("visuals", v)} label="Let the model answer visually" />
               </Row>
               <Row
                 title={`Tool rounds per message · ${settings.toolRounds ?? MAX_TOOL_ROUNDS}`}
@@ -413,9 +413,9 @@ function SettingsBody(props: SettingsPageProps) {
               </Row>
               <Row
                 title="Run Python"
-                hint="GTR writes Python and runs it in this browser (Pyodide, sandboxed) for exact math and data work, then answers with the result."
+                hint="The model writes Python and runs it in this browser (Pyodide, sandboxed) for exact math and data work, then answers with the result."
               >
-                <Switch checked={settings.codeTool} onChange={(v) => set("codeTool", v)} label="Let GTR run Python" />
+                <Switch checked={settings.codeTool} onChange={(v) => set("codeTool", v)} label="Let the model run Python" />
               </Row>
               {desktop && (
                 <Row
@@ -605,7 +605,7 @@ function LocationRow({ value, onChange }: { value: string; onChange: (v: string)
       title="Your location"
       hint={
         <>
-          For questions about weather, places near you or local times. Without it GTR goes by your time zone. Stays in this
+          For questions about weather, places near you or local times. Without it the model goes by your time zone. Stays in this
           browser and is sent with your messages. {status && <span className="text-foreground">{status}</span>}
         </>
       }

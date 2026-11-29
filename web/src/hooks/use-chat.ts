@@ -1344,7 +1344,7 @@ export function useChat(me: ChatIdentity | null = null) {
       const edit = extractEdit(out);
       if (error || controller.signal.aborted || !edit.trim()) {
         setContent(original);
-        return error ?? (controller.signal.aborted ? null : "GTR returned no edit. Try rephrasing the instruction.");
+        return error ?? (controller.signal.aborted ? null : "The model returned no edit. Try rephrasing the instruction.");
       }
       updateConversation(convId, (c) =>
         c.canvas ? { ...c, canvas: withVersion({ ...c.canvas, content: original }, range ? applyEdit(original, range, edit) : edit) } : c,

@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { getLocale, getMessages } from "next-intl/server";
+
+import { I18nProvider } from "@/components/i18n/i18n-provider";
 
 import { DESKTOP_SCRIPT } from "@/lib/desktop/desktop-app";
 import { THEME_COLORS, THEME_SCRIPT } from "@/lib/theme";
@@ -35,16 +38,22 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const locale = await getLocale();
+  const messages = await getMessages();
   return (
     // suppressHydrationWarning: the inline script sets data-theme before React hydrates.
-    <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang={locale} suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* Marks <html data-desktop> inside NeuralGTR Desktop, before first paint (lib/desktop/desktop-app.ts). */}
         <script dangerouslySetInnerHTML={{ __html: DESKTOP_SCRIPT }} />
       </head>
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        <I18nProvider locale={locale} messages={messages}>
+          {children}
+        </I18nProvider>
+      </body>
     </html>
   );
 }

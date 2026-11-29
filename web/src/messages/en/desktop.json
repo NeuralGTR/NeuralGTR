@@ -1,0 +1,16 @@
+{
+  "updates": {
+    "upToDate": "NeuralGTR is up to date.",
+    "version": "Version {version}",
+    "checkFailed": "Couldn't check for updates",
+    "ready": "{name} is ready",
+    "readyFallbackName": "A new version of NeuralGTR",
+    "restartDetail": "Restart NeuralGTR to use it. Anything still running (a reply, a coding task) stops when it restarts.",
+    "restartNow": "Restart Now",
+    "later": "Later",
+    "off": "Updates are off in this build.",
+    "offDetail": "Development and unsigned builds don't update themselves.",
+    "checking": "Checking for updates…",
+    "downloading": "Downloading the update…"
+  }
+}

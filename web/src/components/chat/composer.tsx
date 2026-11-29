@@ -2,6 +2,8 @@
 
 import { useEffect, useEffectEvent, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 
+import { useTranslations } from "next-intl";
+
 import {
   ArrowUpIcon,
   BulbIcon,
@@ -107,7 +109,7 @@ export function Composer({
   onSend,
   onStop,
   onVoiceMode,
-  placeholder = "Ask anything",
+  placeholder,
   autoFocus = false,
   focusKey,
   webSearch,
@@ -125,6 +127,7 @@ export function Composer({
   modEnter = false,
   insert,
 }: ComposerProps) {
+  const t = useTranslations("composer");
   const [text, setText] = useState("");
   // The / menu (skills, docs/product/web.md#skills): open while the box holds just "/name", until Escape.
   const [slashActive, setSlashActive] = useState(0);
@@ -181,16 +184,16 @@ export function Composer({
   // Sending while GTR replies is allowed: the message waits in the queue (use-chat.ts).
   const canSend = !disabled && reading === 0 && !recorder.transcribing && (!!text.trim() || attachments.length > 0);
   const tools = [
-    ...(webSearch ? [{ label: "Search the web", hint: "Always search first", icon: GlobeIcon, onSelect: webSearch.toggle, on: webSearch.on }] : []),
-    ...(research ? [{ label: "Deep research", hint: "A long, cited report", icon: SearchIcon, onSelect: research.toggle, on: research.on }] : []),
-    ...(think ? [{ label: "Think", hint: "Slower, for hard questions", icon: BulbIcon, onSelect: think.toggle, on: think.on }] : []),
+    ...(webSearch ? [{ label: t("tools.search"), hint: t("tools.searchHint"), icon: GlobeIcon, onSelect: webSearch.toggle, on: webSearch.on }] : []),
+    ...(research ? [{ label: t("tools.research"), hint: t("tools.researchHint"), icon: SearchIcon, onSelect: research.toggle, on: research.on }] : []),
+    ...(think ? [{ label: t("tools.think"), hint: t("tools.thinkHint"), icon: BulbIcon, onSelect: think.toggle, on: think.on }] : []),
     ...(canvas
-      ? [{ label: "Canvas", hint: canvas.title ?? "A document to edit together", icon: CanvasIcon, onSelect: canvas.toggle, on: canvas.on }]
+      ? [{ label: t("tools.canvas"), hint: canvas.title ?? t("tools.canvasHint"), icon: CanvasIcon, onSelect: canvas.toggle, on: canvas.on }]
       : []),
   ];
   const attachFiles = {
-    label: "Attach files",
-    hint: [vision && "Images", video && "videos", "text, code, PDF or zip"].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()),
+    label: t("attach.label"),
+    hint: t("attach.hint", { media: vision && video ? "imagesVideos" : vision ? "images" : video ? "videos" : "none" }),
     icon: PaperclipIcon,
     onSelect: () => fileInput.current?.click(),
     disabled,
@@ -215,9 +218,9 @@ export function Composer({
   /** A picked folder: reads its text, code and PDF files (skipping dependency and build folders). */
   const addFolder = async (all: File[]) => {
     const files = folderFiles(all);
-    if (!files.length) return setError("No text, code, PDF or zip files in that folder.");
+    if (!files.length) return setError(t("attach.emptyFolder"));
     await addFiles(files);
-    if (files.length === MAX_FOLDER_FILES) setError(`Read the first ${MAX_FOLDER_FILES} files of the folder.`);
+    if (files.length === MAX_FOLDER_FILES) setError(t("attach.folderCapped", { count: MAX_FOLDER_FILES }));
   };
 
   const submit = (e?: FormEvent) => {
@@ -337,23 +340,23 @@ export function Composer({
     >
       <SlashMenu items={slashItems} active={Math.min(slashActive, Math.max(0, slashItems.length - 1))} onPick={pickSlash} onHover={setSlashActive} />
       {queue.length > 0 && (
-        <ul aria-label="Queued messages" className="mb-2 flex flex-col gap-1.5">
+        <ul aria-label={t("queue.label")} className="mb-2 flex flex-col gap-1.5">
           {queue.map((q, i) => (
             <li key={q.id} className="flex items-center gap-2 rounded-2xl border border-border bg-background px-3 py-2 text-sm">
               <ClockIcon size={15} className="shrink-0 text-muted" />
               <span className="min-w-0 flex-1 truncate" title={q.text}>
                 {q.text || q.attachments.map((a) => a.name).join(", ")}
-                {q.text && q.attachments.length > 0 && <span className="text-muted"> · {q.attachments.length} file(s)</span>}
+                {q.text && q.attachments.length > 0 && <span className="text-muted"> · {t("queue.files", { count: q.attachments.length })}</span>}
               </span>
-              <span className="shrink-0 text-xs text-muted max-sm:hidden">{i === 0 ? "Next" : `#${i + 1}`}</span>
+              <span className="shrink-0 text-xs text-muted max-sm:hidden">{i === 0 ? t("queue.next") : t("queue.position", { position: i + 1 })}</span>
               {onSendNow && (
                 <button
                   type="button"
                   onClick={() => onSendNow(q.id)}
-                  title={isStreaming ? "Stop the current reply and send this now" : "Send this now"}
+                  title={t("queue.sendNowTitle", { streaming: String(isStreaming) })}
                   className="shrink-0 rounded-full border border-border px-2.5 py-1 text-xs font-medium hover:bg-hover"
                 >
-                  Send now
+                  {t("queue.sendNow")}
                 </button>
               )}
               {onUnqueue && (
@@ -367,8 +370,8 @@ export function Composer({
                       setAttachments(q.attachments);
                     }
                   }}
-                  aria-label="Remove from queue"
-                  title="Remove from queue (back into the box to edit)"
+                  aria-label={t("queue.remove")}
+                  title={t("queue.removeTitle")}
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground"
                 >
                   <CloseIcon size={14} />
@@ -391,7 +394,7 @@ export function Composer({
             {reading > 0 && (
               <span className="flex items-center gap-2 rounded-2xl border border-border px-3 py-2 text-xs text-muted">
                 <span className="h-3 w-3 animate-spin rounded-full border-2 border-muted border-t-transparent" />
-                Reading file…
+                {t("attach.reading")}
               </span>
             )}
           </div>
@@ -414,16 +417,16 @@ export function Composer({
           autoFocus={autoFocus}
           placeholder={
             dragging
-              ? "Drop files to attach"
+              ? t("placeholder.dropping")
               : micOn
-                ? "Listening…"
+                ? t("placeholder.listening")
                 : recorder.transcribing
-                  ? "Transcribing…"
+                  ? t("placeholder.transcribing")
                   : busy
-                    ? "Write the next message; it's sent when GTR finishes"
-                    : placeholder
+                    ? t("placeholder.busy")
+                    : (placeholder ?? t("placeholder.default"))
           }
-          aria-label="Message"
+          aria-label={t("message")}
           data-composer
           className="field-sizing-content block max-h-60 min-h-14 w-full resize-none bg-transparent px-5 pt-4 pb-1 text-[16px] leading-6 outline-none placeholder:text-muted"
         />
@@ -434,19 +437,19 @@ export function Composer({
           {/* One "+" for attaching (files or a folder). On phones it also holds the tools, which
               show as small chips while on (docs/product/web.md#phones). */}
           <ActionMenu
-            label="Attach and tools"
-            title={vision ? "Attach images, files or a folder; Search, Research, Think, Canvas" : "Attach files or a folder; Search, Research, Think, Canvas"}
+            label={t("attach.menu")}
+            title={t("attach.menuTitle", { images: String(vision) })}
             tip="attach"
             direction="up"
             align="left"
             className="@max-md:hidden"
             buttonClassName={plusBtn}
-            items={[{ ...attachFiles, hint: "Or drag a folder into the box" }, ...tools]}
+            items={[{ ...attachFiles, hint: t("attach.dragFolder") }, ...tools]}
           >
             <PlusIcon size={20} />
           </ActionMenu>
           <ActionMenu
-            label="Attach and tools"
+            label={t("attach.menu")}
             direction="up"
             align="left"
             className="hidden @max-md:block"
@@ -460,13 +463,13 @@ export function Composer({
               type="button"
               onClick={webSearch.toggle}
               aria-pressed={webSearch.on}
-              aria-label="Search the web"
+              aria-label={t("tools.search")}
               data-tip="search"
-              title={webSearch.on ? "Always searching the web (click for automatic)" : "Always search the web before answering"}
+              title={t("chips.searchTitle", { on: String(webSearch.on) })}
               className={toolBtn}
             >
               <GlobeIcon size={17} />
-              <span className="@max-md:hidden">Search</span>
+              <span className="@max-md:hidden">{t("chips.search")}</span>
             </button>
           )}
           {research?.on && (
@@ -474,12 +477,12 @@ export function Composer({
               type="button"
               onClick={research.toggle}
               aria-pressed={research.on}
-              aria-label="Deep research"
-              title={research.on ? "Deep research is on (several searches, a long cited report)" : "Deep research: several searches and a long, cited report"}
+              aria-label={t("tools.research")}
+              title={t("chips.researchTitle", { on: String(research.on) })}
               className={toolBtn}
             >
               <SearchIcon size={16} />
-              <span className="@max-md:hidden">Research</span>
+              <span className="@max-md:hidden">{t("chips.research")}</span>
             </button>
           )}
           {think?.on && (
@@ -487,13 +490,13 @@ export function Composer({
               type="button"
               onClick={think.toggle}
               aria-pressed={think.on}
-              aria-label="Think before answering"
+              aria-label={t("chips.thinkLabel")}
               data-tip="think"
-              title={think.on ? "Thinking before answering (slower, better for hard questions)" : "Think before answering"}
+              title={t("chips.thinkTitle", { on: String(think.on) })}
               className={toolBtn}
             >
               <BulbIcon size={17} />
-              <span className="@max-md:hidden">Think</span>
+              <span className="@max-md:hidden">{t("chips.think")}</span>
             </button>
           )}
           </div>
@@ -521,10 +524,10 @@ export function Composer({
               type="button"
               onClick={toggleMic}
               disabled={disabled || recorder.transcribing}
-              aria-label={micOn ? "Stop voice input" : "Voice input"}
+              aria-label={micOn ? t("voice.stop") : t("voice.input")}
               data-tip="mic"
               aria-pressed={micOn}
-              title={micOn ? "Stop voice input" : recorder.engine === "server" ? "Voice input (local Whisper)" : recorder.engine === "device" ? "Voice input (on this device)" : "Voice input"}
+              title={micOn ? t("voice.stop") : t("voice.inputTitle", { engine: recorder.engine ?? "browser" })}
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40 @max-md:h-10 @max-md:w-10 ${
                 micOn ? "animate-pulse bg-accent-soft text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
               }`}
@@ -537,8 +540,8 @@ export function Composer({
               type="button"
               onClick={onVoiceMode}
               disabled={disabled}
-              aria-label="Voice mode"
-              title="Voice mode: talk with GTR hands-free"
+              aria-label={t("voice.mode")}
+              title={t("voice.modeTitle")}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-foreground transition-colors @max-md:h-10 @max-md:w-10 hover:bg-accent-soft hover:text-accent-ink disabled:opacity-40"
             >
               <WaveIcon size={18} />
@@ -547,20 +550,20 @@ export function Composer({
           {busy && canSend && (
             <button
               type="submit"
-              aria-label="Queue message"
-              title="Queue: sent when GTR finishes (Enter)"
+              aria-label={t("queue.queueLabel")}
+              title={t("queue.queueTitle")}
               className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-accent px-3 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-85"
             >
               <ClockIcon size={15} />
-              <span className="@max-md:hidden">Queue</span>
+              <span className="@max-md:hidden">{t("queue.queue")}</span>
             </button>
           )}
           {isStreaming ? (
             <button
               type="button"
               onClick={onStop}
-              aria-label="Stop generating"
-              title="Stop"
+              aria-label={t("stop")}
+              title={t("stopTitle")}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background @max-md:h-10 @max-md:w-10 transition-opacity hover:opacity-85"
             >
               <StopIcon size={16} />
@@ -570,8 +573,8 @@ export function Composer({
               <button
                 type="submit"
                 disabled={!canSend}
-                aria-label="Send message"
-                title="Send"
+                aria-label={t("send")}
+                title={t("sendTitle")}
                 // On phones an empty box shows voice mode in this spot instead of a greyed-out send.
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground transition-opacity @max-md:h-10 @max-md:w-10 hover:opacity-85 disabled:bg-hover disabled:text-muted/70 disabled:opacity-100 ${
                   onVoiceMode && !busy && !canSend ? "@max-md:hidden" : ""
@@ -596,8 +599,7 @@ export function Composer({
       )}
       {tooLong && (
         <p className="mt-2 px-2 text-center text-xs text-muted">
-          Attachments are about {tokens.toLocaleString()} tokens, more than this model reads at once (
-          {contextLength?.toLocaleString()}), so GTR reads the parts that match each question.
+          {t("tooLong", { tokens, context: contextLength ?? 0 })}
         </p>
       )}
     </form>

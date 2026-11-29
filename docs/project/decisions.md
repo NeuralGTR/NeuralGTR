@@ -2551,3 +2551,28 @@ The owner decided to stop building our own models. The whole GTR family is archi
 - **What changes:** the README, the website, the docs and the app stop presenting GTR or GTR-specific plans. App
   text that named GTR where it meant "the model" says "the model". The picker already hides GTR (`GTR_HIDDEN`);
   it stays hidden. Serving v8 and the GTR training rows planned for later versions are dropped from the roadmap.
+
+## 2026-11-30: next-intl and ICU catalogs for UI strings
+
+- **A library, not our own layer.** next-intl 4 (with its framework-free core, use-intl) is the most used i18n
+  library for the App Router and is actively maintained. It covers what an in-house layer would have to rebuild:
+  the same API in Server and Client Components, ICU MessageFormat through `intl-messageformat` (FormatJS, the
+  standard implementation), `Intl` formatters for dates, numbers, relative times and lists, typed keys, and strictly
+  typed ICU arguments from generated declarations. Alternatives: react-intl (FormatJS) has the same message format
+  but no Server Component story; i18next is larger and its own plural syntax is not ICU; Lingui needs a compile step
+  and macros. A hand-written dictionary (Next.js's own guide) has no plurals or formats.
+- **No locale in the URL.** The app is one address per screen, used in the desktop app and from home screens; a
+  `[locale]` segment would move every route for a language we don't have yet. The locale comes from a cookie and
+  `Accept-Language` (`lib/i18n/locale.ts`). With one locale the request isn't read, so pages stay prerendered under
+  `cacheComponents`; adding a language decides between a segment and per-request rendering (docs/product/i18n.md).
+- **Catalogs as JSON beside the web code** (`web/src/messages/<locale>/<namespace>.json`): plain data every package
+  can read. Code bundled with the `@/` alias (`ngtr`, the agent host, the extensions) imports `lib/i18n/core.ts`; the
+  desktop main process, compiled apart, reads the JSON with `intl-messageformat` (new dependency, BSD-3-Clause), and
+  `scripts/build-messages.mjs` copies it into a packaged app. `use-intl` (MIT) and `next-intl` (MIT) are direct
+  dependencies of the web app.
+- **Checks instead of review.** A custom ESLint rule (`web/eslint/no-ui-literals.mjs`) scoped to migrated files,
+  rather than `react/jsx-no-literals`, because that rule can't tell `title="Close"` from `className="px-2"` and
+  misses `{ label: "…" }` menu items. A catalog test parses every source file to find used keys, so unused and
+  missing messages both fail, and keys must be literals.
+- **Model prompts stay out.** System prompts and tool descriptions are what models read, tuned and evaluated as they
+  are; they are not UI strings.

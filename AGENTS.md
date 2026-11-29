@@ -320,6 +320,10 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       Shared UI worth knowing: components/chat/action-menu.tsx (the + and phone More menus),
                       components/ui/provider-logos.tsx (provider and app logos, MIT, LobeHub Icons)
     network/          corporate.ts (proxy, extra certificate authorities, client certificate for every Node process; docs/operations/corporate-networks.md)
+  src/messages/       UI strings: <locale>/<namespace>.json ICU catalogs (English only) + index.ts the registry and `Messages` type;
+                      read through next-intl (lib/i18n/request.ts, components/i18n/i18n-provider.tsx), lib/i18n/core.ts outside React,
+                      lib/i18n/locale.ts locale choice, formats.ts named Intl formats, types/i18n.d.ts typed keys; docs/product/i18n.md
+  eslint/             no-ui-literals.mjs: the lint rule against hard-coded UI text in migrated files (I18N_FILES in eslint.config.mjs)
   src/types/          shared types
   src/test/           provider-replay.ts (recorded provider traffic replayed in tests, fixtures/providers/; docs/product/agent-host.md#tests)
   scripts/            sqlite-to-postgres.mts (one-time copy of an old SQLite accounts file into Postgres); record-provider.mts (records a provider fixture)
@@ -329,7 +333,7 @@ desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/des
                       (allowlisted bridge: window.neuralgtrDesktop.call/on); src/lifecycle.ts (when the app keeps running without a window: tray, Dock badge); src/account.ts + account-rules.ts (signing in to the account service by approving in the browser (loopback + PKCE), account requests forwarded with the session; page side web/src/hooks/use-desktop-account.ts, components/account/desktop-sign-in.tsx; docs/product/desktop.md#signing-in); src/code/ (NeuralGTR Code's tools: agent-host.ts starts the agent host's utility process (bundled by scripts/build-agent.mjs, docs/product/agent-host.md) with the app and answers its calls through host.ts's allowlist; run-tool.ts the tool table + hooks around a call, shared with local-calls.ts (ngtr's calls, answered in its own process); rules.ts paths,
                       sandbox policies (Seatbelt profile on macOS, bubblewrap arguments on Linux, the Windows helper's arguments), command env; host-command.ts (inside the Flatpak, programs run on the computer through flatpak-spawn); tools.ts files, grep, sandboxed commands (past their timeout they move to the background) and git; patch.ts the apply_patch format (parse + match hunks); format.ts the project's formatter after edits; lsp.ts the project's language server after edits (docs/product/desktop.md#diagnostics-after-edits); plugins.ts plugin folders and plugin.json checks (approved in host.ts); snapshots.ts checkpoints; worktrees.ts per-session git worktrees (make, status, merge, remove; docs/product/desktop.md#worktrees) and editing subagents' task worktrees, ended into a branch;
                       host.ts IPC handlers, every call checks the sender; computer.ts computer-access tools, asked per call in a native dialog; skills.ts skills (list, load, save, delete, import, export), custom commands, subfolder AGENTS.md; hooks.ts hooks (before/after tool, turn end; project hooks approved per file in host.ts); trust.ts approvals of a project's hooks and MCP files; mcp.ts our MCP client (stdio, Streamable HTTP; tools, resources, input forms) + mcp-host.ts (which servers: yours, the project's .neuralgtr/mcp.json + .mcp.json; sandboxed with mcpPolicy, secrets encrypted with safeStorage; your remote ones shared) + mcp-auth.ts / mcp-auth-rules.ts (OAuth sign-ins, tokens in the keychain); terminal.ts the project's terminal (in the terminal service when there is one, else bash over FIFOs; read by the agent's read_terminal) + terminal-service.ts (finds or starts `ngtr-terminal` and speaks its JSON lines; replaces another build's idle service; on macOS started as its own background-only helper app; the service is desktop/native/terminal, Rust: a pseudo-terminal or ConPTY per project with its screen, outlives the app; built by scripts/build-terminal.mjs into build/bin/<arch>/, docs/product/desktop.md#terminal); browser.ts + browser-rules.ts the agent's browser (a view docked in the Inspector's Browser tab, components/code/browser-panel.tsx; its own session, this computer's servers and project files only); zip.ts zip read/write for skills; extras.ts open_url, clipboard, screenshot, notify; screen.ts screen control (screenshots, the glow, cursor and Pause/Stop bar, the per-app questions; behind NEURALGTR_SCREEN_CONTROL) + screen-rules.ts (which apps, the lifecycle, the tools' arguments, screenshot points; tested as tables), input through `ngtr-input` (desktop/native/input, Rust: CGEvent, SendInput, XTest, the Wayland portal; built by scripts/build-input.mjs into build/bin/<arch>/, docs/product/desktop.md#screen-control)); src/local-models.ts + local-rules.ts (llama-server on
-                      loopback, GGUF add/download from Hugging Face); src/network.ts + network-electron.ts (corporate networks in the main process); src/log-file.ts + troubleshooting.ts (Help → Troubleshooting, docs/operations/troubleshooting.md); src/updates.ts (autoUpdater, feed fixed at build time by
+                      loopback, GGUF add/download from Hugging Face); src/network.ts + network-electron.ts (corporate networks in the main process); src/log-file.ts + troubleshooting.ts (Help → Troubleshooting, docs/operations/troubleshooting.md); src/i18n.ts the main process's words from web/src/messages (`desktop` namespace, copied into dist by scripts/build-messages.mjs, docs/product/i18n.md#outside-react); src/updates.ts (autoUpdater, feed fixed at build time by
                       scripts/build-info.mjs; scripts/release-feed.mjs writes a release's feed); forge.config.js (packaging,
                       signing, notarization, fuses; zip, Squirrel, deb, rpm, AppImage; docs/product/desktop.md#builds); packaging/ the packages made from
                       the packaged Linux app by their own tools (flatpak/ manifest, snap/snapcraft.yaml, aur/PKGBUILD + .SRCINFO; checked by
@@ -380,12 +384,12 @@ data/ checkpoints/ tokenizers/ exports/ reports/   generated artifacts, gitignor
 
 ## Commands
 
+The `uv run neuralgtr ...`, `scripts/kaggle/`, `scripts/rent/` and fine-tune commands belong to the archived GTR models.
+
 ```bash
 uv sync                                         # install (Python 3.15, from .python-version)
 uv run pytest -q                                # all tests; must pass before any commit
 uv run ruff check . && uv run ruff format .     # lint + auto-format Python (CI enforces both)
-The `uv run neuralgtr ...`, `scripts/kaggle/`, `scripts/rent/` and fine-tune commands belong to the archived GTR models.
-
 uv run neuralgtr info --config configs/gtr-1-nano.yaml
 uv run neuralgtr prepare --config configs/smoke.yaml
 uv run neuralgtr train   --config configs/smoke.yaml
@@ -582,11 +586,11 @@ consistent:
     run it as soon as they agree, in its own commit, and update the date.
 
 ### Code
+The model rules below (configs, checkpoints, the gate, evals, preference data) cover the archived GTR code.
 - Architecture changes go through `ModelConfig`; never hard-code sizes.
   Every config in `configs/` must still load and its param count must match its name
   (`tests/modeling/test_model.py::test_param_counts_match_names`).
 - Keep the KV-cache path exact: `test_kv_cache_matches_full_forward` must pass.
-The model rules below (configs, checkpoints, the gate, evals, preference data) cover the archived GTR code.
 - Checkpoints are dicts with `model`, `config`, `step`, `format`. If you change
   the format, bump `format` and keep loading old ones. They must stay loadable with
   `torch.load(weights_only=True)`: tensors and plain Python values only, never objects.
@@ -692,6 +696,10 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
 - `src/app/` holds routes only; UI goes in `src/components/<feature>/`, logic in
   `src/hooks/` and `src/lib/`. Server-only code imports `"server-only"`.
 - The browser talks only to our route handlers, never directly to the model server.
+- **UI text comes from the message catalogs (docs/product/i18n.md).** New or changed words a user sees go in
+  `web/src/messages/en/<namespace>.json` as ICU messages and are read with `useTranslations` / `getTranslations` /
+  `translator()`, keys written out in full; dates, numbers and lists go through the formatter. Don't add another
+  language without the owner. Model prompts and tool descriptions are not UI text and stay where they are.
 - Manage packages with `npm` in `web/` (latest stable versions, same rule as above).
 - **Design for phones on purpose (docs/product/web.md#phones).** Not everything fits or looks organized
   at phone width, so don't just shrink or hide the desktop layout: give phones their own arrangement

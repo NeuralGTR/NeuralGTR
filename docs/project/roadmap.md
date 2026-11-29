@@ -236,9 +236,15 @@ build it once in `web/src/lib/` and use it in both.
       `ngtr`'s attached and pasted images, `desktop/cli/attach.ts`, still go as they are)
 - [x] **Realtime voice:** speech-to-speech with a provider's realtime model where the user has one, next to
       today's speech-to-text → model → text-to-speech voice mode (bd6ae78, 2026-11-27)
-- [ ] **Translations:** a translation layer for the web app, the desktop app and `ngtr` (English as the source,
-      plurals by locale, no hardcoded visible strings), after the hardcoded-English audit under
-      [To check later](#to-check-later-not-scheduled)
+- [x] **Translation layer:** message catalogs in ICU MessageFormat for the web app, the desktop main process and
+      `ngtr` (English as the source, plurals by locale, typed keys, `Intl` formats, locale negotiation, a lint rule
+      and a catalog test; [i18n.md](../product/i18n.md), 2026-11-30)
+- [ ] **UI strings onto the catalogs** (English only for now): sidebar, message box, shortcuts dialog, update banner
+      and the desktop update dialogs are done; the rest of the chat shell, Settings, `lib/` status and error text,
+      Code, accounts, sharing, phone pairing, the admin console, the desktop's other dialogs and menus, `ngtr`, the
+      extensions and the website are left, in that order ([i18n.md](../product/i18n.md#migrated-areas))
+- [ ] **A second language,** when the owner picks one: its catalogs, per-locale rendering and a language setting
+      ([i18n.md](../product/i18n.md#adding-a-language))
 
 ## Next: NeuralGTR Code (see desktop.md)
 - [x] Desktop parity (owner, 2026-11-26): Scheduled and sharing in the desktop app, the account page inside the app (password, two-step, sessions, export, deletion; session rotation kept), synced data cleared on every sign-out ([desktop.md](../product/desktop.md#signing-in), [sync.md](../product/sync.md#signing-out))
@@ -540,7 +546,7 @@ client attaches to, and reach into editors. In rough order; each works with any 
    - Editor clients through ACP (Zed, JetBrains).
    - Coding agent in GitHub and GitLab (`ngtr github install`).
    - Projects over SSH and in WSL.
-   - Translations, after the hardcoded-English audit.
+   - Code's UI and `ngtr` onto the message catalogs ([i18n.md](../product/i18n.md#migrated-areas)).
    - Deeper tests: a test for every rule the loop and tools keep.
    - Cloud coding (needs a sandbox provider and a GitHub App).
 8. **Weekly update check:** last run 2026-11-25, due 2026-12-02 (ask the owner first, AGENTS.md).
@@ -699,7 +705,8 @@ listed above are left out). Roughly in order of value for the effort.
 
 ## To check later (not scheduled)
 - [ ] **Hardcoded English and other hardcoding** (owner, 2026-11-24). Audit what assumes English
-      or is fixed in code instead of config: web UI strings (no i18n layer), the app's system
+      or is fixed in code instead of config: web UI strings (the catalogs exist, docs/product/i18n.md; most screens
+      still to move), the app's system
       prompt blocks and grounded instructions, word lists and regexes (SFT refusal and identity
       filters, eval checks in `neuralgtr/evals/suites.py` / `skill_evals.py`, the loop guard, the name check's
       common words in `lib/search/verify.ts`, `location.ts`), synthetic training rows (identity,

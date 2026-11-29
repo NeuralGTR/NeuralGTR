@@ -1513,7 +1513,7 @@ function SessionView(props: {
             ) : props.modelError ? (
               `Models unavailable: ${props.modelError}`
             ) : selected && !agentReady(selected) ? (
-              "GTR isn't trained to work on files yet: it answers with code instead. For now, pick another model, such as one under Non-GTR models or your own."
+              "This model isn't trained to work on files yet: it answers with code instead. For now, pick another model, such as a hosted open model or your own."
             ) : props.model ? (
               where
             ) : (

@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { createPortal } from "react-dom";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 
 import {
   ArrowLeftIcon,
@@ -66,27 +67,32 @@ interface SidebarProps {
 }
 
 const DAY = 24 * 60 * 60 * 1000;
+/** Shortcut keys are symbols, the same in every language (the rows' words are in the catalog). */
+const NEW_CHAT_KEYS = "⌘O";
+const SEARCH_KEYS = "⌘K";
 /** About the height of a chat's options menu (px): below this much room it opens upward. */
 const MENU_ROOM = 290;
 
+type ChatGroup = "pinned" | "today" | "yesterday" | "week" | "month" | "older";
+const GROUP_ORDER: ChatGroup[] = ["pinned", "today", "yesterday", "week", "month", "older"];
+
 /** Buckets chats the way people scan history: Pinned, Today, Yesterday, Previous 7 / 30 days, Older. */
-function groupChats(conversations: Conversation[]): [string, Conversation[]][] {
+function groupChats(conversations: Conversation[]): [ChatGroup, Conversation[]][] {
   const startOfToday = new Date().setHours(0, 0, 0, 0);
-  const label = (c: Conversation) =>
+  const group = (c: Conversation): ChatGroup =>
     c.pinned
-      ? "Pinned"
+      ? "pinned"
       : c.updatedAt >= startOfToday
-        ? "Today"
+        ? "today"
         : c.updatedAt >= startOfToday - DAY
-          ? "Yesterday"
+          ? "yesterday"
           : c.updatedAt >= startOfToday - 7 * DAY
-            ? "Previous 7 days"
+            ? "week"
             : c.updatedAt >= startOfToday - 30 * DAY
-              ? "Previous 30 days"
-              : "Older";
-  const order = ["Pinned", "Today", "Yesterday", "Previous 7 days", "Previous 30 days", "Older"];
-  const groups = new Map<string, Conversation[]>(order.map((k) => [k, []]));
-  for (const c of conversations) groups.get(label(c))!.push(c);
+              ? "month"
+              : "older";
+  const groups = new Map<ChatGroup, Conversation[]>(GROUP_ORDER.map((k) => [k, []]));
+  for (const c of conversations) groups.get(group(c))!.push(c);
   return [...groups].filter(([, items]) => items.length > 0);
 }
 
@@ -100,6 +106,16 @@ const activeRow = "bg-hover font-medium text-foreground";
 const idleRow = "text-foreground/85 hover:bg-hover hover:text-foreground";
 
 export function Sidebar(props: SidebarProps) {
+  const t = useTranslations("sidebar");
+  // Keys are written out in full so the catalog check can find them (docs/product/i18n.md#keys).
+  const groupNames: Record<ChatGroup, string> = {
+    pinned: t("groups.pinned"),
+    today: t("groups.today"),
+    yesterday: t("groups.yesterday"),
+    week: t("groups.week"),
+    month: t("groups.month"),
+    older: t("groups.older"),
+  };
   // Blank chats are not history; they only show up once something was sent. Project chats
   // are listed under their project.
   const projectIds = new Set(props.projects.map((p) => p.id));
@@ -147,7 +163,7 @@ export function Sidebar(props: SidebarProps) {
         <div data-logo="titlebar" className="flex items-center">
           <LogoLockup height={26} />
         </div>
-        <button type="button" onClick={props.onClose} aria-label="Close sidebar" title="Close sidebar" className={iconBtn}>
+        <button type="button" onClick={props.onClose} aria-label={t("closeSidebar")} title={t("closeSidebar")} className={iconBtn}>
           <SidebarIcon />
         </button>
       </div>
@@ -159,22 +175,22 @@ export function Sidebar(props: SidebarProps) {
             <button
               type="button"
               onClick={props.onNew}
-              title="New chat (⌘O)"
+              title={t("newChatTitle", { shortcut: NEW_CHAT_KEYS })}
               className="mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-hover"
             >
               <PlusIcon size={17} />
-              New chat
-              <kbd className="ml-auto hidden font-sans text-xs font-normal text-muted md:inline">⌘O</kbd>
+              {t("newChat")}
+              <kbd className="ml-auto hidden font-sans text-xs font-normal text-muted md:inline">{NEW_CHAT_KEYS}</kbd>
             </button>
             <button type="button" onClick={props.onSearch} className={rowBtn}>
               <SearchIcon size={17} />
-              Search chats
-              <kbd className="ml-auto hidden font-sans text-xs text-muted md:inline">⌘K</kbd>
+              {t("searchChats")}
+              <kbd className="ml-auto hidden font-sans text-xs text-muted md:inline">{SEARCH_KEYS}</kbd>
             </button>
             {props.onSchedules && (
               <button type="button" onClick={props.onSchedules} className={rowBtn}>
                 <ClockIcon size={17} />
-                Scheduled
+                {t("scheduled")}
               </button>
             )}
           </>
@@ -186,7 +202,7 @@ export function Sidebar(props: SidebarProps) {
             className="flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-sm text-muted hover:bg-hover hover:text-foreground"
           >
             <ArrowLeftIcon size={17} />
-            Chats
+            {t("chats")}
           </button>
         )}
         {/* Code: the coding agent in NeuralGTR Desktop (docs/product/desktop.md), opened in this same shell; in a browser, the page about it. */}
@@ -198,28 +214,28 @@ export function Sidebar(props: SidebarProps) {
             className={`${rowBtn} ${props.view === "code" ? activeRow : ""}`}
           >
             <CodeIcon size={17} />
-            Code
+            {t("code")}
           </button>
         ) : (
           <Link href="/app/code" className={rowBtn}>
             <CodeIcon size={17} />
-            Code
+            {t("code")}
           </Link>
         )}
       </div>
 
       {/* In NeuralGTR Desktop, Code's projects take the chat list's place; in a browser there are none, so the chats stay. */}
       {props.view === "code" && props.codeSlot && <CodeSlot onSlot={props.codeSlot} className="min-h-0 flex-1 overflow-y-auto" />}
-      <nav className={`flex-1 overflow-y-auto px-3 pb-3 ${props.view === "code" && props.codeSlot ? "hidden" : ""}`} aria-label="Chat history">
+      <nav className={`flex-1 overflow-y-auto px-3 pb-3 ${props.view === "code" && props.codeSlot ? "hidden" : ""}`} aria-label={t("history")}>
         <section className="mt-2">
           <h3 className={`${groupLabel} flex items-center justify-between`}>
-            Projects
-            <button type="button" onClick={() => props.onEditProject("new")} className="rounded-full px-1.5 hover:text-foreground" title="New project" data-tip="projects">
-              + New
+            {t("projects.heading")}
+            <button type="button" onClick={() => props.onEditProject("new")} className="rounded-full px-1.5 hover:text-foreground" title={t("projects.newTitle")} data-tip="projects">
+              {t("projects.new")}
             </button>
           </h3>
           {props.projects.length === 0 && (
-            <p className="px-3 pb-1 text-xs leading-5 text-muted">A folder of chats that share instructions and files.</p>
+            <p className="px-3 pb-1 text-xs leading-5 text-muted">{t("projects.empty")}</p>
           )}
           <ul>
             {props.projects.map((p) => {
@@ -231,7 +247,7 @@ export function Sidebar(props: SidebarProps) {
                     <button
                       type="button"
                       onClick={() => props.onNewInProject(p.id)}
-                      title={`New chat in ${p.name}`}
+                      title={t("projects.newChatIn", { project: p.name })}
                       className={`flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-hover ${open ? "font-medium" : ""}`}
                     >
                       <FolderIcon size={16} />
@@ -241,7 +257,7 @@ export function Sidebar(props: SidebarProps) {
                     <button
                       type="button"
                       onClick={() => props.onEditProject(p)}
-                      aria-label={`Edit project ${p.name}`}
+                      aria-label={t("projects.edit", { project: p.name })}
                       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted opacity-0 group-hover:opacity-100 hover:bg-hover hover:text-foreground focus:opacity-100 max-md:opacity-100"
                     >
                       <MoreIcon size={16} />
@@ -257,10 +273,10 @@ export function Sidebar(props: SidebarProps) {
             })}
           </ul>
         </section>
-        {groups.length === 0 && <p className="px-3 py-3 text-xs leading-5 text-muted">Your chats will show up here.</p>}
-        {groups.map(([label, items]) => (
-          <section key={label} className="mt-5">
-            <h3 className={groupLabel}>{label}</h3>
+        {groups.length === 0 && <p className="px-3 py-3 text-xs leading-5 text-muted">{t("empty")}</p>}
+        {groups.map(([group, items]) => (
+          <section key={group} className="mt-5">
+            <h3 className={groupLabel}>{groupNames[group]}</h3>
             <ul>
               {items.map(chatItem)}
             </ul>
@@ -273,12 +289,12 @@ export function Sidebar(props: SidebarProps) {
         {props.onDonate && props.view === "code" && (
           <button type="button" onClick={props.onDonate} className={rowBtn}>
             <HeartIcon size={17} />
-            Donate
+            {t("donate")}
           </button>
         )}
         <button type="button" onClick={props.onOpenSettings} className={rowBtn} data-tip="settings">
           <SettingsIcon size={17} />
-          Settings
+          {t("settings")}
         </button>
         {props.account}
       </div>
@@ -287,6 +303,7 @@ export function Sidebar(props: SidebarProps) {
 }
 
 function RenameInput({ initial, onDone }: { initial: string; onDone: (title: string | null) => void }) {
+  const t = useTranslations("sidebar");
   const [value, setValue] = useState(initial);
   const done = useRef(false);
   const finish = (title: string | null) => {
@@ -310,7 +327,7 @@ function RenameInput({ initial, onDone }: { initial: string; onDone: (title: str
       onFocus={(e) => e.target.select()}
       autoFocus
       maxLength={120}
-      aria-label="Chat name"
+      aria-label={t("chatName")}
       className="w-full rounded-lg border border-muted bg-background px-3 py-2 text-sm outline-none"
     />
   );
@@ -335,6 +352,8 @@ interface ChatRowProps {
 function ChatRow(props: ChatRowProps) {
   const { chat, projects, active, menuOpen, onSelect, onMenu, onRename, onTogglePin, onMove, onNewProject, onExport, onShare, onDelete } =
     props;
+  const t = useTranslations("sidebar.chat");
+  const tc = useTranslations("common.actions");
   // Members can't rename a shared chat (the owner names it for everyone).
   const canRename = chat.shared?.role !== "member";
   const ref = useRef<HTMLLIElement>(null);
@@ -410,7 +429,7 @@ function ChatRow(props: ChatRowProps) {
       >
         <span className="min-w-0 flex-1 truncate">{chat.title}</span>
         {chat.shared && (
-          <span className="shrink-0 self-center text-muted" title={`Shared · ${chat.shared.members} people`} aria-label="Shared chat">
+          <span className="shrink-0 self-center text-muted" title={t("shared", { members: chat.shared.members })} aria-label={t("sharedLabel")}>
             <UsersIcon size={14} />
           </span>
         )}
@@ -423,10 +442,10 @@ function ChatRow(props: ChatRowProps) {
           setPos(null);
           onMenu(!menuOpen);
         }}
-        aria-label={`Options for ${chat.title}`}
+        aria-label={t("options", { title: chat.title })}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        title="Options"
+        title={tc("options")}
         className={`absolute top-1/2 right-1 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-opacity hover:text-foreground focus-visible:opacity-100 max-md:opacity-100 ${
           menuOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100"
         }`}
@@ -438,7 +457,7 @@ function ChatRow(props: ChatRowProps) {
           <div
             ref={menuRef}
             role="menu"
-            aria-label={`Options for ${chat.title}`}
+            aria-label={t("options", { title: chat.title })}
             style={pos ? { top: pos.top, right: pos.right } : { top: 0, right: 0, visibility: "hidden" }}
             className="animate-fade-up fixed z-50 max-h-[calc(100dvh-16px)] w-56 overflow-y-auto rounded-xl border border-border bg-background p-1.5 shadow-pop"
           >
@@ -446,7 +465,7 @@ function ChatRow(props: ChatRowProps) {
             <>
               <button type="button" role="menuitem" onClick={() => setPicking(false)} className={`${item} text-muted`} autoFocus>
                 <ArrowLeftIcon size={15} />
-                Move to project
+                {t("moveToProject")}
               </button>
               <div className="my-1 border-t border-border" />
               <div className="max-h-60 overflow-y-auto">
@@ -457,44 +476,44 @@ function ChatRow(props: ChatRowProps) {
                   </button>
                 ))}
               </div>
-              {targets.length === 0 && !chat.projectId && <p className="px-2.5 py-1.5 text-xs text-muted">No projects yet.</p>}
+              {targets.length === 0 && !chat.projectId && <p className="px-2.5 py-1.5 text-xs text-muted">{t("noProjects")}</p>}
               {chat.projectId && (
                 <button type="button" role="menuitem" onClick={run(() => onMove(undefined))} className={item}>
                   <CloseIcon size={15} />
-                  Remove from project
+                  {t("removeFromProject")}
                 </button>
               )}
               <button type="button" role="menuitem" onClick={run(onNewProject)} className={item}>
                 <PlusIcon size={15} />
-                New project…
+                {t("newProject")}
               </button>
             </>
           ) : (
             <>
               <button type="button" role="menuitem" onClick={run(onTogglePin)} className={item}>
                 <PinIcon size={15} />
-                {chat.pinned ? "Unpin" : "Pin"}
+                {t("pin", { pinned: String(!!chat.pinned) })}
               </button>
               {canRename && (
                 <button type="button" role="menuitem" onClick={run(onRename)} className={item}>
                   <EditIcon size={15} />
-                  Rename
+                  {tc("rename")}
                 </button>
               )}
               {!chat.private && (
                 <button type="button" role="menuitem" onClick={run(onShare)} className={item}>
                   <ShareIcon size={15} />
-                  {chat.shared ? "Sharing…" : "Share…"}
+                  {t("share", { shared: String(!!chat.shared) })}
                 </button>
               )}
               <button type="button" role="menuitem" aria-haspopup="menu" onClick={() => setPicking(true)} className={item}>
                 <FolderIcon size={15} />
-                Move to project
+                {t("moveToProject")}
                 <ChevronDownIcon size={14} className="ml-auto -rotate-90 text-muted" />
               </button>
               <button type="button" role="menuitem" onClick={run(onExport)} className={item}>
                 <DownloadIcon size={15} />
-                Export as Markdown
+                {t("export")}
               </button>
               {confirmDelete ? (
                 <button
@@ -505,12 +524,12 @@ function ChatRow(props: ChatRowProps) {
                   className="flex w-full items-center gap-2.5 rounded-xl bg-danger/12 px-2.5 py-2 text-left text-sm font-medium text-danger hover:bg-danger/20"
                 >
                   <TrashIcon size={15} />
-                  {chat.shared?.role === "owner" ? "Delete for everyone" : chat.shared ? "Leave and delete" : "Delete this chat"}
+                  {t("confirmDelete", { role: chat.shared?.role ?? "none" })}
                 </button>
               ) : (
                 <button type="button" role="menuitem" onClick={() => setConfirmDelete(true)} className={`${item} text-danger`}>
                   <TrashIcon size={15} />
-                  Delete
+                  {tc("delete")}
                 </button>
               )}
             </>

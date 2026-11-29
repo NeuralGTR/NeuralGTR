@@ -1,0 +1,64 @@
+{
+  "placeholder": {
+    "default": "Ask anything",
+    "dropping": "Drop files to attach",
+    "listening": "Listening…",
+    "transcribing": "Transcribing…",
+    "busy": "Write the next message; it's sent when the reply finishes"
+  },
+  "message": "Message",
+  "tools": {
+    "search": "Search the web",
+    "searchHint": "Always search first",
+    "research": "Deep research",
+    "researchHint": "A long, cited report",
+    "think": "Think",
+    "thinkHint": "Slower, for hard questions",
+    "canvas": "Canvas",
+    "canvasHint": "A document to edit together"
+  },
+  "attach": {
+    "label": "Attach files",
+    "hint": "{media, select, imagesVideos {Images, videos, text, code, PDF or zip} images {Images, text, code, PDF or zip} videos {Videos, text, code, PDF or zip} other {Text, code, PDF or zip}}",
+    "dragFolder": "Or drag a folder into the box",
+    "menu": "Attach and tools",
+    "menuTitle": "{images, select, true {Attach images, files or a folder; Search, Research, Think, Canvas} other {Attach files or a folder; Search, Research, Think, Canvas}}",
+    "reading": "Reading file…",
+    "emptyFolder": "No text, code, PDF or zip files in that folder.",
+    "folderCapped": "Read the first {count, number} files of the folder."
+  },
+  "queue": {
+    "label": "Queued messages",
+    "files": "{count, plural, one {# file} other {# files}}",
+    "next": "Next",
+    "position": "#{position, number}",
+    "sendNow": "Send now",
+    "sendNowTitle": "{streaming, select, true {Stop the current reply and send this now} other {Send this now}}",
+    "remove": "Remove from queue",
+    "removeTitle": "Remove from queue (back into the box to edit)",
+    "queue": "Queue",
+    "queueLabel": "Queue message",
+    "queueTitle": "Queue: sent when the reply finishes (Enter)"
+  },
+  "chips": {
+    "search": "Search",
+    "searchTitle": "{on, select, true {Always searching the web (click for automatic)} other {Always search the web before answering}}",
+    "research": "Research",
+    "researchTitle": "{on, select, true {Deep research is on (several searches, a long cited report)} other {Deep research: several searches and a long, cited report}}",
+    "think": "Think",
+    "thinkLabel": "Think before answering",
+    "thinkTitle": "{on, select, true {Thinking before answering (slower, better for hard questions)} other {Think before answering}}"
+  },
+  "voice": {
+    "input": "Voice input",
+    "stop": "Stop voice input",
+    "inputTitle": "{engine, select, server {Voice input (local Whisper)} device {Voice input (on this device)} other {Voice input}}",
+    "mode": "Voice mode",
+    "modeTitle": "Voice mode: talk hands-free"
+  },
+  "stop": "Stop generating",
+  "stopTitle": "Stop",
+  "send": "Send message",
+  "sendTitle": "Send",
+  "tooLong": "Attachments are about {tokens, number} tokens, more than this model reads at once ({context, number}), so the model reads the parts that match each question."
+}

@@ -76,7 +76,7 @@ function CodeBlock({ children, node, ...props }: ComponentProps<"pre"> & { node?
           <button
             type="button"
             onClick={() => openCanvas({ title: canvasTitle(text, lang ?? "text"), language: lang ?? "text", content: text })}
-            title="Open in canvas to edit it with GTR"
+            title="Open in canvas to edit it together"
             className="rounded-full px-2 py-0.5 hover:bg-hover hover:text-foreground"
           >
             Canvas

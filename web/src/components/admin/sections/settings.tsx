@@ -43,7 +43,7 @@ export function SettingsSection() {
           <option value="closed">Closed</option>
         </select>
       </Row>
-      <Row title="Sign-up prompt for guests" hint="Guests can always chat without an account. After this many messages GTR offers, once, to sign up or sign in. 0 turns it off.">
+      <Row title="Sign-up prompt for guests" hint="Guests can always chat without an account. After this many messages the app offers, once, to sign up or sign in. 0 turns it off.">
         <input
           type="number"
           min={0}

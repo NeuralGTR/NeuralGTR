@@ -1,0 +1,18 @@
+{
+  "title": "Keyboard shortcuts",
+  "keys": {
+    "shift": "Shift",
+    "enter": "Enter",
+    "esc": "Esc"
+  },
+  "items": {
+    "newChat": "New chat",
+    "privateChat": "Private chat on or off",
+    "searchChats": "Search chats",
+    "sidebar": "Show or hide the sidebar",
+    "shortcuts": "Keyboard shortcuts",
+    "send": "Send message",
+    "newLine": "New line",
+    "stop": "Stop the reply, or close a dialog"
+  }
+}

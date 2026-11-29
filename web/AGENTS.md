@@ -57,6 +57,23 @@ skills, in chats and in Code) are steps and never flood the conversation.
 - **Only a result that is the answer shows open**: a picture or video the model made, a visual answer, a
   question for the user. A new tool's display follows these rules; don't give it a card of its own.
 
+## UI text lives in the catalogs
+
+Words the user sees come from `src/messages/en/<namespace>.json` (ICU MessageFormat), never from inline strings;
+the full guide is [docs/product/i18n.md](../docs/product/i18n.md). English is the only language until the owner
+adds one.
+
+- **Read them with next-intl:** `useTranslations("ns")` in Client Components, `await getTranslations("ns")` in
+  Server Components, `translator("ns")` from `@/lib/i18n/core` in `lib/` code. Write keys out in full
+  (`t("groups.today")`, never a template), and use one message with arguments instead of gluing pieces.
+- **Counts are plurals, choices are selects** (`{count, plural, one {# file} other {# files}}`), never "file(s)" or
+  a ternary between two strings.
+- **Format with `useFormatter()` / `formatter()`** and the named formats in `lib/i18n/formats.ts`, not
+  `toLocaleString()` or `join(", ")`.
+- **A file you migrate goes into `I18N_FILES`** in `eslint.config.mjs`, so the `i18n/no-ui-literals` rule keeps it
+  clean; the catalog test (`lib/i18n/catalog.test.ts`) fails on missing or unused messages.
+- **Not UI text:** system prompts, tool descriptions and anything else a model reads, logs, and developer errors.
+
 ## TypeScript that Node can run
 
 `lib/` code also runs in plain Node with its types stripped (the SFT export's prompt bridge,

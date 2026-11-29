@@ -1,4 +1,18 @@
+import { readdirSync } from "node:fs";
+
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
+
+// UI strings (docs/product/i18n.md): next-intl reads the request's locale and catalog from src/lib/i18n/request.ts,
+// and writes a `.d.json.ts` beside each English catalog so a message's ICU arguments are typed (gitignored).
+const withNextIntl = createNextIntlPlugin({
+  requestConfig: "./src/lib/i18n/request.ts",
+  experimental: {
+    createMessagesDeclaration: readdirSync("./src/messages/en")
+      .filter((f) => f.endsWith(".json"))
+      .map((f) => `./src/messages/en/${f}`),
+  },
+});
 
 // A new id for every build (or NEURALGTR_BUILD_ID, e.g. a commit, so instances of one deploy agree).
 // It is baked into the page code and the server; an older tab sees /api/version answer with a
@@ -58,4 +72,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withNextIntl(nextConfig);

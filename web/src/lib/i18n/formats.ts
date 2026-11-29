@@ -1,0 +1,30 @@
+/**
+ * Named `Intl` formats (docs/product/i18n.md#formatting), so a date or number looks the same everywhere it's shown:
+ * `format.dateTime(d, "short")`, `format.number(n, "compact")`, `{when, date, short}` inside a message.
+ * Each is an `Intl.DateTimeFormat`, `Intl.NumberFormat` or `Intl.ListFormat` option set; the locale decides the rest.
+ */
+
+import type { Formats } from "use-intl/core";
+
+export const formats = {
+  dateTime: {
+    /** 30 Nov 2026 */
+    short: { day: "numeric", month: "short", year: "numeric" },
+    /** 14:05 / 2:05 PM */
+    time: { hour: "numeric", minute: "2-digit" },
+    /** 30 Nov 2026, 14:05 */
+    full: { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" },
+  },
+  number: {
+    /** 1.2K */
+    compact: { notation: "compact", maximumFractionDigits: 1 },
+    /** 42% (from 0.42) */
+    percent: { style: "percent", maximumFractionDigits: 0 },
+  },
+  list: {
+    /** a, b and c */
+    and: { type: "conjunction" },
+    /** a, b or c */
+    or: { type: "disjunction" },
+  },
+} satisfies Formats;

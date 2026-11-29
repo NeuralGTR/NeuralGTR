@@ -415,7 +415,7 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
             )}
             {!focus && served.length > 0 && (
               <section>
-                <h3 className={heading} title="Open models made by others, run as they are on NeuralGTR's own servers. Not GTR.">
+                <h3 className={heading} title="Open models made by others, run as they are on NeuralGTR's own servers.">
                   <span className={headingText}>Hosted open models</span>
                   <span className="text-[11px] text-muted/70">on our servers</span>
                 </h3>

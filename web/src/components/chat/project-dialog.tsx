@@ -71,7 +71,7 @@ function ProjectForm({ project, onSave, onDelete, onClose }: ProjectDialogProps 
       </label>
       <label className="flex flex-col gap-1.5 text-sm font-medium">
         Instructions
-        <span className="text-xs font-normal text-muted">How GTR should work in this project&apos;s chats.</span>
+        <span className="text-xs font-normal text-muted">How the assistant should work in this project&apos;s chats.</span>
         <textarea
           value={instructions}
           onChange={(e) => setInstructions(e.target.value)}
@@ -83,7 +83,7 @@ function ProjectForm({ project, onSave, onDelete, onClose }: ProjectDialogProps 
       <div className="flex flex-col gap-1.5">
         <p className="text-sm font-medium">Files</p>
         <p className="text-xs text-muted">
-          GTR reads these in every chat of the project; long ones by the parts that match each question.
+          The assistant reads these in every chat of the project; long ones by the parts that match each question.
           {files.length > 0 && ` About ${tokens.toLocaleString()} tokens.`}
         </p>
         {(files.length > 0 || reading > 0) && (

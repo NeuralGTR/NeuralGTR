@@ -295,7 +295,7 @@ export function ModelsSettings({ settings, onChange, models, signedIn, onModelsC
         <div>
           <p className="text-[15px] font-medium">Your own models</p>
           <p className="mt-1 text-sm leading-5 text-muted">
-            Use your own API key, and every app feature works with that provider&apos;s models. GTR stays the default.
+            Use your own API key, and every app feature works with that provider&apos;s models.
           </p>
         </div>
         <p className="flex gap-2.5 rounded-2xl bg-surface px-4 py-3 text-sm leading-5 text-muted">

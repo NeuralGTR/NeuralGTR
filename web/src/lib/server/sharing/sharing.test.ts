@@ -194,7 +194,7 @@ describe("read-only links", () => {
     expect((await getShared(chat.id, owner)).link).toBe(token);
     const view = await linkView(token);
     expect(view.title).toBe("Recipe");
-    expect(view.messages.map((m) => m.author)).toEqual(["Olive", "GTR"]);
+    expect(view.messages.map((m) => m.author)).toEqual(["Olive", "Assistant"]);
     expect(JSON.stringify(view)).not.toContain("owner@x.io");
     // A new link replaces the old one.
     const next = (await setLink(chat.id, owner, true, client))!;

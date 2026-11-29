@@ -368,7 +368,7 @@ export async function linkView(token: unknown): Promise<SharedLinkView> {
         ...(m.search ? { search: m.search } : {}),
         ...(m.codeRun ? { codeRun: m.codeRun } : {}),
         ...(m.createdAt ? { createdAt: m.createdAt } : {}),
-        author: m.role === "user" && m.author.id ? m.author.name.split(" ")[0] : m.role === "user" ? "Member" : "GTR",
+        author: m.role === "user" && m.author.id ? m.author.name.split(" ")[0] : m.role === "user" ? "Member" : "Assistant",
       })),
     updatedAt: chat.updated_at,
   };
@@ -412,7 +412,7 @@ export async function createReport(
   const at = messageId ? list.findIndex((m) => m.id === messageId) : -1;
   if (messageId && at < 0) throw new AccountError("No such message.", 404);
   const picked = at >= 0 ? list.slice(Math.max(0, at - 2), at + 1) : list.slice(-6);
-  const snapshot = picked.map((m) => ({ author: m.role === "user" ? m.author.name : "GTR", role: m.role, content: m.content.slice(0, 4000) }));
+  const snapshot = picked.map((m) => ({ author: m.role === "user" ? m.author.name : "Assistant", role: m.role, content: m.content.slice(0, 4000) }));
   const id = newId("rep");
   await run(
     `INSERT INTO reports (id, chat_id, message_id, reporter_id, reporter_ip, reason, details, snapshot, created_at)

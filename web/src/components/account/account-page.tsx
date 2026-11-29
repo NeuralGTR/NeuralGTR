@@ -625,7 +625,7 @@ function Usage({ data }: { data: AccountDetails }) {
         <Stat label="Today" value={u.today} hint={u.limit === null ? "No daily limit" : `of ${u.limit} per day`} />
         <Stat label="Last 30 days" value={compact(u.days.reduce((s, d) => s + d.requests, 0))} hint="requests" />
         <Stat label="All time" value={compact(u.totals.requests)} hint="requests" />
-        <Stat label="Tokens, all time" value={compact(u.totals.promptTokens + u.totals.completionTokens)} hint={`${compact(u.totals.completionTokens)} written by GTR`} />
+        <Stat label="Tokens, all time" value={compact(u.totals.promptTokens + u.totals.completionTokens)} hint={`${compact(u.totals.completionTokens)} written by the model`} />
       </div>
       {u.allowance && (u.allowance.window || u.allowance.week) && (
         <div className="mt-6">

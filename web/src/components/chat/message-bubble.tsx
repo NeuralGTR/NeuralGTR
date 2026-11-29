@@ -425,7 +425,7 @@ function AssistantMessage({ message, isStreaming, isLast, step, busy, onRegenera
   const perSecond = stats && stats.ms > 0 ? (stats.tokens / stats.ms) * 1000 : 0;
   return (
     <div className="group flex flex-col gap-1">
-      {shared && !shared.mine && <AuthorLabel shared={{ ...shared, author: `GTR · answering ${shared.author ?? "someone"}` }} align="start" />}
+      {shared && !shared.mine && <AuthorLabel shared={{ ...shared, author: shared.author && `Answering ${shared.author}` }} align="start" />}
       {message.search && <SearchSources search={message.search} />}
       {message.reasoning && <Reasoning text={message.reasoning} active={isStreaming && !message.content} />}
       {waiting ? (

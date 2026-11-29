@@ -14,10 +14,12 @@ import { fileURLToPath } from "node:url";
 
 import { app, autoUpdater, dialog } from "electron";
 
+import { availableLocales, pickLocale, translator } from "./i18n.js";
 import { updateFeedUrl } from "./policy.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FOUR_HOURS = 4 * 60 * 60 * 1000;
+const t = translator("desktop.updates", () => pickLocale(app.getPreferredSystemLanguages(), availableLocales()));
 
 type State = "off" | "idle" | "checking" | "downloading" | "ready" | "error";
 let state: State = "off";
@@ -49,12 +51,12 @@ export function installUpdates(): void {
   autoUpdater.on("update-available", () => (state = "downloading"));
   autoUpdater.on("update-not-available", () => {
     state = "idle";
-    if (manual) void dialog.showMessageBox({ message: "NeuralGTR is up to date.", detail: `Version ${app.getVersion()}` });
+    if (manual) void dialog.showMessageBox({ message: t("upToDate"), detail: t("version", { version: app.getVersion() }) });
     manual = false;
   });
   autoUpdater.on("error", (err) => {
     state = "error";
-    if (manual) dialog.showErrorBox("Couldn't check for updates", err.message);
+    if (manual) dialog.showErrorBox(t("checkFailed"), err.message);
     manual = false;
   });
   autoUpdater.on("update-downloaded", (_e, notes, name) => {
@@ -63,9 +65,9 @@ export function installUpdates(): void {
     void dialog
       .showMessageBox({
         type: "info",
-        message: `${name || "A new version of NeuralGTR"} is ready`,
-        detail: `${typeof notes === "string" && notes ? notes.slice(0, 600) + "\n\n" : ""}Restart NeuralGTR to use it. Anything still running (a reply, a coding task) stops when it restarts.`,
-        buttons: ["Restart Now", "Later"],
+        message: t("ready", { name: name || t("readyFallbackName") }),
+        detail: `${typeof notes === "string" && notes ? notes.slice(0, 600) + "\n\n" : ""}${t("restartDetail")}`,
+        buttons: [t("restartNow"), t("later")],
         defaultId: 1,
         cancelId: 1,
       })
@@ -83,7 +85,7 @@ export function installUpdates(): void {
 /** The menu's "Check for Updates…". */
 export function checkForUpdatesNow(): void {
   if (state === "off") {
-    void dialog.showMessageBox({ message: "Updates are off in this build.", detail: "Development and unsigned builds don't update themselves." });
+    void dialog.showMessageBox({ message: t("off"), detail: t("offDetail") });
     return;
   }
   if (state === "ready") {
@@ -91,7 +93,7 @@ export function checkForUpdatesNow(): void {
     return;
   }
   if (state === "checking" || state === "downloading") {
-    void dialog.showMessageBox({ message: state === "checking" ? "Checking for updates…" : "Downloading the update…" });
+    void dialog.showMessageBox({ message: state === "checking" ? t("checking") : t("downloading") });
     return;
   }
   manual = true;

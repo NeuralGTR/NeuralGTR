@@ -55,18 +55,18 @@ export function MemorySettings(props: MemorySettingsProps) {
     <>
       <Row
         title="Remember things about me"
-        hint="GTR saves lasting facts you tell it (your name, work, preferences, projects), updates them when they change, and uses the ones that matter in each chat. Stored in this browser, and in your account (encrypted) when you are signed in; private and shared chats never use it."
+        hint="The assistant saves lasting facts you tell it (your name, work, preferences, projects), updates them when they change, and uses the ones that matter in each chat. Stored in this browser, and in your account (encrypted) when you are signed in; private and shared chats never use it."
       >
         <Switch checked={settings.memory} onChange={(v) => set("memory", v)} label="Remember things about me" />
       </Row>
       <Row
         title="Reference earlier chats"
-        hint={`When you mention an earlier conversation ("like we discussed last time"), GTR looks it up in your saved chats.`}
+        hint={`When you mention an earlier conversation ("like we discussed last time"), the assistant looks it up in your saved chats.`}
       >
         <Switch checked={settings.chatRecall} onChange={(v) => set("chatRecall", v)} label="Reference earlier chats" />
       </Row>
       <Row
-        title="What GTR remembers"
+        title="What the assistant remembers"
         hint={`${memories.length} of ${MAX_MEMORIES}. Pinned memories are always used and the model never changes them. When memory is full, the least used of the ones it saved go first.`}
         stack
       >
@@ -81,7 +81,7 @@ export function MemorySettings(props: MemorySettingsProps) {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             maxLength={300}
-            placeholder="Add something for GTR to remember…"
+            placeholder="Add something to remember…"
             aria-label="New memory"
             className={input}
           />
@@ -169,7 +169,7 @@ export function MemorySettings(props: MemorySettingsProps) {
             </div>
           </>
         ) : (
-          <p className="text-sm text-muted">Nothing remembered yet. Tell GTR about yourself in a chat, or add something here.</p>
+          <p className="text-sm text-muted">Nothing remembered yet. Tell the assistant about yourself in a chat, or add something here.</p>
         )}
       </Row>
     </>
@@ -257,7 +257,7 @@ function MemoryRow({
         <p className="mt-0.5 text-xs text-muted">
           {[
             m.pinned ? "Pinned" : "",
-            m.source === "manual" ? "Added by you" : "Saved by GTR",
+            m.source === "manual" ? "Added by you" : "Saved from a chat",
             m.projectId ? `Only in ${project?.name ?? "a deleted project"}` : "",
             m.uses ? `Used ${m.uses}×` : "",
           ]
@@ -271,7 +271,7 @@ function MemoryRow({
           onClick={() => onUpdate(m.id, { pinned: !m.pinned })}
           aria-pressed={!!m.pinned}
           aria-label={m.pinned ? `Unpin: ${m.text}` : `Pin: ${m.text}`}
-          title={m.pinned ? "Unpin" : "Pin (always used, never changed by GTR)"}
+          title={m.pinned ? "Unpin" : "Pin (always used, never changed automatically)"}
           className={`${iconBtn} ${m.pinned ? "text-foreground" : ""}`}
         >
           <PinIcon size={15} />

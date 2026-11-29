@@ -1,0 +1,34 @@
+/**
+ * The UI's message catalogs (docs/product/i18n.md): one JSON file per namespace and locale, ICU MessageFormat.
+ * English is the source language and the only locale so far; its files are the type every other locale must match.
+ *
+ * Plain, framework-free TypeScript (JSON imports with attributes) so the desktop app, the browser extension,
+ * VS Code and ngtr can import the same catalogs; React code reads them through next-intl (lib/i18n/).
+ */
+
+import common from "./en/common.json" with { type: "json" };
+import composer from "./en/composer.json" with { type: "json" };
+import desktop from "./en/desktop.json" with { type: "json" };
+import shortcuts from "./en/shortcuts.json" with { type: "json" };
+import sidebar from "./en/sidebar.json" with { type: "json" };
+import updates from "./en/updates.json" with { type: "json" };
+
+/** Every namespace, keyed by its file name; a new file is added here. `desktop` is the desktop main process's (desktop/src/i18n.ts). */
+const en = { common, composer, desktop, shortcuts, sidebar, updates };
+
+export type Messages = typeof en;
+export type Namespace = keyof Messages;
+
+/** Locales the app has catalogs for; the first is the default and the fallback. */
+export const LOCALES = ["en"] as const;
+export type Locale = (typeof LOCALES)[number];
+export const DEFAULT_LOCALE: Locale = "en";
+
+export const NAMESPACES = Object.keys(en) as Namespace[];
+
+const CATALOGS: Record<Locale, Messages> = { en };
+
+/** All of a locale's messages (a locale without a catalog gets the default's). */
+export function messagesFor(locale: string): Messages {
+  return CATALOGS[(LOCALES as readonly string[]).includes(locale) ? (locale as Locale) : DEFAULT_LOCALE];
+}

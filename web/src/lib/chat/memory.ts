@@ -473,7 +473,7 @@ export function recallChats(conversations: Conversation[], query: string, budget
   for (const conv of conversations) {
     if (conv.id === excludeId || conv.private || conv.shared) continue;
     const msgs = conv.messages.filter((m) => (m.role === "user" || m.role === "assistant") && !m.codeRun && m.content.trim());
-    const line = (x: (typeof msgs)[number]) => `${x.role === "user" ? "User" : "GTR"}: ${x.content.replace(/\s+/g, " ")}`;
+    const line = (x: (typeof msgs)[number]) => `${x.role === "user" ? "User" : "Assistant"}: ${x.content.replace(/\s+/g, " ")}`;
     msgs.forEach((m, i) => {
       const next = msgs[i + 1];
       const text = [line(m).slice(0, PASSAGE / 2), next ? line(next).slice(0, PASSAGE) : ""].filter(Boolean).join("\n");

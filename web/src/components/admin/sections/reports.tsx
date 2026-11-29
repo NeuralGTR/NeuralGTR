@@ -73,7 +73,7 @@ function ReportCard({ report: r, onDone }: { report: Report; onDone: () => void 
         <ol className="flex flex-col gap-2 px-3 pb-3">
           {r.snapshot.map((m, i) => (
             <li key={i}>
-              <span className="text-xs text-muted">{m.role === "user" ? m.author : "GTR"}</span>
+              <span className="text-xs text-muted">{m.role === "user" ? m.author : "Assistant"}</span>
               <p className="leading-6 break-words whitespace-pre-wrap">{m.content || "(no text)"}</p>
             </li>
           ))}

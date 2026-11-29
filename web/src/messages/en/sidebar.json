@@ -1,0 +1,43 @@
+{
+  "closeSidebar": "Close sidebar",
+  "newChat": "New chat",
+  "newChatTitle": "New chat ({shortcut})",
+  "searchChats": "Search chats",
+  "scheduled": "Scheduled",
+  "chats": "Chats",
+  "code": "Code",
+  "history": "Chat history",
+  "projects": {
+    "heading": "Projects",
+    "new": "+ New",
+    "newTitle": "New project",
+    "empty": "A folder of chats that share instructions and files.",
+    "newChatIn": "New chat in {project}",
+    "edit": "Edit project {project}"
+  },
+  "empty": "Your chats will show up here.",
+  "groups": {
+    "pinned": "Pinned",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "week": "Previous 7 days",
+    "month": "Previous 30 days",
+    "older": "Older"
+  },
+  "donate": "Donate",
+  "settings": "Settings",
+  "chatName": "Chat name",
+  "chat": {
+    "shared": "Shared · {members, plural, one {# person} other {# people}}",
+    "sharedLabel": "Shared chat",
+    "options": "Options for {title}",
+    "pin": "{pinned, select, true {Unpin} other {Pin}}",
+    "share": "{shared, select, true {Sharing…} other {Share…}}",
+    "moveToProject": "Move to project",
+    "noProjects": "No projects yet.",
+    "removeFromProject": "Remove from project",
+    "newProject": "New project…",
+    "export": "Export as Markdown",
+    "confirmDelete": "{role, select, owner {Delete for everyone} member {Leave and delete} other {Delete this chat}}"
+  }
+}
