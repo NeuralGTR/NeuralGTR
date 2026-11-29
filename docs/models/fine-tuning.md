@@ -296,7 +296,7 @@ in 4-bit). The steps, in order:
 1. **License and terms.** A permissive license (Apache-2.0, MIT); read it and the model card,
    record it in [data.md](data.md) and [decisions.md](../project/decisions.md).
 2. **Baseline the base first.** Serve it and run `eval-chat` (all suites) before any training.
-   A base trained to refuse shows it in `refusal_rate`; prefer a refusal-free build of it (as v5
+   A base trained to refuse shows it in `refusal_rate`; prefer a build of it with the refusals removed (as v5
    did) over teaching refusals away with more data.
 3. **Export the data** with the new id: `export-sft --model-id gtr-1-27b-ft-chat --base-model ...`.
    The identity rows then say the new id.

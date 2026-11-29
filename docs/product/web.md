@@ -391,13 +391,12 @@ Models we know get a readable name, maker and description from `KNOWN` in `lib/m
 (`qwen3.8-27b` shows as "Qwen3.8 27B"); the full id is the name's tooltip, and others show their id.
 A display name set in Settings → Models still wins.
 
-Every model has three tags, each with a one-line tooltip (`lib/models/model-tags.ts`, tested in
-`model-tags.test.ts`). The facts line shows Refusal-free or Censored, Filtered, and Fine-tuned; the common
-"No content filter" and "Not fine-tuned" are left to the line's tooltip, which lists all three:
+Every model has two tags, each with a one-line tooltip (`lib/models/model-tags.ts`, tested in
+`model-tags.test.ts`). The facts line shows Filtered and Fine-tuned; the common "No content filter" and
+"Not fine-tuned" are left to the line's tooltip, which lists both:
 
 | Tag | Means |
 | --- | --- |
-| Refusal-free / Censored | Models are Censored unless their name says refusals were removed (`refusal-free`, `abliterated`, ...) |
 | Filtered / No content filter | Filtered when this deployment's content setting is on (`NEURALGTR_CONTENT_POLICY`, sent as `filtered` on each model by `/api/models`), or for OpenAI, Anthropic, DeepSeek and Gemini, which run their own moderation |
 | Fine-tuned / Not fine-tuned | fine-tuned by NeuralGTR (only the archived GTR FT models); every model on offer is Not fine-tuned |
 
@@ -452,7 +451,7 @@ question block, a callout with its marker repeated).
 
 Any GGUF chat model from Hugging Face can sit in the picker. The default third
 slot is [Qwen3.5-9B-Uncensored-HauhauCS-Aggressive](https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive)
-(Apache-2.0), a refusal-free build of Qwen3.5-9B, so it
+(Apache-2.0), a build of Qwen3.5-9B with the refusals removed, so it
 gets the same 64K context, tools and vision. Its GGUF has no MTP layers, so speculative decoding
 uses the small draft model in `exports/draft/` instead (about 18 tok/s on an M4):
 
@@ -469,14 +468,14 @@ stop any other 9B server while it runs; the picker only lists servers that are u
 NeuralGTR hosts open models made by others on its own servers: any model on our servers whose
 id isn't a `gtr-*` id. They are full models on offer, not experiments. Each keeps its own name and maker, sits
 in the picker's **Hosted open models** section, and is tagged Not fine-tuned, since we run it as its maker
-(or the refusal-free build's author) ships it. Picking one needs no extra step, and a saved pick stays on the
+(or the build's author) ships it. Picking one needs no extra step, and a saved pick stays on the
 next visit. When no model was picked yet (or the saved one is gone), chats start on **Qwen3.6 35B** and Code on
 **Qwen3.8 27B** (`DEFAULTS` and `chooseModel` in `lib/models/model-choice.ts`), then the first
 other model. The system prompt tells each one its own name.
 On Modal each one runs as its own scale-to-zero GPU app
 ([hosting.md](../operations/hosting.md#more-open-models)). Five are served, from four families:
 Qwen3.6-35B-A3B, Qwen3.8-27B (the vision and computer-use pick), Gemma 4 26B-A4B, Mistral Small 3.2 24B and
-gpt-oss-20b, all refusal-free builds.
+gpt-oss-20b, all builds with the refusals removed.
 
 ## Research models
 

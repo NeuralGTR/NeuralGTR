@@ -1,7 +1,7 @@
 """General-ability benchmarks, the standard set labs run on every checkpoint.
 
 NeuralGTR's own suites (``evals.py``, ``skill_evals.py``) check the behaviors we train. They
-don't notice when a fine-tune, or a community "refusal-free" rebuild of a base, quietly costs
+don't notice when a fine-tune, or a community rebuild of a base with the refusals removed, quietly costs
 knowledge, math or instruction-following. These do, against any OpenAI-compatible server::
 
     neuralgtr eval-chat --url http://127.0.0.1:8090 --suite general --out reports/x.json

@@ -50,7 +50,7 @@ Oldest first; add new entries at the bottom, headed `## YYYY-MM-DD: Title`.
 
 ## 2026-11-09: Content policy and platform terms
 
-- **CSAM is the one hard-blocked category.** The model is otherwise refusal-free, but
+- **CSAM is the one hard-blocked category.** The model otherwise refuses nothing, but
   child sexual abuse material and sexual content involving minors is excluded from
   all data and must be blocked at serving time. Owner decision; only the owner can
   add further blocked categories.
@@ -103,7 +103,7 @@ quotas change; data and notebook stay private.
 
 TPU Research Cloud expects participants to share research publicly and to follow
 Google's AI Principles; that conflicts with the proprietary license and possibly
-the refusal-free goal, and TPUs need a torch_xla/JAX port. Draft in
+the few-refusals goal, and TPUs need a torch_xla/JAX port. Draft in
 `docs/compute/trc-application.md`; applying is the owner's call.
 
 ## 2026-11-09: Open-weight fine-tune track
@@ -113,7 +113,7 @@ runs cost more than the owner can spend. So NeuralGTR adds a second track:
 QLoRA fine-tuning of an Apache-2.0 open-weight model (7-14B) on free Kaggle GPUs,
 using our refusal and foreign-identity filters plus identity conversations, and
 serving it locally with llama.cpp. Apache-2.0 because other licenses' use
-policies conflict with the refusal-free goal. The fine-tune gets its own id and
+policies conflict with the few-refusals goal. The fine-tune gets its own id and
 credits its base; it is not presented as built from scratch. Plan:
 `docs/project/plan-2026-q4.md`.
 
@@ -251,13 +251,13 @@ SVG icons keep the bundle small.
 - Added NousResearch/Hermes-3-Dataset (Apache-2.0) as `sft.extra`: only long
   (>= 1,200 chars), non-code replies, so the extra share is explanations, opinions,
   roleplay and discussion rather than math and code. Short persona system prompts
-  ("You are an unbiased, refusal-free, helpful assistant") are removed so frank
+  ("You are an unbiased, helpful assistant" and the like) are removed so frank
   answers become the default, not a mode behind a prompt.
 - Considered: WildChat (real users, ODC-BY) has deep conversations but its replies
   are from a closed provider and its raw logs carry more risky content; Dolci
   (Olmo 3, ODC-BY) includes refusal-training subsets; oasst2 (Apache-2.0,
   human-written) needs tree-to-thread conversion and is shorter. Left for later.
-- Mixing a refusal-free dataset made the CSAM block a code requirement, not just a
+- Mixing a frank-answers dataset made the CSAM block a code requirement, not just a
   rule: `involves_minor_sexual` drops any conversation mentioning sexual content
   and a minor, always on. The owner asked to leave it out for now; it was kept,
   because AGENTS.md makes this the one block that is never optional.
@@ -404,11 +404,11 @@ SVG icons keep the bundle small.
   our other models; the web app falls back to BM25 when it is not running, so nothing
   depends on it. Embeddings stay on the machine.
 
-## 2026-11-10: Third-party refusal-free model in the picker
+## 2026-11-10: Third-party open model in the picker
 
 - **Why:** the 9B fine-tune still refuses plain adult topics ("how to have sex", explicit adult
   fiction) because Qwen3.5-9B's refusal training survives a LoRA on filtered data; the filter only
-  stops new refusals from being learned. The owner chose to add an refusal-free open model
+  stops new refusals from being learned. The owner chose to add an open model that already had its refusals removed
   rather than wait for another fine-tune.
 - **What:** [HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive](https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive),
   Apache-2.0, not gated; the most-liked refusal-free 9B GGUF on the Hub and the same base as
@@ -956,7 +956,7 @@ on 2026-11-24.
 
 ## 2026-11-24: New direction: a private AI workspace with bring-your-own-model
 
-The owner wants consumer users. "Refusal-free" as the headline works against that: the app stores
+The owner wants consumer users. "No limits" as the headline works against that: the app stores
 review how an AI app is pitched and expect it to prevent objectionable output, payment
 processors restrict adult-content businesses, and the word draws a small audience. The owner
 chose a new headline instead ([direction.md](../product/direction.md)):
@@ -1076,7 +1076,7 @@ what still needs running or labeling is in [model-versions.md](../models/model-v
   training; other models count as censored unless their name says refusals were removed; Filtered
   follows this deployment's content setting, or a provider known to run its own moderation
   (OpenAI, Anthropic). Rules in `web/src/lib/models/model-tags.ts`.
-- **Copy:** the welcome says "Low filtered", not "refusal-free" (docs/product/direction.md), and only uses
+- **Copy:** the welcome says "Low filtered", not "no limits" (docs/product/direction.md), and only uses
   privacy promises marked true there. "Open source" was left out: the code is proprietary (LICENSE),
   so the claim would be false until the owner changes the license.
 - **Donations:** every address is on BNB Smart Chain (BEP20), including BTC (BTCB), SOL and ETH as
@@ -2462,7 +2462,7 @@ repository public.
 The owner moved the premise from "a private workspace with GTR by default" to **a free, open-source AI workspace
 for every model, local first** (docs/product/direction.md).
 
-- **Why:** an "refusal-free" or explicit hosted product runs into the hosting provider's terms (Modal forbids obscene
+- **Why:** a "no limits" or explicit hosted product runs into the hosting provider's terms (Modal forbids obscene
   material) and payment processors' restricted-business rules, whatever the model does. A model on the user's own
   computer has neither problem, costs us nothing per user, and makes the privacy promise literal. GTR stays hidden
   until v8, so "GTR by default" wasn't true anyway.

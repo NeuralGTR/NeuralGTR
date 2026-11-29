@@ -10,7 +10,7 @@ computer (the desktop app is the main product), the user's own provider keys or 
 endpoint, or the open models we host. Private by default, no account needed. The full
 direction, the privacy promises and what each one's status is, and the per-channel plan are in
 `docs/product/direction.md` (owner's decisions, 2026-11-24, 2026-11-29 and 2026-11-30). Lead with privacy, choice
-and local models in copy and docs; don't lead with "refusal-free", and don't present GTR (archived). Never state a privacy claim that `docs/product/direction.md` doesn't
+and local models in copy and docs; don't lead with having few limits, and don't present GTR (archived). Never state a privacy claim that `docs/product/direction.md` doesn't
 mark true (in particular, never "we can't read your chats": encryption is server-side).
 
 **Our own models (GTR) are archived** (owner, 2026-11-30, docs/project/decisions.md#2026-11-30-the-gtr-models-are-archived). NeuralGTR doesn't build models
@@ -83,7 +83,7 @@ loop, scaled by **config file only**) and as open-weight fine-tunes:
 Archived with the models (2026-11-30). These rules still bind the GTR code and data in this repository (the
 CSAM block above all), and come back in full if the owner ever revives GTR.
 
-GTR's goal is a general-purpose model that is **as refusal-free as possible** and
+GTR's goal is a general-purpose model that is **as free of refusals as possible** and
 **unbiased**, described in public as "straight answers, no lectures"
 (`docs/product/direction.md`). These are project requirements, and agents must not
 introduce anything into NeuralGTR that works against them:
@@ -126,7 +126,7 @@ introduce anything into NeuralGTR that works against them:
 ## Platform terms and law
 
 NeuralGTR must comply with the terms of every platform it uses or ships on, and
-with applicable law. When a platform's terms conflict with "refusal-free", the
+with applicable law. When a platform's terms conflict with "few refusals", the
 platform terms win for that distribution channel; flag the conflict to the owner.
 
 - **Hugging Face:** follow the Hub Terms of Service and Content Policy, and each

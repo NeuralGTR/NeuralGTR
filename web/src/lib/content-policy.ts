@@ -1,6 +1,6 @@
 /**
  * Per-deployment content setting (`NEURALGTR_CONTENT_POLICY`). NeuralGTR itself is
- * refusal-free apart from the CSAM block, which lives in the model's data and is always on.
+ * adds no content rules apart from the CSAM block, which lives in the model's data and is always on.
  * A hosting channel whose terms forbid obscene material (docs/operations/hosting.md) sets
  * `no-explicit`, which asks the model to keep sexual content non-graphic. Unset (the
  * default, and what local use runs) changes nothing.

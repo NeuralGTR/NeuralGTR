@@ -6,7 +6,7 @@ general:
   instance_name: "NeuralGTR search"
 
 search:
-  safe_search: 0          # no result filtering beyond what the engines do (NeuralGTR is refusal-free)
+  safe_search: 0          # no result filtering beyond what the engines do (NeuralGTR adds no filter of its own)
   formats: [html, json]   # json is what web/src/lib/server/web-search.ts reads
 
 server:

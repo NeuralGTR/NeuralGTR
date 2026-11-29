@@ -19,19 +19,18 @@ describe("model tags", () => {
     expect(modelFamily({ id: "ext:abc123:gtr-fake", provider: openai })).toBe("other");
   });
 
-  it("tags GTR refusal-free and unscreened, FT models fine-tuned", () => {
-    expect(labels({ id: "gtr-1-9b-ft-chat" })).toEqual(["Refusal-free", "No content filter", "Fine-tuned"]);
-    expect(labels({ id: "gtr-1-mini-chat" })).toEqual(["Refusal-free", "No content filter", "Not fine-tuned"]);
+  it("tags GTR FT models fine-tuned", () => {
+    expect(labels({ id: "gtr-1-9b-ft-chat" })).toEqual(["No content filter", "Fine-tuned"]);
+    expect(labels({ id: "gtr-1-mini-chat" })).toEqual(["No content filter", "Not fine-tuned"]);
   });
 
   it("tags filtered when the deployment's content setting is on", () => {
-    expect(labels({ id: "gtr-1-9b-ft-chat", filtered: true })[1]).toBe("Filtered");
+    expect(labels({ id: "gtr-1-9b-ft-chat", filtered: true })[0]).toBe("Filtered");
   });
 
   it("tags other models by maker and provider", () => {
-    expect(labels({ id: "qwen3.5-35b-a3b" })).toEqual(["Censored", "No content filter", "Not fine-tuned"]);
-    expect(labels({ id: "qwen3.5-35b-a3b" })[0]).toBe("Refusal-free");
-    expect(labels({ id: "ext:abc123:gpt-x", provider: openai })).toEqual(["Censored", "Filtered", "Not fine-tuned"]);
-    expect(labels({ id: "ext:def456:llama", provider: custom })[1]).toBe("No content filter");
+    expect(labels({ id: "qwen3.5-35b-a3b" })).toEqual(["No content filter", "Not fine-tuned"]);
+    expect(labels({ id: "ext:abc123:gpt-x", provider: openai })).toEqual(["Filtered", "Not fine-tuned"]);
+    expect(labels({ id: "ext:def456:llama", provider: custom })[0]).toBe("No content filter");
   });
 });

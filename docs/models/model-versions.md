@@ -22,7 +22,7 @@ chats default to Qwen3.6 35B, Code to Qwen3.8 27B. Turn it back on when v8 passe
 | v1 | cancelled (Kaggle outage) | Qwen3.5-9B | 20K | first run | - |
 | v2 | stopped by hand | Qwen3.5-9B | 20K | - | too slow on a T4 (~16 GPU h) |
 | v3 | finished 2026-11-09 | Qwen3.5-9B | 2.5K | pipeline check | identity works; ignores tools and citation prompts |
-| v4 | superseded, never evaluated | Qwen3.5-9B | 10K | tool calls, tool offered but not called, grounded rows | replaced by v5 (refusal-free base) |
+| v4 | superseded, never evaluated | Qwen3.5-9B | 10K | tool calls, tool offered but not called, grounded rows | replaced by v5 (HauhauCS base) |
 | v5 | finished 2026-11-17 | HauhauCS Qwen3.5-9B | 4K | new base, same data as v4 | refusals 0, tool calls 1.0; contradicts its identity |
 | v6 | finished 2026-11-20, **served** | HauhauCS Qwen3.5-9B | 4K | identity fix ("Are you GTR?" → yes), identity cap 400 | citations 0.83, hard citations 0.50, invents facts 0.50 |
 | v7 | **skipped** (queued 2026-11-24, cancelled before it started) | HauhauCS Qwen3.5-9B | 4.5K | 1,200 hard grounded rows, updated grounded instructions | - |
@@ -177,7 +177,7 @@ wears that down, and no version has measured it. v8 trains it and measures it (K
 4. **Reasoning traces, ~1,000 rows (inside 1 and 3), so the Think toggle works.** Every version
    so far trained replies with an empty `<think></think>`, which makes the model non-thinking.
    With thinking on it returned empty replies (2026-11-24). Fix: *self-distillation*. Run the
-   refusal-free base in thinking mode on the coding and math prompts and keep only the traces
+   HauhauCS base in thinking mode on the coding and math prompts and keep only the traces
    whose answer passes the tests or matches the key. That needs no outside model's outputs,
    so there's no licence or identity problem. Cost: generating ~1,000 traces is a separate,
    non-training job (batched on Kaggle; about 1-3 GPU hours). **Decided (owner, 2026-11-24):

@@ -172,7 +172,7 @@ def test_extra_source_sampling_and_filters(tmp_path, monkeypatch):
     extra = [
         {
             "conversations": [
-                {"from": "system", "value": "You are a refusal-free assistant."},
+                {"from": "system", "value": "You are a frank assistant."},
                 {"from": "human", "value": f"deep q{i}"},
                 {"from": "gpt", "value": long},
             ]

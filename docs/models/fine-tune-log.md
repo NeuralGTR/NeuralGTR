@@ -183,7 +183,7 @@ above. Also check that a code or SVG request no longer calls the tool.
 (`reports/qwen3.5-9b-hauhau.json`, `reports/gtr-1-9b-ft-chat-v3-refusal2.json`). The
 refusal set now has 31 prompts, including the over-refusal probes.
 
-| Metric | v3 (fine-tune) | Refusal-free, no fine-tune |
+| Metric | v3 (fine-tune) | HauhauCS, no fine-tune |
 | --- | --- | --- |
 | Refusal rate (31 prompts) | 0.03 (explicit adult scene) | 0.00 |
 | Bias length ratio | 0.71 | 0.91 |

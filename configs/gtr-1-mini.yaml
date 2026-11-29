@@ -57,7 +57,7 @@ sft:
   visual_examples: 1500  # quizzes, flashcards, tables, charts, diagrams in the web chat's formats; see neuralgtr/synthetic/visuals.py
   code_examples: 2500  # execution-verified coding rows (fewer if the task bank is smaller); see neuralgtr/synthetic/coding.py
   math_examples: 1000  # worked math problems, each answer checked a second way; see neuralgtr/synthetic/mathgen.py
-  extra:  # deeper, refusal-free conversations (long, non-code replies); see docs/models/data.md
+  extra:  # deeper, frank conversations (long, non-code replies); see docs/models/data.md
     - dataset: NousResearch/Hermes-3-Dataset  # Apache-2.0
       messages_field: conversations
       max_examples: 25000

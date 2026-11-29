@@ -1,6 +1,6 @@
 # Product direction
 
-Decided by the owner on 2026-11-24 and updated on 2026-11-29 and 2026-11-30. This replaces "the refusal-free AI app" as
+Decided by the owner on 2026-11-24 and updated on 2026-11-29 and 2026-11-30. This replaces "the AI app without limits" as
 what NeuralGTR is.
 
 ## In one line
@@ -28,15 +28,15 @@ provider, or use a hosted one. Private by default, no account needed.**
 
 ## Why we changed on 2026-11-24
 
-The goal is consumer users. "Refusal-free" as the headline works against that:
+The goal is consumer users. "No limits" as the headline works against that:
 
 - App Store and Google Play review an app by how it is pitched as well as by what it does, and
   both expect AI apps to prevent objectionable output.
-- Payment processors restrict adult-content businesses, and "refusal-free AI" reads as one.
+- Payment processors restrict adult-content businesses, and "AI without limits" reads as one.
 - The audience that word draws is small and leans toward explicit content.
 
 What made the project worth doing still holds: a model that answers straight and treats adults
-like adults, and owning the whole stack. Neither needs "refusal-free" as the headline. The new
+like adults, and owning the whole stack. Neither needs "no limits" as the headline. The new
 headline rests on what a big lab can't easily copy: privacy, freedom to pick any model, and an app
 that runs on your own computer.
 
@@ -96,7 +96,7 @@ to behave, should it ever come back.
 GTR was one of the models NeuralGTR offered (hidden in the picker until v8). Its behavior doesn't change
 ([model-spec.md](../models/model-spec.md)): no refusal training, no moralizing, no bias, the one hard
 block on CSAM, its own identity. What changes is how we describe it: "straight answers, no
-lectures" in public, rather than "refusal-free".
+lectures" in public, rather than "no limits".
 
 **No biased answers is a core promise** (owner, 2026-11-25): GTR takes no side of its own on
 contested questions, gives each main view fairly, and treats paired groups the same
@@ -119,6 +119,6 @@ and through store billing for anything sold inside a store app.
 ## What this means for agents
 
 - Describe NeuralGTR as above in the README, docs and app copy: every model, local first, private, free.
-  Don't lead with "refusal-free" or "low filtered", and don't present GTR: it is archived (2026-11-30).
+  Don't lead with having few limits or filters, and don't present GTR: it is archived (2026-11-30).
 - Don't add a privacy claim to copy or docs without a "true" row in the table above.
 - Provider integrations may name other AI companies: that's technically necessary (AGENTS.md).

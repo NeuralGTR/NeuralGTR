@@ -27,7 +27,7 @@ So the hosted deployment sets `NEURALGTR_CONTENT_POLICY=no-explicit` (set in
 `deploy/modal/neuralgtr_web.py`): the chat route adds one system instruction asking for
 non-graphic replies on sexual topics, while sex education, health, relationships and romance
 stay allowed (`web/src/lib/content-policy.ts`). This is a setting of this distribution channel
-only, as AGENTS.md requires: local use leaves it unset and stays refusal-free, the model and its
+only, as AGENTS.md requires: local use leaves it unset and adds no instruction, the model and its
 data are unchanged, and the CSAM block is always on everywhere. The owner chose this on
 2026-11-10 (docs/project/decisions.md).
 
