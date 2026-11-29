@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const DESCRIPTION = "Free, private AI chat. No account, and your chats stay in your browser.";
+const DESCRIPTION = "A free AI workspace for every model: run one on your computer, bring your own key, or use a hosted one. Private by default, no account needed.";
 
 export const metadata: Metadata = {
   title: "NeuralGTR",

@@ -201,7 +201,7 @@ export function Sidebar(props: SidebarProps) {
             Code
           </button>
         ) : (
-          <Link href="/code" className={rowBtn}>
+          <Link href="/app/code" className={rowBtn}>
             <CodeIcon size={17} />
             Code
           </Link>

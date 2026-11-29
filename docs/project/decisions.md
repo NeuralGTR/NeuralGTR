@@ -79,9 +79,8 @@ Oldest first; add new entries at the bottom, headed `## YYYY-MM-DD: Title`.
   identities. Since 2026-11-24 an optional DPO stage exists, for grounding, loops, the date
   block and reasoning only; it never prefers a refusal (see "Evals, data hygiene and a preference stage" below).
 - **ChatML chat template.** Simple, widely supported by tooling, explicit role tokens.
-- **Proprietary license.** All rights reserved to Cemal Shabinas. To be reviewed before
-  any public release, along with dataset license obligations (FineWeb-Edu ODC-By,
-  SmolTalk Apache-2.0).
+- **Proprietary license.** All rights reserved to Cemal Shabinas. Replaced by AGPL-3.0 on 2026-11-29
+  (see "2026-11-29: The code is AGPL-3.0").
 
 ## Known issue: hang on exit after data prep
 
@@ -1145,7 +1144,7 @@ The first weekly update check (AGENTS.md#dependencies), run with the owner's go-
   Check each company's brand guidelines before using them anywhere else (marketing, the store
   listing).
 - **AGENTS.md** limits other AI companies' names to what the provider integration needs; these
-  logos are part of that integration and appear nowhere else.
+  logos are part of that integration; the website's use is recorded under "2026-11-29: The website's look".
 
 ## 2026-11-25: Passkeys with SimpleWebAuthn
 
@@ -2425,3 +2424,114 @@ now go only to a model that reads images. A chat on one of our text-only models 
 the model reaches for the screen and asks again there (never to another provider, and never away from the user's own
 provider's model); Code offers the tools only to a model that sees. The browser extension stays as it is: it works from
 a text accessibility tree, so hiding text-only models there would take away choice and fix nothing.
+
+## 2026-11-29: A contributor agreement before outside contributions
+The owner wants to be able to change the license whenever they choose, with rights over contributors' code too.
+
+- **What:** every outside contributor signs [CLA.md](../../CLA.md) once, by a comment on their first pull request
+  (`.github/workflows/cla.yml`, CLA Assistant Lite `contributor-assistant/github-action` 2.6.1, pinned). Signatures
+  are kept in `signatures/cla.json` on the `cla-signatures` branch. The owner and bots are allowlisted.
+- **A license, not an assignment.** Contributors keep their copyright and grant the owner a perpetual, irrevocable
+  license that includes sublicensing under any terms (other open-source licenses, commercial or proprietary), a
+  patent license, and a moral-rights waiver, transferable to a successor. A license is easier to accept than a
+  copyright assignment and gives the owner what relicensing needs; the code stays AGPL for everyone else.
+- **Why now:** every commit so far is the owner's, so the owner can already relicense all of it. The agreement has to
+  be in place before the first outside pull request is merged; one merged without it would need that contributor's
+  consent (or a rewrite of their part) to relicense.
+- **Owner to do:** have a lawyer check CLA.md for the countries that matter; make the **CLA** check required in main's
+  branch protection once outside pull requests come in.
+- **Before relicensing:** code someone else wrote that came in as a dependency or copied snippet (MIT, CC0 and so on)
+  keeps its own license; check it fits the new terms.
+
+## 2026-11-29: The code is AGPL-3.0
+The owner moved the code from the proprietary license to the **GNU AGPL v3.0** (`AGPL-3.0-only`), ahead of making the
+repository public.
+
+- **Why open source:** NeuralGTR's promise is privacy, and open code lets anyone check it instead of taking our word for
+  it. It is also how a small project gets found, and people who self-host bring their own GPU and model at no cost to us.
+- **Why AGPL and not MIT or Apache:** someone who runs a changed copy as a hosted service must publish their changes, so
+  a closed fork can't compete with the hosted NeuralGTR on our own code.
+- **Why `-only`:** a later GNU license version only applies if the owner chooses it.
+- **Not covered:** the NeuralGTR name and logo (forks rebrand), and model weights and datasets, whose license is decided
+  when weights are released (AGENTS.md, Licensing).
+- **Contributions** need a signed contributor agreement (entry below), so the owner can relicense later.
+- **Before the repository goes public:** scan the whole git history for secrets, since every old commit becomes visible.
+- The welcome copy still doesn't say "open source" (2026-11-24 entry above): that becomes true when the repository is public.
+
+## 2026-11-29: Every model, local first, free
+The owner moved the premise from "a private workspace with GTR by default" to **a free, open-source AI workspace
+for every model, local first** (docs/product/direction.md).
+
+- **Why:** an "refusal-free" or explicit hosted product runs into the hosting provider's terms (Modal forbids obscene
+  material) and payment processors' restricted-business rules, whatever the model does. A model on the user's own
+  computer has neither problem, costs us nothing per user, and makes the privacy promise literal. GTR stays hidden
+  until v8, so "GTR by default" wasn't true anyway.
+- **What it changes:** the desktop app is the main product, and its first run should leave the user chatting with a
+  local model in minutes (roadmap: bundle llama-server, first-run model setup). Welcome, README and banner copy lead
+  with every model, local models, privacy and free. GTR keeps its principles (no refusal training, no bias, the CSAM
+  block) as one of the models.
+- **Free:** there is no paid plan. Hosted models keep their daily limits so the hosting budget covers them; local
+  models and the user's own keys have none. Nothing about content settings changes: `NEURALGTR_CONTENT_POLICY` stays
+  per channel.
+
+## 2026-11-29: The website at /, the app at /app
+`neuralgtr.com` used to open the chat directly. Now that the desktop app is the main product, `/` is a website about
+NeuralGTR (what it is, the download, the privacy promises, questions) and the browser app moved to `/app`, with Code at
+`/app/code` (docs/product/web.md#addresses).
+
+- **Why one app and not a separate site:** the website is one page in the same Next.js app, design and deploy, so
+  there is nothing new to host, and **Chat in your browser** is a plain link.
+- **Why `/app` and not a subdomain:** a subdomain would need its own host, cookies and CORS rules; a path keeps the
+  session cookie, the installed web app and the surface rules as they are.
+- **What stays at the top:** `/share/<token>`, `/login`, `/account`, `/link`, `/pair` and `/admin`. Shared links people
+  already hold, and the addresses built into the desktop app, the browser extension and phone pairing QR codes, point
+  at them; moving them would break those for no gain. Only app screens move under `/app`.
+- **Old links:** `/code` redirects to `/app/code` (308). The desktop app has no website: it opens `/app`, and its `/`
+  redirects there. The web app manifest keeps `id: "/"` so installed apps stay the same app and now start at `/app`.
+- **Honest copy:** the download says **Coming soon** until there is a release, and "open source" appears only once
+  the repository is public (`web/src/lib/site.ts`).
+
+## 2026-11-29: A comparison table on the website
+The owner asked for the website to compare NeuralGTR with ChatGPT, Claude, opencode and others. This is an exception to
+the rule against naming other AI companies (AGENTS.md, No self-promotion), limited to that table.
+
+- **Facts only, conservative.** Each cell is a public feature; where a product has it with a catch, the cell says the
+  catch in words instead of a tick. No claims about other companies' data or training policies, which change often and
+  differ by plan.
+- **Dated.** The note under the table gives the month it was checked (`COMPARED_AS_OF`); re-check every cell when the
+  table changes, and in the weekly update check.
+- **Our own column stays honest too:** the open-source row appears only once the repository is public.
+
+## 2026-11-29: The website's look
+
+- **Separate pages, not one long landing page.** Each product, how it works, features, the comparison, privacy,
+  teams and FAQ is its own page (`app/(site)/`), so people open what they came for; all copy lives in
+  `components/site/content.ts`.
+- **A calm, rounded look of its own.** A pixel style (pixel corners, hard shadows, a pixel font, pixel-art icons) read
+  as arcade-like and hard to scan, even toned down, and a plain black-grey-white layout felt generic. The site now
+  uses warm paper neutrals (the app's charcoal in dark mode), large tight Geist headings, rounded tiles with no
+  borders, and a few soft tints that tell the products apart. Pages open with a centred statement and the app at
+  work, then feature rows that alternate sides with a live scene next to short copy.
+- **Ink buttons, no colour accent.** Buttons are pills in the text colour, like the app's, so the site matches the
+  app and works next to any provider's logo.
+- **Geist for everything.** The app's own face; the separate heading face (Science Gothic) and Geist Pixel are gone,
+  so the root layout loads only Geist and Geist Mono.
+- **Hand-drawn people** after Open Peeps by Pablo Stanley (openpeeps.com, CC0 1.0, public domain), converted into
+  `components/site/people-data.ts` with coordinates rounded. They are restyled rather than used as drawn: heavier ink
+  lines, a flat colour each, a sticker edge around the figure, and some mirrored, so the site has its own drawings.
+  CC0 needs no attribution and is compatible with the AGPL; the credit stays in the file's header anyway.
+- **Logos on the website.** The "Works with" strip, **How it works** and the comparison show each named product's
+  mark (Hugging Face, Ollama, LM Studio, vLLM, opencode, next to the provider logos) from the same LobeHub Icons set
+  (1.106.0, MIT) as the app's provider logos, paths copied into `components/ui/provider-logos.tsx` (`AppLogo`). Same
+  nominative use as the 2026-11-25 entry: one colour, unaltered, small, only to name a product the app works with or
+  is compared to. llama.cpp has no mark in the set and gets a line icon.
+- **The comparison reads as a table, not a poster.** Plain ticks, a short dash for no, words for a qualifier, and a
+  soft band for NeuralGTR's column instead of an inverted one. "Documents, web search and voice" became three rows,
+  since the products differ on each (opencode searches the web but has no voice or documents; LM Studio has
+  documents and web search only through a plugin).
+- **Animated scenes drawn in code instead of videos.** They are small, follow the theme, stay sharp at any size, pause
+  off screen and under reduced motion, and can't go out of date the way a recording does: they use the app's real
+  model list.
+- **The app (web and desktop) and the browser extension keep their own look** (charcoal, pill buttons, Geist). A
+  version where the app followed the site's squared, pixel-label style was tried and dropped; it is saved with the
+  site of that day on the branch `saved/ui-2026-11-29`, to compare or bring back.

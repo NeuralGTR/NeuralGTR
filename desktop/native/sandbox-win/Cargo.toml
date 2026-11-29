@@ -3,7 +3,7 @@ name = "ngtr-sandbox"
 version = "0.1.0"
 edition = "2024"
 description = "NeuralGTR Code's command sandbox on Windows: runs one command with a restricted token (docs/product/desktop.md#the-sandbox-on-windows)"
-license = "UNLICENSED"
+license = "AGPL-3.0-only"
 publish = false
 
 [[bin]]

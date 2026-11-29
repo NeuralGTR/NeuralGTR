@@ -1,12 +1,25 @@
 # Product direction
 
-Decided by the owner on 2026-11-24. This replaces "the refusal-free AI app" as what NeuralGTR is.
+Decided by the owner on 2026-11-24 and updated on 2026-11-29. This replaces "the refusal-free AI app" as
+what NeuralGTR is.
 
 ## In one line
 
-**NeuralGTR is a private AI workspace: our own GTR model by default, or any model you bring.**
+**NeuralGTR is a free, open-source AI workspace for every model: run one on your own computer, bring any
+provider, or use a hosted one. Private by default, no account needed.**
 
-## Why we changed
+## What changed on 2026-11-29
+
+- **Every model, local first.** A model running on the user's own computer is the main way to use NeuralGTR,
+  next to the user's own provider keys and our hosted models. The desktop app is the main product: on first
+  run it should leave the user chatting with a local model in minutes, without an account.
+- **GTR is one of the models, not the reason for the app.** It keeps everything in [GTR: straight
+  answers](#3-gtr-straight-answers); it is just no longer the headline (and stays hidden in the picker until v8).
+- **Free.** There is no paid plan. The hosted models have a daily limit so the hosting budget covers them; local
+  models and the user's own keys have none.
+- **Open source** under AGPL-3.0 ([decisions.md](../project/decisions.md#2026-11-29-the-code-is-agpl-30)).
+
+## Why we changed on 2026-11-24
 
 The goal is consumer users. "Refusal-free" as the headline works against that:
 
@@ -17,13 +30,14 @@ The goal is consumer users. "Refusal-free" as the headline works against that:
 
 What made the project worth doing still holds: a model that answers straight and treats adults
 like adults, and owning the whole stack. Neither needs "refusal-free" as the headline. The new
-headline rests on two things a big lab can't easily copy: privacy, and freedom to pick any model.
+headline rests on what a big lab can't easily copy: privacy, freedom to pick any model, and an app
+that runs on your own computer.
 
-## The three parts
+## The parts
 
 ### 1. Private by default
 
-Privacy is the main promise, so every claim we make must be true today. Status as of 2026-11-24:
+Privacy is the main promise, so every claim we make must be true today. Status as of 2026-11-29:
 
 | Promise | Status |
 | --- | --- |
@@ -34,6 +48,9 @@ Privacy is the main promise, so every claim we make must be true today. Status a
 | No ads, no selling data | policy; write it into the privacy policy |
 | GTR runs on servers we control, not a third-party AI API | true for the hosted GTR ([hosting.md](../operations/hosting.md)) |
 | The whole app can be self-hosted, including the model | true ([hosting.md](../operations/hosting.md)) |
+| With a local model in the desktop app, chats never leave the computer | true ([desktop.md](desktop.md#local-models)) |
+| The app works without an account | true: the desktop app runs with accounts off, and the web app lets guests chat |
+| The code is open source | licensed AGPL-3.0 and the repository is public (`SOURCE_URL` in `web/src/lib/site.ts`, set 2026-11-29), so the website says it and links to the code |
 | Message text is not written to server logs | true (checked 2026-11-24: the web app logs no message text; llama-server must run without verbose logging) |
 | The phone relay can't read the Code sessions it passes between a paired phone or browser and the desktop app | true: end-to-end encrypted; it sees room ids, frame sizes and times, and IPs ([phone.md](phone.md#what-the-relay-sees)) |
 | "We can't read your chats" | **not true**: encryption is server-side, and the server sees each message when it forwards it to the model. Never claim this unless end-to-end encryption is built (owner's call; see [decisions.md](../project/decisions.md)) |
@@ -67,7 +84,7 @@ provider notice. How it works: [providers.md](providers.md).
 
 ### 3. GTR: straight answers
 
-GTR stays the default model, and the reason to try the app. Its behavior doesn't change
+GTR is one of the models NeuralGTR offers (hidden in the picker until v8). Its behavior doesn't change
 ([model-spec.md](../models/model-spec.md)): no refusal training, no moralizing, no bias, the one hard
 block on CSAM, its own identity. What changes is how we describe it: "straight answers, no
 lectures" in public, rather than "refusal-free".
@@ -84,13 +101,15 @@ alongside "straight answers": straight answers, no lectures, no slant.
 | Pitch | private workspace, any model, straight answers | the same |
 | GTR content setting | full; explicit content only behind real age checks, and only where the host's and payment processor's terms allow it | `NEURALGTR_CONTENT_POLICY=no-explicit` |
 | Required extras | age checks where the law needs them | report button on replies, age rating, the stores' AI-content rules |
-| Payment | our processor (check its restricted-business rules) | store billing for anything sold in the app |
+| Payment | none: the app is free | none: the app is free |
 
-External models work the same on every channel. Users pay their providers directly; we charge
-for the app (hosted GTR, sync, extras), not for their keys.
+External models work the same on every channel. Users pay their providers directly; we sell nothing.
+If a paid plan is ever added, it goes through a processor whose restricted-business rules were read first,
+and through store billing for anything sold inside a store app.
 
 ## What this means for agents
 
-- Describe NeuralGTR as above in the README, docs and app copy. Don't lead with "refusal-free".
+- Describe NeuralGTR as above in the README, docs and app copy: every model, local first, private, free.
+  Don't lead with "refusal-free" or "low filtered", and don't present GTR as the default while it is hidden.
 - Don't add a privacy claim to copy or docs without a "true" row in the table above.
 - Provider integrations may name other AI companies: that's technically necessary (AGENTS.md).

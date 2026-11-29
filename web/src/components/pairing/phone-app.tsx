@@ -45,7 +45,7 @@ export function PhoneApp() {
           () => true,
           () => false,
         );
-      if (full) window.location.replace("/code");
+      if (full) window.location.replace("/app/code");
     })();
   }, [live, client]);
   const sessions = Object.values(view.sessions).sort((a, b) => Number(!!view.running[b.id]) - Number(!!view.running[a.id]) || b.updatedAt - a.updatedAt);

@@ -11,7 +11,7 @@ import { DESKTOP_HEADER, adminHeaders, desktopRequestAllowed, isAsset, routeFor,
  * 2. Optimistic sign-in redirects. It only looks for the session cookie; the real checks (is the
  *    session valid, is this an admin) run in every route handler.
  *    - /account and /admin (the admin host's /) without a session cookie go to /login.
- *    - With `NEURALGTR_ACCOUNTS=required`, so does the chat itself.
+ *    - With `NEURALGTR_ACCOUNTS=required`, so does the app itself (/app and below). The website at / stays open.
  */
 export function proxy(request: NextRequest) {
   const s = surface();
@@ -23,6 +23,11 @@ export function proxy(request: NextRequest) {
   const route = routeFor(s, pathname);
   if (route.action === "404") {
     return new NextResponse("Not found", { status: 404, headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" } });
+  }
+  if (route.action === "redirect") {
+    const url = request.nextUrl.clone();
+    url.pathname = route.to;
+    return NextResponse.redirect(url, 308);
   }
   const page = route.action === "rewrite" ? route.to : pathname;
   const withHeaders = (res: NextResponse) => {
@@ -36,11 +41,12 @@ export function proxy(request: NextRequest) {
     // `__Host-ngtr_session` on HTTPS, `ngtr_session` on http (lib/server/accounts/http.ts)
     !request.cookies.has("__Host-ngtr_session") &&
     !request.cookies.has("ngtr_session") &&
-    (page.startsWith("/account") || page.startsWith("/admin") || (mode === "required" && page === "/"));
+    (page.startsWith("/account") || page.startsWith("/admin") || (mode === "required" && (page === "/app" || page.startsWith("/app/"))));
   if (needsAccount) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    url.search = pathname === "/" ? "" : `?next=${encodeURIComponent(pathname + search)}`;
+    // After signing in, safeNext's default is the chat already.
+    url.search = pathname === "/app" ? "" : `?next=${encodeURIComponent(pathname + search)}`;
     return withHeaders(NextResponse.redirect(url));
   }
   if (route.action === "rewrite") {

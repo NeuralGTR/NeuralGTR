@@ -531,7 +531,7 @@ export function WaitLine({ provider, files, quiet, retry }: { provider?: string;
   }, [quiet]);
   const stage = retry ? { title: retry } : quiet ? null : waitStage(now - start, { provider, warm, files });
   return (
-    <div className="flex min-h-7 items-center gap-3" role="status" aria-live="polite" aria-label={stage?.title ?? "GTR is writing"}>
+    <div className="flex min-h-7 items-center gap-3" role="status" aria-live="polite" aria-label={stage?.title ?? "Writing"}>
       <span className="flex items-center gap-1.5" aria-hidden>
         {[0, 1, 2].map((i) => (
           <span key={i} className="typing-dot" style={{ animationDelay: `${i * 0.15}s` }} />

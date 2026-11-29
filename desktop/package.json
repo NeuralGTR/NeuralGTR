@@ -2,14 +2,14 @@
   "name": "neuralgtr-desktop",
   "productName": "NeuralGTR",
   "version": "0.1.0",
-  "description": "NeuralGTR Desktop: the private AI workspace on your computer",
+  "description": "NeuralGTR Desktop: a free AI workspace for local models and any other model",
   "private": true,
   "type": "module",
   "main": "dist/main.js",
   "bin": {
     "ngtr": "build/cli/ngtr.cjs"
   },
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "author": "Cemal Shabinas",
   "scripts": {
     "postinstall": "install-electron",

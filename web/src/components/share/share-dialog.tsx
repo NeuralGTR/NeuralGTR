@@ -99,7 +99,7 @@ export function ShareDialog(props: ShareDialogProps) {
             <p className="text-sm leading-6">Turn this chat into a group chat: add people by the email of their NeuralGTR account and you all see it live.</p>
             <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm leading-6 text-muted">
               <li>Everyone you add sees the whole chat, earlier messages and attachments included, and can send messages.</li>
-              <li>GTR answers each message using the daily limit of whoever sent it.</li>
+              <li>Each message is answered using the daily limit of whoever sent it.</li>
               <li>The chat is stored on this server, encrypted.</li>
               <li>Memory is not used in shared chats, and messages can&apos;t be edited or regenerated there.</li>
               <li>People can report the chat to this server&apos;s admins, who can remove it.</li>

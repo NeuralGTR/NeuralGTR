@@ -58,7 +58,7 @@ use its measured `tok/s` to decide.
 
    The dataset contains the code (`git archive` of `HEAD`, so commit first),
    the tokenizer, and the prepared pretrain + SFT token files. Datasets are
-   private unless you pass `--public`; keep it private (proprietary code).
+   private unless you pass `--public`; keep it private (it holds prepared training data).
 
 ## Each session
 
@@ -94,6 +94,6 @@ uv run neuralgtr serve  --checkpoint exports/gtr-1-mini-chat
 
 - One account per person; do not use multiple accounts to get more quota.
 - No cryptocurrency mining or other abuse of the free compute.
-- Keep the dataset and notebook private; the code is proprietary (see `LICENSE`).
+- Keep the dataset and notebook private: they hold prepared training data and checkpoints.
 - Kaggle's terms and quotas change; re-read https://www.kaggle.com/terms and
   the notebook docs (https://www.kaggle.com/docs/notebooks) before relying on them.

@@ -72,7 +72,7 @@ export function LinkDesktop() {
             <p className="text-sm leading-6 text-muted">
               This page opens by itself when you choose <strong className="font-medium text-foreground">Sign in</strong> in NeuralGTR Desktop.
             </p>
-            <Link href="/" className="text-sm text-muted underline underline-offset-4">
+            <Link href="/app" className="text-sm text-muted underline underline-offset-4">
               Back to NeuralGTR
             </Link>
           </div>

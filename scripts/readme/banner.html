@@ -1,24 +1,24 @@
 <!doctype html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Science+Gothic:wdth,wght@100..125,600&display=block" rel="stylesheet">
 <style>
 html,body{margin:0;width:1280px;height:400px;overflow:hidden}
 body{font-family:Geist,-apple-system,sans-serif;position:relative}
-body.dark{background:#000;color:#fff;--sub:#a3a3a3;--chip:#262626;--chipText:#d4d4d4;--line:255,255,255}
+body.dark{background:#121212;color:#fff;--sub:#a3a3a3;--chip:#262626;--chipText:#d4d4d4;--line:255,255,255}
 body.light{background:#fff;color:#0a0a0a;--sub:#525252;--chip:#e5e5e5;--chipText:#404040;--line:0,0,0}
 canvas{position:absolute;inset:0}
 .wrap{position:absolute;left:88px;top:0;height:100%;display:flex;flex-direction:column;justify-content:center}
 .lockup{height:66px;width:auto;align-self:flex-start;display:block;margin-bottom:34px}
-h1{font-weight:500;font-size:34px;letter-spacing:-.02em;margin:0 0 10px}
+h1{font-family:"Science Gothic",Geist,sans-serif;font-variation-settings:"wdth" 106;font-weight:600;font-size:34px;letter-spacing:-.01em;margin:0 0 10px}
 p{color:var(--sub);font-size:20px;margin:0 0 30px;letter-spacing:-.005em}
 .chips{display:flex;gap:10px}
-.chip{border:1px solid var(--chip);color:var(--chipText);border-radius:999px;padding:7px 15px;font-size:14.5px}
+.chip{border:1px solid var(--chip);color:var(--chipText);border-radius:4px;padding:7px 15px;font-size:14.5px}
 </style></head><body>
 <canvas id="c" width="2560" height="800" style="width:1280px;height:400px"></canvas>
 <div class="wrap">
 <img class="lockup" id="lockup" alt="NeuralGTR">
 <h1>A private AI workspace.</h1>
-<p>Our own GTR model by default, or any model you bring.</p>
-<div class="chips"><span class="chip">Private by default</span><span class="chip">Bring your own model</span><span class="chip">Web search</span><span class="chip">Voice</span><span class="chip">Memory</span></div>
+<p>Free and open source. Run a model on your computer, or bring any model.</p>
+<div class="chips"><span class="chip">Private by default</span><span class="chip">Local models</span><span class="chip">Bring your own model</span><span class="chip">Web search</span><span class="chip">Memory</span></div>
 </div>
 <script>
 const mode = new URLSearchParams(location.search).get("mode") === "light" ? "light" : "dark";

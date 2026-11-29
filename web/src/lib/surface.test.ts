@@ -16,9 +16,18 @@ describe("surfaces", () => {
     for (const p of ["/", "/admin", "/api/admin/users", "/account"]) expect(routeFor("all", p)).toEqual({ action: "serve" });
   });
 
+  it("sends old Code links to /app/code on every product surface", () => {
+    for (const s of ["all", "app", "desktop"] as const) {
+      expect(routeFor(s, "/code")).toEqual({ action: "redirect", to: "/app/code" });
+      expect(routeFor(s, "/code/x")).toEqual({ action: "redirect", to: "/app/code/x" });
+      expect(routeFor(s, "/codex")).not.toEqual(expect.objectContaining({ action: "redirect" }));
+    }
+    expect(routeFor("admin", "/code")).toEqual({ action: "404" });
+  });
+
   it("keeps the admin console off the product host", () => {
     for (const p of ["/admin", "/admin/x", "/api/admin", "/api/admin/users/1"]) expect(routeFor("app", p)).toEqual({ action: "404" });
-    for (const p of ["/", "/account", "/login", "/api/chat", "/share/abc", "/administrator"]) expect(routeFor("app", p)).toEqual({ action: "serve" });
+    for (const p of ["/", "/app", "/app/code", "/account", "/login", "/api/chat", "/share/abc", "/administrator"]) expect(routeFor("app", p)).toEqual({ action: "serve" });
   });
 
   it("serves only the console, sign-in and the admin API on the admin host", () => {
@@ -36,7 +45,10 @@ describe("surfaces", () => {
     expect(productOnly("desktop")).toBe(true);
     expect(productOnly("all")).toBe(false);
     for (const p of ["/admin", "/api/admin/users"]) expect(routeFor("desktop", p)).toEqual({ action: "404" });
-    for (const p of ["/", "/api/chat", "/login"]) expect(routeFor("desktop", p)).toEqual({ action: "serve" });
+    for (const p of ["/app", "/app/code", "/api/chat", "/login"]) expect(routeFor("desktop", p)).toEqual({ action: "serve" });
+    // No website inside the app: its / is the chat.
+    for (const p of ["/", "/compare", "/products/desktop"]) expect(routeFor("desktop", p)).toEqual({ action: "redirect", to: "/app" });
+    for (const p of ["/compare", "/products/code"]) expect(routeFor("app", p)).toEqual({ action: "serve" });
     process.env.NEURALGTR_ADMIN_URL = "https://admin.example.com";
     expect(adminLink("desktop")).toBeNull();
   });

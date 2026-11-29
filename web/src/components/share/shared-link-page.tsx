@@ -85,8 +85,8 @@ export function SharedLinkPage() {
         {state.kind === "error" && (
           <div className="py-10">
             <p className="text-sm">{state.message}</p>
-            <Link href="/" className="mt-4 inline-block rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground">
-              Chat with GTR
+            <Link href="/app" className="mt-4 inline-block rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground">
+              Start a chat
             </Link>
           </div>
         )}
@@ -124,7 +124,7 @@ export function SharedLinkPage() {
                 )}
             </div>
             <p className="mt-12 border-t border-border pt-6 text-center text-sm text-muted">
-              GTR can make mistakes. <Link href="/" className="underline underline-offset-4">Chat with GTR on NeuralGTR</Link>
+              AI can make mistakes. <Link href="/app" className="underline underline-offset-4">Start your own chat on NeuralGTR</Link>
             </p>
           </>
         )}

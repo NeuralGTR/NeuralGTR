@@ -111,7 +111,7 @@ function Profile({ user, onChange }: { user: PublicUser; onChange: () => void })
           </div>
         </div>
       </Row>
-      <Row title="Display name" hint="How GTR's interface greets you. Not shared with anyone." stack>
+      <Row title="Display name" hint="How NeuralGTR greets you. Not shared with anyone." stack>
         <form
           className="flex flex-col gap-3 sm:max-w-md"
           onSubmit={(e) => {
@@ -669,7 +669,7 @@ function DataSection({ user }: { user: PublicUser }) {
             e.preventDefault();
             void a.run(async () => {
               await api("/api/account", { method: "DELETE", body: { password } });
-              window.location.replace("/");
+              window.location.replace("/app");
             });
           }}
         >

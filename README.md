@@ -2,12 +2,12 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/images/banner-light.png">
-    <img alt="NeuralGTR: a private AI workspace. Our own GTR model by default, or any model you bring." src="docs/images/banner-dark.png" width="100%">
+    <img alt="NeuralGTR: a free, open-source AI workspace for every model. Run one on your computer, or bring any model." src="docs/images/banner-dark.png" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <b>A private AI workspace.</b> Our own GTR model by default, or any model you bring.
+  <b>A free, open-source AI workspace for every model.</b> Run one on your own computer, or bring any model.
 </p>
 
 <p align="center">
@@ -31,15 +31,17 @@
   <img alt="A NeuralGTR chat with a bar chart and a table drawn in the reply" src="docs/images/app-chat-dark.png" width="100%">
 </p>
 
-**NeuralGTR** is the app. **GTR** is the model family behind it, named `gtr-<generation>-<size>`,
-and built to give straight answers without lectures. You can also bring your own model: an
-API key for an external provider, or any OpenAI-compatible server, with every app feature.
+**NeuralGTR** is the app: chat, files, search, memory and a coding agent, for any model. Run a model on
+your own computer with the desktop app (nothing leaves it), use your own key for an external provider or
+any OpenAI-compatible server, or pick a hosted model. It's free, private by default and needs no account.
+**GTR** is our own model family, named `gtr-<generation>-<size>`, built to give straight answers without
+lectures.
 Where the project is headed, and which privacy promises hold today, is in
 [Product direction](docs/product/direction.md).
 
 ## The app
 
-A Next.js chat app ([docs](docs/product/web.md)) that talks to any OpenAI-compatible model server.
+A Next.js chat app ([docs](docs/product/web.md)) that talks to any OpenAI-compatible model server, with a website at `/` and the app at `/app` → [Addresses](docs/product/web.md#addresses).
 
 ### Chat and research
 
@@ -126,7 +128,7 @@ A Next.js chat app ([docs](docs/product/web.md)) that talks to any OpenAI-compat
 <table>
   <tr>
     <td width="50%"><img alt="Start screen: greeting, composer and suggestion cards" src="docs/images/app-home-light.png"></td>
-    <td width="50%"><img alt="First-run welcome: private, unbiased, low filtered, community driven" src="docs/images/app-welcome-light.png"></td>
+    <td width="50%"><img alt="First-run welcome: private, any model, does real work, free" src="docs/images/app-welcome-light.png"></td>
   </tr>
   <tr>
     <td align="center">Start screen</td>
@@ -229,7 +231,7 @@ uv run neuralgtr serve --checkpoint checkpoints/gtr-1-nano-chat/model.pt
 scripts/serve/gguf.sh exports/gtr-1-9b-ft-chat-gguf 8090
 ```
 
-**2. Start the web app** on http://localhost:3000:
+**2. Start the web app:** the website is on http://localhost:3000 and the app at http://localhost:3000/app.
 
 ```bash
 cd web && npm install && npm run dev
@@ -329,9 +331,12 @@ The full docs are in [docs/](docs/README.md), grouped by topic:
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, where things go and the checks to run, and
 [AGENTS.md](AGENTS.md) for the full rules (they apply to people and AI coding agents alike).
+Contributors sign the [Contributor License Agreement](CLA.md) once, on their first pull request.
 Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-Proprietary. Copyright (c) 2026 Cemal Shabinas. All rights reserved. No use without
-permission. See [LICENSE](LICENSE).
+Copyright (c) 2026 Cemal Shabinas. Licensed under the [GNU Affero General Public License v3.0](LICENSE)
+(`AGPL-3.0-only`): you may use, change and share the code, and if you run a changed version as a service
+for others, you must offer them its source under the same licence. The NeuralGTR name and logo are not
+covered by the licence; forks need their own.

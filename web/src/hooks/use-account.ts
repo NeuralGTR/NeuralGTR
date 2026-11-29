@@ -37,7 +37,7 @@ export function useAccount() {
   const signOut = useCallback(async () => {
     await api("/api/auth/logout", { method: "POST", body: {} }).catch(() => {});
     clearSyncedLocalData();
-    window.location.replace("/");
+    window.location.replace("/app");
   }, []);
 
   return { info, refresh, signOut };

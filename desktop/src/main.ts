@@ -305,7 +305,8 @@ async function createWindow(origin: string): Promise<void> {
     if (opensExternally(url)) void shell.openExternal(url);
   });
 
-  await win.loadURL(`${origin}/`);
+  // The chat; the web app's / is its website (docs/product/web.md#addresses).
+  await win.loadURL(`${origin}/app`);
 }
 
 async function start(): Promise<void> {

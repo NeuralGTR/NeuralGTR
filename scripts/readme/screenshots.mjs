@@ -60,7 +60,7 @@ const setup = (w, h, scheme, scale = 2, mobile = false) => Promise.all([
   send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] }),
 ]);
 const open = async (welcome = false) => {
-  await send("Page.navigate", { url: app });
+  await send("Page.navigate", { url: `${app}/app` });
   await sleep(2500);
   await evalJs(`localStorage.clear();
     localStorage.setItem("neuralgtr.conversations.v1", ${JSON.stringify(JSON.stringify(convs))});

@@ -33,15 +33,15 @@ With a QR code or link (no account needed):
 1. In NeuralGTR Desktop, **Settings → Code → Phones and browsers**, type the relay address, choose **Full control**
    and press **Pair a device**.
 2. Open the QR code or link on the other device. `/pair` joins, sees that this device has full access and the site
-   offers remote Code, and moves to `/code`.
-3. `/code` shows the whole Code workspace: projects, sessions, the transcript, approvals, the Inspector's changes,
+   offers remote Code, and moves to `/app/code`.
+3. `/app/code` shows the whole Code workspace: projects, sessions, the transcript, approvals, the Inspector's changes,
    files and skills, the worktree menu, and new sessions and turns, all running on the computer with its models.
 
 A browser that isn't paired sees the page about Code with a **Code Remotely** button beside the download; it shows
 these steps instead of the page, and the browser remembers the choice (`neuralgtr.code.remote` in local storage), so
-`/code` opens on them from then on (**About NeuralGTR Code** goes back to the page). They list **Your computers** when
+`/app/code` opens on them from then on (**About NeuralGTR Code** goes back to the page). They list **Your computers** when
 the browser is signed in. A device with **Answer and steer** or
-**Watch only** stays on the phone page. If the computer is offline, `/code` says
+**Watch only** stays on the phone page. If the computer is offline, `/app/code` says
 it's waiting for it and keeps trying; **Unpair** forgets the pairing in this browser.
 
 ## Access levels

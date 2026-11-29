@@ -1,11 +1,12 @@
 # Web app
 
-`web/` is the browser chat interface for GTR models. It is a separate TypeScript
-app that talks to the Python model server over its OpenAI-compatible API.
+`web/` is NeuralGTR's website and its browser app: chats with any model (local, your own provider keys, or
+hosted ones, GTR among them) and the Code page. It is a TypeScript app that talks to model servers over their
+OpenAI-compatible APIs.
 
 ## Contents
 
-- **Basics:** [Run it](#run-it) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
+- **Basics:** [Run it](#run-it) · [Addresses](#addresses) · [Website](#website) · [Stack](#stack) · [How it works](#how-it-works) · [Context](#context)
 - **Models:** [Model picker](#model-picker) · [Model identity](#model-identity) · [Open models](#open-models) · [Hosted open models](#hosted-open-models) · [Research models](#research-models) · [Context meter](#context-meter) · [Usage and cost](#usage-and-cost) · [Spending limits](#spending-limits)
 - **Replies:** [Visual answers](#visual-answers) · [Images for text-only models](#images-for-text-only-models) · [Video](#video) · [Tools](#tools) · [Image and video generation](#image-and-video-generation) · [Skills](#skills) · [Ask about part of a reply](#ask-about-part-of-a-reply) · [Side questions](#side-questions) · [Long messages](#long-messages) · [Message queue](#message-queue) · [Background replies](#background-replies) · [Scheduled chats](#scheduled-chats) · [Waiting](#waiting) · [Voice input](#voice-input) · [Voice mode](#voice-mode) · [Realtime voice](#realtime-voice)
 - **Interface:** [Design](#design) · [Phones](#phones) · [Welcome](#welcome) · [Tips](#tips) · [Donate](#donate) · [Code page](#code-page) · [Installing the web app](#installing-the-web-app) · [Updates](#updates)
@@ -37,6 +38,94 @@ The app also works when it's opened over plain HTTP at another address, such as 
 leave out some APIs; the app uses fallbacks (`web/src/lib/secure-context.ts`): ids from
 `crypto.getRandomValues` instead of `crypto.randomUUID`, and copying through a hidden text box when
 `navigator.clipboard` is missing. The microphone and passkeys still need HTTPS or `localhost`.
+
+## Addresses
+
+The website is at `/` and the app is under `/app` (since 2026-11-29; [decisions.md](../project/decisions.md#2026-11-29-the-website-at--the-app-at-app)):
+
+| Address | What it is |
+| --- | --- |
+| `/` | the [website](#website): what NeuralGTR is, the download, the way into the app |
+| `/app` | the chat |
+| `/app/code` | Code ([Code page](#code-page)); the old `/code` redirects here (308) |
+| `/share/<token>`, `/login`, `/account`, `/link`, `/pair`, `/admin` | stay at the top: links people already hold, and addresses built into the desktop app, the extension and phone QR codes, point at them |
+
+The rules live in `web/src/lib/surface.ts` (`routeFor`) and run in `web/src/proxy.ts`. In NeuralGTR Desktop
+(`NEURALGTR_SURFACE=desktop`) there is no website: the window opens `/app`, and `/` redirects there. With
+`NEURALGTR_ACCOUNTS=required`, `/app` and below need a session but the website stays open. After signing in,
+people land on `/app` unless `?next=` says otherwise. The installed web app ([Installing the web
+app](#installing-the-web-app)) starts at `/app`; its manifest `id` stays `/` so apps installed earlier stay the same app.
+
+## Website
+
+The product's website lives in `web/src/app/(site)/`, written for people who run models locally and for
+privacy-minded people and teams. It is several short pages, each one a link you can open and share, around one
+header and footer (`(site)/layout.tsx`, `components/site/shell.tsx`):
+
+| Page | What it says |
+| --- | --- |
+| `/` | What it is (a free app for running AI on your own computer), **Open in your browser** and the download, the app at work, a strip of what it works with, feature rows (local models, your own keys, Code, search and documents), the products, the privacy promises, a comparison teaser, a closing call |
+| `/how-it-works` | The three routes (your computer, your own key, our hosted models) with where your messages go, the picker, local models, providers, ways in |
+| `/products` and `/products/<id>` | Desktop, Code, `ngtr`, the Chrome extension and the browser app: each with its own page, an animated scene, what it does and whether it is out yet |
+| `/features` | Search, documents, charts, voice, memory and Python, each with a scene, then the rest |
+| `/compare` | The comparison (below) and notes for people coming from other apps |
+| `/privacy`, `/teams`, `/faq` | The promises, self-hosting and team controls, questions and answers |
+
+Everything the pages say is in `components/site/content.ts`, so the pages, the menu and the footer agree.
+
+- **Look.** A calm, rounded look of the site's own (`components/site/site.css`): warm paper neutrals, the app's
+  charcoal in dark mode, large tight Geist headings, rounded tiles with no borders, soft tints that tell the products
+  apart (`PRODUCT_LOOK` in `components/site/parts.tsx`), ink pill buttons like the app's, and line icons in the app's
+  style (`SiteIcon`). Pages open with a centred statement; feature rows alternate sides, short copy next to a live
+  scene, and content eases up as it scrolls into view (`components/site/reveal.tsx`; nothing is hidden without
+  scripts or with **Reduce motion**). It follows the light or dark theme like the app, scoped to `.site`.
+- **People.** Hand-drawn people (`components/site/people.tsx`, after Open Peeps, CC0) stand beside page tops, product
+  tiles and the closing call, and sway a little. They are restyled for the site: heavier dark ink lines, a flat colour
+  each (`--peep-1` … `--peep-5` in `site.css`), a sticker edge in that colour so they read on light and dark tiles, and
+  some turned to face the other way.
+- **Logos.** The "Works with" strip and **How it works** show each local server's and provider's mark, from the same
+  MIT icon set as the app's provider logos (`AppLogo` and `ProviderLogo` in `components/ui/provider-logos.tsx`);
+  llama.cpp and generic OpenAI-compatible servers, which have none there, get a line icon. A tint colours only its
+  tile (`--tile`), never what sits on it, so the scenes keep the app's neutral colours.
+- **Animated scenes, not still pictures.** `components/site/scenes.tsx` draws short looping clips of real flows in
+  code: a chat about a contract answered by a local model offline, the picker switching routes, a local model
+  downloading and starting, Code fixing a bug (read, diff, **Allow** / **Deny**, tests, checkpoint), `ngtr` in a
+  terminal, the extension asking before it reads a site, and one per feature. They follow the theme, weigh nothing
+  and play only while on screen; each has a pause button, a text description for screen readers, and shows its last
+  frame still under **Reduce motion**. Keep their steps and labels the app's own; when the UI they show changes,
+  change them too. Product pages for Code and the browser app also show a real screenshot. The clips use the
+  app's own look (Geist text, its small radii and grey sidebar), so they match the real app.
+- **Availability.** Each product shows whether it is out: the browser app **Available now**; the desktop app, Code
+  and `ngtr` **Coming soon** until `DOWNLOAD_URL` is set; the Chrome extension until it is in the Chrome Web Store.
+  Products that don't exist yet (a phone app) aren't listed.
+- **The header** has the logo, the pages and one button, **Open the app** (no account is needed, so **Sign in** is only in
+  the footer). **The Products menu** in it opens on hover or keyboard focus (CSS only) and links each product's page.
+  On phones every page is in one menu (`components/site/phone-menu.tsx`, a `<details>` that closes on navigation).
+- **The footer** has link columns: **Products**, **Learn** (the pages), **Get started** (the app, Code, the
+  download, sign in, create an account) and, only once `SOURCE_URL` is set, **Open source**. The download shows
+  **Soon** until `DOWNLOAD_URL` is set. Under them a **System / Light / Dark** switch
+  (`components/site/theme-switch.tsx`) saves the same choice as Settings in the app (`lib/theme.ts`).
+- **The comparison** (`/compare`) puts NeuralGTR next to ChatGPT, Claude, opencode and LM Studio: local models,
+  any provider with your own keys, no account, chat with documents, web search, voice, a coding agent, free, and
+  (only once `SOURCE_URL` is set) open-source code. A plain tick means yes and a short dash no; NeuralGTR's column
+  is a soft tinted band. Each product shows its own mark (`components/site/rival-mark.tsx`, same icon set). Cells are
+  conservative: where a product has a feature with a catch, the cell says it in words (**Limited**, **Separate
+  app**, **Through a local server**, **With a plugin**). `COMPARED_AS_OF` in `content.ts` is
+  the date it was checked; check every cell against the products' own pages and bump it when you change it. On
+  phones each feature is a card, NeuralGTR first.
+- **Only real features.** Every product and feature named exists today; a limit or setting is described as it
+  works (Code's usage limits are per turn and session, not per day).
+- **Phones.** One column, every page in the menu, **Open the app** kept; scenes reflow (the extension's side panel
+  goes under the page). Check every page at 375 px wide after changing it: nothing may scroll sideways.
+- **The desktop app has no website:** its `/` and the site's pages go to `/app` (`lib/surface.ts`).
+- **Download and source links** are in `web/src/lib/site.ts`. `DOWNLOAD_URL` is null until there is a release to
+  download: then the browser chat is the main button and the download says **Coming soon**; once it is set the
+  download leads, and the Code page's button uses it too. `SOURCE_URL` is the public repository; only while it is
+  set do the pages call the code open source and link to it (set it back to null if the repository goes private).
+- **Every privacy line** on the page is one [direction.md](direction.md) marks true. When a promise changes
+  there, change the page in the same change.
+- **The screenshots** are `web/public/site/chat.png`, the README's `docs/images/app-chat-dark.png` resized to
+  1600 px wide (`sips -Z 1600`), and the Code page's `changes-dark.png`; refresh them when the README images are retaken ([README images](#readme-images)).
 
 ## Stack
 
@@ -262,19 +351,28 @@ What GTR knows besides the chat itself (`lib/chat/context.ts`):
 ## Model picker
 
 The model menu sits in the message box's toolbar and opens upward; its height is capped to the
-room above the message box. On phones it is the header's title instead (see [Phones](#phones)). It has three sections, each a short label:
+room above the message box. On phones it is the header's title instead (see [Phones](#phones)). Next to the model's
+name it always shows where the chat goes: **On this computer**, the user's provider (its label), or **Hosted** for
+our servers. Its sections, in
+order, each a short label:
 
+- **On this computer** (private, offline): models running locally in the desktop app (`isLocalModel` in
+  `lib/models/model-choice.ts`, the `local…` connections labelled "This Mac: …" or "This computer: …",
+  [desktop.md](desktop.md#local-models)). In the desktop app with no local model yet, it shows **Run a model on
+  this computer**, which opens Settings → Models. A running local model is also the default for a new chat
+  (never for Code, whose agent needs a model that handles its tools well), since a chat with it never leaves
+  the computer; a model the user picked still wins.
+- **Your own models**: the user's own providers ([providers.md](providers.md)), one group per
+  connection. Under it, "Connect your own API key" opens Settings → Models, which carries the warning that
+  chats with these go straight to that company with the user's key and NeuralGTR doesn't control
+  what it sees, keeps or does.
+- **Hosted open models**: open models made by others that NeuralGTR runs on its own servers as they are
+  ([Hosted open models](#hosted-open-models)).
 - **GTR Family**: our own models. GTR FT models (fine-tuned by NeuralGTR from an open-weight
   base, `-ft` in the id) first, then GTR built from scratch, research models last. **Hidden for now:**
   until the v8 fine-tune is ready, `GTR_HIDDEN` in `lib/models/model-choice.ts` leaves every `gtr-*` model
   out of the picker, Code and the defaults (`offeredModels`, applied to `/api/models` in the browser); set it
   to `false` to bring them back ([model-versions.md](../models/model-versions.md)).
-- **Hosted open models**: open models made by others that NeuralGTR runs on its own servers as they are
-  ([Hosted open models](#hosted-open-models)).
-- **Your own models**: the user's own providers ([providers.md](providers.md)), one group per
-  connection. Under it, "Connect your own API key" opens Settings → Models, which carries the warning that
-  chats with these go straight to that company with the user's key and NeuralGTR doesn't control
-  what it sees, keeps or does.
 
 Each section heading has a short note on the right (made by NeuralGTR, on our servers, with your keys). Each
 row has three lines, so it reads at a glance:
@@ -1105,10 +1203,10 @@ needs).
 ### Welcome
 
 The first visit on a device opens a short welcome (`components/chat/welcome-dialog.tsx`): what
-NeuralGTR is and four points, Private, Unbiased, Low filtered and Community driven, then **Start
+NeuralGTR is and four points, Private, Any model, Does real work and Free, then **Start
 chatting**. Its copy only uses promises [direction.md](direction.md) marks true. Closing it sets
 `neuralgtr.welcome` in the browser's storage, so it shows once per device; tips wait until it is
-closed.
+closed. The desktop app asks **Where should your chats run?** instead ([desktop.md](desktop.md#first-run)).
 
 ### Tips
 
@@ -1150,13 +1248,13 @@ The addresses live in `lib/donate.ts`.
 
 ## Code page
 
-The sidebar's **Code** entry (under New chat and Search chats) switches to `/code` inside the same shell as
-chats (`components/chat/chat-app.tsx`; `app/code/page.tsx` renders `ChatApp` with `initialView="code"`). The
+The sidebar's **Code** entry (under New chat and Search chats) switches to `/app/code` inside the same shell as
+chats (`components/chat/chat-app.tsx`; `app/app/code/page.tsx` renders `ChatApp` with `initialView="code"`). The
 sidebar stays as it is, with the same width, **Settings** and **Account** (plus **Donate**, which chats keep in their header); only the main column
 changes, without loading a page (`history.pushState`, and Back returns). In a browser the main column is a
 page about NeuralGTR Code (`src/components/code/code-page.tsx`, `embedded`): a short hero with the Mac download
 ("Coming soon" until the app is released), a real screenshot of a finished session with its Changes panel in the
-page's theme (`web/public/code/changes-{light,dark}.png`, taken from the desktop app at 2560 px and resized to 1600), and
+page's theme (`web/public/site/changes-{light,dark}.png`, taken from the desktop app at 2560 px and resized to 1600), and
 six short feature rows; the chat list stays in the sidebar. Where the site offers remote Code, the hero also has
 **Code Remotely** ([remote.md](remote.md#using-it)). The screenshot is a real session on a demo project (`tidy-urls`, two
 failing tests), captured from a desktop app with its own data folder so no one's own projects show.
@@ -1242,7 +1340,7 @@ node scripts/readme/screenshots.mjs
 
 It starts headless Chrome on a throwaway profile (`--chrome PATH` for another install, `--url` for
 another server), draws the banner from `scripts/readme/banner.html` (the brand lockup, tagline and
-a small network drawing, dark and light), then loads the app with sample chats put in
+a small network drawing, dark and light), then loads the app (`/app`) with sample chats put in
 `localStorage` and captures the desktop chat (dark), start screen and first-run welcome (light),
 and the phone start screen in both themes. No model is called; the chats shown are sample data.
 

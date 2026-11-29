@@ -59,10 +59,24 @@ export const isAsset = (p: string) =>
   /^\/(favicon\.ico|icon\.png|apple-icon\.png|opengraph-image\.png|twitter-image\.png|robots\.txt)$/.test(p);
 
 /**
- * What a surface does with a path: `serve` it, answer `404`, or `rewrite` it to another path
- * (the admin host's `/` is the console page at `/admin`, and `/users/<id>` is `/admin/users/<id>`).
+ * What a surface does with a path: `serve` it, answer `404`, `rewrite` it to another path (the admin host's `/`
+ * is the console page at `/admin`, and `/users/<id>` is `/admin/users/<id>`), or `redirect` the browser.
+ *
+ * The product's `/` is the website about NeuralGTR and the chat is at `/app` (Code at `/app/code`;
+ * docs/product/web.md#addresses). Old `/code` links still land on Code, and the desktop app has no website:
+ * its `/` and the site's pages go to the chat.
  */
-export function routeFor(s: Surface, pathname: string): { action: "serve" } | { action: "404" } | { action: "rewrite"; to: string } {
+export type Route = { action: "serve" } | { action: "404" } | { action: "rewrite"; to: string } | { action: "redirect"; to: string };
+
+/** The website's pages (app/(site)/, docs/product/web.md#website). */
+const SITE_PAGES = ["/how-it-works", "/products", "/features", "/compare", "/privacy", "/teams", "/faq"];
+const isSitePage = (p: string) => p === "/" || SITE_PAGES.some((s) => p === s || p.startsWith(`${s}/`));
+
+export function routeFor(s: Surface, pathname: string): Route {
+  if (s !== "admin") {
+    if (pathname === "/code" || pathname.startsWith("/code/")) return { action: "redirect", to: `/app${pathname}` };
+    if (s === "desktop" && isSitePage(pathname)) return { action: "redirect", to: "/app" };
+  }
   if (s === "all") return { action: "serve" };
   if (productOnly(s)) return isAdminPath(pathname) ? { action: "404" } : { action: "serve" };
   if (pathname === "/") return { action: "rewrite", to: "/admin" };

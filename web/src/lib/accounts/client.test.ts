@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import { ago, deviceName, nudgeAfterSend, safeNext } from "./client";
 
 describe("account client helpers", () => {
-  it("only follows same-site next paths", () => {
+  it("only follows same-site next paths, else lands in the chat", () => {
     expect(safeNext("/admin")).toBe("/admin");
-    expect(safeNext("//evil.example")).toBe("/");
-    expect(safeNext("/\\evil.example")).toBe("/");
-    expect(safeNext("https://evil.example")).toBe("/");
-    expect(safeNext(null)).toBe("/");
+    expect(safeNext("//evil.example")).toBe("/app");
+    expect(safeNext("/\\evil.example")).toBe("/app");
+    expect(safeNext("https://evil.example")).toBe("/app");
+    expect(safeNext(null)).toBe("/app");
   });
 
   it("prompts guests every N messages, never when N is 0", () => {

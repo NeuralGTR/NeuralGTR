@@ -1,6 +1,6 @@
 # NeuralGTR documentation
 
-NeuralGTR is a private AI workspace: our own **GTR** model by default, or any model you bring.
+NeuralGTR is a free, open-source AI workspace for every model: run one on your own computer, bring any provider, or use a hosted one. **GTR** is our own model family.
 These docs cover the app, the models, the hardware they train on, how it all runs in production,
 and the reasoning behind it.
 
@@ -23,7 +23,7 @@ Everything a person using NeuralGTR sees: the chat, search, memory, accounts and
 | Doc | What it covers |
 | --- | --- |
 | [Product direction](product/direction.md) | What NeuralGTR is, the privacy promises and their status, the plan for each channel |
-| [Web app](product/web.md) | The Next.js chat app: model picker, visual answers, voice mode, phones, design, layout |
+| [Web app](product/web.md) | The website and the Next.js chat app: addresses, model picker, visual answers, voice mode, phones, design, layout |
 | [Bring your own model](product/providers.md) | External providers and OpenAI-compatible servers: keys, per-model options, the SSRF guard |
 | [Web search](product/search.md) | Self-hosted SearXNG and our search layer: queries, page reading, ranking, citations |
 | [Memory](product/memory.md) | What GTR saves, updates and forgets across chats, and how it recalls earlier chats |

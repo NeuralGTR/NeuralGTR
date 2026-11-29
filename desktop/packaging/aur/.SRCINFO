@@ -1,11 +1,11 @@
 pkgbase = neuralgtr-bin
-	pkgdesc = A private AI workspace: chats, documents and a coding agent, with your own models or ours
+	pkgdesc = A free AI workspace for local models: chats, documents and a coding agent, or bring any model
 	pkgver = 0.1.0
 	pkgrel = 1
 	url = https://github.com/yourscemal/NeuralGTR
 	arch = x86_64
 	arch = aarch64
-	license = LicenseRef-NeuralGTR
+	license = AGPL-3.0-only
 	depends = gtk3
 	depends = nss
 	depends = alsa-lib

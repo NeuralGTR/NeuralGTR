@@ -1,0 +1,50 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+import { PRODUCTS } from "@/components/site/content";
+import { PageHero, PRODUCT_LOOK, SiteIcon, Section, Tick } from "@/components/site/parts";
+import { Person } from "@/components/site/people";
+import { EndCta, Status } from "@/components/site/shell";
+
+export const metadata: Metadata = { title: "Products · NeuralGTR" };
+
+export default function ProductsPage() {
+  return (
+    <>
+      <PageHero icon="team" eyebrow="Products" tint="lilac" person="arms" title="One workspace, wherever you work.">
+        The same models, chats and settings in each. Start in the browser today; the desktop app runs models on your own
+        computer.
+      </PageHero>
+      <Section>
+        <ul className="grid gap-4 lg:grid-cols-2">
+          {PRODUCTS.map((p) => (
+            <li key={p.id} className="flex">
+              <Link href={`/products/${p.id}`} data-tint={PRODUCT_LOOK[p.id].tint} className="site-box site-raise group relative flex w-full flex-col overflow-hidden p-6 sm:p-8">
+                <span className="flex items-start justify-between gap-4">
+                  <span className="flex size-14 items-center justify-center rounded-full bg-[var(--site-bg)]">
+                    <SiteIcon name={p.icon} size={3} />
+                  </span>
+                  <Status product={p} />
+                </span>
+                <span className="site-display mt-6 text-3xl">{p.name}</span>
+                <span className="mt-3 text-[15px] leading-6 text-[var(--site-muted)]">{p.lead}</span>
+                <ul className="mt-6 flex-1 space-y-2.5">
+                  {p.points.slice(0, 3).map((pt) => (
+                    <Tick key={pt}>{pt}</Tick>
+                  ))}
+                </ul>
+                <span className="mt-8 flex items-end justify-between gap-4">
+                  <span className="flex items-center gap-2 text-sm font-medium">
+                    More about {p.name} <SiteIcon name="arrow" size={2} className="transition-transform duration-200 group-hover:translate-x-1" />
+                  </span>
+                  <Person name={PRODUCT_LOOK[p.id].person} className="-mb-8 hidden h-36 w-auto shrink-0 sm:block" />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      <EndCta />
+    </>
+  );
+}

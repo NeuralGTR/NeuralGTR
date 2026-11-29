@@ -1,8 +1,15 @@
 # Contributing to NeuralGTR
 
-Thanks for your interest. NeuralGTR is **proprietary for now** (see [LICENSE](LICENSE)): using,
-copying or changing the code needs permission from the owner. Until the project is open-sourced,
-please open an issue before starting work, so we can agree on it first.
+Thanks for your interest. NeuralGTR is licensed under the **GNU AGPL v3.0** (`AGPL-3.0-only`,
+see [LICENSE](LICENSE)). Please open an issue before starting larger work, so we can agree on it first.
+
+## Contributor License Agreement
+
+Before your first pull request can be merged, you sign the [Contributor License Agreement](CLA.md) once, by
+replying to the bot on the pull request. You keep the copyright in your work; you give the project's owner a
+license to it that includes releasing it under other licenses later (open source or commercial), so the project
+can change or add licenses without asking every contributor again. Everyone else keeps getting the code under the
+AGPL. If you contribute for an employer, make sure it agrees first.
 
 The full rules for this repository (layout, conventions, the model principles, platform terms,
 security and CI) are in [AGENTS.md](AGENTS.md). They apply to people and to AI coding agents alike.

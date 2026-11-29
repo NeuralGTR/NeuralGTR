@@ -127,7 +127,7 @@ export function AuthPage() {
       <Shell>
         <h1 className="text-2xl font-semibold tracking-tight">Accounts are off</h1>
         <p className="mt-2 text-sm text-muted">This server runs without accounts. Your chats stay in your browser.</p>
-        <Link href="/" className="mt-6 inline-block text-sm underline underline-offset-4">
+        <Link href="/app" className="mt-6 inline-block text-sm underline underline-offset-4">
           Back to chat
         </Link>
       </Shell>
@@ -241,7 +241,7 @@ export function AuthPage() {
           </button>
         )}
         {info?.mode === "optional" && !adminConsole && (
-          <Link href="/" className="text-foreground underline underline-offset-4">
+          <Link href="/app" className="text-foreground underline underline-offset-4">
             Continue without an account
           </Link>
         )}

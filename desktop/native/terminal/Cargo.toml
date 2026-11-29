@@ -3,7 +3,7 @@ name = "ngtr-terminal"
 version = "0.1.0"
 edition = "2024"
 description = "NeuralGTR Code's terminal service: real terminals that outlive the app (docs/product/desktop.md#terminal)"
-license = "UNLICENSED"
+license = "AGPL-3.0-only"
 publish = false
 
 [dependencies]

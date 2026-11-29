@@ -4,6 +4,7 @@
 
 ## Checks
 
+- [ ] I have signed the [Contributor License Agreement](../CLA.md) (the bot asks on your first pull request)
 - [ ] `uv run ruff check . && uv run ruff format --check . && uv run pytest -q`
 - [ ] `cd web && npm run lint && npm test && npm run build` (if `web/` changed)
 - [ ] `cd desktop && npm run lint && npm test` (if `desktop/` changed)

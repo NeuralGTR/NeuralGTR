@@ -27,7 +27,7 @@ export function DonateDialog({ open, onClose }: DonateDialogProps) {
             <HeartIcon size={19} />
           </span>
           <p className="text-sm leading-6 text-muted">
-            NeuralGTR is free, with no ads and no selling data. Donations keep the servers running and the models training.
+            NeuralGTR is free, with no ads and no selling data. Donations keep the hosted models free for people whose computers are too small to run one.
             Thank you.
           </p>
         </div>

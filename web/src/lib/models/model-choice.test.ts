@@ -31,6 +31,17 @@ describe("chooseModel", () => {
     expect(chooseModel([ext, ...list], ext.id, true)).toBe(ext.id);
   });
 
+  it("starts chats on a model running on this computer, never Code", () => {
+    const local = { id: "ext:locala1b2c:qwen3-4b.gguf", provider: { id: "locala1b2c", kind: "custom" as const, label: "This Mac: Qwen3 4B" } };
+    const served = [{ id: "qwen3.8-27b" }, { id: "qwen3.6-35b-a3b" }, local];
+    expect(chooseModel(served, "", true)).toBe(local.id);
+    expect(chooseModel(served, "", true, "code")).toBe("qwen3.8-27b");
+    // A saved pick still wins, and a connection that only looks local by its id isn't one.
+    expect(chooseModel(served, "qwen3.6-35b-a3b", true)).toBe("qwen3.6-35b-a3b");
+    const lookalike = { ...local, provider: { ...local.provider, label: "My server" } };
+    expect(chooseModel([lookalike, { id: "qwen3.6-35b-a3b" }], "", true)).toBe("qwen3.6-35b-a3b");
+  });
+
   it("defaults to Qwen3.6 35B for chats and Qwen3.8 27B for Code", () => {
     const served = [{ id: "qwen3.8-27b" }, { id: "qwen3.6-35b-a3b" }, ...list];
     expect(chooseModel(served, "", true)).toBe("qwen3.6-35b-a3b");

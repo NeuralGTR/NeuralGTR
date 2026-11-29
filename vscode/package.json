@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "private": true,
   "publisher": "neuralgtr",
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "author": "Cemal Shabinas",
   "type": "module",
   "engines": { "vscode": "^1.146.0" },

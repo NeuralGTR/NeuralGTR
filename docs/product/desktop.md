@@ -19,6 +19,7 @@ checked against current sources before they are built.
 - [Signing in](#signing-in)
 - [Security](#security)
 - [The coding agent](#the-coding-agent)
+- [First run](#first-run)
 - [Local models](#local-models)
 - [Models](#models)
 - [Privacy](#privacy)
@@ -404,11 +405,11 @@ nothing syncs, as when signed out.
 
 ## The coding agent
 
-**NeuralGTR Code**, the app's `/code` page (**File → Open Code**, ⌘⇧C, or **Code** in the sidebar). It
+**NeuralGTR Code**, the app's `/app/code` page (**File → Open Code**, ⌘⇧C, or **Code** in the sidebar). It
 opens in the same window shell as chats: the sidebar keeps its width, **Settings** and **Account**
 (Code adds **Donate** there, since it has no chat header), and switching between chats and Code changes only what is in the sidebar's middle (chats, or
 Code's projects, with **← Chats** above **Code** to go back) and the main column, without loading a new page
-(`components/chat/chat-app.tsx`; the address is `/code` or `/`, and Back works). The new view fades in over the old
+(`components/chat/chat-app.tsx`; the address is `/app/code` or `/app`, and Back works). The new view fades in over the old
 one (a view transition, about a fifth of a second; none with reduced motion). In Code the sidebar drops
 **New chat** and **Search chats**, and a project's **+** and **⋯** buttons show on hover; ⌘O (**File → New Chat**) starts a new session in the open project, and ⌘K
 (**Search Chats**) opens **Search sessions** above the project list (`CODE_NEW_EVENT`, `CODE_SEARCH_EVENT` in
@@ -1741,8 +1742,7 @@ npm install -g ./build/neuralgtr-ngtr-0.1.0.tgz
 ```
 
 Publishing is the owner's step (`npm publish --access public build/neuralgtr-ngtr-<version>.tgz`, signed in to the
-`@neuralgtr` scope on npm). The package carries the app's licence (`UNLICENSED`), so it shouldn't be published
-publicly until the licence is settled ([Licensing](../../AGENTS.md#licensing-needs-owner-review)).
+`@neuralgtr` scope on npm). The package carries the app's licence (`AGPL-3.0-only`, [Licensing](../../AGENTS.md#licensing)).
 
 ### Settings
 
@@ -2598,20 +2598,42 @@ A repo map from tree-sitter, project instruction files (`AGENTS.md` if present),
 history fitting, the chat summary ([web.md](web.md#context)) and [compaction](#compaction) for long tasks, and prompt caching where
 the provider supports it.
 
+## First run
+
+The first time the desktop app opens it asks **Where should your chats run?**
+(`web/src/components/chat/welcome-dialog.tsx`, saved as `neuralgtr.setup`, so earlier installs see it once too):
+
+| Choice | What happens | Where messages go |
+| --- | --- | --- |
+| **On this computer** (recommended) | Opens Settings → Models, where a recommended model downloads and starts in one click | Nowhere: they stay on the computer |
+| **With your own API key** | Opens Settings → Models to connect a provider | That provider, under its terms |
+| **NeuralGTR's hosted models** | Closes; chats use the hosted default | Our servers, to be answered (no training, no message text in logs) |
+
+Closing it without a choice is the same as the hosted one. Whatever is picked, the model button under the
+message box names where each chat goes ([Model picker](web.md#model-picker)).
+
 ## Local models
 
 **Settings → Models → On this computer** (desktop only; `web/src/components/chat/local-models-settings.tsx`,
 `desktop/src/local-models.ts`):
 
+- **Recommended models** download and start in one click (**Get**): Qwen3 4B Instruct (2.5 GB, 8 GB of memory),
+  Qwen3 14B (9 GB, 16 GB) and Qwen3 30B A3B Instruct (18.6 GB, 32 GB), all Apache-2.0, Q4_K_M from Hugging Face
+  (`RECOMMENDED_MODELS` in `web/src/lib/models/local-models.ts`). One already downloaded drops off the list.
 - **Add a GGUF file…** picks a file on disk (it stays where it is), or paste a Hugging Face link to a
   `.gguf` file and **Download** (only `https://huggingface.co` or `hf.co`; saved in
   `<userData>/models`, with progress and **Cancel**).
 - **Start** runs llama-server on 127.0.0.1 on a free port (`-ngl 99`, flash attention, the model's
-  chat template, reasoning split out), and waits until it answers `/health`. Needs llama.cpp
-  (`brew install llama.cpp`) until a build bundles it.
+  chat template, reasoning split out), and waits until it answers `/health`. Needs llama.cpp until a build
+  bundles it: Homebrew's on macOS, `llama-server` in /usr/local/bin or /usr/bin on Linux; on Windows there is no
+  way yet, and the page says so.
 - A running model joins the model picker as one of this device's connections, **This Mac: name**
   (`web/src/lib/models/local-models.ts`), so chats and Code use it like any other provider, and the note
   under the box says it runs on this computer. Stopping it removes the connection.
+- A running local model comes first in the picker (**On this computer**) and is the default for new chats, since
+  nothing sent to it leaves the computer; Code keeps its own default, and a model the user picked still wins.
+  With none running, the picker offers **Run a model on this computer**, which opens this page
+  ([Model picker](web.md#model-picker)).
 - **Remove** deletes a downloaded file, or only forgets a file the user added. Models stop when the
   app quits.
 
@@ -2658,7 +2680,7 @@ New promises, each to be marked in [direction.md](direction.md) only once true:
 
 1. **Shell:** done: the shell, the surface, the icon, packaging, native feel, the update system.
    Left (owner): a signed and notarized build, the feed's storage, a DMG, sign-in and sync with the
-   hosted service, hosted GTR by default.
+   hosted service, hosted models in the app for computers too small for a local model.
 2. **Coding agent:** done: the Code workspace, tools, macOS sandbox, checkpoints, plan mode,
    permissions, review and commit, skills (built in, made, imported and exported in the app),
    Code in the chat shell, Settings → Code, [hooks](#hooks), [MCP servers](#mcp-servers), the [terminal](#terminal). Left: the rest of the
@@ -2680,7 +2702,7 @@ Needs the owner (accounts, money or keys):
 | Signed, notarized macOS build | `APPLE_SIGN_IDENTITY` and notarization keys on the build machine |
 | Updates live | a storage bucket behind our domain for the feed, then `NEURALGTR_UPDATE_FEED` at build time |
 | Sign-in and sync | `NEURALGTR_ACCOUNT_SERVER` at build time (the service's address); built ([Signing in](#signing-in)) |
-| Hosted GTR by default | a way for the app to reach the hosted model with the account's session (the GPU key can't ship in the app) |
+| Hosted models in the app | a way for the app to reach the hosted models with the account's session (the GPU key can't ship in the app), for computers too small for a local model; local models are the default (docs/product/direction.md) |
 | Signed Windows installer and updates | a Windows code signing certificate (`WINDOWS_CERTIFICATE_FILE`, `WINDOWS_CERTIFICATE_PASSWORD`); the installer itself is built ([Builds](#builds)) |
 | Cloud coding | a hosted sandbox provider and a GitHub App |
 | Flatpak, Snap and AUR published | the owner's Flathub (a submission the owner writes and sends: Flathub accepts none made with AI tools), Snap Store (classic review) and AUR accounts, and a public download of the release zips for the AUR package ([Builds](#builds)) |

@@ -392,7 +392,7 @@ function SettingsBody(props: SettingsPageProps) {
               </Row>
               <Row
                 title="Visual answers"
-                hint="GTR answers with tables, charts, diagrams, quizzes and flashcards when they make things clearer. They always render; this tells GTR it can use them."
+                hint="The model answers with tables, charts, diagrams, quizzes and flashcards when they make things clearer. They always render; this tells the model it can use them."
               >
                 <Switch checked={settings.visuals} onChange={(v) => set("visuals", v)} label="Let GTR answer visually" />
               </Row>

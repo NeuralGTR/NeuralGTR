@@ -6,6 +6,8 @@ import { BoltIcon, CheckIcon, ChevronDownIcon, ImageIcon, VideoIcon, LogoMark, P
 import { hasMakerLogo, hasProviderLogo, MakerLogo, ProviderLogo } from "@/components/ui/provider-logos";
 import { chatWindow, type ModelInfo } from "@/lib/chat/api-client";
 import { priceLabel } from "@/lib/models/catalog";
+import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
+import { isLocalModel } from "@/lib/models/model-choice";
 import { customModelId, type ModelOptions } from "@/lib/models/model-options";
 import { bestFor, isFast, modelCard, rankedFor, rankedStrengths, STRENGTHS, type Strength } from "@/lib/models/model-strengths";
 import { isGtrFineTune, modelFamily, modelTags } from "@/lib/models/model-tags";
@@ -68,10 +70,10 @@ function Avatar({ m, provider }: { m: ModelInfo; provider?: ProviderInfo }) {
 }
 
 /**
- * The model menu in the composer toolbar, opening upward, in three sections (docs/product/web.md#model-picker):
- * GTR Family (GTR FT and GTR models, research ones last), Hosted open models (made by others, run on
- * NeuralGTR's servers), and Your own models (the user's providers, and a button that opens Settings →
- * Models, where the warning about third-party providers sits). A row shows the model's name and maker, one line on
+ * The model menu in the composer toolbar, opening upward, in sections, local first (docs/product/web.md#model-picker):
+ * On this computer (models running in NeuralGTR Desktop), Your own models (the user's providers, and a button that
+ * opens Settings → Models, where the warning about third-party providers sits), Hosted open models (made by others,
+ * run on NeuralGTR's servers), and GTR Family (GTR FT and GTR models, research ones last). A row shows the model's name and maker, one line on
  * what it is good at, "Best for chat / coding / vision" on the model on offer that ranks highest, and a quiet line of
  * facts: its tags (lib/models/model-tags.ts), images, fast, context (lib/models/model-strengths.ts). The Chat / Coding /
  * Vision chips rank the models for one use instead. Picking a research model asks first, so nobody ends up on one by accident.
@@ -81,6 +83,7 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
   const [filter, setFilter] = useState("");
   const [confirm, setConfirm] = useState<string | null>(null);
   const [focus, setFocus] = useState<Strength | null>(null);
+  const inDesktop = useDesktopBridge();
   // Room above the message box when the menu opened (on the start screen the box sits mid-page).
   const [room, setRoom] = useState(544);
   const ref = useRef<HTMLDivElement>(null);
@@ -114,8 +117,10 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
   // GTR FT models first (the everyday ones), then GTR from scratch, research models last.
   const family = [...gtr.filter((m) => !m.research && isGtrFineTune(m)), ...gtr.filter((m) => !m.research && !isGtrFineTune(m)), ...gtr.filter((m) => m.research)];
   const served = own.filter((m) => modelFamily(m) !== "gtr");
+  // Models running on this computer (NeuralGTR Desktop) come first: local first, nothing leaves the computer.
+  const local = shown.filter(isLocalModel);
   // The user's own providers, one group each, in the order they were added.
-  const groups = [...new Map(shown.filter((m) => m.provider).map((m) => [m.provider!.id, m.provider!])).values()].map((p) => ({
+  const groups = [...new Map(shown.filter((m) => m.provider && !isLocalModel(m)).map((m) => [m.provider!.id, m.provider!])).values()].map((p) => ({
     provider: p,
     models: shown.filter((m) => m.provider?.id === p.id),
   }));
@@ -253,8 +258,13 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
           <span className={`h-2 w-2 shrink-0 rounded-full ${loading ? "animate-pulse bg-muted" : "bg-danger"}`} aria-hidden />
         )}
         <span className={`min-w-0 truncate ${placement === "down" ? "" : "max-w-32"} ${loading ? "shimmer-text" : ""}`}>{label}</span>
-        {current?.provider && (
-          <span className="label max-w-24 shrink-0 truncate rounded-full border border-border px-1.5 text-[11px] @max-3xl:hidden">{current.provider.label}</span>
+        {/* Where the chat goes, always (docs/product/web.md#model-picker): this computer, the user's provider, or our servers. */}
+        {current && (
+          <span
+            className={`label max-w-28 shrink-0 truncate rounded-full border border-border px-1.5 text-[11px] ${placement === "down" ? "font-normal text-muted" : ""}`}
+          >
+            {isLocalModel(current) ? "On this computer" : current.provider ? current.provider.label : "Hosted"}
+          </span>
         )}
         <ChevronDownIcon size={14} className="shrink-0" />
       </button>
@@ -327,26 +337,36 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
                 <span className="text-xs text-muted">with {c.provider.label}, even if it isn&apos;t listed</span>
               </button>
             ))}
-            {!focus && family.length > 0 && (
+            {!focus && (local.length > 0 || (inDesktop && onConnect && !q)) && (
               <section>
-                <h3 className={heading} title="Our own models: GTR, and GTR FT, fine-tuned by NeuralGTR">
-                  <span className={headingText}>GTR Family</span>
-                  <span className="text-[11px] text-muted/70">made by NeuralGTR</span>
+                <h3 className={heading} title="Running in NeuralGTR Desktop on this computer. Nothing you send to these leaves it.">
+                  <span className={headingText}>On this computer</span>
+                  <span className="text-[11px] text-muted/70">private, offline</span>
                 </h3>
-                <ul role="listbox" aria-label="GTR Family">
-                  {family.map(row)}
+                <ul role="listbox" aria-label="On this computer">
+                  {local.map(row)}
                 </ul>
-              </section>
-            )}
-            {!focus && served.length > 0 && (
-              <section>
-                <h3 className={heading} title="Open models made by others, run as they are on NeuralGTR's own servers. Not GTR.">
-                  <span className={headingText}>Hosted open models</span>
-                  <span className="text-[11px] text-muted/70">on our servers</span>
-                </h3>
-                <ul role="listbox" aria-label="Hosted open models">
-                  {served.map(row)}
-                </ul>
+                {!local.length && (
+                  <div className="px-1 pb-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        // Settings → Models, where Local models lists, downloads and starts them.
+                        onConnect!();
+                      }}
+                      className="flex w-full items-center gap-3 rounded-xl px-1.5 py-2 text-left transition-colors hover:bg-hover"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-dashed border-border text-muted">
+                        <PlusIcon size={16} />
+                      </span>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="text-sm font-medium">Run a model on this computer</span>
+                        <span className="truncate text-xs text-muted">Free, private, works offline</span>
+                      </span>
+                    </button>
+                  </div>
+                )}
               </section>
             )}
             {!focus && (groups.length > 0 || (onConnect && !q)) && (
@@ -380,6 +400,28 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
                     </button>
                   </div>
                 )}
+              </section>
+            )}
+            {!focus && family.length > 0 && (
+              <section>
+                <h3 className={heading} title="Our own models: GTR, and GTR FT, fine-tuned by NeuralGTR">
+                  <span className={headingText}>GTR Family</span>
+                  <span className="text-[11px] text-muted/70">made by NeuralGTR</span>
+                </h3>
+                <ul role="listbox" aria-label="GTR Family">
+                  {family.map(row)}
+                </ul>
+              </section>
+            )}
+            {!focus && served.length > 0 && (
+              <section>
+                <h3 className={heading} title="Open models made by others, run as they are on NeuralGTR's own servers. Not GTR.">
+                  <span className={headingText}>Hosted open models</span>
+                  <span className="text-[11px] text-muted/70">on our servers</span>
+                </h3>
+                <ul role="listbox" aria-label="Hosted open models">
+                  {served.map(row)}
+                </ul>
               </section>
             )}
           </div>

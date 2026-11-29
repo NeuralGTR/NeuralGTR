@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
-import { watchLocalModels, type LocalStatus } from "@/lib/models/local-models";
+import { desktopBridge, desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
+import { RECOMMENDED_MODELS, watchLocalModels, type LocalStatus } from "@/lib/models/local-models";
 import { DownloadIcon, FolderIcon, TrashIcon } from "@/components/ui/icons";
 
 const gb = (n: number) => `${(n / 1e9).toFixed(n >= 1e10 ? 0 : 1)} GB`;
@@ -52,6 +52,7 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
   };
 
   const downloading = !!status?.downloading.length;
+  const platform = desktopBridge()?.platform;
   return (
     <div className="flex flex-col gap-4 border-b border-border py-5">
       <div>
@@ -62,8 +63,19 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
       </div>
       {status && !status.server && (
         <p className="rounded-2xl bg-surface px-4 py-3 text-sm leading-5 text-muted">
-          llama.cpp isn&apos;t installed. Install it with <code className="font-mono text-[13px] text-foreground">brew install llama.cpp</code>, then come back
-          here.
+          Running models here needs llama.cpp, which this version of the app doesn&apos;t include yet.{" "}
+          {platform === "darwin" ? (
+            <>
+              Install it with <code className="font-mono text-[13px] text-foreground">brew install llama.cpp</code>, then come back here.
+            </>
+          ) : platform === "linux" ? (
+            <>
+              Install llama.cpp so <code className="font-mono text-[13px] text-foreground">llama-server</code> is in /usr/local/bin or /usr/bin, then
+              come back here.
+            </>
+          ) : (
+            <>It can&apos;t be added on Windows yet.</>
+          )}
         </p>
       )}
       {!!status?.models.length && (
@@ -99,6 +111,34 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
                 className="flex size-9 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground"
               >
                 <TrashIcon size={15} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {/* One click: download a recommended model, then start it. */}
+      {status?.server && (
+        <ul className="flex flex-col gap-2">
+          {RECOMMENDED_MODELS.filter((r) => !status.models.some((m) => m.name === r.file)).map((r) => (
+            <li key={r.url} className="flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-border px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{r.name}</p>
+                <p className="text-xs text-muted">
+                  {r.note} · {gb(r.size)}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={!!busy || downloading}
+                onClick={() =>
+                  void act(r.url, "local-models:download", { url: r.url }).then(async () => {
+                    const got = (await desktopCall<LocalStatus>("local-models:status")).models.find((m) => m.name === r.file);
+                    if (got) await act(got.id, "local-models:start", { id: got.id });
+                  })
+                }
+                className="flex min-h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-medium text-accent-foreground disabled:opacity-40"
+              >
+                <DownloadIcon size={14} /> {busy === r.url ? "Downloading…" : "Get"}
               </button>
             </li>
           ))}

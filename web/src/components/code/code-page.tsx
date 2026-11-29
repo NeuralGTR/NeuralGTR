@@ -12,6 +12,7 @@ import {
   TerminalIcon,
   UndoIcon,
 } from "@/components/ui/icons";
+import { DOWNLOAD_URL } from "@/lib/site";
 
 /**
  * The web app's Code page (sidebar -> Code). The coding agent runs in NeuralGTR Desktop, on the user's own
@@ -76,7 +77,7 @@ export function CodePage({
       >
         {!embedded && (
           <Link
-            href="/"
+            href="/app"
             className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
           >
             <ArrowLeftIcon size={16} />
@@ -99,18 +100,28 @@ export function CodePage({
           </p>
           <div className="mt-2 flex w-full flex-col items-center gap-2 sm:w-auto">
             <div className="flex w-full flex-col items-center gap-2 sm:w-auto sm:flex-row">
-              <button
-                type="button"
-                disabled
-                className="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-full bg-accent px-6 text-sm font-medium text-accent-foreground opacity-60 sm:w-auto"
-              >
-                <MonitorIcon size={16} />
-                NeuralGTR for Mac · Coming soon
-              </button>
+              {DOWNLOAD_URL ? (
+                <a
+                  href={DOWNLOAD_URL}
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-6 text-sm font-medium text-accent-foreground hover:opacity-90 sm:w-auto"
+                >
+                  <MonitorIcon size={16} />
+                  Download NeuralGTR Desktop
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  className="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-full bg-accent px-6 text-sm font-medium text-accent-foreground opacity-60 sm:w-auto"
+                >
+                  <MonitorIcon size={16} />
+                  NeuralGTR Desktop · Coming soon
+                </button>
+              )}
               {action}
             </div>
             <p className="text-xs text-muted">
-              Free. Windows and Linux come later.
+              Free, for macOS, Windows and Linux.
             </p>
           </div>
         </header>
@@ -118,7 +129,7 @@ export function CodePage({
         <figure className="mt-10 overflow-hidden rounded-2xl border border-border bg-surface shadow-pop">
           {/* eslint-disable-next-line @next/next/no-img-element -- a fixed screenshot; both themes ship, only one shows */}
           <img
-            src="/code/changes-light.png"
+            src="/site/changes-light.png"
             alt="NeuralGTR Code after fixing two failing tests: the agent's explanation beside the Changes panel with the edited file"
             width={1600}
             height={1050}
@@ -126,7 +137,7 @@ export function CodePage({
           />
           {/* eslint-disable-next-line @next/next/no-img-element -- see above */}
           <img
-            src="/code/changes-dark.png"
+            src="/site/changes-dark.png"
             alt=""
             aria-hidden
             width={1600}

@@ -1,0 +1,342 @@
+/* The website's look (components/site/, docs/product/web.md#website): warm paper neutrals, Geist headings set large and
+   tight, rounded tiles with no borders, a few soft tints that tell the products apart, ink pill buttons like the app's,
+   and the hand-drawn people (people.tsx). Light or dark follows the app's theme rules (the system setting unless
+   data-theme picks one); dark uses the app's charcoal. Motion: content eases up as it scrolls into view and the people
+   sway a little; all of it stops under reduced motion, and none of it hides content when scripts don't run. Scoped to
+   .site so the app's tokens stay untouched. */
+
+.site {
+  --site-bg: #fafaf8;
+  --site-panel: #f1f0ec;
+  --site-panel-2: #ffffff;
+  --site-line: #e3e1db;
+  --site-line-strong: #b9b6ad;
+  --site-text: #171717;
+  --site-muted: #66655f;
+  --site-fill: #e9e7e1;
+  --site-fill-2: #dedbd3;
+  --site-sunk: #f1f0ec;
+  --ink: #171717;
+  --paper: #fafaf8;
+  /* Product tints: soft enough that ink reads on all of them. */
+  --tint-sand: #f3e7d3;
+  --tint-sage: #dfeadb;
+  --tint-sky: #dde8f2;
+  --tint-lilac: #e8e1f1;
+  --tint-peach: #f5dfd6;
+  /* People's colours (people.tsx): warmer and stronger than the tiles they stand on. */
+  --peep-1: #f4c38f;
+  --peep-2: #a9d8b4;
+  --peep-3: #a9c8ec;
+  --peep-4: #cdb9ef;
+  --peep-5: #f2ab98;
+  --site-shadow: 0 1px 2px rgb(23 23 23 / 0.06), 0 12px 32px -8px rgb(23 23 23 / 0.14);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .site {
+    --site-bg: #171717;
+    --site-panel: #212121;
+    --site-panel-2: #2a2a2a;
+    --site-line: #333333;
+    --site-line-strong: #5a5a5a;
+    --site-text: #ededea;
+    --site-muted: #a3a29c;
+    --site-fill: #2c2c2c;
+    --site-fill-2: #383838;
+    --site-sunk: #1c1c1c;
+    --ink: #ededea;
+    --paper: #171717;
+    --tint-sand: #2b2824;
+    --tint-sage: #242a24;
+    --tint-sky: #23282e;
+    --tint-lilac: #28252e;
+    --tint-peach: #2d2725;
+    --peep-1: #d9ad7f;
+    --peep-2: #93bf9d;
+    --peep-3: #94b2d4;
+    --peep-4: #b5a3d6;
+    --peep-5: #d69684;
+    --site-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -8px rgb(0 0 0 / 0.6);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] .site {
+  --site-bg: #171717;
+  --site-panel: #212121;
+  --site-panel-2: #2a2a2a;
+  --site-line: #333333;
+  --site-line-strong: #5a5a5a;
+  --site-text: #ededea;
+  --site-muted: #a3a29c;
+  --site-fill: #2c2c2c;
+  --site-fill-2: #383838;
+  --site-sunk: #1c1c1c;
+  --ink: #ededea;
+  --paper: #171717;
+  --tint-sand: #2b2824;
+  --tint-sage: #242a24;
+  --tint-sky: #23282e;
+  --tint-lilac: #28252e;
+  --tint-peach: #2d2725;
+  --peep-1: #d9ad7f;
+  --peep-2: #93bf9d;
+  --peep-3: #94b2d4;
+  --peep-4: #b5a3d6;
+  --peep-5: #d69684;
+  --site-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -8px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+.site {
+  --site-radius: 1.5rem;
+  background: var(--site-bg);
+  color: var(--site-text);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+.site-display {
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+}
+.site-mono {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+/* An ink band: the text colour as the background, for the one section a page should stand apart. */
+.site-invert {
+  --site-bg: var(--ink);
+  --site-panel: color-mix(in oklab, var(--ink) 88%, var(--paper));
+  --site-panel-2: color-mix(in oklab, var(--ink) 80%, var(--paper));
+  --site-text: var(--paper);
+  --site-muted: color-mix(in oklab, var(--paper) 62%, var(--ink));
+  --site-line: color-mix(in oklab, var(--ink) 75%, var(--paper));
+  --site-line-strong: color-mix(in oklab, var(--ink) 55%, var(--paper));
+  --site-fill: color-mix(in oklab, var(--ink) 82%, var(--paper));
+  background: var(--site-bg);
+  color: var(--site-text);
+}
+/* In dark mode the band is a lifted charcoal instead of a light block. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .site-invert {
+    --ink: #242424;
+    --paper: #ededea;
+  }
+}
+:root[data-theme="dark"] .site-invert {
+  --ink: #242424;
+  --paper: #ededea;
+}
+/* A soft section: tiles in it turn to the page colour. */
+.site-sunk {
+  background: var(--site-sunk);
+}
+
+/* A tile: soft fill, large radius, no border. */
+.site-box {
+  position: relative;
+  border-radius: var(--site-radius);
+  background: var(--tile, var(--site-panel));
+}
+.site-sunk .site-box {
+  background: var(--site-panel-2);
+}
+/* A tile tinted for a product or a topic: only the tile's own fill (--tile), never what sits on it (data-tint="sand" | "sage" | "sky" | "lilac" | "peach"). */
+[data-tint="sand"] {
+  --tile: var(--tint-sand);
+}
+[data-tint="sage"] {
+  --tile: var(--tint-sage);
+}
+[data-tint="sky"] {
+  --tile: var(--tint-sky);
+}
+[data-tint="lilac"] {
+  --tile: var(--tint-lilac);
+}
+[data-tint="peach"] {
+  --tile: var(--tint-peach);
+}
+.site-sunk .site-box[data-tint] {
+  background: var(--tile);
+}
+/* A window with a shadow (the scenes and screenshots). */
+.site-strong {
+  box-shadow: var(--site-shadow);
+}
+/* A scene of the app keeps the app's own neutral colours, even on a tinted tile. */
+.site-box.site-scene {
+  --tile: initial;
+  background: var(--site-panel-2);
+}
+/* A tile that lifts a little under the pointer. */
+.site-raise {
+  transition:
+    transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.4s ease;
+}
+a.site-raise:hover,
+a.site-raise:focus-visible {
+  transform: translateY(-4px);
+  box-shadow: var(--site-shadow);
+}
+
+/* Pill buttons in ink, like the app's, or an outlined one. */
+.site-btn {
+  display: inline-flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0 1.5rem;
+  border: 1px solid var(--site-text);
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 500;
+  background: var(--site-text);
+  color: var(--site-bg);
+  transition:
+    opacity 0.2s ease,
+    background 0.2s ease,
+    color 0.2s ease;
+}
+.site-btn:hover {
+  opacity: 0.86;
+}
+.site-btn.site-ghost {
+  background: transparent;
+  color: var(--site-text);
+  border-color: var(--site-line-strong);
+}
+.site-btn.site-ghost:hover {
+  opacity: 1;
+  background: var(--site-fill);
+}
+.site-btn[aria-disabled="true"],
+.site-btn[aria-disabled="true"]:hover {
+  background: transparent;
+  color: var(--site-muted);
+  border-color: var(--site-line);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+/* The Products flyout: opens on hover and on keyboard focus. */
+.site-menu {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.2s ease,
+    transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0.2s;
+}
+.site-menu-trigger:hover .site-menu,
+.site-menu-trigger:focus-within .site-menu {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+}
+
+/* People (people.tsx): heavier ink lines, a flat colour of their own, and a sticker edge in that colour around the
+   figure. Ink stays dark in both themes, like a printed drawing; in dark mode the colours are a little softer. */
+.site-person {
+  color: #1d1c1a;
+  overflow: visible;
+}
+.site-person .peep-ink [fill="currentColor"] {
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.site-person .peep-ink .peep-fill {
+  fill: var(--peep-colour, var(--site-panel));
+}
+.site-person .peep-edge * {
+  fill: var(--peep-colour, var(--site-line)) !important;
+  stroke: var(--peep-colour, var(--site-line));
+  stroke-width: var(--peep-edge, 12px);
+  stroke-linejoin: round;
+}
+
+.site-marquee {
+  display: flex;
+  width: max-content;
+  animation: site-marquee 50s linear infinite;
+}
+
+.site-caret::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: currentColor;
+  animation: site-blink 1s steps(1) infinite;
+}
+
+.site-pulse {
+  animation: site-pulse 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Content eases up as it scrolls into view (reveal.tsx sets data-in). Only with scripts, so nothing stays hidden. */
+  @media (scripting: enabled) {
+    [data-reveal] {
+      transition:
+        opacity 0.7s ease,
+        transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+      transition-delay: var(--reveal-delay, 0s);
+    }
+    [data-reveal]:not([data-in]) {
+      opacity: 0;
+      transform: translateY(28px);
+    }
+  }
+  /* People sway a little, each on its own beat (--sway-delay). */
+  .site-sway {
+    transform-origin: 50% 100%;
+    animation: site-sway 4.5s ease-in-out infinite alternate;
+    animation-delay: var(--sway-delay, 0s);
+  }
+}
+
+@keyframes site-sway {
+  from {
+    transform: rotate(-1.2deg);
+  }
+  to {
+    transform: rotate(1.2deg) translateY(-3px);
+  }
+}
+@keyframes site-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes site-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes site-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-marquee,
+  .site-caret::after,
+  .site-pulse {
+    animation: none;
+  }
+  .site-raise,
+  a.site-raise:hover,
+  .site-menu {
+    transform: none;
+    transition: none;
+  }
+}

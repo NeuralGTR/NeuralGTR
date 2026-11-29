@@ -102,8 +102,33 @@ status page ([model-versions.md](../models/model-versions.md)).
 - [x] Base-agnostic recipe (settings only, loss mask from the chat template) and a release gate ([model-spec.md](../models/model-spec.md))
 - [ ] A bigger base (27B-70B) on a rented 80 GB GPU; multi-GPU (FSDP) fine-tuning for bigger ones
 
+## Next: launch, local first and free (see direction.md)
+The 2026-11-29 direction: the desktop app is the main product, a local model is the default, everything works
+without an account, and the app is free.
+- [x] Owner: the code is AGPL-3.0 ([decisions.md](decisions.md#2026-11-29-the-code-is-agpl-30))
+- [x] Welcome, README and banner describe every model and local models, not GTR by default
+- [x] A website at `/` (what NeuralGTR is, download, privacy, questions); the browser app moved to `/app`, Code to
+      `/app/code` ([web.md](../product/web.md#website), [decisions.md](decisions.md#2026-11-29-the-website-at--the-app-at-app))
+- [x] The website redesigned for local-model and privacy-minded users and teams: every product, local models in
+      three steps, where each chat goes, teams; pictures drawn in code, hand-drawn people and a rounded look of its own
+      ([web.md](../product/web.md#website))
+- [x] Local first in the app: a running local model leads the picker and is the default for new chats
+      ([web.md](../product/web.md#model-picker))
+- [ ] Each product's own UI (web app, desktop, extension, phone page) reworked for privacy-minded users and teams
+- [ ] Publish the desktop builds as GitHub Releases and set `DOWNLOAD_URL` in `web/src/lib/site.ts` (the website and
+      the Code page then link to it instead of **Coming soon**); set `SOURCE_URL` when the repository is public
+- [ ] Owner: a signed and notarized macOS build (Apple Developer Program), so the download opens without warnings
+- [ ] Owner: GitHub Sponsors once the repository is public; then add `.github/FUNDING.yml` so the repo shows **Sponsor**
+- [ ] **Bundle llama-server** in the desktop app on every platform, so local models need no `brew install llama.cpp`
+      ([desktop.md](../product/desktop.md#local-models))
+- [ ] **First run sets up a local model:** check the computer's memory and GPU, suggest the best model that fits,
+      download and start it in one click, then open a chat; no account, no settings
+- [ ] Owner: scan the whole git history for secrets, then make the repository public
+- [ ] A short demo (GIF or video) at the top of the README: download, first run, a question about a file, Code
+- [ ] Owner: decide on a contributor agreement before outside contributions (needed only to relicense later)
+
 ## Next: bring your own model (see direction.md)
-- [x] Owner: new direction, a private AI workspace with GTR by default or any model ([direction.md](../product/direction.md))
+- [x] Owner: new direction, a private AI workspace with any model ([direction.md](../product/direction.md))
 - [x] Check that message text never reaches server logs, before any privacy copy claims it
 - [x] API keys for OpenAI-compatible providers: settings screen, keys encrypted per user, routing
 - [x] Anthropic adapter, including tool calls (search, Python, visual answers)
@@ -122,7 +147,8 @@ status page ([model-versions.md](../models/model-versions.md)).
       model switch goes on from the full conversation), and its WebSocket mode
 - [ ] Later: one-command self-hosting of GTR (GGUF exports published under a license the owner picks, `ollama run` / LM Studio steps, a one-line installer); needs the license decision first
 - [ ] Store builds: report button on replies, age rating, `no-explicit` for GTR
-- [ ] Owner: pricing, end-to-end encryption, explicit content on the web (age checks, payment processor)
+- [ ] Owner: end-to-end encryption, explicit content on the web (age checks, payment processor); a paid plan only if
+      one is ever added (the app is free, direction.md)
 
 ## Next: chats (see web.md)
 Items from the Code list below that chats need as well, for every model (2026-11-25). Where both have it,
@@ -215,7 +241,7 @@ build it once in `web/src/lib/` and use it in both.
 - [x] Desktop parity (owner, 2026-11-26): Scheduled and sharing in the desktop app, the account page inside the app (password, two-step, sessions, export, deletion; session rotation kept), synced data cleared on every sign-out ([desktop.md](../product/desktop.md#signing-in), [sync.md](../product/sync.md#signing-out))
 - [x] The account's model providers in the desktop app, through the account service (keys stay there), with a switch per account feature in Settings → Your data ([desktop.md](../product/desktop.md#your-accounts-providers))
 - [x] Check the parity work live in a desktop build: synced chats gone after sign-out, Account opens in the app, share links use the service address (checked live 2026-11-26)
-- [x] Redesign the web Code page (`web/src/components/code/code-page.tsx`, owner, 2026-11-26): clear hero, short feature rows, real screenshots of NeuralGTR Code in light and dark (`web/public/code/changes-*`, 1600px; originals in `docs/images/code-shots/`), checked at 375px
+- [x] Redesign the web Code page (`web/src/components/code/code-page.tsx`, owner, 2026-11-26): clear hero, short feature rows, real screenshots of NeuralGTR Code in light and dark (`web/public/site/changes-*`, 1600px; originals in `docs/images/code-shots/`), checked at 375px
 - [x] Owner's decision: let tool-capable models decide when to search (the `web_search` tool, as other assistants do) instead of searching before every reply in auto mode; keep pre-search for **Always** and models without tools (2026-11-26, [search.md](../product/search.md#when-the-search-runs-before-the-reply)). GTR v8 grounded rows use the pre-search format
 - [x] Coding agent in a folder: sandboxed commands, diffs, checkpoints, plan mode, read-only subagents, Inspector
 - [x] Computer access: terminal and files outside the project, asked in a native dialog every time ([desktop.md](../product/desktop.md#computer-access))
@@ -366,7 +392,7 @@ the cost. Each item works with any model, not only GTR.
   - [x] Access levels per device, chosen when pairing and changeable later; full control checked on the computer
     (context rebuilt, two allowlists for calls)
   - [x] The Code UI's desktop calls through one bridge, carried as protocol `call` messages; one workspace with a
-    swappable connection (in the app, remote); `/pair` moves a full-control device to `/code`
+    swappable connection (in the app, remote); `/pair` moves a full-control device to `/app/code`
   - [x] Pairing through your account: the computer list (**Code → Your computers**) and the first-time approval
     in a native dialog on the desktop (2026-11-26)
   - [x] Flag dropped: remote Code runs wherever the relay does (2026-11-26)
@@ -496,8 +522,8 @@ client attaches to, and reach into editors. In rough order; each works with any 
      selection, one line and several lines; a second press adds to the open ngtr; a multi-root workspace gets one
      ngtr per folder; a file outside the folder shows the warning; a wrong `neuralgtr.ngtr.path` shows the install
      message; Windows (`ngtr.cmd` may need `neuralgtr.ngtr.path` set). It was only checked through its tests and
-     `NGTR_PREFILL` in a pseudo-terminal. Before the Marketplace or Open VSX: a publisher account, an icon, a
-     licence decision (it says `UNLICENSED`) and a store README.
+     `NGTR_PREFILL` in a pseudo-terminal. Before the Marketplace or Open VSX: a publisher account, an icon, and a store README
+     (the licence is AGPL-3.0-only).
    - The new desktop UI in a rebuilt app (export/import buttons, references, the Help menu's troubleshooting
      items, phone notifications on a real phone). Rebuild with `NEURALGTR_ACCOUNT_SERVER` set.
    - Publish the Chrome extension (store listing, privacy form).

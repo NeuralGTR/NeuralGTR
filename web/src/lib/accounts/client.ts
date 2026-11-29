@@ -22,9 +22,9 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   return data;
 }
 
-/** Where to go after signing in: a same-site path from `?next=`, else the chat. */
+/** Where to go after signing in: a same-site path from `?next=`, else the chat (/app). */
 export function safeNext(next: string | null | undefined): string {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
+  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/app";
 }
 
 export const NUDGE_KEY = "neuralgtr.signupNudge";

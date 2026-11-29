@@ -2,7 +2,7 @@
 Type=Application
 Name=NeuralGTR
 GenericName=AI workspace
-Comment=A private AI workspace: chats, documents and a coding agent, with your own models or ours.
+Comment=A free AI workspace for local models: chats, documents and a coding agent, or bring any model.
 Exec=neuralgtr %U
 Icon=com.neuralgtr.desktop
 Terminal=false

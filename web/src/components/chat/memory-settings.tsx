@@ -67,7 +67,7 @@ export function MemorySettings(props: MemorySettingsProps) {
       </Row>
       <Row
         title="What GTR remembers"
-        hint={`${memories.length} of ${MAX_MEMORIES}. Pinned memories are always used and GTR never changes them. When memory is full, the least used of GTR's own go first.`}
+        hint={`${memories.length} of ${MAX_MEMORIES}. Pinned memories are always used and the model never changes them. When memory is full, the least used of the ones it saved go first.`}
         stack
       >
         <form

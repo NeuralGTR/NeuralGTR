@@ -4,7 +4,7 @@
   "description": "NeuralGTR in your browser: lets NeuralGTR chats, Code and ngtr use your own browser",
   "private": true,
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "author": "Cemal Shabinas",
   "scripts": {
     "build": "node scripts/build.mjs",

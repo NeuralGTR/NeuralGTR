@@ -77,7 +77,7 @@ export function Row({ title, hint, children, stack }: { title: string; hint?: Re
 }
 
 /** A full page with a back arrow and a title, like Settings. */
-export function PageHeader({ title, back = "/", right }: { title: string; back?: string; right?: ReactNode }) {
+export function PageHeader({ title, back = "/app", right }: { title: string; back?: string; right?: ReactNode }) {
   return (
     <header data-titlebar="page" className="flex h-16 shrink-0 items-center gap-3 border-b border-border px-3 sm:px-5">
       <Link

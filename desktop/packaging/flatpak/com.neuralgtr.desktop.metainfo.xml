@@ -2,15 +2,16 @@
 <component type="desktop-application">
   <id>com.neuralgtr.desktop</id>
   <name>NeuralGTR</name>
-  <summary>A private AI workspace</summary>
+  <summary>A free AI workspace for local models</summary>
   <developer id="com.neuralgtr">
     <name>Cemal Shabinas</name>
   </developer>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>LicenseRef-proprietary</project_license>
+  <project_license>AGPL-3.0-only</project_license>
   <description>
-    <p>Chats, documents and a coding agent, with your own models or ours. Bring an API key for any provider or an
-      OpenAI-compatible endpoint, or use the GTR models.</p>
+    <p>Run open models on your own computer and use them for chats, documents and a coding agent. Nothing you
+      send to a local model leaves the computer. Or bring an API key for any provider or an OpenAI-compatible
+      endpoint, or use hosted models. Free, and no account needed.</p>
     <p>NeuralGTR Code works in your project folders and runs their commands with your computer's own tools, optionally
       in a sandbox.</p>
   </description>

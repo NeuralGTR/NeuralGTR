@@ -29,7 +29,7 @@ const linux = {
   bin: "NeuralGTR",
   productName: "NeuralGTR",
   genericName: "AI workspace",
-  description: "A private AI workspace: chats, documents and a coding agent, with your own models or ours.",
+  description: "A free AI workspace for local models: chats, documents and a coding agent, or bring any model.",
   icon: "assets/icon.png",
   categories: ["Utility", "Development"],
 };
@@ -78,7 +78,7 @@ export default {
     {
       name: "@electron-forge/maker-rpm",
       platforms: ["linux"],
-      config: { options: { ...linux, license: "Proprietary", specTemplate: path.resolve("packaging", "rpm", "spec.ejs") } },
+      config: { options: { ...linux, license: "AGPL-3.0-only", specTemplate: path.resolve("packaging", "rpm", "spec.ejs") } },
     },
     { name: "@reforged/maker-appimage", platforms: ["linux"], config: { options: linux } },
   ],

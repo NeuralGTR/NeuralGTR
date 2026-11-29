@@ -27,6 +27,35 @@ export interface LocalStatus {
   downloading: string[];
 }
 
+/**
+ * One-click models for Settings → Models → On this computer (docs/product/desktop.md#local-models): open
+ * (Apache-2.0) Qwen models at Q4_K_M, by how much memory the computer has. Links checked 2026-11-29; the desktop
+ * app still only downloads .gguf files from Hugging Face (local-rules.ts).
+ */
+export const RECOMMENDED_MODELS = [
+  {
+    name: "Qwen3 4B Instruct",
+    file: "Qwen3-4B-Instruct-2507-Q4_K_M",
+    note: "Fast, for any computer with 8 GB of memory",
+    size: 2_497_281_120,
+    url: "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+  },
+  {
+    name: "Qwen3 14B",
+    file: "Qwen3-14B-Q4_K_M",
+    note: "Smarter, for 16 GB of memory",
+    size: 9_001_753_984,
+    url: "https://huggingface.co/unsloth/Qwen3-14B-GGUF/resolve/main/Qwen3-14B-Q4_K_M.gguf",
+  },
+  {
+    name: "Qwen3 30B A3B Instruct",
+    file: "Qwen3-30B-A3B-Instruct-2507-Q4_K_M",
+    note: "The best of the three, for 32 GB of memory",
+    size: 18_556_686_752,
+    url: "https://huggingface.co/unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF/resolve/main/Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf",
+  },
+] as const;
+
 export const LOCAL_PREFIX = "local";
 
 /** A stable connection id for a local model (providers.ts wants 6-20 lowercase letters and digits). */

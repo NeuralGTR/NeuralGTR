@@ -93,7 +93,7 @@ export function AdminApp({ base, initial }: { base: string; initial: ConsoleRout
   if (!me || !console || !me.staffRole) {
     return (
       <div className="flex h-dvh flex-col bg-background text-foreground">
-        <PageHeader title="Admin" back={productUrl("/")} />
+        <PageHeader title="Admin" back={productUrl("/app")} />
         <main className="mx-auto w-full max-w-lg px-5 py-12">
           <h2 className="text-2xl font-semibold tracking-tight">Staff only</h2>
           <p className="mt-2 text-sm text-muted">This account can&apos;t open the admin console.</p>
@@ -111,7 +111,7 @@ export function AdminApp({ base, initial }: { base: string; initial: ConsoleRout
       <div className="flex h-dvh flex-col bg-background text-foreground">
         <PageHeader
           title="Admin"
-          back={productUrl("/")}
+          back={productUrl("/app")}
           right={
             <div className="flex items-center gap-1">
               <button

@@ -5,11 +5,13 @@ before changing anything, and update it whenever you change how the project work
 
 ## What this project is
 
-**NeuralGTR is a private AI workspace: our own GTR model by default, or any model the user
-brings** (an API key for an external provider, or any OpenAI-compatible endpoint). The full
+**NeuralGTR is a free, open-source AI workspace for every model:** a model running on the user's own
+computer (the desktop app is the main product), the user's own provider keys or any OpenAI-compatible
+endpoint, or our hosted models, with GTR as one of them. Private by default, no account needed. The full
 direction, the privacy promises and what each one's status is, and the per-channel plan are in
-`docs/product/direction.md` (owner's decision, 2026-11-24). Lead with privacy and choice in copy and
-docs; don't lead with "refusal-free". Never state a privacy claim that `docs/product/direction.md` doesn't
+`docs/product/direction.md` (owner's decisions, 2026-11-24 and 2026-11-29). Lead with privacy, choice
+and local models in copy and docs; don't lead with "refusal-free", and don't present GTR as the default
+while it is hidden. Never state a privacy claim that `docs/product/direction.md` doesn't
 mark true (in particular, never "we can't read your chats": encryption is server-side).
 
 The GTR models are built **from scratch**: our own architecture code,
@@ -216,13 +218,19 @@ neuralgtr/            Python package (the importable code); tests/ mirrors its s
 web/                  browser chat UI (Next.js + TypeScript); see docs/product/web.md; area rules in web/AGENTS.md
   src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/product/web.md#interface);
                       login/, account/, admin/ pages and api/auth|account|admin (docs/product/accounts.md); link/ + api/auth/device/approve|token (desktop sign-in, docs/product/desktop.md#signing-in);
-                      code/ (ChatApp in its Code view: same shell as chats, docs/product/web.md#code-page);
+                      (site)/ the website's pages (/, /how-it-works, /products/<id>, /features, /compare, /privacy, /teams, /faq) around one layout;
+                      components/site/: content.ts every word the pages say, shell.tsx header and footer, parts.tsx line icons and shared pieces,
+                      scenes.tsx the animated scenes drawn in code, people.tsx + people-data.ts the hand-drawn people (after Open Peeps, CC0, restyled),
+                      reveal.tsx content easing in on scroll, site.css the site's look, theme-switch.tsx; links in lib/site.ts;
+                      docs/product/web.md#website;
+                      app/ the app itself: app/page.tsx the chat, app/code/ (ChatApp in its Code view: same shell as chats,
+                      docs/product/web.md#code-page); old /code redirects there, and the desktop app's / goes to /app (docs/product/web.md#addresses);
                       share/[token] (read-only link page) and api/shared|share|reports (docs/product/sharing.md); api/summary, api/geo;
                       api/tools (web_search / fetch_url for the model, SSRF-guarded);
                       pair/ (the phone page) and api/relay/[room] (the phone relay, NEURALGTR_PHONE_RELAY; docs/product/phone.md)
   src/proxy.ts        keeps each host to its routes (NEURALGTR_SURFACE: product vs admin console, lib/surface.ts,
-                      docs/operations/services.md) and redirects /account, /admin (and / when accounts are required) to /login
-  public/brand/       NeuralGTR lockups (light/dark)
+                      docs/operations/services.md), redirects /account, /admin (and /app when accounts are required) to /login, and old /code to /app/code
+  public/brand/       NeuralGTR lockups (light/dark); public/site/ screenshots on the website and the Code page
   src/components/     React components by feature (chat/, account/, admin/, share/, pairing/ the phone page), shared pieces in ui/;
                       admin/ is the console (docs/product/admin.md): admin-app.tsx shell, sections/ one file per section, command-palette.tsx (Cmd+K)
   src/hooks/          use-*.ts React hooks; use-chat.ts (conversations and replies) builds on use-memories.ts and use-models.ts
@@ -304,7 +312,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       account keys, openai.ts, anthropic.ts, endpoint.ts SSRF guard + NEURALGTR_LOCAL_PROVIDERS; api/providers,
                       components/chat/models-settings.tsx)
                       Shared UI worth knowing: components/chat/action-menu.tsx (the + and phone More menus),
-                      components/ui/provider-logos.tsx (provider logos, MIT, LobeHub Icons)
+                      components/ui/provider-logos.tsx (provider and app logos, MIT, LobeHub Icons)
   src/types/          shared types
   scripts/            sqlite-to-postgres.mts (one-time copy of an old SQLite accounts file into Postgres)
 desktop/              NeuralGTR Desktop (Electron + TypeScript; docs/product/desktop.md): src/main.ts starts the web app's standalone
@@ -339,7 +347,7 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
   searxng/            self-hosted SearXNG for web search (docker-compose.yml, settings.yml)
 .github/workflows/    CI: Python lint/format/tests, web lint/test/build, desktop lint/test; desktop-builds.yml (by hand: every platform's packages)
 .github/ISSUE_TEMPLATE/, pull_request_template.md   issue forms and the PR checklist
-CONTRIBUTING.md, SECURITY.md, CODE_OF_CONDUCT.md, .editorconfig   community files for a public repo (keep them in line with this file)
+CONTRIBUTING.md, CLA.md, SECURITY.md, CODE_OF_CONDUCT.md, .editorconfig   community files for a public repo (keep them in line with this file)
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
 configs/mixes/        SFT data mixes for open-weight fine-tunes (`export-sft --mix`, e.g. v8.yaml; SFTConfig keys)
 scripts/readme/       screenshots.mjs (README banner + app screenshots into docs/images/, headless Chrome; banner.html; docs/product/web.md#readme-images)
@@ -394,7 +402,7 @@ uvx modal deploy deploy/modal/neuralgtr_web.py  # web app + SearXNG on Modal, fr
 scripts/serve/gguf.sh exports/gtr-1-9b-ft-chat-gguf 8090   # serve the fine-tune GGUF (CTX=65536, KV=q8_0, SPEC=draft-mtp, MMPROJ=none for text only)
 scripts/serve/whisper.sh                        # local Whisper on :8178 for the mic button
 scripts/serve/embed.sh                          # Qwen3-Embedding-0.6B on :8091 for document search (BM25 without it)
-cd web && npm install && npm run dev             # web UI on :3000 (needs `serve` running)
+cd web && npm install && npm run dev             # website on :3000, the app at :3000/app (needs `serve` running)
 cd web && npm run lint && npm test && npm run build   # must pass before committing web changes
 cd web && NEURALGTR_DATABASE_URL=postgres://... node scripts/sqlite-to-postgres.mts .data/neuralgtr.db   # once: old SQLite accounts into Postgres
 cd desktop && npm install && npm run web && npm start   # NeuralGTR Desktop: build the web app into it, then run it (docs/product/desktop.md)
@@ -514,7 +522,9 @@ consistent:
 - Do not insert references to other AI companies or models into code, data, docs,
   or system prompts, except where technically necessary (e.g. citing an
   architecture paper, naming a dataset, the identity filter regex, or a provider
-  integration for bring-your-own-model: provider names, API formats and model ids).
+  integration for bring-your-own-model: provider names, API formats and model ids),
+  and the website's comparison table (owner, 2026-11-29; `/compare`, `COMPARE` in `web/src/components/site/content.ts`:
+  facts only, checked against each product's own pages, dated).
 - Commit messages describe the change and nothing else.
 
 ### Browser
@@ -548,8 +558,8 @@ consistent:
   - In the same run, go through the same list against the code as it is now, even if nothing changed,
     and fix what's stale: `README.md` (every feature listed still works as it says, every shipped one
     is there), this file, `docs/README.md`'s index, the roadmap's statuses (`docs/project/roadmap.md`),
-    the privacy promises in `docs/product/direction.md` against what the app really does, the prices
-    of paid services in the docs, and the app's and agent's prompts and tool descriptions against the
+    the privacy promises in `docs/product/direction.md` against what the app really does, the website's comparison table
+    against the other products' own pages (bump `COMPARED_AS_OF`), the prices of paid services in the docs, and the app's and agent's prompts and tool descriptions against the
     features they name.
   - **Last update check: 2026-11-25.** Update this date after each run.
   - At the start of every session, compare that date with today. If it is more than 7 days old (or
@@ -636,6 +646,7 @@ consistent:
     `desktop/native/input` (key parsing, keycode tables, and the check that input only reaches the approved app).
   - **Terminal service** (Linux, macOS, Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in
     `desktop/native/terminal`, including a real shell in the service; the desktop job builds it before its tests.
+- `.github/workflows/cla.yml` asks outside contributors to sign CLA.md on their pull request.
 - `.github/workflows/desktop-builds.yml` builds every package (and installs the AUR one on Arch); it runs by hand and on
   pull requests that change the packaging.
 - `main` is branch-protected: both CI jobs are required checks for pull requests,
@@ -714,10 +725,15 @@ consistent:
   `~/.neuralgtr/`; docs/product/desktop.md#the-neuralgtr-folder). Never write the app's own state there (approvals, permissions,
   sessions): a repo must not be able to grant itself anything. Files that make the app run something stay approval-gated (trust.ts).
 
-### Licensing (needs owner review)
-- This code is **proprietary**: no one may use, copy, modify, or distribute it
-  without permission from **Cemal Shabinas**. See `LICENSE`.
-- **TODO (owner):** review the license choice before any public release, including
-  the licenses of training datasets (FineWeb-Edu: ODC-By; SmolTalk: Apache-2.0)
-  and what they require for released weights.
-- Do not add third-party code without checking its license is compatible and noting it.
+### Licensing
+- The code is licensed under the **GNU AGPL v3.0** (`AGPL-3.0-only`, owner's decision 2026-11-29; see `LICENSE`
+  and docs/project/decisions.md). Copyright Cemal Shabinas. Every package manifest says `AGPL-3.0-only`
+  (npm, Cargo, the Linux packages); a new one does too. The NeuralGTR name and logo are not licensed with the code.
+- **Outside contributions need the signed [Contributor License Agreement](CLA.md)** (`.github/workflows/cla.yml`),
+  which lets the owner relicense them; never merge an outside pull request whose CLA check hasn't passed, and never
+  weaken the agreement or the check (docs/project/decisions.md, "A contributor agreement before outside contributions").
+- Third-party code must be AGPL-compatible (MIT, BSD, Apache-2.0, ISC, LGPL, GPL-3.0 are; GPL-2.0-only and
+  "non-commercial" licenses are not); note what you add and its license.
+- **TODO (owner):** model weights and datasets are not covered by the code's license. Before releasing weights,
+  decide their license and check what the base model and training datasets require
+  (FineWeb-Edu: ODC-By, attribution; SmolTalk: Apache-2.0).

@@ -77,10 +77,10 @@ import { useChatSkills } from "@/hooks/use-chat-skills";
 import { CodePage } from "@/components/code/code-page";
 import { CODE_NEW_EVENT, CODE_SEARCH_EVENT, CodeWorkspace } from "@/components/code/code-workspace";
 import { RemoteCode } from "@/components/code/remote-code";
-import { useCodeBridge, useDesktopBridge } from "@/lib/desktop/desktop-bridge";
+import { desktopBridge, useCodeBridge, useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { UpdateBanner } from "./update-banner";
 import { VoiceMode } from "./voice-mode";
-import { WelcomeDialog, WELCOME_KEY } from "./welcome-dialog";
+import { SETUP_KEY, WelcomeDialog, WELCOME_KEY, type Route } from "./welcome-dialog";
 
 const SIDEBAR_KEY = "neuralgtr.sidebar";
 
@@ -125,9 +125,12 @@ export function ChatApp({ initialView = "chat" }: { initialView?: AppView } = {}
   );
 }
 
+/** The welcome's key: the desktop app asks where chats run (its own key), a browser shows the welcome. */
+const welcomeKey = () => (desktopBridge() ? SETUP_KEY : WELCOME_KEY);
+
 function loadWelcome(): boolean {
   try {
-    return window.localStorage.getItem(WELCOME_KEY) === null;
+    return window.localStorage.getItem(welcomeKey()) === null;
   } catch {
     return false;
   }
@@ -146,11 +149,11 @@ const iconBtn =
 
 type AppView = "chat" | "code";
 
-const viewOf = (path: string): AppView => (path === "/code" || path.startsWith("/code/") ? "code" : "chat");
+const viewOf = (path: string): AppView => (path === "/app/code" || path.startsWith("/app/code/") ? "code" : "chat");
 
 function ChatView({ initialView }: { initialView: AppView }) {
   // Chats and Code share this shell: switching keeps the sidebar (its width, account, Donate, Settings) and only
-  // swaps the middle of the sidebar and the main column. The address follows (/ or /code) without a page load.
+  // swaps the middle of the sidebar and the main column. The address follows (/app or /app/code) without a page load.
   const [view, setViewState] = useState<AppView>(initialView);
   const [codeSlot, setCodeSlot] = useState<HTMLElement | null>(null);
   const bridge = useDesktopBridge();
@@ -159,7 +162,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const remoteOn = useRemoteCodeOffered(bridge);
   const goView = useCallback((next: AppView) => {
     switchView(next, setViewState);
-    const path = next === "code" ? "/code" : "/";
+    const path = next === "code" ? "/app/code" : "/app";
     if (window.location.pathname !== path) window.history.pushState(null, "", path);
   }, []);
   useEffect(() => {
@@ -168,7 +171,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   useEffect(() => {
-    // Switching views loads no page, so the tab title has to follow both ways (app/code/page.tsx sets the first one).
+    // Switching views loads no page, so the tab title has to follow both ways (app/app/code/page.tsx sets the first one).
     document.title = view === "code" ? "Code · NeuralGTR" : "NeuralGTR";
   }, [view]);
   const account = useAccount();
@@ -261,7 +264,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const closeWelcome = useCallback(() => {
     setWelcomeOpen(false);
     try {
-      window.localStorage.setItem(WELCOME_KEY, "1");
+      window.localStorage.setItem(welcomeKey(), "1");
     } catch {}
   }, []);
   const isDesktop = useMediaQuery("(min-width: 768px)");
@@ -879,13 +882,13 @@ function ChatView({ initialView }: { initialView: AppView }) {
             {nudge && promptEvery > 0 && <SignupNudge signupOpen={account.info?.signup !== "closed"} onDismiss={dismissNudge} />}
             {chat.sync.typing && (
               <p role="status" className="mb-2 px-2 text-xs text-muted">
-                GTR is answering {chat.sync.typing}…
+                Replying to {chat.sync.typing}…
               </p>
             )}
             {composer}
             {!isEmpty && (
               <p className="mt-2 text-center text-xs text-muted">
-                {isPrivate ? "Private chat: not saved, no memory. " : ""}GTR can make mistakes. Check important info.
+                {isPrivate ? "Private chat: not saved, no memory. " : ""}AI can make mistakes. Check important info.
               </p>
             )}
           </div>
@@ -949,7 +952,19 @@ function ChatView({ initialView }: { initialView: AppView }) {
         streaming={chat.isStreaming}
         paused={voice.status !== "off" || welcomeOpen}
       />
-      <WelcomeDialog open={welcomeOpen} onClose={closeWelcome} />
+      <WelcomeDialog
+        open={welcomeOpen}
+        onClose={closeWelcome}
+        onChoose={
+          bridge
+            ? (route: Route) => {
+                closeWelcome();
+                // A model on this computer and your own key are both set up in Settings → Models.
+                if (route !== "hosted") openSettings("models");
+              }
+            : undefined
+        }
+      />
       <DonateDialog open={donateOpen} onClose={() => setDonateOpen(false)} />
       {isDesktopApp && <McpFormDialog />}
       {isDesktopApp && <ScreenSetupDialog />}
