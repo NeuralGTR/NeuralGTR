@@ -1,7 +1,7 @@
 import { unzipSync, strFromU8 } from "fflate";
 
 /**
- * Text of Word (.docx) and Excel (.xlsx) files, read in the page like PDFs (docs/product/web.md#attachments).
+ * Text of Word (.docx) and Excel (.xlsx) files, read in the page like PDFs (docs/product/web.md#how-it-works, Attachments).
  * Both are zip archives of XML (Office Open XML). We read only the parts that hold text: a document's body
  * (paragraphs, and tables as Markdown tables) and a workbook's sheets (each a Markdown table under its name).
  * Pure: bytes in, text out, so it runs the same in the page, in Code and in tests.

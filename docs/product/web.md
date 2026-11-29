@@ -125,7 +125,9 @@ Everything the pages say is in `components/site/content.ts`, so the pages, the m
 - **Every privacy line** on the page is one [direction.md](direction.md) marks true. When a promise changes
   there, change the page in the same change.
 - **The screenshots** are `web/public/site/chat.png`, the README's `docs/images/app-chat-dark.png` resized to
-  1600 px wide (`sips -Z 1600`), and the Code page's `changes-dark.png`; refresh them when the README images are retaken ([README images](#readme-images)).
+  1600 px wide (`sips -Z 1600`), and `changes-light.png` / `changes-dark.png` (on the Code product page and the app's
+  Code page), from the full-size window captures in `docs/images/code-shots/`. Refresh them when the README images are
+  retaken ([README images](#readme-images)).
 
 ## Stack
 
@@ -1343,6 +1345,13 @@ another server), draws the banner from `scripts/readme/banner.html` (the brand l
 a small network drawing, dark and light), then loads the app (`/app`) with sample chats put in
 `localStorage` and captures the desktop chat (dark), start screen and first-run welcome (light),
 and the phone start screen in both themes. No model is called; the chats shown are sample data.
+
+The Code screenshots (`docs/images/code-shots/changes-*.png`) are a real session in NeuralGTR Desktop, since the Code
+workspace runs only there: a small sample project with two failing tests (a `slugify` function, `node --test`), the
+task "Two tests in test/ are failing. Find out why and fix them." in **Auto-edit**, then the **Changes** tab with the
+file's diff open and the left sidebar closed (so no one's own sessions or name show). Capture the window in each theme
+(**Settings → General → Appearance**) with `screencapture -x -o -l <window id>`, then `sips -Z 1600` each into
+`web/public/site/`.
 
 ## Checks
 

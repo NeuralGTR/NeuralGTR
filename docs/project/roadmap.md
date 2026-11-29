@@ -472,39 +472,16 @@ client attaches to, and reach into editors. In rough order; each works with any 
       (steer, Enter) or waits until the turn ends (queue, Alt+Enter or the clock button), chosen per message (2026-11-26,
       [desktop.md](../product/desktop.md#steering))
   - [x] Queue from `ngtr` (Alt+Enter) and the phone page (the clock button) (2026-11-27)
-**What's left (updated 2026-11-28, end of the day; every session idle, everything on `main`, nothing pushed):**
+**What's left (updated 2026-11-29):**
 
-1. **Before anything else: check and push what's committed.** About 40 commits from 2026-11-27 and 2026-11-28
-   (agents, commands, variants, session tools, export/import, references, skill catalogs, Code mode MCP, team
-   settings from a URL, corporate networks, phone notifications, troubleshooting, provider replay tests, all the
-   `ngtr` work, the VS Code extension, GTR rows for team tools, slips, pictures and artifacts) were each tested on
-   their own by the session that made them, never all together. Run every check from AGENTS.md on the whole tree
-   (pytest + ruff, web lint/test/build, desktop lint/test, extension lint/test/build, `vscode/` lint/test/build,
-   both cargo crates), fix what breaks, then push and watch CI.
-2. **Uncommitted work in the tree, not reviewed:**
-   - `desktop/src/code/host.ts` and `preload.cts`: a half-done move of the `code:tool` and
-     `code:nested-instructions` handlers (an import moved, a `});` added, the handlers deleted from where they
-     were). Owner unknown; check that it builds, or `git checkout` the two files.
-   - `web/src/lib/agent/policy.ts`: reads `process.platform` through `globalThis` so the file also runs in plain
-     Node (the prompt bridge). Small; test and commit.
-   - `neuralgtr/evals/suites.py`, `agent_evals.py`, `tests/evals/test_evals.py`: the eval client re-encodes a tool
-     call cut off mid-arguments before sending history back (llama-server answered 500 on v6). Belongs to the v8
-     gate run below; commit with it.
-   - `docs/product/desktop.md`, `docs/models/fine-tune-log.md`, `docs/models/model-versions.md`: edits from the
-     sessions above and the v8 run; commit each with the work it describes.
-   - `desktop/build-info.json`: written by a desktop build; should be gitignored, not committed.
+1. **Done 2026-11-29:** every check from AGENTS.md passed on the whole tree and everything is pushed (`bb28606`).
+   CI on GitHub didn't run: the account's Actions billing is blocked. Fix billing (or make the repository public) and
+   re-run CI.
+2. **Done 2026-11-29:** the uncommitted work was checked and committed; the tree is clean.
 3. **Serve GTR v8:** upload the GGUF, deploy the candidate, run eval set v2 on base, v6 and v8, `neuralgtr gate`,
    then serve (steps under "Serve GTR v8" near the top of this file).
-4. **Docs the sessions left:** a `docs/README.md` row for `docs/product/vscode.md`; `vscode/` in AGENTS.md's
-   layout, commands (`cd vscode && npm install && npm run lint && npm test && npm run build`) and CI section (the
-   **VS Code extension** job is already in `.github/workflows/ci.yml`, e0d495e); `vscode/src/extension.ts` and
-   `mention.ts`, and `desktop/cli/prefs.ts`, `diffview.ts`, `whats-new.ts`, `references.ts`, `skill-catalogs.ts`,
-   `web-push.ts` in the layout, and from the code-ops work `web/src/lib/agent/cache-warm*.ts`, `browser-devtools.ts`,
-   `lib/network/corporate.ts`, `node/diagnostics.ts`, `lib/pairing/push-machine.ts`, `hooks/use-phone-push.ts`,
-   `public/pair-sw.js`, `src/test/provider-replay.ts` + `src/test/fixtures/`, `scripts/record-provider.mts`,
-   `desktop/src/network.ts`, `network-electron.ts`, `log-file.ts`, `troubleshooting.ts`; `docs/README.md` rows
-   for `docs/operations/corporate-networks.md` and `docs/operations/troubleshooting.md`; README.md features for the extension, references, phone notifications and
-   corporate networks.
+4. **Done 2026-11-29:** the docs the sessions left (`vscode/`, corporate networks, troubleshooting, phone notifications,
+   provider replay tests and the new `ngtr` files in AGENTS.md, README.md and `docs/README.md`).
 5. **Needs a person (can't be checked from here):**
    - `ngtr` in iTerm2 and Terminal.app. The headless check (pyte through a pseudo-terminal, light and dark, 80 and
      50 columns, a fake model; 2026-11-28) passed, but it only sees the colours `ngtr` sets, not the terminal's own.

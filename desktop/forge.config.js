@@ -39,7 +39,7 @@ export default {
     name: "NeuralGTR",
     executableName: "NeuralGTR",
     appBundleId: "com.neuralgtr.desktop",
-    // Made from the brand icon by scripts/make-icon.py.
+    // Made from the brand icon by scripts/make_icon.py.
     icon: "assets/icon",
     appCategoryType: "public.app-category.productivity",
     asar: true,

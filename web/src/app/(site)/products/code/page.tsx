@@ -12,7 +12,7 @@ export default function CodePage() {
           Code in the desktop app: the session on the left, the changes it made on the right.
         </Heading>
         <div className="mt-10">
-          <Shot light="/site/changes-light.png" dark="/site/changes-dark.png" alt="NeuralGTR Code showing a session and the diff of the files it changed" width={1600} height={1050} />
+          <Shot light="/site/changes-light.png" dark="/site/changes-dark.png" alt="NeuralGTR Code showing a session and the diff of the files it changed" width={1600} height={925} />
         </div>
       </Section>
     </ProductPage>

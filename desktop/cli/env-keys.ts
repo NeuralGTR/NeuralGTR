@@ -1,5 +1,5 @@
 /**
- * Keys `ngtr` takes from its environment (docs/product/desktop.md#keys-from-the-environment): the user's own model
+ * Keys `ngtr` takes from its environment (docs/product/desktop.md#without-a-neuralgtr-server): the user's own model
  * providers (for `--standalone`, or sent to the server with `--env-keys` the way the web app sends a key kept in the
  * browser) and a web search backend. Nothing here is written to disk or logged.
  */

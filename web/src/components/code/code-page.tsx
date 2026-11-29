@@ -132,7 +132,7 @@ export function CodePage({
             src="/site/changes-light.png"
             alt="NeuralGTR Code after fixing two failing tests: the agent's explanation beside the Changes panel with the edited file"
             width={1600}
-            height={1050}
+            height={925}
             className="brand-light h-auto w-full"
           />
           {/* eslint-disable-next-line @next/next/no-img-element -- see above */}
@@ -141,7 +141,7 @@ export function CodePage({
             alt=""
             aria-hidden
             width={1600}
-            height={1050}
+            height={925}
             className="brand-dark h-auto w-full"
           />
         </figure>

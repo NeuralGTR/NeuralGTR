@@ -124,7 +124,7 @@ into a package when a second user of it exists.
   microphone and location usage strings, signing and notarization from environment variables, and the
   packages for each platform ([Builds](#builds)). No DMG yet: Forge's DMG maker pulls in packages with known
   vulnerabilities (`appdmg`, rechecked 2026-11-25).
-- `assets/icon.icns`: the app icon, made from the brand icon by `scripts/make-icon.py`.
+- `assets/icon.icns`: the app icon, made from the brand icon by `scripts/make_icon.py`.
 
 Run it while developing:
 

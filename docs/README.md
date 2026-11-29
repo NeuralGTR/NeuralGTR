@@ -36,6 +36,7 @@ Everything a person using NeuralGTR sees: the chat, search, memory, accounts and
 | [Remote control of Code](product/remote.md) | The full Code workspace in any browser: access levels, how it connects, what the computer checks |
 | [Browser extension](product/browser-extension.md) | NeuralGTR for Chrome: chats, Code and `ngtr` use your own browser, with your OK per site |
 | [NeuralGTR Desktop](product/desktop.md) | The desktop app: Electron shell, NeuralGTR Code (the coding agent), local models, updates, what is left |
+| [VS Code extension](product/vscode.md) | Opens `ngtr` beside your editor with the open file or selection |
 
 ## The models
 
@@ -73,6 +74,8 @@ How the running system is split up, hosted and protected.
 | [Services](operations/services.md) | The product, admin console, model and search services, and why there aren't more |
 | [Hosting](operations/hosting.md) | Free hosting on Modal: web and search container, scale-to-zero GPU, hosted Postgres |
 | [Security](operations/security.md) | Threat model, headers, network isolation, SSRF guard, audit results, known gaps |
+| [Corporate networks](operations/corporate-networks.md) | Company proxies, HTTPS inspection and client certificates for the desktop app and `ngtr` |
+| [Troubleshooting](operations/troubleshooting.md) | Logs, the agent host's state, CPU profiles, heap snapshots and private bug reports |
 
 ## Project
 

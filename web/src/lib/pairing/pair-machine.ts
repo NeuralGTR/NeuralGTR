@@ -1,5 +1,5 @@
 /**
- * Pairing a phone from the desktop app's Settings (docs/product/phone.md#pairing; web/AGENTS.md#lifecycles-are-state-machines):
+ * Pairing a phone from the desktop app's Settings (docs/product/phone.md#pairing-a-phone; web/AGENTS.md#lifecycles-are-state-machines):
  * ask the agent host for a link, show it as a code until a phone joins, it expires, or the user closes it. Pure;
  * components/chat/phones-settings.tsx is the driver.
  */

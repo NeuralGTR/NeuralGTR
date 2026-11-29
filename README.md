@@ -107,6 +107,8 @@ A Next.js chat app ([docs](docs/product/web.md)) that talks to any OpenAI-compat
   click and fill forms as you, in their own tab group, asking you before each new site. Ask in plain words or use
   `/browser`. It also has its own chat in Chrome's side panel, signed in to your NeuralGTR account, that can read and
   work in the page you're on. → [Browser extension](docs/product/browser-extension.md)
+- **VS Code:** one key opens `ngtr` beside your editor, in your folder, with the open file or selection already in
+  the message. → [VS Code extension](docs/product/vscode.md)
 - **Shared and group chats** with read-only links. → [Sharing](docs/product/sharing.md)
 - **Admin console** on its own host: staff roles, system health, Cmd+K search, CSV exports.
   → [Admin console](docs/product/admin.md)
@@ -311,6 +313,7 @@ judge). The default, `all`, runs our own suites.
 | `cd desktop && npm run cli && node build/cli/ngtr.cjs` | `ngtr`: NeuralGTR Code in a terminal, `-p` for one task (`--output-format json` for scripts), `ngtr stats` for tokens and cost, `ngtr log -f` to replay and follow a session ([ngtr](docs/product/desktop.md#ngtr)) |
 | `cd desktop && npm run make:linux && npm run make:flatpak` | Linux packages, then the Flatpak (`make:snap` for the Snap; [Builds](docs/product/desktop.md#builds)) |
 | `cd desktop && npm run cli:pack` | `ngtr` as an npm package to install with `npm install -g` ([installing](docs/product/desktop.md#installing-ngtr-from-npm)) |
+| `cd vscode && npm ci && npm run build` | Build the VS Code extension, then package and install it ([VS Code extension](docs/product/vscode.md#installing-it)) |
 | `cd extension && npm install && npm run build` | Build the browser extension, then load `extension/dist` unpacked in `chrome://extensions` ([Browser extension](docs/product/browser-extension.md#installing-it)) |
 
 </details>
@@ -321,10 +324,10 @@ The full docs are in [docs/](docs/README.md), grouped by topic:
 
 | | |
 | --- | --- |
-| **[The app](docs/README.md#the-app)** | direction, web app, providers, search, memory, sharing, accounts, sync, admin, desktop, agent host, phone |
+| **[The app](docs/README.md#the-app)** | direction, web app, providers, search, memory, sharing, accounts, sync, admin, desktop, agent host, phone, remote control, browser extension, VS Code |
 | **[The models](docs/README.md#the-models)** | architecture, data, training, scaling, API, fine-tuning, model spec, evals, versions |
 | **[Compute](docs/README.md#compute)** | Kaggle, rented GPUs, TPU Research Cloud |
-| **[Operations](docs/README.md#operations)** | services, hosting, security |
+| **[Operations](docs/README.md#operations)** | services, hosting, security, corporate networks, troubleshooting |
 | **[Project](docs/README.md#project)** | decisions, roadmap, plans |
 
 ## Contributing
