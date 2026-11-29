@@ -19,7 +19,9 @@ export function RivalMark({ rival, size = 44 }: { rival: (typeof RIVALS)[number]
   const box = "flex shrink-0 items-center justify-center rounded-2xl";
   if (rival === "neuralgtr") {
     return (
-      <span className={`${box} bg-[var(--site-text)] text-[var(--site-bg)]`} style={{ width: size, height: size }}>
+      // The app icon: a white N on a black tile in both themes (docs/product/web.md, Brand), with a hairline so the
+      // tile keeps its edge on the dark theme's cards.
+      <span className={`${box} bg-black text-white ring-1 ring-white/15`} style={{ width: size, height: size }}>
         <LogoMark size={Math.round(size * 0.6)} />
       </span>
     );
