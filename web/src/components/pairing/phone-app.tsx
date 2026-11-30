@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { Markdown } from "@/components/chat/markdown";
@@ -25,6 +25,7 @@ const explain = (e: unknown, watchOnly: string) => {
  */
 export function PhoneApp() {
   const t = useTranslations("pairing.phoneApp");
+  const format = useFormatter();
   const { state, view, command, forget, client, push } = usePhone();
   const notifications = usePhonePush(push);
   const [open, setOpen] = useState<string | null>(null);
@@ -90,7 +91,7 @@ export function PhoneApp() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px]">{s.title}</span>
                     <span className="block text-xs text-muted">
-                      {view.running[s.id]?.pending ? t("waitingForYourAnswer") : view.running[s.id] ? t("working") : new Date(s.updatedAt).toLocaleString()}
+                      {view.running[s.id]?.pending ? t("waitingForYourAnswer") : view.running[s.id] ? t("working") : format.dateTime(new Date(s.updatedAt), "full")}
                     </span>
                   </span>
                 </button>

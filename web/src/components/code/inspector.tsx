@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import type { ModelInfo } from "@/lib/chat/api-client";
@@ -512,6 +512,7 @@ function McpSummary({
   onReload: () => void;
 }) {
   const t = useTranslations("code.inspector");
+  const format = useFormatter();
   if (!list) return <>…</>;
   // Remote servers that ask for a sign-in, yours and (once approved) the project's.
   const signIns = [...list.user, ...(list.project?.trusted ? list.project.servers : [])].filter((s) => s.type === "http" && (s.needsSignIn || s.signedIn));
@@ -521,7 +522,7 @@ function McpSummary({
   return (
     <span className="flex flex-col gap-1">
       <span className="text-muted">
-        {own.length ? t("yours", { join: own.join(", ") }) : t("noneOfYoursSettings")}
+        {own.length ? t("yours", { join: format.list(own, "unit") }) : t("noneOfYoursSettings")}
         {p?.error ? "" : p ? t("inTheProjectNeuralgtr", { length: p.servers.length, trusted: String(p.trusted) }) : ""}
       </span>
       {p?.error && <span className="text-danger">{p.error}</span>}

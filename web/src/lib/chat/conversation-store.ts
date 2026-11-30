@@ -1,4 +1,5 @@
 import { normalizeMemories } from "@/lib/chat/memory";
+import { formatter, translator } from "@/lib/i18n/core";
 import { cleanOptions, cleanCustomModels } from "@/lib/models/model-options";
 import type { ChatSettings, Conversation, Memory, Project, SpendLimits } from "@/types/chat";
 import { uuid } from "@/lib/secure-context";
@@ -122,17 +123,20 @@ export function createId(): string {
 }
 
 export function titleFrom(text: string): string {
+  const tr = translator("chat");
   const t = text.trim().replace(/\s+/g, " ");
-  return t.length > 40 ? `${t.slice(0, 40)}…` : t || "New chat";
+  return t.length > 40 ? `${t.slice(0, 40)}…` : t || tr("chatApp.newChat");
 }
 
 /**
  * A private chat kept as a normal one ("Save chat"): no longer private, so it is stored and
- * listed, titled from its first message until GTR names it.
+ * listed, titled from its first message until the model names it.
  */
 export function savePrivate(c: Conversation, now = Date.now()): Conversation {
   const { private: _private, ...rest } = c;
   void _private;
   const first = c.messages.find((m) => m.role === "user" && !m.codeRun);
-  return { ...rest, title: first ? titleFrom(first.content || (first.attachments ?? []).map((a) => a.name).join(", ")) : "New chat", updatedAt: now };
+  const t = translator("chat");
+  const title = first ? titleFrom(first.content || formatter().list((first.attachments ?? []).map((a) => a.name), "unit")) : t("chatApp.newChat");
+  return { ...rest, title, updatedAt: now };
 }

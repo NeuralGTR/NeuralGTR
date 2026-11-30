@@ -1,4 +1,5 @@
 /** Input rules shared by the account forms (browser) and the routes (server). */
+import { translator } from "@/lib/i18n/core";
 
 export const PASSWORD_MIN = 10;
 export const PASSWORD_MAX = 256;
@@ -14,14 +15,15 @@ export function normalizeEmail(input: unknown): string | null {
 
 /** Why a new password is not accepted, or null when it is fine (NIST 800-63B: length, not composition rules). */
 export function passwordProblem(password: unknown, email?: string): string | null {
-  if (typeof password !== "string" || password.length < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters.`;
-  if (password.length > PASSWORD_MAX) return `Use at most ${PASSWORD_MAX} characters.`;
-  if (/^(.)\1+$/.test(password)) return "Don't use one character repeated.";
+  const t = translator("account");
+  if (typeof password !== "string" || password.length < PASSWORD_MIN) return t("password.tooShort", { min: PASSWORD_MIN });
+  if (password.length > PASSWORD_MAX) return t("password.tooLong", { max: PASSWORD_MAX });
+  if (/^(.)\1+$/.test(password)) return t("password.repeated");
   const lower = password.toLowerCase();
   if (email && lower.includes(email.split("@")[0]) && email.split("@")[0].length >= 4) {
-    return "Don't use your email address in your password.";
+    return t("password.hasEmail");
   }
-  if (COMMON.has(lower)) return "That password is too common.";
+  if (COMMON.has(lower)) return t("password.common");
   return null;
 }
 

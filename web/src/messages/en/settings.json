@@ -169,7 +169,8 @@
       "onlyIn": "Only in {project}",
       "deletedProject": "Only in a deleted project",
       "used": "Used {count, number}×"
-    }
+    },
+    "categoryName": "{id, select, identity {About you} preference {Preferences} work {Work and study} project {Projects and goals} relationship {People and pets} other {Other}}"
   },
   "models": {
     "account": "Account",
@@ -251,7 +252,8 @@
       "helper": "Background work and spending",
       "perModel": "One model at a time",
       "file": "Back up your setup"
-    }
+    },
+    "providerBlurb": "{kind, select, openai {GPT models} anthropic {Claude models} deepseek {Chat and reasoning models} gemini {Gemini models} xai {Grok models} mistral {Mistral and Codestral models} groq {Open models, very fast} cerebras {Open models, very fast} together {Open models in the cloud} fireworks {Open models in the cloud} openrouter {Hundreds of models, one key} custom {Ollama, LM Studio, vLLM, a gateway} other {}}"
   },
   "phones": {
     "phonesAndBrowsers": "Phones and browsers",
@@ -264,7 +266,7 @@
     "connectThroughYourAccount": "Connect through your account",
     "listThisComputerUnder": "List this computer under Code → Your computers on {hostOf}, for your browsers signed in to the same account. Each new browser is asked about here first, in a dialog where you choose what it may do.",
     "signInToYour": "Sign in to your NeuralGTR account to list this computer under Code → Your computers, so your browsers can connect without a code.",
-    "throughPaired": "Through {hostOf} · paired {value}{value2}",
+    "throughPaired": "Through {hostOf} · paired {when, date, short}{notifications, select, on { · notifications on} other {}}",
     "whatMayDo": "What {name} may do",
     "remove": "Remove",
     "connectingToTheRelay": "Connecting to the relay…",
@@ -485,7 +487,9 @@
       "account": "Account",
       "backups": "Backups",
       "danger": "Delete"
-    }
+    },
+    "accountFeature": "{id, select, providers {Your account''s providers} sync {Sync} schedules {Scheduled chats} sharing {Shared chats} other {}}",
+    "accountFeatureHint": "{id, select, providers {Use the provider keys saved in your account. Chats and Code with those models go through the service, which adds the key.} sync {Keep chats, projects, memories and settings the same as on your other devices (encrypted on the service).} schedules {Chats that run on the service at set times, also while this computer is off.} sharing {Share links and chatting with others, kept on the service.} other {}}"
   },
   "skillCatalogs": {
     "skillCatalogs": "Skill catalogs",
@@ -538,5 +542,10 @@
     "confirmDelete": "Delete the skill {name}?",
     "deleted": "Deleted {name}.",
     "exported": "Exported {name}."
+  },
+  "policy": {
+    "unreadable": "The managed policy couldn''t be read.",
+    "provider": "Your organization''s policy doesn''t allow {name}.",
+    "endpoint": "Your organization''s policy doesn''t allow the endpoint {endpoint}."
   }
 }

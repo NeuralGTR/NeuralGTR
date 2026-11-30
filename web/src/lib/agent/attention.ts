@@ -9,6 +9,7 @@
  */
 
 import type { RunView } from "./protocol";
+import { translator } from "@/lib/i18n/core";
 
 export interface AttentionSettings {
   /** A short sound. */
@@ -30,6 +31,7 @@ export interface Announcement {
 
 /** Turns runs starting, waiting and ending into announcements, once per wait and once per turn. */
 export function attentionWatcher(): (id: string, run: RunView | null, title: string) => Announcement | null {
+  const t = translator("code");
   const started = new Map<string, number>();
   const waiting = new Set<string>();
   return (id, run, title) => {
@@ -42,13 +44,13 @@ export function attentionWatcher(): (id: string, run: RunView | null, title: str
       }
       if (waiting.has(id)) return null;
       waiting.add(id);
-      return { kind: "waiting", session: id, title: "Code is waiting for you", body: `“${name}” needs your answer before it can go on.` };
+      return { kind: "waiting", session: id, title: t("attention.waitingTitle"), body: t("attention.waitingBody", { name }) };
     }
     waiting.delete(id);
     const since = started.get(id);
     if (since === undefined) return null;
     started.delete(id);
-    return { kind: "finished", session: id, title: "Code finished", body: `“${name}” is done and waiting for your next message.`, ran: Date.now() - since };
+    return { kind: "finished", session: id, title: t("attention.finishedTitle"), body: t("attention.finishedBody", { name }), ran: Date.now() - since };
   };
 }
 

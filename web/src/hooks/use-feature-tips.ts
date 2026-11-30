@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { TIP_IDS, TIP_PACE, pickTip, type TipContext, type TipId } from "@/lib/feature-tips";
+import { TIP_IDS, TIP_PACE, pickTip, tipText, type TipContext, type TipId } from "@/lib/feature-tips";
 
 /** How often the page is checked for which tip controls are on screen. */
 const POLL_MS = 1000;
@@ -120,7 +120,7 @@ export function useFeatureTips(input: FeatureTipsInput) {
       available: new Set(active && availableKey ? (availableKey.split(",") as TipId[]) : []),
     };
     const tip = pickTip(enabled, seen, ctx, { shown: shownCount, lastClosedAt: clock.closedAt, now: clock.now });
-    return tip ? { id: tip.id, text: tip.text(ctx) } : null;
+    return tip ? { id: tip.id, text: tipText(tip.id, ctx) } : null;
   }, [enabled, active, seen, composerFocused, replies, chats, vision, streaming, availableKey, shownCount, clock]);
 
   // Show the candidate after a short pause, so it never lands mid-click.

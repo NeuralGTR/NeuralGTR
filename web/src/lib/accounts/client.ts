@@ -1,4 +1,5 @@
 import { errorText } from "@/lib/chat/api-errors";
+import { formatter, translator } from "@/lib/i18n/core";
 
 /** An error from our routes, with its HTTP status. */
 export class ApiError extends Error {
@@ -40,17 +41,19 @@ export function nudgeAfterSend(sinceLast: number, every: number): { sinceLast: n
 
 /** Short relative time: "just now", "5 min ago", "3 h ago", "2 d ago", else a date. */
 export function ago(ms: number | null | undefined, now = Date.now()): string {
-  if (!ms) return "never";
+  const t = translator("common");
+  if (!ms) return t("ago.never");
   const s = Math.max(0, (now - ms) / 1000);
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86_400) return `${Math.floor(s / 3600)} h ago`;
-  if (s < 30 * 86_400) return `${Math.floor(s / 86_400)} d ago`;
-  return new Date(ms).toLocaleDateString();
+  if (s < 60) return t("ago.justNow");
+  if (s < 3600) return t("ago.minutes", { count: Math.floor(s / 60) });
+  if (s < 86_400) return t("ago.hours", { count: Math.floor(s / 3600) });
+  if (s < 30 * 86_400) return t("ago.days", { count: Math.floor(s / 86_400) });
+  return formatter().dateTime(ms, "short");
 }
 
 /** A readable device name from a user agent: "Chrome on macOS". */
 export function deviceName(ua: string): string {
+  const t = translator("common");
   // NeuralGTR Desktop's own requests (desktop/src/account.ts) name the app, not a browser.
   const browser = /NeuralGTR-Desktop\//.test(ua)
     ? "NeuralGTR Desktop"
@@ -66,7 +69,7 @@ export function deviceName(ua: string): string {
             ? "Safari"
             : ua
               ? ua.split(/[\s/]/)[0]
-              : "Unknown browser";
+              : t("device.unknownBrowser");
   const os = /iPhone|iPad/.test(ua)
     ? "iOS"
     : /Android/.test(ua)
@@ -78,7 +81,7 @@ export function deviceName(ua: string): string {
           : /Linux/.test(ua)
             ? "Linux"
             : "";
-  return os ? `${browser} on ${os}` : browser;
+  return os ? t("device.on", { browser, os }) : browser;
 }
 
 export const compact = (n: number) => Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);

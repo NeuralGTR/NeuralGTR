@@ -24,14 +24,8 @@ export const MAX_MEMORIES = 200;
 export const KNOWN_FOR_WRITE = 30;
 const MAX_TEXT = 300;
 
-export const MEMORY_CATEGORIES: { id: MemoryCategory; label: string }[] = [
-  { id: "identity", label: "About you" },
-  { id: "preference", label: "Preferences" },
-  { id: "work", label: "Work and study" },
-  { id: "project", label: "Projects and goals" },
-  { id: "relationship", label: "People and pets" },
-  { id: "other", label: "Other" },
-];
+/** In the order Settings → Memory lists them (their names are `settings.memory.categoryName`). */
+export const MEMORY_CATEGORIES: { id: MemoryCategory }[] = [{ id: "identity" }, { id: "preference" }, { id: "work" }, { id: "project" }, { id: "relationship" }, { id: "other" }];
 const CATEGORY_IDS = new Set<string>(MEMORY_CATEGORIES.map((c) => c.id));
 
 /**

@@ -2,7 +2,9 @@
   "attachmentChip": {
     "remove": "Remove {name}",
     "truncated": " · truncated",
-    "video": "Video{length, select, none {} other { · {length}}}"
+    "video": "Video{length, select, none {} other { · {length}}}",
+    "emptyZip": "{name}: no text, code, PDF, Word or Excel files inside.",
+    "moreSkipped": "{first} (and {count, plural, one {# more file} other {# more files}} skipped)"
   },
   "canvasPanel": {
     "canvas": "Canvas",
@@ -25,7 +27,8 @@
     "askForAnEdit": "Ask for an edit…",
     "editInstruction": "Edit instruction",
     "stopEditing": "Stop editing",
-    "noEdit": "The model returned no edit. Try rephrasing the instruction."
+    "noEdit": "The model returned no edit. Try rephrasing the instruction.",
+    "quickEdit": "{id, select, grammar {Fix grammar} shorter {Shorter} longer {Longer} simpler {Simpler} bugs {Fix bugs} comments {Add comments} logs {Add logs} cleanUp {Clean up} other {{id}}}"
   },
   "chatApp": {
     "loadingNeuralgtr": "Loading NeuralGTR",
@@ -69,7 +72,8 @@
     "suggestions": {
       "label": "{id, select, explain {Explain} code {Code} ideas {Ideas} other {Surprise me}}",
       "prompt": "{id, select, explain {Explain how a transformer language model works} code {Write a Python function that parses a CSV file} ideas {Give me three ideas for a weekend project} other {Tell me something most people get wrong}}"
-    }
+    },
+    "interrupted": "⚠️ This reply was interrupted before it finished. Regenerate it to try again."
   },
   "contextMeter": {
     "contextAndModelDetails": "Context and model details",
@@ -114,7 +118,8 @@
   "featureTips": {
     "tip": "Tip",
     "skipTips": "Skip tips",
-    "gotIt": "Got it"
+    "gotIt": "Got it",
+    "text": "{id, select, attach {{vision, select, true {Add images, files or a folder here, turn on Search, Research or Think, or open a Canvas.} other {Add files or a folder here, turn on Search, Research or Think, or open a Canvas.}}} think {Think is on, so the model works hard questions through first; tap it to turn it off.} model {Switch models here, any time, even in the middle of a chat.} search {Search is on, so the model checks the web and cites its sources; tap it to turn it off.} memory {The assistant just remembered something: see and edit what it keeps in Settings → Memory.} mic {Tap the mic to talk instead of typing.} share {Share a read-only link, or invite people to chat with you and the assistant.} projects {Projects keep related chats together, with shared instructions and files.} settings {Memory, voice, search and more live in Settings.} other {}}"
   },
   "locationPrompt": {
     "shareYourLocation": "Share your location",
@@ -246,7 +251,8 @@
     "onOurServers": "on our servers",
     "addLocal": "Add a local model",
     "addLocalHint": "Download a model from Hugging Face to run on this computer",
-    "addApiKey": "Add an API key"
+    "addApiKey": "Add an API key",
+    "remembersAbout": "Remembers about {tokens, number} tokens of {where, select, chat {a chat} other {a session}}"
   },
   "previewPanel": {
     "preview": "Preview",
@@ -325,7 +331,13 @@
     "allowedAppliesAfterA": "Allowed: applies after a restart.",
     "inSystemSettingsSwitch": "{why} In System Settings, switch on NeuralGTR.",
     "openSettings": "Open Settings",
-    "readFailed": "NeuralGTR couldn''t read the permissions."
+    "readFailed": "NeuralGTR couldn''t read the permissions.",
+    "steps": {
+      "accessibility": "Accessibility",
+      "accessibilityWhy": "Lets NeuralGTR click, type and scroll in your apps.",
+      "screenRecording": "Screen Recording",
+      "screenRecordingWhy": "Lets NeuralGTR take screenshots to see what''s on your screen."
+    }
   },
   "searchDialog": {
     "searchChats": "Search chats",
@@ -375,7 +387,8 @@
     "askTheAgent": "Ask the agent",
     "putTheQuestionIn": "Put the question in the message box, to ask it in the {subject}",
     "askAnother": "Ask another",
-    "timedOut": "No answer after 2 minutes. Try again or pick another model."
+    "timedOut": "No answer after 2 minutes. Try again or pick another model.",
+    "empty": "The model sent an empty answer. Try again or pick another model."
   },
   "chartBlock": {
     "chart": "chart",
@@ -388,7 +401,13 @@
     "svg": "SVG",
     "downloadSvg": "Download SVG",
     "chart2": "{type} chart",
-    "other": "Other"
+    "other": "Other",
+    "errors": {
+      "badJson": "The chart data is not valid JSON.",
+      "notObject": "The chart data must be a JSON object.",
+      "noNumbers": "The chart has no numbers to plot.",
+      "unknownType": "Unknown chart type \"{type}\"."
+    }
   },
   "choicesBlock": {
     "writingAQuestion": "Writing a question…",
@@ -399,7 +418,11 @@
     "sendAnswer": "Send answer",
     "selected": "{length, number} selected",
     "pickAnyThatFit": "Pick any that fit",
-    "send": "Send"
+    "send": "Send",
+    "errors": {
+      "unreadable": "This question couldn''t be read.",
+      "tooFew": "This question needs at least two options."
+    }
   },
   "dataTable": {
     "table": "table · {filtered, select, true {{shown, number} of {rows, plural, one {# row} other {# rows}}} other {{rows, plural, one {# row} other {# rows}}}}",
@@ -459,7 +482,13 @@
     "back": "Back",
     "stillLearning": "Still learning",
     "gotIt": "Got it",
-    "scoreLine": "{correct, number} of {total, number} correct ({pct, number}%)"
+    "scoreLine": "{correct, number} of {total, number} correct ({pct, number}%)",
+    "errors": {
+      "badQuiz": "The quiz is not valid JSON.",
+      "noQuestions": "The quiz has no complete questions (each needs options and a correct answer).",
+      "badCards": "The flashcards are not valid JSON.",
+      "noCards": "There are no complete cards (each needs a front and a back)."
+    }
   },
   "voiceMode": {
     "searchingTheWeb": "Searching the web…",
@@ -527,5 +556,93 @@
   },
   "models": {
     "noModelLoaded": "No model loaded on the server."
+  },
+  "waitStatus": {
+    "waitingFor": "Waiting for {provider}…",
+    "localReading": "Your computer is reading the request…",
+    "localReadingDetail": "Models on your own computer take a moment with long chats and pages.",
+    "localSlow": "Your computer is taking a while…",
+    "localSlowDetail": "It may be short on memory. Closing other apps or choosing a smaller model helps.",
+    "providerSlow": "{provider} is taking a while…",
+    "providerSlowDetail": "Their servers may be busy. You can stop and try again.",
+    "readingFiles": "Reading your files…",
+    "readingFilesDetail": "Long files take a moment before the reply starts.",
+    "working": "Working on it…",
+    "slow": "Taking longer than usual…",
+    "slowDetail": "You can stop and try again.",
+    "connecting": "Connecting to the model…",
+    "startingGpu": "Starting the GPU…",
+    "startingGpuDetail": "After a quiet spell it takes up to a minute. Replies are fast once it’s on.",
+    "loading": "Loading the model…",
+    "loadingDetail": "Almost ready.",
+    "stillStarting": "Still starting…",
+    "stillStartingDetail": "This is taking longer than usual. You can stop and try again."
+  },
+  "errors": {
+    "generic": "Something went wrong.",
+    "outOfGpuMemory": "{text}. The model server ran out of GPU memory: restart it, or stop other models running on this machine.",
+    "requestFailed": "Request failed ({status})",
+    "stalledOut": "The model stopped answering and still didn''t answer after {count, plural, one {# try} other {# tries}}. Send the message again, or pick another model.",
+    "connectionLost": "Lost the connection to NeuralGTR, and it didn''t come back. Check your network and send the message again.",
+    "stalledMidReply": "The model stopped answering mid-reply.",
+    "droppedMidReply": "The connection dropped mid-reply."
+  },
+  "retry": {
+    "minutes": "{count, number} min",
+    "seconds": "{count, number} s",
+    "offline": "You''re offline. It goes on when the connection is back.",
+    "dropped": "The connection dropped. Trying again in {when}…",
+    "stalled": "The model stopped answering. Trying again…",
+    "rateLimit": "Hit a rate limit. Trying again in {when}…",
+    "busy": "The model server is busy or briefly down. Trying again in {when}…"
+  },
+  "spend": {
+    "limitReached": "Not sent: {kind, select, chat {this chat''s} other {today''s}} spending limit of {limit} for your own keys is reached ({spent} spent). {kind, select, chat {Start a new chat, switch to a NeuralGTR model, or raise the limit in Settings → Models → Spending limits.} other {It resets at midnight. Until then, switch to a NeuralGTR model or raise the limit in Settings → Models → Spending limits.}}",
+    "readWrote": "Read {input, number} tokens, wrote {tokens, number}",
+    "wrote": "Wrote {about, select, true {about } other {}}{tokens, number} tokens",
+    "estimated": "the server reported no usage, so this is counted from the stream",
+    "listPrice": "{cost} at your provider''s list price (models.dev)"
+  },
+  "toolRuns": {
+    "ranPython": "Ran Python",
+    "kind": "{first, select, true {{kind, select, python {Ran Python} search {Searched the web} fetch {Read} recall {Checked memory} remember {Remembered} forget {Forgot} other {Used}}} other {{kind, select, python {ran Python} search {searched the web} fetch {read} recall {checked memory} remember {remembered} forget {forgot} other {used}}}}{kind, select, fetch { {count, plural, one {# page} other {# pages}}} remember { {count, plural, one {# thing} other {# things}}} forget { {count, plural, one {# thing} other {# things}}} other {{count, plural, =1 {} =2 { twice} other { # times}}}}",
+    "other": "{first, select, true {Used {count, plural, one {# tool} other {# tools}}} other {used {count, plural, one {# more tool} other {# more tools}}}}",
+    "runningPython": "Running Python…"
+  },
+  "modelBlurb": "{model, select, qwen38 {Strongest at code and at reading screens} qwen36 {Fast all-rounder with a long memory} qwen35 {Fast all-rounder} gtr9b {Our own model, tuned for this app} qwen35small {Small and quick} gemma26 {Fast, natural writer, good with images} gemma31 {Natural writer, good with images} mistralSmall {Steady, plain-spoken writer that reads images} gptOss {Fast step-by-step reasoning, text only} other {}}",
+  "modelTags": {
+    "filtered": "Filtered",
+    "filteredHere": "This app keeps sexual content non-graphic on this deployment.",
+    "filteredBy": "{provider} may screen requests.",
+    "filteredByProvider": "The provider may screen requests.",
+    "unfiltered": "No content filter",
+    "unfilteredNote": "No content filter on messages beyond the model itself.",
+    "fineTuned": "Fine-tuned",
+    "fineTunedNote": "Fine-tuned by NeuralGTR from an open-weight base.",
+    "notTuned": "Not fine-tuned",
+    "fromScratch": "Built and trained from scratch by NeuralGTR.",
+    "asShipped": "Used as its maker ships it; NeuralGTR hasn''t tuned it."
+  },
+  "price": {
+    "free": "Free",
+    "freeNote": "The provider lists no price for this model (models.dev)",
+    "note": "US dollars per million tokens: {input} for what it reads, {output} for what it writes (your provider''s price, from models.dev)"
+  },
+  "schedules": {
+    "errors": {
+      "noPrompt": "Write what to ask.",
+      "badChat": "Bad chat id.",
+      "noModel": "Choose a model.",
+      "noCadence": "Choose when it runs.",
+      "badZone": "Unknown time zone.",
+      "tooLong": "The prompt is longer than {max, number} characters."
+    },
+    "cadence": "{kind, select, daily {Every day at {time}} weekdays {Weekdays at {time}} other {Every {day} at {time}}}",
+    "everyHours": "{count, plural, one {Every hour} other {Every # hours}}"
+  },
+  "media": {
+    "call": "{kind, select, image {{running, select, true {Making a picture} other {Made a picture}}} other {{running, select, true {Making a video} other {Made a video}}}}",
+    "serverAnswered": "The server answered {status}.",
+    "callWith": "{kind, select, image {{running, select, true {Making a picture} other {Made a picture}}} other {{running, select, true {Making a video} other {Made a video}}}}: {prompt}"
   }
 }

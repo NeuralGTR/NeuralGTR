@@ -19,40 +19,35 @@ import { desktopBridge, desktopCall } from "@/lib/desktop/desktop-bridge";
 
 import { browserSkills } from "./skill-store";
 
-const skill = (name: string, description: string, body: string, hint?: string): BuiltInSkill => ({ name, description, source: "built-in", body, hint });
+const skill = (name: string, description: string, body: string): BuiltInSkill => ({ name, description, source: "built-in", body });
 
 export const CHAT_SKILLS: BuiltInSkill[] = [
   skill(
     "summarize",
     "Summarize a text, page or file",
     "Summarize what the task gives (pasted text, an attached file, a link, or the conversation so far with nothing given). Start with the main point in one or two sentences, then the key points as a short list, keeping names, numbers and dates exact. Match the length to the source: a few lines for a short text, more for a long one. Don't add opinions or facts that aren't in the source.",
-    "text, link or file",
   ),
   skill(
     "translate",
     "Translate text into another language",
     "Translate the text in the task. The target language is the one the task names; with none named, translate into English, or from English into the language the user usually writes in. Keep the meaning, tone and formatting (lists, code, names) and translate idioms by meaning, not word for word. Give only the translation unless the task asks for notes.",
-    "text, and into what",
   ),
   skill(
     "proofread",
     "Fix spelling, grammar and clarity",
     "Proofread the text in the task: fix spelling, grammar and punctuation, and make unclear sentences clear, keeping the author's voice, meaning and formatting. Give the corrected text first, then a short list of the notable changes. Don't rewrite what's already fine.",
-    "the text",
   ),
   skill(
     "explain-simply",
     "Explain something in plain words",
     "Explain what the task asks about in plain words for someone new to it: start with a one-sentence answer, then build up with a familiar example or comparison, and define any term you can't avoid. Keep it accurate; simpler is not looser. End with one thing to look into next if they want more.",
-    "the topic",
   ),
   skill(
     "brainstorm",
     "Come up with many options or ideas",
     "Brainstorm for the task: give a varied list of ideas (at least ten unless the task says otherwise), from safe to bold, each with one line on why it could work. Group them if that helps, then point out the two or three strongest and why. Ask with a short question first only if the goal is unclear.",
-    "what for",
   ),
-  skill("browser", "Do something in your own browser (the NeuralGTR extension)", BROWSER_SKILL_BODY, "what to do, on which site"),
+  skill("browser", "Do something in your own browser (the NeuralGTR extension)", BROWSER_SKILL_BODY),
 ];
 
 /** Every skill a chat can use (built-in chat skills, replaced by your own of the same name), minus the ones turned off. */

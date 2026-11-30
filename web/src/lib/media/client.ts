@@ -1,6 +1,7 @@
 import { providerHeaders } from "@/lib/models/device-providers";
 
 import { aspectOf, mediaKindOf, type MediaReply, type MediaToolName } from "./media";
+import { translator } from "@/lib/i18n/core";
 
 /**
  * Runs a `generate_image` / `generate_video` call through our server (app/api/media): a picture in one request, a
@@ -23,11 +24,12 @@ const POLL_MS = 5000;
 const VIDEO_TIMEOUT_MS = 10 * 60_000;
 
 async function ask(input: string, init: RequestInit, signal: AbortSignal): Promise<MediaReply> {
+  const t = translator("chat");
   const res = await fetch(input, { ...init, signal, headers: { "Content-Type": "application/json", ...providerHeaders(), ...(init.headers as Record<string, string>) } });
   const body = (await res.json().catch(() => null)) as Partial<MediaReply> & { error?: unknown } | null;
   if (body?.status === "done" || body?.status === "running" || body?.status === "error") return body as MediaReply;
   // Another route's error shape (sign-in, a rate limit): `{ error }`.
-  return { status: "error", error: typeof body?.error === "string" ? body.error : `The server answered ${res.status}.` };
+  return { status: "error", error: typeof body?.error === "string" ? body.error : t("media.serverAnswered", { status: String(res.status) }) };
 }
 
 const wait = (ms: number, signal: AbortSignal) =>

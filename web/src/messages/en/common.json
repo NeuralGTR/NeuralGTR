@@ -11,5 +11,16 @@
     "shortDescription": "A free AI workspace for every model. Private by default, no account needed.",
     "newChat": "New chat",
     "code": "Code"
+  },
+  "ago": {
+    "never": "never",
+    "justNow": "just now",
+    "minutes": "{count, number} min ago",
+    "hours": "{count, number} h ago",
+    "days": "{count, number} d ago"
+  },
+  "device": {
+    "unknownBrowser": "Unknown browser",
+    "on": "{browser} on {os}"
   }
 }

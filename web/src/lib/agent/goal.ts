@@ -8,6 +8,7 @@
  */
 
 import type { AgentItem, RunEnd } from "./loop";
+import { translator } from "@/lib/i18n/core";
 
 /** Most turns one goal runs, the first included. */
 export const GOAL_ROUNDS = 10;
@@ -37,24 +38,25 @@ export const startGoal = (objective: string): GoalState => ({ status: "working",
 export const goalActive = (g: GoalState | undefined): boolean => g?.status === "working" || g?.status === "checking";
 
 export function goalTransition(s: GoalState, e: GoalEvent): GoalState {
-  if (e.type === "stop") return goalActive(s) ? { status: "stopped", objective: s.objective, round: s.round, reason: "Stopped by you." } : s;
+  const t = translator("code");
+  if (e.type === "stop") return goalActive(s) ? { status: "stopped", objective: s.objective, round: s.round, reason: t("goal.stopped") } : s;
   if (s.status === "working" && e.type === "turn-ended") {
     const base = { objective: s.objective, round: s.round };
-    if (e.end === "stopped") return { ...base, status: "stopped", reason: "Stopped by you." };
-    if (e.end === "plan") return { ...base, status: "waiting", reason: "The agent proposed a plan: approve it or reply to go on." };
-    if (e.end === "error") return { ...base, status: "blocked", reason: "The turn ended with an error." };
-    if (e.end === "limit") return { ...base, status: "blocked", reason: "A usage cap was reached (Settings → Code → Usage limits)." };
+    if (e.end === "stopped") return { ...base, status: "stopped", reason: t("goal.stopped") };
+    if (e.end === "plan") return { ...base, status: "waiting", reason: t("goal.plan") };
+    if (e.end === "error") return { ...base, status: "blocked", reason: t("goal.error") };
+    if (e.end === "limit") return { ...base, status: "blocked", reason: t("goal.limit") };
     const quiet = e.progress ? 0 : s.quiet + 1;
-    if (quiet >= GOAL_STALL) return { ...base, status: "stalled", reason: `${GOAL_STALL} turns in a row changed nothing.` };
+    if (quiet >= GOAL_STALL) return { ...base, status: "stalled", reason: t("goal.stalled", { count: GOAL_STALL }) };
     return { ...base, status: "checking", quiet };
   }
-  if (s.status === "checking" && e.type === "check-failed") return { status: "blocked", objective: s.objective, round: s.round, reason: `The goal check failed: ${e.error}` };
+  if (s.status === "checking" && e.type === "check-failed") return { status: "blocked", objective: s.objective, round: s.round, reason: t("goal.checkFailed", { error: e.error }) };
   if (s.status === "checking" && e.type === "verdict") {
     const base = { objective: s.objective, round: s.round };
     const { verdict: v } = e;
-    if (v.status === "done") return { ...base, status: "done", reason: v.reason || "The goal is met." };
-    if (v.status === "blocked") return { ...base, status: "blocked", reason: v.reason || "It needs you to go on." };
-    if (s.round >= GOAL_ROUNDS) return { ...base, status: "limit", reason: `Not met after ${GOAL_ROUNDS} turns: ${v.reason}` };
+    if (v.status === "done") return { ...base, status: "done", reason: v.reason || t("goal.met") };
+    if (v.status === "blocked") return { ...base, status: "blocked", reason: v.reason || t("goal.needsYou") };
+    if (s.round >= GOAL_ROUNDS) return { ...base, status: "limit", reason: t("goal.notMet", { count: GOAL_ROUNDS, reason: v.reason }) };
     return { status: "working", objective: s.objective, round: s.round + 1, quiet: s.quiet };
   }
   return s;
@@ -114,14 +116,15 @@ export function parseVerdict(text: string): Verdict | null {
 
 /** What the goal bar above the box says: the objective, then where it stands. */
 export function goalLine(g: GoalState): { tone: "active" | "done" | "ended"; status: string } {
+  const t = translator("code");
   switch (g.status) {
     case "working":
-      return { tone: "active", status: `Turn ${g.round} of ${GOAL_ROUNDS}` };
+      return { tone: "active", status: t("goal.line.turn", { round: g.round, total: GOAL_ROUNDS }) };
     case "checking":
-      return { tone: "active", status: `Checking the goal after turn ${g.round}…` };
+      return { tone: "active", status: t("goal.line.checking", { round: g.round }) };
     case "done":
-      return { tone: "done", status: `Met after ${g.round} ${g.round === 1 ? "turn" : "turns"}: ${g.reason}` };
+      return { tone: "done", status: t("goal.line.done", { count: g.round, reason: g.reason }) };
     default:
-      return { tone: "ended", status: `Ended after ${g.round} ${g.round === 1 ? "turn" : "turns"}: ${g.reason} Send /goal again to go on.` };
+      return { tone: "ended", status: t("goal.line.ended", { count: g.round, reason: g.reason }) };
   }
 }

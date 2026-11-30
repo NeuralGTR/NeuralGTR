@@ -10,6 +10,7 @@
  */
 
 import type { ProviderKind } from "@/lib/models/providers";
+import { translator } from "@/lib/i18n/core";
 
 export type MediaKind = "image" | "video";
 
@@ -120,10 +121,11 @@ const SPECS: Record<MediaToolName, unknown> = {
 export const mediaToolSpecs = (kinds: readonly MediaKind[]): unknown[] => MEDIA_TOOL_NAMES.filter((n) => kinds.includes(mediaKindOf(n))).map((n) => SPECS[n]);
 
 export function describeMediaCall(name: MediaToolName, args: Record<string, unknown>, running = false): string {
+  const t = translator("chat");
   const what = String(args.prompt ?? "").replace(/\s+/g, " ").trim();
   const short = what.length > 60 ? `${what.slice(0, 59)}…` : what;
-  const verb = name === "generate_image" ? (running ? "Making a picture" : "Made a picture") : running ? "Making a video" : "Made a video";
-  return short ? `${verb}: ${short}` : verb;
+  const kind = name === "generate_image" ? "image" : "video";
+  return short ? t("media.callWith", { kind, running: String(running), prompt: short }) : t("media.call", { kind, running: String(running) });
 }
 
 /** What the server route answers (app/api/media). */

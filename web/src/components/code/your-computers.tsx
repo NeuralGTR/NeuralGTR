@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { offerToFragment } from "@/lib/pairing/channel";
@@ -34,6 +34,7 @@ const PLATFORM: Record<string, string> = {
  */
 export function YourComputers() {
   const t = useTranslations("code.yourComputers");
+  const format = useFormatter();
   const [s, setS] = useState<ListState>({ status: "loading" });
   useEffect(() => {
     let live = true;
@@ -98,7 +99,7 @@ export function YourComputers() {
           <div className="min-w-0">
             <p className="truncate text-sm font-medium">{c.name}</p>
             <p className="text-xs text-muted">
-              {PLATFORM[c.platform] ?? c.platform} {t("listed", { value: new Date(c.updatedAt).toLocaleDateString() })}
+              {PLATFORM[c.platform] ?? c.platform} {t("listed", { value: format.dateTime(new Date(c.updatedAt), "short") })}
             </p>
           </div>
           <a

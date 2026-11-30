@@ -5,6 +5,7 @@
  */
 
 import type { AgentItem, Todo } from "./loop";
+import { translator } from "@/lib/i18n/core";
 
 export type ActivityTone = "working" | "waiting" | "idle" | "error";
 
@@ -18,76 +19,78 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 /** A tool call as a short present-tense phrase. */
 export function toolActivity(name: string, args: Record<string, unknown>): string {
+  const t = translator("code");
   const path = str(args.path);
   switch (name) {
     case "read_file":
-      return `Reading ${path}`;
+      return t("activity.reading", { path });
     case "edit_file":
     case "multi_edit":
-      return `Editing ${path}`;
+      return t("activity.editing", { path });
     case "write_file":
-      return `Writing ${path}`;
+      return t("activity.writing", { path });
     case "apply_patch":
-      return "Applying a patch";
+      return t("activity.patching");
     case "show_artifact":
-      return `Sharing ${path}`;
+      return t("activity.sharing", { path });
     case "list_dir":
-      return `Looking in ${path || "the project"}`;
+      return path ? t("activity.lookingIn", { path }) : t("activity.lookingInProject");
     case "glob":
     case "grep":
-      return `Searching for ${clip(str(args.pattern), 32)}`;
+      return t("activity.searchingFor", { pattern: clip(str(args.pattern), 32) });
     case "run_command":
     case "start_background":
     case "run_terminal":
-      return `Running ${clip(str(args.command).split("\n")[0], 40)}`;
+      return t("activity.running", { command: clip(str(args.command).split("\n")[0], 40) });
     case "git_commit":
-      return "Committing";
+      return t("activity.committing");
     case "git_status":
     case "git_diff":
     case "git_log":
-      return "Checking git";
+      return t("activity.checkingGit");
     case "web_search":
-      return `Searching the web for ${clip(str(args.query), 32)}`;
+      return t("activity.searchingWeb", { query: clip(str(args.query), 32) });
     case "fetch_url":
-      return "Reading a web page";
+      return t("activity.readingPage");
     case "task":
-      return `Subagent: ${clip(str(args.description) || str(args.prompt), 36)}`;
+      return t("activity.subagent", { what: clip(str(args.description) || str(args.prompt), 36) });
     case "update_todos":
-      return "Updating the task list";
+      return t("activity.updatingTodos");
     case "propose_plan":
-      return "Writing a plan";
+      return t("activity.writingPlan");
     default:
-      return name.startsWith("mcp__") ? `Using ${name.split("__")[1] ?? "a tool"}` : `Using ${name}`;
+      return t("activity.using", { tool: name.startsWith("mcp__") ? (name.split("__")[1] ?? "") : name });
   }
 }
 
 /** The session's state: `running` and `waiting` come from the run state, the rest from the transcript. */
 export function sessionActivity(items: readonly AgentItem[], todos: readonly Todo[], run: { running: boolean; waiting: boolean }): Activity {
+  const t = translator("code");
   const last = items.at(-1);
-  if (run.waiting) return { text: "Waiting for your OK", tone: "waiting" };
+  if (run.waiting) return { text: t("activity.waitingOk"), tone: "waiting" };
   if (!run.running) {
-    if (!last) return { text: "Not started", tone: "idle" };
-    if (last.kind === "error") return { text: clip(`Stopped: ${last.text}`, 60), tone: "error" };
-    if (last.kind === "plan" && last.status === "proposed") return { text: "Plan ready for review", tone: "waiting" };
-    if (last.kind === "tool" && last.name === "ask_user") return { text: "Asked you a question", tone: "waiting" };
+    if (!last) return { text: t("activity.notStarted"), tone: "idle" };
+    if (last.kind === "error") return { text: clip(t("activity.stopped", { error: last.text }), 60), tone: "error" };
+    if (last.kind === "plan" && last.status === "proposed") return { text: t("activity.planReady"), tone: "waiting" };
+    if (last.kind === "tool" && last.name === "ask_user") return { text: t("activity.asked"), tone: "waiting" };
     const open = todos.filter((t) => t.status !== "completed").length;
-    return { text: open ? `Paused, ${open} of ${todos.length} steps left` : "Done", tone: "idle" };
+    return { text: open ? t("activity.paused", { open, total: todos.length }) : t("activity.done"), tone: "idle" };
   }
-  if (items.some((it) => it.kind === "compaction" && it.status === "running")) return { text: "Summarizing earlier work", tone: "working" };
+  if (items.some((it) => it.kind === "compaction" && it.status === "running")) return { text: t("activity.compacting"), tone: "working" };
   // The newest thing in flight: a running tool, else the reply being written.
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i];
     if (it.kind === "tool" && (it.status === "running" || it.status === "waiting")) {
       const inner = it.sub?.findLast((s) => s.kind === "tool" && s.status === "running");
-      return { text: inner?.kind === "tool" ? `Subagent: ${toolActivity(inner.name, inner.args)}` : toolActivity(it.name, it.args), tone: "working" };
+      return { text: inner?.kind === "tool" ? t("activity.subagent", { what: toolActivity(inner.name, inner.args) }) : toolActivity(it.name, it.args), tone: "working" };
     }
     if (it.kind === "assistant" && it.streaming) {
-      if (it.drafting) return { text: it.drafting.path ? `Writing ${it.drafting.path}` : toolActivity(it.drafting.name, {}), tone: "working" };
-      if (it.text) return { text: "Writing a reply", tone: "working" };
+      if (it.drafting) return { text: it.drafting.path ? t("activity.writing", { path: it.drafting.path }) : toolActivity(it.drafting.name, {}), tone: "working" };
+      if (it.text) return { text: t("activity.replying"), tone: "working" };
       break;
     }
     if (it.kind === "user" || it.kind === "assistant") break;
   }
   const step = todos.find((t) => t.status === "in_progress");
-  return { text: step ? clip(step.content) : "Thinking", tone: "working" };
+  return { text: step ? clip(step.content) : t("activity.thinking"), tone: "working" };
 }

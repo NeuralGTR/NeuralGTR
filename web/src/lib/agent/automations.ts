@@ -10,6 +10,7 @@
 
 import type { RunContext } from "./protocol";
 import type { Mode } from "./tools";
+import { formatter, translator } from "@/lib/i18n/core";
 
 export type Schedule =
   /** Every so many minutes (at least MIN_INTERVAL_MINUTES). */
@@ -87,9 +88,10 @@ export function nextRun(s: Schedule, after: number): number {
 
 /** Why an automation can't start a run at `now`, or null when it can. Pure: the host passes its own counts. */
 export function blockedReason(a: Automation, now: number, hostRunsToday: number): string | null {
+  const t = translator("code");
   const today = dayOf(now);
-  if (a.runs.day === today && a.runs.count >= MAX_RUNS_PER_DAY) return `It already ran ${MAX_RUNS_PER_DAY} times today, the most for one automation.`;
-  if (hostRunsToday >= MAX_HOST_RUNS_PER_DAY) return `Automations already ran ${MAX_HOST_RUNS_PER_DAY} times today, the most for all of them together.`;
+  if (a.runs.day === today && a.runs.count >= MAX_RUNS_PER_DAY) return t("automationRules.perAutomationCap", { count: MAX_RUNS_PER_DAY });
+  if (hostRunsToday >= MAX_HOST_RUNS_PER_DAY) return t("automationRules.hostCap", { count: MAX_HOST_RUNS_PER_DAY });
   return null;
 }
 
@@ -143,8 +145,11 @@ export function checkInput(v: unknown): AutomationInput {
 
 /** A schedule in a few words, for lists. */
 export function describeSchedule(s: Schedule): string {
-  if (s.kind === "every") return s.minutes % 60 === 0 ? `Every ${s.minutes / 60 === 1 ? "hour" : `${s.minutes / 60} hours`}` : `Every ${s.minutes} minutes`;
-  const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const days = !s.days.length || s.days.length === 7 ? "Every day" : s.days.join() === "1,2,3,4,5" ? "Weekdays" : s.days.map((d) => names[d]).join(", ");
-  return `${days} at ${s.time}`;
+  const t = translator("code");
+  if (s.kind === "every") return s.minutes % 60 === 0 ? t("automationRules.everyHours", { count: s.minutes / 60 }) : t("automationRules.everyMinutes", { count: s.minutes });
+  const all = !s.days.length || s.days.length === 7;
+  const weekdays = s.days.join() === "1,2,3,4,5";
+  // 2026-11-01 was a Sunday: day d of the week is the 1st + d.
+  const days = formatter().list(s.days.map((d) => formatter().dateTime(Date.UTC(2026, 10, 1 + d, 12), { weekday: "short", timeZone: "UTC" })), "unit");
+  return t("automationRules.daily", { which: all ? "all" : weekdays ? "weekdays" : "some", days, time: s.time });
 }

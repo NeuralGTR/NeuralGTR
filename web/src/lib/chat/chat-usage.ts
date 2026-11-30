@@ -1,5 +1,6 @@
 import type { ModelPricing } from "@/lib/models/catalog";
 import type { ChatMessage, Conversation, ReplyStats, SpendLimits } from "@/types/chat";
+import { translator } from "@/lib/i18n/core";
 
 /**
  * Usage and cost per reply and per chat (docs/product/web.md#usage-and-cost): the tokens each reply read and
@@ -111,12 +112,8 @@ export function spendState(conversations: readonly Conversation[], convId: strin
 
 /** What a reply says instead of being sent when a limit is reached: what happened and what to do. */
 export function spendLimitMessage(reached: NonNullable<SpendState["reached"]>, spentUsd: number): string {
-  const what = reached.kind === "chat" ? "this chat's" : "today's";
-  const next =
-    reached.kind === "chat"
-      ? "Start a new chat, switch to a NeuralGTR model, or raise the limit in Settings → Models → Spending limits."
-      : "It resets at midnight. Until then, switch to a NeuralGTR model or raise the limit in Settings → Models → Spending limits.";
-  return `Not sent: ${what} spending limit of ${formatCost(reached.limit)} for your own keys is reached (${formatCost(spentUsd)} spent). ${next}`;
+  const t = translator("chat");
+  return t("spend.limitReached", { kind: reached.kind, limit: formatCost(reached.limit), spent: formatCost(spentUsd) });
 }
 
 /** A limit as typed in Settings: dollars, or undefined for none (empty, zero, negative or not a number). */
@@ -136,11 +133,10 @@ export function formatCost(usd: number): string {
 
 /** The reply footer's hover text: what it read and wrote, and where the price comes from. */
 export function replyUsageNote(s: ReplyStats, when?: string): string {
-  const parts = [
-    s.input ? `Read ${s.input.toLocaleString()} tokens, wrote ${s.tokens.toLocaleString()}` : `Wrote ${s.estimated ? "about " : ""}${s.tokens.toLocaleString()} tokens`,
-  ];
-  if (s.estimated) parts.push("the server reported no usage, so this is counted from the stream");
-  if (s.cost !== undefined) parts.push(`${formatCost(s.cost)} at your provider's list price (models.dev)`);
+  const t = translator("chat");
+  const parts = [s.input ? t("spend.readWrote", { input: s.input, tokens: s.tokens }) : t("spend.wrote", { about: String(!!s.estimated), tokens: s.tokens })];
+  if (s.estimated) parts.push(t("spend.estimated"));
+  if (s.cost !== undefined) parts.push(t("spend.listPrice", { cost: formatCost(s.cost) }));
   if (when) parts.push(when);
   return parts.join(" · ");
 }

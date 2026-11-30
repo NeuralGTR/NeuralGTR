@@ -244,5 +244,12 @@
   "ui": {
     "working": "Working…",
     "backToChat": "Back to chat"
+  },
+  "password": {
+    "tooShort": "Use at least {min, number} characters.",
+    "tooLong": "Use at most {max, number} characters.",
+    "repeated": "Don''t use one character repeated.",
+    "hasEmail": "Don''t use your email address in your password.",
+    "common": "That password is too common."
   }
 }

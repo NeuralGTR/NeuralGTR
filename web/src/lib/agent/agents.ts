@@ -212,9 +212,9 @@ export function commandRun(raw: unknown): CommandRun | undefined {
 // ---- model variants ----
 
 /** The built-in variants: request fields laid over the model's own options. */
-export const MODEL_VARIANTS: Record<string, { label: string; hint: string; fields: Record<string, unknown> }> = {
-  fast: { label: "Fast", hint: "Low reasoning effort, shorter replies", fields: { reasoning_effort: "low", max_tokens: 4096 } },
-  deep: { label: "Deep", hint: "High reasoning effort, longer replies", fields: { reasoning_effort: "high", max_tokens: 32_768 } },
+export const MODEL_VARIANTS: Record<string, { fields: Record<string, unknown> }> = {
+  fast: { fields: { reasoning_effort: "low", max_tokens: 4096 } },
+  deep: { fields: { reasoning_effort: "high", max_tokens: 32_768 } },
 };
 
 /** "model#deep" as its model and variant (no `#`: no variant). */

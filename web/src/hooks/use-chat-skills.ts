@@ -1,14 +1,17 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import type { SlashCommand } from "@/lib/agent/commands";
 import { onSkillsOff } from "@/lib/agent/skill-settings";
-import { CHAT_SKILLS, chatSkills } from "@/lib/tools/skill-tools";
+import { selectKey } from "@/lib/i18n/core";
+import { chatSkills } from "@/lib/tools/skill-tools";
 import { onBrowserSkills } from "@/lib/tools/skill-store";
 
 /** The chat composer's / menu: the skills a chat can use (lib/tools/skill-tools.ts), kept current. Empty when off. */
 export function useChatSkills(on: boolean): SlashCommand[] | undefined {
+  const t = useTranslations("composer");
   const [items, setItems] = useState<SlashCommand[]>([]);
   useEffect(() => {
     if (!on) return;
@@ -20,7 +23,7 @@ export function useChatSkills(on: boolean): SlashCommand[] | undefined {
           list.map((s) => ({
             name: s.name,
             description: s.description,
-            hint: s.source === "built-in" ? CHAT_SKILLS.find((b) => b.name === s.name)?.hint : "the task",
+            hint: t("skillHint", { name: s.source === "built-in" ? selectKey(s.name) : "" }),
             kind: "skill" as const,
             source: s.source,
           })),
@@ -37,6 +40,6 @@ export function useChatSkills(on: boolean): SlashCommand[] | undefined {
       offA();
       offB();
     };
-  }, [on]);
+  }, [on, t]);
   return on && items.length ? items : undefined;
 }

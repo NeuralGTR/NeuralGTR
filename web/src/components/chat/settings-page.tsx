@@ -718,13 +718,13 @@ function AccountFeaturesRow({ desktop }: { desktop: ReturnType<typeof useDesktop
   return (
     <Row stack title={t("throughYourAccount")} hint={t("signedInToThese", { host })}>
       <div className="flex flex-col gap-3">
-        {ACCOUNT_FEATURES.map((f) => (
-          <div key={f.id} className="flex items-center justify-between gap-6">
+        {ACCOUNT_FEATURES.map((id) => (
+          <div key={id} className="flex items-center justify-between gap-6">
             <div className="min-w-0">
-              <p className="text-sm">{f.title}</p>
-              <p className="text-xs leading-5 text-muted">{f.hint}</p>
+              <p className="text-sm">{t("accountFeature", { id })}</p>
+              <p className="text-xs leading-5 text-muted">{t("accountFeatureHint", { id })}</p>
             </div>
-            <Switch checked={account.features?.[f.id] !== false} onChange={(on) => void desktop.setFeature(f.id, on)} label={f.title} />
+            <Switch checked={account.features?.[id] !== false} onChange={(on) => void desktop.setFeature(id, on)} label={t("accountFeature", { id })} />
           </div>
         ))}
         {desktop.error && <p className="text-xs text-danger">{desktop.error}</p>}
@@ -735,8 +735,9 @@ function AccountFeaturesRow({ desktop }: { desktop: ReturnType<typeof useDesktop
 
 function SyncRow({ sync }: { sync: AccountSync }) {
   const t = useTranslations("settings.page");
+  const format = useFormatter();
   const bytes = sync.usage?.bytes ?? 0;
-  const mb = sync.usage ? (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`) : null;
+  const mb = sync.usage ? (bytes < 1024 * 1024 ? format.number(Math.max(1, Math.round(bytes / 1024)), { style: "unit", unit: "kilobyte" }) : format.number(bytes / 1024 / 1024, { style: "unit", unit: "megabyte", maximumFractionDigits: 1 })) : null;
   const state =
     sync.status === "syncing"
       ? t("sync.syncing")

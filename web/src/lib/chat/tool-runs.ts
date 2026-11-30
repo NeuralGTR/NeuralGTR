@@ -1,4 +1,5 @@
 import type { ChatMessage, CodeRun } from "@/types/chat";
+import { formatter, translator } from "@/lib/i18n/core";
 
 /**
  * How a chat's tool calls are shown (docs/product/web.md#tools): a run of them (Python, web, memory, computer access,
@@ -53,32 +54,30 @@ const turnPart = (e: ChatEntry) => e.kind === "tools" || e.message.role === "ass
  */
 export const sameTurn = (e: ChatEntry, next: ChatEntry | undefined): boolean => !!next && turnPart(e) && turnPart(next);
 
-const times = (n: number) => (n === 1 ? "" : n === 2 ? " twice" : ` ${n} times`);
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-const KINDS: [test: (tool: string | undefined) => boolean, line: (n: number) => string][] = [
-  [(t) => t === undefined || t === "run_python", (n) => `ran Python${times(n)}`],
-  [(t) => t === "web_search", (n) => `searched the web${times(n)}`],
-  [(t) => t === "fetch_url", (n) => `read ${count(n, "page", "pages")}`],
-  [(t) => t === "recall", (n) => `checked memory${times(n)}`],
-  [(t) => t === "remember", (n) => `remembered ${count(n, "thing", "things")}`],
-  [(t) => t === "forget", (n) => `forgot ${count(n, "thing", "things")}`],
+/** Each kind of call the summary counts, as its `toolRuns.kind` message's `kind`. */
+const KINDS: [test: (tool: string | undefined) => boolean, kind: string][] = [
+  [(t) => t === undefined || t === "run_python", "python"],
+  [(t) => t === "web_search", "search"],
+  [(t) => t === "fetch_url", "fetch"],
+  [(t) => t === "recall", "recall"],
+  [(t) => t === "remember", "remember"],
+  [(t) => t === "forget", "forget"],
 ];
 
 /** The folded row's line: "Searched the web twice, read 3 pages", or a lone call's own line ("Recalled: user"). */
 export function toolRunsSummary(runs: readonly ToolRunMessage[]): string {
-  if (runs.length === 1) return runs[0].codeRun.tool ? runs[0].codeRun.code : "Ran Python";
+  const t = translator("chat");
+  if (runs.length === 1) return runs[0].codeRun.tool ? runs[0].codeRun.code : t("toolRuns.ranPython");
   const parts: string[] = [];
   let rest = runs.length;
-  for (const [test, line] of KINDS) {
+  for (const [test, kind] of KINDS) {
     const n = runs.filter((r) => test(r.codeRun.tool)).length;
     if (!n) continue;
-    parts.push(line(n));
+    parts.push(t("toolRuns.kind", { kind, count: n, first: String(!parts.length) }));
     rest -= n;
   }
-  if (rest) parts.push(parts.length ? `used ${count(rest, "more tool", "more tools")}` : `used ${count(rest, "tool", "tools")}`);
-  const text = parts.join(", ");
-  return text[0].toUpperCase() + text.slice(1);
+  if (rest) parts.push(t("toolRuns.other", { count: rest, first: String(!parts.length) }));
+  return formatter().list(parts, "unit");
 }
 
 /** Of a folded row: how many calls failed, and what the running one does (shown instead of the summary). */
@@ -86,9 +85,10 @@ export function toolRunsState(runs: readonly ToolRunMessage[]): {
   failed: number;
   running: string | null;
 } {
+  const t = translator("chat");
   const now = runs.find((r) => r.codeRun.running)?.codeRun;
   return {
     failed: runs.filter((r) => !r.codeRun.running && !r.codeRun.ok).length,
-    running: now ? (now.tool ? now.code : "Running Python…") : null,
+    running: now ? (now.tool ? now.code : t("toolRuns.runningPython")) : null,
   };
 }

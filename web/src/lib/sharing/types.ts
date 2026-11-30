@@ -1,4 +1,5 @@
 import type { ChatMessage } from "@/types/chat";
+import { translator } from "@/lib/i18n/core";
 
 /** Shared and group chats (docs/product/sharing.md): the shapes the routes send and the browser reads. */
 
@@ -58,14 +59,16 @@ export type SharedEvent =
   | { type: "members"; members: number }
   | { type: "removed"; reason: string };
 
-export const REPORT_REASONS = {
-  illegal: "Illegal content",
-  harassment: "Harassment or threats",
-  privacy: "Someone's private information",
-  spam: "Spam or scam",
-  other: "Something else",
-} as const;
-export type ReportReason = keyof typeof REPORT_REASONS;
+export const REPORT_REASONS = ["illegal", "harassment", "privacy", "spam", "other"] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+
+export const isReportReason = (v: unknown): v is ReportReason => REPORT_REASONS.includes(v as ReportReason);
+
+/** A report reason in words: in the report dialog, the admin console and a removed chat's note. */
+export function reportReasonLabel(reason: string): string {
+  const t = translator("share");
+  return isReportReason(reason) ? t("reportReason", { reason }) : reason;
+}
 
 export type ReportStatus = "open" | "resolved" | "dismissed";
 
@@ -96,12 +99,13 @@ export type ReportAction = "dismiss" | "remove_message" | "remove_chat";
  * with the person they came from. Web search and page results are public, so they are shared as they are.
  */
 export function shareableField(key: string, value: unknown): unknown {
+  const t = translator("share");
   if (key !== "codeRun" || !value || typeof value !== "object") return value;
   const tool = (value as { tool?: unknown }).tool;
   if (!tool || tool === "web_search" || tool === "fetch_url") return value;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- dropped on purpose
   const { image, ...rest } = value as { image?: unknown };
-  return { ...rest, output: "(Kept on the computer it ran on.)" };
+  return { ...rest, output: t("keptOnComputer") };
 }
 
 /** The fields a shared message carries; anything else (branches, for one) stays in the browser. */

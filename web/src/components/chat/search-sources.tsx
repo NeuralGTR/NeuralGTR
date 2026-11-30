@@ -93,6 +93,7 @@ export function SearchSources({ search }: { search: SearchInfo }) {
 /** `checks`: the warnings about figures not found in the cited sources and repeated items (Settings → Tools → Citation numbers). */
 export function SourceList({ content, search, checks = false }: { content: string; search: SearchInfo; checks?: boolean }) {
   const t = useTranslations("chat.searchSources");
+  const format = useFormatter();
   const [open, setOpen] = useState(false);
   const list = sourcesForReply(content, search.sources ?? []);
   if (!list.length) return null;
@@ -112,7 +113,7 @@ export function SourceList({ content, search, checks = false }: { content: strin
       >
         <GlobeIcon size={13} />
         <span>{t("sources")}</span>
-        <span className="truncate @max-md:hidden">· {hosts.join(", ")}{list.length > hosts.length ? ` +${list.length - hosts.length}` : ""}</span>
+        <span className="truncate @max-md:hidden">· {format.list(hosts, "unit")}{list.length > hosts.length ? ` +${list.length - hosts.length}` : ""}</span>
         <ChevronDownIcon size={12} className={open ? "rotate-180" : ""} />
       </button>
       {open && (

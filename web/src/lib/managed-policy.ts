@@ -9,6 +9,7 @@
 
 import { hiddenBy, policyList, teamStatements } from "@/lib/agent/policy";
 import { MODES, type Mode } from "@/lib/agent/tools";
+import { translator } from "@/lib/i18n/core";
 
 export interface ManagedPolicy {
   commands: { allow: string[]; deny: string[] };
@@ -36,6 +37,7 @@ const remoteOf = (v: unknown): { remote?: ManagedPolicy["remote"] } => {
  * this only guards the shape, and anything that doesn't fit fails closed to the locked policy.
  */
 export function readPolicy(v: unknown): ManagedPolicy | null {
+  const t = translator("settings");
   if (v === null || v === undefined || v === "") return null;
   let o: unknown = v;
   if (typeof v === "string") {
@@ -54,7 +56,7 @@ export function readPolicy(v: unknown): ManagedPolicy | null {
   const toolDeny = list(tools.deny);
   const rules = r.rules === undefined ? [] : list(r.rules);
   const modes = r.modes === null ? null : list(r.modes);
-  if (!allow || !deny || !toolDeny || !rules || (r.modes !== null && !modes)) return { ...LOCKED, error: "The managed policy couldn't be read." };
+  if (!allow || !deny || !toolDeny || !rules || (r.modes !== null && !modes)) return { ...LOCKED, error: t("policy.unreadable") };
   return {
     commands: { allow, deny },
     modes: modes as Mode[] | null,
@@ -92,10 +94,11 @@ export const modesFor = (policy: ManagedPolicy | null) => MODES.filter((m) => !p
 
 /** Why the policy doesn't allow a provider connection, or null: its kind, then (for a custom endpoint) its origin. */
 export function providerRefusal(policy: ManagedPolicy | null, c: { kind: string; baseUrl: string; label?: string }): string | null {
+  const t = translator("settings");
   if (!policy) return null;
   const name = c.label || c.kind;
   if (policy.error) return policy.error;
-  if (policy.providers.allow && !policy.providers.allow.includes(c.kind)) return `Your organization's policy doesn't allow ${name}.`;
+  if (policy.providers.allow && !policy.providers.allow.includes(c.kind)) return t("policy.provider", { name });
   if (c.kind === "custom" && policy.providers.endpoints) {
     let origin = "";
     try {
@@ -103,7 +106,7 @@ export function providerRefusal(policy: ManagedPolicy | null, c: { kind: string;
     } catch {
       // not a URL: not allowed
     }
-    if (!policy.providers.endpoints.includes(origin)) return `Your organization's policy doesn't allow the endpoint ${origin || c.baseUrl}.`;
+    if (!policy.providers.endpoints.includes(origin)) return t("policy.endpoint", { endpoint: origin || c.baseUrl });
   }
   return null;
 }

@@ -4,6 +4,7 @@ import { focusPassages, pickExcerpts, rankPassages } from "@/lib/search/rank";
 import type { Attachment, ChatMessage } from "@/types/chat";
 import { isDocument } from "@/lib/chat/attachment-content";
 import { OFFICE_EXTENSIONS } from "@/lib/chat/office-text";
+import { translator } from "@/lib/i18n/core";
 
 export { codeRunText, messageContent, messageText, type ContentPart } from "@/lib/chat/attachment-content";
 
@@ -175,6 +176,7 @@ export async function readAttachments(
   files: Iterable<File>,
   opts: { images?: boolean; video?: boolean; onRead: (a: Attachment) => void; onStart?: (n: number) => void; onDone?: () => void },
 ): Promise<string[]> {
+  const t = translator("chat");
   const errors: string[] = [];
   const queue: File[] = [];
   for (const f of files) {
@@ -184,7 +186,7 @@ export async function readAttachments(
     }
     try {
       const inner = await zipFiles(f, opts);
-      if (!inner.length) errors.push(`${f.name}: no text, code, PDF, Word or Excel files inside.`);
+      if (!inner.length) errors.push(t("attachmentChip.emptyZip", { name: f.name }));
       queue.push(...inner);
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e));
@@ -209,8 +211,10 @@ export async function readAttachments(
 }
 
 /** One line for several read errors: the first in full, then how many more. */
-export const errorSummary = (errors: string[]) =>
-  errors.length <= 1 ? (errors[0] ?? null) : `${errors[0]} (and ${errors.length - 1} more file${errors.length > 2 ? "s" : ""} skipped)`;
+export function errorSummary(errors: string[]): string | null {
+  const t = translator("chat");
+  return errors.length <= 1 ? (errors[0] ?? null) : t("attachmentChip.moreSkipped", { first: errors[0], count: errors.length - 1 });
+}
 
 /**
  * Files inside dropped folders (and dropped files), each with `webkitRelativePath` set to its path

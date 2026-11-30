@@ -19,13 +19,8 @@ export type DesktopAccount = (
  * What the app sends to the service while signed in, each with a switch in Settings → Your data (desktop/src/account-rules.ts
  * ACCOUNT_FEATURES, which the main process enforces; docs/product/desktop.md#what-goes-through-your-account).
  */
-export const ACCOUNT_FEATURES = [
-  { id: "providers", title: "Your account's providers", hint: "Use the provider keys saved in your account. Chats and Code with those models go through the service, which adds the key." },
-  { id: "sync", title: "Sync", hint: "Keep chats, projects, memories and settings the same as on your other devices (encrypted on the service)." },
-  { id: "schedules", title: "Scheduled chats", hint: "Chats that run on the service at set times, also while this computer is off." },
-  { id: "sharing", title: "Shared chats", hint: "Share links and chatting with others, kept on the service." },
-] as const;
-export type AccountFeature = (typeof ACCOUNT_FEATURES)[number]["id"];
+export const ACCOUNT_FEATURES = ["providers", "sync", "schedules", "sharing"] as const;
+export type AccountFeature = (typeof ACCOUNT_FEATURES)[number];
 
 /** Whether a signed-in desktop app has turned this off; false in a browser, where there is no such switch. */
 export const featureOff = (account: DesktopAccount | null, f: AccountFeature) => account?.status === "signed-in" && account.features?.[f] === false;

@@ -30,5 +30,7 @@ export const formats = {
     and: { type: "conjunction" },
     /** a, b or c */
     or: { type: "disjunction" },
+    /** a, b, c (a plain list, no "and") */
+    unit: { type: "unit", style: "short" },
   },
 } satisfies Formats;

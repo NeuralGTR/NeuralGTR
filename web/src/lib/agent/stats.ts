@@ -4,6 +4,7 @@
  */
 
 import { toolEdits, type AgentItem } from "./loop";
+import { formatter, translator } from "@/lib/i18n/core";
 
 export interface SessionStats {
   turns: number;
@@ -62,9 +63,10 @@ export function sessionStats(items: AgentItem[]): SessionStats {
 
 /** "just now", "5 min ago", "2 h ago", else the date. */
 export function ago(at: number, now = Date.now()): string {
+  const t = translator("common");
   const m = Math.floor((now - at) / 60_000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m} min ago`;
-  if (m < 24 * 60) return `${Math.round(m / 60)} h ago`;
-  return new Date(at).toISOString().slice(0, 10);
+  if (m < 1) return t("ago.justNow");
+  if (m < 60) return t("ago.minutes", { count: m });
+  if (m < 24 * 60) return t("ago.hours", { count: Math.round(m / 60) });
+  return formatter().dateTime(at, "short");
 }

@@ -6,6 +6,7 @@
  */
 
 import type { ProviderKind } from "@/lib/models/providers";
+import { translator } from "@/lib/i18n/core";
 
 /** US dollars per million tokens, as the provider lists them. */
 export interface ModelPricing {
@@ -123,10 +124,11 @@ const dollars = (n: number) => `$${n >= 10 ? Math.round(n) : n >= 1 ? +n.toFixed
 
 /** The picker's price fact: "$3 / $15" (in / out per million tokens), "Free" when both are 0. */
 export function priceLabel(p: ModelPricing): { label: string; note: string } {
-  if (!p.input && !p.output) return { label: "Free", note: "The provider lists no price for this model (models.dev)" };
+  const t = translator("chat");
+  if (!p.input && !p.output) return { label: t("price.free"), note: t("price.freeNote") };
   return {
     label: `${dollars(p.input)} / ${dollars(p.output)}`,
-    note: `US dollars per million tokens: ${dollars(p.input)} for what it reads, ${dollars(p.output)} for what it writes (your provider's price, from models.dev)`,
+    note: t("price.note", { input: dollars(p.input), output: dollars(p.output) }),
   };
 }
 

@@ -493,7 +493,7 @@ export function ModelsSettings({
                           : PROVIDERS[k].label}
                       </span>
                       <span className="truncate text-xs text-muted">
-                        {PROVIDERS[k].blurb}
+                        {t("providerBlurb", { kind: k })}
                       </span>
                     </span>
                     <PlusIcon

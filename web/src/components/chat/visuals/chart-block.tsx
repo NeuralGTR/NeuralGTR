@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
@@ -437,6 +437,7 @@ function Chart({ spec, svgRef }: { spec: ChartSpec; svgRef: React.RefObject<SVGS
 
 function Pie({ spec, colors, svgRef }: { spec: ChartSpec; colors: readonly string[]; svgRef: React.RefObject<SVGSVGElement | null> }) {
   const tr = useTranslations("chat.chartBlock");
+  const format = useFormatter();
   const [tip, setTip] = useState<Tip | null>(null);
   const s = spec.series[0];
   // Slices: positive values only; past 8 the smallest fold into "Other" (no generated colours).
@@ -450,7 +451,7 @@ function Pie({ spec, colors, svgRef }: { spec: ChartSpec; colors: readonly strin
   const inner = spec.type === "donut" ? r * 0.58 : 0;
   // Start angle of each slice (from 12 o'clock, clockwise).
   const starts = slices.map((_, i) => -Math.PI / 2 + (slices.slice(0, i).reduce((t, d) => t + d.value, 0) / total) * Math.PI * 2);
-  const pct = (v: number) => `${((v / total) * 100).toFixed(v / total < 0.1 ? 1 : 0)}%`;
+  const pct = (v: number) => format.number(v / total, { style: "percent", maximumFractionDigits: v / total < 0.1 ? 1 : 0 });
   const arcs = slices.map((d, i) => {
     const a0 = starts[i];
     const a1 = a0 + (d.value / total) * Math.PI * 2;

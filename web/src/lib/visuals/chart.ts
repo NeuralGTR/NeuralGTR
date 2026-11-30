@@ -7,6 +7,7 @@
  * This module parses and checks that spec and does the math (scales, ticks, number
  * format). It is pure, so it is tested; chart-block.tsx draws the SVG.
  */
+import { translator } from "@/lib/i18n/core";
 
 export type ChartType = "bar" | "line" | "area" | "pie" | "donut" | "scatter";
 
@@ -64,16 +65,17 @@ export type ParseResult = { ok: true; spec: ChartSpec } | { ok: false; error: st
  * what would draw a wrong chart (unknown type, no numbers).
  */
 export function parseChart(source: string): ParseResult {
+  const t = translator("chat");
   let raw: unknown;
   try {
     raw = JSON.parse(source);
   } catch {
-    return { ok: false, error: "The chart data is not valid JSON." };
+    return { ok: false, error: t("chartBlock.errors.badJson") };
   }
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, error: "The chart data must be a JSON object." };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, error: t("chartBlock.errors.notObject") };
   const o = raw as Record<string, unknown>;
   const type = String(o.type ?? "bar").toLowerCase() as ChartType;
-  if (!CHART_TYPES.includes(type)) return { ok: false, error: `Unknown chart type "${String(o.type)}".` };
+  if (!CHART_TYPES.includes(type)) return { ok: false, error: t("chartBlock.errors.unknownType", { type: String(o.type) }) };
 
   const labels = (Array.isArray(o.x) ? o.x : Array.isArray(o.labels) ? o.labels : Array.isArray(o.categories) ? o.categories : [])
     .slice(0, MAX_POINTS)
@@ -111,7 +113,7 @@ export function parseChart(source: string): ParseResult {
       if (data.some((v) => v !== null)) series.push({ name, data });
     }
   }
-  if (!series.length) return { ok: false, error: "The chart has no numbers to plot." };
+  if (!series.length) return { ok: false, error: t("chartBlock.errors.noNumbers") };
 
   const longest = Math.max(...series.map((s) => s.data.length));
   const x = type === "scatter" ? [] : Array.from({ length: longest }, (_, i) => labels[i] ?? String(i + 1));

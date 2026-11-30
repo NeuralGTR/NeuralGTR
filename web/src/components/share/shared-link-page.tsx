@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -30,6 +30,7 @@ export function linkViewToMarkdown(chat: SharedLinkView): string {
 /** /share/[token]: anyone with the link reads the chat; no account, no writing. */
 export function SharedLinkPage() {
   const t = useTranslations("share.sharedLinkPage");
+  const format = useFormatter();
   const { token } = useParams<{ token: string }>();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [report, setReport] = useState<string | null | undefined>(undefined);
@@ -95,7 +96,7 @@ export function SharedLinkPage() {
         {chat && (
           <>
             <h1 className="mt-4 mb-1 text-2xl font-semibold tracking-tight">{chat.title}</h1>
-            <p className="mb-8 text-sm text-muted">{t("aSharedChatRead", { value: new Date(chat.updatedAt).toLocaleString() })}</p>
+            <p className="mb-8 text-sm text-muted">{t("aSharedChatRead", { value: format.dateTime(new Date(chat.updatedAt), "full") })}</p>
             <div className="flex flex-col gap-7">
               {chat.messages
                 .filter((m) => !m.codeRun)
@@ -108,7 +109,7 @@ export function SharedLinkPage() {
                           {m.content}
                         </div>
                       )}
-                      {!!m.attachments?.length && <span className="text-xs text-muted">{m.attachments.map((a) => a.name).join(", ")}</span>}
+                      {!!m.attachments?.length && <span className="text-xs text-muted">{format.list(m.attachments.map((a) => a.name), "unit")}</span>}
                     </div>
                   ) : (
                     <div key={m.id} className="group flex flex-col gap-1">

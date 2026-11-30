@@ -7,6 +7,7 @@
  */
 
 import type { AgentItem } from "./loop";
+import { translator } from "@/lib/i18n/core";
 
 export interface UsageLimits {
   /** Tokens (read + written) one turn may use; 0 is no cap. */
@@ -56,24 +57,25 @@ export interface LimitState {
 
 /** How the session stands against the caps. */
 export function limitState(items: readonly AgentItem[], limits: UsageLimits): LimitState {
+  const t = translator("code");
   const session = usageOf(items);
   const turn = usageOf(items.slice(Math.max(0, turnStart(items))));
   const checks = [
-    { cap: limits.turnTokens, used: turn.tokens, what: "this turn", show: tokens, unit: " tokens" },
-    { cap: limits.sessionTokens, used: session.tokens, what: "this session", show: tokens, unit: " tokens" },
-    { cap: limits.sessionCost, used: session.cost, what: "this session", show: usd, unit: "" },
+    { cap: limits.turnTokens, used: turn.tokens, what: "turn", show: tokens, unit: "tokens" },
+    { cap: limits.sessionTokens, used: session.tokens, what: "session", show: tokens, unit: "tokens" },
+    { cap: limits.sessionCost, used: session.cost, what: "session", show: usd, unit: "usd" },
   ].filter((c) => c.cap > 0);
   const over = checks.find((c) => c.used >= c.cap);
   if (over)
     return {
-      over: `Stopped: ${over.what} used ${over.show(over.used)}${over.unit}, past its cap of ${over.show(over.cap)}${over.unit}. ${
-        over.what === "this turn" ? "Send a message to go on with a new turn" : "Start a new session"
-      }, or raise the cap in Settings → Code → Usage limits.`,
+      over: t("limits.over", { what: over.what, unit: over.unit, used: over.show(over.used), cap: over.show(over.cap) }),
       near: null,
     };
   const near = checks.filter((c) => c.used >= c.cap * NEAR).sort((a, b) => b.used / b.cap - a.used / a.cap)[0];
   return {
     over: null,
-    near: near ? `${near.what[0].toUpperCase()}${near.what.slice(1)} has used ${Math.round((near.used / near.cap) * 100)}% of its cap (${near.show(near.used)} of ${near.show(near.cap)}${near.unit}).` : null,
+    near: near
+      ? t("limits.near", { what: near.what, unit: near.unit, share: near.used / near.cap, used: near.show(near.used), cap: near.show(near.cap) })
+      : null,
   };
 }

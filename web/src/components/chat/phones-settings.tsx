@@ -166,7 +166,7 @@ export function PhonesSettings() {
         <Switch checked={listed && !!account} onChange={list} label={tr("connectThroughYourAccount")} />
       </Row>
       {phones.map((p) => (
-        <Row key={p.id} title={p.name} hint={tr("throughPaired", { hostOf: hostOf(p.relay), value: new Date(p.createdAt).toLocaleDateString(), value2: p.notifications ? " · notifications on" : "" })}>
+        <Row key={p.id} title={p.name} hint={tr("throughPaired", { hostOf: hostOf(p.relay), when: new Date(p.createdAt), notifications: p.notifications ? "on" : "off" })}>
           <div className="flex flex-wrap items-center gap-3">
             <AccessPicker value={p.access} onChange={(a) => change(p.id, { access: a })} label={tr("whatMayDo", { name: p.name })} />
             <button type="button" onClick={() => remove(p.id)} className={secondaryBtn}>

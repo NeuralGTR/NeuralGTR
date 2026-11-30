@@ -14,6 +14,7 @@ import type { StreamHandlers } from "@/lib/chat/api-client";
 import { checkpointBlock, checkpointPrompt, cleanCheckpoint } from "@/lib/chat/checkpoint";
 
 import type { AgentItem } from "./loop";
+import { translator } from "@/lib/i18n/core";
 
 export type CompactionItem = Extract<AgentItem, { kind: "compaction" }>;
 
@@ -150,6 +151,7 @@ export function startCompaction(
   const covered = items.slice(prevAt + 1, point);
   const item: CompactionItem = { kind: "compaction", id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36), at: Date.now(), status: "running", text: "", steps: covered.length };
   const result = (async (): Promise<Partial<CompactionItem> | null> => {
+  const t = translator("code");
     let reply = "";
     try {
       const prompt = checkpointPrompt(previous, sessionTranscript(covered, budget - previous.length), "code");
@@ -163,7 +165,7 @@ export function startCompaction(
       return { status: "failed", error: e instanceof Error ? e.message : String(e) };
     }
     const text = cleanCheckpoint(reply);
-    return text ? { status: "done", text } : { status: "failed", error: "The model wrote no checkpoint." };
+    return text ? { status: "done", text } : { status: "failed", error: t("compaction.noCheckpoint") };
   })();
   return { item, point, result };
 }

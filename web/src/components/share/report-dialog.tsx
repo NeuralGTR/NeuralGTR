@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Button, Notice } from "@/components/account/ui";
 import { Modal } from "@/components/ui/modal";
 import { shareApi } from "@/lib/sharing/client";
-import { REPORT_REASONS, type ReportReason } from "@/lib/sharing/types";
+import { REPORT_REASONS, reportReasonLabel, type ReportReason } from "@/lib/sharing/types";
 
 interface ReportDialogProps {
   open: boolean;
@@ -61,10 +61,10 @@ export function ReportDialog({ open, onClose, target }: ReportDialogProps) {
             </p>
             <fieldset className="flex flex-col gap-1">
               <legend className="sr-only">{t("reason")}</legend>
-              {(Object.keys(REPORT_REASONS) as ReportReason[]).map((r) => (
+              {REPORT_REASONS.map((r) => (
                 <label key={r} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-hover">
                   <input type="radio" name="reason" value={r} checked={reason === r} onChange={() => setReason(r)} className="accent-[var(--accent)]" />
-                  {REPORT_REASONS[r]}
+                  {reportReasonLabel(r)}
                 </label>
               ))}
             </fieldset>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatter, translator } from "./core";
+import { formatter, selectKey, translator } from "./core";
 
 // Contract: code outside React (lib/, desktop, ngtr) formats the same ICU messages and named formats as components.
 describe("translator", () => {
@@ -20,7 +20,17 @@ describe("formatter", () => {
     expect(f.number(1234, "compact")).toBe("1.2K");
     expect(f.number(0.42, "percent")).toBe("42%");
     expect(f.list(["Search", "Think", "Canvas"], "and")).toBe("Search, Think, and Canvas");
+    expect(f.list(["a.txt", "b.txt"], "unit")).toBe("a.txt, b.txt");
     expect(f.dateTime(new Date(Date.UTC(2026, 10, 30, 14, 5)), "short")).toBe("Nov 30, 2026");
     expect(f.relativeTime(new Date(Date.UTC(2026, 10, 29)), new Date(Date.UTC(2026, 10, 30)))).toBe("1 day ago");
+  });
+});
+
+// Contract: ids with "-" (skill and command names) still pick their branch of an ICU select.
+describe("selectKey", () => {
+  it("picks the select branch of a hyphenated id", () => {
+    const t = translator("code");
+    expect(t("slash.app", { name: selectKey("auto-edit") })).toBe("Edit and run commands without asking");
+    expect(t("slash.skillHint", { name: selectKey("create-skill") })).toBe("what the skill is for");
   });
 });

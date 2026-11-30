@@ -219,6 +219,10 @@
       "command": "Preparing a command…",
       "task": "Preparing a subagent…",
       "other": "Preparing {name}…"
+    },
+    "variant": {
+      "label": "{id, select, fast {Fast} deep {Deep} other {{id}}}",
+      "hint": "{id, select, fast {Low reasoning effort, shorter replies} deep {High reasoning effort, longer replies} other {}}"
     }
   },
   "diffView": {
@@ -534,5 +538,81 @@
     "fullAutoHint": "Like Auto-edit, and also deletes files and uses outside (MCP) tools without asking",
     "plan": "Plan",
     "planHint": "Reads only, then proposes a plan for you to approve"
+  },
+  "activity": {
+    "reading": "Reading {path}",
+    "editing": "Editing {path}",
+    "writing": "Writing {path}",
+    "patching": "Applying a patch",
+    "sharing": "Sharing {path}",
+    "lookingIn": "Looking in {path}",
+    "searchingFor": "Searching for {pattern}",
+    "running": "Running {command}",
+    "committing": "Committing",
+    "checkingGit": "Checking git",
+    "searchingWeb": "Searching the web for {query}",
+    "readingPage": "Reading a web page",
+    "subagent": "Subagent: {what}",
+    "updatingTodos": "Updating the task list",
+    "writingPlan": "Writing a plan",
+    "using": "Using {tool}",
+    "lookingInProject": "Looking in the project",
+    "waitingOk": "Waiting for your OK",
+    "notStarted": "Not started",
+    "stopped": "Stopped: {error}",
+    "planReady": "Plan ready for review",
+    "asked": "Asked you a question",
+    "paused": "Paused, {open, number} of {total, plural, one {# step} other {# steps}} left",
+    "compacting": "Summarizing earlier work",
+    "replying": "Writing a reply",
+    "thinking": "Thinking",
+    "done": "Done"
+  },
+  "attention": {
+    "waitingTitle": "Code is waiting for you",
+    "waitingBody": "“{name}” needs your answer before it can go on.",
+    "finishedTitle": "Code finished",
+    "finishedBody": "“{name}” is done and waiting for your next message."
+  },
+  "automationRules": {
+    "perAutomationCap": "It already ran {count, number} times today, the most for one automation.",
+    "hostCap": "Automations already ran {count, number} times today, the most for all of them together.",
+    "everyHours": "{count, plural, one {Every hour} other {Every # hours}}",
+    "everyMinutes": "{count, plural, one {Every minute} other {Every # minutes}}",
+    "daily": "{which, select, all {Every day} weekdays {Weekdays} other {{days}}} at {time}"
+  },
+  "limits": {
+    "over": "Stopped: {what, select, turn {this turn} other {this session}} used {used}{unit, select, tokens { tokens} other {}}, past its cap of {cap}{unit, select, tokens { tokens} other {}}. {what, select, turn {Send a message to go on with a new turn} other {Start a new session}}, or raise the cap in Settings → Code → Usage limits.",
+    "near": "{what, select, turn {This turn} other {This session}} has used {share, number, percent} of its cap ({used} of {cap}{unit, select, tokens { tokens} other {}})."
+  },
+  "goal": {
+    "stopped": "Stopped by you.",
+    "plan": "The agent proposed a plan: approve it or reply to go on.",
+    "error": "The turn ended with an error.",
+    "limit": "A usage cap was reached (Settings → Code → Usage limits).",
+    "stalled": "{count, plural, one {# turn} other {# turns in a row}} changed nothing.",
+    "checkFailed": "The goal check failed: {error}",
+    "met": "The goal is met.",
+    "needsYou": "It needs you to go on.",
+    "notMet": "Not met after {count, plural, one {# turn} other {# turns}}: {reason}",
+    "line": {
+      "turn": "Turn {round, number} of {total, number}",
+      "checking": "Checking the goal after turn {round, number}…",
+      "done": "Met after {count, plural, one {# turn} other {# turns}}: {reason}",
+      "ended": "Ended after {count, plural, one {# turn} other {# turns}}: {reason} Send /goal again to go on."
+    }
+  },
+  "savedOutput": {
+    "searched": "Searched the saved output for {pattern}",
+    "read": "Read more of a saved output"
+  },
+  "compaction": {
+    "noCheckpoint": "The model wrote no checkpoint."
+  },
+  "slash": {
+    "skillHint": "{name, select, review {commit, branch, PR number or what to focus on} test {which tests} fix {the bug or error} explain {file, function or feature} commit {message or notes} createSkill {what the skill is for} browser {what to do, on which site} init {} other {the task}}",
+    "app": "{name, select, plan {Plan first: read only, then propose a plan} goal {Keep working across turns until a goal is met} ask {Ask before edits and commands} autoEdit {Edit and run commands without asking} fullAuto {Also delete files and use MCP tools without asking} new {Start a new session} btw {Ask a side question, even while it works; not added to the session} skills {Manage skills: create, edit, turn off, import, export} importSkill {Import a skill (.zip or folder)} exportSkill {Export a skill as a .zip} other {}}",
+    "appHint": "{name, select, plan {the task} goal {the goal} btw {the question} exportSkill {skill name} other {}}",
+    "commandHint": "arguments"
   }
 }

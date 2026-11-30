@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 
@@ -159,12 +159,13 @@ export function Badge({ children, tone = "plain" }: { children: ReactNode; tone?
 
 /** Monochrome bar chart of daily values (oldest first), with the value in each bar's tooltip. */
 export function Bars({ data, label, height = 96 }: { data: { day: string; value: number }[]; label: string; height?: number }) {
+  const format = useFormatter();
   const max = Math.max(1, ...data.map((d) => d.value));
   return (
     <figure aria-label={label}>
       <div className="flex items-end gap-[3px]" style={{ height }}>
         {data.map((d) => (
-          <div key={d.day} className="group relative flex h-full flex-1 items-end" title={`${d.day}: ${d.value.toLocaleString()}`}>
+          <div key={d.day} className="group relative flex h-full flex-1 items-end" title={`${d.day}: ${format.number(d.value)}`}>
             <div
               className="w-full rounded-t-[3px] bg-foreground/80 transition-colors group-hover:bg-foreground"
               style={{ height: `${Math.max(d.value ? 3 : 1, (d.value / max) * 100)}%`, opacity: d.value ? 1 : 0.15 }}

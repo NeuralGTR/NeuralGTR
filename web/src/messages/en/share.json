@@ -68,5 +68,7 @@
     "linkGone": "This link doesn''t work any more.",
     "loadFailed": "Couldn''t load the chat.",
     "unreachable": "Couldn''t reach the server."
-  }
+  },
+  "reportReason": "{reason, select, illegal {Illegal content} harassment {Harassment or threats} privacy {Someone''s private information} spam {Spam or scam} other {Something else}}",
+  "keptOnComputer": "(Kept on the computer it ran on.)"
 }

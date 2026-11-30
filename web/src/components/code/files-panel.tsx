@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
 import { canOpen, displayPath, folderEntries, type ChangedFile } from "@/lib/agent/files";
@@ -128,6 +128,7 @@ export function FilesList({ project, version }: { project: CodeProject; version:
  */
 export function TurnFiles({ project, files, folded = false }: { project: CodeProject; files: ChangedFile[]; folded?: boolean }) {
   const t = useTranslations("code.filesPanel");
+  const format = useFormatter();
   const remote = useRemoteCode();
   if (folded) {
     return (
@@ -136,7 +137,7 @@ export function TurnFiles({ project, files, folded = false }: { project: CodePro
           <FileIcon size={14} className="shrink-0" />
           <span className="min-w-0 flex-1 truncate">
             {t("filesChanged", { count: files.length })}
-            <span className="font-mono text-[13px]">{files.map((f) => f.path.split("/").pop()).join(", ")}</span>
+            <span className="font-mono text-[13px]">{format.list(files.map((f) => f.path.split("/").pop() ?? f.path), "unit")}</span>
           </span>
           <span className="shrink-0 text-xs group-open:hidden">{t("show")}</span>
           <span className="hidden shrink-0 text-xs group-open:inline">{t("hide")}</span>

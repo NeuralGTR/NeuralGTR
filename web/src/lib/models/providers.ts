@@ -22,23 +22,21 @@ export interface ProviderPreset {
   editableUrl: boolean;
   /** The key may be left empty (a local server without one). */
   keyOptional: boolean;
-  /** A few words on what it offers, under its name in Settings → Models. */
-  blurb: string;
 }
 
 export const PROVIDERS: Record<ProviderKind, ProviderPreset> = {
-  openai: { blurb: "GPT models", label: "OpenAI", baseUrl: "https://api.openai.com/v1", keysUrl: "https://platform.openai.com/api-keys", editableUrl: false, keyOptional: false },
-  anthropic: { blurb: "Claude models", label: "Anthropic", baseUrl: "https://api.anthropic.com", keysUrl: "https://console.anthropic.com/settings/keys", editableUrl: false, keyOptional: false },
-  deepseek: { blurb: "Chat and reasoning models", label: "DeepSeek", baseUrl: "https://api.deepseek.com/v1", keysUrl: "https://platform.deepseek.com/api_keys", editableUrl: false, keyOptional: false },
-  gemini: { blurb: "Gemini models", label: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", keysUrl: "https://aistudio.google.com/apikey", editableUrl: false, keyOptional: false },
-  xai: { blurb: "Grok models", label: "xAI", baseUrl: "https://api.x.ai/v1", keysUrl: "https://console.x.ai", editableUrl: false, keyOptional: false },
-  mistral: { blurb: "Mistral and Codestral models", label: "Mistral", baseUrl: "https://api.mistral.ai/v1", keysUrl: "https://console.mistral.ai/api-keys", editableUrl: false, keyOptional: false },
-  groq: { blurb: "Open models, very fast", label: "Groq", baseUrl: "https://api.groq.com/openai/v1", keysUrl: "https://console.groq.com/keys", editableUrl: false, keyOptional: false },
-  cerebras: { blurb: "Open models, very fast", label: "Cerebras", baseUrl: "https://api.cerebras.ai/v1", keysUrl: "https://cloud.cerebras.ai", editableUrl: false, keyOptional: false },
-  together: { blurb: "Open models in the cloud", label: "Together AI", baseUrl: "https://api.together.xyz/v1", keysUrl: "https://api.together.ai/settings/api-keys", editableUrl: false, keyOptional: false },
-  fireworks: { blurb: "Open models in the cloud", label: "Fireworks AI", baseUrl: "https://api.fireworks.ai/inference/v1", keysUrl: "https://fireworks.ai/account/api-keys", editableUrl: false, keyOptional: false },
-  openrouter: { blurb: "Hundreds of models, one key", label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", keysUrl: "https://openrouter.ai/keys", editableUrl: false, keyOptional: false },
-  custom: { blurb: "Ollama, LM Studio, vLLM, a gateway", label: "Custom (OpenAI-compatible)", baseUrl: "", editableUrl: true, keyOptional: true },
+  openai: { label: "OpenAI", baseUrl: "https://api.openai.com/v1", keysUrl: "https://platform.openai.com/api-keys", editableUrl: false, keyOptional: false },
+  anthropic: { label: "Anthropic", baseUrl: "https://api.anthropic.com", keysUrl: "https://console.anthropic.com/settings/keys", editableUrl: false, keyOptional: false },
+  deepseek: { label: "DeepSeek", baseUrl: "https://api.deepseek.com/v1", keysUrl: "https://platform.deepseek.com/api_keys", editableUrl: false, keyOptional: false },
+  gemini: { label: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", keysUrl: "https://aistudio.google.com/apikey", editableUrl: false, keyOptional: false },
+  xai: { label: "xAI", baseUrl: "https://api.x.ai/v1", keysUrl: "https://console.x.ai", editableUrl: false, keyOptional: false },
+  mistral: { label: "Mistral", baseUrl: "https://api.mistral.ai/v1", keysUrl: "https://console.mistral.ai/api-keys", editableUrl: false, keyOptional: false },
+  groq: { label: "Groq", baseUrl: "https://api.groq.com/openai/v1", keysUrl: "https://console.groq.com/keys", editableUrl: false, keyOptional: false },
+  cerebras: { label: "Cerebras", baseUrl: "https://api.cerebras.ai/v1", keysUrl: "https://cloud.cerebras.ai", editableUrl: false, keyOptional: false },
+  together: { label: "Together AI", baseUrl: "https://api.together.xyz/v1", keysUrl: "https://api.together.ai/settings/api-keys", editableUrl: false, keyOptional: false },
+  fireworks: { label: "Fireworks AI", baseUrl: "https://api.fireworks.ai/inference/v1", keysUrl: "https://fireworks.ai/account/api-keys", editableUrl: false, keyOptional: false },
+  openrouter: { label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", keysUrl: "https://openrouter.ai/keys", editableUrl: false, keyOptional: false },
+  custom: { label: "Custom (OpenAI-compatible)", baseUrl: "", editableUrl: true, keyOptional: true },
 };
 
 export const PROVIDER_KINDS = Object.keys(PROVIDERS) as ProviderKind[];

@@ -40,6 +40,7 @@ import {
   titleFrom,
 } from "@/lib/chat/conversation-store";
 import { cleanCheckpoint } from "@/lib/chat/checkpoint";
+import { translator } from "@/lib/i18n/core";
 import { currentPolicy } from "@/lib/desktop/managed-policy-client";
 import { toolOff } from "@/lib/managed-policy";
 import { addReplyStats, spendLimitMessage, spendState } from "@/lib/chat/chat-usage";
@@ -114,11 +115,13 @@ import { useSharedSync } from "./use-shared-sync";
 const DEFAULT_CONTEXT = 32_768; // a model whose server doesn't report its context
 
 function newConversation(projectId?: string): Conversation {
-  return { id: createId(), title: "New chat", messages: [], updatedAt: Date.now(), ...(projectId ? { projectId } : {}) };
+  const t = translator("chat");
+  return { id: createId(), title: t("chatApp.newChat"), messages: [], updatedAt: Date.now(), ...(projectId ? { projectId } : {}) };
 }
 
 function newPrivateConversation(): Conversation {
-  return { id: createId(), title: "Private chat", messages: [], updatedAt: Date.now(), private: true };
+  const t = translator("chat");
+  return { id: createId(), title: t("chatApp.privateChat"), messages: [], updatedAt: Date.now(), private: true };
 }
 
 /** A message written while GTR was still replying; it is sent when the reply ends (or now, on request). */
@@ -385,10 +388,11 @@ export function useChat(me: ChatIdentity | null = null) {
         controller.signal,
       )
         .then((found) => {
+          const t = translator("chat");
           if (!found)
             patch((x) => ({
               ...x,
-              content: x.content || m.content || "⚠️ This reply was interrupted before it finished. Regenerate it to try again.",
+              content: x.content || m.content || t("chatApp.interrupted"),
             }));
         })
         .catch((e) => {

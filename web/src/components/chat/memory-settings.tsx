@@ -91,7 +91,7 @@ export function MemorySettings(props: MemorySettingsProps) {
             <select value={draftCategory} onChange={(e) => setDraftCategory(e.target.value as MemoryCategory)} aria-label={t("category")} className={select}>
               {MEMORY_CATEGORIES.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.label}
+                  {t("categoryName", { id: c.id })}
                 </option>
               ))}
             </select>
@@ -127,8 +127,8 @@ export function MemorySettings(props: MemorySettingsProps) {
             )}
             {groups.length ? (
               groups.map((g) => (
-                <section key={g.id} aria-label={g.label} className="flex flex-col gap-1.5">
-                  <h3 className="label text-xs text-muted">{g.label}</h3>
+                <section key={g.id} aria-label={t("categoryName", { id: g.id })} className="flex flex-col gap-1.5">
+                  <h3 className="label text-xs text-muted">{t("categoryName", { id: g.id })}</h3>
                   <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
                     {g.items.map((m) => (
                       <MemoryRow key={m.id} memory={m} projects={projects} onUpdate={props.onUpdate} onDelete={props.onDelete} />
@@ -222,7 +222,7 @@ function MemoryRow({
             >
               {MEMORY_CATEGORIES.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.label}
+                  {t("categoryName", { id: c.id })}
                 </option>
               ))}
             </select>

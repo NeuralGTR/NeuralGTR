@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { Notice, inputClass } from "@/components/account/ui";
@@ -60,6 +60,7 @@ function useActionLabels(): Record<string, string> {
 /** Audit entries, newest first; accounts link to their pages. */
 export function AuditList({ items }: { items: AuditEntry[] }) {
   const t = useTranslations("admin.audit");
+  const format = useFormatter();
   const actionLabels = useActionLabels();
   if (!items.length) return <p className="py-3 text-sm text-muted">{t("nothingYet")}</p>;
   return (
@@ -76,7 +77,7 @@ export function AuditList({ items }: { items: AuditEntry[] }) {
           );
         return (
           <li key={e.id} className="flex flex-col gap-0.5 py-2.5 text-sm sm:flex-row sm:items-baseline sm:gap-4">
-            <time className="w-32 shrink-0 text-xs text-muted tabular-nums" dateTime={new Date(e.at).toISOString()} title={new Date(e.at).toLocaleString()}>
+            <time className="w-32 shrink-0 text-xs text-muted tabular-nums" dateTime={new Date(e.at).toISOString()} title={format.dateTime(new Date(e.at), "full")}>
               {ago(e.at)}
             </time>
             <div className="min-w-0">

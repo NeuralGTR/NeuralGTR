@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { Avatar, Button, Notice, inputClass } from "@/components/account/ui";
@@ -17,6 +17,7 @@ import { ExportLink, Pager, UserBadges, selectClass, useStaffRoleInfo } from "..
 /** Every account: search, filter, sort, add, export. Each row opens the account's own page. */
 export function Users() {
   const tr = useTranslations("admin.users");
+  const format = useFormatter();
   const roleInfo = useStaffRoleInfo();
   const { can } = useConsole();
   const [q, setQ] = useState("");
@@ -116,7 +117,7 @@ export function Users() {
                     </td>
                     <td className="py-2.5 pr-3 tabular-nums max-sm:hidden">{compact(u.requestsTotal)}</td>
                     <td className="py-2.5 pr-3 whitespace-nowrap text-muted max-sm:pr-0 max-sm:text-right">{ago(u.lastSeenAt)}</td>
-                    <td className="py-2.5 text-muted max-sm:hidden">{new Date(u.createdAt).toLocaleDateString()}</td>
+                    <td className="py-2.5 text-muted max-sm:hidden">{format.dateTime(new Date(u.createdAt), "short")}</td>
                   </tr>
                 ))}
               </tbody>

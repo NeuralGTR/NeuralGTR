@@ -2,7 +2,8 @@ import "server-only";
 
 import { normalizeEmail } from "@/lib/accounts/validate";
 import {
-  REPORT_REASONS,
+  isReportReason,
+  reportReasonLabel,
   SHARED_MESSAGE_FIELDS,
   shareableField,
   SHARE_LIMITS,
@@ -399,7 +400,7 @@ export async function createReport(
   reporter: UserRow | null,
   client: Client,
 ): Promise<string> {
-  const reason = typeof input.reason === "string" && input.reason in REPORT_REASONS ? (input.reason as ReportReason) : null;
+  const reason = isReportReason(input.reason) ? input.reason : null;
   if (!reason) throw new AccountError("Pick a reason.");
   const details = typeof input.details === "string" ? input.details.trim().slice(0, 2000) : "";
   let chat: ChatRow | null = null;
@@ -492,7 +493,7 @@ export async function resolveReport(id: string, admin: UserRow, action: unknown,
     await deleteMessage(r.chat_id, admin, r.message_id, { admin: true, client });
   } else if (a === "remove_chat") {
     if (!r.chat_id) throw new AccountError("That chat is already gone.", 409);
-    await adminRemoveChat(r.chat_id, admin, text || REPORT_REASONS[r.reason], client);
+    await adminRemoveChat(r.chat_id, admin, text || reportReasonLabel(r.reason), client);
   }
   const status: ReportStatus = a === "dismiss" ? "dismissed" : "resolved";
   // Acting on one report closes the other open reports about the same thing.

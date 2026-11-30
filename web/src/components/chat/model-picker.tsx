@@ -163,8 +163,8 @@ export function ModelPicker({ models, value, online, onChange, options = {}, onC
     // tooltip), then the context size.
     const tags = modelTags(m);
     const facts = [
-      ...tags.filter((t) => t.label !== "No content filter" && t.label !== "Not fine-tuned"),
-      ...(windowOf(m) ? [{ label: shortTokens(windowOf(m)!), note: `Remembers about ${windowOf(m)!.toLocaleString()} tokens of ${forChat ? "a chat" : "a session"}` }] : []),
+      ...tags.filter((t) => t.id !== "unfiltered" && t.id !== "notTuned"),
+      ...(windowOf(m) ? [{ label: shortTokens(windowOf(m)!), note: tr("remembersAbout", { tokens: windowOf(m)!, where: forChat ? "chat" : "session" }) }] : []),
       // External models: the provider's price, from the model catalog (lib/models/catalog.ts).
       ...(m.pricing ? [priceLabel(m.pricing)] : []),
     ];

@@ -15,6 +15,7 @@
 import { BROWSER_SKILL_BODY } from "@/lib/browser/tools";
 
 import type { Mode } from "./tools";
+import { selectKey, translator } from "@/lib/i18n/core";
 
 export type SkillSource = "built-in" | "project" | "user";
 
@@ -29,12 +30,10 @@ export type CustomList = { skills: SkillInfo[]; commands: SkillInfo[] };
 
 export interface BuiltInSkill extends SkillInfo {
   source: "built-in";
-  /** What to type after it, shown in the menu. */
-  hint?: string;
   body: string;
 }
 
-const skill = (name: string, description: string, body: string, hint?: string): BuiltInSkill => ({ name, description, source: "built-in", body, hint });
+const skill = (name: string, description: string, body: string): BuiltInSkill => ({ name, description, source: "built-in", body });
 
 export const BUILT_IN_SKILLS: BuiltInSkill[] = [
   skill(
@@ -55,31 +54,26 @@ export const BUILT_IN_SKILLS: BuiltInSkill[] = [
       "",
       "Report the findings most serious first, each with path:line, what's wrong, how it fails and how to fix it. Then, briefly, what you checked and didn't. With nothing found, say so plainly.",
     ].join("\n"),
-    "commit, branch, PR number or what to focus on",
   ),
   skill(
     "test",
     "Run the tests and fix what fails",
     "Find how this project runs its tests (AGENTS.md, package.json, pyproject.toml, Makefile, ...), run them (only the ones named in the task, if it names some), and fix what fails. Fix the code rather than weakening a test, unless the test is wrong; say which. Run them again until they pass, then report what you changed.",
-    "which tests",
   ),
   skill(
     "fix",
     "Find and fix a bug",
     "Find and fix the bug described in the task. Reproduce it or find its cause in the code first, make the smallest fix that solves it, and check it (tests, or a command that shows it works). With no bug described, run the project's checks (tests, type checker, linter), find what's broken, and fix it.",
-    "the bug or error",
   ),
   skill(
     "explain",
     "Explain how part of the code works",
     "Explain what the task asks about (with nothing named: how the project is put together, its parts, how they fit and where to start reading). Read the code first, refer to files as path:line, and keep it clear and short. Don't change any files.",
-    "file, function or feature",
   ),
   skill(
     "commit",
     "Commit the changes with a good message",
     "Commit the current changes: check git_status and git_diff, then call git_commit with the message the task gives (or one based on it), or else a short message that describes the change in the style of the project's recent commits (git_log). Don't push.",
-    "message or notes",
   ),
   skill(
     "create-skill",
@@ -98,9 +92,8 @@ export const BUILT_IN_SKILLS: BuiltInSkill[] = [
       "",
       "Look at the project first so the steps and commands fit it. Keep it short and concrete. Put long reference material or templates in extra files in the same folder and name them in SKILL.md. If the task doesn't say what the skill is for, ask with ask_user. When done, say the skill's name: it shows in the / menu right away.",
     ].join("\n"),
-    "what the skill is for",
   ),
-  skill("browser", "Do something in your own browser (the NeuralGTR extension)", BROWSER_SKILL_BODY, "what to do, on which site"),
+  skill("browser", "Do something in your own browser (the NeuralGTR extension)", BROWSER_SKILL_BODY),
 ];
 
 export type CommandAction =
@@ -127,24 +120,23 @@ export interface SlashCommand {
   source?: SkillSource;
 }
 
-interface AppCommand extends SlashCommand {
+/** An app command: its menu words are `code.slash.app` and `code.slash.appHint`. */
+interface AppCommand extends Omit<SlashCommand, "description" | "hint"> {
   run: (args: string) => CommandAction;
 }
 
 const APP_COMMANDS: AppCommand[] = [
-  { name: "plan", description: "Plan first: read only, then propose a plan", hint: "the task", kind: "app", run: (a) => (a ? { kind: "send", text: a, mode: "plan" } : { kind: "mode", mode: "plan" }) },
-  { name: "goal", description: "Keep working across turns until a goal is met", hint: "the goal", kind: "app", run: (a) => ({ kind: "goal", objective: a }) },
-  { name: "ask", description: "Ask before edits and commands", kind: "app", run: () => ({ kind: "mode", mode: "ask" }) },
-  { name: "auto-edit", description: "Edit and run commands without asking", kind: "app", run: () => ({ kind: "mode", mode: "auto-edit" }) },
-  { name: "full-auto", description: "Also delete files and use MCP tools without asking", kind: "app", run: () => ({ kind: "mode", mode: "full-auto" }) },
-  { name: "new", description: "Start a new session", kind: "app", run: () => ({ kind: "new" }) },
-  { name: "btw", description: "Ask a side question, even while it works; not added to the session", hint: "the question", kind: "app", run: (a) => ({ kind: "side", question: a }) },
-  { name: "skills", description: "Manage skills: create, edit, turn off, import, export", kind: "app", run: () => ({ kind: "skills" }) },
-  { name: "import-skill", description: "Import a skill (.zip or folder)", kind: "app", run: () => ({ kind: "import-skill" }) },
+  { name: "plan", kind: "app", run: (a) => (a ? { kind: "send", text: a, mode: "plan" } : { kind: "mode", mode: "plan" }) },
+  { name: "goal", kind: "app", run: (a) => ({ kind: "goal", objective: a }) },
+  { name: "ask", kind: "app", run: () => ({ kind: "mode", mode: "ask" }) },
+  { name: "auto-edit", kind: "app", run: () => ({ kind: "mode", mode: "auto-edit" }) },
+  { name: "full-auto", kind: "app", run: () => ({ kind: "mode", mode: "full-auto" }) },
+  { name: "new", kind: "app", run: () => ({ kind: "new" }) },
+  { name: "btw", kind: "app", run: (a) => ({ kind: "side", question: a }) },
+  { name: "skills", kind: "app", run: () => ({ kind: "skills" }) },
+  { name: "import-skill", kind: "app", run: () => ({ kind: "import-skill" }) },
   {
     name: "export-skill",
-    description: "Export a skill as a .zip",
-    hint: "skill name",
     kind: "app",
     run: (a) => (a ? { kind: "export-skill", name: a.split(/\s+/)[0].replace(/^\//, "") } : { kind: "skills" }),
   },
@@ -167,10 +159,11 @@ export const builtInSkill = (name: string, custom: CustomList | null) =>
 
 /** Every command for the menu: skills first (what people use most), then app commands, then custom commands. */
 export function slashCommands(custom: CustomList | null, opts: { off?: ReadonlySet<string> } = {}): SlashCommand[] {
+  const t = translator("code");
   const out: SlashCommand[] = allSkills(custom, opts.off).map((s) => ({
     name: s.name,
     description: s.description,
-    hint: s.source === "built-in" ? BUILT_IN_SKILLS.find((b) => b.name === s.name)?.hint : "the task",
+    hint: t("slash.skillHint", { name: s.source === "built-in" ? selectKey(s.name) : "" }) || undefined,
     kind: "skill" as const,
     source: s.source,
   }));
@@ -178,12 +171,12 @@ export function slashCommands(custom: CustomList | null, opts: { off?: ReadonlyS
   for (const c of APP_COMMANDS)
     if (!taken.has(c.name)) {
       taken.add(c.name);
-      out.push({ name: c.name, description: c.description, hint: c.hint, kind: "app" });
+      out.push({ name: c.name, description: t("slash.app", { name: selectKey(c.name) }), hint: t("slash.appHint", { name: selectKey(c.name) }) || undefined, kind: "app" });
     }
   for (const c of custom?.commands ?? [])
     if (!taken.has(c.name)) {
       taken.add(c.name);
-      out.push({ name: c.name, description: c.description, hint: "arguments", kind: "command", source: c.source });
+      out.push({ name: c.name, description: c.description, hint: t("slash.commandHint"), kind: "command", source: c.source });
     }
   return out;
 }

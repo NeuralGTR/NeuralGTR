@@ -99,6 +99,7 @@ function useAction() {
 
 function Profile({ user, onChange }: { user: PublicUser; onChange: () => void }) {
   const t = useTranslations("account.accountPage");
+  const format = useFormatter();
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [password, setPassword] = useState("");
@@ -106,7 +107,7 @@ function Profile({ user, onChange }: { user: PublicUser; onChange: () => void })
   const emailAction = useAction();
   return (
     <>
-      <Row title={t("you")} hint={t("memberSince", { value: new Date(user.createdAt).toLocaleDateString() })}>
+      <Row title={t("you")} hint={t("memberSince", { value: format.dateTime(new Date(user.createdAt), "short") })}>
         <div className="flex items-center gap-3">
           <Avatar name={user.name} email={user.email} size={40} />
           <div className="flex flex-wrap gap-1.5">
@@ -350,6 +351,7 @@ function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => v
 
 function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => void }) {
   const t = useTranslations("account.accountPage");
+  const format = useFormatter();
   const a = useAction();
   const [password, setPassword] = useState("");
   const [adding, setAdding] = useState(false);
@@ -409,7 +411,7 @@ function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => vo
                   {p.synced && <Badge>{t("synced")}</Badge>}
                 </p>
                 <p className="mt-0.5 text-xs text-muted">
-                  {t("added", { value: new Date(p.createdAt).toLocaleDateString() })} {p.lastUsedAt ? t("used", { ago: ago(p.lastUsedAt) }) : t("notUsedYet")}
+                  {t("added", { value: format.dateTime(new Date(p.createdAt), "short") })} {p.lastUsedAt ? t("used", { ago: ago(p.lastUsedAt) }) : t("notUsedYet")}
                 </p>
               </div>
               <Button
@@ -474,6 +476,7 @@ function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => vo
 
 function Devices({ data, onChange }: { data: AccountDetails; onChange: () => void }) {
   const t = useTranslations("account.accountPage");
+  const format = useFormatter();
   const methodLabels: Record<string, string> = { password: t("methods.password"), totp: t("methods.totp"), recovery: t("methods.recovery"), passkey: t("methods.passkey") };
   const a = useAction();
   const others = data.sessions.filter((s) => !s.current).length;
@@ -523,7 +526,7 @@ function Devices({ data, onChange }: { data: AccountDetails; onChange: () => voi
                 {deviceName(s.userAgent)} {s.admin && <Badge>{t("adminConsole")}</Badge>} {s.current && <Badge tone="strong">{t("thisDevice")}</Badge>}
               </p>
               <p className="mt-0.5 text-sm text-muted">
-                {s.ip || t("unknownIp")} {t("activeSignedIn", { ago: ago(s.lastSeenAt), value: new Date(s.createdAt).toLocaleDateString() })}
+                {s.ip || t("unknownIp")} {t("activeSignedIn", { ago: ago(s.lastSeenAt), value: format.dateTime(new Date(s.createdAt), "short") })}
                 {s.method && t("with", { value: methodLabels[s.method] ?? s.method })}
               </p>
             </div>

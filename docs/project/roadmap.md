@@ -248,9 +248,12 @@ build it once in `web/src/lib/` and use it in both.
 - [x] **UI strings onto the catalogs, web UI** (English only for now): every page, component and hook in `web/src`
       (chat, Settings, Code, accounts, sharing, phone pairing, the admin console, the website), checked by the lint
       rule across `app/`, `components/` and `hooks/` ([i18n.md](../product/i18n.md#migrated-areas), 2026-11-30)
-- [ ] **UI strings onto the catalogs, the rest:** the files in `I18N_PENDING`, status and error text built in `lib/`,
-      errors from `app/api/`, the desktop's other dialogs and menus, `ngtr` and the extensions, in that order
-      ([i18n.md](../product/i18n.md#migrated-areas))
+- [x] **UI strings onto the catalogs, `lib/` and the last hooks:** status and error text built in `lib/` (reply errors
+      and retries, wait status, tool runs, spend, Code activity, goals, limits, automations, schedules, model blurbs and
+      tags, tips, parse errors of visual answers), default chat titles, slash-menu hints and the **Your data** switches;
+      dates, numbers and lists through the formatter ([i18n.md](../product/i18n.md#migrated-areas), 2026-11-30)
+- [ ] **UI strings onto the catalogs, the rest:** errors from `app/api/`, the desktop's other dialogs and menus, `ngtr`
+      and the extensions, in that order ([i18n.md](../product/i18n.md#migrated-areas))
 - [ ] **A second language,** when the owner picks one: its catalogs, per-locale rendering and a language setting
       ([i18n.md](../product/i18n.md#adding-a-language))
 

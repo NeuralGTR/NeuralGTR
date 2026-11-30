@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { mediaKinds } from "@/lib/media/media";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -1441,13 +1441,13 @@ function SessionView(props: {
                   value={session.variant ?? ""}
                   onChange={(e) => setSessionAgent(session.id, { variant: e.target.value })}
                   aria-label={tr("modelVariant")}
-                  title={session.variant ? MODEL_VARIANTS[session.variant]?.hint : tr("theModelSOwn")}
+                  title={session.variant ? tr("variant.hint", { id: session.variant }) : tr("theModelSOwn")}
                   className="h-9 rounded-full bg-transparent px-1.5 text-sm text-muted hover:bg-hover hover:text-foreground"
                 >
                   <option value="">{tr("normal")}</option>
-                  {Object.entries(MODEL_VARIANTS).map(([id, v]) => (
+                  {Object.keys(MODEL_VARIANTS).map((id) => (
                     <option key={id} value={id}>
-                      {v.label}
+                      {tr("variant.label", { id })}
                     </option>
                   ))}
                 </select>
@@ -1651,6 +1651,7 @@ function Item(props: {
   onApprovePlan: () => void;
 }) {
   const t = useTranslations("code.codeWorkspace");
+  const format = useFormatter();
   const draftingLabel = (d: { name: string; path?: string }) => {
     const path = d.path || "none";
     if (d.name === "write_file") return t("drafting.write", { path });
@@ -1753,7 +1754,7 @@ function Item(props: {
             <p className="flex items-center gap-2 text-sm text-muted">
               <span className="size-2 shrink-0 animate-pulse rounded-full bg-accent" />
               {draftingLabel(it.drafting)}
-              <span className="tabular-nums">{t("characters", { value: it.drafting.chars.toLocaleString() })}</span>
+              <span className="tabular-nums">{t("characters", { value: format.number(it.drafting.chars) })}</span>
             </p>
           )}
         </div>

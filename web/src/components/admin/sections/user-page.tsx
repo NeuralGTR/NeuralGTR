@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { AllowanceMeters } from "@/components/account/allowance-meters";
@@ -23,6 +23,7 @@ import { Loading, UserBadges, copyBtn, selectClass, useStaffRoleInfo } from "../
  */
 export function UserPage({ id }: { id: string }) {
   const t = useTranslations("admin.userPage");
+  const format = useFormatter();
   const roleInfo = useStaffRoleInfo();
   const c = useConsole();
   const { data, error, reload } = useAdminData<AdminUserDetail>(`/api/admin/users/${encodeURIComponent(id)}`);
@@ -69,7 +70,7 @@ export function UserPage({ id }: { id: string }) {
             <Stat label={t("today")} value={data.usage.today} hint={data.usage.limit === null ? t("noLimit") : t("of", { limit: data.usage.limit })} />
             <Stat label={t("allRequests")} value={compact(data.usage.totals.requests)} />
             <Stat label={t("tokens")} value={compact(u.tokensTotal)} />
-            <Stat label={t("lastActive")} value={<span className="text-base">{ago(u.lastSeenAt)}</span>} hint={t("joined", { value: new Date(u.createdAt).toLocaleDateString() })} />
+            <Stat label={t("lastActive")} value={<span className="text-base">{ago(u.lastSeenAt)}</span>} hint={t("joined", { value: format.dateTime(new Date(u.createdAt), "short") })} />
           </div>
           {data.usage.allowance && (
             <div className="py-3">
@@ -77,7 +78,7 @@ export function UserPage({ id }: { id: string }) {
             </div>
           )}
           <Bars data={data.usage.days.map((d) => ({ day: d.day, value: d.requests }))} label={t("requestsPerDay")} height={64} />
-          {data.models.length > 0 && <p className="mt-2 text-xs text-muted">{t("models", { join: data.models.map((m) => `${m.model} (${compact(m.requests)})`).join(", ") })}</p>}
+          {data.models.length > 0 && <p className="mt-2 text-xs text-muted">{t("models", { join: format.list(data.models.map((m) => `${m.model} (${compact(m.requests)})`), "unit") })}</p>}
 
           <Row
             title={t("staffRole")}
@@ -159,7 +160,7 @@ export function UserPage({ id }: { id: string }) {
             </>
           )}
 
-          <Row title={t("devices", { length: data.sessions.length })} hint={data.sessions.map((s) => `${deviceName(s.userAgent)} (${ago(s.lastSeenAt)})`).join(", ") || t("notSignedInAnywhere")}>
+          <Row title={t("devices", { length: data.sessions.length })} hint={format.list(data.sessions.map((s) => `${deviceName(s.userAgent)} (${ago(s.lastSeenAt)})`), "unit") || t("notSignedInAnywhere")}>
             {may("users.manage") && (
               <Button
                 busy={a.busy}

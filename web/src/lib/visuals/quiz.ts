@@ -3,6 +3,7 @@
  * multiple-choice questions and a ```flashcards block of cards. Parsing and scoring are
  * pure, so they are tested; quiz-block.tsx draws them.
  */
+import { translator } from "@/lib/i18n/core";
 
 export interface QuizQuestion {
   question: string;
@@ -64,8 +65,9 @@ function answerIndex(a: unknown, options: string[]): number {
 const stripLetter = (o: string) => o.replace(/^\s*[A-Za-z][).:]\s+/, "").trim();
 
 export function parseQuiz(source: string): Parsed<Quiz> {
+  const t = translator("chat");
   const raw = json(source);
-  if (!raw) return { ok: false, error: "The quiz is not valid JSON." };
+  if (!raw) return { ok: false, error: t("quizBlock.errors.badQuiz") };
   const o = (Array.isArray(raw) ? { questions: raw } : raw) as Record<string, unknown>;
   const list = Array.isArray(o.questions) ? o.questions : [];
   const questions: QuizQuestion[] = [];
@@ -85,13 +87,14 @@ export function parseQuiz(source: string): Parsed<Quiz> {
     const letters = options.every((x, i) => new RegExp(`^\\s*${String.fromCharCode(65 + i)}[).:]\\s+`, "i").test(x));
     questions.push({ question, options: letters ? options.map(stripLetter) : options, answers, explanation: s(qo.explanation ?? qo.explain ?? qo.why, 1500) || undefined });
   }
-  if (!questions.length) return { ok: false, error: "The quiz has no complete questions (each needs options and a correct answer)." };
+  if (!questions.length) return { ok: false, error: t("quizBlock.errors.noQuestions") };
   return { ok: true, value: { title: s(o.title, 120) || undefined, questions } };
 }
 
 export function parseFlashcards(source: string): Parsed<Flashcards> {
+  const t = translator("chat");
   const raw = json(source);
-  if (!raw) return { ok: false, error: "The flashcards are not valid JSON." };
+  if (!raw) return { ok: false, error: t("quizBlock.errors.badCards") };
   const o = (Array.isArray(raw) ? { cards: raw } : raw) as Record<string, unknown>;
   const cards = (Array.isArray(o.cards) ? o.cards : [])
     .slice(0, MAX_ITEMS)
@@ -101,7 +104,7 @@ export function parseFlashcards(source: string): Parsed<Flashcards> {
       return { front: s(co.front ?? co.term ?? co.question ?? co.q), back: s(co.back ?? co.definition ?? co.answer ?? co.a, 1500) };
     })
     .filter((c) => c.front && c.back);
-  if (!cards.length) return { ok: false, error: "There are no complete cards (each needs a front and a back)." };
+  if (!cards.length) return { ok: false, error: t("quizBlock.errors.noCards") };
   return { ok: true, value: { title: s(o.title, 120) || undefined, cards } };
 }
 

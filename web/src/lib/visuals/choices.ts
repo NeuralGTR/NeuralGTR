@@ -9,6 +9,7 @@
  * Parsing is pure and tested; choices-block.tsx draws it, and the chat view sends the answer
  * through `onChoice`.
  */
+import { translator } from "@/lib/i18n/core";
 export interface Choice {
   label: string;
   description?: string;
@@ -29,13 +30,14 @@ const MAX_OPTIONS = 12;
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : typeof v === "number" ? String(v) : "");
 
 export function parseChoices(source: string): Parsed<Choices> {
+  const t = translator("chat");
   let raw: unknown;
   try {
     raw = JSON.parse(source);
   } catch {
-    return { ok: false, error: "This question couldn't be read." };
+    return { ok: false, error: t("choicesBlock.errors.unreadable") };
   }
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, error: "This question couldn't be read." };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, error: t("choicesBlock.errors.unreadable") };
   const r = raw as Record<string, unknown>;
   const question = str(r.question ?? r.title ?? r.prompt, 300);
   const list = Array.isArray(r.options) ? r.options : Array.isArray(r.choices) ? r.choices : [];
@@ -50,7 +52,7 @@ export function parseChoices(source: string): Parsed<Choices> {
     options.push(description ? { label, description } : { label });
     if (options.length === MAX_OPTIONS) break;
   }
-  if (options.length < 2) return { ok: false, error: "This question needs at least two options." };
+  if (options.length < 2) return { ok: false, error: t("choicesBlock.errors.tooFew") };
   return { ok: true, value: { question, options, multi: r.multi === true || r.multiple === true, other: r.other !== false } };
 }
 

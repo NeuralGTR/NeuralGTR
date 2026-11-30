@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { Badge, Button, Notice, Stat } from "@/components/account/ui";
 import { useAdminData } from "@/hooks/use-admin-data";
 import { ago } from "@/lib/accounts/client";
@@ -25,6 +25,7 @@ const pct = (r: number) => (r === 0 ? "0%" : r < 0.001 ? "<0.1%" : `${(r * 100).
  */
 export function System() {
   const t = useTranslations("admin.system");
+  const format = useFormatter();
   const labels = useLabels();
   const { data, error, reload } = useAdminData<HealthReport>("/api/admin/health");
   if (error) return <Notice>{error}</Notice>;
@@ -98,7 +99,7 @@ export function System() {
           <ul className="divide-y divide-border">
             {data.errors.map((e, i) => (
               <li key={i} className="flex flex-col gap-0.5 py-2 text-sm sm:flex-row sm:items-baseline sm:gap-4">
-                <time className="w-28 shrink-0 text-xs text-muted tabular-nums" title={new Date(e.at).toLocaleString()}>
+                <time className="w-28 shrink-0 text-xs text-muted tabular-nums" title={format.dateTime(new Date(e.at), "full")}>
                   {ago(e.at, data.now)}
                 </time>
                 <span className="min-w-0 break-words">

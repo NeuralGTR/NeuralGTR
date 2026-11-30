@@ -3,7 +3,10 @@
  * (`{"error": "..."}`), an OpenAI-style object (`{"error": {"message": "..."}}`) or a JSON body
  * as text; all of them become one sentence instead of "[object Object]".
  */
-export function errorText(error: unknown, fallback = "Something went wrong."): string {
+import { translator } from "@/lib/i18n/core";
+export function errorText(error: unknown, fallback?: string): string {
+  const t = translator("chat");
+  fallback ??= t("errors.generic");
   if (typeof error === "string") {
     const text = error.trim();
     if (text.startsWith("{")) {
@@ -23,7 +26,8 @@ export function errorText(error: unknown, fallback = "Something went wrong."): s
 
 /** llama.cpp's GPU out-of-memory failure says nothing a user can act on; add what to do. */
 function withHint(text: string): string {
+  const t = translator("chat");
   return /speculative batch|Insufficient Memory|failed to compute graph/i.test(text)
-    ? `${text}. The model server ran out of GPU memory: restart it, or stop other models running on this machine.`
+    ? t("errors.outOfGpuMemory", { text })
     : text;
 }

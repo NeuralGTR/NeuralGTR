@@ -12,6 +12,7 @@ import { requestFields } from "@/lib/models/model-options";
 import type { ProviderInfo } from "@/lib/models/providers";
 import { offeredModels } from "@/lib/models/model-choice";
 import type { ChatSettings, Role } from "@/types/chat";
+import { translator } from "@/lib/i18n/core";
 
 export type { StreamHandlers, Usage } from "@/lib/chat/sse";
 export { StreamCut } from "@/lib/chat/sse";
@@ -250,12 +251,13 @@ export function retryWait(f: Failure, attempt: number, networkMs = 0): number | 
 
 /** What the user sees while the app waits to try again. */
 export function retryNote(f: Failure, ms: number): string {
+  const t = translator("chat");
   const secs = Math.max(1, Math.round(ms / 1000));
-  const when = secs >= 90 ? `${Math.round(secs / 60)} min` : `${secs} s`;
-  if (f.kind === "network") return f.offline ? "You're offline. It goes on when the connection is back." : `The connection dropped. Trying again in ${when}…`;
-  if (f.kind === "stalled") return "The model stopped answering. Trying again…";
-  if (f.status === 429) return `Hit a rate limit. Trying again in ${when}…`;
-  return `The model server is busy or briefly down. Trying again in ${when}…`;
+  const when = secs >= 90 ? t("retry.minutes", { count: Math.round(secs / 60) }) : t("retry.seconds", { count: secs });
+  if (f.kind === "network") return f.offline ? t("retry.offline") : t("retry.dropped", { when });
+  if (f.kind === "stalled") return t("retry.stalled");
+  if (f.status === 429) return t("retry.rateLimit", { when });
+  return t("retry.busy", { when });
 }
 
 /** Retry-After as ms: whole seconds or an HTTP date. */
@@ -280,6 +282,7 @@ const offline = () => typeof navigator !== "undefined" && navigator.onLine === f
  * the server, which has its own limits).
  */
 async function postReply(payload: string, handlers: StreamHandlers, signal: AbortSignal, replyId?: string): Promise<void> {
+  const t = translator("chat");
   let networkMs = 0;
   let stalls = 0;
   // Whether anything of the reply reached the handlers since the last start (then a retry starts it over).
@@ -336,16 +339,16 @@ async function postReply(payload: string, handlers: StreamHandlers, signal: Abor
       if (res.ok && res.body) return await readReply(res.body, reading, () => watch(IDLE_MS), progress);
       const err = (await res.json().catch(() => ({}))) as { error?: unknown; rateLimit?: boolean };
       failure = { kind: "status", status: res.status, retryAfter: retryAfterMs(res), rateLimit: !!err.rateLimit };
-      lastError = errorText(err.error, `Request failed (${res.status})`);
+      lastError = errorText(err.error, t("errors.requestFailed", { status: String(res.status) }));
     } catch (e) {
       if (stalled && !signal.aborted) {
         stalls++;
         failure = { kind: "stalled", count: stalls };
-        lastError = `The model stopped answering and still didn't answer after ${stalls} tries. Send the message again, or pick another model.`;
+        lastError = t("errors.stalledOut", { count: stalls });
       } else {
         if (signal.aborted || !(e instanceof ConnectionLost)) throw e;
         failure = { kind: "network", offline: offline() };
-        lastError = "Lost the connection to NeuralGTR, and it didn't come back. Check your network and send the message again.";
+        lastError = t("errors.connectionLost");
       }
     } finally {
       clearTimeout(timer);
@@ -355,7 +358,7 @@ async function postReply(payload: string, handlers: StreamHandlers, signal: Abor
     if (wait === null) throw new Error(lastError);
     // Cut off after it started, for a caller that continues it from what came (the agent loop): its next request
     // goes through these same waits.
-    if (got && !replyId && handlers.keepPartial) throw new StreamCut(lastError, failure.kind === "stalled" ? "The model stopped answering mid-reply." : "The connection dropped mid-reply.");
+    if (got && !replyId && handlers.keepPartial) throw new StreamCut(lastError, failure.kind === "stalled" ? t("errors.stalledMidReply") : t("errors.droppedMidReply"));
     // Without a reply id it is sent again from the start: what came so far is dropped now, so the reply shows the
     // note while it waits. With one, what came stays: the reply goes on from there if the server still has it.
     if (!replyId) startOver();

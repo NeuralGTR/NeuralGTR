@@ -1,4 +1,5 @@
 import type { SearchInfo } from "@/types/chat";
+import { formatter, translator } from "@/lib/i18n/core";
 
 /**
  * Scheduled chats (docs/product/web.md#scheduled-chats): a prompt that runs on a schedule on our servers and leaves
@@ -101,16 +102,17 @@ export function parseCadence(raw: unknown): Cadence | null {
 
 /** Checks a whole schedule from outside; returns the clean input or the reason it was refused. */
 export function parseScheduleInput(raw: unknown): ScheduleInput | string {
+  const t = translator("chat");
   const b = (raw ?? {}) as Record<string, unknown>;
   const prompt = typeof b.prompt === "string" ? b.prompt.trim() : "";
-  if (!prompt) return "Write what to ask.";
-  if (prompt.length > MAX_PROMPT_CHARS) return `The prompt is longer than ${MAX_PROMPT_CHARS} characters.`;
-  if (typeof b.chatId !== "string" || !ID_PATTERN.test(b.chatId)) return "Bad chat id.";
-  if (typeof b.model !== "string" || !b.model || b.model.length > 200) return "Choose a model.";
+  if (!prompt) return t("schedules.errors.noPrompt");
+  if (prompt.length > MAX_PROMPT_CHARS) return t("schedules.errors.tooLong", { max: MAX_PROMPT_CHARS });
+  if (typeof b.chatId !== "string" || !ID_PATTERN.test(b.chatId)) return t("schedules.errors.badChat");
+  if (typeof b.model !== "string" || !b.model || b.model.length > 200) return t("schedules.errors.noModel");
   const cadence = parseCadence(b.cadence);
-  if (!cadence) return "Choose when it runs.";
+  if (!cadence) return t("schedules.errors.noCadence");
   const tz = validTimeZone(b.tz);
-  if (!tz) return "Unknown time zone.";
+  if (!tz) return t("schedules.errors.badZone");
   const title = (typeof b.title === "string" ? b.title.trim() : "").slice(0, MAX_TITLE_CHARS) || prompt.slice(0, 60);
   return {
     chatId: b.chatId,
@@ -162,19 +164,19 @@ export function nextRun(cadence: Cadence, tz: string, after: number): number {
   return after + 24 * 3_600_000;
 }
 
-const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const clock = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
 
 /** "Every day at 08:00", "Every 6 hours", ... */
 export function describeCadence(c: Cadence): string {
+  const t = translator("chat");
   switch (c.kind) {
     case "daily":
-      return `Every day at ${clock(c.hour)}`;
     case "weekdays":
-      return `Weekdays at ${clock(c.hour)}`;
+      return t("schedules.cadence", { kind: c.kind, day: "", time: clock(c.hour) });
     case "weekly":
-      return `Every ${DAY_NAMES[c.weekday]} at ${clock(c.hour)}`;
+      // 2026-11-01 was a Sunday: weekday d is the 1st + d.
+      return t("schedules.cadence", { kind: c.kind, day: formatter().dateTime(Date.UTC(2026, 10, 1 + c.weekday, 12), { weekday: "long", timeZone: "UTC" }), time: clock(c.hour) });
     case "hours":
-      return c.every === 1 ? "Every hour" : `Every ${c.every} hours`;
+      return t("schedules.everyHours", { count: c.every });
   }
 }

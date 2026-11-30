@@ -1,4 +1,5 @@
 import type { ModelInfo } from "@/lib/chat/api-client";
+import { translator } from "@/lib/i18n/core";
 
 /**
  * What the model picker says about each model (docs/product/web.md#model-picker): which family it is in,
@@ -9,6 +10,8 @@ import type { ModelInfo } from "@/lib/chat/api-client";
 export type ModelFamily = "gtr" | "other";
 
 export interface ModelTag {
+  /** What the tag says, for code that picks tags out; `label` is its words. */
+  id: "filtered" | "unfiltered" | "fineTuned" | "notTuned";
   label: string;
   /** One line on what the tag means for this model, for the tooltip. */
   note: string;
@@ -25,15 +28,20 @@ export function modelFamily(m: ModelInfo): ModelFamily {
 export const isGtrFineTune = (m: ModelInfo) => modelFamily(m) === "gtr" && /-ft(-|$)/.test(m.id);
 
 export function modelTags(m: ModelInfo): ModelTag[] {
+  const t = translator("chat");
   const gtr = modelFamily(m) === "gtr";
   const filtered = !!m.filtered || (!!m.provider && MODERATED_PROVIDERS.has(m.provider.kind));
   const tuned = isGtrFineTune(m);
   return [
     filtered
-      ? { label: "Filtered", note: m.filtered ? "This app keeps sexual content non-graphic on this deployment." : `${m.provider?.label ?? "The provider"} may screen requests.` }
-      : { label: "No content filter", note: "No content filter on messages beyond the model itself." },
+      ? {
+          id: "filtered",
+          label: t("modelTags.filtered"),
+          note: m.filtered ? t("modelTags.filteredHere") : m.provider ? t("modelTags.filteredBy", { provider: m.provider.label }) : t("modelTags.filteredByProvider"),
+        }
+      : { id: "unfiltered", label: t("modelTags.unfiltered"), note: t("modelTags.unfilteredNote") },
     tuned
-      ? { label: "Fine-tuned", note: "Fine-tuned by NeuralGTR from an open-weight base." }
-      : { label: "Not fine-tuned", note: gtr ? "Built and trained from scratch by NeuralGTR." : "Used as its maker ships it; NeuralGTR hasn't tuned it." },
+      ? { id: "fineTuned", label: t("modelTags.fineTuned"), note: t("modelTags.fineTunedNote") }
+      : { id: "notTuned", label: t("modelTags.notTuned"), note: gtr ? t("modelTags.fromScratch") : t("modelTags.asShipped") },
   ];
 }

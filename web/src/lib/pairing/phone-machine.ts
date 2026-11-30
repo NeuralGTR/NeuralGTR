@@ -5,6 +5,7 @@
  */
 
 import type { RelayState } from "./relay-client";
+import { translator } from "@/lib/i18n/core";
 
 export type PhoneState =
   | { status: "checking" }
@@ -68,21 +69,22 @@ export function transition(s: PhoneState, ev: PhoneEvent): { state: PhoneState; 
 
 /** The line under the title. */
 export function statusLine(s: PhoneState): string {
+  const t = translator("pairing");
   switch (s.status) {
     case "checking":
-      return "Starting…";
+      return t("phone.status.starting");
     case "insecure":
-      return "This page needs a secure connection (HTTPS) to pair with your computer.";
+      return t("phone.status.insecure");
     case "unpaired":
-      return s.error ?? "Not paired with a computer yet.";
+      return s.error ?? t("phone.status.unpaired");
     case "joining":
-      return "Pairing with your computer…";
+      return t("phone.status.joining");
     case "waiting":
-      if (s.relay === "off") return "This server doesn't run the phone relay any more.";
-      if (s.relay === "offline") return "Can't reach the relay. Trying again…";
-      if (s.code) return `Allow this browser on your computer. Its NeuralGTR dialog shows the code ${s.code}.`;
-      return "Waiting for your computer. Keep NeuralGTR open on it (it can run in the background).";
+      if (s.relay === "off") return t("phone.status.relayOff");
+      if (s.relay === "offline") return t("phone.status.relayOffline");
+      if (s.code) return t("phone.status.allow", { code: s.code });
+      return t("phone.status.waiting");
     case "live":
-      return "Connected to your computer";
+      return t("phone.status.live");
   }
 }

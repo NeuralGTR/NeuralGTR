@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 
 import {
   ArrowUpIcon,
@@ -128,6 +128,7 @@ export function Composer({
   insert,
 }: ComposerProps) {
   const t = useTranslations("composer");
+  const format = useFormatter();
   const [text, setText] = useState("");
   // The / menu (skills, docs/product/web.md#skills): open while the box holds just "/name", until Escape.
   const [slashActive, setSlashActive] = useState(0);
@@ -345,7 +346,7 @@ export function Composer({
             <li key={q.id} className="flex items-center gap-2 rounded-2xl border border-border bg-background px-3 py-2 text-sm">
               <ClockIcon size={15} className="shrink-0 text-muted" />
               <span className="min-w-0 flex-1 truncate" title={q.text}>
-                {q.text || q.attachments.map((a) => a.name).join(", ")}
+                {q.text || format.list(q.attachments.map((a) => a.name), "unit")}
                 {q.text && q.attachments.length > 0 && <span className="text-muted"> · {t("queue.files", { count: q.attachments.length })}</span>}
               </span>
               <span className="shrink-0 text-xs text-muted max-sm:hidden">{i === 0 ? t("queue.next") : t("queue.position", { position: i + 1 })}</span>

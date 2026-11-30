@@ -89,18 +89,18 @@ const EXT: Record<string, string> = {
 export const canvasExtension = (language: string) => EXT[language.toLowerCase()] ?? (/^[a-z0-9]{1,6}$/.test(language) ? language : "txt");
 
 /** Quick edits offered in the canvas, by kind. */
-export const QUICK_EDITS: Record<"text" | "code", { label: string; instruction: string }[]> = {
+export const QUICK_EDITS: Record<"text" | "code", { id: string; instruction: string }[]> = {
   text: [
-    { label: "Fix grammar", instruction: "Fix spelling, grammar and punctuation. Change nothing else." },
-    { label: "Shorter", instruction: "Make it about half as long, keeping every key point." },
-    { label: "Longer", instruction: "Make it longer and more detailed, in the same style." },
-    { label: "Simpler", instruction: "Rewrite it in simpler, plainer language." },
+    { id: "grammar", instruction: "Fix spelling, grammar and punctuation. Change nothing else." },
+    { id: "shorter", instruction: "Make it about half as long, keeping every key point." },
+    { id: "longer", instruction: "Make it longer and more detailed, in the same style." },
+    { id: "simpler", instruction: "Rewrite it in simpler, plainer language." },
   ],
   code: [
-    { label: "Fix bugs", instruction: "Find and fix any bugs. Keep the behavior otherwise the same." },
-    { label: "Add comments", instruction: "Add clear comments and docstrings. Do not change the code itself." },
-    { label: "Add logs", instruction: "Add useful logging / print statements for debugging." },
-    { label: "Clean up", instruction: "Refactor for readability (names, structure) without changing behavior." },
+    { id: "bugs", instruction: "Find and fix any bugs. Keep the behavior otherwise the same." },
+    { id: "comments", instruction: "Add clear comments and docstrings. Do not change the code itself." },
+    { id: "logs", instruction: "Add useful logging / print statements for debugging." },
+    { id: "cleanUp", instruction: "Refactor for readability (names, structure) without changing behavior." },
   ],
 };
 

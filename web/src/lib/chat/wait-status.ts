@@ -8,6 +8,7 @@
  * computer is reading, never that a provider's servers are busy.
  */
 import { isLocalLabel } from "@/lib/models/local-label";
+import { translator } from "@/lib/i18n/core";
 
 export interface WaitStage {
   title: string;
@@ -54,24 +55,25 @@ export interface WaitContext {
 }
 
 export function waitStage(elapsedMs: number, { provider, warm, files }: WaitContext = {}): WaitStage | null {
+  const t = translator("chat");
   if (elapsedMs < QUIET_MS) return null;
   if (provider) {
-    if (elapsedMs < 20_000) return { title: `Waiting for ${provider}…` };
+    if (elapsedMs < 20_000) return { title: t("waitStatus.waitingFor", { provider }) };
     // A model on this computer has no servers to be busy: it is reading a long prompt (a chat, tools, a page), which
     // takes long on a small or busy machine, most of all when other apps have pushed the model out of memory.
     if (isLocalLabel(provider))
       return elapsedMs < 60_000
-        ? { title: "Your computer is reading the request…", detail: "Models on your own computer take a moment with long chats and pages." }
-        : { title: "Your computer is taking a while…", detail: "It may be short on memory. Closing other apps or choosing a smaller model helps." };
-    return { title: `${provider} is taking a while…`, detail: "Their servers may be busy. You can stop and try again." };
+        ? { title: t("waitStatus.localReading"), detail: t("waitStatus.localReadingDetail") }
+        : { title: t("waitStatus.localSlow"), detail: t("waitStatus.localSlowDetail") };
+    return { title: t("waitStatus.providerSlow", { provider }), detail: t("waitStatus.providerSlowDetail") };
   }
   if (warm) {
     if (elapsedMs < 45_000)
-      return files ? { title: "Reading your files…", detail: "Long files take a moment before the reply starts." } : { title: "Working on it…" };
-    return { title: "Taking longer than usual…", detail: "You can stop and try again." };
+      return files ? { title: t("waitStatus.readingFiles"), detail: t("waitStatus.readingFilesDetail") } : { title: t("waitStatus.working") };
+    return { title: t("waitStatus.slow"), detail: t("waitStatus.slowDetail") };
   }
-  if (elapsedMs < 7_000) return files ? { title: "Reading your files…" } : { title: "Connecting to the model…" };
-  if (elapsedMs < 30_000) return { title: "Starting the GPU…", detail: "After a quiet spell it takes up to a minute. Replies are fast once it’s on." };
-  if (elapsedMs < 75_000) return { title: "Loading the model…", detail: "Almost ready." };
-  return { title: "Still starting…", detail: "This is taking longer than usual. You can stop and try again." };
+  if (elapsedMs < 7_000) return files ? { title: t("waitStatus.readingFiles") } : { title: t("waitStatus.connecting") };
+  if (elapsedMs < 30_000) return { title: t("waitStatus.startingGpu"), detail: t("waitStatus.startingGpuDetail") };
+  if (elapsedMs < 75_000) return { title: t("waitStatus.loading"), detail: t("waitStatus.loadingDetail") };
+  return { title: t("waitStatus.stillStarting"), detail: t("waitStatus.stillStartingDetail") };
 }

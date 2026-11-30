@@ -5,6 +5,7 @@
  * under an id. The cut note names the id and the `read_output` tool, which reads lines of it or finds the
  * lines that match, so nothing in the middle is lost.
  */
+import { translator } from "@/lib/i18n/core";
 
 /** How long a saved output is kept after it was written. */
 export const OUTPUT_KEEP_MS = 7 * 24 * 60 * 60_000;
@@ -41,8 +42,10 @@ export const READ_OUTPUT_TOOL = {
 export const isOutputTool = (name: string) => name === "read_output";
 
 /** What the transcript shows for a read_output call. */
-export const describeOutputCall = (args: Record<string, unknown>) =>
-  typeof args.pattern === "string" && args.pattern ? `Searched the saved output for ${args.pattern}` : "Read more of a saved output";
+export function describeOutputCall(args: Record<string, unknown>): string {
+  const t = translator("code");
+  return typeof args.pattern === "string" && args.pattern ? t("savedOutput.searched", { pattern: args.pattern }) : t("savedOutput.read");
+}
 
 /**
  * The text the model reads for a result: the whole of it when it fits, else its first and last lines

@@ -27,3 +27,6 @@ export function formatter(locale: Locale = DEFAULT_LOCALE, timeZone?: string) {
 export function ignoreTimeZoneFallback(error: { code: string; message: string }) {
   if (error.code !== "ENVIRONMENT_FALLBACK") console.error(error.message);
 }
+
+/** An id as an ICU select key: selectors can't hold "-", so `create-skill` → `createSkill`. */
+export const selectKey = (id: string) => id.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());

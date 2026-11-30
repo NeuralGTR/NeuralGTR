@@ -3,6 +3,7 @@
  * phone. The driver (hooks/use-phone-push.ts) asks the browser for permission, subscribes with the computer's key and
  * hands the subscription to the computer over the pairing's encrypted channel.
  */
+import { translator } from "@/lib/i18n/core";
 
 /** Why a phone can't get notifications: no secure page, a browser without Web Push, or iOS before the page is installed. */
 export type PushUnsupported = "insecure" | "no-push" | "install";
@@ -63,19 +64,20 @@ export function transition(s: PushState, e: PushEvent): { state: PushState; effe
 
 /** What the switch says under it. */
 export function pushLine(s: PushState): string | null {
+  const t = translator("pairing");
   switch (s.status) {
     case "unsupported":
       return s.why === "install"
-        ? "To get notifications on an iPhone or iPad, add this page to your Home Screen (Share → Add to Home Screen) and open it from there."
+        ? t("push.install")
         : s.why === "insecure"
-          ? "Notifications need this page over HTTPS."
-          : "This browser can't show notifications from a page.";
+          ? t("push.insecure")
+          : t("push.unsupported");
     case "denied":
-      return "Notifications are blocked for this site. Allow them in the browser's site settings, then reload.";
+      return t("push.denied");
     case "off":
       return s.error ?? null;
     case "working":
-      return s.goal === "on" ? "Turning on…" : "Turning off…";
+      return s.goal === "on" ? t("push.turningOn") : t("push.turningOff");
     default:
       return null;
   }

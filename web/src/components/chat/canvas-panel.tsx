@@ -138,13 +138,13 @@ export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPa
         <div className="mb-2 flex flex-wrap items-center gap-1.5">
           {QUICK_EDITS[code ? "code" : "text"].map((q) => (
             <button
-              key={q.label}
+              key={q.id}
               type="button"
               onClick={() => run(q.instruction)}
               disabled={busy || !canvas.content.trim()}
               className="rounded-full border border-border px-3 py-1 text-xs text-muted hover:bg-hover hover:text-foreground disabled:opacity-40"
             >
-              {q.label}
+              {t("quickEdit", { id: q.id })}
             </button>
           ))}
           {range && (

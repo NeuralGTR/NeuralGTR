@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { TIP_IDS, TIP_PACE, TIPS, markSeen, normalizeSeen, pickTip, type TipContext, type TipId, type TipPace } from "./feature-tips";
+import { TIP_IDS, TIP_PACE, TIPS, markSeen, normalizeSeen, pickTip, tipText, type TipContext, type TipId, type TipPace } from "./feature-tips";
 
 const ctx = (over: Partial<TipContext> = {}): TipContext => ({
   composerFocused: false,
@@ -60,14 +60,14 @@ describe("pickTip", () => {
   });
 
   it("mentions images only when the model reads them", () => {
-    const attach = TIPS.find((t) => t.id === "attach")!;
-    expect(attach.text(ctx({ vision: true }))).toMatch(/images/);
-    expect(attach.text(ctx({ vision: false }))).not.toMatch(/images/);
+    expect(tipText("attach", ctx({ vision: true }))).toMatch(/images/);
+    expect(tipText("attach", ctx({ vision: false }))).not.toMatch(/images/);
   });
 
   it("keeps every tip to one short sentence", () => {
     for (const t of TIPS) {
-      const text = t.text(ctx({ vision: true }));
+      const text = tipText(t.id, ctx({ vision: true }));
+      expect(text).not.toBe("");
       expect(text.length).toBeLessThanOrEqual(90);
       expect(text.replace(/\.$/, "")).not.toMatch(/[.!?] /);
     }

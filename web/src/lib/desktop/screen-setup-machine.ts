@@ -3,6 +3,7 @@
  * window shows them. The main process opens it (`screen:setup`, when a screen tool finds one missing) and answers
  * `screen:permissions`; this is the page's side, pure so it is tested. Elsewhere nothing needs setting up.
  */
+import { translator } from "@/lib/i18n/core";
 
 export type Permission = "granted" | "missing" | "restart";
 export type Pane = "accessibility" | "screen-recording";
@@ -59,11 +60,12 @@ export interface Step {
 
 /** The two steps, in the order to do them, with where each one stands (null while the first check runs). */
 export function steps(s: SetupState): Step[] {
+  const t = translator("chat");
   const perms = s.status === "open" ? s.perms : null;
   const of = (p: Permission | undefined): StepStatus => (p === "granted" ? "done" : p === "restart" ? "restart" : "todo");
   return [
-    { pane: "accessibility", title: "Accessibility", why: "Lets NeuralGTR click, type and scroll in your apps.", status: of(perms?.accessibility) },
-    { pane: "screen-recording", title: "Screen Recording", why: "Lets NeuralGTR take screenshots to see what's on your screen.", status: of(perms?.screenRecording) },
+    { pane: "accessibility", title: t("screenSetupDialog.steps.accessibility"), why: t("screenSetupDialog.steps.accessibilityWhy"), status: of(perms?.accessibility) },
+    { pane: "screen-recording", title: t("screenSetupDialog.steps.screenRecording"), why: t("screenSetupDialog.steps.screenRecordingWhy"), status: of(perms?.screenRecording) },
   ];
 }
 

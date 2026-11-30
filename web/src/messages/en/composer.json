@@ -65,5 +65,6 @@
     "speechServiceDown": "This browser''s speech service can''t be reached, so voice input now runs on this device. Tap the mic again (the first time loads the speech model).",
     "micBlocked": "Microphone access was blocked.",
     "voiceInputError": "Voice input error: {error}"
-  }
+  },
+  "skillHint": "{name, select, summarize {text, link or file} translate {text, and into what} proofread {the text} explainSimply {the topic} brainstorm {what for} browser {what to do, on which site} other {the task}}"
 }

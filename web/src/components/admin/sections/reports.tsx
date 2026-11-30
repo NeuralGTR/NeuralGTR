@@ -1,12 +1,12 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Badge, Button, Notice, inputClass } from "@/components/account/ui";
 import { useAdminAction, useAdminData } from "@/hooks/use-admin-data";
 import { ago, api } from "@/lib/accounts/client";
-import { REPORT_REASONS, type Report, type ReportAction } from "@/lib/sharing/types";
+import { reportReasonLabel, type Report, type ReportAction } from "@/lib/sharing/types";
 
 import { useConsole } from "../console-context";
 import { selectClass } from "../shared";
@@ -46,6 +46,7 @@ export function Reports() {
 
 function ReportCard({ report: r, onDone }: { report: Report; onDone: () => void }) {
   const t = useTranslations("admin.reports");
+  const format = useFormatter();
   const { can } = useConsole();
   const { busy, run, notice } = useAdminAction();
   const [note, setNote] = useState("");
@@ -58,10 +59,10 @@ function ReportCard({ report: r, onDone }: { report: Report; onDone: () => void 
   return (
     <li className="rounded-2xl border border-border p-4">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-medium">{REPORT_REASONS[r.reason] ?? r.reason}</span>
+        <span className="font-medium">{reportReasonLabel(r.reason)}</span>
         <Badge tone={r.status === "open" ? "danger" : "plain"}>{r.status}</Badge>
         {r.chatStatus !== "active" && <Badge>{r.chatStatus === "removed" ? t("chatRemoved") : t("chatDeleted")}</Badge>}
-        <span className="ml-auto text-xs text-muted" title={new Date(r.createdAt).toLocaleString()}>
+        <span className="ml-auto text-xs text-muted" title={format.dateTime(new Date(r.createdAt), "full")}>
           {ago(r.createdAt)}
         </span>
       </div>

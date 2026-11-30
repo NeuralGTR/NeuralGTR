@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
@@ -39,6 +39,7 @@ export function QuizBlock({ source, streaming }: { source: string; streaming: bo
 
 export function QuizRunner({ quiz }: { quiz: Quiz }) {
   const t = useTranslations("chat.quizBlock");
+  const format = useFormatter();
   const total = quiz.questions.length;
   const [at, setAt] = useState(0);
   const [picked, setPicked] = useState<number[]>([]);
@@ -70,7 +71,7 @@ export function QuizRunner({ quiz }: { quiz: Quiz }) {
                     {i + 1}. {q.question}
                   </div>
                   <div className="mt-1 text-muted">
-                    {t("yourAnswer")} {r.length ? r.map((k) => q.options[k]).join(", ") : t("none")} {t("correct", { join: q.answers.map((k) => q.options[k]).join(", ") })}
+                    {t("yourAnswer")} {r.length ? format.list(r.map((k) => q.options[k]), "unit") : t("none")} {t("correct", { join: format.list(q.answers.map((k) => q.options[k]), "unit") })}
                   </div>
                   {q.explanation && <div className="mt-1">{q.explanation}</div>}
                 </li>
@@ -133,7 +134,7 @@ export function QuizRunner({ quiz }: { quiz: Quiz }) {
         </div>
         {checked && (
           <div className="mt-3 rounded-xl bg-surface px-3 py-2 text-sm" role="status">
-            <span className="font-semibold">{right ? t("correct2") : t("notQuite")}</span> {q.explanation ?? (right ? "" : t("theAnswerIs", { join: q.answers.map((k) => q.options[k]).join(", ") }))}
+            <span className="font-semibold">{right ? t("correct2") : t("notQuite")}</span> {q.explanation ?? (right ? "" : t("theAnswerIs", { join: format.list(q.answers.map((k) => q.options[k]), "unit") }))}
           </div>
         )}
         <div className="mt-4 flex items-center gap-2">

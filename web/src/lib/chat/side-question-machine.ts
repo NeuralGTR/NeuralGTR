@@ -4,6 +4,7 @@
  * answered, or failed. `attempt` ties streamed text and the end of a request to the question that started it, so
  * a late answer to an earlier question, or after the panel closed, is dropped.
  */
+import { translator } from "@/lib/i18n/core";
 export type SideQuestion =
   | { status: "closed" }
   | { status: "open"; quote: string }
@@ -25,6 +26,7 @@ export type SideEvent =
 export const closedSide: SideQuestion = { status: "closed" };
 
 export function sideTransition(s: SideQuestion, e: SideEvent): SideQuestion {
+  const t = translator("chat");
   switch (e.type) {
     case "open":
       // Opening from a new selection replaces whatever was there; a running answer is abandoned (its attempt is stale).
@@ -40,7 +42,7 @@ export function sideTransition(s: SideQuestion, e: SideEvent): SideQuestion {
       if (s.status !== "asking" || s.attempt !== e.attempt) return s;
       return s.answer.trim()
         ? { status: "answered", quote: s.quote, question: s.question, answer: s.answer, stopped: false }
-        : { status: "failed", quote: s.quote, question: s.question, error: "The model sent an empty answer. Try again or pick another model." };
+        : { status: "failed", quote: s.quote, question: s.question, error: t("sideQuestionPanel.empty") };
     case "fail":
       return s.status === "asking" && s.attempt === e.attempt ? { status: "failed", quote: s.quote, question: s.question, error: e.error } : s;
     case "stop":

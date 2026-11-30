@@ -1,5 +1,6 @@
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { modelName } from "@/lib/models/providers";
+import { translator } from "@/lib/i18n/core";
 
 /**
  * What each model is best at, for the model picker (docs/product/web.md#best-for): chat, coding or
@@ -19,7 +20,7 @@ export const STRENGTHS: { id: Strength; label: string }[] = [
 
 interface Known {
   name: RegExp;
-  /** How the picker names it (an alias the user set still wins), who made it, and one line on what it is good at. */
+  /** How the picker names it (an alias the user set still wins), who made it, and its `modelBlurb` (one line on what it is good at). */
   title: string;
   maker: string;
   blurb: string;
@@ -39,18 +40,18 @@ interface Known {
 const KNOWN: Known[] = [
   // OSWorld-Verified 84.3, AndroidWorld 81.9, SWE-bench Pro 61.7, LiveCodeBench v6 90.3 (model card).
   // Effort applies only while thinking is on; xhigh is the template's default.
-  { name: /qwen3\.8-27b/i, title: "Qwen3.8 27B", maker: "Qwen", blurb: "Strongest at code and at reading screens", chat: 8, coding: 10, vision: 10, efforts: ["low", "medium", "xhigh"] },
+  { name: /qwen3\.8-27b/i, title: "Qwen3.8 27B", maker: "Qwen", blurb: "qwen38", chat: 8, coding: 10, vision: 10, efforts: ["low", "medium", "xhigh"] },
   // SWE-bench Verified 73.4, Pro 49.5; MMLU-Pro 85.2 (model card).
-  { name: /qwen3\.6-35b-a3b/i, title: "Qwen3.6 35B", maker: "Qwen", blurb: "Fast all-rounder with a long memory", chat: 9, coding: 8, vision: 7, fast: true },
-  { name: /qwen3\.5-35b-a3b/i, title: "Qwen3.5 35B", maker: "Qwen", blurb: "Fast all-rounder", chat: 8, coding: 7, vision: 6, fast: true },
+  { name: /qwen3\.6-35b-a3b/i, title: "Qwen3.6 35B", maker: "Qwen", blurb: "qwen36", chat: 9, coding: 8, vision: 7, fast: true },
+  { name: /qwen3\.5-35b-a3b/i, title: "Qwen3.5 35B", maker: "Qwen", blurb: "qwen35", chat: 8, coding: 7, vision: 6, fast: true },
   // Tuned on this app's features (charts, quizzes, citations, tools); a 9B base.
-  { name: /^gtr-1-9b-ft/i, title: "GTR-1 9B", maker: "NeuralGTR", blurb: "Our own model, tuned for this app", chat: 8, coding: 5, vision: 5 },
-  { name: /qwen3\.5-9b/i, title: "Qwen3.5 9B", maker: "Qwen", blurb: "Small and quick", chat: 6, coding: 5, vision: 5 },
+  { name: /^gtr-1-9b-ft/i, title: "GTR-1 9B", maker: "NeuralGTR", blurb: "gtr9b", chat: 8, coding: 5, vision: 5 },
+  { name: /qwen3\.5-9b/i, title: "Qwen3.5 9B", maker: "Qwen", blurb: "qwen35small", chat: 6, coding: 5, vision: 5 },
   // SWE-bench Verified 17.4 but MMLU-Pro 82.6, LiveCodeBench 77.1 (Qwen3.6 card's comparison).
-  { name: /gemma-4-26b-a4b/i, title: "Gemma 4 26B", maker: "Google", blurb: "Fast, natural writer, good with images", chat: 8, coding: 5, vision: 7, fast: true },
-  { name: /gemma-4-31b/i, title: "Gemma 4 31B", maker: "Google", blurb: "Natural writer, good with images", chat: 8, coding: 6, vision: 8 },
-  { name: /mistral-small-3\.2/i, title: "Mistral Small 3.2", maker: "Mistral", blurb: "Steady, plain-spoken writer that reads images", chat: 7, coding: 5, vision: 6 },
-  { name: /gpt-oss-20b/i, title: "gpt-oss 20B", maker: "OpenAI", blurb: "Fast step-by-step reasoning, text only", chat: 6, coding: 6, vision: 0, fast: true, efforts: ["low", "medium", "high"] },
+  { name: /gemma-4-26b-a4b/i, title: "Gemma 4 26B", maker: "Google", blurb: "gemma26", chat: 8, coding: 5, vision: 7, fast: true },
+  { name: /gemma-4-31b/i, title: "Gemma 4 31B", maker: "Google", blurb: "gemma31", chat: 8, coding: 6, vision: 8 },
+  { name: /mistral-small-3\.2/i, title: "Mistral Small 3.2", maker: "Mistral", blurb: "mistralSmall", chat: 7, coding: 5, vision: 6 },
+  { name: /gpt-oss-20b/i, title: "gpt-oss 20B", maker: "OpenAI", blurb: "gptOss", chat: 6, coding: 6, vision: 0, fast: true, efforts: ["low", "medium", "high"] },
 ];
 
 function known(m: ModelInfo): Known | undefined {
@@ -73,8 +74,9 @@ export const effortLevels = (m: ModelInfo): readonly string[] => known(m)?.effor
 
 /** The picker's name, maker and one-line description of a model we know (none for others). */
 export function modelCard(m: ModelInfo): { title: string; maker: string; blurb: string } | undefined {
+  const t = translator("chat");
   const k = known(m);
-  return k && { title: k.title, maker: k.maker, blurb: k.blurb };
+  return k && { title: k.title, maker: k.maker, blurb: t("modelBlurb", { model: k.blurb }) };
 }
 
 /**
