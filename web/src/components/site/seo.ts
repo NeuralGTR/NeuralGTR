@@ -1,7 +1,7 @@
 import type { Metadata, MetadataRoute } from "next";
 
 import { translator } from "@/lib/i18n/core";
-import { DOWNLOAD_URL, SOURCE_URL } from "@/lib/site";
+import { CONTACT_EMAIL, DOWNLOAD_URL, SOCIAL_LINKS, SOURCE_URL } from "@/lib/site";
 import { SITE_URL } from "@/lib/site-url";
 import type { Surface } from "@/lib/surface";
 import { DEFAULT_LOCALE, type Locale } from "@/messages";
@@ -70,7 +70,7 @@ export function robotsFor(surface: Surface): MetadataRoute.Robots {
 }
 
 /** The website's pages besides the product pages (/products/<id>). */
-export const SITE_PATHS = ["/", "/how-it-works", "/local-models", "/products", "/features", "/compare", "/privacy", "/teams", "/faq", "/download"] as const;
+export const SITE_PATHS = ["/", "/how-it-works", "/local-models", "/products", "/features", "/compare", "/privacy", "/teams", "/faq", "/contact", "/download"] as const;
 export type SitePath = (typeof SITE_PATHS)[number];
 
 /** The share banner (app/opengraph-image.png, twitter-image.png). Named here because a page's own openGraph replaces the layout's. */
@@ -105,6 +105,8 @@ function metaOf(path: SitePath, locale: Locale): { title: string; description: s
       return { title: t("teams.metaTitle"), description: t("teams.metaDescription") };
     case "/faq":
       return { title: t("faq.metaTitle"), description: t("faq.metaDescription") };
+    case "/contact":
+      return { title: t("contact.metaTitle"), description: t("contact.metaDescription") };
   }
 }
 
@@ -157,7 +159,8 @@ export function siteJsonLd(locale: Locale = DEFAULT_LOCALE) {
         name: BRAND,
         url: url("/"),
         logo: { "@type": "ImageObject", url: url("/icon.png"), width: 512, height: 512 },
-        ...(SOURCE_URL ? { sameAs: [SOURCE_URL] } : {}),
+        email: CONTACT_EMAIL,
+        sameAs: [...SOCIAL_LINKS.map((s) => s.url), ...(SOURCE_URL ? [SOURCE_URL] : [])],
       },
       {
         "@type": "WebSite",
@@ -287,6 +290,9 @@ export function llmsFullText(locale: Locale = DEFAULT_LOCALE): string {
     ...SWITCHING.flatMap((s) => [`#### ${t("compare.from", { from: s.from })}`, "", s.body, ""]),
     ...page("/faq", t("faq.questionsAnswered"), ""),
     ...FAQ.flatMap((f) => [`#### ${f.q}`, "", f.a, ""]),
+    ...page("/contact", t("contact.title"), t("contact.lead", { email: CONTACT_EMAIL })),
+    "",
+    ...SOCIAL_LINKS.map((s) => `- ${s.name}: ${s.url}`),
   ];
   return out.join("\n").replace(/\n{3,}/g, "\n\n");
 }

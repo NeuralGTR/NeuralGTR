@@ -224,10 +224,11 @@ neuralgtr/            Python package: the archived GTR models (2026-11-30), kept
 web/                  browser chat UI (Next.js + TypeScript); see docs/product/web.md; area rules in web/AGENTS.md
   src/app/            routes; api/*/route.ts proxy to the model server; icon/OG images (brand: docs/product/web.md#interface);
                       login/, account/, admin/ pages and api/auth|account|admin (docs/product/accounts.md); link/ + api/auth/device/approve|token (desktop sign-in, docs/product/desktop.md#signing-in);
-                      (site)/ the website's pages (/, /how-it-works, /local-models, /products/<id>, /features, /compare, /privacy, /teams, /faq, /download) around one layout;
+                      (site)/ the website's pages (/, /how-it-works, /local-models, /products/<id>, /features, /compare, /privacy, /teams, /faq, /contact, /download) around one layout;
                       sitemap.ts /sitemap.xml from components/site/site-map.ts (every public page: sitemap, breadcrumbs.tsx, navigation JSON-LD; docs/product/web.md#sitemap-and-sitelinks);
                       components/site/: content.ts builds the pages' copy from the `site` catalog per locale (siteContent(locale)), shell.tsx header and footer, parts.tsx line icons and shared pieces,
                       scenes.tsx the animated scenes drawn in code, people.tsx + people-data.ts the hand-drawn people (after Open Peeps, CC0, restyled),
+                      social.tsx the social accounts' marks (SOCIAL_LINKS and CONTACT_EMAIL in lib/site.ts),
                       reveal.tsx content easing in on scroll, site.css the site's look, theme-switch.tsx; links in lib/site.ts;
                       seo.ts what search engines and AI crawlers read (robots.ts, llms.txt, llms-full.txt, page metadata, JSON-LD via json-ld.tsx;
                       docs/product/web.md#search-engines-and-ai-crawlers);

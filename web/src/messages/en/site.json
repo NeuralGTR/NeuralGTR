@@ -141,7 +141,8 @@
     "forTeams": "For teams",
     "nothingLeavesTheLaptop": "Nothing leaves the laptop",
     "metaTitle": "Teams",
-    "metaDescription": "Self-host NeuralGTR, keep models on staff laptops, and manage it with a team policy and an admin console."
+    "metaDescription": "Self-host NeuralGTR, keep models on staff laptops, and manage it with a team policy and an admin console.",
+    "talkToUs": "Talk to us about your team"
   },
   "phoneMenu": {
     "menu": "Menu",
@@ -279,14 +280,16 @@
     "openTheApp": "Open the app",
     "learn": "Learn",
     "getStarted": "Get started",
-    "openSource": "Open source",
     "openCode": "Open Code",
     "download": "Download",
     "signIn": "Sign in",
     "createAnAccount": "Create an account",
     "sourceCode": "Source code",
     "licenseAgpl30": "License: AGPL-3.0",
-    "tryItInYourBrowser": "Try it in your browser now."
+    "tryItInYourBrowser": "Try it in your browser now.",
+    "followUs": "NeuralGTR on social media",
+    "resources": "Resources",
+    "company": "Company"
   },
   "themeSwitch": {
     "theme": "Theme",
@@ -658,6 +661,9 @@
       },
       "download": {
         "label": "Download"
+      },
+      "contact": {
+        "label": "Contact"
       }
     }
   },
@@ -709,5 +715,28 @@
     "linuxDetail": "deb, rpm and AppImage for x64 and Arm, plus Flatpak, Snap and AUR.",
     "downloadFor": "Download for {platform}",
     "alsoTitle": "More ways in"
+  },
+  "contact": {
+    "metaTitle": "Contact",
+    "metaDescription": "Get in touch with NeuralGTR: questions about the app, teams and companies, press and partnerships. Email neuralgtr@gmail.com or follow along on X, Instagram, TikTok and YouTube.",
+    "eyebrow": "Contact",
+    "title": "Get in touch.",
+    "lead": "Email us at {email}. A person reads every message.",
+    "emailUs": "Email us",
+    "people": {
+      "title": "Using NeuralGTR",
+      "body": "Questions, help with a provider or a local model, or feedback on the app.",
+      "subject": "Question about NeuralGTR"
+    },
+    "companies": {
+      "title": "For companies",
+      "body": "Running NeuralGTR at work, self-hosting, a pilot for your team, press or partnerships.",
+      "subject": "NeuralGTR for our company"
+    },
+    "security": "Found a security problem?",
+    "securityLink": "Report it privately on GitHub",
+    "bugs": "Found a bug or have an idea?",
+    "bugsLink": "Open an issue on GitHub",
+    "follow": "Follow NeuralGTR"
   }
 }

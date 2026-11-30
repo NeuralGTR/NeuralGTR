@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getLocale } from "next-intl/server";
 
 import { siteContent } from "@/components/site/content";
-import { Heading, PageHero, SiteIcon, Section } from "@/components/site/parts";
+import { Heading, MoreLink, PageHero, SiteIcon, Section } from "@/components/site/parts";
 import { EndCta } from "@/components/site/shell";
 import { sitePageMetadata } from "@/components/site/seo";
 import type { Locale } from "@/messages";
@@ -31,6 +31,9 @@ export default function TeamsPage() {
             </li>
           ))}
         </ul>
+        <div className="mt-10">
+          <MoreLink href="/contact">{tr("talkToUs")}</MoreLink>
+        </div>
       </Section>
       <section className="px-4 sm:px-6">
         <div className="site-invert mx-auto max-w-6xl rounded-[var(--site-radius)]">

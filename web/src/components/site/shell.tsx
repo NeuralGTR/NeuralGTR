@@ -11,6 +11,7 @@ import type { PersonName } from "./people-data";
 import { PRODUCT_LOOK, SiteIcon } from "./parts";
 import { MenuTrigger } from "./menu-trigger";
 import { PhoneMenu } from "./phone-menu";
+import { SocialLinks } from "./social";
 import { ThemeSwitch } from "./theme-switch";
 
 /**
@@ -139,9 +140,14 @@ function FooterItem({ link }: { link: FooterLink }) {
 export function SiteFooter() {
   const t = useTranslations("site.shell");
   const { PAGES, PRODUCTS } = siteContent(useLocale());
+  const page = (href: string): FooterLink => ({ label: PAGES.find((p) => p.href === href)!.label, href });
+  const resources = ["/faq", "/changelog"];
+  const company = ["/teams", "/contact"];
+  // Learn takes every page not placed elsewhere, so a page added to PAGES is never missing from the footer.
+  const placed = new Set(["/products", "/download", ...resources, ...company]);
   const footer: { title: string; links: FooterLink[] }[] = [
     { title: t("products"), links: PRODUCTS.map((p) => ({ label: p.name, href: `/products/${p.id}` })) },
-    { title: t("learn"), links: PAGES.filter((p) => p.href !== "/products" && p.href !== "/download").map((p) => ({ label: p.label, href: p.href })) },
+    { title: t("learn"), links: PAGES.filter((p) => !placed.has(p.href)).map((p) => page(p.href)) },
     {
       title: t("getStarted"),
       links: [
@@ -152,29 +158,31 @@ export function SiteFooter() {
         { label: t("createAnAccount"), href: "/login?mode=signup" },
       ],
     },
-    // Only once the repository is public: until then nothing here may call the code open source (lib/site.ts).
-    ...(SOURCE_URL
-      ? [
-          {
-            title: t("openSource"),
-            links: [
+    {
+      title: t("resources"),
+      links: [
+        ...resources.map(page),
+        // Only once the repository is public: until then nothing here may call the code open source (lib/site.ts).
+        ...(SOURCE_URL
+          ? [
               { label: t("sourceCode"), href: SOURCE_URL },
               { label: t("licenseAgpl30"), href: `${SOURCE_URL}/blob/main/LICENSE` },
-            ],
-          },
-        ]
-      : []),
+            ]
+          : []),
+      ],
+    },
+    { title: t("company"), links: company.map(page) },
   ];
   return (
     <footer className="site-sunk mt-auto">
-      <div className={`${wrap} grid gap-12 py-16 lg:grid-cols-[1.2fr_2fr]`}>
+      <div className={`${wrap} grid gap-12 py-16 lg:grid-cols-[1fr_3fr]`}>
         <div className="max-w-xs">
           <LogoLockup height={24} />
           <p className="mt-4 text-sm leading-6 text-[var(--site-muted)]">
             {t("aFreeAiWorkspace")}
           </p>
         </div>
-        <nav aria-label={t("footer")} className={`grid grid-cols-2 gap-x-6 gap-y-10 ${SOURCE_URL ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+        <nav aria-label={t("footer")} className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-5">
           {footer.map((col) => (
             <div key={col.title}>
               <h2 className="text-sm font-semibold">{col.title}</h2>
@@ -193,7 +201,10 @@ export function SiteFooter() {
         <div className={`${wrap} flex flex-col gap-4 py-6 text-xs text-[var(--site-muted)] sm:flex-row sm:items-center sm:justify-between`}>
           {/* A fixed year: the page is prerendered, and the first year of publication is what a notice needs. */}
           <p>{t("n2026NeuralgtrFreeWith")}</p>
-          <ThemeSwitch />
+          <div className="flex flex-wrap items-center gap-4">
+            <SocialLinks label={t("followUs")} />
+            <ThemeSwitch />
+          </div>
         </div>
       </div>
     </footer>

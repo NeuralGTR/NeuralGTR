@@ -39,6 +39,8 @@ const ICONS = {
   play: ["M8 5v14l11-7z"],
   pause: ["M8 5v14M16 5v14"],
   menu: ["M4 7h16M4 12h16M4 17h16"],
+  mail: ["M3 5h18v14H3z", "M3 7l9 6 9-6"],
+  shield: ["M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z", "M9 12l2 2 4-4"],
 } as const;
 
 export type SiteIconName = keyof typeof ICONS;

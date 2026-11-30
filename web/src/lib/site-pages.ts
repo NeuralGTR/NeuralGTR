@@ -4,6 +4,6 @@
  * its own website, never its app pages).
  */
 
-const SITE_PAGES = ["/how-it-works", "/local-models", "/download", "/products", "/features", "/compare", "/privacy", "/teams", "/faq", "/changelog"];
+const SITE_PAGES = ["/how-it-works", "/local-models", "/download", "/products", "/features", "/compare", "/privacy", "/teams", "/faq", "/contact", "/changelog"];
 
 export const isSitePage = (p: string) => p === "/" || SITE_PAGES.some((s) => p === s || p.startsWith(`${s}/`));

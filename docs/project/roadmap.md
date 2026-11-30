@@ -118,6 +118,8 @@ without an account, and the app is free.
 - [x] The website open to search engines and AI crawlers: robots.txt that welcomes AI crawlers, llms.txt and
       llms-full.txt, a title, description and canonical link per page, Organization, WebSite, SoftwareApplication and
       FAQPage structured data (2026-11-30, [web.md](../product/web.md#search-engines-and-ai-crawlers))
+- [x] A contact page (`/contact`: email per topic, security and bugs on GitHub) and the social accounts in the
+      footer ([web.md](../product/web.md#website))
 - [x] A sitemap and pages that can become search sitelinks: `/sitemap.xml` from one list of pages, its own page for
       local models, the download and Code on your phone, breadcrumbs and navigation structured data on every page
       (2026-11-30, [web.md](../product/web.md#sitemap-and-sitelinks))

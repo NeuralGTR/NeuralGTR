@@ -71,6 +71,7 @@ header and footer (`(site)/layout.tsx`, `components/site/shell.tsx`):
 | `/features` | Search, documents, charts, voice, memory and Python, each with a scene, then the rest |
 | `/compare` | The comparison (below) and notes for people coming from other apps |
 | `/privacy`, `/teams`, `/faq` | The promises, self-hosting and team controls, questions and answers |
+| `/contact` | How to reach us: two choices, people using the app and companies, each an **Email us** link to `CONTACT_EMAIL` (`neuralgtr@gmail.com` for now) with its own subject; security reports and bugs on GitHub; then the social accounts. Plain `mailto:` links, no form, so nothing is stored on our side |
 | `/download` | The desktop app for macOS, Windows and Linux (each with its packages), what it does, and the other ways in |
 | `/changelog` and `/changelog/<slug>` | Every release, newest first, and each release on its own page ([Changelog](#changelog)) |
 
@@ -111,10 +112,12 @@ from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-ar
 - **The header** has the logo, the pages and one button, **Open the app** (no account is needed, so **Sign in** is only in
   the footer). **The Products menu** in it opens on hover or keyboard focus (CSS) and links each product's page; following a link closes it until the pointer leaves (`menu-trigger.tsx`).
   On phones every page is in one menu (`components/site/phone-menu.tsx`, a `<details>` that closes on navigation).
-- **The footer** has link columns: **Products**, **Learn** (the pages), **Get started** (the app, Code, the
-  download, sign in, create an account) and, only once `SOURCE_URL` is set, **Open source**. **Download** links
+- **The footer** has link columns: **Products**, **Learn** (how it works, local models, features, compare,
+  privacy, and any page not placed elsewhere), **Get started** (the app, Code, the download, sign in, create an
+  account), **Resources** (FAQ, changelog and, only once `SOURCE_URL` is set, the source code and license) and
+  **Company** (teams, contact). **Download** links
   `/download`, which says when the desktop app is coming until `DOWNLOAD_URL` is set; the header's desktop button
-  links there too. Under them a **System / Light / Dark** switch
+  links there too. Under them, beside the copyright line, small icons for the social accounts (`SOCIAL_LINKS` in `lib/site.ts`, `components/site/social.tsx`: X, Instagram, TikTok, YouTube; the same list is the Organization structured data's `sameAs`) and a **System / Light / Dark** switch
   (`components/site/theme-switch.tsx`) saves the same choice as Settings in the app (`lib/theme.ts`).
 - **The comparison** (`/compare`) puts NeuralGTR next to ChatGPT, Claude, opencode, LM Studio and Ollama: local models,
   any provider with your own keys, no account, chat with documents, web search, voice, a coding agent, free, and
