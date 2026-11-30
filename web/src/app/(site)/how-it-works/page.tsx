@@ -1,19 +1,17 @@
 import { useLocale, useTranslations } from "next-intl";
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getLocale } from "next-intl/server";
 
 import { KEYS, siteContent } from "@/components/site/content";
 import { EngineMark, Heading, MoreLink, PageHero, SiteIcon, Section } from "@/components/site/parts";
 import { LocalModelScene, RoutesScene } from "@/components/site/scenes";
 import { EndCta } from "@/components/site/shell";
 import { ProviderLogo } from "@/components/ui/provider-logos";
+import { sitePageMetadata } from "@/components/site/seo";
+import type { Locale } from "@/messages";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("site.howItWorks");
-  return {
-    title: t("metaTitle"),
-    description: t("metaDescription"),
-  };
+  return sitePageMetadata("/how-it-works", (await getLocale()) as Locale);
 }
 
 export default function HowItWorksPage() {

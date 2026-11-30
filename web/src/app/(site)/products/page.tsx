@@ -1,16 +1,17 @@
 import { useLocale, useTranslations } from "next-intl";
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getLocale } from "next-intl/server";
 import Link from "next/link";
 
 import { siteContent } from "@/components/site/content";
 import { PageHero, PRODUCT_LOOK, SiteIcon, Section, Tick } from "@/components/site/parts";
 import { Person } from "@/components/site/people";
 import { EndCta, Status } from "@/components/site/shell";
+import { sitePageMetadata } from "@/components/site/seo";
+import type { Locale } from "@/messages";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("site.products");
-  return { title: t("metaTitle") };
+  return sitePageMetadata("/products", (await getLocale()) as Locale);
 }
 
 export default function ProductsPage() {

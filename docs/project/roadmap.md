@@ -115,6 +115,13 @@ without an account, and the app is free.
 - [x] The website redesigned for local-model and privacy-minded users and teams: every product, local models in
       three steps, where each chat goes, teams; pictures drawn in code, hand-drawn people and a rounded look of its own
       ([web.md](../product/web.md#website))
+- [x] The website open to search engines and AI crawlers: robots.txt that welcomes AI crawlers, llms.txt and
+      llms-full.txt, a title, description and canonical link per page, Organization, WebSite, SoftwareApplication and
+      FAQPage structured data (2026-11-30, [web.md](../product/web.md#search-engines-and-ai-crawlers))
+- [x] A sitemap and pages that can become search sitelinks: `/sitemap.xml` from one list of pages, its own page for
+      local models, the download and Code on your phone, breadcrumbs and navigation structured data on every page
+      (2026-11-30, [web.md](../product/web.md#sitemap-and-sitelinks))
+- [ ] Verify neuralgtr.com in Google Search Console and Bing Webmaster Tools and submit the sitemap (owner)
 - [x] A public changelog at `/changelog`: each release on its own page with its own share picture and structured
       data, RSS and Atom feeds, in the sitemap ([web.md](../product/web.md#changelog))
 - [x] Local first in the app: a running local model leads the picker and is the default for new chats

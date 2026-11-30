@@ -11,20 +11,21 @@
     "from": "From {from}",
     "compare": "Compare",
     "switching": "Switching",
-    "metaTitle": "Compare · NeuralGTR",
-    "metaDescription": "How NeuralGTR compares with ChatGPT, Claude, opencode and LM Studio: local models, your own keys, no account, free."
+    "metaTitle": "Compare",
+    "metaDescription": "How NeuralGTR compares with ChatGPT, Claude, opencode, LM Studio and Ollama: local models, your own keys, no account, free."
   },
   "faq": {
     "questionsAnswered": "Questions, answered.",
     "faq": "FAQ",
-    "metaTitle": "Questions · NeuralGTR"
+    "metaTitle": "Questions",
+    "metaDescription": "Answers about NeuralGTR: what it costs, what you need to run models on your computer, what leaves your machine, and using it at work."
   },
   "features": {
     "everyFeatureWorksWith": "Every feature works with local models, your own keys and ours, in the desktop app and the browser.",
     "everythingYouDExpect": "Everything you'd expect, with any model.",
     "andMore": "And more",
     "features": "Features",
-    "metaTitle": "Features · NeuralGTR",
+    "metaTitle": "Features",
     "metaDescription": "Web search with sources, long documents, charts, voice, memory you control and Python, with any model."
   },
   "howItWorks": {
@@ -43,7 +44,7 @@
     "localModels": "Local models",
     "yourOwnKeys": "Your own keys",
     "waysIn": "Ways in",
-    "metaTitle": "How it works · NeuralGTR",
+    "metaTitle": "How it works",
     "metaDescription": "NeuralGTR is the app you chat and code in. The model that answers runs on your computer, at a provider you pick, or on our servers.",
     "desktopApp": "Desktop app",
     "desktopAppBody": "The full app for macOS, Windows and Linux, and the one that runs models on your computer.",
@@ -94,7 +95,8 @@
       "howItWorks": "How it works",
       "code": "NeuralGTR Code",
       "features": "Every feature"
-    }
+    },
+    "metaDescription": "A free, open-source AI workspace for every model: run open models on your own computer, use your own API keys, or our hosted models. Private by default, no account needed."
   },
   "privacy": {
     "yourChatsAreYours": "Your chats are yours. These are promises the app keeps today, and the one choice that matters most is yours: where the model that answers runs.",
@@ -103,7 +105,7 @@
     "seeForYourself": "See for yourself.",
     "privacy": "Privacy",
     "whereYourMessagesGo": "Where your messages go",
-    "metaTitle": "Privacy · NeuralGTR",
+    "metaTitle": "Privacy",
     "metaDescription": "No account needed, no training on your chats, no ads, and you choose where every chat goes."
   },
   "productsCode": {
@@ -122,7 +124,8 @@
     "oneWorkspaceWhereverYou": "One workspace, wherever you work.",
     "moreAbout": "More about {name}",
     "products": "Products",
-    "metaTitle": "Products · NeuralGTR"
+    "metaTitle": "Products",
+    "metaDescription": "NeuralGTR for desktop, the browser, the terminal and Chrome, with a coding agent: the same models, chats and settings in each."
   },
   "productsWeb": {
     "theSameChatSettings": "The same chat, settings and features as the desktop app.",
@@ -137,7 +140,7 @@
     "tryItBeforeYou": "Try it before you roll it out.",
     "forTeams": "For teams",
     "nothingLeavesTheLaptop": "Nothing leaves the laptop",
-    "metaTitle": "Teams · NeuralGTR",
+    "metaTitle": "Teams",
     "metaDescription": "Self-host NeuralGTR, keep models on staff laptops, and manage it with a team policy and an admin console."
   },
   "phoneMenu": {
@@ -147,8 +150,7 @@
   },
   "productPage": {
     "whatItDoes": "What it does",
-    "alsoInNeuralgtr": "Also in NeuralGTR",
-    "metaTitle": "{name} · NeuralGTR"
+    "alsoInNeuralgtr": "Also in NeuralGTR"
   },
   "scenes": {
     "pauseTheAnimation": "Pause the animation",
@@ -252,7 +254,14 @@
     "destAProviderYouPick": "A provider you pick",
     "destWithYourOwnApiKey": "With your own API key",
     "destNeuralgtrHosted": "NeuralGTR hosted",
-    "destOpenModelsFree": "Open models, free"
+    "destOpenModelsFree": "Open models, free",
+    "phoneTitle": "Code · on your phone",
+    "phoneLabel": "Code on a phone paired with the desktop app: the csv-importer session is waiting for an answer; opened, it asks to run npm test, Allow is tapped, and the 12 tests pass.",
+    "phoneSessions": "Sessions",
+    "phoneWaiting": "Waiting for your answer",
+    "phoneFinished": "Finished",
+    "phonePassed": "12 passed",
+    "phoneSteer": "Steer the agent…"
   },
   "shell": {
     "openInYourBrowser": "Open in your browser",
@@ -261,7 +270,6 @@
     "now": "Now",
     "neuralgtrHome": "NeuralGTR home",
     "site": "Site",
-    "soon": "· Soon",
     "aFreeAiWorkspace": "A free AI workspace for models on your own computer, and any other model you choose. Private by default, no account needed.",
     "footer": "Footer",
     "n2026NeuralgtrFreeWith": "© 2026 NeuralGTR. Free, with no ads, and we don't train on your chats.",
@@ -357,6 +365,22 @@
           "ourHostedOpen": "Our hosted open models, free, or your own API keys",
           "documentsWebSearch": "Documents, web search, voice, memory, charts and Python",
           "installItAs": "Install it as an app on your computer or phone"
+        }
+      },
+      "phone": {
+        "name": "Code on your phone",
+        "line": "Follow and steer Code from your phone",
+        "title": "Your coding sessions, from your phone",
+        "lead": "Pair your phone with the desktop app to follow Code sessions as they run, answer the agent, allow or deny a command, and steer or stop a turn. There is no app to install: the phone opens a page, and what it says to your computer is end-to-end encrypted.",
+        "status": "In the desktop app",
+        "statusSoon": "Coming soon, with the desktop app",
+        "points": {
+          "followEverySession": "Follow every Code session on your computer, live, from a page on your phone",
+          "allowOrDeny": "Allow or deny a command, answer the agent's questions, steer or stop a turn",
+          "notifications": "A notification when a session needs you or finishes",
+          "accessPerDevice": "Choose what each phone may do: watch only, answer and steer, or full control",
+          "endToEnd": "End-to-end encrypted: the relay passes messages along but can't read them",
+          "noAppToInstall": "No app to install: scan a QR code from the desktop app"
         }
       }
     },
@@ -608,6 +632,9 @@
       "howItWorks": {
         "label": "How it works"
       },
+      "localModels": {
+        "label": "Local models"
+      },
       "products": {
         "label": "Products"
       },
@@ -625,7 +652,62 @@
       },
       "faq": {
         "label": "FAQ"
+      },
+      "changelog": {
+        "label": "Changelog"
+      },
+      "download": {
+        "label": "Download"
       }
     }
+  },
+  "siteMap": {
+    "home": "Home",
+    "breadcrumb": "Breadcrumb"
+  },
+  "localModelsPage": {
+    "metaTitle": "Local AI models on your own computer",
+    "metaDescription": "Run open AI models on your own computer with NeuralGTR Desktop: pick one sized for your machine, it downloads from Hugging Face and runs with llama.cpp, offline and private. Or connect Ollama, LM Studio or any OpenAI-compatible server.",
+    "eyebrow": "Local models",
+    "title": "Run AI on your own computer.",
+    "lead": "Your chats go to a model on your machine and nowhere else. NeuralGTR Desktop picks one that fits your computer, downloads it and starts it, and it keeps working with the Wi-Fi off.",
+    "stepsEyebrow": "How it works",
+    "stepsTitle": "Three steps, no terminal.",
+    "pickTitle": "Pick a model",
+    "pickBody": "Recommended open models, each shown at the size your computer can run. Or search Hugging Face for any GGUF model, community fine-tunes included.",
+    "downloadTitle": "It downloads",
+    "downloadBody": "From Hugging Face, one at a time, with its progress and a Cancel button. The size is chosen for your memory and GPU.",
+    "runTitle": "It runs on your machine",
+    "runBody": "llama.cpp serves it on your computer only, and it joins the model picker like any other model. Chats, documents, memory and Code all use it.",
+    "fitEyebrow": "Fits your computer",
+    "fitTitle": "Sized for the memory you have.",
+    "fitBody": "The app reads your memory, GPU and free disk space and judges every model against them: Apple silicon's shared memory, an NVIDIA GPU, or the processor alone. Nothing is blocked; a model that may be slow or may not fit says how much it needs before you start.",
+    "serversEyebrow": "Already run models?",
+    "serversTitle": "Use the server you have.",
+    "serversBody": "Connect Ollama, LM Studio, vLLM or any OpenAI-compatible server you already run, and its models show up in the same picker.",
+    "privateEyebrow": "Private",
+    "privateTitle": "Nothing leaves the computer.",
+    "platforms": "Running models works on macOS and Linux today. On Windows you can already find and download them; running them there is on the way.",
+    "moreDesktop": "More about the desktop app",
+    "moreHowItWorks": "How NeuralGTR works",
+    "endTitle": "Try it in your browser while you wait.",
+    "endBody": "Our hosted open models answer with no account and no download. Local models come with the desktop app."
+  },
+  "download": {
+    "metaTitle": "Download for macOS, Windows and Linux",
+    "metaDescription": "NeuralGTR Desktop is free for macOS (Apple silicon and Intel), Windows and Linux (deb, rpm, AppImage, Flatpak, Snap and AUR). Run AI models on your own computer, with no account.",
+    "eyebrow": "Download",
+    "title": "NeuralGTR for your computer.",
+    "lead": "One free app for macOS, Windows and Linux: models on your own computer, your own keys, Code and everything in the browser app. No account needed.",
+    "comingSoon": "The desktop app isn't out yet. Use NeuralGTR in your browser today; the downloads will be here with the first release.",
+    "platformsTitle": "Every platform gets every feature.",
+    "macos": "macOS",
+    "macosDetail": "One app for Apple silicon and Intel Macs.",
+    "windows": "Windows",
+    "windowsDetail": "An installer for x64 and Arm, with no admin prompt.",
+    "linux": "Linux",
+    "linuxDetail": "deb, rpm and AppImage for x64 and Arm, plus Flatpak, Snap and AUR.",
+    "downloadFor": "Download for {platform}",
+    "alsoTitle": "More ways in"
   }
 }

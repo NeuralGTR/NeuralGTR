@@ -1,14 +1,16 @@
 import { useLocale, useTranslations } from "next-intl";
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getLocale } from "next-intl/server";
 
 import { siteContent } from "@/components/site/content";
 import { PageHero, SiteIcon, Section } from "@/components/site/parts";
 import { EndCta } from "@/components/site/shell";
+import { JsonLd } from "@/components/site/json-ld";
+import { faqJsonLd, sitePageMetadata } from "@/components/site/seo";
+import type { Locale } from "@/messages";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("site.faq");
-  return { title: t("metaTitle") };
+  return sitePageMetadata("/faq", (await getLocale()) as Locale);
 }
 
 export default function FaqPage() {
@@ -16,6 +18,7 @@ export default function FaqPage() {
   const t = useTranslations("site.faq");
   return (
     <>
+      <JsonLd data={faqJsonLd(FAQ)} />
       <PageHero icon="question" tint="lilac" person="think" eyebrow={t("faq")} title={t("questionsAnswered")} />
       <Section>
         <div className="mx-auto max-w-3xl space-y-4">

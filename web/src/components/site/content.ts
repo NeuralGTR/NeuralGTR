@@ -11,7 +11,7 @@ import type { SiteIconName } from "./parts";
  * says "Coming soon" instead of linking nowhere.
  */
 
-export type ProductId = "desktop" | "code" | "cli" | "extension" | "web";
+export type ProductId = "desktop" | "code" | "cli" | "extension" | "web" | "phone";
 
 export interface Product {
   id: ProductId;
@@ -140,6 +140,25 @@ export function siteContent(locale: Locale = DEFAULT_LOCALE) {
       ],
       available: true,
       status: t("content.products.web.status"),
+    },
+    {
+      id: "phone",
+      name: t("content.products.phone.name"),
+      line: t("content.products.phone.line"),
+      icon: "phone",
+      title: t("content.products.phone.title"),
+      lead: t("content.products.phone.lead"),
+      points: [
+        t("content.products.phone.points.followEverySession"),
+        t("content.products.phone.points.allowOrDeny"),
+        t("content.products.phone.points.notifications"),
+        t("content.products.phone.points.accessPerDevice"),
+        t("content.products.phone.points.endToEnd"),
+        t("content.products.phone.points.noAppToInstall"),
+      ],
+      // A page the desktop app pairs with (docs/product/phone.md), so it's out when the desktop app is.
+      available: !!DOWNLOAD_URL,
+      status: DOWNLOAD_URL ? t("content.products.phone.status") : t("content.products.phone.statusSoon"),
     },
   ];
 
@@ -283,15 +302,18 @@ export function siteContent(locale: Locale = DEFAULT_LOCALE) {
     },
   ];
 
-  /** The site's pages, as the header and footer link them. */
+  /** The site's pages, as the header and footer link them (and the sitemap lists them, site-map.ts). */
   const PAGES = [
     { href: "/how-it-works", label: t("content.pages.howItWorks.label") },
+    { href: "/local-models", label: t("content.pages.localModels.label") },
     { href: "/products", label: t("content.pages.products.label") },
     { href: "/features", label: t("content.pages.features.label") },
     { href: "/compare", label: t("content.pages.compare.label") },
     { href: "/privacy", label: t("content.pages.privacy.label") },
     { href: "/teams", label: t("content.pages.teams.label") },
     { href: "/faq", label: t("content.pages.faq.label") },
+    { href: "/changelog", label: t("content.pages.changelog.label") },
+    { href: "/download", label: t("content.pages.download.label") },
   ];
 
   return { PRODUCTS, product, ROUTES, ENGINES, FEATURES, MORE, PROMISES, TEAMS, COMPARE, SWITCHING, FAQ, PAGES };

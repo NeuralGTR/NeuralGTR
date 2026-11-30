@@ -843,3 +843,59 @@ export function PythonScene() {
     </Scene>
   );
 }
+
+/** Code on a phone (docs/product/phone.md): the session list, a session waiting for an answer, Allow, the tests pass. */
+export function PhoneScene() {
+  const tr = useTranslations("site.scenes");
+  return (
+    <Scene duration={12000} title={tr("phoneTitle")} label={tr("phoneLabel")}>
+      {(t) => {
+        const open = t > 3000;
+        const allowed = t > 6200;
+        return (
+          <div className="flex min-h-[360px] justify-center bg-[var(--site-sunk)] p-5">
+            <div className="flex w-full max-w-[15rem] flex-col gap-2.5 rounded-[1.75rem] border-4 border-[var(--site-fill-2)] bg-[var(--site-panel)] p-3.5">
+              <span className="mx-auto mb-1 h-1.5 w-12 rounded-full bg-[var(--site-fill-2)]" />
+              {!open ? (
+                <>
+                  <p className={`text-[11px] ${muted}`}>{tr("phoneSessions")}</p>
+                  <div className={`rounded-md p-2.5 ${t > 2200 ? "bg-[var(--site-fill-2)]" : "bg-[var(--site-fill)]"}`}>
+                    <p className="text-[13px] font-semibold">{tr("csvImporter")}</p>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-[11px]">
+                      <span className="site-pulse size-1.5 rounded-full bg-current" /> {tr("phoneWaiting")}
+                    </p>
+                  </div>
+                  <div className="rounded-md bg-[var(--site-panel-2)] p-2.5">
+                    <p className="text-[13px] font-semibold">{tr("supplierContract")}</p>
+                    <p className={`mt-0.5 text-[11px] ${muted}`}>{tr("phoneFinished")}</p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-[13px] font-semibold">{tr("csvImporter")}</p>
+                  <Step icon="code" detail="+2 −1">
+                    {tr("editSrcImportTs")}
+                  </Step>
+                  {t < 7000 ? (
+                    <div className="rounded-md space-y-2 bg-[var(--site-fill)] p-2 text-[12px]">
+                      <p>{tr.rich("runNpmTest", { code: (chunks) => <code>{chunks}</code> })}</p>
+                      <div className="flex gap-2">
+                        <Chip strong={allowed}>{tr("allow")}</Chip>
+                        <Chip>{tr("deny")}</Chip>
+                      </div>
+                    </div>
+                  ) : (
+                    <Step icon={t > 8600 ? "check" : "terminal"} live={t < 8600} t={t} detail={t > 8600 ? tr("phonePassed") : undefined}>
+                      {tr("ranNpmTest")}
+                    </Step>
+                  )}
+                  <p className="mt-auto rounded-xl border border-[var(--site-line)] px-2.5 py-1.5 text-[11px] text-[var(--site-muted)]">{tr("phoneSteer")}</p>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      }}
+    </Scene>
+  );
+}

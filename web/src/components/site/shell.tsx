@@ -54,9 +54,9 @@ export function Actions() {
   return (
     <>
       {open("site-btn")}
-      <span aria-disabled="true" className={ghost}>
+      <Link href="/download" className={ghost}>
         {t("desktopAppComingSoon")}
-      </span>
+      </Link>
     </>
   );
 }
@@ -104,7 +104,7 @@ export function SiteHeader() {
         </Link>
         <nav aria-label={t("site")} className="hidden items-center gap-0.5 lg:flex">
           <ProductsMenu />
-          {PAGES.filter((p) => ["/how-it-works", "/compare", "/privacy", "/teams"].includes(p.href)).map((p) => (
+          {PAGES.filter((p) => ["/how-it-works", "/local-models", "/compare", "/privacy", "/teams"].includes(p.href)).map((p) => (
             <Link key={p.href} href={p.href} className={navLink}>
               {p.label}
             </Link>
@@ -121,12 +121,10 @@ export function SiteHeader() {
   );
 }
 
-type FooterLink = { label: string; href: string } | { label: string; soon: true };
+type FooterLink = { label: string; href: string };
 
 function FooterItem({ link }: { link: FooterLink }) {
-  const t = useTranslations("site.shell");
   const style = "text-sm text-[var(--site-muted)] hover:text-[var(--site-text)] hover:underline";
-  if ("soon" in link) return <span className="text-sm text-[var(--site-muted)] opacity-60">{link.label} {t("soon")}</span>;
   return link.href.startsWith("/") ? (
     <Link href={link.href} className={style}>
       {link.label}
@@ -143,13 +141,13 @@ export function SiteFooter() {
   const { PAGES, PRODUCTS } = siteContent(useLocale());
   const footer: { title: string; links: FooterLink[] }[] = [
     { title: t("products"), links: PRODUCTS.map((p) => ({ label: p.name, href: `/products/${p.id}` })) },
-    { title: t("learn"), links: PAGES.filter((p) => p.href !== "/products").map((p) => ({ label: p.label, href: p.href })) },
+    { title: t("learn"), links: PAGES.filter((p) => p.href !== "/products" && p.href !== "/download").map((p) => ({ label: p.label, href: p.href })) },
     {
       title: t("getStarted"),
       links: [
         { label: t("openTheApp"), href: "/app" },
         { label: t("openCode"), href: "/app/code" },
-        DOWNLOAD_URL ? { label: t("download"), href: DOWNLOAD_URL } : { label: t("download"), soon: true },
+        { label: t("download"), href: "/download" },
         { label: t("signIn"), href: "/login" },
         { label: t("createAnAccount"), href: "/login?mode=signup" },
       ],

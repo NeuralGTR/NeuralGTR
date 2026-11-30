@@ -4,21 +4,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { translator } from "@/lib/i18n/core";
 import type { Locale } from "@/messages";
 
 import { type ProductId, siteContent } from "./content";
+import { JsonLd } from "./json-ld";
 import { Eyebrow, PageHero, PRODUCT_LOOK, SiteIcon, Section, Tick, wrap } from "./parts";
+import { productJsonLd, productPageMetadata } from "./seo";
 import { Actions, EndCta, Status } from "./shell";
 
 /** The page for one product (app/(site)/products/<id>/page.tsx): what it is, a scene of it at work, what it does. */
 
 export async function productMetadata(id: ProductId): Promise<Metadata> {
   const locale = (await getLocale()) as Locale;
-  const t = translator("site", locale);
-  const { product } = siteContent(locale);
-  const p = product(id);
-  return { title: t("productPage.metaTitle", { name: p.name }), description: p.lead };
+  return productPageMetadata(siteContent(locale).product(id));
 }
 
 /** A real screenshot in the app's matching theme (globals.css shows .brand-light or .brand-dark). */
@@ -42,6 +40,7 @@ export function ProductPage({ id, scene, children }: { id: ProductId; scene: Rea
   const others = PRODUCTS.filter((o) => o.id !== id);
   return (
     <>
+      <JsonLd data={productJsonLd(p)} />
       <PageHero icon={p.icon} eyebrow={p.name} title={p.title} tint={PRODUCT_LOOK[id].tint} person={PRODUCT_LOOK[id].person} actions={id === "web" ? <Actions /> : undefined}>
         {p.lead}
       </PageHero>
@@ -63,7 +62,7 @@ export function ProductPage({ id, scene, children }: { id: ProductId; scene: Rea
       <section>
         <div className={`${wrap} pt-8`}>
           <Eyebrow>{t("alsoInNeuralgtr")}</Eyebrow>
-          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {others.map((o) => (
               <li key={o.id} className="flex">
                 <Link href={`/products/${o.id}`} data-tint={PRODUCT_LOOK[o.id].tint} className="site-box site-raise group flex w-full items-center gap-3 p-5">

@@ -1,6 +1,6 @@
 import { useLocale, useTranslations } from "next-intl";
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getLocale } from "next-intl/server";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -13,12 +13,11 @@ import { Actions, EndCta, Status } from "@/components/site/shell";
 import { RivalMark } from "@/components/site/rival-mark";
 import { ProviderLogo } from "@/components/ui/provider-logos";
 import { SOURCE_URL } from "@/lib/site";
+import { sitePageMetadata } from "@/components/site/seo";
+import type { Locale } from "@/messages";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("site.home");
-  return {
-    title: t("metaTitle"),
-  };
+  return sitePageMetadata("/", (await getLocale()) as Locale);
 }
 
 /** A feature told in two columns: the words on one side, the app doing it on the other (sides alternate). */

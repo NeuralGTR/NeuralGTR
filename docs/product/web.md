@@ -66,10 +66,12 @@ header and footer (`(site)/layout.tsx`, `components/site/shell.tsx`):
 | --- | --- |
 | `/` | What it is (a free app for running AI on your own computer), **Open in your browser** and the download, the app at work, a strip of what it works with, feature rows (local models, your own keys, Code, search and documents), the products, the privacy promises, a comparison teaser, a closing call |
 | `/how-it-works` | The three routes (your computer, your own key, our hosted models) with where your messages go, the picker, local models, providers, ways in |
-| `/products` and `/products/<id>` | Desktop, Code, `ngtr`, the Chrome extension and the browser app: each with its own page, an animated scene, what it does and whether it is out yet |
+| `/local-models` | Running open models on your own computer: three steps, what fits your machine, the local servers it connects to, why it is private |
+| `/products` and `/products/<id>` | Desktop, Code, `ngtr`, the Chrome extension, the browser app and Code on your phone: each with its own page, an animated scene, what it does and whether it is out yet |
 | `/features` | Search, documents, charts, voice, memory and Python, each with a scene, then the rest |
 | `/compare` | The comparison (below) and notes for people coming from other apps |
 | `/privacy`, `/teams`, `/faq` | The promises, self-hosting and team controls, questions and answers |
+| `/download` | The desktop app for macOS, Windows and Linux (each with its packages), what it does, and the other ways in |
 | `/changelog` and `/changelog/<slug>` | Every release, newest first, and each release on its own page ([Changelog](#changelog)) |
 
 Everything the pages say comes from the `site` message catalog (`messages/en/site.json`) through
@@ -101,14 +103,18 @@ from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-ar
   change them too. Product pages for Code and the browser app also show a real screenshot. The clips use the
   app's own look (Geist text, its small radii and grey sidebar), so they match the real app.
 - **Availability.** Each product shows whether it is out: the browser app **Available now**; the desktop app, Code
-  and `ngtr` **Coming soon** until `DOWNLOAD_URL` is set; the Chrome extension until it is in the Chrome Web Store.
-  Products that don't exist yet (a phone app) aren't listed.
+  `ngtr` and Code on your phone (which pairs with the desktop app) **Coming soon** until `DOWNLOAD_URL` is set; the
+  Chrome extension until it is in the Chrome Web Store. Products that don't exist yet aren't listed.
+- **Breadcrumbs.** Every page below the home page shows where it is (**Home › Products › Desktop app**,
+  `components/site/breadcrumbs.tsx`), with the same trail as `BreadcrumbList` structured data
+  ([Sitemap and sitelinks](#sitemap-and-sitelinks)).
 - **The header** has the logo, the pages and one button, **Open the app** (no account is needed, so **Sign in** is only in
   the footer). **The Products menu** in it opens on hover or keyboard focus (CSS) and links each product's page; following a link closes it until the pointer leaves (`menu-trigger.tsx`).
   On phones every page is in one menu (`components/site/phone-menu.tsx`, a `<details>` that closes on navigation).
 - **The footer** has link columns: **Products**, **Learn** (the pages), **Get started** (the app, Code, the
-  download, sign in, create an account) and, only once `SOURCE_URL` is set, **Open source**. The download shows
-  **Soon** until `DOWNLOAD_URL` is set. Under them a **System / Light / Dark** switch
+  download, sign in, create an account) and, only once `SOURCE_URL` is set, **Open source**. **Download** links
+  `/download`, which says when the desktop app is coming until `DOWNLOAD_URL` is set; the header's desktop button
+  links there too. Under them a **System / Light / Dark** switch
   (`components/site/theme-switch.tsx`) saves the same choice as Settings in the app (`lib/theme.ts`).
 - **The comparison** (`/compare`) puts NeuralGTR next to ChatGPT, Claude, opencode, LM Studio and Ollama: local models,
   any provider with your own keys, no account, chat with documents, web search, voice, a coding agent, free, and
@@ -157,6 +163,54 @@ messages, and are grouped into **New**, **Improved** and **Fixed**.
 - **Feeds:** RSS 2.0 at `/changelog/rss.xml` and Atom at `/changelog/atom.xml` (`rssFeed()`, `atomFeed()`), every
   release in full with absolute links. Check them with `xmllint --noout` or the W3C Feed Validation Service on the live
   site.
+
+### Sitemap and sitelinks
+
+Search engines may show a few of a site's pages as links under its main result (Google's **sitelinks**). They pick
+them on their own; a site can't choose them, but it can make its main pages easy to tell apart: each key feature has
+its own page with its own address, title, heading and description, every page is linked from the same header and
+footer with plain link text, and the structure is spelled out for crawlers.
+
+- **One list of pages.** `siteMap(locale)` in `components/site/site-map.ts` lists every public page with its label,
+  parent, priority and change frequency, built from `PAGES` and `PRODUCTS` in `content.ts`, the same lists the header,
+  footer and phone menu link. `site-map.test.ts` fails if a page under `app/(site)/` is missing from it (dynamic
+  routes such as `/changelog/<slug>` excepted) or it names a page that doesn't exist. A new page also goes in
+  `SITE_PAGES` (`lib/site-pages.ts`).
+- **`/sitemap.xml`** (`app/sitemap.ts`) lists those pages at the site's address, then the entries of every source in
+  `EXTRA_ENTRIES` (today the changelog's releases, `changelogSitemap()`). The app, sign-in and shared links are left
+  out. Its `lastModified` is `SITE_UPDATED` in `site-map.ts`: bump it when the site's words or pages change.
+  `/changelog` takes its newest release's date instead. The docs site has its own sitemap.
+- **Breadcrumbs** on every page below home, with `BreadcrumbList` JSON-LD, and the navigation as an `ItemList` of
+  `SiteNavigationElement`s (`siteNavigationJsonLd()`), both from the same list (`(site)/layout.tsx`).
+- **The site's address** is `NEURALGTR_SITE_URL` (`lib/site-url.ts`, default `https://neuralgtr.com`, no trailing
+  slash); the sitemap, canonical links and structured data all use it.
+- **Submitting it.** In Google Search Console (**Indexing → Sitemaps**) and Bing Webmaster Tools (**Sitemaps**),
+  submit `https://neuralgtr.com/sitemap.xml` once the site is verified ([Search engines and AI crawlers](#search-engines-and-ai-crawlers)).
+
+### Search engines and AI crawlers
+
+The website is meant to be found: by search engines, and by AI search and assistants that read pages to answer
+questions. Everything they read is built in `web/src/components/site/seo.ts` from the same words the pages show, so it
+can't drift from them. Every page is rendered on the server, so its text is in the HTML for crawlers that don't run
+scripts (check with `curl -s http://localhost:3000/faq`).
+
+| What | Where | What it says |
+| --- | --- | --- |
+| `/robots.txt` | `app/robots.ts`, `robotsFor()` | Every crawler may read the website. AI crawlers are named one by one (`CRAWLERS`: GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-User, Claude-SearchBot, PerplexityBot, Google-Extended, Applebot-Extended, CCBot, Bytespider, Amazonbot, meta-externalagent and more) so a reader can see they are welcome on purpose. Only the app and signed-in pages are off limits (`PRIVATE_PATHS`: `/app`, `/api`, `/admin`, `/account`, `/login`, `/link`, `/pair`, `/share`), each blocked exactly and below it (`/app$`, `/app/`) so `/apple-icon.png` stays readable. Points at `<site>/sitemap.xml`. The admin console's host answers `Disallow: /`. |
+| `/llms.txt` | `app/llms.txt/route.ts`, `llmsText()` | The [llms.txt](https://llmstxt.org) summary: what NeuralGTR is, a link and one line for every page in the sitemap and every product, and a link to the full file. |
+| `/llms-full.txt` | `app/llms-full.txt/route.ts`, `llmsFullText()` | The website's text in one Markdown file: how it works, every product with its points and status, features, privacy promises, teams, the comparison as a table, and the FAQ. |
+| Page metadata | root layout, `(site)/layout.tsx`, `sitePageMetadata()` | `metadataBase` is the site's address (`SITE_URL`, `lib/site-url.ts`). Each page has its own title (the site layout adds ` · NeuralGTR`; the home page's title is whole), description, canonical link, Open Graph and Twitter cards with the share banner (`app/opengraph-image.png`, `twitter-image.png`). The root sets `applicationName`, keywords and `max-snippet:-1`, `max-image-preview:large` for Google. Signed-in pages keep their own `noindex`. |
+| Structured data (JSON-LD) | `components/site/json-ld.tsx` | Every website page: `Organization` and `WebSite`. Each product page: a free `SoftwareApplication` (`WebApplication` for the browser app and the phone page) with its operating systems, features and the AGPL license while `SOURCE_URL` is set. `/faq`: `FAQPage`. Breadcrumbs and the navigation list come from `components/site/site-map.ts`. |
+
+- **Site verification.** `NEURALGTR_GOOGLE_SITE_VERIFICATION` (Google Search Console's HTML-tag token) and
+  `NEURALGTR_BING_SITE_VERIFICATION` (Bing Webmaster Tools' `msvalidate.01` token) add the ownership tags to every
+  page when set. They are read when the pages are built, so set them before the build (Heroku config vars are).
+- **Rich results.** Google shows a software app's rich result only with ratings or reviews, which the site doesn't
+  have (and won't make up), and shows FAQ rich results only for government and health sites; the markup is still
+  read by search engines and AI answers. Check changes with Google's Rich Results Test on the live pages.
+- **Keep it true.** The words come from the `site` catalog, so a copy change updates the files. A new website page
+  gets its title and description in the catalog and a case in `metaOf()` (`SITE_PATHS`); a new product gets a row in
+  `APP_FACTS`.
 
 ## Stack
 

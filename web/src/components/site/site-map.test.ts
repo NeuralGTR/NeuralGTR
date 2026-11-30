@@ -1,0 +1,118 @@
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import sitemap from "@/app/sitemap";
+import { CHANGELOG, changelogUpdated, entryPath } from "@/lib/changelog/changelog";
+import { siteUrl, SITE_URL } from "@/lib/site-url";
+
+import { siteContent } from "./content";
+
+import { SITE_UPDATED, siteMap, siteNavigationJsonLd, trail } from "./site-map";
+
+const SITE_DIR = join(__dirname, "../../app/(site)");
+
+/** Every fixed page under app/(site)/ as its address (dynamic segments like [slug] list their own entries). */
+function pageFiles(dir = SITE_DIR, base = ""): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) {
+      if (!name.startsWith("[")) out.push(...pageFiles(full, `${base}/${name}`));
+    } else if (name === "page.tsx") out.push(base || "/");
+  }
+  return out;
+}
+
+describe("siteMap", () => {
+  const pages = siteMap();
+  const paths = pages.map((p) => p.path);
+
+  it("lists every page of the website, so a new page is never left out of the sitemap", () => {
+    for (const p of pageFiles()) expect(paths, p).toContain(p);
+  });
+
+  it("lists only pages that exist, each once", () => {
+    for (const p of paths) expect(existsSync(join(SITE_DIR, p, "page.tsx")), p).toBe(true);
+    expect(new Set(paths).size).toBe(paths.length);
+  });
+
+  it("has every product page and every page the header and footer link", () => {
+    const { PAGES, PRODUCTS } = siteContent();
+    for (const p of PRODUCTS) expect(paths).toContain(`/products/${p.id}`);
+    for (const p of PAGES) expect(paths).toContain(p.href);
+    for (const p of ["/local-models", "/download", "/products/phone"]) expect(paths).toContain(p);
+  });
+
+  it("gives each page a label and a parent that is itself a page, and ranks the home page first", () => {
+    for (const p of pages) {
+      expect(p.label.trim(), p.path).not.toBe("");
+      if (p.path !== "/") expect(paths, p.path).toContain(p.parent);
+      expect(p.priority).toBeGreaterThan(0);
+      expect(p.priority).toBeLessThanOrEqual(1);
+    }
+    expect(pages.find((p) => p.path === "/")).toMatchObject({ priority: 1, parent: undefined });
+    for (const p of pages.filter((x) => x.path !== "/")) expect(p.priority).toBeLessThan(1);
+  });
+});
+
+describe("trail", () => {
+  const pages = siteMap();
+
+  it("walks from the home page down to the page", () => {
+    expect(trail("/products/desktop", pages).map((p) => p.path)).toEqual(["/", "/products", "/products/desktop"]);
+    expect(trail("/privacy", pages).map((p) => p.path)).toEqual(["/", "/privacy"]);
+  });
+
+  it("is empty for a path that isn't a site page", () => {
+    expect(trail("/app", pages)).toEqual([]);
+    expect(trail("/products/nope", pages)).toEqual([]);
+  });
+});
+
+describe("sitemap.xml", () => {
+  it("lists every site page at the site's address, and nothing of the app", async () => {
+    const entries = await sitemap();
+    const urls = entries.map((e) => e.url);
+    expect(urls).toContain(`${SITE_URL}/`);
+    for (const p of siteMap()) expect(urls).toContain(`${SITE_URL}${p.path}`);
+    for (const u of urls) expect(u.startsWith(`${SITE_URL}/`), u).toBe(true);
+    for (const p of ["/app", "/login", "/account", "/admin", "/share", "/pair"]) expect(urls.some((u) => u.startsWith(`${SITE_URL}${p}`)), p).toBe(false);
+    for (const e of entries.filter((x) => siteMap().some((p) => x.url === `${SITE_URL}${p.path}`))) {
+      expect(e.lastModified).toBe(e.url === `${SITE_URL}/changelog` ? changelogUpdated() : SITE_UPDATED);
+      expect(e.priority).toBeGreaterThan(0);
+    }
+  });
+
+  it("lists every changelog entry once, beside the changelog page", async () => {
+    const urls = (await sitemap()).map((e) => e.url);
+    for (const e of CHANGELOG) expect(urls).toContain(`${SITE_URL}${entryPath(e)}`);
+    expect(new Set(urls).size).toBe(urls.length);
+  });
+
+  it("dates the site's last change as a real day", () => {
+    expect(SITE_UPDATED).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(Number.isNaN(Date.parse(SITE_UPDATED))).toBe(false);
+  });
+});
+
+describe("siteNavigationJsonLd", () => {
+  it("names every page but the home page, in order, with absolute addresses", () => {
+    const pages = siteMap();
+    const ld = siteNavigationJsonLd(pages, (p) => `https://example.com${p}`);
+    expect(ld.itemListElement).toHaveLength(pages.length - 1);
+    expect(ld.itemListElement[0]).toMatchObject({ "@type": "SiteNavigationElement", position: 1 });
+    expect(ld.itemListElement.map((i) => i.url)).not.toContain("https://example.com/");
+  });
+});
+
+describe("siteUrl", () => {
+  it("takes NEURALGTR_SITE_URL without a trailing slash, and falls back to neuralgtr.com", () => {
+    expect(siteUrl("https://ai.example.com/")).toBe("https://ai.example.com");
+    expect(siteUrl(undefined)).toBe("https://neuralgtr.com");
+    expect(siteUrl("  ")).toBe("https://neuralgtr.com");
+    expect(siteUrl("example.com")).toBe("https://neuralgtr.com");
+    expect(siteUrl("https://example.com/sub")).toBe("https://neuralgtr.com");
+  });
+});

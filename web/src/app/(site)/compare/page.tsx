@@ -1,18 +1,16 @@
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getLocale } from "next-intl/server";
 
 import { COMPARED_AS_OF, type Mark, RIVALS, siteContent } from "@/components/site/content";
 import { Heading, PageHero, SiteIcon, Section } from "@/components/site/parts";
 import { RivalMark } from "@/components/site/rival-mark";
 import { EndCta } from "@/components/site/shell";
+import { sitePageMetadata } from "@/components/site/seo";
+import type { Locale } from "@/messages";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("site.compare");
-  return {
-    title: t("metaTitle"),
-    description: t("metaDescription"),
-  };
+  return sitePageMetadata("/compare", (await getLocale()) as Locale);
 }
 
 /** One cell: a plain tick, a quiet dash for no, or the qualifier in words. */

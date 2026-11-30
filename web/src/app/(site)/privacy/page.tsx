@@ -1,17 +1,15 @@
 import { useLocale, useTranslations } from "next-intl";
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getLocale } from "next-intl/server";
 
 import { siteContent } from "@/components/site/content";
 import { Heading, PageHero, SiteIcon, Section, Tick } from "@/components/site/parts";
 import { EndCta } from "@/components/site/shell";
+import { sitePageMetadata } from "@/components/site/seo";
+import type { Locale } from "@/messages";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("site.privacy");
-  return {
-    title: t("metaTitle"),
-    description: t("metaDescription"),
-  };
+  return sitePageMetadata("/privacy", (await getLocale()) as Locale);
 }
 
 export default function PrivacyPage() {

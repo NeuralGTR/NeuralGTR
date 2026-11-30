@@ -80,6 +80,7 @@ export const PRODUCT_LOOK: Record<ProductId, { tint: Tint; person: PersonName }>
   cli: { tint: "lilac", person: "squat" },
   extension: { tint: "sage", person: "point" },
   web: { tint: "peach", person: "wave" },
+  phone: { tint: "sky", person: "walk" },
 };
 
 /** A small label above a heading: a dot and a word or two. */
