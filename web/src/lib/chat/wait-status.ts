@@ -57,14 +57,15 @@ export interface WaitContext {
 export function waitStage(elapsedMs: number, { provider, warm, files }: WaitContext = {}): WaitStage | null {
   const t = translator("chat");
   if (elapsedMs < QUIET_MS) return null;
+  // A model on this computer is already running when a reply starts, so "Waiting for" it reads as "still loading". It has
+  // no servers to be busy either: it is reading the prompt (the chat, the app's tools, a page), which takes seconds to
+  // minutes on a laptop, longest when other apps have pushed the model out of memory.
+  if (provider && isLocalLabel(provider))
+    return elapsedMs < 60_000
+      ? { title: t("waitStatus.localReading"), detail: t("waitStatus.localReadingDetail") }
+      : { title: t("waitStatus.localSlow"), detail: t("waitStatus.localSlowDetail") };
   if (provider) {
     if (elapsedMs < 20_000) return { title: t("waitStatus.waitingFor", { provider }) };
-    // A model on this computer has no servers to be busy: it is reading a long prompt (a chat, tools, a page), which
-    // takes long on a small or busy machine, most of all when other apps have pushed the model out of memory.
-    if (isLocalLabel(provider))
-      return elapsedMs < 60_000
-        ? { title: t("waitStatus.localReading"), detail: t("waitStatus.localReadingDetail") }
-        : { title: t("waitStatus.localSlow"), detail: t("waitStatus.localSlowDetail") };
     return { title: t("waitStatus.providerSlow", { provider }), detail: t("waitStatus.providerSlowDetail") };
   }
   if (warm) {

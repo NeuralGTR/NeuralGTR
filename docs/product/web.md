@@ -451,6 +451,10 @@ as given and adding nothing it doesn't say (no parameter count, website or "runn
 models otherwise fill in from training). No fine-tuning is needed,
 so it works with any model. It is placed before the user's own instructions, which can override it. An external
 model is told its own name, never another one. Otherwise the model doesn't bring it up.
+A name only counts as a known model when nothing but an owner, the maker's own variants and file formats sit around
+it (`unsloth/…`, `-Instruct-2507`, `-it`, `-UD-Q4_K_XL`, `-GGUF`). Someone's fine-tune or merge of it
+(`Qwen3.5-9B-Abliterated-…`) is named by its own id, without the base model's name, maker or ranks: told it is the
+stock model, a fine-tune picks the stock model's habits back up.
 
 The prompt is the same for every model. A model family gets a short note of its own (`lib/models/family-prompts.ts`,
 matched on the model's name, so it also reaches the family through the user's own provider) only when a probe
@@ -931,9 +935,9 @@ slow app (`lib/chat/wait-status.ts`, `WaitLine` in `message-bubble.tsx`):
 
 | After | Our servers, GPU may be off | Our servers, answered < 100 s ago | An external provider | A model on your computer |
 | --- | --- | --- | --- | --- |
-| 2.5 s | Connecting to the model… (Reading your files… with attachments) | Working on it… (Reading your files… with attachments) | Waiting for *provider*… | Waiting for This Mac: *model*… |
+| 2.5 s | Connecting to the model… (Reading your files… with attachments) | Working on it… (Reading your files… with attachments) | Waiting for *provider*… | Your computer is reading the request… (it is already running, so never "Waiting for" it) |
 | 7 s | Starting the GPU… (up to a minute after a quiet spell) | | | |
-| 20 s | | | *provider* is taking a while… | Your computer is reading the request… |
+| 20 s | | | *provider* is taking a while… | |
 | 30 s | Loading the model… | | | |
 | 45 s | | Taking longer than usual… | | |
 | 60 s | | | | Your computer is taking a while… (short on memory? close other apps or pick a smaller model) |

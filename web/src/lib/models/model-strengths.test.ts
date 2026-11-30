@@ -77,6 +77,23 @@ describe("model strengths", () => {
     expect(modelCard(qwen27)).toMatchObject({ title: "Qwen3.8 27B", maker: "Qwen" });
     expect(modelCard({ id: "some-new-model" })).toBeUndefined();
   });
+
+  // A GGUF on this computer is named by its file; someone else's fine-tune of a model we know must not be told it is that model.
+  it.each([
+    ["qwen3.5-9b", "Qwen3.5 9B"],
+    ["local-x/qwen3.5-9b-ud-q4-k-xl", "Qwen3.5 9B"],
+    ["ext:abc:unsloth/qwen3.5-9b-instruct-q8-0", "Qwen3.5 9B"],
+    ["gemma-4-31b-it-qat-q4-0", "Gemma 4 31B"],
+    ["gpt-oss-20b-mxfp4", "gpt-oss 20B"],
+    ["qwen3.6-35b-a3b-gguf-2", "Qwen3.6 35B"],
+    ["gtr-1-9b-ft-chat", "GTR-1 9B"],
+    ["local-x/qwen3.5-9b-the-defiant-fable-uncnr-heretic-neo-m", undefined],
+    ["qwen3.5-9b-abliterated-q4-k-m", undefined],
+    ["deepseek-r1-distill-qwen3.5-9b", undefined],
+    ["gemma-4-31b-it-v2", undefined],
+  ])("%s is %s", (id, title) => {
+    expect(modelCard({ id })?.title).toBe(title);
+  });
 });
 
 describe("makerFromName", () => {

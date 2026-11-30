@@ -54,9 +54,24 @@ const KNOWN: Known[] = [
   { name: /gpt-oss-20b/i, title: "gpt-oss 20B", maker: "OpenAI", blurb: "gptOss", chat: 6, coding: 6, vision: 0, fast: true, efforts: ["low", "medium", "high"] },
 ];
 
+/**
+ * What may sit around a known model's name and still be that model: an owner ("unsloth/"), and after the name the maker's
+ * own variants and file formats ("-Instruct-2507", "-it", "-UD-Q4_K_XL", "-GGUF"). Anything else is someone's fine-tune or
+ * merge ("Qwen3.5-9B-Abliterated", "...-Heretic"): it behaves differently, so it isn't given the base model's name, maker
+ * or ranks. Telling a fine-tune it is the stock model brings back the stock model's habits.
+ */
+const VARIANT = /^(instruct|it|chat|thinking|gguf|mlx|awq|gptq|qat|imatrix|i1|ud|mtp|\d+|[if]\d+|bf16|(mx)?fp\d+|i?q\d\w*|[kmsl]|xs|xxs|xl)$/i;
+
 function known(m: ModelInfo): Known | undefined {
   const name = modelName(m.id);
-  return KNOWN.find((k) => k.name.test(name));
+  for (const k of KNOWN) {
+    const hit = k.name.exec(name);
+    if (!hit) continue;
+    const before = name.slice(0, hit.index);
+    const after = name.slice(hit.index + hit[0].length).split(/[-_.\s]+/).filter(Boolean);
+    return (before === "" || before.endsWith("/")) && after.every((p) => VARIANT.test(p)) ? k : undefined;
+  }
+  return undefined;
 }
 
 /** 0 when we don't know the model, or for vision when this server can't read images with it. */
