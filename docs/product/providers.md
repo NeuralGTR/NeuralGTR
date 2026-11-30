@@ -73,8 +73,8 @@ host only.
 
 ## What changes for a chat with an external model
 
-- **Where it goes is shown.** A line above the chat says "This chat goes to *name* with your key ·
-  their data policy applies", and the picker says the same. NeuralGTR never chooses an external model
+- **Where it goes is shown.** The model button in the composer always carries the provider's name, and
+  hovering it says the chat goes there with your key and that their data policy applies. NeuralGTR never chooses an external model
   for anyone (`chooseModel`): a chat goes to another company only after someone picks that model.
 - **Limits.** The daily request limit doesn't apply (the user's key pays). The per-minute and
   concurrent-reply limits still do.
