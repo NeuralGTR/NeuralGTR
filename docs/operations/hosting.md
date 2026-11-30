@@ -27,6 +27,7 @@ A split is planned (2026-11-30): the web app on Heroku, SearXNG on a free Google
 - [Web app settings for hosting](#web-app-settings-for-hosting)
 - [Scheduled chats](#scheduled-chats)
 - [Google Cloud billing shut-off](#google-cloud-billing-shut-off)
+- [Cloudflare](#cloudflare)
 - [Not done yet](#not-done-yet)
 
 ## Content rules for this channel
@@ -172,7 +173,8 @@ a month. Check Modal's pricing page; it changes.
 
 The site stays on `*.modal.run` for now. For production, give it its own domain: Modal's Team
 plan supports custom domains, or put the web app on another host (any VM with Docker, using
-`web/Dockerfile`) and keep the GPU on Modal.
+`web/Dockerfile`) and keep the GPU on Modal. The planned split does the second, with Cloudflare in front
+([Cloudflare](#cloudflare)).
 
 ### More open models
 
@@ -360,7 +362,8 @@ The same environment variables as local use (`web/.env.example`), plus:
 | `NEURALGTR_API_URLS` | servers in order of preference; a model served by several is tried in that order, the next one taking over on a network error, a 5xx, 429 or 402 reply (`web/src/lib/models/model-servers.ts`). `url#id[;id]` declares a server's models instead of asking it, `url#id@32768` its context too (the smallest of a model's servers is used), `+vision` that it reads images (`url#id@65536+vision`), `+video` that it watches videos (`url#id@131072+vision+video`) |
 | `NEURALGTR_API_KEY` | bearer token sent to every model server |
 | `NEURALGTR_CHAT_CONTEXT` | the window chats use on our hosted models (default 65536, `0` = whole window); Code keeps the whole window ([Context windows](#context-windows)) |
-| `NEURALGTR_PROXY_HOPS` | proxies in front that append to `X-Forwarded-For` (default 1, Modal's); 2 behind a CDN, 0 with none ([security.md](security.md#client-addresses)) |
+| `NEURALGTR_PROXY_HOPS` | proxies in front that append to `X-Forwarded-For` (default 1: Modal's or Heroku's router); Cloudflare isn't counted, it has its own setting below; 0 with none ([security.md](security.md#client-addresses)) |
+| `NEURALGTR_BEHIND_CLOUDFLARE` | `1` when the site is proxied by Cloudflare: the visitor's address comes from `CF-Connecting-IP`, believed only on requests from Cloudflare's own addresses ([Cloudflare](#visitor-addresses)); unset otherwise, so nobody can pick an address by sending that header |
 | `NEURALGTR_MIN_CLIENT` | oldest NeuralGTR Desktop and `ngtr` still answered, e.g. `desktop=0.3.0,ngtr=0.3.0`; unset refuses none ([api.md](../models/api.md#the-web-apps-routes)) |
 | `NEURALGTR_CONTENT_POLICY` | `no-explicit` for this channel; unset locally |
 | `NEURALGTR_ACCOUNTS` | `optional` (guests chat, accounts get usage and limits) or `required` (sign-in before chatting); [accounts.md](../product/accounts.md) |
@@ -428,6 +431,142 @@ trial nothing is charged at all. Keep a low limit on the card as the real cap. T
 the budget stay inside the free tiers.
 
 ## Not done yet
+## Cloudflare
+
+The planned hosting split serves `neuralgtr.com` through Cloudflare's free plan, proxied (the orange cloud), the way
+most sites on a platform like Heroku do: Cloudflare answers visitors from its edge (TLS, HTTP/3, compression, cached
+website pages, DDoS protection) and passes everything else on to Heroku. This section is the setup, in the order to
+do it. The app's side is done: the visitor's address ([Visitor addresses](#visitor-addresses)) and the caching
+headers ([Caching](#caching)).
+
+### DNS and the certificate
+
+Heroku advises against its automatic certificates (ACM) behind Cloudflare: Let's Encrypt's check and renewals need the
+domain to point straight at Heroku. So the origin gets a **Cloudflare Origin CA certificate** instead, which only
+Cloudflare trusts, lasts up to 15 years and never needs renewing.
+
+1. On Heroku: `heroku domains:add neuralgtr.com` (and `www.neuralgtr.com`), and note the DNS target
+   `heroku domains` shows (`<name>.herokudns.com`). `heroku certs:auto:disable` if ACM was on.
+2. In Cloudflare, **SSL/TLS → Origin Server → Create certificate** for `neuralgtr.com` and `*.neuralgtr.com`, then
+   upload it to the app: `heroku certs:add origin.pem origin-key.pem`. Keep the private key out of the repository.
+3. **DNS → Records:** `CNAME neuralgtr.com → <name>.herokudns.com`, proxied (Cloudflare flattens a CNAME at the apex),
+   and `CNAME www → <name>.herokudns.com`, proxied.
+4. **SSL/TLS → Overview: Full (strict).** Cloudflare then checks the origin's certificate on every request. Never use
+   Flexible: it reaches the origin over plain HTTP.
+
+If you'd rather keep ACM, the order is: both records **DNS only** (grey cloud) until `heroku certs:auto` shows the
+certificate issued, then proxied with Full (strict). Renewals happen behind the proxy, which Heroku doesn't support, so
+watch `heroku certs:auto` a month before each expiry.
+
+The app's own `<app>.herokuapp.com` address always stays reachable (Heroku can't turn it off). It answers like the
+real site, and the address check below keeps it from being used to fake visitors' addresses.
+
+### HTTPS and redirects
+
+| Setting (Cloudflare dashboard) | Value | Why |
+| --- | --- | --- |
+| SSL/TLS → Edge Certificates → **Always Use HTTPS** | on | `http://` answered with a redirect at the edge |
+| SSL/TLS → Edge Certificates → **HSTS** | on once the site works over HTTPS: max-age 6 months, include subdomains, no preload at first | browsers stop trying `http://`; add preload later, it is hard to undo |
+| SSL/TLS → Edge Certificates → **Minimum TLS version** | 1.2 | |
+| SSL/TLS → Edge Certificates → **Automatic HTTPS Rewrites** | on | |
+| Rules → Redirect Rules → template **Redirect from WWW to root** | `www.neuralgtr.com/*` → `https://neuralgtr.com/${1}`, 301, query string kept | one address for people and search engines |
+
+None of this loops: the app itself never redirects between `http` and `https` and sends no HSTS header (it also runs
+over plain HTTP on a LAN, [web.md](../product/web.md)), and with Full (strict) Cloudflare always reaches Heroku over
+HTTPS, so Heroku's `X-Forwarded-Proto` is `https` and the app's `__Host-` cookies are set as on any HTTPS site.
+
+### Caching
+
+The app tells Cloudflare what it may keep (`headers()` in `web/next.config.ts`):
+
+| Paths | `Cache-Control` | |
+| --- | --- | --- |
+| `/_next/static/*` | `public, max-age=31536000, immutable` (Next's own) | file names carry a hash |
+| The website: `/`, `/how-it-works`, `/products`, `/products/*`, `/features`, `/compare`, `/privacy`, `/teams`, `/faq`, `/changelog/*` (feeds too), `/robots.txt`, `/sitemap.xml` | `public, max-age=0, s-maxage=600, stale-while-revalidate=86400` | the edge keeps a page 10 minutes and refreshes it in the background; browsers always ask, so a deploy shows within minutes |
+| Images and icons outside `/_next/static` (`/brand/*`, `/site/*`, `/icons/*`, the icon and Open Graph images, the manifest) | `public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800` | not hashed, so not kept forever |
+| `/app`, `/account`, `/admin`, `/login`, `/link`, `/pair`, `/share/*` | `private, no-store` | one browser's or account's pages are never stored |
+| `/api/*` | whatever each route sets | a header in the config would replace theirs (streams need `no-cache, no-transform`) |
+
+Cloudflare caches only files with static extensions by default, never HTML, so the website's pages need a rule:
+
+- **Caching → Cache Rules → "Website pages":** when hostname is `neuralgtr.com` and the path is one of the website's
+  paths above (`http.request.uri.path in {"/" "/how-it-works" "/products" "/features" "/compare" "/privacy" "/teams" "/faq" "/robots.txt" "/sitemap.xml"} or starts_with(http.request.uri.path, "/products/") or starts_with(http.request.uri.path, "/changelog")`):
+  **Eligible for cache**, Edge TTL **Use cache-control header if present**, Browser TTL **Respect origin**. Keep the
+  query string in the cache key (the default): Next's `_rsc` parameter keeps page HTML and navigation data apart.
+- **"Never cache the app":** when the path starts with `/app`, `/api`, `/admin`, `/account`, `/login`, `/link`,
+  `/pair` or `/share`: **Bypass cache**. The headers already say so; the rule keeps it true if a header is ever wrong.
+- **Caching → Configuration → Browser Cache TTL: Respect existing headers.**
+
+The website's pages read no cookies and set none, so a cached copy is the same for everyone. No purge is needed after
+a deploy; **Caching → Configuration → Purge Everything** shows a change at once.
+
+### Speed
+
+| Setting | Value |
+| --- | --- |
+| Speed → **HTTP/3 (with QUIC)** | on |
+| Compression (Brotli) | on (Cloudflare's default) |
+| Speed → **Early Hints** | on |
+| Speed → **Rocket Loader** | **off**: it rewrites script tags and breaks Next's pages |
+| Scrape Shield → **Email Address Obfuscation** | off: it rewrites the HTML and React then finds it changed |
+| Network → **0-RTT** | off: early data can be replayed |
+| Network → **WebSockets** | on (default) |
+
+Streamed replies pass through as they come. Cloudflare closes a request that sends nothing for 100 seconds, and
+Heroku's router one with no first byte in 30 seconds, so a reply must start within those (a cold GPU included).
+
+### Bots and AI crawlers
+
+The site wants to be read by search engines and AI assistants (it is how people find a free, open-source app), so:
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Security → Bots → **Block AI bots** | off | AI crawlers may read the website and the docs |
+| Security → Bots → **Bot Fight Mode** | off | on the free plan it can't be skipped for any path, so it would also challenge `ngtr`, the desktop app's and the extension's sign-in, feed readers and link previews |
+| AI Crawl Control | Allow | same as above |
+| Security → WAF → managed rules | Cloudflare's free managed ruleset, as it comes | |
+
+The app's own limits (per network, per account, sign-in) stay the protection against abuse; Cloudflare doesn't replace
+them.
+
+### Visitor addresses
+
+Behind Cloudflare, Heroku's router sees a Cloudflare edge, not the visitor. Cloudflare sends the visitor's address in
+`CF-Connecting-IP` and overwrites any a visitor wrote, but the herokuapp.com address can be called directly with a made-up
+one. With `NEURALGTR_BEHIND_CLOUDFLARE=1` the app believes the header only when the request came from one of
+Cloudflare's published addresses (`CLOUDFLARE_RANGES` in `web/src/lib/server/accounts/address.ts`); a direct call is
+keyed on the address Heroku saw, as before. Keep `NEURALGTR_PROXY_HOPS=1` (Heroku's router). Cloudflare announces
+changes to its ranges ahead of time (`https://www.cloudflare.com/ips/`); update the list then.
+[security.md](security.md#client-addresses) has the details.
+
+### Analytics
+
+A proxied site already gets Cloudflare's traffic numbers (requests, visitors, countries, bots) under **Analytics &
+Logs**, with no script on the page. **Web Analytics**, Cloudflare's cookieless page-view script, is not added: its
+automatic setup would put the script on every page, the app included, and the website doesn't use it yet. If it's
+wanted on the website only, it is a script tag in `web/src/app/(site)/layout.tsx` behind a setting for its token, and
+the privacy page says so ([direction.md](../product/direction.md#1-private-by-default)).
+
+### Email
+
+**Email → Email Routing** forwards addresses at the domain (e.g. `hello@`) to an inbox and adds its MX and SPF records
+by itself. Add a DMARC record (`_dmarc` TXT `v=DMARC1; p=quarantine`) once mail is set up, so others can't send as the
+domain.
+
+### DNSSEC
+
+**DNS → Settings → Enable DNSSEC**, then add the DS record it shows at the registrar where the domain was bought (a
+domain registered with Cloudflare gets it by itself). It stops forged DNS answers for the domain. Turn it off at the
+registrar first before ever moving DNS away from Cloudflare, or the domain stops resolving.
+
+### The SearXNG VM later
+
+`search.neuralgtr.com`: an A record to the e2-micro's external address, proxied, with an Origin CA certificate on the
+VM's web server and Full (strict). The VM's firewall (VPC network → Firewall) then allows ports 80 and 443 only from
+Cloudflare's address ranges (the same list as above), plus SSH through Google's IAP range (`35.235.240.0/20`), so the
+VM can't be reached around Cloudflare. The secret path ([decisions](../project/decisions.md#2026-11-30-hosting-split-heroku-a-google-e2-micro-and-modal))
+stays: Cloudflare hides the VM, not the search. Add a Bypass cache rule for the host.
+
 
 - **Guests are capped by network, not by person:** in `optional` mode anyone with the URL can chat, held to the
   guest allowance (5 minutes of model time per 5 hours per network), the per-minute and concurrent-reply limits

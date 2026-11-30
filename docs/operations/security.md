@@ -50,7 +50,13 @@ so their code can't touch the app, its cookies or its storage.
 The admin host adds a strict policy (`adminHeaders` in `web/src/lib/surface.ts`): scripts, styles,
 images and requests only from itself, no frames, plus `Cache-Control: no-store` and `noindex`.
 
-Modal serves the site over HTTPS only. Next's `X-Powered-By` is off.
+Modal serves the site over HTTPS only; behind Cloudflare, Cloudflare redirects `http://` and sends HSTS, and reaches
+the origin over HTTPS with its certificate checked (Full (strict), [hosting.md](hosting.md#https-and-redirects)). The
+app sends no HSTS itself, since a self-hosted copy may run over plain HTTP on a LAN. Next's `X-Powered-By` is off.
+
+`Cache-Control` says what a CDN may keep ([hosting.md](hosting.md#caching)): the website's pages, images and icons are
+public, while `/app`, `/account`, `/admin`, `/login`, `/link`, `/pair` and `/share` are `private, no-store`, and API
+routes set their own.
 
 ## Network
 
@@ -69,8 +75,14 @@ the audit log need the visitor's address, which the web app only sees through it
 - **The proxy's entry, not the visitor's.** A proxy appends the address it saw on the right of the header, and
   anything to its left was written by the visitor. The app takes the entry `NEURALGTR_PROXY_HOPS` from the right
   (default 1: Modal's proxy). Taking the first entry, as before 2026-11-26, let anyone send a new made-up address
-  with every request and step around every per-IP limit. Behind a second proxy (e.g. a CDN in front of Modal) set
+  with every request and step around every per-IP limit. Behind a second proxy that appends to the header set
   `NEURALGTR_PROXY_HOPS=2`; with nothing in front, `0` ignores the headers.
+- **Behind Cloudflare, only Cloudflare's word.** With `NEURALGTR_BEHIND_CLOUDFLARE=1` the visitor is
+  `CF-Connecting-IP`, which Cloudflare writes and overwrites, but only when the entry our own proxy (Heroku's router)
+  added is one of Cloudflare's published addresses. The origin's own address (`*.herokuapp.com`) can be called
+  directly with a forged header; such a request is keyed on the address the router saw. A header that isn't exactly
+  one address is ignored, and with the setting off the header is never read
+  ([hosting.md](hosting.md#visitor-addresses)). `NEURALGTR_PROXY_HOPS` stays 1 there: Cloudflare isn't counted.
 - **IPv6 by /64.** One IPv6 connection gets a whole /64, so a limit keyed on the full address could be dodged
   by changing the last bits. IPv6 counts by its /64, IPv4 by its address (IPv4-mapped IPv6 as IPv4).
 - **Not stored as addresses.** The allowance stores a guest's network only as a keyed hash; the audit log and

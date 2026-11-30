@@ -640,7 +640,10 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
 - System health records only our own servers: never the user's own providers, never what was asked, never more
   of a URL than its host.
 - Per-address limits key on `networkOf(clientOf(request).ip)` (http.ts): the proxy's X-Forwarded-For entry, never the
-  first one, and IPv6 by /64 (docs/operations/security.md#client-addresses). Never read the header directly.
+  first one, and IPv6 by /64; behind Cloudflare (`NEURALGTR_BEHIND_CLOUDFLARE`) `CF-Connecting-IP`, only from Cloudflare's
+  own addresses (docs/operations/security.md#client-addresses). Never read those headers directly.
+- `Cache-Control` in `web/next.config.ts` decides what a CDN keeps (docs/operations/hosting.md#caching): only pages that
+  are the same for everyone are public; anything signed in or about one browser stays `private, no-store`.
 - Every server-side fetch of a URL that a user, a page or the model chose goes through the SSRF guard
   (`checkUrl` + resolved-address check, as in `fetchPage`).
 - Keep the security headers (`web/next.config.ts`, `adminHeaders`) and the product/admin

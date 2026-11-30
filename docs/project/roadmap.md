@@ -226,6 +226,9 @@ build it once in `web/src/lib/` and use it in both.
 - [x] **Image and video generation** in chats with any provider that offers it (cost note and cap per AGENTS.md;
       2026-11-27, [web.md](../product/web.md#image-and-video-generation))
 - [x] **Usage and cost per chat:** tokens per reply and per chat and, for the user's own keys, the price from the
+  - [x] The web app ready for Cloudflare in front: visitor addresses from `CF-Connecting-IP` (Cloudflare's addresses
+        only) and caching headers (2026-11-30, [hosting.md](../operations/hosting.md#cloudflare))
+  - [ ] Cloudflare set up for `neuralgtr.com` as in [hosting.md](../operations/hosting.md#cloudflare) (owner)
       model catalog (`lib/chat/chat-usage.ts`, 2026-11-26)
 - [x] **A spending cap** per chat or per day for the user's own keys, from the same usage ([web.md](../product/web.md#spending-limits), 2026-11-26)
 - [x] **Ask about part of a reply:** select text in a reply and comment on it or ask about it, quoted in the

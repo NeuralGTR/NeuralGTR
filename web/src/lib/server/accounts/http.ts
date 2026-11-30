@@ -8,7 +8,7 @@ import { adminNeedsMfa, productOnly } from "@/lib/surface";
 
 import { blockingMeter, rateLimitHeaders, untilText } from "@/lib/accounts/allowance";
 
-import { networkOf, proxyHops, visitorAddress } from "./address";
+import { behindCloudflare, networkOf, proxyHops, requestAddress } from "./address";
 import { GUEST_SITE_SHARE, accountSubject, allowanceStatus, guestSubject, monthEnd, recordSpend, siteMonth } from "./allowance";
 import { clientTooOld, parseMinClients } from "./client-version";
 import {
@@ -142,13 +142,15 @@ export function rotatedHeaders(request: Request, token: string | undefined): Hea
 }
 
 const PROXY_HOPS = proxyHops(process.env.NEURALGTR_PROXY_HOPS);
+const BEHIND_CLOUDFLARE = behindCloudflare(process.env.NEURALGTR_BEHIND_CLOUDFLARE);
 /** `NEURALGTR_MIN_CLIENT`: the oldest desktop app and ngtr this server still answers (client-version.ts). */
 const MIN_CLIENTS = parseMinClients(process.env.NEURALGTR_MIN_CLIENT);
 
 
 export function clientOf(request: Request): Client {
-  // Behind a proxy (Modal's, docs/operations/hosting.md) the entry it appended to X-Forwarded-For is the visitor.
-  const ip = visitorAddress(request.headers.get("x-forwarded-for"), request.headers.get("x-real-ip"), PROXY_HOPS);
+  // Behind a proxy (Heroku's router, Modal's; docs/operations/hosting.md) the entry it appended to X-Forwarded-For is
+  // the peer; behind Cloudflare too, that peer is a Cloudflare edge and CF-Connecting-IP names the visitor.
+  const ip = requestAddress(request.headers, { hops: PROXY_HOPS, cloudflare: BEHIND_CLOUDFLARE });
   return { ip, userAgent: request.headers.get("user-agent") ?? "" };
 }
 

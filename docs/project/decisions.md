@@ -2598,7 +2598,7 @@ gone. Where the input helper is installed, the screen tools are offered from the
 The planned hosting (not built yet; the Modal-only hosting in [hosting.md](../operations/hosting.md) runs until it is):
 
 - **Web app on Heroku**, one **Basic** server (always on, 512 MB). It gets the custom domain `neuralgtr.com` with
-  Heroku's automatic HTTPS, which Modal's free plan can't give, and Heroku doesn't bill normal bandwidth.
+  HTTPS (through Cloudflare, [below](#2026-11-30-cloudflare-in-front-of-the-web-app)), which Modal's free plan can't give, and Heroku doesn't bill normal bandwidth.
 - **SearXNG on a Google Cloud e2-micro** (free all month in us-west1, us-central1 or us-east1, 1 GB RAM, standard disk
   up to 30 GB). It is no longer next to the web app, so it must not be open to the public: it answers only under a
   long secret path, and that whole address is `NEURALGTR_SEARXNG_URL` (a Heroku config var). Node's `fetch` refuses
@@ -2611,3 +2611,25 @@ The planned hosting (not built yet; the Modal-only hosting in [hosting.md](../op
   function that disables billing on the project
   ([billing shut-off](../operations/hosting.md#google-cloud-billing-shut-off)), plus a low spending limit on the card.
   Budget data lags by hours, so it stops spending after the first cents are billed, not before.
+
+## 2026-11-30: Cloudflare in front of the web app
+
+`neuralgtr.com` moved its DNS to Cloudflare's free plan, and the planned Heroku web app is served through it, proxied,
+as most sites on such platforms are ([hosting.md](../operations/hosting.md#cloudflare)).
+
+- **Origin CA certificate, not Heroku's ACM.** Heroku advises against ACM behind Cloudflare (Let's Encrypt's check and
+  renewals need the domain pointing at Heroku). A Cloudflare Origin CA certificate on Heroku with Full (strict) never
+  needs renewing and keeps the link from Cloudflare to Heroku checked.
+- **Visitor addresses from `CF-Connecting-IP`, only from Cloudflare.** Heroku keeps the app's herokuapp.com address
+  open, so anyone could send the header straight to the origin. It is believed only when Heroku's router saw a
+  Cloudflare address, and only with `NEURALGTR_BEHIND_CLOUDFLARE=1`. A shared secret header added by a Cloudflare rule
+  was the other option; the address check needs nothing kept in sync, and nginx's `real_ip` does the same.
+- **The edge caches only the website.** Its pages are prerendered and read no cookies, so they are public for 10
+  minutes at the edge; the app, account, admin and sign-in pages are `private, no-store`, and API routes keep their own
+  headers.
+- **HSTS at Cloudflare, not in the app,** since self-hosted copies can run over plain HTTP.
+- **AI crawlers allowed** (Block AI bots and Bot Fight Mode off, AI Crawl Control on Allow): the owner wants the site
+  found by search engines and AI assistants, and Bot Fight Mode would also challenge `ngtr`, the desktop app and the
+  extension.
+- **No Web Analytics script yet.** The proxy's own traffic numbers need nothing on the page; a page-view script would be a
+  new third party on the website and is the owner's call.

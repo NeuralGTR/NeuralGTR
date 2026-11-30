@@ -19,7 +19,8 @@ browser ── https ──> Modal web container (neuralgtr_web.py)
 | Modal GPU | the chat model, scales to zero (`deploy/modal/gtr_gpu.py`); each hosted open model is its own GPU app | nothing but its key-protected API |
 | Postgres | accounts, usage, shared chats, synced data ([accounts.md](../product/accounts.md#database)), with a hosted provider | nothing |
 
-Modal terminates HTTPS. There is no CPU fallback model and no embeddings server (document search
+Modal terminates HTTPS. In the planned split the web app moves to Heroku with Cloudflare in front, which then
+terminates HTTPS and caches the website's pages ([hosting.md](hosting.md#cloudflare)). There is no CPU fallback model and no embeddings server (document search
 ranks by keywords). Training (`neuralgtr train`, `sft`) and the Python API server
 (`neuralgtr serve`) run separately on whatever machine trains or serves; they are not part of the
 hosted stack.

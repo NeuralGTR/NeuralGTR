@@ -56,8 +56,28 @@ const nextConfig: NextConfig = {
       { key: "X-Robots-Tag", value: "noindex, nofollow" },
       { key: "Referrer-Policy", value: "no-referrer" },
     ];
+    // What a CDN in front (Cloudflare, docs/operations/hosting.md#caching) may keep; the changelog's feeds, robots and
+    // the sitemap too (llms.txt sets its own). Next already marks /_next/static immutable for a year. The website's
+    // pages are the same for everyone (prerendered, no cookies read), so the edge keeps them 10 minutes and serves a
+    // stale copy while it refetches; browsers always check (max-age=0), so a deploy shows within minutes. Images and
+    // icons outside /_next/static aren't hashed: an hour in browsers, a day at the edge. Pages for one browser or
+    // account are never stored anywhere. /api is left to its routes: a header here would replace theirs (the replies'
+    // streams need `no-cache, no-transform`), and a CDN doesn't store them anyway.
+    const page = [{ key: "Cache-Control", value: "public, max-age=0, s-maxage=600, stale-while-revalidate=86400" }];
+    const file = [{ key: "Cache-Control", value: "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" }];
+    const never = [{ key: "Cache-Control", value: "private, no-store" }];
+    const cached = (paths: string[], headers: typeof page) => paths.map((source) => ({ source, headers }));
     return [
       { source: "/:path*", headers: security },
+      ...cached(
+        ["/", "/how-it-works", "/products", "/products/:id", "/features", "/compare", "/privacy", "/teams", "/faq", "/changelog/:path*", "/robots.txt", "/sitemap.xml"],
+        page,
+      ),
+      ...cached(
+        ["/brand/:path*", "/site/:path*", "/icons/:path*", "/opengraph-image.png", "/twitter-image.png", "/icon.png", "/apple-icon.png", "/favicon.ico", "/manifest.webmanifest"],
+        file,
+      ),
+      ...cached(["/app", "/app/:path*", "/account/:path*", "/admin/:path*", "/login", "/link", "/pair", "/share/:path*"], never),
       { source: "/share/:path*", headers: noindex },
       { source: "/api/share/:path*", headers: noindex },
     ];
