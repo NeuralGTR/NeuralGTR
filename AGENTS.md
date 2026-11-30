@@ -228,6 +228,8 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       components/site/: content.ts builds the pages' copy from the `site` catalog per locale (siteContent(locale)), shell.tsx header and footer, parts.tsx line icons and shared pieces,
                       scenes.tsx the animated scenes drawn in code, people.tsx + people-data.ts the hand-drawn people (after Open Peeps, CC0, restyled),
                       reveal.tsx content easing in on scroll, site.css the site's look, theme-switch.tsx; links in lib/site.ts;
+                      (site)/changelog/ the public changelog: entries in lib/changelog/entries.ts (content, newest first), changelog.ts the checks,
+                      RSS/Atom feeds and sitemap entries, json-ld.ts; each release at /changelog/<slug> with its own og.png (docs/product/web.md#changelog);
                       docs/product/web.md#website;
                       app/ the app itself: app/page.tsx the chat, app/code/ (ChatApp in its Code view: same shell as chats,
                       docs/product/web.md#code-page); old /code redirects there, and the desktop app's / goes to /app (docs/product/web.md#addresses);

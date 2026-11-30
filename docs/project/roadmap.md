@@ -115,6 +115,8 @@ without an account, and the app is free.
 - [x] The website redesigned for local-model and privacy-minded users and teams: every product, local models in
       three steps, where each chat goes, teams; pictures drawn in code, hand-drawn people and a rounded look of its own
       ([web.md](../product/web.md#website))
+- [x] A public changelog at `/changelog`: each release on its own page with its own share picture and structured
+      data, RSS and Atom feeds, in the sitemap ([web.md](../product/web.md#changelog))
 - [x] Local first in the app: a running local model leads the picker and is the default for new chats
       ([web.md](../product/web.md#model-picker))
 - [x] Local models that fit the computer: its memory and GPU read in the desktop app, recommended models at the right

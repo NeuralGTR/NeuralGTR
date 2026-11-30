@@ -1,0 +1,27 @@
+{
+  "metaTitle": "Changelog",
+  "metaDescription": "What's new in NeuralGTR: every release of the browser app, the desktop app, Code and the extensions, newest first.",
+  "feedTitle": "NeuralGTR changelog",
+  "eyebrow": "Changelog",
+  "title": "What's new in NeuralGTR",
+  "intro": "Every release, newest first, in plain words. Follow along by RSS or Atom.",
+  "rss": "RSS feed",
+  "atom": "Atom feed",
+  "releases": "Releases",
+  "version": "Version {version}",
+  "releaseNotes": "Release notes",
+  "readRelease": "Read the {title} release notes",
+  "sections": {
+    "new": "New",
+    "improved": "Improved",
+    "fixed": "Fixed"
+  },
+  "entryMetaTitle": "{title} · NeuralGTR changelog",
+  "home": "Home",
+  "breadcrumb": "Breadcrumb",
+  "allReleases": "All releases",
+  "newer": "Newer",
+  "older": "Older",
+  "pagination": "More releases",
+  "ogLine": "Changelog · {date}"
+}

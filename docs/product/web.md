@@ -70,6 +70,7 @@ header and footer (`(site)/layout.tsx`, `components/site/shell.tsx`):
 | `/features` | Search, documents, charts, voice, memory and Python, each with a scene, then the rest |
 | `/compare` | The comparison (below) and notes for people coming from other apps |
 | `/privacy`, `/teams`, `/faq` | The promises, self-hosting and team controls, questions and answers |
+| `/changelog` and `/changelog/<slug>` | Every release, newest first, and each release on its own page ([Changelog](#changelog)) |
 
 Everything the pages say comes from the `site` message catalog (`messages/en/site.json`) through
 `siteContent(locale)` in `components/site/content.ts`, so the pages, the menu and the footer agree; page titles come
@@ -132,6 +133,30 @@ from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-ar
   1600 px wide (`sips -Z 1600`), and `changes-light.png` / `changes-dark.png` (on the Code product page and the app's
   Code page), from the full-size window captures in `docs/images/code-shots/`. Refresh them when the README images are
   retaken ([README images](#readme-images)).
+
+### Changelog
+
+`/changelog` lists every release, newest first, with the newest one in full; `/changelog/<slug>` is one release on its
+own page, so each can be linked, shared and found. Entries are written for people who use NeuralGTR, not as commit
+messages, and are grouped into **New**, **Improved** and **Fixed**.
+
+- **Entries** are content, not UI text: a typed list in `web/src/lib/changelog/entries.ts` (slug, date, version,
+  title, summary, sections, an optional picture from `public/`). Add a release at the top. A slug never changes once
+  published; set `updated` when an entry is edited later. Items may use `**bold**` for UI names and `` `code` `` for
+  commands and paths, nothing else. `checkEntries()` (`lib/changelog/changelog.ts`) fails the build on a bad entry:
+  a slug that isn't kebab-case or is repeated, a date that isn't a real YYYY-MM-DD, entries out of order, or no items.
+  The same rules as the rest of the site apply: only shipped features, only privacy lines direction.md marks true,
+  nothing private about the organization.
+- **Pages** (`app/(site)/changelog/`) are rendered on the server and prerendered; dates are `<time datetime>`. The
+  page words (headings, **New** / **Improved** / **Fixed**, the feed buttons) are in the `changelog` message catalog.
+- **Search engines.** Each page has its own title, description and canonical link, and `<link rel="alternate">` to
+  both feeds. Each release has its own share picture, `/changelog/<slug>/og.png` (`[slug]/og.png/route.tsx`: the
+  site banner's white lockup on black with the release's title and date), a `BlogPosting` and a `BreadcrumbList`
+  (`lib/changelog/json-ld.ts`); the index is an `ItemList` of the releases, with the site layout's breadcrumb.
+  `changelogSitemap()` lists every release with its last change for `app/sitemap.ts`.
+- **Feeds:** RSS 2.0 at `/changelog/rss.xml` and Atom at `/changelog/atom.xml` (`rssFeed()`, `atomFeed()`), every
+  release in full with absolute links. Check them with `xmllint --noout` or the W3C Feed Validation Service on the live
+  site.
 
 ## Stack
 
