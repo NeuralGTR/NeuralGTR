@@ -107,14 +107,17 @@ const platform = process.platform;
 /** macOS's permission checks run wherever the tests do. */
 const asMac = () => Object.defineProperty(process, "platform", { value: "darwin" });
 /** "Ask before using each app" in Settings. */
-const askEachApp = () => mod.setScreenSettings({ ask: true });
+const askEachApp = () => mod.setScreenSettings({ ask: true, access: "allowed" });
+const FIRST_USE = "Let NeuralGTR see and use your screen?";
 
 beforeEach(async () => {
   vi.resetModules();
   Object.assign(ui, { answers: [], asked: [], captureFails: false, trusted: true, recording: "granted", opened: [], setup: [], restarted: 0, workspaces: [] });
   ui.userData = mkdtempSync(path.join(dir, "user-"));
   mod = await import("./screen");
-  mod.useScreenControl(helper, true);
+  mod.useScreenControl(helper);
+  // Most tests start where the user already said yes to the first-use question.
+  mod.setScreenSettings({ ask: false, access: "allowed" });
   writeFileSync(log, "");
   setup({});
 });
@@ -126,18 +129,60 @@ afterEach(() => {
 });
 
 describe.skipIf(process.platform === "win32")("screen control in the main process", () => {
-  it("is off without the flag or the helper, and then never asks or runs anything", async () => {
-    mod.useScreenControl(helper, false);
-    expect(mod.screenStatus()).toEqual({ enabled: false });
-    await expect(mod.screenTool("screen_screenshot", {})).rejects.toThrow("off");
-    mod.useScreenControl(path.join(dir, "missing"), true);
-    expect(mod.screenStatus()).toEqual({ enabled: false });
-    await expect(mod.screenTool("screen_click", { x: 1, y: 1 })).rejects.toThrow("off");
+  it("is on by default where the helper is installed, and off without it, asking and running nothing", async () => {
+    mod.setScreenSettings({ ask: false, access: "unset" });
+    expect(mod.screenStatus()).toEqual({ enabled: true, installed: true });
+    mod.useScreenControl(path.join(dir, "missing"));
+    expect(mod.screenStatus()).toEqual({ enabled: false, installed: false });
+    await expect(mod.screenTool("screen_click", { x: 1, y: 1 })).rejects.toThrow("isn't installed");
     expect(ui.asked).toEqual([]);
     expect(requests()).toEqual([]);
   });
 
-  it("asks nothing by default: the user's request is the go-ahead; clicks carry the app's pid", async () => {
+  it("the first use ever asks in a native dialog; a yes is kept, so later uses ask nothing", async () => {
+    mod.setScreenSettings({ ask: false, access: "unset" });
+    ui.answers = [0];
+    await mod.screenTool("screen_screenshot", {});
+    expect(ui.asked).toEqual([FIRST_USE]);
+    expect(mod.screenSettings()).toEqual({ ask: false, access: "allowed" });
+    mod.stopScreenControl();
+    await mod.screenTool("screen_screenshot", {});
+    await mod.screenTool("screen_click", { x: 100, y: 200 });
+    expect(ui.asked).toEqual([FIRST_USE]);
+    expect(sent("click")).toHaveLength(1);
+  });
+
+  it("a no (or closing the dialog) is kept: the tools go off and nothing asks again until Settings turns it on", async () => {
+    mod.setScreenSettings({ ask: false, access: "unset" });
+    ui.answers = [1];
+    await expect(mod.screenTool("screen_screenshot", {})).rejects.toThrow("said no to screen control");
+    expect(requests()).toEqual([]);
+    expect(mod.screenStatus()).toEqual({ enabled: false, installed: true });
+    await expect(mod.screenTool("screen_screenshot", {})).rejects.toThrow("Settings → Tools → Screen control");
+    expect(ui.asked).toEqual([FIRST_USE]);
+    expect(requests()).toEqual([]);
+    // Turning it on in Settings is the user's yes.
+    mod.setScreenSettings({ ask: false, access: "allowed" });
+    expect(mod.screenStatus()).toEqual({ enabled: true, installed: true });
+    await mod.screenTool("screen_screenshot", {});
+    expect(ui.asked).toEqual([FIRST_USE]);
+  });
+
+  it("turning screen control off in Settings ends a running one", async () => {
+    await mod.screenTool("screen_screenshot", {});
+    mod.setScreenSettings({ ask: false, access: "denied" });
+    await expect(mod.screenTool("screen_click", { x: 10, y: 10 })).rejects.toThrow("said no to screen control");
+    expect(sent("click")).toEqual([]);
+  });
+
+  it("an unreadable settings file means never asked", () => {
+    writeFileSync(path.join(ui.userData, "screen-control.json"), "{ not json");
+    expect(mod.screenSettings()).toEqual({ ask: false, access: "unset" });
+    writeFileSync(path.join(ui.userData, "screen-control.json"), JSON.stringify({ ask: true, access: "yes please" }));
+    expect(mod.screenSettings()).toEqual({ ask: true, access: "unset" });
+  });
+
+  it("once allowed, asks nothing more: the user's request is the go-ahead; clicks carry the app's pid", async () => {
     const shot = await mod.screenTool("screen_screenshot", {});
     expect(shot.output).toContain("1600×900");
     expect(shot.output).toContain("In front: TextEdit");
@@ -187,7 +232,7 @@ describe.skipIf(process.platform === "win32")("screen control in the main proces
 
   it("with the questions on, starts only after Start; a No starts no helper", async () => {
     askEachApp();
-    expect(mod.screenSettings()).toEqual({ ask: true });
+    expect(mod.screenSettings()).toEqual({ ask: true, access: "allowed" });
     ui.answers = [1];
     await expect(mod.screenTool("screen_screenshot", {})).rejects.toThrow("didn't allow screen control");
     expect(ui.asked).toEqual(["Let NeuralGTR see and use your screen?"]);
@@ -251,7 +296,7 @@ describe.skipIf(process.platform === "win32")("screen control in the main proces
   it("on macOS, a Screen Recording grant made after launch needs a restart, which the setup offers", async () => {
     asMac();
     ui.recording = "denied";
-    mod.useScreenControl(helper, true);
+    mod.useScreenControl(helper);
     ui.recording = "granted";
     expect(mod.screenPermissions()).toMatchObject({ screenRecording: "restart" });
     await expect(mod.screenTool("screen_screenshot", {})).rejects.toThrow("only after NeuralGTR restarts");

@@ -1,10 +1,12 @@
 /**
  * Screen control (docs/product/desktop.md#screen-control): chats and Code see the screen and click, type, scroll and
- * press keys in the computer's apps. Behind NEURALGTR_SCREEN_CONTROL (off by default) while it lands.
+ * press keys in the computer's apps. On wherever its input helper is installed (owner, 2026-11-30).
  *
- * Everything is decided here, in the main process, never in the page. Asking the model to use the screen is the go-ahead
- * (owner, 2026-11-28): nothing is asked unless the user turned on "Ask before using each app" (`screen-control.json`),
- * which asks to start and then per app. Terminals, system settings and password managers are refused either way
+ * Everything is decided here, in the main process, never in the page. The first screen call ever asks the user in a
+ * native dialog whether NeuralGTR may use the screen, and the answer is kept (`screen-control.json`): a yes makes asking
+ * the model the go-ahead from then on (owner, 2026-11-28), a no turns the tools off until the user turns screen control
+ * on again in Settings. A model's own question in the chat never counts as the answer: a page or file it read could fake
+ * one. "Ask before using each app" asks again at each start and then per app. Terminals, system settings and password managers are refused either way
  * (screen-rules.ts); on Wayland, where no program can tell which app is where, every action is asked about. On macOS
  * the first use needs Accessibility and Screen Recording: the window shows its setup (`screen:setup`) instead. The input itself goes through `ngtr-input` (desktop/native/input), which checks right before posting
  * that the approved app is still the one there.
@@ -52,21 +54,22 @@ const CALL_MS = 15_000;
 const START_MS = 180_000;
 
 let binary: string | null = null;
-let enabled = false;
 /** Whether Screen Recording was allowed when the app started: macOS applies a new grant only after a restart. */
 let recordingAtLaunch = false;
 
 const recordingNow = () => systemPreferences.getMediaAccessStatus("screen") === "granted";
 
-/** Set once at start: where `ngtr-input` is, and whether NEURALGTR_SCREEN_CONTROL turned the feature on. */
-export function useScreenControl(file: string, on: boolean): void {
+/** Set once at start: where `ngtr-input` is. */
+export function useScreenControl(file: string): void {
   binary = existsSync(file) ? file : null;
-  enabled = on;
   recordingAtLaunch = process.platform === "darwin" && recordingNow();
 }
 
-/** For the page: whether to offer the screen tools. Off unless the flag is on and the input helper is installed. */
-export const screenStatus = () => ({ enabled: enabled && binary !== null });
+/**
+ * For the page: whether to offer the screen tools (`enabled`: installed, and the user hasn't said no) and whether this
+ * copy has screen control at all (`installed`, so Settings can offer to turn it back on).
+ */
+export const screenStatus = () => ({ enabled: binary !== null && screenSettings().access !== "denied", installed: binary !== null });
 
 // ── Setup and settings ────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -150,9 +153,14 @@ export function restartForScreenControl(): void {
   app.quit();
 }
 
+/** The user's answer to "Let NeuralGTR see and use your screen?": `unset` until the first screen call asks it. */
+export type ScreenAccess = "unset" | "allowed" | "denied";
+export const SCREEN_ACCESS: readonly ScreenAccess[] = ["unset", "allowed", "denied"];
+
 export interface ScreenSettings {
   /** Ask to start, then before the first click or key in each app. Off: asking the model is the go-ahead. */
   ask: boolean;
+  access: ScreenAccess;
 }
 
 const settingsFile = () => path.join(app.getPath("userData"), "screen-control.json");
@@ -160,16 +168,16 @@ const settingsFile = () => path.join(app.getPath("userData"), "screen-control.js
 export function screenSettings(): ScreenSettings {
   try {
     const s = JSON.parse(readFileSync(settingsFile(), "utf8")) as Partial<ScreenSettings>;
-    return { ask: s.ask === true };
+    return { ask: s.ask === true, access: SCREEN_ACCESS.includes(s.access as ScreenAccess) ? (s.access as ScreenAccess) : "unset" };
   } catch {
-    return { ask: false };
+    return { ask: false, access: "unset" };
   }
 }
 
 export function setScreenSettings(s: ScreenSettings): ScreenSettings {
   writeFileSync(settingsFile(), JSON.stringify(s));
-  // Turning the questions on applies now: apps allowed so far are asked about again.
-  if (s.ask && isOn(phase)) stopScreenControl();
+  // Turning the questions on (or screen control off) applies now: apps allowed so far are asked about again.
+  if ((s.ask || s.access === "denied") && isOn(phase)) stopScreenControl();
   return s;
 }
 
@@ -397,6 +405,9 @@ function overlayId(): number[] {
   return Number.isFinite(id) ? [id] : [];
 }
 
+const DENIED =
+  "The user said no to screen control, so it is off. Don't ask for it again; do the task another way or tell them what you would have done. They can turn it on again in Settings → Tools → Screen control.";
+
 /** The native dialog: free-standing (the app window may be behind the app in use), "Don't allow" by default. */
 async function ask(q: { message: string; detail: string }, allow = "Allow"): Promise<boolean> {
   if (process.platform === "darwin") app.focus({ steal: true });
@@ -408,7 +419,13 @@ async function start(): Promise<void> {
   if (isOn(phase)) return;
   if (!binary) throw new ToolError("Screen control isn't installed in this copy of NeuralGTR.");
   needSetup();
-  if (screenSettings().ask && !(await ask(START_QUESTION, "Start"))) throw new ToolError("The user didn't allow screen control. Ask them what to do instead.");
+  const s = screenSettings();
+  if (s.access === "unset") {
+    // The first use ever: the answer is kept, so a no turns the tools off until Settings turns them on again.
+    const yes = await ask(START_QUESTION);
+    setScreenSettings({ ...s, access: yes ? "allowed" : "denied" });
+    if (!yes) throw new ToolError(DENIED);
+  } else if (s.ask && !(await ask(START_QUESTION, "Start"))) throw new ToolError("The user didn't allow screen control this time. Ask them what to do instead.");
   const h = new Helper(binary);
   try {
     // The setup asks for Accessibility in the window; the helper's own system prompt stays off.
@@ -567,7 +584,8 @@ async function act(a: Exclude<ScreenAction, { kind: "screenshot" }>): Promise<To
 /** Runs one screen tool call (from `computer:tool`); refusals and errors come back as ToolErrors. */
 export function screenTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
   const run = async (): Promise<ToolResult> => {
-    if (!screenStatus().enabled) throw new ToolError("Screen control is off in this copy of NeuralGTR.");
+    if (!binary) throw new ToolError("Screen control isn't installed in this copy of NeuralGTR.");
+    if (screenSettings().access === "denied") throw new ToolError(DENIED);
     const a = parseScreenCall(name, args);
     await start();
     touch();

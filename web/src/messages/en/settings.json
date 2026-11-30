@@ -294,6 +294,41 @@
       "off": "Not turned on yet"
     }
   },
+  "screenControl": {
+    "screenControl": "Screen control",
+    "whenYouAskThe": "When you ask, the model can see your screen and click, type and scroll in your apps. If you haven't said yes yet, NeuralGTR asks you first.{value}",
+    "setUp": "Set up",
+    "askBeforeUsingEach": "Ask before using each app",
+    "offAskingTheModel": "Off: asking the model to use your screen is enough. On: NeuralGTR asks before it starts, then before its first click or key in each app, until screen control ends.",
+    "macAllowed": " macOS permissions: allowed.",
+    "macNeedsPermission": " macOS needs your permission first.",
+    "offYouSaidNo": "Off: the model can't see or use your screen. Turn it on to let it, when you ask.",
+    "couldntSave": "NeuralGTR couldn't save this setting."
+  },
+  "searchBackend": {
+    "searchWith": "Search with",
+    "neuralgtrSOwnSearch": "NeuralGTR's own search (SearXNG). Or use a search API with your own key; it's kept in this browser.",
+    "searchingWith": "Searching with",
+    "onYourOwnKey": "on your own key (kept in this browser, sent with each search, never stored by NeuralGTR).",
+    "charges": "charges {price}.",
+    "searchBackend": "Search backend",
+    "neuralgtrSearch": "NeuralGTR search",
+    "keySavedPasteTo": "Key saved · paste to replace",
+    "apiKey": "{label} API key",
+    "save": "Save",
+    "getA": "Get a",
+    "key": "key",
+    "desktopDefault": "The desktop app uses a SearXNG on this computer (port 8888) when one is running. Without one, give your own SearXNG's address or use a search API with your own key; it's kept on this computer.",
+    "searxngOnThisComputer": "SearXNG on this computer",
+    "yourOwnSearxng": "Your own SearXNG",
+    "searxngAddress": "SearXNG address",
+    "searxngAddressPlaceholder": "https://searx.example.org",
+    "searxngNote": "Searches go from NeuralGTR's server to this address, so it must be public. Its settings.yml needs json in search.formats.",
+    "searxngNoteDesktop": "An address on this computer or your network works (for example http://127.0.0.1:8888). Its settings.yml needs json in search.formats.",
+    "searchingWithOwnSearxng": "Searching with your own SearXNG at {host} (kept in this browser, sent with each search).",
+    "enterSearxngAddress": "Enter your SearXNG's address, for example https://searx.example.org.",
+    "pasteYourKey": "Paste your {label} API key."
+  },
   "page": {
     "pluginThemes": "Plugin themes",
     "backToChat": "Back to chat",

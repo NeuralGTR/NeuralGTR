@@ -69,6 +69,24 @@ describe("screen control tools", () => {
     expect(set({ ...base, seesScreen: false }).screen).toBe(false);
   });
 
+  it("follow Settings: turning screen control off or on there applies to the next chat without asking again", async () => {
+    let saved = { ask: false, access: "allowed" };
+    const call = vi.fn(async (channel: string, arg: unknown) => {
+      if (channel === "screen:status") return { ok: true, value: { enabled: true, installed: true } };
+      if (channel === "screen:set-settings") return { ok: true, value: (saved = arg as typeof saved) };
+      return { ok: false, error: "no" };
+    });
+    vi.stubGlobal("window", { neuralgtrDesktop: { call, on: () => () => {} } });
+    const screen = await screenModule();
+    expect(await screen.readScreenStatus()).toEqual({ enabled: true, installed: true });
+    await screen.saveScreenSettings({ ask: false, access: "denied" });
+    expect(saved.access).toBe("denied");
+    expect(await screen.screenControlOn()).toBe(false);
+    await screen.saveScreenSettings({ ask: false, access: "allowed" });
+    expect(await screen.screenControlOn()).toBe(true);
+    expect(call.mock.calls.filter(([c]) => c === "screen:status")).toHaveLength(1);
+  });
+
   it("stay off when the desktop app says off, errors, or isn't there (the web app, ngtr)", async () => {
     for (const bridge of [
       { call: async () => ({ ok: true, value: { enabled: false } }) },

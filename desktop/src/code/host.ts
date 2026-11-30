@@ -21,7 +21,7 @@ import { isAppUrl } from "../policy.js";
 import { COMPUTER_TOOLS, computerTarget, runComputerTool } from "./computer.js";
 import { runExtraTool } from "./extras.js";
 import { SCREEN_TOOLS } from "./screen-rules.js";
-import { openScreenSettings, restartForScreenControl, screenPermissions, screenSettings, screenStatus, screenTool, setScreenSettings, stopScreenControl } from "./screen.js";
+import { SCREEN_ACCESS, openScreenSettings, restartForScreenControl, screenPermissions, screenSettings, screenStatus, screenTool, setScreenSettings, stopScreenControl } from "./screen.js";
 import { EXTRA_TOOLS, SCRATCH_DIR, ToolError, approvalText, computerPolicy, canPreview, isInside, nextScratchName, projectFolderAllowed, remoteCallAllowed, resolveInside } from "./rules.js";
 import {
   commandBlock,
@@ -887,7 +887,9 @@ export function installCodeHost(): void {
   handle("screen:settings", async () => screenSettings());
   handle("screen:set-settings", async (_e, a) => {
     if (typeof a.ask !== "boolean") throw new ToolError("ask must be true or false.");
-    return setScreenSettings({ ask: a.ask });
+    const access = SCREEN_ACCESS.find((x) => x === a.access);
+    if (!access) throw new ToolError("access must be unset, allowed or denied.");
+    return setScreenSettings({ ask: a.ask, access });
   });
   handle("screen:restart", async () => {
     // Only for the setup: macOS applies a new Screen Recording grant after a restart.

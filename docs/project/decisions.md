@@ -2576,3 +2576,19 @@ The owner decided to stop building our own models. The whole GTR family is archi
   missing messages both fail, and keys must be literals.
 - **Model prompts stay out.** System prompts and tool descriptions are what models read, tuned and evaluated as they
   are; they are not UI strings.
+
+## 2026-11-30: Screen control on by default, asked once
+
+The owner's decision: screen control is a core feature, so it ships on by default and `NEURALGTR_SCREEN_CONTROL` is
+gone. Where the input helper is installed, the screen tools are offered from the start.
+
+- **The first use asks once.** The first screen call ever shows **Let NeuralGTR see and use your screen?** in the main
+  process's native dialog, and the answer is kept in `screen-control.json`. After a yes, asking the model is the
+  go-ahead, as decided on 2026-11-28. After a no (or closing the dialog), the tools go off. They come back only when the
+  user turns on **Settings → Tools → Screen control**, which counts as the same yes.
+- **The model doesn't ask for it in the chat.** A yes typed in the conversation can't be told apart from one a page or
+  file the model read made up, so only the native dialog or the Settings switch can grant it. Neither the agent host
+  nor a paired device can reach `screen:set-settings`.
+- Everything else from 2026-11-28 still holds: the glow, cursor and bar, Esc and Stop, refused and read-only apps,
+  NeuralGTR's own windows refused, every action asked on Wayland, and the optional per-app questions.
+- **Still to do:** use it by hand on Windows and Linux, not only in CI (roadmap).

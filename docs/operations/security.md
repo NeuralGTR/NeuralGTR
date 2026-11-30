@@ -111,7 +111,9 @@ Requests to a user's AI provider go through `guardedFetch` (`web/src/lib/server/
 the same address checks as the page fetcher, and redirects are refused instead of followed, so a
 provider address can't bounce the server into its own network. `NEURALGTR_LOCAL_PROVIDERS=1` turns
 the private-address check off for self-hosted and desktop installs only; never set it on a shared
-server. The DNS-rebinding gap above applies here too.
+server. The DNS-rebinding gap above applies here too. A user's own SearXNG address
+([search.md](../product/search.md#your-own-searxng)) goes through the same check (`checkEndpoint(url, "search")`) and
+its redirects are refused the same way.
 
 API keys and extra header values saved to an account are encrypted with AES-256-GCM under the
 user's own key, with the row's identity as associated data; they are never logged or sent back to

@@ -50,7 +50,7 @@ vi.mock("electron", () => {
   };
 });
 
-const { callFromHost, installCodeHost } = await import("./host");
+const { callFromHost, callFromRemote, installCodeHost } = await import("./host");
 const { APP_ORIGIN } = await import("../policy");
 
 type Reply = { ok: true; value: unknown } | { ok: false; error: string };
@@ -106,6 +106,26 @@ afterEach(() => vi.unstubAllEnvs());
 describe("the sender check", () => {
   it.each(["https://evil.example/", "file:///tmp/x.html", ""])("refuses a call from %j", async (url) => {
     await expect(invoke("code:projects", {}, url)).rejects.toThrow("Not allowed.");
+  });
+});
+
+describe("screen:set-settings (Settings → Tools → Screen control)", () => {
+  it.each([
+    [{ ask: true, access: "allowed" }, null],
+    [{ ask: false, access: "denied" }, null],
+    [{ ask: false, access: "unset" }, null],
+    [{ ask: "yes", access: "allowed" }, "ask must be true or false."],
+    [{ ask: false }, "access must be unset, allowed or denied."],
+    [{ ask: false, access: "always" }, "access must be unset, allowed or denied."],
+  ])("%j", async (arg, error) => {
+    const r = await invoke("screen:set-settings", arg);
+    if (error) expect(r).toEqual({ ok: false, error });
+    else expect(await value(invoke("screen:settings", {}))).toEqual(arg);
+  });
+
+  it("is the window's only: neither the agent host nor a paired device can grant the screen", async () => {
+    expect(await callFromHost("screen:set-settings", { ask: false, access: "allowed" })).toEqual({ ok: false, error: "Not allowed." });
+    expect(await callFromRemote("screen:set-settings", { ask: false, access: "allowed" })).toMatchObject({ ok: false });
   });
 });
 

@@ -258,7 +258,7 @@ export function toScreen(shot: Shot, x: number, y: number) {
 export const START_QUESTION = {
   message: "Let NeuralGTR see and use your screen?",
   detail:
-    "It takes screenshots and sends them to the model you chose. Before it clicks or types in an app, it asks you about that app; terminals, system settings and password managers stay off limits.\n\nWhile it works, the edges of the screen glow. Press Esc or Stop to end it at any time.",
+    "It takes screenshots and sends them to the model you chose, and clicks, types and scrolls in your apps when you ask it to. Terminals, system settings and password managers stay off limits. You can change your answer in Settings → Tools → Screen control.\n\nWhile it works, the edges of the screen glow. Press Esc or Stop to end it at any time.",
 };
 
 export function appQuestion(app: ScreenApp): { message: string; detail: string } {

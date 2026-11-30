@@ -13,13 +13,7 @@ export const I18N_FILES = ["src/app/**/*.tsx", "src/components/**/*.tsx", "src/h
  * Not yet: use-chat.ts and use-chat-skills.ts hold default chat titles and skill argument hints that are stored or
  * shared with lib/ code, and use-desktop-account.ts the Your data switches' words (docs/product/i18n.md#still-hard-coded).
  */
-const I18N_PENDING = [
-  "src/hooks/use-chat.ts",
-  "src/hooks/use-chat-skills.ts",
-  "src/hooks/use-desktop-account.ts",
-  "src/components/chat/screen-control-settings.tsx",
-  "src/components/chat/search-backend-settings.tsx",
-];
+const I18N_PENDING = ["src/hooks/use-chat.ts", "src/hooks/use-chat-skills.ts", "src/hooks/use-desktop-account.ts"];
 
 const eslintConfig = defineConfig([
   ...nextVitals,

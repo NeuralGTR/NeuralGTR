@@ -9,7 +9,7 @@
 import { lookup } from "node:dns/promises";
 
 import { externalModelId, parseExternalId, type ResolvedConnection } from "@/lib/models/providers";
-import { SEARCH_BACKENDS, type SearchBackend } from "@/lib/search/backends";
+import { searchBackendLabel, type SearchBackend } from "@/lib/search/backends";
 import { htmlToText } from "@/lib/search/html";
 import { checkUrl, isPublicIp } from "@/lib/search/url-guard";
 import { providerChat, providerModels } from "@/lib/server/providers";
@@ -58,11 +58,11 @@ export function standalone(connections: ResolvedConnection[], search: SearchBack
     const args = body.args ?? {};
     try {
       if (body.tool === "web_search") {
-        if (!search) return json({ output: "Not run: web search without a NeuralGTR server needs a search key (NGTR_SEARCH=<exa|tavily|firecrawl|parallel>:<key>, or EXA_API_KEY, TAVILY_API_KEY, FIRECRAWL_API_KEY, PARALLEL_API_KEY).", failed: true });
+        if (!search) return json({ output: "Not run: web search without a NeuralGTR server needs a search engine: your own SearXNG (NGTR_SEARCH=searxng:<address>) or a search key (NGTR_SEARCH=<exa|tavily|firecrawl|parallel>:<key>, or EXA_API_KEY, TAVILY_API_KEY, FIRECRAWL_API_KEY, PARALLEL_API_KEY).", failed: true });
         const q = String(args.query ?? "").trim().slice(0, 300);
         if (!q) throw new Error("query is empty.");
         const hits = (await backendSearch(search, q, signal)).filter((h) => h.url && checkUrl(h.url)).slice(0, 8);
-        if (!hits.length) return json({ output: `No results for "${q}" (${SEARCH_BACKENDS[search.kind].label}).` });
+        if (!hits.length) return json({ output: `No results for "${q}" (${searchBackendLabel(search)}).` });
         return json({ output: hits.map((h, i) => `[${i + 1}] ${(h.title || h.url || "").trim()}\n${h.url}${h.publishedDate ? ` (${h.publishedDate.slice(0, 10)})` : ""}\n${(h.content ?? "").trim().slice(0, 400)}`).join("\n\n") });
       }
       if (body.tool === "fetch_url") return json({ output: await readPage(String(args.url ?? ""), signal) });

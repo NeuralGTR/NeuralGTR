@@ -56,6 +56,7 @@ describe("keys from the environment", () => {
     expect(envConnections({ ANTHROPIC_API_KEY: "sk-ant-12345678", GROQ_API_KEY: "gsk-12345678", NGTR_PROVIDER: "groq" }).map((c) => c.kind)).toEqual(["groq"]);
     expect(envSearchBackend({ NGTR_SEARCH: "tavily:tvly-123456", EXA_API_KEY: "exa-12345678" })).toEqual({ kind: "tavily", key: "tvly-123456" });
     expect(envSearchBackend({ NGTR_SEARCH: "bing:abc12345" })).toBeNull();
+    expect(envSearchBackend({ NGTR_SEARCH: "searxng:http://127.0.0.1:8888/" })).toEqual({ kind: "searxng", url: "http://127.0.0.1:8888" });
   });
 
   it("goes to a server in the same headers the web app sends a browser's keys in", () => {

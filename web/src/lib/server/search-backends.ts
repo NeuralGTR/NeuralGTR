@@ -6,9 +6,11 @@ import { createHash } from "node:crypto";
 import { decodeSearchBackend, SEARCH_BACKENDS, SEARCH_HEADER, type SearchBackend } from "@/lib/search/backends";
 import type { Hit } from "@/lib/search/hits";
 
+import { checkEndpoint, EndpointError } from "./providers/endpoint";
+
 /**
- * Paid search APIs with the user's own key (docs/product/search.md#search-backends), in place of SearXNG. Each
- * backend's reply becomes the same hits SearXNG gives (title, url, content, publishedDate), so ranking, page reading
+ * Paid search APIs with the user's own key, or the user's own SearXNG (docs/product/search.md#search-backends), in
+ * place of ours. Each backend's reply becomes the same hits SearXNG gives (title, url, content, publishedDate), so ranking, page reading
  * and citations work the same. The key comes with the request (lib/search/backends.ts) and is kept for that request
  * only, never logged, and these calls aren't counted on the System page (it records only our own servers).
  */
@@ -63,7 +65,7 @@ const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === "object") : []);
 
 /** Each backend's request for one query, and its reply as hits. Exported for tests through the real reply shapes. */
-export function backendCall(b: SearchBackend, query: string, extra: Record<string, string> = {}): Call {
+export function backendCall(b: Extract<SearchBackend, { key: string }>, query: string, extra: Record<string, string> = {}): Call {
   const fresh = freshOf(extra);
   const bearer = { Authorization: `Bearer ${b.key}` };
   switch (b.kind) {
@@ -113,8 +115,44 @@ export function backendCall(b: SearchBackend, query: string, extra: Record<strin
   }
 }
 
+/**
+ * One query to the user's own SearXNG. Its address is the user's choice, so it goes through the endpoint guard
+ * (public addresses only, unless this server runs for one person: the desktop app, `ngtr`, NEURALGTR_LOCAL_PROVIDERS)
+ * and a redirect isn't followed. No per-minute cap: nothing is billed, and the routes' own limits apply. Not counted
+ * on the System page, which records only our own servers.
+ */
+async function searxngSearch(base: string, query: string, signal: AbortSignal, extra: Record<string, string>): Promise<Hit[]> {
+  const host = new URL(base).host;
+  const fix = "Check it in Settings → Tools → Search with.";
+  let url: URL;
+  try {
+    url = await checkEndpoint(`${base}/search?${new URLSearchParams({ q: query, format: "json", ...extra })}`, "search");
+  } catch (e) {
+    throw new Error(e instanceof EndpointError ? `${e.message} ${fix}` : `Couldn't check the SearXNG address ${host}. ${fix}`);
+  }
+  let res: Response;
+  try {
+    res = await fetch(url, { redirect: "manual", headers: { Accept: "application/json" }, signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) });
+  } catch (e) {
+    if (signal.aborted) throw e;
+    throw new Error(`Couldn't reach your SearXNG at ${host}. Check that it's running, or change the address in Settings → Tools → Search with.`);
+  }
+  if (res.status >= 300 && res.status < 400) {
+    await res.body?.cancel();
+    throw new Error(`Your SearXNG at ${host} answered with a redirect, which isn't followed. ${fix}`);
+  }
+  // SearXNG answers 403 when JSON output is off (its default), 429 when its bot limiter blocks the server.
+  if (res.status === 403) throw new Error(`Your SearXNG at ${host} refused JSON results (403). Add json to search.formats in its settings.yml.`);
+  if (res.status === 429) throw new Error(`Your SearXNG at ${host} is rate-limiting searches (429). Turn off its limiter (server.limiter in settings.yml) or wait a moment.`);
+  if (!res.ok) throw new Error(`Your SearXNG at ${host} returned ${res.status}.`);
+  const json = (await res.json().catch(() => null)) as { results?: unknown } | null;
+  if (!json || !Array.isArray(json.results)) throw new Error(`Your SearXNG at ${host} didn't answer with search results. ${fix}`);
+  return (json.results as Hit[]).filter((h) => !!h && typeof h.url === "string");
+}
+
 /** One query through the user's backend. Errors say which backend and what to do, never the key. */
 export async function backendSearch(b: SearchBackend, query: string, signal: AbortSignal, extra: Record<string, string> = {}): Promise<Hit[]> {
+  if (b.kind === "searxng") return searxngSearch(b.url, query, signal, extra);
   const label = SEARCH_BACKENDS[b.kind].label;
   if (!take(b.key)) throw new Error(`${label}: more than ${BACKEND_SEARCHES_PER_MINUTE} searches in a minute; wait a moment.`);
   const call = backendCall(b, query, extra);

@@ -1,6 +1,6 @@
 /**
- * Web search backends (docs/product/search.md#search-backends): SearXNG (ours, self-hosted, the default) or a paid
- * search API with the user's own key. The choice and the key are kept in this browser (lib/search/device-search.ts)
+ * Web search backends (docs/product/search.md#search-backends): SearXNG (ours, self-hosted, the default), the user's
+ * own SearXNG at an address they give, or a paid search API with the user's own key. The choice and the key are kept in this browser (lib/search/device-search.ts)
  * and go with each request in the `X-NeuralGTR-Search` header, like a device provider key; the server never stores
  * them. Shared by the browser and the server.
  */
@@ -24,9 +24,28 @@ export const SEARCH_BACKENDS: Record<SearchBackendKind, SearchBackendPreset> = {
 
 export const SEARCH_BACKEND_KINDS = Object.keys(SEARCH_BACKENDS) as SearchBackendKind[];
 
-export interface SearchBackend {
-  kind: SearchBackendKind;
-  key: string;
+/** A search API with the user's key, or the user's own SearXNG (`url`: its address, without `/search`). */
+export type SearchBackend = { kind: SearchBackendKind; key: string } | { kind: "searxng"; url: string };
+
+/** The backend's name as the user sees it. */
+export const searchBackendLabel = (b: SearchBackend): string => (b.kind === "searxng" ? "SearXNG" : SEARCH_BACKENDS[b.kind].label);
+
+/**
+ * A SearXNG address as typed ("searx.example.org", "http://127.0.0.1:8888/search"): http(s), no user name or
+ * password, without the trailing `/search` or slash. Null when it isn't one. Which hosts the server may reach is
+ * checked where it fetches (lib/server/search-backends.ts), not here.
+ */
+export function normalizeSearxngUrl(raw: string): string | null {
+  const typed = raw.trim();
+  if (!typed || typed.length > 500 || /\s/.test(typed)) return null;
+  let url: URL;
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`);
+  } catch {
+    return null;
+  }
+  if ((url.protocol !== "https:" && url.protocol !== "http:") || url.username || url.password || !url.hostname) return null;
+  return `${url.origin}${url.pathname.replace(/\/+$/, "").replace(/\/search$/, "")}`;
 }
 
 export const SEARCH_HEADER = "x-neuralgtr-search";
@@ -35,13 +54,17 @@ export const SEARCH_HEADER = "x-neuralgtr-search";
 export function normalizeSearchBackend(input: unknown): SearchBackend | null {
   if (!input || typeof input !== "object") return null;
   const o = input as Record<string, unknown>;
+  if (o.kind === "searxng") {
+    const url = typeof o.url === "string" ? normalizeSearxngUrl(o.url) : null;
+    return url ? { kind: "searxng", url } : null;
+  }
   const kind = o.kind as SearchBackendKind;
   const key = typeof o.key === "string" ? o.key.trim() : "";
   if (!SEARCH_BACKEND_KINDS.includes(kind) || !key || key.length > 400 || /\s/.test(key)) return null;
   return { kind, key };
 }
 
-/** The backend as the header value (base64url JSON, key included). */
+/** The backend as the header value (base64url JSON, key or address included). */
 export function encodeSearchBackend(b: SearchBackend): string {
   const bytes = new TextEncoder().encode(JSON.stringify(b));
   let bin = "";

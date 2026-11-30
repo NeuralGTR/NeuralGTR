@@ -11,6 +11,7 @@ import { sourceFigures, sourceNames } from "@/lib/search/verify";
 import { freshness, freshParams, hitDate, rankHits, type Freshness, type Hit } from "@/lib/search/hits";
 import { selectExcerpts } from "@/lib/search/rank";
 import { checkUrl, isPublicIp } from "@/lib/search/url-guard";
+import { surface } from "@/lib/surface";
 import type { SearchInfo, SearchSource } from "@/types/chat";
 
 import { SEARCH_CHARS, SEARCH_PAGES, SEARXNG_URL } from "./config";
@@ -70,7 +71,7 @@ export async function planSearch(
   }
 }
 
-/** One query: through the user's own search backend when the request names one, otherwise our SearXNG. */
+/** One query: through the user's own search backend (an API or their SearXNG) when the request names one, otherwise ours. */
 async function searx(query: string, signal: AbortSignal, extra: Record<string, string> = {}): Promise<SearxResult[]> {
   const backend = currentSearchBackend();
   if (backend) return backendSearch(backend, query, signal, extra);
@@ -80,10 +81,24 @@ async function searx(query: string, signal: AbortSignal, extra: Record<string, s
   return ((await res.json()) as { results?: SearxResult[] }).results ?? [];
 }
 
-/** A failed search, in words: the user's backend says what it said (bad key, no credits); SearXNG how to start it. */
+/**
+ * A failed search, in words. The user's own backend says what it said (bad key, no credits, SearXNG unreachable).
+ * Ours depends on who runs this server: the desktop app has no SearXNG of its own, so it says how to set search up;
+ * a hosted server says try again or pick another; local development says how to start SearXNG.
+ */
 function unreachable(e: unknown): Error {
   if (currentSearchBackend() && e instanceof Error) return e;
-  return new Error(`Search engine unreachable at ${SEARXNG_URL}. Start it with \`docker compose -f deploy/searxng/docker-compose.yml up -d\`.`);
+  const elsewhere = "Settings → Tools → Search with";
+  switch (surface()) {
+    case "desktop":
+      return new Error(
+        `Web search isn't set up on this computer. Choose how to search in ${elsewhere}: your own SearXNG address, or a search API with your own key.`,
+      );
+    case "app":
+      return new Error(`The search engine isn't answering. Try again in a moment, or choose another one in ${elsewhere}.`);
+    default:
+      return new Error(`Search engine unreachable at ${SEARXNG_URL}. Start it with \`docker compose -f deploy/searxng/docker-compose.yml up -d\`, or choose another one in ${elsewhere}.`);
+  }
 }
 
 /** Fetches a public web page as text (and its title), re-checking every redirect hop against the SSRF guard. */

@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST } from "@/app/api/tools/route";
-import { decodeSearchBackend, encodeSearchBackend, SEARCH_HEADER, type SearchBackend } from "@/lib/search/backends";
+import { decodeSearchBackend, encodeSearchBackend, normalizeSearxngUrl, SEARCH_HEADER, type SearchBackend } from "@/lib/search/backends";
 
 import { resetRateLimitsForTests } from "./accounts/http";
 import { resetDatabaseForTests } from "./accounts/db";
 import { BACKEND_SEARCHES_PER_MINUTE, backendCall } from "./search-backends";
 
 /** Each backend's reply as its docs show it, cut to the fields that matter. */
-const REPLIES: Record<SearchBackend["kind"], unknown> = {
+const REPLIES: Record<Exclude<SearchBackend["kind"], "searxng">, unknown> = {
   exa: { results: [{ title: "Exa page", url: "https://a.example/1", publishedDate: "2026-11-20T10:00:00.000Z", highlights: ["first bit", "second bit"] }] },
   tavily: { results: [{ title: "Tavily page", url: "https://a.example/2", content: "a snippet", published_date: "2026-11-21" }] },
   firecrawl: { success: true, data: { web: [{ title: "Firecrawl page", url: "https://a.example/3", description: "a description" }] } },
@@ -30,18 +30,21 @@ describe("search backends", () => {
     await resetDatabaseForTests();
     resetRateLimitsForTests();
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
 
   it("carries only a well-formed backend in the header; anything else means SearXNG", () => {
     const b: SearchBackend = { kind: "tavily", key: "tvly-abc" };
     expect(decodeSearchBackend(encodeSearchBackend(b))).toEqual(b);
-    expect(decodeSearchBackend(encodeSearchBackend({ kind: "bing" as SearchBackend["kind"], key: "k" }))).toBeNull();
+    expect(decodeSearchBackend(encodeSearchBackend({ kind: "bing", key: "k" } as unknown as SearchBackend))).toBeNull();
     expect(decodeSearchBackend(encodeSearchBackend({ kind: "exa", key: "has space" }))).toBeNull();
     expect(decodeSearchBackend("%%%")).toBeNull();
     expect(decodeSearchBackend(null)).toBeNull();
   });
 
-  it.each(Object.keys(REPLIES) as SearchBackend["kind"][])("%s: sends the key its way and turns the reply into hits", (kind) => {
+  it.each(Object.keys(REPLIES) as (keyof typeof REPLIES)[])("%s: sends the key its way and turns the reply into hits", (kind) => {
     const call = backendCall({ kind, key: "KEY" }, "rust release", { categories: "news", time_range: "week" });
     expect(JSON.stringify(call.headers)).toContain("KEY");
     expect(JSON.stringify(call.body)).not.toContain("KEY");
@@ -87,5 +90,69 @@ describe("search backends", () => {
     const over = (await (await toolCall(b, "one more")).json()) as { output: string; failed: boolean };
     expect(over.failed).toBe(true);
     expect(over.output).toContain(`more than ${BACKEND_SEARCHES_PER_MINUTE} searches in a minute`);
+  });
+
+  it.each([
+    ["searx.example.org", "https://searx.example.org"],
+    ["http://127.0.0.1:8888/", "http://127.0.0.1:8888"],
+    ["https://example.org/searx/search", "https://example.org/searx"],
+    ["  https://searx.example.org//  ", "https://searx.example.org"],
+    ["ftp://searx.example.org", null],
+    ["https://user:pw@searx.example.org", null],
+    ["not an address", null],
+    ["", null],
+  ])("reads the SearXNG address %j as %j", (typed, want) => {
+    expect(normalizeSearxngUrl(typed)).toBe(want);
+    if (want) expect(decodeSearchBackend(encodeSearchBackend({ kind: "searxng", url: typed }))).toEqual({ kind: "searxng", url: want });
+  });
+
+  it("web_search goes to your own SearXNG's JSON search, and says what to change when it refuses", async () => {
+    const seen: string[] = [];
+    let status = 200;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      seen.push(String(input));
+      return status === 200 ? Response.json({ results: [{ title: "Own page", url: "https://a.example/5", content: "from my searx" }] }) : new Response("no", { status });
+    });
+    const own: SearchBackend = { kind: "searxng", url: "http://93.184.216.34:8080" };
+    const ok = (await (await toolCall(own, "rust release")).json()) as { output: string };
+    expect(ok.output).toContain("Own page");
+    expect(seen).toEqual(["http://93.184.216.34:8080/search?q=rust+release&format=json"]);
+    status = 403;
+    const off = (await (await toolCall(own, "rust")).json()) as { output: string; failed: boolean };
+    expect(off.failed).toBe(true);
+    expect(off.output).toContain("Add json to search.formats");
+  });
+
+  it("reaches a SearXNG on this computer only when the server runs for one person", async () => {
+    const seen: string[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      seen.push(String(input));
+      return Response.json({ results: [] });
+    });
+    const local: SearchBackend = { kind: "searxng", url: "http://127.0.0.1:8888" };
+    vi.stubEnv("NEURALGTR_LOCAL_PROVIDERS", "");
+    const refused = (await (await toolCall(local, "rust")).json()) as { output: string; failed: boolean };
+    expect(refused.failed).toBe(true);
+    expect(refused.output).toContain("only connects to public addresses");
+    expect(seen).toEqual([]);
+    vi.stubEnv("NEURALGTR_LOCAL_PROVIDERS", "1");
+    const ok = (await (await toolCall(local, "rust")).json()) as { output: string; failed?: boolean };
+    expect(ok.failed).toBeUndefined();
+    expect(seen).toEqual(["http://127.0.0.1:8888/search?q=rust&format=json"]);
+  });
+
+  it.each([
+    ["desktop", "isn't set up on this computer"],
+    ["app", "isn't answering. Try again"],
+    ["all", "docker compose"],
+  ])("with our SearXNG down, the %s server says %j and where to choose another", async (where, says) => {
+    vi.stubEnv("NEURALGTR_SURFACE", where);
+    vi.stubGlobal("fetch", async () => {
+      throw new TypeError("fetch failed");
+    });
+    const down = (await (await toolCall(null, "rust")).json()) as { output: string; failed: boolean };
+    expect(down.failed).toBe(true);
+    expect(down.output).toContain(says);
+    expect(down.output).toContain("Settings → Tools → Search with");
   });
 });

@@ -24,7 +24,7 @@ export const PROVIDER_ENV: [ProviderKind, string][] = [
   ["fireworks", "FIREWORKS_API_KEY"],
 ];
 
-/** Search backends' variables; `NGTR_SEARCH=<kind>:<key>` wins over them. */
+/** Search backends' variables; `NGTR_SEARCH=<kind>:<key>` (or `searxng:<address>`) wins over them. */
 export const SEARCH_ENV: Record<SearchBackendKind, string> = { exa: "EXA_API_KEY", tavily: "TAVILY_API_KEY", firecrawl: "FIRECRAWL_API_KEY", parallel: "PARALLEL_API_KEY" };
 
 const looksLikeKey = (v: string | undefined): v is string => !!v && v.trim().length >= 8 && v.trim().length <= 400 && !/\s/.test(v.trim());
@@ -55,7 +55,10 @@ export function envSearchBackend(env: Env): SearchBackend | null {
   const named = env.NGTR_SEARCH?.trim();
   if (named) {
     const i = named.indexOf(":");
-    return i > 0 ? normalizeSearchBackend({ kind: named.slice(0, i).toLowerCase(), key: named.slice(i + 1) }) : null;
+    // `searxng:<address>` names your own SearXNG; the address keeps its own colons.
+    const kind = named.slice(0, i).toLowerCase();
+    const rest = named.slice(i + 1);
+    return i > 0 ? normalizeSearchBackend(kind === "searxng" ? { kind, url: rest } : { kind, key: rest }) : null;
   }
   for (const kind of SEARCH_BACKEND_KINDS) {
     const key = env[SEARCH_ENV[kind]];

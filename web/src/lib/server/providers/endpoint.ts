@@ -5,7 +5,8 @@ import { lookup } from "node:dns/promises";
 import { checkUrl, isPublicIp } from "@/lib/search/url-guard";
 
 /**
- * The SSRF guard for provider endpoints (docs/operations/security.md): a base URL is chosen by the user, so
+ * The SSRF guard for provider endpoints and the user's own SearXNG (docs/operations/security.md): a base URL is
+ * chosen by the user, so
  * every request to it is checked like a page fetch: http(s) only, no credentials in the URL, and
  * the host must resolve only to public addresses. Redirects are refused (an API endpoint has no
  * reason to redirect, and following one would skip the check).
@@ -19,23 +20,38 @@ export class EndpointError extends Error {}
 
 const allowLocal = () => process.env.NEURALGTR_LOCAL_PROVIDERS === "1";
 
+/** The guard's words for what the address is for: a model provider, or the user's own SearXNG. */
+const WORDS = {
+  provider: {
+    invalid: "That provider address isn't valid.",
+    scheme: "Provider addresses must start with https://.",
+    credentials: "Provider addresses can't contain a user name or password.",
+    local: "This server only connects to public addresses. Local models (Ollama, LM Studio) work when you run NeuralGTR yourself with NEURALGTR_LOCAL_PROVIDERS=1.",
+  },
+  search: {
+    invalid: "That SearXNG address isn't valid.",
+    scheme: "SearXNG addresses must start with https://.",
+    credentials: "SearXNG addresses can't contain a user name or password.",
+    local: "This server only connects to public addresses. A SearXNG on your own computer works in NeuralGTR Desktop, or when you run NeuralGTR yourself with NEURALGTR_LOCAL_PROVIDERS=1.",
+  },
+};
+
 /** Throws EndpointError when `raw` may not be fetched. */
-export async function checkEndpoint(raw: string): Promise<URL> {
+export async function checkEndpoint(raw: string, purpose: keyof typeof WORDS = "provider"): Promise<URL> {
+  const words = WORDS[purpose];
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
-    throw new EndpointError("That provider address isn't valid.");
+    throw new EndpointError(words.invalid);
   }
-  if (url.protocol !== "https:" && url.protocol !== "http:") throw new EndpointError("Provider addresses must start with https://.");
-  if (url.username || url.password) throw new EndpointError("Provider addresses can't contain a user name or password.");
+  if (url.protocol !== "https:" && url.protocol !== "http:") throw new EndpointError(words.scheme);
+  if (url.username || url.password) throw new EndpointError(words.credentials);
   if (allowLocal()) return url;
-  const local =
-    "This server only connects to public addresses. Local models (Ollama, LM Studio) work when you run NeuralGTR yourself with NEURALGTR_LOCAL_PROVIDERS=1.";
-  if (!checkUrl(url.toString())) throw new EndpointError(local);
+  if (!checkUrl(url.toString())) throw new EndpointError(words.local);
   const addrs = await lookup(url.hostname, { all: true }).catch(() => []);
   if (!addrs.length) throw new EndpointError(`Couldn't find ${url.hostname}.`);
-  if (!addrs.every((a) => isPublicIp(a.address))) throw new EndpointError(local);
+  if (!addrs.every((a) => isPublicIp(a.address))) throw new EndpointError(words.local);
   return url;
 }
 

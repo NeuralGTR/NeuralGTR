@@ -169,7 +169,8 @@ browser ──> /api/chat {web_search: "auto" | "on"}
   place, a year) to list only the items the results show meet it, each once. `neuralgtr/synthetic/grounded.py` keeps the same lines, and a test
   checks the two match.
 - If search fails (SearXNG down, no results), the reply says so above the
-  answer and the model answers from its own knowledge.
+  answer, with what to do ([When search isn't set up](#when-search-isnt-set-up)), and the model answers from its
+  own knowledge.
 
 ## Links in a message
 
@@ -240,8 +241,9 @@ exposing it anywhere.
 
 ## Search backends
 
-SearXNG is the default and costs nothing. Anyone can search through a paid search API with their own key instead:
-**Settings → Tools → Search with** picks **Exa**, **Tavily**, **Firecrawl** or **Parallel** and takes the key. The key is
+SearXNG is the default and costs nothing. Anyone can search through their own SearXNG or a paid search API with their
+own key instead: **Settings → Tools → Search with** picks **Your own SearXNG** (takes its address) or **Exa**, **Tavily**,
+**Firecrawl** or **Parallel** (takes the key). The key is
 kept in that browser (`lib/search/device-search.ts`) and goes with each request in the `X-NeuralGTR-Search` header, like
 a [device provider key](providers.md); the server uses it for that request only, never stores or logs it, and these
 calls aren't counted on the System page. Everything else stays the same: each backend's results become the same hits
@@ -262,7 +264,33 @@ tool work unchanged, with any model.
 - **Desktop app:** chats send the header from the page; Code's agent host gets it from the page when it opens and keeps
   it in memory only, so an automation that runs before the app's window has opened since a restart searches with
   SearXNG.
-- `ngtr` and scheduled chats (no browser behind them) use SearXNG.
+- `ngtr` and scheduled chats (no browser behind them) use SearXNG; `ngtr` takes a backend from the environment
+  (`NGTR_SEARCH`, [desktop.md](desktop.md#ngtr)).
+
+### Your own SearXNG
+
+For people whose search should go nowhere they didn't choose, and for the desktop app, which has no SearXNG of its
+own (it uses one on `127.0.0.1:8888` when that is running). **Your own SearXNG** takes an address
+(`searx.example.org`, `http://127.0.0.1:8888`; a trailing `/search` is dropped), kept in that browser and sent in the same
+header as a key (`{ kind: "searxng", url }`, `lib/search/backends.ts`). The server queries `<address>/search?format=json`
+like ours.
+
+- **Which addresses:** the address is the user's choice, so it goes through the provider endpoint guard
+  (`checkEndpoint(url, "search")`, `lib/server/providers/endpoint.ts`): on a hosted server public addresses only, and no
+  redirects. The desktop app and `ngtr --standalone` run for one person (`NEURALGTR_LOCAL_PROVIDERS=1`), so a SearXNG on
+  this computer or the local network works there.
+- **Its settings:** SearXNG answers 403 unless JSON output is on (`search.formats: [html, json]` in its `settings.yml`)
+  and 429 when its bot limiter blocks the server (`server.limiter: false` for a personal instance); each error says
+  which setting to change. [deploy/searxng/settings.yml](../../deploy/searxng/settings.yml) has both.
+- **No cap and no System page entry:** nothing is billed, the routes' own limits apply, and the System page records
+  only our servers.
+
+### When search isn't set up
+
+A failed search with our SearXNG says what to do where the server runs (`unreachable` in
+`lib/server/web-search.ts`): the desktop app says web search isn't set up on this computer and points to **Search
+with**; a hosted server (`NEURALGTR_SURFACE=app`) says try again or choose another engine; local development says how
+to start SearXNG with Docker.
 
 ## Safety of the fetcher
 

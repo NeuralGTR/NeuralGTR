@@ -1,73 +1,73 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { desktopCall } from "@/lib/desktop/desktop-bridge";
-import { openScreenSetup, readScreenSettings, saveScreenSettings, screenControlOn, type ScreenSettings } from "@/lib/desktop/screen";
+import { openScreenSetup, readScreenSettings, readScreenStatus, saveScreenSettings, type ScreenSettings } from "@/lib/desktop/screen";
 import { readPermissions, type ScreenPermissions } from "@/lib/desktop/screen-setup-machine";
 
 import { Row, Switch, secondaryBtn } from "./settings-controls";
 
 /**
- * Settings → screen control (docs/product/desktop.md#screen-control), in the desktop app while it is on: whether macOS
- * has given the permissions (with the setup a click away), and whether to be asked before each app. The main process
- * keeps the setting and applies it.
+ * Settings → screen control (docs/product/desktop.md#screen-control), in the desktop app where it is installed: whether
+ * it is on (off only once the user said no, to the first-use question or here), whether macOS has given the permissions
+ * (with the setup a click away), and whether to be asked before each app. The main process keeps the settings and
+ * applies them.
  */
 export function ScreenControlSettings() {
-  const [on, setOn] = useState(false);
+  const t = useTranslations("settings.screenControl");
+  const [installed, setInstalled] = useState(false);
   const [perms, setPerms] = useState<ScreenPermissions | null>(null);
   const [settings, setSettings] = useState<ScreenSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
-    void screenControlOn().then(async (enabled) => {
-      if (!live || !enabled) return;
-      setOn(true);
-      const [p, s] = await Promise.all([desktopCall("screen:permissions").then(readPermissions), readScreenSettings()]).catch(() => [null, null] as const);
+    void readScreenStatus().then(async (s) => {
+      if (!live || !s.installed) return;
+      setInstalled(true);
+      const [p, saved] = await Promise.all([desktopCall("screen:permissions").then(readPermissions), readScreenSettings()]).catch(() => [null, null] as const);
       if (!live) return;
       setPerms(p);
-      setSettings(s);
+      setSettings(saved);
     });
     return () => {
       live = false;
     };
   }, []);
 
-  if (!on) return null;
+  if (!installed || !settings) return null;
+  const on = settings.access !== "denied";
   const ready = !perms?.needed || (perms.accessibility === "granted" && perms.screenRecording === "granted");
-  const change = (ask: boolean) => {
+  const change = (next: ScreenSettings) => {
+    const before = settings;
     setError(null);
-    setSettings({ ask });
-    void saveScreenSettings({ ask }).catch(() => {
-      setSettings({ ask: !ask });
-      setError("NeuralGTR couldn't save this setting.");
+    setSettings(next);
+    void saveScreenSettings(next).catch(() => {
+      setSettings(before);
+      setError(t("couldntSave"));
     });
   };
 
   return (
     <>
-      <Row
-        title="Screen control"
-        hint={`When you ask, the model can see your screen and click, type and scroll in your apps.${
-          perms?.needed ? (ready ? " macOS permissions: allowed." : " macOS needs your permission first.") : ""
-        }`}
-      >
-        {perms?.needed && !ready && (
-          <button type="button" className={secondaryBtn} onClick={openScreenSetup}>
-            Set up
-          </button>
-        )}
+      <Row title={t("screenControl")} hint={on ? t("whenYouAskThe", { value: perms?.needed ? (ready ? t("macAllowed") : t("macNeedsPermission")) : "" }) : (error ?? t("offYouSaidNo"))}>
+        <span className="flex items-center gap-3">
+          {on && perms?.needed && !ready && (
+            <button type="button" className={secondaryBtn} onClick={openScreenSetup}>
+              {t("setUp")}
+            </button>
+          )}
+          {/* Turning it on here is the user's yes, the same as Allow in the first-use question. */}
+          <Switch checked={on} onChange={(v) => change({ ...settings, access: v ? "allowed" : "denied" })} label={t("screenControl")} />
+        </span>
       </Row>
-      <Row
-        title="Ask before using each app"
-        hint={
-          error ??
-          "Off: asking the model to use your screen is enough. On: NeuralGTR asks before it starts, then before its first click or key in each app, until screen control ends."
-        }
-      >
-        <Switch checked={settings?.ask ?? false} onChange={change} label="Ask before using each app" />
-      </Row>
+      {on && (
+        <Row title={t("askBeforeUsingEach")} hint={error ?? t("offAskingTheModel")}>
+          <Switch checked={settings.ask} onChange={(ask) => change({ ...settings, ask })} label={t("askBeforeUsingEach")} />
+        </Row>
+      )}
     </>
   );
 }

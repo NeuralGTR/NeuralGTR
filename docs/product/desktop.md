@@ -1610,7 +1610,7 @@ NGTR_BASE_URL=http://127.0.0.1:11434/v1 ngtr --standalone      # Ollama, LM Stud
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `XAI_API_KEY`, `MISTRAL_API_KEY`, `GROQ_API_KEY`, `CEREBRAS_API_KEY`, `TOGETHER_API_KEY`, `FIREWORKS_API_KEY` | That provider's models, at its own address. |
 | `NGTR_BASE_URL`, `NGTR_API_KEY`, `NGTR_MODELS` | An OpenAI-compatible server; the key is optional, and `NGTR_MODELS=a,b` names the models when it lists none. A local address is allowed here, as on a self-hosted server. |
 | `NGTR_PROVIDER` | Only that one of the above (`anthropic`, `custom`, …). |
-| `NGTR_SEARCH=<backend>:<key>`, or `EXA_API_KEY`, `TAVILY_API_KEY`, `FIRECRAWL_API_KEY`, `PARALLEL_API_KEY` | Web search with that [search backend](search.md#search-backends). Without one, `web_search` says it needs a key. |
+| `NGTR_SEARCH=<backend>:<key>` or `NGTR_SEARCH=searxng:<address>`, or `EXA_API_KEY`, `TAVILY_API_KEY`, `FIRECRAWL_API_KEY`, `PARALLEL_API_KEY` | Web search with that [search backend](search.md#search-backends), or [your own SearXNG](search.md#your-own-searxng) (one on this computer works). Without one, `web_search` says it needs one. |
 
 `fetch_url` reads public pages only, checking each redirect's address as the server's guard does. What needs a server
 (helper calls such as titles and summaries, the media tools, our hosted models) says so plainly instead of failing
@@ -2477,15 +2477,16 @@ rounds of calls per message.
 
 ### Screen control
 
-Status: built, **off by default** behind `NEURALGTR_SCREEN_CONTROL` while it lands (owner, 2026-11-28).
+Status: shipped, **on by default** wherever the input helper is installed (owner, 2026-11-30). The first use asks once.
 
 Computer access reaches the terminal and files; **screen control** reaches the computer's apps. With computer access on,
 chats and Code can take a screenshot and then click, type, scroll and press keys in an app, on macOS, Windows and Linux
-(X11, and Wayland through the system's portal). Turn it on by setting `NEURALGTR_SCREEN_CONTROL=1` in the app's
-environment or in `neuralgtr.env` in its data folder, then restart the app.
+(X11, and Wayland through the system's portal). Nothing needs to be turned on first. **Settings → Tools → Screen
+control** turns it off or on again.
 
 The model gets five standard tools (`web/src/lib/desktop/screen.ts`), offered with the computer tools only while the app
-reports screen control on (`screen:status`), so any model that calls tools can use them:
+reports screen control on (`screen:status`: installed, and the user hasn't said no), so any model that calls tools can
+use them:
 
 | Tool | What it does |
 | --- | --- |
@@ -2517,12 +2518,19 @@ itself, so the screen tools go only to a model that reads images (`vision` in th
 **What is asked, and where.** Everything is decided in the main process (`desktop/src/code/screen.ts`, reached through
 `computer:tool`), never in the page:
 
-1. **Asking the model to use your screen is the go-ahead** (owner, 2026-11-28): by default nothing more is asked.
-2. With **Settings → Ask before using each app** on (kept by the main process in `screen-control.json` in the app's data
-   folder), the first screen call asks **Let NeuralGTR see and use your screen?** in a native dialog (**Don't allow** is
+1. **The first use asks once** (owner, 2026-11-30): the first screen call ever shows **Let NeuralGTR see and use your
+   screen?** in a native dialog (**Don't allow** is the default), and the main process keeps the answer in
+   `screen-control.json` in the app's data folder. After **Don't allow** (or closing the dialog) the tools go off and
+   nothing asks again; the model is told not to ask for it either. Turning on **Settings → Tools → Screen control**
+   brings them back and counts as the same yes; turning it off ends a running screen control. A yes typed in the chat
+   never counts, since a page or file the model read could fake one, and neither the agent host nor a paired device
+   can change the setting.
+2. **After that yes, asking the model to use your screen is the go-ahead** (owner, 2026-11-28): nothing more is asked.
+3. With **Settings → Ask before using each app** on (kept by the main process in `screen-control.json` in the app's data
+   folder), each start asks **Let NeuralGTR see and use your screen?** in a native dialog (**Don't allow** is
    the default), and the first click, scroll, typing or key in each app asks **Let it use** that app; the answer holds
    until screen control ends. Turning the setting on ends a running screen control, so apps are asked about again.
-3. Some apps are refused either way, without asking (`screen-rules.ts`, matched on the app's name, program file and bundle):
+4. Some apps are refused either way, without asking (`screen-rules.ts`, matched on the app's name, program file and bundle):
    - **Password managers and the system's credential prompts** (1Password, Bitwarden, KeePassXC, Keychain Access,
      Passwords, macOS's SecurityAgent, Windows' credential and UAC prompts, ...): no input, and no screenshot while one
      is in front.
@@ -2544,7 +2552,7 @@ control ends by itself after 2 minutes without a call; ending it forgets every a
 
 **Setting up on macOS.** macOS asks the user to allow two things: **Accessibility** (input, and seeing which app is
 where) and **Screen Recording** (screenshots). When a screen tool finds one missing, the app window opens **Set up screen
-control** (`web/src/components/chat/screen-setup-dialog.tsx`, also under **Settings → Screen control → Set up**): each
+control** (`web/src/components/chat/screen-setup-dialog.tsx`, also under **Settings → Tools → Screen control → Set up**): each
 permission with its state, checked every moment and when you come back to the window, and **Open Settings**, which opens
 that pane of **System Settings → Privacy & Security** with NeuralGTR already listed. For Screen Recording that listing
 comes from asking macOS the documented way (`CGRequestScreenCaptureAccess`, through `ngtr-input`, which macOS counts as

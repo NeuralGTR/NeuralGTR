@@ -266,11 +266,12 @@ build it once in `web/src/lib/` and use it in both.
 - [x] **Screen control** (owner, 2026-11-28; [desktop.md](../product/desktop.md#screen-control)): chats and Code in
       the desktop app can see and use the computer's apps: screenshots, then clicks, typing, scrolling and keys, on
       macOS, Windows and Linux (X11 and Wayland's portal), through the `ngtr-input` helper. The screen's edges glow and
-      a cursor glides to each click, with a bar to pause or stop (Esc too); asked first per app in the main process's
-      native dialog (every action on Wayland); password managers refused, terminals and system settings read-only;
-      standard tools for any model. Behind `NEURALGTR_SCREEN_CONTROL` while it lands
-- [ ] Screen control on by default: drop `NEURALGTR_SCREEN_CONTROL` once it has been used on each platform
-      (Windows and Linux checked by hand, not only in CI)
+      a cursor glides to each click, with a bar to pause or stop (Esc too); per-app questions in the main process's
+      native dialog when turned on (every action on Wayland); password managers refused, terminals and system settings
+      read-only; standard tools for any model
+- [x] Screen control on by default (owner, 2026-11-30): `NEURALGTR_SCREEN_CONTROL` removed; the first use asks once in a
+      native dialog and keeps the answer, a no turns it off until **Settings → Tools → Screen control** turns it on
+- [ ] Use screen control by hand on Windows and Linux (X11 and Wayland), not only in CI
 - [ ] ~~GTR image rows for screen control~~ dropped (GTR archived, 2026-11-30): screenshots with the right point to click, once the SFT export carries
       images (text rows are in v9's mix, [model-versions.md](../models/model-versions.md#needed-changes))
 - [x] Several Code sessions on the same project at once, each shown with what it is doing (owner, 2026-11-25; [desktop.md](../product/desktop.md#several-sessions-and-worktrees))
@@ -581,6 +582,11 @@ client attaches to, and reach into editors. In rough order; each works with any 
       Settings → Tools → **Search with**, key kept in the browser (2026-11-27,
       [search.md](../product/search.md#search-backends))
   - [ ] For `ngtr` and scheduled chats (no browser behind them): a key from the environment or the account
+  - [x] **Your own SearXNG** as a backend (an address instead of a key; one on this computer works in the desktop app
+        and `ngtr`), and a failed search that says how to set search up where the server runs (2026-11-30,
+        [search.md](../product/search.md#your-own-searxng))
+  - [ ] Web search that works in the desktop app with no setup (for example through the hosted SearXNG, with a notice
+        of where queries go): the owner's decision, privacy and cost first
 - [x] **An artifact tool** in Code: the agent publishes a file or page the user can open from the session
       (`show_artifact`, 2026-11-27, [desktop.md](../product/desktop.md#artifacts))
 - [x] **A persistent terminal service:** terminals owned by a small native service that keeps real terminal state
