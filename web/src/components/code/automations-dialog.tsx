@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { describeSchedule, MAX_RUNS_PER_DAY, MIN_INTERVAL_MINUTES, type Automation, type AutomationInput, type Schedule } from "@/lib/agent/automations";
@@ -8,6 +9,7 @@ import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 import { modesFor } from "@/lib/managed-policy";
 import { input, secondaryBtn, Switch } from "@/components/chat/settings-controls";
 import { Modal } from "@/components/ui/modal";
+import { useModeText } from "@/hooks/use-mode-text";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const primaryBtn = "rounded-full bg-foreground px-4 py-2 text-sm font-medium whitespace-nowrap text-background disabled:opacity-50";
@@ -16,20 +18,21 @@ type Draft = { id?: string; name: string; prompt: string; mode: AutomationInput[
 const blank = (): Draft => ({ name: "", prompt: "", mode: "auto-edit", schedule: { kind: "daily", time: "09:00", days: [1, 2, 3, 4, 5] }, enabled: true, worktree: false });
 const draftOf = (a: Automation): Draft => ({ id: a.id, name: a.name, prompt: a.prompt, mode: a.mode, schedule: a.schedule, enabled: a.enabled, worktree: a.worktree === true });
 
-const when = (at: number) => new Date(at).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
-
-function lastRunLine(a: Automation): string {
-  const r = a.lastRun;
-  if (!r) return "Hasn't run yet";
-  const word = { started: "Running since", done: "Ran", failed: "Failed", skipped: "Skipped" }[r.status];
-  return `${word} ${when(r.at)}${r.note ? `: ${r.note}` : ""}`;
-}
 
 /**
  * A project's automations (docs/product/desktop.md#automations): prompts the agent runs on a schedule, on this
  * computer, while no one watches. `ctx` is the project with the model picked now; a new or edited automation keeps it.
  */
 export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open: boolean; onClose: () => void; ctx: RunContext | null; onOpenSession: (id: string) => void }) {
+  const t = useTranslations("code.automationsDialog");
+  const modeText = useModeText();
+  const format = useFormatter();
+  const when = (at: number) => format.dateTime(new Date(at), "weekdayTime");
+  const lastRunLine = (a: Automation): string => {
+    const r = a.lastRun;
+    if (!r) return t("lastRunLine.never");
+    return t("lastRunLine.line", { status: r.status, when: when(r.at), note: r.note || "none" });
+  };
   const { policy } = useManagedPolicy();
   const all = useCodeState().automations;
   const list = ctx ? all.filter((a) => a.ctx.project.id === ctx.project.id) : [];
@@ -59,14 +62,12 @@ export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open:
   const s = draft?.schedule;
 
   return (
-    <Modal open={open} onClose={onClose} title={ctx ? `Automations in ${ctx.project.name}` : "Automations"} className="w-[min(36rem,calc(100vw-2rem))]">
+    <Modal open={open} onClose={onClose} title={ctx ? t("automationsIn", { name: ctx.project.name }) : t("automations")} className="w-[min(36rem,calc(100vw-2rem))]">
       <div className="flex flex-col gap-4 overflow-y-auto px-6 pt-2 pb-6">
         <p className="text-sm leading-5 text-muted">
-          The agent runs these prompts in this project on a schedule, on this computer, while NeuralGTR is open (with no window, it
-          stays in the menu bar or tray). No one is there to answer, so calls that would ask you are refused, and computer access is
-          off. Each run uses your model&apos;s tokens; one automation runs at most {MAX_RUNS_PER_DAY} times a day.
+          {t("theAgentRunsThese", { maxRunsPerDay: MAX_RUNS_PER_DAY })}
         </p>
-        {!ctx && <p className="text-sm text-danger">Pick a model first: an automation runs with the model picked when you make it.</p>}
+        {!ctx && <p className="text-sm text-danger">{t("pickAModelFirst")}</p>}
         {error && (
           <p role="alert" className="text-sm text-danger">
             {error}
@@ -76,21 +77,21 @@ export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open:
         {draft ? (
           <div className="flex flex-col gap-3">
             <label className="flex flex-col gap-1 text-sm font-medium">
-              Name
-              <input data-autofocus className={input} value={draft.name} maxLength={80} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Nightly tests" />
+              {t("name")}
+              <input data-autofocus className={input} value={draft.name} maxLength={80} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder={t("nightlyTests")} />
             </label>
             <label className="flex flex-col gap-1 text-sm font-medium">
-              What the agent does each run
+              {t("whatTheAgentDoes")}
               <textarea
                 className={`${input} min-h-28`}
                 value={draft.prompt}
                 onChange={(e) => setDraft({ ...draft, prompt: e.target.value })}
-                placeholder="Run the tests. If any fail, find out why and fix them, then say what you changed."
+                placeholder={t("runTheTestsIf")}
               />
             </label>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
               <label className="flex flex-1 flex-col gap-1 text-sm font-medium">
-                When
+                {t("when")}
                 <select
                   className={input}
                   value={s?.kind}
@@ -98,13 +99,13 @@ export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open:
                     setDraft({ ...draft, schedule: e.target.value === "every" ? { kind: "every", minutes: 60 } : { kind: "daily", time: "09:00", days: [1, 2, 3, 4, 5] } })
                   }
                 >
-                  <option value="daily">At a time of day</option>
-                  <option value="every">Every so many minutes</option>
+                  <option value="daily">{t("atATimeOf")}</option>
+                  <option value="every">{t("everySoManyMinutes")}</option>
                 </select>
               </label>
               {s?.kind === "every" ? (
                 <label className="flex flex-col gap-1 text-sm font-medium sm:w-36">
-                  Minutes
+                  {t("minutes")}
                   <input
                     type="number"
                     min={MIN_INTERVAL_MINUTES}
@@ -116,13 +117,13 @@ export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open:
                 </label>
               ) : s ? (
                 <label className="flex flex-col gap-1 text-sm font-medium sm:w-36">
-                  Time
+                  {t("time")}
                   <input type="time" className={input} value={s.time} onChange={(e) => setDraft({ ...draft, schedule: { ...s, time: e.target.value } })} />
                 </label>
               ) : null}
             </div>
             {s?.kind === "daily" && (
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Days">
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("days")}>
                 {DAYS.map((d, i) => {
                   const on = s.days.includes(i);
                   return (
@@ -140,38 +141,37 @@ export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open:
               </div>
             )}
             <label className="flex flex-col gap-1 text-sm font-medium">
-              Mode
+              {t("mode")}
               <select className={input} value={draft.mode} onChange={(e) => setDraft({ ...draft, mode: e.target.value as Draft["mode"] })}>
                 {modesFor(policy).filter((m) => m.id !== "plan").map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.label}
+                    {modeText[m.id].label}
                   </option>
                 ))}
               </select>
             </label>
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">In its own worktree</p>
+                <p className="text-sm font-medium">{t("inItsOwnWorktree")}</p>
                 <p className="text-xs leading-4 text-muted">
-                  Each run works in a fresh git checkout, so the project folder isn&apos;t touched. Its changes are committed on a new branch for
-                  you to review and merge, and the run is archived. Needs a git repository.
+                  {t("eachRunWorksIn")}
                 </p>
               </div>
-              <Switch checked={draft.worktree} label="In its own worktree" onChange={(worktree) => setDraft({ ...draft, worktree })} />
+              <Switch checked={draft.worktree} label={t("inItsOwnWorktree")} onChange={(worktree) => setDraft({ ...draft, worktree })} />
             </div>
-            {ctx && <p className="text-xs text-muted">Runs with {ctx.model}{ctx.modelInfo?.provider ? ` (${ctx.modelInfo.provider.label})` : ""}, the model picked now.</p>}
+            {ctx && <p className="text-xs text-muted">{t("runsWith", { model: ctx.model })}{ctx.modelInfo?.provider ? ` (${ctx.modelInfo.provider.label})` : ""}{t("theModelPickedNow")}</p>}
             <div className="flex flex-wrap justify-end gap-2 pt-1">
               <button type="button" className={secondaryBtn} onClick={() => (setDraft(null), setError(null))}>
-                Cancel
+                {t("cancel")}
               </button>
               <button type="button" className={primaryBtn} disabled={busy || !ctx} onClick={() => void save()}>
-                {draft.id ? "Save" : "Add automation"}
+                {draft.id ? t("save") : t("addAutomation")}
               </button>
             </div>
           </div>
         ) : (
           <>
-            {list.length === 0 && <p className="text-sm text-muted">No automations in this project yet.</p>}
+            {list.length === 0 && <p className="text-sm text-muted">{t("noAutomationsInThis")}</p>}
             <ul className="flex flex-col divide-y divide-border">
               {list.map((a) => (
                 <li key={a.id} className="flex flex-col gap-2 py-3">
@@ -180,14 +180,14 @@ export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open:
                       <p className="truncate text-[15px] font-medium">{a.name}</p>
                       <p className="text-sm text-muted">
                         {describeSchedule(a.schedule)}
-                        {a.enabled && a.nextAt ? ` · next ${when(a.nextAt)}` : a.enabled ? "" : " · off"}
-                        {a.worktree ? " · own worktree" : ""}
+                        {a.enabled && a.nextAt ? t("next", { when: when(a.nextAt) }) : a.enabled ? "" : t("off")}
+                        {a.worktree ? t("ownWorktree") : ""}
                       </p>
                       <p className="mt-0.5 text-xs break-words text-muted">{lastRunLine(a)}</p>
                     </div>
                     <Switch
                       checked={a.enabled}
-                      label={`${a.name} on`}
+                      label={t("on", { name: a.name })}
                       onChange={(enabled) => void act(() => saveAutomation({ ...draftOf(a), ctx: a.ctx, enabled }))}
                     />
                   </div>
@@ -203,22 +203,22 @@ export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open:
                         })
                       }
                     >
-                      Run now
+                      {t("runNow")}
                     </button>
                     {a.lastRun?.sessionId && (
                       <button type="button" className={secondaryBtn} onClick={() => onOpenSession(a.lastRun!.sessionId!)}>
-                        Last run
+                        {t("lastRun")}
                       </button>
                     )}
                     <button type="button" className={secondaryBtn} onClick={() => setDraft(draftOf(a))}>
-                      Edit
+                      {t("edit")}
                     </button>
                     <button
                       type="button"
                       className={`${secondaryBtn} text-danger`}
-                      onClick={() => window.confirm(`Delete the automation “${a.name}”? Sessions it ran stay.`) && void act(() => deleteAutomation(a.id))}
+                      onClick={() => window.confirm(t("confirmDelete", { name: a.name })) && void act(() => deleteAutomation(a.id))}
                     >
-                      Delete
+                      {t("delete")}
                     </button>
                   </div>
                 </li>
@@ -226,7 +226,7 @@ export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open:
             </ul>
             <div>
               <button type="button" className={primaryBtn} disabled={!ctx} onClick={() => setDraft(blank())}>
-                New automation
+                {t("newAutomation")}
               </button>
             </div>
           </>

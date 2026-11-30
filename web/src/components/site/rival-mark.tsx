@@ -6,13 +6,14 @@ import type { RIVALS } from "./content";
 /**
  * Each product's tile in its own app icon's colours, taken from the icon on its own site (checked 2026-11-30):
  * ChatGPT black on white, Claude's orange mark, opencode white on near-black, LM Studio white on its purple
- * gradient. Marks from the same MIT icon set as the app's provider logos. Names and logos belong to their owners.
+ * gradient, Ollama black on white. Marks from the same MIT icon set as the app's provider logos. Names and logos belong to their owners.
  */
 const TILES: Record<string, { background: string; color: string }> = {
   ChatGPT: { background: "#ffffff", color: "#000000" },
   Claude: { background: "var(--site-fill-2)", color: "#d97757" },
   opencode: { background: "#131010", color: "#ffffff" },
   "LM Studio": { background: "linear-gradient(135deg, #6b74ed, #5018c0)", color: "#ffffff" },
+  Ollama: { background: "#ffffff", color: "#000000" },
 };
 
 export function RivalMark({ rival, size = 44 }: { rival: (typeof RIVALS)[number] | "neuralgtr"; size?: number }) {

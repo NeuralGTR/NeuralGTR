@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 
+import { getTranslations } from "next-intl/server";
+
 import { THEME_COLORS } from "@/lib/theme";
 
 /**
@@ -8,12 +10,13 @@ import { THEME_COLORS } from "@/lib/theme";
  * browsers install without one, and the app needs the network for every reply anyway. The id stays "/" so apps
  * installed before the chat moved to /app (2026-11-29) stay the same app; they open at /app now.
  */
-export default function manifest(): MetadataRoute.Manifest {
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const t = await getTranslations("common.meta");
   return {
     id: "/",
     name: "NeuralGTR",
     short_name: "NeuralGTR",
-    description: "A free AI workspace for every model. Private by default, no account needed.",
+    description: t("shortDescription"),
     start_url: "/app",
     scope: "/",
     display: "standalone",
@@ -27,8 +30,8 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
-      { name: "New chat", url: "/app", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "Code", url: "/app/code", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: t("newChat"), url: "/app", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: t("code"), url: "/app/code", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
     ],
   };
 }

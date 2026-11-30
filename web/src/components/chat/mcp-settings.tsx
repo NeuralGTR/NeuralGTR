@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
@@ -48,9 +49,9 @@ const toInput = (r: Row): McpServerInput =>
     ? { name: r.name.trim(), type: "stdio", command: r.command.trim(), args: splitArgs(r.args), env: parseSecrets(r.secrets, false) }
     : { name: r.name.trim(), type: "http", url: r.url.trim(), headers: parseSecrets(r.secrets, true) };
 
-const EXAMPLES: { label: string; row: Row }[] = [
-  { label: "Example: a local server", row: { name: "filesystem", type: "stdio", command: "npx", args: "-y @modelcontextprotocol/server-filesystem .", url: "", secrets: "" } },
-  { label: "Example: a remote server", row: { name: "remote", type: "http", command: "", args: "", url: "https://example.com/mcp", secrets: "Authorization: Bearer YOUR_TOKEN" } },
+const EXAMPLES: { id: "local" | "remote"; row: Row }[] = [
+  { id: "local", row: { name: "filesystem", type: "stdio", command: "npx", args: "-y @modelcontextprotocol/server-filesystem .", url: "", secrets: "" } },
+  { id: "remote", row: { name: "remote", type: "http", command: "", args: "", url: "https://example.com/mcp", secrets: "Authorization: Bearer YOUR_TOKEN" } },
 ];
 
 type SignIn = { status: "idle" } | { status: "waiting" } | { status: "failed"; error: string };
@@ -60,6 +61,7 @@ type SignIn = { status: "idle" } | { status: "waiting" } | { status: "failed"; e
  * server's own sign-in page, and the desktop app keeps the token. `onDone` reloads the list.
  */
 export function McpSignIn({ server, projectId, onDone, className = "" }: { server: McpServerView; projectId?: string; onDone: () => void; className?: string }) {
+  const t = useTranslations("settings.mcp");
   const [state, setState] = useState<SignIn>({ status: "idle" });
   if (server.type !== "http") return null;
   const run = async (out: boolean) => {
@@ -77,19 +79,19 @@ export function McpSignIn({ server, projectId, onDone, className = "" }: { serve
   return (
     <span className={`flex flex-wrap items-center gap-x-2 text-xs text-muted ${className}`}>
       {state.status === "waiting" ? (
-        <span>Finish signing in in your browser…</span>
+        <span>{t("finishSigningInIn")}</span>
       ) : server.signedIn ? (
         <>
-          <span>Signed in</span>
+          <span>{t("signedIn")}</span>
           <button type="button" className={link} onClick={() => void run(true)}>
-            Sign out
+            {t("signOut")}
           </button>
         </>
       ) : (
         <>
-          {server.needsSignIn && <span className="text-danger">Needs you to sign in</span>}
+          {server.needsSignIn && <span className="text-danger">{t("needsYouToSign")}</span>}
           <button type="button" className={link} onClick={() => void run(false)}>
-            Sign in{server.needsSignIn ? "" : " (if the server uses OAuth)"}
+            {t("signIn")}{server.needsSignIn ? "" : t("ifTheServerUses")}
           </button>
         </>
       )}
@@ -103,6 +105,7 @@ export function McpSignIn({ server, projectId, onDone, className = "" }: { serve
  * app keeps them in its data folder with env and header values encrypted, and starts local ones in the sandbox.
  */
 export function McpEditor() {
+  const t = useTranslations("settings.mcp");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [saved, setSaved] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -120,16 +123,16 @@ export function McpEditor() {
         const r = l.user.map(toRow);
         setRows(r);
         setSaved(JSON.stringify(r));
-        if (l.userError) setError(`Your MCP servers file: ${l.userError} Saving here replaces it.`);
+        if (l.userError) setError(t("fileError", { error: l.userError }));
       },
       (e: unknown) => live && (setRows([]), setError(e instanceof Error ? e.message : String(e))),
     );
     return () => {
       live = false;
     };
-  }, [reload]);
+  }, [reload, t]);
 
-  if (!rows) return <p className="text-sm text-muted">Loading…</p>;
+  if (!rows) return <p className="text-sm text-muted">{t("loading")}</p>;
   const dirty = JSON.stringify(rows) !== saved;
   const change = (i: number, c: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...c } : r)));
   const save = async () => {
@@ -142,7 +145,7 @@ export function McpEditor() {
       setRows(back);
       setSaved(JSON.stringify(back));
       setReload((n) => n + 1);
-      setNote("Saved. Servers start with the next message.");
+      setNote(t("savedNote"));
     } catch (e) {
       setError((e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (Tool)?Error: /, ""));
     }
@@ -150,30 +153,30 @@ export function McpEditor() {
 
   return (
     <div className="flex flex-col gap-3">
-      {rows.length === 0 && <p className="text-sm text-muted">None yet. Add one, or start from an example.</p>}
+      {rows.length === 0 && <p className="text-sm text-muted">{t("noneYetAddOne")}</p>}
       {rows.map((r, i) => (
         <div key={i} className="flex flex-col gap-2 rounded-xl border border-border p-3">
           <div className="flex items-center gap-2">
             <input
               value={r.name}
               onChange={(e) => change(i, { name: e.target.value.replace(/[^A-Za-z0-9_-]/g, "") })}
-              placeholder="Name, e.g. github"
-              aria-label={`MCP server ${i + 1}: name`}
+              placeholder={t("nameEGGithub")}
+              aria-label={t("mcpServerName", { n: i + 1 })}
               className={`${input} min-w-0 flex-1`}
             />
             <select
               value={r.type}
               onChange={(e) => change(i, { type: e.target.value as Row["type"], secrets: "" })}
-              aria-label={`MCP server ${i + 1}: kind`}
+              aria-label={t("mcpServerKind", { n: i + 1 })}
               className="shrink-0 rounded-lg border border-border bg-background px-2.5 py-2 text-sm outline-none focus:border-muted"
             >
-              <option value="stdio">Local program</option>
-              <option value="http">Remote URL</option>
+              <option value="stdio">{t("localProgram")}</option>
+              <option value="http">{t("remoteUrl")}</option>
             </select>
             <button
               type="button"
               onClick={() => setRows(rows.filter((_, j) => j !== i))}
-              aria-label={`Remove MCP server ${i + 1}`}
+              aria-label={t("removeMcpServer", { n: i + 1 })}
               className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-danger"
             >
               <TrashIcon size={15} />
@@ -184,15 +187,15 @@ export function McpEditor() {
               <input
                 value={r.command}
                 onChange={(e) => change(i, { command: e.target.value })}
-                placeholder="Command, e.g. npx"
-                aria-label={`MCP server ${i + 1}: command`}
+                placeholder={t("commandEGNpx")}
+                aria-label={t("mcpServerCommand", { n: i + 1 })}
                 className={`${input} font-mono text-[13px]`}
               />
               <input
                 value={r.args}
                 onChange={(e) => change(i, { args: e.target.value })}
-                placeholder='Arguments, e.g. -y some-mcp-server "a folder"'
-                aria-label={`MCP server ${i + 1}: arguments`}
+                placeholder={t("argumentsEGY")}
+                aria-label={t("mcpServerArguments", { n: i + 1 })}
                 className={`${input} font-mono text-[13px]`}
               />
             </>
@@ -201,8 +204,8 @@ export function McpEditor() {
               value={r.url}
               onChange={(e) => change(i, { url: e.target.value })}
               inputMode="url"
-              placeholder="https://example.com/mcp"
-              aria-label={`MCP server ${i + 1}: URL`}
+              placeholder={t("httpsExampleComMcp")}
+              aria-label={t("mcpServerUrl", { n: i + 1 })}
               className={`${input} font-mono text-[13px]`}
             />
           )}
@@ -216,12 +219,12 @@ export function McpEditor() {
             value={r.secrets}
             onChange={(e) => change(i, { secrets: e.target.value })}
             rows={2}
-            placeholder={r.type === "stdio" ? "Environment, one per line: API_KEY=value" : "Headers, one per line: Authorization: Bearer token"}
-            aria-label={`MCP server ${i + 1}: ${r.type === "stdio" ? "environment" : "headers"}`}
+            placeholder={r.type === "stdio" ? t("environmentOnePerLine") : t("headersOnePerLine")}
+            aria-label={t("mcpServer", { n: i + 1, kind: r.type })}
             className={`${input} resize-y font-mono text-[13px]`}
           />
           <p className="text-xs text-muted">
-            Values are encrypted with your system keychain and never shown again; a name on its own keeps its saved value.
+            {t("valuesAreEncryptedWith")}
           </p>
         </div>
       ))}
@@ -231,16 +234,16 @@ export function McpEditor() {
           onClick={() => setRows([...rows, { name: "", type: "stdio", command: "", args: "", url: "", secrets: "" }])}
           className={`${secondaryBtn} flex items-center gap-1.5`}
         >
-          <PlusIcon size={15} /> Add server
+          <PlusIcon size={15} /> {t("addServer")}
         </button>
         {EXAMPLES.map((ex) => (
-          <button key={ex.label} type="button" onClick={() => setRows([...rows, ex.row])} className={secondaryBtn}>
-            {ex.label}
+          <button key={ex.id} type="button" onClick={() => setRows([...rows, ex.row])} className={secondaryBtn}>
+            {ex.id === "local" ? t("examples.local") : t("examples.remote")}
           </button>
         ))}
         {dirty && (
           <button type="button" onClick={() => void save()} className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground">
-            Save servers
+            {t("saveServers")}
           </button>
         )}
       </div>

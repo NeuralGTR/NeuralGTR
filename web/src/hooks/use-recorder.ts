@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { speechEngine, transcribeSamples } from "@/lib/voice/transcribe";
@@ -12,6 +13,7 @@ import { toSamples16k } from "@/lib/voice/wav";
  * `recheck` looks again (after the recognizer failed for good).
  */
 export function useRecorder(onText: (text: string) => void) {
+  const t = useTranslations("composer.errors");
   const [engine, setEngine] = useState<"server" | "device" | null>(null);
   const available = engine !== null;
   const [recording, setRecording] = useState(false);
@@ -36,7 +38,7 @@ export function useRecorder(onText: (text: string) => void) {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch {
-      setError("Microphone access was blocked.");
+      setError(t("micBlocked"));
       return;
     }
     const r = new MediaRecorder(stream);
@@ -60,7 +62,7 @@ export function useRecorder(onText: (text: string) => void) {
     rec.current = r;
     r.start();
     setRecording(true);
-  }, [engine]);
+  }, [engine, t]);
 
   const stop = useCallback(() => rec.current?.stop(), []);
 

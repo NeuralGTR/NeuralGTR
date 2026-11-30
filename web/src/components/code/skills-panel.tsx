@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { BUILT_IN_SKILLS, type CustomList, type SkillInfo } from "@/lib/agent/commands";
@@ -11,11 +12,7 @@ import { DownloadIcon, EditIcon, PlusIcon, TrashIcon } from "@/components/ui/ico
 
 import { Switch } from "./inspector";
 
-const GROUPS: { source: SkillInfo["source"]; title: string; empty: string }[] = [
-  { source: "project", title: "This project", empty: "None yet. Skills here are in .neuralgtr/skills or .agents/skills and travel with the project." },
-  { source: "user", title: "Yours, in every project", empty: "None yet. Yours are in ~/.neuralgtr/skills." },
-  { source: "built-in", title: "Built in", empty: "" },
-];
+const GROUPS: SkillInfo["source"][] = ["project", "user", "built-in"];
 
 const offKey = () => [...skillsOff()].sort().join("\n");
 
@@ -25,6 +22,12 @@ const offKey = () => [...skillsOff()].sort().join("\n");
  * Editing a built-in saves a copy that replaces it.
  */
 export function SkillsPanel({ project, model, onChanged }: { project: CodeProject; model?: string; onChanged?: () => void }) {
+  const t = useTranslations("code.skillsPanel");
+  const groups: Record<SkillInfo["source"], { title: string; empty: string }> = {
+    project: { title: t("groups.project"), empty: t("groups.projectEmpty") },
+    user: { title: t("groups.user"), empty: t("groups.userEmpty") },
+    "built-in": { title: t("groups.builtIn"), empty: "" },
+  };
   const [custom, setCustom] = useState<CustomList | null>(null);
   const [draft, setDraft] = useState<SkillDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -86,27 +89,28 @@ export function SkillsPanel({ project, model, onChanged }: { project: CodeProjec
           onClick={() => setDraft({ scope, name: "", description: "", body: "" })}
           className="flex min-h-9 items-center gap-1.5 rounded-full bg-accent px-3 text-sm font-medium text-accent-foreground"
         >
-          <PlusIcon size={15} /> New skill
+          <PlusIcon size={15} /> {t("newSkill")}
         </button>
         <button type="button" onClick={() => run(async () => ((await importSkill(project.id, scope, "zip")) ? "Imported." : null))} className="min-h-9 rounded-full border border-border px-3 text-sm hover:bg-hover">
-          Import .zip
+          {t("importZip")}
         </button>
         <button type="button" onClick={() => run(async () => ((await importSkill(project.id, scope, "folder")) ? "Imported." : null))} className="min-h-9 rounded-full border border-border px-3 text-sm hover:bg-hover">
-          Import folder
+          {t("importFolder")}
         </button>
         <label className="ml-auto flex items-center gap-1 text-xs text-muted">
-          Save to
+          {t("saveTo")}
           <select value={scope} onChange={(e) => setScope(e.target.value as SkillScope)} className="h-8 rounded-full bg-transparent px-1 text-xs text-foreground hover:bg-hover">
-            <option value="project">this project</option>
-            <option value="user">all my projects</option>
+            <option value="project">{t("thisProject2")}</option>
+            <option value="user">{t("allMyProjects")}</option>
           </select>
         </label>
       </div>
       {(error || note) && <p className={`px-4 pt-3 text-sm ${error ? "text-danger" : "text-muted"}`}>{error ?? note}</p>}
       <p className="px-4 pt-3 text-xs leading-5 text-muted">
-        The agent sees every skill that is on and loads one when a task fits; type /name to run one. Describe a skill with /create-skill and the agent writes it.
+        {t("theAgentSeesEvery")}
       </p>
-      {GROUPS.map((g) => {
+      {GROUPS.map((source) => {
+        const g = { source, ...groups[source] };
         const items = list.filter((s) => s.source === g.source);
         if (!items.length && !g.empty) return null;
         return (
@@ -120,28 +124,28 @@ export function SkillsPanel({ project, model, onChanged }: { project: CodeProjec
                   <li key={`${s.source}:${s.name}`} className="flex items-start gap-2 py-2">
                     <div className="min-w-0 flex-1">
                       <p className="font-mono text-[13px]">/{s.name}</p>
-                      <p className="text-xs leading-5 text-muted">{shadowed ? "Replaced by your own skill of this name." : s.description || "No description"}</p>
+                      <p className="text-xs leading-5 text-muted">{shadowed ? t("replacedByYourOwn") : s.description || t("noDescription")}</p>
                     </div>
-                    <button type="button" onClick={() => void edit(s)} aria-label={`Edit ${s.name}`} title={s.source === "built-in" ? "Customize (saves a copy that replaces it)" : "Edit"} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground">
+                    <button type="button" onClick={() => void edit(s)} aria-label={t("edit", { name: s.name })} title={s.source === "built-in" ? t("customizeSavesACopy") : t("edit2")} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground">
                       <EditIcon size={14} />
                     </button>
                     {s.source !== "built-in" && (
                       <>
-                        <button type="button" onClick={() => run(async () => ((await exportSkill(project.id, s.name)) ? `Exported ${s.name}.` : null))} aria-label={`Export ${s.name}`} title="Export as .zip" className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground">
+                        <button type="button" onClick={() => run(async () => ((await exportSkill(project.id, s.name)) ? t("exported", { name: s.name }) : null))} aria-label={t("export", { name: s.name })} title={t("exportAsZip")} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground">
                           <DownloadIcon size={14} />
                         </button>
                         <button
                           type="button"
-                          onClick={() => window.confirm(`Delete the skill ${s.name} and its folder?`) && run(async () => (await deleteSkill(project.id, s.name, s.source as SkillScope), `Deleted ${s.name}.`))}
-                          aria-label={`Delete ${s.name}`}
-                          title="Delete"
+                          onClick={() => window.confirm(t("confirmDelete", { name: s.name })) && run(async () => (await deleteSkill(project.id, s.name, s.source as SkillScope), t("deleted", { name: s.name })))}
+                          aria-label={t("delete", { name: s.name })}
+                          title={t("delete2")}
                           className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-danger"
                         >
                           <TrashIcon size={14} />
                         </button>
                       </>
                     )}
-                    {!shadowed && <Switch on={!off.has(s.name)} onChange={(on) => setSkillOff(s.name, !on)} label={`${s.name} on`} />}
+                    {!shadowed && <Switch on={!off.has(s.name)} onChange={(on) => setSkillOff(s.name, !on)} label={t("on", { name: s.name })} />}
                   </li>
                 );
               })}
@@ -170,6 +174,7 @@ export function SkillEditor({
   /** Writes the skill with AI from what the user describes (lib/tools/skill-writer.ts); no box without it. */
   ai?: (request: string, current: SkillDraft) => Promise<{ name: string; description: string; body: string }>;
 }) {
+  const t = useTranslations("code.skillsPanel");
   const [d, setD] = useState(draft);
   const [ask, setAsk] = useState("");
   const [writing, setWriting] = useState(false);
@@ -200,11 +205,11 @@ export function SkillEditor({
         onSave(d);
       }}
     >
-      <h3 className="text-sm font-medium">{draft.previous ? `Edit ${draft.previous}` : draft.body ? `Customize ${draft.name}` : "New skill"}</h3>
+      <h3 className="text-sm font-medium">{draft.previous ? t("edit3", { previous: draft.previous }) : draft.body ? t("customize", { name: draft.name }) : t("newSkill")}</h3>
       {ai && (
         <div className="flex flex-col gap-2 rounded-xl border border-border p-3">
           <label htmlFor="skill-ai" className="text-xs text-muted">
-            {improving ? "Ask AI to change it" : "Describe it and let AI write it"}
+            {improving ? t("askAiToChange") : t("describeItAndLet")}
           </label>
           <textarea
             id="skill-ai"
@@ -218,46 +223,46 @@ export function SkillEditor({
             }}
             rows={2}
             disabled={writing}
-            placeholder={improving ? "e.g. Also ask for the budget first, and end with a shopping list." : scopes ? "e.g. Cut a release: bump the version, update the changelog, tag it and push." : "e.g. Plan a week of meals for my diet, with a shopping list."}
+            placeholder={improving ? t("eGAlsoAsk") : scopes ? t("eGCutA") : t("eGPlanA")}
             className={`${field} resize-y`}
           />
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs text-muted">{writing ? "Writing…" : "You can edit everything before you save."}</p>
+            <p className="text-xs text-muted">{writing ? t("writing") : t("youCanEditEverything")}</p>
             <button
               type="button"
               onClick={() => void write()}
               disabled={writing || !ask.trim()}
               className="min-h-9 shrink-0 rounded-full border border-border px-3 text-sm hover:bg-hover disabled:opacity-50"
             >
-              {writing ? "Writing…" : improving ? "Change it" : "Write it"}
+              {writing ? t("writing") : improving ? t("changeIt") : t("writeIt")}
             </button>
           </div>
           {aiError && <p className="text-sm text-danger">{aiError}</p>}
         </div>
       )}
       <label className="text-xs text-muted">
-        Name (what you type after /)
-        <input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder={scopes ? "release" : "meal-plan"} className={`${field} mt-1 font-mono`} required />
+        {t("nameWhatYouType")}
+        <input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder={scopes ? t("release") : t("mealPlan")} className={`${field} mt-1 font-mono`} required />
       </label>
       <label className="text-xs text-muted">
-        Description (the agent reads this to decide when to use it)
-        <input value={d.description} onChange={(e) => setD({ ...d, description: e.target.value })} placeholder={scopes ? "Cut a release: bump the version, update the changelog, tag it." : "Plan a week of meals with a shopping list."} className={`${field} mt-1`} />
+        {t("descriptionTheAgentReads")}
+        <input value={d.description} onChange={(e) => setD({ ...d, description: e.target.value })} placeholder={scopes ? t("cutAReleaseBump") : t("planAWeekOf")} className={`${field} mt-1`} />
       </label>
       {!draft.previous && scopes && (
         <label className="text-xs text-muted">
-          Save to
+          {t("saveTo")}
           <select value={d.scope} onChange={(e) => setD({ ...d, scope: e.target.value as SkillScope })} className={`${field} mt-1`}>
-            <option value="project">This project (.neuralgtr/skills)</option>
-            <option value="user">All my projects (~/.neuralgtr/skills)</option>
+            <option value="project">{t("thisProjectNeuralgtrSkills")}</option>
+            <option value="user">{t("allMyProjectsNeuralgtr")}</option>
           </select>
         </label>
       )}
       <label className="flex min-h-64 flex-1 flex-col text-xs text-muted">
-        Instructions
+        {t("instructions")}
         <textarea
           value={d.body}
           onChange={(e) => setD({ ...d, body: e.target.value })}
-          placeholder={scopes ? "1. Read CHANGELOG.md and the commits since the last tag.\n2. ..." : "1. Ask about diet and budget if not given.\n2. ..."}
+          placeholder={scopes ? t("n1ReadChangelogMd") : t("n1AskAboutDiet")}
           className={`${field} mt-1 min-h-64 flex-1 resize-none font-mono text-[13px] leading-5`}
           required
         />
@@ -265,10 +270,10 @@ export function SkillEditor({
       {error && <p className="text-sm text-danger">{error}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} className="min-h-9 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-foreground">
-          Cancel
+          {t("cancel")}
         </button>
         <button type="submit" className="min-h-9 rounded-full bg-accent px-4 text-sm font-medium text-accent-foreground">
-          Save
+          {t("save")}
         </button>
       </div>
     </form>

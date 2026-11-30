@@ -77,6 +77,30 @@ export function modelCard(m: ModelInfo): { title: string; maker: string; blurb: 
   return k && { title: k.title, maker: k.maker, blurb: k.blurb };
 }
 
+/**
+ * Who made a model, read from its name, for the picker's logo when we don't know the model itself: a GGUF on this
+ * computer ("Qwen3-4B-Instruct-2507-Q4_K_M") or a provider's model id ("meta-llama/llama-3.3-70b"). Undefined when the
+ * name doesn't say.
+ */
+const MAKERS: [RegExp, string][] = [
+  // Fine-tunes and distills name their base too ("DeepSeek-R1-Distill-Qwen", "Hermes-3-Llama"): the maker comes first.
+  [/deepseek/i, "DeepSeek"],
+  [/hermes|nous/i, "Nous"],
+  [/qwen|qwq/i, "Qwen"],
+  [/gemma|gemini/i, "Google"],
+  [/mistral|ministral|mixtral|devstral|magistral|codestral|pixtral/i, "Mistral"],
+  [/gpt-oss|\bgpt-|\bo[134]-/i, "OpenAI"],
+  [/llama/i, "Meta"],
+  [/\bphi-?\d/i, "Microsoft"],
+  [/smollm/i, "Hugging Face"],
+  [/\bglm/i, "Z.ai"],
+  [/kimi/i, "Moonshot"],
+  [/granite/i, "IBM"],
+];
+export function makerFromName(name: string): string | undefined {
+  return MAKERS.find(([re]) => re.test(name))?.[1];
+}
+
 /** For each strength, the model on offer that ranks highest (ties go to the one listed first). */
 export function bestFor(models: ModelInfo[]): Map<string, Strength[]> {
   const out = new Map<string, Strength[]>();

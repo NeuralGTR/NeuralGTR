@@ -1,19 +1,25 @@
+import { useLocale, useTranslations } from "next-intl";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 
-import { PRODUCTS } from "@/components/site/content";
+import { siteContent } from "@/components/site/content";
 import { PageHero, PRODUCT_LOOK, SiteIcon, Section, Tick } from "@/components/site/parts";
 import { Person } from "@/components/site/people";
 import { EndCta, Status } from "@/components/site/shell";
 
-export const metadata: Metadata = { title: "Products · NeuralGTR" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("site.products");
+  return { title: t("metaTitle") };
+}
 
 export default function ProductsPage() {
+  const { PRODUCTS } = siteContent(useLocale());
+  const t = useTranslations("site.products");
   return (
     <>
-      <PageHero icon="team" eyebrow="Products" tint="lilac" person="arms" title="One workspace, wherever you work.">
-        The same models, chats and settings in each. Start in the browser today; the desktop app runs models on your own
-        computer.
+      <PageHero icon="team" eyebrow={t("products")} tint="lilac" person="arms" title={t("oneWorkspaceWhereverYou")}>
+        {t("theSameModelsChats")}
       </PageHero>
       <Section>
         <ul className="grid gap-4 lg:grid-cols-2">
@@ -35,7 +41,7 @@ export default function ProductsPage() {
                 </ul>
                 <span className="mt-8 flex items-end justify-between gap-4">
                   <span className="flex items-center gap-2 text-sm font-medium">
-                    More about {p.name} <SiteIcon name="arrow" size={2} className="transition-transform duration-200 group-hover:translate-x-1" />
+                    {t("moreAbout", { name: p.name })} <SiteIcon name="arrow" size={2} className="transition-transform duration-200 group-hover:translate-x-1" />
                   </span>
                   <Person name={PRODUCT_LOOK[p.id].person} className="-mb-8 hidden h-36 w-auto shrink-0 sm:block" />
                 </span>

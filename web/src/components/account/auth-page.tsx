@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -19,6 +20,7 @@ type Step = "signin" | "signup" | "mfa" | "reset";
  * (`/login?reset=TOKEN`). `?next=/path` returns there afterwards; `?mode=signup` opens sign-up.
  */
 export function AuthPage() {
+  const t = useTranslations("account.authPage");
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const resetToken = params.get("reset");
@@ -90,7 +92,7 @@ export function AuthPage() {
     e.preventDefault();
     setError(null);
     if ((step === "signup" || step === "reset") && form.password !== form.confirm) {
-      setError("The passwords don't match.");
+      setError(t("passwordsDontMatch"));
       return;
     }
     setBusy(true);
@@ -108,7 +110,7 @@ export function AuthPage() {
         await api("/api/auth/login/verify", { body: { code: form.code } });
       } else {
         await api("/api/auth/reset", { body: { token: resetToken, password: form.password } });
-        setDone("Password set. Sign in with it now.");
+        setDone(t("passwordSet"));
         setForm((f) => ({ ...f, email: resetEmail ?? f.email, password: "", confirm: "" }));
         window.history.replaceState(null, "", "/login");
         go("signin");
@@ -125,24 +127,24 @@ export function AuthPage() {
   if (info?.mode === "off") {
     return (
       <Shell>
-        <h1 className="text-2xl font-semibold tracking-tight">Accounts are off</h1>
-        <p className="mt-2 text-sm text-muted">This server runs without accounts. Your chats stay in your browser.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("accountsAreOff")}</h1>
+        <p className="mt-2 text-sm text-muted">{t("thisServerRunsWithout")}</p>
         <Link href="/app" className="mt-6 inline-block text-sm underline underline-offset-4">
-          Back to chat
+          {t("backToChat")}
         </Link>
       </Shell>
     );
   }
 
   const adminConsole = info?.console === true;
-  const title = { signin: adminConsole ? "Admin console" : "Welcome back", signup: "Create your account", mfa: "Two-step verification", reset: "Set a new password" }[step];
+  const title = { signin: adminConsole ? t("titles.adminConsole") : t("titles.welcomeBack"), signup: t("titles.signup"), mfa: t("titles.mfa"), reset: t("titles.reset") }[step];
   const subtitle = {
     signin: adminConsole
-      ? "Sign in with an admin account's passkey, or its password and two-step code."
-      : "Sign in to keep your usage, devices and security in one place.",
-    signup: "Free. Your chats, projects and memories sync across your devices, encrypted.",
-    mfa: "Enter the 6-digit code from your authenticator app, or one of your recovery codes.",
-    reset: resetEmail ? `For ${resetEmail}.` : "Checking your link…",
+      ? t("subtitles.adminConsole")
+      : t("subtitles.signin"),
+    signup: t("subtitles.signup"),
+    mfa: t("subtitles.mfa"),
+    reset: resetEmail ? t("subtitles.resetFor", { email: resetEmail }) : t("subtitles.checkingLink"),
   }[step];
   const signupOpen = info?.signup !== "closed";
 
@@ -154,11 +156,11 @@ export function AuthPage() {
       <form onSubmit={submit} className="mt-7 flex flex-col gap-4" noValidate>
         {done && <Notice kind="ok">{done}</Notice>}
         {step === "signup" && (
-          <Field label="Name" autoComplete="name" value={form.name} onChange={set("name")} placeholder="Optional" maxLength={80} />
+          <Field label={t("name")} autoComplete="name" value={form.name} onChange={set("name")} placeholder={t("optional")} maxLength={80} />
         )}
         {(step === "signin" || step === "signup") && (
           <Field
-            label="Email"
+            label={t("email")}
             type="email"
             autoComplete={step === "signin" ? "username webauthn" : "email"}
             required
@@ -169,25 +171,25 @@ export function AuthPage() {
         )}
         {(step === "signin" || step === "signup" || step === "reset") && (
           <Field
-            label={step === "signin" ? "Password" : "New password"}
+            label={step === "signin" ? t("password") : t("newPassword")}
             type="password"
             autoComplete={step === "signin" ? "current-password" : "new-password"}
             required
             autoFocus={step === "reset"}
             value={form.password}
             onChange={set("password")}
-            hint={step === "signin" ? undefined : `At least ${PASSWORD_MIN} characters. A few random words work well.`}
+            hint={step === "signin" ? undefined : t("atLeastCharactersA", { passwordMin: PASSWORD_MIN })}
           />
         )}
         {(step === "signup" || step === "reset") && (
-          <Field label="Confirm password" type="password" autoComplete="new-password" required value={form.confirm} onChange={set("confirm")} />
+          <Field label={t("confirmPassword")} type="password" autoComplete="new-password" required value={form.confirm} onChange={set("confirm")} />
         )}
         {step === "signup" && info?.signup === "invite" && (
-          <Field label="Invite code" required value={form.invite} onChange={set("invite")} placeholder="GTR-XXXX-XXXX" autoComplete="off" />
+          <Field label={t("inviteCode")} required value={form.invite} onChange={set("invite")} placeholder={t("gtrXxxxXxxx")} autoComplete="off" />
         )}
         {step === "mfa" && (
           <Field
-            label="Code"
+            label={t("code")}
             inputMode="text"
             autoComplete="one-time-code"
             autoFocus
@@ -199,18 +201,18 @@ export function AuthPage() {
         )}
         <Notice>{error}</Notice>
         <Button type="submit" variant="primary" busy={busy} disabled={step === "reset" && !resetEmail} className="mt-1 py-2.5">
-          {step === "signin" ? "Sign in" : step === "signup" ? "Create account" : step === "mfa" ? "Verify" : "Set password"}
+          {step === "signin" ? t("signIn") : step === "signup" ? t("createAccount") : step === "mfa" ? t("verify") : t("setPassword")}
         </Button>
         {step === "signin" && canPasskey && (
           <>
             <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
               <span className="h-px flex-1 bg-border" />
-              or
+              {t("or")}
               <span className="h-px flex-1 bg-border" />
             </div>
             <Button onClick={() => void passkey()} busy={busy} className="py-2.5">
               <KeyGlyph />
-              Sign in with a passkey
+              {t("signInWithA")}
             </Button>
           </>
         )}
@@ -219,30 +221,30 @@ export function AuthPage() {
       <div className="mt-6 flex flex-col gap-3 text-sm text-muted">
         {step === "signin" && signupOpen && (
           <p>
-            New here?{" "}
+            {t("newHere")}
             <button type="button" onClick={() => go("signup")} className="text-foreground underline underline-offset-4">
-              Create an account
+              {t("createAnAccount")}
             </button>
           </p>
         )}
-        {step === "signin" && !signupOpen && !adminConsole && <p>Sign-up is closed on this server. Ask an admin for an account.</p>}
-        {step === "signin" && <p>Forgot your password? Ask an admin for a set-password link.</p>}
+        {step === "signin" && !signupOpen && !adminConsole && <p>{t("signUpIsClosed")}</p>}
+        {step === "signin" && <p>{t("forgotYourPasswordAsk")}</p>}
         {step === "signup" && (
           <p>
-            Have an account?{" "}
+            {t("haveAnAccount")}
             <button type="button" onClick={() => go("signin")} className="text-foreground underline underline-offset-4">
-              Sign in
+              {t("signIn")}
             </button>
           </p>
         )}
         {step === "mfa" && (
           <button type="button" onClick={() => go("signin")} className="self-start text-foreground underline underline-offset-4">
-            Use a different account
+            {t("useADifferentAccount")}
           </button>
         )}
         {info?.mode === "optional" && !adminConsole && (
           <Link href="/app" className="text-foreground underline underline-offset-4">
-            Continue without an account
+            {t("continueWithoutAnAccount")}
           </Link>
         )}
       </div>
@@ -251,10 +253,11 @@ export function AuthPage() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
+  const t = useTranslations("account.authPage");
   return (
     <main className="flex min-h-dvh flex-col items-center bg-background px-4 py-10 text-foreground sm:justify-center">
       <div className="w-full max-w-sm">
-        <Link href="/" aria-label="NeuralGTR" className="mb-10 inline-block">
+        <Link href="/" aria-label={t("neuralgtr")} className="mb-10 inline-block">
           <LogoLockup height={24} />
         </Link>
         {children}

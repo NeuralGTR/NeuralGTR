@@ -10,11 +10,6 @@
 export const SERVICES = ["model", "search", "embedding"] as const;
 export type ServiceName = (typeof SERVICES)[number];
 
-export const SERVICE_LABELS: Record<ServiceName, string> = {
-  model: "Model servers",
-  search: "Web search (SearXNG)",
-  embedding: "Embedding server",
-};
 
 /** Upper bounds (ms) of the latency buckets; one more bucket holds everything slower. */
 export const LATENCY_BUCKETS = [100, 250, 500, 1000, 2500, 5000, 10_000, 30_000, 60_000] as const;

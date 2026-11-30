@@ -14,9 +14,13 @@ const UI_NAMES = new Set([
   "aria-roledescription",
   "aria-valuetext",
   "description",
+  "empty",
+  "eyebrow",
   "hint",
   "label",
+  "next",
   "placeholder",
+  "prev",
   "title",
 ]);
 

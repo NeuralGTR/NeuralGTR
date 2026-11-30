@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { offerToFragment } from "@/lib/pairing/channel";
@@ -32,6 +33,7 @@ const PLATFORM: Record<string, string> = {
  * a native dialog before this browser gets anything.
  */
 export function YourComputers() {
+  const t = useTranslations("code.yourComputers");
   const [s, setS] = useState<ListState>({ status: "loading" });
   useEffect(() => {
     let live = true;
@@ -45,7 +47,7 @@ export function YourComputers() {
         if (!r.ok)
           return {
             status: "failed",
-            error: "Couldn't load your computers. Try again later.",
+            error: t("loadFailed"),
           } as const;
         const v = (await r.json()) as { computers: Listed[]; relay: boolean };
         return {
@@ -58,27 +60,24 @@ export function YourComputers() {
         () =>
           ({
             status: "failed",
-            error: "Couldn't reach the server. Check your connection.",
+            error: t("unreachable"),
           }) as const,
       )
       .then((next) => live && setS(next));
     return () => {
       live = false;
     };
-  }, []);
+  }, [t]);
 
   if (s.status === "loading")
-    return <p className="text-sm text-muted">Looking for your computers…</p>;
+    return <p className="text-sm text-muted">{t("lookingForYourComputers")}</p>;
   if (s.status === "signed-out")
     return (
       <p className="text-sm leading-6 text-muted">
-        <a
+        {t.rich("signInToSee", { link: (chunks) => <a
           href="/login"
           className="text-foreground underline underline-offset-2"
-        >
-          Sign in
-        </a>{" "}
-        to see the computers in your account, or pair with a code as below.
+        >{chunks}</a> })}
       </p>
     );
   if (s.status === "failed")
@@ -86,12 +85,7 @@ export function YourComputers() {
   if (!s.computers.length)
     return (
       <p className="text-sm leading-6 text-muted">
-        No computers in your account yet. In NeuralGTR Desktop, signed in to
-        this account, turn on{" "}
-        <strong className="font-medium text-foreground">
-          Settings → Code → Phones and browsers → Connect through your account
-        </strong>
-        .
+        {t.rich("noComputersInYour", { strong: (chunks) => <strong className="font-medium text-foreground">{chunks}</strong> })}
       </p>
     );
   return (
@@ -104,8 +98,7 @@ export function YourComputers() {
           <div className="min-w-0">
             <p className="truncate text-sm font-medium">{c.name}</p>
             <p className="text-xs text-muted">
-              {PLATFORM[c.platform] ?? c.platform} · listed{" "}
-              {new Date(c.updatedAt).toLocaleDateString()}
+              {PLATFORM[c.platform] ?? c.platform} {t("listed", { value: new Date(c.updatedAt).toLocaleDateString() })}
             </p>
           </div>
           <a
@@ -113,7 +106,7 @@ export function YourComputers() {
             aria-disabled={!s.relay}
             className={`inline-flex min-h-11 shrink-0 items-center rounded-full border border-border px-4 text-sm hover:bg-hover ${s.relay ? "" : "pointer-events-none opacity-50"}`}
           >
-            Connect
+            {t("connect")}
           </a>
         </li>
       ))}

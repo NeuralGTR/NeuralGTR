@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
 import { streamChat, streamCompletion, type StreamHandlers } from "@/lib/chat/api-client";
@@ -42,6 +43,7 @@ export function codeSideRequest(model: ModelInfo | string, history: SideHistory)
  * `request` sends the question, and a new `key` (another chat or session) closes the panel.
  */
 export function useSideQuestion(request: SideRequest, key: string | null) {
+  const t = useTranslations("chat.sideQuestionPanel");
   const [state, dispatch] = useReducer(sideTransition, closedSide as SideQuestion);
   const attempt = useRef(0);
   const controller = useRef<AbortController | null>(null);
@@ -94,7 +96,7 @@ export function useSideQuestion(request: SideRequest, key: string | null) {
         .then(() => dispatch({ type: "done", attempt: id }))
         .catch((e: unknown) => {
           if (ctrl.signal.aborted && ctrl.signal.reason !== "timeout") return; // stopped or closed: already a state
-          const error = ctrl.signal.reason === "timeout" ? "No answer after 2 minutes. Try again or pick another model." : e instanceof Error ? e.message : String(e);
+          const error = ctrl.signal.reason === "timeout" ? t("timedOut") : e instanceof Error ? e.message : String(e);
           dispatch({ type: "fail", attempt: id, error });
         })
         .finally(() => {
@@ -102,7 +104,7 @@ export function useSideQuestion(request: SideRequest, key: string | null) {
           if (controller.current === ctrl) controller.current = null;
         });
     },
-    [request, abort],
+    [request, abort, t],
   );
 
   const ask = useCallback(

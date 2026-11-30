@@ -1,0 +1,631 @@
+{
+  "compare": {
+    "yes": "Yes",
+    "no": "No",
+    "neuralgtrNextToThe": "NeuralGTR next to the apps you may use today. Each cell is checked against the product's own pages; where something needs a qualifier, it says so in words.",
+    "localAndCloudModels": "Local and cloud models, in one free app.",
+    "neuralgtrComparedWith": "NeuralGTR compared with {join}",
+    "asOf": "As of {comparedAsOf}",
+    "comparedAsOfFrom": "Compared as of {comparedAsOf}, from each product's public pages; products change, so check theirs too. ChatGPT, Claude, opencode, LM Studio and Ollama are trademarks of their owners, shown only to compare. “Separate app” means the company offers a coding agent as a different product.",
+    "comingFromAnotherApp": "Coming from another app?",
+    "from": "From {from}",
+    "compare": "Compare",
+    "switching": "Switching",
+    "metaTitle": "Compare · NeuralGTR",
+    "metaDescription": "How NeuralGTR compares with ChatGPT, Claude, opencode and LM Studio: local models, your own keys, no account, free."
+  },
+  "faq": {
+    "questionsAnswered": "Questions, answered.",
+    "faq": "FAQ",
+    "metaTitle": "Questions · NeuralGTR"
+  },
+  "features": {
+    "everyFeatureWorksWith": "Every feature works with local models, your own keys and ours, in the desktop app and the browser.",
+    "everythingYouDExpect": "Everything you'd expect, with any model.",
+    "andMore": "And more",
+    "features": "Features",
+    "metaTitle": "Features · NeuralGTR",
+    "metaDescription": "Web search with sources, long documents, charts, voice, memory you control and Python, with any model."
+  },
+  "howItWorks": {
+    "neuralgtrIsTheApp2": "NeuralGTR is the app you chat and code in. The model that answers can run in one of three places; switch for any chat, and the app always shows which one you're using.",
+    "oneAppYouChoose": "One app. You choose where the AI runs.",
+    "whereYourMessagesGo": "Where your messages go",
+    "everyChatNamesIts": "Every chat names its model and where it runs, on the picker next to the message box. Change it and the next message goes to the new place, and only there.",
+    "thePickerShowsWhere": "The picker shows where each chat goes.",
+    "aModelOnYour": "A model on your computer in one click.",
+    "addAKeyOnce": "Add a key once; it's encrypted and never sent back to the browser. Any OpenAI-compatible server works too, including your company's own.",
+    "bringTheModelsYou": "Bring the models you already pay for.",
+    "whereYouUseIt": "Where you use it.",
+    "allProducts": "All products",
+    "howItWorks": "How it works",
+    "alwaysVisible": "Always visible",
+    "localModels": "Local models",
+    "yourOwnKeys": "Your own keys",
+    "waysIn": "Ways in",
+    "metaTitle": "How it works · NeuralGTR",
+    "metaDescription": "NeuralGTR is the app you chat and code in. The model that answers runs on your computer, at a provider you pick, or on our servers.",
+    "desktopApp": "Desktop app",
+    "desktopAppBody": "The full app for macOS, Windows and Linux, and the one that runs models on your computer.",
+    "browserApp": "Browser app",
+    "browserAppBody": "The same app in any browser, with your own keys or our hosted models. Nothing to install.",
+    "terminalAndChrome": "Terminal and Chrome",
+    "terminalAndChromeBody": "Extra ways in: ngtr and the Chrome extension connect to the desktop app on your computer, or to your account."
+  },
+  "home": {
+    "openSourceAgpl3": "Open source, AGPL-3.0",
+    "runAiOnYour": "Run AI on your own computer.",
+    "chatAndCodeWith": "Chat and code with open models that run on your machine. <span>Documents, web search and voice built in. Need a bigger model? Use your own key, or ours.</span>",
+    "worksWith": "Works with",
+    "worksWithTheModels": "Works with the models and servers you already use",
+    "yourModelsYourKeys": "Your models. Your keys.",
+    "yourComputer": "Your computer.",
+    "modelsThatRunOn": "Models that run on your machine.",
+    "pickARecommendedModel": "Pick a recommended model and the desktop app downloads and starts it. Your chats never leave the computer, and it works offline.",
+    "anyGgufFromHugging": "Any GGUF from Hugging Face runs too, or connect the Ollama or LM Studio server you already have.",
+    "anyProviderWithYour": "Any provider, with your own key.",
+    "addAKeyFor": "Add a key for OpenAI, Anthropic, Gemini, OpenRouter or any OpenAI-compatible server, next to the models on your computer and the free hosted ones.",
+    "switchForAnyChat": "Switch for any chat. The app always shows which model you're using, and where your messages go.",
+    "anAgentThatWorks": "An agent that works in your projects.",
+    "itReadsEditsAnd": "It reads, edits and tests your code, and saves checkpoints you can rewind to. You decide what it may do without asking.",
+    "inTheDesktopApp": "In the desktop app, in your terminal with ngtr, and with whichever model you choose.",
+    "searchDocumentsAndVoice": "Search, documents and voice.",
+    "answersFromTheWeb": "Answers from the web cite their sources with numbers you can click. Long PDFs are searched in full, and you can talk instead of type.",
+    "theSameModelsChats": "The same models, chats and settings in each.",
+    "oneWorkspaceWhereverYou": "One workspace, wherever you work.",
+    "inEveryProduct": "In every product",
+    "yourChatsAreYours": "Your chats are yours. These are promises the app keeps today.",
+    "privateByDefault": "Private by default.",
+    "howWeHandleYour": "How we handle your data",
+    "howNeuralgtrStandsNext": "How NeuralGTR stands next to the apps you may use today, checked against their own pages.",
+    "localAndCloudModels": "Local and cloud models, in one free app.",
+    "seeTheComparison": "See the comparison",
+    "vs": "vs {name}",
+    "localModels": "Local models",
+    "everyModel": "Every model",
+    "code": "Code",
+    "builtIn": "Built in",
+    "products": "Products",
+    "privacy": "Privacy",
+    "compare": "Compare",
+    "metaTitle": "NeuralGTR · Your private AI workspace, for every model",
+    "more": {
+      "desktop": "The desktop app",
+      "howItWorks": "How it works",
+      "code": "NeuralGTR Code",
+      "features": "Every feature"
+    }
+  },
+  "privacy": {
+    "yourChatsAreYours": "Your chats are yours. These are promises the app keeps today, and the one choice that matters most is yours: where the model that answers runs.",
+    "privateByDefault": "Private by default.",
+    "itDependsOnThe": "It depends on the model you pick, and the app shows it.",
+    "seeForYourself": "See for yourself.",
+    "privacy": "Privacy",
+    "whereYourMessagesGo": "Where your messages go",
+    "metaTitle": "Privacy · NeuralGTR",
+    "metaDescription": "No account needed, no training on your chats, no ads, and you choose where every chat goes."
+  },
+  "productsCode": {
+    "codeInTheDesktop": "Code in the desktop app: the session on the left, the changes it made on the right.",
+    "everyChangeAsA": "Every change, as a diff you can rewind.",
+    "neuralgtrCodeShowingA": "NeuralGTR Code showing a session and the diff of the files it changed",
+    "theRealThing": "The real thing"
+  },
+  "productsDesktop": {
+    "withALocalModel": "With a local model, your chat goes to the model on your own computer and nowhere else. Documents, charts and memory all work without the network; only what you ask for online, like web search, goes out.",
+    "turnTheWiFi": "Turn the Wi-Fi off. It still answers.",
+    "offline": "Offline"
+  },
+  "products": {
+    "theSameModelsChats": "The same models, chats and settings in each. Start in the browser today; the desktop app runs models on your own computer.",
+    "oneWorkspaceWhereverYou": "One workspace, wherever you work.",
+    "moreAbout": "More about {name}",
+    "products": "Products",
+    "metaTitle": "Products · NeuralGTR"
+  },
+  "productsWeb": {
+    "theSameChatSettings": "The same chat, settings and features as the desktop app.",
+    "theWholeAppIn": "The whole app, in a browser tab.",
+    "theNeuralgtrChatIn": "The NeuralGTR chat in a browser",
+    "theRealThing": "The real thing"
+  },
+  "teams": {
+    "runItOnYour": "Run it on your own terms.",
+    "withTheDesktopApp": "With the desktop app and a local model, a chat goes to the model on loopback and works with the network off.",
+    "localModelsKeepCompany": "Local models keep company data on company machines.",
+    "tryItBeforeYou": "Try it before you roll it out.",
+    "forTeams": "For teams",
+    "nothingLeavesTheLaptop": "Nothing leaves the laptop",
+    "metaTitle": "Teams · NeuralGTR",
+    "metaDescription": "Self-host NeuralGTR, keep models on staff laptops, and manage it with a team policy and an admin console."
+  },
+  "phoneMenu": {
+    "menu": "Menu",
+    "products": "Products",
+    "learn": "Learn"
+  },
+  "productPage": {
+    "whatItDoes": "What it does",
+    "alsoInNeuralgtr": "Also in NeuralGTR",
+    "metaTitle": "{name} · NeuralGTR"
+  },
+  "scenes": {
+    "pauseTheAnimation": "Pause the animation",
+    "playTheAnimation": "Play the animation",
+    "neuralgtrOffline": "NeuralGTR <span>· offline</span>",
+    "aChatInThe": "A chat in the desktop app with Wi-Fi off: a question about a 38-page contract, answered with page citations by {name} running on the computer.",
+    "neuralgtr": "NeuralGTR",
+    "newChat": "+ New chat",
+    "code": "Code",
+    "today": "Today",
+    "supplierContract": "Supplier contract",
+    "q3ByRegion": "Q3 by region",
+    "csvImporter": "CSV importer",
+    "supplierAgreementPdf38": "supplier-agreement.pdf · 38 pages",
+    "readingSupplierAgreementPdf": "Reading supplier-agreement.pdf",
+    "readSupplierAgreementPdf": "Read supplier-agreement.pdf",
+    "askAnything": "Ask anything",
+    "thisComputer": "This computer",
+    "modelPicker": "Model picker",
+    "theModelPickerSwitches": "The model picker switches between a model on this computer, a provider with your own key, and NeuralGTR's hosted models; each time, the message goes only to the place the picker shows.",
+    "summarizeThisContractIn": "Summarize this contract in five points.",
+    "model": "Model",
+    "sending": "Sending…",
+    "codeCsvImporter": "Code <span>· csv-importer</span>",
+    "neuralgtrCodeFixesA": "NeuralGTR Code fixes a bug: it reads two files, edits one with a three-line diff, asks before running npm test, the 12 tests pass, and a checkpoint is saved to rewind to.",
+    "files": "FILES",
+    "src": "src/",
+    "importTs": "import.ts",
+    "csvTs": "csv.ts",
+    "tests": "tests/",
+    "importTestTs": "import.test.ts",
+    "packageJson": "package.json",
+    "theImporterDropsRows": "The importer drops rows with quoted commas. Fix it and run the tests.",
+    "readSrcImportTs": "Read src/import.ts",
+    "readTestsImportTest": "Read tests/import.test.ts",
+    "editSrcImportTs": "Edit src/import.ts",
+    "runNpmTest": "Run <code>npm test</code>?",
+    "allow": "Allow",
+    "deny": "Deny",
+    "ranNpmTest": "Ran npm test",
+    "checkpoint3": "Checkpoint 3",
+    "rewindToUndoEvery": "Rewind to undo every change",
+    "parserNgtr": "~/parser — ngtr",
+    "theNgtrCommandIn": "The ngtr command in a terminal: asked why parse() fails on empty lines, it reads the file, searches the project, edits it, asks before running the tests, and explains the fix.",
+    "parser": "~/parser $",
+    "readSrcParseTs": "<span>●</span> Read src/parse.ts",
+    "searchParse6Matches": "<span>●</span> Search “parse(” <span>· 6 matches</span>",
+    "editSrcParseTs": "<span>●</span> Edit src/parse.ts <span>+2</span>",
+    "runNpmTestY": "<span>?</span> Run npm test <span>[y/N]</span>",
+    "y": "y",
+    "n31TestsPass": "✓ 31 tests pass",
+    "plansExample": "plans.example",
+    "theChromeExtensionS": "The Chrome extension's side panel: asked which plan gives the most storage per dollar, it asks to read the site, reads the three plans on the page, and answers.",
+    "pickAPlan": "Pick a plan",
+    "sidePanel": "Side panel",
+    "letNeuralgtrReadPlans": "Let NeuralGTR read plans.example?",
+    "allowOnce": "Allow once",
+    "no": "No",
+    "readingThePage": "Reading the page",
+    "readThePage": "Read the page",
+    "settingsLocalModels": "Settings → Local models",
+    "theDesktopAppS": "The desktop app's local models: pressing Get on {name} downloads it, starts it, and it is ready to use offline.",
+    "recommended": "Recommended",
+    "get": "Get",
+    "starting": "Starting",
+    "running": "Running",
+    "readyWorksWithThe": "Ready. Works with the network off.",
+    "downloadsFromHuggingFace": "Downloads from Hugging Face, runs on this computer.",
+    "webSearch": "Web search",
+    "aQuestionAnsweredWith": "A question answered with web search: three sources appear, and the answer cites them with numbers.",
+    "whenIsTheEclipse": "When is the eclipse in Spain?",
+    "searchedTheWeb": "Searched the web",
+    "charts": "Charts",
+    "aReplyDrawnAs": "A reply drawn as a bar chart of sales by region, with the bars growing in.",
+    "q3SalesByRegion": "Q3 sales by region, as a chart",
+    "voice": "Voice",
+    "voiceModeTheMicrophone": "Voice mode: the microphone level moves while you speak, and your words appear as text.",
+    "listening": "Listening",
+    "tapToTalk": "Tap to talk",
+    "answering": "Answering",
+    "settingsMemory": "Settings → Memory",
+    "theMemoryListA": "The memory list: a new memory is added, and each one can be edited or deleted.",
+    "editDelete": "Edit · Delete",
+    "offInPrivateChats": "Off in private chats. Yours to see and change.",
+    "documents": "Documents",
+    "a212PagePdf": "A 212-page PDF is searched in full: a progress bar fills page by page, then the matching passages are listed with page numbers.",
+    "annualReportPdf212": "annual-report.pdf · 212 pages",
+    "searchingPageOf212": "Searching page {max, number} of 212",
+    "searchedAll212Pages": "Searched all 212 pages",
+    "p": "p. {value, number}",
+    "python": "Python",
+    "pythonRunningInThe": "Python running in the browser: three lines of pandas are written, run, and print totals per region.",
+    "ranPython": "Ran Python",
+    "routeOnThisComputer": "This computer · {name}",
+    "routeYourKey": "Your key · OpenAI",
+    "routeHosted": "Hosted · free",
+    "staysOnThisComputer": "Stays on this computer.",
+    "goesToOpenai": "Goes to OpenAI, with your own key.",
+    "goesToOurServers": "Goes to our servers. Not trained on, not logged.",
+    "destYourComputer": "Your computer",
+    "destAProviderYouPick": "A provider you pick",
+    "destWithYourOwnApiKey": "With your own API key",
+    "destNeuralgtrHosted": "NeuralGTR hosted",
+    "destOpenModelsFree": "Open models, free"
+  },
+  "shell": {
+    "openInYourBrowser": "Open in your browser",
+    "downloadForFree": "Download for free",
+    "desktopAppComingSoon": "Desktop app · Coming soon",
+    "now": "Now",
+    "neuralgtrHome": "NeuralGTR home",
+    "site": "Site",
+    "soon": "· Soon",
+    "aFreeAiWorkspace": "A free AI workspace for models on your own computer, and any other model you choose. Private by default, no account needed.",
+    "footer": "Footer",
+    "n2026NeuralgtrFreeWith": "© 2026 NeuralGTR. Free, with no ads, and we don't train on your chats.",
+    "freeWithNoAccount": "Free, with no account. Download the desktop app to run models on your own computer.",
+    "noAccountNoDownload": "No account, no download. The desktop app with local models follows as soon as it's out.",
+    "products": "Products",
+    "openTheApp": "Open the app",
+    "learn": "Learn",
+    "getStarted": "Get started",
+    "openSource": "Open source",
+    "openCode": "Open Code",
+    "download": "Download",
+    "signIn": "Sign in",
+    "createAnAccount": "Create an account",
+    "sourceCode": "Source code",
+    "licenseAgpl30": "License: AGPL-3.0",
+    "tryItInYourBrowser": "Try it in your browser now."
+  },
+  "themeSwitch": {
+    "theme": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "content": {
+    "products": {
+      "desktop": {
+        "name": "Desktop app",
+        "line": "The main app: runs models on your computer",
+        "title": "The whole workspace, on your own computer",
+        "lead": "NeuralGTR Desktop is the full app for macOS, Windows and Linux, and the one that runs open models on your own machine. Pick a recommended model, it downloads and starts, and your chats never leave the computer.",
+        "status": "Free download",
+        "statusSoon": "Coming soon",
+        "points": {
+          "runsOpenModels": "Runs open models with llama.cpp: a recommended one in one click, or any GGUF from Hugging Face",
+          "connectsToOllama": "Connects to Ollama, LM Studio or any OpenAI-compatible server you already run",
+          "everythingInThe": "Everything in the browser app, plus your MCP servers in chats",
+          "computerAccessWhen": "Computer access when you ask: the model can run a command, open a file or take a screenshot, and asks before each step",
+          "worksWithoutAn": "Works without an account; sign in only if you want sync",
+          "macosWindowsAnd": "macOS, Windows and Linux: deb, rpm, AppImage, Flatpak, Snap and AUR"
+        }
+      },
+      "code": {
+        "name": "NeuralGTR Code",
+        "line": "A coding agent that works in your projects",
+        "title": "A coding agent that stays on your machine",
+        "lead": "Code reads your project, edits files, runs your commands and tests, and shows every change as a diff you can rewind. It works with any model, including one running on your computer.",
+        "status": "In the desktop app",
+        "statusSoon": "Coming soon, with the desktop app",
+        "points": {
+          "readsYourProject": "Reads your project, edits files, runs your commands and tests",
+          "asksBeforeCommands": "Asks before commands; diffs, checkpoints and rewind for every change",
+          "optionalSandboxPer": "Optional sandbox per project on macOS, Linux and Windows",
+          "parallelSessionsOn": "Parallel sessions on their own git branches, plan mode, MCP, skills and hooks",
+          "tokenAndDollar": "Token and dollar caps per turn and session"
+        }
+      },
+      "cli": {
+        "name": "ngtr for the terminal",
+        "line": "The agent as a command, for SSH and scripts",
+        "title": "Code in your terminal",
+        "lead": "ngtr is the same coding agent as a command: a full-screen interface in your terminal, or one-shot runs for scripts and CI. A VS Code extension opens it beside your editor with the file you're in.",
+        "status": "Comes with the desktop app",
+        "statusSoon": "Coming soon, with the desktop app",
+        "points": {
+          "theSameAgent": "The same agent, tools and permissions as Code in the desktop app",
+          "worksOverSsh": "Works over SSH, in scripts and in CI",
+          "aVsCode": "A VS Code extension opens it next to your editor",
+          "sessionsCheckpointsAnd": "Sessions, checkpoints and approvals kept on your computer"
+        }
+      },
+      "extension": {
+        "name": "Chrome extension",
+        "line": "A side-panel chat, and an agent for sites",
+        "title": "NeuralGTR in your own browser",
+        "lead": "A side-panel chat next to the page you're on, and an agent that can use sites for you in your own Chrome. It asks before it touches a new site, and you can pause it at any time.",
+        "status": "Coming soon to the Chrome Web Store",
+        "points": {
+          "aChatIn": "A chat in Chrome's side panel, with any model",
+          "anAgentThat": "An agent that clicks, types and reads pages in a tab group of its own",
+          "asksBeforeEach": "Asks before each new site; pause or stop it at any time",
+          "linksToThe": "Links to the desktop app or your account"
+        }
+      },
+      "web": {
+        "name": "Browser app",
+        "line": "Nothing to install, no account",
+        "title": "The app in any browser",
+        "lead": "Chat in any browser with our hosted open models or your own API keys. As a guest your history stays in that browser; sign in only if you want it on other devices too.",
+        "status": "Available now",
+        "points": {
+          "noSignUp": "No sign-up: chat as a guest, with your history kept in this browser",
+          "ourHostedOpen": "Our hosted open models, free, or your own API keys",
+          "documentsWebSearch": "Documents, web search, voice, memory, charts and Python",
+          "installItAs": "Install it as an app on your computer or phone"
+        }
+      }
+    },
+    "routes": {
+      "onYourComputer": {
+        "title": "On your computer",
+        "where": "Desktop app",
+        "body": "The desktop app downloads a free open model and runs it on your own machine. It works offline.",
+        "data": "They stay on your computer."
+      },
+      "yourOwnApi": {
+        "title": "Your own API key",
+        "where": "Desktop or browser",
+        "body": "Connect OpenAI, Anthropic, Gemini, OpenRouter, or any OpenAI-compatible server, including your company's own.",
+        "data": "To the provider you picked, under its terms."
+      },
+      "ourHostedModels": {
+        "title": "Our hosted models",
+        "where": "Desktop or browser",
+        "body": "Open models we run for you, free and with no account. The quickest way to try NeuralGTR.",
+        "data": "To our servers to be answered. We don't train on them or log their text."
+      }
+    },
+    "engines": {
+      "anyGgufOn": {
+        "name": "Any GGUF on Hugging Face"
+      },
+      "llamaCpp": {},
+      "ollama": {},
+      "lmStudio": {},
+      "vllm": {},
+      "anyOpenaiCompatible": {
+        "name": "Any OpenAI-compatible server"
+      }
+    },
+    "features": {
+      "webSearchWith": {
+        "title": "Web search with sources",
+        "body": "Numbered citations you can click; self-host the search too."
+      },
+      "longDocuments": {
+        "title": "Long documents",
+        "body": "PDFs, Word, spreadsheets. Big files are searched in full, not truncated."
+      },
+      "chartsAndTables": {
+        "title": "Charts and tables",
+        "body": "Answers as charts, tables, diagrams, quizzes and flashcards, with CSV export."
+      },
+      "voice": {
+        "title": "Voice",
+        "body": "Talk instead of type. Speech recognition and the voice can run on your device."
+      },
+      "memoryYouControl": {
+        "title": "Memory you control",
+        "body": "See, edit, pin or delete everything it remembers. Off for private chats."
+      },
+      "pythonBuiltIn": {
+        "title": "Python built in",
+        "body": "Analyses data in a Python runtime inside your browser, not on a server."
+      }
+    },
+    "more": {
+      "projects": {
+        "title": "Projects",
+        "body": "Folders of chats that share instructions and files."
+      },
+      "privateChats": {
+        "title": "Private chats",
+        "body": "Not saved, no memory, never synced."
+      },
+      "skills": {
+        "title": "Skills",
+        "body": "Reusable instructions, called with /name."
+      },
+      "mcpServers": {
+        "title": "MCP servers",
+        "body": "Your tools and data sources, in chats and Code."
+      },
+      "canvas": {
+        "title": "Canvas",
+        "body": "A side editor for drafts and code the model edits with you."
+      },
+      "usageLimits": {
+        "title": "Usage limits",
+        "body": "Token and dollar caps per turn and session in Code."
+      },
+      "sharing": {
+        "title": "Sharing",
+        "body": "Read-only links, or a live chat with your team."
+      },
+      "installAsAn": {
+        "title": "Install as an app",
+        "body": "From the browser on desktop and phone."
+      }
+    },
+    "promises": {
+      "noAccountNeeded": {
+        "title": "No account needed",
+        "body": "In the desktop app or the browser. A guest's history stays in that browser."
+      },
+      "weDonT": {
+        "title": "We don't train on your chats",
+        "body": "No pipeline uses them. We show no ads and sell no data."
+      },
+      "noMessageText": {
+        "title": "No message text in our logs",
+        "body": "Our servers don't write what you send to their logs."
+      },
+      "syncedDataIs": {
+        "title": "Synced data is encrypted",
+        "body": "If you sign in and sync, your data is encrypted at rest with a key per user."
+      },
+      "privateChatsStay": {
+        "title": "Private chats stay private",
+        "body": "Never synced, saved or remembered."
+      },
+      "yourKeysStay": {
+        "title": "Your keys stay secret",
+        "body": "Provider keys are encrypted and never sent back to the browser."
+      }
+    },
+    "teams": {
+      "selfHostEverything": {
+        "title": "Self-host everything",
+        "body": "The app and web search from one container image, pointed at your own model servers."
+      },
+      "localByDefault": {
+        "title": "Local by default",
+        "body": "Staff run models on their own laptops; nothing leaves the device."
+      },
+      "teamPolicy": {
+        "title": "Team policy",
+        "body": "A managed policy file sets what the desktop app and its agent may do."
+      },
+      "adminConsole": {
+        "title": "Admin console",
+        "body": "Accounts, staff roles, passkeys, two-step sign-in and an audit log."
+      },
+      "spendingCaps": {
+        "title": "Spending caps",
+        "body": "Token and dollar caps per turn and session for the coding agent."
+      },
+      "sandboxedAgent": {
+        "title": "Sandboxed agent",
+        "body": "Code's commands run in the OS sandbox, and computer access is asked every time."
+      }
+    },
+    "compare": {
+      "runsModelsOn": {
+        "feature": "Runs models on your own computer",
+        "marks": {
+          "throughALocal": "Through a local server"
+        }
+      },
+      "modelsFromAny": {
+        "feature": "Models from any provider, with your own keys"
+      },
+      "useItWithout": {
+        "feature": "Use it without an account",
+        "marks": {
+          "limited": "Limited"
+        }
+      },
+      "chatWithYour": {
+        "feature": "Chat with your documents"
+      },
+      "webSearch": {
+        "feature": "Web search",
+        "marks": {
+          "withAPlugin": "With a plugin",
+          "withAnAccount": "With an account"
+        }
+      },
+      "voiceConversations": {
+        "feature": "Voice conversations"
+      },
+      "codingAgentThat": {
+        "feature": "Coding agent that edits your project",
+        "marks": {
+          "separateApp": "Separate app",
+          "launchesOtherTools": "Launches other tools"
+        }
+      },
+      "usesYourApps": {
+        "feature": "Uses the apps on your computer (computer use)",
+        "marks": {
+          "browserOnly": "Its browser only"
+        }
+      },
+      "freeToUse": {
+        "feature": "Free to use",
+        "marks": {
+          "freeTier": "Free tier"
+        }
+      },
+      "openSourceCode": {
+        "feature": "Open-source code"
+      }
+    },
+    "switching": {
+      "chatgptOrClaude": {
+        "from": "ChatGPT or Claude",
+        "body": "Keep using their models with your own key, next to free local ones, in one app that shows where each chat goes."
+      },
+      "opencode": {
+        "from": "opencode",
+        "body": "The same any-model coding agent idea, plus a full chat app with documents, web search, voice and memory."
+      },
+      "lmStudio": {
+        "from": "LM Studio",
+        "body": "Keep your local models, and add web search, voice, memory, cloud models when you need them, and a coding agent."
+      },
+      "ollama": {
+        "from": "Ollama",
+        "body": "Keep your Ollama models: NeuralGTR connects to it, and adds web search, voice, memory, cloud models when you need them, and a coding agent."
+      }
+    },
+    "faq": {
+      "isNeuralgtrA": {
+        "q": "Is NeuralGTR a hosted service?",
+        "a": "Only if you want it to be. The app runs on your computer (the desktop app) or in your browser, and your chats are kept there unless you sign in to sync. The model that answers runs where you choose: on your computer, at a provider you connect, or on our servers. Every chat shows which."
+      },
+      "whatDoI": {
+        "q": "What do I need to run a model locally?",
+        "a": "The desktop app, and a computer with enough memory for the model you pick: a small model runs on most laptops from the last few years, bigger ones want 16–32 GB. Download a recommended model or any GGUF from Hugging Face in the app, or point it at a server you already run, like Ollama or LM Studio. For now the app runs models with llama.cpp installed next to it (on a Mac: brew install llama.cpp)."
+      },
+      "doesAnythingLeave": {
+        "q": "Does anything leave my computer with a local model?",
+        "a": "Not your chat. It goes to the model on loopback on your own machine, and it works with the network off. Only features you ask for that need the internet, like web search, go out, and the app shows when they do."
+      },
+      "doINeed": {
+        "q": "Do I need an account?",
+        "a": "No. The desktop app works without one, and the browser app lets you chat as a guest with your history kept in that browser. An account is optional: it syncs between devices, encrypted, and lets you share chats."
+      },
+      "isItReally": {
+        "q": "Is it really free?",
+        "a": "Yes. No paid plan and no ads. Local models and your own keys have no limits from us; the hosted models have a fair-use allowance so they stay free for everyone."
+      },
+      "canMyCompany": {
+        "q": "Can my company run it on its own servers?",
+        "a": "Yes. The app and its search engine self-host from one container image, pointed at your own model servers, with accounts, passkeys and an admin console. The desktop app reads a team policy file your IT can manage."
+      },
+      "whatHappensWhen": {
+        "q": "What happens when I use a cloud provider's model?",
+        "a": "Your chat goes to the provider you chose, with your own key, under your agreement with them. The app always shows which provider a chat goes to, and we don't add anything to it."
+      }
+    },
+    "pages": {
+      "howItWorks": {
+        "label": "How it works"
+      },
+      "products": {
+        "label": "Products"
+      },
+      "features": {
+        "label": "Features"
+      },
+      "compare": {
+        "label": "Compare"
+      },
+      "privacy": {
+        "label": "Privacy"
+      },
+      "teams": {
+        "label": "Teams"
+      },
+      "faq": {
+        "label": "FAQ"
+      }
+    }
+  }
+}

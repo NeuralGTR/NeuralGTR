@@ -1,20 +1,23 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { Avatar, Button, Notice, inputClass } from "@/components/account/ui";
 import { DownloadIcon, PlusIcon, SearchIcon } from "@/components/ui/icons";
 import { useAdminData } from "@/hooks/use-admin-data";
 import { ago, compact } from "@/lib/accounts/client";
-import { STAFF_ROLES, STAFF_ROLE_INFO } from "@/lib/accounts/permissions";
+import { STAFF_ROLES } from "@/lib/accounts/permissions";
 import type { AdminUserRow, Page } from "@/lib/accounts/types";
 
 import { AddUserDialog } from "../add-user-dialog";
 import { ConsoleLink, useConsole } from "../console-context";
-import { ExportLink, Pager, UserBadges, selectClass } from "../shared";
+import { ExportLink, Pager, UserBadges, selectClass, useStaffRoleInfo } from "../shared";
 
 /** Every account: search, filter, sort, add, export. Each row opens the account's own page. */
 export function Users() {
+  const tr = useTranslations("admin.users");
+  const roleInfo = useStaffRoleInfo();
   const { can } = useConsole();
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
@@ -41,39 +44,39 @@ export function Users() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="relative w-full min-w-52 flex-1 sm:w-auto">
           <SearchIcon size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search email, name or id" aria-label="Search accounts" className={`${inputClass} py-2 pl-9`} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("searchEmailNameOr")} aria-label={tr("searchAccounts")} className={`${inputClass} py-2 pl-9`} />
         </div>
-        <select aria-label="Role" value={role} onChange={(e) => (setRole(e.target.value), setPage(1))} className={selectClass}>
-          <option value="">All accounts</option>
-          <option value="user">Not staff</option>
-          <option value="admin">All staff</option>
+        <select aria-label={tr("role")} value={role} onChange={(e) => (setRole(e.target.value), setPage(1))} className={selectClass}>
+          <option value="">{tr("allAccounts")}</option>
+          <option value="user">{tr("notStaff")}</option>
+          <option value="admin">{tr("allStaff")}</option>
           {STAFF_ROLES.map((r) => (
             <option key={r} value={r}>
-              Staff: {STAFF_ROLE_INFO[r].label}
+              {tr("staff")} {roleInfo[r].label}
             </option>
           ))}
         </select>
-        <select aria-label="Status" value={status} onChange={(e) => (setStatus(e.target.value), setPage(1))} className={selectClass}>
-          <option value="">Any status</option>
-          <option value="active">Active</option>
-          <option value="suspended">Suspended</option>
-          <option value="2fa">Two-step on</option>
+        <select aria-label={tr("status")} value={status} onChange={(e) => (setStatus(e.target.value), setPage(1))} className={selectClass}>
+          <option value="">{tr("anyStatus")}</option>
+          <option value="active">{tr("active")}</option>
+          <option value="suspended">{tr("suspended")}</option>
+          <option value="2fa">{tr("twoStepOn")}</option>
         </select>
-        <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value)} className={selectClass}>
-          <option value="newest">Newest</option>
-          <option value="oldest">Oldest</option>
-          <option value="active">Recently active</option>
-          <option value="usage">Most requests</option>
-          <option value="email">Email A-Z</option>
+        <select aria-label={tr("sort")} value={sort} onChange={(e) => setSort(e.target.value)} className={selectClass}>
+          <option value="newest">{tr("newest")}</option>
+          <option value="oldest">{tr("oldest")}</option>
+          <option value="active">{tr("recentlyActive")}</option>
+          <option value="usage">{tr("mostRequests")}</option>
+          <option value="email">{tr("emailAZ")}</option>
         </select>
         {can("data.export") && (
           <ExportLink href={`/api/admin/export/users?${filters}`}>
-            <DownloadIcon size={15} /> CSV
+            <DownloadIcon size={15} /> {tr("csv")}
           </ExportLink>
         )}
         {can("users.manage") && (
           <Button variant="primary" onClick={() => setAdding(true)}>
-            <PlusIcon size={15} /> Add account
+            <PlusIcon size={15} /> {tr("addAccount")}
           </Button>
         )}
       </div>
@@ -84,12 +87,12 @@ export function Users() {
             <table className="w-full text-left text-sm sm:min-w-[640px]">
               <thead className="border-b border-border text-xs text-muted">
                 <tr>
-                  <th className="py-2 pr-3 font-medium">Account</th>
-                  <th className="py-2 pr-3 font-medium">Status</th>
-                  <th className="py-2 pr-3 font-medium max-sm:hidden">Today</th>
-                  <th className="py-2 pr-3 font-medium max-sm:hidden">Total</th>
-                  <th className="py-2 pr-3 font-medium max-sm:text-right">Last active</th>
-                  <th className="py-2 font-medium max-sm:hidden">Joined</th>
+                  <th className="py-2 pr-3 font-medium">{tr("account")}</th>
+                  <th className="py-2 pr-3 font-medium">{tr("status")}</th>
+                  <th className="py-2 pr-3 font-medium max-sm:hidden">{tr("today")}</th>
+                  <th className="py-2 pr-3 font-medium max-sm:hidden">{tr("total")}</th>
+                  <th className="py-2 pr-3 font-medium max-sm:text-right">{tr("lastActive")}</th>
+                  <th className="py-2 font-medium max-sm:hidden">{tr("joined")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -118,11 +121,11 @@ export function Users() {
                 ))}
               </tbody>
             </table>
-            {data.items.length === 0 && <p className="py-6 text-center text-sm text-muted">No accounts match.</p>}
+            {data.items.length === 0 && <p className="py-6 text-center text-sm text-muted">{tr("noAccountsMatch")}</p>}
           </div>
           <div className="mt-4 flex items-center justify-between text-sm text-muted">
             <span>
-              {data.total} account{data.total === 1 ? "" : "s"}
+              {tr("account2", { total: data.total })}
             </span>
             <Pager page={page} pages={pages} onPage={setPage} />
           </div>

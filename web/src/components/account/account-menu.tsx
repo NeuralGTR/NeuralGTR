@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -19,6 +20,7 @@ const rowBtn = "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm tran
  * service's account page in the browser.
  */
 export function AccountMenu({ info, onSignOut }: { info: SessionInfo | null; onSignOut: () => void }) {
+  const t = useTranslations("account.accountMenu");
   const [open, setOpen] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -48,7 +50,7 @@ export function AccountMenu({ info, onSignOut }: { info: SessionInfo | null; onS
             if (desktop.account?.server && desktop.account.status === "signed-out") void desktop.signIn();
             setSigningIn(true);
           }} className="w-full rounded-full border border-border px-3 py-2 text-center text-sm hover:bg-hover">
-          Sign in
+          {t("signIn")}
         </button>
         <DesktopSignIn open={signingIn} onClose={() => setSigningIn(false)} desktop={desktop} />
       </div>
@@ -62,11 +64,11 @@ export function AccountMenu({ info, onSignOut }: { info: SessionInfo | null; onS
       <div className="flex gap-2 px-1 pb-1">
         {info.signup !== "closed" && (
           <Link href="/login?mode=signup" className="flex-1 rounded-full bg-accent px-3 py-2 text-center text-sm font-medium text-accent-foreground hover:opacity-90">
-            Sign up
+            {t("signUp")}
           </Link>
         )}
         <Link href="/login" className="flex-1 rounded-full border border-border px-3 py-2 text-center text-sm hover:bg-hover">
-          Sign in
+          {t("signIn")}
         </Link>
       </div>
     );
@@ -78,7 +80,7 @@ export function AccountMenu({ info, onSignOut }: { info: SessionInfo | null; onS
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" className={rowBtn}>
         <Avatar name={u.name} email={u.email} size={24} />
         <span className="min-w-0 flex-1 truncate text-left">{u.name || u.email}</span>
-        {u.role === "admin" && <span className="text-[11px] text-muted">Admin</span>}
+        {u.role === "admin" && <span className="text-[11px] text-muted">{t("admin")}</span>}
       </button>
       {open && (
         // A compact account menu, kept distinct from the message box's + menu (one-line items, plain icons).
@@ -93,7 +95,7 @@ export function AccountMenu({ info, onSignOut }: { info: SessionInfo | null; onS
           {/* In NeuralGTR Desktop too: the main process sends the page's account requests to the service. */}
           <Link role="menuitem" href="/account" className={menuItem}>
             <UserIcon size={16} />
-            Account
+            {t("account")}
           </Link>
           {u.role === "admin" && info.adminUrl && (
             // In NeuralGTR Desktop the console lives on the service (the app's own server has no /admin), so it
@@ -105,13 +107,13 @@ export function AccountMenu({ info, onSignOut }: { info: SessionInfo | null; onS
               className={menuItem}
             >
               <ShieldIcon size={16} />
-              Admin panel
+              {t("adminPanel")}
             </a>
           )}
           <div className="my-1 border-t border-border" />
           <button role="menuitem" type="button" onClick={onSignOut} className={`${menuItem} text-danger hover:bg-danger/10`}>
             <SignOutIcon size={16} />
-            Sign out
+            {t("signOut")}
           </button>
         </div>
       )}
@@ -126,25 +128,25 @@ const menuItem = "flex h-9 w-full items-center gap-2.5 px-3 text-left text-sm tr
  * small card above the message box. Chatting never needs it; "Not now" hides it until next time.
  */
 export function SignupNudge({ signupOpen, onDismiss }: { signupOpen: boolean; onDismiss: () => void }) {
+  const t = useTranslations("account.accountMenu");
   return (
     <div role="status" className="mx-auto mb-2 flex w-full max-w-3xl flex-col gap-3 rounded-2xl border border-border bg-background px-4 py-3 shadow-soft sm:flex-row sm:items-center">
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">Enjoying NeuralGTR?</p>
+        <p className="text-sm font-medium">{t("enjoyingNeuralgtr")}</p>
         <p className="text-sm leading-5 text-muted">
-          {signupOpen ? "Create a free account" : "Sign in"} to keep your chats and memories on every device (encrypted) and see your usage. Optional:
-          you can keep chatting as you are, and your chats stay in this browser.
+          {signupOpen ? t("createAFreeAccount") : t("signIn")} {t("toKeepYourChats")}
         </p>
       </div>
       <div className="flex shrink-0 gap-2">
         <button type="button" onClick={onDismiss} className="rounded-full px-3 py-2 text-sm text-muted hover:bg-hover hover:text-foreground">
-          Not now
+          {t("notNow")}
         </button>
         <Link href="/login" onClick={onDismiss} className="rounded-full border border-border px-4 py-2 text-sm hover:bg-hover">
-          Sign in
+          {t("signIn")}
         </Link>
         {signupOpen && (
           <Link href="/login?mode=signup" onClick={onDismiss} className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90">
-            Sign up
+            {t("signUp")}
           </Link>
         )}
       </div>

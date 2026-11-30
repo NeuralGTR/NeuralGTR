@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { splitUnifiedDiff } from "@/lib/agent/diff";
@@ -29,6 +30,7 @@ export function ChangesView({
   onUndoAll: () => Promise<void>;
   version: number;
 }) {
+  const t = useTranslations("code.changesView");
   const [diff, setDiff] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -90,15 +92,15 @@ export function ChangesView({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
         <p className="flex-1 text-xs text-muted">
-          {since ? "Every file changed in this session" : "Uncommitted changes"}
+          {since ? t("everyFileChangedIn") : t("uncommittedChanges")}
           {files.length > 0 &&
             ` · ${files.length} ${files.length === 1 ? "file" : "files"}`}
         </p>
         <button
           type="button"
           onClick={load}
-          aria-label="Reload changes"
-          title="Reload"
+          aria-label={t("reloadChanges")}
+          title={t("reload")}
           className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground"
         >
           <RefreshIcon size={14} />
@@ -107,10 +109,10 @@ export function ChangesView({
       <div className="min-h-0 flex-1 overflow-y-auto">
         {error && <p className="p-4 text-sm text-danger">{error}</p>}
         {diff === null && !error && (
-          <p className="p-4 text-sm text-muted">Loading…</p>
+          <p className="p-4 text-sm text-muted">{t("loading")}</p>
         )}
         {diff !== null && !files.length && (
-          <p className="p-4 text-sm text-muted">No changes.</p>
+          <p className="p-4 text-sm text-muted">{t("noChanges")}</p>
         )}
         {files.map((f) => (
           <div key={f.path} className="border-b border-border">
@@ -144,7 +146,7 @@ export function ChangesView({
             <input
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Commit message"
+              placeholder={t("commitMessage")}
               className="min-h-11 flex-1 rounded-full border border-border bg-transparent px-4 text-sm outline-none focus:border-foreground/40"
             />
             <button
@@ -153,7 +155,7 @@ export function ChangesView({
               onClick={() => void commit()}
               className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground disabled:opacity-40"
             >
-              Commit all
+              {t("commitAll")}
             </button>
           </div>
         )}
@@ -164,7 +166,7 @@ export function ChangesView({
             onClick={async () => {
               if (
                 !window.confirm(
-                  "Undo every change made in this session? Files go back to how they were before its first message.",
+                  t("confirmUndoAll"),
                 )
               )
                 return;
@@ -175,7 +177,7 @@ export function ChangesView({
             }}
             className="min-h-11 self-start rounded-full px-4 text-sm text-danger hover:bg-hover"
           >
-            Undo all changes in this session
+            {t("undoAllChangesIn")}
           </button>
         )}
       </footer>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
@@ -16,12 +17,12 @@ import { Avatar, Badge, Bars, Button, Field, KeyGlyph, Notice, PageHeader, Row, 
 
 type SectionId = "profile" | "security" | "devices" | "usage" | "data";
 
-const SECTIONS: { id: SectionId; label: string; icon: ReactNode }[] = [
-  { id: "profile", label: "Profile", icon: <SettingsIcon size={17} /> },
-  { id: "security", label: "Security", icon: <LockGlyph /> },
-  { id: "devices", label: "Devices", icon: <MonitorIcon size={17} /> },
-  { id: "usage", label: "Usage", icon: <SparkleIcon size={17} /> },
-  { id: "data", label: "Data & deletion", icon: <DownloadIcon size={17} /> },
+const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
+  { id: "profile", icon: <SettingsIcon size={17} /> },
+  { id: "security", icon: <LockGlyph /> },
+  { id: "devices", icon: <MonitorIcon size={17} /> },
+  { id: "usage", icon: <SparkleIcon size={17} /> },
+  { id: "data", icon: <DownloadIcon size={17} /> },
 ];
 
 function LockGlyph() {
@@ -35,9 +36,12 @@ function LockGlyph() {
 
 /** /account: the signed-in person's profile, security, devices, usage and data. */
 export function AccountPage() {
+  const t = useTranslations("account.accountPage");
   const [data, setData] = useState<AccountDetails | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [section, setSection] = useState<SectionId>("profile");
+  const sectionLabels: Record<SectionId, string> = { profile: t("sections.profile"), security: t("sections.security"), devices: t("sections.devices"), usage: t("sections.usage"), data: t("sections.data") };
+  const sections = SECTIONS.map((s) => ({ ...s, label: sectionLabels[s.id] }));
 
   const load = useCallback(async () => {
     try {
@@ -56,13 +60,13 @@ export function AccountPage() {
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
       {/* Admin panel and Sign out are in the sidebar's account menu, not repeated here. */}
-      <PageHeader title="Account" />
+      <PageHeader title={t("account")} />
       <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col md:flex-row">
-        <SectionNav sections={SECTIONS} value={section} onChange={setSection} label="Account sections" />
+        <SectionNav sections={sections} value={section} onChange={setSection} label={t("accountSections")} />
         <main className="min-h-0 flex-1 overflow-y-auto px-5 pb-10 sm:px-8 md:pt-6">
-          <h2 className="mt-6 mb-1 text-2xl font-semibold tracking-tight md:mt-1">{SECTIONS.find((s) => s.id === section)!.label}</h2>
+          <h2 className="mt-6 mb-1 text-2xl font-semibold tracking-tight md:mt-1">{sectionLabels[section]}</h2>
           {loadError && <Notice>{loadError}</Notice>}
-          {!data && !loadError && <p className="py-6 text-sm text-muted">Loading…</p>}
+          {!data && !loadError && <p className="py-6 text-sm text-muted">{t("loading")}</p>}
           {data && section === "profile" && <Profile user={data.user} onChange={load} />}
           {data && section === "security" && <Security data={data} onChange={load} />}
           {data && section === "devices" && <Devices data={data} onChange={load} />}
@@ -94,6 +98,7 @@ function useAction() {
 }
 
 function Profile({ user, onChange }: { user: PublicUser; onChange: () => void }) {
+  const t = useTranslations("account.accountPage");
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [password, setPassword] = useState("");
@@ -101,17 +106,17 @@ function Profile({ user, onChange }: { user: PublicUser; onChange: () => void })
   const emailAction = useAction();
   return (
     <>
-      <Row title="You" hint={`Member since ${new Date(user.createdAt).toLocaleDateString()}.`}>
+      <Row title={t("you")} hint={t("memberSince", { value: new Date(user.createdAt).toLocaleDateString() })}>
         <div className="flex items-center gap-3">
           <Avatar name={user.name} email={user.email} size={40} />
           <div className="flex flex-wrap gap-1.5">
-            {user.role === "admin" && <Badge tone="strong">Admin</Badge>}
-            {user.twoFactor && <Badge>2FA on</Badge>}
-            {user.passkeys > 0 && <Badge>Passkey</Badge>}
+            {user.role === "admin" && <Badge tone="strong">{t("admin")}</Badge>}
+            {user.twoFactor && <Badge>{t("n2faOn")}</Badge>}
+            {user.passkeys > 0 && <Badge>{t("passkey")}</Badge>}
           </div>
         </div>
       </Row>
-      <Row title="Display name" hint="How NeuralGTR greets you. Not shared with anyone." stack>
+      <Row title={t("displayName")} hint={t("howNeuralgtrGreetsYou")} stack>
         <form
           className="flex flex-col gap-3 sm:max-w-md"
           onSubmit={(e) => {
@@ -123,14 +128,14 @@ function Profile({ user, onChange }: { user: PublicUser; onChange: () => void })
             });
           }}
         >
-          <Field label="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" />
+          <Field label={t("name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" />
           {nameAction.notice}
           <Button type="submit" variant="primary" busy={nameAction.busy} disabled={name === user.name} className="self-start">
-            Save name
+            {t("saveName")}
           </Button>
         </form>
       </Row>
-      <Row title="Email" hint="You sign in with it. Changing it needs your password." stack>
+      <Row title={t("email")} hint={t("youSignInWith")} stack>
         <form
           className="flex flex-col gap-3 sm:max-w-md"
           onSubmit={(e) => {
@@ -139,13 +144,13 @@ function Profile({ user, onChange }: { user: PublicUser; onChange: () => void })
               await api("/api/account/email", { body: { email, password } });
               setPassword("");
               onChange();
-              return "Email changed. Your other devices were signed out.";
+              return t("emailChanged");
             });
           }}
         >
-          <Field label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+          <Field label={t("email")} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
           {email.trim().toLowerCase() !== user.email && (
-            <Field label="Current password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+            <Field label={t("currentPassword")} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
           )}
           {emailAction.notice}
           <Button
@@ -155,7 +160,7 @@ function Profile({ user, onChange }: { user: PublicUser; onChange: () => void })
             disabled={email.trim().toLowerCase() === user.email || !password}
             className="self-start"
           >
-            Change email
+            {t("changeEmail")}
           </Button>
         </form>
       </Row>
@@ -164,40 +169,41 @@ function Profile({ user, onChange }: { user: PublicUser; onChange: () => void })
 }
 
 function Security({ data, onChange }: { data: AccountDetails; onChange: () => void }) {
+  const t = useTranslations("account.accountPage");
   const pw = useAction();
   const [pwForm, setPwForm] = useState({ current: "", next: "", confirm: "" });
   const changePassword = (e: FormEvent) => {
     e.preventDefault();
     void pw.run(async () => {
-      if (pwForm.next !== pwForm.confirm) throw new Error("The new passwords don't match.");
+      if (pwForm.next !== pwForm.confirm) throw new Error(t("passwordsDontMatch"));
       await api("/api/account/password", { body: { current: pwForm.current, next: pwForm.next } });
       setPwForm({ current: "", next: "", confirm: "" });
       onChange();
-      return "Password changed. Your other devices were signed out.";
+      return t("passwordChanged");
     });
   };
   return (
     <>
       <Passkeys data={data} onChange={onChange} />
       <Row
-        title="Password"
-        hint={data.passwordChangedAt ? `Last changed ${ago(data.passwordChangedAt)}. Changing it signs out your other devices.` : "Not set yet."}
+        title={t("password")}
+        hint={data.passwordChangedAt ? t("lastChangedChangingIt", { ago: ago(data.passwordChangedAt) }) : t("notSetYet")}
         stack
       >
         <form className="flex flex-col gap-3 sm:max-w-md" onSubmit={changePassword}>
-          <Field label="Current password" type="password" autoComplete="current-password" value={pwForm.current} onChange={(e) => setPwForm({ ...pwForm, current: e.target.value })} />
+          <Field label={t("currentPassword")} type="password" autoComplete="current-password" value={pwForm.current} onChange={(e) => setPwForm({ ...pwForm, current: e.target.value })} />
           <Field
-            label="New password"
+            label={t("newPassword")}
             type="password"
             autoComplete="new-password"
             value={pwForm.next}
             onChange={(e) => setPwForm({ ...pwForm, next: e.target.value })}
-            hint={`At least ${PASSWORD_MIN} characters.`}
+            hint={t("atLeastCharacters", { passwordMin: PASSWORD_MIN })}
           />
-          <Field label="Confirm new password" type="password" autoComplete="new-password" value={pwForm.confirm} onChange={(e) => setPwForm({ ...pwForm, confirm: e.target.value })} />
+          <Field label={t("confirmNewPassword")} type="password" autoComplete="new-password" value={pwForm.confirm} onChange={(e) => setPwForm({ ...pwForm, confirm: e.target.value })} />
           {pw.notice}
           <Button type="submit" variant="primary" busy={pw.busy} disabled={!pwForm.current || !pwForm.next} className="self-start">
-            Change password
+            {t("changePassword")}
           </Button>
         </form>
       </Row>
@@ -207,6 +213,7 @@ function Security({ data, onChange }: { data: AccountDetails; onChange: () => vo
 }
 
 function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => void }) {
+  const t = useTranslations("account.accountPage");
   const a = useAction();
   const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
   const [code, setCode] = useState("");
@@ -216,16 +223,16 @@ function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => v
 
   if (codes) {
     return (
-      <Row title="Save your recovery codes" hint="Each works once, if you lose your phone. They won't be shown again." stack>
+      <Row title={t("saveYourRecoveryCodes")} hint={t("eachWorksOnceIf")} stack>
         <pre className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-lg border border-border bg-code px-4 py-3 font-mono text-sm sm:max-w-md">
           {codes.map((c) => (
             <span key={c}>{c}</span>
           ))}
         </pre>
         <div className="flex gap-2">
-          <CopyButton text={codes.join("\n")} label="Copy codes" showText className="rounded-full border border-border px-3 py-2 text-sm hover:bg-hover" />
+          <CopyButton text={codes.join("\n")} label={t("copyCodes")} showText className="rounded-full border border-border px-3 py-2 text-sm hover:bg-hover" />
           <Button variant="primary" onClick={() => setCodes(null)}>
-            I saved them
+            {t("iSavedThem")}
           </Button>
         </div>
       </Row>
@@ -234,11 +241,11 @@ function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => v
 
   return (
     <Row
-      title="Two-step verification"
+      title={t("twoStepVerification")}
       hint={
         on
-          ? `On. Sign-in asks for a code from your authenticator app. ${data.recoveryCodesLeft} recovery code${data.recoveryCodesLeft === 1 ? "" : "s"} left.`
-          : "Off. Add a code from an authenticator app (1Password, Google Authenticator, Aegis…) to every sign-in."
+          ? t("onSignInAsks", { recoveryCodesLeft: data.recoveryCodesLeft })
+          : t("offAddACode")
       }
       stack
     >
@@ -253,10 +260,10 @@ function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => v
             });
           }}
         >
-          <Field label="Password (to set up two-step)" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Field label={t("passwordToSetUp")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           {a.notice}
           <Button type="submit" variant="primary" busy={a.busy} disabled={!password} className="self-start">
-            Set up
+            {t("setUp")}
           </Button>
         </form>
       )}
@@ -276,34 +283,33 @@ function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => v
         >
           <ol className="list-decimal space-y-1 pl-5 text-sm leading-6 text-muted">
             <li>
-              On your phone, <a href={setup.uri} className="text-foreground underline underline-offset-4">open this link</a> in your
-              authenticator app, or add an account by hand with this key:
+              {t.rich("onYourPhoneOpen", { link: (chunks) => <a href={setup.uri} className="text-foreground underline underline-offset-4">{chunks}</a> })}
             </li>
           </ol>
           <div className="flex items-center gap-2">
             <code className="min-w-0 flex-1 rounded-lg border border-border bg-code px-3 py-2 font-mono text-sm break-all">
               {setup.secret.match(/.{1,4}/g)?.join(" ")}
             </code>
-            <CopyButton text={setup.secret} label="Copy key" showText className="rounded-full border border-border px-3 py-2 text-sm hover:bg-hover" />
+            <CopyButton text={setup.secret} label={t("copyKey")} showText className="rounded-full border border-border px-3 py-2 text-sm hover:bg-hover" />
           </div>
           <ol start={2} className="list-decimal pl-5 text-sm leading-6 text-muted">
-            <li>Enter the 6-digit code it shows.</li>
+            <li>{t("enterThe6Digit")}</li>
           </ol>
-          <Field label="Code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" />
+          <Field label={t("code")} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" />
           {a.notice}
           <div className="flex gap-2">
             <Button type="submit" variant="primary" busy={a.busy} disabled={code.replace(/\s/g, "").length !== 6}>
-              Turn on
+              {t("turnOn")}
             </Button>
             <Button variant="ghost" onClick={() => setSetup(null)}>
-              Cancel
+              {t("cancel")}
             </Button>
           </div>
         </form>
       )}
       {on && (
         <div className="flex flex-col gap-3 sm:max-w-md">
-          <Field label="Password (to change two-step settings)" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Field label={t("passwordToChangeTwo")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           {a.notice}
           <div className="flex flex-wrap gap-2">
             <Button
@@ -318,7 +324,7 @@ function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => v
                 })
               }
             >
-              New recovery codes
+              {t("newRecoveryCodes")}
             </Button>
             <Button
               variant="danger"
@@ -329,11 +335,11 @@ function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => v
                   await api("/api/account/2fa", { body: { action: "disable", password } });
                   setPassword("");
                   onChange();
-                  return "Two-step verification is off. Your other devices were signed out.";
+                  return t("twoStepOff");
                 })
               }
             >
-              Turn off
+              {t("turnOff")}
             </Button>
           </div>
         </div>
@@ -343,6 +349,7 @@ function TwoFactor({ data, onChange }: { data: AccountDetails; onChange: () => v
 }
 
 function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => void }) {
+  const t = useTranslations("account.accountPage");
   const a = useAction();
   const [password, setPassword] = useState("");
   const [adding, setAdding] = useState(false);
@@ -368,13 +375,13 @@ function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => vo
         await api(`/api/account/passkeys/${encodeURIComponent(removing.id)}`, { method: "DELETE", body: { password } });
         close();
         onChange();
-        return `Removed "${removing.name}". Delete it from your device or password manager too.`;
+        return t("passkeyRemoved", { name: removing.name });
       }
       try {
         const p = await addPasskey(password);
         close();
         onChange();
-        return `Added "${p.name}". Next time, choose "Sign in with a passkey".`;
+        return t("passkeyAdded", { name: p.name });
       } catch (err) {
         throw new Error(passkeyError(err));
       }
@@ -383,11 +390,11 @@ function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => vo
 
   return (
     <Row
-      title="Passkeys"
+      title={t("passkeys")}
       hint={
         list.length
-          ? "Sign in with your fingerprint, face or device PIN instead of a password. A passkey sign-in skips the two-step code: it already needs your device and you."
-          : "Sign in with your fingerprint, face or device PIN instead of typing a password. Passkeys can't be phished or leaked, since the private key never leaves your device or password manager."
+          ? t("signInWithYour")
+          : t("signInWithYour2")
       }
       stack
     >
@@ -399,10 +406,10 @@ function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => vo
                 <p className="flex items-center gap-2 truncate text-sm font-medium">
                   <KeyGlyph />
                   <span className="truncate">{p.name}</span>
-                  {p.synced && <Badge>Synced</Badge>}
+                  {p.synced && <Badge>{t("synced")}</Badge>}
                 </p>
                 <p className="mt-0.5 text-xs text-muted">
-                  Added {new Date(p.createdAt).toLocaleDateString()} · {p.lastUsedAt ? `used ${ago(p.lastUsedAt)}` : "not used yet"}
+                  {t("added", { value: new Date(p.createdAt).toLocaleDateString() })} {p.lastUsedAt ? t("used", { ago: ago(p.lastUsedAt) }) : t("notUsedYet")}
                 </p>
               </div>
               <Button
@@ -413,17 +420,17 @@ function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => vo
                   setRemoving(p);
                 }}
               >
-                Remove
+                {t("remove")}
               </Button>
             </li>
           ))}
         </ul>
       )}
-      {!supported && !site && <Notice kind="info">{"This browser can't use passkeys. Try a current Chrome, Safari, Edge or Firefox."}</Notice>}
+      {!supported && !site && <Notice kind="info">{t("thisBrowserCanT")}</Notice>}
       {adding || removing ? (
         <form className="flex flex-col gap-3 sm:max-w-md" onSubmit={confirm}>
           <Field
-            label={removing ? `Password (to remove "${removing.name}")` : "Password (to add a passkey)"}
+            label={removing ? t("passwordToRemove", { name: removing.name }) : t("passwordToAddA")}
             type="password"
             autoComplete="current-password"
             autoFocus
@@ -433,10 +440,10 @@ function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => vo
           {a.notice}
           <div className="flex gap-2">
             <Button type="submit" variant={removing ? "danger" : "primary"} busy={a.busy} disabled={!password}>
-              {removing ? "Remove passkey" : "Continue"}
+              {removing ? t("removePasskey") : t("continue")}
             </Button>
             <Button variant="ghost" onClick={close}>
-              Cancel
+              {t("cancel")}
             </Button>
           </div>
         </form>
@@ -451,12 +458,12 @@ function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => vo
               className="inline-flex min-h-10 items-center gap-2 self-start rounded-full border border-border px-4 text-sm hover:bg-hover"
             >
               <KeyGlyph />
-              {list.length ? "Add another passkey" : "Add a passkey"} in your browser
+              {list.length ? t("addAnotherPasskey") : t("addAPasskey")} {t("inYourBrowser")}
             </a>
           ) : supported && (
             <Button variant={list.length ? "secondary" : "primary"} className="self-start" onClick={() => setAdding(true)}>
               <KeyGlyph />
-              {list.length ? "Add another passkey" : "Add a passkey"}
+              {list.length ? t("addAnotherPasskey") : t("addAPasskey")}
             </Button>
           )}
         </>
@@ -466,13 +473,15 @@ function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => vo
 }
 
 function Devices({ data, onChange }: { data: AccountDetails; onChange: () => void }) {
+  const t = useTranslations("account.accountPage");
+  const methodLabels: Record<string, string> = { password: t("methods.password"), totp: t("methods.totp"), recovery: t("methods.recovery"), passkey: t("methods.passkey") };
   const a = useAction();
   const others = data.sessions.filter((s) => !s.current).length;
   return (
     <>
       <Row
-        title="Signed-in devices"
-        hint="A session ends after 30 days without use, and 90 days after sign-in at the latest. Sign out any you don't recognise."
+        title={t("signedInDevices")}
+        hint={t("aSessionEndsAfter")}
         stack
       >
         <div className="flex flex-wrap gap-2">
@@ -484,24 +493,24 @@ function Devices({ data, onChange }: { data: AccountDetails; onChange: () => voi
               void a.run(async () => {
                 const r = await api<{ count: number }>("/api/account/sessions", { method: "DELETE" });
                 onChange();
-                return `Signed out ${r.count} device${r.count === 1 ? "" : "s"}.`;
+                return t("signedOutDevices", { count: r.count });
               })
             }
           >
-            Sign out all others
+            {t("signOutAllOthers")}
           </Button>
           <Button
             busy={a.busy}
             onClick={() =>
               void a.run(async () => {
-                if (!window.confirm("Sign out every device, this one too?")) return;
+                if (!window.confirm(t("confirmSignOutEverywhere"))) return;
                 await api("/api/account/sessions?everywhere=1", { method: "DELETE" });
                 clearSyncedLocalData();
                 window.location.replace("/login");
               })
             }
           >
-            Sign out everywhere
+            {t("signOutEverywhere")}
           </Button>
         </div>
       </Row>
@@ -511,11 +520,11 @@ function Devices({ data, onChange }: { data: AccountDetails; onChange: () => voi
           <li key={s.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p className="flex items-center gap-2 text-[15px] font-medium">
-                {deviceName(s.userAgent)} {s.admin && <Badge>Admin console</Badge>} {s.current && <Badge tone="strong">This device</Badge>}
+                {deviceName(s.userAgent)} {s.admin && <Badge>{t("adminConsole")}</Badge>} {s.current && <Badge tone="strong">{t("thisDevice")}</Badge>}
               </p>
               <p className="mt-0.5 text-sm text-muted">
-                {s.ip || "Unknown IP"} · active {ago(s.lastSeenAt)} · signed in {new Date(s.createdAt).toLocaleDateString()}
-                {s.method && ` with ${METHOD_LABELS[s.method] ?? s.method}`}
+                {s.ip || t("unknownIp")} {t("activeSignedIn", { ago: ago(s.lastSeenAt), value: new Date(s.createdAt).toLocaleDateString() })}
+                {s.method && t("with", { value: methodLabels[s.method] ?? s.method })}
               </p>
             </div>
             {!s.current && (
@@ -528,7 +537,7 @@ function Devices({ data, onChange }: { data: AccountDetails; onChange: () => voi
                   })
                 }
               >
-                Sign out
+                {t("signOut")}
               </Button>
             )}
           </li>
@@ -539,31 +548,33 @@ function Devices({ data, onChange }: { data: AccountDetails; onChange: () => voi
   );
 }
 
-/** What each security event is called on the Account page. */
-const EVENT_LABELS: Record<string, string> = {
-  "auth.login": "Signed in",
-  "auth.login_failed": "Wrong password entered",
-  "auth.mfa_failed": "Wrong two-step code entered",
-  "auth.passkey_failed": "Passkey sign-in failed",
-  "auth.login_blocked": "Sign-in refused",
-  "account.signup": "Account created",
-  "account.password_change": "Password changed",
-  "account.password_reset": "Password set with a reset link",
-  "account.email_change": "Email changed",
-  "account.2fa_enable": "Two-step verification turned on",
-  "account.2fa_disable": "Two-step verification turned off",
-  "account.recovery_codes": "New recovery codes made",
-  "account.passkey_add": "Passkey added",
-  "account.passkey_remove": "Passkey removed",
-  "account.session_revoke": "A device was signed out",
-  "account.sessions_revoke": "Devices were signed out",
-  "admin.user_update": "Account changed by staff",
-  "admin.reset_link": "Password reset link made by staff",
-  "admin.user_create": "Account created by staff",
-};
-
 /** Recent security activity (GET /api/account/activity): sign-ins, failed attempts, new devices, changes. */
 function Activity() {
+  const t = useTranslations("account.accountPage");
+  const format = useFormatter();
+  // What each security event and sign-in method is called here.
+  const eventLabels: Record<string, string> = {
+    "auth.login": t("events.authLogin"),
+    "auth.login_failed": t("events.authLoginFailed"),
+    "auth.mfa_failed": t("events.authMfaFailed"),
+    "auth.passkey_failed": t("events.authPasskeyFailed"),
+    "auth.login_blocked": t("events.authLoginBlocked"),
+    "account.signup": t("events.accountSignup"),
+    "account.password_change": t("events.accountPasswordChange"),
+    "account.password_reset": t("events.accountPasswordReset"),
+    "account.email_change": t("events.accountEmailChange"),
+    "account.2fa_enable": t("events.account2faEnable"),
+    "account.2fa_disable": t("events.account2faDisable"),
+    "account.recovery_codes": t("events.accountRecoveryCodes"),
+    "account.passkey_add": t("events.accountPasskeyAdd"),
+    "account.passkey_remove": t("events.accountPasskeyRemove"),
+    "account.session_revoke": t("events.accountSessionRevoke"),
+    "account.sessions_revoke": t("events.accountSessionsRevoke"),
+    "admin.user_update": t("events.adminUserUpdate"),
+    "admin.reset_link": t("events.adminResetLink"),
+    "admin.user_create": t("events.adminUserCreate"),
+  };
+  const methodLabels: Record<string, string> = { password: t("methods.password"), totp: t("methods.totp"), recovery: t("methods.recovery"), passkey: t("methods.passkey") };
   const [events, setEvents] = useState<SecurityEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -574,30 +585,28 @@ function Activity() {
   return (
     <>
       <Row
-        title="Recent activity"
-        hint="Sign-ins, failed attempts and changes to your account. If something here wasn't you, change your password and sign out everywhere."
+        title={t("recentActivity")}
+        hint={t("signInsFailedAttempts")}
         stack
       />
       {error && <Notice>{error}</Notice>}
-      {!events && !error && <p className="py-4 text-sm text-muted">Loading…</p>}
-      {events?.length === 0 && <p className="py-4 text-sm text-muted">Nothing yet.</p>}
+      {!events && !error && <p className="py-4 text-sm text-muted">{t("loading")}</p>}
+      {events?.length === 0 && <p className="py-4 text-sm text-muted">{t("nothingYet")}</p>}
       <ul className="divide-y divide-border">
         {events?.map((e) => (
           <li key={e.id} className="flex flex-col gap-0.5 py-3">
             <p className="flex flex-wrap items-center gap-2 text-[15px]">
-              {EVENT_LABELS[e.action] ?? e.action}
-              {e.newDevice && <Badge tone="strong">New device</Badge>}
-              {e.byStaff && <Badge>By staff</Badge>}
+              {eventLabels[e.action] ?? e.action}
+              {e.newDevice && <Badge tone="strong">{t("newDevice")}</Badge>}
+              {e.byStaff && <Badge>{t("byStaff")}</Badge>}
             </p>
             <p className="text-sm break-words text-muted">
-              {[
-                new Date(e.at).toLocaleString(),
-                e.device,
-                e.method && `with ${METHOD_LABELS[e.method] ?? e.method}`,
-                e.ip || null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+              {t("activityDetails", {
+                when: format.dateTime(new Date(e.at), "full"),
+                device: e.device || "none",
+                method: e.method ? (methodLabels[e.method] ?? e.method) : "none",
+                ip: e.ip || "none",
+              })}
             </p>
           </li>
         ))}
@@ -606,33 +615,25 @@ function Activity() {
   );
 }
 
-const METHOD_LABELS: Record<string, string> = {
-  password: "a password",
-  totp: "a two-step code",
-  recovery: "a recovery code",
-  passkey: "a passkey",
-};
-
 function Usage({ data }: { data: AccountDetails }) {
+  const t = useTranslations("account.accountPage");
   const u = data.usage;
   return (
     <>
       <p className="mb-5 text-sm leading-5 text-muted">
-        Counts only: how many replies you asked for and how many tokens they used. The messages themselves never leave your browser
-        except to be answered.
+        {t("countsOnlyHowMany")}
       </p>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Today" value={u.today} hint={u.limit === null ? "No daily limit" : `of ${u.limit} per day`} />
-        <Stat label="Last 30 days" value={compact(u.days.reduce((s, d) => s + d.requests, 0))} hint="requests" />
-        <Stat label="All time" value={compact(u.totals.requests)} hint="requests" />
-        <Stat label="Tokens, all time" value={compact(u.totals.promptTokens + u.totals.completionTokens)} hint={`${compact(u.totals.completionTokens)} written by the model`} />
+        <Stat label={t("today")} value={u.today} hint={u.limit === null ? t("noDailyLimit") : t("ofPerDay", { limit: u.limit })} />
+        <Stat label={t("last30Days")} value={compact(u.days.reduce((s, d) => s + d.requests, 0))} hint={t("requests")} />
+        <Stat label={t("allTime")} value={compact(u.totals.requests)} hint={t("requests")} />
+        <Stat label={t("tokensAllTime")} value={compact(u.totals.promptTokens + u.totals.completionTokens)} hint={t("writtenByTheModel", { compact: compact(u.totals.completionTokens) })} />
       </div>
       {u.allowance && (u.allowance.window || u.allowance.week) && (
         <div className="mt-6">
-          <h3 className="mb-1 text-sm font-medium">Model time</h3>
+          <h3 className="mb-1 text-sm font-medium">{t("modelTime")}</h3>
           <p className="mb-3 text-xs leading-5 text-muted">
-            Replies from NeuralGTR&apos;s hosted models use GPU time: longer messages, long chats and Code tasks use more. Models you
-            connect with your own key don&apos;t count.
+            {t("repliesFromNeuralgtrS")}
           </p>
           <AllowanceMeters status={u.allowance} />
         </div>
@@ -642,27 +643,28 @@ function Usage({ data }: { data: AccountDetails }) {
           <div className="h-2 overflow-hidden rounded-full bg-hover">
             <div className="h-full rounded-full bg-foreground" style={{ width: `${Math.min(100, (u.today / Math.max(1, u.limit)) * 100)}%` }} />
           </div>
-          <p className="mt-1.5 text-xs text-muted">Resets at midnight UTC.</p>
+          <p className="mt-1.5 text-xs text-muted">{t("resetsAtMidnightUtc")}</p>
         </div>
       )}
-      <h3 className="mt-8 mb-3 text-sm font-medium">Requests per day</h3>
-      <Bars data={u.days.map((d) => ({ day: d.day, value: d.requests }))} label="Requests per day, last 30 days" />
+      <h3 className="mt-8 mb-3 text-sm font-medium">{t("requestsPerDay")}</h3>
+      <Bars data={u.days.map((d) => ({ day: d.day, value: d.requests }))} label={t("requestsPerDayLast")} />
     </>
   );
 }
 
 function DataSection({ user }: { user: PublicUser }) {
+  const t = useTranslations("account.accountPage");
   const a = useAction();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   return (
     <>
-      <Row title="Export account data" hint="Your profile, devices, usage and account activity as JSON. Chats are exported from Settings -> Your data.">
+      <Row title={t("exportAccountData")} hint={t("yourProfileDevicesUsage")}>
         <a href="/api/account/export" className="rounded-full border border-border px-4 py-2 text-sm hover:bg-hover">
-          Download
+          {t("download")}
         </a>
       </Row>
-      <Row title="Delete account" hint="Deletes the account, its devices, usage and synced chats, projects and memories for good." stack>
+      <Row title={t("deleteAccount")} hint={t("deletesTheAccountIts")} stack>
         <form
           className="flex flex-col gap-3 sm:max-w-md"
           onSubmit={(e) => {
@@ -673,11 +675,11 @@ function DataSection({ user }: { user: PublicUser }) {
             });
           }}
         >
-          <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          <Field label={`Type ${user.email} to confirm`} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
+          <Field label={t("password")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Field label={t("typeToConfirm", { email: user.email })} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
           {a.notice}
           <Button type="submit" variant="danger" busy={a.busy} disabled={!password || confirm.trim().toLowerCase() !== user.email} className="self-start">
-            Delete my account
+            {t("deleteMyAccount")}
           </Button>
         </form>
       </Row>

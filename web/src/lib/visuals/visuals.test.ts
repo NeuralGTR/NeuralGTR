@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { chartCsv, formatValue, niceTicks, parseChart, valueExtent } from "./chart";
 import { inlineDocument } from "./preview";
-import { isCorrect, parseFlashcards, parseQuiz, scoreLine } from "./quiz";
+import { isCorrect, parseFlashcards, parseQuiz } from "./quiz";
 import { calloutKind, quoteBareCallouts, cellNumber, chartableColumns, fileSlug, isNumericColumn, sortRows, tableChart, tableCsv, tableMarkdown, tableTsv, VISUALS_PROMPT } from "./visuals";
 
 describe("parseChart", () => {
@@ -156,7 +156,6 @@ describe("quiz", () => {
     const q = { question: "", options: ["a", "b", "c"], answers: [0, 2] };
     expect(isCorrect(q, [2, 0])).toBe(true);
     expect(isCorrect(q, [0])).toBe(false);
-    expect(scoreLine(3, 4)).toBe("3 of 4 correct (75%)");
   });
 
   it("rejects quizzes without complete questions", () => {

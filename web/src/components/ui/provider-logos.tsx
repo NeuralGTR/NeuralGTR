@@ -1,8 +1,8 @@
 import type { ProviderKind } from "@/lib/models/providers";
 
 /**
- * Provider logos for bring-your-own-model (Settings → Models and the model picker), one colour so they
- * follow light and dark mode. From LobeHub Icons (@lobehub/icons-static-svg 1.106.0, MIT licence),
+ * Provider logos for bring-your-own-model (Settings → Models and the model picker). The bare marks are one colour
+ * (`currentColor`); `BrandTile` sets them on the brand's own colour, as the apps show them. From LobeHub Icons (@lobehub/icons-static-svg 1.106.0, MIT licence),
  * used only to name the provider a key connects to, or the maker of an open model we host (docs/project/decisions.md).
  * Custom servers get no logo.
  */
@@ -80,5 +80,72 @@ export function AppLogo({ name, size = 18, className }: { name: string; size?: n
         <path key={p.d} d={p.d} fillOpacity={p.o} />
       ))}
     </svg>
+  );
+}
+
+/** A brand's tile colour and the mark's colour on it (the makers' own colours, as in LobeHub Icons' avatars). */
+type Brand = { bg: string; fg: string };
+const WHITE = "#ffffff";
+const PROVIDER_BRANDS: Record<ProviderKind, Brand | undefined> = {
+  openai: { bg: "#0d0d0d", fg: WHITE },
+  anthropic: { bg: "#d97757", fg: WHITE },
+  deepseek: { bg: "#4d6bfe", fg: WHITE },
+  gemini: { bg: "#1c7dff", fg: WHITE },
+  xai: { bg: "#0d0d0d", fg: WHITE },
+  mistral: { bg: "#fa520f", fg: WHITE },
+  groq: { bg: "#f55036", fg: WHITE },
+  cerebras: { bg: "#f05a28", fg: WHITE },
+  together: { bg: "#0f6fff", fg: WHITE },
+  fireworks: { bg: "#5019c5", fg: WHITE },
+  openrouter: { bg: "#6566f1", fg: WHITE },
+  custom: undefined,
+};
+const MAKER_BRANDS: Record<string, Brand | undefined> = {
+  Qwen: { bg: "#615ced", fg: WHITE },
+  Google: { bg: "#3186ff", fg: WHITE },
+  Mistral: PROVIDER_BRANDS.mistral,
+  OpenAI: PROVIDER_BRANDS.openai,
+  DeepSeek: PROVIDER_BRANDS.deepseek,
+  Meta: { bg: "#0866ff", fg: WHITE },
+  Microsoft: { bg: "#00a4ef", fg: WHITE },
+  "Hugging Face": { bg: "#ffd21e", fg: "#0d0d0d" },
+  "Z.ai": { bg: "#1f63ec", fg: WHITE },
+  Moonshot: { bg: "#16191e", fg: WHITE },
+  IBM: { bg: "#0f62fe", fg: WHITE },
+  Nous: { bg: "#3c3c3c", fg: WHITE },
+  NeuralGTR: { bg: "#0d0d0d", fg: WHITE },
+};
+const MAKER_TILE_PATHS: Record<string, string[] | undefined> = {
+  ...MAKER_PATHS,
+  DeepSeek: PATHS.deepseek,
+  "Hugging Face": APP_PATHS["Hugging Face"]?.map((p) => p.d),
+};
+
+/**
+ * A provider's or maker's mark on its brand colour, in a rounded square (the model picker, Settings → Models, the
+ * running-models menu). Without a mark it shows the name's first letter on the brand colour, or on a quiet tile
+ * when the brand has no colour here (custom servers).
+ */
+export function BrandTile({ kind, maker, name, size = 36, className = "" }: { kind?: ProviderKind; maker?: string; name: string; size?: number; className?: string }) {
+  const brand = (kind && PROVIDER_BRANDS[kind]) || (maker ? MAKER_BRANDS[maker] : undefined);
+  const paths = (kind && PATHS[kind]) || (maker ? MAKER_TILE_PATHS[maker] : undefined);
+  const letter = kind === "custom" ? "</>" : name.replace(/[^a-z0-9]/gi, "").charAt(0).toUpperCase() || "?";
+  const mark = Math.round(size * 0.5);
+  return (
+    <span
+      aria-hidden
+      className={`flex shrink-0 items-center justify-center font-semibold ring-1 ring-foreground/10 ring-inset ${brand ? "" : "bg-surface text-muted"} ${className}`}
+      style={{ width: size, height: size, borderRadius: Math.round(size * 0.3), fontSize: Math.round(size * (kind === "custom" ? 0.3 : 0.4)), ...(brand ? { background: brand.bg, color: brand.fg } : {}) }}
+    >
+      {paths ? (
+        <svg width={mark} height={mark} viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd">
+          {paths.map((d) => (
+            <path key={d} d={d} />
+          ))}
+        </svg>
+      ) : (
+        letter
+      )}
+    </span>
   );
 }

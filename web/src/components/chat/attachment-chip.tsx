@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { CloseIcon, FileIcon, VideoIcon } from "@/components/ui/icons";
 import { formatBytes } from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
@@ -8,6 +9,7 @@ interface AttachmentChipProps {
 }
 
 export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
+  const t = useTranslations("chat.attachmentChip");
   if (attachment.kind === "image" && attachment.dataUrl) {
     return (
       <span className="relative inline-flex">
@@ -17,7 +19,7 @@ export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
           <button
             type="button"
             onClick={onRemove}
-            aria-label={`Remove ${attachment.name}`}
+            aria-label={t("remove", { name: attachment.name })}
             className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-background text-muted shadow-sm hover:text-foreground"
           >
             <CloseIcon size={11} />
@@ -28,7 +30,7 @@ export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
   }
   const video = attachment.kind === "video";
   const kind = video
-    ? `Video${attachment.duration ? ` · ${Math.floor(attachment.duration / 60)}:${String(attachment.duration % 60).padStart(2, "0")}` : ""}`
+    ? t("video", { length: attachment.duration ? `${Math.floor(attachment.duration / 60)}:${String(attachment.duration % 60).padStart(2, "0")}` : "none" })
     : attachment.kind === "pdf"
       ? "PDF"
       : (attachment.name.split(".").pop()?.toUpperCase().slice(0, 4) ?? "TXT");
@@ -49,14 +51,14 @@ export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
         <span className="truncate text-[11px] text-muted">
           {kind} · {formatBytes(attachment.size)}
           {/* A cut-off file whose whole text this browser kept is still searched in full. */}
-          {attachment.truncated && !attachment.full ? " · truncated" : ""}
+          {attachment.truncated && !attachment.full ? t("truncated") : ""}
         </span>
       </span>
       {onRemove && (
         <button
           type="button"
           onClick={onRemove}
-          aria-label={`Remove ${attachment.name}`}
+          aria-label={t("remove", { name: attachment.name })}
           className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-background text-muted shadow-sm hover:text-foreground"
         >
           <CloseIcon size={11} />

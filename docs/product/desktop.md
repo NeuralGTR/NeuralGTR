@@ -2614,28 +2614,55 @@ message box names where each chat goes ([Model picker](web.md#model-picker)).
 
 ## Local models
 
-**Settings → Models → On this computer** (desktop only; `web/src/components/chat/local-models-settings.tsx`,
-`desktop/src/local-models.ts`):
+**Settings → Models → On this computer** (desktop only; the tab the desktop app opens Models on;
+`web/src/components/chat/local-models-settings.tsx`, `desktop/src/local-models.ts`, rules in `desktop/src/local-rules.ts`).
+From top to bottom:
 
-- **Recommended models** download and start in one click (**Get**): Qwen3 4B Instruct (2.5 GB, 8 GB of memory),
-  Qwen3 14B (9 GB, 16 GB) and Qwen3 30B A3B Instruct (18.6 GB, 32 GB), all Apache-2.0, Q4_K_M from Hugging Face
-  (`RECOMMENDED_MODELS` in `web/src/lib/models/local-models.ts`). One already downloaded drops off the list.
-- **Add a GGUF file…** picks a file on disk (it stays where it is), or paste a Hugging Face link to a
-  `.gguf` file and **Download** (only `https://huggingface.co` or `hf.co`; saved in
-  `<userData>/models`, with progress and **Cancel**).
-- **Start** runs llama-server on 127.0.0.1 on a free port (`-ngl 99`, flash attention, the model's
-  chat template, reasoning split out), and waits until it answers `/health`. Needs llama.cpp until a build
-  bundles it: Homebrew's on macOS, `llama-server` in /usr/local/bin or /usr/bin on Linux; on Windows there is no
-  way yet, and the page says so.
-- A running model joins the model picker as one of this device's connections, **This Mac: name**
-  (`web/src/lib/models/local-models.ts`), so chats and Code use it like any other provider, and the note
-  under the box says it runs on this computer. Stopping it removes the connection.
-- A running local model comes first in the picker (**On this computer**) and is the default for new chats, since
-  nothing sent to it leaves the computer; Code keeps its own default, and a model the user picked still wins.
-  With none running, the picker offers **Run a model on this computer**, which opens this page
-  ([Model picker](web.md#model-picker)).
-- **Remove** deletes a downloaded file, or only forgets a file the user added. Models stop when the
-  app quits.
+- **This computer:** its memory, GPU (Apple silicon's shared memory, or an NVIDIA GPU from `nvidia-smi`) and free disk
+  space, read in the main process (`local-models:status`). Every size on the page is judged against it.
+- **Your models:** downloaded and added models, each with the maker's logo, its size and quantization, whether it is
+  running, and **Start**, **Stop** and remove.
+- **Recommended for this Mac / computer:** Qwen3 1.7B, 4B Instruct, 8B, 14B and 30B A3B Instruct (Apache-2.0, `CURATED`),
+  each shown at the size this computer would get. Ones that fit are marked **Recommended**. **Get** downloads it and
+  starts it.
+- **Find a model:** a Hugging Face search for GGUF chat models, most downloaded first (`local-models:search`). Any GGUF
+  model can be found and run, community fine-tunes included. NeuralGTR doesn't host or change them, and the page says
+  to check each model's license. **Get** picks the size, and **Sizes** lists every quantization
+  (`local-models:files`). Gated models say they need their terms accepted on Hugging Face.
+- **Add from a file or a link:** pick a `.gguf` on disk (it stays where it is), or paste a Hugging Face link to one.
+
+Choosing the size (`pickQuant`): Q4_K_M, or Q5_K_M / Q6_K / Q8_0 when that needs at most half the room that fits.
+Otherwise the best quantization that fits, otherwise the smallest. Full-precision files are used only when there is
+nothing else. Split files download as one model.
+
+Whether it fits (`fitOf`): a model needs about its size × 1.1 + 1.5 GB.
+- On Apple silicon it fits within 60% of memory (70% above 36 GB), and is **tight** up to 85%.
+- On a separate GPU it fits within 90% of the GPU's memory.
+- On CPU only it fits within 60% of memory.
+- Too little disk space is called out too.
+
+A model that won't fit is never blocked: it shows **May be slow** or **May not fit**, with a line saying how much it
+needs.
+
+Downloads run in the main process (`desktop/src/local-download-machine.ts`), one at a time, only from
+`https://huggingface.co` / `hf.co` and only `.gguf` files. The page names a repository and a file, never a path. A
+download is saved in `<userData>/models` and shows its progress, with **Cancel**. When a download fails, the reason is
+said in plain words (gated, not found, rate limited, disk full).
+
+**Start** runs llama-server on 127.0.0.1 on a free port (`-ngl 99`, flash attention, the model's chat template,
+reasoning split out), and waits until it answers `/health`. Until a build bundles llama.cpp, it needs Homebrew's on
+macOS, or `llama-server` in /usr/local/bin or /usr/bin on Linux. Windows has no way yet, and the page says so; finding
+and downloading still work everywhere.
+
+A running model joins the model picker as one of this device's connections, **This Mac: name**
+(`web/src/lib/models/local-models.ts`), so chats and Code use it like any other provider. It comes first in the
+picker and is the default for new chats; Code keeps its own default, and a model the user picked still wins. The
+picker also offers downloaded models (**Start**), recommended ones and Hugging Face results for what's typed in its
+search box ([Model picker](web.md#model-picker)).
+
+**Running models in the header:** while a local model runs or downloads, the chat header shows **N models running**
+(`web/src/components/chat/running-models.tsx`). Its menu lists them with **Stop** and **Stop all**, the download's
+progress, and **Manage local models**, which opens this tab. Models stop when the app quits.
 
 ## Models
 

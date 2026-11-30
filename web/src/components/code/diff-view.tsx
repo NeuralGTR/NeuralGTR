@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
 import { diffLines, diffStats, hunks, newLineNumbers } from "@/lib/agent/diff";
@@ -10,16 +11,17 @@ import { diffLines, diffStats, hunks, newLineNumbers } from "@/lib/agent/diff";
  * docs/product/desktop.md#commenting-on-code).
  */
 export function EditDiff({ before, after, maxLines = 400, path }: { before: string; after: string; maxLines?: number; path?: string }) {
+  const t = useTranslations("code.diffView");
   const { parts, stats } = useMemo(() => {
     const lines = diffLines(before, after);
     return { parts: hunks(lines, 3), stats: diffStats(lines) };
   }, [before, after]);
-  if (!parts.length) return <p className="px-3 py-2 text-xs text-muted">No changes.</p>;
+  if (!parts.length) return <p className="px-3 py-2 text-xs text-muted">{t("noChanges")}</p>;
   let shown = 0;
   return (
     <div data-code-path={path} className="overflow-x-auto font-mono text-[12px] leading-5">
       <div className="sr-only">
-        {stats.added} lines added, {stats.removed} removed
+        {t("linesAddedRemoved", { added: stats.added, removed: stats.removed })}
       </div>
       {parts.map((h, i) => (
         <div key={i} className={i ? "border-t border-border" : ""}>
@@ -36,7 +38,7 @@ export function EditDiff({ before, after, maxLines = 400, path }: { before: stri
           })}
         </div>
       ))}
-      {shown > maxLines && <p className="px-3 py-1 text-muted">… more changes not shown</p>}
+      {shown > maxLines && <p className="px-3 py-1 text-muted">{t("moreChangesNotShown")}</p>}
     </div>
   );
 }

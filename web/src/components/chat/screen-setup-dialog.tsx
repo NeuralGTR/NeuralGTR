@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useReducer } from "react";
 
 import { desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
@@ -19,6 +20,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e)).r
  * Mounted once in the app.
  */
 export function ScreenSetupDialog() {
+  const t = useTranslations("chat.screenSetupDialog");
   const [state, dispatch] = useReducer(transition, CLOSED);
   const open = state.status === "open";
   const done = allSet(state);
@@ -42,7 +44,7 @@ export function ScreenSetupDialog() {
       void desktopCall("screen:permissions").then(
         (v) => {
           const perms = readPermissions(v);
-          if (live) dispatch(perms ? { type: "checked", perms } : { type: "failed", error: "NeuralGTR couldn't read the permissions." });
+          if (live) dispatch(perms ? { type: "checked", perms } : { type: "failed", error: t("readFailed") });
         },
         (e: unknown) => live && dispatch({ type: "failed", error: errorText(e) }),
       );
@@ -54,13 +56,13 @@ export function ScreenSetupDialog() {
       clearInterval(timer);
       window.removeEventListener("focus", check);
     };
-  }, [open, done]);
+  }, [open, done, t]);
 
   if (state.status === "closed") return null;
   if (state.status === "restarting")
     return (
-      <Modal open onClose={() => {}} title="Restarting NeuralGTR" className="w-[min(30rem,calc(100vw-2rem))]">
-        <p className="px-6 pt-2 pb-6 text-sm text-muted">NeuralGTR will open again in a moment. Then ask it to use your screen again.</p>
+      <Modal open onClose={() => {}} title={t("restartingNeuralgtr")} className="w-[min(30rem,calc(100vw-2rem))]">
+        <p className="px-6 pt-2 pb-6 text-sm text-muted">{t("neuralgtrWillOpenAgain")}</p>
       </Modal>
     );
 
@@ -74,12 +76,12 @@ export function ScreenSetupDialog() {
   };
 
   return (
-    <Modal open onClose={() => dispatch({ type: "close" })} title={done ? "Screen control is ready" : "Set up screen control"} className="w-[min(34rem,calc(100vw-2rem))]">
+    <Modal open onClose={() => dispatch({ type: "close" })} title={done ? t("screenControlIsReady") : t("setUpScreenControl")} className="w-[min(34rem,calc(100vw-2rem))]">
       <div className="flex flex-col gap-4 overflow-y-auto px-6 pt-2 pb-6">
         <p className="text-sm text-muted">
           {done
-            ? "NeuralGTR can now see your screen and use your apps when you ask it to. Ask again in the chat."
-            : "To see your screen and use your apps, NeuralGTR needs two permissions from macOS. It takes a minute, and you only do it once."}
+            ? t("neuralgtrCanNowSee")
+            : t("toSeeYourScreen")}
         </p>
         <ol className="flex flex-col gap-2">
           {steps(state).map((step, i) => (
@@ -89,12 +91,11 @@ export function ScreenSetupDialog() {
         {canRestart(state) && (
           <div className="flex flex-col gap-3 rounded-xl border border-border bg-hover/40 p-4 sm:flex-row sm:items-center">
             <p className="flex-1 text-sm">
-              macOS turns on Screen Recording after NeuralGTR restarts. If macOS offers <b>Quit &amp; Reopen</b>, choose <b>Later</b> and restart here instead: your chats and
-              sessions are saved first.
+              {t.rich("macosTurnsOnScreen", { b: (chunks) => <b>{chunks}</b> })}
             </p>
             <button type="button" className={`${primaryBtn} inline-flex items-center justify-center gap-1.5`} onClick={restart}>
               <RefreshIcon size={16} />
-              Restart NeuralGTR
+              {t("restartNeuralgtr")}
             </button>
           </div>
         )}
@@ -106,11 +107,11 @@ export function ScreenSetupDialog() {
         <div className="flex justify-end gap-2">
           {done ? (
             <button type="button" className={primaryBtn} onClick={() => dispatch({ type: "close" })} data-autofocus>
-              Done
+              {t("done")}
             </button>
           ) : (
             <button type="button" className={secondaryBtn} onClick={() => dispatch({ type: "close" })}>
-              Not now
+              {t("notNow")}
             </button>
           )}
         </div>
@@ -120,6 +121,7 @@ export function ScreenSetupDialog() {
 }
 
 function StepCard({ n, step, checking, onOpen }: { n: number; step: Step; checking: boolean; onOpen: () => void }) {
+  const t = useTranslations("chat.screenSetupDialog");
   const ok = step.status === "done";
   return (
     <li className={`flex items-center gap-3 rounded-xl border p-3 sm:p-4 ${ok ? "border-border/60" : "border-border"}`}>
@@ -132,12 +134,12 @@ function StepCard({ n, step, checking, onOpen }: { n: number; step: Step; checki
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">{step.title}</p>
         <p className="text-xs text-muted">
-          {ok ? "Allowed." : step.status === "restart" ? "Allowed: applies after a restart." : `${step.why} In System Settings, switch on NeuralGTR.`}
+          {ok ? t("allowed") : step.status === "restart" ? t("allowedAppliesAfterA") : t("inSystemSettingsSwitch", { why: step.why })}
         </p>
       </div>
       {ok || step.status === "restart" ? null : (
         <button type="button" className={`${secondaryBtn} shrink-0`} disabled={checking} onClick={onOpen}>
-          Open Settings
+          {t("openSettings")}
         </button>
       )}
     </li>

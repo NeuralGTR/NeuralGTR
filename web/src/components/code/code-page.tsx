@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -22,37 +23,13 @@ import { DOWNLOAD_URL } from "@/lib/site";
  */
 
 const FEATURES = [
-  {
-    icon: FolderIcon,
-    title: "Works in your project",
-    body: "Reads your code, edits files and runs your commands and tests, inside the folder you pick.",
-  },
-  {
-    icon: ShieldIcon,
-    title: "Your code stays with you",
-    body: "The agent runs on your computer. Code goes only to the model you chose, when you send a task.",
-  },
-  {
-    icon: SparkleIcon,
-    title: "Any model",
-    body: "Our hosted models, your own provider keys, or a model running on your machine.",
-  },
-  {
-    icon: UndoIcon,
-    title: "Every change reviewable",
-    body: "Diffs for each edit, checkpoints to rewind to, and it asks before commands unless you allow them.",
-  },
-  {
-    icon: BranchIcon,
-    title: "Parallel sessions",
-    body: "Several sessions on one project, each on its own branch if you like, merged after review.",
-  },
-  {
-    icon: TerminalIcon,
-    title: "Terminal too",
-    body: "The same agent as the ngtr command, for SSH sessions, scripts and CI.",
-  },
-];
+  { id: "project", icon: FolderIcon },
+  { id: "private", icon: ShieldIcon },
+  { id: "anyModel", icon: SparkleIcon },
+  { id: "reviewable", icon: UndoIcon },
+  { id: "parallel", icon: BranchIcon },
+  { id: "terminal", icon: TerminalIcon },
+] as const;
 
 /**
  * `embedded`: inside the app's shell (the sidebar is there), so no page frame or back link. `action`: a second
@@ -65,6 +42,15 @@ export function CodePage({
   embedded?: boolean;
   action?: ReactNode;
 }) {
+  const t = useTranslations("code.codePage");
+  const featureText: Record<(typeof FEATURES)[number]["id"], { title: string; body: string }> = {
+    project: { title: t("features.project"), body: t("features.projectBody") },
+    private: { title: t("features.private"), body: t("features.privateBody") },
+    anyModel: { title: t("features.anyModel"), body: t("features.anyModelBody") },
+    reviewable: { title: t("features.reviewable"), body: t("features.reviewableBody") },
+    parallel: { title: t("features.parallel"), body: t("features.parallelBody") },
+    terminal: { title: t("features.terminal"), body: t("features.terminalBody") },
+  };
   const Root = embedded ? "div" : "main";
   return (
     <Root
@@ -81,7 +67,7 @@ export function CodePage({
             className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
           >
             <ArrowLeftIcon size={16} />
-            Back to chats
+            {t("backToChats")}
           </Link>
         )}
 
@@ -92,11 +78,10 @@ export function CodePage({
             <CodeIcon size={24} />
           </span>
           <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-            A coding agent on your own computer
+            {t("aCodingAgentOn")}
           </h1>
           <p className="text-base text-muted text-pretty">
-            NeuralGTR Code reads your project, makes the change, runs your tests
-            and shows you the diff. It comes with NeuralGTR Desktop.
+            {t("neuralgtrCodeReadsYour")}
           </p>
           <div className="mt-2 flex w-full flex-col items-center gap-2 sm:w-auto">
             <div className="flex w-full flex-col items-center gap-2 sm:w-auto sm:flex-row">
@@ -106,7 +91,7 @@ export function CodePage({
                   className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-6 text-sm font-medium text-accent-foreground hover:opacity-90 sm:w-auto"
                 >
                   <MonitorIcon size={16} />
-                  Download NeuralGTR Desktop
+                  {t("downloadNeuralgtrDesktop")}
                 </a>
               ) : (
                 <button
@@ -115,13 +100,13 @@ export function CodePage({
                   className="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-full bg-accent px-6 text-sm font-medium text-accent-foreground opacity-60 sm:w-auto"
                 >
                   <MonitorIcon size={16} />
-                  NeuralGTR Desktop · Coming soon
+                  {t("neuralgtrDesktopComingSoon")}
                 </button>
               )}
               {action}
             </div>
             <p className="text-xs text-muted">
-              Free, for macOS, Windows and Linux.
+              {t("freeForMacosWindows")}
             </p>
           </div>
         </header>
@@ -130,7 +115,7 @@ export function CodePage({
           {/* eslint-disable-next-line @next/next/no-img-element -- a fixed screenshot; both themes ship, only one shows */}
           <img
             src="/site/changes-light.png"
-            alt="NeuralGTR Code after fixing two failing tests: the agent's explanation beside the Changes panel with the edited file"
+            alt={t("neuralgtrCodeAfterFixing")}
             width={1600}
             height={925}
             className="brand-light h-auto w-full"
@@ -147,16 +132,16 @@ export function CodePage({
         </figure>
 
         <section className="mt-14">
-          <h2 className="sr-only">What it does</h2>
+          <h2 className="sr-only">{t("whatItDoes")}</h2>
           <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(({ icon: Icon, title, body }) => (
-              <li key={title} className="flex gap-3">
+            {FEATURES.map(({ id, icon: Icon }) => (
+              <li key={id} className="flex gap-3">
                 <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface text-muted">
                   <Icon size={16} />
                 </span>
                 <div>
-                  <h3 className="font-medium">{title}</h3>
-                  <p className="mt-1 text-sm text-muted">{body}</p>
+                  <h3 className="font-medium">{featureText[id].title}</h3>
+                  <p className="mt-1 text-sm text-muted">{featureText[id].body}</p>
                 </div>
               </li>
             ))}

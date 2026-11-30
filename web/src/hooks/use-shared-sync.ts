@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
 import { ApiError } from "@/lib/accounts/client";
@@ -29,6 +30,7 @@ interface Options {
  * - follows the open shared chat live (server-sent events) and merges everyone else's messages.
  */
 export function useSharedSync({ conversations, setConversations, activeId, onGone, meId }: Options) {
+  const t = useTranslations("chat.sync");
   // What the server has of each of your messages (as sent), so only changes are sent again.
   const sent = useRef(new Map<string, string>());
   const json = useRef(new WeakMap<ChatMessage, string>());
@@ -196,7 +198,7 @@ export function useSharedSync({ conversations, setConversations, activeId, onGon
         patch(convId, (c) => (c.shared ? { ...c, shared: { ...c.shared, members: e.members } } : c));
       } else if (e.type === "removed") {
         events.close();
-        gone(convId, e.reason ? `An admin removed this chat: ${e.reason}` : "This chat is no longer shared with you.");
+        gone(convId, e.reason ? t("removedByAdmin", { reason: e.reason }) : t("noLongerShared"));
       }
     };
     return () => {
@@ -204,7 +206,7 @@ export function useSharedSync({ conversations, setConversations, activeId, onGon
       events.close();
       stopTyping();
     };
-  }, [sharedId, meId, activeId, patch, remember, gone]);
+  }, [sharedId, meId, activeId, patch, remember, gone, t]);
 
   // ---------------------------------------------------------------- actions
 

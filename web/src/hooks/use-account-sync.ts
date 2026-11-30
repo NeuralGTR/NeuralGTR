@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 
 import { api, ApiError } from "@/lib/accounts/client";
@@ -55,6 +56,7 @@ interface Options {
  * (docs/product/sync.md). The server stores them encrypted; the newest edit of each item wins.
  */
 export function useAccountSync({ meId, data, setConversations, setProjects, setMemories, setSettings, resetLocal, replyingRef }: Options): AccountSync {
+  const t = useTranslations("chat.sync");
   const dataRef = useRef(data);
   const stateRef = useRef<SyncState | null>(null);
   const running = useRef(false);
@@ -151,7 +153,7 @@ export function useAccountSync({ meId, data, setConversations, setProjects, setM
         // Signed out elsewhere, or accounts are off on this server.
         setStatus("off");
       } else {
-        setError(e instanceof Error ? e.message : "Sync failed.");
+        setError(e instanceof Error ? e.message : t("syncFailed"));
         setStatus("error");
       }
     } finally {
@@ -161,7 +163,7 @@ export function useAccountSync({ meId, data, setConversations, setProjects, setM
         setTimeout(() => void cycleRef.current(), 0);
       }
     }
-  }, [meId, apply, resetLocal]);
+  }, [meId, apply, resetLocal, t]);
 
   useEffect(() => {
     cycleRef.current = cycle;

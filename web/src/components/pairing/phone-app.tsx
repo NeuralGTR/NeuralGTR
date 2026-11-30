@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { Markdown } from "@/components/chat/markdown";
@@ -13,11 +14,9 @@ import { statusLine } from "@/lib/pairing/phone-machine";
 import { pushBusy, pushLine } from "@/lib/pairing/push-machine";
 
 /** The relay's refusal, said for a phone that is paired to watch only. */
-const explain = (e: unknown) => {
+const explain = (e: unknown, watchOnly: string) => {
   const m = e instanceof Error ? e.message : String(e);
-  return m === "This client can't do that."
-    ? "This phone can only watch. To answer and steer from it, choose “Answer and steer” for it in NeuralGTR on your computer: Settings → Code → Phones and browsers."
-    : m;
+  return m === "This client can't do that." ? watchOnly : m;
 };
 
 /**
@@ -25,6 +24,7 @@ const explain = (e: unknown) => {
  * a phone may do: answer the agent's questions, steer a running turn and stop it. Starting work stays on the computer.
  */
 export function PhoneApp() {
+  const t = useTranslations("pairing.phoneApp");
   const { state, view, command, forget, client, push } = usePhone();
   const notifications = usePhonePush(push);
   const [open, setOpen] = useState<string | null>(null);
@@ -58,7 +58,7 @@ export function PhoneApp() {
           <button
             type="button"
             onClick={() => setOpen(null)}
-            aria-label="All sessions"
+            aria-label={t("allSessions")}
             className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full hover:bg-hover"
           >
             <ArrowLeftIcon size={18} />
@@ -73,7 +73,7 @@ export function PhoneApp() {
         {state.status !== "live" && <p className="py-4 text-sm leading-6 text-muted">{statusLine(state)}</p>}
         {state.status === "unpaired" && (
           <p className="text-sm leading-6 text-muted">
-            On your computer, open NeuralGTR → Settings → Code → <b>Phones</b> → <b>Pair a phone</b>, and scan the code with this phone&apos;s camera.
+            {t.rich("onYourComputerOpen", { b: (chunks) => <b>{chunks}</b> })}
           </p>
         )}
         {session ? (
@@ -90,19 +90,19 @@ export function PhoneApp() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px]">{s.title}</span>
                     <span className="block text-xs text-muted">
-                      {view.running[s.id]?.pending ? "Waiting for your answer" : view.running[s.id] ? "Working…" : new Date(s.updatedAt).toLocaleString()}
+                      {view.running[s.id]?.pending ? t("waitingForYourAnswer") : view.running[s.id] ? t("working") : new Date(s.updatedAt).toLocaleString()}
                     </span>
                   </span>
                 </button>
               </li>
             ))}
-            {state.status === "live" && sessions.length === 0 && <p className="py-6 text-sm text-muted">No Code sessions on your computer yet.</p>}
+            {state.status === "live" && sessions.length === 0 && <p className="py-6 text-sm text-muted">{t("noCodeSessionsOn")}</p>}
           </ul>
         )}
         {!session && live && <NotificationsSwitch {...notifications} />}
         {!session && (state.status === "live" || state.status === "waiting") && (
           <button type="button" onClick={forget} className="mt-auto self-center pt-10 text-sm text-muted underline">
-            Unpair this phone
+            {t("unpairThisPhone")}
           </button>
         )}
       </main>
@@ -112,6 +112,7 @@ export function PhoneApp() {
 
 /** Notifications on this phone when a session waits for an answer or finishes (docs/product/phone.md#notifications). */
 function NotificationsSwitch({ state, enable, disable }: ReturnType<typeof usePhonePush>) {
+  const t = useTranslations("pairing.phoneApp");
   if (state.status === "checking") return null;
   const on = state.status === "on" || (state.status === "working" && state.goal === "off");
   const can = state.status === "on" || state.status === "off";
@@ -120,8 +121,8 @@ function NotificationsSwitch({ state, enable, disable }: ReturnType<typeof usePh
     <div className="mt-6 border-t border-border pt-4">
       <label className="flex min-h-11 items-center gap-3">
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px]">Notifications</span>
-          <span className="block text-xs text-muted">When a session waits for your answer or finishes</span>
+          <span className="block text-[15px]">{t("notifications")}</span>
+          <span className="block text-xs text-muted">{t("whenASessionWaits")}</span>
         </span>
         <input
           type="checkbox"
@@ -146,6 +147,7 @@ function SessionView({
   running: RunView | null;
   command: (c: HostCommand) => Promise<unknown>;
 }) {
+  const tr = useTranslations("pairing.phoneApp");
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -156,7 +158,7 @@ function SessionView({
       await command(cmd);
       return true;
     } catch (e) {
-      setError(explain(e));
+      setError(explain(e, tr("watchOnly")));
       return false;
     } finally {
       setBusy(false);
@@ -183,7 +185,7 @@ function SessionView({
             <div className="rounded-3xl border border-dashed border-border px-4 py-2 text-[15px] leading-6 break-words whitespace-pre-wrap">
               {q.kind === "user" ? q.text : ""}
             </div>
-            <span className="text-xs text-muted">{q.kind === "user" && q.queued ? "Sent when this turn ends" : "Added before the next step"}</span>
+            <span className="text-xs text-muted">{q.kind === "user" && q.queued ? tr("sentWhenThisTurn") : tr("addedBeforeTheNext")}</span>
           </div>
         ))}
       </div>
@@ -191,7 +193,7 @@ function SessionView({
         {error && <p className="text-sm leading-5 text-red-600 dark:text-red-400">{error}</p>}
         {pending && (
           <div className="rounded-2xl border border-border p-4">
-            <p className="text-sm font-medium">The agent asks to</p>
+            <p className="text-sm font-medium">{tr("theAgentAsksTo")}</p>
             <p className="mt-1 text-sm break-words text-muted">{describeCall(pending.name, pending.args)}</p>
             <div className="mt-3 grid grid-cols-3 gap-2">
               <button
@@ -200,7 +202,7 @@ function SessionView({
                 onClick={() => answer("once")}
                 className="h-11 rounded-full bg-accent text-sm font-medium text-accent-foreground disabled:opacity-50"
               >
-                Allow
+                {tr("allow")}
               </button>
               <button
                 type="button"
@@ -208,7 +210,7 @@ function SessionView({
                 onClick={() => answer("always")}
                 className="h-11 rounded-full border border-border text-sm disabled:opacity-50"
               >
-                Always
+                {tr("always")}
               </button>
               <button
                 type="button"
@@ -216,7 +218,7 @@ function SessionView({
                 onClick={() => answer("deny")}
                 className="h-11 rounded-full border border-border text-sm disabled:opacity-50"
               >
-                Deny
+                {tr("deny")}
               </button>
             </div>
           </div>
@@ -233,14 +235,14 @@ function SessionView({
               value={text}
               onChange={(e) => setText(e.target.value)}
               rows={1}
-              placeholder="Steer: tell the agent something"
-              aria-label="Steer the running turn"
+              placeholder={tr("steerTellTheAgent")}
+              aria-label={tr("steerTheRunningTurn")}
               className="max-h-32 min-h-11 flex-1 resize-none rounded-3xl border border-border bg-background px-4 py-2.5 text-[16px] outline-none focus:border-muted"
             />
             <button
               type="submit"
               disabled={busy || !text.trim()}
-              aria-label="Send"
+              aria-label={tr("send")}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground disabled:opacity-40"
             >
               <ArrowUpIcon size={18} />
@@ -249,8 +251,8 @@ function SessionView({
               type="button"
               disabled={busy || !text.trim()}
               onClick={() => steer(true)}
-              aria-label="Send when this turn ends"
-              title="Send when this turn ends"
+              aria-label={tr("sendWhenThisTurn")}
+              title={tr("sendWhenThisTurn")}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border disabled:opacity-40"
             >
               <ClockIcon size={16} />
@@ -259,14 +261,14 @@ function SessionView({
               type="button"
               disabled={busy}
               onClick={() => void act({ type: "session.stop", id: session.id })}
-              aria-label="Stop"
+              aria-label={tr("stop")}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border"
             >
               <StopIcon size={16} />
             </button>
           </form>
         ) : (
-          <p className="text-center text-xs text-muted">Not running. Start new work from your computer.</p>
+          <p className="text-center text-xs text-muted">{tr("notRunningStartNew")}</p>
         )}
       </div>
     </div>

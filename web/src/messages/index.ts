@@ -6,15 +6,26 @@
  * VS Code and ngtr can import the same catalogs; React code reads them through next-intl (lib/i18n/).
  */
 
+import account from "./en/account.json" with { type: "json" };
+import admin from "./en/admin.json" with { type: "json" };
+import chat from "./en/chat.json" with { type: "json" };
+import code from "./en/code.json" with { type: "json" };
 import common from "./en/common.json" with { type: "json" };
 import composer from "./en/composer.json" with { type: "json" };
 import desktop from "./en/desktop.json" with { type: "json" };
+import localModels from "./en/localModels.json" with { type: "json" };
+import pages from "./en/pages.json" with { type: "json" };
+import pairing from "./en/pairing.json" with { type: "json" };
+import settings from "./en/settings.json" with { type: "json" };
+import share from "./en/share.json" with { type: "json" };
 import shortcuts from "./en/shortcuts.json" with { type: "json" };
 import sidebar from "./en/sidebar.json" with { type: "json" };
+import site from "./en/site.json" with { type: "json" };
+import ui from "./en/ui.json" with { type: "json" };
 import updates from "./en/updates.json" with { type: "json" };
 
 /** Every namespace, keyed by its file name; a new file is added here. `desktop` is the desktop main process's (desktop/src/i18n.ts). */
-const en = { common, composer, desktop, shortcuts, sidebar, updates };
+const en = { account, admin, chat, code, common, composer, desktop, localModels, pages, pairing, settings, share, shortcuts, sidebar, site, ui, updates };
 
 export type Messages = typeof en;
 export type Namespace = keyof Messages;

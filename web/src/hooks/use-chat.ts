@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
@@ -167,6 +168,7 @@ export interface ChatIdentity {
 }
 
 export function useChat(me: ChatIdentity | null = null) {
+  const tc = useTranslations("chat.canvasPanel");
   // Persisted state is read from localStorage in lazy initializers. ChatApp only
   // mounts this hook on the client (see use-is-client.ts), so there is no
   // server/client hydration mismatch.
@@ -1344,14 +1346,14 @@ export function useChat(me: ChatIdentity | null = null) {
       const edit = extractEdit(out);
       if (error || controller.signal.aborted || !edit.trim()) {
         setContent(original);
-        return error ?? (controller.signal.aborted ? null : "The model returned no edit. Try rephrasing the instruction.");
+        return error ?? (controller.signal.aborted ? null : tc("noEdit"));
       }
       updateConversation(convId, (c) =>
         c.canvas ? { ...c, canvas: withVersion({ ...c.canvas, content: original }, range ? applyEdit(original, range, edit) : edit) } : c,
       );
       return null;
     },
-    [active, isStreaming, settings, updateConversation, beginStream, endStream],
+    [active, isStreaming, settings, updateConversation, beginStream, endStream, tc],
   );
 
   /** Realtime voice (docs/product/web.md#realtime-voice): a spoken turn kept in the chat as text, without a request. */

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
@@ -25,14 +26,15 @@ interface Tip {
  * area, pie/donut and scatter, with a legend, hover tooltips and a table view.
  */
 export function ChartBlock({ source, streaming }: { source: string; streaming: boolean }) {
+  const tr = useTranslations("chat.chartBlock");
   const parsed = useMemo(() => parseChart(source), [source]);
   const [table, setTable] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
 
   if (!parsed.ok) {
     return (
-      <VisualFrame label="chart" actions={<CopyButton text={source} className={toolBtn} />}>
-        <div className="px-4 py-3 text-sm text-muted">{streaming ? "Drawing chart…" : parsed.error}</div>
+      <VisualFrame label={tr("chart")} actions={<CopyButton text={source} className={toolBtn} />}>
+        <div className="px-4 py-3 text-sm text-muted">{streaming ? tr("drawingChart") : parsed.error}</div>
         {!streaming && <pre className="m-0! max-h-60 overflow-auto bg-code px-4 py-3 font-mono text-xs">{source}</pre>}
       </VisualFrame>
     );
@@ -53,20 +55,20 @@ export function ChartBlock({ source, streaming }: { source: string; streaming: b
   };
   return (
     <VisualFrame
-      label={spec.stacked ? `${spec.type} · stacked` : spec.type}
+      label={spec.stacked ? tr("stacked", { type: spec.type }) : spec.type}
       title={spec.title}
       actions={
         <>
           <button type="button" aria-pressed={table} onClick={() => setTable((t) => !t)} className={toolBtn}>
-            Table
+            {tr("table")}
           </button>
-          <CopyButton text={csv} label="Copy CSV" className={toolBtn} />
-          <button type="button" onClick={() => downloadText(`${name}.csv`, csv, "text/csv")} className={toolBtn} title="Download CSV">
-            CSV
+          <CopyButton text={csv} label={tr("copyCsv")} className={toolBtn} />
+          <button type="button" onClick={() => downloadText(`${name}.csv`, csv, "text/csv")} className={toolBtn} title={tr("downloadCsv")}>
+            {tr("csv")}
           </button>
           {!table && (
-            <button type="button" onClick={saveSvg} className={toolBtn} title="Download SVG">
-              SVG
+            <button type="button" onClick={saveSvg} className={toolBtn} title={tr("downloadSvg")}>
+              {tr("svg")}
             </button>
           )}
         </>
@@ -170,6 +172,7 @@ function barPath(x: number, y: number, w: number, h: number, end: "top" | "botto
 const short = (s: string, n = 14) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 function Chart({ spec, svgRef }: { spec: ChartSpec; svgRef: React.RefObject<SVGSVGElement | null> }) {
+  const tr = useTranslations("chat.chartBlock");
   const dark = useIsDark();
   const colors = dark ? SERIES_COLORS.dark : SERIES_COLORS.light;
   const [tip, setTip] = useState<Tip | null>(null);
@@ -366,7 +369,7 @@ function Chart({ spec, svgRef }: { spec: ChartSpec; svgRef: React.RefObject<SVGS
           viewBox={`0 0 ${W} ${H}`}
           className="block h-auto w-full"
           role="img"
-          aria-label={spec.title ?? `${spec.type} chart`}
+          aria-label={spec.title ?? tr("chart2", { type: spec.type })}
           fontFamily="system-ui, sans-serif"
         >
           {/* Grid and value axis labels. */}
@@ -433,13 +436,14 @@ function Chart({ spec, svgRef }: { spec: ChartSpec; svgRef: React.RefObject<SVGS
 }
 
 function Pie({ spec, colors, svgRef }: { spec: ChartSpec; colors: readonly string[]; svgRef: React.RefObject<SVGSVGElement | null> }) {
+  const tr = useTranslations("chat.chartBlock");
   const [tip, setTip] = useState<Tip | null>(null);
   const s = spec.series[0];
   // Slices: positive values only; past 8 the smallest fold into "Other" (no generated colours).
   let slices = spec.x.map((label, i) => ({ label, value: Math.max(0, s.data[i] ?? 0) })).filter((d) => d.value > 0);
   if (slices.length > 8) {
     const sorted = [...slices].sort((a, b) => b.value - a.value);
-    slices = [...sorted.slice(0, 7), { label: "Other", value: sorted.slice(7).reduce((t, d) => t + d.value, 0) }];
+    slices = [...sorted.slice(0, 7), { label: tr("other"), value: sorted.slice(7).reduce((t, d) => t + d.value, 0) }];
   }
   const total = slices.reduce((t, d) => t + d.value, 0) || 1;
   const [cx, cy, r] = [W / 2, H / 2, H / 2 - 16];
@@ -485,7 +489,7 @@ function Pie({ spec, colors, svgRef }: { spec: ChartSpec; colors: readonly strin
     <div>
       <Legend items={slices.map((d, i) => ({ name: d.label, color: colors[i], extra: pct(d.value) }))} />
       <div className="relative px-2 pb-2 pt-1">
-        <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={spec.title ?? `${spec.type} chart`} fontFamily="system-ui, sans-serif">
+        <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={spec.title ?? tr("chart2", { type: spec.type })} fontFamily="system-ui, sans-serif">
           {arcs}
           {/* The total in the hole; not for shares that already add up to 100%. */}
           {inner > 0 && spec.unit !== "%" && (

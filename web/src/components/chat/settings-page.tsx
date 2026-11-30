@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatter, useTranslations } from "next-intl";
 import { REALTIME_VOICES } from "@/lib/voice/realtime-request";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -38,9 +39,9 @@ import { ScreenControlSettings } from "./screen-control-settings";
 import { CodeSettingsSection } from "./code-settings";
 import { MemorySettings, type MemoryPatch } from "./memory-settings";
 import { SkillsSettings } from "./skills-settings";
-import { ModelsSettings } from "./models-settings";
+import { ModelsSettings, type ModelsTab } from "./models-settings";
 import { SearchBackendSettings } from "./search-backend-settings";
-import { input, Row, secondaryBtn, Switch } from "./settings-controls";
+import { Group, input, Row, secondaryBtn, Switch } from "./settings-controls";
 
 /** A language code in the user's own language ("tr" -> "Turkish"), from the browser. */
 function languageLabel(code: string): string {
@@ -56,6 +57,8 @@ interface SettingsPageProps {
   open: boolean;
   /** The section to open on (default General). */
   section?: SectionId;
+  /** The Models tab to open on (the picker's "Add a local model" / "Add an API key"). */
+  modelsTab?: ModelsTab;
   onClose: () => void;
   settings: ChatSettings;
   onChange: (settings: ChatSettings) => void;
@@ -86,16 +89,23 @@ interface SettingsPageProps {
 export type SettingsSection = SectionId;
 type SectionId = "general" | "models" | "responses" | "tools" | "skills" | "code" | "memory" | "voice" | "data";
 
-const SECTIONS: { id: SectionId; label: string; icon: ReactNode }[] = [
-  { id: "general", label: "General", icon: <SettingsIcon size={17} /> },
-  { id: "models", label: "Models", icon: <CanvasIcon size={17} /> },
-  { id: "responses", label: "Responses", icon: <SparkleIcon size={17} /> },
-  { id: "tools", label: "Tools", icon: <TerminalIcon size={17} /> },
-  { id: "skills", label: "Skills", icon: <FileIcon size={17} /> },
-  { id: "code", label: "Code", icon: <CodeIcon size={17} /> },
-  { id: "memory", label: "Memory", icon: <BulbIcon size={17} /> },
-  { id: "voice", label: "Voice", icon: <SpeakerIcon size={17} /> },
-  { id: "data", label: "Your data", icon: <DownloadIcon size={17} /> },
+const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
+  { id: "general", icon: <SettingsIcon size={17} /> },
+  { id: "models", icon: <CanvasIcon size={17} /> },
+  { id: "responses", icon: <SparkleIcon size={17} /> },
+  { id: "tools", icon: <TerminalIcon size={17} /> },
+  { id: "memory", icon: <BulbIcon size={17} /> },
+  { id: "voice", icon: <SpeakerIcon size={17} /> },
+  { id: "skills", icon: <FileIcon size={17} /> },
+  { id: "code", icon: <CodeIcon size={17} /> },
+  { id: "data", icon: <DownloadIcon size={17} /> },
+];
+
+/** The side menu in three groups, the settings people change most first; the headings show on wide screens only. */
+const NAV_GROUPS: { id: "basics" | "chats" | "more"; sections: SectionId[] }[] = [
+  { id: "basics", sections: ["general", "models"] },
+  { id: "chats", sections: ["responses", "tools", "memory", "voice", "skills"] },
+  { id: "more", sections: ["code", "data"] },
 ];
 
 const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -105,9 +115,13 @@ const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(n
  * theme whose plugin was turned off or changed it is dropped or updated once the list has loaded.
  */
 function PluginThemes({ current, onPick }: { current: CustomTheme | null; onPick: (t: CustomTheme | null) => void }) {
+  const tr = useTranslations("settings.page");
   const { plugins } = usePlugins();
   const themes = useMemo(
-    () => (plugins ?? []).flatMap((p) => (p.approved ? (p.themes ?? []).map((t): CustomTheme => ({ key: `${p.id}/${t.id}`, name: t.name, base: t.base, colors: t.colors })) : [])),
+    () =>
+      (plugins ?? []).flatMap((p) =>
+        p.approved ? (p.themes ?? []).map((t): CustomTheme => ({ key: `${p.id}/${t.id}`, name: t.name, base: t.base, colors: t.colors })) : [],
+      ),
     [plugins],
   );
   useEffect(() => {
@@ -118,7 +132,7 @@ function PluginThemes({ current, onPick }: { current: CustomTheme | null; onPick
   }, [plugins, current, themes, onPick]);
   if (!themes.length) return null;
   return (
-    <div className="mt-3 grid grid-cols-2 gap-3 sm:max-w-md sm:grid-cols-3" role="radiogroup" aria-label="Plugin themes">
+    <div className="mt-3 grid grid-cols-2 gap-3 sm:max-w-md sm:grid-cols-3" role="radiogroup" aria-label={tr("pluginThemes")}>
       {themes.map((t) => (
         <button
           key={t.key}
@@ -139,12 +153,11 @@ function PluginThemes({ current, onPick }: { current: CustomTheme | null; onPick
   );
 }
 
-const THEMES: { value: Theme; label: string; icon: ReactNode }[] = [
-  { value: "system", label: "System", icon: <MonitorIcon size={18} /> },
-  { value: "light", label: "Light", icon: <SunIcon size={18} /> },
-  { value: "dark", label: "Dark", icon: <MoonIcon size={18} /> },
+const THEMES: { value: Theme; icon: ReactNode }[] = [
+  { value: "system", icon: <MonitorIcon size={18} /> },
+  { value: "light", icon: <SunIcon size={18} /> },
+  { value: "dark", icon: <MoonIcon size={18} /> },
 ];
-
 
 /**
  * Settings as a full-screen page over the app. A native <dialog> opened with showModal()
@@ -175,6 +188,7 @@ export function SettingsPage(props: SettingsPageProps) {
 }
 
 function SettingsBody(props: SettingsPageProps) {
+  const tr = useTranslations("settings.page");
   const desktop = useDesktopBridge();
   const desktopAccount = useDesktopAccount();
   const { onClose, settings, onChange } = props;
@@ -195,6 +209,30 @@ function SettingsBody(props: SettingsPageProps) {
 
   const saved = props.conversations.filter((c) => c.messages.length > 0);
   const current = SECTIONS.find((s) => s.id === section)!;
+  const themeLabels: Record<Theme, string> = { system: tr("themes.system"), light: tr("themes.light"), dark: tr("themes.dark") };
+  const navLabels = { basics: tr("navGroups.basics"), chats: tr("navGroups.chats"), more: tr("navGroups.more") };
+  const intros: Record<SectionId, string> = {
+    general: tr("intros.general"),
+    models: tr("intros.models"),
+    responses: tr("intros.responses"),
+    tools: tr("intros.tools"),
+    skills: tr("intros.skills"),
+    code: tr("intros.code"),
+    memory: tr("intros.memory"),
+    voice: tr("intros.voice"),
+    data: tr("intros.data"),
+  };
+  const sectionLabels: Record<SectionId, string> = {
+    general: tr("sections.general"),
+    models: tr("sections.models"),
+    responses: tr("sections.responses"),
+    tools: tr("sections.tools"),
+    skills: tr("sections.skills"),
+    code: tr("sections.code"),
+    memory: tr("sections.memory"),
+    voice: tr("sections.voice"),
+    data: tr("sections.data"),
+  };
 
   const importFile = async (file: File) => {
     try {
@@ -202,7 +240,7 @@ function SettingsBody(props: SettingsPageProps) {
       const added = props.onImport(chats);
       setImportMsg({
         ok: true,
-        text: added ? `Imported ${added} chat${added === 1 ? "" : "s"}.` : "Those chats are already here.",
+        text: added ? tr("imported", { count: added }) : tr("alreadyHere"),
       });
     } catch (e) {
       setImportMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
@@ -215,361 +253,377 @@ function SettingsBody(props: SettingsPageProps) {
         <button
           type="button"
           onClick={onClose}
-          aria-label="Back to chat"
-          title="Back to chat (Esc)"
+          aria-label={tr("backToChat")}
+          title={tr("backToChatEsc")}
           className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground"
         >
           <ArrowLeftIcon size={19} />
         </button>
         <h1 id="settings-title" className="text-lg font-semibold tracking-tight">
-          Settings
+          {tr("settings")}
         </h1>
       </header>
 
       <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col md:flex-row">
         {/* Sections: a side menu on desktop, a scrolling row of tabs on phones. */}
         <nav
-          aria-label="Settings sections"
-          className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-3 py-2 md:w-60 md:flex-col md:overflow-visible md:border-b-0 md:px-4 md:py-6"
+          aria-label={tr("settingsSections")}
+          className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-3 py-2 md:w-60 md:flex-col md:gap-5 md:overflow-y-auto md:border-b-0 md:px-4 md:py-6"
         >
-          {SECTIONS.filter((s) => desktop || s.id !== "code").map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => setSection(s.id)}
-              aria-current={section === s.id ? "page" : undefined}
-              className={`flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-sm whitespace-nowrap transition-colors ${
-                section === s.id ? "bg-hover font-medium text-foreground" : "text-foreground/80 hover:bg-hover hover:text-foreground"
-              }`}
-            >
-              <span className="max-md:hidden">{s.icon}</span>
-              {s.label}
-            </button>
+          {NAV_GROUPS.map((g) => (
+            <div key={g.id} className="flex shrink-0 gap-1 md:flex-col">
+              <p className="px-3 pb-1 text-[11px] font-medium tracking-wide text-muted uppercase max-md:hidden">{navLabels[g.id]}</p>
+              {g.sections
+                .filter((id) => desktop || id !== "code")
+                .map((id) => SECTIONS.find((s) => s.id === id)!)
+                .map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSection(s.id)}
+                    aria-current={section === s.id ? "page" : undefined}
+                    className={`flex min-h-9 shrink-0 items-center gap-3 rounded-full px-3.5 py-2 text-sm whitespace-nowrap transition-colors md:rounded-lg md:px-3 ${
+                      section === s.id ? "bg-hover font-medium text-foreground" : "text-foreground/80 hover:bg-hover hover:text-foreground"
+                    }`}
+                  >
+                    <span className={`max-md:hidden ${section === s.id ? "" : "text-muted"}`}>{s.icon}</span>
+                    {sectionLabels[s.id]}
+                  </button>
+                ))}
+            </div>
           ))}
         </nav>
 
-        <main className="min-h-0 flex-1 overflow-y-auto px-5 pb-10 sm:px-8 md:pt-6">
-          <h2 className="mt-6 mb-1 text-2xl font-semibold tracking-tight md:mt-1">{current.label}</h2>
+        <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-8 md:pt-6">
+          <div className="mx-auto flex max-w-3xl flex-col gap-8">
+            <div className="mt-6 md:mt-1">
+              <h2 className="text-2xl font-semibold tracking-tight">{sectionLabels[current.id]}</h2>
+              <p className="mt-1 text-sm leading-6 text-muted">{intros[current.id]}</p>
+            </div>
 
-          {section === "general" && (
-            <>
-              <Row title="Appearance" hint="Match your system, or always use light or dark." stack>
-                <div className="grid grid-cols-3 gap-3 sm:max-w-md" role="radiogroup" aria-label="Theme">
-                  {THEMES.map((t) => (
-                    <button
-                      key={t.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={!props.customTheme && props.theme === t.value}
-                      onClick={() => props.onThemeChange(t.value)}
-                      className={`flex flex-col items-center gap-2 rounded-xl border px-3 py-4 text-sm transition-colors ${
-                        !props.customTheme && props.theme === t.value ? "border-foreground font-medium" : "border-border hover:bg-hover"
-                      }`}
-                    >
-                      {t.icon}
-                      {t.label}
+            {section === "general" && (
+              <>
+                <ManagedPolicyRow />
+                <Group title={tr("groups.look")}>
+                  <Row title={tr("appearance")} hint={tr("matchYourSystemOr")} stack>
+                    <div className="grid grid-cols-3 gap-3 sm:max-w-md" role="radiogroup" aria-label={tr("theme")}>
+                      {THEMES.map((t) => (
+                        <button
+                          key={t.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={!props.customTheme && props.theme === t.value}
+                          onClick={() => props.onThemeChange(t.value)}
+                          className={`flex flex-col items-center gap-2 rounded-xl border px-3 py-4 text-sm transition-colors ${
+                            !props.customTheme && props.theme === t.value ? "border-foreground font-medium" : "border-border hover:bg-hover"
+                          }`}
+                        >
+                          {t.icon}
+                          {themeLabels[t.value]}
+                        </button>
+                      ))}
+                    </div>
+                    <PluginThemes current={props.customTheme} onPick={props.onCustomTheme} />
+                  </Row>
+                  <Row title={tr("showTips")} hint={tr("smallHintsNextTo")}>
+                    <Switch
+                      checked={settings.tips !== false}
+                      onChange={(v) => onChange({ ...settings, tips: v, tipsSeen: v ? [] : (settings.tipsSeen ?? []) })}
+                      label={tr("showTips")}
+                    />
+                  </Row>
+                  <Row title={tr("keyboardShortcuts")} hint={tr("workWithoutTheMouse")}>
+                    <button type="button" onClick={props.onShowShortcuts} className={secondaryBtn}>
+                      {tr("showShortcuts")}
                     </button>
-                  ))}
-                </div>
-                <PluginThemes current={props.customTheme} onPick={props.onCustomTheme} />
-              </Row>
-              <ManagedPolicyRow />
-              <LocationRow value={settings.location} onChange={(v) => set("location", v)} />
-              <Row title="Model server" hint={props.serverError ?? "Connected."}>
-                <button type="button" onClick={props.onRetryServer} className={secondaryBtn}>
-                  Reconnect
-                </button>
-              </Row>
-              <Row title="Keyboard shortcuts" hint="Work without the mouse.">
-                <button type="button" onClick={props.onShowShortcuts} className={secondaryBtn}>
-                  Show shortcuts
-                </button>
-              </Row>
-              <Row title="Show tips" hint="Small hints next to features you haven't used yet, one at a time. Turning this on shows them again.">
-                <Switch
-                  checked={settings.tips !== false}
-                  onChange={(v) => onChange({ ...settings, tips: v, tipsSeen: v ? [] : (settings.tipsSeen ?? []) })}
-                  label="Show tips"
-                />
-              </Row>
-              <Row title="Reset settings" hint="Put every setting except the theme back to its default. Chats and memories are kept.">
-                <button
-                  type="button"
-                  onClick={() => onChange({ ...DEFAULT_SETTINGS, model: settings.model, tipsSeen: settings.tipsSeen ?? [] })}
-                  className={secondaryBtn}
-                >
-                  Reset to defaults
-                </button>
-              </Row>
-            </>
-          )}
+                  </Row>
+                </Group>
+                <Group title={tr("groups.context")}>
+                  <LocationRow value={settings.location} onChange={(v) => set("location", v)} />
+                </Group>
+                <Group title={tr("groups.connection")}>
+                  <Row title={tr("modelServer")} hint={props.serverError ?? tr("connected")}>
+                    <button type="button" onClick={props.onRetryServer} className={secondaryBtn}>
+                      {tr("reconnect")}
+                    </button>
+                  </Row>
+                </Group>
+                <Group title={tr("groups.reset")} tone="danger">
+                  <Row title={tr("resetSettings")} hint={tr("putEverySettingExcept")}>
+                    <button
+                      type="button"
+                      onClick={() => onChange({ ...DEFAULT_SETTINGS, model: settings.model, tipsSeen: settings.tipsSeen ?? [] })}
+                      className={secondaryBtn}
+                    >
+                      {tr("resetToDefaults")}
+                    </button>
+                  </Row>
+                </Group>
+              </>
+            )}
 
-          {section === "models" && (
-            <ModelsSettings
-              settings={settings}
-              onChange={onChange}
-              models={props.models ?? []}
-              // The desktop app is signed in whether or not sync is on; its own switch decides the account's providers.
-              signedIn={
-                ((!!props.accountSync && props.accountSync.status !== "off") || desktopAccount.account?.status === "signed-in") &&
-                !featureOff(desktopAccount.account, "providers")
-              }
-              onModelsChanged={props.onRetryServer}
-            />
-          )}
+            {section === "models" && (
+              <ModelsSettings
+                settings={settings}
+                onChange={onChange}
+                models={props.models ?? []}
+                // The desktop app is signed in whether or not sync is on; its own switch decides the account's providers.
+                signedIn={
+                  ((!!props.accountSync && props.accountSync.status !== "off") || desktopAccount.account?.status === "signed-in") &&
+                  !featureOff(desktopAccount.account, "providers")
+                }
+                onModelsChanged={props.onRetryServer}
+                tab={props.modelsTab}
+              />
+            )}
 
-          {section === "responses" && (
-            <>
-              <Row title={`Temperature · ${settings.temperature.toFixed(1)}`} hint="Lower is more focused, higher is more creative.">
-                <input
-                  type="range"
-                  min={0}
-                  max={1.5}
-                  step={0.1}
-                  value={settings.temperature}
-                  onChange={(e) => set("temperature", Number(e.target.value))}
-                  aria-label="Temperature"
-                  className="w-full accent-[var(--accent)] sm:w-64"
-                />
-              </Row>
-              <Row title="Max reply length" hint="Upper limit on tokens per reply. A cut-off reply can be continued.">
-                <input
-                  type="number"
-                  min={1}
-                  max={8192}
-                  value={maxTokensDraft ?? settings.maxTokens}
-                  onChange={(e) => setMaxTokensDraft(e.target.value)}
-                  onBlur={commitMaxTokens}
-                  onKeyDown={(e) => e.key === "Enter" && commitMaxTokens()}
-                  aria-label="Max tokens"
-                  className={`${input} sm:w-40`}
-                />
-              </Row>
-              <Row title="Send with" hint="Which key sends a message, in chats and in Code. The other one adds a new line.">
-                <select
-                  value={settings.sendKey ?? "enter"}
-                  onChange={(e) => set("sendKey", e.target.value as ChatSettings["sendKey"])}
-                  aria-label="Send with"
-                  className="max-w-44 rounded-lg border border-border bg-background px-2.5 py-2 text-sm outline-none focus:border-muted"
-                >
-                  <option value="enter">Enter</option>
-                  <option value="mod-enter">{isMac() ? "⌘ Enter" : "Ctrl Enter"}</option>
-                </select>
-              </Row>
-              <Row title="System prompt" hint="Optional instructions sent at the start of every chat." stack>
-                <textarea
-                  value={settings.systemPrompt}
-                  onChange={(e) => set("systemPrompt", e.target.value)}
-                  rows={6}
-                  placeholder="None"
-                  aria-label="System prompt"
-                  className={`${input} resize-y`}
-                />
-              </Row>
-            </>
-          )}
+            {section === "responses" && (
+              <>
+                <Group title={tr("groups.instructions")}>
+                  <Row title={tr("systemPrompt")} hint={tr("optionalInstructionsSentAt")} stack>
+                    <textarea
+                      value={settings.systemPrompt}
+                      onChange={(e) => set("systemPrompt", e.target.value)}
+                      rows={6}
+                      placeholder={tr("none")}
+                      aria-label={tr("systemPrompt")}
+                      className={`${input} resize-y`}
+                    />
+                  </Row>
+                </Group>
+                <Group title={tr("groups.replies")}>
+                  <Row title={tr("sendWith")} hint={tr("whichKeySendsA")}>
+                    <select
+                      value={settings.sendKey ?? "enter"}
+                      onChange={(e) => set("sendKey", e.target.value as ChatSettings["sendKey"])}
+                      aria-label={tr("sendWith")}
+                      className="max-w-44 rounded-lg border border-border bg-background px-2.5 py-2 text-sm outline-none focus:border-muted"
+                    >
+                      <option value="enter">{tr("enter")}</option>
+                      <option value="mod-enter">{isMac() ? tr("enter2") : tr("ctrlEnter")}</option>
+                    </select>
+                  </Row>
+                  <Row title={tr("temperature", { value: settings.temperature.toFixed(1) })} hint={tr("lowerIsMoreFocused")}>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1.5}
+                      step={0.1}
+                      value={settings.temperature}
+                      onChange={(e) => set("temperature", Number(e.target.value))}
+                      aria-label={tr("temperature2")}
+                      className="w-full accent-[var(--accent)] sm:w-64"
+                    />
+                  </Row>
+                  <Row title={tr("maxReplyLength")} hint={tr("upperLimitOnTokens")}>
+                    <input
+                      type="number"
+                      min={1}
+                      max={8192}
+                      value={maxTokensDraft ?? settings.maxTokens}
+                      onChange={(e) => setMaxTokensDraft(e.target.value)}
+                      onBlur={commitMaxTokens}
+                      onKeyDown={(e) => e.key === "Enter" && commitMaxTokens()}
+                      aria-label={tr("maxTokens")}
+                      className={`${input} sm:w-40`}
+                    />
+                  </Row>
+                </Group>
+              </>
+            )}
 
-          {section === "tools" && (
-            <>
-              <Row
-                title="Automatic web search"
-                hint="The model searches the web on its own when a question needs current information. The Search button in the message box always searches."
-              >
-                <Switch checked={settings.autoSearch} onChange={(v) => set("autoSearch", v)} label="Let the model decide when to search" />
-              </Row>
-              <SearchBackendSettings />
-              <Row
-                title="Read linked pages"
-                hint="When a message has links, the model reads those pages first (up to 3) and cites them. Pages are fetched by this app's server."
-              >
-                <Switch checked={settings.readLinks} onChange={(v) => set("readLinks", v)} label="Read linked pages" />
-              </Row>
-              <Row
-                title="Citation numbers"
-                hint="Show [1], [2] after facts in answers from the web, and a warning when a figure isn't found in the page it cites. Off keeps answers clean to read and copy; the Sources list under an answer always shows."
-              >
-                <Switch checked={!!settings.citations} onChange={(v) => set("citations", v)} label="Show citation numbers and source checks" />
-              </Row>
-              <Row
-                title="Visual answers"
-                hint="The model answers with tables, charts, diagrams, quizzes and flashcards when they make things clearer. They always render; this tells the model it can use them."
-              >
-                <Switch checked={settings.visuals} onChange={(v) => set("visuals", v)} label="Let the model answer visually" />
-              </Row>
-              <Row
-                title={`Tool rounds per message · ${settings.toolRounds ?? MAX_TOOL_ROUNDS}`}
-                hint="How many rounds of tool calls (search, pages, memory, skills, computer) the model may make for one message before it has to answer."
-              >
-                <input
-                  type="range"
-                  min={1}
-                  max={MAX_TOOL_ROUNDS_LIMIT}
-                  step={1}
-                  value={settings.toolRounds ?? MAX_TOOL_ROUNDS}
-                  onChange={(e) => set("toolRounds", Number(e.target.value))}
-                  aria-label="Tool rounds per message"
-                  className="w-full accent-[var(--accent)] sm:w-64"
+            {section === "tools" && (
+              <>
+                <Group title={tr("groups.web")}>
+                  <Row title={tr("automaticWebSearch")} hint={tr("theModelSearchesThe")}>
+                    <Switch checked={settings.autoSearch} onChange={(v) => set("autoSearch", v)} label={tr("letTheModelDecide")} />
+                  </Row>
+                  <SearchBackendSettings />
+                  <Row title={tr("readLinkedPages")} hint={tr("whenAMessageHas")}>
+                    <Switch checked={settings.readLinks} onChange={(v) => set("readLinks", v)} label={tr("readLinkedPages")} />
+                  </Row>
+                  <Row title={tr("citationNumbers")} hint={tr("show12After")}>
+                    <Switch checked={!!settings.citations} onChange={(v) => set("citations", v)} label={tr("showCitationNumbersAnd")} />
+                  </Row>
+                </Group>
+                <Group title={tr("groups.answers")}>
+                  <Row title={tr("visualAnswers")} hint={tr("theModelAnswersWith")}>
+                    <Switch checked={settings.visuals} onChange={(v) => set("visuals", v)} label={tr("letTheModelAnswer")} />
+                  </Row>
+                  <Row title={tr("runPython")} hint={tr("theModelWritesPython")}>
+                    <Switch checked={settings.codeTool} onChange={(v) => set("codeTool", v)} label={tr("letTheModelRun")} />
+                  </Row>
+                  <Row title={tr("toolRoundsPerMessage", { value: settings.toolRounds ?? MAX_TOOL_ROUNDS })} hint={tr("howManyRoundsOf")}>
+                    <input
+                      type="range"
+                      min={1}
+                      max={MAX_TOOL_ROUNDS_LIMIT}
+                      step={1}
+                      value={settings.toolRounds ?? MAX_TOOL_ROUNDS}
+                      onChange={(e) => set("toolRounds", Number(e.target.value))}
+                      aria-label={tr("toolRoundsPerMessage2")}
+                      className="w-full accent-[var(--accent)] sm:w-64"
+                    />
+                  </Row>
+                </Group>
+                {desktop && (
+                  <Group title={tr("groups.computer")}>
+                    {desktop && (
+                      <Row title={tr("computerAccess")} hint={tr("theModelCanRun")}>
+                        <Switch checked={settings.computerAccess} onChange={(v) => set("computerAccess", v)} label={tr("computerAccess")} />
+                      </Row>
+                    )}
+                    {desktop && settings.computerAccess && <ScreenControlSettings />}
+                    {desktop && (
+                      <Row title={tr("mcpServersInChats")} hint={tr("offerTheToolsOf")}>
+                        <Switch checked={settings.mcpInChats} onChange={(v) => set("mcpInChats", v)} label={tr("mcpServersInChats")} />
+                      </Row>
+                    )}
+                  </Group>
+                )}
+              </>
+            )}
+
+            {section === "skills" && (
+              <Group>
+                <SkillsSettings settings={settings} set={set} />
+              </Group>
+            )}
+
+            {section === "code" && desktop && (
+              <Group>
+                <CodeSettingsSection />
+              </Group>
+            )}
+
+            {section === "memory" && (
+              <Group>
+                <MemorySettings
+                  settings={settings}
+                  set={set}
+                  memories={props.memories}
+                  projects={props.projects}
+                  onAdd={props.onAddMemory}
+                  onUpdate={props.onUpdateMemory}
+                  onDelete={props.onDeleteMemory}
+                  onClear={props.onClearMemories}
                 />
-              </Row>
-              <Row
-                title="Run Python"
-                hint="The model writes Python and runs it in this browser (Pyodide, sandboxed) for exact math and data work, then answers with the result."
-              >
-                <Switch checked={settings.codeTool} onChange={(v) => set("codeTool", v)} label="Let the model run Python" />
-              </Row>
-              {desktop && (
-                <Row
-                  title="Computer access"
-                  hint="The model can run commands in the terminal and read, list and write files on this computer when you ask. The app asks you before every one; keys and credentials (~/.ssh, ~/.aws, ...) stay blocked. Not in shared chats."
-                >
-                  <Switch checked={settings.computerAccess} onChange={(v) => set("computerAccess", v)} label="Computer access" />
+              </Group>
+            )}
+
+            {section === "voice" && (
+              <Group>
+                <Row title={tr("naturalVoice")} hint={tr("theNaturalVoiceKokoro")}>
+                  <Switch checked={settings.naturalVoice} onChange={(v) => set("naturalVoice", v)} label={tr("naturalVoice")} />
                 </Row>
-              )}
-              {desktop && settings.computerAccess && <ScreenControlSettings />}
-              {desktop && (
-                <Row
-                  title="MCP servers in chats"
-                  hint="Offer the tools of your MCP servers (Settings → Code) in chats, to any model. The app asks you before every call that may change something. Not in shared chats."
-                >
-                  <Switch checked={settings.mcpInChats} onChange={(v) => set("mcpInChats", v)} label="MCP servers in chats" />
+                <Row title={tr("realtimeVoice")} hint={tr("withAModelFrom")}>
+                  <Switch checked={!!settings.realtimeVoice} onChange={(v) => set("realtimeVoice", v)} label={tr("realtimeVoice")} />
                 </Row>
-              )}
-            </>
-          )}
-
-          {section === "skills" && <SkillsSettings settings={settings} set={set} />}
-
-          {section === "code" && desktop && <CodeSettingsSection />}
-
-          {section === "memory" && (
-            <MemorySettings
-              settings={settings}
-              set={set}
-              memories={props.memories}
-              projects={props.projects}
-              onAdd={props.onAddMemory}
-              onUpdate={props.onUpdateMemory}
-              onDelete={props.onDeleteMemory}
-              onClear={props.onClearMemories}
-            />
-          )}
-
-          {section === "voice" && (
-            <>
-              <Row
-                title="Natural voice"
-                hint="The natural voice (Kokoro) runs in this browser and speaks English; the first use downloads its model once (326 MB with WebGPU, 92 MB without), and your system's voice speaks until it is ready. Off, or for other languages, your system's voice speaks."
-              >
-                <Switch checked={settings.naturalVoice} onChange={(v) => set("naturalVoice", v)} label="Natural voice" />
-              </Row>
-              <Row
-                title="Realtime voice"
-                hint="With a model from your OpenAI connection, voice mode talks to OpenAI's realtime model directly, speech to speech: quicker turns, and you can talk over it. It's billed to your OpenAI key by the minute, and calls end after 30 minutes. What you both say is kept in the chat as text. Tools and web search aren't used in a realtime call. With other models, voice mode works as before."
-              >
-                <Switch checked={!!settings.realtimeVoice} onChange={(v) => set("realtimeVoice", v)} label="Realtime voice" />
-              </Row>
-              {settings.realtimeVoice && (
-                <Row title="Realtime voice's voice" hint="The voice OpenAI's realtime model speaks with.">
+                {settings.realtimeVoice && (
+                  <Row title={tr("realtimeVoiceSVoice")} hint={tr("theVoiceOpenaiS")}>
+                    <select
+                      value={settings.realtimeVoiceName || "marin"}
+                      onChange={(e) => set("realtimeVoiceName", e.target.value)}
+                      aria-label={tr("realtimeVoiceSVoice")}
+                      className="max-w-44 rounded-lg border border-border bg-background px-2.5 py-2 text-sm capitalize outline-none focus:border-muted"
+                    >
+                      {REALTIME_VOICES.map((v) => (
+                        <option key={v} value={v}>
+                          {v}
+                        </option>
+                      ))}
+                    </select>
+                  </Row>
+                )}
+                <Row title={tr("speechLanguage")} hint={tr("whatYouSpeakIn")}>
                   <select
-                    value={settings.realtimeVoiceName || "marin"}
-                    onChange={(e) => set("realtimeVoiceName", e.target.value)}
-                    aria-label="Realtime voice's voice"
-                    className="max-w-44 rounded-lg border border-border bg-background px-2.5 py-2 text-sm capitalize outline-none focus:border-muted"
+                    value={settings.voiceLanguage || "auto"}
+                    onChange={(e) => set("voiceLanguage", e.target.value)}
+                    aria-label={tr("speechLanguage")}
+                    className="max-w-44 rounded-lg border border-border bg-background px-2.5 py-2 text-sm outline-none focus:border-muted"
                   >
-                    {REALTIME_VOICES.map((v) => (
-                      <option key={v} value={v}>
-                        {v}
+                    {SPEECH_LANGUAGES.map((code) => (
+                      <option key={code} value={code}>
+                        {code === "auto" ? tr("autoDetect") : languageLabel(code)}
                       </option>
                     ))}
                   </select>
                 </Row>
-              )}
-              <Row
-                title="Speech language"
-                hint="What you speak in voice mode and with the mic, when local Whisper transcribes it. Auto-detect hears any language each turn; choosing yours makes each turn about a second faster."
-              >
-                <select
-                  value={settings.voiceLanguage || "auto"}
-                  onChange={(e) => set("voiceLanguage", e.target.value)}
-                  aria-label="Speech language"
-                  className="max-w-44 rounded-lg border border-border bg-background px-2.5 py-2 text-sm outline-none focus:border-muted"
-                >
-                  {SPEECH_LANGUAGES.map((code) => (
-                    <option key={code} value={code}>
-                      {code === "auto" ? "Auto-detect" : languageLabel(code)}
-                    </option>
-                  ))}
-                </select>
-              </Row>
-            </>
-          )}
+              </Group>
+            )}
 
-          {section === "data" && (
-            <>
-              {desktopAccount.account?.status === "signed-in" && <AccountFeaturesRow desktop={desktopAccount} />}
-              {props.accountSync && props.accountSync.status !== "off" && <SyncRow sync={props.accountSync} />}
-              <Row title="Export chats" hint={`Download all ${saved.length} saved chats as a backup file.`}>
-                <button
-                  type="button"
-                  disabled={!saved.length}
-                  onClick={() =>
-                    downloadFile(
-                      `neuralgtr-chats-${new Date().toISOString().slice(0, 10)}.json`,
-                      backupJson(saved),
-                      "application/json",
-                    )
-                  }
-                  className={`${secondaryBtn} disabled:opacity-40`}
-                >
-                  Export all chats
-                </button>
-              </Row>
-              <Row title="Import chats" hint="Bring chats over from a backup file.">
-                <button type="button" onClick={() => fileInput.current?.click()} className={secondaryBtn}>
-                  Import chats…
-                </button>
-                <input
-                  ref={fileInput}
-                  type="file"
-                  accept=".json,application/json"
-                  hidden
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = "";
-                    if (f) void importFile(f);
-                  }}
-                />
-                {importMsg && (
-                  <p role="status" className={`text-xs ${importMsg.ok ? "text-muted" : "text-danger"}`}>
-                    {importMsg.text}
-                  </p>
+            {section === "data" && (
+              <>
+                {(desktopAccount.account?.status === "signed-in" || (props.accountSync && props.accountSync.status !== "off")) && (
+                  <Group title={tr("groups.account")}>
+                    {desktopAccount.account?.status === "signed-in" && <AccountFeaturesRow desktop={desktopAccount} />}
+                    {props.accountSync && props.accountSync.status !== "off" && <SyncRow sync={props.accountSync} />}
+                  </Group>
                 )}
-              </Row>
-              <Row title="Delete all chats" hint={props.accountSync && props.accountSync.status !== "off" ? "Removes every chat from this browser and your account. This cannot be undone." : "Removes every chat from this browser. This cannot be undone."}>
-                {confirmClear ? (
-                  <div className="flex gap-2">
-                    <button type="button" onClick={() => setConfirmClear(false)} className="rounded-full px-4 py-2 text-sm hover:bg-hover">
-                      Cancel
-                    </button>
+                <Group title={tr("groups.backups")}>
+                  <Row title={tr("exportChats")} hint={tr("downloadAllSavedChats", { length: saved.length })}>
                     <button
                       type="button"
-                      onClick={() => {
-                        props.onClearAll();
-                        onClose();
-                      }}
-                      className="rounded-full bg-danger px-4 py-2 text-sm font-medium text-white hover:opacity-90"
+                      disabled={!saved.length}
+                      onClick={() => downloadFile(`neuralgtr-chats-${new Date().toISOString().slice(0, 10)}.json`, backupJson(saved), "application/json")}
+                      className={`${secondaryBtn} disabled:opacity-40`}
                     >
-                      Delete all chats
+                      {tr("exportAllChats")}
                     </button>
-                  </div>
-                ) : (
-                  <button type="button" onClick={() => setConfirmClear(true)} className={`${secondaryBtn} text-danger`}>
-                    Delete all chats…
-                  </button>
-                )}
-              </Row>
-            </>
-          )}
+                  </Row>
+                  <Row title={tr("importChats")} hint={tr("bringChatsOverFrom")}>
+                    <button type="button" onClick={() => fileInput.current?.click()} className={secondaryBtn}>
+                      {tr("importChats2")}
+                    </button>
+                    <input
+                      ref={fileInput}
+                      type="file"
+                      accept=".json,application/json"
+                      hidden
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (f) void importFile(f);
+                      }}
+                    />
+                    {importMsg && (
+                      <p role="status" className={`text-xs ${importMsg.ok ? "text-muted" : "text-danger"}`}>
+                        {importMsg.text}
+                      </p>
+                    )}
+                  </Row>
+                </Group>
+                <Group title={tr("groups.danger")} tone="danger">
+                  <Row
+                    title={tr("deleteAllChats")}
+                    hint={props.accountSync && props.accountSync.status !== "off" ? tr("removesEveryChatFrom") : tr("removesEveryChatFrom2")}
+                  >
+                    {confirmClear ? (
+                      <div className="flex gap-2">
+                        <button type="button" onClick={() => setConfirmClear(false)} className="rounded-full px-4 py-2 text-sm hover:bg-hover">
+                          {tr("cancel")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            props.onClearAll();
+                            onClose();
+                          }}
+                          className="rounded-full bg-danger px-4 py-2 text-sm font-medium text-white hover:opacity-90"
+                        >
+                          {tr("deleteAllChats")}
+                        </button>
+                      </div>
+                    ) : (
+                      <button type="button" onClick={() => setConfirmClear(true)} className={`${secondaryBtn} text-danger`}>
+                        {tr("deleteAllChats2")}
+                      </button>
+                    )}
+                  </Row>
+                </Group>
+              </>
+            )}
+          </div>
         </main>
       </div>
     </div>
@@ -577,11 +631,12 @@ function SettingsBody(props: SettingsPageProps) {
 }
 
 /**
- * Where the user is, so GTR can answer "weather tomorrow" or "near me" (lib/chat/context.ts).
+ * Where the user is, so the model can answer "weather tomorrow" or "near me" (lib/chat/context.ts).
  * Typed by hand, or found with Detect: the browser asks for the position, our server turns it
  * (rounded to about 1 km) into a city name with OpenStreetMap's geocoder, and only the name is kept.
  */
 function LocationRow({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const t = useTranslations("settings.page");
   const [draft, setDraft] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -602,11 +657,10 @@ function LocationRow({ value, onChange }: { value: string; onChange: (v: string)
   };
   return (
     <Row
-      title="Your location"
+      title={t("yourLocation")}
       hint={
         <>
-          For questions about weather, places near you or local times. Without it the model goes by your time zone. Stays in this
-          browser and is sent with your messages. {status && <span className="text-foreground">{status}</span>}
+          {t("forQuestionsAboutWeather")} {status && <span className="text-foreground">{status}</span>}
         </>
       }
       stack
@@ -618,26 +672,28 @@ function LocationRow({ value, onChange }: { value: string; onChange: (v: string)
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commit}
             onKeyDown={(e) => e.key === "Enter" && commit()}
-            placeholder="City, country"
-            aria-label="Your location"
+            placeholder={t("cityCountry")}
+            aria-label={t("yourLocation")}
             maxLength={120}
             className={input}
           />
           <button type="button" onClick={detect} disabled={busy} className={secondaryBtn}>
-            {busy ? "Detecting…" : "Detect"}
+            {busy ? t("detecting") : t("detect")}
           </button>
           {value && (
             <button type="button" onClick={() => (onChange(""), setDraft(null))} className={secondaryBtn}>
-              Clear
+              {t("clear")}
             </button>
           )}
         </div>
         <p className="text-xs text-muted">
-          Detect looks up the city with{" "}
-          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline underline-offset-2">
-            © OpenStreetMap
-          </a>{" "}
-          contributors.
+          {t.rich("detectLooksUpThe", {
+            link: (chunks) => (
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                {chunks}
+              </a>
+            ),
+          })}
         </p>
       </div>
     </Row>
@@ -650,6 +706,7 @@ function LocationRow({ value, onChange }: { value: string; onChange: (v: string)
  * keeps and enforces them; docs/product/desktop.md#what-goes-through-your-account).
  */
 function AccountFeaturesRow({ desktop }: { desktop: ReturnType<typeof useDesktopAccount> }) {
+  const t = useTranslations("settings.page");
   const account = desktop.account;
   if (account?.status !== "signed-in") return null;
   let host = account.server;
@@ -659,11 +716,7 @@ function AccountFeaturesRow({ desktop }: { desktop: ReturnType<typeof useDesktop
     // shown as saved
   }
   return (
-    <Row
-      stack
-      title="Through your account"
-      hint={`Signed in to ${host}. These send data to that service; turn off any you'd rather keep on this computer. Chats, Code and keys saved on this device never go there.`}
-    >
+    <Row stack title={t("throughYourAccount")} hint={t("signedInToThese", { host })}>
       <div className="flex flex-col gap-3">
         {ACCOUNT_FEATURES.map((f) => (
           <div key={f.id} className="flex items-center justify-between gap-6">
@@ -681,25 +734,23 @@ function AccountFeaturesRow({ desktop }: { desktop: ReturnType<typeof useDesktop
 }
 
 function SyncRow({ sync }: { sync: AccountSync }) {
+  const t = useTranslations("settings.page");
   const bytes = sync.usage?.bytes ?? 0;
   const mb = sync.usage ? (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`) : null;
   const state =
     sync.status === "syncing"
-      ? "Syncing…"
+      ? t("sync.syncing")
       : sync.status === "error"
-        ? `Couldn't sync: ${sync.error}`
+        ? t("sync.failed", { error: sync.error ?? "" })
         : sync.lastSyncedAt
-          ? `Synced ${ago(sync.lastSyncedAt)}${mb ? ` · ${sync.usage!.items} items, ${mb}` : ""}`
-          : "Not synced yet.";
+          ? mb
+            ? t("sync.syncedWithSize", { ago: ago(sync.lastSyncedAt), items: sync.usage!.items, size: mb })
+            : t("sync.synced", { ago: ago(sync.lastSyncedAt) })
+          : t("sync.never");
   return (
-    <Row
-      title="Account sync"
-      hint={`Your chats, projects, memories and settings are saved to your account, encrypted, and kept the same on every device you sign in on. Private and shared chats are not included. ${state}${
-        sync.tooBig ? ` ${sync.tooBig} chat${sync.tooBig === 1 ? " is" : "s are"} too big to sync and stay only in this browser.` : ""
-      }`}
-    >
+    <Row title={t("accountSync")} hint={t("yourChatsProjectsMemories", { state, tooBig: sync.tooBig ?? 0 })}>
       <button type="button" onClick={() => void sync.syncNow()} disabled={sync.status === "syncing"} className={`${secondaryBtn} disabled:opacity-40`}>
-        Sync now
+        {t("syncNow")}
       </button>
     </Row>
   );
@@ -707,30 +758,42 @@ function SyncRow({ sync }: { sync: AccountSync }) {
 
 /** Shown when a team's managed policy is in force (desktop app, docs/product/desktop.md#managed-policy): what it fixes. */
 function ManagedPolicyRow() {
+  const t = useTranslations("settings.page");
   const { policy, path } = useManagedPolicy();
+  const format = useFormatter();
   if (!policy) return null;
   const lines = policy.error
     ? [policy.error]
     : [
-        policy.modes && `Permission modes: ${policy.modes.join(", ")}`,
-        policy.sandbox === "required" && "The command sandbox is always on",
-        policy.commands.deny.length > 0 && `Blocked commands: ${policy.commands.deny.join(", ")}`,
-        policy.commands.allow.length > 0 && `Commands allowed without asking: ${policy.commands.allow.join(", ")}`,
-        policy.tools.deny.length > 0 && `Turned-off tools: ${policy.tools.deny.join(", ")}`,
-        policy.providers.allow && `Providers: ${policy.providers.allow.join(", ") || "none"}`,
-        policy.providers.endpoints && `Custom endpoints: ${policy.providers.endpoints.join(", ") || "none"}`,
-        policy.rules.length > 0 && `Rules (the last that matches decides): ${policy.rules.join("; ")}`,
+        policy.modes && t("policy.modes", { list: format.list(policy.modes, { type: "unit" }) }),
+        policy.sandbox === "required" && t("policy.sandbox"),
+        policy.commands.deny.length > 0 && t("policy.denied", { list: format.list(policy.commands.deny, { type: "unit" }) }),
+        policy.commands.allow.length > 0 && t("policy.allowed", { list: format.list(policy.commands.allow, { type: "unit" }) }),
+        policy.tools.deny.length > 0 && t("policy.tools", { list: format.list(policy.tools.deny, { type: "unit" }) }),
+        policy.providers.allow &&
+          t("policy.providers", { list: policy.providers.allow.length ? format.list(policy.providers.allow, { type: "unit" }) : t("policy.none") }),
+        policy.providers.endpoints &&
+          t("policy.endpoints", { list: policy.providers.endpoints.length ? format.list(policy.providers.endpoints, { type: "unit" }) : t("policy.none") }),
+        policy.rules.length > 0 && t("policy.rules", { list: policy.rules.join("; ") }),
       ].filter((l): l is string => !!l);
   // Team settings from a URL (docs/product/desktop.md#team-settings-from-a-url): where they come from and how fresh.
   const remote = policy.remote;
-  if (remote) lines.push(remote.note ?? (remote.fetched ? `Fetched from ${remote.url} on ${new Date(remote.fetched).toLocaleString()}` : `From ${remote.url}`));
+  if (remote)
+    lines.push(
+      remote.note ??
+        (remote.fetched
+          ? t("policy.fetched", { url: remote.url, when: format.dateTime(new Date(remote.fetched), { dateStyle: "medium", timeStyle: "short" }) })
+          : t("policy.from", { url: remote.url })),
+    );
   return (
-    <Row title="Managed by your organization" hint={<>These settings come from your admin&apos;s policy file ({path}) and can&apos;t be changed here.</>} stack>
-      <ul className={`flex list-disc flex-col gap-1 pl-5 text-sm break-words ${policy.error ? "text-danger" : "text-muted"}`}>
-        {lines.map((l) => (
-          <li key={l}>{l}</li>
-        ))}
-      </ul>
-    </Row>
+    <Group>
+      <Row title={t("managedByYourOrganization")} hint={<>{t("theseSettingsComeFrom", { path })}</>} stack>
+        <ul className={`flex list-disc flex-col gap-1 pl-5 text-sm break-words ${policy.error ? "text-danger" : "text-muted"}`}>
+          {lines.map((l) => (
+            <li key={l}>{l}</li>
+          ))}
+        </ul>
+      </Row>
+    </Group>
   );
 }

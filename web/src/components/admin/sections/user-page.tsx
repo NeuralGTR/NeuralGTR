@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { AllowanceMeters } from "@/components/account/allowance-meters";
@@ -8,12 +9,12 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { ArrowLeftIcon } from "@/components/ui/icons";
 import { useAdminAction, useAdminData } from "@/hooks/use-admin-data";
 import { ago, api, compact, deviceName } from "@/lib/accounts/client";
-import { STAFF_ROLES, STAFF_ROLE_INFO, permissionsFor, type Permission, type StaffRole } from "@/lib/accounts/permissions";
+import { STAFF_ROLES, permissionsFor, type Permission, type StaffRole } from "@/lib/accounts/permissions";
 import type { AdminUserDetail } from "@/lib/accounts/types";
 
 import { ConsoleLink, useConsole } from "../console-context";
 import { AuditList } from "./audit";
-import { Loading, UserBadges, copyBtn, selectClass } from "../shared";
+import { Loading, UserBadges, copyBtn, selectClass, useStaffRoleInfo } from "../shared";
 
 /**
  * One account's page (`/users/<id>`, bookmarkable): usage, staff role, limits, sign-in help,
@@ -21,6 +22,8 @@ import { Loading, UserBadges, copyBtn, selectClass } from "../shared";
  * account; the API checks the same rules again.
  */
 export function UserPage({ id }: { id: string }) {
+  const t = useTranslations("admin.userPage");
+  const roleInfo = useStaffRoleInfo();
   const c = useConsole();
   const { data, error, reload } = useAdminData<AdminUserDetail>(`/api/admin/users/${encodeURIComponent(id)}`);
   const a = useAdminAction();
@@ -43,7 +46,7 @@ export function UserPage({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-1">
       <ConsoleLink to={{ section: "users" }} className="mb-2 inline-flex items-center gap-1.5 self-start text-sm text-muted hover:text-foreground">
-        <ArrowLeftIcon size={15} /> All accounts
+        <ArrowLeftIcon size={15} /> {t("allAccounts")}
       </ConsoleLink>
       {error && <Notice>{error}</Notice>}
       {!data && !error && <Loading />}
@@ -63,70 +66,70 @@ export function UserPage({ id }: { id: string }) {
           {a.notice}
 
           <div className="grid grid-cols-2 gap-3 py-3 sm:grid-cols-4">
-            <Stat label="Today" value={data.usage.today} hint={data.usage.limit === null ? "no limit" : `of ${data.usage.limit}`} />
-            <Stat label="All requests" value={compact(data.usage.totals.requests)} />
-            <Stat label="Tokens" value={compact(u.tokensTotal)} />
-            <Stat label="Last active" value={<span className="text-base">{ago(u.lastSeenAt)}</span>} hint={`joined ${new Date(u.createdAt).toLocaleDateString()}`} />
+            <Stat label={t("today")} value={data.usage.today} hint={data.usage.limit === null ? t("noLimit") : t("of", { limit: data.usage.limit })} />
+            <Stat label={t("allRequests")} value={compact(data.usage.totals.requests)} />
+            <Stat label={t("tokens")} value={compact(u.tokensTotal)} />
+            <Stat label={t("lastActive")} value={<span className="text-base">{ago(u.lastSeenAt)}</span>} hint={t("joined", { value: new Date(u.createdAt).toLocaleDateString() })} />
           </div>
           {data.usage.allowance && (
             <div className="py-3">
               <AllowanceMeters status={data.usage.allowance} />
             </div>
           )}
-          <Bars data={data.usage.days.map((d) => ({ day: d.day, value: d.requests }))} label="Requests per day" height={64} />
-          {data.models.length > 0 && <p className="mt-2 text-xs text-muted">Models: {data.models.map((m) => `${m.model} (${compact(m.requests)})`).join(", ")}</p>}
+          <Bars data={data.usage.days.map((d) => ({ day: d.day, value: d.requests }))} label={t("requestsPerDay")} height={64} />
+          {data.models.length > 0 && <p className="mt-2 text-xs text-muted">{t("models", { join: data.models.map((m) => `${m.model} (${compact(m.requests)})`).join(", ") })}</p>}
 
           <Row
-            title="Staff role"
+            title={t("staffRole")}
             hint={
               isMe
-                ? "Another admin has to change your own role."
+                ? t("anotherAdminHasTo")
                 : u.staffRole
-                  ? STAFF_ROLE_INFO[u.staffRole].summary
-                  : "Not staff. Staff can sign in to the admin console and have no daily limit."
+                  ? roleInfo[u.staffRole].summary
+                  : t("notStaffStaffCan")
             }
           >
             {c.can("staff.manage") && !isMe ? (
               <select
-                aria-label="Staff role"
+                aria-label={t("staffRole")}
                 value={u.staffRole ?? ""}
                 disabled={a.busy}
                 onChange={(e) => {
                   const v = e.target.value as StaffRole | "";
-                  void patch(v ? { role: "admin", staffRole: v } : { role: "user" }, v ? `Now ${STAFF_ROLE_INFO[v].label.toLowerCase()}.` : "No longer staff.");
+                  void patch(v ? { role: "admin", staffRole: v } : { role: "user" }, t("roleNotice", { role: v ? roleInfo[v].label : "none" }));
                 }}
                 className={selectClass}
               >
-                <option value="">Not staff</option>
+                <option value="">{t("notStaff")}</option>
                 {STAFF_ROLES.map((r) => (
                   <option key={r} value={r}>
-                    {STAFF_ROLE_INFO[r].label}
+                    {roleInfo[r].label}
                   </option>
                 ))}
               </select>
             ) : (
-              <span className="text-sm text-muted">{u.staffRole ? STAFF_ROLE_INFO[u.staffRole].label : "None"}</span>
+              <span className="text-sm text-muted">{u.staffRole ? roleInfo[u.staffRole].label : t("none")}</span>
             )}
           </Row>
 
           {may("users.manage") && (
             <>
-              <Row title="Daily request limit" hint={u.dailyLimit === null ? "Uses the site default (Settings)." : `${u.dailyLimit} requests per day for this account.`}>
+              <Row title={t("dailyRequestLimit")} hint={u.dailyLimit === null ? t("usesTheSiteDefault") : t("requestsPerDayFor", { dailyLimit: u.dailyLimit })}>
                 <input
                   type="number"
                   min={0}
-                  aria-label="Daily limit"
-                  placeholder="Default"
+                  aria-label={t("dailyLimit")}
+                  placeholder={t("default")}
                   value={limit ?? u.dailyLimit ?? ""}
                   onChange={(e) => setLimit(e.target.value)}
                   className={`${inputClass} w-28 py-2`}
                 />
-                <Button busy={a.busy} disabled={limit === null} onClick={() => void patch({ dailyLimit: limit === "" ? null : limit }, "Limit saved.").then(() => setLimit(null))}>
-                  Save
+                <Button busy={a.busy} disabled={limit === null} onClick={() => void patch({ dailyLimit: limit === "" ? null : limit }, t("limitSaved")).then(() => setLimit(null))}>
+                  {t("save")}
                 </Button>
               </Row>
 
-              <Row title="Set-password link" hint="A one-time link (24 h) to send the person if they forgot their password.">
+              <Row title={t("setPasswordLink")} hint={t("aOneTimeLink")}>
                 <Button
                   busy={a.busy}
                   onClick={() =>
@@ -136,27 +139,27 @@ export function UserPage({ id }: { id: string }) {
                     })
                   }
                 >
-                  Create link
+                  {t("createLink")}
                 </Button>
               </Row>
               {link && (
                 <div className="flex items-center gap-2 pb-3">
                   <code className="min-w-0 flex-1 rounded-lg border border-border bg-code px-3 py-2 font-mono text-xs break-all">{link}</code>
-                  <CopyButton text={link} label="Copy" showText className={copyBtn} />
+                  <CopyButton text={link} label={t("copy")} showText className={copyBtn} />
                 </div>
               )}
 
               {u.twoFactor && (
-                <Row title="Two-step verification" hint="Turn it off if they lost their phone and their recovery codes.">
-                  <Button busy={a.busy} onClick={() => void patch({ disable2fa: true }, "Two-step verification turned off.")}>
-                    Turn off
+                <Row title={t("twoStepVerification")} hint={t("turnItOffIf")}>
+                  <Button busy={a.busy} onClick={() => void patch({ disable2fa: true }, t("twoStepOff"))}>
+                    {t("turnOff")}
                   </Button>
                 </Row>
               )}
             </>
           )}
 
-          <Row title={`Devices · ${data.sessions.length}`} hint={data.sessions.map((s) => `${deviceName(s.userAgent)} (${ago(s.lastSeenAt)})`).join(", ") || "Not signed in anywhere."}>
+          <Row title={t("devices", { length: data.sessions.length })} hint={data.sessions.map((s) => `${deviceName(s.userAgent)} (${ago(s.lastSeenAt)})`).join(", ") || t("notSignedInAnywhere")}>
             {may("users.manage") && (
               <Button
                 busy={a.busy}
@@ -165,30 +168,30 @@ export function UserPage({ id }: { id: string }) {
                   void a.run(async () => {
                     const r = await api<{ count: number }>(`${path}/sessions`, { method: "DELETE" });
                     await reload();
-                    return `Signed out ${r.count} device${r.count === 1 ? "" : "s"}.`;
+                    return t("signedOutDevices", { count: r.count });
                   })
                 }
               >
-                Sign out everywhere
+                {t("signOutEverywhere")}
               </Button>
             )}
           </Row>
 
           {!isMe && may("users.suspend") && (
             <Row
-              title={u.status === "suspended" ? "Suspended" : "Suspend"}
-              hint={u.status === "suspended" ? u.suspendedReason || "No reason given." : "Signs them out and blocks sign-in. Their data is kept."}
+              title={u.status === "suspended" ? t("suspended") : t("suspend")}
+              hint={u.status === "suspended" ? u.suspendedReason || t("noReasonGiven") : t("signsThemOutAnd")}
               stack={u.status !== "suspended"}
             >
               {u.status === "suspended" ? (
-                <Button busy={a.busy} onClick={() => void patch({ status: "active" }, "Account restored.")}>
-                  Restore
+                <Button busy={a.busy} onClick={() => void patch({ status: "active" }, t("accountRestored"))}>
+                  {t("restore")}
                 </Button>
               ) : (
                 <div className="flex flex-wrap gap-2">
-                  <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (shown to them)" aria-label="Suspension reason" className={`${inputClass} min-w-48 flex-1 py-2`} />
-                  <Button variant="danger" busy={a.busy} onClick={() => void patch({ status: "suspended", reason }, "Account suspended.")}>
-                    Suspend
+                  <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("reasonShownToThem")} aria-label={t("suspensionReason")} className={`${inputClass} min-w-48 flex-1 py-2`} />
+                  <Button variant="danger" busy={a.busy} onClick={() => void patch({ status: "suspended", reason }, t("accountSuspended"))}>
+                    {t("suspend")}
                   </Button>
                 </div>
               )}
@@ -196,9 +199,9 @@ export function UserPage({ id }: { id: string }) {
           )}
 
           {!isMe && may("users.delete") && (
-            <Row title="Delete account" hint="Removes the account, devices and usage for good. The audit log keeps its id." stack>
+            <Row title={t("deleteAccount")} hint={t("removesTheAccountDevices")} stack>
               <div className="flex flex-wrap gap-2">
-                <input value={confirmDelete} onChange={(e) => setConfirmDelete(e.target.value)} placeholder={`Type ${u.email}`} aria-label="Confirm email" className={`${inputClass} min-w-48 flex-1 py-2`} />
+                <input value={confirmDelete} onChange={(e) => setConfirmDelete(e.target.value)} placeholder={t("type", { email: u.email })} aria-label={t("confirmEmail")} className={`${inputClass} min-w-48 flex-1 py-2`} />
                 <Button
                   variant="danger"
                   busy={a.busy}
@@ -210,19 +213,19 @@ export function UserPage({ id }: { id: string }) {
                     })
                   }
                 >
-                  Delete
+                  {t("delete")}
                 </Button>
               </div>
             </Row>
           )}
 
           {u.staffRole && !c.can("staff.manage") && (
-            <p className="py-3 text-xs text-muted">This is a staff account: only admins can change it.</p>
+            <p className="py-3 text-xs text-muted">{t("thisIsAStaff")}</p>
           )}
 
           {c.can("audit.view") && (
             <>
-              <h3 className="mt-4 mb-1 text-sm font-medium">Recent activity</h3>
+              <h3 className="mt-4 mb-1 text-sm font-medium">{t("recentActivity")}</h3>
               <AuditList items={data.audit} />
             </>
           )}

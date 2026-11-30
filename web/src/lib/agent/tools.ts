@@ -15,28 +15,8 @@ import { WEB_TOOLS, describeWebCall, isWebTool } from "@/lib/tools/web-tools";
 
 export type Mode = "ask" | "auto-edit" | "full-auto" | "plan";
 
-export const MODES: { id: Mode; label: string; hint: string }[] = [
-  {
-    id: "ask",
-    label: "Ask first",
-    hint: "Reads freely, asks before edits and commands",
-  },
-  {
-    id: "auto-edit",
-    label: "Auto-edit",
-    hint: "Edits and runs commands without asking; asks before deletes and outside tools",
-  },
-  {
-    id: "full-auto",
-    label: "Full auto",
-    hint: "Like Auto-edit, and also deletes files and uses outside (MCP) tools without asking",
-  },
-  {
-    id: "plan",
-    label: "Plan",
-    hint: "Reads only, then proposes a plan for you to approve",
-  },
-];
+/** The permission modes, in menu order; their names and hints are UI text (hooks/use-mode-text.ts). */
+export const MODES: { id: Mode }[] = [{ id: "ask" }, { id: "auto-edit" }, { id: "full-auto" }, { id: "plan" }];
 
 export type ToolKind = "read" | "edit" | "exec" | "page";
 

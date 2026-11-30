@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button, Field, inputClass } from "@/components/account/ui";
@@ -7,13 +8,15 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Modal } from "@/components/ui/modal";
 import { useAdminAction } from "@/hooks/use-admin-data";
 import { api } from "@/lib/accounts/client";
-import { STAFF_ROLES, STAFF_ROLE_INFO } from "@/lib/accounts/permissions";
+import { STAFF_ROLES, type StaffRole } from "@/lib/accounts/permissions";
 
 import { useConsole } from "./console-context";
-import { copyBtn } from "./shared";
+import { copyBtn, useStaffRoleInfo } from "./shared";
 
 /** Adds an account without a password: the person gets a one-time set-password link. */
 export function AddUserDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: () => void }) {
+  const t = useTranslations("admin.addUserDialog");
+  const roleInfo = useStaffRoleInfo();
   const { can, productUrl } = useConsole();
   const a = useAdminAction();
   const empty = { email: "", name: "", staffRole: "" };
@@ -25,15 +28,15 @@ export function AddUserDialog({ open, onClose, onAdded }: { open: boolean; onClo
     onClose();
   };
   return (
-    <Modal open={open} onClose={close} title="Add account" className="w-[min(92vw,440px)]">
+    <Modal open={open} onClose={close} title={t("addAccount")} className="w-[min(92vw,440px)]">
       {link ? (
         <div className="flex flex-col gap-3">
-          <p className="text-sm leading-5 text-muted">Account created. Send this one-time link to the person so they can set their password (valid 24 hours).</p>
+          <p className="text-sm leading-5 text-muted">{t("accountCreatedSendThis")}</p>
           <code className="rounded-lg border border-border bg-code px-3 py-2 font-mono text-xs break-all">{link}</code>
           <div className="flex gap-2">
-            <CopyButton text={link} label="Copy link" showText className={copyBtn} />
+            <CopyButton text={link} label={t("copyLink")} showText className={copyBtn} />
             <Button variant="primary" onClick={close}>
-              Done
+              {t("done")}
             </Button>
           </div>
         </div>
@@ -51,25 +54,25 @@ export function AddUserDialog({ open, onClose, onAdded }: { open: boolean; onClo
             });
           }}
         >
-          <Field label="Email" type="email" required data-autofocus value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <Field label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Optional" />
+          <Field label={t("email")} type="email" required data-autofocus value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          <Field label={t("name")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t("optional")} />
           {can("staff.manage") && (
             <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Staff role
+              {t("staffRole")}
               <select value={form.staffRole} onChange={(e) => setForm({ ...form, staffRole: e.target.value })} className={inputClass}>
-                <option value="">None (a regular account)</option>
+                <option value="">{t("noneARegularAccount")}</option>
                 {STAFF_ROLES.map((r) => (
                   <option key={r} value={r}>
-                    {STAFF_ROLE_INFO[r].label}
+                    {roleInfo[r].label}
                   </option>
                 ))}
               </select>
-              {form.staffRole && <span className="text-xs font-normal text-muted">{STAFF_ROLE_INFO[form.staffRole as keyof typeof STAFF_ROLE_INFO].summary}</span>}
+              {form.staffRole && <span className="text-xs font-normal text-muted">{roleInfo[form.staffRole as StaffRole].summary}</span>}
             </label>
           )}
           {a.notice}
           <Button type="submit" variant="primary" busy={a.busy} disabled={!form.email} className="mt-1 self-start">
-            Create account
+            {t("createAccount")}
           </Button>
         </form>
       )}

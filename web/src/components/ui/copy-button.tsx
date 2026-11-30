@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { copyText } from "@/lib/secure-context";
@@ -14,6 +15,7 @@ interface CopyButtonProps {
 }
 
 export function CopyButton({ text, label = "Copy", className = "", showText = false }: CopyButtonProps) {
+  const tr = useTranslations("ui.copyButton");
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -26,12 +28,12 @@ export function CopyButton({ text, label = "Copy", className = "", showText = fa
     <button
       type="button"
       onClick={() => copyText(text).then(() => setCopied(true), () => {})}
-      aria-label={copied ? "Copied" : label}
-      title={copied ? "Copied" : label}
+      aria-label={copied ? tr("copied") : label}
+      title={copied ? tr("copied") : label}
       className={`inline-flex items-center gap-1.5 ${className}`}
     >
       {copied ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
-      {showText && <span>{copied ? "Copied" : label}</span>}
+      {showText && <span>{copied ? tr("copied") : label}</span>}
     </button>
   );
 }

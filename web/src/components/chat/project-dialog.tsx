@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 
 import { Modal } from "@/components/ui/modal";
@@ -21,8 +22,9 @@ const input =
   "w-full rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-muted";
 
 export function ProjectDialog(props: ProjectDialogProps) {
+  const t = useTranslations("chat.projectDialog");
   return (
-    <Modal open={!!props.project} onClose={props.onClose} title={props.project === "new" ? "New project" : "Project"}>
+    <Modal open={!!props.project} onClose={props.onClose} title={props.project === "new" ? t("newProject") : t("project")}>
       {/* Mounted only while open, so the form starts from the project each time. */}
       {props.project && <ProjectForm key={props.project === "new" ? "new" : props.project.id} {...props} project={props.project} />}
     </Modal>
@@ -30,6 +32,7 @@ export function ProjectDialog(props: ProjectDialogProps) {
 }
 
 function ProjectForm({ project, onSave, onDelete, onClose }: ProjectDialogProps & { project: Project | "new" }) {
+  const t = useTranslations("chat.projectDialog");
   const existing = project === "new" ? null : project;
   const [name, setName] = useState(existing?.name ?? "");
   const [instructions, setInstructions] = useState(existing?.instructions ?? "");
@@ -66,32 +69,31 @@ function ProjectForm({ project, onSave, onDelete, onClose }: ProjectDialogProps 
   return (
     <div className="flex flex-col gap-4 overflow-y-auto px-6 pt-2 pb-5">
       <label className="flex flex-col gap-1.5 text-sm font-medium">
-        Name
-        <input value={name} onChange={(e) => setName(e.target.value)} data-autofocus placeholder="e.g. Thesis" className={input} />
+        {t("name")}
+        <input value={name} onChange={(e) => setName(e.target.value)} data-autofocus placeholder={t("eGThesis")} className={input} />
       </label>
       <label className="flex flex-col gap-1.5 text-sm font-medium">
-        Instructions
-        <span className="text-xs font-normal text-muted">How the assistant should work in this project&apos;s chats.</span>
+        {t.rich("instructionsHowTheAssistant", { span: (chunks) => <span className="text-xs font-normal text-muted">{chunks}</span> })}
         <textarea
           value={instructions}
           onChange={(e) => setInstructions(e.target.value)}
           rows={4}
-          placeholder="None"
+          placeholder={t("none")}
           className={`${input} resize-none`}
         />
       </label>
       <div className="flex flex-col gap-1.5">
-        <p className="text-sm font-medium">Files</p>
+        <p className="text-sm font-medium">{t("files")}</p>
         <p className="text-xs text-muted">
-          The assistant reads these in every chat of the project; long ones by the parts that match each question.
-          {files.length > 0 && ` About ${tokens.toLocaleString()} tokens.`}
+          {t("theAssistantReadsThese")}
+          {files.length > 0 && t("aboutTokens", { value: tokens })}
         </p>
         {(files.length > 0 || reading > 0) && (
           <div className="flex flex-wrap gap-2">
             {files.map((f) => (
               <AttachmentChip key={f.id} attachment={f} onRemove={() => setFiles((l) => l.filter((x) => x.id !== f.id))} />
             ))}
-            {reading > 0 && <span className="px-2 py-2 text-xs text-muted">Reading…</span>}
+            {reading > 0 && <span className="px-2 py-2 text-xs text-muted">{t("reading")}</span>}
           </div>
         )}
         <button
@@ -99,7 +101,7 @@ function ProjectForm({ project, onSave, onDelete, onClose }: ProjectDialogProps 
           onClick={() => fileInput.current?.click()}
           className="self-start rounded-full border border-border px-4 py-1.5 text-sm hover:bg-hover"
         >
-          Add files
+          {t("addFiles")}
         </button>
         <input
           ref={fileInput}
@@ -121,14 +123,14 @@ function ProjectForm({ project, onSave, onDelete, onClose }: ProjectDialogProps 
             onClick={() => (confirmDelete ? (onDelete(existing.id), onClose()) : setConfirmDelete(true))}
             className="rounded-full px-3.5 py-1.5 text-sm text-danger hover:bg-hover"
           >
-            {confirmDelete ? "Click again to delete (chats are kept)" : "Delete project"}
+            {confirmDelete ? t("clickAgainToDelete") : t("deleteProject")}
           </button>
         ) : (
           <span />
         )}
         <div className="flex gap-2">
           <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm font-medium hover:bg-hover">
-            Cancel
+            {t("cancel")}
           </button>
           <button
             type="button"
@@ -136,7 +138,7 @@ function ProjectForm({ project, onSave, onDelete, onClose }: ProjectDialogProps 
             disabled={!name.trim() || reading > 0}
             className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground disabled:opacity-40"
           >
-            {existing ? "Save" : "Create"}
+            {existing ? t("save") : t("create")}
           </button>
         </div>
       </div>

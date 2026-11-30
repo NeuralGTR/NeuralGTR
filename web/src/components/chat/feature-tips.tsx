@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -42,6 +43,7 @@ function Coachmark({
   onDismiss: () => void;
   onSkip: () => void;
 }) {
+  const t = useTranslations("chat.featureTips");
   const ref = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<Place | null>(null);
   const [anchor, setAnchor] = useState(initialAnchor);
@@ -108,7 +110,7 @@ function Coachmark({
       ref={ref}
       role="dialog"
       aria-modal="false"
-      aria-label="Tip"
+      aria-label={t("tip")}
       aria-describedby={textId}
       style={place ? { top: place.top, left: place.left } : { top: 0, left: 0, visibility: "hidden" }}
       className="animate-tip-in fixed z-50 w-max max-w-[min(17rem,calc(100vw-24px))] rounded-2xl bg-accent px-3.5 pt-3 pb-2.5 text-accent-foreground shadow-pop"
@@ -127,14 +129,14 @@ function Coachmark({
           onClick={close(onSkip)}
           className="rounded-full px-2.5 py-1 text-xs opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100"
         >
-          Skip tips
+          {t("skipTips")}
         </button>
         <button
           type="button"
           onClick={close(onDismiss)}
           className="rounded-full bg-accent-foreground px-3 py-1 text-xs font-medium text-accent transition-opacity hover:opacity-85"
         >
-          Got it
+          {t("gotIt")}
         </button>
       </div>
     </div>

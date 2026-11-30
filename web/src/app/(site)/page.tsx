@@ -1,8 +1,10 @@
+import { useLocale, useTranslations } from "next-intl";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { ENGINES, FEATURES, KEYS, PRODUCTS, PROMISES, RIVALS } from "@/components/site/content";
+import { KEYS, RIVALS, siteContent } from "@/components/site/content";
 import { EngineMark, Eyebrow, Heading, MoreLink, PRODUCT_LOOK, SiteIcon, Section, Tick, wrap } from "@/components/site/parts";
 import { Person } from "@/components/site/people";
 import { Reveal } from "@/components/site/reveal";
@@ -12,9 +14,12 @@ import { RivalMark } from "@/components/site/rival-mark";
 import { ProviderLogo } from "@/components/ui/provider-logos";
 import { SOURCE_URL } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "NeuralGTR · Your private AI workspace, for every model",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("site.home");
+  return {
+    title: t("metaTitle"),
+  };
+}
 
 /** A feature told in two columns: the words on one side, the app doing it on the other (sides alternate). */
 function Row({ eyebrow, title, children, more, scene, flip = false }: { eyebrow: string; title: string; children: ReactNode; more: [string, string]; scene: ReactNode; flip?: boolean }) {
@@ -38,20 +43,21 @@ function Row({ eyebrow, title, children, more, scene, flip = false }: { eyebrow:
  * links to the pages with the details. The app itself is at /app; the desktop app's / goes there (lib/surface.ts).
  */
 export default function HomePage() {
+  const { ENGINES, FEATURES, PRODUCTS, PROMISES } = siteContent(useLocale());
+  const t = useTranslations("site.home");
   return (
     <>
       <section className={`${wrap} flex flex-col items-center pt-16 text-center sm:pt-24`}>
         {/* Only once the repository is public: until then nothing may call the code open source (lib/site.ts). */}
         {SOURCE_URL && (
           <a href={SOURCE_URL} className="mb-7 inline-flex items-center gap-2 rounded-full bg-[var(--site-fill)] px-4 py-1.5 text-sm hover:bg-[var(--site-fill-2)]">
-            Open source, AGPL-3.0
+            {t("openSourceAgpl3")}
             <SiteIcon name="arrow" size={1.5} />
           </a>
         )}
-        <h1 className="site-display max-w-4xl text-[2.75rem] text-balance sm:text-7xl">Run AI on your own computer.</h1>
+        <h1 className="site-display max-w-4xl text-[2.75rem] text-balance sm:text-7xl">{t("runAiOnYour")}</h1>
         <p className="mt-6 max-w-2xl text-lg leading-8 text-pretty sm:text-[1.375rem] sm:leading-9">
-          Chat and code with open models that run on your machine.{" "}
-          <span className="text-[var(--site-muted)]">Documents, web search and voice built in. Need a bigger model? Use your own key, or ours.</span>
+          {t.rich("chatAndCodeWith", { span: (chunks) => <span className="text-[var(--site-muted)]">{chunks}</span> })}
         </p>
         <div className="mt-10 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
           <Actions />
@@ -68,8 +74,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section aria-label="Works with" className="mt-16 overflow-hidden py-2">
-        <p className="mb-5 text-center text-sm text-[var(--site-muted)]">Works with the models and servers you already use</p>
+      <section aria-label={t("worksWith")} className="mt-16 overflow-hidden py-2">
+        <p className="mb-5 text-center text-sm text-[var(--site-muted)]">{t("worksWithTheModels")}</p>
         <div className="site-marquee gap-3">
           {[0, 1].map((copy) => (
             <div key={copy} className="flex shrink-0 gap-3 pr-3" aria-hidden={copy === 1}>
@@ -91,46 +97,46 @@ export default function HomePage() {
       <section className={`${wrap} py-28 text-center sm:py-40`}>
         <Reveal>
           <p className="site-display mx-auto max-w-4xl text-[2.5rem] text-balance sm:text-7xl">
-            Your models. Your keys.
+            {t("yourModelsYourKeys")}
             <br />
-            <span className="text-[var(--site-muted)]">Your computer.</span>
+            <span className="text-[var(--site-muted)]">{t("yourComputer")}</span>
           </p>
         </Reveal>
       </section>
 
       <div className={`${wrap} space-y-28 sm:space-y-40`}>
         <Row
-          eyebrow="Local models"
-          title="Models that run on your machine."
-          more={["/products/desktop", "The desktop app"]}
+          eyebrow={t("localModels")}
+          title={t("modelsThatRunOn")}
+          more={["/products/desktop", t("more.desktop")]}
           scene={<LocalModelScene />}
         >
-          <p>Pick a recommended model and the desktop app downloads and starts it. Your chats never leave the computer, and it works offline.</p>
-          <p>Any GGUF from Hugging Face runs too, or connect the Ollama or LM Studio server you already have.</p>
+          <p>{t("pickARecommendedModel")}</p>
+          <p>{t("anyGgufFromHugging")}</p>
         </Row>
         <Row
           flip
-          eyebrow="Every model"
-          title="Any provider, with your own key."
-          more={["/how-it-works", "How it works"]}
+          eyebrow={t("everyModel")}
+          title={t("anyProviderWithYour")}
+          more={["/how-it-works", t("more.howItWorks")]}
           scene={<RoutesScene />}
         >
-          <p>Add a key for OpenAI, Anthropic, Gemini, OpenRouter or any OpenAI-compatible server, next to the models on your computer and the free hosted ones.</p>
-          <p>Switch for any chat. The app always shows which model you&apos;re using, and where your messages go.</p>
+          <p>{t("addAKeyFor")}</p>
+          <p>{t("switchForAnyChat")}</p>
         </Row>
-        <Row eyebrow="Code" title="An agent that works in your projects." more={["/products/code", "NeuralGTR Code"]} scene={<CodeScene />}>
-          <p>It reads, edits and tests your code, and saves checkpoints you can rewind to. You decide what it may do without asking.</p>
-          <p>In the desktop app, in your terminal with ngtr, and with whichever model you choose.</p>
+        <Row eyebrow={t("code")} title={t("anAgentThatWorks")} more={["/products/code", t("more.code")]} scene={<CodeScene />}>
+          <p>{t("itReadsEditsAnd")}</p>
+          <p>{t("inTheDesktopApp")}</p>
         </Row>
-        <Row flip eyebrow="Built in" title="Search, documents and voice." more={["/features", "Every feature"]} scene={<SearchScene />}>
-          <p>Answers from the web cite their sources with numbers you can click. Long PDFs are searched in full, and you can talk instead of type.</p>
+        <Row flip eyebrow={t("builtIn")} title={t("searchDocumentsAndVoice")} more={["/features", t("more.features")]} scene={<SearchScene />}>
+          <p>{t("answersFromTheWeb")}</p>
         </Row>
       </div>
 
       <Section className="mt-12">
         <Reveal>
-          <Heading eyebrow="Products" title="One workspace, wherever you work." center>
-            The same models, chats and settings in each.
+          <Heading eyebrow={t("products")} title={t("oneWorkspaceWhereverYou")} center>
+            {t("theSameModelsChats")}
           </Heading>
         </Reveal>
         <ul className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
@@ -154,7 +160,7 @@ export default function HomePage() {
           })}
           <li className="flex sm:col-span-2 lg:col-span-6">
             <Link href="/features" className="site-box site-raise group flex w-full flex-col gap-6 p-6 sm:p-7 lg:flex-row lg:items-center">
-              <span className="site-display shrink-0 text-2xl">In every product</span>
+              <span className="site-display shrink-0 text-2xl">{t("inEveryProduct")}</span>
               <span className="flex flex-1 flex-wrap gap-2">
                 {FEATURES.map((f) => (
                   <span key={f.title} className="inline-flex items-center gap-2 rounded-full bg-[var(--site-bg)] px-3.5 py-2 text-sm">
@@ -171,11 +177,11 @@ export default function HomePage() {
       <section className={wrap}>
         <div className="site-invert grid gap-12 overflow-hidden rounded-[var(--site-radius)] px-6 pt-14 sm:px-12 sm:pt-20 lg:grid-cols-[1fr_1.2fr]">
           <Reveal className="flex flex-col">
-            <Heading eyebrow="Privacy" title="Private by default.">
-              Your chats are yours. These are promises the app keeps today.
+            <Heading eyebrow={t("privacy")} title={t("privateByDefault")}>
+              {t("yourChatsAreYours")}
             </Heading>
             <div className="mt-8">
-              <MoreLink href="/privacy">How we handle your data</MoreLink>
+              <MoreLink href="/privacy">{t("howWeHandleYour")}</MoreLink>
             </div>
             <Person name="shades" className="mt-12 hidden h-56 w-auto self-start lg:block" />
           </Reveal>
@@ -199,18 +205,19 @@ export default function HomePage() {
       <Section>
         <div className="grid items-center gap-10 lg:grid-cols-[1fr_1fr]">
           <Reveal>
-            <Heading eyebrow="Compare" title="Local and cloud models, in one free app.">
-              How NeuralGTR stands next to the apps you may use today, checked against their own pages.
+            <Heading eyebrow={t("compare")} title={t("localAndCloudModels")}>
+              {t("howNeuralgtrStandsNext")}
             </Heading>
             <div className="mt-8">
-              <MoreLink href="/compare">See the comparison</MoreLink>
+              <MoreLink href="/compare">{t("seeTheComparison")}</MoreLink>
             </div>
           </Reveal>
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {/* Wraps with the last row centred, so an odd count never leaves a hole on phones. */}
+          <ul className="flex flex-wrap justify-center gap-3">
             {RIVALS.map((r) => (
-              <li key={r.name} className="site-box flex flex-col items-center gap-3 p-5">
+              <li key={r.name} className="site-box flex basis-[calc((100%-1.5rem)/3)] flex-col items-center gap-3 px-3 py-5 text-center">
                 <RivalMark rival={r} />
-                <span className="text-sm text-[var(--site-muted)]">vs {r.name}</span>
+                <span className="text-sm text-[var(--site-muted)]">{t("vs", { name: r.name })}</span>
               </li>
             ))}
           </ul>

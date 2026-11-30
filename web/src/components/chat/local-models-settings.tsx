@@ -1,201 +1,380 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
+import { useState, type ReactNode } from "react";
 
-import { desktopBridge, desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
-import { RECOMMENDED_MODELS, watchLocalModels, type LocalStatus } from "@/lib/models/local-models";
-import { DownloadIcon, FolderIcon, TrashIcon } from "@/components/ui/icons";
+import { CheckIcon, ChevronDownIcon, ChipIcon, DownloadIcon, FolderIcon, LinkIcon, SearchIcon, TrashIcon } from "@/components/ui/icons";
+import { BrandTile } from "@/components/ui/provider-logos";
+import { useLocalStatus, useModelSearch } from "@/hooks/use-local-models";
+import { desktopBridge, desktopCall } from "@/lib/desktop/desktop-bridge";
+import { downloadBusy, downloadShare, getAndStart, type DownloadState, type Fit, type Hardware, type LocalModel, type LocalStatus } from "@/lib/models/local-models";
+import { makerFromName } from "@/lib/models/model-strengths";
 
-const gb = (n: number) => `${(n / 1e9).toFixed(n >= 1e10 ? 0 : 1)} GB`;
+/** File sizes as Hugging Face shows them (GB of 10^9 bytes), one decimal under 10. */
+export const gbOf = (n: number) => (n >= 1e10 ? Math.round(n / 1e9) : Math.round(n / 1e8) / 10);
+/** Memory as computers are sold (16 GB of 2^30 bytes). */
+const memOf = (n: number) => Math.round(n / 1024 ** 3);
+const deviceOf = (platform: string | undefined) => (platform === "darwin" ? "mac" : "other");
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const code = (chunks: ReactNode) => <code className="font-mono text-[13px] text-foreground">{chunks}</code>;
+
+export const getBtn =
+  "flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-85 disabled:opacity-40";
+const quietBtn = "flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-border px-3.5 text-sm transition-colors hover:bg-hover disabled:opacity-40";
+const card = "rounded-2xl border border-border bg-background";
+const sectionTitle = "text-sm font-semibold";
+
+/** "Recommended", or a plain warning that a model may not fit (never a block: any model downloads). */
+export function FitNote({ fit, platform, compact = false }: { fit: Fit; platform?: string; compact?: boolean }) {
+  const t = useTranslations("localModels.fit");
+  const where = fit.gpu && platform !== "darwin" ? "gpu" : deviceOf(platform);
+  const values = { need: Math.max(1, Math.round(fit.need / 1e9)), memory: memOf(fit.memory), where };
+  const warning = fit.level === "tight" ? t("tight", values) : t("tooBig", values);
+  return (
+    <>
+      {fit.level === "fits" ? (
+        <span title={t("recommendedTip")} className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-600">
+          <CheckIcon size={11} /> {t("recommended")}
+        </span>
+      ) : compact ? (
+        <span title={warning} className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${fit.level === "too-big" ? "bg-danger/10 text-danger" : "bg-amber-500/15 text-amber-600"}`}>
+          {fit.level === "tight" ? t("tightShort") : t("tooBigShort")}
+        </span>
+      ) : (
+        <span className={`text-xs leading-4 ${fit.level === "too-big" ? "text-danger" : "text-muted"}`}>{warning}</span>
+      )}
+      {fit.diskShort && <span className="text-xs text-danger">{t("disk")}</span>}
+    </>
+  );
+}
+
+/** The running download: name, bar, size and Cancel; or what went wrong, with Dismiss. */
+export function DownloadPanel({ download }: { download: DownloadState }) {
+  const t = useTranslations("localModels.download");
+  if (download.status === "idle") return null;
+  if (download.status === "failed")
+    return (
+      <div role="alert" className="flex flex-wrap items-start gap-2 rounded-2xl border border-danger/40 px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium">{t("failed", { name: download.label })}</p>
+          <p className="mt-0.5 text-xs leading-4 text-muted">{download.error}</p>
+        </div>
+        <button type="button" onClick={() => void desktopCall("local-models:dismiss")} className={quietBtn}>
+          {t("dismiss")}
+        </button>
+      </div>
+    );
+  const share = downloadShare(download);
+  return (
+    <div className={`${card} flex flex-col gap-2.5 px-4 py-3`}>
+      <div className="flex items-center gap-3">
+        <BrandTile maker={makerFromName(download.label)} name={download.label} size={32} />
+        <p className="min-w-0 flex-1 truncate text-sm" aria-live="polite">
+          {download.status === "preparing"
+            ? t("preparing", { name: download.label })
+            : download.total
+              ? t("progress", { name: download.quant ? `${download.label} ${download.quant}` : download.label, done: gbOf(download.done), total: gbOf(download.total) })
+              : t("progressUnknown", { name: download.label, done: gbOf(download.done) })}
+        </p>
+        <button type="button" onClick={() => void desktopCall("local-models:cancel-downloads")} className={quietBtn}>
+          {t("cancel")}
+        </button>
+      </div>
+      <div
+        role="progressbar"
+        aria-label={t("progressLabel")}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={share === null ? undefined : Math.round(share * 100)}
+        className="h-1.5 overflow-hidden rounded-full bg-surface"
+      >
+        <div className={`h-full rounded-full bg-accent transition-[width] ${share === null ? "w-1/4 animate-pulse" : ""}`} style={share === null ? undefined : { width: `${Math.max(2, share * 100)}%` }} />
+      </div>
+    </div>
+  );
+}
+
+/** "Running" with a green dot, "Starting…" with a pulsing one, nothing when stopped. */
+export function RunState({ model }: { model: LocalModel }) {
+  const t = useTranslations("localModels.installed");
+  if (!model.running) return null;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground/80">
+      <span className={`size-1.5 rounded-full bg-emerald-500 ${model.running.ready ? "" : "animate-pulse"}`} aria-hidden />
+      {model.running.ready ? t("running") : t("starting")}
+    </span>
+  );
+}
+
+function HardwareCard({ hw }: { hw: Hardware }) {
+  const t = useTranslations("localModels.hardware");
+  const gpu = !hw.gpu ? "none" : hw.gpu.unified ? "unified" : "other";
+  return (
+    <div className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-background text-muted">
+        <ChipIcon size={18} />
+      </span>
+      <p className="min-w-0 text-sm leading-5">
+        {t("summary", { device: deviceOf(hw.platform), memory: memOf(hw.memory), gpu, gpuName: hw.gpu?.name ?? "", vram: hw.gpu ? memOf(hw.gpu.vram) : 0 })}
+        {hw.freeDisk !== null && <span className="block text-xs text-muted">{t("disk", { free: Math.floor(hw.freeDisk / 1e9) })}</span>}
+      </p>
+    </div>
+  );
+}
 
 /**
- * Settings → Models → On this computer, in NeuralGTR Desktop only (docs/product/desktop.md#local-models):
- * add a GGUF file or download one from Hugging Face, then start it. A running model joins the model picker.
+ * Hugging Face results for `query`, each with Get (the size that suits this computer, then started). Settings shows
+ * every size behind Sizes; the model picker (`compact`) shows the first few, one line each.
+ */
+export function ModelSearchResults({ query, compact = false, onError }: { query: string; compact?: boolean; onError: (error: string) => void }) {
+  const t = useTranslations("localModels");
+  const { search, toggleSizes } = useModelSearch(query);
+  const status = useLocalStatus();
+  const platform = desktopBridge()?.platform;
+  const downloading = !!status && downloadBusy(status.download);
+  const get = (repo: string, file?: string) => void getAndStart(repo, file).then((r) => r && onError(r.started ? t("download.startFailed", { error: r.error }) : r.error));
+
+  if (search.status === "idle") return null;
+  if (search.status === "searching") return <p className="shimmer-text px-1.5 py-2 text-xs text-muted">{t("search.searching")}</p>;
+  if (search.status === "failed") return <p className="px-1.5 py-2 text-sm text-danger">{t("search.failed", { error: search.error })}</p>;
+  if (!search.results.length) return <p className="px-1.5 py-2 text-xs text-muted">{t("search.empty", { query: search.query })}</p>;
+  const results = compact ? search.results.slice(0, 5) : search.results;
+  return (
+    <ul className={compact ? "flex flex-col" : `${card} flex flex-col divide-y divide-border overflow-hidden`}>
+      {results.map((r) => {
+        const [owner, name] = r.repo.split("/");
+        const open = search.open?.repo === r.repo ? search.open : null;
+        return (
+          <li key={r.repo} className={compact ? "" : "flex flex-col gap-2 px-4 py-3"}>
+            <div className={`flex items-center gap-3 ${compact ? "rounded-xl px-1.5 py-2 transition-colors hover:bg-hover" : "flex-wrap"}`}>
+              <BrandTile maker={makerFromName(r.repo)} name={name} size={compact ? 32 : 36} />
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <p className="truncate text-sm" title={r.repo}>
+                  <span className="font-medium">{name}</span> <span className="text-muted">{owner}</span>
+                </p>
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                  {r.params && <span>{t("search.params", { params: Math.round(r.params / 1e8) / 10 })}</span>}
+                  {r.size && <span>{t("sizeAbout", { size: gbOf(r.size) })}</span>}
+                  {!compact && <span>{t("search.downloads", { count: r.downloads })}</span>}
+                  {r.gated ? <span className="text-danger">{t("search.gated")}</span> : r.fit && <FitNote fit={r.fit} platform={platform} compact />}
+                </p>
+              </div>
+              {!compact && (
+                <button type="button" onClick={() => toggleSizes(r.repo)} aria-expanded={!!open} className={quietBtn}>
+                  {open ? t("search.hideSizes") : t("search.sizes")} <ChevronDownIcon size={13} className={open ? "rotate-180" : ""} />
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={downloading || r.gated}
+                onClick={() => get(r.repo)}
+                title={t("search.getTip")}
+                aria-label={t("suggested.getName", { name })}
+                className={compact ? `${getBtn} min-h-8 px-3 text-xs` : getBtn}
+              >
+                <DownloadIcon size={13} /> {t("search.get")}
+              </button>
+            </div>
+            {open?.status === "loading" && <p className="text-xs text-muted">{t("search.loadingSizes")}</p>}
+            {open?.status === "failed" && <p className="text-xs text-danger">{open.error}</p>}
+            {open?.status === "ready" &&
+              (open.files.quants.length ? (
+                <ul className="flex flex-col divide-y divide-border rounded-xl bg-surface px-3">
+                  {open.files.quants.map((q) => (
+                    <li key={q.file} className="flex flex-wrap items-center gap-2 py-2">
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="font-mono text-[13px]" title={q.file}>
+                          {q.quant}
+                        </span>
+                        <span className="text-sm text-muted">{t("size", { size: gbOf(q.size) })}</span>
+                        {q.parts > 1 && <span className="text-xs text-muted">{t("search.parts", { count: q.parts })}</span>}
+                        {open.files.pick === q.file && <span className="rounded-full bg-foreground px-2 py-px text-[11px] font-medium text-background">{t("search.pick")}</span>}
+                        <FitNote fit={q.fit} platform={platform} compact />
+                      </div>
+                      <button type="button" disabled={downloading || open.files.gated} onClick={() => get(r.repo, q.file)} className={quietBtn}>
+                        <DownloadIcon size={14} /> {t("search.get")}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-muted">{t("search.noSizes")}</p>
+              ))}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * Settings → Models → On this computer, in NeuralGTR Desktop only (docs/product/desktop.md#local-models): what this
+ * computer has, your downloaded models (start, stop, remove), models recommended for it, a Hugging Face search that
+ * downloads the right size in one click (any model, with a warning when it may not fit), a GGUF file or a link.
+ * A running model joins the model picker.
  */
 export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
-  const [status, setStatus] = useState<LocalStatus | null>(null);
-  const [url, setUrl] = useState("");
+  const t = useTranslations("localModels");
+  const status = useLocalStatus(onChanged);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [progress, setProgress] = useState<{
-    name: string;
-    done: number;
-    total: number;
-  } | null>(null);
-
-  // The parent's callback may change every render; subscribe once and call the latest one.
-  const changed = useRef(onChanged);
-  useEffect(() => {
-    changed.current = onChanged;
-  }, [onChanged]);
-  useEffect(
-    () =>
-      watchLocalModels((s) => {
-        setStatus(s);
-        changed.current();
-      }),
-    [],
-  );
-  useEffect(() => onDesktopEvent("local-models:progress", (p) => setProgress(p as typeof progress)), []);
+  const [url, setUrl] = useState("");
+  const [query, setQuery] = useState("");
+  const platform = desktopBridge()?.platform;
+  const device = deviceOf(platform);
 
   const act = async (key: string, channel: string, arg?: unknown) => {
     setBusy(key);
     setError(null);
     try {
-      setStatus(await desktopCall<LocalStatus>(channel, arg));
+      await desktopCall<LocalStatus>(channel, arg);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(message(e));
     } finally {
       setBusy(null);
-      setProgress(null);
     }
   };
 
-  const downloading = !!status?.downloading.length;
-  const platform = desktopBridge()?.platform;
+  const downloading = !!status && downloadBusy(status.download);
+  const get = (repo: string) => {
+    setError(null);
+    void getAndStart(repo).then((r) => r && setError(r.started ? t("download.startFailed", { error: r.error }) : r.error));
+  };
+
   return (
-    <div className="flex flex-col gap-4 border-b border-border py-5">
-      <div>
-        <p className="text-[15px] font-medium">On this computer</p>
-        <p className="mt-1 text-sm leading-5 text-muted">
-          Run an open model (a GGUF file) with llama.cpp on this computer. Chats with it don&apos;t leave your machine.
-        </p>
-      </div>
-      {status && !status.server && (
-        <p className="rounded-2xl bg-surface px-4 py-3 text-sm leading-5 text-muted">
-          Running models here needs llama.cpp, which this version of the app doesn&apos;t include yet.{" "}
-          {platform === "darwin" ? (
-            <>
-              Install it with <code className="font-mono text-[13px] text-foreground">brew install llama.cpp</code>, then come back here.
-            </>
-          ) : platform === "linux" ? (
-            <>
-              Install llama.cpp so <code className="font-mono text-[13px] text-foreground">llama-server</code> is in /usr/local/bin or /usr/bin, then
-              come back here.
-            </>
-          ) : (
-            <>It can&apos;t be added on Windows yet.</>
-          )}
-        </p>
-      )}
-      {!!status?.models.length && (
-        <ul className="flex flex-col gap-2">
-          {status.models.map((m) => (
-            <li key={m.id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-border px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium" title={m.path}>
-                  {m.name}
-                </p>
-                <p className="text-xs text-muted">
-                  {gb(m.size)}
-                  {m.running ? (m.running.ready ? " · running" : " · starting…") : ""}
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={!!busy || !status.server}
-                onClick={() => void act(m.id, m.running ? "local-models:stop" : "local-models:start", { id: m.id })}
-                className="min-h-9 rounded-full border border-border px-4 text-sm hover:bg-hover disabled:opacity-40"
-              >
-                {busy === m.id ? "…" : m.running ? "Stop" : "Start"}
-              </button>
-              <button
-                type="button"
-                disabled={!!busy}
-                onClick={() =>
-                  window.confirm(
-                    m.managed ? `Delete ${m.name}? The downloaded file is removed.` : `Remove ${m.name} from the list? The file stays where it is.`,
-                  ) && void act(m.id, "local-models:remove", { id: m.id })
-                }
-                aria-label={`Remove ${m.name}`}
-                className="flex size-9 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground"
-              >
-                <TrashIcon size={15} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {/* One click: download a recommended model, then start it. */}
-      {status?.server && (
-        <ul className="flex flex-col gap-2">
-          {RECOMMENDED_MODELS.filter((r) => !status.models.some((m) => m.name === r.file)).map((r) => (
-            <li key={r.url} className="flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-border px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{r.name}</p>
-                <p className="text-xs text-muted">
-                  {r.note} · {gb(r.size)}
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={!!busy || downloading}
-                onClick={() =>
-                  void act(r.url, "local-models:download", { url: r.url }).then(async () => {
-                    const got = (await desktopCall<LocalStatus>("local-models:status")).models.find((m) => m.name === r.file);
-                    if (got) await act(got.id, "local-models:start", { id: got.id });
-                  })
-                }
-                className="flex min-h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-medium text-accent-foreground disabled:opacity-40"
-              >
-                <DownloadIcon size={14} /> {busy === r.url ? "Downloading…" : "Get"}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="flex flex-col gap-2">
-        <button
-          type="button"
-          disabled={!!busy}
-          onClick={() => void act("file", "local-models:add-file")}
-          className="flex min-h-11 items-center justify-center gap-2 self-start rounded-full border border-border px-4 text-sm hover:bg-hover disabled:opacity-40"
-        >
-          <FolderIcon size={15} /> Add a GGUF file…
-        </button>
-        <form
-          className="flex gap-2 max-sm:flex-col"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (url.trim())
-              void act("download", "local-models:download", {
-                url: url.trim(),
-              }).then(() => setUrl(""));
-          }}
-        >
-          <input
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://huggingface.co/…/resolve/main/model.gguf"
-            aria-label="Hugging Face link to a GGUF file"
-            className="min-h-11 min-w-0 flex-1 rounded-full border border-border bg-transparent px-4 text-sm outline-none focus:border-foreground/40"
-          />
-          {downloading ? (
-            <button
-              type="button"
-              onClick={() => void desktopCall("local-models:cancel-downloads")}
-              className="min-h-11 rounded-full border border-border px-4 text-sm hover:bg-hover"
-            >
-              Cancel
-            </button>
-          ) : (
-            <button
-              type="submit"
-              disabled={!!busy || !url.trim()}
-              className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm font-medium text-accent-foreground disabled:opacity-40"
-            >
-              <DownloadIcon size={15} /> Download
-            </button>
-          )}
-        </form>
-        {progress && (
-          <p className="text-xs text-muted">
-            {progress.name}: {gb(progress.done)}
-            {progress.total ? ` of ${gb(progress.total)} (${Math.round((progress.done / progress.total) * 100)}%)` : ""}
+    <div className="flex flex-col gap-7">
+      <div className="flex flex-col gap-3">
+        <p className="text-sm leading-5 text-muted">{t("intro")}</p>
+        {status && <HardwareCard hw={status.hardware} />}
+        {status && !status.server && (
+          <p className="rounded-2xl border border-border px-4 py-3 text-sm leading-5 text-muted">
+            {t("server.missing")} {platform === "darwin" ? t.rich("server.mac", { code }) : platform === "win32" ? t.rich("server.windows", { code }) : t.rich("server.linux", { code })}
           </p>
         )}
+        {status && <DownloadPanel download={status.download} />}
         {error && <p className="text-sm text-danger">{error}</p>}
       </div>
+
+      <section className="flex flex-col gap-2">
+        <h3 className={sectionTitle}>{t("installed.title")}</h3>
+        {status?.models.length ? (
+          <ul className={`${card} flex flex-col divide-y divide-border overflow-hidden`}>
+            {status.models.map((m) => (
+              <li key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                <BrandTile maker={makerFromName(m.repo ?? m.name)} name={m.name} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium" title={m.path}>
+                    {m.name}
+                  </p>
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                    <span>{m.quant ? t("sizeQuant", { quant: m.quant, size: gbOf(m.size) }) : t("size", { size: gbOf(m.size) })}</span>
+                    {m.running ? <RunState model={m} /> : m.fit.level !== "fits" && <FitNote fit={m.fit} platform={platform} compact />}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={!!busy || !status.server}
+                  onClick={() => void act(m.id, m.running ? "local-models:stop" : "local-models:start", { id: m.id })}
+                  className={m.running ? quietBtn : getBtn}
+                >
+                  {busy === m.id ? "…" : m.running ? t("installed.stop") : t("installed.start")}
+                </button>
+                <button
+                  type="button"
+                  disabled={!!busy}
+                  onClick={() =>
+                    window.confirm(m.managed ? t("installed.confirmDelete", { name: m.name }) : t("installed.confirmForget", { name: m.name })) &&
+                    void act(m.id, "local-models:remove", { id: m.id })
+                  }
+                  aria-label={t("installed.remove", { name: m.name })}
+                  title={t("installed.remove", { name: m.name })}
+                  className="flex size-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-danger"
+                >
+                  <TrashIcon size={15} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          status && <p className="rounded-2xl border border-dashed border-border px-4 py-4 text-sm text-muted">{t("installed.empty")}</p>
+        )}
+      </section>
+
+      {!!status?.suggestions.length && (
+        <section className="flex flex-col gap-2">
+          <h3 className={sectionTitle}>{t("suggested.title", { device })}</h3>
+          {!status.suggestions.some((s) => s.recommended) && <p className="text-xs text-muted">{t("suggested.none")}</p>}
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {status.suggestions.map((s) => (
+              <li key={s.repo} className={`${card} flex items-center gap-3 px-3.5 py-3 ${s.top ? "border-foreground/40" : ""}`}>
+                <BrandTile maker={makerFromName(s.repo)} name={s.name} />
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <p className="truncate text-sm font-medium">{s.name}</p>
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                    <span>{t("sizeAbout", { size: gbOf(s.size) })}</span>
+                    <FitNote fit={s.fit} platform={platform} compact />
+                  </p>
+                </div>
+                <button type="button" disabled={downloading} onClick={() => get(s.repo)} aria-label={t("suggested.getName", { name: s.name })} title={t("search.getTip")} className={getBtn}>
+                  <DownloadIcon size={14} /> {t("suggested.get")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="flex flex-col gap-2">
+        <h3 className={sectionTitle}>{t("search.title")}</h3>
+        <label className="flex min-h-11 items-center gap-2 rounded-full border border-border px-4 focus-within:border-foreground/40">
+          <SearchIcon size={15} className="shrink-0 text-muted" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("search.placeholder")}
+            aria-label={t("search.label")}
+            maxLength={100}
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+          />
+        </label>
+        <p className="px-1 text-xs leading-4 text-muted">{t("search.hint")}</p>
+        <ModelSearchResults query={query} onError={setError} />
+      </section>
+
+      <details className={`${card} group px-4 py-3`}>
+        <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium select-none">
+          {t("more.title")}
+          <ChevronDownIcon size={14} className="text-muted transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="mt-3 flex flex-col gap-2">
+          <button type="button" disabled={!!busy} onClick={() => void act("file", "local-models:add-file")} className={`${quietBtn} min-h-11 self-start px-4`}>
+            <FolderIcon size={15} /> {t("more.addFile")}
+          </button>
+          <form
+            className="flex gap-2 max-sm:flex-col"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const link = url.trim();
+              if (!link) return;
+              setError(null);
+              // A problem once it started shows in the download panel; one before (a bad link) comes back here.
+              desktopCall<{ id: string | null }>("local-models:download", { url: link }).then(
+                (r) => r.id && setUrl(""),
+                (e) => setError(message(e)),
+              );
+            }}
+          >
+            <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-border px-4 focus-within:border-foreground/40">
+              <LinkIcon size={15} className="shrink-0 text-muted" />
+              <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={t("more.linkPlaceholder")} aria-label={t("more.linkLabel")} className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+            </label>
+            <button type="submit" disabled={downloading || !url.trim()} className={`${quietBtn} min-h-11 justify-center px-4`}>
+              <DownloadIcon size={15} /> {t("more.download")}
+            </button>
+          </form>
+        </div>
+      </details>
     </div>
   );
 }

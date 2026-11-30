@@ -9,15 +9,54 @@ export const secondaryBtn = "rounded-full border border-border px-4 py-2 text-sm
 export function Row({ title, hint, children, stack }: { title: string; hint?: ReactNode; children: ReactNode; stack?: boolean }) {
   return (
     <div
-      className={`flex flex-col gap-3 border-b border-border py-5 last:border-0 ${
+      className={`flex flex-col gap-3 border-b border-border py-4 last:border-0 ${
         stack ? "" : "sm:flex-row sm:items-center sm:justify-between sm:gap-8"
       }`}
     >
       <div className="min-w-0 sm:max-w-md">
-        <p className="text-[15px] font-medium">{title}</p>
-        {hint && <p className="mt-1 text-sm leading-5 text-muted">{hint}</p>}
+        <p className="text-sm font-medium">{title}</p>
+        {hint && <p className="mt-0.5 text-[13px] leading-5 text-muted">{hint}</p>}
       </div>
       <div className={stack ? "flex flex-col gap-3" : "flex shrink-0 flex-col gap-2 sm:items-end"}>{children}</div>
+    </div>
+  );
+}
+
+/**
+ * A card of related rows with an optional heading and line under it: Settings' sections are a few of these, the most
+ * used first.
+ */
+export function Group({ title, hint, children, tone }: { title?: string; hint?: ReactNode; children: ReactNode; tone?: "danger" }) {
+  return (
+    <section className="flex flex-col gap-2">
+      {title && (
+        <div className="px-1">
+          <h3 className={`text-sm font-semibold ${tone === "danger" ? "text-danger" : ""}`}>{title}</h3>
+          {hint && <p className="mt-0.5 text-xs leading-4 text-muted">{hint}</p>}
+        </div>
+      )}
+      <div className={`rounded-2xl border bg-background px-4 sm:px-5 ${tone === "danger" ? "border-danger/30" : "border-border"}`}>{children}</div>
+    </section>
+  );
+}
+
+/** Tabs inside a section (Settings → Models), as one segmented control. */
+export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: { id: T; label: string; icon?: ReactNode }[]; value: T; onChange: (id: T) => void; label: string }) {
+  return (
+    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto rounded-full bg-surface p-1 sm:self-start">
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          role="tab"
+          aria-selected={value === tab.id}
+          onClick={() => onChange(tab.id)}
+          className="flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-full px-4 text-sm whitespace-nowrap text-muted transition-colors hover:text-foreground aria-selected:bg-background aria-selected:font-medium aria-selected:text-foreground aria-selected:shadow-sm"
+        >
+          {tab.icon}
+          {tab.label}
+        </button>
+      ))}
     </div>
   );
 }

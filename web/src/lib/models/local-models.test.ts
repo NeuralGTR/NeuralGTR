@@ -9,6 +9,7 @@ const model = (id: string, running: LocalModel["running"]): LocalModel => ({
   path: `/m/${id}.gguf`,
   size: 1,
   managed: true,
+  fit: { level: "fits", need: 2, memory: 16, gpu: true, diskShort: false },
   running,
 });
 const openai: DeviceConnection = {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Badge, Button, Notice, inputClass } from "@/components/account/ui";
@@ -15,27 +16,27 @@ import { selectClass } from "../shared";
  * and the three ways to close it. Removing a chat deletes its messages for everyone.
  */
 export function Reports() {
+  const t = useTranslations("admin.reports");
   const [status, setStatus] = useState<"open" | "resolved" | "dismissed" | "all">("open");
   const { data, error, reload } = useAdminData<{ items: Report[] }>(`/api/admin/reports?status=${status}`);
   return (
     <>
       <p className="mb-4 max-w-2xl text-sm leading-6 text-muted">
-        People report shared chats and messages here. You see only what was reported (with a little of the chat before it),
-        not the rest of the chat. There are no automatic filters: every decision is yours.
+        {t("peopleReportSharedChats")}
       </p>
       <div className="mb-4 flex items-center gap-2">
-        <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={selectClass} aria-label="Show reports">
-          <option value="open">Open</option>
-          <option value="resolved">Resolved</option>
-          <option value="dismissed">Dismissed</option>
-          <option value="all">All</option>
+        <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={selectClass} aria-label={t("showReports")}>
+          <option value="open">{t("open")}</option>
+          <option value="resolved">{t("resolved")}</option>
+          <option value="dismissed">{t("dismissed")}</option>
+          <option value="all">{t("all")}</option>
         </select>
         <Button variant="ghost" onClick={() => void reload()}>
-          Refresh
+          {t("refresh")}
         </Button>
       </div>
       {error && <Notice>{error}</Notice>}
-      {data && !data.items.length && <p className="py-3 text-sm text-muted">No {status === "all" ? "" : status} reports.</p>}
+      {data && !data.items.length && <p className="py-3 text-sm text-muted">{t("no")} {status === "all" ? "" : status} {t("reports")}</p>}
       <ul className="flex flex-col gap-4">
         {data?.items.map((r) => <ReportCard key={r.id} report={r} onDone={() => void reload()} />)}
       </ul>
@@ -44,12 +45,13 @@ export function Reports() {
 }
 
 function ReportCard({ report: r, onDone }: { report: Report; onDone: () => void }) {
+  const t = useTranslations("admin.reports");
   const { can } = useConsole();
   const { busy, run, notice } = useAdminAction();
   const [note, setNote] = useState("");
   const act = (action: ReportAction) =>
     run(async () => {
-      if (action === "remove_chat" && !window.confirm(`Remove "${r.chatTitle}" for everyone? Its messages are deleted.`)) return;
+      if (action === "remove_chat" && !window.confirm(t("confirmRemoveChat", { title: r.chatTitle }))) return;
       await api(`/api/admin/reports/${r.id}`, { body: { action, note } });
       onDone();
     });
@@ -58,23 +60,23 @@ function ReportCard({ report: r, onDone }: { report: Report; onDone: () => void 
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-medium">{REPORT_REASONS[r.reason] ?? r.reason}</span>
         <Badge tone={r.status === "open" ? "danger" : "plain"}>{r.status}</Badge>
-        {r.chatStatus !== "active" && <Badge>{r.chatStatus === "removed" ? "chat removed" : "chat deleted"}</Badge>}
+        {r.chatStatus !== "active" && <Badge>{r.chatStatus === "removed" ? t("chatRemoved") : t("chatDeleted")}</Badge>}
         <span className="ml-auto text-xs text-muted" title={new Date(r.createdAt).toLocaleString()}>
           {ago(r.createdAt)}
         </span>
       </div>
       <p className="mt-1 text-xs text-muted">
-        &ldquo;{r.chatTitle}&rdquo; · owner {r.owner?.email ?? "deleted"} · reported by {r.reporter?.email ?? "someone with the link"}
-        {r.messageId ? " · one message" : " · the whole chat"}
+        {t("owner", { chatTitle: r.chatTitle })} {r.owner?.email ?? t("deleted")} {t("reportedBy")} {r.reporter?.email ?? t("someoneWithTheLink")}
+        {r.messageId ? t("oneMessage") : t("theWholeChat")}
       </p>
       {r.details && <p className="mt-2 text-sm leading-6 whitespace-pre-wrap">{r.details}</p>}
       <details className="mt-3 rounded-xl bg-surface text-sm" open={r.status === "open"}>
-        <summary className="cursor-pointer px-3 py-2 text-muted select-none">What was reported</summary>
+        <summary className="cursor-pointer px-3 py-2 text-muted select-none">{t("whatWasReported")}</summary>
         <ol className="flex flex-col gap-2 px-3 pb-3">
           {r.snapshot.map((m, i) => (
             <li key={i}>
-              <span className="text-xs text-muted">{m.role === "user" ? m.author : "Assistant"}</span>
-              <p className="leading-6 break-words whitespace-pre-wrap">{m.content || "(no text)"}</p>
+              <span className="text-xs text-muted">{m.role === "user" ? m.author : t("assistant")}</span>
+              <p className="leading-6 break-words whitespace-pre-wrap">{m.content || t("noText")}</p>
             </li>
           ))}
         </ol>
@@ -85,22 +87,22 @@ function ReportCard({ report: r, onDone }: { report: Report; onDone: () => void 
             value={note}
             onChange={(e) => setNote(e.target.value)}
             maxLength={300}
-            placeholder="Note (shown to the chat's members when you remove it)"
-            aria-label="Note"
+            placeholder={t("noteShownToThe")}
+            aria-label={t("note")}
             className={inputClass}
           />
           <div className="flex flex-wrap gap-2">
             <Button variant="ghost" busy={busy} onClick={() => void act("dismiss")}>
-              Dismiss
+              {t("dismiss")}
             </Button>
             {r.messageId && r.chatStatus === "active" && (
               <Button busy={busy} onClick={() => void act("remove_message")}>
-                Remove message
+                {t("removeMessage")}
               </Button>
             )}
             {r.chatStatus === "active" && (
               <Button variant="danger" busy={busy} onClick={() => void act("remove_chat")}>
-                Remove chat
+                {t("removeChat")}
               </Button>
             )}
           </div>

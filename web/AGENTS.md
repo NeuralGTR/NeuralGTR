@@ -70,8 +70,10 @@ adds one.
   a ternary between two strings.
 - **Format with `useFormatter()` / `formatter()`** and the named formats in `lib/i18n/formats.ts`, not
   `toLocaleString()` or `join(", ")`.
-- **A file you migrate goes into `I18N_FILES`** in `eslint.config.mjs`, so the `i18n/no-ui-literals` rule keeps it
-  clean; the catalog test (`lib/i18n/catalog.test.ts`) fails on missing or unused messages.
+- **The `i18n/no-ui-literals` rule covers `app/`, `components/` and `hooks/`** (`I18N_FILES` in `eslint.config.mjs`);
+  a file not migrated yet is in `I18N_PENDING` until it is. The rule misses text passed through calls
+  (`setError("...")`), so check those by hand. The catalog test (`lib/i18n/catalog.test.ts`) fails on missing or
+  unused messages, and only sees a translator declared in the same function: pass words, not `t`, to helpers.
 - **Not UI text:** system prompts, tool descriptions and anything else a model reads, logs, and developer errors.
 
 ## TypeScript that Node can run

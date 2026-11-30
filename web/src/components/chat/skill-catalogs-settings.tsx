@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
 import { TrashIcon } from "@/components/ui/icons";
@@ -28,6 +29,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e)).rep
  * are approved in the app's own dialog; an update found in the background shows here as waiting.
  */
 export function SkillCatalogs({ onChange }: { onChange: () => void }) {
+  const t = useTranslations("settings.skillCatalogs");
   const [list, setList] = useState<Catalog[]>([]);
   const [url, setUrl] = useState("");
   const [s, setS] = useState<Status>({ status: "idle" });
@@ -49,12 +51,12 @@ export function SkillCatalogs({ onChange }: { onChange: () => void }) {
     onChange();
   };
   const busy = s.status === "working";
-  const summary = (c: Catalog) => (c.error ? c.error : c.pending ? `Version ${c.pending} is waiting for your approval.` : `Up to date. ${c.skills.length} skills.`);
+  const summary = (c: Catalog) => (c.error ? c.error : c.pending ? t("summaryPending", { version: c.pending }) : t("summaryUpToDate", { count: c.skills.length }));
 
   return (
     <Row
-      title="Skill catalogs"
-      hint="A team or project can publish its skills as a catalog: an index.json at an https:// address. Its skills go into your skills folder after you approve them, and are checked once a day; an update waits until you approve it."
+      title={t("skillCatalogs")}
+      hint={t("aTeamOrProject")}
       stack
     >
       <form
@@ -64,20 +66,20 @@ export function SkillCatalogs({ onChange }: { onChange: () => void }) {
           void act("new", async () => {
             const c = await desktopCall<Catalog>("code:catalog-add", { url });
             setUrl("");
-            return c.error ? `Added with problems: ${c.error}` : `Installed ${c.skills.length} skills from ${c.name || new URL(c.url).host}.`;
+            return c.error ? t("addedProblems", { error: c.error }) : t("installed", { count: c.skills.length, from: c.name || new URL(c.url).host });
           });
         }}
       >
         <input
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://example.com/skills/index.json"
+          placeholder={t("httpsExampleComSkills")}
           inputMode="url"
-          aria-label="Catalog address"
+          aria-label={t("catalogAddress")}
           className={`${input} min-w-0 flex-1 font-mono text-[13px]`}
         />
         <button type="submit" disabled={busy || !url.trim()} className={secondaryBtn}>
-          {busy && s.url === "new" ? "Checking…" : "Add catalog"}
+          {busy && s.url === "new" ? t("checking") : t("addCatalog")}
         </button>
       </form>
       {(s.status === "note" || s.status === "error") && (
@@ -91,7 +93,7 @@ export function SkillCatalogs({ onChange }: { onChange: () => void }) {
             <li key={c.url} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">
-                  {c.name || new URL(c.url).host} <span className="font-normal text-muted">{c.version ? `v${c.version}` : ""}</span>
+                  {c.name || new URL(c.url).host} <span className="font-normal text-muted">{c.version ? t("v", { version: c.version }) : ""}</span>
                 </p>
                 <p className="truncate text-xs text-muted" title={c.url}>
                   {c.url}
@@ -106,20 +108,20 @@ export function SkillCatalogs({ onChange }: { onChange: () => void }) {
                   onClick={() =>
                     void act(c.url, async () => {
                       const r = await desktopCall<Catalog>("code:catalog-refresh", { url: c.url });
-                      return r.version === c.version && !r.pending ? "No changes." : r.pending ? "Not updated." : `Updated to ${r.version}.`;
+                      return r.version === c.version && !r.pending ? t("noChanges") : r.pending ? t("notUpdated") : t("updatedTo", { version: r.version ?? "" });
                     })
                   }
                 >
-                  {busy && s.url === c.url ? "Checking…" : c.pending ? "Review update" : "Refresh"}
+                  {busy && s.url === c.url ? t("checking") : c.pending ? t("reviewUpdate") : t("refresh")}
                 </button>
                 <button
                   type="button"
                   disabled={busy}
-                  aria-label={`Remove ${c.name || c.url}`}
-                  title="Remove the catalog and its skills"
+                  aria-label={t("remove", { value: c.name || c.url })}
+                  title={t("removeTheCatalogAnd")}
                   className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-danger"
                   onClick={() => {
-                    if (!window.confirm(`Remove this catalog and the ${c.skills.length} skills it installed?`)) return;
+                    if (!window.confirm(t("confirmRemove", { count: c.skills.length }))) return;
                     void act(c.url, async () => {
                       await desktopCall("code:catalog-remove", { url: c.url });
                       return "Removed.";

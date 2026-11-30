@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { CloseIcon, WaveIcon } from "@/components/ui/icons";
@@ -30,15 +31,6 @@ interface VoiceModeProps {
   onEnd: () => void;
 }
 
-const LABEL: Record<VoiceStatus, string> = {
-  off: "Voice mode ended",
-  starting: "Starting…",
-  listening: "Listening…",
-  hearing: "Listening…",
-  transcribing: "Got it…",
-  thinking: "Thinking…",
-  speaking: "Speaking",
-};
 
 function useVoiceLoad(): VoiceLoad {
   const [load, setLoad] = useState(voiceLoad);
@@ -61,7 +53,17 @@ function useNow(on: boolean): number {
 
 /** Full-screen overlay for hands-free voice mode (docs/product/web.md#voice-mode). */
 export function VoiceMode({ status, detail, error, heard, since, provider, searching, answering, naturalVoice, talkOver, onLevel, onInterrupt, onEnd }: VoiceModeProps) {
-  const circle = useRef<HTMLButtonElement>(null);
+  const t = useTranslations("chat.voiceMode");
+  const LABEL: Record<VoiceStatus, string> = {
+    off: t("status.off"),
+    starting: t("status.starting"),
+    listening: t("status.listening"),
+    hearing: t("status.listening"),
+    transcribing: t("status.transcribing"),
+    thinking: t("status.thinking"),
+    speaking: t("status.speaking"),
+  };
+    const circle = useRef<HTMLButtonElement>(null);
   const live = status === "listening" || status === "hearing" || status === "speaking";
   // The circle follows the loudness without re-rendering anything.
   useEffect(
@@ -74,12 +76,12 @@ export function VoiceMode({ status, detail, error, heard, since, provider, searc
   );
   const load = useVoiceLoad();
   const now = useNow(status === "thinking");
-  const wait = status === "thinking" && searching ? { title: "Searching the web…", detail: undefined } : status === "thinking" && now && !answering ? waitStage(now - since, { provider, warm: modelWarm(since) }) : null;
+  const wait = status === "thinking" && searching ? { title: t("searchingTheWeb"), detail: undefined } : status === "thinking" && now && !answering ? waitStage(now - since, { provider, warm: modelWarm(since) }) : null;
   const busy = status === "starting" || status === "transcribing" || status === "thinking";
   const title = error ?? (status === "starting" ? detail : null) ?? wait?.title ?? LABEL[status];
   const note =
     !error && naturalVoice && load.state === "loading"
-      ? `Loading the natural voice${load.progress !== undefined && load.progress < 1 ? ` (${Math.round(load.progress * 100)}%)` : ""}… your system's voice speaks until then.`
+      ? t("loadingVoice", { pct: load.progress !== undefined && load.progress < 1 ? Math.round(load.progress * 100) : -1 })
       : !error && wait?.detail
         ? wait.detail
         : null;
@@ -87,14 +89,14 @@ export function VoiceMode({ status, detail, error, heard, since, provider, searc
     <div
       role="dialog"
       aria-modal
-      aria-label="Voice mode"
+      aria-label={t("voiceMode")}
       className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-background/95 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] backdrop-blur"
     >
       <button
         ref={circle}
         type="button"
         onClick={status === "speaking" || status === "thinking" ? onInterrupt : undefined}
-        aria-label={status === "speaking" || status === "thinking" ? "Stop the reply" : LABEL[status]}
+        aria-label={status === "speaking" || status === "thinking" ? t("stopTheReply") : LABEL[status]}
         className={`flex h-36 w-36 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-[0_0_0_14px_var(--accent-soft)] transition-transform duration-100 sm:h-40 sm:w-40 ${
           busy ? "animate-pulse" : ""
         } ${status === "speaking" || status === "thinking" ? "cursor-pointer" : "cursor-default"}`}
@@ -105,7 +107,7 @@ export function VoiceMode({ status, detail, error, heard, since, provider, searc
         <p role="status" aria-live="polite" className="text-lg font-medium">
           {title}
         </p>
-        {status === "speaking" && !error && <p className="text-sm text-muted">{talkOver ? "Talk or tap the circle to cut in" : "Tap the circle to cut in"}</p>}
+        {status === "speaking" && !error && <p className="text-sm text-muted">{talkOver ? t("talkOrTapThe") : t("tapTheCircleTo")}</p>}
         {note && <p className="max-w-sm text-sm text-muted">{note}</p>}
         {heard && <p className="line-clamp-3 text-sm text-muted">“{heard}”</p>}
       </div>
@@ -115,7 +117,7 @@ export function VoiceMode({ status, detail, error, heard, since, provider, searc
         className="flex min-h-11 items-center gap-2 rounded-full border border-border px-5 py-2.5 text-sm hover:bg-hover"
       >
         <CloseIcon size={16} />
-        End voice mode
+        {t("endVoiceMode")}
       </button>
     </div>
   );

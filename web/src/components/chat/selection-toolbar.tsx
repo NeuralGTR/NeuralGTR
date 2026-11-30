@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { ChatBubbleIcon, EditIcon } from "@/components/ui/icons";
@@ -64,6 +65,7 @@ export function SelectionToolbar({
   onSide: (text: string) => void;
   onComment?: (spot: CodeSpot, code: string) => void;
 }) {
+  const t = useTranslations("chat.selectionToolbar");
   const [spot, setSpot] = useState<Spot | null>(null);
   const code = !!onComment;
 
@@ -97,7 +99,7 @@ export function SelectionToolbar({
   return (
     <div
       role="toolbar"
-      aria-label="Selected text"
+      aria-label={t("selectedText")}
       // Pressing a button mustn't clear the selection before its click.
       onPointerDown={(e) => e.preventDefault()}
       style={{ top: spot.top, left: spot.left, width: Math.min(BAR_WIDTH, window.innerWidth - 2 * GUTTER) }}
@@ -105,15 +107,15 @@ export function SelectionToolbar({
     >
       {at && onComment ? (
         <button type="button" onClick={pick(() => onComment(at, spot.text))} className={btn}>
-          <EditIcon size={15} /> Comment
+          <EditIcon size={15} /> {t("comment")}
         </button>
       ) : (
         <button type="button" onClick={pick(() => onQuote(spot.text))} className={btn}>
-          <EditIcon size={15} /> Ask about this
+          <EditIcon size={15} /> {t("askAboutThis")}
         </button>
       )}
       <button type="button" onClick={pick(() => onSide(at ? codeReference(at, spot.text) : spot.text))} className={btn}>
-        <ChatBubbleIcon size={15} /> Side question
+        <ChatBubbleIcon size={15} /> {t("sideQuestion")}
       </button>
     </div>
   );

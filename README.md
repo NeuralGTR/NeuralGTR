@@ -29,7 +29,7 @@ model. It's free, private by default and needs no account.
 
 | | |
 | --- | --- |
-| **Any model** | Local models with llama.cpp, your own keys (OpenAI, Anthropic, Gemini, OpenRouter and more) or any OpenAI-compatible server. → [Providers](docs/product/providers.md) |
+| **Any model** | Local models with llama.cpp (any GGUF from Hugging Face, sized to fit your computer), your own keys (OpenAI, Anthropic, Gemini, OpenRouter and more) or any OpenAI-compatible server. → [Providers](docs/product/providers.md) |
 | **Chat** | Web search with citations, attached files and folders, memory across chats, charts and tables in replies, voice mode, skills. → [Web app](docs/product/web.md) · [Search](docs/product/search.md) · [Memory](docs/product/memory.md) |
 | **NeuralGTR Code** | A coding agent in a folder on your computer: sandboxed commands, diffs and git, plan mode, subagents, MCP, a real terminal; also `ngtr` in a terminal. → [Desktop](docs/product/desktop.md) |
 | **Desktop app** | macOS, Windows and Linux, with local models, computer access and screen control. Not released yet; runs from source. → [Desktop](docs/product/desktop.md) |

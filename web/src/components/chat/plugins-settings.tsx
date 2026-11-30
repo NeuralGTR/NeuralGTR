@@ -1,11 +1,11 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { PluginInfo } from "@/lib/agent/plugins";
 import { usePlugins } from "@/lib/desktop/plugins-client";
 
 import { Row, secondaryBtn } from "./settings-controls";
 
-const status = (p: PluginInfo) => (p.error ? `Can't be used: ${p.error}` : p.approved ? "On" : "Not turned on yet");
 
 /**
  * Settings → Code → Plugins (docs/product/desktop.md#plugins): your plugins (~/.neuralgtr/plugins), whether each is
@@ -13,18 +13,20 @@ const status = (p: PluginInfo) => (p.error ? `Can't be used: ${p.error}` : p.app
  * asked about when a session in that project starts, and listed in its Inspector.
  */
 export function PluginsSettings() {
+  const t = useTranslations("settings.plugins");
+  const status = (p: PluginInfo) => (p.error ? t("status.error", { error: p.error }) : p.approved ? t("status.on") : t("status.off"));
   const { plugins, approve, forget } = usePlugins();
   const waiting = plugins?.some((p) => !p.approved && !p.error);
   return (
     <Row
-      title="Plugins"
-      hint="Folders in ~/.neuralgtr/plugins with a plugin.json: hooks in the agent loop, themes (in General → Appearance), composer buttons and Inspector panels. A plugin does nothing until you turn it on, and asks again when its files change."
+      title={t("plugins")}
+      hint={t("foldersInNeuralgtrPlugins")}
       stack
     >
       {!plugins ? (
-        <p className="text-sm text-muted">Loading…</p>
+        <p className="text-sm text-muted">{t("loading")}</p>
       ) : !plugins.length ? (
-        <p className="text-sm text-muted">No plugins yet.</p>
+        <p className="text-sm text-muted">{t("noPluginsYet")}</p>
       ) : (
         <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
           {plugins.map((p) => (
@@ -38,7 +40,7 @@ export function PluginsSettings() {
               </div>
               {p.approved && (
                 <button type="button" onClick={() => void forget(p.id)} className={secondaryBtn}>
-                  Turn off
+                  {t("turnOff")}
                 </button>
               )}
             </li>
@@ -47,7 +49,7 @@ export function PluginsSettings() {
       )}
       {waiting && (
         <button type="button" onClick={() => void approve()} className={`${secondaryBtn} mt-2 self-start`}>
-          Review and turn on…
+          {t("reviewAndTurnOn")}
         </button>
       )}
     </Row>

@@ -1,11 +1,11 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Avatar, PageHeader } from "@/components/account/ui";
 import { FileIcon, FlagIcon, MonitorIcon, PlusIcon, SearchIcon, SettingsIcon, ShieldIcon, SparkleIcon, UsersIcon } from "@/components/ui/icons";
 import { api } from "@/lib/accounts/client";
-import { STAFF_ROLE_INFO } from "@/lib/accounts/permissions";
 import type { PublicUser, SessionInfo } from "@/lib/accounts/types";
 import { SECTION_IDS, SECTION_LABELS, SECTION_PERMISSION, consolePath, routeOfPathname, type ConsoleRoute, type SectionId } from "@/lib/admin-routes";
 
@@ -20,7 +20,7 @@ import { Staff } from "./sections/staff";
 import { System } from "./sections/system";
 import { UserPage } from "./sections/user-page";
 import { Users } from "./sections/users";
-import { selectClass } from "./shared";
+import { selectClass, useStaffRoleInfo } from "./shared";
 
 const ICONS: Record<SectionId, ReactNode> = {
   overview: <SparkleIcon size={17} />,
@@ -42,6 +42,8 @@ const ICONS: Record<SectionId, ReactNode> = {
  * the API refuses them anyway.
  */
 export function AdminApp({ base, initial }: { base: string; initial: ConsoleRoute }) {
+  const t = useTranslations("admin.adminApp");
+  const roleInfo = useStaffRoleInfo();
   const [me, setMe] = useState<PublicUser | null | undefined>(undefined);
   const [productOrigin, setProductOrigin] = useState("");
   const [route, setRoute] = useState<ConsoleRoute>(initial);
@@ -93,10 +95,10 @@ export function AdminApp({ base, initial }: { base: string; initial: ConsoleRout
   if (!me || !console || !me.staffRole) {
     return (
       <div className="flex h-dvh flex-col bg-background text-foreground">
-        <PageHeader title="Admin" back={productUrl("/app")} />
+        <PageHeader title={t("admin")} back={productUrl("/app")} />
         <main className="mx-auto w-full max-w-lg px-5 py-12">
-          <h2 className="text-2xl font-semibold tracking-tight">Staff only</h2>
-          <p className="mt-2 text-sm text-muted">This account can&apos;t open the admin console.</p>
+          <h2 className="text-2xl font-semibold tracking-tight">{t("staffOnly")}</h2>
+          <p className="mt-2 text-sm text-muted">{t("thisAccountCanT")}</p>
         </main>
       </div>
     );
@@ -110,25 +112,25 @@ export function AdminApp({ base, initial }: { base: string; initial: ConsoleRout
     <ConsoleProvider value={console}>
       <div className="flex h-dvh flex-col bg-background text-foreground">
         <PageHeader
-          title="Admin"
+          title={t("admin")}
           back={productUrl("/app")}
           right={
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setPalette(true)}
-                aria-label="Search the console"
+                aria-label={t("searchTheConsole")}
                 aria-keyshortcuts="Meta+K Control+K"
                 className="flex h-9 items-center gap-2 rounded-full border border-border px-3 text-sm text-muted hover:bg-hover hover:text-foreground max-sm:w-9 max-sm:justify-center max-sm:px-0"
               >
                 <SearchIcon size={15} />
-                <span className="max-sm:hidden">Search</span>
-                <kbd className="text-[11px] max-sm:hidden">⌘K</kbd>
+                <span className="max-sm:hidden">{t("search")}</span>
+                <kbd className="text-[11px] max-sm:hidden">{t("k")}</kbd>
               </button>
               <a href={productUrl("/account")} className="flex items-center gap-2 rounded-full px-2 py-1 text-sm text-muted hover:bg-hover hover:text-foreground">
                 <Avatar name={me.name} email={me.email} size={26} />
                 <span className="max-md:hidden">{me.email}</span>
-                <span className="text-[11px] max-sm:hidden">{STAFF_ROLE_INFO[me.staffRole].label}</span>
+                <span className="text-[11px] max-sm:hidden">{roleInfo[me.staffRole].label}</span>
               </a>
             </div>
           }
@@ -137,7 +139,7 @@ export function AdminApp({ base, initial }: { base: string; initial: ConsoleRout
           {/* Phones: one menu of sections instead of a scrolling row of eight tabs. */}
           <div className="border-b border-border px-4 py-2 md:hidden">
             <select
-              aria-label="Admin section"
+              aria-label={t("adminSection")}
               value={route.section}
               onChange={(e) => go({ section: e.target.value as SectionId })}
               className={`${selectClass} h-11 w-full text-base`}
@@ -149,7 +151,7 @@ export function AdminApp({ base, initial }: { base: string; initial: ConsoleRout
               ))}
             </select>
           </div>
-          <nav aria-label="Admin sections" className="flex w-56 shrink-0 flex-col gap-1 px-4 py-6 max-md:hidden">
+          <nav aria-label={t("adminSections")} className="flex w-56 shrink-0 flex-col gap-1 px-4 py-6 max-md:hidden">
             {sections.map((s) => (
               <a
                 key={s}
@@ -172,7 +174,7 @@ export function AdminApp({ base, initial }: { base: string; initial: ConsoleRout
           <main id="admin-main" className="min-h-0 flex-1 overflow-y-auto px-4 pb-12 sm:px-8 md:pt-6">
             <h2 className="mt-5 mb-4 text-2xl font-semibold tracking-tight md:mt-1">{title}</h2>
             {!allowed ? (
-              <p className="text-sm text-muted">Your staff role ({STAFF_ROLE_INFO[me.staffRole].label}) can&apos;t open this section.</p>
+              <p className="text-sm text-muted">{t("roleCantOpen", { role: roleInfo[me.staffRole].label })}</p>
             ) : route.userId ? (
               <UserPage key={route.userId} id={route.userId} />
             ) : (

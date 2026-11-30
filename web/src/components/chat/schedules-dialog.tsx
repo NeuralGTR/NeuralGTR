@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { DesktopSignIn } from "@/components/account/desktop-sign-in";
@@ -45,8 +46,9 @@ type Action = { status: "idle" } | { status: "busy"; key: string } | { status: "
 
 /** Scheduled chats (docs/product/web.md#scheduled-chats): the account's schedules and a form for a new one. */
 export function SchedulesDialog(props: SchedulesDialogProps) {
+  const t = useTranslations("chat.schedulesDialog");
   return (
-    <Modal open={props.open} onClose={props.onClose} title="Scheduled chats" className="w-[min(36rem,calc(100vw-2rem))]">
+    <Modal open={props.open} onClose={props.onClose} title={t("scheduledChats")} className="w-[min(36rem,calc(100vw-2rem))]">
       {props.open && (props.signedOut ? <SignInFirst /> : <SchedulesBody {...props} />)}
     </Modal>
   );
@@ -54,13 +56,13 @@ export function SchedulesDialog(props: SchedulesDialogProps) {
 
 /** Scheduled chats run on the account's server, so they keep going while the computer is off: sign in first. */
 function SignInFirst() {
+  const t = useTranslations("chat.schedulesDialog");
   const desktop = useDesktopAccount();
   const [signingIn, setSigningIn] = useState(false);
   return (
     <div className="flex flex-col gap-4 px-6 pt-2 pb-6">
       <p className="text-sm leading-6 text-muted">
-        Ask the same thing on a schedule, every few hours or once a day, and find the answers in a chat. Schedules run on your NeuralGTR account, so they
-        keep going while this computer is off. Sign in to use them.
+        {t("askTheSameThing")}
       </p>
       <div className="flex justify-end">
         <button
@@ -71,7 +73,7 @@ function SignInFirst() {
           }}
           className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90"
         >
-          Sign in
+          {t("signIn")}
         </button>
       </div>
       <DesktopSignIn open={signingIn} onClose={() => setSigningIn(false)} desktop={desktop} />
@@ -80,6 +82,7 @@ function SignInFirst() {
 }
 
 function SchedulesBody({ schedules, models, defaultModel, chatIds, onOpenChat, onClose }: SchedulesDialogProps) {
+  const t = useTranslations("chat.schedulesDialog");
   const [action, setAction] = useState<Action>({ status: "idle" });
   const [adding, setAdding] = useState(false);
   const list = schedulesOf(schedules.state);
@@ -104,11 +107,10 @@ function SchedulesBody({ schedules, models, defaultModel, chatIds, onOpenChat, o
   return (
     <div className="flex flex-col gap-4 overflow-y-auto px-6 pt-2 pb-5">
       <p className="text-sm text-muted">
-        A prompt that runs on a schedule and leaves its reply in a chat. Runs on NeuralGTR&apos;s servers, even when this device is off; the
-        prompt and replies are stored encrypted with your account and deleted with the schedule.
+        {t("aPromptThatRuns")}
       </p>
       {schedules.state.status === "failed" && (
-        <p className="text-sm text-danger">Couldn&apos;t load your schedules: {schedules.state.error}</p>
+        <p className="text-sm text-danger">{t("couldnTLoadYour", { error: schedules.state.error })}</p>
       )}
       {action.status === "failed" && <p className="text-sm text-danger">{action.error}</p>}
 
@@ -127,13 +129,13 @@ function SchedulesBody({ schedules, models, defaultModel, chatIds, onOpenChat, o
               onRun={() => act(`run:${s.id}`, () => runScheduleNow(s.id))}
               onPause={() => act(`pause:${s.id}`, () => pauseSchedule(s.id, !s.paused))}
               onDelete={() => {
-                if (window.confirm(`Delete "${s.title}"? Its chat stays.`)) void act(`delete:${s.id}`, () => deleteSchedule(s.id));
+                if (window.confirm(t("confirmDelete", { title: s.title }))) void act(`delete:${s.id}`, () => deleteSchedule(s.id));
               }}
             />
           ))}
         </ul>
       )}
-      {schedules.state.status === "loading" && <p className="text-sm text-muted">Loading…</p>}
+      {schedules.state.status === "loading" && <p className="text-sm text-muted">{t("loading")}</p>}
 
       {adding ? (
         <ScheduleForm
@@ -151,7 +153,7 @@ function SchedulesBody({ schedules, models, defaultModel, chatIds, onOpenChat, o
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-muted">
-            {limits && `Up to ${limits.schedules} schedules and ${limits.runsPerDay} runs a day. Runs count toward your daily limit.`}
+            {limits && t("upToSchedulesAnd", { schedules: limits.schedules, runsPerDay: limits.runsPerDay })}
           </span>
           <button
             type="button"
@@ -159,7 +161,7 @@ function SchedulesBody({ schedules, models, defaultModel, chatIds, onOpenChat, o
             disabled={!!limits && list.length >= limits.schedules}
             className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground disabled:opacity-40"
           >
-            New schedule
+            {t("newSchedule")}
           </button>
         </div>
       )}
@@ -176,6 +178,7 @@ function ScheduleRow(props: {
   onPause: () => void;
   onDelete: () => void;
 }) {
+  const t = useTranslations("chat.schedulesDialog");
   const { s } = props;
   const next = s.nextRunAt
     ? new Intl.DateTimeFormat(undefined, {
@@ -193,26 +196,26 @@ function ScheduleRow(props: {
           <p className="truncate text-sm font-medium">{s.title}</p>
           <p className="text-xs text-muted">
             {describeCadence(s.cadence)} ({s.tz}) · {modelName(s.model)}
-            {s.search ? " · searches the web" : ""}
+            {s.search ? t("searchesTheWeb") : ""}
           </p>
-          <p className="text-xs text-muted">{s.paused ? "Paused" : next ? `Next: ${next}` : ""}</p>
+          <p className="text-xs text-muted">{s.paused ? t("paused") : next ? t("next", { next }) : ""}</p>
           {s.lastError && <p className="mt-1 text-xs text-danger">{s.lastError}</p>}
         </div>
       </div>
       <div className="mt-2 -ml-3 flex flex-wrap gap-1">
         {props.hasChat && (
           <button type="button" onClick={props.onOpen} className={small}>
-            Open chat
+            {t("openChat")}
           </button>
         )}
         <button type="button" onClick={props.onRun} disabled={props.busy || s.paused} className={small}>
-          Run now
+          {t("runNow")}
         </button>
         <button type="button" onClick={props.onPause} disabled={props.busy} className={small}>
-          {s.paused ? "Resume" : "Pause"}
+          {s.paused ? t("resume") : t("pause")}
         </button>
         <button type="button" onClick={props.onDelete} disabled={props.busy} className={`${small} text-danger`}>
-          Delete
+          {t("delete")}
         </button>
       </div>
     </li>
@@ -228,6 +231,7 @@ function ScheduleForm(props: {
   onCancel: () => void;
   onSave: (input: Parameters<typeof createSchedule>[0]) => void;
 }) {
+  const t = useTranslations("chat.schedulesDialog");
   // Keys kept only in this browser never reach the server outside a request, so their models can't run on a schedule.
   const [models] = useState(() => {
     const device = new Set(deviceConnections().map((c) => c.id));
@@ -258,47 +262,47 @@ function ScheduleForm(props: {
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
       <label className="flex flex-col gap-1.5 text-sm font-medium">
-        What to ask
+        {t("whatToAsk")}
         <textarea
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           data-autofocus
           rows={3}
           maxLength={MAX_PROMPT_CHARS}
-          placeholder="e.g. The main news on renewable energy today, in five bullet points."
+          placeholder={t("eGTheMain")}
           className={`${input} resize-none`}
         />
       </label>
       <label className="flex flex-col gap-1.5 text-sm font-medium">
-        Name <span className="sr-only">(optional)</span>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Optional; the chat's name" className={input} />
+        {t.rich("nameOptional", { span: (chunks) => <span className="sr-only">{chunks}</span> })}
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("optionalTheChatS")} className={input} />
       </label>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          How often
+          {t("howOften")}
           <select value={kind} onChange={(e) => setKind(e.target.value as Kind)} className={input}>
-            <option value="daily">Every day</option>
-            <option value="weekdays">Weekdays</option>
-            <option value="weekly">Once a week</option>
-            <option value="hours">Every few hours</option>
+            <option value="daily">{t("everyDay")}</option>
+            <option value="weekdays">{t("weekdays")}</option>
+            <option value="weekly">{t("onceAWeek")}</option>
+            <option value="hours">{t("everyFewHours")}</option>
           </select>
         </label>
         {kind === "hours" ? (
           <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Every
+            {t("every")}
             <select value={every} onChange={(e) => setEvery(Number(e.target.value))} className={input}>
               {Array.from({ length: MAX_EVERY_HOURS - MIN_EVERY_HOURS + 1 }, (_, i) => i + MIN_EVERY_HOURS)
                 .filter((n) => 24 % n === 0)
                 .map((n) => (
                   <option key={n} value={n}>
-                    {n === 1 ? "hour" : `${n} hours`}
+                    {t("hours", { n })}
                   </option>
                 ))}
             </select>
           </label>
         ) : (
           <label className="flex flex-col gap-1.5 text-sm font-medium">
-            At
+            {t("at")}
             <select value={hour} onChange={(e) => setHour(Number(e.target.value))} className={input}>
               {Array.from({ length: 24 }, (_, h) => (
                 <option key={h} value={h}>
@@ -310,7 +314,7 @@ function ScheduleForm(props: {
         )}
         {kind === "weekly" && (
           <label className="flex flex-col gap-1.5 text-sm font-medium">
-            On
+            {t("on")}
             <select value={weekday} onChange={(e) => setWeekday(Number(e.target.value))} className={input}>
               {DAYS.map((d, i) => (
                 <option key={d} value={i}>
@@ -321,7 +325,7 @@ function ScheduleForm(props: {
           </label>
         )}
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Model
+          {t("model")}
           <select value={model} onChange={(e) => setModel(e.target.value)} className={input}>
             {models.map((m) => (
               <option key={m.id} value={m.id}>
@@ -334,12 +338,12 @@ function ScheduleForm(props: {
       </div>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={search} onChange={(e) => setSearch(e.target.checked)} />
-        Search the web before each reply
+        {t("searchTheWebBefore")}
       </label>
-      <p className="text-xs text-muted">Times are in your time zone ({tz}).</p>
+      <p className="text-xs text-muted">{t("timesAreInYour", { tz })}</p>
       <div className="flex justify-end gap-2">
         <button type="button" onClick={props.onCancel} className="rounded-full px-4 py-2 text-sm font-medium hover:bg-hover">
-          Cancel
+          {t("cancel")}
         </button>
         <button
           type="button"
@@ -347,7 +351,7 @@ function ScheduleForm(props: {
           disabled={props.busy || !prompt.trim() || !model}
           className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground disabled:opacity-40"
         >
-          Save schedule
+          {t("saveSchedule")}
         </button>
       </div>
     </div>

@@ -117,6 +117,12 @@ without an account, and the app is free.
       ([web.md](../product/web.md#website))
 - [x] Local first in the app: a running local model leads the picker and is the default for new chats
       ([web.md](../product/web.md#model-picker))
+- [x] Local models that fit the computer: its memory and GPU read in the desktop app, recommended models at the right
+      size, a Hugging Face GGUF search with the size picked automatically, downloads with progress and cancel, a
+      warning (never a block) when a model won't fit, and the running models in the header with Stop
+      ([desktop.md](../product/desktop.md#local-models))
+- [x] Settings reorganized: grouped menu, titled cards with the most used settings first, Models in three tabs, provider
+      and maker logos in their brand colours
 - [ ] Each product's own UI (web app, desktop, extension, phone page) reworked for privacy-minded users and teams
 - [ ] Publish the desktop builds as GitHub Releases and set `DOWNLOAD_URL` in `web/src/lib/site.ts` (the website and
       the Code page then link to it instead of **Coming soon**); set `SOURCE_URL` when the repository is public
@@ -239,10 +245,12 @@ build it once in `web/src/lib/` and use it in both.
 - [x] **Translation layer:** message catalogs in ICU MessageFormat for the web app, the desktop main process and
       `ngtr` (English as the source, plurals by locale, typed keys, `Intl` formats, locale negotiation, a lint rule
       and a catalog test; [i18n.md](../product/i18n.md), 2026-11-30)
-- [ ] **UI strings onto the catalogs** (English only for now): sidebar, message box, shortcuts dialog, update banner
-      and the desktop update dialogs are done; the rest of the chat shell, Settings, `lib/` status and error text,
-      Code, accounts, sharing, phone pairing, the admin console, the desktop's other dialogs and menus, `ngtr`, the
-      extensions and the website are left, in that order ([i18n.md](../product/i18n.md#migrated-areas))
+- [x] **UI strings onto the catalogs, web UI** (English only for now): every page, component and hook in `web/src`
+      (chat, Settings, Code, accounts, sharing, phone pairing, the admin console, the website), checked by the lint
+      rule across `app/`, `components/` and `hooks/` ([i18n.md](../product/i18n.md#migrated-areas), 2026-11-30)
+- [ ] **UI strings onto the catalogs, the rest:** the files in `I18N_PENDING`, status and error text built in `lib/`,
+      errors from `app/api/`, the desktop's other dialogs and menus, `ngtr` and the extensions, in that order
+      ([i18n.md](../product/i18n.md#migrated-areas))
 - [ ] **A second language,** when the owner picks one: its catalogs, per-locale rendering and a language setting
       ([i18n.md](../product/i18n.md#adding-a-language))
 

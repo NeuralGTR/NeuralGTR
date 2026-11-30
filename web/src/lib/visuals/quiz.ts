@@ -109,12 +109,6 @@ export function parseFlashcards(source: string): Parsed<Flashcards> {
 export const isCorrect = (q: QuizQuestion, picked: number[]) =>
   picked.length === q.answers.length && [...picked].sort((a, b) => a - b).every((p, i) => p === q.answers[i]);
 
-/** A short line for the score screen. */
-export function scoreLine(correct: number, total: number): string {
-  const pct = total ? Math.round((correct / total) * 100) : 0;
-  return `${correct} of ${total} correct (${pct}%)`;
-}
-
 /*
  * Quizzes and flashcards written as text. Small models write a lettered quiz far more
  * reliably than JSON ("**1. What is 3 x 4?**", "A) 12", "Answer: A", "Explanation: ..."),

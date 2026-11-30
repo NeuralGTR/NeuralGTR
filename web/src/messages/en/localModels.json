@@ -1,0 +1,100 @@
+{
+  "intro": "Run an open model (a GGUF file) with llama.cpp on this computer. Chats with it don't leave your machine.",
+  "hardware": {
+    "summary": "{device, select, mac {This Mac} other {This computer}}: {memory, number} GB of memory{gpu, select, none {, no GPU llama.cpp can use} unified {, shared with its GPU} other {, {gpuName} with {vram, number} GB}}",
+    "disk": "{free, number} GB free for models"
+  },
+  "server": {
+    "missing": "Running models here needs llama.cpp, which this version of the app doesn't include yet. You can still find and download models.",
+    "mac": "Install it with <code>brew install llama.cpp</code>, then come back here.",
+    "linux": "Install llama.cpp so <code>llama-server</code> is on your PATH (or in /usr/local/bin or /usr/bin), then come back here.",
+    "windows": "Install it with <code>winget install llama.cpp</code>, then restart NeuralGTR."
+  },
+  "fit": {
+    "recommended": "Recommended",
+    "recommendedTip": "Fits this computer's memory with room to spare.",
+    "tight": "Needs about {need, number} GB of memory, close to the {memory, number} GB {where, select, gpu {on this GPU} mac {this Mac has} other {this computer has}}. It may be slow or crowd other apps.",
+    "tooBig": "Needs about {need, number} GB of memory; {where, select, gpu {this GPU has} mac {this Mac has} other {this computer has}} {memory, number} GB, so it may not start.",
+    "disk": "Not enough free disk space for it.",
+    "tightShort": "May be slow",
+    "tooBigShort": "May not fit"
+  },
+  "size": "{size, number} GB",
+  "sizeAbout": "about {size, number} GB",
+  "installed": {
+    "title": "Your models",
+    "empty": "No models downloaded yet. Get a recommended one below, or search Hugging Face.",
+    "running": "Running",
+    "starting": "Starting…",
+    "start": "Start",
+    "stop": "Stop",
+    "remove": "Remove {name}",
+    "confirmDelete": "Delete {name}? The downloaded file is removed.",
+    "confirmForget": "Remove {name} from the list? The file stays where it is."
+  },
+  "download": {
+    "preparing": "Getting {name} ready…",
+    "progress": "{name}: {done, number} of {total, number} GB",
+    "progressUnknown": "{name}: {done, number} GB",
+    "progressLabel": "Download progress",
+    "failed": "Couldn't download {name}",
+    "dismiss": "Dismiss",
+    "cancel": "Cancel",
+    "startFailed": "Downloaded, but it didn't start: {error}"
+  },
+  "suggested": {
+    "title": "Recommended for {device, select, mac {this Mac} other {this computer}}",
+    "none": "None of these fit this computer's memory well, but you can still download any of them.",
+    "get": "Get",
+    "getName": "Download and start {name}"
+  },
+  "search": {
+    "title": "Find a model",
+    "placeholder": "Search Hugging Face, e.g. qwen, gemma, llama",
+    "label": "Search Hugging Face for GGUF models",
+    "searching": "Searching…",
+    "empty": "No GGUF chat models found for “{query}”.",
+    "failed": "Couldn't search: {error}",
+    "timeout": "Hugging Face didn't answer in time.",
+    "downloads": "{count, number, compact} downloads",
+    "params": "{params, number} B parameters",
+    "gated": "Needs its terms accepted on Hugging Face",
+    "get": "Get",
+    "getTip": "Downloads the size that suits this computer, then starts it",
+    "sizes": "Sizes",
+    "hideSizes": "Hide sizes",
+    "loadingSizes": "Reading its files…",
+    "noSizes": "This model has no GGUF files the app can run.",
+    "pick": "Best here",
+    "parts": "{count, plural, one {# file} other {# files}}",
+    "hint": "Any GGUF model on Hugging Face, community fine-tunes included. They run on this computer; NeuralGTR doesn't host or change them. Check each model's license."
+  },
+  "more": {
+    "title": "Add from a file or a link",
+    "addFile": "Add a GGUF file…",
+    "linkPlaceholder": "https://huggingface.co/…/resolve/main/model.gguf",
+    "linkLabel": "Hugging Face link to a GGUF file",
+    "download": "Download"
+  },
+  "picker": {
+    "get": "Get {name}",
+    "getTip": "{size}, recommended for this computer. Downloads and starts it.",
+    "downloading": "Downloading {name}",
+    "start": "Start",
+    "starting": "Starting…",
+    "notRunning": "Downloaded · {size, number} GB",
+    "fromHub": "On Hugging Face"
+  },
+  "sizeQuant": "{quant} · {size, number} GB",
+  "running": {
+    "button": "{count, plural, one {# model running} other {# models running}}",
+    "title": "Running on this computer",
+    "hint": "Each running model uses memory until you stop it.",
+    "stop": "Stop",
+    "stopName": "Stop {name}",
+    "stopAll": "Stop all",
+    "manage": "Manage local models",
+    "downloading": "Downloading {name}",
+    "downloadingShort": "Downloading…"
+  }
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { AlertIcon, ChevronDownIcon, GlobeIcon } from "@/components/ui/icons";
@@ -17,33 +18,35 @@ const host = (url: string) => {
 
 /** Web search status line above a reply, with the sources it used. */
 export function SearchSources({ search }: { search: SearchInfo }) {
+  const t = useTranslations("chat.searchSources");
   const [open, setOpen] = useState(false);
   const sources = search.sources ?? [];
   const busy = search.status === "searching" || search.status === "reading";
-  const what = search.research ? "Researching" : "Searching";
-  const round = search.research && search.round ? ` (round ${search.round})` : "";
-  const pages = `${sources.length} linked ${sources.length === 1 ? "page" : "pages"}`;
+  const research = String(!!search.research);
+  const round = search.research && search.round ? search.round : 0;
+  const count = sources.length;
+  const error = search.error ?? t("status.unknownError");
   const label = search.links
     ? search.status === "failed"
-      ? `Couldn't read the links: ${search.error ?? "unknown error"}`
+      ? t("status.linksFailed", { error })
       : search.status === "reading"
-        ? `Reading ${pages}…`
+        ? t("status.readingLinks", { count })
         : search.status === "stopped"
-          ? "Reading the links stopped"
-          : `Read ${pages}`
+          ? t("status.linksStopped")
+          : t("status.readLinks", { count })
     : search.status === "failed"
-      ? `Web search failed: ${search.error ?? "unknown error"}`
+      ? t("status.searchFailed", { error })
       : search.status === "stopped"
-        ? `${what} stopped${sources.length ? ` · ${sources.length} sources found` : ""}`
+        ? t("status.stopped", { research, count })
       : search.status === "searching"
         ? search.queries?.length
-          ? `${what}${round}: ${search.queries.join(" · ")}`
-          : `${what} the web…`
+          ? t("status.searchingQueries", { research, round, queries: search.queries.join(" · ") })
+          : t("status.searching", { research })
         : search.status === "reading"
-          ? `${what}${round}: reading ${sources.length} pages…`
-          : sources.length
-            ? `${search.research ? "Researched" : "Searched"} ${search.queries?.length ?? 1} ${search.queries?.length === 1 ? "query" : "queries"} · ${sources.length} sources`
-            : "Searched the web: no results";
+          ? t("status.reading", { research, round, count })
+          : count
+            ? t("status.done", { research, queries: search.queries?.length ?? 1, count })
+            : t("status.noResults");
 
   return (
     <div className="mb-1 text-sm">
@@ -63,7 +66,7 @@ export function SearchSources({ search }: { search: SearchInfo }) {
       {open && (
         <ol className="mt-2 flex flex-col gap-1.5 border-l border-border pl-3">
           {search.queries && search.queries.length > 0 && (
-            <li className="text-xs text-muted">Queries: {search.queries.join(" · ")}</li>
+            <li className="text-xs text-muted">{t("queries", { join: search.queries.join(" · ") })}</li>
           )}
           {sources.map((s) => (
             <li key={s.n} className="min-w-0">
@@ -89,6 +92,7 @@ export function SearchSources({ search }: { search: SearchInfo }) {
  */
 /** `checks`: the warnings about figures not found in the cited sources and repeated items (Settings → Tools → Citation numbers). */
 export function SourceList({ content, search, checks = false }: { content: string; search: SearchInfo; checks?: boolean }) {
+  const t = useTranslations("chat.searchSources");
   const [open, setOpen] = useState(false);
   const list = sourcesForReply(content, search.sources ?? []);
   if (!list.length) return null;
@@ -103,16 +107,16 @@ export function SourceList({ content, search, checks = false }: { content: strin
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        title="Show the pages this answer is based on"
+        title={t("showThePagesThis")}
         className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs text-muted transition-colors hover:bg-hover hover:text-foreground"
       >
         <GlobeIcon size={13} />
-        <span>Sources</span>
+        <span>{t("sources")}</span>
         <span className="truncate @max-md:hidden">· {hosts.join(", ")}{list.length > hosts.length ? ` +${list.length - hosts.length}` : ""}</span>
         <ChevronDownIcon size={12} className={open ? "rotate-180" : ""} />
       </button>
       {open && (
-        <ol aria-label="Sources" className="mt-2 flex flex-col gap-1 border-l border-border pl-3">
+        <ol aria-label={t("sources")} className="mt-2 flex flex-col gap-1 border-l border-border pl-3">
           {list.map((s) => (
             <li key={s.n} className={`min-w-0 ${s.cited ? "" : "opacity-70"}`}>
               <a href={s.url} target="_blank" rel="noreferrer noopener" className="group flex min-w-0 items-baseline gap-2">
@@ -134,10 +138,8 @@ export function SourceList({ content, search, checks = false }: { content: strin
   );
 }
 
-const and = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
-
 /** "3.92 and Sam Walton [3]; 18th [5]": figures and names grouped by the sources their sentence cites. */
-function describe(items: UnverifiedFigure[]): string {
+function describe(items: UnverifiedFigure[], and: (xs: string[]) => string): string {
   const groups = new Map<string, string[]>();
   for (const { figure, cited } of items) {
     const key = cited.map((n) => `[${n}]`).join("");
@@ -151,11 +153,13 @@ function describe(items: UnverifiedFigure[]): string {
  * cites (lib/search/verify.ts): the model may have mixed up sources or made them up.
  */
 function FigureCheck({ items }: { items: UnverifiedFigure[] }) {
+  const t = useTranslations("chat.searchSources");
+  const format = useFormatter();
   return (
     <p role="note" className="mb-1.5 flex items-start gap-1.5 text-xs text-danger">
       <AlertIcon size={13} className="mt-px shrink-0" />
       <span>
-        Not found in the cited sources: {describe(items)}. Check these against the pages below.
+        {t("notFoundInThe", { describe: describe(items, (xs) => format.list(xs, "and")) })}
       </span>
     </p>
   );
@@ -163,10 +167,12 @@ function FigureCheck({ items }: { items: UnverifiedFigure[] }) {
 
 /** A note under a search reply whose list names the same item more than once. */
 function RepeatCheck({ items }: { items: string[] }) {
+  const t = useTranslations("chat.searchSources");
+  const format = useFormatter();
   return (
     <p role="note" className="mb-1.5 flex items-start gap-1.5 text-xs text-muted">
       <AlertIcon size={13} className="mt-px shrink-0" />
-      <span>Listed more than once: {and(items)}.</span>
+      <span>{t("listedMoreThanOnce", { and: format.list(items, "and") })}</span>
     </p>
   );
 }

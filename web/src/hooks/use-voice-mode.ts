@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { recognizerClass } from "@/hooks/use-dictation";
@@ -77,6 +78,7 @@ function recognizeTurn(signal: AbortSignal, lang: string, onSpeech: () => void):
  * it is still being written; talking over it stops it and starts the next turn.
  */
 export function useVoiceMode(options: VoiceModeOptions) {
+  const tv = useTranslations("chat.voiceMode.status");
   const [status, setStatusState] = useState<VoiceStatus>("off");
   const [detail, setDetail] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -282,7 +284,7 @@ export function useVoiceMode(options: VoiceModeOptions) {
     setError(null);
     setHeard("");
     setStatus("starting");
-    setDetail("Starting the microphone…");
+    setDetail(tv("startingMic"));
     const { naturalVoice, model } = opts.current;
     if (naturalVoice) warmUpVoice();
     wake(model);
@@ -291,7 +293,7 @@ export function useVoiceMode(options: VoiceModeOptions) {
       const engineUp = speechEngine();
       mic = await openMic();
       if (s.signal.aborted) return;
-      setDetail("Starting speech recognition…");
+      setDetail(tv("startingRecognition"));
       const engine = await engineUp;
       setDetail(null);
       const m = mic;
@@ -310,7 +312,7 @@ export function useVoiceMode(options: VoiceModeOptions) {
         bargeAt = await reply(turn, m, s.signal);
       }
     } catch (e) {
-      setError(e instanceof Error ? (e.name === "NotAllowedError" ? "Microphone access was blocked." : e.message) : String(e));
+      setError(e instanceof Error ? (e.name === "NotAllowedError" ? tv("micBlocked") : e.message) : String(e));
     } finally {
       mic?.close();
       if (session.current === s) session.current = null;
@@ -318,7 +320,7 @@ export function useVoiceMode(options: VoiceModeOptions) {
       setStatus("off");
       emitLevel(0);
     }
-  }, [setStatus, whisperTurn, reply]);
+  }, [setStatus, whisperTurn, reply, tv]);
 
   useEffect(() => () => session.current?.abort(), []);
 

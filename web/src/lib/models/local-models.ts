@@ -12,50 +12,110 @@ import type { DeviceConnection } from "@/lib/models/providers";
  * the computer. The connection is added when the model starts and removed when it stops.
  */
 
+/** Whether a model fits this computer (desktop/src/local-rules.ts `fitOf`). Too big is a warning; any model may be downloaded. */
+export interface Fit {
+  level: "fits" | "tight" | "too-big";
+  /** Estimated memory to run it, bytes. */
+  need: number;
+  /** What it was measured against: the GPU's memory, or this computer's. */
+  memory: number;
+  gpu: boolean;
+  diskShort: boolean;
+}
+
+export interface Hardware {
+  platform: string;
+  arch: string;
+  memory: number;
+  cpus: number;
+  gpu: { name: string; vram: number; unified: boolean } | null;
+  freeDisk: number | null;
+}
+
 export interface LocalModel {
   id: string;
   name: string;
   path: string;
   size: number;
   managed: boolean;
+  repo?: string;
+  quant?: string;
+  fit: Fit;
   running: { port: number; ready: boolean; url: string } | null;
 }
+
+/** A curated model for this computer, with the size `pickQuant` chose (desktop/src/local-rules.ts `suggestions`). */
+export interface Suggestion {
+  repo: string;
+  name: string;
+  quant: string;
+  size: number;
+  fit: Fit;
+  recommended: boolean;
+  top: boolean;
+}
+
+/** The main process's download (desktop/src/local-download-machine.ts), shown as it is. */
+export type DownloadState =
+  | { status: "idle" }
+  | { status: "preparing"; id: number; label: string }
+  | { status: "downloading"; id: number; label: string; quant: string | null; done: number; total: number }
+  | { status: "failed"; id: number; label: string; error: string };
+
+export const downloadBusy = (d: DownloadState) => d.status === "preparing" || d.status === "downloading";
+/** 0 to 1, or null while the size isn't known yet. */
+export const downloadShare = (d: DownloadState) => (d.status === "downloading" && d.total > 0 ? Math.min(1, d.done / d.total) : null);
 
 export interface LocalStatus {
   /** llama-server's path, or null when it isn't installed. */
   server: string | null;
+  hardware: Hardware;
   models: LocalModel[];
-  downloading: string[];
+  suggestions: Suggestion[];
+  download: DownloadState;
+}
+
+/** One Hugging Face search result, with a size estimate at Q4_K_M from its parameters (null when unknown). */
+export interface SearchResult {
+  repo: string;
+  downloads: number;
+  likes: number;
+  gated: boolean;
+  params: number | null;
+  updated: string | null;
+  size: number | null;
+  fit: Fit | null;
+}
+
+/** A repository's quantizations, and the one the app would download here (`pick`, its first file). */
+export interface RepoFiles {
+  repo: string;
+  gated: boolean;
+  pick: string | null;
+  quants: { quant: string; file: string; parts: number; size: number; fit: Fit }[];
 }
 
 /**
- * One-click models for Settings → Models → On this computer (docs/product/desktop.md#local-models): open
- * (Apache-2.0) Qwen models at Q4_K_M, by how much memory the computer has. Links checked 2026-11-29; the desktop
- * app still only downloads .gguf files from Hugging Face (local-rules.ts).
+ * Downloads a model (the quantization the main process picks for this computer, or `file`), then starts it.
+ * A problem during the download shows through the download state; this returns one that came before it (another
+ * download is running) or the start's, or null when all went well or the download was cancelled.
  */
-export const RECOMMENDED_MODELS = [
-  {
-    name: "Qwen3 4B Instruct",
-    file: "Qwen3-4B-Instruct-2507-Q4_K_M",
-    note: "Fast, for any computer with 8 GB of memory",
-    size: 2_497_281_120,
-    url: "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
-  },
-  {
-    name: "Qwen3 14B",
-    file: "Qwen3-14B-Q4_K_M",
-    note: "Smarter, for 16 GB of memory",
-    size: 9_001_753_984,
-    url: "https://huggingface.co/unsloth/Qwen3-14B-GGUF/resolve/main/Qwen3-14B-Q4_K_M.gguf",
-  },
-  {
-    name: "Qwen3 30B A3B Instruct",
-    file: "Qwen3-30B-A3B-Instruct-2507-Q4_K_M",
-    note: "The best of the three, for 32 GB of memory",
-    size: 18_556_686_752,
-    url: "https://huggingface.co/unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF/resolve/main/Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf",
-  },
-] as const;
+export async function getAndStart(repo: string, file?: string): Promise<{ started: boolean; error: string } | null> {
+  const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+  let got: { id: string | null };
+  try {
+    got = await desktopCall<{ id: string | null }>("local-models:download", file ? { repo, file } : { repo });
+  } catch (e) {
+    return { started: false, error: message(e) };
+  }
+  if (!got.id) return null;
+  try {
+    await desktopCall("local-models:start", { id: got.id });
+    return null;
+  } catch (e) {
+    return { started: true, error: message(e) };
+  }
+}
 
 export const LOCAL_PREFIX = "local";
 

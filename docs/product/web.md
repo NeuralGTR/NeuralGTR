@@ -71,7 +71,9 @@ header and footer (`(site)/layout.tsx`, `components/site/shell.tsx`):
 | `/compare` | The comparison (below) and notes for people coming from other apps |
 | `/privacy`, `/teams`, `/faq` | The promises, self-hosting and team controls, questions and answers |
 
-Everything the pages say is in `components/site/content.ts`, so the pages, the menu and the footer agree.
+Everything the pages say comes from the `site` message catalog (`messages/en/site.json`) through
+`siteContent(locale)` in `components/site/content.ts`, so the pages, the menu and the footer agree; page titles come
+from `generateMetadata` and follow the locale too ([i18n.md](i18n.md#migrated-areas)).
 
 - **Look.** A calm, rounded look of the site's own (`components/site/site.css`): warm paper neutrals, the app's
   charcoal in dark mode, large tight Geist headings, rounded tiles with no borders, soft tints that tell the products
@@ -101,18 +103,18 @@ Everything the pages say is in `components/site/content.ts`, so the pages, the m
   and `ngtr` **Coming soon** until `DOWNLOAD_URL` is set; the Chrome extension until it is in the Chrome Web Store.
   Products that don't exist yet (a phone app) aren't listed.
 - **The header** has the logo, the pages and one button, **Open the app** (no account is needed, so **Sign in** is only in
-  the footer). **The Products menu** in it opens on hover or keyboard focus (CSS only) and links each product's page.
+  the footer). **The Products menu** in it opens on hover or keyboard focus (CSS) and links each product's page; following a link closes it until the pointer leaves (`menu-trigger.tsx`).
   On phones every page is in one menu (`components/site/phone-menu.tsx`, a `<details>` that closes on navigation).
 - **The footer** has link columns: **Products**, **Learn** (the pages), **Get started** (the app, Code, the
   download, sign in, create an account) and, only once `SOURCE_URL` is set, **Open source**. The download shows
   **Soon** until `DOWNLOAD_URL` is set. Under them a **System / Light / Dark** switch
   (`components/site/theme-switch.tsx`) saves the same choice as Settings in the app (`lib/theme.ts`).
-- **The comparison** (`/compare`) puts NeuralGTR next to ChatGPT, Claude, opencode and LM Studio: local models,
+- **The comparison** (`/compare`) puts NeuralGTR next to ChatGPT, Claude, opencode, LM Studio and Ollama: local models,
   any provider with your own keys, no account, chat with documents, web search, voice, a coding agent, free, and
   (only once `SOURCE_URL` is set) open-source code. A plain tick means yes and a short dash no; NeuralGTR's column
   is a soft tinted band. Each product shows its own mark (`components/site/rival-mark.tsx`, same icon set). Cells are
   conservative: where a product has a feature with a catch, the cell says it in words (**Limited**, **Separate
-  app**, **Through a local server**, **With a plugin**). `COMPARED_AS_OF` in `content.ts` is
+  app**, **Through a local server**, **With a plugin**, **With an account**, **Launches other tools**). `COMPARED_AS_OF` in `content.ts` is
   the date it was checked; check every cell against the products' own pages and bump it when you change it. On
   phones each feature is a card, NeuralGTR first.
 - **Only real features.** Every product and feature named exists today; a limit or setting is described as it
@@ -362,14 +364,17 @@ order, each a short label:
 
 - **On this computer** (private, offline): models running locally in the desktop app (`isLocalModel` in
   `lib/models/model-choice.ts`, the `local…` connections labelled "This Mac: …" or "This computer: …",
-  [desktop.md](desktop.md#local-models)). In the desktop app with no local model yet, it shows **Run a model on
-  this computer**, which opens Settings → Models. A running local model is also the default for a new chat
-  (never for Code, whose agent needs a model that handles its tools well), since a chat with it never leaves
-  the computer; a model the user picked still wins.
+  [desktop.md](desktop.md#local-models)). Below them, in the desktop app (`components/chat/local-model-offer.tsx`):
+  - a download in progress;
+  - downloaded models that aren't running, with **Start**;
+  - with nothing downloaded, two models recommended for this computer, with **Get** (download and start);
+  - **On Hugging Face** results for what's typed in the filter box, each with its size and whether it fits.
+
+  A running local model is also the default for a new chat (never for Code, whose agent needs a model that handles
+  its tools well), since a chat with it never leaves the computer; a model the user picked still wins.
 - **Your own models**: the user's own providers ([providers.md](providers.md)), one group per
-  connection. Under it, "Connect your own API key" opens Settings → Models, which carries the warning that
-  chats with these go straight to that company with the user's key and NeuralGTR doesn't control
-  what it sees, keeps or does.
+  connection, shown when there is one. Settings → Models carries the warning that chats with these go straight to that
+  company with the user's key, and that NeuralGTR doesn't control what it sees, keeps or does.
 - **Hosted open models**: open models made by others that NeuralGTR runs on its own servers as they are
   ([Hosted open models](#hosted-open-models)).
 - **GTR Family** (archived, never shown): our own models, archived on 2026-11-30
@@ -380,8 +385,10 @@ order, each a short label:
 Each section heading has a short note on the right (made by NeuralGTR, on our servers, with your keys). Each
 row has three lines, so it reads at a glance:
 
-1. An avatar (the provider's logo for the user's own, the maker's initial
-   otherwise), the model's name, and a "Best for …" pill when it ranks highest for a use ([Best for](#best-for)),
+1. An avatar: a tile in the brand's own colours (`BrandTile` in `components/ui/provider-logos.tsx`), the
+   provider's logo for the user's own models, otherwise the maker's (`makerFromName` in
+   `lib/models/model-strengths.ts`, for local and hosted models), with a small screen badge on local models. Then the
+   model's name, and a "Best for …" pill when it ranks highest for a use ([Best for](#best-for)),
    or a Research chip.
 2. One line on what it is good at ("Strongest at code and at reading screens"), and "via <provider>" for the
    user's own models.
@@ -421,12 +428,16 @@ more than one use gets one pill ("Best for coding & vision"). Add a new model's 
 Before the first model list arrives the button says "Loading models" with a soft shimmer instead
 of a model name. A dot shows next to the name only when something is wrong: pulsing while the list
 loads, red when the model server is offline. The button
-shows the provider's name, and a filter box appears once there are more than 12 models. While an external model is picked, a line above the
+shows the provider's name. A filter box appears once there are more than 12 models, and always in the desktop app,
+where it also searches Hugging Face. At the bottom, **Add a local model** (desktop app) and **Add an API key** open
+Settings → Models on the matching tab. While an external model is picked, a line above the
 chat says where it goes and that the provider's data policy applies.
 
-Settings → **Models** adds and tests providers (on this device or in the account), picks the
-helper model for titles, memory and summaries, sets per-model options, and imports or exports the
-model setup file.
+Settings → **Models** has three tabs:
+- **On this computer** (desktop app, [Local models](desktop.md#local-models));
+- **API keys**, which adds and tests providers on this device or in the account, each with its logo;
+- **Preferences**, which picks the helper model for titles, memory and summaries and sets spending limits, sets
+  per-model options, and imports or exports the model setup file.
 
 ## Model identity
 
@@ -1169,16 +1180,29 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   (`scripts/serve/whisper.sh`, `/api/transcribe`), otherwise the browser's
   dictation where supported (typing or sending ends it).
 - **Settings page:** a full-screen page over the app (Settings in the sidebar; the back
-  arrow or Esc returns to the chat), with a section menu on the left (a row of tabs on
-  phones). **General:** theme (system / light / dark, plus themes from approved [plugins](desktop.md#plugins) in the desktop app), reconnect to the model server,
-  keyboard shortcuts, reset settings to their defaults. **Responses:** temperature, max reply
-  length (4096 tokens by default, up to 8192), **Send with** (Enter, or ⌘/Ctrl+Enter, also in Code), system
-  prompt. **Tools:** automatic web search, read linked pages, visual answers, tool rounds per message, run
-  Python, computer access (desktop). **Skills:** skills in chats, your skills, the built-ins ([Skills](#skills)).
-  **Code** (desktop only): Code's defaults ([Settings](desktop.md#settings)). **Memory:** memory and earlier-chat lookup on or off, and every memory
-  grouped by category (add, edit, pin, scope to a project, forget, search, export). **Voice:** natural voice, speech language. **Your data:** **export all chats** to a JSON backup,
-  **import** a backup (only chats not already present are added), delete all chats. On/off
-  settings are switches; rows put the label on the left and the control on the right.
+  arrow or Esc returns to the chat).
+  - **Layout:** a section menu on the left in three groups, the most used first. **Basics** has General and Models;
+    **Chats** has Responses, Tools, Memory, Voice and Skills; **More** has Code (desktop only) and Your data. On phones
+    the menu is a scrolling row of tabs without the headings.
+  - **Sections:** each starts with a one-line intro. Its options sit in titled cards, the ones people change most at
+    the top, and risky actions (reset, delete) in a red card last (`Group` in `components/chat/settings-controls.tsx`).
+  - **General:** a team's managed policy first (desktop), then **Look and feel** (theme: system / light / dark, plus
+    themes from approved [plugins](desktop.md#plugins) in the desktop app; tips; keyboard shortcuts), **About you**
+    (location), **Connection** (reconnect to the model server), and **Reset**.
+  - **Models:** see [Model picker](#model-picker).
+  - **Responses:** **Instructions** (system prompt), then **Replies**: **Send with** (Enter, or ⌘/Ctrl+Enter, also in
+    Code), temperature, max reply length (4096 tokens by default, up to 8192).
+  - **Tools:** **Web** (automatic web search, search backend, read linked pages, citation numbers), **Answers and
+    code** (visual answers, run Python, tool rounds per message), and **This computer** in the desktop app (computer
+    access, screen control, MCP servers in chats).
+  - **Memory:** memory and earlier-chat lookup on or off, and every memory grouped by category (add, edit, pin, scope
+    to a project, forget, search, export).
+  - **Voice:** natural voice, realtime voice, speech language.
+  - **Skills:** skills in chats, your skills, the built-ins ([Skills](#skills)).
+  - **Code** (desktop only): Code's defaults ([Settings](desktop.md#settings)).
+  - **Your data:** **Account** (what goes through it, sync), **Backups** (**export all chats** to a JSON backup;
+    **import** a backup, adding only chats not already present), and delete all chats.
+  - **Controls:** on/off settings are switches; rows put the label on the left and the control on the right.
 - **Shortcuts** (⌘/ lists them; Ctrl on Windows/Linux): ⌘O new chat (⇧⌘O also works; browsers keep ⌘N for a new window), ⇧⌘P private chat on or off, ⌘K search,
   ⌘B toggle sidebar, ⌘/ shortcuts, Enter to send, Shift+Enter for a new line,
   Esc to stop a reply or close a dialog.

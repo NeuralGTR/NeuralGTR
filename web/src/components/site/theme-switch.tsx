@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useSyncExternalStore } from "react";
 
 import { MonitorIcon, MoonIcon, SunIcon } from "@/components/ui/icons";
@@ -21,21 +22,21 @@ const current = (): Theme => {
   return t === "light" || t === "dark" ? t : "system";
 };
 
-const OPTIONS = [
-  { value: "system", label: "System", Icon: MonitorIcon },
-  { value: "light", label: "Light", Icon: SunIcon },
-  { value: "dark", label: "Dark", Icon: MoonIcon },
-] as const;
-
 export function ThemeSwitch() {
+  const tr = useTranslations("site.themeSwitch");
   const theme = useSyncExternalStore(subscribe, current, () => "system" as Theme);
+  const OPTIONS = [
+    { value: "system", label: tr("system"), Icon: MonitorIcon },
+    { value: "light", label: tr("light"), Icon: SunIcon },
+    { value: "dark", label: tr("dark"), Icon: MoonIcon },
+  ] as const;
   const pick = (t: Theme) => {
     saveTheme(t);
     saveCustomTheme(null);
     applyTheme(t);
   };
   return (
-    <div role="group" aria-label="Theme" className="inline-flex w-fit rounded-full border border-[var(--site-line)] p-0.5">
+    <div role="group" aria-label={tr("theme")} className="inline-flex w-fit rounded-full border border-[var(--site-line)] p-0.5">
       {OPTIONS.map(({ value, label, Icon }) => (
         <button
           key={value}

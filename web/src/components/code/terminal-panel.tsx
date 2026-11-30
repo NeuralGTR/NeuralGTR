@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import type { CodeProject } from "@/lib/desktop/desktop-bridge";
@@ -39,6 +40,7 @@ export function shortCwd(cwd: string, root: string): string {
  * every key. The agent can read what is here (read_terminal), never type into it.
  */
 export function TerminalPanel({ project }: { project: CodeProject }) {
+  const tr = useTranslations("code.terminalPanel");
   const [term, setTerm] = useState<TerminalSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [line, setLine] = useState("");
@@ -127,7 +129,7 @@ export function TerminalPanel({ project }: { project: CodeProject }) {
     });
 
   if (error && !term) return <p className="p-4 text-sm text-danger">{error}</p>;
-  if (!term) return <p className="p-4 text-sm text-muted">Starting the terminal…</p>;
+  if (!term) return <p className="p-4 text-sm text-muted">{tr("startingTheTerminal")}</p>;
   const networkChanged = term.alive && term.network !== project.network;
   const screen = term.alive ? term.screen : null;
 
@@ -138,20 +140,20 @@ export function TerminalPanel({ project }: { project: CodeProject }) {
           {shortCwd(term.cwd, project.root)}
         </span>
         {term.busy && term.alive && (
-          <button type="button" onClick={() => void run(() => interruptTerminal(project.id))} className={btn} title="Stop the running command (Ctrl+C)">
-            Stop command
+          <button type="button" onClick={() => void run(() => interruptTerminal(project.id))} className={btn} title={tr("stopTheRunningCommand")}>
+            {tr("stopCommand")}
           </button>
         )}
-        <button type="button" onClick={clear} className={btn} title="Clear (Ctrl+L)" disabled={!term.alive}>
-          Clear
+        <button type="button" onClick={clear} className={btn} title={tr("clearCtrlL")} disabled={!term.alive}>
+          {tr("clear")}
         </button>
         <button type="button" onClick={restart} className={btn}>
-          {term.alive ? "Restart" : "Start again"}
+          {term.alive ? tr("restart") : tr("startAgain")}
         </button>
       </div>
       {networkChanged && (
         <p className="shrink-0 border-b border-border px-4 py-2 text-xs text-muted">
-          Network is now {project.network ? "on" : "off"} for this project. Restart the terminal to apply it.
+          {tr("networkIsNow")} {project.network ? tr("on") : tr("off")} {tr("forThisProjectRestart")}
         </p>
       )}
       {screen && <ScreenView screen={screen} onKeys={(d) => void run(() => sendTerminalKeys(project.id, d))} />}
@@ -165,14 +167,13 @@ export function TerminalPanel({ project }: { project: CodeProject }) {
         onMouseUp={() => {
           if (!window.getSelection()?.toString()) box.current?.focus();
         }}
-        aria-label="Terminal output"
+        aria-label={tr("terminalOutput")}
         aria-live="polite"
         className="min-h-0 flex-1 overflow-auto px-4 py-3 font-mono text-[12.5px] leading-relaxed break-all whitespace-pre-wrap text-foreground"
       >
         {cleanTerminalText(term.output) || (
           <span className="text-muted">
-            A shell in {project.name}, run like the agent&apos;s commands. Type a command and press Enter. The agent can read this
-            terminal.
+            {tr("aShellInRun", { name: project.name })}
           </span>
         )}
       </pre>
@@ -214,8 +215,8 @@ export function TerminalPanel({ project }: { project: CodeProject }) {
           autoCapitalize="off"
           autoCorrect="off"
           enterKeyHint="send"
-          aria-label={term.busy ? "Input for the running command" : "Command"}
-          placeholder={!term.alive ? "The shell has ended" : term.busy ? "Input for the running command" : "Type a command"}
+          aria-label={term.busy ? tr("inputForTheRunning") : tr("command")}
+          placeholder={!term.alive ? tr("theShellHasEnded") : term.busy ? tr("inputForTheRunning") : tr("typeACommand")}
           className="min-h-9 min-w-0 flex-1 bg-transparent font-mono text-sm outline-none placeholder:text-muted"
         />
       </form>
@@ -225,6 +226,7 @@ export function TerminalPanel({ project }: { project: CodeProject }) {
 
 /** A full-screen program's screen: drawn as the terminal shows it, and every key goes to the program. */
 function ScreenView({ screen, onKeys }: { screen: TerminalScreen; onKeys: (data: string) => void }) {
+  const t = useTranslations("code.terminalPanel");
   const ref = useRef<HTMLPreElement>(null);
   useEffect(() => ref.current?.focus(), []);
   const [row, col] = screen.cursor;
@@ -233,7 +235,7 @@ function ScreenView({ screen, onKeys }: { screen: TerminalScreen; onKeys: (data:
       ref={ref}
       tabIndex={0}
       role="application"
-      aria-label="Full-screen program. Keys go to the program."
+      aria-label={t("fullScreenProgramKeys")}
       onKeyDown={(e) => {
         const data = terminalKeyBytes(e);
         if (data === null) return;

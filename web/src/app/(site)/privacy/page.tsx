@@ -1,20 +1,26 @@
+import { useLocale, useTranslations } from "next-intl";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 
-import { PROMISES, ROUTES } from "@/components/site/content";
+import { siteContent } from "@/components/site/content";
 import { Heading, PageHero, SiteIcon, Section, Tick } from "@/components/site/parts";
 import { EndCta } from "@/components/site/shell";
 
-export const metadata: Metadata = {
-  title: "Privacy · NeuralGTR",
-  description: "No account needed, no training on your chats, no ads, and you choose where every chat goes.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("site.privacy");
+  return {
+    title: t("metaTitle"),
+    description: t("metaDescription"),
+  };
+}
 
 export default function PrivacyPage() {
+  const { PROMISES, ROUTES } = siteContent(useLocale());
+  const t = useTranslations("site.privacy");
   return (
     <>
-      <PageHero icon="lock" eyebrow="Privacy" tint="sage" person="shades" title="Private by default.">
-        Your chats are yours. These are promises the app keeps today, and the one choice that matters most is yours: where the
-        model that answers runs.
+      <PageHero icon="lock" eyebrow={t("privacy")} tint="sage" person="shades" title={t("privateByDefault")}>
+        {t("yourChatsAreYours")}
       </PageHero>
       <Section>
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -33,7 +39,7 @@ export default function PrivacyPage() {
       <section className="px-4 sm:px-6">
         <div className="site-invert mx-auto max-w-6xl rounded-[var(--site-radius)]">
         <Section>
-          <Heading eyebrow="Where your messages go" title="It depends on the model you pick, and the app shows it." />
+          <Heading eyebrow={t("whereYourMessagesGo")} title={t("itDependsOnThe")} />
           <ul className="mt-10 grid gap-6 md:grid-cols-3">
             {ROUTES.map((r) => (
               <li key={r.title} className="site-box p-6">
@@ -47,7 +53,7 @@ export default function PrivacyPage() {
         </Section>
         </div>
       </section>
-      <EndCta title="See for yourself." />
+      <EndCta title={t("seeForYourself")} />
     </>
   );
 }

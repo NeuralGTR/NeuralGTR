@@ -1,9 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { Badge, Button } from "@/components/account/ui";
-import { STAFF_ROLE_INFO } from "@/lib/accounts/permissions";
+import type { StaffRole } from "@/lib/accounts/permissions";
 import type { PublicUser } from "@/lib/accounts/types";
 
 /** Pieces several console sections share. */
@@ -30,35 +31,52 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
   );
 }
 
-export function Pager({ page, pages, onPage, prev = "Previous", next = "Next" }: { page: number; pages: number; onPage: (p: number) => void; prev?: string; next?: string }) {
+export function Pager({ page, pages, onPage, prev, next }: { page: number; pages: number; onPage: (p: number) => void; prev?: string; next?: string }) {
+  const t = useTranslations("admin.shared");
   return (
     <div className="flex items-center gap-2">
       <Button variant="ghost" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-        {prev}
+        {prev ?? t("previous")}
       </Button>
       <span className="tabular-nums">
         {page} / {pages}
       </span>
       <Button variant="ghost" disabled={page >= pages} onClick={() => onPage(page + 1)}>
-        {next}
+        {next ?? t("next")}
       </Button>
     </div>
   );
 }
 
+/** What each staff role is called and may do (lib/accounts/permissions.ts has the grants). */
+export function useStaffRoleInfo(): Record<StaffRole, { label: string; summary: string }> {
+  const t = useTranslations("admin.shared.roles");
+  return {
+    admin: { label: t("admin"), summary: t("adminSummary") },
+    moderator: { label: t("moderator"), summary: t("moderatorSummary") },
+    support: { label: t("support"), summary: t("supportSummary") },
+    viewer: { label: t("viewer"), summary: t("viewerSummary") },
+  };
+}
+
 /** Staff role, suspension and sign-in badges for an account. */
 export function UserBadges({ u }: { u: Pick<PublicUser, "staffRole" | "status" | "twoFactor" | "passkeys"> }) {
+  const t = useTranslations("admin.shared");
+  const roleInfo = useStaffRoleInfo();
   return (
     <div className="flex flex-wrap gap-1">
-      {u.staffRole && <Badge tone="strong">{STAFF_ROLE_INFO[u.staffRole].label}</Badge>}
-      {u.status === "suspended" && <Badge tone="danger">Suspended</Badge>}
-      {u.twoFactor && <Badge>2FA</Badge>}
-      {u.passkeys > 0 && <Badge>Passkey</Badge>}
+      {u.staffRole && <Badge tone="strong">{roleInfo[u.staffRole].label}</Badge>}
+      {u.status === "suspended" && <Badge tone="danger">{t("suspended")}</Badge>}
+      {u.twoFactor && <Badge>{t("n2fa")}</Badge>}
+      {u.passkeys > 0 && <Badge>{t("passkey")}</Badge>}
     </div>
   );
 }
 
-export const Loading = () => <p className="text-sm text-muted">Loading…</p>;
+export const Loading = () => {
+  const t = useTranslations("admin.shared");
+  return <p className="text-sm text-muted">{t("loading")}</p>;
+};
 
 /** A plain link that downloads a CSV export (the browser keeps the console's cookie for it). */
 export function ExportLink({ href, children }: { href: string; children: ReactNode }) {

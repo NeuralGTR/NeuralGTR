@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { detectLocation } from "@/lib/chat/location";
@@ -23,6 +24,7 @@ export function LocationPrompt({
   onSkip: () => void;
   onNever: () => void;
 }) {
+  const t = useTranslations("chat.locationPrompt");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
@@ -43,17 +45,16 @@ export function LocationPrompt({
   return (
     <div
       role="region"
-      aria-label="Share your location"
+      aria-label={t("shareYourLocation")}
       className="mx-auto mb-2 flex w-full max-w-3xl flex-col gap-3 rounded-2xl border border-border bg-background px-4 py-3 shadow-soft"
     >
       <div className="min-w-0">
-        <p className="text-sm font-medium">Share your location for this answer?</p>
+        <p className="text-sm font-medium">{t("shareYourLocationFor")}</p>
         <p className="my-1 truncate text-sm text-foreground/80" title={message}>
           “{message}”
         </p>
         <p className="text-sm leading-5 text-muted">
-          This depends on where you are, so the message waits until you choose. The app keeps only the city name, in this browser, and sends it with your
-          messages. You can change it in Settings. {status && <span className="text-foreground">{status}</span>}
+          {t("thisDependsOnWhere")} {status && <span className="text-foreground">{status}</span>}
         </p>
       </div>
       {typing && (
@@ -68,8 +69,8 @@ export function LocationPrompt({
             autoFocus
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="City, country"
-            aria-label="Your location"
+            placeholder={t("cityCountry")}
+            aria-label={t("yourLocation")}
             maxLength={120}
             className={input}
           />
@@ -78,7 +79,7 @@ export function LocationPrompt({
             disabled={!typed}
             className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-50"
           >
-            Use
+            {t("use")}
           </button>
         </form>
       )}
@@ -89,18 +90,18 @@ export function LocationPrompt({
           disabled={busy}
           className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
         >
-          {busy ? "Finding you…" : "Share location"}
+          {busy ? t("findingYou") : t("shareLocation")}
         </button>
         {!typing && (
           <button type="button" onClick={() => setTyping(true)} className={secondaryBtn}>
-            Type a place
+            {t("typeAPlace")}
           </button>
         )}
         <button type="button" onClick={onSkip} className="rounded-full px-3 py-2 text-sm text-muted hover:bg-hover hover:text-foreground">
-          Send without
+          {t("sendWithout")}
         </button>
         <button type="button" onClick={onNever} className="ml-auto px-1 py-2 text-xs text-muted underline-offset-2 hover:underline">
-          Don’t ask again
+          {t("donTAskAgain")}
         </button>
       </div>
     </div>

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   bestFor,
   isFast,
+  makerFromName,
   modelCard,
   rankedFor,
   rankedStrengths,
@@ -75,5 +76,22 @@ describe("model strengths", () => {
   it("names the models it knows and leaves others alone", () => {
     expect(modelCard(qwen27)).toMatchObject({ title: "Qwen3.8 27B", maker: "Qwen" });
     expect(modelCard({ id: "some-new-model" })).toBeUndefined();
+  });
+});
+
+describe("makerFromName", () => {
+  it.each([
+    ["Qwen3-4B-Instruct-2507-Q4_K_M", "Qwen"],
+    ["gemma-3-4b-it-Q4_K_M", "Google"],
+    ["Devstral-Small-2507-Q4_K_M", "Mistral"],
+    ["gpt-oss-20b-mxfp4", "OpenAI"],
+    ["DeepSeek-R1-Distill-Qwen-7B", "DeepSeek"],
+    ["Hermes-3-Llama-3.1-8B", "Nous"],
+    ["meta-llama/llama-3.3-70b-instruct", "Meta"],
+    ["Phi-4-mini-instruct", "Microsoft"],
+    ["SmolLM3-3B", "Hugging Face"],
+    ["my-own-finetune", undefined],
+  ])("%s is made by %s", (name, maker) => {
+    expect(makerFromName(name)).toBe(maker);
   });
 });

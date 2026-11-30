@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import type { ModelInfo } from "@/lib/chat/api-client";
@@ -34,6 +35,7 @@ import { exportSession } from "@/lib/agent/session-export";
 
 import { Markdown } from "@/components/chat/markdown";
 import { McpSignIn } from "@/components/chat/mcp-settings";
+import { useModeText } from "@/hooks/use-mode-text";
 
 import { BrowserPanel } from "./browser-panel";
 import { ChangesView } from "./changes-view";
@@ -45,14 +47,7 @@ import { TerminalPanel } from "./terminal-panel";
 
 export type InspectorTab = "overview" | "files" | "changes" | "terminal" | "browser" | "skills";
 
-const TABS: { id: InspectorTab; label: string }[] = [
-  { id: "overview", label: "Overview" },
-  { id: "files", label: "Files" },
-  { id: "changes", label: "Changes" },
-  { id: "terminal", label: "Terminal" },
-  { id: "browser", label: "Browser" },
-  { id: "skills", label: "Skills" },
-];
+const TABS: { id: InspectorTab }[] = [{ id: "overview" }, { id: "files" }, { id: "changes" }, { id: "terminal" }, { id: "browser" }, { id: "skills" }];
 
 type Checkpoint = Extract<AgentItem, { kind: "checkpoint" }>;
 
@@ -86,6 +81,7 @@ export function Inspector(props: {
   onUndoAll: () => Promise<void>;
   onDeleted: () => void;
 }) {
+  const tr = useTranslations("code.inspector");
   const { session, project } = props;
   const version = session.updatedAt;
   // The terminal and the agent's browser are this computer's own: not offered to a paired browser (docs/product/remote.md).
@@ -93,11 +89,11 @@ export function Inspector(props: {
   const tabs = remote ? TABS.filter((t) => t.id !== "terminal" && t.id !== "browser") : TABS;
   return (
     <aside
-      aria-label="Inspector"
+      aria-label={tr("inspector")}
       className={`flex h-full w-full flex-col border-l border-border bg-background max-lg:shadow-[var(--shadow)] lg:shrink-0 ${props.tab === "browser" && !remote ? "lg:w-[min(760px,55vw)]" : "lg:w-[380px]"}`}
     >
       <div data-titlebar="panel" className="flex h-16 shrink-0 items-center gap-1 border-b border-border px-3">
-        <div role="tablist" aria-label="Inspector" className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none]">
+        <div role="tablist" aria-label={tr("inspector")} className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none]">
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -107,14 +103,14 @@ export function Inspector(props: {
               onClick={() => props.onTab(t.id)}
               className={`min-h-9 shrink-0 rounded-full px-2.5 text-sm transition-colors ${props.tab === t.id ? "bg-hover font-medium text-foreground" : "text-muted hover:text-foreground"}`}
             >
-              {t.label}
+              {tr("tabs", { tab: t.id })}
             </button>
           ))}
         </div>
         <button
           type="button"
           onClick={props.onClose}
-          aria-label="Close inspector"
+          aria-label={tr("closeInspector")}
           className="flex size-9 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground"
         >
           <CloseIcon size={17} />
@@ -151,11 +147,16 @@ function Section({ title, children, aside }: { title: string; children: ReactNod
 
 /** A project's permission rules (lib/agent/project-rules.ts), first in the one list (then yours, then your team's). */
 function ProjectRules({ projectId }: { projectId: string }) {
-  const raw = useSyncExternalStore(onRules, () => JSON.stringify(readRules(projectId)), () => "[]");
+  const t = useTranslations("code.inspector");
+  const raw = useSyncExternalStore(
+    onRules,
+    () => JSON.stringify(readRules(projectId)),
+    () => "[]",
+  );
   return (
     <>
-      <p className="mb-2 text-xs text-muted">The last rule that matches a call decides it; your own rules in Settings → Code come after these.</p>
-      <RulesEditor rules={JSON.parse(raw) as string[]} onChange={(rules) => writeRules(projectId, rules)} empty="None yet. “Always allow” on a command adds one here." />
+      <p className="mb-2 text-xs text-muted">{t("theLastRuleThat")}</p>
+      <RulesEditor rules={JSON.parse(raw) as string[]} onChange={(rules) => writeRules(projectId, rules)} empty={t("noneYetAlwaysAllow")} />
     </>
   );
 }
@@ -186,6 +187,8 @@ export function Switch({ on, onChange, label, disabled }: { on: boolean; onChang
 }
 
 function Overview(props: Parameters<typeof Inspector>[0]) {
+  const tr = useTranslations("code.inspector");
+  const modeText = useModeText();
   const { session, project } = props;
   const { policy } = useManagedPolicy();
   const stats = useMemo(() => sessionStats(session.items), [session.items]);
@@ -211,33 +214,39 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
   }, [project.id]);
 
   const share = props.contextTokens ? Math.min(1, stats.tokens / props.contextTokens) : 0;
-  const status = props.waiting ? "Waiting for your OK" : props.running ? "Working" : stats.turns ? "Done" : "Not started";
+  const status = props.waiting
+    ? tr("sessionStatus.waiting")
+    : props.running
+      ? tr("sessionStatus.working")
+      : stats.turns
+        ? tr("sessionStatus.done")
+        : tr("sessionStatus.notStarted");
   const dot = props.waiting ? "bg-[#d97706]" : props.running ? "animate-pulse bg-accent" : "bg-muted";
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <Section title="Status">
+      <Section title={tr("status")}>
         <div className="flex items-center gap-2.5">
           <span className={`size-2.5 shrink-0 rounded-full ${dot}`} />
           <span className="flex-1 text-sm font-medium">{status}</span>
           {props.running && (
             <button type="button" onClick={() => stop(session.id)} className="min-h-8 rounded-full border border-border px-3 text-sm hover:bg-hover">
-              Stop
+              {tr("stop")}
             </button>
           )}
         </div>
         <div className="mt-3">
-          <Row label="Model">
+          <Row label={tr("model")}>
             <span className="block truncate font-mono text-[13px]" title={props.model?.id}>
-              {props.model?.id ?? "None picked"}
+              {props.model?.id ?? tr("nonePicked")}
             </span>
           </Row>
           <p className="mt-1 text-xs text-muted">{props.destination}</p>
         </div>
       </Section>
 
-      <Section title="Permissions">
-        <div className="flex flex-col gap-1" role="radiogroup" aria-label="Permissions">
+      <Section title={tr("permissions")}>
+        <div className="flex flex-col gap-1" role="radiogroup" aria-label={tr("permissions")}>
           {modesFor(policy).map((m) => {
             const on = allowedMode(policy, session.mode) === m.id;
             return (
@@ -251,8 +260,8 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
               >
                 <span className={`mt-1 size-3.5 shrink-0 rounded-full border-2 ${on ? "border-accent bg-accent" : "border-muted"}`} />
                 <span className="min-w-0">
-                  <span className="block text-sm font-medium">{m.label}</span>
-                  <span className="block text-xs text-muted">{m.hint}</span>
+                  <span className="block text-sm font-medium">{modeText[m.id].label}</span>
+                  <span className="block text-xs text-muted">{modeText[m.id].hint}</span>
                 </span>
               </button>
             );
@@ -260,52 +269,56 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         </div>
       </Section>
 
-      <Section title="Project">
+      <Section title={tr("project")}>
         <button
           type="button"
           onClick={() => void reveal(project)}
-          title="Show in Finder"
+          title={tr("showInFinder")}
           className="mb-2 flex w-full items-center gap-2 rounded-xl border border-border px-3 py-2 text-left hover:bg-hover"
         >
           <FolderIcon size={16} className="shrink-0 text-muted" />
           <span className="min-w-0 flex-1 font-mono text-[13px] break-all">{displayPath(project.root)}</span>
-          <span className="shrink-0 text-xs text-muted">Show in Finder</span>
+          <span className="shrink-0 text-xs text-muted">{tr("showInFinder")}</span>
         </button>
-        <Row label="Sandbox">
+        <Row label={tr("sandbox")}>
           <span className="flex items-center gap-3">
             <span className="flex-1 text-muted">
-              {props.sandbox ? "On: commands write only in this folder" : props.canSandbox ? "Off: commands run as you" : "Not on this system: commands run as you"}
+              {props.sandbox ? tr("onCommandsWriteOnly") : props.canSandbox ? tr("offCommandsRunAs") : tr("notOnThisSystem")}
             </span>
-            {props.canSandbox && <Switch on={props.sandbox} onChange={props.onSandbox} label="Sandbox for commands" />}
+            {props.canSandbox && <Switch on={props.sandbox} onChange={props.onSandbox} label={tr("sandboxForCommands")} />}
           </span>
         </Row>
-        <Row label="Network">
+        <Row label={tr("network")}>
           <span className="flex items-center gap-3">
-            <span className="flex-1 text-muted">{project.network ? "Commands can reach the internet" : "Off for commands"}</span>
-            <Switch on={project.network} onChange={props.onNetwork} label="Network for commands" disabled={!props.sandbox} />
+            <span className="flex-1 text-muted">{project.network ? tr("commandsCanReachThe") : tr("offForCommands")}</span>
+            <Switch on={project.network} onChange={props.onNetwork} label={tr("networkForCommands")} disabled={!props.sandbox} />
           </span>
         </Row>
-        <Row label="Computer">
+        <Row label={tr("computer")}>
           <span className="flex items-center gap-3">
-            <span className="flex-1 text-muted">
-              {session.computer !== false ? "On: terminal and files outside the project, asked each time" : "Off: only this folder"}
-            </span>
-            <Switch on={session.computer !== false} onChange={(on) => setComputerAccess(session.id, on)} label="Computer access" />
+            <span className="flex-1 text-muted">{session.computer !== false ? tr("onTerminalAndFiles") : tr("offOnlyThisFolder")}</span>
+            <Switch on={session.computer !== false} onChange={(on) => setComputerAccess(session.id, on)} label={tr("computerAccess")} />
           </span>
         </Row>
-        <Row label="AGENTS.md">{instructions === null ? "…" : instructions === "yes" ? "Found: read before every task" : "None at the root"}</Row>
-        <Row label="Git">{repo === null ? "…" : repo ? "A git repository" : "Not a git repository"}</Row>
-        <Row label="Hooks">
+        <Row label={tr("agentsMd")}>{instructions === null ? "…" : instructions === "yes" ? tr("foundReadBeforeEvery") : tr("noneAtTheRoot")}</Row>
+        <Row label={tr("git")}>{repo === null ? "…" : repo ? tr("aGitRepository") : tr("notAGitRepository")}</Row>
+        <Row label={tr("hooks")}>
           <HooksSummary hooks={hooks} onForget={() => void untrustHooks(project.id).then(() => loadHooks(project.id).then(setHooks, () => setHooks(null)))} />
         </Row>
-        <Row label="MCP servers">
-          <McpSummary list={mcp} projectId={project.id} onForget={() => void untrustMcp(project.id).then(reloadMcp)} onRestart={() => void restartMcp(project.id)} onReload={() => void reloadMcp()} />
+        <Row label={tr("mcpServers")}>
+          <McpSummary
+            list={mcp}
+            projectId={project.id}
+            onForget={() => void untrustMcp(project.id).then(reloadMcp)}
+            onRestart={() => void restartMcp(project.id)}
+            onReload={() => void reloadMcp()}
+          />
         </Row>
       </Section>
 
-      <Section title="Session">
+      <Section title={tr("session")}>
         <label className="mb-2 block">
-          <span className="sr-only">Session name</span>
+          <span className="sr-only">{tr("sessionName")}</span>
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -314,53 +327,50 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
             className="min-h-9 w-full rounded-lg border border-border bg-transparent px-3 text-sm outline-none focus:border-foreground/40"
           />
         </label>
-        <Row label="Started">{stats.startedAt ? ago(stats.startedAt) : "Not yet"}</Row>
-        <Row label="Messages">{stats.turns}</Row>
-        <Row label="Tool calls">
+        <Row label={tr("started")}>{stats.startedAt ? ago(stats.startedAt) : tr("notYet")}</Row>
+        <Row label={tr("messages")}>{stats.turns}</Row>
+        <Row label={tr("toolCalls")}>
           {stats.toolCalls}
-          {stats.toolCalls > 0 && (
-            <span className="text-muted">
-              {" "}
-              · {stats.reads} reads, {stats.edits} edits
-            </span>
-          )}
+          {stats.toolCalls > 0 && <span className="text-muted">{tr("readsEdits", { reads: stats.reads, edits: stats.edits })}</span>}
         </Row>
-        <Row label="Files saved">{stats.filesChanged}</Row>
-        <Row label="Commands">
+        <Row label={tr("filesSaved")}>{stats.filesChanged}</Row>
+        <Row label={tr("commands")}>
           {stats.commands}
-          {stats.failedCommands > 0 && <span className="text-danger"> · {stats.failedCommands} failed</span>}
+          {stats.failedCommands > 0 && <span className="text-danger"> {tr("failed", { failedCommands: stats.failedCommands })}</span>}
         </Row>
-        {stats.subagents > 0 && <Row label="Subagents">{stats.subagents}</Row>}
+        {stats.subagents > 0 && <Row label={tr("subagents")}>{stats.subagents}</Row>}
         {stats.errors > 0 && (
-          <Row label="Errors">
+          <Row label={tr("errors")}>
             <span className="text-danger">{stats.errors}</span>
           </Row>
         )}
         {stats.usage.input + stats.usage.output > 0 && (
-          <Row label="Tokens used">
+          <Row label={tr("tokensUsed")}>
             <span className="tabular-nums">
-              {stats.usage.input.toLocaleString()} in · {stats.usage.output.toLocaleString()} out
-              {stats.usage.cached > 0 && <span className="text-muted"> · {Math.round((stats.usage.cached / stats.usage.input) * 100)}% from cache</span>}
+              {tr("inOut", { input: stats.usage.input, output: stats.usage.output })}
+              {stats.usage.cached > 0 && (
+                <span className="text-muted"> {tr("fromCache", { round: Math.round((stats.usage.cached / stats.usage.input) * 100) })}</span>
+              )}
             </span>
           </Row>
         )}
         <div className="mt-3">
           <div className="mb-1 flex justify-between text-xs text-muted">
-            <span>Context</span>
+            <span>{tr("context")}</span>
             <span className="tabular-nums">
-              about {stats.tokens.toLocaleString()}
-              {props.contextTokens ? ` of ${props.contextTokens.toLocaleString()} tokens` : " tokens"}
+              {tr("about", { value: stats.tokens })}
+              {props.contextTokens ? tr("ofTokens", { value: props.contextTokens }) : tr("tokens")}
             </span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-border">
             <div className={`h-full rounded-full ${share > 0.85 ? "bg-danger" : "bg-accent"}`} style={{ width: `${Math.max(2, share * 100)}%` }} />
           </div>
-          <p className="mt-1 text-xs text-muted">When it fills, the oldest tool output is shortened first.</p>
+          <p className="mt-1 text-xs text-muted">{tr("whenItFillsThe")}</p>
         </div>
       </Section>
 
       {session.todos.length > 0 && (
-        <Section title="Task list">
+        <Section title={tr("taskList")}>
           <ul className="flex flex-col gap-1 text-sm">
             {session.todos.map((t, i) => (
               <li
@@ -377,7 +387,7 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         </Section>
       )}
 
-      <Section title="Checkpoints">
+      <Section title={tr("checkpoints")}>
         {checkpoints.length ? (
           <ul className="flex flex-col">
             {checkpoints
@@ -385,7 +395,12 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
               .reverse()
               .map((c) => (
                 <li key={c.id} className="flex min-h-9 items-center gap-2 text-sm">
-                  <button type="button" onClick={() => props.onJump(c.id)} className="min-w-0 flex-1 truncate text-left hover:underline" title={`Show “${c.label}” in the conversation`}>
+                  <button
+                    type="button"
+                    onClick={() => props.onJump(c.id)}
+                    className="min-w-0 flex-1 truncate text-left hover:underline"
+                    title={tr("showInTheConversation", { label: c.label })}
+                  >
                     {c.label}
                   </button>
                   <span className="shrink-0 text-xs text-muted">{ago(c.at)}</span>
@@ -394,11 +409,11 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
               ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted">Each message saves one, so you can go back.</p>
+          <p className="text-sm text-muted">{tr("eachMessageSavesOne")}</p>
         )}
       </Section>
 
-      <Section title="Permission rules">
+      <Section title={tr("permissionRules")}>
         <ProjectRules projectId={project.id} />
       </Section>
 
@@ -413,22 +428,22 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
               const file = exportSession(session, { strip, roots: [project.root, props.mainRoot ?? ""], now: Date.now() });
               downloadFile(`${fileSlug(session.title) || "session"}${strip ? "-shared" : ""}.json`, JSON.stringify(file, null, 2), "application/json");
             }}
-            title={strip ? "Secrets, file contents and paths removed: fit to share" : "The whole session, to keep or move to another computer"}
+            title={strip ? tr("secretsFileContentsAnd") : tr("theWholeSessionTo")}
             className="flex min-h-9 items-center gap-2 rounded-full px-3 text-sm hover:bg-hover"
           >
-            <DownloadIcon size={14} /> {strip ? "Export to share (no secrets, files or paths)" : "Export session"}
+            <DownloadIcon size={14} /> {strip ? tr("exportToShareNo") : tr("exportSession")}
           </button>
         ))}
         <button
           type="button"
           onClick={() => {
-            if (!window.confirm(`Delete “${session.title}”? Its changes to files stay.`)) return;
+            if (!window.confirm(tr("confirmDelete", { title: session.title }))) return;
             deleteSession(session.id);
             props.onDeleted();
           }}
           className="flex min-h-9 items-center gap-2 rounded-full px-3 text-sm text-danger hover:bg-hover"
         >
-          <TrashIcon size={14} /> Delete session
+          <TrashIcon size={14} /> {tr("deleteSession")}
         </button>
       </div>
     </div>
@@ -440,6 +455,7 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
  * with whether each is on. Yours are managed in Settings → Code.
  */
 function PluginSections({ projectId }: { projectId: string }) {
+  const t = useTranslations("code.inspector");
   const { plugins, approve, forget } = usePlugins(projectId);
   const panels = (plugins ?? []).flatMap((p) => (p.slots ?? []).flatMap((sl) => (sl.slot === "inspector" ? [{ key: `${p.id}/${sl.title}`, title: sl.title, markdown: sl.markdown }] : [])));
   const own = (plugins ?? []).filter((p) => p.scope === "project");
@@ -454,15 +470,17 @@ function PluginSections({ projectId }: { projectId: string }) {
         </Section>
       ))}
       {own.length > 0 && (
-        <Section title="Project plugins">
+        <Section title={t("projectPlugins")}>
           <ul className="flex flex-col gap-1.5 text-sm">
             {own.map((p) => (
               <li key={p.id} className="flex flex-col">
                 <span className="font-medium">{p.name}</span>
-                <span className={`text-xs ${p.error ? "text-danger" : "text-muted"}`}>{p.error ? `Can't be used: ${p.error}` : p.approved ? "On" : "Not turned on"}</span>
+                <span className={`text-xs ${p.error ? "text-danger" : "text-muted"}`}>
+                  {p.error ? t("canTBeUsed", { error: p.error }) : p.approved ? t("on") : t("notTurnedOn")}
+                </span>
                 {p.approved && (
                   <button type="button" onClick={() => void forget(p.id)} className={link}>
-                    Turn off
+                    {t("turnOff")}
                   </button>
                 )}
               </li>
@@ -470,7 +488,7 @@ function PluginSections({ projectId }: { projectId: string }) {
           </ul>
           {own.some((p) => !p.approved && !p.error) && (
             <button type="button" onClick={() => void approve()} className={`${link} mt-2`}>
-              Review and turn on…
+              {t("reviewAndTurnOn")}
             </button>
           )}
         </Section>
@@ -480,7 +498,20 @@ function PluginSections({ projectId }: { projectId: string }) {
 }
 
 /** MCP servers (docs/product/desktop.md#mcp-servers): yours, and the project's with whether you approved them. */
-function McpSummary({ list, projectId, onForget, onRestart, onReload }: { list: McpServerList | null; projectId: string; onForget: () => void; onRestart: () => void; onReload: () => void }) {
+function McpSummary({
+  list,
+  projectId,
+  onForget,
+  onRestart,
+  onReload,
+}: {
+  list: McpServerList | null;
+  projectId: string;
+  onForget: () => void;
+  onRestart: () => void;
+  onReload: () => void;
+}) {
+  const t = useTranslations("code.inspector");
   if (!list) return <>…</>;
   // Remote servers that ask for a sign-in, yours and (once approved) the project's.
   const signIns = [...list.user, ...(list.project?.trusted ? list.project.servers : [])].filter((s) => s.type === "http" && (s.needsSignIn || s.signedIn));
@@ -490,8 +521,8 @@ function McpSummary({ list, projectId, onForget, onRestart, onReload }: { list: 
   return (
     <span className="flex flex-col gap-1">
       <span className="text-muted">
-        {own.length ? `Yours: ${own.join(", ")}` : "None of yours (Settings → Code)"}
-        {p?.error ? "" : p ? `; ${p.servers.length} in the project (.neuralgtr/mcp.json, .mcp.json), ${p.trusted ? "approved" : "asked about before they start"}` : ""}
+        {own.length ? t("yours", { join: own.join(", ") }) : t("noneOfYoursSettings")}
+        {p?.error ? "" : p ? t("inTheProjectNeuralgtr", { length: p.servers.length, trusted: String(p.trusted) }) : ""}
       </span>
       {p?.error && <span className="text-danger">{p.error}</span>}
       {p?.servers.map((s) => (
@@ -508,12 +539,12 @@ function McpSummary({ list, projectId, onForget, onRestart, onReload }: { list: 
       <span className="flex flex-wrap gap-x-3">
         {(own.length > 0 || !!p?.servers.length) && (
           <button type="button" onClick={onRestart} className={link}>
-            Restart servers
+            {t("restartServers")}
           </button>
         )}
         {p?.trusted && (
           <button type="button" onClick={onForget} className={link}>
-            Ask again before they start
+            {t("askAgainBeforeThey")}
           </button>
         )}
       </span>
@@ -522,15 +553,16 @@ function McpSummary({ list, projectId, onForget, onRestart, onReload }: { list: 
 }
 
 function HooksSummary({ hooks, onForget }: { hooks: HookList | null; onForget: () => void }) {
+  const t = useTranslations("code.inspector");
   if (!hooks) return <>…</>;
-  const own = hooks.user.length ? `${hooks.user.length} of yours` : "";
+  const own = hooks.user.length ? t("ofYours", { count: hooks.user.length }) : "";
   const p = hooks.project;
-  if (!p) return <>{own ? `${own} (Settings → Code)` : "None"}</>;
-  if (p.error) return <span className="text-danger">.neuralgtr/hooks.json: {p.error}</span>;
+  if (!p) return <>{own ? t("settingsCode", { own }) : t("none")}</>;
+  if (p.error) return <span className="text-danger">{t("neuralgtrHooksJson", { error: p.error })}</span>;
   return (
     <span className="flex flex-col gap-1">
       <span className="text-muted">
-        {p.hooks.length} in .neuralgtr/hooks.json, {p.trusted ? "approved" : "asked about before they first run"}
+        {t("inNeuralgtrHooksJson", { length: p.hooks.length, trusted: String(p.trusted) })}
         {own ? `; ${own}` : ""}
       </span>
       {p.hooks.map((h, i) => (
@@ -540,7 +572,7 @@ function HooksSummary({ hooks, onForget }: { hooks: HookList | null; onForget: (
       ))}
       {p.trusted && (
         <button type="button" onClick={onForget} className="self-start text-xs text-muted underline hover:text-foreground">
-          Ask again before they run
+          {t("askAgainBeforeThey2")}
         </button>
       )}
     </span>

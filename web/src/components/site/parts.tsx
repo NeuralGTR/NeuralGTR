@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { AppLogo } from "@/components/ui/provider-logos";
 
-import type { ENGINES, ProductId } from "./content";
+import type { ProductId, siteContent } from "./content";
 import { Person } from "./people";
 import type { PersonName } from "./people-data";
 
@@ -173,7 +173,7 @@ export function Section({ children, className = "", id }: { children: ReactNode;
 }
 
 /** A local model server's mark: its logo, or a line icon where it has none (ENGINES in content.ts). */
-export function EngineMark({ engine, size = 15 }: { engine: (typeof ENGINES)[number]; size?: number }) {
+export function EngineMark({ engine, size = 15 }: { engine: ReturnType<typeof siteContent>["ENGINES"][number]; size?: number }) {
   if (engine.logo) return <AppLogo name={engine.logo} size={size} />;
   return engine.icon ? <SiteIcon name={engine.icon} size={size / 8} /> : null;
 }

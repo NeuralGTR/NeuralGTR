@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -28,6 +29,7 @@ export function linkViewToMarkdown(chat: SharedLinkView): string {
 
 /** /share/[token]: anyone with the link reads the chat; no account, no writing. */
 export function SharedLinkPage() {
+  const t = useTranslations("share.sharedLinkPage");
   const { token } = useParams<{ token: string }>();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [report, setReport] = useState<string | null | undefined>(undefined);
@@ -39,19 +41,19 @@ export function SharedLinkPage() {
         const data = await r.json().catch(() => ({}));
         if (!alive) return;
         if (r.ok) setState({ kind: "ok", chat: data as SharedLinkView });
-        else setState({ kind: "error", message: r.status === 404 || r.status === 410 ? "This link doesn't work any more." : data.error || "Couldn't load the chat." });
+        else setState({ kind: "error", message: r.status === 404 || r.status === 410 ? t("linkGone") : data.error || t("loadFailed") });
       })
-      .catch(() => alive && setState({ kind: "error", message: "Couldn't reach the server." }));
+      .catch(() => alive && setState({ kind: "error", message: t("unreachable") }));
     return () => {
       alive = false;
     };
-  }, [token]);
+  }, [token, t]);
 
   const chat = state.kind === "ok" ? state.chat : null;
   return (
     <div className="min-h-dvh bg-background text-foreground">
       <header className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
-        <Link href="/" aria-label="NeuralGTR">
+        <Link href="/" aria-label={t("neuralgtr")}>
           <LogoLockup />
         </Link>
         {chat && (
@@ -61,39 +63,39 @@ export function SharedLinkPage() {
               onClick={() => downloadFile(`${fileSlug(chat.title)}.md`, linkViewToMarkdown(chat), "text/markdown")}
               className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-foreground"
             >
-              <DownloadIcon size={15} /> <span className="hidden sm:inline">Markdown</span>
+              <DownloadIcon size={15} /> <span className="hidden sm:inline">{t("markdown")}</span>
             </button>
             <button
               type="button"
               onClick={() => downloadFile(`${fileSlug(chat.title)}.json`, JSON.stringify(chat, null, 2), "application/json")}
               className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-foreground"
             >
-              <DownloadIcon size={15} /> <span className="hidden sm:inline">JSON</span>
+              <DownloadIcon size={15} /> <span className="hidden sm:inline">{t("json")}</span>
             </button>
             <button
               type="button"
               onClick={() => setReport(null)}
               className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-foreground"
             >
-              <FlagIcon size={15} /> <span className="hidden sm:inline">Report</span>
+              <FlagIcon size={15} /> <span className="hidden sm:inline">{t("report")}</span>
             </button>
           </div>
         )}
       </header>
       <main className="mx-auto max-w-3xl px-4 pb-16 sm:px-6">
-        {state.kind === "loading" && <p className="py-10 text-sm text-muted">Loading…</p>}
+        {state.kind === "loading" && <p className="py-10 text-sm text-muted">{t("loading")}</p>}
         {state.kind === "error" && (
           <div className="py-10">
             <p className="text-sm">{state.message}</p>
             <Link href="/app" className="mt-4 inline-block rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground">
-              Start a chat
+              {t("startAChat")}
             </Link>
           </div>
         )}
         {chat && (
           <>
             <h1 className="mt-4 mb-1 text-2xl font-semibold tracking-tight">{chat.title}</h1>
-            <p className="mb-8 text-sm text-muted">A shared chat, read only. Updated {new Date(chat.updatedAt).toLocaleString()}.</p>
+            <p className="mb-8 text-sm text-muted">{t("aSharedChatRead", { value: new Date(chat.updatedAt).toLocaleString() })}</p>
             <div className="flex flex-col gap-7">
               {chat.messages
                 .filter((m) => !m.codeRun)
@@ -110,21 +112,21 @@ export function SharedLinkPage() {
                     </div>
                   ) : (
                     <div key={m.id} className="group flex flex-col gap-1">
-                      <span className="label text-xs text-muted">Assistant</span>
+                      <span className="label text-xs text-muted">{t("assistant")}</span>
                       <Markdown text={linkCitations(m.content, m.search?.sources ?? [])} />
                       <button
                         type="button"
                         onClick={() => setReport(m.id)}
                         className="self-start rounded-full px-2 py-1 text-xs text-muted opacity-0 group-hover:opacity-100 hover:bg-hover max-md:opacity-100"
                       >
-                        Report
+                        {t("report")}
                       </button>
                     </div>
                   ),
                 )}
             </div>
             <p className="mt-12 border-t border-border pt-6 text-center text-sm text-muted">
-              AI can make mistakes. <Link href="/app" className="underline underline-offset-4">Start your own chat on NeuralGTR</Link>
+              {t.rich("aiCanMakeMistakes", { link: (chunks) => <Link href="/app" className="underline underline-offset-4">{chunks}</Link> })}
             </p>
           </>
         )}

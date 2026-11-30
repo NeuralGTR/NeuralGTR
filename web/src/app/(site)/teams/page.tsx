@@ -1,19 +1,26 @@
+import { useLocale, useTranslations } from "next-intl";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 
-import { FAQ, TEAMS } from "@/components/site/content";
+import { siteContent } from "@/components/site/content";
 import { Heading, PageHero, SiteIcon, Section } from "@/components/site/parts";
 import { EndCta } from "@/components/site/shell";
 
-export const metadata: Metadata = {
-  title: "Teams · NeuralGTR",
-  description: "Self-host NeuralGTR, keep models on staff laptops, and manage it with a team policy and an admin console.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("site.teams");
+  return {
+    title: t("metaTitle"),
+    description: t("metaDescription"),
+  };
+}
 
 export default function TeamsPage() {
-  const selfHost = FAQ.find((f) => f.q.startsWith("Can my company"))!;
+  const { FAQ, TEAMS } = siteContent(useLocale());
+  const tr = useTranslations("site.teams");
+  const selfHost = FAQ.find((f) => f.id === "canMyCompany")!;
   return (
     <>
-      <PageHero icon="team" eyebrow="For teams" tint="sage" person="talk" title="Run it on your own terms.">
+      <PageHero icon="team" eyebrow={tr("forTeams")} tint="sage" person="talk" title={tr("runItOnYour")}>
         {selfHost.a}
       </PageHero>
       <Section>
@@ -32,14 +39,14 @@ export default function TeamsPage() {
         <Section>
           <div className="flex flex-col gap-8 md:flex-row md:items-center">
             <SiteIcon name="lock" size={6} />
-            <Heading eyebrow="Nothing leaves the laptop" title="Local models keep company data on company machines.">
-              With the desktop app and a local model, a chat goes to the model on loopback and works with the network off.
+            <Heading eyebrow={tr("nothingLeavesTheLaptop")} title={tr("localModelsKeepCompany")}>
+              {tr("withTheDesktopApp")}
             </Heading>
           </div>
         </Section>
         </div>
       </section>
-      <EndCta title="Try it before you roll it out." />
+      <EndCta title={tr("tryItBeforeYou")} />
     </>
   );
 }

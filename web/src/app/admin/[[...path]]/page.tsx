@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -6,7 +7,10 @@ import { AdminApp } from "@/components/admin/admin-app";
 import { parseConsolePath } from "@/lib/admin-routes";
 import { surface } from "@/lib/surface";
 
-export const metadata: Metadata = { title: "Admin · NeuralGTR", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("pages.admin");
+  return { title: t("metaTitle"), robots: { index: false } };
+}
 
 /**
  * Every console address (docs/product/admin.md#sections-and-links): `/admin`, `/admin/users`, `/admin/users/<id>`, ...

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { CloseIcon } from "@/components/ui/icons";
@@ -11,6 +12,7 @@ import { cleanTarget, formatStatement, parseStatement, type Effect } from "@/lib
  * already there moves it to the end.
  */
 export function RulesEditor({ rules, onChange, empty }: { rules: readonly string[]; onChange: (rules: string[]) => void; empty: string }) {
+  const t = useTranslations("code.rulesEditor");
   const [effect, setEffect] = useState<Effect>("allow");
   const [draft, setDraft] = useState("");
   const [error, setError] = useState(false);
@@ -31,11 +33,11 @@ export function RulesEditor({ rules, onChange, empty }: { rules: readonly string
             if (!s) return null;
             return (
               <li key={r} className="flex min-h-8 items-center gap-2">
-                <span className={`w-12 shrink-0 text-xs font-medium ${s.effect === "deny" ? "text-danger" : "text-muted"}`}>{s.effect === "deny" ? "Deny" : "Allow"}</span>
+                <span className={`w-12 shrink-0 text-xs font-medium ${s.effect === "deny" ? "text-danger" : "text-muted"}`}>{s.effect === "deny" ? t("deny") : t("allow")}</span>
                 <code className="min-w-0 flex-1 truncate font-mono text-[13px]">{s.target}</code>
                 <button
                   type="button"
-                  aria-label={`Remove ${r}`}
+                  aria-label={t("remove", { r })}
                   onClick={() => onChange(rules.filter((x) => x !== r))}
                   className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground"
                 >
@@ -58,11 +60,11 @@ export function RulesEditor({ rules, onChange, empty }: { rules: readonly string
         <select
           value={effect}
           onChange={(e) => setEffect(e.target.value as Effect)}
-          aria-label="Allow or deny"
+          aria-label={t("allowOrDeny")}
           className="min-h-9 shrink-0 rounded-lg border border-border bg-transparent px-2 text-sm outline-none focus:border-foreground/40"
         >
-          <option value="allow">Allow</option>
-          <option value="deny">Deny</option>
+          <option value="allow">{t("allow")}</option>
+          <option value="deny">{t("deny")}</option>
         </select>
         <input
           value={draft}
@@ -70,18 +72,18 @@ export function RulesEditor({ rules, onChange, empty }: { rules: readonly string
             setDraft(e.target.value);
             setError(false);
           }}
-          placeholder="npm test, git push *, mcp__github__*"
-          aria-label="Rule to add"
+          placeholder={t("npmTestGitPush")}
+          aria-label={t("ruleToAdd")}
           aria-invalid={error}
           className="min-h-9 min-w-0 flex-1 basis-40 rounded-lg border border-border bg-transparent px-3 font-mono text-[13px] outline-none focus:border-foreground/40 aria-invalid:border-danger"
         />
         <button type="submit" disabled={!draft.trim()} className="min-h-9 shrink-0 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-foreground disabled:opacity-40">
-          Add
+          {t("add")}
         </button>
       </form>
       {error && (
         <p className="mt-1 text-xs text-danger">
-          A rule is a command (optionally with *; no ;, &amp;, |, $ or redirects), a tool name like delete_file or mcp__github__*, or command(…) for a program named like a tool.
+          {t("aRuleIsA")}
         </p>
       )}
     </div>

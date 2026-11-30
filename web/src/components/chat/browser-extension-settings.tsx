@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { desktopBrowserCommand, desktopBrowserStatus } from "@/lib/browser/client";
@@ -13,6 +14,8 @@ import { Row, secondaryBtn } from "./settings-controls";
  * (refreshed while the page is open) and starts or ends a pairing.
  */
 export function BrowserExtensionSettings() {
+  const tr = useTranslations("settings.browserExtension");
+  const format = useFormatter();
   const [status, setStatus] = useState<BrowserLinkStatus | null>(null);
   const [error, setError] = useState("");
 
@@ -35,21 +38,21 @@ export function BrowserExtensionSettings() {
 
   if (!status) return null;
   const pairing = status.pairing;
-  const browsers = status.connected.map((c) => `${c.browser} ${c.version}`.trim()).join(", ");
+  const browsers = format.list(status.connected.map((c) => `${c.browser} ${c.version}`.trim()), "and");
   const summary = status.error
     ? status.error
     : status.connected.length
-      ? `Connected: ${browsers}. Chats and Code can use it; it asks you about each new site.`
+      ? tr("summary.connected", { browsers })
       : status.paired
-        ? `Paired with ${status.paired === 1 ? "a browser" : `${status.paired} browsers`}, not open now. It connects again by itself when Chrome is running.`
+        ? tr("summary.paired", { count: status.paired })
         : status.account
-          ? "Not connected yet. Sign NeuralGTR for Chrome in to the same account as this app and it connects by itself within 30 seconds, or pair it with a code."
-          : "Not paired. Install NeuralGTR for Chrome and sign it in to the same account as this app (Sign in in the account menu), or pair it with a code.";
+          ? tr("summary.notConnected")
+          : tr("summary.notPaired");
 
   return (
     <Row
-      title="Browser extension"
-      hint="Lets chats and Code use your own Chrome, signed in where you are: open pages, read them, click and fill forms, in a tab group named NeuralGTR. The tab it works in glows and shows its cursor; Pause in the extension's side panel stops it at once, and its settings can ask before it acts on a new site."
+      title={tr("browserExtension")}
+      hint={tr("letsChatsAndCode")}
       stack
     >
       <div className="flex flex-col gap-2 text-sm">
@@ -57,18 +60,18 @@ export function BrowserExtensionSettings() {
         {pairing ? (
           <div className="flex flex-wrap items-center gap-3">
             <span>
-              Click the extension&apos;s button, choose <b>More → Settings</b> and type this under <b>Connected</b>:{" "}
+              {tr.rich("clickTheExtensionS", { b: (chunks) => <b>{chunks}</b> })}
               <code className="rounded-md border border-black/10 px-2 py-1 font-mono text-base tracking-widest text-foreground dark:border-white/15">{pairing.code}</code>
             </span>
             <button type="button" onClick={() => void command("browser.pair-cancel")} className={secondaryBtn}>
-              Cancel
+              {tr("cancel")}
             </button>
           </div>
         ) : (
           !status.error && (
             <div>
               <button type="button" onClick={() => void command("browser.pair")} className={`${secondaryBtn} max-md:min-h-11`}>
-                {status.paired ? "Pair another browser" : "Pair a browser"}
+                {status.paired ? tr("pairAnotherBrowser") : tr("pairABrowser")}
               </button>
             </div>
           )

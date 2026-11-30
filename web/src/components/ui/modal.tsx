@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
 import { CloseIcon } from "./icons";
@@ -21,6 +22,7 @@ interface ModalProps {
  * started there too (dragging a text selection out of the dialog must not close it).
  */
 export function Modal({ open, onClose, title, hideTitle, className = "", children }: ModalProps) {
+  const t = useTranslations("ui.modal");
   const ref = useRef<HTMLDialogElement>(null);
   const pressedBackdrop = useRef(false);
   const titleId = useId();
@@ -59,7 +61,7 @@ export function Modal({ open, onClose, title, hideTitle, className = "", childre
             <button
               type="button"
               onClick={onClose}
-              aria-label={`Close ${title.toLowerCase()}`}
+              aria-label={t("close", { value: title.toLowerCase() })}
               className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground"
             >
               <CloseIcon size={16} />

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 
 import { usePhone } from "@/hooks/use-phone";
@@ -59,6 +60,7 @@ export function RemoteCode({
   frame: (content: ReactNode) => ReactNode;
   page: (action: ReactNode) => ReactNode;
 }) {
+  const t = useTranslations("code.remoteCode");
   const phone = usePhone();
   // RemoteCode mounts only in the browser (after /api/remote answers), so storage can be read here.
   const [chosen, setChosen] = useState(readChosen);
@@ -86,13 +88,13 @@ export function RemoteCode({
           dispatch({
             type: "check-failed",
             attempt: e.attempt,
-            error: "Not connected to your computer.",
+            error: t("notConnected"),
           });
           continue;
         }
         const timeout = new Promise<never>((_, reject) =>
           setTimeout(
-            () => reject(new Error("Your computer didn't answer.")),
+            () => reject(new Error(t("noAnswer"))),
             CHECK_MS,
           ),
         );
@@ -128,7 +130,7 @@ export function RemoteCode({
         setRemoteBridge(null);
       }
     }
-  }, [m.effects, phone]);
+  }, [m.effects, phone, t]);
 
   // Leaving the Code view: back to this page's own host.
   useEffect(
@@ -149,7 +151,7 @@ export function RemoteCode({
       onClick={() => choose(true)}
       className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-border px-6 text-sm font-medium hover:bg-hover sm:w-auto"
     >
-      Code Remotely
+      {t("codeRemotely")}
     </button>
   );
   if (ps.status === "checking")
@@ -170,19 +172,16 @@ export function RemoteCode({
       </>
     );
 
-  let title = "Connecting to your computer…";
-  let body =
-    "NeuralGTR Desktop needs to be open on it. Your sessions show here once it answers.";
+  let title = t("state.connecting");
+  let body = t("state.connectingBody");
   if (ps.status === "waiting") {
-    title = "Waiting for your computer";
-    body =
-      "Open NeuralGTR Desktop on the computer you paired. If it's asleep, wake it.";
+    title = t("state.waiting");
+    body = t("state.waitingBody");
   } else if (s.status === "limited") {
-    title = "This browser can only follow Code";
-    body =
-      "Your computer paired it to watch or steer. To work in Code from here, choose Full control for it in NeuralGTR Desktop: Settings → Code → Phones and browsers.";
+    title = t("state.limited");
+    body = t("state.limitedBody");
   } else if (s.status === "failed") {
-    title = "Couldn't open your computer's Code";
+    title = t("state.failed");
     body = s.error;
   }
   return frame(
@@ -196,7 +195,7 @@ export function RemoteCode({
             onClick={() => dispatch({ type: "retry" })}
             className="rounded-full border border-border px-4 py-2 text-sm hover:bg-hover"
           >
-            Try again
+            {t("tryAgain")}
           </button>
         )}
         {s.status === "limited" && (
@@ -204,7 +203,7 @@ export function RemoteCode({
             href="/pair"
             className="rounded-full border border-border px-4 py-2 text-sm hover:bg-hover"
           >
-            Open the follow view
+            {t("openTheFollowView")}
           </a>
         )}
         <button
@@ -212,7 +211,7 @@ export function RemoteCode({
           onClick={phone.forget}
           className="rounded-full px-4 py-2 text-sm text-muted hover:bg-hover hover:text-foreground"
         >
-          Unpair this browser
+          {t("unpairThisBrowser")}
         </button>
       </div>
     </div>,
@@ -227,42 +226,30 @@ function ConnectCard({
   insecure: boolean;
   onBack: () => void;
 }) {
+  const t = useTranslations("code.remoteCode");
   return (
     <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-3 px-4 py-10">
       <h1 className="text-xl font-semibold tracking-tight">
-        Code on your computer, from here
+        {t("codeOnYourComputer")}
       </h1>
       {insecure ? (
         <p className="text-sm leading-6 text-muted">
-          Connecting to your computer needs this page over HTTPS.
+          {t("connectingToYourComputer")}
         </p>
       ) : (
         <>
-          <h2 className="pt-2 text-sm font-medium">Your computers</h2>
+          <h2 className="pt-2 text-sm font-medium">{t("yourComputers")}</h2>
           <YourComputers />
-          <h2 className="pt-4 text-sm font-medium">Or pair with a code</h2>
+          <h2 className="pt-4 text-sm font-medium">{t("orPairWithA")}</h2>
           <ol className="list-decimal space-y-1 pl-5 text-sm leading-6 text-muted">
             <li>
-              On your computer, open NeuralGTR Desktop:{" "}
-              <strong className="font-medium text-foreground">
-                Settings → Code → Phones and browsers
-              </strong>
-              .
+              {t.rich("onYourComputerOpen", { strong: (chunks) => <strong className="font-medium text-foreground">{chunks}</strong> })}
             </li>
             <li>
-              Choose{" "}
-              <strong className="font-medium text-foreground">
-                Full control
-              </strong>{" "}
-              and{" "}
-              <strong className="font-medium text-foreground">
-                Pair a device
-              </strong>
-              .
+              {t.rich("chooseFullControlAnd", { strong: (chunks) => <strong className="font-medium text-foreground">{chunks}</strong> })}
             </li>
             <li>
-              Open the link it shows in this browser (or scan the QR code). Your
-              projects and sessions then show here.
+              {t("openTheLinkIt")}
             </li>
           </ol>
         </>
@@ -273,7 +260,7 @@ function ConnectCard({
           onClick={onBack}
           className="rounded-full px-4 py-2 text-sm text-muted hover:bg-hover hover:text-foreground"
         >
-          About NeuralGTR Code
+          {t("aboutNeuralgtrCode")}
         </button>
       </div>
     </div>

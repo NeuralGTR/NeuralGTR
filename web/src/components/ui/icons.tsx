@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import Image from "next/image";
 import type { SVGProps } from "react";
 
@@ -228,11 +229,12 @@ export function LogoMark({ size = 22, className }: { size?: number; className?: 
 
 /** The NeuralGTR lockup (mark, "NEURAL" and "GTR" in one colour: black in light, white in dark), the artwork for the current theme. */
 export function LogoLockup({ height = 22 }: { height?: number }) {
+  const t = useTranslations("ui.icons");
   const width = Math.round((height * 696) / 140);
   return (
     <>
-      <Image src="/brand/lockup-light-v4.png" alt="NeuralGTR" width={width} height={height} className="brand-light" priority />
-      <Image src="/brand/lockup-dark-v4.png" alt="NeuralGTR" width={width} height={height} className="brand-dark" priority />
+      <Image src="/brand/lockup-light-v4.png" alt={t("neuralgtr")} width={width} height={height} className="brand-light" priority />
+      <Image src="/brand/lockup-dark-v4.png" alt={t("neuralgtr")} width={width} height={height} className="brand-dark" priority />
     </>
   );
 }
@@ -372,5 +374,25 @@ export const BranchIcon = (p: IconProps) => (
     <circle cx="6" cy="19" r="2" />
     <circle cx="18" cy="7" r="2" />
     <path d="M6 7v10M18 9c0 5-6 4-11.2 8.4" />
+  </Icon>
+);
+export const KeyIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="8" cy="15" r="4" />
+    <path d="m10.8 12.2 9.2-9.2M17 6l3 3M14.5 8.5l2 2" />
+  </Icon>
+);
+export const ChipIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="6" y="6" width="12" height="12" rx="2" />
+    <path d="M10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
+  </Icon>
+);
+export const SlidersIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
+    <circle cx="16" cy="6" r="2" />
+    <circle cx="10" cy="12" r="2" />
+    <circle cx="18" cy="18" r="2" />
   </Icon>
 );

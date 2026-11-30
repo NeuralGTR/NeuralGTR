@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { chatWindow } from "@/lib/chat/api-client";
 import { imageDescriber } from "@/lib/chat/image-describe";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -57,6 +58,7 @@ import type { Conversation, Project, SpendLimits } from "@/types/chat";
 import { ActionMenu } from "./action-menu";
 import { CanvasPanel } from "./canvas-panel";
 import { DonateDialog } from "./donate-dialog";
+import { RunningModels } from "./running-models";
 import { McpFormDialog } from "./mcp-form-dialog";
 import { ScreenSetupDialog } from "./screen-setup-dialog";
 import { Composer } from "./composer";
@@ -70,6 +72,7 @@ import { SchedulesDialog } from "./schedules-dialog";
 import { SearchDialog } from "./search-dialog";
 import { SelectionToolbar } from "./selection-toolbar";
 import { SideQuestionPanel } from "./side-question-panel";
+import type { ModelsTab } from "./models-settings";
 import { SettingsPage, type SettingsSection } from "./settings-page";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
@@ -85,15 +88,16 @@ import { SETUP_KEY, WelcomeDialog, WELCOME_KEY, type Route } from "./welcome-dia
 const SIDEBAR_KEY = "neuralgtr.sidebar";
 
 const SUGGESTIONS = [
-  { label: "Explain", icon: BulbIcon, text: "Explain how a transformer language model works" },
-  { label: "Code", icon: TerminalIcon, text: "Write a Python function that parses a CSV file" },
-  { label: "Ideas", icon: SparkleIcon, text: "Give me three ideas for a weekend project" },
-  { label: "Surprise me", icon: ShuffleIcon, text: "Tell me something most people get wrong" },
-];
+  { id: "explain", icon: BulbIcon },
+  { id: "code", icon: TerminalIcon },
+  { id: "ideas", icon: SparkleIcon },
+  { id: "surprise", icon: ShuffleIcon },
+] as const;
 
-function greeting(): string {
+/** The part of the day the greeting names. */
+function dayPart(): "morning" | "afternoon" | "evening" {
   const h = new Date().getHours();
-  return h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+  return h < 5 ? "evening" : h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
 }
 
 /** `initialView`: "code" on /code, where NeuralGTR Code opens in this same shell (docs/product/web.md#code-page). */
@@ -111,13 +115,14 @@ function switchView(next: AppView, set: (v: AppView) => void) {
 }
 
 export function ChatApp({ initialView = "chat" }: { initialView?: AppView } = {}) {
+  const t = useTranslations("chat.chatApp");
   // Chat state lives in localStorage, so render only in the browser.
   const isClient = useIsClient();
   return isClient ? (
     <ChatView initialView={initialView} />
   ) : (
     // While the app starts: the mark, fading in only if starting takes a moment (no flash on fast loads).
-    <div className="flex h-dvh items-center justify-center bg-background text-foreground" aria-busy="true" aria-label="Loading NeuralGTR">
+    <div className="flex h-dvh items-center justify-center bg-background text-foreground" aria-busy="true" aria-label={t("loadingNeuralgtr")}>
       <span className="app-splash flex h-12 w-12 items-center justify-center rounded-2xl bg-foreground text-background">
         <LogoMark size={24} />
       </span>
@@ -152,6 +157,7 @@ type AppView = "chat" | "code";
 const viewOf = (path: string): AppView => (path === "/app/code" || path.startsWith("/app/code/") ? "code" : "chat");
 
 function ChatView({ initialView }: { initialView: AppView }) {
+  const t = useTranslations("chat.chatApp");
   // Chats and Code share this shell: switching keeps the sidebar (its width, account, Donate, Settings) and only
   // swaps the middle of the sidebar and the main column. The address follows (/app or /app/code) without a page load.
   const [view, setViewState] = useState<AppView>(initialView);
@@ -248,10 +254,12 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const [desktopOpen, setDesktopOpen] = useState(loadSidebarOpen);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // The section Settings opens on (the model menu's "Connect your own API key" opens Models).
+  // The section Settings opens on (the model menu's Add buttons open Models, on its local or providers tab).
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
-  const openSettings = useCallback((section: SettingsSection = "general") => {
+  const [modelsTab, setModelsTab] = useState<ModelsTab | undefined>(undefined);
+  const openSettings = useCallback((section: SettingsSection = "general", tab?: ModelsTab) => {
     setSettingsSection(section);
+    setModelsTab(tab);
     setSettingsOpen(true);
   }, []);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -290,7 +298,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
         openSidebar: () => (isDesktop ? toggleDesktop(true) : setMobileOpen(true)),
         closeOnPhone: () => setMobileOpen(false),
         modEnter: chat.settings.sendKey === "mod-enter",
-        onConnect: () => openSettings("models"),
+        onConnect: (where) => openSettings("models", where),
         customModels: chat.settings.customModels,
         onCustomModel: (model) => chat.setSettings((s) => ({ ...s, customModels: [...s.customModels.filter((id) => id !== model), model].slice(-50) })),
         modelOptions: chat.settings.modelOptions,
@@ -300,11 +308,17 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const codeFrame = (content: ReactNode) => (
     <main className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-background" inert={!isDesktop && mobileOpen}>
       <header data-titlebar="main" data-sidebar-closed={desktopOpen ? undefined : ""} className="flex h-16 shrink-0 items-center px-3 sm:px-4">
-        <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open sidebar" className={`${iconBtn} md:hidden`}>
+        <button type="button" onClick={() => setMobileOpen(true)} aria-label={t("openSidebar")} className={`${iconBtn} md:hidden`}>
           <SidebarIcon />
         </button>
         {!desktopOpen && (
-          <button type="button" onClick={() => toggleDesktop(true)} aria-label="Open sidebar" title="Open sidebar (⌘B)" className={`${iconBtn} hidden md:flex`}>
+          <button
+            type="button"
+            onClick={() => toggleDesktop(true)}
+            aria-label={t("openSidebar")}
+            title={t("openSidebarB")}
+            className={`${iconBtn} hidden md:flex`}
+          >
             <SidebarIcon />
           </button>
         )}
@@ -404,7 +418,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const preview = usePreview();
   const toggleCanvas = () => {
     closePreview();
-    setCanvas((c) => (c ? { ...c, open: !c.open || !!preview } : { title: "Untitled", language: "markdown", content: "", versions: [], open: true }));
+    setCanvas((c) => (c ? { ...c, open: !c.open || !!preview } : { title: t("untitled"), language: "markdown", content: "", versions: [], open: true }));
   };
 
   // Voice mode speaks the reply while it is still being written (docs/product/web.md#voice-mode).
@@ -475,25 +489,19 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const toComposer = (text: string) => setInsert((p) => ({ key: (p?.key ?? 0) + 1, text }));
   const side = useSideQuestion(chatSideRequest(chat.settings, chat.models, messages), chat.activeId);
   const picker = (placement: "up" | "down") => (
-        <span data-tip="model" className="contents">
-          <ModelPicker
-            placement={placement}
-            models={chat.models}
-            value={chat.settings.model}
-            forChat
-            online={online}
-            onChange={(model) => chat.setSettings((s) => ({ ...s, model }))}
-            options={chat.settings.modelOptions}
-            onConnect={() => openSettings("models")}
-            onCustom={(model) =>
-              chat.setSettings((s) => ({
-                ...s,
-                model,
-                customModels: [...s.customModels.filter((id) => id !== model), model].slice(-50),
-              }))
-            }
-          />
-        </span>
+    <span data-tip="model" className="contents">
+      <ModelPicker
+        placement={placement}
+        models={chat.models}
+        value={chat.settings.model}
+        forChat
+        online={online}
+        onChange={(model) => chat.setSettings((s) => ({ ...s, model }))}
+        options={chat.settings.modelOptions}
+        onConnect={(where) => openSettings("models", where)}
+        onCustom={(model) => chat.setSettings((s) => ({ ...s, model, customModels: [...s.customModels.filter((id) => id !== model), model].slice(-50) }))}
+      />
+    </span>
   );
   const chatSlash = useChatSkills(chat.settings.skills);
   const composer = (
@@ -636,7 +644,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
       {mobileOpen && (
         <button
           type="button"
-          aria-label="Close sidebar"
+          aria-label={t("closeSidebar")}
           className="fixed inset-0 z-30 bg-[var(--overlay)] md:hidden"
           onClick={() => setMobileOpen(false)}
         />
@@ -663,12 +671,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
             data-sidebar-closed={desktopOpen ? undefined : ""}
             className="relative flex h-16 shrink-0 items-center gap-1 px-3 max-sm:h-14 max-sm:px-2 sm:px-4"
           >
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              aria-label="Open sidebar"
-              className={`${iconBtn} max-sm:h-10 max-sm:w-10 md:hidden`}
-            >
+            <button type="button" onClick={() => setMobileOpen(true)} aria-label={t("openSidebar")} className={`${iconBtn} max-sm:h-10 max-sm:w-10 md:hidden`}>
               <SidebarIcon />
             </button>
             {isPhone && <div className="flex min-w-0 flex-1 justify-center">{picker("down")}</div>}
@@ -677,15 +680,15 @@ function ChatView({ initialView }: { initialView: AppView }) {
                 <button
                   type="button"
                   onClick={() => toggleDesktop(true)}
-                  aria-label="Open sidebar"
-                  title="Open sidebar (⌘B)"
+                  aria-label={t("openSidebar")}
+                  title={t("openSidebarB")}
                   className={`${iconBtn} hidden md:flex`}
                 >
                   <SidebarIcon />
                 </button>
                 {/* Only when there is a chat to leave: on an empty new chat it would do nothing. */}
                 {chat.active && (
-                  <button type="button" onClick={startNew} aria-label="New chat" title="New chat (⌘O)" className={`${iconBtn} hidden md:flex`}>
+                  <button type="button" onClick={startNew} aria-label={t("newChat")} title={t("newChatO")} className={`${iconBtn} hidden md:flex`}>
                     <PlusIcon size={18} />
                   </button>
                 )}
@@ -695,7 +698,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
               <button
                 type="button"
                 onClick={() => setProjectOpen(activeProject)}
-                title="Project settings"
+                title={t("projectSettings")}
                 className="flex min-w-0 items-center max-sm:hidden gap-1.5 rounded-full px-3 py-1.5 text-sm text-muted hover:bg-hover hover:text-foreground"
               >
                 <FolderIcon size={15} />
@@ -707,42 +710,43 @@ function ChatView({ initialView }: { initialView: AppView }) {
                 type="button"
                 onClick={() => setShareFor(chat.active!.id)}
                 data-tip="share"
-                title={chat.active.shared ? "People in this chat, link, leave" : "Share this chat or chat together with others"}
+                title={chat.active.shared ? t("peopleInThisChat") : t("shareThisChatOr")}
                 className={`ml-auto flex h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors max-sm:hidden ${
                   chat.active.shared ? "bg-accent-soft text-accent-ink" : "text-muted hover:bg-hover hover:text-foreground"
                 }`}
               >
                 {chat.active.shared ? <UsersIcon size={16} /> : <ShareIcon size={16} />}
-                <span className="hidden sm:inline">{chat.active.shared ? `Shared · ${chat.active.shared.members}` : "Share"}</span>
+                <span className="hidden sm:inline">{chat.active.shared ? t("shared", { members: chat.active.shared.members }) : t("share")}</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => setDonateOpen(true)}
-              aria-label="Donate"
-              title="Support NeuralGTR with a donation"
+              aria-label={t("donate")}
+              title={t("supportNeuralgtrWithA")}
               className={`${chat.active && !isPrivate && sharingOn ? "" : "ml-auto"} flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm text-muted max-sm:hidden transition-colors hover:bg-hover hover:text-foreground`}
             >
               <HeartIcon size={16} />
-              <span className="hidden sm:inline">Donate</span>
+              <span className="hidden sm:inline">{t("donate")}</span>
             </button>
+            {bridge && <RunningModels onManage={() => openSettings("models", "local")} />}
             {isPrivate && !!chat.active?.messages.length && (
               <button
                 type="button"
                 onClick={chat.saveChat}
-                title="Keep this chat: save it to your chats like a normal one"
+                title={t("keepThisChatSave")}
                 className="flex h-9 items-center max-sm:hidden gap-1.5 rounded-full px-3 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground"
               >
                 <SaveIcon size={16} />
-                <span className="hidden sm:inline">Save chat</span>
+                <span className="hidden sm:inline">{t("saveChat")}</span>
               </button>
             )}
             <button
               type="button"
               onClick={togglePrivate}
               aria-pressed={isPrivate}
-              aria-label={isPrivate ? "Turn off private chat" : "Private chat"}
-              title={isPrivate ? "Leave private chat (⌘⇧P)" : "Private chat: not saved, no memory (⌘⇧P)"}
+              aria-label={isPrivate ? t("turnOffPrivateChat") : t("privateChat")}
+              title={isPrivate ? t("leavePrivateChatP") : t("privateChatNotSaved")}
               className={`flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors max-sm:h-10 max-sm:w-10 max-sm:justify-center max-sm:px-0 ${isPrivate ? "" : "max-sm:hidden"} ${
                 isPrivate
                   ? "border-transparent bg-accent-soft font-medium text-accent-ink"
@@ -750,28 +754,38 @@ function ChatView({ initialView }: { initialView: AppView }) {
               }`}
             >
               <IncognitoIcon size={16} />
-              <span className="hidden sm:inline">Private</span>
+              <span className="hidden sm:inline">{t("private")}</span>
             </button>
             {isPhone && (
               <ActionMenu
-                label="More"
+                label={t("more")}
                 direction="down"
                 align="right"
                 buttonClassName={`${iconBtn} h-10 w-10 aria-expanded:bg-hover aria-expanded:text-foreground`}
                 items={[
                   ...(chat.active && !isPrivate && sharingOn
-                    ? [{ label: chat.active.shared ? `Shared · ${chat.active.shared.members}` : "Share", icon: chat.active.shared ? UsersIcon : ShareIcon, onSelect: () => setShareFor(chat.active!.id) }]
+                    ? [
+                        {
+                          label: chat.active.shared ? t("shared", { members: chat.active.shared.members }) : t("share"),
+                          icon: chat.active.shared ? UsersIcon : ShareIcon,
+                          onSelect: () => setShareFor(chat.active!.id),
+                        },
+                      ]
                     : []),
-                  ...(activeProject ? [{ label: activeProject.name, hint: "Project settings", icon: FolderIcon, onSelect: () => setProjectOpen(activeProject) }] : []),
-                  ...(isPrivate && chat.active?.messages.length ? [{ label: "Save chat", hint: "Keep it in your chats", icon: SaveIcon, onSelect: chat.saveChat }] : []),
-                  { label: "Private chat", hint: "Not saved, no memory", icon: IncognitoIcon, onSelect: togglePrivate, on: isPrivate },
-                  { label: "Donate", hint: "Keep NeuralGTR free", icon: HeartIcon, onSelect: () => setDonateOpen(true) },
+                  ...(activeProject
+                    ? [{ label: activeProject.name, hint: t("projectSettings"), icon: FolderIcon, onSelect: () => setProjectOpen(activeProject) }]
+                    : []),
+                  ...(isPrivate && chat.active?.messages.length
+                    ? [{ label: t("saveChat"), hint: t("keepItInYour"), icon: SaveIcon, onSelect: chat.saveChat }]
+                    : []),
+                  { label: t("privateChat"), hint: t("notSavedNoMemory"), icon: IncognitoIcon, onSelect: togglePrivate, on: isPrivate },
+                  { label: t("donate"), hint: t("keepNeuralgtrFree"), icon: HeartIcon, onSelect: () => setDonateOpen(true) },
                 ]}
               >
                 <MoreIcon size={18} />
               </ActionMenu>
             )}
-            <button type="button" onClick={startNew} aria-label="New chat" className={`${iconBtn} max-sm:h-10 max-sm:w-10 md:hidden`}>
+            <button type="button" onClick={startNew} aria-label={t("newChat")} className={`${iconBtn} max-sm:h-10 max-sm:w-10 md:hidden`}>
               <EditIcon size={17} />
             </button>
           </header>
@@ -779,32 +793,13 @@ function ChatView({ initialView }: { initialView: AppView }) {
           {!online && (
             <div className="mx-auto mt-2 mb-2 flex w-full max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
               <p className="min-w-0 flex-1 truncate rounded-full bg-surface px-4 py-2 text-sm text-muted" title={chat.serverError ?? ""}>
-                Can&apos;t reach the model server. {chat.serverError}
+                {t("canTReachThe", { serverError: chat.serverError ?? "" })}
               </p>
               <button type="button" onClick={chat.refreshModels} className="shrink-0 rounded-full border border-border px-4 py-2 text-sm hover:bg-hover">
-                Retry
+                {t("retry")}
               </button>
             </div>
           )}
-
-          {(() => {
-            // Where this chat goes, whenever it isn't our own servers (docs/product/providers.md).
-            const provider = chat.models.find((m) => m.id === chat.settings.model)?.provider;
-            return (
-              provider && (
-                <div className="mx-auto mt-1 mb-1 w-full max-w-3xl px-4 sm:px-6">
-                  <p
-                    role="note"
-                    className="truncate text-center text-xs text-muted"
-                    title={`Messages, files and memory used in this chat are sent to ${provider.label} with your own key. Their data policy applies.`}
-                  >
-                    This chat goes to <span className="font-medium text-foreground/80">{provider.label}</span> with your key · their data
-                    policy applies
-                  </p>
-                </div>
-              )
-            );
-          })()}
 
           {chat.sync.notice && (
             <div className="mx-auto mt-1 mb-2 flex w-full max-w-3xl items-center gap-3 px-4 sm:px-6">
@@ -812,7 +807,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
                 {chat.sync.notice}
               </p>
               <button type="button" onClick={chat.sync.dismissNotice} className="shrink-0 rounded-full px-3 py-2 text-sm text-muted hover:bg-hover">
-                Dismiss
+                {t("dismiss")}
               </button>
             </div>
           )}
@@ -832,17 +827,17 @@ function ChatView({ initialView }: { initialView: AppView }) {
             <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-end px-4 pb-7 max-sm:justify-center max-sm:pb-4 sm:px-6">
               <div className="animate-fade-up px-1">
                 <h1 className="text-[28px] leading-[1.25] font-semibold tracking-[-0.02em] sm:text-[36px]">
-                  <span className="block">{isPrivate ? "Private chat" : greeting()}</span>
-                  <span className="mt-1 block text-muted/70">{isPrivate ? "Nothing here is saved." : "What’s on your mind?"}</span>
+                  <span className="block">{isPrivate ? t("privateChat") : t("greeting", { part: dayPart() })}</span>
+                  <span className="mt-1 block text-muted/70">{isPrivate ? t("nothingHereIsSaved") : t("whatSOnYour")}</span>
                 </h1>
                 <p className="mt-4 text-sm leading-6 text-muted">
                   {isPrivate
-                    ? "This chat does not use memory, and it is gone when you leave it or close the page."
+                    ? t("thisChatDoesNot")
                     : account.info?.user
-                      ? "Free and private. Your history syncs to your account, encrypted."
+                      ? t("freeAndPrivateYour")
                       : isDesktopApp
-                        ? "Free and private. No account needed, and your history stays on this computer."
-                        : "Free and private. No account needed, and your history stays in this browser."}
+                        ? t("freeAndPrivateNo")
+                        : t("freeAndPrivateNo2")}
                 </p>
               </div>
             </div>
@@ -882,13 +877,14 @@ function ChatView({ initialView }: { initialView: AppView }) {
             {nudge && promptEvery > 0 && <SignupNudge signupOpen={account.info?.signup !== "closed"} onDismiss={dismissNudge} />}
             {chat.sync.typing && (
               <p role="status" className="mb-2 px-2 text-xs text-muted">
-                Replying to {chat.sync.typing}…
+                {t("replyingTo", { typing: chat.sync.typing })}
               </p>
             )}
             {composer}
             {!isEmpty && (
               <p className="mt-2 text-center text-xs text-muted">
-                {isPrivate ? "Private chat: not saved, no memory. " : ""}AI can make mistakes. Check important info.
+                {isPrivate ? t("privateChatNotSaved2") : ""}
+                {t("aiCanMakeMistakes")}
               </p>
             )}
           </div>
@@ -896,21 +892,24 @@ function ChatView({ initialView }: { initialView: AppView }) {
             // Phones: one row of suggestions above the message box, swiped sideways.
             <div className="mx-auto w-full max-w-3xl flex-1 px-4 pb-6 max-sm:order-1 max-sm:flex-none max-sm:px-0 max-sm:pb-2 sm:px-6">
               <div className="grid grid-cols-1 gap-3 max-sm:flex max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-3 max-sm:overflow-x-auto max-sm:px-3 max-sm:[scrollbar-width:none] sm:grid-cols-2">
-                {SUGGESTIONS.map((s) => (
-                  <button
-                    key={s.label}
-                    type="button"
-                    onClick={() => sendOrAsk(s.text)}
-                    disabled={!online || chat.isStreaming}
-                    className="flex flex-col gap-2 rounded-2xl border border-border bg-background px-4 py-3.5 text-left transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-50 max-sm:w-[72%] max-sm:shrink-0 max-sm:snap-start max-sm:gap-1 max-sm:py-3"
-                  >
-                    <span className="flex items-center gap-2 text-[13px] text-muted">
-                      <s.icon size={15} />
-                      {s.label}
-                    </span>
-                    <span className="text-[15px] leading-snug font-medium">{s.text}</span>
-                  </button>
-                ))}
+                {SUGGESTIONS.map((s) => {
+                  const prompt = t("suggestions.prompt", { id: s.id });
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => sendOrAsk(prompt)}
+                      disabled={!online || chat.isStreaming}
+                      className="flex flex-col gap-2 rounded-2xl border border-border bg-background px-4 py-3.5 text-left transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-50 max-sm:w-[72%] max-sm:shrink-0 max-sm:snap-start max-sm:gap-1 max-sm:py-3"
+                    >
+                      <span className="flex items-center gap-2 text-[13px] text-muted">
+                        <s.icon size={15} />
+                        {t("suggestions.label", { id: s.id })}
+                      </span>
+                      <span className="text-[15px] leading-snug font-medium">{prompt}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -987,6 +986,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
       <SettingsPage
         open={settingsOpen}
         section={settingsSection}
+        modelsTab={modelsTab}
         onClose={() => setSettingsOpen(false)}
         settings={chat.settings}
         onChange={chat.setSettings}

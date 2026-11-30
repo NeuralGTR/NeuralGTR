@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
 import { transition, voiceStatus, type RealtimeState } from "@/lib/voice/realtime-machine";
@@ -39,6 +40,7 @@ interface Call {
  * turn's transcript in the chat, and cut the reply off on a tap.
  */
 export function useRealtimeVoice(options: RealtimeVoiceOptions) {
+  const tr = useTranslations("chat.voiceMode.realtime");
   const [state, dispatch] = useReducer(transition, { status: "off" } as RealtimeState);
   const call = useRef<Call | null>(null);
   const attempt = useRef(0);
@@ -73,13 +75,13 @@ export function useRealtimeVoice(options: RealtimeVoiceOptions) {
       hangUp();
       dispatch({ type: "failed", attempt: id, error });
     };
-    if (typeof RTCPeerConnection === "undefined") return fail("Realtime voice needs a browser with WebRTC.");
-    if (!navigator.mediaDevices?.getUserMedia) return fail("The microphone needs a secure page (HTTPS or localhost). Open NeuralGTR over HTTPS to talk.");
+    if (typeof RTCPeerConnection === "undefined") return fail(tr("needsWebRtc"));
+    if (!navigator.mediaDevices?.getUserMedia) return fail(tr("needsHttps"));
     let mic: MediaStream;
     try {
       mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch {
-      return fail("NeuralGTR can't use the microphone. Allow it in the browser's site settings, then try again.");
+      return fail(tr("micBlocked"));
     }
     if (attempt.current !== id) return void mic.getTracks().forEach((t) => t.stop());
     const pc = new RTCPeerConnection();
@@ -99,7 +101,7 @@ export function useRealtimeVoice(options: RealtimeVoiceOptions) {
     };
     pc.addTrack(mic.getTracks()[0], mic);
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === "failed") fail("The call dropped. Check your connection and start voice mode again.");
+      if (pc.connectionState === "failed") fail(tr("dropped"));
     };
     channel.onopen = () => dispatch({ type: "connected", attempt: id });
     channel.onmessage = (m) => {
@@ -129,12 +131,12 @@ export function useRealtimeVoice(options: RealtimeVoiceOptions) {
           if (e.transcript?.trim()) opts.current.onTurn("assistant", e.transcript);
           return;
         case "error":
-          return fail(`OpenAI: ${e.error?.message ?? "the call failed"}`);
+          return fail(tr("providerError", { error: e.error?.message ?? "none" }));
       }
     };
     c.timers.push(
       setTimeout(() => {
-        if (pc.connectionState !== "connected") fail("Realtime voice took too long to connect. Try again.");
+        if (pc.connectionState !== "connected") fail(tr("timedOut"));
       }, CONNECT_TIMEOUT_MS),
       setTimeout(stop, MAX_CALL_MS),
     );
@@ -147,14 +149,14 @@ export function useRealtimeVoice(options: RealtimeVoiceOptions) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ model: o.model, sdp: offer.sdp, voice: o.voice, language: o.language, instructions: o.instructions() }),
       });
-      if (!res.ok) return fail(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `Realtime voice failed (${res.status}).`);
+      if (!res.ok) return fail(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? tr("failedStatus", { status: String(res.status) }));
       const answer = await res.text();
       if (attempt.current !== id) return;
       await pc.setRemoteDescription({ type: "answer", sdp: answer });
     } catch (e) {
-      fail(`Realtime voice couldn't connect: ${e instanceof Error ? e.message : String(e)}`);
+      fail(tr("couldntConnect", { error: e instanceof Error ? e.message : String(e) }));
     }
-  }, [hangUp, stop]);
+  }, [hangUp, stop, tr]);
 
   /** Cuts the reply off (a tap on the circle). */
   const interrupt = useCallback(() => {

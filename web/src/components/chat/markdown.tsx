@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import "katex/dist/katex.min.css";
 
 import { createContext, memo, useContext, useMemo, type ComponentProps } from "react";
@@ -40,6 +41,7 @@ interface HastNode {
 const hastText = (n: HastNode): string => n.value ?? (n.children ?? []).map(hastText).join("");
 
 function CodeBlock({ children, node, ...props }: ComponentProps<"pre"> & { node?: HastNode }) {
+  const t = useTranslations("chat.markdown");
   // Fenced code is <pre><code class="language-x">. Read the raw text from the syntax
   // tree, since highlighting has already split it into spans.
   const code = node?.children?.find((c) => c.tagName === "code");
@@ -62,7 +64,7 @@ function CodeBlock({ children, node, ...props }: ComponentProps<"pre"> & { node?
   return (
     <div className="my-4 overflow-hidden rounded-2xl border border-border bg-code">
       <div className="flex items-center justify-between border-b border-border px-3 py-1.5 text-xs text-muted">
-        <span className="font-mono">{lang ?? "code"}</span>
+        <span className="font-mono">{lang ?? t("code")}</span>
         <span className="flex items-center gap-1">
           {preview && (
             <button
@@ -70,16 +72,16 @@ function CodeBlock({ children, node, ...props }: ComponentProps<"pre"> & { node?
               onClick={() => openPreview({ lang: preview, code: text })}
               className="rounded-full px-2 py-0.5 hover:bg-hover hover:text-foreground"
             >
-              Preview
+              {t("preview")}
             </button>
           )}
           <button
             type="button"
             onClick={() => openCanvas({ title: canvasTitle(text, lang ?? "text"), language: lang ?? "text", content: text })}
-            title="Open in canvas to edit it together"
+            title={t("openInCanvasTo")}
             className="rounded-full px-2 py-0.5 hover:bg-hover hover:text-foreground"
           >
-            Canvas
+            {t("canvas")}
           </button>
           <CopyButton text={text} showText className="rounded-full px-2 py-0.5 hover:bg-hover hover:text-foreground" />
         </span>
@@ -148,16 +150,17 @@ export const Markdown = memo(function Markdown({
   /** A ```choices question in it can be answered (lib/visuals/choices.ts). */
   interactive?: boolean;
 }) {
+  const tr = useTranslations("chat.markdown");
   // A quiz or flashcards written as lettered text (lib/visuals/quiz.ts) is drawn interactive, with the
   // reply's text before and after it as usual. Fenced blocks are handled in CodeBlock.
   const split = useMemo(() => {
     if (text.includes("```quiz") || text.includes("```flashcards")) return null;
     const q = splitTextQuiz(text, streaming);
-    if (q) return { before: q.before, after: q.after, label: "quiz", node: q.quiz && <QuizRunner key={text.length} quiz={q.quiz} /> };
+    if (q) return { before: q.before, after: q.after, label: tr("quiz"), node: q.quiz && <QuizRunner key={text.length} quiz={q.quiz} /> };
     const f = splitTextFlashcards(text, streaming);
-    if (f) return { before: f.before, after: f.after, label: "flashcards", node: f.cards && <FlashcardsRunner key={text.length} set={f.cards} /> };
+    if (f) return { before: f.before, after: f.after, label: tr("flashcards"), node: f.cards && <FlashcardsRunner key={text.length} set={f.cards} /> };
     return null;
-  }, [text, streaming]);
+  }, [text, streaming, tr]);
   const md = (t: string) =>
     t && (
       <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={components}>

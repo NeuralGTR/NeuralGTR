@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ComponentType } from "react";
 
 import { BoltIcon, GlobeIcon, HeartIcon, LinkIcon, LogoMark, MonitorIcon, ShieldIcon, type IconProps } from "@/components/ui/icons";
@@ -19,45 +20,6 @@ interface Point {
   icon: ComponentType<IconProps>;
 }
 
-// Only promises docs/product/direction.md marks true.
-const POINTS: Point[] = [
-  {
-    title: "Private",
-    text: "No account needed: your chats stay in this browser, or sync encrypted to your account. We don’t train on them.",
-    icon: ShieldIcon,
-  },
-  {
-    title: "Any model",
-    text: "Run one on your own computer in the desktop app, use your own key for any provider, or pick a hosted one. You always see where a chat goes.",
-    icon: MonitorIcon,
-  },
-  { title: "Does real work", text: "Files, web search, memory, charts and code, with whichever model you choose.", icon: BoltIcon },
-  { title: "Free", text: "No paid plan, no ads and no selling data. Kept going by the people who use it.", icon: HeartIcon },
-];
-
-// The desktop app's first question (docs/product/desktop.md#first-run). Every line about where data goes is one
-// docs/product/direction.md marks true.
-const ROUTES: { route: Route; title: string; tag?: string; text: string; icon: ComponentType<IconProps> }[] = [
-  {
-    route: "local",
-    title: "On this computer",
-    tag: "Recommended",
-    text: "Download a free open model (from 2.5 GB) and run it here. Nothing you send leaves your computer, and it works offline.",
-    icon: MonitorIcon,
-  },
-  {
-    route: "key",
-    title: "With your own API key",
-    text: "OpenAI, Anthropic, Gemini, OpenRouter or any OpenAI-compatible server. Chats go to that provider, under its terms.",
-    icon: LinkIcon,
-  },
-  {
-    route: "hosted",
-    title: "NeuralGTR's hosted models",
-    text: "Start right away with open models on our servers, free and with no account. Chats are sent there to be answered; we don't train on them or log their text.",
-    icon: GlobeIcon,
-  },
-];
 
 interface WelcomeDialogProps {
   open: boolean;
@@ -68,17 +30,31 @@ interface WelcomeDialogProps {
 
 /** The first-run welcome (docs/product/web.md#welcome): what NeuralGTR stands for, shown once per device. */
 export function WelcomeDialog({ open, onClose, onChoose }: WelcomeDialogProps) {
+  const t = useTranslations("chat.welcomeDialog");
+  // Only promises docs/product/direction.md marks true.
+  const POINTS: Point[] = [
+    { title: t("points.private"), text: t("points.privateText"), icon: ShieldIcon },
+    { title: t("points.anyModel"), text: t("points.anyModelText"), icon: MonitorIcon },
+    { title: t("points.realWork"), text: t("points.realWorkText"), icon: BoltIcon },
+    { title: t("points.free"), text: t("points.freeText"), icon: HeartIcon },
+  ];
+  // The desktop app's first question (docs/product/desktop.md#first-run). Every line about where data goes is one
+  // docs/product/direction.md marks true.
+  const ROUTES: { route: Route; title: string; tag?: string; text: string; icon: ComponentType<IconProps> }[] = [
+    { route: "local", title: t("routes.local"), tag: t("routes.recommended"), text: t("routes.localText"), icon: MonitorIcon },
+    { route: "key", title: t("routes.key"), text: t("routes.keyText"), icon: LinkIcon },
+    { route: "hosted", title: t("routes.hosted"), text: t("routes.hostedText"), icon: GlobeIcon },
+  ];
   if (onChoose)
     return (
-      <Modal open={open} onClose={() => onChoose("hosted")} title="Where should your chats run?" hideTitle className="w-[min(30rem,calc(100vw-2rem))]">
+      <Modal open={open} onClose={() => onChoose("hosted")} title={t("whereShouldYourChats")} hideTitle className="w-[min(30rem,calc(100vw-2rem))]">
         <div className="overflow-y-auto px-7 pt-8 pb-7">
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-foreground text-background">
             <LogoMark size={24} />
           </span>
-          <h2 className="mt-5 text-[22px] leading-tight font-semibold tracking-[-0.02em]">Where should your chats run?</h2>
+          <h2 className="mt-5 text-[22px] leading-tight font-semibold tracking-[-0.02em]">{t("whereShouldYourChats")}</h2>
           <p className="mt-1.5 text-sm leading-6 text-muted">
-            NeuralGTR works with any model. Pick where to start; the model menu under the message box always shows where a chat
-            goes, and you can switch at any time.
+            {t("neuralgtrWorksWithAny")}
           </p>
           <div className="mt-6 flex flex-col gap-2.5">
             {ROUTES.map((r, i) => (
@@ -109,13 +85,13 @@ export function WelcomeDialog({ open, onClose, onChoose }: WelcomeDialogProps) {
       </Modal>
     );
   return (
-    <Modal open={open} onClose={onClose} title="Welcome to NeuralGTR" hideTitle className="w-[min(27rem,calc(100vw-2rem))]">
+    <Modal open={open} onClose={onClose} title={t("welcomeToNeuralgtr")} hideTitle className="w-[min(27rem,calc(100vw-2rem))]">
       <div className="overflow-y-auto px-7 pt-8 pb-7">
         <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-foreground text-background">
           <LogoMark size={24} />
         </span>
-        <h2 className="mt-5 text-[22px] leading-tight font-semibold tracking-[-0.02em]">Welcome to NeuralGTR</h2>
-        <p className="mt-1.5 text-sm leading-6 text-muted">Your private AI workspace, for every model.</p>
+        <h2 className="mt-5 text-[22px] leading-tight font-semibold tracking-[-0.02em]">{t("welcomeToNeuralgtr")}</h2>
+        <p className="mt-1.5 text-sm leading-6 text-muted">{t("yourPrivateAiWorkspace")}</p>
         <ul className="mt-6 flex flex-col gap-4">
           {POINTS.map((p, i) => (
             <li key={p.title} className="animate-fade-up flex gap-3.5" style={{ animationDelay: `${80 + i * 60}ms` }}>
@@ -135,7 +111,7 @@ export function WelcomeDialog({ open, onClose, onChoose }: WelcomeDialogProps) {
           data-autofocus
           className="mt-7 h-11 w-full rounded-full bg-accent text-sm font-medium text-accent-foreground transition-opacity hover:opacity-85"
         >
-          Start chatting
+          {t("startChatting")}
         </button>
       </div>
     </Modal>

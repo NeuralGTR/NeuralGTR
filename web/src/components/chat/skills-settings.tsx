@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { SkillEditor } from "@/components/code/skills-panel";
@@ -28,6 +29,7 @@ const iconBtn = "flex size-9 shrink-0 items-center justify-center rounded-full t
  * Project skills are managed in Code (Inspector → Skills).
  */
 export function SkillsSettings({ settings, set }: { settings: ChatSettings; set: <K extends keyof ChatSettings>(key: K, value: ChatSettings[K]) => void }) {
+  const t = useTranslations("settings.skills");
   const desktop = useDesktopBridge();
   const offText = useSyncExternalStore(onSkillsOff, offKey, () => "");
   const off = new Set(offText ? offText.split("\n") : []);
@@ -91,16 +93,16 @@ export function SkillsSettings({ settings, set }: { settings: ChatSettings; set:
       return `Saved /${name}.`;
     });
   const remove = (s: SkillInfo) => {
-    if (!window.confirm(`Delete the skill ${s.name}?`)) return;
+    if (!window.confirm(t("confirmDelete", { name: s.name }))) return;
     void run(async () => {
       if (desktop) await deleteSkill(undefined, s.name, "user");
       else deleteBrowserSkill(s.name);
-      return `Deleted ${s.name}.`;
+      return t("deleted", { name: s.name });
     });
   };
   const exportOne = (s: SkillInfo) =>
     run(async () => {
-      if (desktop) return (await exportSkill(undefined, s.name)) ? `Exported ${s.name}.` : null;
+      if (desktop) return (await exportSkill(undefined, s.name)) ? t("exported", { name: s.name }) : null;
       const b = browserSkills().find((x) => x.name === s.name);
       if (b) downloadFile(`${b.name}.SKILL.md`, skillMarkdown(b), "text/markdown");
     });
@@ -127,12 +129,12 @@ export function SkillsSettings({ settings, set }: { settings: ChatSettings; set:
           <li key={b.name} className="flex items-center gap-2 py-3">
             <div className="min-w-0 flex-1">
               <p className="font-mono text-[13px]">/{b.name}</p>
-              <p className="text-sm leading-5 text-muted">{shadowed ? "Replaced by your own skill of this name." : b.description}</p>
+              <p className="text-sm leading-5 text-muted">{shadowed ? t("replacedByYourOwn") : b.description}</p>
             </div>
-            <button type="button" onClick={() => customize(b)} aria-label={`Customize ${b.name}`} title="Customize (saves your own copy that replaces it)" className={iconBtn}>
+            <button type="button" onClick={() => customize(b)} aria-label={t("customize", { name: b.name })} title={t("customizeSavesYourOwn")} className={iconBtn}>
               <EditIcon size={15} />
             </button>
-            {!shadowed && <Switch checked={!off.has(b.name)} onChange={(on) => setSkillOff(b.name, !on)} label={`${b.name} on`} />}
+            {!shadowed && <Switch checked={!off.has(b.name)} onChange={(on) => setSkillOff(b.name, !on)} label={t("on", { name: b.name })} />}
           </li>
         );
       })}
@@ -142,18 +144,18 @@ export function SkillsSettings({ settings, set }: { settings: ChatSettings; set:
   return (
     <>
       <Row
-        title="Skills in chats"
-        hint="Skills are instructions for a kind of task. The model sees their names and loads one when a request fits; type / in the message box to run one yourself. Works with any model that can call tools."
+        title={t("skillsInChats")}
+        hint={t("skillsAreInstructionsFor")}
       >
-        <Switch checked={settings.skills !== false} onChange={(v) => set("skills", v)} label="Skills in chats" />
+        <Switch checked={settings.skills !== false} onChange={(v) => set("skills", v)} label={t("skillsInChats")} />
       </Row>
 
       <Row
-        title="Your skills"
+        title={t("yourSkills")}
         hint={
           desktop
-            ? "Used in chats and in every Code project. They are folders with a SKILL.md in ~/.neuralgtr/skills, so other tools that read skills can use them too."
-            : "Used in your chats, and kept in this browser. In NeuralGTR Desktop your skills are folders in ~/.neuralgtr/skills, shared with Code."
+            ? t("usedInChatsAnd")
+            : t("usedInYourChats")
         }
         stack
       >
@@ -163,21 +165,21 @@ export function SkillsSettings({ settings, set }: { settings: ChatSettings; set:
             onClick={() => setDraft({ scope: "user", name: "", description: "", body: "" })}
             className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground"
           >
-            <PlusIcon size={15} /> New skill
+            <PlusIcon size={15} /> {t("newSkill")}
           </button>
           {desktop ? (
             <>
               <button type="button" onClick={() => void run(async () => ((await importSkill(undefined, "user", "zip")) ? "Imported." : null))} className={secondaryBtn}>
-                Import .zip
+                {t("importZip")}
               </button>
               <button type="button" onClick={() => void run(async () => ((await importSkill(undefined, "user", "folder")) ? "Imported." : null))} className={secondaryBtn}>
-                Import folder
+                {t("importFolder")}
               </button>
             </>
           ) : (
             <>
               <button type="button" onClick={() => fileInput.current?.click()} className={secondaryBtn}>
-                Import SKILL.md
+                {t("importSkillMd")}
               </button>
               <input
                 ref={fileInput}
@@ -204,35 +206,35 @@ export function SkillsSettings({ settings, set }: { settings: ChatSettings; set:
               <li key={s.name} className="flex items-center gap-1 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="font-mono text-[13px]">/{s.name}</p>
-                  <p className="text-sm leading-5 text-muted">{s.description || "No description"}</p>
+                  <p className="text-sm leading-5 text-muted">{s.description || t("noDescription")}</p>
                 </div>
-                <button type="button" onClick={() => void edit(s)} aria-label={`Edit ${s.name}`} title="Edit" className={iconBtn}>
+                <button type="button" onClick={() => void edit(s)} aria-label={t("edit", { name: s.name })} title={t("edit2")} className={iconBtn}>
                   <EditIcon size={15} />
                 </button>
-                <button type="button" onClick={() => void exportOne(s)} aria-label={`Export ${s.name}`} title={desktop ? "Export as .zip" : "Download SKILL.md"} className={iconBtn}>
+                <button type="button" onClick={() => void exportOne(s)} aria-label={t("export", { name: s.name })} title={desktop ? t("exportAsZip") : t("downloadSkillMd")} className={iconBtn}>
                   <DownloadIcon size={15} />
                 </button>
-                <button type="button" onClick={() => remove(s)} aria-label={`Delete ${s.name}`} title="Delete" className={`${iconBtn} hover:text-danger`}>
+                <button type="button" onClick={() => remove(s)} aria-label={t("delete", { name: s.name })} title={t("delete2")} className={`${iconBtn} hover:text-danger`}>
                   <TrashIcon size={15} />
                 </button>
                 <span className="ml-1">
-                  <Switch checked={!off.has(s.name)} onChange={(on) => setSkillOff(s.name, !on)} label={`${s.name} on`} />
+                  <Switch checked={!off.has(s.name)} onChange={(on) => setSkillOff(s.name, !on)} label={t("on", { name: s.name })} />
                 </span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted">None yet.</p>
+          <p className="text-sm text-muted">{t("noneYet")}</p>
         )}
       </Row>
 
       {desktop && <SkillCatalogs onChange={() => void reload()} />}
 
-      <Row title="Built in for chats" hint="Turn any off, or customize one: your copy replaces it." stack>
+      <Row title={t("builtInForChats")} hint={t("turnAnyOffOr")} stack>
         {builtInRows(CHAT_SKILLS)}
       </Row>
       {desktop && (
-        <Row title="Built in for Code" hint="Used in every Code project. A project's own skills are managed in Code, under Inspector → Skills." stack>
+        <Row title={t("builtInForCode")} hint={t("usedInEveryCode")} stack>
           {builtInRows(BUILT_IN_SKILLS)}
         </Row>
       )}

@@ -1,4 +1,6 @@
 import { DOWNLOAD_URL, SOURCE_URL } from "@/lib/site";
+import { translator } from "@/lib/i18n/core";
+import { DEFAULT_LOCALE, type Locale } from "@/messages";
 
 import type { SiteIconName } from "./parts";
 
@@ -25,127 +27,7 @@ export interface Product {
   status: string;
 }
 
-export const PRODUCTS: Product[] = [
-  {
-    id: "desktop",
-    name: "Desktop app",
-    line: "The main app: runs models on your computer",
-    icon: "computer",
-    title: "The whole workspace, on your own computer",
-    lead: "NeuralGTR Desktop is the full app for macOS, Windows and Linux, and the one that runs open models on your own machine. Pick a recommended model, it downloads and starts, and your chats never leave the computer.",
-    points: [
-      "Runs open models with llama.cpp: a recommended one in one click, or any GGUF from Hugging Face",
-      "Connects to Ollama, LM Studio or any OpenAI-compatible server you already run",
-      "Everything in the browser app, plus your MCP servers in chats",
-      "Works without an account; sign in only if you want sync",
-      "macOS, Windows and Linux: deb, rpm, AppImage, Flatpak, Snap and AUR",
-    ],
-    available: !!DOWNLOAD_URL,
-    status: DOWNLOAD_URL ? "Free download" : "Coming soon",
-  },
-  {
-    id: "code",
-    name: "NeuralGTR Code",
-    line: "A coding agent that works in your projects",
-    icon: "code",
-    title: "A coding agent that stays on your machine",
-    lead: "Code reads your project, edits files, runs your commands and tests, and shows every change as a diff you can rewind. It works with any model, including one running on your computer.",
-    points: [
-      "Reads your project, edits files, runs your commands and tests",
-      "Asks before commands; diffs, checkpoints and rewind for every change",
-      "Optional sandbox per project on macOS, Linux and Windows",
-      "Parallel sessions on their own git branches, plan mode, MCP, skills and hooks",
-      "Token and dollar caps per turn and session",
-    ],
-    available: !!DOWNLOAD_URL,
-    status: DOWNLOAD_URL ? "In the desktop app" : "Coming soon, with the desktop app",
-  },
-  {
-    id: "cli",
-    name: "ngtr for the terminal",
-    line: "The agent as a command, for SSH and scripts",
-    icon: "terminal",
-    title: "Code in your terminal",
-    lead: "ngtr is the same coding agent as a command: a full-screen interface in your terminal, or one-shot runs for scripts and CI. A VS Code extension opens it beside your editor with the file you're in.",
-    points: [
-      "The same agent, tools and permissions as Code in the desktop app",
-      "Works over SSH, in scripts and in CI",
-      "A VS Code extension opens it next to your editor",
-      "Sessions, checkpoints and approvals kept on your computer",
-    ],
-    available: !!DOWNLOAD_URL,
-    status: DOWNLOAD_URL ? "Comes with the desktop app" : "Coming soon, with the desktop app",
-  },
-  {
-    id: "extension",
-    name: "Chrome extension",
-    line: "A side-panel chat, and an agent for sites",
-    icon: "browser",
-    title: "NeuralGTR in your own browser",
-    lead: "A side-panel chat next to the page you're on, and an agent that can use sites for you in your own Chrome. It asks before it touches a new site, and you can pause it at any time.",
-    points: [
-      "A chat in Chrome's side panel, with any model",
-      "An agent that clicks, types and reads pages in a tab group of its own",
-      "Asks before each new site; pause or stop it at any time",
-      "Links to the desktop app or your account",
-    ],
-    available: false,
-    status: "Coming soon to the Chrome Web Store",
-  },
-  {
-    id: "web",
-    name: "Browser app",
-    line: "Nothing to install, no account",
-    icon: "chat",
-    title: "The app in any browser",
-    lead: "Chat in any browser with our hosted open models or your own API keys. As a guest your history stays in that browser; sign in only if you want it on other devices too.",
-    points: [
-      "No sign-up: chat as a guest, with your history kept in this browser",
-      "Our hosted open models, free, or your own API keys",
-      "Documents, web search, voice, memory, charts and Python",
-      "Install it as an app on your computer or phone",
-    ],
-    available: true,
-    status: "Available now",
-  },
-];
 
-export const product = (id: ProductId): Product => PRODUCTS.find((p) => p.id === id)!;
-
-/** The three places the model that answers can run, and where your messages go for each. */
-export const ROUTES: { icon: SiteIconName; title: string; where: string; body: string; data: string }[] = [
-  {
-    icon: "computer",
-    title: "On your computer",
-    where: "Desktop app",
-    body: "The desktop app downloads a free open model and runs it on your own machine. It works offline.",
-    data: "They stay on your computer.",
-  },
-  {
-    icon: "key",
-    title: "Your own API key",
-    where: "Desktop or browser",
-    body: "Connect OpenAI, Anthropic, Gemini, OpenRouter, or any OpenAI-compatible server, including your company's own.",
-    data: "To the provider you picked, under its terms.",
-  },
-  {
-    icon: "globe",
-    title: "Our hosted models",
-    where: "Desktop or browser",
-    body: "Open models we run for you, free and with no account. The quickest way to try NeuralGTR.",
-    data: "To our servers to be answered. We don't train on them or log their text.",
-  },
-];
-
-/** Local model servers the app works with: `logo` names a mark in AppLogo (ui/provider-logos.tsx), `icon` a line icon where there is none. */
-export const ENGINES: { name: string; logo?: string; icon?: "terminal" | "cloud" }[] = [
-  { name: "Any GGUF on Hugging Face", logo: "Hugging Face" },
-  { name: "llama.cpp", icon: "terminal" },
-  { name: "Ollama", logo: "Ollama" },
-  { name: "LM Studio", logo: "LM Studio" },
-  { name: "vLLM", logo: "vLLM" },
-  { name: "Any OpenAI-compatible server", icon: "cloud" },
-];
 export const KEYS = [
   { kind: "openai", name: "OpenAI" },
   { kind: "anthropic", name: "Anthropic" },
@@ -156,115 +38,261 @@ export const KEYS = [
   { kind: "openrouter", name: "OpenRouter" },
 ] as const;
 
-/** The features every product has (the /features page). */
-export const FEATURES: { icon: SiteIconName; title: string; body: string }[] = [
-  { icon: "search", title: "Web search with sources", body: "Numbered citations you can click; self-host the search too." },
-  { icon: "doc", title: "Long documents", body: "PDFs, Word, spreadsheets. Big files are searched in full, not truncated." },
-  { icon: "chart", title: "Charts and tables", body: "Answers as charts, tables, diagrams, quizzes and flashcards, with CSV export." },
-  { icon: "mic", title: "Voice", body: "Talk instead of type. Speech recognition and the voice can run on your device." },
-  { icon: "bookmark", title: "Memory you control", body: "See, edit, pin or delete everything it remembers. Off for private chats." },
-  { icon: "code", title: "Python built in", body: "Analyses data in a Python runtime inside your browser, not on a server." },
-];
-
-export const MORE = [
-  ["Projects", "Folders of chats that share instructions and files."],
-  ["Private chats", "Not saved, no memory, never synced."],
-  ["Skills", "Reusable instructions, called with /name."],
-  ["MCP servers", "Your tools and data sources, in chats and Code."],
-  ["Canvas", "A side editor for drafts and code the model edits with you."],
-  ["Usage limits", "Token and dollar caps per turn and session in Code."],
-  ["Sharing", "Read-only links, or a live chat with your team."],
-  ["Install as an app", "From the browser on desktop and phone."],
-];
-
-/** Privacy promises: only ones docs/product/direction.md marks true. */
-export const PROMISES = [
-  { title: "No account needed", body: "In the desktop app or the browser. A guest's history stays in that browser." },
-  { title: "We don't train on your chats", body: "No pipeline uses them. We show no ads and sell no data." },
-  { title: "No message text in our logs", body: "Our servers don't write what you send to their logs." },
-  { title: "Synced data is encrypted", body: "If you sign in and sync, your data is encrypted at rest with a key per user." },
-  { title: "Private chats stay private", body: "Never synced, saved or remembered." },
-  { title: "Your keys stay secret", body: "Provider keys are encrypted and never sent back to the browser." },
-];
-
-export const TEAMS = [
-  ["Self-host everything", "The app and web search from one container image, pointed at your own model servers."],
-  ["Local by default", "Staff run models on their own laptops; nothing leaves the device."],
-  ["Team policy", "A managed policy file sets what the desktop app and its agent may do."],
-  ["Admin console", "Accounts, staff roles, passkeys, two-step sign-in and an audit log."],
-  ["Spending caps", "Token and dollar caps per turn and session for the coding agent."],
-  ["Sandboxed agent", "Code's commands run in the OS sandbox, and computer access is asked every time."],
-];
-
 /**
  * The comparison (/compare). Only features each product has publicly, kept conservative: a cell that needs a
- * qualifier says it in words instead of a tick. Check every cell against the products' own pages when you change it,
+ * qualifier says it in words instead of a tick. Columns follow RIVALS (Ollama checked 2026-11-30 on ollama.com: the
+ * app chats with files, web search is an API that needs an Ollama account, `ollama launch` starts other coding tools). Check every cell against the products' own pages when you change it,
  * and update COMPARED_AS_OF. Names and logos belong to their owners.
  */
-export const COMPARED_AS_OF = "November 2026";
+export const COMPARED_AS_OF = "2026-11";
 export type Mark = boolean | string;
 export const RIVALS: { name: string; logo?: "openai"; app?: string }[] = [
   { name: "ChatGPT", logo: "openai" },
   { name: "Claude", app: "Claude" },
   { name: "opencode", app: "opencode" },
   { name: "LM Studio", app: "LM Studio" },
-];
-export const COMPARE: { feature: string; marks: [Mark, Mark, Mark, Mark, Mark] }[] = [
-  { feature: "Runs models on your own computer", marks: [true, false, false, "Through a local server", true] },
-  { feature: "Models from any provider, with your own keys", marks: [true, false, false, true, false] },
-  { feature: "Use it without an account", marks: [true, "Limited", false, true, true] },
-  { feature: "Chat with your documents", marks: [true, true, true, false, true] },
-  { feature: "Web search", marks: [true, true, true, true, "With a plugin"] },
-  { feature: "Voice conversations", marks: [true, true, true, false, false] },
-  { feature: "Coding agent that edits your project", marks: [true, "Separate app", "Separate app", true, false] },
-  { feature: "Free to use", marks: [true, "Free tier", "Free tier", true, true] },
-  // Only once the repository is public (lib/site.ts).
-  ...(SOURCE_URL ? [{ feature: "Open-source code", marks: [true, false, false, true, false] as [Mark, Mark, Mark, Mark, Mark] }] : []),
-];
-export const SWITCHING = [
-  { from: "ChatGPT or Claude", body: "Keep using their models with your own key, next to free local ones, in one app that shows where each chat goes." },
-  { from: "opencode", body: "The same any-model coding agent idea, plus a full chat app with documents, web search, voice and memory." },
-  { from: "LM Studio", body: "Keep your local models, and add web search, voice, memory, cloud models when you need them, and a coding agent." },
+  { name: "Ollama", app: "Ollama" },
 ];
 
-export const FAQ = [
-  {
-    q: "Is NeuralGTR a hosted service?",
-    a: "Only if you want it to be. The app runs on your computer (the desktop app) or in your browser, and your chats are kept there unless you sign in to sync. The model that answers runs where you choose: on your computer, at a provider you connect, or on our servers. Every chat shows which.",
-  },
-  {
-    q: "What do I need to run a model locally?",
-    a: "The desktop app, and a computer with enough memory for the model you pick: a small model runs on most laptops from the last few years, bigger ones want 16–32 GB. Download a recommended model or any GGUF from Hugging Face in the app, or point it at a server you already run, like Ollama or LM Studio. For now the app runs models with llama.cpp installed next to it (on a Mac: brew install llama.cpp).",
-  },
-  {
-    q: "Does anything leave my computer with a local model?",
-    a: "Not your chat. It goes to the model on loopback on your own machine, and it works with the network off. Only features you ask for that need the internet, like web search, go out, and the app shows when they do.",
-  },
-  {
-    q: "Do I need an account?",
-    a: "No. The desktop app works without one, and the browser app lets you chat as a guest with your history kept in that browser. An account is optional: it syncs between devices, encrypted, and lets you share chats.",
-  },
-  {
-    q: "Is it really free?",
-    a: "Yes. No paid plan and no ads. Local models and your own keys have no limits from us; the hosted models have a fair-use allowance so they stay free for everyone.",
-  },
-  {
-    q: "Can my company run it on its own servers?",
-    a: "Yes. The app and its search engine self-host from one container image, pointed at your own model servers, with accounts, passkeys and an admin console. The desktop app reads a team policy file your IT can manage.",
-  },
-  {
-    q: "What happens when I use a cloud provider's model?",
-    a: "Your chat goes to the provider you chose, with your own key, under your agreement with them. The app always shows which provider a chat goes to, and we don't add anything to it.",
-  },
-];
+/** The website's words in a locale (the `site` catalog's `content` messages), with the structure they hang on. */
+export function siteContent(locale: Locale = DEFAULT_LOCALE) {
+  const t = translator("site", locale);
+  const PRODUCTS: Product[] = [
+    {
+      id: "desktop",
+      name: t("content.products.desktop.name"),
+      line: t("content.products.desktop.line"),
+      icon: "computer",
+      title: t("content.products.desktop.title"),
+      lead: t("content.products.desktop.lead"),
+      points: [
+        t("content.products.desktop.points.runsOpenModels"),
+        t("content.products.desktop.points.connectsToOllama"),
+        t("content.products.desktop.points.everythingInThe"),
+        t("content.products.desktop.points.computerAccessWhen"),
+        t("content.products.desktop.points.worksWithoutAn"),
+        t("content.products.desktop.points.macosWindowsAnd"),
+      ],
+      available: !!DOWNLOAD_URL,
+      status: DOWNLOAD_URL ? t("content.products.desktop.status") : t("content.products.desktop.statusSoon"),
+    },
+    {
+      id: "code",
+      name: t("content.products.code.name"),
+      line: t("content.products.code.line"),
+      icon: "code",
+      title: t("content.products.code.title"),
+      lead: t("content.products.code.lead"),
+      points: [
+        t("content.products.code.points.readsYourProject"),
+        t("content.products.code.points.asksBeforeCommands"),
+        t("content.products.code.points.optionalSandboxPer"),
+        t("content.products.code.points.parallelSessionsOn"),
+        t("content.products.code.points.tokenAndDollar"),
+      ],
+      available: !!DOWNLOAD_URL,
+      status: DOWNLOAD_URL ? t("content.products.code.status") : t("content.products.code.statusSoon"),
+    },
+    {
+      id: "cli",
+      name: t("content.products.cli.name"),
+      line: t("content.products.cli.line"),
+      icon: "terminal",
+      title: t("content.products.cli.title"),
+      lead: t("content.products.cli.lead"),
+      points: [
+        t("content.products.cli.points.theSameAgent"),
+        t("content.products.cli.points.worksOverSsh"),
+        t("content.products.cli.points.aVsCode"),
+        t("content.products.cli.points.sessionsCheckpointsAnd"),
+      ],
+      available: !!DOWNLOAD_URL,
+      status: DOWNLOAD_URL ? t("content.products.cli.status") : t("content.products.cli.statusSoon"),
+    },
+    {
+      id: "extension",
+      name: t("content.products.extension.name"),
+      line: t("content.products.extension.line"),
+      icon: "browser",
+      title: t("content.products.extension.title"),
+      lead: t("content.products.extension.lead"),
+      points: [
+        t("content.products.extension.points.aChatIn"),
+        t("content.products.extension.points.anAgentThat"),
+        t("content.products.extension.points.asksBeforeEach"),
+        t("content.products.extension.points.linksToThe"),
+      ],
+      available: false,
+      status: t("content.products.extension.status"),
+    },
+    {
+      id: "web",
+      name: t("content.products.web.name"),
+      line: t("content.products.web.line"),
+      icon: "chat",
+      title: t("content.products.web.title"),
+      lead: t("content.products.web.lead"),
+      points: [
+        t("content.products.web.points.noSignUp"),
+        t("content.products.web.points.ourHostedOpen"),
+        t("content.products.web.points.documentsWebSearch"),
+        t("content.products.web.points.installItAs"),
+      ],
+      available: true,
+      status: t("content.products.web.status"),
+    },
+  ];
 
-/** The site's pages, as the header and footer link them. */
-export const PAGES = [
-  { href: "/how-it-works", label: "How it works" },
-  { href: "/products", label: "Products" },
-  { href: "/features", label: "Features" },
-  { href: "/compare", label: "Compare" },
-  { href: "/privacy", label: "Privacy" },
-  { href: "/teams", label: "Teams" },
-  { href: "/faq", label: "FAQ" },
-];
+  const product = (id: ProductId): Product => PRODUCTS.find((p) => p.id === id)!;
+
+  /** The three places the model that answers can run, and where your messages go for each. */
+  const ROUTES: { icon: SiteIconName; title: string; where: string; body: string; data: string }[] = [
+    {
+      icon: "computer",
+      title: t("content.routes.onYourComputer.title"),
+      where: t("content.routes.onYourComputer.where"),
+      body: t("content.routes.onYourComputer.body"),
+      data: t("content.routes.onYourComputer.data"),
+    },
+    {
+      icon: "key",
+      title: t("content.routes.yourOwnApi.title"),
+      where: t("content.routes.yourOwnApi.where"),
+      body: t("content.routes.yourOwnApi.body"),
+      data: t("content.routes.yourOwnApi.data"),
+    },
+    {
+      icon: "globe",
+      title: t("content.routes.ourHostedModels.title"),
+      where: t("content.routes.ourHostedModels.where"),
+      body: t("content.routes.ourHostedModels.body"),
+      data: t("content.routes.ourHostedModels.data"),
+    },
+  ];
+
+  /** Local model servers the app works with: `logo` names a mark in AppLogo (ui/provider-logos.tsx), `icon` a line icon where there is none. */
+  const ENGINES: { name: string; logo?: string; icon?: "terminal" | "cloud" }[] = [
+    { name: t("content.engines.anyGgufOn.name"), logo: "Hugging Face" },
+    { name: "llama.cpp", icon: "terminal" },
+    { name: "Ollama", logo: "Ollama" },
+    { name: "LM Studio", logo: "LM Studio" },
+    { name: "vLLM", logo: "vLLM" },
+    { name: t("content.engines.anyOpenaiCompatible.name"), icon: "cloud" },
+  ];
+
+  /** The features every product has (the /features page). */
+  const FEATURES: { icon: SiteIconName; title: string; body: string }[] = [
+    { icon: "search", title: t("content.features.webSearchWith.title"), body: t("content.features.webSearchWith.body") },
+    { icon: "doc", title: t("content.features.longDocuments.title"), body: t("content.features.longDocuments.body") },
+    { icon: "chart", title: t("content.features.chartsAndTables.title"), body: t("content.features.chartsAndTables.body") },
+    { icon: "mic", title: t("content.features.voice.title"), body: t("content.features.voice.body") },
+    { icon: "bookmark", title: t("content.features.memoryYouControl.title"), body: t("content.features.memoryYouControl.body") },
+    { icon: "code", title: t("content.features.pythonBuiltIn.title"), body: t("content.features.pythonBuiltIn.body") },
+  ];
+
+  const MORE = [
+    [t("content.more.projects.title"), t("content.more.projects.body")],
+    [t("content.more.privateChats.title"), t("content.more.privateChats.body")],
+    [t("content.more.skills.title"), t("content.more.skills.body")],
+    [t("content.more.mcpServers.title"), t("content.more.mcpServers.body")],
+    [t("content.more.canvas.title"), t("content.more.canvas.body")],
+    [t("content.more.usageLimits.title"), t("content.more.usageLimits.body")],
+    [t("content.more.sharing.title"), t("content.more.sharing.body")],
+    [t("content.more.installAsAn.title"), t("content.more.installAsAn.body")],
+  ];
+
+  /** Privacy promises: only ones docs/product/direction.md marks true. */
+  const PROMISES = [
+    { title: t("content.promises.noAccountNeeded.title"), body: t("content.promises.noAccountNeeded.body") },
+    { title: t("content.promises.weDonT.title"), body: t("content.promises.weDonT.body") },
+    { title: t("content.promises.noMessageText.title"), body: t("content.promises.noMessageText.body") },
+    { title: t("content.promises.syncedDataIs.title"), body: t("content.promises.syncedDataIs.body") },
+    { title: t("content.promises.privateChatsStay.title"), body: t("content.promises.privateChatsStay.body") },
+    { title: t("content.promises.yourKeysStay.title"), body: t("content.promises.yourKeysStay.body") },
+  ];
+
+  const TEAMS = [
+    [t("content.teams.selfHostEverything.title"), t("content.teams.selfHostEverything.body")],
+    [t("content.teams.localByDefault.title"), t("content.teams.localByDefault.body")],
+    [t("content.teams.teamPolicy.title"), t("content.teams.teamPolicy.body")],
+    [t("content.teams.adminConsole.title"), t("content.teams.adminConsole.body")],
+    [t("content.teams.spendingCaps.title"), t("content.teams.spendingCaps.body")],
+    [t("content.teams.sandboxedAgent.title"), t("content.teams.sandboxedAgent.body")],
+  ];
+
+  const COMPARE: { feature: string; marks: [Mark, Mark, Mark, Mark, Mark, Mark] }[] = [
+    { feature: t("content.compare.runsModelsOn.feature"), marks: [true, false, false, t("content.compare.runsModelsOn.marks.throughALocal"), true, true] },
+    { feature: t("content.compare.modelsFromAny.feature"), marks: [true, false, false, true, false, false] },
+    { feature: t("content.compare.useItWithout.feature"), marks: [true, t("content.compare.useItWithout.marks.limited"), false, true, true, true] },
+    { feature: t("content.compare.chatWithYour.feature"), marks: [true, true, true, false, true, true] },
+    { feature: t("content.compare.webSearch.feature"), marks: [true, true, true, true, t("content.compare.webSearch.marks.withAPlugin"), t("content.compare.webSearch.marks.withAnAccount")] },
+    { feature: t("content.compare.voiceConversations.feature"), marks: [true, true, true, false, false, false] },
+    { feature: t("content.compare.codingAgentThat.feature"), marks: [true, t("content.compare.codingAgentThat.marks.separateApp"), t("content.compare.codingAgentThat.marks.separateApp"), true, false, t("content.compare.codingAgentThat.marks.launchesOtherTools")] },
+    // Computer use (checked 2026-11-30): ChatGPT's desktop app (Computer Use plugin, macOS and Windows) and Claude's
+    // (macOS and Windows) click and type in your apps; opencode controls only its desktop app's attached browser; LM
+    // Studio (incl. Bionic) and Ollama ship none. Ours is screen control in the desktop app (macOS, Windows, Linux).
+    { feature: t("content.compare.usesYourApps.feature"), marks: [true, true, true, t("content.compare.usesYourApps.marks.browserOnly"), false, false] },
+    { feature: t("content.compare.freeToUse.feature"), marks: [true, t("content.compare.freeToUse.marks.freeTier"), t("content.compare.freeToUse.marks.freeTier"), true, true, true] },
+    // Only once the repository is public (lib/site.ts).
+    ...(SOURCE_URL ? [{ feature: t("content.compare.openSourceCode.feature"), marks: [true, false, false, true, false, true] as [Mark, Mark, Mark, Mark, Mark, Mark] }] : []),
+  ];
+
+  const SWITCHING = [
+    { from: t("content.switching.chatgptOrClaude.from"), body: t("content.switching.chatgptOrClaude.body") },
+    { from: t("content.switching.opencode.from"), body: t("content.switching.opencode.body") },
+    { from: t("content.switching.lmStudio.from"), body: t("content.switching.lmStudio.body") },
+    { from: t("content.switching.ollama.from"), body: t("content.switching.ollama.body") },
+  ];
+
+  /** `id` names the question so a page can pull one out without matching its (localized) words. */
+  const FAQ = [
+    {
+      id: "isNeuralgtrA",
+      q: t("content.faq.isNeuralgtrA.q"),
+      a: t("content.faq.isNeuralgtrA.a"),
+    },
+    {
+      id: "whatDoI",
+      q: t("content.faq.whatDoI.q"),
+      a: t("content.faq.whatDoI.a"),
+    },
+    {
+      id: "doesAnythingLeave",
+      q: t("content.faq.doesAnythingLeave.q"),
+      a: t("content.faq.doesAnythingLeave.a"),
+    },
+    {
+      id: "doINeed",
+      q: t("content.faq.doINeed.q"),
+      a: t("content.faq.doINeed.a"),
+    },
+    {
+      id: "isItReally",
+      q: t("content.faq.isItReally.q"),
+      a: t("content.faq.isItReally.a"),
+    },
+    {
+      id: "canMyCompany",
+      q: t("content.faq.canMyCompany.q"),
+      a: t("content.faq.canMyCompany.a"),
+    },
+    {
+      id: "whatHappensWhen",
+      q: t("content.faq.whatHappensWhen.q"),
+      a: t("content.faq.whatHappensWhen.a"),
+    },
+  ];
+
+  /** The site's pages, as the header and footer link them. */
+  const PAGES = [
+    { href: "/how-it-works", label: t("content.pages.howItWorks.label") },
+    { href: "/products", label: t("content.pages.products.label") },
+    { href: "/features", label: t("content.pages.features.label") },
+    { href: "/compare", label: t("content.pages.compare.label") },
+    { href: "/privacy", label: t("content.pages.privacy.label") },
+    { href: "/teams", label: t("content.pages.teams.label") },
+    { href: "/faq", label: t("content.pages.faq.label") },
+  ];
+
+  return { PRODUCTS, product, ROUTES, ENGINES, FEATURES, MORE, PROMISES, TEAMS, COMPARE, SWITCHING, FAQ, PAGES };
+}

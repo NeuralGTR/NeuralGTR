@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
@@ -15,6 +16,7 @@ import { toolBtn, VisualFrame } from "./visual-frame";
  * While the reply is still streaming the code shows instead, since half a diagram fails.
  */
 export function DiagramBlock({ lang, code, streaming }: { lang: Extract<PreviewLang, "svg" | "mermaid">; code: string; streaming: boolean }) {
+  const t = useTranslations("chat.diagramBlock");
   const dark = useIsDark();
   const id = useId();
   const frame = useRef<HTMLIFrameElement>(null);
@@ -37,18 +39,18 @@ export function DiagramBlock({ lang, code, streaming }: { lang: Extract<PreviewL
   const label = lang === "mermaid" ? (code.trim().split(/\s/)[0] || "diagram").replace(/-v\d$/, "") : "svg";
   return (
     <VisualFrame
-      label={lang === "mermaid" ? `diagram · ${label}` : "illustration"}
+      label={lang === "mermaid" ? t("diagram", { label }) : t("illustration")}
       actions={
         <>
           <button type="button" aria-pressed={showCode} onClick={() => setShowCode((s) => !s)} className={toolBtn}>
-            Code
+            {t("code")}
           </button>
-          <button type="button" onClick={() => openPreview({ lang, code })} className={toolBtn} title="Open large in the preview panel">
-            Expand
+          <button type="button" onClick={() => openPreview({ lang, code })} className={toolBtn} title={t("openLargeInThe")}>
+            {t("expand")}
           </button>
           {svg && (
-            <button type="button" onClick={() => downloadText("diagram.svg", svg, "image/svg+xml")} className={toolBtn} title="Download SVG">
-              SVG
+            <button type="button" onClick={() => downloadText("diagram.svg", svg, "image/svg+xml")} className={toolBtn} title={t("downloadSvg")}>
+              {t("svg")}
             </button>
           )}
           <CopyButton text={code} className={toolBtn} />
@@ -56,15 +58,15 @@ export function DiagramBlock({ lang, code, streaming }: { lang: Extract<PreviewL
       }
     >
       {streaming ? (
-        <div className="px-4 py-3 text-sm text-muted">Drawing {lang === "mermaid" ? "diagram" : "illustration"}…</div>
+        <div className="px-4 py-3 text-sm text-muted">{t("drawing")} {lang === "mermaid" ? t("diagram2") : t("illustration")}…</div>
       ) : (
         <>
-          {error && <div className="px-4 pt-3 text-sm text-danger">Diagram error: {error.split("\n")[0]}</div>}
+          {error && <div className="px-4 pt-3 text-sm text-danger">{t("diagramError", { value: error.split("\n")[0] })}</div>}
           {!error && (
             <iframe
               ref={frame}
               key={dark ? "d" : "l"}
-              title={lang === "mermaid" ? "Diagram" : "Illustration"}
+              title={lang === "mermaid" ? t("diagram3") : t("illustration2")}
               sandbox="allow-scripts"
               srcDoc={inlineDocument({ lang, code }, dark, id)}
               style={{ height }}

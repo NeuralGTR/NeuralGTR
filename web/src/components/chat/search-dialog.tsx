@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { SearchIcon } from "@/components/ui/icons";
@@ -47,11 +48,12 @@ export function searchChats(conversations: Conversation[], query: string): Hit[]
 }
 
 export function SearchDialog(props: SearchDialogProps) {
+  const t = useTranslations("chat.searchDialog");
   return (
     <Modal
       open={props.open}
       onClose={props.onClose}
-      title="Search chats"
+      title={t("searchChats")}
       hideTitle
       className="mt-[12vh] mb-auto w-[min(40rem,calc(100vw-2rem))]"
     >
@@ -61,6 +63,7 @@ export function SearchDialog(props: SearchDialogProps) {
 }
 
 function SearchBody({ conversations, onSelect, onClose }: SearchDialogProps) {
+  const t = useTranslations("chat.searchDialog");
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
   const hits = useMemo(() => searchChats(conversations, query), [conversations, query]);
@@ -100,8 +103,8 @@ function SearchBody({ conversations, onSelect, onClose }: SearchDialogProps) {
           }}
           onKeyDown={onKeyDown}
           data-autofocus
-          placeholder="Search chats…"
-          aria-label="Search chats"
+          placeholder={t("searchChats2")}
+          aria-label={t("searchChats")}
           role="combobox"
           aria-expanded
           aria-controls="search-results"
@@ -109,8 +112,8 @@ function SearchBody({ conversations, onSelect, onClose }: SearchDialogProps) {
           className="flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted"
         />
       </div>
-      <ul ref={list} id="search-results" role="listbox" aria-label="Results" className="max-h-[55dvh] overflow-y-auto p-2">
-        {hits.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">No chats match “{query.trim()}”.</li>}
+      <ul ref={list} id="search-results" role="listbox" aria-label={t("results")} className="max-h-[55dvh] overflow-y-auto p-2">
+        {hits.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">{t("noChatsMatch", { trim: query.trim() })}</li>}
         {hits.map((h, i) => (
           <li key={h.chat.id} id={`search-hit-${i}`} role="option" aria-selected={i === index}>
             <button

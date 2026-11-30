@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { AuthPage } from "@/components/account/auth-page";
 
-export const metadata: Metadata = { title: "Sign in · NeuralGTR", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("pages.login");
+  return { title: t("metaTitle"), robots: { index: false } };
+}
 
 export default function LoginPage() {
   // useSearchParams (?next, ?reset, ?invite) reads the request, so it renders behind a boundary.

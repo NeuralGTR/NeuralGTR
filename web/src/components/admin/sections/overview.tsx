@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Bars, Notice, Stat } from "@/components/account/ui";
 import { useAdminData } from "@/hooks/use-admin-data";
 import { compact } from "@/lib/accounts/client";
@@ -10,6 +11,7 @@ import { Loading, Table } from "../shared";
 
 /** Accounts, activity and usage at a glance. Usage is counts only: chats are never on the server. */
 export function Overview() {
+  const t = useTranslations("admin.overview");
   const { can } = useConsole();
   const { data: s, error } = useAdminData<AdminStats>("/api/admin/stats");
   if (error) return <Notice>{error}</Notice>;
@@ -17,48 +19,48 @@ export function Overview() {
   return (
     <div className="flex flex-col gap-8">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Accounts" value={compact(s.users.total)} hint={`${s.users.new7d} new this week`} />
-        <Stat label="Active today" value={compact(s.active.day)} hint={`${s.active.week} this week · ${s.active.month} this month`} />
-        <Stat label="Requests today" value={compact(s.requests.today)} hint={`${compact(s.requests.week)} in 7 days`} />
-        <Stat label="Tokens, 30 days" value={compact(s.tokens.month)} hint={`${compact(s.requests.month)} requests`} />
-        <Stat label="Signed-in devices" value={compact(s.sessions)} />
-        <Stat label="Staff" value={s.users.admins} />
-        <Stat label="Two-step on" value={s.users.twoFactor} hint={s.users.total ? `${Math.round((s.users.twoFactor / s.users.total) * 100)}% of accounts` : undefined} />
-        <Stat label="Suspended" value={s.users.suspended} />
-        <Stat label="Shared chats" value={compact(s.shared.chats)} />
+        <Stat label={t("accounts")} value={compact(s.users.total)} hint={t("newThisWeek", { new7d: s.users.new7d })} />
+        <Stat label={t("activeToday")} value={compact(s.active.day)} hint={t("thisWeekThisMonth", { week: s.active.week, month: s.active.month })} />
+        <Stat label={t("requestsToday")} value={compact(s.requests.today)} hint={t("in7Days", { compact: compact(s.requests.week) })} />
+        <Stat label={t("tokens30Days")} value={compact(s.tokens.month)} hint={t("requests", { compact: compact(s.requests.month) })} />
+        <Stat label={t("signedInDevices")} value={compact(s.sessions)} />
+        <Stat label={t("staff")} value={s.users.admins} />
+        <Stat label={t("twoStepOn")} value={s.users.twoFactor} hint={s.users.total ? t("ofAccounts", { round: Math.round((s.users.twoFactor / s.users.total) * 100) }) : undefined} />
+        <Stat label={t("suspended")} value={s.users.suspended} />
+        <Stat label={t("sharedChats")} value={compact(s.shared.chats)} />
         <Stat
-          label="Open reports"
+          label={t("openReports")}
           value={s.shared.openReports}
-          hint={s.shared.openReports && can("reports.view") ? <ConsoleLink to={{ section: "reports" }} className="underline-offset-4 hover:underline">See Reports</ConsoleLink> : undefined}
+          hint={s.shared.openReports && can("reports.view") ? <ConsoleLink to={{ section: "reports" }} className="underline-offset-4 hover:underline">{t("seeReports")}</ConsoleLink> : undefined}
         />
       </div>
 
       <div className="grid gap-8 lg:grid-cols-2">
         {(
           [
-            ["Requests per day", "requests"],
-            ["Active accounts per day", "activeUsers"],
-            ["Tokens per day", "tokens"],
-            ["Sign-ups per day", "signups"],
+            [t("charts.requests"), "requests"],
+            [t("charts.activeUsers"), "activeUsers"],
+            [t("charts.tokens"), "tokens"],
+            [t("charts.signups"), "signups"],
           ] as const
         ).map(([title, key]) => (
           <section key={key}>
             <h3 className="mb-3 text-sm font-medium">{title}</h3>
-            <Bars data={s.daily.map((d) => ({ day: d.day, value: d[key] }))} label={`${title}, last 30 days`} />
+            <Bars data={s.daily.map((d) => ({ day: d.day, value: d[key] }))} label={t("last30Days", { title })} />
           </section>
         ))}
       </div>
 
       <div className="grid gap-8 lg:grid-cols-2">
         <section>
-          <h3 className="mb-2 text-sm font-medium">Models, 30 days</h3>
+          <h3 className="mb-2 text-sm font-medium">{t("models30Days")}</h3>
           {s.models.length === 0 ? (
-            <p className="text-sm text-muted">No requests yet.</p>
+            <p className="text-sm text-muted">{t("noRequestsYet")}</p>
           ) : (
             <Table head={["Model", "Requests", "Tokens"]}>
               {s.models.map((m) => (
                 <tr key={m.model}>
-                  <td className="truncate py-2 pr-3 font-mono text-[13px]">{m.model || "(none)"}</td>
+                  <td className="truncate py-2 pr-3 font-mono text-[13px]">{m.model || t("none")}</td>
                   <td className="py-2 pr-3 tabular-nums">{compact(m.requests)}</td>
                   <td className="py-2 tabular-nums">{compact(m.tokens)}</td>
                 </tr>
@@ -67,9 +69,9 @@ export function Overview() {
           )}
         </section>
         <section>
-          <h3 className="mb-2 text-sm font-medium">Most active, 7 days</h3>
+          <h3 className="mb-2 text-sm font-medium">{t("mostActive7Days")}</h3>
           {s.topUsers.length === 0 ? (
-            <p className="text-sm text-muted">No requests yet.</p>
+            <p className="text-sm text-muted">{t("noRequestsYet")}</p>
           ) : (
             <Table head={["Account", "Requests", "Tokens"]}>
               {s.topUsers.map((u) => (

@@ -52,31 +52,6 @@ const GRANTS: Record<StaffRole, ReadonlySet<Permission>> = {
   viewer: new Set(["overview.view", "users.view", "reports.view", "invites.view", "system.view"]),
 };
 
-export const STAFF_ROLE_INFO: Record<StaffRole, { label: string; summary: string }> = {
-  admin: { label: "Admin", summary: "Everything: staff, settings, deleting accounts, exports." },
-  moderator: { label: "Moderator", summary: "Reports about shared chats, suspending accounts, the audit log and system health." },
-  support: { label: "Support", summary: "Helping people: account details, set-password links, signing out, invites, the audit log." },
-  viewer: { label: "Viewer", summary: "Read-only: the overview, accounts, reports, invites and system health." },
-};
-
-export const PERMISSION_LABELS: Record<Permission, string> = {
-  "overview.view": "See the overview",
-  "users.view": "See accounts and their usage",
-  "users.manage": "Edit accounts, make set-password links, sign people out",
-  "users.suspend": "Suspend and restore accounts",
-  "users.delete": "Delete accounts",
-  "staff.manage": "Manage staff and their console sessions",
-  "reports.view": "See reports",
-  "reports.resolve": "Close reports, remove shared chats",
-  "invites.view": "See invites",
-  "invites.manage": "Create and revoke invites",
-  "audit.view": "See the audit log",
-  "settings.view": "See site settings",
-  "settings.manage": "Change site settings",
-  "system.view": "See system health",
-  "data.export": "Export accounts and the audit log (CSV)",
-};
-
 export const ALL_PERMISSIONS: readonly Permission[] = ALL;
 
 export function parseStaffRole(v: unknown): StaffRole | null {

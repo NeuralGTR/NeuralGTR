@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { Notice, inputClass } from "@/components/account/ui";
@@ -11,50 +12,56 @@ import type { AuditEntry, Page } from "@/lib/accounts/types";
 import { ConsoleLink, useConsole } from "../console-context";
 import { ExportLink, Pager, selectClass } from "../shared";
 
-export const ACTION_LABELS: Record<string, string> = {
-  "account.signup": "Signed up",
-  "account.delete": "Deleted their account",
-  "account.email_change": "Changed email",
-  "account.password_change": "Changed password",
-  "account.password_reset": "Set password from a link",
-  "account.2fa_enable": "Turned on two-step",
-  "account.2fa_disable": "Turned off two-step",
-  "account.recovery_codes": "New recovery codes",
-  "account.passkey_add": "Added a passkey",
-  "account.passkey_remove": "Removed a passkey",
-  "account.sessions_revoke": "Signed out other devices",
-  "account.session_revoke": "Signed out a device",
-  "auth.login": "Signed in",
-  "auth.login_failed": "Failed sign-in",
-  "auth.login_blocked": "Sign-in blocked",
-  "auth.mfa_failed": "Wrong two-step code",
-  "auth.passkey_failed": "Failed passkey sign-in",
-  "admin.user_create": "Admin added account",
-  "admin.user_update": "Admin changed account",
-  "admin.user_delete": "Admin deleted account",
-  "admin.sessions_revoke": "Admin signed out devices",
-  "admin.reset_link": "Admin made set-password link",
-  "admin.invite_create": "Invite created",
-  "admin.invite_revoke": "Invite revoked",
-  "admin.settings": "Settings changed",
-  "share.create": "Shared a chat",
-  "share.delete": "Stopped sharing a chat",
-  "share.member_add": "Added someone to a chat",
-  "share.member_remove": "Removed someone from a chat",
-  "share.leave": "Left a shared chat",
-  "share.link_on": "Turned on a chat link",
-  "share.link_off": "Turned off a chat link",
-  "share.report": "Reported a chat",
-  "admin.shared_message_remove": "Admin removed a message",
-  "admin.shared_chat_remove": "Admin removed a chat",
-  "admin.report_resolve": "Admin closed a report",
-  "admin.export": "Exported data (CSV)",
-  "admin.staff_session_revoke": "Ended a console session",
-};
+/** What each audit action is called. */
+function useActionLabels(): Record<string, string> {
+  const t = useTranslations("admin.audit");
+  return {
+    "account.signup": t("actions.accountSignup"),
+    "account.delete": t("actions.accountDelete"),
+    "account.email_change": t("actions.accountEmailChange"),
+    "account.password_change": t("actions.accountPasswordChange"),
+    "account.password_reset": t("actions.accountPasswordReset"),
+    "account.2fa_enable": t("actions.account2faEnable"),
+    "account.2fa_disable": t("actions.account2faDisable"),
+    "account.recovery_codes": t("actions.accountRecoveryCodes"),
+    "account.passkey_add": t("actions.accountPasskeyAdd"),
+    "account.passkey_remove": t("actions.accountPasskeyRemove"),
+    "account.sessions_revoke": t("actions.accountSessionsRevoke"),
+    "account.session_revoke": t("actions.accountSessionRevoke"),
+    "auth.login": t("actions.authLogin"),
+    "auth.login_failed": t("actions.authLoginFailed"),
+    "auth.login_blocked": t("actions.authLoginBlocked"),
+    "auth.mfa_failed": t("actions.authMfaFailed"),
+    "auth.passkey_failed": t("actions.authPasskeyFailed"),
+    "admin.user_create": t("actions.adminUserCreate"),
+    "admin.user_update": t("actions.adminUserUpdate"),
+    "admin.user_delete": t("actions.adminUserDelete"),
+    "admin.sessions_revoke": t("actions.adminSessionsRevoke"),
+    "admin.reset_link": t("actions.adminResetLink"),
+    "admin.invite_create": t("actions.adminInviteCreate"),
+    "admin.invite_revoke": t("actions.adminInviteRevoke"),
+    "admin.settings": t("actions.adminSettings"),
+    "share.create": t("actions.shareCreate"),
+    "share.delete": t("actions.shareDelete"),
+    "share.member_add": t("actions.shareMemberAdd"),
+    "share.member_remove": t("actions.shareMemberRemove"),
+    "share.leave": t("actions.shareLeave"),
+    "share.link_on": t("actions.shareLinkOn"),
+    "share.link_off": t("actions.shareLinkOff"),
+    "share.report": t("actions.shareReport"),
+    "admin.shared_message_remove": t("actions.adminSharedMessageRemove"),
+    "admin.shared_chat_remove": t("actions.adminSharedChatRemove"),
+    "admin.report_resolve": t("actions.adminReportResolve"),
+    "admin.export": t("actions.adminExport"),
+    "admin.staff_session_revoke": t("actions.adminStaffSessionRevoke"),
+  };
+}
 
 /** Audit entries, newest first; accounts link to their pages. */
 export function AuditList({ items }: { items: AuditEntry[] }) {
-  if (!items.length) return <p className="py-3 text-sm text-muted">Nothing yet.</p>;
+  const t = useTranslations("admin.audit");
+  const actionLabels = useActionLabels();
+  if (!items.length) return <p className="py-3 text-sm text-muted">{t("nothingYet")}</p>;
   return (
     <ul className="divide-y divide-border">
       {items.map((e) => {
@@ -73,7 +80,7 @@ export function AuditList({ items }: { items: AuditEntry[] }) {
               {ago(e.at)}
             </time>
             <div className="min-w-0">
-              <span className={e.action.endsWith("_failed") || e.action.endsWith("_blocked") ? "text-[var(--danger)]" : ""}>{ACTION_LABELS[e.action] ?? e.action}</span>
+              <span className={e.action.endsWith("_failed") || e.action.endsWith("_blocked") ? "text-[var(--danger)]" : ""}>{actionLabels[e.action] ?? e.action}</span>
               <span className="break-words text-muted">
                 {e.actor && <> · {who(e.actor)}</>}
                 {e.target && e.target.id !== e.actor?.id && <> → {who(e.target)}</>}
@@ -94,6 +101,7 @@ export function AuditList({ items }: { items: AuditEntry[] }) {
 
 /** The whole audit log: filter by event type and by who did it, page through, export as CSV. */
 export function Audit() {
+  const tr = useTranslations("admin.audit");
   const { can } = useConsole();
   const [action, setAction] = useState("");
   const [actorInput, setActorInput] = useState("");
@@ -112,37 +120,37 @@ export function Audit() {
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <select aria-label="Event type" value={action} onChange={(e) => (setAction(e.target.value), setPage(1))} className={selectClass}>
-          <option value="">All events</option>
-          <option value="auth.">Sign-ins</option>
-          <option value="auth.login_failed">Failed sign-ins</option>
-          <option value="account.">Account changes</option>
-          <option value="admin.">Staff actions</option>
-          <option value="share.">Sharing</option>
+        <select aria-label={tr("eventType")} value={action} onChange={(e) => (setAction(e.target.value), setPage(1))} className={selectClass}>
+          <option value="">{tr("allEvents")}</option>
+          <option value="auth.">{tr("signIns")}</option>
+          <option value="auth.login_failed">{tr("failedSignIns")}</option>
+          <option value="account.">{tr("accountChanges")}</option>
+          <option value="admin.">{tr("staffActions")}</option>
+          <option value="share.">{tr("sharing")}</option>
         </select>
         <input
           value={actorInput}
           onChange={(e) => setActorInput(e.target.value)}
-          placeholder="Done by (email or id)"
-          aria-label="Done by"
+          placeholder={tr("doneByEmailOr")}
+          aria-label={tr("doneBy")}
           className={`${inputClass} w-full min-w-48 flex-1 py-2 sm:w-auto`}
         />
         {can("data.export") && (
           <ExportLink href={`/api/admin/export/audit?${filters}`}>
-            <DownloadIcon size={15} /> CSV
+            <DownloadIcon size={15} /> {tr("csv")}
           </ExportLink>
         )}
       </div>
       {error && <Notice>{error}</Notice>}
       {data && (
         <p className="mb-1 text-xs text-muted">
-          {data.total} event{data.total === 1 ? "" : "s"}
+          {tr("event", { total: data.total })}
         </p>
       )}
       {data && <AuditList items={data.items} />}
       {data && pages > 1 && (
         <div className="mt-4 flex justify-end text-sm text-muted">
-          <Pager page={page} pages={pages} onPage={setPage} prev="Newer" next="Older" />
+          <Pager page={page} pages={pages} onPage={setPage} prev={tr("newer")} next={tr("older")} />
         </div>
       )}
     </>

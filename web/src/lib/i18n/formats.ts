@@ -14,6 +14,10 @@ export const formats = {
     time: { hour: "numeric", minute: "2-digit" },
     /** 30 Nov 2026, 14:05 */
     full: { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" },
+    /** Mon 14:05 */
+    weekdayTime: { weekday: "short", hour: "numeric", minute: "2-digit" },
+    /** 30 Nov, 14 */
+    hourDay: { day: "numeric", month: "short", hour: "numeric" },
   },
   number: {
     /** 1.2K */

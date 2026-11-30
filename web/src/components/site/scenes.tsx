@@ -1,10 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { LogoMark } from "@/components/ui/icons";
 import { ProviderLogo } from "@/components/ui/provider-logos";
-import { RECOMMENDED_MODELS } from "@/lib/models/local-models";
 
 import { SiteIcon, type SiteIconName } from "./parts";
 
@@ -89,6 +89,7 @@ function Scene({
   className?: string;
   children: (t: number) => ReactNode;
 }) {
+  const tr = useTranslations("site.scenes");
   const { ref, t, running, toggle } = useLoop(duration, still);
   return (
     <figure ref={ref} className={`site-box site-strong overflow-hidden rounded-[1.25rem] text-left ${invert ? "site-invert" : "site-scene"} ${className}`}>
@@ -100,7 +101,7 @@ function Scene({
         <button
           type="button"
           onClick={toggle}
-          aria-label={running ? "Pause the animation" : "Play the animation"}
+          aria-label={running ? tr("pauseTheAnimation") : tr("playTheAnimation")}
           className="-mr-1 flex size-7 shrink-0 items-center justify-center rounded-full text-[var(--site-muted)] hover:bg-[var(--site-fill)] hover:text-[var(--site-text)]"
         >
           <SiteIcon name={running ? "pause" : "play"} size={2} />
@@ -183,7 +184,13 @@ const Cite = ({ children }: { children: ReactNode }) => <span className="ml-1 ro
 
 // --- The scenes. ---
 
-const LOCAL = RECOMMENDED_MODELS[1];
+/** The desktop app's recommended local models as the scene shows them (Settings → Models, desktop/src/local-rules.ts CURATED). */
+const DEMO_MODELS = [
+  { name: "Qwen3 4B Instruct", size: 2_497_281_120 },
+  { name: "Qwen3 8B", size: 5_027_784_224 },
+  { name: "Qwen3 14B", size: 9_001_753_984 },
+];
+const LOCAL = DEMO_MODELS[1];
 const HERO_Q = "Which clauses limit our liability, and what are the caps?";
 const HERO_A = [
   "Three clauses limit it. ",
@@ -194,15 +201,16 @@ const HERO_A = [
 
 /** The hero: a question about a private contract, answered by a model on this computer with Wi-Fi off. */
 export function HeroScene() {
+  const tr = useTranslations("site.scenes");
   return (
     <Scene
       duration={16000}
       title={
         <>
-          NeuralGTR <span className={muted}>· offline</span>
+          {tr.rich("neuralgtrOffline", { span: (chunks) => <span className={muted}>{chunks}</span> })}
         </>
       }
-      label={`A chat in the desktop app with Wi-Fi off: a question about a 38-page contract, answered with page citations by ${LOCAL.name} running on the computer.`}
+      label={tr("aChatInThe", { name: LOCAL.name })}
     >
       {(t) => {
         const sent = t > 3200;
@@ -212,33 +220,33 @@ export function HeroScene() {
           <div className="flex min-h-[340px] sm:min-h-[380px]">
             <aside className={`hidden w-44 shrink-0 border-r border-[var(--site-line)] bg-[var(--site-sunk)] p-3 text-[12px] md:block ${muted}`}>
               <p className="mb-4 flex items-center gap-2 text-[var(--site-text)]">
-                <LogoMark size={14} /> <span className="font-medium">NeuralGTR</span>
+                <LogoMark size={14} /> <span className="font-medium">{tr("neuralgtr")}</span>
               </p>
-              <p className="px-2 py-1 text-[var(--site-text)]">+ New chat</p>
-              <p className="px-2 py-1">Code</p>
-              <p className="mt-4 px-2 text-[11px] opacity-70">Today</p>
-              <p className="rounded-md bg-[var(--site-fill)] px-2 py-1 text-[var(--site-text)]">Supplier contract</p>
-              <p className="px-2 py-1">Q3 by region</p>
-              <p className="px-2 py-1">CSV importer</p>
+              <p className="px-2 py-1 text-[var(--site-text)]">{tr("newChat")}</p>
+              <p className="px-2 py-1">{tr("code")}</p>
+              <p className="mt-4 px-2 text-[11px] opacity-70">{tr("today")}</p>
+              <p className="rounded-md bg-[var(--site-fill)] px-2 py-1 text-[var(--site-text)]">{tr("supplierContract")}</p>
+              <p className="px-2 py-1">{tr("q3ByRegion")}</p>
+              <p className="px-2 py-1">{tr("csvImporter")}</p>
             </aside>
             <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
               <div className="flex-1 space-y-4">
                 {sent && (
                   <Bubble>
                     <span className={`mb-1.5 flex w-fit items-center gap-1.5 bg-[var(--site-bg)] px-1.5 py-0.5 text-[10px] ${muted}`}>
-                      <SiteIcon name="doc" size={1.5} /> supplier-agreement.pdf · 38 pages
+                      <SiteIcon name="doc" size={1.5} /> {tr("supplierAgreementPdf38")}
                     </span>
                     {HERO_Q}
                   </Bubble>
                 )}
                 {t > 3600 && t < 5200 && (
                   <Step icon="doc" live t={t}>
-                    Reading supplier-agreement.pdf
+                    {tr("readingSupplierAgreementPdf")}
                   </Step>
                 )}
                 {t >= 5200 && (
                   <Step icon="check" detail="38 pages">
-                    Read supplier-agreement.pdf
+                    {tr("readSupplierAgreementPdf")}
                   </Step>
                 )}
                 {t >= 5200 && (
@@ -258,11 +266,11 @@ export function HeroScene() {
               </div>
               <div className="mt-4 flex items-center gap-2 rounded-xl border border-[var(--site-line)] bg-[var(--site-panel)] px-3 py-2 shadow-[2px_2px_0_0_rgb(0_0_0/0.08)]">
                 <span className="min-w-0 flex-1 truncate text-[12px]">
-                  {sent ? <span className={muted}>Ask anything</span> : typed(HERO_Q, t, 300, 24) || <span className={muted}>Ask anything</span>}
+                  {sent ? <span className={muted}>{tr("askAnything")}</span> : typed(HERO_Q, t, 300, 24) || <span className={muted}>{tr("askAnything")}</span>}
                   {!sent && t > 300 && <Caret />}
                 </span>
                 <Chip>
-                  <span className="site-pulse size-1.5 rounded-full bg-current" /> <span className="truncate">This computer</span>
+                  <span className="site-pulse size-1.5 rounded-full bg-current" /> <span className="truncate">{tr("thisComputer")}</span>
                 </Chip>
               </div>
             </div>
@@ -273,69 +281,69 @@ export function HeroScene() {
   );
 }
 
-const ROUTE_STEPS: { chip: ReactNode; dest: number; where: string }[] = [
-  {
-    chip: (
-      <>
-        <SiteIcon name="computer" size={1.5} /> This computer · {LOCAL.name}
-      </>
-    ),
-    dest: 0,
-    where: "Stays on this computer.",
-  },
-  {
-    chip: (
-      <>
-        <ProviderLogo kind="openai" size={12} /> Your key · OpenAI
-      </>
-    ),
-    dest: 1,
-    where: "Goes to OpenAI, with your own key.",
-  },
-  {
-    chip: (
-      <>
-        <SiteIcon name="globe" size={1.5} /> Hosted · free
-      </>
-    ),
-    dest: 2,
-    where: "Goes to our servers. Not trained on, not logged.",
-  },
-];
-const DESTS: { icon: SiteIconName; name: string; note: string }[] = [
-  { icon: "computer", name: "Your computer", note: "llama.cpp, Ollama, LM Studio" },
-  { icon: "key", name: "A provider you pick", note: "With your own API key" },
-  { icon: "globe", name: "NeuralGTR hosted", note: "Open models, free" },
-];
-
 /** The three routes: the model picker switches, and the message goes where the chip says. */
 export function RoutesScene() {
+  const tr = useTranslations("site.scenes");
   const each = 4500;
+  const routes: { chip: ReactNode; dest: number; where: string }[] = [
+    {
+      chip: (
+        <>
+          <SiteIcon name="computer" size={1.5} /> {tr("routeOnThisComputer", { name: LOCAL.name })}
+        </>
+      ),
+      dest: 0,
+      where: tr("staysOnThisComputer"),
+    },
+    {
+      chip: (
+        <>
+          <ProviderLogo kind="openai" size={12} /> {tr("routeYourKey")}
+        </>
+      ),
+      dest: 1,
+      where: tr("goesToOpenai"),
+    },
+    {
+      chip: (
+        <>
+          <SiteIcon name="globe" size={1.5} /> {tr("routeHosted")}
+        </>
+      ),
+      dest: 2,
+      where: tr("goesToOurServers"),
+    },
+  ];
+  const dests: { icon: SiteIconName; name: string; note: string }[] = [
+    { icon: "computer", name: tr("destYourComputer"), note: "llama.cpp, Ollama, LM Studio" },
+    { icon: "key", name: tr("destAProviderYouPick"), note: tr("destWithYourOwnApiKey") },
+    { icon: "globe", name: tr("destNeuralgtrHosted"), note: tr("destOpenModelsFree") },
+  ];
   return (
     <Scene
       duration={each * 3}
       still={600 + 2600}
-      title="Model picker"
-      label="The model picker switches between a model on this computer, a provider with your own key, and NeuralGTR's hosted models; each time, the message goes only to the place the picker shows."
+      title={tr("modelPicker")}
+      label={tr("theModelPickerSwitches")}
     >
       {(t) => {
         const i = Math.floor(t / each) % 3;
         const local = t % each;
-        const step = ROUTE_STEPS[i];
+        const step = routes[i];
         const p = prog(local, 900, 2600);
         return (
           <div className="space-y-4 p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-2">
-              <Bubble>Summarize this contract in five points.</Bubble>
+              <Bubble>{tr("summarizeThisContractIn")}</Bubble>
             </div>
             <div className="flex items-center gap-2">
-              <span className={`text-[11px] ${muted}`}>Model</span>
+              <span className={`text-[11px] ${muted}`}>{tr("model")}</span>
               <span key={i} className={local < 500 ? "opacity-40" : ""}>
                 <Chip strong>{step.chip}</Chip>
               </span>
             </div>
             <ul className="grid gap-2 sm:grid-cols-3">
-              {DESTS.map((d, j) => {
+              {dests.map((d, j) => {
                 const active = j === step.dest;
                 return (
                   <li key={d.name} className={`rounded-md px-3 py-3 ${active ? "bg-[var(--site-text)] text-[var(--site-bg)]" : `bg-[var(--site-fill)] ${muted}`}`}>
@@ -349,7 +357,7 @@ export function RoutesScene() {
               })}
             </ul>
             <p className="flex items-center gap-2 text-[12px]">
-              <SiteIcon name="arrow" size={1.5} /> {p >= 1 ? step.where : "Sending…"}
+              <SiteIcon name="arrow" size={1.5} /> {p >= 1 ? step.where : tr("sending")}
             </p>
           </div>
         );
@@ -367,15 +375,16 @@ const CODE_A = ["Fixed: quoted commas now stay in one cell. ", "All 12 tests pas
 
 /** NeuralGTR Code: reads the project, edits with a diff, asks before running the tests, keeps a checkpoint. */
 export function CodeScene() {
+  const tr = useTranslations("site.scenes");
   return (
     <Scene
       duration={17000}
       title={
         <>
-          Code <span className={muted}>· csv-importer</span>
+          {tr.rich("codeCsvImporter", { span: (chunks) => <span className={muted}>{chunks}</span> })}
         </>
       }
-      label="NeuralGTR Code fixes a bug: it reads two files, edits one with a three-line diff, asks before running npm test, the 12 tests pass, and a checkpoint is saved to rewind to."
+      label={tr("neuralgtrCodeFixesA")}
     >
       {(t) => {
         const a = stream(CODE_A, t, 11000, 45);
@@ -383,22 +392,22 @@ export function CodeScene() {
         return (
           <div className="flex min-h-[360px]">
             <aside className={`hidden w-36 shrink-0 border-r border-[var(--site-line)] bg-[var(--site-sunk)] p-3 text-[11px] leading-6 md:block ${muted}`}>
-              <p className="text-[10px] opacity-70">FILES</p>
-              <p>src/</p>
-              <p className={`pl-3 ${t > 3200 ? "text-[var(--site-text)]" : ""}`}>import.ts {t > 3200 && "●"}</p>
-              <p className="pl-3">csv.ts</p>
-              <p>tests/</p>
-              <p className="pl-3">import.test.ts</p>
-              <p>package.json</p>
+              <p className="text-[10px] opacity-70">{tr("files")}</p>
+              <p>{tr("src")}</p>
+              <p className={`pl-3 ${t > 3200 ? "text-[var(--site-text)]" : ""}`}>{tr("importTs")} {t > 3200 && "●"}</p>
+              <p className="pl-3">{tr("csvTs")}</p>
+              <p>{tr("tests")}</p>
+              <p className="pl-3">{tr("importTestTs")}</p>
+              <p>{tr("packageJson")}</p>
             </aside>
             <div className="min-w-0 flex-1 space-y-2.5 p-4 sm:p-5">
-              <Bubble>The importer drops rows with quoted commas. Fix it and run the tests.</Bubble>
-              {t > 1400 && <Step icon="doc">Read src/import.ts</Step>}
-              {t > 2200 && <Step icon="doc">Read tests/import.test.ts</Step>}
+              <Bubble>{tr("theImporterDropsRows")}</Bubble>
+              {t > 1400 && <Step icon="doc">{tr("readSrcImportTs")}</Step>}
+              {t > 2200 && <Step icon="doc">{tr("readTestsImportTest")}</Step>}
               {t > 3200 && (
                 <div>
                   <Step icon="code" detail="+2 −1">
-                    Edit src/import.ts
+                    {tr("editSrcImportTs")}
                   </Step>
                   <pre className="rounded-md site-mono mt-1.5 overflow-hidden bg-[var(--site-sunk)] p-2 text-[11px] leading-5">
                     {CODE_DIFF.map((d, i) =>
@@ -414,15 +423,15 @@ export function CodeScene() {
               {t > 6000 && t < 7900 && (
                 <div className="rounded-md flex flex-wrap items-center gap-2 bg-[var(--site-fill)] p-2 text-[12px]">
                   <span className="min-w-0 flex-1">
-                    Run <code className="">npm test</code>?
+                    {tr.rich("runNpmTest", { code: (chunks) => <code className="">{chunks}</code> })}
                   </span>
-                  <Chip strong={allowed}>Allow</Chip>
-                  <Chip>Deny</Chip>
+                  <Chip strong={allowed}>{tr("allow")}</Chip>
+                  <Chip>{tr("deny")}</Chip>
                 </div>
               )}
               {t >= 7900 && (
                 <Step icon={t > 9400 ? "check" : "terminal"} live={t < 9400} t={t} detail={t > 9400 ? "12 passed" : undefined}>
-                  Ran npm test
+                  {tr("ranNpmTest")}
                 </Step>
               )}
               {t > 11000 && (
@@ -433,8 +442,8 @@ export function CodeScene() {
               )}
               {t > 13000 && (
                 <p className="flex items-center gap-2 pt-1 text-[11px]">
-                  <Chip strong>Checkpoint 3</Chip>
-                  <span className={muted}>Rewind to undo every change</span>
+                  <Chip strong>{tr("checkpoint3")}</Chip>
+                  <span className={muted}>{tr("rewindToUndoEvery")}</span>
                 </p>
               )}
             </div>
@@ -450,43 +459,44 @@ const CLI_A = ["Empty lines reached split() and made one empty cell. ", "parse()
 
 /** ngtr in a terminal. */
 export function TerminalScene() {
+  const tr = useTranslations("site.scenes");
   return (
-    <Scene invert duration={14000} title="~/parser — ngtr" label="The ngtr command in a terminal: asked why parse() fails on empty lines, it reads the file, searches the project, edits it, asks before running the tests, and explains the fix.">
+    <Scene invert duration={14000} title={tr("parserNgtr")} label={tr("theNgtrCommandIn")}>
       {(t) => {
         const a = stream(CLI_A, t, 8000, 45);
         const line = (at: number, node: ReactNode) => (t > at ? <p className="truncate">{node}</p> : null);
         return (
           <div className="min-h-[300px] space-y-1.5 p-4 text-[12px] leading-5 sm:p-5">
             <p className="truncate">
-              <span className={muted}>~/parser $ </span>
+              <span className={muted}>{tr("parser")} </span>
               {typed(CLI_CMD, t, 300, 24)}
               {t < 2600 && <Caret />}
             </p>
             {line(
               3000,
               <>
-                <span className={muted}>●</span> Read src/parse.ts
+                {tr.rich("readSrcParseTs", { span: (chunks) => <span className={muted}>{chunks}</span> })}
               </>,
             )}
             {line(
               3700,
               <>
-                <span className={muted}>●</span> Search “parse(” <span className={muted}>· 6 matches</span>
+                {tr.rich("searchParse6Matches", { span: (chunks) => <span className={muted}>{chunks}</span> })}
               </>,
             )}
             {line(
               4500,
               <>
-                <span className={muted}>●</span> Edit src/parse.ts <span className={muted}>+2</span>
+                {tr.rich("editSrcParseTs", { span: (chunks) => <span className={muted}>{chunks}</span> })}
               </>,
             )}
             {line(
               5400,
               <>
-                <span className={muted}>?</span> Run npm test <span className={muted}>[y/N]</span> {t > 6100 ? "y" : <Caret />}
+                {tr.rich("runNpmTestY", { span: (chunks) => <span className={muted}>{chunks}</span> })} {t > 6100 ? tr("y") : <Caret />}
               </>,
             )}
-            {line(6800, <>✓ 31 tests pass</>)}
+            {line(6800, <>{tr("n31TestsPass")}</>)}
             {t > 8000 && (
               <p className="pt-2 font-sans text-[13px]">
                 {a.join("")}
@@ -495,7 +505,7 @@ export function TerminalScene() {
             )}
             {t > 11500 && (
               <p className="pt-2">
-                <span className={muted}>~/parser $ </span>
+                <span className={muted}>{tr("parser")} </span>
                 <Caret />
               </p>
             )}
@@ -516,11 +526,12 @@ const EXT_A = ["Team: 2 TB for $12, about 170 GB per dollar. ", "Pro gives 100 G
 
 /** The Chrome extension: the side panel asks before reading a new site, then reads the page. */
 export function BrowserScene() {
+  const tr = useTranslations("site.scenes");
   return (
     <Scene
       duration={16000}
-      title="plans.example"
-      label="The Chrome extension's side panel: asked which plan gives the most storage per dollar, it asks to read the site, reads the three plans on the page, and answers."
+      title={tr("plansExample")}
+      label={tr("theChromeExtensionS")}
     >
       {(t) => {
         const looking = t > 4400 && t < 8400 ? Math.floor((t - 4400) / 1300) : -1;
@@ -528,7 +539,7 @@ export function BrowserScene() {
         return (
           <div className="grid min-h-[340px] sm:grid-cols-[1fr_15rem]">
             <div className="border-b border-[var(--site-fill-2)] p-4 sm:border-r sm:border-b-0 sm:p-5">
-              <p className="site-display text-lg font-semibold">Pick a plan</p>
+              <p className="site-display text-lg font-semibold">{tr("pickAPlan")}</p>
               <ul className="mt-4 grid grid-cols-3 gap-2">
                 {PLANS.map((p, i) => (
                   <li
@@ -548,7 +559,7 @@ export function BrowserScene() {
             </div>
             <div className="flex flex-col gap-2.5 bg-[var(--site-panel-2)] p-3">
               <p className="flex items-center gap-1.5 text-[11px]">
-                <LogoMark size={12} /> Side panel
+                <LogoMark size={12} /> {tr("sidePanel")}
               </p>
               {t > 2600 ? <Bubble>{EXT_Q}</Bubble> : null}
               {t <= 2600 && (
@@ -559,16 +570,16 @@ export function BrowserScene() {
               )}
               {t > 2900 && t < 4400 && (
                 <div className="rounded-md space-y-2 bg-[var(--site-fill)] p-2 text-[12px]">
-                  <p>Let NeuralGTR read plans.example?</p>
+                  <p>{tr("letNeuralgtrReadPlans")}</p>
                   <div className="flex gap-2">
-                    <Chip strong={t > 3800}>Allow once</Chip>
-                    <Chip>No</Chip>
+                    <Chip strong={t > 3800}>{tr("allowOnce")}</Chip>
+                    <Chip>{tr("no")}</Chip>
                   </div>
                 </div>
               )}
               {t >= 4400 && (
                 <Step icon={t < 8400 ? "browser" : "check"} live={t < 8400} t={t}>
-                  {t < 8400 ? "Reading the page" : "Read the page"}
+                  {t < 8400 ? tr("readingThePage") : tr("readThePage")}
                 </Step>
               )}
               {t > 8600 && (
@@ -589,39 +600,40 @@ const gb = (bytes: number) => `${(bytes / 1e9).toFixed(1)} GB`;
 
 /** Local models in the desktop app: Get downloads a recommended model, then it starts. */
 export function LocalModelScene() {
+  const tr = useTranslations("site.scenes");
   return (
     <Scene
       duration={13000}
-      title="Settings → Local models"
-      label={`The desktop app's local models: pressing Get on ${LOCAL.name} downloads it, starts it, and it is ready to use offline.`}
+      title={tr("settingsLocalModels")}
+      label={tr("theDesktopAppS", { name: LOCAL.name })}
     >
       {(t) => {
         const p = prog(t, 1800, 7600);
         const state = t < 1500 ? "get" : t < 7600 ? "download" : t < 9000 ? "start" : "running";
         return (
           <div className="space-y-2 p-4 sm:p-5">
-            <p className={`text-[11px] ${muted}`}>Recommended</p>
-            {RECOMMENDED_MODELS.map((m) => {
+            <p className={`text-[11px] ${muted}`}>{tr("recommended")}</p>
+            {DEMO_MODELS.map((m) => {
               const it = m === LOCAL;
               return (
-                <div key={m.file} className={`rounded-md flex flex-wrap items-center gap-x-3 gap-y-2 p-3 ${it ? "bg-[var(--site-fill)]" : "bg-[var(--site-panel-2)]"}`}>
+                <div key={m.name} className={`rounded-md flex flex-wrap items-center gap-x-3 gap-y-2 p-3 ${it ? "bg-[var(--site-fill)]" : "bg-[var(--site-panel-2)]"}`}>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] font-semibold">{m.name}</p>
                     <p className={`truncate text-[11px] ${muted}`}>
-                      {gb(m.size)} · {m.note}
+                      {gb(m.size)}
                     </p>
                   </div>
                   {!it || state === "get" ? (
-                    <Chip strong={it && t > 1000}>Get</Chip>
+                    <Chip strong={it && t > 1000}>{tr("get")}</Chip>
                   ) : state === "download" ? (
                     <span className="text-[11px]">{Math.round(p * 100)}%</span>
                   ) : state === "start" ? (
                     <span className="flex items-center gap-1.5 text-[11px]">
-                      <Spin t={t} /> Starting
+                      <Spin t={t} /> {tr("starting")}
                     </span>
                   ) : (
                     <Chip strong>
-                      <span className="site-pulse size-1.5 rounded-full bg-current" /> Running
+                      <span className="site-pulse size-1.5 rounded-full bg-current" /> {tr("running")}
                     </Chip>
                   )}
                   {it && state === "download" && <Blocks p={p} className="w-full" />}
@@ -630,7 +642,7 @@ export function LocalModelScene() {
             })}
             <p className="flex items-center gap-2 pt-2 text-[12px]">
               <SiteIcon name={state === "running" ? "check" : "arrow"} size={1.5} />
-              {state === "running" ? "Ready. Works with the network off." : "Downloads from Hugging Face, runs on this computer."}
+              {state === "running" ? tr("readyWorksWithThe") : tr("downloadsFromHuggingFace")}
             </p>
           </div>
         );
@@ -644,16 +656,17 @@ export function LocalModelScene() {
 const SEARCH_A = ["The 2026 eclipse crosses northern Spain on 12 August ", "[1]", ", total in León, Burgos and Valencia ", "[2]", "."];
 
 export function SearchScene() {
+  const tr = useTranslations("site.scenes");
   return (
-    <Scene duration={11000} title="Web search" label="A question answered with web search: three sources appear, and the answer cites them with numbers.">
+    <Scene duration={11000} title={tr("webSearch")} label={tr("aQuestionAnsweredWith")}>
       {(t) => {
         const a = stream(SEARCH_A, t, 4200, 50);
         return (
           <div className="min-h-[220px] space-y-2.5 p-4">
-            <Bubble>When is the eclipse in Spain?</Bubble>
+            <Bubble>{tr("whenIsTheEclipse")}</Bubble>
             {t > 800 && (
               <Step icon="search" live={t < 3800} t={t} detail={t >= 3800 ? "3 sources" : undefined}>
-                Searched the web
+                {tr("searchedTheWeb")}
               </Step>
             )}
             <div className="flex gap-1.5">
@@ -686,11 +699,12 @@ const BARS = [
 ] as const;
 
 export function ChartScene() {
+  const tr = useTranslations("site.scenes");
   return (
-    <Scene duration={9000} title="Charts" label="A reply drawn as a bar chart of sales by region, with the bars growing in.">
+    <Scene duration={9000} title={tr("charts")} label={tr("aReplyDrawnAs")}>
       {(t) => (
         <div className="min-h-[220px] space-y-3 p-4">
-          <Bubble>Q3 sales by region, as a chart</Bubble>
+          <Bubble>{tr("q3SalesByRegion")}</Bubble>
           <div className="flex h-28 items-end gap-3 border-b border-l border-[var(--site-line)] px-3">
             {BARS.map(([k, v], i) => {
               const h = prog(t, 1200 + i * 350, 2600 + i * 350) * v;
@@ -717,8 +731,9 @@ export function ChartScene() {
 const VOICE_Q = "What's a good stretch for a stiff neck?";
 
 export function VoiceScene() {
+  const tr = useTranslations("site.scenes");
   return (
-    <Scene duration={9000} title="Voice" label="Voice mode: the microphone level moves while you speak, and your words appear as text.">
+    <Scene duration={9000} title={tr("voice")} label={tr("voiceModeTheMicrophone")}>
       {(t) => {
         const talking = t > 600 && t < 4400;
         return (
@@ -734,7 +749,7 @@ export function VoiceScene() {
               {talking && <Caret />}
             </p>
             <Chip strong={talking}>
-              <SiteIcon name="mic" size={1.5} /> {talking ? "Listening" : t < 600 ? "Tap to talk" : "Answering"}
+              <SiteIcon name="mic" size={1.5} /> {talking ? tr("listening") : t < 600 ? tr("tapToTalk") : tr("answering")}
             </Chip>
           </div>
         );
@@ -744,9 +759,10 @@ export function VoiceScene() {
 }
 
 export function MemoryScene() {
+  const tr = useTranslations("site.scenes");
   const items = ["Prefers metric units", "Works in Berlin, CET", "Writing a book on bees"];
   return (
-    <Scene duration={9000} title="Settings → Memory" label="The memory list: a new memory is added, and each one can be edited or deleted.">
+    <Scene duration={9000} title={tr("settingsMemory")} label={tr("theMemoryListA")}>
       {(t) => (
         <div className="min-h-[220px] space-y-2 p-4">
           {items.map((m, i) =>
@@ -754,11 +770,11 @@ export function MemoryScene() {
               <div key={m} className={`rounded-md flex items-center gap-2 p-2 text-[12px] ${i === 2 && t < 6000 ? "bg-[var(--site-text)] text-[var(--site-bg)]" : "bg-[var(--site-fill)]"}`}>
                 <SiteIcon name="bookmark" size={1.5} />
                 <span className="min-w-0 flex-1 truncate">{m}</span>
-                <span className="text-[10px] opacity-70">Edit · Delete</span>
+                <span className="text-[10px] opacity-70">{tr("editDelete")}</span>
               </div>
             ) : null,
           )}
-          {t > 3400 && <p className={`pt-1 text-[11px] ${muted}`}>Off in private chats. Yours to see and change.</p>}
+          {t > 3400 && <p className={`pt-1 text-[11px] ${muted}`}>{tr("offInPrivateChats")}</p>}
         </div>
       )}
     </Scene>
@@ -766,23 +782,24 @@ export function MemoryScene() {
 }
 
 export function DocsScene() {
+  const tr = useTranslations("site.scenes");
   return (
-    <Scene duration={9000} title="Documents" label="A 212-page PDF is searched in full: a progress bar fills page by page, then the matching passages are listed with page numbers.">
+    <Scene duration={9000} title={tr("documents")} label={tr("a212PagePdf")}>
       {(t) => {
         const p = prog(t, 600, 4200);
         return (
           <div className="min-h-[220px] space-y-3 p-4">
             <Chip>
-              <SiteIcon name="doc" size={1.5} /> annual-report.pdf · 212 pages
+              <SiteIcon name="doc" size={1.5} /> {tr("annualReportPdf212")}
             </Chip>
             <Blocks p={p} />
-            <p className={`text-[11px] ${muted}`}>{p < 1 ? `Searching page ${Math.max(1, Math.round(p * 212))} of 212` : "Searched all 212 pages"}</p>
+            <p className={`text-[11px] ${muted}`}>{p < 1 ? tr("searchingPageOf212", { max: Math.max(1, Math.round(p * 212)) }) : tr("searchedAll212Pages")}</p>
             {t > 4600 &&
               ["Revenue grew 14% in Europe", "Headcount rose to 1,240", "Two new plants in Ohio"].map((s, i) =>
                 t > 4600 + i * 500 ? (
                   <p key={s} className="flex items-center gap-2 text-[12px]">
                     <span className="min-w-0 flex-1 truncate">{s}</span>
-                    <Cite>p. {[18, 64, 131][i]}</Cite>
+                    <Cite>{tr("p", { value: [18, 64, 131][i] })}</Cite>
                   </p>
                 ) : null,
               )}
@@ -796,8 +813,9 @@ export function DocsScene() {
 const PY = ["import pandas as pd", 'df = pd.read_csv("sales.csv")', 'df.groupby("region").total.sum()'];
 
 export function PythonScene() {
+  const tr = useTranslations("site.scenes");
   return (
-    <Scene duration={10000} title="Python" label="Python running in the browser: three lines of pandas are written, run, and print totals per region.">
+    <Scene duration={10000} title={tr("python")} label={tr("pythonRunningInThe")}>
       {(t) => {
         const code = stream(PY, t, 500, 26);
         return (
@@ -811,7 +829,7 @@ export function PythonScene() {
             </pre>
             {t > 4400 && (
               <Step icon={t > 5400 ? "check" : "code"} live={t <= 5400} t={t} detail={t > 5400 ? "0.4 s, in this browser" : undefined}>
-                Ran Python
+                {tr("ranPython")}
               </Step>
             )}
             {t > 5600 && (

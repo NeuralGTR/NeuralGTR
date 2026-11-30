@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState, type KeyboardEvent } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
@@ -85,6 +86,7 @@ export function MessageBubble(props: MessageBubbleProps) {
  * own line, or what the running one does; it opens to their cards.
  */
 export function ToolRuns({ runs }: { runs: ToolRunMessage[] }) {
+  const t = useTranslations("chat.messageBubble");
   const { failed, running } = toolRunsState(runs);
   const [open, setOpen] = useState(false);
   const tool = (runs.find((r) => r.codeRun.running) ?? runs[0]).codeRun.tool;
@@ -99,7 +101,7 @@ export function ToolRuns({ runs }: { runs: ToolRunMessage[] }) {
       >
         <Icon size={14} className="shrink-0" />
         <span className={`min-w-0 truncate ${running ? "shimmer-text" : ""}`}>{running ?? toolRunsSummary(runs)}</span>
-        {failed > 0 && <span className="shrink-0 text-danger">· {failed} failed</span>}
+        {failed > 0 && <span className="shrink-0 text-danger">{t("failed", { failed })}</span>}
         <ChevronDownIcon size={12} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
@@ -115,15 +117,16 @@ export function ToolRuns({ runs }: { runs: ToolRunMessage[] }) {
 
 /** Python GTR wrote and the browser ran, or a computer-access call the desktop app ran; the output went back to the model. */
 function CodeRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
+  const t = useTranslations("chat.messageBubble");
   if (run.tool) return <ComputerRunCard run={run} />;
   return (
     <details className="group/run text-sm">
       <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 py-1 text-muted select-none hover:text-foreground">
         <TerminalIcon size={14} className="shrink-0" />
         {run.running ? (
-          <span className="animate-pulse">Running Python…</span>
+          <span className="animate-pulse">{t("runningPython")}</span>
         ) : (
-          <span className={run.ok ? "" : "text-danger"}>{run.ok ? "Ran Python" : "Python failed"}</span>
+          <span className={run.ok ? "" : "text-danger"}>{run.ok ? t("ranPython") : t("pythonFailed")}</span>
         )}
       </summary>
       <div className="mb-1 rounded-xl border border-border px-4 py-3">
@@ -134,7 +137,7 @@ function CodeRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
               run.ok ? "" : "text-danger"
             }`}
           >
-            {run.output || "(no output)"}
+            {run.output || t("noOutput")}
           </pre>
         )}
       </div>
@@ -148,6 +151,7 @@ function CodeRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
  * shows open, since that is the answer.
  */
 function ComputerRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
+  const t = useTranslations("chat.messageBubble");
   const web = run.tool === "web_search" || run.tool === "fetch_url";
   const memory = run.tool === "remember" || run.tool === "forget" || run.tool === "recall";
   const media = !!run.tool && isMediaTool(run.tool);
@@ -158,20 +162,20 @@ function ComputerRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) 
         <Icon size={14} className="shrink-0" />
         <span className={`min-w-0 flex-1 truncate ${run.tool === "run_terminal" ? "font-mono text-[13px]" : ""}`}>{run.code}</span>
         {run.running ? (
-          <span className="shrink-0 animate-pulse text-xs">{web || memory || media || run.tool === "notify" ? "Working…" : "Asking you…"}</span>
+          <span className="shrink-0 animate-pulse text-xs">{web || memory || media || run.tool === "notify" ? t("working") : t("askingYou")}</span>
         ) : (
-          !run.ok && <span className="shrink-0 text-xs text-danger">Failed</span>
+          !run.ok && <span className="shrink-0 text-xs text-danger">{t("failed2")}</span>
         )}
       </summary>
       <div className={run.media ? "" : "mb-1 overflow-hidden rounded-xl border border-border [&>:first-child]:border-t-0"}>
         {!run.running && run.image && (
           // eslint-disable-next-line @next/next/no-img-element -- a data URL from the desktop app
-          <img src={run.image} alt="Screenshot" className="max-h-80 w-full border-t border-border object-contain" />
+          <img src={run.image} alt={t("screenshot")} className="max-h-80 w-full border-t border-border object-contain" />
         )}
         {run.media && <MadeMedia media={run.media} alt={run.code} />}
         {!run.running && (
           <pre className={`max-h-80 overflow-auto border-t border-border px-4 py-3 font-mono text-xs leading-5 whitespace-pre-wrap ${run.ok ? "" : "text-danger"}`}>
-            {run.output || "(no output)"}
+            {run.output || t("noOutput")}
           </pre>
         )}
       </div>
@@ -185,6 +189,7 @@ function ComputerRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) 
  * synced copy of the chat on another device shows a note instead.
  */
 function MadeMedia({ media, alt }: { media: NonNullable<NonNullable<ChatMessage["codeRun"]>["media"]>; alt: string }) {
+  const t = useTranslations("chat.messageBubble");
   const [url, setUrl] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     let live = true;
@@ -197,7 +202,7 @@ function MadeMedia({ media, alt }: { media: NonNullable<NonNullable<ChatMessage[
     };
   }, [media.id]);
   if (url === undefined) return null;
-  if (!url) return <p className="border-t border-border px-4 py-3 text-xs text-muted">The file is kept in the browser that made it.</p>;
+  if (!url) return <p className="border-t border-border px-4 py-3 text-xs text-muted">{t("theFileIsKept")}</p>;
   const name = `${alt.replace(/^Made an? \w+: /, "").replace(/[^\w -]+/g, "").trim().slice(0, 40) || "made"}.${media.kind === "image" ? url.slice(11, url.indexOf(";")).replace("jpeg", "jpg") : "mp4"}`;
   return (
     <div className="border-t border-border">
@@ -208,7 +213,7 @@ function MadeMedia({ media, alt }: { media: NonNullable<NonNullable<ChatMessage[
         <video src={url} controls playsInline className="max-h-[32rem] w-full" />
       )}
       <a href={url} download={name} className="block px-4 py-2 text-xs text-muted hover:text-foreground">
-        Download
+        {t("download")}
       </a>
     </div>
   );
@@ -216,11 +221,12 @@ function MadeMedia({ media, alt }: { media: NonNullable<NonNullable<ChatMessage[
 
 /** Report (other people's messages) and Remove (yours, or any as the owner) in a shared chat. */
 function SharedActions({ shared }: { shared?: SharedBubble }) {
+  const t = useTranslations("chat.messageBubble");
   if (!shared) return null;
   return (
     <>
       {!shared.mine && (
-        <button type="button" onClick={shared.onReport} aria-label="Report message" title="Report" className={actionBtn}>
+        <button type="button" onClick={shared.onReport} aria-label={t("reportMessage")} title={t("report")} className={actionBtn}>
           <FlagIcon size={15} />
         </button>
       )}
@@ -228,10 +234,10 @@ function SharedActions({ shared }: { shared?: SharedBubble }) {
         <button
           type="button"
           onClick={() => {
-            if (window.confirm("Remove this message for everyone in the chat?")) shared.onRemove();
+            if (window.confirm(t("confirmRemove"))) shared.onRemove();
           }}
-          aria-label="Remove message for everyone"
-          title="Remove for everyone"
+          aria-label={t("removeMessageForEveryone")}
+          title={t("removeForEveryone")}
           className={actionBtn}
         >
           <TrashIcon size={15} />
@@ -249,12 +255,13 @@ function AuthorLabel({ shared, align }: { shared?: SharedBubble; align: "start" 
 
 /** ‹ 2/3 ›: flips between the versions of an edited or regenerated message. */
 function BranchSwitch({ message, busy, onBranch }: Pick<MessageBubbleProps, "message" | "busy" | "onBranch">) {
+  const t = useTranslations("chat.messageBubble");
   const b = message.branches;
   if (!b || b.tails.length < 2) return null;
   const btn = "flex h-7 w-6 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-foreground disabled:opacity-30";
   return (
-    <span className="flex items-center text-xs text-muted tabular-nums" aria-label="Versions">
-      <button type="button" className={btn} disabled={busy || b.index === 0} onClick={() => onBranch(b.index - 1)} aria-label="Previous version">
+    <span className="flex items-center text-xs text-muted tabular-nums" aria-label={t("versions")}>
+      <button type="button" className={btn} disabled={busy || b.index === 0} onClick={() => onBranch(b.index - 1)} aria-label={t("previousVersion")}>
         <ChevronDownIcon size={14} className="rotate-90" />
       </button>
       {b.index + 1}/{b.tails.length}
@@ -263,7 +270,7 @@ function BranchSwitch({ message, busy, onBranch }: Pick<MessageBubbleProps, "mes
         className={btn}
         disabled={busy || b.index === b.tails.length - 1}
         onClick={() => onBranch(b.index + 1)}
-        aria-label="Next version"
+        aria-label={t("nextVersion")}
       >
         <ChevronDownIcon size={14} className="-rotate-90" />
       </button>
@@ -273,11 +280,12 @@ function BranchSwitch({ message, busy, onBranch }: Pick<MessageBubbleProps, "mes
 
 /** The model's reasoning (Think mode): open while it streams, folded once the answer starts. */
 function Reasoning({ text, active }: { text: string; active: boolean }) {
+  const t = useTranslations("chat.messageBubble");
   return (
     <details className="group/think mb-1" open={active}>
       <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-sm text-muted select-none hover:text-foreground">
         <BulbIcon size={15} />
-        <span className={active ? "animate-pulse" : ""}>{active ? "Thinking…" : "Thought it through"}</span>
+        <span className={active ? "animate-pulse" : ""}>{active ? t("thinking") : t("thoughtItThrough")}</span>
       </summary>
       <div className="mt-2 rounded-2xl bg-surface px-4 py-3 text-sm leading-6 whitespace-pre-wrap text-muted">{text.trim()}</div>
     </details>
@@ -285,6 +293,7 @@ function Reasoning({ text, active }: { text: string; active: boolean }) {
 }
 
 function UserMessage({ message, busy, onEdit, onBranch, shared }: MessageBubbleProps) {
+  const t = useTranslations("chat.messageBubble");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
 
@@ -312,7 +321,7 @@ function UserMessage({ message, busy, onEdit, onBranch, shared }: MessageBubbleP
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={onKeyDown}
             autoFocus
-            aria-label="Edit message"
+            aria-label={t("editMessage")}
             className="field-sizing-content max-h-72 min-h-12 w-full resize-none bg-transparent px-2 py-1 text-[16px] leading-7 outline-none"
           />
           <div className="mt-2 flex justify-end gap-2">
@@ -321,7 +330,7 @@ function UserMessage({ message, busy, onEdit, onBranch, shared }: MessageBubbleP
               onClick={() => setEditing(false)}
               className="rounded-full px-3.5 py-1.5 text-sm font-medium hover:bg-hover"
             >
-              Cancel
+              {t("cancel")}
             </button>
             <button
               type="button"
@@ -329,7 +338,7 @@ function UserMessage({ message, busy, onEdit, onBranch, shared }: MessageBubbleP
               disabled={!draft.trim() || busy}
               className="rounded-full bg-accent px-3.5 py-1.5 text-sm font-medium text-accent-foreground disabled:opacity-40"
             >
-              Send
+              {t("send")}
             </button>
           </div>
         </div>
@@ -340,8 +349,8 @@ function UserMessage({ message, busy, onEdit, onBranch, shared }: MessageBubbleP
   return (
     <div className="group flex flex-col items-end gap-1">
       <AuthorLabel shared={shared} align="end" />
-      {message.steer && <span className="px-1 text-xs text-muted">Sent while it worked</span>}
-      {message.scheduled && <span className="px-1 text-xs text-muted">Scheduled</span>}
+      {message.steer && <span className="px-1 text-xs text-muted">{t("sentWhileItWorked")}</span>}
+      {message.scheduled && <span className="px-1 text-xs text-muted">{t("scheduled")}</span>}
       {!!message.attachments?.length && (
         <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
           {message.attachments.map((a) => (
@@ -369,8 +378,8 @@ function UserMessage({ message, busy, onEdit, onBranch, shared }: MessageBubbleP
               setEditing(true);
             }}
             disabled={busy}
-            aria-label="Edit message"
-            title="Edit"
+            aria-label={t("editMessage")}
+            title={t("edit")}
             className={actionBtn}
           >
             <EditIcon size={15} />
@@ -395,11 +404,12 @@ function UserText({ text, title }: { text: string; title?: string }) {
 
 /** "Memory updated" under a reply: what GTR saved, changed or forgot (Settings -> Memory to manage). */
 function MemoryNote({ changes }: { changes: MemoryChange[] }) {
+  const t = useTranslations("chat.messageBubble");
   const verb = { added: "Saved", updated: "Updated", forgot: "Forgot" } as const;
   return (
     <details className="group/mem mt-1 text-xs text-muted">
       <summary data-tip="memory" className="inline-flex cursor-pointer list-none items-center gap-1 select-none hover:text-foreground">
-        <BulbIcon size={13} /> Memory updated
+        <BulbIcon size={13} /> {t("memoryUpdated")}
         <ChevronDownIcon size={12} className="transition-transform group-open/mem:rotate-180" />
       </summary>
       <ul className="mt-1.5 flex flex-col gap-1 border-l border-border pl-3">
@@ -409,13 +419,14 @@ function MemoryNote({ changes }: { changes: MemoryChange[] }) {
             <span className={c.kind === "forgot" ? "line-through" : ""}>{c.text}</span>
           </li>
         ))}
-        <li className="text-muted/80">Manage in Settings → Memory.</li>
+        <li className="text-muted/80">{t("manageInSettingsMemory")}</li>
       </ul>
     </details>
   );
 }
 
 function AssistantMessage({ message, isStreaming, isLast, step, busy, onRegenerate, onContinue, onBranch, speech, shared, provider, files, citations }: MessageBubbleProps) {
+  const t = useTranslations("chat.messageBubble");
   const sources = message.search?.sources ?? [];
   // What is shown and copied: with its [n] citations linked, or without them (the default).
   const shown = citations ? linkCitations(message.content, sources) : stripCitations(message.content, sources);
@@ -445,21 +456,21 @@ function AssistantMessage({ message, isStreaming, isLast, step, busy, onRegenera
         </div>
       ) : isStreaming || message.toolCalls?.length ? null : (
         <p className="text-sm text-muted">
-          {message.finish === "stopped" || message.search?.status === "stopped" ? "You stopped this reply before it started." : "The model sent an empty reply. Regenerate to try again."}
+          {message.finish === "stopped" || message.search?.status === "stopped" ? t("youStoppedThisReply") : t("theModelSentAn")}
         </p>
       )}
       {!isStreaming && message.content && message.search?.sources?.length ? <SourceList content={message.content} search={message.search} checks={!!citations} /> : null}
       {!isStreaming && message.memory?.length ? <MemoryNote changes={message.memory} /> : null}
       {!isStreaming && isLast && message.finish === "length" && message.content && (!shared || shared.mine) && (
         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
-          <span>Stopped at the max reply length.</span>
+          <span>{t("stoppedAtTheMax")}</span>
           <button
             type="button"
             onClick={onContinue}
             disabled={busy}
             className="label inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-foreground hover:bg-hover disabled:opacity-40"
           >
-            Continue <ForwardIcon size={13} />
+            {t("continue")} <ForwardIcon size={13} />
           </button>
         </div>
       )}
@@ -477,8 +488,8 @@ function AssistantMessage({ message, isStreaming, isLast, step, busy, onRegenera
             <button
               type="button"
               onClick={() => openCanvas({ title: canvasTitle(message.content, "markdown"), language: "markdown", content: message.content })}
-              aria-label="Edit in canvas"
-              title="Edit in canvas"
+              aria-label={t("editInCanvas")}
+              title={t("editInCanvas")}
               className={actionBtn}
             >
               <CanvasIcon size={15} />
@@ -488,9 +499,9 @@ function AssistantMessage({ message, isStreaming, isLast, step, busy, onRegenera
             <button
               type="button"
               onClick={speech.toggle}
-              aria-label={speech.speaking ? "Stop reading" : "Read aloud"}
+              aria-label={speech.speaking ? t("stopReading") : t("readAloud")}
               aria-pressed={speech.speaking}
-              title={speech.speaking ? "Stop reading" : "Read aloud"}
+              title={speech.speaking ? t("stopReading") : t("readAloud")}
               className={actionBtn}
             >
               {speech.speaking ? <StopIcon size={14} /> : <SpeakerIcon size={15} />}
@@ -498,14 +509,14 @@ function AssistantMessage({ message, isStreaming, isLast, step, busy, onRegenera
           )}
           <SharedActions shared={shared} />
           {isLast && !shared && (
-            <button type="button" onClick={onRegenerate} disabled={busy} aria-label="Regenerate reply" title="Regenerate" className={actionBtn}>
+            <button type="button" onClick={onRegenerate} disabled={busy} aria-label={t("regenerateReply")} title={t("regenerate")} className={actionBtn}>
               <RefreshIcon size={15} />
             </button>
           )}
           {stats && stats.tokens > 0 && (
             <span className="label ml-auto text-muted tabular-nums" title={replyUsageNote(stats, when(message.createdAt))}>
               {stats.estimated ? "~" : ""}
-              {stats.tokens.toLocaleString()} tokens{perSecond ? ` · ${perSecond.toFixed(1)} tok/s` : ""}
+              {t("tokens", { value: stats.tokens })}{perSecond ? t("tokS", { value: perSecond }) : ""}
               {stats.cost !== undefined ? ` · ${formatCost(stats.cost)}` : ""}
             </span>
           )}
@@ -520,6 +531,7 @@ function AssistantMessage({ message, isStreaming, isLast, step, busy, onRegenera
  * Also used by NeuralGTR Code for a reply that hasn't started.
  */
 export function WaitLine({ provider, files, quiet, retry }: { provider?: string; files?: boolean; quiet: boolean; /** Waiting to try again (lib/chat/api-client.ts): said instead of the stage. */ retry?: string }) {
+  const tr = useTranslations("chat.messageBubble");
   const [start] = useState(() => Date.now());
   // Whether the GPU was on when this reply was asked for (our model answered a moment ago).
   const [warm] = useState(() => !provider && modelWarm(start));
@@ -531,7 +543,7 @@ export function WaitLine({ provider, files, quiet, retry }: { provider?: string;
   }, [quiet]);
   const stage = retry ? { title: retry } : quiet ? null : waitStage(now - start, { provider, warm, files });
   return (
-    <div className="flex min-h-7 items-center gap-3" role="status" aria-live="polite" aria-label={stage?.title ?? "Writing"}>
+    <div className="flex min-h-7 items-center gap-3" role="status" aria-live="polite" aria-label={stage?.title ?? tr("writing")}>
       <span className="flex items-center gap-1.5" aria-hidden>
         {[0, 1, 2].map((i) => (
           <span key={i} className="typing-dot" style={{ animationDelay: `${i * 0.15}s` }} />

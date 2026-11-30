@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { createClient, type AgentClient, type Transport } from "@/lib/agent/sdk";
+import { translator } from "@/lib/i18n/core";
 import { emptyView, type HostCommand, type HostView } from "@/lib/agent/protocol";
 import type { ServerMessage } from "@/lib/agent/wire";
 import { createChannel, joinPairing, offerFromFragment, type Channel, type PairingOffer } from "@/lib/pairing/channel";
@@ -109,11 +110,12 @@ export function usePhone() {
 }
 
 async function join(attempt: number, offer: PairingOffer | null, viaAccount: boolean, dispatch: (e: PhoneEvent) => void) {
+  const t = translator("pairing");
   if (!offer)
     return dispatch({
       type: "failed",
       attempt,
-      error: "This pairing link isn't complete. Scan the code again.",
+      error: t("phone.linkIncomplete"),
     });
   try {
     const j = await joinPairing(offer, deviceName(navigator.userAgent));
@@ -144,7 +146,7 @@ async function join(attempt: number, offer: PairingOffer | null, viaAccount: boo
   } catch (e) {
     const why =
       e instanceof RelayPostError && e.status === 409
-        ? "Your computer isn't showing the code any more. Make a new one and scan it."
+        ? t("phone.codeGone")
         : e instanceof Error
           ? e.message
           : String(e);
@@ -153,12 +155,13 @@ async function join(attempt: number, offer: PairingOffer | null, viaAccount: boo
 }
 
 async function connect(attempt: number, dispatch: (e: PhoneEvent) => void, setView: (v: HostView) => void) {
+  const t = translator("pairing");
   const kept = await loadPairing();
   if (!kept) {
     dispatch({
       type: "failed",
       attempt,
-      error: "This phone isn't paired any more. Scan the code on your computer.",
+      error: t("phone.notPaired"),
     });
     return null;
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 
@@ -38,6 +39,7 @@ export function Button({
   children,
   ...props
 }: { variant?: Variant; busy?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  const t = useTranslations("account.ui");
   return (
     <button
       type="button"
@@ -45,7 +47,7 @@ export function Button({
       disabled={props.disabled || busy}
       className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
     >
-      {busy ? "Working…" : children}
+      {busy ? t("working") : children}
     </button>
   );
 }
@@ -78,12 +80,13 @@ export function Row({ title, hint, children, stack }: { title: string; hint?: Re
 
 /** A full page with a back arrow and a title, like Settings. */
 export function PageHeader({ title, back = "/app", right }: { title: string; back?: string; right?: ReactNode }) {
+  const t = useTranslations("account.ui");
   return (
     <header data-titlebar="page" className="flex h-16 shrink-0 items-center gap-3 border-b border-border px-3 sm:px-5">
       <Link
         href={back}
-        aria-label="Back to chat"
-        title="Back to chat"
+        aria-label={t("backToChat")}
+        title={t("backToChat")}
         className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground"
       >
         <ArrowLeftIcon size={19} />

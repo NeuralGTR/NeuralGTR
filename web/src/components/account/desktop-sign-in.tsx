@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Modal } from "@/components/ui/modal";
@@ -21,6 +22,7 @@ const hostOf = (server: string) => {
  * when the app has no service yet, or the person chooses another.
  */
 export function DesktopSignIn({ open, onClose, desktop }: { open: boolean; onClose: () => void; desktop: ReturnType<typeof useDesktopAccount> }) {
+  const t = useTranslations("account.desktopSignIn");
   const { account, error } = desktop;
   const [server, setServer] = useState<string | null>(null);
   if (!account) return null;
@@ -32,23 +34,22 @@ export function DesktopSignIn({ open, onClose, desktop }: { open: boolean; onClo
   const choosing = account.status === "signed-out" && (server !== null || !account.server);
 
   return (
-    <Modal open={open} onClose={close} title={account.status === "waiting" ? "Finish signing in in your browser" : "Sign in to NeuralGTR"}>
+    <Modal open={open} onClose={close} title={account.status === "waiting" ? t("finishSigningInIn") : t("signInToNeuralgtr")}>
       <div className="flex flex-col gap-4 px-6 pt-2 pb-6">
         {account.status === "waiting" && (
           <>
             <p className="text-sm leading-6 text-muted">
-              We opened <span className="text-foreground">{hostOf(account.server)}</span> in your browser. Sign in there if you need to, then choose{" "}
-              <strong className="font-medium text-foreground">Continue</strong>. This window updates by itself.
+              {t("weOpened")} <span className="text-foreground">{hostOf(account.server)}</span> {t.rich("inYourBrowserSign", { strong: (chunks) => <strong className="font-medium text-foreground">{chunks}</strong> })}
             </p>
             <div className="flex items-center gap-2 text-sm text-muted">
               <span className="size-2 animate-pulse rounded-full bg-muted" aria-hidden />
-              Waiting for your browser…
+              {t("waitingForYourBrowser")}
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="ghost" onClick={() => void desktop.reopen()}>
-                Open the page again
+                {t("openThePageAgain")}
               </Button>
-              <Button onClick={close}>Cancel</Button>
+              <Button onClick={close}>{t("cancel")}</Button>
             </div>
           </>
         )}
@@ -56,19 +57,19 @@ export function DesktopSignIn({ open, onClose, desktop }: { open: boolean; onClo
         {account.status === "signed-out" && !choosing && (
           <>
             <p className="text-sm leading-6 text-muted">
-              Sign in to sync your chats, projects, memories and settings with your account, and to use scheduled chats. You&apos;ll finish in your browser.
+              {t("signInToSync")}
             </p>
             <Notice>{error ?? account.error}</Notice>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button type="button" onClick={() => setServer(account.server)} className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline">
-                Use another server
+                {t("useAnotherServer")}
               </button>
               <div className="flex gap-2">
                 <Button variant="ghost" onClick={close}>
-                  Cancel
+                  {t("cancel")}
                 </Button>
                 <Button variant="primary" onClick={() => void desktop.signIn()} data-autofocus>
-                  Sign in with browser
+                  {t("signInWithBrowser")}
                 </Button>
               </div>
             </div>
@@ -84,32 +85,32 @@ export function DesktopSignIn({ open, onClose, desktop }: { open: boolean; onClo
             }}
           >
             <Field
-              label="Server address"
+              label={t("serverAddress")}
               value={server ?? ""}
               onChange={(e) => setServer(e.target.value)}
-              placeholder="https://"
+              placeholder={t("https")}
               inputMode="url"
               autoComplete="url"
               spellCheck={false}
               data-autofocus
-              hint="The NeuralGTR site where you have (or will make) your account."
+              hint={t("theNeuralgtrSiteWhere")}
             />
             <Notice>{error ?? (account.status === "signed-out" ? account.error : null)}</Notice>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={account.server ? () => setServer(null) : close}>
-                {account.server ? "Back" : "Cancel"}
+                {account.server ? t("back") : t("cancel")}
               </Button>
               <Button type="submit" variant="primary" disabled={!server?.trim()}>
-                Sign in with browser
+                {t("signInWithBrowser")}
               </Button>
             </div>
           </form>
         )}
 
         {account.keychain === false && account.status !== "signed-in" && (
-          <p className="text-xs text-muted">This computer&apos;s keychain isn&apos;t available, so you&apos;ll stay signed in until you quit the app.</p>
+          <p className="text-xs text-muted">{t("thisComputerSKeychain")}</p>
         )}
-        {account.status === "signed-in" && <Notice kind="ok">Signed in as {account.user.email}.</Notice>}
+        {account.status === "signed-in" && <Notice kind="ok">{t("signedInAs", { email: account.user.email })}</Notice>}
       </div>
     </Modal>
   );

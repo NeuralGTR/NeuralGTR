@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { Avatar } from "@/components/account/ui";
@@ -32,6 +33,7 @@ const KEYWORDS: Partial<Record<string, string>> = {
  * Enter opens, Escape closes. Only sections the staff role may open are listed.
  */
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const tr = useTranslations("admin.commandPalette");
   const c = useConsole();
   const [q, setQ] = useState("");
   const [users, setUsers] = useState<AdminUserRow[]>([]);
@@ -71,12 +73,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     const term = q.trim().toLowerCase();
     const sections = SECTION_IDS.filter((s) => c.can(SECTION_PERMISSION[s]))
       .filter((s) => !term || `${SECTION_LABELS[s]} ${KEYWORDS[s] ?? ""}`.toLowerCase().includes(term))
-      .map((s): Item => ({ key: `s:${s}`, label: SECTION_LABELS[s], hint: "Section", route: { section: s } }));
+      .map((s): Item => ({ key: `s:${s}`, label: SECTION_LABELS[s], hint: tr("section"), route: { section: s } }));
     const people = users.map(
       (u): Item => ({ key: `u:${u.id}`, label: u.name || u.email, hint: u.name ? u.email : undefined, route: { section: "users", userId: u.id }, user: u }),
     );
     return [...sections, ...people];
-  }, [q, users, c]);
+  }, [q, users, c, tr]);
 
   if (!open) return null;
   const pick = (i: Item | undefined) => {
@@ -106,7 +108,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Go to"
+        aria-label={tr("goTo")}
         className="w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-background shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
       >
@@ -117,18 +119,18 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             value={q}
             onChange={(e) => (setQ(e.target.value), setActive(0))}
             onKeyDown={onKey}
-            placeholder={c.can("users.view") ? "Go to a section or find an account…" : "Go to a section…"}
-            aria-label="Search"
+            placeholder={c.can("users.view") ? tr("goToASection") : tr("goToASection2")}
+            aria-label={tr("search")}
             role="combobox"
             aria-expanded="true"
             aria-controls="admin-palette-list"
             aria-activedescendant={items[current] ? `pal-${items[current].key}` : undefined}
             className="min-w-0 flex-1 bg-transparent py-3.5 text-base outline-none sm:text-sm"
           />
-          <kbd className="rounded border border-border px-1.5 py-0.5 text-[11px] text-muted max-sm:hidden">Esc</kbd>
+          <kbd className="rounded border border-border px-1.5 py-0.5 text-[11px] text-muted max-sm:hidden">{tr("esc")}</kbd>
         </div>
         <ul id="admin-palette-list" role="listbox" className="max-h-[50vh] overflow-y-auto p-2">
-          {items.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">{q.trim().length < 2 ? "Type to search." : "Nothing found."}</li>}
+          {items.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">{q.trim().length < 2 ? tr("typeToSearch") : tr("nothingFound")}</li>}
           {items.map((it, i) => (
             <li
               key={it.key}

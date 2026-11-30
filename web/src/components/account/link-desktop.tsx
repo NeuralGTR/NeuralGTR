@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useReducer } from "react";
@@ -18,6 +19,7 @@ import { Button, Notice } from "./ui";
  * opened in Chrome's sign-in window; its session only chats, so the page says that rather than "sync".
  */
 export function LinkDesktop() {
+  const t = useTranslations("account.linkDesktop");
   const query = useSearchParams();
   const params = linkParams(query);
   const here = `/link?${query.toString()}`;
@@ -68,62 +70,63 @@ export function LinkDesktop() {
         </span>
         {!params ? (
           <div className="flex flex-col gap-3">
-            <h1 className="text-xl font-semibold tracking-tight">Start from the app</h1>
+            <h1 className="text-xl font-semibold tracking-tight">{t("startFromTheApp")}</h1>
             <p className="text-sm leading-6 text-muted">
-              This page opens by itself when you choose <strong className="font-medium text-foreground">Sign in</strong> in NeuralGTR Desktop.
+              {t.rich("thisPageOpensBy", { strong: (chunks) => <strong className="font-medium text-foreground">{chunks}</strong> })}
             </p>
             <Link href="/app" className="text-sm text-muted underline underline-offset-4">
-              Back to NeuralGTR
+              {t("backToNeuralgtr")}
             </Link>
           </div>
         ) : (
           <>
-            {(state.status === "loading" || state.status === "sign-in") && <p className="text-sm text-muted">Loading…</p>}
+            {(state.status === "loading" || state.status === "sign-in") && <p className="text-sm text-muted">{t("loading")}</p>}
             {(state.status === "ask" || state.status === "deciding") && (
               <>
                 <div>
-                  <h1 className="text-xl font-semibold tracking-tight">{extension ? "Sign in to NeuralGTR for Chrome" : "Sign in to NeuralGTR Desktop"}</h1>
+                  <h1 className="text-xl font-semibold tracking-tight">{extension ? t("signInToNeuralgtr") : t("signInToNeuralgtr2")}</h1>
                   <p className="mt-2 text-sm leading-6 text-muted">
-                    <strong className="font-medium text-foreground">{state.ask.name}</strong> will sign in as{" "}
-                    <strong className="font-medium text-foreground">{state.ask.email}</strong>
-                    {extension
-                      ? " to chat in its side panel with your models and usage. It can't change your account, and its chats stay in the extension, not in your chat history."
-                      : " and sync your chats, projects, memories and settings."}
+                    {t.rich("willSignInAs", {
+                      name: state.ask.name,
+                      email: state.ask.email,
+                      extension: String(extension),
+                      b: (chunks) => <strong className="font-medium text-foreground">{chunks}</strong>,
+                    })}
                   </p>
                 </div>
                 {state.status === "ask" && <Notice>{state.error}</Notice>}
                 <div className="flex flex-col gap-2">
                   <Button variant="primary" className="min-h-11" busy={state.status === "deciding" && state.approve} disabled={state.status === "deciding"} onClick={() => void decide(true)}>
-                    Continue
+                    {t("continue")}
                   </Button>
                   <Button className="min-h-11" disabled={state.status === "deciding"} onClick={() => void decide(false)}>
-                    Cancel
+                    {t("cancel")}
                   </Button>
                 </div>
                 <button type="button" onClick={() => void otherAccount()} className="self-center text-sm text-muted underline-offset-4 hover:text-foreground hover:underline">
-                  Use another account
+                  {t("useAnotherAccount")}
                 </button>
               </>
             )}
             {state.status === "done" && (
               <div>
-                <h1 className="text-xl font-semibold tracking-tight">{state.approved ? "You're signed in" : "Not signed in"}</h1>
+                <h1 className="text-xl font-semibold tracking-tight">{state.approved ? t("youReSignedIn") : t("notSignedIn")}</h1>
                 <p className="mt-2 text-sm leading-6 text-muted">
                   {extension
                     ? state.approved
-                      ? `${state.name} is signed in. This window closes by itself.`
-                      : "The extension wasn't signed in. You can close this window."
+                      ? t("isSignedInThis", { name: state.name })
+                      : t("theExtensionWasnT")
                     : state.approved
-                      ? `Go back to ${state.name}. You can close this tab.`
-                      : "The app wasn't signed in. You can close this tab."}
+                      ? t("goBackToYou", { name: state.name })
+                      : t("theAppWasnT")}
                 </p>
               </div>
             )}
             {state.status === "failed" && (
               <div className="flex flex-col gap-4">
-                <h1 className="text-xl font-semibold tracking-tight">{extension ? "Couldn't sign the extension in" : "Couldn't sign the app in"}</h1>
+                <h1 className="text-xl font-semibold tracking-tight">{extension ? t("couldnTSignThe") : t("couldnTSignThe2")}</h1>
                 <Notice>{state.error}</Notice>
-                <p className="text-sm leading-6 text-muted">{extension ? "Choose Sign in in the extension again." : "Choose Sign in in the app again."}</p>
+                <p className="text-sm leading-6 text-muted">{extension ? t("chooseSignInIn") : t("chooseSignInIn2")}</p>
               </div>
             )}
           </>

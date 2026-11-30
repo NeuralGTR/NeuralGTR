@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useReducer, useState } from "react";
 import { encode } from "uqr";
 
@@ -22,19 +23,20 @@ interface ShownPhone {
   notifications?: boolean;
 }
 
-const ACCESS_LABELS: Record<Access, string> = { watch: "Watch only", steer: "Answer and steer", full: "Full control" };
-const ACCESS_HINTS: Record<Access, string> = {
-  watch: "Sees sessions and running turns.",
-  steer: "Also answers the agent's questions, steers and stops turns started here.",
-  full: "Works in Code from the browser as if at this computer: starts sessions in projects added here, with their own permission settings. It can't add projects, use the terminal or turn on computer access.",
-};
+function useAccessText() {
+  const t = useTranslations("settings.phones.access");
+  const labels: Record<Access, string> = { watch: t("watch"), steer: t("steer"), full: t("full") };
+  const hints: Record<Access, string> = { watch: t("watchHint"), steer: t("steerHint"), full: t("fullHint") };
+  return { labels, hints };
+}
 
 function AccessPicker({ value, onChange, label }: { value: Access; onChange: (a: Access) => void; label: string }) {
+  const access = useAccessText();
   return (
     <select value={value} onChange={(e) => onChange(e.target.value as Access)} aria-label={label} className={`${input} w-auto max-md:min-h-11`}>
       {ACCESS_LEVELS.map((a) => (
         <option key={a} value={a}>
-          {ACCESS_LABELS[a]}
+          {access.labels[a]}
         </option>
       ))}
     </select>
@@ -52,6 +54,8 @@ const reduce = (m: Machine, ev: PairEvent): Machine => {
  * phones paired now. The keys stay in the desktop app (encrypted with the system keychain); this page sees names only.
  */
 export function PhonesSettings() {
+  const tr = useTranslations("settings.phones");
+  const accessText = useAccessText();
   const [phones, setPhones] = useState<ShownPhone[]>([]);
   const [relay, setRelay] = useState("");
   const [access, setAccess] = useState<Access>("steer");
@@ -115,20 +119,20 @@ export function PhonesSettings() {
   return (
     <>
       <Row
-        title="Phones and browsers"
-        hint="Follow Code from your phone or another computer's browser: see sessions live, answer the agent's questions, steer and stop turns, or work in it fully. You choose what each device may do. It goes through a relay you choose, encrypted end to end: the relay passes messages along but can't read them."
+        title={tr("phonesAndBrowsers")}
+        hint={tr("followCodeFromYour")}
         stack
       >
         {!keychain && (
-          <p className="text-sm text-muted">Pairing needs the system keychain to keep the phone&apos;s key, and it isn&apos;t available on this computer.</p>
+          <p className="text-sm text-muted">{tr("pairingNeedsTheSystem")}</p>
         )}
         <label className="flex flex-col gap-1.5 text-sm">
-          <span className="text-muted">Relay address</span>
+          <span className="text-muted">{tr("relayAddress")}</span>
           <input
             value={relay}
             onChange={(e) => setRelay(e.target.value)}
-            placeholder="https://your-neuralgtr-server"
-            aria-label="Relay address"
+            placeholder={tr("httpsYourNeuralgtrServer")}
+            aria-label={tr("relayAddress")}
             className={input}
             inputMode="url"
             autoComplete="off"
@@ -136,10 +140,10 @@ export function PhonesSettings() {
         </label>
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-4">
-            <span className="text-sm">What the new device may do</span>
-            <AccessPicker value={access} onChange={setAccess} label="What the new device may do" />
+            <span className="text-sm">{tr("whatTheNewDevice")}</span>
+            <AccessPicker value={access} onChange={setAccess} label={tr("whatTheNewDevice")} />
           </div>
-          <p className="text-xs leading-5 text-muted">{ACCESS_HINTS[access]}</p>
+          <p className="text-xs leading-5 text-muted">{accessText.hints[access]}</p>
         </div>
         <button
           type="button"
@@ -147,40 +151,40 @@ export function PhonesSettings() {
           onClick={() => dispatch({ type: "start" })}
           className={`${secondaryBtn} self-start disabled:opacity-50`}
         >
-          Pair a device
+          {tr("pairADevice")}
         </button>
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       </Row>
       <Row
-        title="Connect through your account"
+        title={tr("connectThroughYourAccount")}
         hint={
           account
-            ? `List this computer under Code → Your computers on ${hostOf(account)}, for your browsers signed in to the same account. Each new browser is asked about here first, in a dialog where you choose what it may do.`
-            : "Sign in to your NeuralGTR account to list this computer under Code → Your computers, so your browsers can connect without a code."
+            ? tr("listThisComputerUnder", { hostOf: hostOf(account) })
+            : tr("signInToYour")
         }
       >
-        <Switch checked={listed && !!account} onChange={list} label="Connect through your account" />
+        <Switch checked={listed && !!account} onChange={list} label={tr("connectThroughYourAccount")} />
       </Row>
       {phones.map((p) => (
-        <Row key={p.id} title={p.name} hint={`Through ${hostOf(p.relay)} · paired ${new Date(p.createdAt).toLocaleDateString()}${p.notifications ? " · notifications on" : ""}`}>
+        <Row key={p.id} title={p.name} hint={tr("throughPaired", { hostOf: hostOf(p.relay), value: new Date(p.createdAt).toLocaleDateString(), value2: p.notifications ? " · notifications on" : "" })}>
           <div className="flex flex-wrap items-center gap-3">
-            <AccessPicker value={p.access} onChange={(a) => change(p.id, { access: a })} label={`What ${p.name} may do`} />
+            <AccessPicker value={p.access} onChange={(a) => change(p.id, { access: a })} label={tr("whatMayDo", { name: p.name })} />
             <button type="button" onClick={() => remove(p.id)} className={secondaryBtn}>
-              Remove
+              {tr("remove")}
             </button>
           </div>
         </Row>
       ))}
-      <Modal open={dialogOpen(s)} onClose={() => dispatch({ type: "close" })} title="Pair a device" className="w-[min(26rem,calc(100vw-2rem))]">
-        {s.status === "starting" && <p className="text-sm text-muted">Connecting to the relay…</p>}
+      <Modal open={dialogOpen(s)} onClose={() => dispatch({ type: "close" })} title={tr("pairADevice")} className="w-[min(26rem,calc(100vw-2rem))]">
+        {s.status === "starting" && <p className="text-sm text-muted">{tr("connectingToTheRelay")}</p>}
         {s.status === "showing" && (
           <div className="flex flex-col items-center gap-4">
-            <p className="text-sm leading-6 text-muted">Scan this with your phone&apos;s camera, or open the link in the other computer&apos;s browser. The code works once, for 10 minutes.</p>
+            <p className="text-sm leading-6 text-muted">{tr("scanThisWithYour")}</p>
             <QrCode text={s.link} />
-            <CopyButton text={s.link} label="Copy link" showText />
+            <CopyButton text={s.link} label={tr("copyLink")} showText />
           </div>
         )}
-        {s.status === "paired" && <p className="text-sm leading-6">Paired with {s.name}. It shows in the list; you can remove it there at any time.</p>}
+        {s.status === "paired" && <p className="text-sm leading-6">{tr("pairedWithItShows", { name: s.name })}</p>}
         {s.status === "failed" && <p className="text-sm leading-6 text-red-600 dark:text-red-400">{s.error}</p>}
       </Modal>
     </>
@@ -197,11 +201,12 @@ const hostOf = (url: string) => {
 
 /** The link as a QR code, drawn black on white whatever the theme, so phone cameras read it. */
 function QrCode({ text }: { text: string }) {
+  const t = useTranslations("settings.phones");
   const { data, size } = encode(text, { ecc: "M", border: 2 });
   let d = "";
   data.forEach((row, y) => row.forEach((on, x) => on && (d += `M${x},${y}h1v1h-1z`)));
   return (
-    <svg viewBox={`0 0 ${size} ${size}`} className="h-56 w-56 rounded-lg" role="img" aria-label="Pairing code" shapeRendering="crispEdges">
+    <svg viewBox={`0 0 ${size} ${size}`} className="h-56 w-56 rounded-lg" role="img" aria-label={t("pairingCode")} shapeRendering="crispEdges">
       <rect width={size} height={size} fill="#fff" />
       <path d={d} fill="#000" />
     </svg>

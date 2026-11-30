@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { mediaKinds } from "@/lib/media/media";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -55,7 +56,7 @@ import { errorSummary, readAttachments } from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
 import { AttachmentChip } from "@/components/chat/attachment-chip";
 import { ContextMeter, type ContextInfo } from "@/components/chat/context-meter";
-import { MODES, agentReady, type Mode } from "@/lib/agent/tools";
+import { agentReady, type Mode } from "@/lib/agent/tools";
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 import { usePlugins } from "@/lib/desktop/plugins-client";
 import { allowedMode, modesFor } from "@/lib/managed-policy";
@@ -72,6 +73,7 @@ import { WaitLine } from "@/components/chat/message-bubble";
 import { SelectionToolbar } from "@/components/chat/selection-toolbar";
 import { SideQuestionPanel } from "@/components/chat/side-question-panel";
 import { ModelPicker } from "@/components/chat/model-picker";
+import { useModeText } from "@/hooks/use-mode-text";
 import {
   ArchiveIcon,
   ArrowUpIcon,
@@ -113,13 +115,6 @@ function readModel(): string {
   }
 }
 
-/** Where a task's messages go, always shown next to the model (docs/product/providers.md). */
-function destination(m: ModelInfo | undefined): string {
-  if (!m) return "";
-  if (!m.provider) return "Sends your task and the code it reads to NeuralGTR's model servers.";
-  if (/^(this mac|local)/i.test(m.provider.label)) return "Runs on this computer: nothing leaves it.";
-  return `Sends your task and the code it reads to ${m.provider.label}.`;
-}
 
 /** Sent by the shell (chat-app.tsx) for ⌘O / File → New and ⌘K / Search while Code is open. */
 export const CODE_NEW_EVENT = "neuralgtr:code-new";
@@ -137,7 +132,7 @@ export interface CodeShell {
   modEnter?: boolean;
   /** The model picker's extras, shared with chats: connect a provider (Settings → Models), any model id typed into
    * the picker, and per-model options (Settings → Models). */
-  onConnect?: () => void;
+  onConnect?: (where?: "local" | "providers") => void;
   customModels?: string[];
   onCustomModel?: (id: string) => void;
   modelOptions?: Record<string, ModelOptions>;
@@ -150,6 +145,7 @@ export interface CodeShell {
  * another one is open, and while chats are open.
  */
 export function CodeWorkspace({ shell }: { shell: CodeShell }) {
+  const t = useTranslations("code.codeWorkspace");
   const code = useCodeState();
   useLocalModels();
   const [info, setInfo] = useState<{ sandbox: boolean; platform: string }>({
@@ -258,8 +254,7 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   };
 
   const removeProject = async (p: CodeProject) => {
-    const where = p.scratch ? `its files stay in ${p.root}` : "the folder itself isn't touched";
-    if (!window.confirm(`Remove ${p.name} from NeuralGTR Code? Its sessions are deleted; ${where}.`)) return;
+    if (!window.confirm(p.scratch ? t("confirmRemoveScratch", { name: p.name, root: p.root }) : t("confirmRemoveProject", { name: p.name }))) return;
     for (const s of sessions) if (s.projectId === p.id) deleteSession(s.id);
     await codeCall("code:remove-project", { project: p.id }).catch(() => undefined);
     setProjects((list) => list.filter((x) => x.id !== p.id));
@@ -286,15 +281,14 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   // Deleting a worktree session removes its worktree folder too (the branch stays); one with uncommitted changes is asked about.
   const removeSession = async (s: CodeSession) => {
     const wt = s.workProjectId ? projects.find((p) => p.id === s.workProjectId) : undefined;
-    const what = wt ? `Its worktree folder is removed too; the branch ${wt.branch} stays.` : "Its changes to files stay.";
-    if (!window.confirm(`Delete “${s.title}”? ${what}`)) return;
+    if (!window.confirm(wt ? t("confirmDeleteWorktree", { title: s.title, branch: wt.branch ?? "" }) : t("confirmDeleteSession", { title: s.title }))) return;
     if (wt) {
       try {
         await codeCall("code:worktree-remove", { project: wt.id, force: false });
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         if (!/uncommitted/.test(msg)) return window.alert(msg);
-        if (!window.confirm(`“${s.title}” has uncommitted changes in its worktree. Throw them away and delete it?`)) return;
+        if (!window.confirm(t("confirmDiscard", { title: s.title }))) return;
         try {
           await codeCall("code:worktree-remove", { project: wt.id, force: true });
         } catch (e2) {
@@ -392,7 +386,7 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
             className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-hover"
           >
             <FolderIcon size={17} />
-            Open folder…
+            {t("openFolder")}
           </button>
         )}
         {!remote && (
@@ -402,7 +396,7 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
             className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-hover"
           >
             <PlusIcon size={17} />
-            Start without a folder
+            {t("startWithoutAFolder")}
           </button>
         )}
       </div>
@@ -419,14 +413,14 @@ export function CodeWorkspace({ shell }: { shell: CodeShell }) {
               }
             }}
             onBlur={() => !query.trim() && setQuery(null)}
-            placeholder="Search sessions"
-            aria-label="Search sessions"
+            placeholder={t("searchSessions")}
+            aria-label={t("searchSessions")}
             className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm outline-none focus:border-muted"
           />
         </div>
       )}
-      <nav className="px-3 pb-3" aria-label="Projects">
-        {q && !shownProjects.length && <p className="px-3 py-2 text-sm text-muted">No sessions match.</p>}
+      <nav className="px-3 pb-3" aria-label={t("projects")}>
+        {q && !shownProjects.length && <p className="px-3 py-2 text-sm text-muted">{t("noSessionsMatch")}</p>}
         {shownProjects.map((p) => (
           <ProjectGroup
             key={p.id}
@@ -564,6 +558,7 @@ function ProjectGroup(props: {
   onRemove: () => void;
   onAutomations: () => void;
 }) {
+  const t = useTranslations("code.codeWorkspace");
   const [menu, setMenu] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const importInput = useRef<HTMLInputElement>(null);
@@ -574,7 +569,7 @@ function ProjectGroup(props: {
     try {
       props.onImport(importSession(await file.text(), p.id, Date.now()));
     } catch (e) {
-      window.alert(e instanceof SessionFileError ? e.message : `Couldn't read ${file.name}.`);
+      window.alert(e instanceof SessionFileError ? e.message : t("cantRead", { name: file.name }));
     }
   };
   // A lead's helper sessions sit indented under it (lib/agent/team.ts teamOrder).
@@ -585,7 +580,7 @@ function ProjectGroup(props: {
         type="button"
         onClick={() => props.onArchive(s, !s.archived)}
         aria-label={`${s.archived ? "Unarchive" : "Archive"} ${s.title}`}
-        title={s.archived ? "Back to the list" : "Archive: out of the list, still found by search"}
+        title={s.archived ? t("backToTheList") : t("archiveOutOfThe")}
         className="hidden size-7 items-center justify-center rounded-full text-muted group-hover:flex hover:text-foreground max-md:flex"
       >
         <ArchiveIcon size={14} />
@@ -593,7 +588,7 @@ function ProjectGroup(props: {
       <button
         type="button"
         onClick={() => props.onDelete(s)}
-        aria-label={`Delete ${s.title}`}
+        aria-label={t("delete", { title: s.title })}
         className="mr-1 hidden size-7 items-center justify-center rounded-full text-muted group-hover:flex hover:text-foreground max-md:flex"
       >
         <TrashIcon size={14} />
@@ -610,8 +605,8 @@ function ProjectGroup(props: {
         <button
           type="button"
           onClick={props.onNew}
-          aria-label={`New session in ${p.name}`}
-          title="New session"
+          aria-label={t("newSessionIn", { name: p.name })}
+          title={t("newSession")}
           className="flex size-8 items-center justify-center rounded-full text-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-hover hover:text-foreground max-md:opacity-100"
         >
           <PlusIcon size={15} />
@@ -620,7 +615,7 @@ function ProjectGroup(props: {
           <button
             type="button"
             onClick={() => setMenu(!menu)}
-            aria-label={`${p.name} options`}
+            aria-label={t("options", { name: p.name })}
             aria-expanded={menu}
             className={`flex size-8 items-center justify-center rounded-full text-muted group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-hover hover:text-foreground max-md:opacity-100 ${menu ? "" : "opacity-0"}`}
           >
@@ -628,25 +623,25 @@ function ProjectGroup(props: {
           </button>
           {menu && (
             <>
-              <button type="button" aria-label="Close menu" className="fixed inset-0 z-10 cursor-default" onClick={() => setMenu(false)} />
+              <button type="button" aria-label={t("closeMenu")} className="fixed inset-0 z-10 cursor-default" onClick={() => setMenu(false)} />
               <div role="menu" className="absolute right-0 z-20 mt-1 w-60 rounded-xl border border-border bg-background p-1 text-sm shadow-[var(--shadow-pop)]">
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => (setMenu(false), props.onNewWorktree())}
                   className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
-                  title="The session gets its own git worktree and branch, to merge back when you're done"
+                  title={t("theSessionGetsIts")}
                 >
-                  <BranchIcon size={15} /> New session in a worktree
+                  <BranchIcon size={15} /> {t("newSessionInA")}
                 </button>
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => (setMenu(false), importInput.current?.click())}
                   className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
-                  title="A session someone exported as a .json file"
+                  title={t("aSessionSomeoneExported")}
                 >
-                  <UploadIcon size={15} /> Import a session…
+                  <UploadIcon size={15} /> {t("importASession")}
                 </button>
                 {!remote && (
                   <button
@@ -655,7 +650,7 @@ function ProjectGroup(props: {
                     onClick={() => (setMenu(false), props.onReveal())}
                     className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 hover:bg-hover"
                   >
-                    <FolderIcon size={15} /> Show in Finder
+                    <FolderIcon size={15} /> {t("showInFinder")}
                   </button>
                 )}
                 {!remote && (
@@ -666,7 +661,7 @@ function ProjectGroup(props: {
                     className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
                   >
                     <GlobeIcon size={15} />
-                    <span className="flex-1">Network for commands</span>
+                    <span className="flex-1">{t("networkForCommands")}</span>
                     {p.network && <CheckIcon size={15} />}
                   </button>
                 )}
@@ -676,10 +671,10 @@ function ProjectGroup(props: {
                     role="menuitem"
                     onClick={() => (setMenu(false), props.onSandbox(p.sandbox !== true))}
                     className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
-                    title="On: commands run in a sandbox limited to this folder. Off (the default): they run as you."
+                    title={t("onCommandsRunIn")}
                   >
                     <ShieldIcon size={15} />
-                    <span className="flex-1">Sandbox for commands</span>
+                    <span className="flex-1">{t("sandboxForCommands")}</span>
                     {p.sandbox === true && <CheckIcon size={15} />}
                   </button>
                 )}
@@ -690,7 +685,7 @@ function ProjectGroup(props: {
                     onClick={() => (setMenu(false), props.onAutomations())}
                     className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
                   >
-                    <ClockIcon size={15} /> Automations…
+                    <ClockIcon size={15} /> {t("automations")}
                   </button>
                 )}
                 {!remote && (
@@ -700,7 +695,7 @@ function ProjectGroup(props: {
                     onClick={() => (setMenu(false), props.onRemove())}
                     className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-danger hover:bg-hover"
                   >
-                    <TrashIcon size={15} /> Remove project
+                    <TrashIcon size={15} /> {t("removeProject")}
                   </button>
                 )}
               </div>
@@ -727,7 +722,7 @@ function ProjectGroup(props: {
             aria-expanded={showArchived}
             className="flex min-h-8 w-full items-center gap-1 px-3 text-xs text-muted hover:text-foreground"
           >
-            <ChevronDownIcon size={12} className={showArchived ? "rotate-180" : ""} /> Archived ({props.archived.length})
+            <ChevronDownIcon size={12} className={showArchived ? "rotate-180" : ""} /> {t("archived", { length: props.archived.length })}
           </button>
           {showArchived && props.archived.map(row)}
         </>
@@ -753,6 +748,7 @@ function SessionRow({
   open: boolean;
   onSelect: () => void;
 }) {
+  const t = useTranslations("code.codeWorkspace");
   const waiting = !!run?.pending;
   const act = sessionActivity(session.items, session.todos, { running: !!run, waiting });
   const live = !!run || act.tone === "waiting";
@@ -764,11 +760,11 @@ function SessionRow({
       <span className="flex min-w-0 flex-col">
         <span className={`truncate ${session.unread && !open && !live ? "font-medium" : ""}`}>
           {session.title}
-          {session.unread && !open && !live && <span className="sr-only"> (new)</span>}
+          {session.unread && !open && !live && <span className="sr-only"> {t("new")}</span>}
         </span>
         {hit?.snippet && !live && (
           <span className="truncate text-xs text-muted">
-            {hit.field === "file" ? "Changed " : ""}
+            {hit.field === "file" ? t("changedPrefix") : ""}
             {hit.snippet}
           </span>
         )}
@@ -783,11 +779,12 @@ function SessionRow({
 }
 
 function NoSession({ sidebarOpen, onOpenSidebar, name, onNew }: { sidebarOpen: boolean; onOpenSidebar: () => void; name: string; onNew: () => void }) {
+  const t = useTranslations("code.codeWorkspace");
   return (
     <>
       <header data-titlebar="main" data-sidebar-closed={sidebarOpen ? undefined : ""} className="flex h-16 shrink-0 items-center px-3">
         {!sidebarOpen && (
-          <button type="button" onClick={onOpenSidebar} aria-label="Open sidebar" className={iconBtn}>
+          <button type="button" onClick={onOpenSidebar} aria-label={t("openSidebar")} className={iconBtn}>
             <SidebarIcon />
           </button>
         )}
@@ -795,7 +792,7 @@ function NoSession({ sidebarOpen, onOpenSidebar, name, onNew }: { sidebarOpen: b
       <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
         <h1 className="text-2xl font-semibold tracking-tight">{name}</h1>
         <button type="button" onClick={onNew} className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground">
-          New session
+          {t("newSession")}
         </button>
       </div>
     </>
@@ -817,11 +814,12 @@ function Empty({
   error: string | null;
   hasProjects: boolean;
 }) {
+  const t = useTranslations("code.codeWorkspace");
   return (
     <>
       <header data-titlebar="main" data-sidebar-closed={sidebarOpen ? undefined : ""} className="flex h-16 shrink-0 items-center px-3">
         {!sidebarOpen && (
-          <button type="button" onClick={onOpenSidebar} aria-label="Open sidebar" className={iconBtn}>
+          <button type="button" onClick={onOpenSidebar} aria-label={t("openSidebar")} className={iconBtn}>
             <SidebarIcon />
           </button>
         )}
@@ -830,17 +828,16 @@ function Empty({
         <span className="flex size-12 items-center justify-center rounded-xl border border-border bg-surface">
           <CodeIcon size={24} />
         </span>
-        <h1 className="text-2xl font-semibold tracking-tight">{hasProjects ? "Pick a project" : "What do you want to build?"}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{hasProjects ? t("pickAProject") : t("whatDoYouWant")}</h1>
         <p className="max-w-md text-sm text-muted">
-          Open a folder you already have, or start without one: NeuralGTR makes a new folder for it in NeuralGTR Code in your home folder. The agent reads
-          and edits files only inside the project, and asks before commands unless you pick another mode (turn on the sandbox for a project in its menu).
+          {t("openAFolderYou")}
         </p>
         <div className="flex gap-2 max-sm:w-full max-sm:flex-col">
           <button type="button" onClick={onScratch} className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground">
-            Start without a folder
+            {t("startWithoutAFolder")}
           </button>
           <button type="button" onClick={onOpen} className="min-h-11 rounded-full border border-border px-5 text-sm font-medium hover:bg-hover">
-            Open folder…
+            {t("openFolder")}
           </button>
         </div>
         {error && <p className="text-sm text-danger">{error}</p>}
@@ -869,7 +866,7 @@ function SessionView(props: {
   models: ModelInfo[];
   model: string;
   onModel: (id: string) => void;
-  onConnect?: () => void;
+  onConnect?: (where?: "local" | "providers") => void;
   onCustomModel?: (id: string) => void;
   modelOptions?: Record<string, ModelOptions>;
   modelError: string | null;
@@ -885,6 +882,8 @@ function SessionView(props: {
   onOpenSession: (id: string) => void;
   onNew: () => void;
 }) {
+  const tr = useTranslations("code.codeWorkspace");
+  const modeText = useModeText();
   const { policy } = useManagedPolicy();
   const { session, project } = props;
   // Composer buttons from turned-on plugins (docs/product/desktop.md#plugins): each fills in its prompt.
@@ -992,7 +991,7 @@ function SessionView(props: {
     // ends (docs/product/desktop.md#steering).
     if (props.running) {
       if (!text) return;
-      if (attachments.length || text.startsWith("/")) return setAttachError("Attachments and / commands go with your next message, once this turn ends. Plain text is added to the task now.");
+      if (attachments.length || text.startsWith("/")) return setAttachError(tr("steerLater"));
       if (await steer(session.id, text, queue)) {
         setDraft("");
         setAttachError(null);
@@ -1023,7 +1022,7 @@ function SessionView(props: {
       return go(action.text, text);
     }
     if (action.kind === "goal") {
-      if (!action.objective) return setAttachError("Write the goal after /goal, e.g. /goal make the test suite pass. The agent keeps working until it's met.");
+      if (!action.objective) return setAttachError(tr("goalMissing"));
       setDraft("");
       setAttachments([]);
       setAttachError(null);
@@ -1048,7 +1047,7 @@ function SessionView(props: {
     } catch (e) {
       setAttachError(e instanceof Error ? e.message : String(e));
     }
-  }, [draft, attachments, reading, props, session.id, custom, project.id, side, setInspector]);
+  }, [draft, attachments, reading, props, session.id, custom, project.id, side, setInspector, tr]);
 
   // What goes back is picked in the Rewind menu (docs/product/desktop.md#rewind), which is the confirmation.
   const doRewind = async (itemId: string, restore: RewindRestore) => {
@@ -1081,15 +1080,22 @@ function SessionView(props: {
     changedByTurn.has(id) && !(props.running && last) && <TurnFiles key={`files-${id}`} project={project} files={changedByTurn.get(id) ?? []} folded={id !== lastTurnEnd} />;
   const stats = useMemo(() => sessionStats(items), [items]);
   const waiting = !!props.pendingTool;
-  const where = destination(selected);
-  const status = waiting ? "Waiting for you" : props.running ? "Working" : null;
+  // Where a task's messages go, always shown next to the model (docs/product/providers.md).
+  const where = !selected
+    ? ""
+    : !selected.provider
+      ? tr("destination.ours")
+      : /^(this mac|local)/i.test(selected.provider.label)
+        ? tr("destination.local")
+        : tr("destination.provider", { provider: selected.provider.label });
+  const status = waiting ? tr("status.waiting") : props.running ? tr("status.working") : null;
 
   const meter: ContextInfo = {
     used: stats.tokens,
     exact: false,
     contextLength: props.ctx?.contextTokens ?? selected?.context_length,
-    model: selected?.id ?? "No model",
-    where: selected?.provider?.label ?? "NeuralGTR servers",
+    model: selected?.id ?? tr("noModel"),
+    where: selected?.provider?.label ?? tr("ourServers"),
     messages: stats.turns,
     summarized: false,
     maxReply: 8192,
@@ -1117,7 +1123,7 @@ function SessionView(props: {
           className="flex h-16 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-4"
         >
           {!props.sidebarOpen && (
-            <button type="button" onClick={props.onOpenSidebar} aria-label="Open sidebar" className={iconBtn}>
+            <button type="button" onClick={props.onOpenSidebar} aria-label={tr("openSidebar")} className={iconBtn}>
               <SidebarIcon />
             </button>
           )}
@@ -1129,20 +1135,20 @@ function SessionView(props: {
                   type="button"
                   onClick={() => props.onOpenSession(props.lead!.id)}
                   className="max-w-40 shrink-0 truncate rounded-full bg-hover px-2 py-0.5 text-xs text-muted hover:text-foreground"
-                  title="A helper session: its lead gave it one part of a task and merges its branch"
+                  title={tr("aHelperSessionIts")}
                 >
-                  Helper of {props.lead.title}
+                  {tr("helperOf", { title: props.lead.title })}
                 </button>
               )}
               {props.helpers > 0 && (
-                <span className="shrink-0 rounded-full bg-hover px-2 py-0.5 text-xs text-muted" title="This session leads helper sessions, listed under it">
-                  Lead · {props.helpers} {props.helpers === 1 ? "helper" : "helpers"}
+                <span className="shrink-0 rounded-full bg-hover px-2 py-0.5 text-xs text-muted" title={tr("thisSessionLeadsHelper")}>
+                  {tr("lead", { helpers: props.helpers })}
                 </span>
               )}
               {project.worktreeOf && <WorktreeMenu worktree={project} running={props.running} onRemoved={props.onWorktreeRemoved} />}
               {props.worktreeGone && (
-                <span className="shrink-0 rounded-full bg-hover px-2 py-0.5 text-xs text-muted" title={`Its branch ${session.branch ?? ""} is kept`}>
-                  Worktree removed
+                <span className="shrink-0 rounded-full bg-hover px-2 py-0.5 text-xs text-muted" title={tr("itsBranchIsKept", { value: session.branch ?? "" })}>
+                  {tr("worktreeRemoved")}
                 </span>
               )}
               {status && (
@@ -1157,22 +1163,22 @@ function SessionView(props: {
             <button
               type="button"
               onClick={() => void reveal(project)}
-              title="Show in Finder"
+              title={tr("showInFinder")}
               className="flex max-w-full items-center gap-1 truncate text-xs text-muted hover:text-foreground"
             >
               <FolderIcon size={12} className="shrink-0" />
               <span className="truncate font-mono">{displayPath(project.root)}</span>
               <span className="shrink-0 max-sm:hidden">
-                {props.sandbox ? (project.network ? " · sandbox, network on" : " · sandbox, no network") : " · no sandbox"}
+                {props.sandbox ? (project.network ? tr("sandboxNetworkOn") : tr("sandboxNoNetwork")) : tr("noSandbox")}
               </span>
             </button>
           </div>
           <button
             type="button"
             onClick={() => setInspector(inspector ? null : "overview")}
-            aria-label={inspector ? "Close inspector" : "Open inspector"}
+            aria-label={inspector ? tr("closeInspector") : tr("openInspector")}
             aria-pressed={!!inspector}
-            title="Inspector"
+            title={tr("inspector")}
             className={`${iconBtn} ${inspector ? "bg-hover text-foreground" : ""}`}
           >
             <SidebarIcon className="-scale-x-100" />
@@ -1190,16 +1196,16 @@ function SessionView(props: {
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 py-6 sm:px-6">
             {!items.length && (
               <div className="py-12 text-center">
-                <h1 className="text-2xl font-semibold tracking-tight">{project.scratch ? "What should we build?" : `What should we work on in ${project.name}?`}</h1>
+                <h1 className="text-2xl font-semibold tracking-tight">{project.scratch ? tr("whatShouldWeBuild") : tr("whatShouldWeWork", { name: project.name })}</h1>
                 <p className="mt-2 text-sm text-muted">
                   {project.scratch
-                    ? "A script, a small app, a quick experiment. The agent saves its files in this project's folder:"
-                    : "Fix a bug, add a feature, write tests, explain the code. It reads AGENTS.md first, and works in:"}
+                    ? tr("aScriptASmall")
+                    : tr("fixABugAdd")}
                 </p>
                 <button
                   type="button"
                   onClick={() => void reveal(project)}
-                  title="Show in Finder"
+                  title={tr("showInFinder")}
                   className="mt-3 inline-flex min-h-9 max-w-full items-center gap-2 rounded-full border border-border px-3 font-mono text-[13px] hover:bg-hover"
                 >
                   <FolderIcon size={15} className="shrink-0 text-muted" />
@@ -1207,9 +1213,9 @@ function SessionView(props: {
                 </button>
                 <div className="mx-auto mt-8 grid max-w-xl gap-2 text-left sm:grid-cols-3">
                   {[
-                    ["Model", selected?.id ?? "Pick one below"],
-                    ["Permissions", MODES.find((m) => m.id === session.mode)?.label ?? ""],
-                    ["Commands", props.sandbox ? (project.network ? "Sandbox, network on" : "Sandbox, no network") : "Run as you, no sandbox"],
+                    [tr("summary.model"), selected?.id ?? tr("summary.pickModel")],
+                    [tr("summary.permissions"), modeText[session.mode]?.label ?? ""],
+                    [tr("summary.commands"), props.sandbox ? (project.network ? tr("summary.sandboxNetwork") : tr("summary.sandboxNoNetwork")) : tr("summary.noSandbox")],
                   ].map(([k, v]) => (
                     <div key={k} className="rounded-xl border border-border px-3 py-2">
                       <p className="text-xs text-muted">{k}</p>
@@ -1219,7 +1225,7 @@ function SessionView(props: {
                     </div>
                   ))}
                 </div>
-                <p className="mt-4 text-xs text-muted">Attach files or images with + or by dropping them here. The Inspector (top right) shows everything about the session.</p>
+                <p className="mt-4 text-xs text-muted">{tr("attachFilesOrImages")}</p>
               </div>
             )}
             {entries.map((e) => {
@@ -1256,11 +1262,11 @@ function SessionView(props: {
                 q.kind === "user" && (
                   <div key={q.id} className="flex flex-col items-end gap-1">
                     <div className="max-w-[85%] rounded-3xl border border-dashed border-border px-4 py-2.5 text-[15px] whitespace-pre-wrap text-muted">{q.text}</div>
-                    <span className="text-xs text-muted">{q.queued ? "Sent when this turn ends" : "Added before the next step"}</span>
+                    <span className="text-xs text-muted">{q.queued ? tr("sentWhenThisTurn") : tr("addedBeforeTheNext")}</span>
                   </div>
                 ),
             )}
-            {props.running && !props.pendingTool && items.at(-1)?.kind !== "assistant" && <p className="animate-pulse text-sm text-muted">Working…</p>}
+            {props.running && !props.pendingTool && items.at(-1)?.kind !== "assistant" && <p className="animate-pulse text-sm text-muted">{tr("working")}</p>}
           </div>
         </div>
 
@@ -1268,7 +1274,7 @@ function SessionView(props: {
           {session.goal && <GoalBar goal={session.goal} />}
           <LimitLine items={items} />
           {session.todos.length > 0 && (
-            <ul className="mb-2 rounded-xl border border-border px-3 py-2 text-sm" aria-label="Task list">
+            <ul className="mb-2 rounded-xl border border-border px-3 py-2 text-sm" aria-label={tr("taskList")}>
               {session.todos.map((t, i) => (
                 <li
                   key={i}
@@ -1298,7 +1304,7 @@ function SessionView(props: {
                   <button
                     key={b.key}
                     type="button"
-                    title={`From the plugin ${b.plugin}`}
+                    title={tr("fromThePlugin", { plugin: b.plugin })}
                     onClick={() => {
                       setDraft(b.prompt);
                       input.current?.focus();
@@ -1315,7 +1321,7 @@ function SessionView(props: {
                 {attachments.map((a) => (
                   <AttachmentChip key={a.id} attachment={a} onRemove={() => setAttachments((list) => list.filter((x) => x.id !== a.id))} />
                 ))}
-                {reading > 0 && <span className="self-center text-xs text-muted">Reading {reading}…</span>}
+                {reading > 0 && <span className="self-center text-xs text-muted">{tr("reading", { reading })}</span>}
               </div>
             )}
             <textarea
@@ -1371,10 +1377,10 @@ function SessionView(props: {
               rows={2}
               placeholder={
                 props.running
-                  ? "Add to the task: read before the next step"
+                  ? tr("addToTheTask")
                   : session.mode === "plan"
-                    ? "Describe the task; it explores and proposes a plan first"
-                    : "Describe the task, or / for commands and skills"
+                    ? tr("describeTheTaskIt")
+                    : tr("describeTheTaskOr")
               }
               className="max-h-60 min-h-12 w-full resize-none bg-transparent text-[15px] outline-none placeholder:text-muted"
             />
@@ -1392,8 +1398,8 @@ function SessionView(props: {
               <button
                 type="button"
                 onClick={() => picker.current?.click()}
-                aria-label="Attach files"
-                title={vision ? "Attach images, text, code, PDF or zip" : "Attach text, code, PDF or zip"}
+                aria-label={tr("attachFiles")}
+                title={vision ? tr("attachImagesTextCode") : tr("attachTextCodePdf")}
                 className={iconBtn}
               >
                 <PlusIcon size={18} />
@@ -1401,13 +1407,13 @@ function SessionView(props: {
               <select
                 value={allowedMode(policy, session.mode)}
                 onChange={(e) => setMode(session.id, e.target.value as Mode)}
-                aria-label="Permissions"
-                title={MODES.find((m) => m.id === session.mode)?.hint}
+                aria-label={tr("permissions")}
+                title={modeText[session.mode]?.hint}
                 className="h-9 rounded-full bg-transparent px-2 text-sm text-muted hover:bg-hover hover:text-foreground"
               >
                 {modesFor(policy).map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.label}
+                    {modeText[m.id].label}
                   </option>
                 ))}
               </select>
@@ -1415,12 +1421,12 @@ function SessionView(props: {
                 <select
                   value={session.agent ?? ""}
                   onChange={(e) => setSessionAgent(session.id, { agent: e.target.value })}
-                  aria-label="Agent"
-                  title={sessionAgents.find((a) => a.name === session.agent)?.description ?? "The agent this session runs as"}
+                  aria-label={tr("agent")}
+                  title={sessionAgents.find((a) => a.name === session.agent)?.description ?? tr("theAgentThisSession")}
                   className="h-9 max-w-28 truncate rounded-full bg-transparent px-2 text-sm text-muted hover:bg-hover hover:text-foreground"
                 >
-                  <option value="">Default agent</option>
-                  {session.agent && !sessionAgents.some((a) => a.name === session.agent) && <option value={session.agent}>{session.agent} (missing)</option>}
+                  <option value="">{tr("defaultAgent")}</option>
+                  {session.agent && !sessionAgents.some((a) => a.name === session.agent) && <option value={session.agent}>{tr("missing", { agent: session.agent })}</option>}
                   {sessionAgents.map((a) => (
                     <option key={a.name} value={a.name}>
                       {a.name}
@@ -1434,11 +1440,11 @@ function SessionView(props: {
                 <select
                   value={session.variant ?? ""}
                   onChange={(e) => setSessionAgent(session.id, { variant: e.target.value })}
-                  aria-label="Model variant"
-                  title={session.variant ? MODEL_VARIANTS[session.variant]?.hint : "The model's own settings"}
+                  aria-label={tr("modelVariant")}
+                  title={session.variant ? MODEL_VARIANTS[session.variant]?.hint : tr("theModelSOwn")}
                   className="h-9 rounded-full bg-transparent px-1.5 text-sm text-muted hover:bg-hover hover:text-foreground"
                 >
-                  <option value="">Normal</option>
+                  <option value="">{tr("normal")}</option>
                   {Object.entries(MODEL_VARIANTS).map(([id, v]) => (
                     <option key={id} value={id}>
                       {v.label}
@@ -1467,8 +1473,8 @@ function SessionView(props: {
                         <button
                           type="button"
                           onClick={() => void submit(undefined, true)}
-                          aria-label="Send when this turn ends"
-                          title="Send when this turn ends (Alt+Enter)"
+                          aria-label={tr("sendWhenThisTurn")}
+                          title={tr("sendWhenThisTurn2")}
                           className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-foreground hover:bg-hover"
                         >
                           <ClockIcon size={16} />
@@ -1476,8 +1482,8 @@ function SessionView(props: {
                         <button
                           type="button"
                           onClick={() => void submit()}
-                          aria-label="Add to the task"
-                          title="Add to the task: the agent reads it before its next step (Enter)"
+                          aria-label={tr("addToTheTask2")}
+                          title={tr("addToTheTask3")}
                           className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-foreground hover:bg-hover"
                         >
                           <ArrowUpIcon size={17} />
@@ -1487,7 +1493,7 @@ function SessionView(props: {
                     <button
                       type="button"
                       onClick={() => stop(session.id)}
-                      aria-label="Stop"
+                      aria-label={tr("stop")}
                       className="flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background"
                     >
                       <StopIcon size={14} />
@@ -1498,7 +1504,7 @@ function SessionView(props: {
                     type="button"
                     onClick={() => void submit()}
                     disabled={(!draft.trim() && !attachments.length) || !props.ctx || reading > 0}
-                    aria-label="Send"
+                    aria-label={tr("send")}
                     className="flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background disabled:opacity-30"
                   >
                     <ArrowUpIcon size={17} />
@@ -1511,13 +1517,13 @@ function SessionView(props: {
             {attachError ? (
               <span className="text-danger">{attachError}</span>
             ) : props.modelError ? (
-              `Models unavailable: ${props.modelError}`
+              tr("modelsUnavailable", { modelError: props.modelError })
             ) : selected && !agentReady(selected) ? (
-              "This model isn't trained to work on files yet: it answers with code instead. For now, pick another model, such as a hosted open model or your own."
+              tr("thisModelIsnT")
             ) : props.model ? (
               where
             ) : (
-              "Pick a model to start."
+              tr("pickAModelTo")
             )}
           </p>
         </div>
@@ -1540,7 +1546,7 @@ function SessionView(props: {
       />
       {inspector && (
         <>
-          <button type="button" aria-label="Close inspector" className="fixed inset-0 z-30 bg-[var(--overlay)] lg:hidden" onClick={() => setInspector(null)} />
+          <button type="button" aria-label={tr("closeInspector")} className="fixed inset-0 z-30 bg-[var(--overlay)] lg:hidden" onClick={() => setInspector(null)} />
           <div className="max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:w-full max-lg:max-w-md lg:flex">
             <Inspector
               tab={inspector}
@@ -1572,33 +1578,25 @@ function SessionView(props: {
   );
 }
 
-function draftingLabel(d: { name: string; path?: string }): string {
-  const where = d.path ? ` ${d.path}` : "";
-  if (d.name === "write_file") return `Writing${where || " a file"}…`;
-  if (d.name === "edit_file") return `Preparing an edit${where ? ` to${where}` : ""}…`;
-  if (d.name === "run_command") return "Preparing a command…";
-  if (d.name === "task") return "Preparing a subagent…";
-  return `Preparing ${d.name}…`;
-}
-
 /**
  * Where a long session's earlier work was folded into a checkpoint (lib/agent/compaction.ts): a line in the
  * transcript, with the checkpoint itself one click away.
  */
 function CompactionNote({ item }: { item: Extract<AgentItem, { kind: "compaction" }> }) {
+  const t = useTranslations("code.codeWorkspace");
   if (item.status === "running")
     return (
       <p className="flex items-center justify-center gap-2 text-xs text-muted" aria-live="polite">
         <span className="size-2 animate-pulse rounded-full bg-accent" aria-hidden />
-        Summarizing earlier work to make room…
+        {t("summarizingEarlierWorkTo")}
       </p>
     );
   if (item.status === "failed")
-    return <p className="text-center text-xs text-muted">Couldn’t summarize earlier work ({item.error}). Older tool outputs are shortened instead.</p>;
+    return <p className="text-center text-xs text-muted">{t("couldnTSummarizeEarlier", { error: item.error ?? "" })}</p>;
   return (
     <details className="rounded-xl border border-border px-3 py-2 text-xs text-muted">
       <summary className="cursor-default">
-        Earlier work summarized to make room ({item.steps} {item.steps === 1 ? "step" : "steps"}); the model continues from this checkpoint
+        {t("earlierWorkSummarizedTo", { steps: item.steps })}
       </summary>
       <div className="mt-2 text-sm text-foreground">
         <Markdown text={item.text} />
@@ -1612,6 +1610,7 @@ function CompactionNote({ item }: { item: Extract<AgentItem, { kind: "compaction
  * line: "Ran 4 commands, read 3 files", a lone call's own line, or what the running one does; it opens to their cards.
  */
 function Lookups({ tools }: { tools: Extract<AgentItem, { kind: "tool" }>[] }) {
+  const tr = useTranslations("code.codeWorkspace");
   const [open, setOpen] = useState(false);
   const { failed, running } = lookupsState(tools);
   return (
@@ -1624,7 +1623,7 @@ function Lookups({ tools }: { tools: Extract<AgentItem, { kind: "tool" }>[] }) {
       >
         {tools.some((t) => t.name === "run_command") ? <TerminalIcon size={14} className="shrink-0" /> : <SearchIcon size={14} className="shrink-0" />}
         <span className={`min-w-0 truncate ${running ? "shimmer-text" : ""}`}>{running ?? lookupsSummary(tools)}</span>
-        {failed > 0 && <span className="shrink-0 text-danger">· {failed} failed</span>}
+        {failed > 0 && <span className="shrink-0 text-danger">{tr("failed", { failed })}</span>}
         <ChevronDownIcon size={12} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
@@ -1651,6 +1650,15 @@ function Item(props: {
   onRewind: (itemId: string, restore: RewindRestore) => void;
   onApprovePlan: () => void;
 }) {
+  const t = useTranslations("code.codeWorkspace");
+  const draftingLabel = (d: { name: string; path?: string }) => {
+    const path = d.path || "none";
+    if (d.name === "write_file") return t("drafting.write", { path });
+    if (d.name === "edit_file") return t("drafting.edit", { path });
+    if (d.name === "run_command") return t("drafting.command");
+    if (d.name === "task") return t("drafting.task");
+    return t("drafting.other", { name: d.name });
+  };
   const it = props.item;
   switch (it.kind) {
     case "checkpoint":
@@ -1662,7 +1670,7 @@ function Item(props: {
       if (it.auto === "team")
         return (
           <details className="mx-auto w-full max-w-[85%] text-xs text-muted">
-            <summary className="cursor-pointer text-center">{it.from ? `Note from “${it.from.title}”` : "Note from another session"}</summary>
+            <summary className="cursor-pointer text-center">{it.from ? t("noteFrom", { title: it.from.title }) : t("noteFromAnotherSession")}</summary>
             <p className="mt-1 rounded-2xl bg-surface px-3 py-2 whitespace-pre-wrap">{it.text.replace(/^\(Sent by NeuralGTR Code, not the user\.\)\s*/, "")}</p>
           </details>
         );
@@ -1670,7 +1678,7 @@ function Item(props: {
       if (it.auto === "instructions")
         return (
           <details className="mx-auto w-full max-w-[85%] text-xs text-muted">
-            <summary className="cursor-pointer text-center">The instructions changed, so the agent was told what changed</summary>
+            <summary className="cursor-pointer text-center">{t("theInstructionsChangedSo")}</summary>
             <p className="mt-1 rounded-2xl bg-surface px-3 py-2 font-mono whitespace-pre-wrap">{it.text.replace(/^\(Sent by NeuralGTR Code, not the user\.\)\s*/, "")}</p>
           </details>
         );
@@ -1678,20 +1686,20 @@ function Item(props: {
         return (
           <p className="text-center text-xs text-muted">
             {it.auto === "step-limit"
-              ? "The step limit was reached, so NeuralGTR Code asked for a last answer with tool calls off."
+              ? t("theStepLimitWas")
               : it.auto === "hook"
-                ? "A hook reported a problem, so NeuralGTR Code asked the model to fix it."
+                ? t("aHookReportedA")
                 : it.auto === "background"
                   ? it.text.replace(/^\(Sent by NeuralGTR Code, not the user\.\)\s*/, "").replace(/\s*Read the output with read_background.*$/, "")
                   : it.auto === "files-restored"
-                    ? "Files were put back to before an earlier message; the conversation was kept, and the agent was told."
+                    ? t("filesWerePutBack")
                     : it.auto === "goal"
                       ? it.text.replace(/^\(Sent by NeuralGTR Code, not the user\.\)\s*/, "").replace(/\nKeep going toward the goal:[\s\S]*$/, "")
                       : it.auto === "recovery"
-                        ? "The app stopped in the middle of this turn, so NeuralGTR Code continued it. Calls that were running are marked stopped."
+                        ? t("theAppStoppedIn")
                         : it.auto === "continue"
-                          ? "The reply was cut off, so NeuralGTR Code kept what came and asked the model to go on."
-                  : "The model showed code instead of writing files, so NeuralGTR Code asked it to save them."}
+                          ? t("theReplyWasCut")
+                  : t("theModelShowedCode")}
           </p>
         );
       return (
@@ -1701,8 +1709,8 @@ function Item(props: {
               {it.command ? <span className="font-mono text-[14px]">{it.command}</span> : <Quoted text={it.text} />}
             </LongText>
           </div>
-          {it.steer && <span className="text-xs text-muted">Sent while it worked</span>}
-          {it.from && <span className="text-xs text-muted">From the lead session “{it.from.title}”</span>}
+          {it.steer && <span className="text-xs text-muted">{t("sentWhileItWorked")}</span>}
+          {it.from && <span className="text-xs text-muted">{t("fromTheLeadSession", { title: it.from.title })}</span>}
           {!props.running && (
             <RewindMenu quiet hasCheckpoint={props.prev?.kind === "checkpoint"} onRewind={(restore) => props.onRewind(it.id, restore)} />
           )}
@@ -1712,7 +1720,7 @@ function Item(props: {
       // Every retry the step needed, kept in the transcript (docs/product/desktop.md#retries).
       const retried = !it.streaming && it.retries?.length ? (
         <details className="text-xs text-muted">
-          <summary className="cursor-default">{it.retries.length === 1 ? "Retried once" : `Retried ${it.retries.length} times`}</summary>
+          <summary className="cursor-default">{it.retries.length === 1 ? t("retriedOnce") : t("retriedTimes", { length: it.retries.length })}</summary>
           <ul className="mt-1 list-disc pl-5">
             {it.retries.map((r, i) => (
               <li key={i}>{r}</li>
@@ -1727,7 +1735,7 @@ function Item(props: {
           {retried}
           {it.reasoning && (
             <details className="text-sm text-muted">
-              <summary className="cursor-default">Thinking</summary>
+              <summary className="cursor-default">{t("thinking")}</summary>
               <p className="mt-1 whitespace-pre-wrap">{it.reasoning}</p>
             </details>
           )}
@@ -1745,7 +1753,7 @@ function Item(props: {
             <p className="flex items-center gap-2 text-sm text-muted">
               <span className="size-2 shrink-0 animate-pulse rounded-full bg-accent" />
               {draftingLabel(it.drafting)}
-              <span className="tabular-nums">· {it.drafting.chars.toLocaleString()} characters</span>
+              <span className="tabular-nums">{t("characters", { value: it.drafting.chars.toLocaleString() })}</span>
             </p>
           )}
         </div>
@@ -1756,19 +1764,19 @@ function Item(props: {
     case "plan":
       return (
         <div className="rounded-2xl border border-border p-4">
-          <p className="mb-2 text-xs font-medium tracking-wide text-muted uppercase">Plan</p>
+          <p className="mb-2 text-xs font-medium tracking-wide text-muted uppercase">{t("plan")}</p>
           <div className="text-[15px] leading-7">
             <Markdown text={it.plan} />
           </div>
           {it.status === "proposed" && props.isLastPlan && !props.running && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <button type="button" onClick={props.onApprovePlan} className="min-h-10 rounded-full bg-accent px-4 text-sm font-medium text-accent-foreground">
-                Approve and start
+                {t("approveAndStart")}
               </button>
-              <span className="text-sm text-muted">or reply below to change it.</span>
+              <span className="text-sm text-muted">{t("orReplyBelowTo")}</span>
             </div>
           )}
-          {it.status === "approved" && <p className="mt-2 text-sm text-muted">Approved.</p>}
+          {it.status === "approved" && <p className="mt-2 text-sm text-muted">{t("approved")}</p>}
         </div>
       );
     case "error":
@@ -1778,6 +1786,7 @@ function Item(props: {
 
 /** Says when a usage cap is close (docs/product/desktop.md#usage-limits), before the turn is stopped by it. */
 function LimitLine({ items }: { items: readonly AgentItem[] }) {
+  const t = useTranslations("code.codeWorkspace");
   const limits = useSyncExternalStore(onCodeSettings, () => JSON.stringify(codeSettings().limits), () => "{}");
   const parsed = JSON.parse(limits) as Partial<UsageLimits>;
   if (!parsed.turnTokens && !parsed.sessionTokens && !parsed.sessionCost) return null;
@@ -1785,7 +1794,7 @@ function LimitLine({ items }: { items: readonly AgentItem[] }) {
   if (!near) return null;
   return (
     <p role="status" className="mb-2 rounded-xl border border-accent/40 bg-accent-soft px-3 py-2 text-sm">
-      {near} At the cap the turn stops; raise it in Settings → Code → Usage limits.
+      {t("atTheCapThe", { near })}
     </p>
   );
 }

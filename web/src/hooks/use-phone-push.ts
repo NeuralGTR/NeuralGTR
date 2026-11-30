@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { PushReply, PushRequest } from "@/lib/pairing/pairing";
+import { translator } from "@/lib/i18n/core";
 import { startPush, transition, type PushEffect, type PushEvent, type PushUnsupported } from "@/lib/pairing/push-machine";
 
 /** The service worker that shows the computer's messages, registered for the phone page only. */
@@ -34,12 +35,13 @@ function sameKey(sub: PushSubscription, key: string): boolean {
 
 /** Runs one effect against the browser and the computer, and says how it ended. */
 async function runEffect(effect: PushEffect, ask: (req: PushRequest) => Promise<PushReply>): Promise<PushEvent> {
+  const t = translator("pairing");
   const attempt = effect.attempt;
   try {
     if (effect.type === "subscribe") {
       const permission = await Notification.requestPermission();
       if (permission === "denied") return { type: "denied", attempt };
-      if (permission !== "granted") return { type: "failed", attempt, error: "Notifications weren't allowed." };
+      if (permission !== "granted") return { type: "failed", attempt, error: t("phone.notificationsDenied") };
       const reg = await navigator.serviceWorker.register(WORKER, { scope: SCOPE });
       await navigator.serviceWorker.ready;
       const key = await ask({ push: "key" });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
@@ -26,6 +27,7 @@ const btn = "flex h-8 w-8 items-center justify-center rounded-full text-muted ho
  * request: the whole canvas, or only the selected text. Every GTR edit can be undone.
  */
 export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPanelProps) {
+  const t = useTranslations("chat.canvasPanel");
   const [instruction, setInstruction] = useState("");
   const [range, setRange] = useState<{ start: number; end: number } | null>(null);
   const [rendered, setRendered] = useState(false);
@@ -54,17 +56,17 @@ export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPa
 
   return (
     <aside
-      aria-label="Canvas"
+      aria-label={t("canvas")}
       className="fixed inset-0 z-40 flex flex-col bg-background md:static md:z-auto md:w-[50%] md:min-w-[380px] md:overflow-hidden md:border-l md:border-border"
     >
       <div className="flex h-16 shrink-0 items-center gap-1 border-b border-border px-4">
         <input
           value={canvas.title}
           onChange={(e) => set({ title: e.target.value })}
-          aria-label="Canvas title"
+          aria-label={t("canvasTitle")}
           className="min-w-0 flex-1 truncate bg-transparent text-sm font-medium outline-none"
         />
-        <span className="rounded-full bg-surface px-2.5 py-0.5 font-mono text-xs text-muted">{code ? canvas.language : "document"}</span>
+        <span className="rounded-full bg-surface px-2.5 py-0.5 font-mono text-xs text-muted">{code ? canvas.language : t("document")}</span>
         <div className="ml-1 flex items-center gap-0.5">
           {!code && (
             <button
@@ -73,7 +75,7 @@ export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPa
               aria-pressed={rendered}
               className="rounded-full px-2.5 py-1 text-xs text-muted hover:bg-hover hover:text-foreground"
             >
-              {rendered ? "Edit" : "Preview"}
+              {rendered ? t("edit") : t("preview")}
             </button>
           )}
           {preview && (
@@ -82,15 +84,15 @@ export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPa
               onClick={() => openPreview({ lang: preview, code: canvas.content })}
               className="rounded-full px-2.5 py-1 text-xs text-muted hover:bg-hover hover:text-foreground"
             >
-              Run
+              {t("run")}
             </button>
           )}
           <button
             type="button"
             onClick={() => onChange((c) => (c ? undo(c) : c))}
             disabled={busy || !canvas.versions.length}
-            aria-label="Undo the model's last edit"
-            title={`Undo (${canvas.versions.length} ${canvas.versions.length === 1 ? "version" : "versions"})`}
+            aria-label={t("undoTheModelS")}
+            title={t("undo", { length: canvas.versions.length })}
             className={btn}
           >
             <UndoIcon size={16} />
@@ -101,13 +103,13 @@ export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPa
             onClick={() =>
               downloadFile(`${fileSlug(canvas.title)}.${canvasExtension(canvas.language)}`, canvas.content, "text/plain")
             }
-            aria-label="Download"
-            title="Download"
+            aria-label={t("download")}
+            title={t("download")}
             className={btn}
           >
             <DownloadIcon size={16} />
           </button>
-          <button type="button" onClick={() => set({ open: false })} aria-label="Close canvas" title="Close" className={btn}>
+          <button type="button" onClick={() => set({ open: false })} aria-label={t("closeCanvas")} title={t("close")} className={btn}>
             <CloseIcon size={16} />
           </button>
         </div>
@@ -125,7 +127,7 @@ export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPa
           onSelect={trackSelection}
           readOnly={busy}
           spellCheck={!code}
-          aria-label="Canvas content"
+          aria-label={t("canvasContent")}
           className={`min-h-0 w-full flex-1 resize-none bg-background px-6 py-4 outline-none ${
             code ? "font-mono text-[13px] leading-6" : "text-[15px] leading-7"
           } ${busy ? "opacity-80" : ""}`}
@@ -149,10 +151,10 @@ export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPa
             <button
               type="button"
               onClick={() => setRange(null)}
-              title="Edit the whole canvas instead"
+              title={t("editTheWholeCanvas")}
               className="ml-auto rounded-full bg-accent-soft px-3 py-1 text-xs text-accent-ink"
             >
-              Selection: {range.end - range.start} characters ✕
+              {t("selection")} {range.end - range.start} {t("characters")}
             </button>
           )}
         </div>
@@ -174,19 +176,19 @@ export function CanvasPanel({ canvas, busy, onChange, onEdit, onStop }: CanvasPa
               }
             }}
             rows={1}
-            placeholder={busy ? "Editing…" : range ? "How should the selection change?" : "Ask for an edit…"}
-            aria-label="Edit instruction"
+            placeholder={busy ? t("editing") : range ? t("howShouldTheSelection") : t("askForAnEdit")}
+            aria-label={t("editInstruction")}
             className="max-h-32 min-h-6 flex-1 resize-none bg-transparent text-sm outline-none [field-sizing:content]"
           />
           {busy ? (
-            <button type="button" onClick={onStop} aria-label="Stop editing" className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-background">
+            <button type="button" onClick={onStop} aria-label={t("stopEditing")} className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-background">
               <StopIcon size={14} />
             </button>
           ) : (
             <button
               type="submit"
               disabled={!instruction.trim()}
-              aria-label="Edit"
+              aria-label={t("edit")}
               className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-accent-foreground disabled:bg-hover disabled:text-muted/70"
             >
               <ArrowUpIcon size={16} />

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Badge, Button, Notice, Row, inputClass } from "@/components/account/ui";
@@ -12,6 +13,7 @@ import { Loading, selectClass } from "../shared";
 
 /** Site settings: sign-up, limits, the announcement. Only admins may change them. */
 export function SettingsSection() {
+  const t = useTranslations("admin.settings");
   const { can } = useConsole();
   const manage = can("settings.manage");
   const { data, error, reload } = useAdminData<{ settings: AdminSettings; env: { mode: string; adminEmails: boolean } }>("/api/admin/settings");
@@ -25,126 +27,126 @@ export function SettingsSection() {
 
   return (
     <fieldset disabled={!manage} className="contents">
-      <Row title="Accounts mode" hint={<>Set on the server with <code>NEURALGTR_ACCOUNTS</code> (off, optional, required). Restart to change it.</>}>
+      <Row title={t("accountsMode")} hint={<>{t.rich("setOnTheServer", { code: (chunks) => <code>{chunks}</code> })}</>}>
         <Badge tone="strong">{data.env.mode}</Badge>
       </Row>
       <Row
-        title="Admin emails"
+        title={t("adminEmails")}
         hint={
           data.env.adminEmails
-            ? "NEURALGTR_ADMIN_EMAILS is set: those addresses are admins when they sign up."
-            : "NEURALGTR_ADMIN_EMAILS is not set: the first account became the admin. Set it on a public server."
+            ? t("neuralgtrAdminEmailsIs")
+            : t("neuralgtrAdminEmailsIs2")
         }
       />
-      <Row title="Sign-up" hint="Who can create an account. Admins can always add people from Users.">
-        <select aria-label="Sign-up" value={s.signup} onChange={(e) => set({ signup: e.target.value as AdminSettings["signup"] })} className={selectClass}>
-          <option value="open">Open to anyone</option>
-          <option value="invite">Invite only</option>
-          <option value="closed">Closed</option>
+      <Row title={t("signUp")} hint={t("whoCanCreateAn")}>
+        <select aria-label={t("signUp")} value={s.signup} onChange={(e) => set({ signup: e.target.value as AdminSettings["signup"] })} className={selectClass}>
+          <option value="open">{t("openToAnyone")}</option>
+          <option value="invite">{t("inviteOnly")}</option>
+          <option value="closed">{t("closed")}</option>
         </select>
       </Row>
-      <Row title="Sign-up prompt for guests" hint="Guests can always chat without an account. After this many messages the app offers, once, to sign up or sign in. 0 turns it off.">
+      <Row title={t("signUpPromptFor")} hint={t("guestsCanAlwaysChat")}>
         <input
           type="number"
           min={0}
-          aria-label="Messages between prompts"
+          aria-label={t("messagesBetweenPrompts")}
           value={s.signupPromptEvery}
           onChange={(e) => set({ signupPromptEvery: Number(e.target.value) })}
           className={`${inputClass} w-28 py-2`}
         />
       </Row>
-      <Row title="Daily request limit" hint="Model requests per account per day (UTC). Empty = unlimited. Admins and per-account limits override it.">
+      <Row title={t("dailyRequestLimit")} hint={t("modelRequestsPerAccount")}>
         <input
           type="number"
           min={0}
-          aria-label="Daily request limit"
-          placeholder="Unlimited"
+          aria-label={t("dailyRequestLimit")}
+          placeholder={t("unlimited")}
           value={s.dailyLimit ?? ""}
           onChange={(e) => set({ dailyLimit: e.target.value === "" ? null : Number(e.target.value) })}
           className={`${inputClass} w-32 py-2`}
         />
       </Row>
       <Row
-        title="Messages per minute"
-        hint="Chat messages one account may send per minute; guests are counted by IP address. 0 = no limit. Admins are not limited."
+        title={t("messagesPerMinute")}
+        hint={t("chatMessagesOneAccount")}
       >
         <input
           type="number"
           min={0}
-          aria-label="Messages per minute"
+          aria-label={t("messagesPerMinute")}
           value={s.perMinute}
           onChange={(e) => set({ perMinute: Number(e.target.value) })}
           className={`${inputClass} w-28 py-2`}
         />
       </Row>
       <Row
-        title="Replies at the same time"
-        hint="Replies one account (or guest IP) may have streaming at once, so a few people can't fill the GPU. 0 = no limit."
+        title={t("repliesAtTheSame")}
+        hint={t("repliesOneAccountOr")}
       >
         <input
           type="number"
           min={0}
-          aria-label="Replies at the same time"
+          aria-label={t("repliesAtTheSame")}
           value={s.concurrent}
           onChange={(e) => set({ concurrent: Number(e.target.value) })}
           className={`${inputClass} w-28 py-2`}
         />
       </Row>
       <Row
-        title="Model time per 5 hours"
-        hint="Minutes of GPU time one account's replies from our hosted models may use in any 5 hours (docs: usage allowance). Own-key models don't count. 0 = no limit."
+        title={t("modelTimePer5")}
+        hint={t("minutesOfGpuTime")}
       >
         <input
           type="number"
           min={0}
-          aria-label="Model time per 5 hours, minutes"
+          aria-label={t("modelTimePer52")}
           value={s.allowanceWindow}
           onChange={(e) => set({ allowanceWindow: Number(e.target.value) })}
           className={`${inputClass} w-28 py-2`}
         />
       </Row>
-      <Row title="Model time per week" hint="Minutes of GPU time one account may use in any 7 days. 0 = no weekly limit.">
+      <Row title={t("modelTimePerWeek")} hint={t("minutesOfGpuTime2")}>
         <input
           type="number"
           min={0}
-          aria-label="Model time per week, minutes"
+          aria-label={t("modelTimePerWeek2")}
           value={s.allowanceWeek}
           onChange={(e) => set({ allowanceWeek: Number(e.target.value) })}
           className={`${inputClass} w-28 py-2`}
         />
       </Row>
-      <Row title="Guest model time per 5 hours" hint="Minutes for each guest network (an address, or an IPv6 /64). Guests have no weekly limit. 0 = no limit.">
+      <Row title={t("guestModelTimePer")} hint={t("minutesForEachGuest")}>
         <input
           type="number"
           min={0}
-          aria-label="Guest model time per 5 hours, minutes"
+          aria-label={t("guestModelTimePer2")}
           value={s.guestWindow}
           onChange={(e) => set({ guestWindow: Number(e.target.value) })}
           className={`${inputClass} w-28 py-2`}
         />
       </Row>
       <Row
-        title="Site model time per month"
-        hint="GPU hours all hosted replies may use in a UTC month, to stay inside the hosting budget. Guests stop at 80% so accounts keep the rest. Empty = no cap."
+        title={t("siteModelTimePer")}
+        hint={t("gpuHoursAllHosted")}
       >
         <input
           type="number"
           min={0}
           step="any"
-          aria-label="Site model time per month, hours"
-          placeholder="No cap"
+          aria-label={t("siteModelTimePer2")}
+          placeholder={t("noCap")}
           value={s.siteMonthHours ?? ""}
           onChange={(e) => set({ siteMonthHours: e.target.value === "" ? null : Number(e.target.value) })}
           className={`${inputClass} w-32 py-2`}
         />
       </Row>
-      <Row title="Announcement" hint="A short message shown above the chat for everyone (maintenance, news). Empty hides it." stack>
+      <Row title={t("announcement")} hint={t("aShortMessageShown")} stack>
         <textarea
           value={s.announcement}
           onChange={(e) => set({ announcement: e.target.value })}
           maxLength={500}
           rows={3}
-          aria-label="Announcement"
+          aria-label={t("announcement")}
           className={`${inputClass} sm:max-w-xl`}
         />
       </Row>
@@ -163,11 +165,11 @@ export function SettingsSection() {
             })
           }
         >
-          Save settings
+          {t("saveSettings")}
         </Button>
         {dirty && (
           <Button variant="ghost" onClick={() => setDraft(null)}>
-            Discard
+            {t("discard")}
           </Button>
         )}
         <div className="min-w-0 flex-1">{a.notice}</div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
 import { Badge, Button, Notice, inputClass } from "@/components/account/ui";
@@ -33,6 +34,7 @@ const errorOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * a read-only link, report, and stop sharing or leave. What sharing means is said up front.
  */
 export function ShareDialog(props: ShareDialogProps) {
+  const t = useTranslations("share.shareDialog");
   const { open, onClose, conversation: c, meId } = props;
   // In NeuralGTR Desktop the chat is shared on the account's service, so the link points there, not at the app.
   const base = useDesktopAccount().account?.server;
@@ -78,39 +80,39 @@ export function ShareDialog(props: ShareDialogProps) {
   };
 
   const owner = c?.shared?.role === "owner";
-  const title = c?.shared ? (owner ? "Shared chat" : `Shared by ${c.shared.ownerName}`) : "Share chat";
+  const title = c?.shared ? (owner ? t("titleShared") : t("titleSharedBy", { name: c.shared.ownerName })) : t("titleShare");
 
   return (
     <Modal open={open} onClose={close} title={title}>
       <div className="flex flex-col gap-5 overflow-y-auto px-6 pt-2 pb-6">
         {!c || c.private ? (
-          <p className="text-sm leading-6 text-muted">Private chats can&apos;t be shared. They are never saved.</p>
+          <p className="text-sm leading-6 text-muted">{t("privateChatsCanT")}</p>
         ) : !props.accountsOn ? (
-          <p className="text-sm leading-6 text-muted">Sharing needs accounts, which are turned off on this server.</p>
+          <p className="text-sm leading-6 text-muted">{t("sharingNeedsAccountsWhich")}</p>
         ) : !meId ? (
           <>
-            <p className="text-sm leading-6 text-muted">Sign in to share chats and chat with other people and the assistant together.</p>
+            <p className="text-sm leading-6 text-muted">{t("signInToShare")}</p>
             <a href="/login?next=/" className="self-start rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground">
-              Sign in
+              {t("signIn")}
             </a>
           </>
         ) : !c.shared ? (
           <>
-            <p className="text-sm leading-6">Turn this chat into a group chat: add people by the email of their NeuralGTR account and you all see it live.</p>
+            <p className="text-sm leading-6">{t("turnThisChatInto")}</p>
             <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm leading-6 text-muted">
-              <li>Everyone you add sees the whole chat, earlier messages and attachments included, and can send messages.</li>
-              <li>Each message is answered using the daily limit of whoever sent it.</li>
-              <li>The chat is stored on this server, encrypted.</li>
-              <li>Memory is not used in shared chats, and messages can&apos;t be edited or regenerated there.</li>
-              <li>People can report the chat to this server&apos;s admins, who can remove it.</li>
+              <li>{t("everyoneYouAddSees")}</li>
+              <li>{t("eachMessageIsAnswered")}</li>
+              <li>{t("theChatIsStored")}</li>
+              <li>{t("memoryIsNotUsed")}</li>
+              <li>{t("peopleCanReportThe")}</li>
             </ul>
             {error && <Notice>{error}</Notice>}
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={close}>
-                Cancel
+                {t("cancel")}
               </Button>
               <Button variant="primary" busy={busy} onClick={() => void run(() => props.onShare(c.id))}>
-                Share this chat
+                {t("shareThisChat")}
               </Button>
             </div>
           </>
@@ -118,7 +120,7 @@ export function ShareDialog(props: ShareDialogProps) {
           <>
             <section className="flex flex-col gap-2">
               <h3 className="flex items-center gap-2 text-sm font-medium">
-                <UsersIcon size={16} /> People
+                <UsersIcon size={16} /> {t("people")}
               </h3>
               <ul className="divide-y divide-border">
                 {(detail?.members ?? []).map((m) => (
@@ -126,11 +128,11 @@ export function ShareDialog(props: ShareDialogProps) {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm">
                         {m.name}
-                        {m.id === meId && <span className="text-muted"> (you)</span>}
+                        {m.id === meId && <span className="text-muted"> {t("you")}</span>}
                       </span>
                       {m.email && <span className="block truncate text-xs text-muted">{m.email}</span>}
                     </span>
-                    {m.role === "owner" && <Badge>Owner</Badge>}
+                    {m.role === "owner" && <Badge>{t("owner")}</Badge>}
                     {owner && m.role !== "owner" && (
                       <Button
                         variant="ghost"
@@ -142,7 +144,7 @@ export function ShareDialog(props: ShareDialogProps) {
                           })
                         }
                       >
-                        Remove
+                        {t("remove")}
                       </Button>
                     )}
                   </li>
@@ -165,12 +167,12 @@ export function ShareDialog(props: ShareDialogProps) {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Their account email"
-                    aria-label="Email of the person to add"
+                    placeholder={t("theirAccountEmail")}
+                    aria-label={t("emailOfThePerson")}
                     className={inputClass}
                   />
                   <Button type="submit" variant="primary" busy={busy} disabled={!email.trim()}>
-                    Add
+                    {t("add")}
                   </Button>
                 </form>
               )}
@@ -178,36 +180,36 @@ export function ShareDialog(props: ShareDialogProps) {
 
             <section className="flex flex-col gap-2">
               <h3 className="flex items-center gap-2 text-sm font-medium">
-                <LinkIcon size={16} /> Read-only link
+                <LinkIcon size={16} /> {t("readOnlyLink")}
               </h3>
               {owner ? (
                 detail?.link ? (
                   <>
-                    <p className="text-sm leading-5 text-muted">Anyone with this link can read the chat (not write), signed in or not. Search engines are asked not to list it.</p>
+                    <p className="text-sm leading-5 text-muted">{t("anyoneWithThisLink")}</p>
                     <div className="flex gap-2">
-                      <input readOnly value={shareUrl(detail.link, base)} aria-label="Link" className={`${inputClass} font-mono text-xs`} onFocus={(e) => e.target.select()} />
-                      <CopyButton text={shareUrl(detail.link, base)} label="Copy" showText className="shrink-0 rounded-full border border-border px-3 py-2 text-sm hover:bg-hover" />
+                      <input readOnly value={shareUrl(detail.link, base)} aria-label={t("link")} className={`${inputClass} font-mono text-xs`} onFocus={(e) => e.target.select()} />
+                      <CopyButton text={shareUrl(detail.link, base)} label={t("copy")} showText className="shrink-0 rounded-full border border-border px-3 py-2 text-sm hover:bg-hover" />
                     </div>
                     <div className="flex gap-2">
                       <Button variant="ghost" disabled={busy} onClick={() => void run(async () => (await props.onSetLink(c.id, true), reload()))}>
-                        New link
+                        {t("newLink")}
                       </Button>
                       <Button variant="ghost" disabled={busy} onClick={() => void run(async () => (await props.onSetLink(c.id, false), reload()))}>
-                        Turn off
+                        {t("turnOff")}
                       </Button>
                     </div>
                   </>
                 ) : (
                   <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm leading-5 text-muted">Off. Only the people above can see the chat.</p>
+                    <p className="text-sm leading-5 text-muted">{t("offOnlyThePeople")}</p>
                     <Button disabled={busy} onClick={() => void run(async () => (await props.onSetLink(c.id, true), reload()))}>
-                      Create link
+                      {t("createLink")}
                     </Button>
                   </div>
                 )
               ) : (
                 <p className="text-sm leading-5 text-muted">
-                  {detail?.linkOn ? "On: anyone with the owner's link can read this chat." : "Off: only the people above can see the chat."}
+                  {detail?.linkOn ? t("onAnyoneWithThe") : t("offOnlyThePeople2")}
                 </p>
               )}
             </section>
@@ -216,7 +218,7 @@ export function ShareDialog(props: ShareDialogProps) {
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
               <Button variant="ghost" onClick={props.onReport}>
-                <FlagIcon size={15} /> Report
+                <FlagIcon size={15} /> {t("report")}
               </Button>
               {confirm ? (
                 <Button
@@ -229,19 +231,19 @@ export function ShareDialog(props: ShareDialogProps) {
                     })
                   }
                 >
-                  {owner ? "Delete it for everyone" : "Leave and remove my copy"}
+                  {owner ? t("deleteItForEveryone") : t("leaveAndRemoveMy")}
                 </Button>
               ) : (
                 <Button variant="danger" onClick={() => setConfirm(true)}>
-                  {owner ? "Stop sharing" : "Leave chat"}
+                  {owner ? t("stopSharing") : t("leaveChat")}
                 </Button>
               )}
             </div>
             {confirm && (
               <p className="-mt-2 text-xs leading-5 text-muted">
                 {owner
-                  ? "The chat is deleted from the server and the others lose it. You keep your copy in this browser."
-                  : "You leave the chat and it is removed from this browser. The owner can add you again."}
+                  ? t("theChatIsDeleted")
+                  : t("youLeaveTheChat")}
               </p>
             )}
           </>

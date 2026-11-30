@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Children, cloneElement, isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
 
 import { calloutKind, type CalloutKind } from "@/lib/visuals/visuals";
@@ -21,12 +22,12 @@ const firstText = (n: HastNode | undefined): string => {
   return "";
 };
 
-const LABELS: Record<CalloutKind, { title: string; icon: string; bar: string }> = {
-  note: { title: "Note", icon: "i", bar: "#2a78d6" },
-  tip: { title: "Tip", icon: "✓", bar: "#1baf7a" },
-  important: { title: "Important", icon: "!", bar: "#6250d6" },
-  warning: { title: "Warning", icon: "!", bar: "#eda100" },
-  caution: { title: "Caution", icon: "!", bar: "#d03b3b" },
+const LABELS: Record<CalloutKind, { icon: string; bar: string }> = {
+  note: { icon: "i", bar: "#2a78d6" },
+  tip: { icon: "✓", bar: "#1baf7a" },
+  important: { icon: "!", bar: "#6250d6" },
+  warning: { icon: "!", bar: "#eda100" },
+  caution: { icon: "!", bar: "#d03b3b" },
 };
 
 type P = ReactElement<{ children?: ReactNode }>;
@@ -53,6 +54,7 @@ function strip(children: ReactNode): ReactNode {
  * [!IMPORTANT], [!WARNING], [!CAUTION]) becomes a labelled callout.
  */
 export function Blockquote({ node, children, ...props }: ComponentProps<"blockquote"> & { node?: HastNode }) {
+  const t = useTranslations("chat.callout");
   const kind = calloutKind(firstText(node));
   if (!kind) return <blockquote {...props}>{children}</blockquote>;
   const l = LABELS[kind];
@@ -62,7 +64,7 @@ export function Blockquote({ node, children, ...props }: ComponentProps<"blockqu
         <span className="flex h-4 w-4 items-center justify-center rounded-full text-[10px] text-white" style={{ background: l.bar }} aria-hidden>
           {l.icon}
         </span>
-        {l.title}
+        {t("title", { kind })}
       </div>
       <div className="[&>:first-child]:mt-0 [&>:last-child]:mb-0">{strip(children)}</div>
     </div>

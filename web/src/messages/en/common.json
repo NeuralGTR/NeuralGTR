@@ -5,5 +5,11 @@
     "options": "Options",
     "reload": "Reload",
     "rename": "Rename"
+  },
+  "meta": {
+    "description": "A free AI workspace for every model: run one on your computer, bring your own key, or use a hosted one. Private by default, no account needed.",
+    "shortDescription": "A free AI workspace for every model. Private by default, no account needed.",
+    "newChat": "New chat",
+    "code": "Code"
   }
 }

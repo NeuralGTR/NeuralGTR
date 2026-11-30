@@ -1,22 +1,29 @@
+import { useLocale, useTranslations } from "next-intl";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 
-import { FEATURES, MORE } from "@/components/site/content";
+import { siteContent } from "@/components/site/content";
 import { PageHero, SiteIcon, Section } from "@/components/site/parts";
 import { ChartScene, DocsScene, MemoryScene, PythonScene, SearchScene, VoiceScene } from "@/components/site/scenes";
 import { EndCta } from "@/components/site/shell";
 
-export const metadata: Metadata = {
-  title: "Features · NeuralGTR",
-  description: "Web search with sources, long documents, charts, voice, memory you control and Python, with any model.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("site.features");
+  return {
+    title: t("metaTitle"),
+    description: t("metaDescription"),
+  };
+}
 
 const SCENES = [SearchScene, DocsScene, ChartScene, VoiceScene, MemoryScene, PythonScene];
 
 export default function FeaturesPage() {
+  const { FEATURES, MORE } = siteContent(useLocale());
+  const tr = useTranslations("site.features");
   return (
     <>
-      <PageHero icon="bolt" tint="peach" person="walk" eyebrow="Features" title="Everything you'd expect, with any model.">
-        Every feature works with local models, your own keys and ours, in the desktop app and the browser.
+      <PageHero icon="bolt" tint="peach" person="walk" eyebrow={tr("features")} title={tr("everythingYouDExpect")}>
+        {tr("everyFeatureWorksWith")}
       </PageHero>
       <Section>
         <ul className="grid gap-x-8 gap-y-14 md:grid-cols-2 lg:grid-cols-3">
@@ -37,7 +44,7 @@ export default function FeaturesPage() {
       <section className="px-4 sm:px-6">
         <div className="site-invert mx-auto max-w-6xl rounded-[var(--site-radius)]">
         <Section>
-          <h2 className="site-display text-3xl font-semibold sm:text-4xl">And more</h2>
+          <h2 className="site-display text-3xl font-semibold sm:text-4xl">{tr("andMore")}</h2>
           <ul className="mt-10 grid gap-px bg-[var(--site-line)] sm:grid-cols-2 lg:grid-cols-4">
             {MORE.map(([t, b]) => (
               <li key={t} className="bg-[var(--site-bg)] p-5">

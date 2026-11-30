@@ -1,0 +1,31 @@
+{
+  "phoneApp": {
+    "allSessions": "All sessions",
+    "onYourComputerOpen": "On your computer, open NeuralGTR → Settings → Code → <b>Phones</b> → <b>Pair a phone</b>, and scan the code with this phone's camera.",
+    "waitingForYourAnswer": "Waiting for your answer",
+    "working": "Working…",
+    "noCodeSessionsOn": "No Code sessions on your computer yet.",
+    "unpairThisPhone": "Unpair this phone",
+    "notifications": "Notifications",
+    "whenASessionWaits": "When a session waits for your answer or finishes",
+    "sentWhenThisTurn": "Sent when this turn ends",
+    "addedBeforeTheNext": "Added before the next step",
+    "theAgentAsksTo": "The agent asks to",
+    "allow": "Allow",
+    "always": "Always",
+    "deny": "Deny",
+    "steerTellTheAgent": "Steer: tell the agent something",
+    "steerTheRunningTurn": "Steer the running turn",
+    "send": "Send",
+    "sendWhenThisTurn": "Send when this turn ends",
+    "stop": "Stop",
+    "notRunningStartNew": "Not running. Start new work from your computer.",
+    "watchOnly": "This phone can only watch. To answer and steer from it, choose “Answer and steer” for it in NeuralGTR on your computer: Settings → Code → Phones and browsers."
+  },
+  "phone": {
+    "linkIncomplete": "This pairing link isn''t complete. Scan the code again.",
+    "codeGone": "Your computer isn''t showing the code any more. Make a new one and scan it.",
+    "notPaired": "This phone isn''t paired any more. Scan the code on your computer.",
+    "notificationsDenied": "Notifications weren''t allowed."
+  }
+}

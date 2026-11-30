@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 
 import type { SlashCommand } from "@/lib/agent/commands";
@@ -11,6 +12,7 @@ const tag = (c: SlashCommand) => (c.kind === "command" ? "Command" : c.kind === 
  * The composer keeps the focus and handles the keys (arrows, Tab or Enter to pick, Escape to close).
  */
 export function SlashMenu({ items, active, onPick, onHover }: { items: SlashCommand[]; active: number; onPick: (c: SlashCommand) => void; onHover: (i: number) => void }) {
+  const t = useTranslations("code.slashMenu");
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
     list.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
@@ -21,7 +23,7 @@ export function SlashMenu({ items, active, onPick, onHover }: { items: SlashComm
       ref={list}
       id="slash-menu"
       role="listbox"
-      aria-label="Commands"
+      aria-label={t("commands")}
       className="absolute inset-x-0 bottom-full z-20 mb-2 max-h-72 overflow-auto rounded-2xl border border-border bg-background p-1 shadow-[var(--shadow-soft)]"
     >
       {items.map((c, i) => (
@@ -43,7 +45,7 @@ export function SlashMenu({ items, active, onPick, onHover }: { items: SlashComm
           {tag(c) && (
             <span className="shrink-0 rounded-full border border-border px-2 text-[11px] text-muted">
               {tag(c)}
-              {c.source === "user" ? " · yours" : ""}
+              {c.source === "user" ? t("yours") : ""}
             </span>
           )}
         </li>

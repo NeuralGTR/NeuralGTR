@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 
 import { ChevronDownIcon } from "@/components/ui/icons";
@@ -33,6 +34,7 @@ export function Quoted({ text }: { text: string }) {
  * copies. Chats' bubbles and Code's use it; `className` is the bubble, `children` its content (`text` when unset).
  */
 export function LongText({ text, className, title, children }: { text: string; className: string; title?: string; children?: ReactNode }) {
+  const t = useTranslations("chat.longText");
   const long = isLongMessage(text);
   const [open, setOpen] = useState(false);
   const folded = long && !open;
@@ -48,7 +50,7 @@ export function LongText({ text, className, title, children }: { text: string; c
           aria-expanded={open}
           className="label inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-muted hover:bg-hover hover:text-foreground"
         >
-          {open ? "Show less" : "Show more"}
+          {open ? t("showLess") : t("showMore")}
           <ChevronDownIcon size={12} className={open ? "rotate-180" : ""} />
         </button>
       )}

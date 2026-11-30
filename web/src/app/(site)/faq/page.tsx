@@ -1,15 +1,22 @@
+import { useLocale, useTranslations } from "next-intl";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 
-import { FAQ } from "@/components/site/content";
+import { siteContent } from "@/components/site/content";
 import { PageHero, SiteIcon, Section } from "@/components/site/parts";
 import { EndCta } from "@/components/site/shell";
 
-export const metadata: Metadata = { title: "Questions · NeuralGTR" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("site.faq");
+  return { title: t("metaTitle") };
+}
 
 export default function FaqPage() {
+  const { FAQ } = siteContent(useLocale());
+  const t = useTranslations("site.faq");
   return (
     <>
-      <PageHero icon="question" tint="lilac" person="think" eyebrow="FAQ" title="Questions, answered." />
+      <PageHero icon="question" tint="lilac" person="think" eyebrow={t("faq")} title={t("questionsAnswered")} />
       <Section>
         <div className="mx-auto max-w-3xl space-y-4">
           {FAQ.map((f, i) => (

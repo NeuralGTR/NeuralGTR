@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { formatCost, type ChatUsage } from "@/lib/chat/chat-usage";
@@ -34,6 +35,8 @@ export interface ContextInfo {
  * message being typed, counted as "next message".
  */
 export function ContextMeter({ info, draft }: { info: ContextInfo; draft: number }) {
+  const t = useTranslations("chat.contextMeter");
+  const format = useFormatter();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -61,24 +64,23 @@ export function ContextMeter({ info, draft }: { info: ContextInfo; draft: number
   const tone = share >= 0.9 ? "text-danger" : share >= 0.7 ? "text-foreground" : "text-muted";
   const r = 7;
   const c = 2 * Math.PI * r;
-  const about = info.exact ? "" : "about ";
-  const label = info.contextLength ? `Context ${pct}% full` : "Context";
+  const label = info.contextLength ? t("rows.labelFull", { pct }) : t("rows.label");
 
   const rows: [string, string][] = [
-    ["Model", info.model],
-    ["Runs on", info.where],
-    ["Messages", info.messages.toLocaleString()],
-    ["Longest reply", `${info.maxReply.toLocaleString()} tokens`],
+    [t("rows.model"), info.model],
+    [t("rows.runsOn"), info.where],
+    [t("rows.messages"), format.number(info.messages)],
+    [t("rows.longestReply"), t("rows.tokens", { count: info.maxReply, about: "false" })],
   ];
-  if (info.lastReply) rows.push(["Last reply", `${info.lastReply.tokens.toLocaleString()} tokens${info.lastReply.perSecond ? ` · ${info.lastReply.perSecond.toFixed(0)}/s` : ""}`]);
-  if (draft) rows.push(["Your draft", `${about}${draft.toLocaleString()} tokens`]);
+  if (info.lastReply)
+    rows.push([t("rows.lastReply"), t("rows.lastReplyValue", { count: info.lastReply.tokens, perSecond: info.lastReply.perSecond ? Math.round(info.lastReply.perSecond) : 0 })]);
+  if (draft) rows.push([t("rows.draft"), t("rows.tokens", { count: draft, about: String(!info.exact) })]);
   const spent = info.chat;
   if (spent?.replies) {
-    const approx = spent.estimated ? "about " : "";
-    rows.push(["This chat", `${approx}${spent.input.toLocaleString()} in · ${spent.output.toLocaleString()} out`]);
-    if (spent.cost !== null) rows.push(["Cost", `${formatCost(spent.cost)}${spent.unpriced ? ` + ${spent.unpriced} unpriced` : ""}`]);
+    rows.push([t("rows.thisChat"), t("rows.thisChatValue", { input: spent.input, output: spent.output, about: String(!!spent.estimated) })]);
+    if (spent.cost !== null) rows.push([t("rows.cost"), t("rows.costValue", { cost: formatCost(spent.cost), unpriced: spent.unpriced ?? 0 })]);
   }
-  for (const l of info.limits ?? []) rows.push([l.kind === "chat" ? "Chat limit" : "Today's limit", `${formatCost(l.spent)} of ${formatCost(l.limit)}`]);
+  for (const l of info.limits ?? []) rows.push([l.kind === "chat" ? t("rows.chatLimit") : t("rows.dayLimit"), t("rows.limitValue", { spent: formatCost(l.spent), limit: formatCost(l.limit) })]);
 
   return (
     <div ref={ref} className="shrink-0">
@@ -110,17 +112,17 @@ export function ContextMeter({ info, draft }: { info: ContextInfo; draft: number
       {open && (
         <div
           role="dialog"
-          aria-label="Context and model details"
+          aria-label={t("contextAndModelDetails")}
           className="animate-fade-up absolute right-2 bottom-full z-30 mb-1.5 w-[min(19rem,calc(100%-1rem))] rounded-2xl border border-border bg-background p-4 shadow-pop"
         >
           <div className="flex items-baseline justify-between gap-3">
-            <p className="text-sm font-medium">Context window</p>
+            <p className="text-sm font-medium">{t("contextWindow")}</p>
             {info.contextLength ? <p className={`text-sm tabular-nums ${tone}`}>{pct}%</p> : null}
           </div>
           <p className="mt-0.5 text-xs text-muted tabular-nums">
             {info.contextLength
-              ? `${about}${total.toLocaleString()} of ${info.contextLength.toLocaleString()} tokens`
-              : `${about}${total.toLocaleString()} tokens · this model doesn't report its window`}
+              ? t("ofTokens", { about: String(!info.exact), used: total, total: info.contextLength })
+              : t("tokensThisModelDoesn", { about: String(!info.exact), used: total })}
           </p>
           {info.contextLength ? (
             <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface">
@@ -143,13 +145,13 @@ export function ContextMeter({ info, draft }: { info: ContextInfo; draft: number
           {spent?.replies ? (
             <p className="mt-3 text-[11px] leading-4 text-muted">
               {spent.cost !== null
-                ? "Cost is for your own keys, at the provider's list price (models.dev). Titles, summaries and search plans aren't counted."
-                : "Tokens of this chat's replies. NeuralGTR's own models have no per-token price; your own keys show a cost."}
+                ? t("costIsForYour")
+                : t("tokensOfThisChat")}
             </p>
           ) : null}
           {info.summarized ? (
             <p className="mt-3 text-[11px] leading-4 text-muted">
-              This chat outgrew the window, so its older messages are summarized and it keeps going.
+              {t("thisChatOutgrewThe")}
             </p>
           ) : null}
         </div>

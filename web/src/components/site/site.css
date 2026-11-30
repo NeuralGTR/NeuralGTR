@@ -238,6 +238,11 @@ a.site-raise:focus-visible {
   opacity: 1;
   transform: none;
 }
+/* Closed after a link in it was followed (menu-trigger.tsx), until the pointer leaves. */
+.site-menu-trigger.site-menu-closed .site-menu {
+  visibility: hidden;
+  opacity: 0;
+}
 
 /* People (people.tsx): heavier ink lines, a flat colour of their own, and a sticker edge in that colour around the
    figure. Ink stays dark in both themes, like a printed drawing; in dark mode the colours are a little softer. */

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { CheckIcon, CloseIcon, EditIcon, PinIcon, PlusIcon, SearchIcon, TrashIcon } from "@/components/ui/icons";
@@ -27,6 +28,7 @@ const iconBtn = "rounded-md p-1.5 text-muted hover:bg-hover hover:text-foregroun
 
 /** Settings -> Memory: the switches, and every memory to search, add, edit, pin, scope or forget. */
 export function MemorySettings(props: MemorySettingsProps) {
+  const t = useTranslations("settings.memory");
   const { settings, set, memories, projects } = props;
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState("");
@@ -54,20 +56,20 @@ export function MemorySettings(props: MemorySettingsProps) {
   return (
     <>
       <Row
-        title="Remember things about me"
-        hint="The assistant saves lasting facts you tell it (your name, work, preferences, projects), updates them when they change, and uses the ones that matter in each chat. Stored in this browser, and in your account (encrypted) when you are signed in; private and shared chats never use it."
+        title={t("rememberThingsAboutMe")}
+        hint={t("theAssistantSavesLasting")}
       >
-        <Switch checked={settings.memory} onChange={(v) => set("memory", v)} label="Remember things about me" />
+        <Switch checked={settings.memory} onChange={(v) => set("memory", v)} label={t("rememberThingsAboutMe")} />
       </Row>
       <Row
-        title="Reference earlier chats"
-        hint={`When you mention an earlier conversation ("like we discussed last time"), the assistant looks it up in your saved chats.`}
+        title={t("referenceEarlierChats")}
+        hint={t("whenYouMentionAn")}
       >
-        <Switch checked={settings.chatRecall} onChange={(v) => set("chatRecall", v)} label="Reference earlier chats" />
+        <Switch checked={settings.chatRecall} onChange={(v) => set("chatRecall", v)} label={t("referenceEarlierChats")} />
       </Row>
       <Row
-        title="What the assistant remembers"
-        hint={`${memories.length} of ${MAX_MEMORIES}. Pinned memories are always used and the model never changes them. When memory is full, the least used of the ones it saved go first.`}
+        title={t("whatTheAssistantRemembers")}
+        hint={t("ofPinnedMemoriesAre", { length: memories.length, maxMemories: MAX_MEMORIES })}
         stack
       >
         <form
@@ -81,12 +83,12 @@ export function MemorySettings(props: MemorySettingsProps) {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             maxLength={300}
-            placeholder="Add something to remember…"
-            aria-label="New memory"
+            placeholder={t("addSomethingToRemember")}
+            aria-label={t("newMemory")}
             className={input}
           />
           <div className="flex gap-2">
-            <select value={draftCategory} onChange={(e) => setDraftCategory(e.target.value as MemoryCategory)} aria-label="Category" className={select}>
+            <select value={draftCategory} onChange={(e) => setDraftCategory(e.target.value as MemoryCategory)} aria-label={t("category")} className={select}>
               {MEMORY_CATEGORIES.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.label}
@@ -94,8 +96,8 @@ export function MemorySettings(props: MemorySettingsProps) {
               ))}
             </select>
             {projects.length > 0 && (
-              <select value={draftScope} onChange={(e) => setDraftScope(e.target.value)} aria-label="Used in" className={select}>
-                <option value="">All chats</option>
+              <select value={draftScope} onChange={(e) => setDraftScope(e.target.value)} aria-label={t("usedIn")} className={select}>
+                <option value="">{t("allChats")}</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -104,7 +106,7 @@ export function MemorySettings(props: MemorySettingsProps) {
               </select>
             )}
             <button type="submit" disabled={!draft.trim()} className={`${secondaryBtn} inline-flex items-center gap-1 disabled:opacity-40`}>
-              <PlusIcon size={15} /> Add
+              <PlusIcon size={15} /> {t("add")}
             </button>
           </div>
         </form>
@@ -117,8 +119,8 @@ export function MemorySettings(props: MemorySettingsProps) {
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search memories"
-                  aria-label="Search memories"
+                  placeholder={t("searchMemories")}
+                  aria-label={t("searchMemories")}
                   className={`${input} pl-9`}
                 />
               </label>
@@ -135,7 +137,7 @@ export function MemorySettings(props: MemorySettingsProps) {
                 </section>
               ))
             ) : (
-              <p className="text-sm text-muted">No memory matches “{query}”.</p>
+              <p className="text-sm text-muted">{t("noMemoryMatches", { query })}</p>
             )}
             <div className="flex flex-wrap gap-2">
               <button
@@ -143,7 +145,7 @@ export function MemorySettings(props: MemorySettingsProps) {
                 onClick={() => downloadFile("neuralgtr-memories.json", JSON.stringify(memories, null, 2), "application/json")}
                 className={secondaryBtn}
               >
-                Export memories
+                {t("exportMemories")}
               </button>
               {confirmClear ? (
                 <>
@@ -155,21 +157,21 @@ export function MemorySettings(props: MemorySettingsProps) {
                     }}
                     className={`${secondaryBtn} border-danger text-danger`}
                   >
-                    Forget all {memories.length}
+                    {t("forgetAll", { length: memories.length })}
                   </button>
                   <button type="button" onClick={() => setConfirmClear(false)} className={secondaryBtn}>
-                    Cancel
+                    {t("cancel")}
                   </button>
                 </>
               ) : (
                 <button type="button" onClick={() => setConfirmClear(true)} className={secondaryBtn}>
-                  Forget everything
+                  {t("forgetEverything")}
                 </button>
               )}
             </div>
           </>
         ) : (
-          <p className="text-sm text-muted">Nothing remembered yet. Tell the assistant about yourself in a chat, or add something here.</p>
+          <p className="text-sm text-muted">{t("nothingRememberedYetTell")}</p>
         )}
       </Row>
     </>
@@ -187,6 +189,7 @@ function MemoryRow({
   onUpdate: (id: string, patch: MemoryPatch) => void;
   onDelete: (id: string) => void;
 }) {
+  const t = useTranslations("settings.memory");
   const [editing, setEditing] = useState<string | null>(null);
   const project = projects.find((p) => p.id === m.projectId);
 
@@ -206,7 +209,7 @@ function MemoryRow({
             onChange={(e) => setEditing(e.target.value)}
             maxLength={300}
             rows={2}
-            aria-label="Edit memory"
+            aria-label={t("editMemory")}
             className={`${input} resize-y`}
             autoFocus
           />
@@ -214,7 +217,7 @@ function MemoryRow({
             <select
               value={m.category ?? "other"}
               onChange={(e) => onUpdate(m.id, { category: e.target.value as MemoryCategory })}
-              aria-label="Category"
+              aria-label={t("category")}
               className={select}
             >
               {MEMORY_CATEGORIES.map((c) => (
@@ -227,10 +230,10 @@ function MemoryRow({
               <select
                 value={m.projectId ?? ""}
                 onChange={(e) => onUpdate(m.id, { projectId: e.target.value || undefined })}
-                aria-label="Used in"
+                aria-label={t("usedIn")}
                 className={select}
               >
-                <option value="">All chats</option>
+                <option value="">{t("allChats")}</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -239,10 +242,10 @@ function MemoryRow({
               </select>
             )}
             <span className="flex-1" />
-            <button type="button" onClick={() => setEditing(null)} className={iconBtn} aria-label="Cancel" title="Cancel">
+            <button type="button" onClick={() => setEditing(null)} className={iconBtn} aria-label={t("cancel")} title={t("cancel")}>
               <CloseIcon size={15} />
             </button>
-            <button type="submit" className={iconBtn} aria-label="Save" title="Save">
+            <button type="submit" className={iconBtn} aria-label={t("save")} title={t("save")}>
               <CheckIcon size={15} />
             </button>
           </div>
@@ -256,10 +259,10 @@ function MemoryRow({
         <p className="break-words">{m.text}</p>
         <p className="mt-0.5 text-xs text-muted">
           {[
-            m.pinned ? "Pinned" : "",
-            m.source === "manual" ? "Added by you" : "Saved from a chat",
-            m.projectId ? `Only in ${project?.name ?? "a deleted project"}` : "",
-            m.uses ? `Used ${m.uses}×` : "",
+            m.pinned ? t("meta.pinned") : "",
+            m.source === "manual" ? t("meta.manual") : t("meta.fromChat"),
+            m.projectId ? (project ? t("meta.onlyIn", { project: project.name }) : t("meta.deletedProject")) : "",
+            m.uses ? t("meta.used", { count: m.uses }) : "",
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -270,16 +273,16 @@ function MemoryRow({
           type="button"
           onClick={() => onUpdate(m.id, { pinned: !m.pinned })}
           aria-pressed={!!m.pinned}
-          aria-label={m.pinned ? `Unpin: ${m.text}` : `Pin: ${m.text}`}
-          title={m.pinned ? "Unpin" : "Pin (always used, never changed automatically)"}
+          aria-label={m.pinned ? t("unpin", { text: m.text }) : t("pin", { text: m.text })}
+          title={m.pinned ? t("unpin2") : t("pinAlwaysUsedNever")}
           className={`${iconBtn} ${m.pinned ? "text-foreground" : ""}`}
         >
           <PinIcon size={15} />
         </button>
-        <button type="button" onClick={() => setEditing(m.text)} aria-label={`Edit: ${m.text}`} title="Edit" className={iconBtn}>
+        <button type="button" onClick={() => setEditing(m.text)} aria-label={t("edit", { text: m.text })} title={t("edit2")} className={iconBtn}>
           <EditIcon size={15} />
         </button>
-        <button type="button" onClick={() => onDelete(m.id)} aria-label={`Forget: ${m.text}`} title="Forget" className={iconBtn}>
+        <button type="button" onClick={() => onDelete(m.id)} aria-label={t("forget", { text: m.text })} title={t("forget2")} className={iconBtn}>
           <TrashIcon size={15} />
         </button>
       </div>

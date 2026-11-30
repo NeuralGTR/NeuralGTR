@@ -12,5 +12,27 @@
     "offDetail": "Development and unsigned builds don't update themselves.",
     "checking": "Checking for updates…",
     "downloading": "Downloading the update…"
+  },
+  "localModels": {
+    "gated": "This model asks you to accept its terms on Hugging Face first, which the app can't do for you. Pick another model.",
+    "missing": "That model or file isn't on Hugging Face any more.",
+    "limited": "Hugging Face is limiting downloads right now. Try again in a few minutes.",
+    "httpFailed": "The download failed (Hugging Face answered {status}).",
+    "offline": "Couldn't reach Hugging Face. Check the connection and try again.",
+    "stalled": "The download stopped. Check the connection and try again.",
+    "badLink": "Paste a Hugging Face link to a .gguf file (https://huggingface.co/…/resolve/main/….gguf).",
+    "busy": "Another model is downloading. Wait for it or cancel it first.",
+    "fileGone": "That file isn't in this model any more.",
+    "noFiles": "This model has no GGUF files the app can run.",
+    "noDisk": "There isn't enough free disk space: it needs about {need} GB and {free} GB is free.",
+    "exists": "{name} is already downloaded.",
+    "noServer": "llama-server isn't installed. Install llama.cpp, then try again.",
+    "stopped": "The model stopped while loading: {log}",
+    "slow": "The model took too long to load.",
+    "emptySearch": "Type what to search for.",
+    "unknown": "Unknown model.",
+    "addTitle": "Add a GGUF model",
+    "addButton": "Add",
+    "addFilter": "GGUF models"
   }
 }

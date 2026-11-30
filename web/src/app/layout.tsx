@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { getLocale, getMessages } from "next-intl/server";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
 
 import { I18nProvider } from "@/components/i18n/i18n-provider";
 
@@ -19,17 +19,22 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const DESCRIPTION = "A free AI workspace for every model: run one on your computer, bring your own key, or use a hosted one. Private by default, no account needed.";
+/** The product name: a brand, the same in every language. */
+const APP_NAME = "NeuralGTR";
 
-export const metadata: Metadata = {
-  title: "NeuralGTR",
-  description: DESCRIPTION,
-  // Icons and the share banner come from app/icon.png, apple-icon.png, favicon.ico and opengraph-image.png.
-  openGraph: { title: "NeuralGTR", description: DESCRIPTION, siteName: "NeuralGTR" },
-  twitter: { card: "summary_large_image", title: "NeuralGTR", description: DESCRIPTION },
-  // Installed from Safari's Add to Home Screen, the app opens in its own window (app/manifest.ts for the rest).
-  appleWebApp: { capable: true, title: "NeuralGTR", statusBarStyle: "black-translucent" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("common.meta");
+  const DESCRIPTION = t("description");
+  return {
+    title: APP_NAME,
+    description: DESCRIPTION,
+    // Icons and the share banner come from app/icon.png, apple-icon.png, favicon.ico and opengraph-image.png.
+    openGraph: { title: APP_NAME, description: DESCRIPTION, siteName: "NeuralGTR" },
+    twitter: { card: "summary_large_image", title: APP_NAME, description: DESCRIPTION },
+    // Installed from Safari's Add to Home Screen, the app opens in its own window (app/manifest.ts for the rest).
+    appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "black-translucent" },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: [

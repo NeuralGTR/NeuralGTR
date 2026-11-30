@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { desktopCall, onDesktopEvent, type CodeProject } from "@/lib/desktop/desktop-bridge";
@@ -28,6 +29,7 @@ const btn = "flex size-8 shrink-0 items-center justify-center rounded-full text-
  * component reports where that area is and moves the view aside when a menu or dialog would be covered.
  */
 export function BrowserPanel({ project }: { project: CodeProject }) {
+  const t = useTranslations("code.browserPanel");
   const [state, setState] = useState<BrowserState | null>(null);
   // What the user is typing in the address field; null shows the page's own address.
   const [draft, setDraft] = useState<string | null>(null);
@@ -101,18 +103,18 @@ export function BrowserPanel({ project }: { project: CodeProject }) {
     };
   }, [open, project.id]);
 
-  if (!state) return <p className="p-4 text-sm text-muted">Opening the browser…</p>;
+  if (!state) return <p className="p-4 text-sm text-muted">{t("openingTheBrowser")}</p>;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1.5">
-        <button type="button" onClick={() => void call({ op: "back" })} disabled={!state.canGoBack} aria-label="Back" className={btn}>
+        <button type="button" onClick={() => void call({ op: "back" })} disabled={!state.canGoBack} aria-label={t("back")} className={btn}>
           <ArrowLeftIcon size={15} />
         </button>
-        <button type="button" onClick={() => void call({ op: "forward" })} disabled={!state.canGoForward} aria-label="Forward" className={btn}>
+        <button type="button" onClick={() => void call({ op: "forward" })} disabled={!state.canGoForward} aria-label={t("forward")} className={btn}>
           <ArrowLeftIcon size={15} className="rotate-180" />
         </button>
-        <button type="button" onClick={() => void call({ op: "reload" })} disabled={!state.open} aria-label="Reload" className={btn}>
+        <button type="button" onClick={() => void call({ op: "reload" })} disabled={!state.open} aria-label={t("reload")} className={btn}>
           <RefreshIcon size={14} className={state.loading ? "animate-spin" : ""} />
         </button>
         <form
@@ -131,8 +133,8 @@ export function BrowserPanel({ project }: { project: CodeProject }) {
             onChange={(e) => setDraft(e.target.value)}
             onFocus={(e) => e.currentTarget.select()}
             onBlur={() => setDraft(null)}
-            placeholder="localhost:3000 or index.html"
-            aria-label="Address"
+            placeholder={t("localhost3000OrIndex")}
+            aria-label={t("address")}
             title={state.title || state.url}
             spellCheck={false}
             autoCapitalize="off"
@@ -141,7 +143,7 @@ export function BrowserPanel({ project }: { project: CodeProject }) {
           />
         </form>
         {state.open && (
-          <button type="button" onClick={() => void call({ op: "close" })} aria-label="Close page" title="Close page" className={btn}>
+          <button type="button" onClick={() => void call({ op: "close" })} aria-label={t("closePage")} title={t("closePage")} className={btn}>
             <CloseIcon size={14} />
           </button>
         )}
@@ -151,11 +153,9 @@ export function BrowserPanel({ project }: { project: CodeProject }) {
         {!state.open && (
           <div className="flex h-full flex-col items-center justify-center gap-2 bg-background px-6 text-center">
             <GlobeIcon size={22} className="text-muted" />
-            <p className="text-sm font-medium">No page open</p>
+            <p className="text-sm font-medium">{t("noPageOpen")}</p>
             <p className="max-w-xs text-xs text-muted">
-              The agent opens your dev server or a page in the project here to check its work. You can open one too: type
-              an address above, like <code className="font-mono">localhost:3000</code>. Only this computer&apos;s servers and the
-              project&apos;s files.
+              {t.rich("theAgentOpensYour", { code: (chunks) => <code className="font-mono">{chunks}</code> })}
             </p>
           </div>
         )}

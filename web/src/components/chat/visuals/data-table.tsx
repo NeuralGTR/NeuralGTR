@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Children, cloneElement, isValidElement, useMemo, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
@@ -36,6 +37,7 @@ const elements = (n: ReactNode) => Children.toArray(n).filter(isValidElement) as
  * not re-rendered from text.
  */
 export function DataTable({ node, children, streaming, ...props }: ComponentProps<"table"> & { node?: HastNode; streaming: boolean }) {
+  const t = useTranslations("chat.dataTable");
   const data = useMemo(() => tableData(node), [node]);
   const [sort, setSort] = useState<{ col: number; dir: SortDir } | null>(null);
   const [filter, setFilter] = useState("");
@@ -103,7 +105,7 @@ export function DataTable({ node, children, streaming, ...props }: ComponentProp
 
   return (
     <VisualFrame
-      label={`table · ${filter ? `${order.length} of ${data.rows.length}` : data.rows.length} ${data.rows.length === 1 ? "row" : "rows"}`}
+      label={t("table", { filtered: String(!!filter), shown: order.length, rows: data.rows.length })}
       actions={
         <>
           {chartable.length > 0 && (
@@ -112,14 +114,14 @@ export function DataTable({ node, children, streaming, ...props }: ComponentProp
               aria-pressed={chart !== null}
               onClick={() => setChart((c) => (c === null ? chartable[0] : null))}
               className={toolBtn}
-              title="Chart a numeric column"
+              title={t("chartANumericColumn")}
             >
-              Chart
+              {t("chart")}
             </button>
           )}
-          <CopyButton text={tableTsv(shown)} label="Copy" className={toolBtn} />
-          <button type="button" onClick={() => downloadText("table.csv", tableCsv(shown), "text/csv")} className={toolBtn} title="Download CSV">
-            CSV
+          <CopyButton text={tableTsv(shown)} label={t("copy")} className={toolBtn} />
+          <button type="button" onClick={() => downloadText("table.csv", tableCsv(shown), "text/csv")} className={toolBtn} title={t("downloadCsv")}>
+            {t("csv")}
           </button>
         </>
       }
@@ -130,8 +132,8 @@ export function DataTable({ node, children, streaming, ...props }: ComponentProp
             type="search"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder="Filter rows"
-            aria-label="Filter rows"
+            placeholder={t("filterRows")}
+            aria-label={t("filterRows")}
             className="w-full bg-transparent text-sm outline-none placeholder:text-muted"
           />
         </div>
@@ -139,10 +141,10 @@ export function DataTable({ node, children, streaming, ...props }: ComponentProp
       {chart !== null && chartSource ? (
         <div>
           {chartable.length > 1 && (
-            <div className="flex flex-wrap gap-1 border-b border-border px-3 py-1.5 text-xs text-muted" role="tablist" aria-label="Column to chart">
+            <div className="flex flex-wrap gap-1 border-b border-border px-3 py-1.5 text-xs text-muted" role="tablist" aria-label={t("columnToChart")}>
               {chartable.map((c) => (
                 <button key={c} type="button" role="tab" aria-selected={chart === c} onClick={() => setChart(c)} className={`${toolBtn} aria-selected:bg-hover aria-selected:text-foreground`}>
-                  {data.head[c] || `Column ${c + 1}`}
+                  {data.head[c] || t("column", { value: c + 1 })}
                 </button>
               ))}
             </div>

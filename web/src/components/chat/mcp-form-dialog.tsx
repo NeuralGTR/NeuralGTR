@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useReducer } from "react";
 
 import { desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
@@ -14,6 +15,7 @@ const primaryBtn = "rounded-full bg-foreground px-4 py-2 text-sm font-medium whi
  * a server asks for something while one of its tools runs, and the answer goes back to it. Mounted once in the app.
  */
 export function McpFormDialog() {
+  const t = useTranslations("chat.mcpFormDialog");
   const [state, dispatch] = useReducer(transition, { status: "idle" });
 
   useEffect(() => onDesktopEvent("mcp:form", (data) => {
@@ -36,7 +38,7 @@ export function McpFormDialog() {
   const send = (action: FormAction) => dispatch({ type: "send", action });
 
   return (
-    <Modal open onClose={() => !busy && send("cancel")} title={`${form.server} asks`} className="w-[min(32rem,calc(100vw-2rem))]">
+    <Modal open onClose={() => !busy && send("cancel")} title={t("asks", { server: form.server })} className="w-[min(32rem,calc(100vw-2rem))]">
       <form
         className="flex flex-col gap-3 overflow-y-auto px-6 pt-2 pb-6"
         onSubmit={(e) => {
@@ -46,7 +48,7 @@ export function McpFormDialog() {
       >
         <p className="text-sm whitespace-pre-wrap">{form.message}</p>
         <p className="text-xs text-muted">
-          The MCP server {form.server} asks for this while one of its tools runs. What you send goes to that server only. Don&apos;t give it passwords or keys.
+          {t("theMcpServerAsks", { server: form.server })}
         </p>
         {form.fields.map((f, i) => (
           <Field key={f.name} field={f} value={values[f.name]} first={i === 0} onChange={(value) => dispatch({ type: "edit", name: f.name, value })} />
@@ -58,10 +60,10 @@ export function McpFormDialog() {
         )}
         <div className="flex flex-wrap justify-end gap-2 pt-1">
           <button type="button" className={secondaryBtn} disabled={busy} onClick={() => send("decline")}>
-            Decline
+            {t("decline")}
           </button>
           <button type="submit" className={primaryBtn} disabled={busy}>
-            Send
+            {t("send")}
           </button>
         </div>
       </form>
@@ -70,6 +72,7 @@ export function McpFormDialog() {
 }
 
 function Field({ field: f, value, first, onChange }: { field: McpFormField; value: Values[string] | undefined; first: boolean; onChange: (v: string | boolean) => void }) {
+  const t = useTranslations("chat.mcpFormDialog");
   const label = `${f.title}${f.required ? "" : " (optional)"}`;
   const hint = f.description && <span className="text-xs font-normal text-muted">{f.description}</span>;
   if (f.type === "boolean")
@@ -88,8 +91,8 @@ function Field({ field: f, value, first, onChange }: { field: McpFormField; valu
       {hint}
       {f.options ? (
         <select className={input} value={String(value ?? "")} required={f.required} onChange={(e) => onChange(e.target.value)} data-autofocus={first || undefined}>
-          {!f.required && <option value="">None</option>}
-          {f.required && !value && <option value="">Pick one</option>}
+          {!f.required && <option value="">{t("none")}</option>}
+          {f.required && !value && <option value="">{t("pickOne")}</option>}
           {f.options.map((o, i) => (
             <option key={o} value={o}>
               {f.labels?.[i] ?? o}

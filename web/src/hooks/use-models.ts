@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
 import { fetchModels, type ModelInfo } from "@/lib/chat/api-client";
@@ -10,6 +11,7 @@ import type { ChatSettings } from "@/types/chat";
 
 /** The models the server and this device's connections offer, plus the ones typed by hand; keeps `settings.model` on one that exists. */
 export function useModels(customModels: ChatSettings["customModels"], setSettings: Dispatch<SetStateAction<ChatSettings>>) {
+  const t = useTranslations("chat.models");
   const [listed, setModels] = useState<ModelInfo[]>([]);
   // The server's list plus models typed by hand in the picker.
   const models = useMemo(() => withCustomModels(listed, customModels), [listed, customModels]);
@@ -19,14 +21,14 @@ export function useModels(customModels: ChatSettings["customModels"], setSetting
   const modelsLoaded = useRef(false);
   const applyModels = useCallback((list: ModelInfo[]) => {
     setModels(list);
-    setServerError(list.length ? null : "No model loaded on the server.");
+    setServerError(list.length ? null : t("noModelLoaded"));
     const firstLoad = !modelsLoaded.current && list.length > 0;
     if (list.length) modelsLoaded.current = true;
     setSettings((s) => {
       const model = chooseModel(withCustomModels(list, s.customModels), s.model, firstLoad);
       return model === s.model ? s : { ...s, model };
     });
-  }, [setSettings]);
+  }, [setSettings, t]);
   const applyModelsError = useCallback((e: unknown) => setServerError(e instanceof Error ? e.message : String(e)), []);
 
   const refreshModels = useCallback(

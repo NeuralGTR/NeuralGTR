@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { isRecognizerOutage, recognizerFailed } from "@/lib/voice/transcribe";
@@ -32,6 +33,7 @@ export function recognizerClass(): RecognizerCtor | null {
  * (lib/voice/transcribe.ts).
  */
 export function useDictation(onText: (finalText: string, interim: string) => void, onOutage?: () => void) {
+  const t = useTranslations("composer.errors");
   const Ctor = recognizerClass();
   const [listening, setListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,10 +79,10 @@ export function useDictation(onText: (finalText: string, interim: string) => voi
       if (isRecognizerOutage(e.error)) {
         recognizerFailed();
         outage.current?.();
-        setError("This browser's speech service can't be reached, so voice input now runs on this device. Tap the mic again (the first time loads the speech model).");
+        setError(t("speechServiceDown"));
         return;
       }
-      setError(e.error === "not-allowed" ? "Microphone access was blocked." : e.error === "no-speech" ? null : `Voice input error: ${e.error}`);
+      setError(e.error === "not-allowed" ? t("micBlocked") : e.error === "no-speech" ? null : t("voiceInputError", { error: e.error }));
     };
     r.onend = () => {
       rec.current = null;
@@ -90,7 +92,7 @@ export function useDictation(onText: (finalText: string, interim: string) => voi
     rec.current = r;
     setListening(true);
     r.start();
-  }, [Ctor]);
+  }, [Ctor, t]);
 
   useEffect(
     () => () => {

@@ -60,5 +60,10 @@
   "stopTitle": "Stop",
   "send": "Send message",
   "sendTitle": "Send",
-  "tooLong": "Attachments are about {tokens, number} tokens, more than this model reads at once ({context, number}), so the model reads the parts that match each question."
+  "tooLong": "Attachments are about {tokens, number} tokens, more than this model reads at once ({context, number}), so the model reads the parts that match each question.",
+  "errors": {
+    "speechServiceDown": "This browser''s speech service can''t be reached, so voice input now runs on this device. Tap the mic again (the first time loads the speech model).",
+    "micBlocked": "Microphone access was blocked.",
+    "voiceInputError": "Voice input error: {error}"
+  }
 }

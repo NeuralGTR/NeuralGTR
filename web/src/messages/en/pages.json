@@ -1,0 +1,25 @@
+{
+  "account": {
+    "metaTitle": "Account · NeuralGTR"
+  },
+  "admin": {
+    "metaTitle": "Admin · NeuralGTR"
+  },
+  "appCode": {
+    "metaTitle": "Code · NeuralGTR",
+    "metaDescription": "NeuralGTR Code: a coding agent that works on your own computer, in NeuralGTR Desktop."
+  },
+  "layout": {},
+  "link": {
+    "metaTitle": "Sign in to NeuralGTR Desktop"
+  },
+  "login": {
+    "metaTitle": "Sign in · NeuralGTR"
+  },
+  "pair": {
+    "metaTitle": "NeuralGTR on your phone"
+  },
+  "share": {
+    "metaTitle": "Shared chat · NeuralGTR"
+  }
+}

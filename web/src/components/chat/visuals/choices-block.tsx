@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { ArrowUpIcon, CheckIcon } from "@/components/ui/icons";
@@ -11,11 +12,12 @@ import { answerText, parseChoices, sendChoice, type Choices } from "@/lib/visual
  * as a record of what was asked.
  */
 export function ChoicesBlock({ source, streaming, interactive }: { source: string; streaming: boolean; interactive: boolean }) {
+  const t = useTranslations("chat.choicesBlock");
   const parsed = useMemo(() => parseChoices(source), [source]);
   if (!parsed.ok) {
     return (
       <div className="not-prose my-4 rounded-2xl border border-border px-4 py-3 text-sm text-muted">
-        {streaming ? "Writing a question…" : parsed.error}
+        {streaming ? t("writingAQuestion") : parsed.error}
       </div>
     );
   }
@@ -26,6 +28,7 @@ const row =
   "flex w-full items-start gap-3 rounded-xl border border-border px-3.5 py-3 text-left text-sm transition-colors enabled:hover:bg-hover disabled:cursor-default";
 
 function ChoicesCard({ choices, live }: { choices: Choices; live: boolean }) {
+  const t = useTranslations("chat.choicesBlock");
   const [picked, setPicked] = useState<string[]>([]);
   const [otherOpen, setOtherOpen] = useState(false);
   const [other, setOther] = useState("");
@@ -41,7 +44,7 @@ function ChoicesCard({ choices, live }: { choices: Choices; live: boolean }) {
   };
 
   return (
-    <div className="not-prose my-4 rounded-2xl border border-border p-3 sm:p-4" role="group" aria-label={choices.question || "Question"}>
+    <div className="not-prose my-4 rounded-2xl border border-border p-3 sm:p-4" role="group" aria-label={choices.question || t("question")}>
       {choices.question && <p className="mb-3 px-1 text-[15px] font-medium leading-6">{choices.question}</p>}
       <div className="space-y-2">
         {choices.options.map((o, i) => {
@@ -76,7 +79,7 @@ function ChoicesCard({ choices, live }: { choices: Choices; live: boolean }) {
         {choices.other && live && !otherOpen && (
           <button type="button" onClick={() => setOtherOpen(true)} className={`${row} border-dashed text-muted`}>
             <span className="mt-0.5 size-5 shrink-0" aria-hidden />
-            <span>Something else…</span>
+            <span>{t("somethingElse")}</span>
           </button>
         )}
         {otherOpen && live && (
@@ -91,15 +94,15 @@ function ChoicesCard({ choices, live }: { choices: Choices; live: boolean }) {
               autoFocus
               value={other}
               onChange={(e) => setOther(e.target.value)}
-              placeholder="Type your answer"
-              aria-label="Your own answer"
+              placeholder={t("typeYourAnswer")}
+              aria-label={t("yourOwnAnswer")}
               className="min-w-0 flex-1 bg-transparent py-1.5 text-base outline-none sm:text-sm"
             />
             {!choices.multi && (
               <button
                 type="submit"
                 disabled={!other.trim()}
-                aria-label="Send answer"
+                aria-label={t("sendAnswer")}
                 className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground disabled:opacity-40"
               >
                 <ArrowUpIcon size={16} />
@@ -110,14 +113,14 @@ function ChoicesCard({ choices, live }: { choices: Choices; live: boolean }) {
       </div>
       {choices.multi && live && (
         <div className="mt-3 flex items-center justify-between gap-2 px-1">
-          <span className="text-xs text-muted">{picked.length ? `${picked.length} selected` : "Pick any that fit"}</span>
+          <span className="text-xs text-muted">{picked.length ? t("selected", { length: picked.length }) : t("pickAnyThatFit")}</span>
           <button
             type="button"
             onClick={submit}
             disabled={!answer}
             className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground disabled:opacity-40"
           >
-            Send
+            {t("send")}
           </button>
         </div>
       )}
