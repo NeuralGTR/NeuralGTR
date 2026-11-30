@@ -9,6 +9,7 @@
   </head>
   <body class="panel">
     <header class="bar">
+      <button class="status" id="status-btn" type="button" title="Check the connection" hidden><span class="dot" id="status-dot"></span><span class="status-host" id="status-host"></span></button>
       <span class="grow"></span>
       <button class="icon" id="history-btn" type="button" title="Earlier chats" aria-label="Earlier chats" data-icon="history"></button>
       <button class="icon" id="new-btn" type="button" title="New chat" aria-label="New chat" data-icon="new"></button>
@@ -17,10 +18,12 @@
 
     <div class="menu" id="menu" role="menu" hidden>
       <div class="menu-head" id="menu-account"></div>
+      <button class="menu-item" id="signin-btn" type="button" role="menuitem" hidden>Sign in</button>
+      <button class="menu-item" id="check-btn" type="button" role="menuitem">Check connection</button>
       <label class="menu-item check"><input id="ask-every" type="checkbox" /> Ask before every action</label>
       <button class="menu-item" id="pause-btn" type="button" role="menuitem">Pause NeuralGTR</button>
       <button class="menu-item" id="settings-btn" type="button" role="menuitem">Settings</button>
-      <button class="menu-item" id="server-btn" type="button" role="menuitem">Server…</button>
+      <button class="menu-item" id="server-btn" type="button" role="menuitem">Change server…</button>
       <button class="menu-item danger" id="signout-btn" type="button" role="menuitem">Sign out</button>
     </div>
 
@@ -54,12 +57,13 @@
           <button class="send" id="send" type="submit" title="Send" aria-label="Send" data-icon="up"></button>
         </div>
       </form>
+      <p class="tab-note" id="tab-note" hidden></p>
     </footer>
 
     <dialog id="server-dialog">
       <form method="dialog" id="server-form">
-        <h2>NeuralGTR server</h2>
-        <p class="muted">The address where you use NeuralGTR. The chat signs in there and uses its models.</p>
+        <h2>Your NeuralGTR</h2>
+        <p class="muted">The address you open NeuralGTR at, like <code>localhost:3000</code> or <code>neuralgtr.example.com</code>.</p>
         <input id="server-input" type="url" placeholder="https://neuralgtr.example" autocomplete="off" spellcheck="false" />
         <p class="error" id="server-error" hidden></p>
         <div class="row end">
@@ -67,6 +71,13 @@
           <button class="primary" type="submit">Save</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="check-dialog" aria-labelledby="check-title">
+      <div class="check-head">
+        <h2 id="check-title">Connection</h2>
+        <button class="icon" id="check-close" type="button" title="Close" aria-label="Close" data-icon="cross"></button>
+      </div>
+      <ul class="checks" id="check-list"></ul>
     </dialog>
     <script type="module" src="panel.js"></script>
   </body>

@@ -429,6 +429,11 @@ the cost. Each item works with any model, not only GTR.
   - [x] **The desktop app pairs with the extension through the account** (2026-11-28): signed in to the same account,
         they connect by themselves with no code (a per-account key from `GET /api/browser-link` in place of the code;
         [Through your account](../product/browser-extension.md#through-your-account))
+  - [x] **Self-hosting without the hassle** (2026-11-30): the side panel offers NeuralGTR servers it finds in open
+        tabs, connects as a guest where accounts are off or optional, shows a status dot with a plain-words connection
+        check, reads NeuralGTR's own website pages, and tells you (and the model) why a tab can't be used
+        ([Finding your NeuralGTR](../product/browser-extension.md#finding-your-neuralgtr),
+        [Checking the connection](../product/browser-extension.md#checking-the-connection))
 - [x] **Code mode:** the model writes a short script that calls several tools at once, run in QuickJS in the
       desktop app's agent host, instead of one tool call per step. Each call inside is still checked and approved
       on its own; off by default in Settings → Code ([desktop.md](../product/desktop.md#code-mode), 2026-11-26)

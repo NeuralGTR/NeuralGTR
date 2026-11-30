@@ -15,6 +15,7 @@
  */
 
 import { consoleRewrite } from "./admin-routes";
+import { isSitePage } from "./site-pages";
 
 export type Surface = "all" | "app" | "admin" | "desktop";
 
@@ -67,10 +68,6 @@ export const isAsset = (p: string) =>
  * its `/` and the site's pages go to the chat.
  */
 export type Route = { action: "serve" } | { action: "404" } | { action: "rewrite"; to: string } | { action: "redirect"; to: string };
-
-/** The website's pages (app/(site)/, docs/product/web.md#website). */
-const SITE_PAGES = ["/how-it-works", "/products", "/features", "/compare", "/privacy", "/teams", "/faq"];
-const isSitePage = (p: string) => p === "/" || SITE_PAGES.some((s) => p === s || p.startsWith(`${s}/`));
 
 export function routeFor(s: Surface, pathname: string): Route {
   if (s !== "admin") {

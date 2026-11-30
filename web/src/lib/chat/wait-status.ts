@@ -4,8 +4,11 @@
  * work in progress rather than "the app is slow". Our hosted GPU scales to zero after a quiet
  * spell (docs/operations/hosting.md), and its first reply then waits for the machine to start; but when our
  * model answered a moment ago the GPU is still on, and a slow start is the model reading a long
- * prompt (a zip, big files, a long chat), so it says that instead.
+ * prompt (a zip, big files, a long chat), so it says that instead. A model on the person's own computer says the
+ * computer is reading, never that a provider's servers are busy.
  */
+import { isLocalLabel } from "@/lib/models/local-label";
+
 export interface WaitStage {
   title: string;
   detail?: string;
@@ -54,6 +57,12 @@ export function waitStage(elapsedMs: number, { provider, warm, files }: WaitCont
   if (elapsedMs < QUIET_MS) return null;
   if (provider) {
     if (elapsedMs < 20_000) return { title: `Waiting for ${provider}…` };
+    // A model on this computer has no servers to be busy: it is reading a long prompt (a chat, tools, a page), which
+    // takes long on a small or busy machine, most of all when other apps have pushed the model out of memory.
+    if (isLocalLabel(provider))
+      return elapsedMs < 60_000
+        ? { title: "Your computer is reading the request…", detail: "Models on your own computer take a moment with long chats and pages." }
+        : { title: "Your computer is taking a while…", detail: "It may be short on memory. Closing other apps or choosing a smaller model helps." };
     return { title: `${provider} is taking a while…`, detail: "Their servers may be busy. You can stop and try again." };
   }
   if (warm) {

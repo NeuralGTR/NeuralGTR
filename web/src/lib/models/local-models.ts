@@ -2,6 +2,7 @@
 
 import { desktopBridge, desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
 import { deviceConnections, setDeviceConnections } from "@/lib/models/device-providers";
+import { isLocalLabel, localLabel } from "@/lib/models/local-label";
 import type { DeviceConnection } from "@/lib/models/providers";
 
 /**
@@ -65,12 +66,11 @@ export function localConnectionId(modelId: string): string {
   return `${LOCAL_PREFIX}${h.toString(36)}`;
 }
 
-export const localLabel = (platform: string, name: string) => `${platform === "darwin" ? "This Mac" : "This computer"}: ${name}`.slice(0, 40);
 
 /** This device's connections with the local ones matching what is running now. */
 export function withLocalConnections(list: DeviceConnection[], models: LocalModel[], platform: string): DeviceConnection[] {
   const own = new Set(models.map((m) => localConnectionId(m.id)));
-  const others = list.filter((c) => !(c.id.startsWith(LOCAL_PREFIX) && c.kind === "custom" && (own.has(c.id) || /^This (Mac|computer): /.test(c.label))));
+  const others = list.filter((c) => !(c.id.startsWith(LOCAL_PREFIX) && c.kind === "custom" && (own.has(c.id) || isLocalLabel(c.label))));
   const local: DeviceConnection[] = models
     .filter((m) => m.running?.ready)
     .map((m) => ({

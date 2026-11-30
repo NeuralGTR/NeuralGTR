@@ -240,7 +240,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
   src/components/     React components by feature (chat/, account/, admin/, share/, pairing/ the phone page), shared pieces in ui/;
                       admin/ is the console (docs/product/admin.md): admin-app.tsx shell, sections/ one file per section, command-palette.tsx (Cmd+K)
   src/hooks/          use-*.ts React hooks; use-chat.ts (conversations and replies) builds on use-memories.ts and use-models.ts
-  src/lib/            logic by feature; small shared helpers at the top (surface.ts host rules, secure-context.ts uuid() and
+  src/lib/            logic by feature; small shared helpers at the top (surface.ts host rules, site-pages.ts the website's paths (shared with the extension), secure-context.ts uuid() and
                       copyText() for plain-HTTP pages (web/AGENTS.md), content-policy.ts hosted-channel
                       setting, theme.ts, csv.ts exports, admin-routes.ts console addresses, health.ts, usage-meter.ts, donate.ts Donate
                       dialog addresses, app-version.ts build id + update card (api/version, docs/product/web.md#updates),
@@ -256,7 +256,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       in full), retrieval.ts (hybrid BM25 + embedding document search); canvas.ts (side editor the model edits);
                       code-tool.ts + python-runner.ts (in-browser Python); memory.ts (add/update/forget ops, retrieval, earlier-chat
                       lookup; docs/product/memory.md); location.ts (ask for the place when a message needs it), geo.ts (NEURALGTR_GEOCODER_URL)
-    models/           identity.ts (who the model is and where it runs, first in every system prompt) + family-prompts.ts (a note per model family, only where a probe showed one), model-choice.ts (default model per place, archived GTR models kept hidden (GTR_HIDDEN); research and external models never auto-picked;
+    models/           identity.ts (who the model is and where it runs, first in every system prompt) + family-prompts.ts (a note per model family, only where a probe showed one), local-label.ts (the "This Mac: …" label of local models), model-choice.ts (default model per place, archived GTR models kept hidden (GTR_HIDDEN); research and external models never auto-picked;
                       NEURALGTR_RESEARCH_MODELS, docs/product/web.md#research-models),
                       catalog.ts (models.dev catalog: windows, prices, vision of external models; server side lib/server/catalog.ts,
                       NEURALGTR_MODEL_CATALOG_URL, docs/product/providers.md#model-catalog),
@@ -346,7 +346,7 @@ extension/            NeuralGTR for Chrome (MV3 + TypeScript, esbuild; docs/prod
                       desktop app and ngtr, the side panel's port, the page bridge); src/bridge.ts content script for paired NeuralGTR
                       pages; src/account.ts sign-in (chrome.identity + PKCE, bearer token, the server setting; docs/product/browser-extension.md#signing-in);
                       src/pages/ settings page, approval window and panel.ts the side-panel chat (the toolbar button opens it) (docs/product/browser-extension.md#the-side-panel-chat),
-                      icons.ts; pure, tested parts: panel-machine.ts (the chat and account state machines), markdown.ts (replies as a
+                      icons.ts; pure, tested parts: panel-machine.ts (the chat and account state machines), connection.ts (servers found in open tabs, the connection check), markdown.ts (replies as a
                       safe tree), snapshot.ts (accessibility tree as text with refs), keys.ts, policy.ts (what it refuses and asks);
                       shares web/src/lib/browser/tools.ts (the user_browser_* tools), link.ts (the handshake), lib/chat/sse.ts and
                       identity, model choice and tool repair; scripts/build.mjs builds dist/ (load unpacked; --zip for the store;

@@ -1,0 +1,116 @@
+/**
+ * Finding your NeuralGTR and saying plainly whether everything is connected
+ * (docs/product/browser-extension.md#finding-your-neuralgtr, #checking-the-connection). Pure, tested in
+ * connection.test.ts; the side panel (pages/panel.ts) gathers the facts and draws the rows.
+ */
+
+import type { ServerMode } from "./panel-machine";
+
+/** At most this many servers are offered from open tabs. */
+const MAX_FOUND = 3;
+
+/**
+ * NeuralGTR servers among the open tabs, the one beside the panel first: web pages titled NeuralGTR (every page of the
+ * website and the app has it in its title), not the server already in use. A title is only a hint: the panel offers
+ * the address, Chrome asks before the extension may reach it, and the panel checks it answers as NeuralGTR before
+ * switching (`/api/auth/session`).
+ */
+export function foundServers(tabs: readonly { url?: string; title?: string; active?: boolean }[], current: string): string[] {
+  const out: string[] = [];
+  for (const t of [...tabs].sort((a, b) => Number(!!b.active) - Number(!!a.active))) {
+    if (!t.url || !/\bNeuralGTR\b/.test(t.title ?? "")) continue;
+    let origin: string;
+    try {
+      const u = new URL(t.url);
+      if (u.protocol !== "http:" && u.protocol !== "https:") continue;
+      origin = u.origin;
+    } catch {
+      continue;
+    }
+    if (origin !== current && !out.includes(origin)) out.push(origin);
+    if (out.length >= MAX_FOUND) break;
+  }
+  return out;
+}
+
+/** Whether a reply to `/api/auth/session` came from a NeuralGTR server (its account mode is one of ours). */
+export const isSessionReply = (body: unknown): boolean =>
+  !!body && typeof body === "object" && ["off", "optional", "required"].includes(String((body as { mode?: unknown }).mode));
+
+export interface Facts {
+  host: string;
+  paused: boolean;
+  /** Chrome lets the extension reach the server. */
+  access: boolean;
+  /** The server answered (null: not asked, as without access). */
+  reachable: boolean | null;
+  /** The server's account mode and who is signed in (null: unknown). */
+  account: { mode: ServerMode; email: string | null } | null;
+  /** The model picked in the panel: its name and whether it calls tools. */
+  model: { name: string; tools: boolean } | null;
+  /** NeuralGTR tabs whose chats are connected to the extension now. */
+  pages: number;
+  /** The desktop app: linked to the extension, and connected now. */
+  desktop: { linked: boolean; connected: boolean };
+}
+
+export type CheckAction = "resume" | "allow" | "retry" | "change-server" | "sign-in" | "open-server" | "pair";
+
+export interface Check {
+  id: string;
+  /** `ok` works, `fix` needs the person (its action does it), `info` is fine as it is. */
+  state: "ok" | "fix" | "info";
+  title: string;
+  detail?: string;
+  action?: { id: CheckAction; label: string };
+}
+
+/** Each part of the connection in plain words, with the one thing to do when it doesn't work. Problems come first. */
+export function connectionChecks(f: Facts): Check[] {
+  const rows: Check[] = [];
+  if (f.paused) rows.push({ id: "paused", state: "fix", title: "NeuralGTR is paused", detail: "It won't use your browser until you resume it.", action: { id: "resume", label: "Resume" } });
+
+  if (!f.access) {
+    rows.push({ id: "server", state: "fix", title: `Allow access to ${f.host}`, detail: "Chrome asks once before the extension may talk to your NeuralGTR.", action: { id: "allow", label: "Allow" } });
+  } else if (f.reachable === false) {
+    rows.push({ id: "server", state: "fix", title: `Can't reach ${f.host}`, detail: "Check that NeuralGTR is running there, or use another address.", action: { id: "retry", label: "Try again" } });
+  } else {
+    rows.push({ id: "server", state: "ok", title: `Connected to ${f.host}` });
+  }
+
+  if (f.access && f.reachable !== false && f.account) {
+    const { mode, email } = f.account;
+    if (email) rows.push({ id: "account", state: "ok", title: `Signed in as ${email}` });
+    else if (mode === "off") rows.push({ id: "account", state: "ok", title: "No account needed", detail: "This NeuralGTR doesn't use accounts." });
+    else if (mode === "optional") rows.push({ id: "account", state: "info", title: "Chatting as a guest", detail: "Sign in to use your own models and keys.", action: { id: "sign-in", label: "Sign in" } });
+    else rows.push({ id: "account", state: "fix", title: "Not signed in", detail: "This NeuralGTR needs an account.", action: { id: "sign-in", label: "Sign in" } });
+  }
+
+  if (f.model) {
+    rows.push(
+      f.model.tools
+        ? { id: "model", state: "ok", title: `${f.model.name} can use your browser` }
+        : { id: "model", state: "fix", title: `${f.model.name} can't use your browser`, detail: "It chats, but can't open or read pages. Pick another model in the model menu." },
+    );
+  }
+
+  if (f.access && f.reachable !== false) {
+    rows.push(
+      f.pages > 0
+        ? { id: "pages", state: "ok", title: "Chats on NeuralGTR can use this browser", detail: f.pages === 1 ? "1 NeuralGTR tab is connected." : `${f.pages} NeuralGTR tabs are connected.` }
+        : { id: "pages", state: "info", title: "Chats on NeuralGTR can use this browser", detail: `They connect when you open ${f.host} in this browser.`, action: { id: "open-server", label: "Open" } },
+    );
+  }
+
+  if (f.desktop.linked)
+    rows.push(f.desktop.connected ? { id: "desktop", state: "ok", title: "Linked to the desktop app" } : { id: "desktop", state: "info", title: "Desktop app linked", detail: "It reconnects by itself when the app is open." });
+  else rows.push({ id: "desktop", state: "info", title: "Desktop app not linked", detail: "Sign in to both with the same account, or pair them with a code.", action: { id: "pair", label: "Pair" } });
+
+  const order = { fix: 0, info: 1, ok: 2 } as const;
+  return rows.map((r, i) => ({ r, i })).sort((a, b) => order[a.r.state] - order[b.r.state] || a.i - b.i).map(({ r }) => r);
+}
+
+/** The header's one-glance state: everything fine, something to look at, or not working. */
+export function overall(checks: readonly Check[]): "ok" | "fix" {
+  return checks.some((c) => c.state === "fix") ? "fix" : "ok";
+}

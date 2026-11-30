@@ -42,10 +42,17 @@ export interface Step {
 
 export type Item =
   /** `images`: data URLs of what the user attached (not kept when the chat is saved). */
-  | { kind: "user"; text: string; tab?: { title: string; url: string }; images?: string[] }
+  | { kind: "user"; text: string; tab?: SharedTab; images?: string[] }
   | { kind: "reply"; text: string; reasoning: string }
   | { kind: "step"; step: Step }
   | { kind: "note"; text: string; error?: boolean };
+
+/** The tab the person was looking at when they sent a message; `refused`: why NeuralGTR couldn't use it. */
+export interface SharedTab {
+  title: string;
+  url: string;
+  refused?: string;
+}
 
 export interface Chat {
   id: string;
@@ -78,7 +85,7 @@ export type ChatState =
     };
 
 export type ChatEvent =
-  | { type: "send"; attempt: number; text: string; wire: string; images?: string[]; tab?: { title: string; url: string }; now: number }
+  | { type: "send"; attempt: number; text: string; wire: string; images?: string[]; tab?: SharedTab; now: number }
   | { type: "delta"; attempt: number; text: string }
   | { type: "reasoning"; attempt: number; text: string }
   | { type: "restart"; attempt: number }
@@ -284,10 +291,11 @@ export type ServerMode = "off" | "optional" | "required";
 
 export type AccountState =
   | { status: "loading"; attempt: number; server: string }
-  /** Needs the person: access to the server (`access` false), or a sign-in on a server with accounts on. */
+  /** Needs the person: access to the server (`access` false), or a sign-in on a server that requires one. */
   | { status: "signed-out"; attempt: number; server: string; access: boolean; error: string | null }
-  | { status: "signing-in"; attempt: number; server: string }
-  /** Can chat: signed in, or a server with accounts off (`user` null). */
+  /** `guest`: a guest signing in from the menu, who goes back to chatting as a guest if it doesn't finish. */
+  | { status: "signing-in"; attempt: number; server: string; guest?: ServerMode }
+  /** Can chat: signed in, or as a guest on a server where accounts are off or optional (`user` null). */
   | { status: "ready"; attempt: number; server: string; mode: ServerMode; user: { email: string } | null }
   | { status: "unreachable"; attempt: number; server: string; error: string };
 
@@ -309,9 +317,13 @@ export function accountTransition(s: AccountState, ev: AccountEvent): AccountSta
       // A new server or a retry: a new attempt, nothing carried over.
       return { status: "loading", attempt: ev.attempt, server: ev.server };
     case "sign-in":
+      // From the gate, or a guest signing in from the menu.
+      if (s.status === "ready" && !s.user && s.mode === "optional") return { status: "signing-in", attempt: ev.attempt, server: s.server, guest: s.mode };
       if (s.status !== "signed-out" && s.status !== "unreachable") return s;
       return { status: "signing-in", attempt: ev.attempt, server: s.server };
     case "signed-out":
+      // Where guests may chat, an ended session just makes them a guest again.
+      if (s.status === "ready" && s.mode !== "required") return { ...s, user: null };
       return s.status === "ready" || s.status === "loading" ? { status: "signed-out", attempt: s.attempt, server: s.server, access: true, error: ev.error } : s;
   }
   if (ev.attempt !== s.attempt) return s;
@@ -319,13 +331,15 @@ export function accountTransition(s: AccountState, ev: AccountEvent): AccountSta
     case "loaded":
       if (s.status !== "loading") return s;
       if (!ev.access || !ev.mode) return { status: "signed-out", attempt: s.attempt, server: s.server, access: false, error: null };
-      if (ev.mode === "off" || ev.user) return { status: "ready", attempt: s.attempt, server: s.server, mode: ev.mode, user: ev.user };
+      // Guests need no account (docs/product/direction.md): only a server that requires one asks to sign in first.
+      if (ev.mode !== "required" || ev.user) return { status: "ready", attempt: s.attempt, server: s.server, mode: ev.mode, user: ev.user };
       return { status: "signed-out", attempt: s.attempt, server: s.server, access: true, error: null };
     case "load-failed":
       return s.status === "loading" ? { status: "unreachable", attempt: s.attempt, server: s.server, error: ev.error } : s;
     case "signed-in":
       return s.status === "signing-in" ? { status: "ready", attempt: s.attempt, server: s.server, mode: ev.mode, user: ev.user } : s;
     case "sign-in-failed":
+      if (s.status === "signing-in" && s.guest) return { status: "ready", attempt: s.attempt, server: s.server, mode: s.guest, user: null };
       return s.status === "signing-in" ? { status: "signed-out", attempt: s.attempt, server: s.server, access: true, error: ev.error } : s;
   }
 }

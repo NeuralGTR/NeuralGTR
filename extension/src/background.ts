@@ -18,7 +18,7 @@ import { authHeaders, hasServerAccess, loadAccount } from "./account";
 import { type Misses, noteTry, portsToTry } from "./scan";
 import { parseKeys } from "./keys";
 import { GLIDE_MS, type OverlayCommand, overlayExpression } from "./overlay";
-import { needsAsk, refusal, siteOf, type SiteAnswer } from "./policy";
+import { needsAsk, refusal, siteOf, type SiteAnswer, type Use } from "./policy";
 import { shotClip, type Viewport } from "./shot";
 import { type AXNode, findNodes, formatTree, Refs } from "./snapshot";
 
@@ -371,9 +371,10 @@ const asks = new Map<string, Ask>();
 /** One question per site at a time: calls on a site that is being asked about wait for the same answer. */
 const asking = new Map<string, Promise<SiteAnswer>>();
 
-async function approve(url: string, client: BrowserClient, what: string, looking = false): Promise<void> {
+async function approve(url: string, client: BrowserClient, what: string, use: Use): Promise<void> {
   const s = await settings();
-  const why = refusal(url, { apps: await ownOrigins(s), blocked: s.blocked });
+  const looking = use === "look";
+  const why = refusal(url, { apps: await ownOrigins(s), blocked: s.blocked, use });
   if (why) throw new Error(why);
   const site = siteOf(url)!;
   const { forNow } = await session();
@@ -654,7 +655,7 @@ async function tool(name: BrowserToolName, a: Record<string, any>, c: Caller, si
     const action = a.action ?? "list";
     if (action === "open") {
       if (!a.url) throw new Error("user_browser_tabs open needs a url.");
-      await approve(a.url, c.client, what);
+      await approve(a.url, c.client, what, "open");
       const tab = await chrome.tabs.create({ url: a.url, active: true });
       await addToGroup(tab.id!);
       await waitLoad(tab.id!, signal);
@@ -679,8 +680,8 @@ async function tool(name: BrowserToolName, a: Record<string, any>, c: Caller, si
   const tabId = t.id!;
   const url = t.url ?? "";
   // The page as it is now, checked on every call: it may have moved to a page NeuralGTR doesn't use.
-  if (name === "user_browser_navigate" && a.url) await approve(a.url, c.client, what);
-  else await approve(url, c.client, what, READING_USER_BROWSER_TOOLS.includes(name));
+  if (name === "user_browser_navigate" && a.url) await approve(a.url, c.client, what, "open");
+  else await approve(url, c.client, what, READING_USER_BROWSER_TOOLS.includes(name) ? "look" : "act");
   const st = await attach(tabId);
   await glowOn(tabId);
   try {
@@ -936,6 +937,8 @@ export type PageRequest =
   | { type: "ask-answer"; id: string; answer: SiteAnswer }
   | { type: "pause"; paused: boolean }
   | { type: "share-tab"; tabId: number }
+  /** Why NeuralGTR couldn't read the tab beside the side panel, or null: asked as the panel shows it. */
+  | { type: "tab-check"; url: string }
   | { type: "pair-app"; code: string }
   | { type: "forget-link"; id: string }
   | { type: "forget-app"; origin: string }
@@ -983,9 +986,11 @@ chrome.runtime.onMessage.addListener((raw, sender, reply) => {
         else void scan(true);
         await badge();
         return reply(true);
+      case "tab-check":
+        return reply({ why: refusal(m.url, { apps: await ownOrigins(s), blocked: s.blocked, use: "look" }) });
       case "share-tab": {
         const tab = await chrome.tabs.get(m.tabId);
-        const why = refusal(tab.url ?? "", { apps: await ownOrigins(s), blocked: s.blocked });
+        const why = refusal(tab.url ?? "", { apps: await ownOrigins(s), blocked: s.blocked, use: "look" });
         if (why) return reply({ error: why });
         await addToGroup(m.tabId);
         return reply({ ok: true });

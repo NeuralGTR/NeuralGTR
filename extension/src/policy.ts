@@ -13,15 +13,25 @@ export function siteOf(url: string): string | null {
   }
 }
 
+import { isSitePage } from "@/lib/site-pages";
+
 /** Hosts a browser keeps for itself, where an extension must not act (and Chrome refuses debugging anyway). */
 const STORE_HOSTS = ["chrome.google.com", "chromewebstore.google.com", "microsoftedge.microsoft.com", "addons.mozilla.org"];
 
 /**
- * Why NeuralGTR may not use a page at all, or null. Only http(s) pages: never the browser's own pages, other
- * extensions, local files or the extension stores; never a page with a user name or password in its address; never
- * NeuralGTR itself (a paired app's origin), so a page can't have the agent approve or steer its own calls.
+ * What a call does with a page: `look` reads it (READING_USER_BROWSER_TOOLS, and putting the tab in the group to
+ * read), `open` goes to it, `act` clicks, types or runs a script there.
  */
-export function refusal(url: string, o: { apps: readonly string[]; blocked: readonly string[] }): string | null {
+export type Use = "look" | "open" | "act";
+
+/**
+ * Why NeuralGTR may not use a page at all, or null. Only http(s) pages: never the browser's own pages, other
+ * extensions, local files or the extension stores; never a page with a user name or password in its address.
+ * On NeuralGTR itself (a paired app's origin, or the server the side panel uses) only the public website's pages may be
+ * opened and read: never its app pages (so a page can't have the agent approve or steer its own calls), and nothing is
+ * clicked, typed or run there (a script on that origin would carry the person's NeuralGTR session).
+ */
+export function refusal(url: string, o: { apps: readonly string[]; blocked: readonly string[]; use?: Use }): string | null {
   let u: URL;
   try {
     u = new URL(url);
@@ -31,7 +41,10 @@ export function refusal(url: string, o: { apps: readonly string[]; blocked: read
   if (u.protocol !== "http:" && u.protocol !== "https:") return `NeuralGTR only uses web pages (http and https), not ${u.protocol.replace(/:$/, "")} pages.`;
   if (u.username || u.password) return "NeuralGTR doesn't open addresses with a user name or password in them.";
   if (STORE_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`))) return "NeuralGTR doesn't use the browser's extension store.";
-  if (o.apps.includes(u.origin)) return "That is NeuralGTR itself; it doesn't control its own page.";
+  if (o.apps.includes(u.origin)) {
+    if (!isSitePage(u.pathname)) return "This is NeuralGTR's own app, so NeuralGTR leaves it alone. Switch to another tab to use it there.";
+    if (o.use === "act") return "This is NeuralGTR's own website: NeuralGTR can read it, but doesn't click or type there.";
+  }
   if (o.blocked.some((b) => u.origin === b || hostMatches(u.hostname, b))) return `You blocked ${u.hostname} in the NeuralGTR extension.`;
   return null;
 }

@@ -112,6 +112,23 @@ describe("panel account", () => {
     expect(accountTransition(startAccount("http://localhost:3000"), { type: "loaded", attempt: 1, access: true, mode: "off", user: null })).toMatchObject({ status: "ready", user: null });
   });
 
+  it("lets guests chat where accounts are optional, and sign in later from the menu", () => {
+    let a = accountTransition(startAccount("s"), { type: "loaded", attempt: 1, access: true, mode: "optional", user: null });
+    expect(a).toMatchObject({ status: "ready", user: null });
+    a = accountTransition(a, { type: "sign-in", attempt: 1 });
+    expect(a).toMatchObject({ status: "signing-in", guest: "optional" });
+    // A sign-in that doesn't finish leaves them chatting as a guest, not locked out.
+    expect(accountTransition(a, { type: "sign-in-failed", attempt: 1, error: "closed" })).toMatchObject({ status: "ready", user: null });
+    a = accountTransition(a, { type: "signed-in", attempt: 1, mode: "optional", user: { email: "a@b.c" } });
+    expect(accountTransition(a, { type: "signed-out", error: null })).toMatchObject({ status: "ready", user: null });
+  });
+
+  it("asks a signed-in person on a server that requires accounts to sign in, never a guest", () => {
+    expect(accountTransition(startAccount("s"), { type: "loaded", attempt: 1, access: true, mode: "required", user: null })).toMatchObject({ status: "signed-out", access: true });
+    const ready = accountTransition(startAccount("s"), { type: "loaded", attempt: 1, access: true, mode: "required", user: { email: "a@b.c" } });
+    expect(accountTransition(ready, { type: "sign-in", attempt: 1 })).toBe(ready);
+  });
+
   it("an ended token (401) goes back to sign-in with the reason", () => {
     const ready = accountTransition(startAccount("s"), { type: "loaded", attempt: 1, access: true, mode: "required", user: { email: "a@b.c" } });
     expect(accountTransition(ready, { type: "signed-out", error: "Sign in again." })).toMatchObject({ status: "signed-out", access: true, error: "Sign in again." });

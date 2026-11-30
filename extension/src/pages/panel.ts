@@ -20,6 +20,7 @@ import { modelName } from "@/lib/models/providers";
 import { repairToolCall } from "@/lib/tools/repair";
 
 import { askServerAccess, authHeaders, cleanServer, hasServerAccess, loadAccount, serverSession, setServer, signIn, signOut } from "../account";
+import { type CheckAction, connectionChecks, foundServers, isSessionReply, overall } from "../connection";
 import { type Block, type Inline, parse } from "../markdown";
 import {
   type AccountEvent,
@@ -38,6 +39,7 @@ import {
   newChat,
   pickable,
   type RoundCall,
+  type SharedTab,
   slimChat,
   startAccount,
   startPanel,
@@ -70,7 +72,10 @@ function dispatchAccount(ev: AccountEvent) {
   const before = account;
   account = accountTransition(account, ev);
   if (account === before) return;
-  if (account.status === "ready" && before.status !== "ready") void loadModels();
+  if (account.status === "ready" && before.status !== "ready") {
+    gateError = null;
+    void loadModels();
+  }
   render();
 }
 
@@ -111,13 +116,17 @@ async function drainTools() {
   }
 }
 
+/**
+ * The date only, never the clock: a system prompt that changes every minute makes every turn miss the model server's
+ * prompt cache, and a model on the person's own computer then reads the whole prompt again (as lib/chat/context.ts).
+ */
 function systemPrompt(model: ModelInfo | string): string {
   const now = new Date();
   return [
     identityBlock(model, "chat", { extension: true }),
-    `Today is ${now.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}, ${now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} where the user is.`,
+    `Today is ${now.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })} where the user is.`,
     BROWSER_PROMPT,
-    "You run in a side panel next to the user's browser tab. When they let you use the tab they're looking at, their message ends with its tab id, title and address: act on that tab unless they ask for another. Keep replies short; the panel is narrow.",
+    "You run in a side panel next to the user's browser tab. When they let you use the tab they're looking at, their message ends with its tab id, title and address: act on that tab unless they ask for another. If the note says you can't use that tab, tell them why in plain words and help another way. Keep replies short; the panel is narrow.",
   ].join("\n\n");
 }
 
@@ -230,11 +239,20 @@ function stop() {
 // ---------- the tab beside the panel ----------
 
 let current: chrome.tabs.Tab | null = null;
+/** Why NeuralGTR can't use the tab beside the panel (its own app, a blocked site), or null. */
+let tabRefused: string | null = null;
+/** NeuralGTR servers in open tabs, offered on the connect screen (connection.ts). */
+let found: string[] = [];
 
 async function refreshTab() {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
   current = tab ?? null;
+  const url = current?.url;
+  tabRefused = isWeb(url) ? ((await ask<{ why: string | null }>({ type: "tab-check", url: url! }).catch(() => null))?.why ?? null) : null;
+  if (current !== tab) return; // another tab came in meanwhile
+  found = foundServers(await chrome.tabs.query({}).catch(() => []), account.server);
   renderTab();
+  renderGate();
 }
 chrome.tabs.onActivated.addListener(() => void refreshTab());
 chrome.tabs.onUpdated.addListener((_id, info) => (info.title || info.url || info.favIconUrl) && void refreshTab());
@@ -249,13 +267,17 @@ const host = (u: string) => {
   }
 };
 
-/** Puts the tab in the NeuralGTR group, so NeuralGTR can use it; the note for the model. */
-async function shareCurrentTab(): Promise<{ note: string; tab: { title: string; url: string } } | { error: string } | null> {
+/**
+ * Puts the tab in the NeuralGTR group, so NeuralGTR can use it, and the note for the model. A tab it can't use is
+ * never dropped silently: the model is told which page it is and why, so it can say so instead of asking which page.
+ */
+async function shareCurrentTab(): Promise<{ note: string; tab: SharedTab } | null> {
   if (!useTab || !current?.id || !isWeb(current.url)) return null;
-  const r = await ask<{ ok?: boolean; error?: string }>({ type: "share-tab", tabId: current.id });
-  if (r?.error) return { error: r.error };
   const title = current.title || host(current.url!);
-  return { note: `\n\n(I'm looking at tab ${current.id}: “${title}” — ${current.url})`, tab: { title, url: current.url! } };
+  const url = current.url!;
+  const r = tabRefused ? { error: tabRefused } : await ask<{ ok?: boolean; error?: string }>({ type: "share-tab", tabId: current.id });
+  if (r?.error) return { note: `\n\n(I'm looking at “${title}” — ${url}, but you can't use that tab: ${r.error})`, tab: { title, url, refused: r.error } };
+  return { note: `\n\n(I'm looking at tab ${current.id}: “${title}” — ${url})`, tab: { title, url } };
 }
 
 // ---------- images attached to the next message ----------
@@ -397,23 +419,46 @@ async function loadAccountState() {
   }
 }
 
-/** The Sign in button: access to the server first (inside the click), then the sign-in window if the server has accounts. */
+/** The sign-in started from "Connect" (no access to the server yet), so the connect screen stays while it runs. */
+let connecting = false;
+
+/**
+ * Connect or Sign in (the gate, or a guest's menu): access to the server first (inside the click), then the sign-in
+ * window only where an account is needed; a server with accounts off or optional is ready as a guest straight away.
+ */
 async function startSignIn() {
-  if (account.status !== "signed-out" && account.status !== "unreachable") return;
+  const guest = account.status === "ready" && !account.user && account.mode === "optional";
+  if (account.status !== "signed-out" && account.status !== "unreachable" && !guest) return;
+  connecting = account.status === "signed-out" && !account.access;
+  gateError = null;
   const server = account.server;
   const at = account.attempt;
   const granted = await askServerAccess(server);
   dispatchAccount({ type: "sign-in", attempt: at });
-  if (!granted) return dispatchAccount({ type: "sign-in-failed", attempt: at, error: "Chrome didn't give the extension access to the server, so it can't sign in." });
   try {
+    if (!granted) throw new Error(`Chrome didn't let the extension reach ${host(server)}. Choose Connect again and allow it.`);
     const s = await serverSession(await loadAccount(), AbortSignal.timeout(10_000));
-    if (s.mode === "off") return dispatchAccount({ type: "signed-in", attempt: at, mode: "off", user: null });
+    if (!guest && s.mode !== "required") return dispatchAccount({ type: "signed-in", attempt: at, mode: s.mode, user: s.user });
     const user = await signIn(server);
     dispatchAccount({ type: "signed-in", attempt: at, mode: s.mode, user });
   } catch (e) {
-    dispatchAccount({ type: "sign-in-failed", attempt: at, error: e instanceof TypeError ? `Couldn't reach ${server}.` : e instanceof Error ? e.message : String(e) });
+    const error = e instanceof TypeError ? `Couldn't reach ${host(server)}. Is NeuralGTR running there?` : e instanceof Error ? e.message : String(e);
+    dispatchAccount({ type: "sign-in-failed", attempt: at, error });
+    // A guest stays in the chat and hears it there; otherwise the connect screen is worked out again (access, a
+    // server that doesn't answer) with the reason on it.
+    if (guest) accountNote = error;
+    else {
+      gateError = error;
+      void loadAccountState();
+    }
+  } finally {
+    connecting = false;
+    render();
   }
 }
+
+/** A guest's sign-in that didn't finish: said under the composer, since they stay in the chat. */
+let accountNote: string | null = null;
 
 async function loadModels() {
   models = { status: "loading" };
@@ -520,9 +565,9 @@ function itemNode(it: Item): HTMLElement {
       }
       if (it.text) li.append(el("div", "bubble", it.text));
       if (it.tab) {
-        const chip = el("span", "on-tab", el("span", "", ""), it.tab.title);
-        setIcon(chip.firstChild as HTMLElement, "tab");
-        chip.title = it.tab.url;
+        const chip = el("span", it.tab.refused ? "on-tab refused" : "on-tab", el("span", "", ""), it.tab.title);
+        setIcon(chip.firstChild as HTMLElement, it.tab.refused ? "lock" : "tab");
+        chip.title = it.tab.refused ? `${it.tab.url}\n${it.tab.refused}` : it.tab.url;
         li.prepend(chip);
       }
       return li;
@@ -583,8 +628,19 @@ function renderTab() {
   chip.replaceChildren();
   const web = isWeb(current?.url);
   chip.hidden = !web;
+  const note = $("tab-note");
+  note.hidden = !(web && tabRefused);
+  note.textContent = tabRefused ?? "";
+  chip.classList.toggle("refused", !!(web && tabRefused));
   if (!web || !current) return;
   const icon = el("span", "fav");
+  if (tabRefused) {
+    setIcon(icon, "lock");
+    chip.append(icon, el("span", "chip-label", current.title || host(current.url!)));
+    chip.setAttribute("aria-pressed", "false");
+    chip.title = tabRefused;
+    return;
+  }
   if (current.favIconUrl && /^https?:|^data:image\//.test(current.favIconUrl)) {
     const img = el("img");
     img.src = current.favIconUrl;
@@ -629,35 +685,80 @@ function renderGate() {
   const mark = el("span", "mark big");
   setIcon(mark, "logo");
   gate.append(mark);
-  const host_ = account.server ? host(account.server) : "";
   if (account.status === "loading") {
     gate.append(el("p", "muted", "Connecting…"));
     return;
   }
-  const btn = el("button", "primary wide", account.status === "signing-in" ? "Signing in…" : account.status === "signed-out" && !account.access ? "Connect" : "Sign in");
-  btn.type = "button";
-  btn.disabled = account.status === "signing-in";
-  btn.addEventListener("click", () => void startSignIn());
-  const title = el("h2", "", account.status === "unreachable" ? "Can't reach NeuralGTR" : "Sign in to NeuralGTR");
-  const text =
-    account.status === "unreachable"
-      ? account.error
-      : account.status === "signed-out" && !account.access
-        ? `Connect to your NeuralGTR at ${host_} to chat here. Chrome asks once for access to that address.`
-        : `Chat with NeuralGTR beside any page, with your models and usage at ${host_}. It works in the tab you're on, and Pause stops it at once.`;
-  gate.append(title, el("p", "muted", text));
-  if (account.status === "signed-out" && account.error) gate.append(el("p", "error", account.error));
-  gate.append(btn);
-  const change = el("button", "link", "Use another server");
-  change.type = "button";
-  change.addEventListener("click", openServerDialog);
-  gate.append(change);
+  const where = host(account.server);
+  const button = (label: string, cls: string, onClick: () => void) => {
+    const b = el("button", cls, label);
+    b.type = "button";
+    b.disabled = account.status === "signing-in";
+    b.addEventListener("click", onClick);
+    return b;
+  };
+  const otherAddress = button("Use another address", "link", openServerDialog);
+
   if (account.status === "unreachable") {
-    const retry = el("button", "", "Try again");
-    retry.type = "button";
-    retry.addEventListener("click", () => void loadAccountState());
-    gate.insertBefore(retry, change);
+    gate.append(el("h2", "", `Can't reach ${where}`), el("p", "muted", found.length ? "Is NeuralGTR running there? Or use one you have open:" : "Is NeuralGTR running there? Start it and try again, or use the address you open NeuralGTR at."));
+    if (found.length) gate.append(foundList());
+    if (gateError) gate.append(el("p", "error", gateError));
+    gate.append(button("Try again", found.length ? "wide" : "primary wide", () => void loadAccountState()), otherAddress);
+    return;
   }
+  if ((account.status === "signed-out" && !account.access) || (account.status === "signing-in" && connecting)) {
+    // Not connected yet. NeuralGTR open in a tab is the likeliest one the person uses: offered first, one click each.
+    gate.append(el("h2", "", "Connect to NeuralGTR"), el("p", "muted", found.length ? "Chat with NeuralGTR beside any page. Which one do you use?" : `Chat with NeuralGTR beside any page. Chrome asks once to let the extension reach ${where}.`));
+    if (found.length) gate.append(foundList());
+    if (gateError) gate.append(el("p", "error", gateError));
+    gate.append(found.length ? button(`Use ${where}`, "link", () => void startSignIn()) : button(account.status === "signing-in" ? "Connecting…" : `Connect to ${where}`, "primary wide", () => void startSignIn()), otherAddress);
+    return;
+  }
+  gate.append(el("h2", "", "Sign in to NeuralGTR"), el("p", "muted", `NeuralGTR at ${where} needs an account. Sign in to chat here with your models.`));
+  if (account.status === "signed-out" && account.error) gate.append(el("p", "error", account.error));
+  if (gateError) gate.append(el("p", "error", gateError));
+  gate.append(button(account.status === "signing-in" ? "Signing in…" : "Sign in", "primary wide", () => void startSignIn()), otherAddress);
+}
+
+/** Shown on the connect screen when something goes wrong while switching to a found server. */
+let gateError: string | null = null;
+
+function foundList(): HTMLElement {
+  const box = el("div", "found");
+  for (const origin of found) {
+    const icon = el("span", "fav");
+    setIcon(icon, "logo");
+    const use = el("button", "primary", "Use this");
+    use.type = "button";
+    use.addEventListener("click", () => void useServer(origin));
+    box.append(el("div", "found-row", icon, el("span", "found-host", host(origin)), use));
+  }
+  return box;
+}
+
+/**
+ * Switches to a NeuralGTR found in an open tab: Chrome's question first (inside the click), then a check that the
+ * address answers as NeuralGTR before anything is saved, so a page that only calls itself NeuralGTR isn't used.
+ */
+async function useServer(origin: string) {
+  gateError = null;
+  if (!(await askServerAccess(origin))) {
+    gateError = `Chrome didn't let the extension reach ${host(origin)}.`;
+    return render();
+  }
+  try {
+    const res = await fetch(`${origin}/api/auth/session`, { credentials: "omit", signal: AbortSignal.timeout(8000) });
+    if (!res.ok || !isSessionReply(await res.json().catch(() => null))) throw new Error("not NeuralGTR");
+  } catch {
+    gateError = `${host(origin)} didn't answer as NeuralGTR.`;
+    return render();
+  }
+  if (busy(chat)) stop();
+  await setServer(origin);
+  models = { status: "loading" };
+  await loadAccountState();
+  // Where accounts are on, the sign-in window follows straight away (the click is still fresh enough for it).
+  if (account.status === "signed-out" && account.access) void startSignIn();
 }
 
 function renderWorking() {
@@ -682,7 +783,7 @@ function render() {
   renderModels();
   renderWorking();
   renderImages();
-  const err = chat.status === "idle" ? chat.error : models.status === "failed" ? models.error : visionProblem();
+  const err = chat.status === "idle" ? (chat.error ?? accountNote) : models.status === "failed" ? models.error : visionProblem();
   $("error").hidden = !err;
   $("error").textContent = err ?? "";
   const send = $<HTMLButtonElement>("send");
@@ -693,6 +794,7 @@ function render() {
   send.classList.toggle("stopping", replying);
   send.disabled = !replying && (!canSend(chat, $<HTMLTextAreaElement>("input").value, chat.chat.model, images.length) || !!visionProblem());
   renderAccountMenu();
+  renderStatus();
   stickToBottom();
 }
 
@@ -733,9 +835,22 @@ async function renderHistory() {
 function renderAccountMenu() {
   const head = $("menu-account");
   head.replaceChildren();
-  if (account.status === "ready") head.append(el("strong", "", account.user?.email ?? "Not signed in"), el("span", "muted small", host(account.server)));
-  else head.append(el("span", "muted", "Not signed in"));
+  const guestLabel = account.status === "ready" && account.mode === "off" ? "No account needed" : "Guest";
+  if (account.status === "ready") head.append(el("strong", "", account.user?.email ?? guestLabel), el("span", "muted small", host(account.server)));
+  else head.append(el("span", "muted", "Not connected"));
   $("signout-btn").hidden = !(account.status === "ready" && account.user);
+  $("signin-btn").hidden = !(account.status === "ready" && !account.user && account.mode === "optional");
+}
+
+/** The header's pill: the server and one dot, green when NeuralGTR can work, amber when something needs you. */
+let paused = false;
+function renderStatus() {
+  const btn = $("status-btn");
+  btn.hidden = !account.server;
+  $("status-host").textContent = host(account.server);
+  const state = account.status === "loading" || account.status === "signing-in" ? "wait" : account.status === "ready" && !paused ? "ok" : "fix";
+  $("status-dot").className = `dot ${state === "ok" ? "" : state}`;
+  btn.title = state === "ok" ? `Connected to ${host(account.server)}. Check the connection` : paused ? "NeuralGTR is paused. Check the connection" : "Check the connection";
 }
 
 // ---------- the server dialog ----------
@@ -799,6 +914,99 @@ $("pause-btn").addEventListener("click", async () => {
   await ask({ type: "pause", paused: !s.paused });
 });
 
+// ---------- checking the connection (connection.ts) ----------
+
+type Status = { paused: boolean; callers: { client: string; from: string }[]; links: { id: string; name: string; connected: boolean }[] };
+
+async function openCheck() {
+  closeMenu();
+  const d = $<HTMLDialogElement>("check-dialog");
+  if (!d.open) d.showModal();
+  const list = $("check-list");
+  if (!list.children.length) list.replaceChildren(el("li", "loading", "Checking…"));
+  const a = await loadAccount();
+  const [st, access] = await Promise.all([ask<Status>({ type: "status" }), hasServerAccess(a.server)]);
+  let reachable: boolean | null = null;
+  let session: Awaited<ReturnType<typeof serverSession>> | null = null;
+  if (access) {
+    try {
+      session = await serverSession(a, AbortSignal.timeout(6000));
+      reachable = true;
+    } catch {
+      reachable = false;
+    }
+  }
+  const info = modelInfo();
+  const origin = new URL(a.server).origin;
+  const rows = connectionChecks({
+    host: host(a.server),
+    paused: st.paused,
+    access,
+    reachable,
+    account: session ? { mode: session.mode, email: session.user?.email ?? null } : null,
+    model: info ? { name: modelCard(info)?.title ?? modelName(info.id), tools: info.tools !== false } : null,
+    pages: st.callers.filter((c) => c.from === origin).length,
+    desktop: { linked: st.links.length > 0, connected: st.links.some((l) => l.connected) },
+  });
+  paused = st.paused;
+  renderStatus();
+  list.replaceChildren(
+    ...rows.map((r) => {
+      const icon = el("span", "check-icon");
+      setIcon(icon, r.state === "ok" ? "check" : r.state === "fix" ? "alert" : "info");
+      const text = el("span", "check-text", el("span", "", r.title), r.detail ? el("span", "muted", r.detail) : null);
+      const li = el("li", `check ${r.state}`, icon, text);
+      if (r.action) {
+        const b = el("button", r.state === "fix" ? "primary" : "", r.action.label);
+        b.type = "button";
+        const id = r.action.id;
+        b.addEventListener("click", () => void checkAction(id));
+        li.append(b);
+      }
+      return li;
+    }),
+  );
+  if (overall(rows) === "ok" && account.status !== "ready") void loadAccountState();
+}
+
+async function checkAction(id: CheckAction) {
+  const server = account.server;
+  switch (id) {
+    case "allow":
+      // Asked first, inside the click.
+      if (await askServerAccess(server)) await loadAccountState();
+      break;
+    case "retry":
+      await loadAccountState();
+      break;
+    case "change-server":
+      $<HTMLDialogElement>("check-dialog").close();
+      return openServerDialog();
+    case "sign-in":
+      $<HTMLDialogElement>("check-dialog").close();
+      return void startSignIn();
+    case "resume":
+      await ask({ type: "pause", paused: false });
+      break;
+    case "open-server":
+      await chrome.tabs.create({ url: `${server}/app` });
+      break;
+    case "pair":
+      $<HTMLDialogElement>("check-dialog").close();
+      return void chrome.tabs.create({ url: chrome.runtime.getURL("settings.html") });
+  }
+  await openCheck();
+}
+
+$("status-btn").addEventListener("click", () => void openCheck());
+$("check-btn").addEventListener("click", () => void openCheck());
+$("check-close").addEventListener("click", () => $<HTMLDialogElement>("check-dialog").close());
+$("server-btn").addEventListener("click", openServerDialog);
+$("signin-btn").addEventListener("click", () => {
+  closeMenu();
+  void startSignIn();
+});
+
 // ---------- the composer ----------
 
 const input = $<HTMLTextAreaElement>("input");
@@ -826,25 +1034,17 @@ $("composer").addEventListener("submit", async (e) => {
   const sent = images;
   images = [];
   input.value = "";
+  accountNote = null;
   grow();
   showHistory = false;
   const shared = await shareCurrentTab();
-  let wire = text.trim();
-  let tab: { title: string; url: string } | undefined;
-  if (shared && "note" in shared) {
-    wire += shared.note;
-    tab = shared.tab;
-  }
-  // A tab NeuralGTR may not use (its own server, a blocked site): sent without it, and the chip says why.
-  if (shared && "error" in shared) {
-    useTab = false;
-    renderTab();
-    $("tab-chip").title = shared.error;
-  }
+  const wire = text.trim() + (shared?.note ?? "");
+  const tab = shared?.tab;
   dispatch({ type: "send", attempt: at, text: text.trim(), wire, images: sent, tab, now: Date.now() });
 });
 
 $("tab-chip").addEventListener("click", () => {
+  if (tabRefused) return;
   useTab = !useTab;
   renderTab();
 });
@@ -871,10 +1071,19 @@ $("history-btn").addEventListener("click", () => {
 
 // Signing in or out in another panel (another window) shows here too.
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && (changes.server || changes.token)) void loadAccountState();
+  if (area !== "local") return;
+  if (changes.server || changes.token) void loadAccountState();
+  if (changes.paused) {
+    paused = !!changes.paused.newValue;
+    renderStatus();
+  }
 });
 
 fillIcons();
+void ask<{ paused: boolean }>({ type: "status" }).then((st) => {
+  paused = !!st?.paused;
+  renderStatus();
+});
 void refreshTab();
 void loadAccountState();
 render();

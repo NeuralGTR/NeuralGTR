@@ -918,14 +918,15 @@ A reply that hasn't started shows three soft dots. If it takes more than 2.5 sec
 line beside them says what is going on, so a slow start reads as work in progress rather than a
 slow app (`lib/chat/wait-status.ts`, `WaitLine` in `message-bubble.tsx`):
 
-| After | Our servers, GPU may be off | Our servers, answered < 100 s ago | An external provider |
-| --- | --- | --- | --- |
-| 2.5 s | Connecting to the model… (Reading your files… with attachments) | Working on it… (Reading your files… with attachments) | Waiting for *provider*… |
-| 7 s | Starting the GPU… (up to a minute after a quiet spell) | | |
-| 20 s | | | *provider* is taking a while… |
-| 30 s | Loading the model… | | |
-| 45 s | | Taking longer than usual… | |
-| 75 s | Still starting… (stop and try again) | | |
+| After | Our servers, GPU may be off | Our servers, answered < 100 s ago | An external provider | A model on your computer |
+| --- | --- | --- | --- | --- |
+| 2.5 s | Connecting to the model… (Reading your files… with attachments) | Working on it… (Reading your files… with attachments) | Waiting for *provider*… | Waiting for This Mac: *model*… |
+| 7 s | Starting the GPU… (up to a minute after a quiet spell) | | | |
+| 20 s | | | *provider* is taking a while… | Your computer is reading the request… |
+| 30 s | Loading the model… | | | |
+| 45 s | | Taking longer than usual… | | |
+| 60 s | | | | Your computer is taking a while… (short on memory? close other apps or pick a smaller model) |
+| 75 s | Still starting… (stop and try again) | | | |
 
 The hosted GPU scales to zero after a quiet spell ([hosting.md](../operations/hosting.md)), which is what the
 GPU lines are for. They show only when the GPU may really be off: the browser notes when our model

@@ -11,7 +11,9 @@ signing in, the side-panel chat, connecting it, what it asks and refuses, the to
 
 - [Installing it](#installing-it)
 - [Using it](#using-it)
+- [Finding your NeuralGTR](#finding-your-neuralgtr)
 - [Signing in](#signing-in)
+- [Checking the connection](#checking-the-connection)
 - [The side-panel chat](#the-side-panel-chat)
 - [Connecting a NeuralGTR page](#connecting-a-neuralgtr-page)
 - [Connecting the desktop app and ngtr](#connecting-the-desktop-app-and-ngtr)
@@ -33,7 +35,7 @@ Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpac
 
 The NeuralGTR service it signs in to is fixed at build time by `NEURALGTR_EXTENSION_SERVER` (an origin such as
 `https://neuralgtr.example`; unset, `http://localhost:3000`), and can be changed later in the side panel's menu
-(**Server**):
+(**Change server…**), or by picking a NeuralGTR tab the panel found ([Finding your NeuralGTR](#finding-your-neuralgtr)):
 
 ```bash
 cd extension && NEURALGTR_EXTENSION_SERVER=https://neuralgtr.example npm run build
@@ -65,6 +67,16 @@ strict style policy (YouTube, Google, GitHub) show it too; if a page still throw
 **Pause NeuralGTR** in the side panel's **More** menu (or the pause button on the settings page) stops everything at once: running steps end, the debugger detaches and every call is refused
 until you resume. Chrome's own "is debugging this browser" bar does the same (its **Cancel** pauses the extension).
 
+## Finding your NeuralGTR
+
+Someone running their own NeuralGTR shouldn't have to type its address. When the panel isn't connected yet, or can't
+reach its server, it looks through your open tabs for NeuralGTR pages (every page of the website and the app has
+NeuralGTR in its title) and offers up to 3 of their addresses, the tab beside the panel first, each with **Use this**
+(`foundServers`, `extension/src/connection.ts`). A title is only a hint: choosing one asks Chrome for access to that
+address (once per server), checks that it answers `/api/auth/session` the way NeuralGTR does, and only then switches;
+if the server needs an account, signing in follows straight away. **Use another address** (and **Change server…** in
+the menu) still takes any address by hand.
+
 ## Signing in
 
 The side-panel chat uses your NeuralGTR account: your models, your providers and your usage allowance. Choose
@@ -83,7 +95,27 @@ console (`web/src/lib/server/accounts/http.ts`). It shows under the account's de
 token is kept in the extension's local storage; **Sign out** in the side panel's menu forgets it and ends it on the
 server (`POST /api/auth/logout`). Changing the server signs out of the old one first.
 
-A self-hosted server with accounts off needs no sign-in: the side panel chats with it as a guest.
+A server that doesn't require accounts needs no sign-in. With accounts off, connecting is one click (**Connect to
+<host>**: Chrome's access question, nothing else) and the panel chats as a guest. With accounts optional it chats as
+a guest too, and **Sign in** in the **More** menu (or in the connection check) adds your account for your own models
+and keys; a sign-in you close part-way, or a session that ends, leaves you a guest rather than locked out. Only a
+server that requires accounts shows the sign-in screen first.
+
+## Checking the connection
+
+The dot and address at the top of the side panel say at a glance whether everything works (green), is still
+connecting, or needs something from you (amber). Clicking it, or **Check connection** in the **More** menu, opens a
+short list in plain words, problems first, each with the one button that fixes it (`connectionChecks`,
+`extension/src/connection.ts`, tested as a table):
+
+| Row | When it needs you | Button |
+| --- | --- | --- |
+| Paused | NeuralGTR is paused | **Resume** |
+| Server | Chrome hasn't given access yet, or the server doesn't answer | **Allow**, **Try again** |
+| Account | the server requires an account and you aren't signed in (a guest elsewhere is fine, with **Sign in**) | **Sign in** |
+| Model | the chosen model can't call tools, so it can't use the browser | (pick another in the model menu) |
+| NeuralGTR tabs | none connected now (fine; they connect when you open one) | **Open** |
+| Desktop app | not linked (fine) | **Pair** |
 
 ## The side-panel chat
 
@@ -92,15 +124,17 @@ side panel (`extension/public/panel.html`); the button has no menu of its own. I
 tabs. The panel has no title of its own (Chrome already shows the extension's name above it) and no suggested prompts,
 so the narrow panel is left to the chat; its text is set larger than the rest of the extension's pages for reading.
 
-The **More** menu has your account, **Ask before every action**, **Pause NeuralGTR**,
-**Settings**, **Server** and **Sign out**. **Settings** opens the extension's settings page in a tab
+The **More** menu has your account (**Sign in** for a guest), **Check connection**, **Ask before every action**,
+**Pause NeuralGTR**, **Settings**, **Change server…** and **Sign out**. **Settings** opens the extension's settings page in a tab
 (`extension/public/settings.html`): who is using the browser now, sites allowed and blocked, and connected NeuralGTR
 pages, desktop apps and `ngtr`.
 
 - **Ask about this page or act on it.** The tab you're on is shown as a chip under the text box; with it on, your
   message says which tab you're looking at, and the model can read it or work in it with the same `user_browser_*`
   tools as chats, without a question unless you turned one on
-  ([What it asks and refuses](#what-it-asks-and-refuses)). Click the chip to leave the tab out.
+  ([What it asks and refuses](#what-it-asks-and-refuses)). Click the chip to leave the tab out. A tab NeuralGTR
+  can't use (NeuralGTR's own app, a `chrome://` page, a blocked site) shows a lock on its chip and the reason under the
+  text box before you send, and the model is told the reason too, so it explains instead of saying it has no tab.
 - **Any of your models.** The model menu lists the models your account offers (`/api/models`), with the same choice of
   default as the web app. A model that can't call tools still chats, without the browser tools.
 - **Images.** Attach up to 4 images to a message with the image button, by pasting or by dropping them on the text
@@ -109,7 +143,9 @@ pages, desktop apps and `ngtr`.
   also sees the screenshots it takes (`user_browser_screenshot`), sent after the round's tool results as in web chats.
 - **Says what it's waiting for.** Before a reply starts, the working line says what the main app says
   (`web/src/lib/chat/wait-status.ts`): **Connecting to the model…**, then **Starting the GPU…** and **Loading the
-  model…** when our GPU is waking from a quiet spell, or **Waiting for <provider>…** for your own provider's model.
+  model…** when our GPU is waking from a quiet spell, or **Waiting for <provider>…** for your own provider's model, or **Your computer is reading the request…** for a model
+  running on your computer. Its system prompt carries the date but not the time, so a local model's prompt cache
+  stays warm between messages.
 - **Each step is shown** as it runs (open, read, click, type), with a screenshot's thumbnail when a step took one, and
   **Stop** ends the reply and any running step. **Ask before every action** in the menu asks before each one.
 - **Chats stay in the extension.** The last 30 are kept in the extension's local storage (without images or
@@ -195,8 +231,10 @@ The extension decides; NeuralGTR only asks it. Its rules are in `extension/src/p
   2 minutes counts as no. No page can answer this window: it is an extension page, and only the extension's own pages
   are listened to.
 - **Never:** the browser's own pages (`chrome://`, other extensions), local files, the extension stores, addresses
-  with a user name or password in them, sites on your block list (the settings page's **Never use**: `example.com` or `*.example.com`), and NeuralGTR itself (a connected app's address), so a page can't have the agent approve or steer its own
-  calls.
+  with a user name or password in them, sites on your block list (the settings page's **Never use**: `example.com` or `*.example.com`), and NeuralGTR's own app on a connected server (`/app`, `/account`, `/admin`, the API…), so a page
+  can't have the agent approve or steer its own calls. NeuralGTR's own **website** pages there (`/`, `/features`,
+  `/faq`…; `web/src/lib/site-pages.ts`, the same list the server routes by) can be read and opened, but never clicked
+  or typed in.
 - **Only its tab group**, and the site is checked again on every call, since a click may have moved the tab
   elsewhere.
 - **Dialogs** (alert, confirm, a "leave this page?" prompt) are dismissed and reported to the model, so a page can't

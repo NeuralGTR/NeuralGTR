@@ -1,4 +1,5 @@
 import type { ModelInfo } from "@/lib/chat/api-client";
+import { isLocalLabel } from "@/lib/models/local-label";
 
 /**
  * GTR models are left out of the model lists (picker, Code, defaults) until the v8 fine-tune is ready
@@ -15,7 +16,7 @@ export const offeredModels = (list: ModelInfo[]): ModelInfo[] => (GTR_HIDDEN ? l
  * connections, `local…` with a "This Mac: …" label. Nothing sent to it leaves the computer.
  */
 export const isLocalModel = (m: Pick<ModelInfo, "provider">): boolean =>
-  !!m.provider && m.provider.id.startsWith("local") && /^This (Mac|computer): /.test(m.provider.label);
+  !!m.provider && m.provider.id.startsWith("local") && isLocalLabel(m.provider.label);
 
 /** The default model of each place among the ones we serve: Qwen3.6 35B for chats, Qwen3.8 27B for Code. */
 const DEFAULTS: Record<"chat" | "code", RegExp> = { chat: /^qwen3\.6-35b/, code: /^qwen3\.8-27b/ };

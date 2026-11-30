@@ -19,6 +19,9 @@ export const ICONS: Record<string, string> = {
   pause: stroke('<path d="M9 5v14M15 5v14"/>', 14),
   play: stroke('<path d="m7 4 13 8-13 8z"/>', 14),
   image: stroke('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 9"/>', 17),
+  lock: stroke('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', 13),
+  info: stroke('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>', 14),
+  alert: stroke('<path d="M12 8v5M12 16h.01"/><circle cx="12" cy="12" r="9"/>', 14),
   chat: stroke('<path d="M4 5h16v11H8l-4 4z"/>', 16),
 };
 
