@@ -39,6 +39,20 @@ function Row({ eyebrow, title, children, more, scene, flip = false }: { eyebrow:
 }
 
 /**
+ * Grid spans for the products' cards, so every row fills whatever the count: on wide screens (6 columns) the first two
+ * are halves, the rest thirds, and a leftover row of one or two becomes halves (or one whole row); on two columns an
+ * odd last card takes the whole row.
+ */
+function productSpan(i: number, count: number): string {
+  const odd = count % 2 === 1 && i === count - 1 ? "sm:col-span-2" : "";
+  if (i < 2) return `lg:col-span-3 ${odd}`;
+  const rest = count - 2;
+  const tail = rest === 1 ? 1 : [0, 4, 2][rest % 3];
+  if (i - 2 < rest - tail) return `lg:col-span-2 ${odd}`;
+  return `${tail === 1 ? "lg:col-span-6" : "lg:col-span-3"} ${odd}`;
+}
+
+/**
  * The website's home page (docs/product/web.md#website): what NeuralGTR is, the app at work, then a short tour that
  * links to the pages with the details. The app itself is at /app; the desktop app's / goes there (lib/surface.ts).
  */
@@ -143,7 +157,7 @@ export default function HomePage() {
           {PRODUCTS.map((p, i) => {
             const look = PRODUCT_LOOK[p.id];
             return (
-              <li key={p.id} className={`flex ${i < 2 ? "lg:col-span-3" : "lg:col-span-2"}`}>
+              <li key={p.id} className={`flex ${productSpan(i, PRODUCTS.length)}`}>
                 <Link href={`/products/${p.id}`} data-tint={look.tint} className="site-box site-raise group flex w-full overflow-hidden">
                   <span className="flex min-w-0 flex-1 flex-col p-6 sm:p-7">
                     <SiteIcon name={p.icon} size={3} />
